@@ -27,16 +27,20 @@ type report struct {
 
 var pathParam = regexp.MustCompile(`\{([^}]+)\}`)
 
-// buildDocument costruisce la descrizione OpenAPI dell’area.
+// buildDocument costruisce la descrizione OpenAPI dell’area; non restituisce un documento se l’area
+// non registra rotte.
 func buildDocument(s *source, area string) (map[string]any, *report, error) {
+	rep := &report{operationsWithTodo: map[string]bool{}}
+	routes := findRoutes(s)
+	rep.routes = len(routes)
+	if len(routes) == 0 {
+		return nil, rep, nil
+	}
 	problemType, err := lookupProblem(s)
 	if err != nil {
 		return nil, nil, err
 	}
 	g := newSchemaGen()
-	rep := &report{operationsWithTodo: map[string]bool{}}
-	routes := findRoutes(s)
-	rep.routes = len(routes)
 	ids := handlerCounts(routes)
 	problem := g.schema(problemType)
 	paths := map[string]any{}
@@ -50,10 +54,11 @@ func buildDocument(s *source, area string) (map[string]any, *report, error) {
 		if !ok {
 			continue
 		}
-		item, _ := paths[r.pattern].(map[string]any)
+		path := normalizePattern(r.pattern)
+		item, _ := paths[path].(map[string]any)
 		if item == nil {
 			item = map[string]any{}
-			paths[normalizePattern(r.pattern)] = item
+			paths[path] = item
 		}
 		item[strings.ToLower(r.method)] = doc
 		rep.operations++

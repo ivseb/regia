@@ -8,3 +8,7 @@ docs/guide/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
 docs/guide/**/*.png  filter=lfs diff=lfs merge=lfs -text
 docs/guide/**/*.gif  filter=lfs diff=lfs merge=lfs -text
 docs/guide/**/*.webp filter=lfs diff=lfs merge=lfs -text
+
+# Le descrizioni OpenAPI le genera scripts/openapi dal codice: nelle revisioni si guarda il codice,
+# non il file generato.
+docs/openapi/*.json linguist-generated=true

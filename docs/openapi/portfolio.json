@@ -1,0 +1,2336 @@
+{
+  "components": {
+    "schemas": {
+      "BudgetSource": {
+        "properties": {
+          "basis": {
+            "type": "string"
+          },
+          "fiscal_year": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "suggested": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SuggestedYear"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "suggested"
+        ],
+        "type": "object"
+      },
+      "CheckpointReminder": {
+        "properties": {
+          "day": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "due": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "review": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "due",
+          "key",
+          "metric",
+          "review"
+        ],
+        "type": "object"
+      },
+      "Criterion": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scale": {
+            "items": {
+              "$ref": "#/components/schemas/Level"
+            },
+            "type": "array"
+          },
+          "suggest": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array"
+          },
+          "suggest_fact": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "direction",
+          "key",
+          "name",
+          "scale",
+          "weight"
+        ],
+        "type": "object"
+      },
+      "Definition": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scorer_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "criteria",
+          "method",
+          "name",
+          "scorer_roles"
+        ],
+        "type": "object"
+      },
+      "Evaluation": {
+        "properties": {
+          "can_score": {
+            "type": "boolean"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Result"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_definition": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Definition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fact_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/Result"
+            },
+            "type": "array"
+          },
+          "proposals": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Proposal"
+            },
+            "type": "object"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "scorecard": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "value_names": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "can_score",
+          "current",
+          "fact_names",
+          "history",
+          "proposals",
+          "score",
+          "scorecard",
+          "stale",
+          "value_names"
+        ],
+        "type": "object"
+      },
+      "Item": {
+        "properties": {
+          "budget_approved": {
+            "type": "boolean"
+          },
+          "can_move": {
+            "type": "boolean"
+          },
+          "cumulative_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "desired_date": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "driver": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estimate_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimate_high_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimate_low_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "funded": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_mandatory": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "pin_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "pinned_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pinned_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "regulatory_deadline": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "score_stale": {
+            "type": "boolean"
+          },
+          "score_version": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "state_category": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "value_per_cost": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "can_move",
+          "cumulative_cents",
+          "desired_date",
+          "driver",
+          "estimate_cents",
+          "estimate_high_cents",
+          "estimate_low_cents",
+          "funded",
+          "id",
+          "is_mandatory",
+          "key",
+          "pin_reason",
+          "pinned",
+          "pinned_at",
+          "pinned_by",
+          "position",
+          "regulatory_deadline",
+          "score",
+          "score_stale",
+          "score_version",
+          "state",
+          "state_category",
+          "title",
+          "value_per_cost"
+        ],
+        "type": "object"
+      },
+      "Level": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "type": "object"
+      },
+      "MoveInput": {
+        "properties": {
+          "position": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "effects": {},
+          "end": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "lock": {},
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "pos": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "problems": {},
+          "request_id": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Proposal": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "reason",
+          "value"
+        ],
+        "type": "object"
+      },
+      "Ranking": {
+        "properties": {
+          "budget_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "budget_source": {
+            "$ref": "#/components/schemas/BudgetSource"
+          },
+          "can_admin": {
+            "type": "boolean"
+          },
+          "cut": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "funded_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "funded_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Item"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "mandatory": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scorecard": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "total_cents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "budget_cents",
+          "budget_source",
+          "can_admin",
+          "cut",
+          "funded_cents",
+          "funded_count",
+          "items",
+          "mandatory",
+          "scorecard",
+          "settings",
+          "total_cents"
+        ],
+        "type": "object"
+      },
+      "Ref": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Result": {
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "scored_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "scored_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "type": "number"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Vote"
+            },
+            "type": "object"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment",
+          "id",
+          "scored_at",
+          "scored_by",
+          "total",
+          "values",
+          "version",
+          "version_id"
+        ],
+        "type": "object"
+      },
+      "Scope": {
+        "properties": {
+          "allocated_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "allocation_id": {
+            "type": "string"
+          },
+          "has_allocation": {
+            "type": "boolean"
+          },
+          "period": {
+            "type": "string"
+          },
+          "period_id": {
+            "type": "string"
+          },
+          "residual_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unit_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "allocated_cents",
+          "has_allocation",
+          "residual_cents",
+          "unit",
+          "unit_id"
+        ],
+        "type": "object"
+      },
+      "ScoreInput": {
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Vote"
+            },
+            "type": "object"
+          },
+          "version_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment",
+          "values",
+          "version_id"
+        ],
+        "type": "object"
+      },
+      "Scorecard": {
+        "properties": {
+          "can_edit": {
+            "type": "boolean"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "versions": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_edit",
+          "current",
+          "draft",
+          "key",
+          "name",
+          "type",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "Settings": {
+        "properties": {
+          "budget_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "estimate_basis": {
+            "type": "string"
+          },
+          "excluded_phases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mandatory_first": {
+            "type": "boolean"
+          },
+          "rank_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "budget_cents",
+          "estimate_basis",
+          "excluded_phases",
+          "mandatory_first",
+          "rank_roles",
+          "updated_at",
+          "updated_by"
+        ],
+        "type": "object"
+      },
+      "SettingsInput": {
+        "properties": {
+          "budget_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "clear_budget": {
+            "type": "boolean"
+          },
+          "estimate_basis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "excluded_phases": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "mandatory_first": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rank_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "budget_cents",
+          "clear_budget",
+          "estimate_basis",
+          "excluded_phases",
+          "mandatory_first",
+          "rank_roles"
+        ],
+        "type": "object"
+      },
+      "SuggestedYear": {
+        "properties": {
+          "envelope_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "envelope_cents",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "when"
+        ],
+        "type": "object"
+      },
+      "Version": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definition": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Definition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "key",
+          "notes",
+          "published_at",
+          "published_by",
+          "results",
+          "status",
+          "type",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Vote": {
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "checkpointList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointReminder"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "outcomeInput": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actual": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "baseline": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "checkpoint": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "actual",
+          "baseline",
+          "checkpoint",
+          "decision",
+          "evidence",
+          "metric",
+          "owner",
+          "revision",
+          "source",
+          "start",
+          "target",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "outcomeView": {
+        "properties": {
+          "admin": {
+            "type": "boolean"
+          },
+          "can_decide": {
+            "type": "boolean"
+          },
+          "can_plan": {
+            "type": "boolean"
+          },
+          "created": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "formal": {
+            "type": "boolean"
+          },
+          "office": {
+            "type": "boolean"
+          },
+          "plan": {},
+          "production": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "admin",
+          "can_decide",
+          "can_plan",
+          "created",
+          "formal",
+          "office",
+          "plan",
+          "production"
+        ],
+        "type": "object"
+      },
+      "scorecardList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Scorecard"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Descrizione generata dal codice dei gestori. Non si modifica a mano: si rigenera con make openapi.",
+    "title": "Regia API: portfolio",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/demand/requests/{ref}/evaluation": {
+      "get": {
+        "operationId": "portfolio_getEvaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluation"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce la valutazione di una richiesta: scorecard, punteggio corrente, proposte e storia",
+        "tags": [
+          "portfolio"
+        ]
+      },
+      "post": {
+        "description": "Se la richiesta è in approvazione o chiusa la valutazione non si cambia.",
+        "operationId": "portfolio_scoreRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoreInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Registra una nuova valutazione di una richiesta e ne aggiorna il punteggio corrente",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/elements/{ref}/outcome": {
+      "get": {
+        "description": "Con POST il campo action sceglie tra plan (piano del beneficio, solo amministratore o sponsor), measure (misurazione) e decide (decisione dello sponsor).",
+        "operationId": "portfolio_outcome_get_api_v1_elements_ref_outcome",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/outcomeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/outcomeView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Legge (GET) o aggiorna (POST) il piano e la verifica del beneficio di una richiesta",
+        "tags": [
+          "portfolio"
+        ]
+      },
+      "post": {
+        "description": "Con POST il campo action sceglie tra plan (piano del beneficio, solo amministratore o sponsor), measure (misurazione) e decide (decisione dello sponsor).",
+        "operationId": "portfolio_outcome_post_api_v1_elements_ref_outcome",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/outcomeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/outcomeView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Legge (GET) o aggiorna (POST) il piano e la verifica del beneficio di una richiesta",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio/checkpoints": {
+      "get": {
+        "operationId": "portfolio_myCheckpoints",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/checkpointList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le verifiche del beneficio in scadenza per la persona che chiama, limitate alle richieste che può leggere",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio/ranking": {
+      "get": {
+        "operationId": "portfolio_getRanking",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "budget_cents",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ranking"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce la graduatoria delle richieste, ristretta con i parametri unit e period; budget_cents simula un budget diverso da quello salvato",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio/ranking.csv": {
+      "get": {
+        "operationId": "portfolio_rankingCSV",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "budget_cents",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Esporta la graduatoria in CSV, con gli stessi parametri di getRanking",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio/ranking/{ref}": {
+      "put": {
+        "description": "Se gli obblighi normativi stanno in testa, la richiesta si sposta solo dentro il proprio gruppo.",
+        "operationId": "portfolio_moveInRanking",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ranking"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Forza la posizione di una richiesta in graduatoria; la motivazione è obbligatoria e resta nella storia della richiesta",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/portfolio/settings": {
+      "put": {
+        "operationId": "portfolio_updatePortfolioSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Salva le impostazioni della graduatoria; serve il permesso di amministrazione del portafoglio",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/scorecards": {
+      "get": {
+        "operationId": "portfolio_listScorecards",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/scorecardList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le scorecard di valutazione delle richieste",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/scorecards/{key}": {
+      "get": {
+        "operationId": "portfolio_getScorecard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scorecard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce una scorecard per chiave, con la versione corrente e l'eventuale bozza",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/scorecards/{key}/draft": {
+      "delete": {
+        "operationId": "portfolio_discardScorecardDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Scarta la bozza di una scorecard",
+        "tags": [
+          "portfolio"
+        ]
+      },
+      "put": {
+        "description": "La definizione non valida è respinta con l'elenco dei problemi.",
+        "operationId": "portfolio_saveScorecardDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "definition": {
+                    "$ref": "#/components/schemas/Definition"
+                  },
+                  "notes": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "definition",
+                  "notes",
+                  "type"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scorecard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea o sostituisce la bozza di una scorecard; con una chiave nuova crea una nuova scorecard per il tipo indicato",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/api/v1/scorecards/{key}/publish": {
+      "post": {
+        "description": "I punteggi già dati restano legati alla loro versione.",
+        "operationId": "portfolio_publishScorecard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "notes": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "notes"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scorecard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Pubblica la bozza di una scorecard: diventa la versione corrente e la precedente passa a «precedente»",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "portfolio"
+    }
+  ]
+}

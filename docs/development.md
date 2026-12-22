@@ -97,10 +97,12 @@ Una funzione nuova si documenta in un file nuovo sotto `docs/development/`; l'in
 
 `make docs` genera in `bin/docs/` la documentazione navigabile del codice: apri `bin/docs/index.html` in un browser. L'indice elenca i pacchetti di `cmd`, `internal` e `scripts` raggruppati per strato (comandi, HTTP, moduli, nucleo, piattaforma, strumenti) con la prima frase del commento di pacchetto; ogni pacchetto ha la sua pagina con costanti, variabili, funzioni e tipi (firma, commento e `file:riga`) e gli esempi `Example…` con il risultato atteso. I pacchetti generati da sqlc compaiono solo nell'indice. Lo produce `scripts/godocs` leggendo i sorgenti, senza compilare; in fondo stampa quanti simboli esportati e quanti pacchetti non hanno commento. Il sito la pubblica in `reference/go/`.
 
-## Descrizione OpenAPI (prova sull'area Demand)
+## Descrizione OpenAPI
 
-La descrizione OpenAPI 3.1 dell'area Demand sta in [`docs/openapi/demand.json`](openapi/demand.json). Non si scrive a mano: la genera `scripts/openapi` leggendo il codice dei gestori di `internal/api/demand` (rotte registrate sul mux, tipo del corpo letto con `DecodeJSON`, tipi scritti con `WriteJSON` e `TenantJSON`, parametri di percorso e di query). Il riassunto di ogni operazione è la prima frase del commento di documentazione del gestore, quindi ogni gestore dell'area ne ha uno.
+La descrizione OpenAPI 3.1 dell'API sta in [`docs/openapi/`](openapi/), un file per area di `internal/api` (`demand.json`, `devsecops.json`, …). Non si scrive a mano: la genera `scripts/openapi` leggendo il codice dei gestori (rotte registrate sul mux, tipo del corpo letto con `DecodeJSON`, tipi scritti con `WriteJSON` e `TenantJSON`, parametri di percorso e di query). Il riassunto di ogni operazione è la prima frase del commento di documentazione del gestore, quindi ogni gestore ne ha uno: senza, il generatore si ferma ed elenca quelli che mancano.
 
-- `make openapi` rigenera il file; `make openapi-check` fallisce, elencando le differenze, se il file non corrisponde al codice. La CI esegue il controllo.
-- Alla fine della corsa il programma stampa l'elenco «Da tipizzare»: i punti in cui il codice non permette uno schema preciso (valori `any` o mappe, stati non costanti, scritture dirette sulla risposta).
-- Per ora copre solo Demand: `-area` accetta altre cartelle di `internal/api`, ma il risultato non è stato verificato sulle altre aree.
+- `make openapi` rigenera tutti i file; `make openapi-check` fallisce, elencando le differenze, se un file non corrisponde al codice. La CI esegue il controllo.
+- Senza opzioni il programma stampa una riga per area (rotte, operazioni, corpi e risposte tipizzati). Con `-area <nome>` lavora su una sola area e stampa l'elenco «Da tipizzare»: i punti in cui il codice non permette uno schema preciso (valori `any` o mappe, stati non costanti, scritture dirette sulla risposta).
+- Una rotta entra nella descrizione se il generatore sa leggerla dal codice:
+  - **percorso:** una stringa costante, anche composta con un prefisso tenuto in una variabile locale assegnata una volta sola;
+  - **gestore:** un metodo o una funzione del pacchetto dell'area con un nome, anche dentro gli involucri dei permessi, oppure una fabbrica del pacchetto che restituisce il gestore. Una funzione anonima scritta dentro `HandleFunc` e un gestore che sta in un altro pacchetto restano fuori e finiscono nell'elenco «Da tipizzare» come «gestore non risolto».

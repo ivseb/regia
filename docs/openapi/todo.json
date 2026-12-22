@@ -1,0 +1,3424 @@
+{
+  "components": {
+    "schemas": {
+      "BookingTodo": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "meeting_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "due",
+          "id",
+          "key",
+          "kind",
+          "late",
+          "meeting_id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "BornEpic": {
+        "properties": {
+          "board": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "board",
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "Change": {
+        "properties": {
+          "current_budget_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "current_target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_budget_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "proposed_end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_budget_cents",
+          "current_target",
+          "proposed_budget_cents",
+          "proposed_end",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ConditionTodo": {
+        "properties": {
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "element_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decided_by",
+          "due",
+          "element_key",
+          "id",
+          "late",
+          "stage",
+          "text",
+          "title"
+        ],
+        "type": "object"
+      },
+      "Context": {
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "compensating": {
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ContextDocs"
+            },
+            "type": "array"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "hours": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "next_phase": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ContextDocs": {
+        "properties": {
+          "approved": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "approved",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ExcFinding": {
+        "properties": {
+          "cve": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cve",
+          "id",
+          "package",
+          "severity"
+        ],
+        "type": "object"
+      },
+      "GateItem": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "GateResult": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GateItem"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "remedy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Remedy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warning": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "passed"
+        ],
+        "type": "object"
+      },
+      "Impact": {
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "can_estimate": {
+            "type": "boolean"
+          },
+          "capacity_days": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "change_kind": {
+            "type": "string"
+          },
+          "effort_days": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "free_days": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "load_days": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "request_key": {
+            "type": "string"
+          },
+          "request_title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "team_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transitions": {
+            "items": {
+              "$ref": "#/components/schemas/Transition"
+            },
+            "type": "array"
+          },
+          "weeks": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "application",
+          "can_estimate",
+          "capacity_days",
+          "change_kind",
+          "effort_days",
+          "free_days",
+          "from",
+          "id",
+          "key",
+          "load_days",
+          "request_key",
+          "request_title",
+          "state",
+          "team",
+          "team_id",
+          "title",
+          "to",
+          "transitions",
+          "weeks"
+        ],
+        "type": "object"
+      },
+      "Meeting": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "body",
+          "title"
+        ],
+        "type": "object"
+      },
+      "OrgChoice": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "OrgProcessOption": {
+        "properties": {
+          "can_edit": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "can_edit",
+          "key",
+          "name",
+          "phases",
+          "type"
+        ],
+        "type": "object"
+      },
+      "OrgRecipient": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "OrgRule": {
+        "properties": {
+          "can_edit": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "event": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "process": {
+            "type": "string"
+          },
+          "process_name": {
+            "type": "string"
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/OrgRecipient"
+            },
+            "type": "array"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "can_edit",
+          "created_at",
+          "created_by_name",
+          "email",
+          "enabled",
+          "event",
+          "id",
+          "message",
+          "process",
+          "process_name",
+          "recipients",
+          "stage",
+          "updated_at",
+          "when"
+        ],
+        "type": "object"
+      },
+      "OrgRuleInput": {
+        "properties": {
+          "email": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "event": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "process": {
+            "type": "string"
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/OrgRecipient"
+            },
+            "type": "array"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "enabled",
+          "event",
+          "message",
+          "process",
+          "recipients",
+          "stage",
+          "when"
+        ],
+        "type": "object"
+      },
+      "OrgRuleList": {
+        "properties": {
+          "bodies": {
+            "items": {
+              "$ref": "#/components/schemas/OrgChoice"
+            },
+            "type": "array"
+          },
+          "email_available": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrgRule"
+            },
+            "type": "array"
+          },
+          "processes": {
+            "items": {
+              "$ref": "#/components/schemas/OrgProcessOption"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/OrgChoice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bodies",
+          "email_available",
+          "items",
+          "processes",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "effects": {},
+          "end": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "lock": {},
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "pos": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "problems": {},
+          "request_id": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Proposal": {
+        "properties": {
+          "after": {},
+          "area": {
+            "type": "string"
+          },
+          "before": {},
+          "can_approve": {
+            "type": "boolean"
+          },
+          "can_withdraw": {
+            "type": "boolean"
+          },
+          "changes": {},
+          "decided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "proposed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "proposed_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_by_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sensitive_kind": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "can_approve",
+          "can_withdraw",
+          "changes",
+          "decided_at",
+          "decided_by",
+          "decision_note",
+          "id",
+          "key",
+          "kind",
+          "proposed_at",
+          "proposed_by",
+          "proposed_by_id",
+          "sensitive_kind",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
+      "Ref": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "Remedy": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "Report": {
+        "properties": {
+          "draft": {
+            "type": "boolean"
+          },
+          "due": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft",
+          "due",
+          "id",
+          "key",
+          "late",
+          "title"
+        ],
+        "type": "object"
+      },
+      "Transition": {
+        "properties": {
+          "blocked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "comment_required": {
+            "type": "boolean"
+          },
+          "confirm": {
+            "type": "string"
+          },
+          "forward": {
+            "type": "boolean"
+          },
+          "gates": {
+            "items": {
+              "$ref": "#/components/schemas/GateResult"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "blocked",
+          "comment_required",
+          "forward",
+          "label",
+          "to"
+        ],
+        "type": "object"
+      },
+      "UnownedVulns": {
+        "properties": {
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "open": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical",
+          "open"
+        ],
+        "type": "object"
+      },
+      "VulnException": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "compensating": {
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ExcFinding"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "compensating",
+          "findings",
+          "reason",
+          "requested_by",
+          "total",
+          "until"
+        ],
+        "type": "object"
+      },
+      "Waiting": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_decide": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "percent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "work_package": {
+            "$ref": "#/components/schemas/Ref"
+          }
+        },
+        "required": [
+          "amount_cents",
+          "by",
+          "can_decide",
+          "id",
+          "key",
+          "kind",
+          "note",
+          "number",
+          "percent",
+          "project",
+          "since",
+          "title",
+          "work_package"
+        ],
+        "type": "object"
+      },
+      "Week": {
+        "properties": {
+          "days": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "member": {
+            "type": "string"
+          },
+          "member_id": {
+            "type": "string"
+          },
+          "minutes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "week": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "minutes",
+          "week"
+        ],
+        "type": "object"
+      },
+      "actionLink": {
+        "properties": {
+          "extra": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "actionResult": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/actionLink"
+            },
+            "type": "array"
+          },
+          "needs_approval": {
+            "type": "boolean"
+          },
+          "proposal_id": {
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "action",
+          "applied",
+          "data",
+          "links",
+          "needs_approval",
+          "sentences",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "budgetAskOut": {
+        "properties": {
+          "already": {
+            "type": "boolean"
+          },
+          "sent": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "already",
+          "sent"
+        ],
+        "type": "object"
+      },
+      "doveOrg": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "tenant_id"
+        ],
+        "type": "object"
+      },
+      "itemsOut_BornEpic": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BornEpic"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "itemsOut_Waiting": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Waiting"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "itemsOut_doveOrg": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/doveOrg"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "itemsOut_string": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "itemsOut_todoElsewhere": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/todoElsewhere"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "notify_Item": {
+        "properties": {
+          "actor_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "element_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "element_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "read_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor_name",
+          "created_at",
+          "element_id",
+          "element_key",
+          "id",
+          "kind",
+          "payload",
+          "read_at",
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "remedy_Decision": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "critical": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "current": {
+            "type": "string"
+          },
+          "days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "due_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "type": "string"
+          },
+          "environment_id": {
+            "type": "string"
+          },
+          "finding": {
+            "type": "string"
+          },
+          "high": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "n": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "panel": {
+            "type": "string"
+          },
+          "planned_for": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supplier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "update": {
+            "type": "string"
+          },
+          "urgent": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "application",
+          "application_ref",
+          "code",
+          "count",
+          "critical",
+          "current",
+          "days",
+          "due_at",
+          "environment",
+          "high",
+          "id",
+          "n",
+          "name",
+          "origin",
+          "panel",
+          "planned_for",
+          "service",
+          "service_id",
+          "since",
+          "supplier",
+          "team",
+          "urgent",
+          "version"
+        ],
+        "type": "object"
+      },
+      "todoCounts": {
+        "properties": {
+          "agenda": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "audit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "audit_watch": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "checks": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "conditions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "config_changes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "deadlines": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "decisions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "impacts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "meetings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mentions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "projects": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviews": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "risks": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "security": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "time": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "verifications": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "waiting": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agenda",
+          "audit",
+          "audit_watch",
+          "checks",
+          "conditions",
+          "config_changes",
+          "deadlines",
+          "decisions",
+          "impacts",
+          "meetings",
+          "mentions",
+          "more",
+          "projects",
+          "readings",
+          "reports",
+          "requests",
+          "reviews",
+          "risks",
+          "security",
+          "tests",
+          "time",
+          "total",
+          "verifications",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "todoDecide": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "products": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/remedy_Decision"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "products",
+          "top"
+        ],
+        "type": "object"
+      },
+      "todoElsewhere": {
+        "properties": {
+          "tenant_id": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "total"
+        ],
+        "type": "object"
+      },
+      "todoReleases": {
+        "properties": {
+          "late": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "planned": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "late",
+          "planned"
+        ],
+        "type": "object"
+      },
+      "todoResponse": {
+        "properties": {
+          "agenda": {
+            "items": {
+              "$ref": "#/components/schemas/BookingTodo"
+            },
+            "type": "array"
+          },
+          "audit": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "audit_watch": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "can_time": {
+            "type": "boolean"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionTodo"
+            },
+            "type": "array"
+          },
+          "config_proposals": {
+            "items": {
+              "$ref": "#/components/schemas/Proposal"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/todoCounts"
+          },
+          "deadlines": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Decision"
+            },
+            "type": "array"
+          },
+          "impacts": {
+            "items": {
+              "$ref": "#/components/schemas/Impact"
+            },
+            "type": "array"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/notify_Item"
+            },
+            "type": "array"
+          },
+          "next_meeting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Meeting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "quiet_windows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "releases": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/todoReleases"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/Report"
+            },
+            "type": "array"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/todoReview"
+            },
+            "type": "array"
+          },
+          "risks": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "security": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "silenced": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stalled": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          },
+          "time": {
+            "items": {
+              "$ref": "#/components/schemas/Week"
+            },
+            "type": "array"
+          },
+          "to_decide": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/todoDecide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unowned_vulns": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UnownedVulns"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verifications": {
+            "items": {
+              "$ref": "#/components/schemas/todoVerify"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/todo_Item"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "agenda",
+          "audit",
+          "audit_watch",
+          "can_time",
+          "checks",
+          "conditions",
+          "config_proposals",
+          "counts",
+          "deadlines",
+          "decisions",
+          "impacts",
+          "meetings",
+          "mentions",
+          "next_meeting",
+          "projects",
+          "quiet_windows",
+          "readings",
+          "releases",
+          "reports",
+          "requests",
+          "reviews",
+          "risks",
+          "security",
+          "silenced",
+          "stalled",
+          "tests",
+          "time",
+          "to_decide",
+          "unowned_vulns",
+          "verifications",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "todoReview": {
+        "properties": {
+          "application": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "late_days": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mandatory": {
+            "type": "boolean"
+          },
+          "request_key": {
+            "type": "string"
+          },
+          "request_title": {
+            "type": "string"
+          },
+          "required_missing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "required_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "due_on",
+          "id",
+          "key",
+          "late_days",
+          "mandatory",
+          "request_key",
+          "request_title",
+          "required_missing",
+          "required_total",
+          "role",
+          "stage",
+          "team",
+          "title",
+          "type_name"
+        ],
+        "type": "object"
+      },
+      "todoVerify": {
+        "properties": {
+          "application": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "impact_key": {
+            "type": "string"
+          },
+          "implemented_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_key": {
+            "type": "string"
+          },
+          "request_title": {
+            "type": "string"
+          },
+          "requirement_id": {
+            "type": "string"
+          },
+          "requirement_key": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application",
+          "category",
+          "impact_key",
+          "implemented_by",
+          "request_key",
+          "request_title",
+          "requirement_id",
+          "requirement_key",
+          "since",
+          "team",
+          "title"
+        ],
+        "type": "object"
+      },
+      "todo_Decision": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "approval_subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "budget_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "by_admin": {
+            "type": "boolean"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Context"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cumulative_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "element_id": {
+            "type": "string"
+          },
+          "element_key": {
+            "type": "string"
+          },
+          "element_type": {
+            "type": "string"
+          },
+          "funded": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "inline_decision": {
+            "type": "boolean"
+          },
+          "is_request": {
+            "type": "boolean"
+          },
+          "mandatory": {
+            "type": "boolean"
+          },
+          "on_behalf_of": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rank_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requirements_to_accept": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviews_mandatory_open": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviews_open": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "stage": {
+            "type": "string"
+          },
+          "step_id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "timesheet_member": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timesheet_week": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "to_approve": {
+            "type": "string"
+          },
+          "to_defer": {
+            "type": "string"
+          },
+          "to_reject": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "vuln_exception": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VulnException"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amount_cents",
+          "approval_subject",
+          "budget_cents",
+          "cumulative_cents",
+          "element_id",
+          "element_key",
+          "element_type",
+          "funded",
+          "inline_decision",
+          "is_request",
+          "mandatory",
+          "on_behalf_of",
+          "position",
+          "rank_total",
+          "requested_at",
+          "requirements_to_accept",
+          "reviews_mandatory_open",
+          "reviews_open",
+          "score",
+          "stage",
+          "step_id",
+          "subject",
+          "timesheet_member",
+          "timesheet_week",
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "todo_Item": {
+        "properties": {
+          "amount_cents": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "context_id": {
+            "type": "string"
+          },
+          "context_key": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "fallback": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "parent_key": {
+            "type": "string"
+          },
+          "percent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reminded_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resume": {
+            "type": "boolean"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "step": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Transition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "late",
+          "title"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Descrizione generata dal codice dei gestori. Non si modifica a mano: si rigenera con make openapi.",
+    "title": "Regia API: todo",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/elements/{ref}/budget-ask": {
+      "post": {
+        "description": "Risponde con quante persone sono state avvisate e se la richiesta era già partita da poco; se il budget è già approvato la richiesta è respinta.",
+        "operationId": "todo_askBudget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/budgetAskOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Chiede alla finanza di preparare il budget di una richiesta ferma in attesa del budget, avvisando chi lo prepara",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/me/silenced": {
+      "get": {
+        "operationId": "todo_listSilenced",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut_string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca gli elementi di cui la persona ha silenziato le notifiche",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/me/silenced/{id}": {
+      "delete": {
+        "operationId": "todo_unsilenceElement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Riattiva le notifiche di un elemento che la persona aveva silenziato",
+        "tags": [
+          "todo"
+        ]
+      },
+      "put": {
+        "operationId": "todo_silenceElement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Silenzia le notifiche di un elemento per la persona che chiama; serve poter leggere l'elemento",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/me/todo-elsewhere": {
+      "get": {
+        "description": "Se il conteggio di un'organizzazione fallisce la voce manca; le organizzazioni in cui è fornitore non compaiono.",
+        "operationId": "todo_todoElsewhere",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut_todoElsewhere"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca, per ogni altra organizzazione attiva di cui la persona è membro, quante cose ha in «Da fare» (lo stesso numero del campanello)",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/me/where": {
+      "get": {
+        "description": "Se la chiave non ha la forma di una chiave di elemento risponde con un elenco vuoto; delle organizzazioni di cui la persona non è membro non rivela nulla.",
+        "operationId": "todo_whereExists",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut_doveOrg"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le altre organizzazioni attive di cui la persona è membro in cui esiste, e può vedere, l'elemento con la chiave indicata (parametro key)",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/org-notification-rules": {
+      "get": {
+        "operationId": "todo_listOrgRules",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "process",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgRuleList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le regole di avviso dell'organizzazione, di un processo (parametro process) o tutte, con processi, fasi e liste di scelta",
+        "tags": [
+          "todo"
+        ]
+      },
+      "post": {
+        "description": "Lo può fare chi configura il processo (responsabile del processo o amministratore).",
+        "operationId": "todo_createOrgRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgRuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgRule"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea una regola che avvisa un gruppo quando una richiesta entra in una fase",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/org-notification-rules/{id}": {
+      "delete": {
+        "operationId": "todo_deleteOrgRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Cancella una regola di avviso",
+        "tags": [
+          "todo"
+        ]
+      },
+      "put": {
+        "operationId": "todo_updateOrgRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgRuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgRule"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Sostituisce i campi di una regola di avviso; il processo della regola resta lo stesso",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/projects/{ref}/supplier-waiting": {
+      "get": {
+        "description": "Gli importi li vede chi pianifica; decide il PM o il PMO.",
+        "operationId": "todo_projectWaiting",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut_Waiting"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca i SAL dichiarati e i deliverable consegnati dai fornitori che aspettano di essere accettati o respinti in un progetto",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/ready-actions/{name}": {
+      "post": {
+        "operationId": "todo_runReadyAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/actionResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Esegue un'azione pronta con i dati indicati e risponde con l'esito (frasi, avvisi, collegamenti); un nome sconosciuto dà «non trovato»",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/ready-actions/{name}/preview": {
+      "post": {
+        "operationId": "todo_previewReadyAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/actionResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Mostra che cosa farebbe un'azione pronta con i dati indicati, senza applicarla: le modifiche si annullano insieme alla richiesta",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/todo": {
+      "get": {
+        "operationId": "todo_todo",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/todoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce il «Da fare» della persona che chiama: tutto ciò che le chiede un'azione, con i conteggi per sezione",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/todo/born-epics/{ref}": {
+      "get": {
+        "description": "Dopo «Accetta il work package» «Da fare» porta all'epic appena nato, dove si aggiungono le story.",
+        "operationId": "todo_bornEpics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsOut_BornEpic"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Gli epic del work package (o del suo impatto), con la board su cui stanno",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    "/api/v1/todo/count": {
+      "get": {
+        "operationId": "todo_todoCount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/todoCounts"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Dà i numeri per il menu e per il campanello: solo ciò che chiede un'azione",
+        "tags": [
+          "todo"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "todo"
+    }
+  ]
+}

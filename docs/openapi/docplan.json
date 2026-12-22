@@ -1,0 +1,1900 @@
+{
+  "components": {
+    "schemas": {
+      "Change": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "Doc": {
+        "properties": {
+          "approved": {
+            "type": "boolean"
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "approved_version": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "approvers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "author": {
+            "type": "string"
+          },
+          "can_change_author": {
+            "type": "boolean"
+          },
+          "can_complete": {
+            "type": "boolean"
+          },
+          "can_remind": {
+            "type": "boolean"
+          },
+          "decision_note": {
+            "type": "string"
+          },
+          "has_approver": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "no_longer_required": {
+            "type": "boolean"
+          },
+          "page_key": {
+            "type": "string"
+          },
+          "page_state": {
+            "type": "string"
+          },
+          "page_title": {
+            "type": "string"
+          },
+          "page_version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "phase_id": {
+            "type": "string"
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reminded": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "row_key": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "approved",
+          "approved_at",
+          "approved_by",
+          "approved_version",
+          "approvers",
+          "author",
+          "can_change_author",
+          "can_complete",
+          "can_remind",
+          "decision_note",
+          "has_approver",
+          "id",
+          "key",
+          "name",
+          "no_longer_required",
+          "page_key",
+          "page_state",
+          "page_title",
+          "page_version",
+          "phase",
+          "phase_id",
+          "reminded",
+          "required",
+          "restricted",
+          "row_key",
+          "sha256",
+          "source",
+          "state",
+          "status",
+          "text",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Dossier": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/Doc"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "project": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "required": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "documents",
+          "missing",
+          "project",
+          "required"
+        ],
+        "type": "object"
+      },
+      "Item": {
+        "properties": {
+          "approved": {
+            "type": "boolean"
+          },
+          "approved_version": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "approvers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "author": {
+            "type": "string"
+          },
+          "can_change_author": {
+            "type": "boolean"
+          },
+          "can_complete": {
+            "type": "boolean"
+          },
+          "can_remind": {
+            "type": "boolean"
+          },
+          "decision_note": {
+            "type": "string"
+          },
+          "has_approver": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "no_longer_required": {
+            "type": "boolean"
+          },
+          "page_key": {
+            "type": "string"
+          },
+          "page_state": {
+            "type": "string"
+          },
+          "page_title": {
+            "type": "string"
+          },
+          "page_version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "phase_id": {
+            "type": "string"
+          },
+          "reminded": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "row_key": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "approved",
+          "approved_version",
+          "approvers",
+          "author",
+          "can_change_author",
+          "can_complete",
+          "can_remind",
+          "decision_note",
+          "has_approver",
+          "id",
+          "key",
+          "name",
+          "no_longer_required",
+          "page_key",
+          "page_state",
+          "page_title",
+          "page_version",
+          "phase",
+          "phase_id",
+          "reminded",
+          "required",
+          "row_key",
+          "source",
+          "state",
+          "status"
+        ],
+        "type": "object"
+      },
+      "Package": {
+        "properties": {
+          "can_edit": {
+            "type": "boolean"
+          },
+          "format": {
+            "type": "string"
+          },
+          "restored_from": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Settings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PhaseDocs": {
+        "properties": {
+          "gate": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "missing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gate",
+          "id",
+          "missing",
+          "name",
+          "required"
+        ],
+        "type": "object"
+      },
+      "PlanTemplate": {
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/TemplatePhase"
+            },
+            "type": "array"
+          },
+          "system": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "archived",
+          "description",
+          "key",
+          "name",
+          "phases",
+          "system"
+        ],
+        "type": "object"
+      },
+      "Preview": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array"
+          },
+          "existing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changes",
+          "existing",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "effects": {},
+          "end": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "lock": {},
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "pos": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "problems": {},
+          "request_id": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Ref": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "Row": {
+        "properties": {
+          "approver_group": {
+            "type": "string"
+          },
+          "approver_role": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "author_group": {
+            "type": "string"
+          },
+          "author_role": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "reviewer_role": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "approver_group",
+          "approver_role",
+          "archived",
+          "author_group",
+          "author_role",
+          "condition",
+          "key",
+          "name",
+          "phase",
+          "reviewer_role",
+          "source",
+          "template"
+        ],
+        "type": "object"
+      },
+      "Settings": {
+        "properties": {
+          "gate_mode": {
+            "type": "string"
+          },
+          "space_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gate_mode",
+          "space_key"
+        ],
+        "type": "object"
+      },
+      "TemplatePhase": {
+        "properties": {
+          "build": {
+            "type": "boolean"
+          },
+          "gate": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "build",
+          "gate",
+          "name"
+        ],
+        "type": "object"
+      },
+      "VariantNotice": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "wanted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase",
+          "reason",
+          "wanted"
+        ],
+        "type": "object"
+      },
+      "Version": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "restored_from": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "current",
+          "restored_from",
+          "rows",
+          "settings",
+          "version"
+        ],
+        "type": "object"
+      },
+      "View": {
+        "properties": {
+          "can_recalc": {
+            "type": "boolean"
+          },
+          "gate_mode": {
+            "type": "string"
+          },
+          "has_rows": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "no_space": {
+            "type": "boolean"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseDocs"
+            },
+            "type": "array"
+          },
+          "required": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "variant_notice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VariantNotice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "can_recalc",
+          "gate_mode",
+          "has_rows",
+          "items",
+          "missing",
+          "no_space",
+          "phases",
+          "required",
+          "variant_notice"
+        ],
+        "type": "object"
+      },
+      "itemsResponse_PlanTemplate": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTemplate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "itemsResponse_Version": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "remindResponse": {
+        "properties": {
+          "already": {
+            "type": "boolean"
+          },
+          "sent": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "view": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/View"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "already",
+          "sent",
+          "view"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Descrizione generata dal codice dei gestori. Non si modifica a mano: si rigenera con make openapi.",
+    "title": "Regia API: docplan",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/deliverables/{id}/author": {
+      "put": {
+        "description": "Lo può fare chi pianifica il progetto.",
+        "operationId": "docplan_docPlanAuthor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "group_id": {
+                    "type": "string"
+                  },
+                  "member_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "group_id",
+                  "member_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Cambia l'autore di un documento del piano, una persona (member_id) o un gruppo (group_id), e risponde con la scheda aggiornata",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/deliverables/{id}/complete": {
+      "post": {
+        "description": "Lo fa l'autore, e la pagina deve avere almeno una versione scritta dopo quella del modello.",
+        "operationId": "docplan_docPlanComplete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Segna come completato un documento del piano senza approvatore: il deliverable passa ad «accettato»",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/deliverables/{id}/remind": {
+      "post": {
+        "operationId": "docplan_docPlanRemind",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/remindResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Sollecita l'autore di un documento del piano; risponde con la scheda aggiornata e dice se era già stato sollecitato",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/plan-templates": {
+      "get": {
+        "operationId": "docplan_planTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsResponse_PlanTemplate"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca i modelli di piano: prima quelli di sistema, poi quelli dell'organizzazione",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/plan-templates/{key}": {
+      "put": {
+        "description": "I modelli di sistema non si cambiano; un modello archiviato non si offre più per i progetti nuovi, ma quelli già creati con lui restano come sono.",
+        "operationId": "docplan_savePlanTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanTemplate"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea o modifica un modello di piano dell'organizzazione, indicato dalla chiave nel percorso; serve amministrare l'organizzazione",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/document-plan": {
+      "get": {
+        "operationId": "docplan_docPlanConfig_get_api_v1_projects_document-plan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Package"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce il piano documentale di riferimento dell'organizzazione (fasi, documenti richiesti e regole); la stessa funzione serve anche l'esportazione",
+        "tags": [
+          "docplan"
+        ]
+      },
+      "put": {
+        "operationId": "docplan_docPlanSave_put_api_v1_projects_document-plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Package"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Package"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Salva il piano documentale dell'organizzazione e risponde con il piano salvato; la stessa funzione serve anche l'importazione",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/document-plan/export": {
+      "get": {
+        "operationId": "docplan_docPlanConfig_get_api_v1_projects_document-plan_export",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Package"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce il piano documentale di riferimento dell'organizzazione (fasi, documenti richiesti e regole); la stessa funzione serve anche l'esportazione",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/document-plan/history": {
+      "get": {
+        "operationId": "docplan_docPlanHistory",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsResponse_Version"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le versioni salvate del piano documentale, dalla più recente",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/document-plan/import": {
+      "post": {
+        "operationId": "docplan_docPlanSave_post_api_v1_projects_document-plan_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Package"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Package"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Salva il piano documentale dell'organizzazione e risponde con il piano salvato; la stessa funzione serve anche l'importazione",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/document-plan/pages/{key}/print": {
+      "get": {
+        "operationId": "docplan_docPlanPrint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Doc"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce la pagina di stampa del documento indicato dalla chiave",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/document-plan/preview": {
+      "post": {
+        "operationId": "docplan_docPlanPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Package"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "«cosa cambia se salvi», senza scrivere",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/{ref}/document-plan": {
+      "get": {
+        "operationId": "docplan_docPlanProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce la scheda del piano documentale di un progetto, con lo stato di ogni documento richiesto",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/{ref}/document-plan/dossier": {
+      "get": {
+        "operationId": "docplan_docPlanDossier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dossier"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce il fascicolo dei documenti di un progetto",
+        "tags": [
+          "docplan"
+        ]
+      }
+    },
+    "/api/v1/projects/{ref}/document-plan/recalc": {
+      "post": {
+        "operationId": "docplan_docPlanRecalc",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Ricalcola il piano documentale di un progetto e risponde con la scheda aggiornata",
+        "tags": [
+          "docplan"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "docplan"
+    }
+  ]
+}

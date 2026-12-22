@@ -24,6 +24,8 @@ type source struct {
 	files []*ast.File
 	info  *types.Info
 	decls map[*types.Func]*ast.FuncDecl
+	// locals sono le variabili locali assegnate una volta sola, con il loro valore (routes.go).
+	locals map[types.Object]ast.Expr
 }
 
 type listedPackage struct {

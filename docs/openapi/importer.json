@@ -1,0 +1,2476 @@
+{
+  "components": {
+    "schemas": {
+      "Analysis": {
+        "properties": {
+          "attachments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "comments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "date_format": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldInfo"
+            },
+            "type": "array"
+          },
+          "format": {
+            "type": "string"
+          },
+          "header": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "issues": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key_prefix": {
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/NameCount"
+            },
+            "type": "array"
+          },
+          "labels_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "link_types": {
+            "items": {
+              "$ref": "#/components/schemas/NameCount"
+            },
+            "type": "array"
+          },
+          "links": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "priorities": {
+            "items": {
+              "$ref": "#/components/schemas/NameCount"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/NameCount"
+            },
+            "type": "array"
+          },
+          "sprints": {
+            "items": {
+              "$ref": "#/components/schemas/SprintRow"
+            },
+            "type": "array"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/StateInfo"
+            },
+            "type": "array"
+          },
+          "system": {
+            "type": "string"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/NameCount"
+            },
+            "type": "array"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserInfo"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "with_parent": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "worklogs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attachments",
+          "comments",
+          "date_format",
+          "fields",
+          "format",
+          "issues",
+          "labels",
+          "labels_total",
+          "link_types",
+          "links",
+          "priorities",
+          "projects",
+          "sprints",
+          "states",
+          "system",
+          "types",
+          "users",
+          "warnings",
+          "with_parent",
+          "worklogs"
+        ],
+        "type": "object"
+      },
+      "Catalog": {
+        "properties": {
+          "data_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "date_formats": {
+            "items": {
+              "$ref": "#/components/schemas/DateFormat"
+            },
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogField"
+            },
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogMember"
+            },
+            "type": "array"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/Profile"
+            },
+            "type": "array"
+          },
+          "relations": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogRelation"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogSource"
+            },
+            "type": "array"
+          },
+          "spaces": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogSpace"
+            },
+            "type": "array"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogType"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data_types",
+          "date_formats",
+          "fields",
+          "members",
+          "profiles",
+          "relations",
+          "roles",
+          "sources",
+          "spaces",
+          "types"
+        ],
+        "type": "object"
+      },
+      "CatalogField": {
+        "properties": {
+          "data_type": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "multi": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data_type",
+          "key",
+          "multi",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CatalogMember": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "CatalogRelation": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CatalogSource": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CatalogSpace": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "team"
+        ],
+        "type": "object"
+      },
+      "CatalogType": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/State"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "phases"
+        ],
+        "type": "object"
+      },
+      "ChoiceTarget": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "field",
+          "values"
+        ],
+        "type": "object"
+      },
+      "Connection": {
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "deployment": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "project": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_url",
+          "project",
+          "source",
+          "token"
+        ],
+        "type": "object"
+      },
+      "DateFormat": {
+        "properties": {
+          "example": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "example",
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FieldInfo": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "data_type": {
+            "type": "string"
+          },
+          "distinct": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "multi": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "data_type",
+          "distinct",
+          "multi",
+          "name",
+          "samples"
+        ],
+        "type": "object"
+      },
+      "FieldTarget": {
+        "properties": {
+          "data_type": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "multi": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
+      "Include": {
+        "properties": {
+          "attachments": {
+            "type": "boolean"
+          },
+          "comments": {
+            "type": "boolean"
+          },
+          "links": {
+            "type": "boolean"
+          },
+          "sprints": {
+            "type": "boolean"
+          },
+          "worklogs": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attachments",
+          "comments",
+          "links",
+          "sprints",
+          "worklogs"
+        ],
+        "type": "object"
+      },
+      "Mapping": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "date_format": {
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldTarget"
+            },
+            "type": "object"
+          },
+          "include": {
+            "$ref": "#/components/schemas/Include"
+          },
+          "labels": {
+            "$ref": "#/components/schemas/FieldTarget"
+          },
+          "links": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/ChoiceTarget"
+          },
+          "space": {
+            "$ref": "#/components/schemas/SpaceTarget"
+          },
+          "sprints": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SprintTarget"
+            },
+            "type": "object"
+          },
+          "states": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "types": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "users": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/UserTarget"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "date_format",
+          "fields",
+          "include",
+          "labels",
+          "links",
+          "priority",
+          "space",
+          "sprints",
+          "states",
+          "types",
+          "users"
+        ],
+        "type": "object"
+      },
+      "MappingResult": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/importer_Problem"
+            },
+            "type": "array"
+          },
+          "run": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Run"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "problems",
+          "run"
+        ],
+        "type": "object"
+      },
+      "NameCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Profile": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mapping": {
+            "$ref": "#/components/schemas/Mapping"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mapping",
+          "name",
+          "source",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ProfileInput": {
+        "properties": {
+          "mapping": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Mapping"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mapping",
+          "name",
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "Progress": {
+        "properties": {
+          "done": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
+        ],
+        "type": "object"
+      },
+      "Report": {
+        "properties": {
+          "attachment_links": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "attachments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "by_type": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "comments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "duration_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "errors": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fields_created": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "hierarchy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "messages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "options_created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "relations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rollback": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RollbackReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skipped": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "space": {
+            "type": "string"
+          },
+          "space_new": {
+            "type": "boolean"
+          },
+          "sprints": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "trial": {
+            "type": "string"
+          },
+          "updated": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "warnings": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "worklogs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attachment_links",
+          "attachments",
+          "by_type",
+          "comments",
+          "created",
+          "dry_run",
+          "duration_ms",
+          "errors",
+          "fields_created",
+          "hierarchy",
+          "messages",
+          "options_created",
+          "relations",
+          "skipped",
+          "space",
+          "space_new",
+          "sprints",
+          "updated",
+          "warnings",
+          "worklogs"
+        ],
+        "type": "object"
+      },
+      "RollbackReport": {
+        "properties": {
+          "comments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "deleted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fields": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kept": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kept_modified": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kept_updated": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "not_reverted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "options": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "relations": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "space_deleted": {
+            "type": "boolean"
+          },
+          "worklogs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "comments",
+          "deleted",
+          "fields",
+          "kept",
+          "kept_modified",
+          "kept_updated",
+          "not_reverted",
+          "options",
+          "relations",
+          "space_deleted",
+          "worklogs"
+        ],
+        "type": "object"
+      },
+      "RowError": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "line": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "message"
+        ],
+        "type": "object"
+      },
+      "Run": {
+        "properties": {
+          "analysis": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Analysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/RowError"
+            },
+            "type": "array"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heartbeat_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "mapping": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Mapping"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs_token": {
+            "type": "boolean"
+          },
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "report": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows_error": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows_ok": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "space_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "space_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "created_by",
+          "errors",
+          "file_name",
+          "finished_at",
+          "heartbeat_at",
+          "id",
+          "interrupted",
+          "needs_token",
+          "profile",
+          "profile_id",
+          "progress",
+          "rows_error",
+          "rows_ok",
+          "rows_total",
+          "source",
+          "space_id",
+          "space_key",
+          "started_at",
+          "status",
+          "system"
+        ],
+        "type": "object"
+      },
+      "SpaceTarget": {
+        "properties": {
+          "keep_numbers": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "team_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "mode"
+        ],
+        "type": "object"
+      },
+      "SprintRow": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "end": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "open": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "start": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "name",
+          "open"
+        ],
+        "type": "object"
+      },
+      "SprintTarget": {
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "skip": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "State": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "meaning": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "off_path": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "StateInfo": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "name",
+          "types"
+        ],
+        "type": "object"
+      },
+      "UserInfo": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "name",
+          "ref"
+        ],
+        "type": "object"
+      },
+      "UserTarget": {
+        "properties": {
+          "member_id": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
+      "importer_Problem": {
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "section"
+        ],
+        "type": "object"
+      },
+      "itemsResponse_Profile": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Profile"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "itemsResponse_Run": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "shared_Problem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "effects": {},
+          "end": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "lock": {},
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "pos": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "problems": {},
+          "request_id": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "startInput": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "token"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Descrizione generata dal codice dei gestori. Non si modifica a mano: si rigenera con make openapi.",
+    "title": "Regia API: importer",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/import-profiles": {
+      "get": {
+        "operationId": "importer_listWorkImportProfiles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsResponse_Profile"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca i profili di mappatura salvati per le importazioni",
+        "tags": [
+          "importer"
+        ]
+      },
+      "post": {
+        "operationId": "importer_saveWorkImportProfile_post_api_v1_import-profiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea un profilo di mappatura (senza identificativo nel percorso) o ne modifica uno esistente",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/import-profiles/{pid}": {
+      "delete": {
+        "operationId": "importer_deleteWorkImportProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elimina un profilo di mappatura salvato",
+        "tags": [
+          "importer"
+        ]
+      },
+      "put": {
+        "operationId": "importer_saveWorkImportProfile_put_api_v1_import-profiles_pid",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea un profilo di mappatura (senza identificativo nel percorso) o ne modifica uno esistente",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports": {
+      "get": {
+        "operationId": "importer_listImportRuns",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/itemsResponse_Run"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Elenca le ultime importazioni dell'organizzazione, senza analisi ed errori; riservato a chi amministra",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/catalog": {
+      "get": {
+        "operationId": "importer_importCatalog",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce i dati dell'organizzazione che servono alla mappatura di un'importazione; riservato a chi amministra",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/connect": {
+      "post": {
+        "description": "Risponde con l'importazione, che resta in verifica finché i dati non sono letti e analizzati.",
+        "operationId": "importer_connectImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Connection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Avvia un'importazione leggendo i dati direttamente da un'API esterna, dopo averne verificato le credenziali",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/upload": {
+      "post": {
+        "description": "Il file si legge in streaming.",
+        "operationId": "importer_uploadImport",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Riceve il CSV in multipart/form-data: campi \"source\" e \"delimiter\" (facoltativo) prima del campo \"file\"",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}": {
+      "get": {
+        "operationId": "importer_getImportRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce una importazione con il suo stato; riservato a chi amministra",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/mapping": {
+      "put": {
+        "description": "I problemi della mappatura sono restituiti nella risposta; l'anteprima già calcolata decade.",
+        "operationId": "importer_saveImportMapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Mapping"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Salva la mappatura di un'importazione e ne rifà l'analisi se cambiano i ruoli delle colonne",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/preview": {
+      "post": {
+        "operationId": "importer_previewImportRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Calcola il piano completo dell'importazione senza salvare nulla: conteggi, errori e avvisi riga per riga",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/profile/{pid}": {
+      "post": {
+        "operationId": "importer_applyImportProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Applica un profilo di mappatura a un'importazione: le voci del profilo prendono il posto di quelle proposte",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/rollback": {
+      "post": {
+        "description": "Si annulla solo se non c'è un'altra importazione in corso; gli elementi toccati dopo l'importazione restano.",
+        "operationId": "importer_rollbackImportRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Avvia in background l'annullamento di un'importazione completata o interrotta",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/start": {
+      "post": {
+        "description": "Dopo un riavvio per una importazione da API serve inviare di nuovo il token (e l'email).",
+        "operationId": "importer_startImportRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/startInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Avvia in background l'importazione dopo l'anteprima, oppure riprende una interrotta o fallita",
+        "tags": [
+          "importer"
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/suggest": {
+      "get": {
+        "operationId": "importer_suggestImportMapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mapping"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Ricalcola la mappatura proposta sui dati attuali dell'organizzazione, per esempio dopo aver invitato persone",
+        "tags": [
+          "importer"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "importer"
+    }
+  ]
+}

@@ -39,7 +39,7 @@ schema:
 schema-check:
 	go run ./scripts/schema -check
 
-# Descrizione OpenAPI generata dal codice dei gestori (per ora solo l'area Demand).
+# Descrizione OpenAPI generata dal codice dei gestori, un file per area di internal/api.
 openapi:
 	go run ./scripts/openapi
 

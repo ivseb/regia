@@ -1,6 +1,6 @@
-// Il comando openapi genera la descrizione OpenAPI di un’area dell’API dal
-// codice dei gestori, senza eseguirlo. Si lancia dalla radice del repository:
-// go run ./scripts/openapi [-check] [-area demand].
+// Il comando openapi genera la descrizione OpenAPI dell’API dal codice dei
+// gestori, senza eseguirlo: un file per area di internal/api. Si lancia dalla
+// radice del repository: go run ./scripts/openapi [-check] [-area demand].
 package main
 
 import (
@@ -16,8 +16,8 @@ import (
 )
 
 func main() {
-	check := flag.Bool("check", false, "confronta il file senza scrivere")
-	area := flag.String("area", "demand", "area di internal/api da descrivere")
+	check := flag.Bool("check", false, "confronta i file senza scrivere")
+	area := flag.String("area", "", "area di internal/api da descrivere (vuoto: tutte)")
 	root := flag.String("root", ".", "radice del repository")
 	flag.Parse()
 	if err := run(*root, *area, *check); err != nil {
@@ -26,37 +26,127 @@ func main() {
 	}
 }
 
+const apiDir = "internal/api"
+
 func destination(root, area string) string {
 	return filepath.Join(root, "docs", "openapi", area+".json")
 }
 
+// run descrive un'area, con l'elenco completo di ciò che resta da tipizzare, oppure tutte, con
+// una riga per area.
 func run(root, area string, check bool) error {
 	start := time.Now()
+	if area == "" {
+		return runAll(root, check, start)
+	}
 	data, rep, err := generate(root, area)
 	if err != nil {
 		return err
 	}
-	file := destination(root, area)
-	if check {
-		if err := compare(file, data); err != nil {
-			return err
-		}
-	} else if err := writeFile(file, data); err != nil {
+	if data == nil {
+		return fmt.Errorf("%s/%s non registra rotte", apiDir, area)
+	}
+	if err := store(destination(root, area), data, check); err != nil {
 		return err
 	}
 	rep.print(time.Since(start))
 	return nil
 }
 
-// generate legge i sorgenti dell’area e restituisce il documento serializzato.
+func store(file string, data []byte, check bool) error {
+	if check {
+		return compare(file, data)
+	}
+	return writeFile(file, data)
+}
+
+// runAll descrive ogni area che registra rotte. Non si ferma alla prima area che non passa: le
+// elenca tutte, così chi corregge vede il lavoro intero.
+func runAll(root string, check bool, start time.Time) error {
+	areas, err := listAreas(root)
+	if err != nil {
+		return err
+	}
+	var failed []string
+	total := &report{}
+	described := map[string]bool{}
+	for _, area := range areas {
+		data, rep, err := generate(root, area)
+		if err == nil && data != nil {
+			described[area] = true
+			err = store(destination(root, area), data, check)
+		}
+		if err != nil {
+			failed = append(failed, fmt.Sprintf("%s: %v", area, err))
+			continue
+		}
+		if data != nil {
+			total.add(rep)
+			fmt.Println(rep.line(area))
+		}
+	}
+	if err := orphans(root, described, check); err != nil {
+		failed = append(failed, err.Error())
+	}
+	fmt.Printf("%s\nAree descritte: %d. Tempo: %s.\n", total.line("totale"), len(described), time.Since(start).Round(10*time.Millisecond))
+	if len(failed) > 0 {
+		return fmt.Errorf("%s", strings.Join(failed, "\n"))
+	}
+	return nil
+}
+
+// listAreas elenca le cartelle di internal/api: ognuna è un pacchetto con le sue rotte.
+func listAreas(root string) ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(root, apiDir))
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() && e.Name() != "testdata" {
+			out = append(out, e.Name())
+		}
+	}
+	return out, nil
+}
+
+// orphans tratta le descrizioni rimaste da un'area che non c'è più o non registra più rotte:
+// le toglie quando si rigenera, le segnala quando si controlla.
+func orphans(root string, described map[string]bool, check bool) error {
+	files, err := filepath.Glob(destination(root, "*"))
+	if err != nil {
+		return err
+	}
+	var stale []string
+	for _, f := range files {
+		if described[strings.TrimSuffix(filepath.Base(f), ".json")] {
+			continue
+		}
+		if check {
+			stale = append(stale, f)
+		} else if err := os.Remove(f); err != nil {
+			return err
+		}
+	}
+	if len(stale) > 0 {
+		return fmt.Errorf("descrizioni senza area, lancia make openapi: %s", strings.Join(stale, ", "))
+	}
+	return nil
+}
+
+// generate legge i sorgenti dell’area e restituisce il documento serializzato, o niente se
+// l'area non registra rotte.
 func generate(root, area string) ([]byte, *report, error) {
-	s, err := load(root, filepath.Join("internal", "api", area))
+	s, err := load(root, filepath.Join(apiDir, area))
 	if err != nil {
 		return nil, nil, err
 	}
 	doc, rep, err := buildDocument(s, area)
 	if err != nil {
 		return nil, nil, err
+	}
+	if doc == nil {
+		return nil, rep, nil
 	}
 	return encode(doc), rep, nil
 }
@@ -119,6 +209,21 @@ func lineDiff(have, want string) string {
 		out = append(out[:limit], fmt.Sprintf("… e altre %d righe", len(out)-limit))
 	}
 	return strings.Join(out, "\n")
+}
+
+// line riassume un'area in una riga.
+func (r *report) line(name string) string {
+	return fmt.Sprintf("%-16s rotte %4d, operazioni %4d, corpo tipizzato %3d/%-3d, risposta 2xx tipizzata %4d, da tipizzare %3d",
+		name, r.routes, r.operations, r.typedBody, r.withBody, r.typedSuccess, len(r.todo))
+}
+
+func (r *report) add(o *report) {
+	r.routes += o.routes
+	r.operations += o.operations
+	r.withBody += o.withBody
+	r.typedBody += o.typedBody
+	r.typedSuccess += o.typedSuccess
+	r.todo = append(r.todo, o.todo...)
 }
 
 func (r *report) print(elapsed time.Duration) {

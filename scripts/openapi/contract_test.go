@@ -7,12 +7,15 @@ import (
 	"testing"
 )
 
-// generated rigenera la descrizione di Demand dai sorgenti, come fa make openapi.
-func generated(t *testing.T) map[string]any {
+// generated rigenera la descrizione di un'area dai sorgenti, come fa make openapi.
+func generated(t *testing.T, area string) map[string]any {
 	t.Helper()
-	data, _, err := generate("../..", "demand")
+	data, _, err := generate("../..", area)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if data == nil {
+		return nil
 	}
 	var doc map[string]any
 	if err := json.Unmarshal(data, &doc); err != nil {
@@ -31,29 +34,46 @@ func operations(doc map[string]any) map[string]map[string]any {
 	return out
 }
 
+// Ogni area che registra rotte ha una descrizione che regge da sola: identificativi unici,
+// riepiloghi, parametri di percorso dichiarati, errori come problemi, riferimenti che esistono.
 func TestContract(t *testing.T) {
-	doc := generated(t)
-	ops := operations(doc)
-	if len(ops) == 0 {
-		t.Fatal("nessuna operazione generata")
+	areas, err := listAreas("../..")
+	if err != nil {
+		t.Fatal(err)
 	}
-	ids := map[string]string{}
-	for name, op := range ops {
-		t.Run(name, func(t *testing.T) {
-			id, _ := op["operationId"].(string)
-			if id == "" {
-				t.Fatal("operationId vuoto")
+	described := 0
+	for _, area := range areas {
+		t.Run(area, func(t *testing.T) {
+			doc := generated(t, area)
+			if doc == nil {
+				return
 			}
-			if other, dup := ids[id]; dup {
-				t.Fatalf("operationId %s già usato da %s", id, other)
-			}
-			ids[id] = name
-			if s, _ := op["summary"].(string); strings.TrimSpace(s) == "" {
-				t.Error("summary vuoto")
-			}
-			checkPathParams(t, name, op)
-			checkProblemResponses(t, op)
+			described++
+			checkDocument(t, doc)
 		})
+	}
+	if described == 0 {
+		t.Fatal("nessuna area descritta")
+	}
+}
+
+func checkDocument(t *testing.T, doc map[string]any) {
+	t.Helper()
+	ids := map[string]string{}
+	for name, op := range operations(doc) {
+		id, _ := op["operationId"].(string)
+		if id == "" {
+			t.Errorf("%s: operationId vuoto", name)
+		}
+		if other, dup := ids[id]; dup {
+			t.Errorf("%s: operationId %s già usato da %s", name, id, other)
+		}
+		ids[id] = name
+		if s, _ := op["summary"].(string); strings.TrimSpace(s) == "" {
+			t.Errorf("%s: summary vuoto", name)
+		}
+		checkPathParams(t, name, op)
+		checkProblemResponses(t, name, op)
 	}
 	checkRefs(t, doc, doc, "")
 }
@@ -68,27 +88,27 @@ func checkPathParams(t *testing.T, name string, op map[string]any) {
 			continue
 		}
 		if param["required"] != true {
-			t.Errorf("il parametro di percorso %v non è required", param["name"])
+			t.Errorf("%s: il parametro di percorso %v non è required", name, param["name"])
 		}
 		declared[param["name"].(string)] = true
 	}
 	path := name[strings.Index(name, " ")+1:]
 	for _, m := range pathParam.FindAllStringSubmatch(path, -1) {
 		if !declared[m[1]] {
-			t.Errorf("{%s} non è dichiarato in: path", m[1])
+			t.Errorf("%s: {%s} non è dichiarato in: path", name, m[1])
 		}
 		delete(declared, m[1])
 	}
 	for extra := range declared {
-		t.Errorf("il parametro %s non è nel percorso", extra)
+		t.Errorf("%s: il parametro %s non è nel percorso", name, extra)
 	}
 }
 
-func checkProblemResponses(t *testing.T, op map[string]any) {
+func checkProblemResponses(t *testing.T, name string, op map[string]any) {
 	t.Helper()
 	responses := op["responses"].(map[string]any)
 	if _, ok := responses["default"]; !ok {
-		t.Error("manca la risposta default")
+		t.Errorf("%s: manca la risposta default", name)
 	}
 	for code, r := range responses {
 		if code != "default" && code[0] != '4' && code[0] != '5' {
@@ -96,7 +116,7 @@ func checkProblemResponses(t *testing.T, op map[string]any) {
 		}
 		content, _ := r.(map[string]any)["content"].(map[string]any)
 		if _, ok := content["application/problem+json"]; !ok {
-			t.Errorf("la risposta %s non ha application/problem+json", code)
+			t.Errorf("%s: la risposta %s non ha application/problem+json", name, code)
 		}
 	}
 }
