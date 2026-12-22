@@ -84,45 +84,95 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	p := &GatePanel{Subject: GateSubject{ID: el.ID, Key: el.Key, Title: el.Title, Type: el.TypeKey}, Cells: []GateCell{}, Decisions: []DecisionView{},
 		Overrides: []OverrideView{}, CanConfigure: core.CanConfigure(actor)}
-	var appIDs []string
 	p.Page, p.OverridePage = page, overrides
-	f := DecisionFilter{Limit: 15, Page: page}
-	changeID, changeNumber := "", ""
-	switch el.TypeKey {
-	case "application":
-		appIDs = []string{el.ID}
-		f.Application = el.ID
-	case "business_request":
-		if appIDs, err = gatesql.New(tx).RequestImpactApplications(ctx, el.ID); err != nil {
-			return nil, err
-		}
-		f.Request = el.ID
-		if len(appIDs) > 6 {
-			p.Partial = true
-			appIDs = appIDs[:6]
-		}
-	case "change":
-		change, err := gatesql.New(tx).ChangeOfElement(ctx, el.ID)
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return p, nil
-			}
-			return nil, err
-		}
-		changeID, changeNumber = change.ID, change.Number
-		f.Change = changeNumber
-	default:
-		return nil, engine.InvalidCode("validation.devsecops.gate_ref_scope", "ref", "il gate vale per applicazioni, richieste e change")
+	sc, err := panelScopeOf(ctx, tx, el, p, page)
+	if err != nil {
+		return nil, err
+	}
+	if sc.noChange {
+		return p, nil
 	}
 	policies, err := LoadPolicies(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	p.Configured = len(policies) > 0
+	show, envProd, err := panelEnvironments(ctx, tx, el, p, policies)
+	if err != nil {
+		return nil, err
+	}
+	seeds, err := panelSeeds(ctx, tx, el, p, sc, show)
+	if err != nil {
+		return nil, err
+	}
+	for _, sd := range seeds {
+		cell, err := s.panelCell(ctx, tx, actor, el, p, sc, policies, envProd, sd)
+		if err != nil {
+			return nil, err
+		}
+		if cell != nil {
+			p.Cells = append(p.Cells, *cell)
+		}
+	}
+	if p.Decisions, err = s.Decisions(ctx, tx, actor, sc.filter); err != nil {
+		return nil, err
+	}
+	if err := s.panelOverrides(ctx, tx, el, p, sc, overrides); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// panelScope è ciò che dipende dal tipo di elemento del pannello: le applicazioni da valutare,
+// il filtro delle decisioni e, per un change, il suo identificativo e numero.
+type panelScope struct {
+	appIDs       []string
+	filter       DecisionFilter
+	changeID     string
+	changeNumber string
+	// noChange: l'elemento è un change senza dati di change; il pannello resta vuoto.
+	noChange bool
+}
+
+func panelScopeOf(ctx context.Context, tx pgx.Tx, el *engine.Element, p *GatePanel, page *GatePage) (*panelScope, error) {
+	sc := &panelScope{filter: DecisionFilter{Limit: 15, Page: page}}
+	var err error
+	switch el.TypeKey {
+	case "application":
+		sc.appIDs = []string{el.ID}
+		sc.filter.Application = el.ID
+	case "business_request":
+		if sc.appIDs, err = gatesql.New(tx).RequestImpactApplications(ctx, el.ID); err != nil {
+			return nil, err
+		}
+		sc.filter.Request = el.ID
+		if len(sc.appIDs) > 6 {
+			p.Partial = true
+			sc.appIDs = sc.appIDs[:6]
+		}
+	case "change":
+		change, err := gatesql.New(tx).ChangeOfElement(ctx, el.ID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				sc.noChange = true
+				return sc, nil
+			}
+			return nil, err
+		}
+		sc.changeID, sc.changeNumber = change.ID, change.Number
+		sc.filter.Change = sc.changeNumber
+	default:
+		return nil, engine.InvalidCode("validation.devsecops.gate_ref_scope", "ref", "il gate vale per applicazioni, richieste e change")
+	}
+	return sc, nil
+}
+
+// panelEnvironments sceglie gli ambienti da mostrare e dice quali sono di produzione.
+func panelEnvironments(ctx context.Context, tx pgx.Tx, el *engine.Element, p *GatePanel, policies []GatePolicy) ([]vulns.EnvView, map[string]bool, error) {
 	// Ambienti da mostrare: quelli con regole proprie, e (se c'è "*") gli altri esistenti.
 	envs, err := environmentViews(ctx, gatesql.New(tx))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	show := []vulns.EnvView{}
 	for _, e := range envs {
@@ -143,19 +193,24 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	for _, e := range envs {
 		envProd[strings.ToLower(e.Name)] = e.Production
 	}
+	return show, envProd, nil
+}
+
+// panelSeeds stabilisce che cosa valutare, per applicazione e ambiente (o per versione collegata, sul change).
+func panelSeeds(ctx context.Context, tx pgx.Tx, el *engine.Element, p *GatePanel, sc *panelScope, show []vulns.EnvView) ([]cellSeed, error) {
 	envNames := []string{}
 	for _, e := range show {
 		envNames = append(envNames, strings.ToLower(e.Name))
 	}
-	// Che cosa valutare, per applicazione e ambiente (o per versione collegata, sul change).
 	seeds := []cellSeed{}
+	var err error
 	switch el.TypeKey {
 	case "change":
-		if seeds, p.Partial, err = changeSeeds(ctx, tx, changeID, changeNumber, envNames, 12); err != nil {
+		if seeds, p.Partial, err = changeSeeds(ctx, tx, sc.changeID, sc.changeNumber, envNames, 12); err != nil {
 			return nil, err
 		}
 	case "business_request":
-		for _, appID := range appIDs {
+		for _, appID := range sc.appIDs {
 			for _, e := range show {
 				version, err := gatesql.New(tx).LastDecisionVersion(ctx, gatesql.LastDecisionVersionParams{AppID: appID, Env: e.Name})
 				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -165,7 +220,7 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 	default:
-		for _, appID := range appIDs {
+		for _, appID := range sc.appIDs {
 			for _, e := range show {
 				seed, err := appSeed(ctx, tx, appID, e.Name)
 				if err != nil {
@@ -175,74 +230,77 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 	}
-	for _, sd := range seeds {
-		cell := GateCell{Environment: sd.env, Production: envProd[strings.ToLower(sd.env)], Version: sd.version, Change: sd.change, Source: sd.source, PlannedFor: sd.plannedFor}
-		cell.NoPolicy = el.TypeKey == "change" && (sd.env == "" || policyFor(policies, sd.env) == nil)
-		if sd.source == CellNone || cell.NoPolicy {
-			// Nessuna versione e nessun change noti: la risposta sarebbe «bloccato» per colpa di un dato che manca.
-			if cell.Application, err = s.elementRefByID(ctx, tx, sd.appID); err != nil {
-				return nil, err
-			}
-			cell.NeedsInput = sd.source == CellNone
-			if sd.source == CellDeployed {
-				cell.Installed = true
-				if cell.Recorded, err = s.recordedReleaseDecision(ctx, tx, sd.appID, sd.env, ReleaseGateItem{Version: cell.Version, Change: changeNumber}); err != nil {
-					return nil, err
-				}
-			}
-			p.Cells = append(p.Cells, cell)
-			continue
-		}
-		out, err := s.Evaluate(ctx, tx, actor, sd.input(), nil)
-		if err != nil {
-			var ve *engine.ValidationError
-			if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
-				p.Partial = true
-				continue
-			}
+	return seeds, nil
+}
+
+// panelCell costruisce la cella di un ambiente; nil se la valutazione non è possibile (e il pannello diventa parziale).
+func (s *Service) panelCell(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, p *GatePanel, sc *panelScope, policies []GatePolicy, envProd map[string]bool, sd cellSeed) (*GateCell, error) {
+	cell := GateCell{Environment: sd.env, Production: envProd[strings.ToLower(sd.env)], Version: sd.version, Change: sd.change, Source: sd.source, PlannedFor: sd.plannedFor}
+	cell.NoPolicy = el.TypeKey == "change" && (sd.env == "" || policyFor(policies, sd.env) == nil)
+	var err error
+	if sd.source == CellNone || cell.NoPolicy {
+		// Nessuna versione e nessun change noti: la risposta sarebbe «bloccato» per colpa di un dato che manca.
+		if cell.Application, err = s.elementRefByID(ctx, tx, sd.appID); err != nil {
 			return nil, err
 		}
-		cell.Application, cell.Outcome = out.Application, out.In(i18n.Lang(ctx))
-		if cell.Version == "" {
-			cell.Version = out.Version
-		}
+		cell.NeedsInput = sd.source == CellNone
 		if sd.source == CellDeployed {
 			cell.Installed = true
-			if cell.Recorded, err = s.recordedReleaseDecision(ctx, tx, out.Application.ID, sd.env, ReleaseGateItem{Version: cell.Version, Change: changeNumber}); err != nil {
+			if cell.Recorded, err = s.recordedReleaseDecision(ctx, tx, sd.appID, sd.env, ReleaseGateItem{Version: cell.Version, Change: sc.changeNumber}); err != nil {
 				return nil, err
 			}
 		}
-		ab, err := s.abilityOf(ctx, tx, actor, policies, sd.appID, out)
-		if err != nil {
-			return nil, err
-		}
-		cell.CanOverride, cell.OverrideBy, cell.OverrideMaxHours, cell.OverridePending = ab.can, ab.by, ab.maxHours, ab.pending
-		if ab.can {
-			if cell.OverrideApprovers, err = overrideApprovers(ctx, tx); err != nil {
-				return nil, err
-			}
-		}
-		p.Cells = append(p.Cells, cell)
+		return &cell, nil
 	}
-	if p.Decisions, err = s.Decisions(ctx, tx, actor, f); err != nil {
+	out, err := s.Evaluate(ctx, tx, actor, sd.input(), nil)
+	if err != nil {
+		var ve *engine.ValidationError
+		if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
+			p.Partial = true
+			return nil, nil
+		}
 		return nil, err
 	}
+	cell.Application, cell.Outcome = out.Application, out.In(i18n.Lang(ctx))
+	if cell.Version == "" {
+		cell.Version = out.Version
+	}
+	if sd.source == CellDeployed {
+		cell.Installed = true
+		if cell.Recorded, err = s.recordedReleaseDecision(ctx, tx, out.Application.ID, sd.env, ReleaseGateItem{Version: cell.Version, Change: sc.changeNumber}); err != nil {
+			return nil, err
+		}
+	}
+	ab, err := s.abilityOf(ctx, tx, actor, policies, sd.appID, out)
+	if err != nil {
+		return nil, err
+	}
+	cell.CanOverride, cell.OverrideBy, cell.OverrideMaxHours, cell.OverridePending = ab.can, ab.by, ab.maxHours, ab.pending
+	if ab.can {
+		if cell.OverrideApprovers, err = overrideApprovers(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
+	return &cell, nil
+}
+
+// panelOverrides carica gli override dell'elemento, con il conteggio per la paginazione.
+func (s *Service) panelOverrides(ctx context.Context, tx pgx.Tx, el *engine.Element, p *GatePanel, sc *panelScope, overrides *core.HistoryPage) error {
 	where, arg := "o.application_element_id::text = $1", el.ID
 	switch el.TypeKey {
 	case "business_request":
 		where = "o.request_element_id::text = $1"
 	case "change":
-		where, arg = "o.decision_id in (select id from gate_decisions where change_number = $1)", changeNumber
+		where, arg = "o.decision_id in (select id from gate_decisions where change_number = $1)", sc.changeNumber
 	}
 	where += ` and exists(select 1 from elements a where a.id=o.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)))
  and (o.request_element_id is null or exists(select 1 from elements r where r.id=o.request_element_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))))`
-	if err = overrides.Count(ctx, tx, "from gate_overrides o where "+where, arg); err != nil {
-		return nil, err
+	if err := overrides.Count(ctx, tx, "from gate_overrides o where "+where, arg); err != nil {
+		return err
 	}
-	if p.Overrides, err = s.loadOverrides(ctx, tx, overrides, where, arg); err != nil {
-		return nil, err
-	}
-	return p, nil
+	var err error
+	p.Overrides, err = s.loadOverrides(ctx, tx, overrides, where, arg)
+	return err
 }
 
 // appsByEnvironment: le applicazioni con almeno un'installazione non dismessa, per nome dell'ambiente.
