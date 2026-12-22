@@ -159,15 +159,9 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !actor.Has("element.write") {
 		return nil, engine.ErrForbidden
 	}
-	reason = strings.TrimSpace(reason)
-	if reason == "" {
-		return nil, engine.Required("reason", "scrivi la motivazione dell'override")
-	}
-	if len(reason) > 4000 {
-		return nil, engine.InvalidCode("validation.devsecops.override_reason_too_long", "reason", "la motivazione è troppo lunga")
-	}
-	if s.Ap == nil {
-		return nil, engine.InvalidCode("validation.devsecops.approval_unavailable", "approval", "motore delle approvazioni non disponibile")
+	reason, err := s.validateOverrideRequest(reason)
+	if err != nil {
+		return nil, err
 	}
 	gq := gatesql.New(tx)
 	dec, err := gq.DecisionForOverride(ctx, decisionID)
@@ -177,31 +171,13 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	appID, env, version, outcome, reqID, scoped := dec.ApplicationElementID, dec.Environment, dec.Version, dec.Outcome, dec.RequestElementID, dec.Scoped
-	if !scoped {
-		return nil, engine.InvalidValue("decision", "ripeti il gate per confermare il perimetro della deroga")
-	}
-	if reqID != nil {
-		if _, err := s.Eng.Get(ctx, tx, actor, *reqID); err != nil {
-			return nil, err
-		}
-	}
-	if outcome != "fail" {
-		return nil, engine.InvalidCode("validation.devsecops.override_only_fail", "decision", "si supera solo una decisione con esito fail")
-	}
-	policies, err := LoadPolicies(ctx, tx)
-	if err != nil {
+	appID, env, version, reqID := dec.ApplicationElementID, dec.Environment, dec.Version, dec.RequestElementID
+	if err := s.checkOverrideDecision(ctx, tx, actor, dec); err != nil {
 		return nil, err
 	}
-	pol := policyFor(policies, env)
-	if pol == nil || !pol.OverrideEnabled {
-		return nil, engine.InvalidParams("validation.devsecops.override_not_allowed", "decision", map[string]any{"env": env}, "per l'ambiente %s gli override non sono consentiti", env)
-	}
-	if hours == 0 {
-		hours = pol.OverrideHours
-	}
-	if hours < 1 || hours > pol.OverrideHours {
-		return nil, engine.InvalidParams("validation.devsecops.override_hours_range", "hours", map[string]any{"max": pol.OverrideHours}, "la durata va da 1 a %d ore (il massimo dell'ambiente)", pol.OverrideHours)
+	hours, err = overrideHours(ctx, tx, env, hours)
+	if err != nil {
+		return nil, err
 	}
 	app, err := s.Eng.Get(ctx, tx, actor, appID)
 	if err != nil {
@@ -222,14 +198,8 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 		Version: sqlval.OptionalString(strings.TrimSpace(version)), Reason: reason, Hours: int32(hours), RequestedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID))}); err != nil {
 		return nil, err
 	}
-	rq, err := s.Ap.OpenSubjectWith(ctx, tx, actor, app, gateOverrideSubject, gateOverrideStage, "Override del gate", approval.Facts{})
+	rq, err := s.openOverrideApproval(ctx, tx, actor, gq, app, id)
 	if err != nil {
-		return nil, err
-	}
-	if rq == "" {
-		return nil, engine.InvalidCode("validation.devsecops.override_no_approvers", "approval", "nessun approvatore degli override: configurali in Configurazione → Gate di rilascio")
-	}
-	if err := gq.SetOverrideApproval(ctx, gatesql.SetOverrideApprovalParams{ID: id, ApprovalRequestID: &rq}); err != nil {
 		return nil, err
 	}
 	payload := gateOverrideRequestActivity{Override: id, Environment: env, Decision: decisionID, Reason: reason}
@@ -245,6 +215,71 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, errors.Join(err, engine.ErrNotFound)
 	}
 	return &list[0], nil
+}
+
+// validateOverrideRequest controlla la motivazione e la disponibilità del motore delle approvazioni.
+func (s *Service) validateOverrideRequest(reason string) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return "", engine.Required("reason", "scrivi la motivazione dell'override")
+	}
+	if len(reason) > 4000 {
+		return "", engine.InvalidCode("validation.devsecops.override_reason_too_long", "reason", "la motivazione è troppo lunga")
+	}
+	if s.Ap == nil {
+		return "", engine.InvalidCode("validation.devsecops.approval_unavailable", "approval", "motore delle approvazioni non disponibile")
+	}
+	return reason, nil
+}
+
+// checkOverrideDecision verifica che la decisione sia delimitata, leggibile dall'attore e con esito fail.
+func (s *Service) checkOverrideDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, dec gatesql.DecisionForOverrideRow) error {
+	if !dec.Scoped {
+		return engine.InvalidValue("decision", "ripeti il gate per confermare il perimetro della deroga")
+	}
+	if dec.RequestElementID != nil {
+		if _, err := s.Eng.Get(ctx, tx, actor, *dec.RequestElementID); err != nil {
+			return err
+		}
+	}
+	if dec.Outcome != "fail" {
+		return engine.InvalidCode("validation.devsecops.override_only_fail", "decision", "si supera solo una decisione con esito fail")
+	}
+	return nil
+}
+
+// overrideHours verifica che l'ambiente consenta gli override e dà la durata richiesta (o quella massima se 0).
+func overrideHours(ctx context.Context, tx pgx.Tx, env string, hours int) (int, error) {
+	policies, err := LoadPolicies(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+	pol := policyFor(policies, env)
+	if pol == nil || !pol.OverrideEnabled {
+		return 0, engine.InvalidParams("validation.devsecops.override_not_allowed", "decision", map[string]any{"env": env}, "per l'ambiente %s gli override non sono consentiti", env)
+	}
+	if hours == 0 {
+		hours = pol.OverrideHours
+	}
+	if hours < 1 || hours > pol.OverrideHours {
+		return 0, engine.InvalidParams("validation.devsecops.override_hours_range", "hours", map[string]any{"max": pol.OverrideHours}, "la durata va da 1 a %d ore (il massimo dell'ambiente)", pol.OverrideHours)
+	}
+	return hours, nil
+}
+
+// openOverrideApproval apre l'approvazione dell'override e la collega; restituisce l'id della richiesta.
+func (s *Service) openOverrideApproval(ctx context.Context, tx pgx.Tx, actor engine.Actor, gq *gatesql.Queries, app *engine.Element, id string) (string, error) {
+	rq, err := s.Ap.OpenSubjectWith(ctx, tx, actor, app, gateOverrideSubject, gateOverrideStage, "Override del gate", approval.Facts{})
+	if err != nil {
+		return "", err
+	}
+	if rq == "" {
+		return "", engine.InvalidCode("validation.devsecops.override_no_approvers", "approval", "nessun approvatore degli override: configurali in Configurazione → Gate di rilascio")
+	}
+	if err := gq.SetOverrideApproval(ctx, gatesql.SetOverrideApprovalParams{ID: id, ApprovalRequestID: &rq}); err != nil {
+		return "", err
+	}
+	return rq, nil
 }
 
 // closeOverride applica l'esito dell'approvazione.
