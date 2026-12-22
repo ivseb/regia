@@ -183,41 +183,13 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	if err := core.Lock(ctx, tx, "dso/plan/"+id); err != nil {
-		return nil, err
-	}
-	plans, err := s.LoadPlans(ctx, tx, "p.id = $1", id)
+	p, err := s.loadPlanToEdit(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
-	if len(plans) == 0 {
-		return nil, engine.ErrNotFound
-	}
-	p := plans[0]
-	if p.Status != "planned" {
-		return nil, engine.InvalidCode("validation.devsecops.plan_not_open", "status", "il rilascio non è più pianificato: è già arrivato dalla pipeline o è stato annullato")
-	}
-	if p.Asset != nil {
-		return nil, engine.InvalidCode("validation.devsecops.plan_in_asset", "plan",
-			"questo rilascio fa parte del rilascio di un asset: si modifica da «Modifica il rilascio» dell'asset")
-	}
-	version := core.Clip(strings.TrimSpace(in.Version), 200)
-	if version == "" {
-		return nil, engine.Required("version", "indica la versione o il nome del rilascio")
-	}
-	plannedFor, err := plan.PlanDate(in.PlannedFor)
+	edit, err := parsePlanEdit(in, &p)
 	if err != nil {
 		return nil, err
-	}
-	winStart, winEnd, err := plan.PlanWindow(in.WindowStart, in.WindowEnd)
-	if err != nil {
-		return nil, err
-	}
-	note := p.Note
-	if in.Note != nil {
-		if note, err = plan.PlanNote(*in.Note); err != nil {
-			return nil, err
-		}
 	}
 	st, err := core.LoadSettings(ctx, tx)
 	if err != nil {
@@ -227,52 +199,16 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	// Che cosa cambia, per il registro.
-	diff := map[string]any{}
-	oldNumber := ""
-	if p.Change != nil {
-		oldNumber = p.Change.Number
-	}
-	oldDay := sqlval.Deref(p.PlannedFor)
-	newDay, _ := plannedFor.(string)
-	if version != p.Version {
-		diff["version"] = map[string]any{"from": p.Version, "to": version}
-	}
-	if number != oldNumber {
-		diff["change"] = map[string]any{"from": oldNumber, "to": number}
-	}
-	if newDay != oldDay {
-		diff["planned_for"] = map[string]any{"from": oldDay, "to": newDay}
-	}
-	if note != p.Note {
-		diff["note"] = map[string]any{"from": p.Note, "to": note}
-	}
-	oldWin, newWin := "", ""
-	startAt, endAt := manualPlanWindow(winStart, winEnd)
-	if p.WindowStart != nil && p.WindowEnd != nil {
-		oldWin = p.WindowStart.UTC().Format(time.RFC3339) + "/" + p.WindowEnd.UTC().Format(time.RFC3339)
-	}
-	if startAt != nil {
-		newWin = startAt.Format(time.RFC3339) + "/" + endAt.Format(time.RFC3339)
-	}
-	if newWin != oldWin {
-		diff["window"] = map[string]any{"from": oldWin, "to": newWin}
-	}
+	diff := planUpdateDiff(&p, edit, number)
 	if len(diff) == 0 {
 		return s.ReleaseDetailOf(ctx, tx, actor, id)
 	}
-	if !strings.EqualFold(version, p.Version) {
-		dup, err := releasesql.New(tx).PlanDuplicateExists(ctx, releasesql.PlanDuplicateExistsParams{ID: id, Version: version})
-		if err != nil {
-			return nil, err
-		}
-		if dup {
-			return nil, engine.InvalidParams("validation.devsecops.plan_duplicate", "version", map[string]any{"version": version, "environment": p.Environment},
-				"c'è già un rilascio pianificato %s in %s", version, p.Environment)
-		}
+	version := edit.version
+	if err := checkPlanDuplicate(ctx, tx, id, version, &p); err != nil {
+		return nil, err
 	}
-	update := releasesql.UpdatePlanParams{ID: id, Version: version, ChangeID: sqlval.OptionalString(changeID), PlannedFor: releasePlannedDate(plannedFor), Note: note,
-		WindowStart: startAt, WindowEnd: endAt}
+	update := releasesql.UpdatePlanParams{ID: id, Version: version, ChangeID: sqlval.OptionalString(changeID), PlannedFor: releasePlannedDate(edit.plannedFor), Note: edit.note,
+		WindowStart: edit.startAt, WindowEnd: edit.endAt}
 	if err := releasesql.New(tx).UpdatePlan(ctx, update); err != nil {
 		return nil, err
 	}
@@ -286,6 +222,113 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, id)
+}
+
+// loadPlanToEdit blocca e legge il piano da modificare: deve essere ancora pianificato e non far parte del
+// rilascio di un asset.
+func (s *Service) loadPlanToEdit(ctx context.Context, tx pgx.Tx, id string) (plan.PlanView, error) {
+	if err := core.Lock(ctx, tx, "dso/plan/"+id); err != nil {
+		return plan.PlanView{}, err
+	}
+	plans, err := s.LoadPlans(ctx, tx, "p.id = $1", id)
+	if err != nil {
+		return plan.PlanView{}, err
+	}
+	if len(plans) == 0 {
+		return plan.PlanView{}, engine.ErrNotFound
+	}
+	p := plans[0]
+	if p.Status != "planned" {
+		return plan.PlanView{}, engine.InvalidCode("validation.devsecops.plan_not_open", "status", "il rilascio non è più pianificato: è già arrivato dalla pipeline o è stato annullato")
+	}
+	if p.Asset != nil {
+		return plan.PlanView{}, engine.InvalidCode("validation.devsecops.plan_in_asset", "plan",
+			"questo rilascio fa parte del rilascio di un asset: si modifica da «Modifica il rilascio» dell'asset")
+	}
+	return p, nil
+}
+
+// planEdit sono i campi del piano già validati: la finestra è nei parametri di una query (nil = tolta).
+type planEdit struct {
+	version    string
+	plannedFor any
+	startAt    *time.Time
+	endAt      *time.Time
+	note       string
+}
+
+// parsePlanEdit controlla i campi della modifica; la nota non indicata resta quella del piano.
+func parsePlanEdit(in PlanUpdate, p *plan.PlanView) (planEdit, error) {
+	version := core.Clip(strings.TrimSpace(in.Version), 200)
+	if version == "" {
+		return planEdit{}, engine.Required("version", "indica la versione o il nome del rilascio")
+	}
+	plannedFor, err := plan.PlanDate(in.PlannedFor)
+	if err != nil {
+		return planEdit{}, err
+	}
+	winStart, winEnd, err := plan.PlanWindow(in.WindowStart, in.WindowEnd)
+	if err != nil {
+		return planEdit{}, err
+	}
+	note := p.Note
+	if in.Note != nil {
+		if note, err = plan.PlanNote(*in.Note); err != nil {
+			return planEdit{}, err
+		}
+	}
+	startAt, endAt := manualPlanWindow(winStart, winEnd)
+	return planEdit{version: version, plannedFor: plannedFor, startAt: startAt, endAt: endAt, note: note}, nil
+}
+
+// planUpdateDiff elenca che cosa cambia rispetto al piano, per il registro.
+func planUpdateDiff(p *plan.PlanView, e planEdit, number string) map[string]any {
+	diff := map[string]any{}
+	oldNumber := ""
+	if p.Change != nil {
+		oldNumber = p.Change.Number
+	}
+	oldDay := sqlval.Deref(p.PlannedFor)
+	newDay, _ := e.plannedFor.(string)
+	if e.version != p.Version {
+		diff["version"] = map[string]any{"from": p.Version, "to": e.version}
+	}
+	if number != oldNumber {
+		diff["change"] = map[string]any{"from": oldNumber, "to": number}
+	}
+	if newDay != oldDay {
+		diff["planned_for"] = map[string]any{"from": oldDay, "to": newDay}
+	}
+	if e.note != p.Note {
+		diff["note"] = map[string]any{"from": p.Note, "to": e.note}
+	}
+	oldWin, newWin := "", ""
+	if p.WindowStart != nil && p.WindowEnd != nil {
+		oldWin = p.WindowStart.UTC().Format(time.RFC3339) + "/" + p.WindowEnd.UTC().Format(time.RFC3339)
+	}
+	if e.startAt != nil {
+		newWin = e.startAt.Format(time.RFC3339) + "/" + e.endAt.Format(time.RFC3339)
+	}
+	if newWin != oldWin {
+		diff["window"] = map[string]any{"from": oldWin, "to": newWin}
+	}
+	return diff
+}
+
+// checkPlanDuplicate rifiuta una versione già pianificata nello stesso ambiente; il solo cambio di maiuscole non conta.
+func checkPlanDuplicate(ctx context.Context, tx pgx.Tx, id, version string, p *plan.PlanView) error {
+	if strings.EqualFold(version, p.Version) {
+		return nil
+	}
+	dup, err := releasesql.New(tx).PlanDuplicateExists(ctx, releasesql.PlanDuplicateExistsParams{ID: id, Version: version})
+	if err != nil {
+		return err
+	}
+	if dup {
+		return engine.InvalidParams("validation.devsecops.plan_duplicate", "version", map[string]any{"version": version, "environment": p.Environment},
+			"c'è già un rilascio pianificato %s in %s", version, p.Environment)
+	}
+	return nil
 }
 
 // manualPlanWindow porta gli estremi letti da planWindow (due istanti UTC oppure due nil) ai parametri di una query.
