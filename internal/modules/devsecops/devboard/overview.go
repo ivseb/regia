@@ -1,0 +1,167 @@
+package devboard
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/devsecops/core"
+	"regia/internal/modules/devsecops/internal/vulnsql"
+	"regia/internal/modules/devsecops/plan"
+	"regia/internal/modules/devsecops/vulns"
+)
+
+func IntOr(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// TemporaryEnv è un ambiente temporaneo: nasce da un ramo e si spegne. Non conta nei numeri degli ambienti.
+type TemporaryEnv struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	ServiceID string     `json:"service_id"`
+	Service   string     `json:"service"`
+	AppRef    *string    `json:"application_ref"`
+	Version   string     `json:"version"`
+	Branch    string     `json:"branch"`
+	BranchEnd string     `json:"branch_state"` // open, merged, closed, deleted; vuoto: non si sa
+	LastAt    time.Time  `json:"last_at"`
+	ExpiresAt *time.Time `json:"expires_at"`
+	// Forgotten: perché non serve più (branch: il ramo è chiuso; expired: la scadenza è passata); vuoto se serve.
+	Forgotten string `json:"forgotten"`
+}
+
+func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*vulns.Overview, error) {
+	if !actor.Has(core.PermRead) {
+		return nil, engine.ErrForbidden
+	}
+	st, err := core.LoadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.ServiceRows(ctx, tx, "s.archived_at is null", st)
+	if err != nil {
+		return nil, err
+	}
+	o := &vulns.Overview{CanPlan: plan.CanManageReleases(actor), Assets: []vulns.AssetSummary{}, Unassigned: vulns.AssetSummary{Name: "Senza asset"}}
+	// I tre numeri in testa contano i servizi del codice che scriviamo noi: il software di terze
+	// parti (le sue CVE si correggono aggiornando il prodotto) si legge a parte.
+	tpApps := map[string]bool{}
+	{
+		var appIDs []string
+		for _, r := range rows {
+			if r.ApplicationID != nil {
+				appIDs = append(appIDs, *r.ApplicationID)
+			}
+		}
+		if len(appIDs) > 0 {
+			thirdIDs, err := vulnsql.New(tx).ThirdPartyApplicationIDs(ctx, appIDs)
+			if err != nil {
+				return nil, err
+			}
+			for _, id := range thirdIDs {
+				tpApps[id] = true
+			}
+		}
+	}
+	var ours []vulns.ServiceRow
+	ids := []string{}
+	tpCritical := 0
+	for _, r := range rows {
+		if r.ApplicationID != nil && tpApps[*r.ApplicationID] {
+			if r.CVEToday != nil {
+				tpCritical += r.CVEToday.Critical
+			}
+			continue
+		}
+		ours = append(ours, r)
+		ids = append(ids, r.ID)
+	}
+	if o.KPIs, err = s.Kpis(ctx, tx, ids, ours, st); err != nil {
+		return nil, err
+	}
+	o.KPIs.ThirdPartyCritical = tpCritical
+	// Asset → applicazioni.
+	arows, err := vulnsql.New(tx).AssetsWithApplications(ctx, vulns.AssetRelationKeys())
+	if err != nil {
+		return nil, err
+	}
+	type assetApps struct {
+		sum  vulns.AssetSummary
+		apps []string
+	}
+	assets := make([]assetApps, 0, len(arows))
+	for _, r := range arows {
+		assets = append(assets, assetApps{sum: vulns.AssetSummary{ID: r.ID, Key: r.Key, Name: r.Name, Applications: len(r.Applications), DORA: r.Dora}, apps: r.Applications})
+	}
+	inAsset := map[string]bool{}
+	for _, as := range assets {
+		for _, ap := range as.apps {
+			inAsset[ap] = true
+		}
+	}
+	add := func(sum *vulns.AssetSummary, r vulns.ServiceRow) {
+		sum.Services++
+		if r.OnPipeline {
+			sum.OnPipeline++
+		}
+		if r.CVEToday != nil {
+			sum.Critical += r.CVEToday.Critical
+			sum.High += r.CVEToday.High
+		}
+		if r.Release != nil && vulns.Blocking(r.Release.Checks) {
+			sum.Blocking++
+		}
+		if r.Stale {
+			sum.Stale++
+		}
+		for _, rt := range r.Runtimes {
+			if rt.Unsupported {
+				sum.Unsupported++
+				break
+			}
+		}
+		if r.Release != nil && (sum.LastRelease == nil || r.Release.At.After(*sum.LastRelease)) {
+			t := r.Release.At
+			sum.LastRelease = &t
+		}
+	}
+	for _, as := range assets {
+		sum := as.sum
+		for _, r := range rows {
+			if r.ApplicationID != nil && slices.Contains(as.apps, *r.ApplicationID) {
+				add(&sum, r)
+			}
+		}
+		o.Assets = append(o.Assets, sum)
+	}
+	for _, r := range rows {
+		if r.ApplicationID == nil {
+			o.Pending++
+		}
+		if r.ApplicationID == nil || !inAsset[*r.ApplicationID] {
+			add(&o.Unassigned, r)
+		}
+	}
+	// Vulnerabilità critiche in produzione, le applicazioni DORA prima: come il numero in testa,
+	// solo dei servizi nostri (quelle del software di terze parti stanno nella sua scheda).
+	var verSvc, verVer []string
+	for _, r := range ours {
+		if r.ProdVersion != "" {
+			verSvc, verVer = append(verSvc, r.ID), append(verVer, r.ProdVersion)
+		}
+	}
+	if o.Critical, err = vulns.CriticalInProd(ctx, tx, verSvc, verVer); err != nil {
+		return nil, err
+	}
+	if o.Releases, err = vulns.LoadReleases(ctx, tx, "true order by r.released_at desc limit 25"); err != nil {
+		return nil, err
+	}
+	return o, nil
+}

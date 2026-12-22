@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/secretbox"
 )
 
-// Operazioni (DevSecOps; internal/modules/devsecops/ops.go) su Gitea Actions: lo SHA del
+// Operazioni (DevSecOps; internal/modules/devsecops/ops/ops.go) su Gitea Actions: lo SHA del
 // file del workflow si legge con il token di lettura dell'integrazione; l'avvio
 // (workflow_dispatch, Gitea ≥ 1.23) usa solo la credenziale di avvio dell'azione, un token Gitea
 // con il permesso di scrittura sul repository, mai quello di lettura. Gitea non ha App: senza il

@@ -14,7 +14,7 @@ import (
 	"regia/internal/platform/secretbox"
 )
 
-// Operazioni (DevSecOps; internal/modules/devsecops/ops.go): lo SHA del file del
+// Operazioni (DevSecOps; internal/modules/devsecops/ops/ops.go): lo SHA del file del
 // workflow si legge con la credenziale di lettura dell'integrazione; l'avvio usa solo una
 // credenziale di avvio, mai quella di lettura: il token dell'azione (permesso «Actions» in
 // scrittura) oppure, se l'azione non ne ha uno, la GitHub App «Regia (azioni)»

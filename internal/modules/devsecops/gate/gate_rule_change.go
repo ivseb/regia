@@ -1,0 +1,242 @@
+package gate
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/gatesql"
+	"regia/internal/modules/devsecops/plan"
+)
+
+func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule) ([]GateReason, error) {
+	var p changeParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, err
+	}
+	ca, err := plan.ChangeAuthorization(ctx, tx, g.in.Change)
+	if err != nil {
+		return nil, err
+	}
+	if ca != nil && ca.Review != "" {
+		return []GateReason{g.Reason(r, "fail", "Perimetro del change modificato. Serve una nuova autorizzazione.", "")}, nil
+	}
+	if ca.Authorized() && ca.Revision > 0 {
+		var svc string
+		if len(g.svcIDs) == 1 {
+			svc = g.svcIDs[0]
+		}
+		// La revisione viene dal database, non dalla richiesta.
+		allowed, err := gatesql.New(tx).ChangeScopeAllowed(ctx, gatesql.ChangeScopeAllowedParams{ChangeID: ca.ID, Revision: int32(ca.Revision), AppID: g.AppID,
+			ServiceID: svc, Version: g.in.Version, Env: g.env, Digest: g.in.Digest, Probe: g.in.Prova})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if !allowed {
+			return []GateReason{g.Reason(r, "fail", "Applicazione, servizio, versione, impronta o ambiente fuori dal perimetro autorizzato del change.", "")}, nil
+		}
+	}
+	var sn *snChange
+	if p.ServiceNow != "" {
+		var err error
+		if sn, err = serviceNowChange(ctx, tx, g); err != nil {
+			return nil, err
+		}
+	}
+	snOK := sn != nil && sn.approval == "approved" && sn.state != "4"
+	switch p.ServiceNow {
+	case SNApprovalAccept:
+		if snOK {
+			return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Il change %s è approvato in ServiceNow.", sn.number), sn.url)}, nil
+		}
+		if sn != nil && sn.approval == "rejected" {
+			return []GateReason{g.Reason(r, "fail", fmt.Sprintf("Il change %s è stato rifiutato in ServiceNow.", sn.number), sn.url)}, nil
+		}
+	case SNApprovalRequire:
+		if !snOK {
+			return []GateReason{g.Reason(r, "fail", sn.why(g.in.Change), sn.link())}, nil
+		}
+		if len(p.Phases) == 0 || g.req == nil {
+			return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Il change %s è approvato in ServiceNow.", sn.number), sn.url)}, nil
+		}
+	}
+	// Il change autorizzato in Regia (processo del change o modello standard) basta da solo:
+	// correttivi ed emergenze non hanno una richiesta di demand e non devono passare con un override.
+	if ca.Authorized() {
+		day := ca.AuthorizedAt.Format("02/01/2006")
+		msg := fmt.Sprintf("Il change %s è autorizzato (%s, il %s).", ca.Number, plan.ChangeViaLabel(ca.Via), day)
+		switch {
+		case ca.Ref == "amministratore" && ca.Via == plan.ChangeViaOwner:
+			msg = fmt.Sprintf("Il change %s è autorizzato d’ufficio dall’amministratore (revisione %d, il %s).", ca.Number, ca.Revision, day)
+		case ca.Ref != "" && ca.Via == plan.ChangeViaStandard:
+			// Il riferimento del modello standard è il suo codice: si legge.
+			msg = fmt.Sprintf("Il change %s è autorizzato (%s: %s, il %s).", ca.Number, plan.ChangeViaLabel(ca.Via), ca.Ref, day)
+		case ca.AuthorizedBy != nil:
+			// Il riferimento di una decisione è un identificativo interno: si dice chi ha approvato.
+			who, err := gatesql.New(tx).MemberNameOrEmpty(ctx, *ca.AuthorizedBy)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+			if who != "" {
+				msg = fmt.Sprintf("Il change %s è autorizzato (%s, approvato da %s, il %s).", ca.Number, plan.ChangeViaLabel(ca.Via), who, day)
+			}
+		}
+		link := ""
+		if ca.ElementID != nil {
+			ref, err := s.elementRefByID(ctx, tx, *ca.ElementID)
+			if err != nil {
+				return nil, err
+			}
+			link = ref.URL
+			// Le condizioni poste dal CAB restano da soddisfare: finché una è aperta il gate non passa.
+			open, err := plan.OpenCABConditions(ctx, tx, *ca.ElementID)
+			if err != nil {
+				return nil, err
+			}
+			if len(open) > 0 {
+				out := []GateReason{g.Reason(r, "pass", msg, link)}
+				for _, c := range open {
+					out = append(out, g.Reason(r, "fail", fmt.Sprintf("Condizione del CAB aperta: %s.", c), link))
+				}
+				return out, nil
+			}
+		}
+		return []GateReason{g.Reason(r, "pass", msg, link)}, nil
+	}
+	if g.req == nil {
+		if !p.RequireChange {
+			return []GateReason{g.Reason(r, "pass", "Nessuna richiesta di change collegata: la regola non si applica.", "")}, nil
+		}
+		msg := "Nessun change indicato: indica il numero di change o la richiesta del rilascio."
+		switch {
+		case ca != nil:
+			msg = fmt.Sprintf("Il change %s non è ancora autorizzato.", ca.Number)
+			if len(p.Phases) > 0 {
+				msg += fmt.Sprintf(" In alternativa serve una richiesta collegata in fase %s.", quoted(p.Phases))
+			}
+		case g.in.Change != "":
+			msg = fmt.Sprintf("Il change %s non è noto a Regia e non è collegato a nessuna richiesta.", g.in.Change)
+		}
+		if p.ServiceNow == SNApprovalAccept {
+			msg += " " + sn.why(g.in.Change)
+		}
+		return []GateReason{g.Reason(r, "fail", msg, sn.link())}, nil
+	}
+	state := g.reqEl.State
+	for _, ph := range p.Phases {
+		if strings.EqualFold(ph, state) {
+			msg := fmt.Sprintf("La richiesta %s è in fase «%s».", g.req.Key, state)
+			if snOK {
+				msg += fmt.Sprintf(" Il change %s è approvato in ServiceNow.", sn.number)
+			}
+			return []GateReason{g.Reason(r, "pass", msg, g.req.URL)}, nil
+		}
+	}
+	if len(p.Phases) == 0 {
+		if p.ServiceNow == "" {
+			// Nessuna fase della richiesta vale: serve l'autorizzazione del change.
+			msg := "Nessun change indicato: la richiesta da sola non basta, serve un change autorizzato."
+			if ca != nil {
+				msg = fmt.Sprintf("Il change %s non è ancora autorizzato.", ca.Number)
+			}
+			return []GateReason{g.Reason(r, "fail", msg, g.req.URL)}, nil
+		}
+		return []GateReason{g.Reason(r, "fail", sn.why(g.in.Change), sn.link())}, nil
+	}
+	msg := fmt.Sprintf("La richiesta %s è in fase «%s»: serve una tra %s.", g.req.Key, state, quoted(p.Phases))
+	if ca != nil {
+		msg += fmt.Sprintf(" In alternativa il change %s deve essere autorizzato.", ca.Number)
+	}
+	if p.ServiceNow == SNApprovalAccept {
+		msg += " " + sn.why(g.in.Change)
+	}
+	return []GateReason{g.Reason(r, "fail", msg, g.req.URL)}, nil
+}
+
+// snChange è la change request di ServiceNow del rilascio (connettore in sola lettura).
+type snChange struct{ number, state, approval, url string }
+
+// why spiega perché la change di ServiceNow non basta (sn può essere nil).
+func (sn *snChange) why(asked string) string {
+	switch {
+	case sn == nil && asked == "":
+		return "Nessun numero di change: serve per controllare l'approvazione in ServiceNow."
+	case sn == nil:
+		return fmt.Sprintf("Il change %s non è tra quelli letti da ServiceNow: controlla il numero o la sincronizzazione del connettore.", asked)
+	case sn.state == "4":
+		return fmt.Sprintf("Il change %s è annullato in ServiceNow.", sn.number)
+	case sn.approval == "rejected":
+		return fmt.Sprintf("Il change %s è stato rifiutato in ServiceNow.", sn.number)
+	case sn.approval == "":
+		return fmt.Sprintf("Il change %s non ha ancora un'approvazione in ServiceNow.", sn.number)
+	}
+	return fmt.Sprintf("Il change %s non è approvato in ServiceNow (approvazione: «%s»).", sn.number, sn.approval)
+}
+
+func (sn *snChange) link() string {
+	if sn == nil {
+		return ""
+	}
+	return sn.url
+}
+
+// ChangeNumbers sono i numeri di change del gate: quello indicato, con gli alias del change di
+// Regia, e i change della richiesta.
+func ChangeNumbers(ctx context.Context, tx pgx.Tx, g *GateCtx) ([]string, error) {
+	var numbers []string
+	if n := plan.NormChange(g.in.Change); n != "" {
+		numbers = append(numbers, n)
+	}
+	rows, err := gatesql.New(tx).ChangeNumbers(ctx, gatesql.ChangeNumbersParams{Number: plan.NormChange(g.in.Change), RequestID: g.reqID})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if !slices.Contains(numbers, r.Number) {
+			numbers = append(numbers, r.Number)
+		}
+		for _, a := range r.Aliases {
+			if !slices.Contains(numbers, a) {
+				numbers = append(numbers, a)
+			}
+		}
+	}
+	return numbers, nil
+}
+
+// serviceNowChange trova la change di ServiceNow del gate: il numero indicato (con gli
+// alias del change di Regia) oppure i change della richiesta. La più aggiornata vince.
+func serviceNowChange(ctx context.Context, tx pgx.Tx, g *GateCtx) (*snChange, error) {
+	numbers, err := ChangeNumbers(ctx, tx, g)
+	if err != nil || len(numbers) == 0 {
+		return nil, err
+	}
+	row, err := gatesql.New(tx).ServiceNowChange(ctx, numbers)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &snChange{number: row.Number, state: row.State, approval: row.Approval, url: row.Url}, nil
+}
+
+// ellipsis aggiunge i puntini se clip ha tagliato il testo.
+func ellipsis(s string, n int) string {
+	if len(strings.TrimSpace(s)) > n {
+		return "…"
+	}
+	return ""
+}
+
+func quoted(ss []string) string {
+	q := make([]string, len(ss))
+	for i, x := range ss {
+		q[i] = "«" + x + "»"
+	}
+	return strings.Join(q, ", ")
+}

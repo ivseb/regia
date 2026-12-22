@@ -154,8 +154,10 @@ linters:
             - regia/internal/modules/reviews$ # Le transizioni aprono le revisioni previste dal processo.
             - regia/internal/modules/demandproject/internal/demandprojectsql$ # Ruoli, campi, politica del budget e modello di pagina del modello di avvio.
 
-        # I connettori e gli scenari usano il proprio modulo. Le dipendenze
-        # esterne del pacchetto radice non si estendono ai sottopacchetti.
+        # Il pacchetto radice del modulo è la facciata: registra i fatti e
+        # riesporta i sottopacchetti. Ogni sottopacchetto dichiara le aree
+        # esterne che usa e non importa la radice; quelli senza una regola
+        # propria, come i connettori, usano solo il proprio modulo.
         devsecops:
           list-mode: lax
           files: ["${base-path}/internal/modules/devsecops/*.go"]
@@ -163,10 +165,66 @@ linters:
           allow:
             - regia/internal/modules/devsecops$
             - regia/internal/modules/devsecops/
-            - regia/internal/modules/architecture$ # Il catalogo dei rilasci collega le applicazioni ai componenti e ai beni del catalogo.
+            - regia/internal/modules/architecture$ # La registrazione lega i fatti ai tipi applicazione e richiesta del catalogo.
+            - regia/internal/modules/requirements$ # Il servizio riceve quello dei requisiti per la verifica automatica.
+        devsecops-core:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/core/*.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/architecture$ # I fatti sulla qualità del codice si registrano sul tipo applicazione.
+            - regia/internal/modules/grc$ # Il servizio di base tiene il collegamento alla conformità per le evidenze dei cancelli.
+            - regia/internal/modules/requirements$ # Il servizio di base tiene quello dei requisiti per la verifica automatica.
+        devsecops-vulns:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/vulns/*.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/architecture$ # Le vulnerabilità si leggono per applicazione e seguono le relazioni tra i beni del catalogo.
             - regia/internal/modules/deadlines$ # Le deroghe sulle vulnerabilità e i piani di rimedio usano le classi di scadenza.
-            - regia/internal/modules/grc$ # Le certificazioni e le decisioni dei controlli di rilascio producono evidenze automatiche.
-            - regia/internal/modules/requirements$ # La pipeline verifica i requisiti e il controllo del rilascio segnala quelli mancanti.
+            - regia/internal/modules/requirements$ # Un report ricevuto verifica da sé i requisiti collegati.
+        devsecops-deploy:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/deploy/*.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/architecture$ # Un servizio dichiarato dalla pipeline crea o collega l’applicazione del catalogo.
+            - regia/internal/modules/deadlines$ # I fatti dell’applicazione leggono le decisioni non ratificate.
+            - regia/internal/modules/requirements$ # Gli esiti della pipeline sono evidenze per i requisiti.
+        devsecops-catalog:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/pipeline/*.go"
+            - "${base-path}/internal/modules/devsecops/devboard/*.go"
+            - "${base-path}/internal/modules/devsecops/metrics/*.go"
+            - "${base-path}/internal/modules/devsecops/remedy/*.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/architecture$ # Politica, lavagne, metriche e bonifica leggono le applicazioni e le relazioni tra i beni del catalogo.
+        devsecops-gate:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/gate/*.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/grc$ # Le decisioni dei controlli di rilascio producono evidenze automatiche.
+            - regia/internal/modules/requirements$ # Il controllo del rilascio segnala i requisiti mancanti.
+        devsecops-release:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/modules/devsecops/release/*.go"
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/devsecops/
+            - regia/internal/modules/grc$ # Le certificazioni dei rilasci producono evidenze automatiche.
         devsecops-internal:
           list-mode: lax
           files:
@@ -174,6 +232,15 @@ linters:
             - "!${base-path}/internal/modules/devsecops/*.go"
             - "!${base-path}/internal/modules/devsecops/connectors/github/*.go"
             - "!${base-path}/internal/modules/devsecops/scenarios/*.go"
+            - "!${base-path}/internal/modules/devsecops/core/*.go"
+            - "!${base-path}/internal/modules/devsecops/vulns/*.go"
+            - "!${base-path}/internal/modules/devsecops/deploy/*.go"
+            - "!${base-path}/internal/modules/devsecops/pipeline/*.go"
+            - "!${base-path}/internal/modules/devsecops/devboard/*.go"
+            - "!${base-path}/internal/modules/devsecops/metrics/*.go"
+            - "!${base-path}/internal/modules/devsecops/remedy/*.go"
+            - "!${base-path}/internal/modules/devsecops/gate/*.go"
+            - "!${base-path}/internal/modules/devsecops/release/*.go"
           deny: *moduleImports
           allow:
             - regia/internal/modules/devsecops$

@@ -11,7 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
-// Operazioni (DevSecOps; internal/modules/devsecops/ops.go): lo SHA del file della
+// Operazioni (DevSecOps; internal/modules/devsecops/ops/ops.go): lo SHA del file della
 // pipeline si legge con il token di lettura dell'integrazione; l'avvio usa solo il token di
 // trigger dell'azione (la credenziale di avvio), mai quello di lettura. Il ref e il file vengono
 // dal catalogo di Regia; le variabili portano i dati presi da Regia (REGIA_OPERATION, CVE…).

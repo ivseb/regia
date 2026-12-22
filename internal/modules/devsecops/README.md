@@ -2,6 +2,26 @@
 
 L'area raccoglie ciò che le pipeline e gli strumenti di sviluppo producono (servizi, esiti dei controlli, rilasci, installazioni, SBOM, vulnerabilità, commit) e lo trasforma in fatti per applicazioni e richieste: gate di rilascio, vulnerabilità governate con scadenze ed eccezioni, rilasci pianificati e certificazione del change, metriche DORA, politica della pipeline, adozione dei template e operazioni sui repository. Non contiene il change e la sua autorizzazione (`internal/modules/change`), il catalogo delle applicazioni (`internal/modules/architecture`), i test di sicurezza e di collaudo (`internal/modules/sectest`, `internal/modules/testmgmt`) né i rischi (`internal/modules/risk`). Guida: [docs/devsecops.md](../../../docs/devsecops.md); note di sviluppo: [docs/development/devsecops.md](../../../docs/development/devsecops.md); API di push: [docs/devsecops-api.md](../../../docs/devsecops-api.md).
 
+## Struttura
+
+Il pacchetto radice è la facciata: `Register` (`devsecops.go`) crea il servizio e registra i fatti, `service.go` lo compone e `exports.go` riesporta tipi, costanti e funzioni dei sottopacchetti, così il resto di Regia importa solo `internal/modules/devsecops`. Il codice sta in undici sottopacchetti, in quest'ordine: ognuno può importare solo quelli che lo precedono.
+
+| Sottopacchetto | Cosa contiene |
+|---|---|
+| `core` | servizio di base (motore, orologio, collegamenti), impostazioni, permessi, registro |
+| `vulns` | report e SBOM ricevuti, rilievi e loro ciclo di vita, eccezioni, piani di rimedio, VEX, politica delle scadenze |
+| `plan` | piani di rilascio, autorizzazione del cambio, finestre e blocchi |
+| `deploy` | servizi, ambienti, rilasci e deploy ricevuti; configurazione, inventario, prodotti |
+| `ops` | operazioni sulle pipeline attraverso i motori CI/CD |
+| `pipeline` | politica della pipeline e aderenza; controlli, commit, scansioni del codice, workflow |
+| `devboard` | lavagne per servizio, rami in sviluppo, matrice degli ambienti |
+| `metrics` | metriche DORA, cruscotto del servizio, percorso dei rilasci, esito delle correzioni |
+| `gate` | cancelli di rilascio: politica, regole, evidenze, deroghe |
+| `release` | catalogo dei rilasci, lavagna, certificazione, fascicolo per il CAB, calendario dei cambi |
+| `remedy` | bonifica: campagne, interventi, aggiornamenti delle dipendenze, terze parti |
+
+Ogni sottopacchetto ha il suo `Service`, che incorpora quelli su cui si appoggia. Ciò che un sottopacchetto chiama in uno che lo segue passa dall'interfaccia `Upstream` del suo `service.go`, che il servizio della radice soddisfa: ogni voce è una dipendenza all'indietro, da togliere quando si può. Un simbolo nuovo usato da fuori va aggiunto a `exports.go`.
+
 ## Entità e tabelle
 
 Lo schema è in `migrations/0000_baseline.sql`. Le query stanno in file `.sql` da cui si genera il codice, un pacchetto per area sotto `internal/`: `coresql` (servizi e dati comuni), `deploysql`, `gatesql`, `plansql`, `releasesql`, `vulnsql`, `remedysql`, `pipelinesql`, `metricssql`, `opssql`, `devboardsql`. Ogni connettore ha il suo (`connectors/<nome>/internal/<nome>sql`). Restano scritte nel codice solo le query che si compongono secondo i filtri.
@@ -18,11 +38,11 @@ Lo schema è in `migrations/0000_baseline.sql`. Le query stanno in file `.sql` d
 
 ## Flussi principali
 
-- **Push dalla pipeline:** `internal/api/devsecops/devsecops.go` (`POST /api/v1/devsecops/…`), `internal/modules/devsecops/push.go`, `ingest.go` (`IngestService`, `IngestRelease`, `IngestDeployment`), `internal/modules/devsecops/contract/contract.go`.
-- **Gate di rilascio:** `internal/api/devsecops/devsecops_gate.go`, `internal/modules/devsecops/gate_eval.go` (`Evaluate`), `gate_policy.go`, `gate_override.go`, `gate_release.go`.
-- **Vulnerabilità governate:** `internal/api/devsecops/devsecops_vuln.go`, `internal/modules/devsecops/vulns.go`, `vulnlife.go`, `vulnpolicy.go`, `vulnexc.go`, `vulnjob.go` (`RunVulnerabilities`).
-- **Rilasci pianificati e certificazione:** `internal/api/devsecops/releases.go`, `internal/modules/devsecops/plans.go` (`PlanRelease`), `plans_manual.go` (`DeclarePlan`), `certification.go`.
-- **Connettore e discovery:** `internal/api/devsecops/devsecops_github.go`, `internal/modules/devsecops/connectors/github/sync.go`, poi `ingest.go` del connettore e `internal/modules/devsecops/ingest.go`.
+- **Push dalla pipeline:** `internal/api/devsecops/devsecops.go` (`POST /api/v1/devsecops/…`), `internal/modules/devsecops/pipeline/push.go`, `deploy/ingest.go`, `deploy/ingest_release.go`, `deploy/ingest_deployment.go` (`IngestService`, `IngestRelease`, `IngestDeployment`), `internal/modules/devsecops/contract/contract.go`.
+- **Gate di rilascio:** `internal/api/devsecops/devsecops_gate.go`, `internal/modules/devsecops/gate/gate_eval.go` (`Evaluate`), `gate_policy.go`, `gate_override.go`, `gate_release.go`.
+- **Vulnerabilità governate:** `internal/api/devsecops/devsecops_vuln.go`, `internal/modules/devsecops/vulns/vulns.go`, `vulnlife.go`, `vulnpolicy.go`, `vulnexc.go`, `pipeline/vulnjob.go` (`RunVulnerabilities`).
+- **Rilasci pianificati e certificazione:** `internal/api/devsecops/releases.go`, `internal/modules/devsecops/plan/plans.go`, `release/plan_items.go` (`PlanRelease`), `release/plans_manual.go` (`DeclarePlan`), `release/certification.go`.
+- **Connettore e discovery:** `internal/api/devsecops/devsecops_github.go`, `internal/modules/devsecops/connectors/github/sync.go`, poi `ingest.go` del connettore e `internal/modules/devsecops/deploy/ingest.go`.
 
 ## Punti d'ingresso
 
@@ -37,7 +57,7 @@ Rotte in `internal/api/devsecops/` (quasi tutte sotto `/api/v1/devsecops`), per 
 - `change_calendar.go`: `GET /api/v1/changes/calendar`, `/api/v1/change-blackouts`.
 - File per connettore (`devsecops_github.go`, `devsecops_github_app.go`, `devsecops_gitlab.go`, `devsecops_gitea.go`, `devsecops_servicenow.go`, `devsecops_sonar.go`, `devsecops_alm.go`): `…/{connettore}/integrations[/{id}…]`, `webhook/{integration}`.
 
-Lavori periodici (`cmd/regia/serve.go`): `RunDora` (`REGIA_DORA_INTERVAL`, lavoro `dora`), `RunVulnerabilities` (`REGIA_VULNERABILITY_INTERVAL`, lavoro `vulnerabilities`) e la sincronizzazione di ogni connettore (tabella sotto). Agganci al nucleo: `eng.On(architecture.EventAppSLAChange, …)` in `Register` (`devsecops.go`) e `ap.OnClose` per le eccezioni di vulnerabilità (`vulnexc.go`) e gli override del gate (`gate_override.go`); il modulo emette gli eventi `devsecops.change`, `devsecops.change.in_production` e `devsecops.change.planned`, ascoltati da `internal/modules/change`.
+Lavori periodici (`cmd/regia/serve.go`): `RunDora` (`REGIA_DORA_INTERVAL`, lavoro `dora`), `RunVulnerabilities` (`REGIA_VULNERABILITY_INTERVAL`, lavoro `vulnerabilities`) e la sincronizzazione di ogni connettore (tabella sotto). Agganci al nucleo: `eng.On(architecture.EventAppSLAChange, …)` in `Register` (`devsecops.go`) e `ap.OnClose` per le eccezioni di vulnerabilità (`vulns/vulnexc.go`) e gli override del gate (`gate/gate_override.go`); il modulo emette gli eventi `devsecops.change`, `devsecops.change.in_production` e `devsecops.change.planned`, ascoltati da `internal/modules/change`.
 
 ## Connettori
 
