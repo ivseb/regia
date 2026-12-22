@@ -15,6 +15,34 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// setWorkPackageProgress dà al work package l'avanzamento dalla fonte della sua modalità: epic, attività pesate,
+// richieste o deliverable del fornitore, valore dichiarato.
+func setWorkPackageProgress(it *Item, acts0 []*Item, equal bool) {
+	mode := sqlval.Deref(it.Mode)
+	switch {
+	case mode == ModeAgile && it.epicProgress != nil && it.epicProgress.Total > 0:
+		it.Progress, it.ProgressFrom = it.epicProgress.Percent, "epics"
+	case mode == ModeWaterfall && len(live(acts0)) > 0:
+		acts := live(acts0)
+		ws := make([]float64, len(acts))
+		vs := make([]float64, len(acts))
+		for j, a := range acts {
+			ws[j] = valueOr(a.EffortDays, -1)
+			vs[j] = a.Progress
+		}
+		it.Progress, it.ProgressFrom = weighted(vs, fillWeights(ws, equal)), "activities"
+	case mode == ModeSupplier && it.claimProgress != nil:
+		it.Progress, it.ProgressFrom = *it.claimProgress, "claims"
+	case mode == ModeSupplier && it.DeliverablesAccepted > 0:
+		it.Progress, it.ProgressFrom = float64(it.DeliverablesAccepted)*100/float64(it.Deliverables), "deliverables"
+	case it.declared != nil:
+		it.Progress, it.ProgressFrom = *it.declared, "declared"
+	default:
+		it.Progress, it.ProgressFrom = 0, "none"
+	}
+	it.Progress = round1(it.Progress)
+}
+
 // Avanzamento e numeri del progetto (projects.md §3, «Avanzamento e numeri del progetto»).
 //
 // Avanzamento di una voce:
@@ -58,29 +86,7 @@ func computeItemProgress(p *Plan) {
 		if it.Kind != TypeWorkPackage || it.StateCategory == "done" || it.StateCategory == "cancelled" {
 			continue
 		}
-		mode := sqlval.Deref(it.Mode)
-		switch {
-		case mode == ModeAgile && it.epicProgress != nil && it.epicProgress.Total > 0:
-			it.Progress, it.ProgressFrom = it.epicProgress.Percent, "epics"
-		case mode == ModeWaterfall && len(live(activities[it.ID])) > 0:
-			acts := live(activities[it.ID])
-			ws := make([]float64, len(acts))
-			vs := make([]float64, len(acts))
-			for j, a := range acts {
-				ws[j] = valueOr(a.EffortDays, -1)
-				vs[j] = a.Progress
-			}
-			it.Progress, it.ProgressFrom = weighted(vs, fillWeights(ws, p.Method == "equal")), "activities"
-		case mode == ModeSupplier && it.claimProgress != nil:
-			it.Progress, it.ProgressFrom = *it.claimProgress, "claims"
-		case mode == ModeSupplier && it.DeliverablesAccepted > 0:
-			it.Progress, it.ProgressFrom = float64(it.DeliverablesAccepted)*100/float64(it.Deliverables), "deliverables"
-		case it.declared != nil:
-			it.Progress, it.ProgressFrom = *it.declared, "declared"
-		default:
-			it.Progress, it.ProgressFrom = 0, "none"
-		}
-		it.Progress = round1(it.Progress)
+		setWorkPackageProgress(it, activities[it.ID], p.Method == "equal")
 	}
 }
 
@@ -361,16 +367,8 @@ func parse(s *string) *time.Time {
 	return &t
 }
 
-// computeNumbers calcola i numeri del piano già caricato: è l'unica funzione che li calcola.
-func computeNumbers(p *Plan, now time.Time) Numbers {
-	n := Numbers{Late: []ItemRef{}, Blocked: []Blocked{}, Risks: []ItemRef{}, MissingRoles: []RoleRef{}, ByMode: []ModeStat{}, Reasons: []string{}, Coherence: []Coherence{},
-		OverTolerance: []ItemRef{}, Tolerance: p.Tolerance, Conflicts: []Conflict{}, ScopeAdded: []ItemRef{}, ScopeRemoved: []ItemRef{},
-		ExternalLate: []CrossDep{}}
-	for _, d := range p.External {
-		if d.LateDays > 0 {
-			n.ExternalLate = append(n.ExternalLate, d)
-		}
-	}
+// progressByMode calcola il numero di work package, l'avanzamento complessivo (pesato) e quello per modalità di esecuzione.
+func (n *Numbers) progressByMode(p *Plan) {
 	wps, ws := wpWeights(p)
 	vs := make([]float64, len(wps))
 	byMode := map[string]*struct {
@@ -400,11 +398,50 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 			n.ByMode = append(n.ByMode, ModeStat{Mode: m, Count: bm.n, Progress: round1(weighted(bm.vs, bm.ws))})
 		}
 	}
-	byID := map[string]*Item{}
-	for i := range p.Items {
-		byID[p.Items[i].ID] = &p.Items[i]
+}
+
+// noteMilestone conta una milestone, chiusa o aperta, e tiene la prossima milestone aperta.
+func (n *Numbers) noteMilestone(it *Item) {
+	if it.Kind == TypeMilestone {
+		n.Milestones++
+		if it.StateCategory == "done" {
+			n.MilestonesDone++
+		} else if it.End != nil && (n.NextMilestone == nil || *it.End < *n.NextMilestone.Date) {
+			r := ref(it)
+			n.NextMilestone = &r
+		}
 	}
-	todayS := now.Format(time.DateOnly)
+}
+
+// noteLate aggiunge ai ritardi i work package e le milestone scaduti e non chiusi.
+func (n *Numbers) noteLate(it *Item, now time.Time, todayS string) {
+	// In ritardo: work package e milestone scaduti e non chiusi.
+	if (it.Kind == TypeWorkPackage || it.Kind == TypeMilestone) && it.StateCategory != "done" && it.End != nil && *it.End < todayS {
+		r := ref(it)
+		if d := parse(it.End); d != nil {
+			r.DaysLate = calendar.Late(*d, now)
+		}
+		if r.DaysLate > 0 {
+			n.Late = append(n.Late, r)
+		}
+	}
+}
+
+// setActuals imposta inizio e fine effettivi dalle date delle voci avviate e (se tutto è chiuso) concluse.
+func (n *Numbers) setActuals(started, ended []string, allDone bool) {
+	if len(started) > 0 {
+		sort.Strings(started)
+		n.ActualStart = &started[0]
+	}
+	if allDone && len(ended) > 0 {
+		sort.Strings(ended)
+		n.ActualEnd = &ended[len(ended)-1]
+	}
+}
+
+// scanItems percorre le voci non annullate: date del piano, milestone, ritardi, conflitti, richieste in attesa e date
+// effettive di inizio e fine.
+func (n *Numbers) scanItems(p *Plan, now time.Time, todayS string) {
 	var started, ended []string
 	allDone := len(p.Items) > 0
 	for i := range p.Items {
@@ -429,42 +466,20 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 		if it.StateCategory == "done" && it.End != nil {
 			ended = append(ended, *it.End)
 		}
-		if it.Kind == TypeMilestone {
-			n.Milestones++
-			if it.StateCategory == "done" {
-				n.MilestonesDone++
-			} else if it.End != nil && (n.NextMilestone == nil || *it.End < *n.NextMilestone.Date) {
-				r := ref(it)
-				n.NextMilestone = &r
-			}
-		}
-		// In ritardo: work package e milestone scaduti e non chiusi.
-		if (it.Kind == TypeWorkPackage || it.Kind == TypeMilestone) && it.StateCategory != "done" && it.End != nil && *it.End < todayS {
-			r := ref(it)
-			if d := parse(it.End); d != nil {
-				r.DaysLate = calendar.Late(*d, now)
-			}
-			if r.DaysLate > 0 {
-				n.Late = append(n.Late, r)
-			}
-		}
+		n.noteMilestone(it)
+		n.noteLate(it, now, todayS)
 	}
 	if n.NextMilestone != nil {
 		if d := parse(n.NextMilestone.Date); d != nil {
 			n.NextMilestone.DaysLate = calendar.Late(*d, now)
 		}
 	}
-	if len(started) > 0 {
-		sort.Strings(started)
-		n.ActualStart = &started[0]
-	}
-	if allDone && len(ended) > 0 {
-		sort.Strings(ended)
-		n.ActualEnd = &ended[len(ended)-1]
-	}
+	n.setActuals(started, ended, allDone)
 	sort.SliceStable(n.Late, func(i, j int) bool { return n.Late[i].DaysLate > n.Late[j].DaysLate })
-	// Dipendenze bloccate: chi doveva già partire aspetta un predecessore non chiuso; chi ha date
-	// che non rispettano una dipendenza (spostato senza cascata).
+}
+
+// addBlocked elenca le dipendenze che bloccano una voce: il predecessore non chiuso di chi doveva già partire e le date che violano una dipendenza.
+func (n *Numbers) addBlocked(p *Plan, byID map[string]*Item, todayS string) {
 	sch := planning.NewScheduler(p.tasks())
 	for i := range p.Items {
 		it := &p.Items[i]
@@ -488,6 +503,10 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 			}
 		}
 	}
+}
+
+// setMargin imposta scadenza e margine in giorni lavorativi rispetto alla fine del piano; dice se la scadenza è già passata senza date di piano.
+func (n *Numbers) setMargin(p *Plan, now time.Time) bool {
 	n.Target, n.TargetKind = p.Project.Target, p.Project.TargetKind
 	if t, e := parse(n.Target), parse(n.End); t != nil && e != nil {
 		var m int
@@ -512,6 +531,11 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 			pastTarget = true
 		}
 	}
+	return pastTarget
+}
+
+// setBaseline calcola lo scostamento dalla baseline: fine, milestone oltre la tolleranza e ambito cambiato.
+func (n *Numbers) setBaseline(p *Plan) {
 	// Baseline: scostamento della fine e milestone oltre la tolleranza.
 	if b := p.Baseline; b != nil {
 		num := b.Number
@@ -541,6 +565,10 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 		sort.SliceStable(n.OverTolerance, func(i, j int) bool { return n.OverTolerance[i].DaysLate > n.OverTolerance[j].DaysLate })
 		n.ScopeAdded, n.ScopeRemoved = scopeChanges(p)
 	}
+}
+
+// setSignal sceglie il semaforo del progetto (verde, ambra, rosso, nessuno) e i motivi.
+func (n *Numbers) setSignal(p *Plan, pastTarget bool) {
 	// Semaforo.
 	switch {
 	case len(p.Items) == 0:
@@ -590,6 +618,31 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 		}
 		n.Reasons = append(n.Reasons, amber...)
 	}
+}
+
+// computeNumbers calcola i numeri del piano già caricato: è l'unica funzione che li calcola.
+func computeNumbers(p *Plan, now time.Time) Numbers {
+	n := Numbers{Late: []ItemRef{}, Blocked: []Blocked{}, Risks: []ItemRef{}, MissingRoles: []RoleRef{}, ByMode: []ModeStat{}, Reasons: []string{}, Coherence: []Coherence{},
+		OverTolerance: []ItemRef{}, Tolerance: p.Tolerance, Conflicts: []Conflict{}, ScopeAdded: []ItemRef{}, ScopeRemoved: []ItemRef{},
+		ExternalLate: []CrossDep{}}
+	for _, d := range p.External {
+		if d.LateDays > 0 {
+			n.ExternalLate = append(n.ExternalLate, d)
+		}
+	}
+	n.progressByMode(p)
+	byID := map[string]*Item{}
+	for i := range p.Items {
+		byID[p.Items[i].ID] = &p.Items[i]
+	}
+	todayS := now.Format(time.DateOnly)
+	n.scanItems(p, now, todayS)
+	// Dipendenze bloccate: chi doveva già partire aspetta un predecessore non chiuso; chi ha date
+	// che non rispettano una dipendenza (spostato senza cascata).
+	n.addBlocked(p, byID, todayS)
+	pastTarget := n.setMargin(p, now)
+	n.setBaseline(p)
+	n.setSignal(p, pastTarget)
 	return n
 }
 
@@ -623,10 +676,8 @@ func (s *Service) Numbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	return n, p, nil
 }
 
-func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, withBudget bool) (*Numbers, error) {
-	n := computeNumbers(p, today())
-	// Il semplice fatto che una fase debba essere approvata è normale.
-	// Segnaliamo solo parti già accettate, in un progetto avviato.
+// noteWaitingGate segnala sul semaforo un cancello ancora da approvare in un progetto avviato, ma solo se ci sono già parti accettate (di per sé un cancello da approvare è normale).
+func (s *Service) noteWaitingGate(ctx context.Context, tx pgx.Tx, p *Plan, n *Numbers) error {
 	if p.Project.StateCategory == "in_progress" {
 		for _, phase := range p.Phases {
 			if !phase.GateEnabled || phase.GateStatus == "approved" {
@@ -634,7 +685,7 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 			hold, err := s.gateHold(ctx, tx, p.Project.ID, p.Project.StateCategory)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			if hold.Accepted > 0 {
 				n.Reasons = append(n.Reasons, "waiting_gate")
@@ -644,6 +695,67 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 			break
 		}
+	}
+	return nil
+}
+
+// attachRisks legge i rischi del progetto, delle sue richieste e delle sue parti, li mostra in breve e segna quelli che chi guarda non può aprire.
+func (s *Service) attachRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor, queries *projectsql.Queries, p *Plan, n *Numbers, reqIDs []string) error {
+	var err error
+	// I rischi del progetto, delle sue richieste e delle sue parti (li collega chi segue la parte).
+	riskScope := append([]string{p.Project.ID}, reqIDs...)
+	for i := range p.Items {
+		if p.Items[i].Kind == TypeWorkPackage {
+			riskScope = append(riskScope, p.Items[i].ID)
+		}
+	}
+	risks, err := queries.Risks(ctx, projectsql.RisksParams{Scope: riskScope, MemberID: sqlval.OptionalString(actor.MemberID)})
+	if err != nil {
+		return err
+	}
+	n.Risks = make([]ItemRef, 0, len(risks))
+	for _, r := range risks {
+		n.Risks = append(n.Risks, ItemRef{Kind: "risk", ID: r.KID, Key: sqlval.Deref(r.Ref), Title: r.Title, State: r.State, Via: sqlval.Deref(r.Via), OwnLink: r.OwnLink})
+	}
+	// I rischi del progetto si vedono in breve (chiave, titolo, stato) anche senza leggere il registro.
+	if n.Risks, err = limitRefs(ctx, tx, s.reader(actor.Brief()), n.Risks); err != nil {
+		return err
+	}
+	full := s.reader(actor)
+	for i := range n.Risks {
+		ok, err := full.can(ctx, tx, n.Risks[i].ID)
+		if err != nil {
+			return err
+		}
+		n.Risks[i].NoAccess = !ok
+	}
+	return nil
+}
+
+// attachBudgetNumbers aggiunge ai numeri il budget del progetto, se chi guarda può vederlo, con la quota sbloccata.
+func (s *Service) attachBudgetNumbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, n *Numbers, reqIDs []string) error {
+	var err error
+	proj := &engine.Element{ID: p.Project.ID}
+	if n.BudgetVisible, err = s.budgetVisible(ctx, tx, actor, proj); err != nil {
+		return err
+	}
+	if n.BudgetVisible {
+		if n.Budget, err = s.Budget(ctx, tx, actor, p.Project.ID, reqIDs); err != nil {
+			return err
+		}
+		if n.Budget != nil {
+			if n.Budget.UnlockedCents, err = unlockedFor(ctx, tx, p.Project.ID, n.Budget.ApprovedCents); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, withBudget bool) (*Numbers, error) {
+	n := computeNumbers(p, today())
+	if err := s.noteWaitingGate(ctx, tx, p, &n); err != nil {
+		return nil, err
 	}
 	queries := projectsql.New(tx)
 	roles, err := queries.MissingRoles(ctx, &p.Project.ID)
@@ -669,47 +781,12 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for i, r := range p.Project.Requests {
 		reqIDs[i] = r.ID
 	}
-	// I rischi del progetto, delle sue richieste e delle sue parti (li collega chi segue la parte).
-	riskScope := append([]string{p.Project.ID}, reqIDs...)
-	for i := range p.Items {
-		if p.Items[i].Kind == TypeWorkPackage {
-			riskScope = append(riskScope, p.Items[i].ID)
-		}
-	}
-	risks, err := queries.Risks(ctx, projectsql.RisksParams{Scope: riskScope, MemberID: sqlval.OptionalString(actor.MemberID)})
-	if err != nil {
+	if err = s.attachRisks(ctx, tx, actor, queries, p, &n, reqIDs); err != nil {
 		return nil, err
-	}
-	n.Risks = make([]ItemRef, 0, len(risks))
-	for _, r := range risks {
-		n.Risks = append(n.Risks, ItemRef{Kind: "risk", ID: r.KID, Key: sqlval.Deref(r.Ref), Title: r.Title, State: r.State, Via: sqlval.Deref(r.Via), OwnLink: r.OwnLink})
-	}
-	// I rischi del progetto si vedono in breve (chiave, titolo, stato) anche senza leggere il registro.
-	if n.Risks, err = limitRefs(ctx, tx, s.reader(actor.Brief()), n.Risks); err != nil {
-		return nil, err
-	}
-	full := s.reader(actor)
-	for i := range n.Risks {
-		ok, err := full.can(ctx, tx, n.Risks[i].ID)
-		if err != nil {
-			return nil, err
-		}
-		n.Risks[i].NoAccess = !ok
 	}
 	if withBudget && s.Budget != nil {
-		proj := &engine.Element{ID: p.Project.ID}
-		if n.BudgetVisible, err = s.budgetVisible(ctx, tx, actor, proj); err != nil {
+		if err = s.attachBudgetNumbers(ctx, tx, actor, p, &n, reqIDs); err != nil {
 			return nil, err
-		}
-		if n.BudgetVisible {
-			if n.Budget, err = s.Budget(ctx, tx, actor, p.Project.ID, reqIDs); err != nil {
-				return nil, err
-			}
-			if n.Budget != nil {
-				if n.Budget.UnlockedCents, err = unlockedFor(ctx, tx, p.Project.ID, n.Budget.ApprovedCents); err != nil {
-					return nil, err
-				}
-			}
 		}
 	}
 	// Speso e impegnato oltre il previsto: rosso anche senza baseline e senza piano.

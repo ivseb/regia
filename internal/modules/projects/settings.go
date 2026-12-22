@@ -103,34 +103,42 @@ type SettingsInput struct {
 	Roles              []Role   `json:"roles"`
 }
 
-func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SettingsInput) (*Settings, error) {
-	if !actor.Has("tenant.admin") {
-		return nil, engine.ErrForbidden
-	}
+// validateSettingsInput controlla i valori presenti nella richiesta (modello, metodo, tolleranze) e toglie il budget a tranche se non cambia.
+func validateSettingsInput(ctx context.Context, tx pgx.Tx, in *SettingsInput) error {
 	if in.DefaultTemplate != nil {
 		if ok, err := ValidTemplate(ctx, tx, *in.DefaultTemplate); err != nil {
-			return nil, err
+			return err
 		} else if !ok {
-			return nil, engine.InvalidCode("validation.projects.template", "default_template", "modello non ammesso (agile, waterfall, mixed, contract o un modello dell'organizzazione)")
+			return engine.InvalidCode("validation.projects.template", "default_template", "modello non ammesso (agile, waterfall, mixed, contract o un modello dell'organizzazione)")
 		}
 	}
 	if in.ProgressMethod != nil && *in.ProgressMethod != "weighted_estimate" && *in.ProgressMethod != "equal" {
-		return nil, engine.InvalidValue("progress_method", "metodo di avanzamento non ammesso (weighted_estimate, equal)")
+		return engine.InvalidValue("progress_method", "metodo di avanzamento non ammesso (weighted_estimate, equal)")
 	}
 	if in.ToleranceDays != nil && (*in.ToleranceDays < 0 || *in.ToleranceDays > 365) {
-		return nil, engine.InvalidCode("validation.projects.tolerance_days", "tolerance_days", "la tolleranza va da 0 a 365 giorni lavorativi")
+		return engine.InvalidCode("validation.projects.tolerance_days", "tolerance_days", "la tolleranza va da 0 a 365 giorni lavorativi")
 	}
 	if in.ToleranceBudgetPct != nil && (math.IsNaN(*in.ToleranceBudgetPct) || *in.ToleranceBudgetPct < 0 || *in.ToleranceBudgetPct > 100) {
-		return nil, engine.InvalidCode("validation.projects.tolerance_budget", "tolerance_budget_pct", "la tolleranza sul budget va da 0 a 100%%")
+		return engine.InvalidCode("validation.projects.tolerance_budget", "tolerance_budget_pct", "la tolleranza sul budget va da 0 a 100%%")
 	}
 	// Il budget a tranche si scrive solo se cambia: salvare le altre impostazioni non lo segna come «già scelto»
 	// (finché nessuno sceglie, un modello di avvio può accenderlo: EnsureTranches).
 	if in.BudgetTranches != nil {
 		if on, _, err := TrancheSetting(ctx, tx); err != nil {
-			return nil, err
+			return err
 		} else if on == *in.BudgetTranches {
 			in.BudgetTranches = nil
 		}
+	}
+	return nil
+}
+
+func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SettingsInput) (*Settings, error) {
+	if !actor.Has("tenant.admin") {
+		return nil, engine.ErrForbidden
+	}
+	if err := validateSettingsInput(ctx, tx, &in); err != nil {
+		return nil, err
 	}
 	q := changesql.New(tx)
 	params := changesql.SaveSettingsParams{

@@ -29,6 +29,24 @@ type Awaiting struct {
 
 var acceptRoles = []string{"team_lead", RoleSupplierContact}
 
+// acceptanceTransitionFrom dice se dallo stato attuale esiste una transizione utente verso «in corso» che spetta a chi accetta.
+func acceptanceTransitionFrom(w engine.Workflow, states []engine.State, state string) bool {
+	category := map[string]string{}
+	for _, st := range states {
+		category[strings.ToLower(st.Name)] = st.Category
+	}
+	for _, tr := range w.Transitions {
+		if tr.System || category[strings.ToLower(tr.To)] != "in_progress" {
+			continue
+		}
+		from := slices.ContainsFunc(tr.From, func(f string) bool { return strings.EqualFold(f, state) || f == "*" })
+		if from && slices.ContainsFunc(tr.Roles, func(r string) bool { return slices.Contains(acceptRoles, r) }) {
+			return true
+		}
+	}
+	return false
+}
+
 // awaitingOf restituisce chi deve accettare il work package (nil se non aspetta nessuno).
 func (s *Service) awaitingOf(ctx context.Context, tx pgx.Tx, el *engine.Element, it *Item) (*Awaiting, error) {
 	if it.Kind != TypeWorkPackage || it.StateCategory != "todo" || el.ProcessVersionID == nil {
@@ -49,21 +67,7 @@ func (s *Service) awaitingOf(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	if err != nil {
 		return nil, err
 	}
-	category := map[string]string{}
-	for _, st := range states {
-		category[strings.ToLower(st.Name)] = st.Category
-	}
-	waiting := false
-	for _, tr := range w.Transitions {
-		if tr.System || category[strings.ToLower(tr.To)] != "in_progress" {
-			continue
-		}
-		from := slices.ContainsFunc(tr.From, func(f string) bool { return strings.EqualFold(f, el.State) || f == "*" })
-		if from && slices.ContainsFunc(tr.Roles, func(r string) bool { return slices.Contains(acceptRoles, r) }) {
-			waiting = true
-			break
-		}
-	}
+	waiting := acceptanceTransitionFrom(w, states, el.State)
 	if !waiting {
 		return nil, nil
 	}

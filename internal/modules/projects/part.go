@@ -136,6 +136,38 @@ func (s *Service) GetPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, it
 	return s.parts(ctx, tx, actor, proj, el.ID)
 }
 
+// shapePartsForActor completa ogni parte con i ruoli e i permessi di chi guarda, conta quelle da accettare e somma gli
+// importi, togliendoli dalle parti che chi guarda non può vedere.
+func shapePartsForActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *Parts, roles []string) error {
+	var err error
+	for i := range out.Parts {
+		p := &out.Parts[i]
+		if p.Roles, err = partRoles(ctx, tx, p.ID, roles); err != nil {
+			return err
+		}
+		if p.CanPlan = out.CanAssign; !p.CanPlan {
+			if p.CanPlan, err = engine.HasRole(ctx, tx, p.ID, actor.MemberID, roles); err != nil {
+				return err
+			}
+		}
+		if !p.Accepted {
+			out.ToAccept++
+		}
+		if !out.CanSeeMoney && !p.CanPlan {
+			p.EstimateCostCents, p.BudgetCents, p.ActualCents, p.CommittedCents = nil, nil, 0, 0
+			continue
+		}
+		if p.BudgetCents != nil {
+			out.BudgetCents += *p.BudgetCents
+		}
+		if p.EstimateCostCents != nil {
+			out.EstimateCents += *p.EstimateCostCents
+		}
+		out.ActualCents += p.ActualCents
+	}
+	return nil
+}
+
 func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, only string) (*Parts, error) {
 	st, err := finance.GetSettings(ctx, tx)
 	if err != nil {
@@ -165,30 +197,8 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 	}
 	// Gli importi li vede chi pianifica il progetto, chi segue la parte e chi legge la finanza.
 	out.CanSeeMoney = out.CanAssign || finance.CanRead(actor)
-	for i := range out.Parts {
-		p := &out.Parts[i]
-		if p.Roles, err = partRoles(ctx, tx, p.ID, roles); err != nil {
-			return nil, err
-		}
-		if p.CanPlan = out.CanAssign; !p.CanPlan {
-			if p.CanPlan, err = engine.HasRole(ctx, tx, p.ID, actor.MemberID, roles); err != nil {
-				return nil, err
-			}
-		}
-		if !p.Accepted {
-			out.ToAccept++
-		}
-		if !out.CanSeeMoney && !p.CanPlan {
-			p.EstimateCostCents, p.BudgetCents, p.ActualCents, p.CommittedCents = nil, nil, 0, 0
-			continue
-		}
-		if p.BudgetCents != nil {
-			out.BudgetCents += *p.BudgetCents
-		}
-		if p.EstimateCostCents != nil {
-			out.EstimateCents += *p.EstimateCostCents
-		}
-		out.ActualCents += p.ActualCents
+	if err := shapePartsForActor(ctx, tx, actor, out, roles); err != nil {
+		return nil, err
 	}
 	if only != "" && len(out.Parts) == 1 && out.Parts[0].CanPlan {
 		out.CanSeeMoney = true
@@ -250,6 +260,56 @@ type PartMoney struct {
 	Clear             []string `json:"clear,omitempty"`
 }
 
+// partClearFlags legge i campi da svuotare (stima di costo, quota di budget) e rifiuta ogni altro nome.
+func partClearFlags(clear []string) (clearEstimate, clearBudget bool, err error) {
+	for _, name := range clear {
+		switch name {
+		case "estimate_cost_cents":
+			clearEstimate = true
+		case "budget_cents":
+			clearBudget = true
+		default:
+			return false, false, engine.InvalidValue("clear", "si svuotano solo la stima di costo e la quota di budget")
+		}
+	}
+	return clearEstimate, clearBudget, nil
+}
+
+// checkPartBudgetShare controlla che la quota della parte, sommata alle altre, non superi il budget approvato né la parte sbloccata a tranche.
+func checkPartBudgetShare(ctx context.Context, tx pgx.Tx, projectID, elementID string, budget int64) error {
+	approved, err := approvedOfProject(ctx, tx, projectID)
+	if err != nil {
+		return err
+	}
+	others, err := suppliersql.New(tx).Others(ctx, suppliersql.OthersParams{ProjectID: projectID, ElementID: elementID})
+	if err != nil {
+		return err
+	}
+	if approved != nil && others+budget > *approved {
+		return engine.InvalidCode("validation.projects.part_over_budget", "budget_cents",
+			"le quote assegnate alle parti superano il budget approvato del progetto")
+	}
+	if err := checkPartInUnlocked(ctx, tx, projectID, elementID, approved, others, budget); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkPartMoneyRights controlla che chi scrive possa pianificare il progetto (per la quota di budget) e la parte (per la stima).
+func checkPartMoneyRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, partID string, touchEstimate, touchBudget bool) error {
+	if touchBudget {
+		if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
+			return firstErr(err, engine.ErrForbidden)
+		}
+	}
+	if touchEstimate {
+		if ok, err := canPlanPart(ctx, tx, actor, projectID, partID); err != nil || !ok {
+			return firstErr(err, engine.ErrForbidden)
+		}
+	}
+	return nil
+}
+
 // SetPartMoney scrive la stima di costo (chi pianifica la parte) e la quota di budget (chi pianifica il progetto).
 // La somma delle quote non supera il budget approvato, quando un budget approvato c'è; con il budget a tranche
 // (tranche.go) non supera nemmeno ciò che è sbloccato.
@@ -261,16 +321,9 @@ func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if el.TypeKey != TypeWorkPackage {
 		return nil, engine.ErrNotFound
 	}
-	clearEstimate, clearBudget := false, false
-	for _, name := range in.Clear {
-		switch name {
-		case "estimate_cost_cents":
-			clearEstimate = true
-		case "budget_cents":
-			clearBudget = true
-		default:
-			return nil, engine.InvalidValue("clear", "si svuotano solo la stima di costo e la quota di budget")
-		}
+	clearEstimate, clearBudget, err := partClearFlags(in.Clear)
+	if err != nil {
+		return nil, err
 	}
 	touchEstimate, touchBudget := in.EstimateCostCents != nil || clearEstimate, in.BudgetCents != nil || clearBudget
 	if !touchEstimate && !touchBudget {
@@ -279,30 +332,11 @@ func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if (in.EstimateCostCents != nil && *in.EstimateCostCents < 0) || (in.BudgetCents != nil && *in.BudgetCents < 0) {
 		return nil, engine.InvalidCode("validation.projects.part_amount", "budget_cents", "l'importo non può essere negativo")
 	}
-	if touchBudget {
-		if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
-			return nil, firstErr(err, engine.ErrForbidden)
-		}
-	}
-	if touchEstimate {
-		if ok, err := canPlanPart(ctx, tx, actor, projectID, el.ID); err != nil || !ok {
-			return nil, firstErr(err, engine.ErrForbidden)
-		}
+	if err := checkPartMoneyRights(ctx, tx, actor, projectID, el.ID, touchEstimate, touchBudget); err != nil {
+		return nil, err
 	}
 	if in.BudgetCents != nil {
-		approved, err := approvedOfProject(ctx, tx, projectID)
-		if err != nil {
-			return nil, err
-		}
-		others, err := suppliersql.New(tx).Others(ctx, suppliersql.OthersParams{ProjectID: projectID, ElementID: el.ID})
-		if err != nil {
-			return nil, err
-		}
-		if approved != nil && others+*in.BudgetCents > *approved {
-			return nil, engine.InvalidCode("validation.projects.part_over_budget", "budget_cents",
-				"le quote assegnate alle parti superano il budget approvato del progetto")
-		}
-		if err := checkPartInUnlocked(ctx, tx, projectID, el.ID, approved, others, *in.BudgetCents); err != nil {
+		if err := checkPartBudgetShare(ctx, tx, projectID, el.ID, *in.BudgetCents); err != nil {
 			return nil, err
 		}
 	}

@@ -112,6 +112,34 @@ func (s *Service) phaseProject(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return s.planProject(ctx, tx, actor, projectID)
 }
 
+// movePhaseTo porta la fase alla posizione indicata, tenendola dentro il piano; le altre scorrono.
+func movePhaseTo(ctx context.Context, q *itemssql.Queries, projectID, phaseID string, ordinal int) error {
+	// Spostamento: la fase prende la posizione (dentro il piano), le altre scorrono.
+	n, err := q.CountPhases(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	ord := int32(min(max(int64(ordinal), 0), max(n-1, 0)))
+	if err := q.MovePhase(ctx, itemssql.MovePhaseParams{ProjectID: &projectID, PhaseID: &phaseID, Ordinal: &ord}); err != nil {
+		return err
+	}
+	return nil
+}
+
+// cancelPendingGate, spegnendo un cancello in approvazione, annulla l'approvazione aperta e lo registra nelle attività del progetto.
+func cancelPendingGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, phaseName, gateStatus string, requestID *string) error {
+	if gateStatus == "pending" && requestID != nil {
+		if err := cancelGate(ctx, tx, *requestID); err != nil {
+			return err
+		}
+		if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "gate_cancelled",
+			gateCancelledActivity{Phase: phaseName, Why: "gate_off"}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // UpdatePhase rinomina, sposta o accende/spegne il cancello di una fase. Spegnendo un cancello in
 // approvazione, l'approvazione aperta si annulla (come il ritiro della change request).
 func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string, in PhaseInput) (*Phase, error) {
@@ -140,23 +168,12 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.InvalidCode("validation.reason_required", "reason", "il cancello è previsto dal modello del piano: scrivi perché lo spegni")
 	}
 	if in.Ordinal != nil {
-		// Spostamento: la fase prende la posizione (dentro il piano), le altre scorrono.
-		n, err := q.CountPhases(ctx, p.ID)
-		if err != nil {
-			return nil, err
-		}
-		ord := int32(min(max(int64(*in.Ordinal), 0), max(n-1, 0)))
-		if err := q.MovePhase(ctx, itemssql.MovePhaseParams{ProjectID: &p.ID, PhaseID: &phaseID, Ordinal: &ord}); err != nil {
+		if err := movePhaseTo(ctx, q, p.ID, phaseID, *in.Ordinal); err != nil {
 			return nil, err
 		}
 	}
-	off := in.GateEnabled != nil && !*in.GateEnabled
-	if off && cur.GateStatus == "pending" && cur.GateRequestID != nil {
-		if err := cancelGate(ctx, tx, *cur.GateRequestID); err != nil {
-			return nil, err
-		}
-		if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "gate_cancelled",
-			gateCancelledActivity{Phase: cur.Name, Why: "gate_off"}, nil); err != nil {
+	if in.GateEnabled != nil && !*in.GateEnabled {
+		if err := cancelPendingGate(ctx, tx, actor, p.ID, cur.Name, cur.GateStatus, cur.GateRequestID); err != nil {
 			return nil, err
 		}
 	}
@@ -348,15 +365,9 @@ func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phas
 	return nil
 }
 
-// openGateBody completa i cancelli da chiedere con l'organo che li deciderebbe, chi ne fa parte e la sua prossima seduta.
-// Non sta in loadPlan: per scegliere la regola il motore delle approvazioni legge i dati del progetto
-// (projectFacts), che a loro volta leggono il piano.
-func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, p *Plan) error {
+// markPhaseLocks segna su ogni fase se chi guarda amministra, se manca il mandato e se la struttura è bloccata o congelata.
+func markPhaseLocks(actor engine.Actor, p *Plan, mandate bool) {
 	phases := p.Phases
-	mandate, e := phaseMandate(ctx, tx, actor, el.ID)
-	if e != nil {
-		return e
-	}
 	for i := range phases {
 		ph := &phases[i]
 		ph.Administrative = engine.ActsAsAdmin(actor)
@@ -364,10 +375,17 @@ func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		ph.Frozen = !ph.Administrative && (p.Baseline != nil || !mandate)
 		ph.StructureLocked = ph.Frozen || (!ph.Administrative && (ph.GateFromModel || ph.GateStatus == "pending" || ph.GateStatus == "approved"))
 	}
-	ask := func(ph Phase) bool { return ph.GateEnabled && (ph.GateStatus == "open" || ph.GateStatus == "rejected") }
-	if s.ap == nil || !slices.ContainsFunc(phases, ask) {
-		return nil
-	}
+}
+
+// gateAsked dice se per la fase si deve chiedere il cancello (acceso, aperto o respinto).
+func gateAsked(ph Phase) bool {
+	return ph.GateEnabled && (ph.GateStatus == "open" || ph.GateStatus == "rejected")
+}
+
+// gateCases prepara i dati con cui il motore delle approvazioni sceglie la regola di ogni cancello da chiedere; i dati di un contesto si leggono una volta sola.
+func gateCases(ctx context.Context, tx pgx.Tx, el *engine.Element, phases []Phase) (map[string]approval.Facts, error) {
+	var e error
+	ask := gateAsked
 	contexts := map[string]approval.Facts{}
 	cases := map[string]approval.Facts{}
 	for _, ph := range phases {
@@ -378,17 +396,20 @@ func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if !ok {
 			facts, e = phaseFacts(ctx, tx, el.ID, ph.GateContext)
 			if e != nil {
-				return e
+				return nil, e
 			}
 			contexts[ph.GateContext] = facts
 		}
 		facts.PhaseID = ph.ID
 		cases[ph.ID] = facts
 	}
-	paths, err := s.ap.PreviewCases(ctx, tx, actor, el, GatePolicyStage, cases)
-	if err != nil {
-		return err
-	}
+	return cases, nil
+}
+
+// fillGateRoutes completa ogni cancello da chiedere con il percorso di approvazione, chi lo decide e, per un organo, i membri e la prossima seduta.
+func fillGateRoutes(ctx context.Context, tx pgx.Tx, phases []Phase, cases map[string]approval.Facts, paths map[string]*approval.Route) error {
+	var err error
+	ask := gateAsked
 	type agenda struct {
 		members []string
 		meeting *time.Time
@@ -423,6 +444,31 @@ func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		ph.GateBody, ph.GateBodyMembers, ph.GateMeetingAt = first.Label, a.members, a.meeting
 	}
 	return nil
+}
+
+// openGateBody completa i cancelli da chiedere con l'organo che li deciderebbe, chi ne fa parte e la sua prossima seduta.
+// Non sta in loadPlan: per scegliere la regola il motore delle approvazioni legge i dati del progetto
+// (projectFacts), che a loro volta leggono il piano.
+func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, p *Plan) error {
+	phases := p.Phases
+	mandate, e := phaseMandate(ctx, tx, actor, el.ID)
+	if e != nil {
+		return e
+	}
+	markPhaseLocks(actor, p, mandate)
+	ask := gateAsked
+	if s.ap == nil || !slices.ContainsFunc(phases, ask) {
+		return nil
+	}
+	cases, e := gateCases(ctx, tx, el, phases)
+	if e != nil {
+		return e
+	}
+	paths, err := s.ap.PreviewCases(ctx, tx, actor, el, GatePolicyStage, cases)
+	if err != nil {
+		return err
+	}
+	return fillGateRoutes(ctx, tx, phases, cases, paths)
 }
 
 // La presenza di un change autorizzato è un fatto per l'iter del Deployment.

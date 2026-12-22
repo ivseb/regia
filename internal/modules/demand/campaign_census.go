@@ -152,19 +152,8 @@ func (c *Campaigns) Census(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	return c.census(ctx, tx, actor, x, day(time.Now().UTC()))
 }
 
-func (c *Campaigns) census(ctx context.Context, tx pgx.Tx, actor engine.Actor, x *Campaign, today string) (*Census, error) {
-	reqs, err := c.requestsOf(ctx, tx, x)
-	if err != nil {
-		return nil, err
-	}
-	rk, err := c.rank.RankingFor(ctx, tx, actor, nil, portfolio.RankFilter{})
-	if err != nil {
-		return nil, err
-	}
-	pos := map[string]int{}
-	for _, it := range rk.Items {
-		pos[it.ID] = it.Position
-	}
+// sortByRank ordina le richieste: prima quelle in graduatoria (per posizione), poi per punteggio decrescente e per chiave.
+func sortByRank(reqs []campRequest, pos map[string]int) {
 	sort.SliceStable(reqs, func(i, j int) bool {
 		pi, pj := pos[reqs[i].ID], pos[reqs[j].ID]
 		switch {
@@ -185,6 +174,10 @@ func (c *Campaigns) census(ctx context.Context, tx pgx.Tx, actor engine.Actor, x
 		}
 		return reqs[i].Key < reqs[j].Key
 	})
+}
+
+// groupLabels dà le etichette dei gruppi e sottogruppi usati dalle richieste, letti una volta sola.
+func groupLabels(ctx context.Context, tx pgx.Tx, reqs []campRequest) (map[string]string, error) {
 	var vals []string
 	seen := map[string]bool{}
 	for _, r := range reqs {
@@ -195,17 +188,11 @@ func (c *Campaigns) census(ctx context.Context, tx pgx.Tx, actor engine.Actor, x
 			}
 		}
 	}
-	lab, err := labelsOf(ctx, tx, vals)
-	if err != nil {
-		return nil, err
-	}
-	label := func(v *string) string {
-		if v == nil {
-			return ""
-		}
-		return lab[*v]
-	}
-	out := &Census{Campaign: x, EnvelopeCents: x.EnvelopeCents, Items: []CensusItem{}, Groups: []GroupTotal{}}
+	return labelsOf(ctx, tx, vals)
+}
+
+// fillCensusItems costruisce le righe del censimento con il cumulato rispetto al plafond della campagna e i totali: dentro, oltre, senza stima, fuori graduatoria.
+func fillCensusItems(out *Census, x *Campaign, reqs []campRequest, pos map[string]int, label func(*string) string) {
 	var cum int64
 	over := false
 	for _, r := range reqs {
@@ -233,6 +220,34 @@ func (c *Campaigns) census(ctx context.Context, tx pgx.Tx, actor engine.Actor, x
 		}
 		out.Items = append(out.Items, it)
 	}
+}
+
+func (c *Campaigns) census(ctx context.Context, tx pgx.Tx, actor engine.Actor, x *Campaign, today string) (*Census, error) {
+	reqs, err := c.requestsOf(ctx, tx, x)
+	if err != nil {
+		return nil, err
+	}
+	rk, err := c.rank.RankingFor(ctx, tx, actor, nil, portfolio.RankFilter{})
+	if err != nil {
+		return nil, err
+	}
+	pos := map[string]int{}
+	for _, it := range rk.Items {
+		pos[it.ID] = it.Position
+	}
+	sortByRank(reqs, pos)
+	lab, err := groupLabels(ctx, tx, reqs)
+	if err != nil {
+		return nil, err
+	}
+	label := func(v *string) string {
+		if v == nil {
+			return ""
+		}
+		return lab[*v]
+	}
+	out := &Census{Campaign: x, EnvelopeCents: x.EnvelopeCents, Items: []CensusItem{}, Groups: []GroupTotal{}}
+	fillCensusItems(out, x, reqs, pos, label)
 	out.OverCents = out.TotalCents - out.InsideCents
 	if x.EnvelopeCents != nil {
 		rem := *x.EnvelopeCents - out.InsideCents

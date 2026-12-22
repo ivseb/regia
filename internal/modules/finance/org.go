@@ -251,33 +251,62 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		}
 		return nil, err
 	}
+	if err := s.checkOrgUnitChange(ctx, tx, q, id, curKind, in); err != nil {
+		return nil, err
+	}
+	patch := orgUnitPatch(id, in)
+	if err := unitAccessFields(ctx, tx, in, &patch); err != nil {
+		return nil, err
+	}
+	if n := patchedFields(patch); n > 0 {
+		if err := q.PatchOrgUnit(ctx, patch); err != nil {
+			if isUnique(err) {
+				return nil, engine.Duplicate("code", "il codice è già usato da un'altra unità")
+			}
+			return nil, err
+		}
+		if err := s.audTyped(ctx, tx, a, "org.unit.update", "org_unit", id, orgUnitUpdateAudit{Fields: n}); err != nil {
+			return nil, err
+		}
+	}
+	return s.orgUnit(ctx, tx, id)
+}
+
+// checkOrgUnitChange controlla che la modifica sia ammessa per il tipo attuale dell'unità: non un fornitore, non il tipo
+// di un team, scadenza solo per i programmi, responsabile valido, nessuna archiviazione con unità attive sotto.
+func (s *Service) checkOrgUnitChange(ctx context.Context, tx pgx.Tx, q *structuresql.Queries, id, curKind string, in OrgUnitInput) error {
 	if curKind == kindSupplier {
-		return nil, engine.InvalidCode("validation.finance.unit_is_supplier", "id", "un fornitore si gestisce nella sua scheda")
+		return engine.InvalidCode("validation.finance.unit_is_supplier", "id", "un fornitore si gestisce nella sua scheda")
 	}
 	if in.Kind != nil && curKind == kindTeam {
-		return nil, engine.InvalidValue("kind", "il tipo di un team non si cambia")
+		return engine.InvalidValue("kind", "il tipo di un team non si cambia")
 	}
 	finalKind := curKind
 	if in.Kind != nil {
 		finalKind = *in.Kind
 	}
 	if in.ExpiresOn != nil && *in.ExpiresOn != "" && finalKind != "program" {
-		return nil, engine.InvalidValue("expires_on", "la scadenza vale solo per i programmi")
+		return engine.InvalidValue("expires_on", "la scadenza vale solo per i programmi")
 	}
 	if in.ManagerID != nil && *in.ManagerID != "" {
 		if err := s.checkMember(ctx, tx, *in.ManagerID, "manager_id"); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if in.Archived != nil && *in.Archived {
 		kids, err := q.CountActiveChildren(ctx, &id)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if kids > 0 {
-			return nil, engine.InvalidParams("validation.finance.unit_has_children", "archived", map[string]any{"n": int(kids)}, "archivia prima le unità che stanno sotto (%d)", kids)
+			return engine.InvalidParams("validation.finance.unit_has_children", "archived", map[string]any{"n": int(kids)}, "archivia prima le unità che stanno sotto (%d)", kids)
 		}
 	}
+	return nil
+}
+
+// orgUnitPatch traduce i campi presenti nella richiesta nei parametri di modifica dell'unità.
+func orgUnitPatch(id string, in OrgUnitInput) structuresql.PatchOrgUnitParams {
 	patch := structuresql.PatchOrgUnitParams{ID: id}
 	if in.Name != nil {
 		patch.SetName, patch.NewName = true, *in.Name
@@ -297,21 +326,7 @@ func (s *Service) UpdateOrgUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	if in.ExpiresOn != nil {
 		patch.SetExpires, patch.NewExpiresOn = true, *in.ExpiresOn
 	}
-	if err := unitAccessFields(ctx, tx, in, &patch); err != nil {
-		return nil, err
-	}
-	if n := patchedFields(patch); n > 0 {
-		if err := q.PatchOrgUnit(ctx, patch); err != nil {
-			if isUnique(err) {
-				return nil, engine.Duplicate("code", "il codice è già usato da un'altra unità")
-			}
-			return nil, err
-		}
-		if err := s.audTyped(ctx, tx, a, "org.unit.update", "org_unit", id, orgUnitUpdateAudit{Fields: n}); err != nil {
-			return nil, err
-		}
-	}
-	return s.orgUnit(ctx, tx, id)
+	return patch
 }
 
 // unitAccessFields aggiunge all'aggiornamento visibilità e ruolo d'appartenenza. Il ruolo
@@ -533,11 +548,8 @@ type orgRow struct {
 	hasKind, hasParent, hasManager, hasFinanceRef bool
 }
 
-func parseOrgCSV(data string, delim string) ([]orgRow, error) {
-	data = strings.TrimPrefix(data, "\ufeff")
-	if strings.TrimSpace(data) == "" {
-		return nil, engine.InvalidCode("validation.finance.csv_empty", "csv", "il file è vuoto")
-	}
+// newOrgCSVReader apre il CSV con il separatore indicato o, se manca, quello più frequente nella prima riga (virgola, punto e virgola, tabulazione).
+func newOrgCSVReader(data, delim string) *csv.Reader {
 	r := csv.NewReader(strings.NewReader(data))
 	r.FieldsPerRecord = -1
 	r.TrimLeadingSpace = true
@@ -553,6 +565,42 @@ func parseOrgCSV(data string, delim string) ([]orgRow, error) {
 			r.Comma = '\t'
 		}
 	}
+	return r
+}
+
+// orgRowOf legge una riga del CSV nei campi delle colonne riconosciute; empty è vero se tutte le celle sono vuote.
+func orgRowOf(rec []string, cols map[int]string, has map[string]bool, line int) (o orgRow, empty bool) {
+	o = orgRow{line: line, hasKind: has["kind"], hasParent: has["parent"], hasManager: has["manager"], hasFinanceRef: has["finance_ref"]}
+	empty = true
+	for i, v := range rec {
+		v = strings.TrimSpace(v)
+		if v != "" {
+			empty = false
+		}
+		switch cols[i] {
+		case "code":
+			o.code = v
+		case "name":
+			o.name = v
+		case "parent":
+			o.parent = v
+		case "kind":
+			o.kind = strings.ToLower(v)
+		case "manager":
+			o.manager = strings.ToLower(v)
+		case "finance_ref":
+			o.financeRef = strings.ToLower(v)
+		}
+	}
+	return o, empty
+}
+
+func parseOrgCSV(data string, delim string) ([]orgRow, error) {
+	data = strings.TrimPrefix(data, "\ufeff")
+	if strings.TrimSpace(data) == "" {
+		return nil, engine.InvalidCode("validation.finance.csv_empty", "csv", "il file è vuoto")
+	}
+	r := newOrgCSVReader(data, delim)
 	head, err := r.Read()
 	if err != nil {
 		return nil, engine.InvalidCode("validation.finance.csv_header_unreadable", "csv", "intestazione non leggibile")
@@ -581,28 +629,7 @@ func parseOrgCSV(data string, delim string) ([]orgRow, error) {
 		if err != nil {
 			return nil, engine.InvalidParams("validation.finance.csv_row_unreadable", "csv", map[string]any{"row": line}, "riga %d non leggibile", line)
 		}
-		o := orgRow{line: line, hasKind: has["kind"], hasParent: has["parent"], hasManager: has["manager"], hasFinanceRef: has["finance_ref"]}
-		empty := true
-		for i, v := range rec {
-			v = strings.TrimSpace(v)
-			if v != "" {
-				empty = false
-			}
-			switch cols[i] {
-			case "code":
-				o.code = v
-			case "name":
-				o.name = v
-			case "parent":
-				o.parent = v
-			case "kind":
-				o.kind = strings.ToLower(v)
-			case "manager":
-				o.manager = strings.ToLower(v)
-			case "finance_ref":
-				o.financeRef = strings.ToLower(v)
-			}
-		}
+		o, empty := orgRowOf(rec, cols, has, line)
 		if !empty {
 			out = append(out, o)
 		}
@@ -640,145 +667,197 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 	if err != nil {
 		return nil, err
 	}
-	type exist struct {
-		id, name, kind string
-		code, parent   *string
-		manager        *string
-	}
 	// Stato attuale: per codice e per nome.
 	q := structuresql.New(tx)
+	imp, err := newOrgImporter(ctx, q, rows)
+	if err != nil {
+		return nil, err
+	}
+	// Prima passata: validazione e riconoscimento. Le unità nuove hanno un id provvisorio.
+	for _, p := range imp.plans {
+		imp.planRow(p)
+	}
+	imp.resolveParents()
+	imp.classify(rep)
+	for _, p := range imp.plans {
+		rep.Rows = append(rep.Rows, OrgImportRow{Line: p.row.line, Action: p.action, Code: p.row.code, Name: p.row.name, Parent: p.row.parent, Message: p.msg})
+	}
+	if !apply {
+		return rep, nil
+	}
+	if rep.Errors > 0 {
+		return rep, engine.InvalidParams("validation.finance.csv_rows_with_errors", "csv", map[string]any{"n": rep.Errors}, "ci sono %d righe con errori: correggi il file e rifai l'anteprima", rep.Errors)
+	}
+	if err := imp.write(ctx, q); err != nil {
+		return nil, err
+	}
+	rep.Applied = true
+	return rep, s.audTyped(ctx, tx, a, "org.import", "org_unit", "", orgImportAudit{SHA256: rep.SHA256, Create: rep.Create, Update: rep.Update})
+}
+
+// orgExist è un'unità già presente nell'organizzazione, come la vede l'importazione.
+type orgExist struct {
+	id, name, kind string
+	code, parent   *string
+	manager        *string
+}
+
+// orgPlan è l'esito dell'analisi di una riga del file: l'azione prevista, l'id (provvisorio se nuova) e i riferimenti risolti.
+type orgPlan struct {
+	row     orgRow
+	action  string
+	id      string
+	known   *orgExist
+	mgr, fr string
+	msg     string
+}
+
+// orgImporter tiene lo stato dell'importazione dell'organizzazione: le unità presenti, le righe del file e le
+// relazioni di padre ipotizzate a importazione finita.
+type orgImporter struct {
+	ctx                    context.Context
+	q                      *structuresql.Queries
+	byCode, byName         map[string]*orgExist
+	plans                  []*orgPlan
+	fileByCode, fileByName map[string]*orgPlan
+	parentOf               map[string]string // id → id padre (stato finale ipotizzato)
+	parents                map[*orgPlan]string
+}
+
+// newOrgImporter legge le unità attive per codice e per nome e prepara un piano per ogni riga del file.
+func newOrgImporter(ctx context.Context, q *structuresql.Queries, rows []orgRow) (*orgImporter, error) {
 	curRows, err := q.ActiveUnitsForImport(ctx)
 	if err != nil {
 		return nil, err
 	}
-	byCode, byName := map[string]*exist{}, map[string]*exist{}
+	byCode, byName := map[string]*orgExist{}, map[string]*orgExist{}
 	for _, r := range curRows {
-		e := &exist{id: r.ID, name: r.Name, kind: r.Kind, code: r.Code, parent: r.ParentID, manager: r.ManagerID}
+		e := &orgExist{id: r.ID, name: r.Name, kind: r.Kind, code: r.Code, parent: r.ParentID, manager: r.ManagerID}
 		if e.code != nil {
 			byCode[strings.ToLower(*e.code)] = e
 		}
 		byName[strings.ToLower(e.name)] = e
 	}
-	memberByEmail := func(email string) (string, bool) {
-		id, err := q.ActiveMemberByEmail(ctx, &email)
-		return id, err == nil
-	}
-
-	// Prima passata: validazione e riconoscimento. Le unità nuove hanno un id provvisorio.
-	type plan struct {
-		row     orgRow
-		action  string
-		id      string
-		known   *exist
-		mgr, fr string
-		msg     string
-	}
-	plans := make([]*plan, len(rows))
-	fileByCode := map[string]*plan{}
-	fileByName := map[string]*plan{}
+	plans := make([]*orgPlan, len(rows))
 	for i, r := range rows {
-		p := &plan{row: r}
-		plans[i] = p
-		switch {
-		case r.name == "":
-			p.action, p.msg = "error", "manca il nome"
-		case r.hasKind && r.kind != "" && kindWords[r.kind] == "":
-			p.action, p.msg = "error", "tipo sconosciuto: "+r.kind
-		}
-		if p.action == "error" {
-			continue
-		}
-		if r.code != "" {
-			if prev := fileByCode[strings.ToLower(r.code)]; prev != nil {
-				p.action, p.msg = "error", fmt.Sprintf("il codice %s è ripetuto (riga %d)", r.code, prev.row.line)
-				continue
-			}
-			p.known = byCode[strings.ToLower(r.code)]
-		} else {
-			if prev := fileByName[strings.ToLower(r.name)]; prev != nil {
-				p.action, p.msg = "error", fmt.Sprintf("il nome %s è ripetuto (riga %d)", r.name, prev.row.line)
-				continue
-			}
-			p.known = byName[strings.ToLower(r.name)]
-		}
-		if p.known != nil {
-			p.id = p.known.id
-		} else {
-			p.id = db.NewID()
-		}
-		if r.code != "" {
-			fileByCode[strings.ToLower(r.code)] = p
-		}
-		fileByName[strings.ToLower(r.name)] = p
-		if r.hasManager && r.manager != "" {
-			id, ok := memberByEmail(r.manager)
-			if !ok {
-				p.action, p.msg = "error", "responsabile non trovato: "+r.manager
-				continue
-			}
-			p.mgr = id
-		}
-		if r.hasFinanceRef && r.financeRef != "" {
-			id, ok := memberByEmail(r.financeRef)
-			if !ok {
-				p.action, p.msg = "error", "referente non trovato: "+r.financeRef
-				continue
-			}
-			p.fr = id
-		}
+		plans[i] = &orgPlan{row: r}
 	}
-	// Risoluzione del padre (nel file o già presente) e controllo dei cicli.
-	parentOf := map[string]string{} // id → id padre (stato finale ipotizzato)
-	for _, e := range byCode {
+	return &orgImporter{ctx: ctx, q: q, byCode: byCode, byName: byName, plans: plans,
+		fileByCode: map[string]*orgPlan{}, fileByName: map[string]*orgPlan{}, parents: map[*orgPlan]string{}}, nil
+}
+
+// memberByEmail trova il membro attivo con l'email indicata.
+func (imp *orgImporter) memberByEmail(email string) (string, bool) {
+	id, err := imp.q.ActiveMemberByEmail(imp.ctx, &email)
+	return id, err == nil
+}
+
+// planRow valida la riga (nome, tipo, ripetizioni nel file, responsabile e referente) e riconosce l'unità già presente; gli errori finiscono in p.msg.
+func (imp *orgImporter) planRow(p *orgPlan) {
+	r := p.row
+	switch {
+	case r.name == "":
+		p.action, p.msg = "error", "manca il nome"
+	case r.hasKind && r.kind != "" && kindWords[r.kind] == "":
+		p.action, p.msg = "error", "tipo sconosciuto: "+r.kind
+	}
+	if p.action == "error" {
+		return
+	}
+	if r.code != "" {
+		if prev := imp.fileByCode[strings.ToLower(r.code)]; prev != nil {
+			p.action, p.msg = "error", fmt.Sprintf("il codice %s è ripetuto (riga %d)", r.code, prev.row.line)
+			return
+		}
+		p.known = imp.byCode[strings.ToLower(r.code)]
+	} else {
+		if prev := imp.fileByName[strings.ToLower(r.name)]; prev != nil {
+			p.action, p.msg = "error", fmt.Sprintf("il nome %s è ripetuto (riga %d)", r.name, prev.row.line)
+			return
+		}
+		p.known = imp.byName[strings.ToLower(r.name)]
+	}
+	if p.known != nil {
+		p.id = p.known.id
+	} else {
+		p.id = db.NewID()
+	}
+	if r.code != "" {
+		imp.fileByCode[strings.ToLower(r.code)] = p
+	}
+	imp.fileByName[strings.ToLower(r.name)] = p
+	if r.hasManager && r.manager != "" {
+		id, ok := imp.memberByEmail(r.manager)
+		if !ok {
+			p.action, p.msg = "error", "responsabile non trovato: "+r.manager
+			return
+		}
+		p.mgr = id
+	}
+	if r.hasFinanceRef && r.financeRef != "" {
+		id, ok := imp.memberByEmail(r.financeRef)
+		if !ok {
+			p.action, p.msg = "error", "referente non trovato: "+r.financeRef
+			return
+		}
+		p.fr = id
+	}
+}
+
+// resolveParentRef trova l'id dell'unità indicata come padre: nel file (se la riga è valida) o già presente, prima per codice e poi per nome.
+func (imp *orgImporter) resolveParentRef(ref string) (string, bool) {
+	k := strings.ToLower(ref)
+	if p := imp.fileByCode[k]; p != nil && p.action != "error" {
+		return p.id, true
+	}
+	if e := imp.byCode[k]; e != nil {
+		return e.id, true
+	}
+	if p := imp.fileByName[k]; p != nil && p.action != "error" {
+		return p.id, true
+	}
+	if e := imp.byName[k]; e != nil {
+		return e.id, true
+	}
+	return "", false
+}
+
+// resolveParents risolve il padre di ogni riga (nel file o già presente) e segnala quelli che creerebbero un ciclo.
+func (imp *orgImporter) resolveParents() {
+	imp.parentOf = map[string]string{}
+	for _, e := range imp.byCode {
 		if e.parent != nil {
-			parentOf[e.id] = *e.parent
+			imp.parentOf[e.id] = *e.parent
 		}
 	}
-	for _, e := range byName {
+	for _, e := range imp.byName {
 		if e.parent != nil {
-			parentOf[e.id] = *e.parent
+			imp.parentOf[e.id] = *e.parent
 		}
 	}
-	resolve := func(ref string) (string, bool) {
-		k := strings.ToLower(ref)
-		if p := fileByCode[k]; p != nil && p.action != "error" {
-			return p.id, true
-		}
-		if e := byCode[k]; e != nil {
-			return e.id, true
-		}
-		if p := fileByName[k]; p != nil && p.action != "error" {
-			return p.id, true
-		}
-		if e := byName[k]; e != nil {
-			return e.id, true
-		}
-		return "", false
-	}
-	parents := map[*plan]string{}
-	for _, p := range plans {
+	for _, p := range imp.plans {
 		if p.action == "error" || !p.row.hasParent {
 			continue
 		}
 		if p.row.parent == "" {
-			delete(parentOf, p.id)
-			parents[p] = ""
+			delete(imp.parentOf, p.id)
+			imp.parents[p] = ""
 			continue
 		}
-		pid, ok := resolve(p.row.parent)
+		pid, ok := imp.resolveParentRef(p.row.parent)
 		if !ok {
 			p.action, p.msg = "error", "unità padre non trovata: "+p.row.parent
 			continue
 		}
-		parentOf[p.id] = pid
-		parents[p] = pid
+		imp.parentOf[p.id] = pid
+		imp.parents[p] = pid
 	}
-	for _, p := range plans {
+	for _, p := range imp.plans {
 		if p.action == "error" || !p.row.hasParent {
 			continue
 		}
 		seen := map[string]bool{p.id: true}
-		for at := parentOf[p.id]; at != ""; at = parentOf[at] {
+		for at := imp.parentOf[p.id]; at != ""; at = imp.parentOf[at] {
 			if seen[at] {
 				p.action, p.msg = "error", "il padre indicato crea un ciclo"
 				break
@@ -786,7 +865,35 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 			seen[at] = true
 		}
 	}
-	for _, p := range plans {
+}
+
+// changed dice se la riga cambia qualcosa dell'unità già presente (nome, tipo, padre, responsabile, referente).
+func (imp *orgImporter) changed(p *orgPlan) bool {
+	changed := p.row.name != p.known.name
+	if p.row.hasKind && p.row.kind != "" && kindWords[p.row.kind] != p.known.kind {
+		changed = true
+	}
+	if pid, ok := imp.parents[p]; ok {
+		cur := ""
+		if p.known.parent != nil {
+			cur = *p.known.parent
+		}
+		if pid != cur {
+			changed = true
+		}
+	}
+	if p.mgr != "" && (p.known.manager == nil || *p.known.manager != p.mgr) {
+		changed = true
+	}
+	if p.fr != "" {
+		changed = true
+	}
+	return changed
+}
+
+// classify assegna a ogni riga valida l'azione (crea, aggiorna, invariata) e conta nel rapporto azioni ed errori.
+func (imp *orgImporter) classify(rep *OrgImportReport) {
+	for _, p := range imp.plans {
 		if p.action == "error" {
 			rep.Errors++
 			continue
@@ -794,31 +901,10 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 		switch {
 		case p.known == nil:
 			p.action = "create"
+		case imp.changed(p):
+			p.action = "update"
 		default:
-			changed := p.row.name != p.known.name
-			if p.row.hasKind && p.row.kind != "" && kindWords[p.row.kind] != p.known.kind {
-				changed = true
-			}
-			if pid, ok := parents[p]; ok {
-				cur := ""
-				if p.known.parent != nil {
-					cur = *p.known.parent
-				}
-				if pid != cur {
-					changed = true
-				}
-			}
-			if p.mgr != "" && (p.known.manager == nil || *p.known.manager != p.mgr) {
-				changed = true
-			}
-			if p.fr != "" {
-				changed = true
-			}
-			if changed {
-				p.action = "update"
-			} else {
-				p.action = "unchanged"
-			}
+			p.action = "unchanged"
 		}
 		switch p.action {
 		case "create":
@@ -829,17 +915,11 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 			rep.Unchanged++
 		}
 	}
-	for _, p := range plans {
-		rep.Rows = append(rep.Rows, OrgImportRow{Line: p.row.line, Action: p.action, Code: p.row.code, Name: p.row.name, Parent: p.row.parent, Message: p.msg})
-	}
-	if !apply {
-		return rep, nil
-	}
-	if rep.Errors > 0 {
-		return rep, engine.InvalidParams("validation.finance.csv_rows_with_errors", "csv", map[string]any{"n": rep.Errors}, "ci sono %d righe con errori: correggi il file e rifai l'anteprima", rep.Errors)
-	}
-	// Applicazione: prima si creano tutte le unità (senza padre), poi si assegnano i padri.
-	for _, p := range plans {
+}
+
+// write applica le righe: prima si creano e aggiornano le unità (senza padre), poi i padri, poi i referenti della finanza.
+func (imp *orgImporter) write(ctx context.Context, q *structuresql.Queries) error {
+	for _, p := range imp.plans {
 		kind := "department"
 		if p.row.kind != "" {
 			kind = kindWords[p.row.kind]
@@ -849,33 +929,32 @@ func (s *Service) ImportOrg(ctx context.Context, tx pgx.Tx, a engine.Actor, data
 			if err := q.ImportCreateUnit(ctx, structuresql.ImportCreateUnitParams{ID: p.id, Name: p.row.name, Kind: kind,
 				Code: emptyToNil(&p.row.code), ManagerID: emptyToNil(&p.mgr)}); err != nil {
 				if isUnique(err) {
-					return nil, engine.Duplicate("csv", "riga %d: il codice è già usato", p.row.line)
+					return engine.Duplicate("csv", "riga %d: il codice è già usato", p.row.line)
 				}
-				return nil, err
+				return err
 			}
 		case "update":
 			if err := q.ImportUpdateUnit(ctx, structuresql.ImportUpdateUnitParams{ID: p.id, Name: p.row.name,
 				SetKind: p.row.hasKind && p.row.kind != "", NewKind: kind, NewCode: p.row.code, NewManager: p.mgr}); err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
 	// I padri: si applicano in ordine di profondità per non far scattare il controllo dei cicli
 	// su uno stato intermedio (il risultato finale è già verificato aciclico).
-	for _, p := range plans {
-		if pid, ok := parents[p]; ok && (p.action == "create" || p.action == "update") {
+	for _, p := range imp.plans {
+		if pid, ok := imp.parents[p]; ok && (p.action == "create" || p.action == "update") {
 			if err := q.ImportSetParent(ctx, structuresql.ImportSetParentParams{ID: p.id, ParentID: emptyToNil(&pid)}); err != nil {
-				return nil, engine.InvalidParams("validation.finance.csv_row_error", "csv", map[string]any{"row": p.row.line, "detail": err.Error()}, "riga %d: %v", p.row.line, err)
+				return engine.InvalidParams("validation.finance.csv_row_error", "csv", map[string]any{"row": p.row.line, "detail": err.Error()}, "riga %d: %v", p.row.line, err)
 			}
 		}
 	}
-	for _, p := range plans {
+	for _, p := range imp.plans {
 		if p.fr != "" {
 			if err := q.ImportMarkFinanceRef(ctx, structuresql.ImportMarkFinanceRefParams{UnitID: p.id, MemberID: p.fr}); err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
-	rep.Applied = true
-	return rep, s.audTyped(ctx, tx, a, "org.import", "org_unit", "", orgImportAudit{SHA256: rep.SHA256, Create: rep.Create, Update: rep.Update})
+	return nil
 }

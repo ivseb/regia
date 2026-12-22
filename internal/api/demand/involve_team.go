@@ -186,6 +186,70 @@ func (s *Server) involveDo(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// involveProcess legge il processo scelto e controlla che sia quello di un tipo di richiesta, senza bozza aperta e con
+// una versione pubblicata; dà anche l'evento della regola (creazione o ingresso in una fase) e riempie fase e condizione nel risultato.
+func (s *Server) involveProcess(ctx context.Context, tx pgx.Tx, adm engine.Actor, in involveInput, res *involveResult) (*engine.ProcessInfo, string, error) {
+	pi, err := s.Engine.GetProcess(ctx, tx, adm, strings.TrimSpace(in.Process))
+	if err != nil {
+		return nil, "", err
+	}
+	if pi.TypeKey != architecture.RequestType {
+		return nil, "", engine.InvalidCode("validation.involve.process_type", "process", "il processo deve essere quello di un tipo di richiesta")
+	}
+	if pi.Draft != nil {
+		return nil, "", engine.InvalidCode("validation.involve.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
+	}
+	if pi.Current == nil {
+		return nil, "", engine.InvalidCode("validation.involve.no_version", "process", "il processo non ha una versione pubblicata")
+	}
+	on := "create"
+	if ph := strings.TrimSpace(in.Phase); ph != "" {
+		if !slices.ContainsFunc(pi.Current.Phases, func(x engine.Phase) bool { return x.Name == ph }) {
+			return nil, "", engine.InvalidParam("validation.involve.phase_unknown", "phase", "phase", ph, "la fase %q non esiste nel processo", ph)
+		}
+		on = "enter:" + ph
+		res.Rule.Phase = ph
+	}
+	if c := strings.TrimSpace(in.When); c != "" {
+		if _, err := engine.ParseCondition(c); err != nil {
+			return nil, "", engine.InvalidCode("validation.rule.condition_invalid", "when", "condizione non valida: %v", err)
+		}
+		res.Rule.When = c
+	}
+	return pi, on, nil
+}
+
+// involveTeam sceglie il team: uno esistente oppure uno nuovo, con il suo spazio di delivery come dalla pagina dei team.
+func (s *Server) involveTeam(ctx context.Context, tx pgx.Tx, actor, adm engine.Actor, in involveInput, res *involveResult) (string, string, error) {
+	var teamID, teamName string
+	switch {
+	case strings.TrimSpace(in.TeamID) != "":
+		team, err := architecture.TeamByID(ctx, tx, strings.TrimSpace(in.TeamID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", "", engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
+		}
+		if err != nil {
+			return "", "", err
+		}
+		teamID, teamName = team.ID, team.Name
+	case strings.TrimSpace(in.NewTeam) != "":
+		if !actor.Has(architecture.PermWrite) && !actor.Has(rbac.TenantAdmin) {
+			return "", "", engine.InvalidCode("validation.involve.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
+		}
+		id, err := s.Architecture.CreateTeam(ctx, tx, adm, architecture.TeamInput{Name: in.NewTeam})
+		if err != nil {
+			return "", "", err
+		}
+		if _, err := work.EnsureTeamSpace(ctx, tx, adm, work.SpaceInput{TeamID: id}); err != nil {
+			return "", "", err
+		}
+		teamID, teamName, res.TeamNew = id, strings.TrimSpace(in.NewTeam), true
+	default:
+		return "", "", engine.Required("team_id", "scegli un team o dai il nome di uno nuovo")
+	}
+	return teamID, teamName, nil
+}
+
 // coinvolgi esegue tutta la procedura nella transazione data.
 func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, in involveInput) (*involveResult, error) {
 	if s.Reviews == nil || s.Architecture == nil {
@@ -199,61 +263,14 @@ func (s *Server) coinvolgi(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	lang, _ := i18n.MemberLang(ctx, tx, actor.MemberID)
 	res := &involveResult{Work: in.Work, Warnings: []string{}}
 
-	// 1. Il processo e la fase: prima di scrivere qualunque cosa.
-	pi, err := s.Engine.GetProcess(ctx, tx, adm, strings.TrimSpace(in.Process))
+	pi, on, err := s.involveProcess(ctx, tx, adm, in, res)
 	if err != nil {
 		return nil, err
 	}
-	if pi.TypeKey != architecture.RequestType {
-		return nil, engine.InvalidCode("validation.involve.process_type", "process", "il processo deve essere quello di un tipo di richiesta")
-	}
-	if pi.Draft != nil {
-		return nil, engine.InvalidCode("validation.involve.draft_open", "process", "il processo ha una bozza non pubblicata: pubblicala o scartala, poi riprova")
-	}
-	if pi.Current == nil {
-		return nil, engine.InvalidCode("validation.involve.no_version", "process", "il processo non ha una versione pubblicata")
-	}
-	on := "create"
-	if ph := strings.TrimSpace(in.Phase); ph != "" {
-		if !slices.ContainsFunc(pi.Current.Phases, func(x engine.Phase) bool { return x.Name == ph }) {
-			return nil, engine.InvalidParam("validation.involve.phase_unknown", "phase", "phase", ph, "la fase %q non esiste nel processo", ph)
-		}
-		on = "enter:" + ph
-		res.Rule.Phase = ph
-	}
-	if c := strings.TrimSpace(in.When); c != "" {
-		if _, err := engine.ParseCondition(c); err != nil {
-			return nil, engine.InvalidCode("validation.rule.condition_invalid", "when", "condizione non valida: %v", err)
-		}
-		res.Rule.When = c
-	}
 
-	// 2. Il team: uno esistente oppure uno nuovo (con il suo spazio di delivery, come dalla pagina dei team).
-	var teamID, teamName string
-	switch {
-	case strings.TrimSpace(in.TeamID) != "":
-		team, err := architecture.TeamByID(ctx, tx, strings.TrimSpace(in.TeamID))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
-		}
-		if err != nil {
-			return nil, err
-		}
-		teamID, teamName = team.ID, team.Name
-	case strings.TrimSpace(in.NewTeam) != "":
-		if !actor.Has(architecture.PermWrite) && !actor.Has(rbac.TenantAdmin) {
-			return nil, engine.InvalidCode("validation.involve.new_team_forbidden", "new_team", "per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già")
-		}
-		id, err := s.Architecture.CreateTeam(ctx, tx, adm, architecture.TeamInput{Name: in.NewTeam})
-		if err != nil {
-			return nil, err
-		}
-		if _, err := work.EnsureTeamSpace(ctx, tx, adm, work.SpaceInput{TeamID: id}); err != nil {
-			return nil, err
-		}
-		teamID, teamName, res.TeamNew = id, strings.TrimSpace(in.NewTeam), true
-	default:
-		return nil, engine.Required("team_id", "scegli un team o dai il nome di uno nuovo")
+	teamID, teamName, err := s.involveTeam(ctx, tx, actor, adm, in, res)
+	if err != nil {
+		return nil, err
 	}
 	res.Team = teamName
 	slug := SlugOf(teamName)

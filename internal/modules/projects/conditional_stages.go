@@ -24,6 +24,55 @@ import (
 //   - rientra solo una fase uscita così; se il progetto è già partito, solo dopo le fasi già passate;
 //   - cambiare il modello non tocca i progetti che ci sono: si guarda solo quando cambia un loro campo.
 
+// conditionalState raccoglie, mentre si rivedono le fasi condizionate, i fatti dell'elemento (letti una volta sola) e le
+// fasi saltate, aggiunte e tolte.
+type conditionalState struct {
+	facts                   engine.Facts
+	skipped, added, removed []string
+}
+
+// reviewConditionalPhase rivede una fase del modello con una condizione che dipende dai campi cambiati: la aggiunge se
+// ora serve e prima era saltata, la toglie se non serve più ed è vuota.
+func (s *Service) reviewConditionalPhase(ctx context.Context, tx pgx.Tx, ev engine.FieldsChangedEvent, phs []phaseTpl, i int, ph phaseTpl, cs *conditionalState) error {
+	if ph.when == "" {
+		return nil
+	}
+	cond, err := engine.ParseCondition(ph.when)
+	if err != nil || !slices.ContainsFunc(cond.Keys(), func(k string) bool { return slices.Contains(ev.Changed, k) }) {
+		return nil
+	}
+	if cs.facts == nil {
+		if cs.facts, err = s.eng.ElementFacts(ctx, tx, ev.Element); err != nil {
+			return err
+		}
+	}
+	if slices.ContainsFunc(cond.Keys(), func(k string) bool { return len(cs.facts[k]) == 0 }) {
+		return nil
+	}
+	out := slices.ContainsFunc(cs.skipped, func(n string) bool { return strings.EqualFold(n, ph.name) })
+	switch needed := cond.Eval(cs.facts); {
+	case needed && out:
+		ok, err := addTemplatePhase(ctx, tx, ev.Element, phs, i)
+		if err != nil {
+			return err
+		}
+		if ok {
+			cs.skipped = slices.DeleteFunc(cs.skipped, func(n string) bool { return strings.EqualFold(n, ph.name) })
+			cs.added = append(cs.added, ph.name)
+		}
+	case !needed && !out:
+		ok, err := dropEmptyPhase(ctx, tx, ev.Element, ph.name)
+		if err != nil {
+			return err
+		}
+		if ok {
+			cs.skipped = append(cs.skipped, ph.name)
+			cs.removed = append(cs.removed, ph.name)
+		}
+	}
+	return nil
+}
+
 // FieldsChanged: è cambiato un campo del progetto. Se una fase del suo modello dipende da quel campo, si riguarda.
 // Si registra dopo il piano documentale (internal/api/docplan.go): prima cadono i documenti non più richiesti, poi la
 // fase rimasta vuota.
@@ -46,46 +95,13 @@ func (s *Service) FieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fields
 		}
 		return err
 	}
-	var facts engine.Facts
-	var added, removed []string
+	cs := &conditionalState{skipped: skipped}
 	for i, ph := range phs {
-		if ph.when == "" {
-			continue
-		}
-		cond, err := engine.ParseCondition(ph.when)
-		if err != nil || !slices.ContainsFunc(cond.Keys(), func(k string) bool { return slices.Contains(ev.Changed, k) }) {
-			continue
-		}
-		if facts == nil {
-			if facts, err = s.eng.ElementFacts(ctx, tx, ev.Element); err != nil {
-				return err
-			}
-		}
-		if slices.ContainsFunc(cond.Keys(), func(k string) bool { return len(facts[k]) == 0 }) {
-			continue
-		}
-		out := slices.ContainsFunc(skipped, func(n string) bool { return strings.EqualFold(n, ph.name) })
-		switch needed := cond.Eval(facts); {
-		case needed && out:
-			ok, err := addTemplatePhase(ctx, tx, ev.Element, phs, i)
-			if err != nil {
-				return err
-			}
-			if ok {
-				skipped = slices.DeleteFunc(skipped, func(n string) bool { return strings.EqualFold(n, ph.name) })
-				added = append(added, ph.name)
-			}
-		case !needed && !out:
-			ok, err := dropEmptyPhase(ctx, tx, ev.Element, ph.name)
-			if err != nil {
-				return err
-			}
-			if ok {
-				skipped = append(skipped, ph.name)
-				removed = append(removed, ph.name)
-			}
+		if err := s.reviewConditionalPhase(ctx, tx, ev, phs, i, ph, cs); err != nil {
+			return err
 		}
 	}
+	skipped, added, removed := cs.skipped, cs.added, cs.removed
 	return s.saveConditionalStages(ctx, tx, ev, tpl, skipped, added, removed)
 }
 

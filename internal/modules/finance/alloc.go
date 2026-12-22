@@ -269,27 +269,44 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		return have, nil
 	}
 	if len(have) > 0 {
-		used, err := q.FiscalYearHasAllocations(ctx, fyID)
-		if err != nil {
-			return nil, err
-		}
-		if used {
-			return nil, engine.InvalidCode("validation.finance.granularity_has_allocations", "granularity", "l'esercizio ha già stanziamenti: la suddivisione in periodi non si cambia")
-		}
-		hasRootMoves, err := q.FiscalYearHasMovements(ctx, fyID)
-		if err != nil {
-			return nil, err
-		}
-		if hasRootMoves {
-			return nil, engine.InvalidCode("validation.finance.granularity_ceiling_set", "granularity", "il plafond è già stato registrato: la suddivisione in periodi non si cambia")
-		}
-		if err := q.DeleteFiscalYearAllocations(ctx, fyID); err != nil {
-			return nil, err
-		}
-		if err := q.DeleteFiscalYearPeriods(ctx, fyID); err != nil {
+		if err := clearPeriodsForRegeneration(ctx, q, fyID); err != nil {
 			return nil, err
 		}
 	}
+	if err := addFiscalYearPeriods(ctx, q, fyID, status, want); err != nil {
+		return nil, err
+	}
+	if err := allocAudit(ctx, tx, a, "budget.periods", "fiscal_year", fyID, periodsAudit{Granularity: granShort, Periods: len(want)}); err != nil {
+		return nil, err
+	}
+	return s.Periods(ctx, tx, fyID)
+}
+
+// clearPeriodsForRegeneration cancella i periodi esistenti solo se nessuno ha stanziamenti né
+// movimenti di plafond, altrimenti la suddivisione non si può cambiare.
+func clearPeriodsForRegeneration(ctx context.Context, q *allocsql.Queries, fyID string) error {
+	used, err := q.FiscalYearHasAllocations(ctx, fyID)
+	if err != nil {
+		return err
+	}
+	if used {
+		return engine.InvalidCode("validation.finance.granularity_has_allocations", "granularity", "l'esercizio ha già stanziamenti: la suddivisione in periodi non si cambia")
+	}
+	hasRootMoves, err := q.FiscalYearHasMovements(ctx, fyID)
+	if err != nil {
+		return err
+	}
+	if hasRootMoves {
+		return engine.InvalidCode("validation.finance.granularity_ceiling_set", "granularity", "il plafond è già stato registrato: la suddivisione in periodi non si cambia")
+	}
+	if err := q.DeleteFiscalYearAllocations(ctx, fyID); err != nil {
+		return err
+	}
+	return q.DeleteFiscalYearPeriods(ctx, fyID)
+}
+
+// addFiscalYearPeriods inserisce i periodi calcolati con lo stato che dipende da quello dell'esercizio e dalla data di oggi.
+func addFiscalYearPeriods(ctx context.Context, q *allocsql.Queries, fyID, status string, want []Period) error {
 	now := today()
 	for _, p := range want {
 		st := "planning"
@@ -301,13 +318,10 @@ func (s *Service) ensurePeriods(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 		}
 		if err := q.AddBudgetPeriod(ctx, allocsql.AddBudgetPeriodParams{ID: db.NewID(), FiscalYearID: fyID, Name: p.Name, Ordinal: int32(p.Ordinal),
 			StartDate: p.start, EndDate: p.end, Status: st}); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if err := allocAudit(ctx, tx, a, "budget.periods", "fiscal_year", fyID, periodsAudit{Granularity: granShort, Periods: len(want)}); err != nil {
-		return nil, err
-	}
-	return s.Periods(ctx, tx, fyID)
+	return nil
 }
 
 // OpenPeriod apre un periodo in pianificazione.
@@ -617,20 +631,7 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID 
 	for _, n := range nodes {
 		byID[n.ID] = n
 	}
-	writable := p.Status == "planning" || p.Status == "open" || (p.Status == "closing" && sc.finance)
-	for _, n := range ordered {
-		if !writable {
-			continue
-		}
-		n.CanAllocate = n.Kind != "element" && sc.canAllocateUnder(n)
-		if n.Kind == "root" {
-			n.CanEdit = sc.finance
-		} else if n.ParentID != nil && byID[*n.ParentID] != nil {
-			n.CanEdit = sc.canAllocateUnder(byID[*n.ParentID])
-		} else {
-			n.CanEdit = sc.finance
-		}
-	}
+	markNodePermissions(p, sc, ordered, byID)
 	// Budget collegati ai nodi di un elemento.
 	if err := s.attachBudgets(ctx, tx, p, ordered); err != nil {
 		return nil, err
@@ -659,6 +660,24 @@ func (s *Service) Tree(ctx context.Context, tx pgx.Tx, a engine.Actor, periodID 
 		ordered = []*Node{}
 	}
 	return ordered, nil
+}
+
+// markNodePermissions segna su ogni nodo se l'attore può ripartire sotto di esso e modificarlo; in un periodo non scrivibile non segna nulla.
+func markNodePermissions(p *Period, sc *actorScope, ordered []*Node, byID map[string]*Node) {
+	writable := p.Status == "planning" || p.Status == "open" || (p.Status == "closing" && sc.finance)
+	for _, n := range ordered {
+		if !writable {
+			continue
+		}
+		n.CanAllocate = n.Kind != "element" && sc.canAllocateUnder(n)
+		if n.Kind == "root" {
+			n.CanEdit = sc.finance
+		} else if n.ParentID != nil && byID[*n.ParentID] != nil {
+			n.CanEdit = sc.canAllocateUnder(byID[*n.ParentID])
+		} else {
+			n.CanEdit = sc.finance
+		}
+	}
 }
 
 func (s *Service) attachBudgets(ctx context.Context, tx pgx.Tx, p *Period, nodes []*Node) error {
@@ -1060,33 +1079,13 @@ func (s *Service) setAmount(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 	}
 	if delta < 0 && kind == "element" {
 		// Non si ritira ciò che è già impegnato.
-		nodes, err := s.loadNodes(ctx, tx, periodID)
-		if err != nil {
+		if err := s.checkCommittedFloor(ctx, tx, p, periodID, id, amount); err != nil {
 			return 0, err
-		}
-		if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
-			return 0, err
-		}
-		for _, n := range nodes {
-			if n.ID == id && amount < n.CommittedCents {
-				return 0, engine.InvalidParams("validation.finance.committed_floor", "amount_cents", map[string]any{"amount": money(n.CommittedCents)}, "sono già impegnati %s: lo stanziamento non può scendere sotto", money(n.CommittedCents))
-			}
 		}
 	}
-	mk, cp := MoveAdjust, ""
-	if kind == "root" {
-		n, err := allocsql.New(tx).AllocationMovementCount(ctx, id)
-		if err != nil {
-			return 0, err
-		}
-		if n == 0 {
-			mk = MoveInitial
-		}
-	} else {
-		cp = parent.ID
-		if cur == 0 && delta > 0 {
-			mk = MoveAllocate
-		}
+	mk, cp, err := s.amountMoveKind(ctx, tx, kind, id, parent, cur, delta)
+	if err != nil {
+		return 0, err
 	}
 	if err := s.addMove(ctx, tx, a, periodID, move{alloc: id, counterpart: cp, kind: mk, amount: delta, batch: db.NewID(), reason: reason}); err != nil {
 		return 0, err
@@ -1104,6 +1103,43 @@ func (s *Service) setAmount(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 		}
 	}
 	return delta, allocAudit(ctx, tx, a, "budget.node.amount", "budget_allocation", id, nodeAmountAudit{FromCents: cur, ToCents: amount, Kind: mk})
+}
+
+// amountMoveKind sceglie il tipo di movimento (iniziale, assegnazione o rettifica) e la controparte per il cambio di importo di un nodo.
+func (s *Service) amountMoveKind(ctx context.Context, tx pgx.Tx, kind, id string, parent *Node, cur, delta int64) (string, string, error) {
+	mk, cp := MoveAdjust, ""
+	if kind == "root" {
+		n, err := allocsql.New(tx).AllocationMovementCount(ctx, id)
+		if err != nil {
+			return "", "", err
+		}
+		if n == 0 {
+			mk = MoveInitial
+		}
+	} else {
+		cp = parent.ID
+		if cur == 0 && delta > 0 {
+			mk = MoveAllocate
+		}
+	}
+	return mk, cp, nil
+}
+
+// checkCommittedFloor impedisce di portare lo stanziamento di un elemento sotto ciò che è già impegnato.
+func (s *Service) checkCommittedFloor(ctx context.Context, tx pgx.Tx, p *Period, periodID, id string, amount int64) error {
+	nodes, err := s.loadNodes(ctx, tx, periodID)
+	if err != nil {
+		return err
+	}
+	if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
+		return err
+	}
+	for _, n := range nodes {
+		if n.ID == id && amount < n.CommittedCents {
+			return engine.InvalidParams("validation.finance.committed_floor", "amount_cents", map[string]any{"amount": money(n.CommittedCents)}, "sono già impegnati %s: lo stanziamento non può scendere sotto", money(n.CommittedCents))
+		}
+	}
+	return nil
 }
 
 // syncEnvelope tiene il vecchio plafond dell'esercizio (envelope_cents, usato dalla
@@ -1152,26 +1188,51 @@ func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 		return nil, engine.InvalidValue("end_policy", "valore non ammesso (return, carry, lapse)")
 	}
 	if in.Archived != nil && *in.Archived {
-		n, err := s.node(ctx, tx, a, id)
-		if err != nil {
+		if err := s.checkArchivable(ctx, tx, a, q, id); err != nil {
 			return nil, err
-		}
-		usage, err := q.AllocationUsage(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		kids, budgets := usage.Children, usage.Budgets
-		switch {
-		case n.Kind == "root":
-			return nil, engine.InvalidCode("validation.finance.root_not_archivable", "archived", "la radice non si archivia")
-		case n.AllocatedCents != 0:
-			return nil, engine.InvalidParams("validation.finance.node_has_allocated", "archived", map[string]any{"amount": money(n.AllocatedCents)}, "il nodo ha ancora %s stanziati: azzera lo stanziamento prima di archiviarlo", money(n.AllocatedCents))
-		case kids > 0:
-			return nil, engine.InvalidParams("validation.finance.node_has_children", "archived", map[string]any{"n": kids}, "archivia prima i nodi sotto (%d)", kids)
-		case budgets > 0:
-			return nil, engine.InvalidCode("validation.finance.node_has_budgets", "archived", "ci sono budget di progetto che attingono dal nodo")
 		}
 	}
+	patch, fields := nodePatchParams(id, in)
+	if fields > 0 {
+		if err := q.PatchAllocation(ctx, patch); err != nil {
+			if strings.Contains(err.Error(), "23503") {
+				return nil, engine.NotFound("cost_category_id", "", "categoria inesistente")
+			}
+			return nil, err
+		}
+		if err := allocAudit(ctx, tx, a, "budget.node.update", "budget_allocation", id, nodeFieldsAudit{Fields: fields}); err != nil {
+			return nil, err
+		}
+	}
+	return s.node(ctx, tx, a, id)
+}
+
+// checkArchivable rifiuta l'archiviazione di un nodo che è radice, ha ancora importi, figli o budget collegati.
+func (s *Service) checkArchivable(ctx context.Context, tx pgx.Tx, a engine.Actor, q *allocsql.Queries, id string) error {
+	n, err := s.node(ctx, tx, a, id)
+	if err != nil {
+		return err
+	}
+	usage, err := q.AllocationUsage(ctx, id)
+	if err != nil {
+		return err
+	}
+	kids, budgets := usage.Children, usage.Budgets
+	switch {
+	case n.Kind == "root":
+		return engine.InvalidCode("validation.finance.root_not_archivable", "archived", "la radice non si archivia")
+	case n.AllocatedCents != 0:
+		return engine.InvalidParams("validation.finance.node_has_allocated", "archived", map[string]any{"amount": money(n.AllocatedCents)}, "il nodo ha ancora %s stanziati: azzera lo stanziamento prima di archiviarlo", money(n.AllocatedCents))
+	case kids > 0:
+		return engine.InvalidParams("validation.finance.node_has_children", "archived", map[string]any{"n": kids}, "archivia prima i nodi sotto (%d)", kids)
+	case budgets > 0:
+		return engine.InvalidCode("validation.finance.node_has_budgets", "archived", "ci sono budget di progetto che attingono dal nodo")
+	}
+	return nil
+}
+
+// nodePatchParams traduce i campi presenti nella richiesta nei parametri di modifica e conta quanti sono.
+func nodePatchParams(id string, in NodePatch) (allocsql.PatchAllocationParams, int) {
 	patch := allocsql.PatchAllocationParams{ID: id}
 	fields := 0
 	if in.EndPolicy != nil {
@@ -1190,18 +1251,7 @@ func (s *Service) PatchNode(ctx context.Context, tx pgx.Tx, a engine.Actor, id s
 		patch.SetCostCategory, patch.CostCategoryID = true, presentOrNil(in.CostCategoryID)
 		fields++
 	}
-	if fields > 0 {
-		if err := q.PatchAllocation(ctx, patch); err != nil {
-			if strings.Contains(err.Error(), "23503") {
-				return nil, engine.NotFound("cost_category_id", "", "categoria inesistente")
-			}
-			return nil, err
-		}
-		if err := allocAudit(ctx, tx, a, "budget.node.update", "budget_allocation", id, nodeFieldsAudit{Fields: fields}); err != nil {
-			return nil, err
-		}
-	}
-	return s.node(ctx, tx, a, id)
+	return patch, fields
 }
 
 // ---------------------------------------------------------------------
@@ -1442,23 +1492,7 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 	if err != nil {
 		return nil, err
 	}
-	bestDepth := -1
-	for _, r := range rows {
-		o := ElementAllocation{ID: r.ID, PeriodID: r.PeriodID, Period: r.Period, Allocated: r.AllocatedCents, FiscalYear: r.FiscalYear,
-			FiscalYearI: r.FiscalYearID, PeriodStatus: r.PeriodStatus, StartDate: r.StartDate.Format(time.DateOnly), EndDate: r.EndDate.Format(time.DateOnly),
-			Others: r.OthersCents, Pending: r.PendingCents, Mine: r.MineCents, Linked: r.Linked, Kind: r.Kind, Label: r.Label, Distributed: r.DistributedCents}
-		depth := int(r.Depth)
-		o.Available = o.Allocated - o.Distributed - o.Others
-		// Il nodo proposto: quello dell'unità più vicina alla richiesta (a parità, il primo periodo non chiuso).
-		if o.Kind == "unit" && o.PeriodStatus != "closed" && (bestDepth < 0 || depth < bestDepth) {
-			bestDepth = depth
-			for i := range res.Items {
-				res.Items[i].Proposed = false
-			}
-			o.Proposed = true
-		}
-		res.Items = append(res.Items, o)
-	}
+	res.Items = allocationOptionItems(rows)
 	for i := range res.Items {
 		path, err := s.nodePath(ctx, tx, res.Items[i].ID)
 		if err != nil {
@@ -1468,24 +1502,11 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 	}
 	// Perché non c'è un nodo proposto (solo per un budget non ancora collegato).
 	if res.LinkedID == nil {
-		var proposed *ElementAllocation
-		for i := range res.Items {
-			if res.Items[i].Proposed {
-				proposed = &res.Items[i]
-			}
-		}
-		unit, err := sq.RequestingUnit(ctx, elementID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		reason, err := noProposalReason(ctx, sq, elementID, q.BudgetID, res.Items)
+		if err != nil {
 			return nil, err
 		}
-		switch {
-		case unit == nil:
-			res.AutoReason = "no_unit"
-		case proposed == nil:
-			res.AutoReason = "no_node"
-		case q.BudgetID != "" && proposed.Mine > proposed.Available:
-			res.AutoReason = "no_room"
-		}
+		res.AutoReason = reason
 	}
 	if q.BudgetID != "" {
 		auto, err := sq.BudgetAllocationAuto(ctx, q.BudgetID)
@@ -1503,6 +1524,52 @@ func (s *Service) ElementAllocations(ctx context.Context, tx pgx.Tx, q ElementAl
 		}
 	}
 	return res, nil
+}
+
+// allocationOptionItems trasforma le righe in opzioni e segna come proposto il nodo dell'unità più vicina alla richiesta.
+func allocationOptionItems(rows []allocsql.ElementAllocationOptionsRow) []ElementAllocation {
+	items := []ElementAllocation{}
+	bestDepth := -1
+	for _, r := range rows {
+		o := ElementAllocation{ID: r.ID, PeriodID: r.PeriodID, Period: r.Period, Allocated: r.AllocatedCents, FiscalYear: r.FiscalYear,
+			FiscalYearI: r.FiscalYearID, PeriodStatus: r.PeriodStatus, StartDate: r.StartDate.Format(time.DateOnly), EndDate: r.EndDate.Format(time.DateOnly),
+			Others: r.OthersCents, Pending: r.PendingCents, Mine: r.MineCents, Linked: r.Linked, Kind: r.Kind, Label: r.Label, Distributed: r.DistributedCents}
+		depth := int(r.Depth)
+		o.Available = o.Allocated - o.Distributed - o.Others
+		// Il nodo proposto: quello dell'unità più vicina alla richiesta (a parità, il primo periodo non chiuso).
+		if o.Kind == "unit" && o.PeriodStatus != "closed" && (bestDepth < 0 || depth < bestDepth) {
+			bestDepth = depth
+			for i := range items {
+				items[i].Proposed = false
+			}
+			o.Proposed = true
+		}
+		items = append(items, o)
+	}
+	return items
+}
+
+// noProposalReason dice perché nessun nodo è proposto per un budget non ancora collegato (vuoto se ce n'è uno con spazio).
+func noProposalReason(ctx context.Context, sq *allocsql.Queries, elementID, budgetID string, items []ElementAllocation) (string, error) {
+	var proposed *ElementAllocation
+	for i := range items {
+		if items[i].Proposed {
+			proposed = &items[i]
+		}
+	}
+	unit, err := sq.RequestingUnit(ctx, elementID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	switch {
+	case unit == nil:
+		return "no_unit", nil
+	case proposed == nil:
+		return "no_node", nil
+	case budgetID != "" && proposed.Mine > proposed.Available:
+		return "no_room", nil
+	}
+	return "", nil
 }
 
 // nodePath: i nomi degli antenati del nodo, dalla radice; ci si ferma al primo che la RLS nasconde.

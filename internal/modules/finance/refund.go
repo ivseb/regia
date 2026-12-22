@@ -109,64 +109,11 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 			pv.Warnings = append(pv.Warnings, fmt.Sprintf("il periodo %s è %s: lì non si restituisce niente", p.Name, map[string]string{"closed": "chiuso", "closing": "in chiusura"}[p.Status]))
 			continue
 		}
-		nodes, err := s.loadNodes(ctx, tx, pid)
-		if err != nil {
+		if err := s.returnLinesOf(ctx, tx, q, p, byPeriod[pid], pv, periods); err != nil {
 			return nil, nil, err
 		}
-		if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
-			return nil, nil, err
-		}
-		byID := map[string]*Node{}
-		for _, n := range nodes {
-			byID[n.ID] = n
-		}
-		for _, id := range byPeriod[pid] {
-			n := byID[id]
-			if n == nil || n.ParentID == nil {
-				continue
-			}
-			used := max(n.OrdersCents, n.SpentCents)
-			rem := n.AllocatedCents - n.DistributedCents - used
-			l := ReturnLine{AllocationID: n.ID, Label: n.Label, PeriodID: pid, Period: p.Name, FiscalYear: p.FiscalYear, ParentID: *n.ParentID,
-				AllocatedCents: n.AllocatedCents, DistributedCents: n.DistributedCents, UsedCents: used, Warnings: []string{}}
-			if n.ElementID != nil {
-				if key, err := q.ElementKeyIfVisible(ctx, *n.ElementID); err == nil {
-					l.ElementKey = key
-				}
-			}
-			if path, err := s.nodePath(ctx, tx, n.ID); err == nil && len(path) > 0 {
-				l.ParentLabel = path[len(path)-1]
-			}
-			switch {
-			case rem > 0:
-				l.ReturnCents = rem
-			case rem < 0:
-				l.Warnings = append(l.Warnings, fmt.Sprintf("impegnato oltre lo stanziamento di %s", money(-rem)))
-			}
-			if l.ReturnCents > 0 {
-				periods[n.ID] = pid
-			}
-			pv.Lines = append(pv.Lines, l)
-			pv.TotalCents += l.ReturnCents
-		}
 	}
-	targets := map[string]*ReturnTarget{}
-	var order []string
-	for _, l := range pv.Lines {
-		if l.ReturnCents == 0 {
-			continue
-		}
-		t := targets[l.ParentID]
-		if t == nil {
-			t = &ReturnTarget{ParentID: l.ParentID, ParentLabel: l.ParentLabel, Period: l.Period, FiscalYear: l.FiscalYear}
-			targets[l.ParentID] = t
-			order = append(order, l.ParentID)
-		}
-		t.Cents += l.ReturnCents
-	}
-	for _, id := range order {
-		pv.ByTarget = append(pv.ByTarget, *targets[id])
-	}
+	pv.ByTarget = returnTargets(pv.Lines)
 	var linked []string
 	for _, m := range all {
 		linked = append(linked, m.ID)
@@ -179,6 +126,74 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 		pv.UnlinkedBudgets = int(n)
 	}
 	return pv, periods, nil
+}
+
+// returnTargets raggruppa per padre ciò che torna, nell'ordine in cui compaiono i padri.
+func returnTargets(lines []ReturnLine) []ReturnTarget {
+	out := []ReturnTarget{}
+	targets := map[string]*ReturnTarget{}
+	var order []string
+	for _, l := range lines {
+		if l.ReturnCents == 0 {
+			continue
+		}
+		t := targets[l.ParentID]
+		if t == nil {
+			t = &ReturnTarget{ParentID: l.ParentID, ParentLabel: l.ParentLabel, Period: l.Period, FiscalYear: l.FiscalYear}
+			targets[l.ParentID] = t
+			order = append(order, l.ParentID)
+		}
+		t.Cents += l.ReturnCents
+	}
+	for _, id := range order {
+		out = append(out, *targets[id])
+	}
+	return out
+}
+
+// returnLinesOf calcola le righe di restituzione dei nodi indicati di un periodo (non chiuso) e le aggiunge all'anteprima.
+func (s *Service) returnLinesOf(ctx context.Context, tx pgx.Tx, q *budgetsql.Queries, p *Period, ids []string, pv *ReturnPreview, periods map[string]string) error {
+	nodes, err := s.loadNodes(ctx, tx, p.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
+		return err
+	}
+	byID := map[string]*Node{}
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	for _, id := range ids {
+		n := byID[id]
+		if n == nil || n.ParentID == nil {
+			continue
+		}
+		used := max(n.OrdersCents, n.SpentCents)
+		rem := n.AllocatedCents - n.DistributedCents - used
+		l := ReturnLine{AllocationID: n.ID, Label: n.Label, PeriodID: p.ID, Period: p.Name, FiscalYear: p.FiscalYear, ParentID: *n.ParentID,
+			AllocatedCents: n.AllocatedCents, DistributedCents: n.DistributedCents, UsedCents: used, Warnings: []string{}}
+		if n.ElementID != nil {
+			if key, err := q.ElementKeyIfVisible(ctx, *n.ElementID); err == nil {
+				l.ElementKey = key
+			}
+		}
+		if path, err := s.nodePath(ctx, tx, n.ID); err == nil && len(path) > 0 {
+			l.ParentLabel = path[len(path)-1]
+		}
+		switch {
+		case rem > 0:
+			l.ReturnCents = rem
+		case rem < 0:
+			l.Warnings = append(l.Warnings, fmt.Sprintf("impegnato oltre lo stanziamento di %s", money(-rem)))
+		}
+		if l.ReturnCents > 0 {
+			periods[n.ID] = p.ID
+		}
+		pv.Lines = append(pv.Lines, l)
+		pv.TotalCents += l.ReturnCents
+	}
+	return nil
 }
 
 // ElementReturnPreview: cosa tornerebbe chiudendo gli elementi indicati (il progetto e le sue richieste).

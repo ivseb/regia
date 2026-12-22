@@ -184,22 +184,8 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if in.Source == "" {
-		in.Source = "manual"
-	}
-	switch in.Source {
-	case "manual", "invoice", "purchase_order", "recurring":
-	default:
-		return nil, engine.InvalidValue("source", "origine non ammessa (manual, invoice, purchase_order, recurring)")
-	}
-	if in.Kind == "" {
-		in.Kind = "actual"
-	}
-	if in.Kind != "actual" && in.Kind != "committed" {
-		return nil, engine.InvalidValue("kind", "tipo non ammesso (actual, committed)")
-	}
-	if in.AmountCents == 0 {
-		return nil, engine.Required("amount_cents", "serve un importo")
+	if err := normalizeCostInput(&in); err != nil {
+		return nil, err
 	}
 	if err := exists(ctx, tx, "cost_categories", in.CategoryID, "cost_category_id"); err != nil {
 		return nil, err
@@ -252,6 +238,28 @@ func (s *Service) CreateCost(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	return c, nil
+}
+
+// normalizeCostInput imposta origine e tipo predefiniti e rifiuta valori non ammessi o un importo nullo.
+func normalizeCostInput(in *CostInput) error {
+	if in.Source == "" {
+		in.Source = "manual"
+	}
+	switch in.Source {
+	case "manual", "invoice", "purchase_order", "recurring":
+	default:
+		return engine.InvalidValue("source", "origine non ammessa (manual, invoice, purchase_order, recurring)")
+	}
+	if in.Kind == "" {
+		in.Kind = "actual"
+	}
+	if in.Kind != "actual" && in.Kind != "committed" {
+		return engine.InvalidValue("kind", "tipo non ammesso (actual, committed)")
+	}
+	if in.AmountCents == 0 {
+		return engine.Required("amount_cents", "serve un importo")
+	}
+	return nil
 }
 
 func (s *Service) cost(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*CostEntry, error) {
@@ -364,37 +372,13 @@ func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	from, err := parseDate("valid_from", in.ValidFrom)
+	from, to, err := rateValidity(in)
 	if err != nil {
 		return nil, err
-	}
-	var to *time.Time
-	if in.ValidTo != nil && *in.ValidTo != "" {
-		t, err := parseDate("valid_to", *in.ValidTo)
-		if err != nil {
-			return nil, err
-		}
-		if t.Before(from) {
-			return nil, engine.InvalidCode("validation.finance.valid_range_inverted", "valid_to", "la fine della validità precede l'inizio")
-		}
-		to = &t
-	}
-	if in.MemberID != nil {
-		ok, err := allocsql.New(tx).MemberExists(ctx, *in.MemberID)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, engine.NotFound("member_id", "member", "persona inesistente")
-		}
 	}
 	q := allocsql.New(tx)
-	overlap, err := q.RateOverlaps(ctx, allocsql.RateOverlapsParams{ID: id, MemberID: in.MemberID, RoleKey: in.RoleKey, ValidTo: to, ValidFrom: from})
-	if err != nil {
+	if err := checkRateSubject(ctx, tx, q, id, in, from, to); err != nil {
 		return nil, err
-	}
-	if overlap {
-		return nil, engine.InvalidCode("validation.finance.rate_overlap", "valid_from", "la validità si sovrappone a un'altra tariffa dello stesso soggetto: chiudi prima quella")
 	}
 	action := "rate.update"
 	var prevMember, prevRole *string
@@ -434,6 +418,47 @@ func (s *Service) SaveRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		}
 	}
 	return nil, engine.ErrNotFound
+}
+
+// checkRateSubject controlla che la persona della tariffa esista e che la validità non si sovrapponga a un'altra tariffa dello stesso soggetto.
+func checkRateSubject(ctx context.Context, tx pgx.Tx, q *allocsql.Queries, id string, in RateInput, from time.Time, to *time.Time) error {
+	if in.MemberID != nil {
+		ok, err := allocsql.New(tx).MemberExists(ctx, *in.MemberID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.NotFound("member_id", "member", "persona inesistente")
+		}
+	}
+	overlap, err := q.RateOverlaps(ctx, allocsql.RateOverlapsParams{ID: id, MemberID: in.MemberID, RoleKey: in.RoleKey, ValidTo: to, ValidFrom: from})
+	if err != nil {
+		return err
+	}
+	if overlap {
+		return engine.InvalidCode("validation.finance.rate_overlap", "valid_from", "la validità si sovrappone a un'altra tariffa dello stesso soggetto: chiudi prima quella")
+	}
+	return nil
+}
+
+// rateValidity legge l'inizio e l'eventuale fine di validità di una tariffa e controlla che non siano invertite.
+func rateValidity(in RateInput) (time.Time, *time.Time, error) {
+	from, err := parseDate("valid_from", in.ValidFrom)
+	if err != nil {
+		return from, nil, err
+	}
+	var to *time.Time
+	if in.ValidTo != nil && *in.ValidTo != "" {
+		t, err := parseDate("valid_to", *in.ValidTo)
+		if err != nil {
+			return from, nil, err
+		}
+		if t.Before(from) {
+			return from, nil, engine.InvalidCode("validation.finance.valid_range_inverted", "valid_to", "la fine della validità precede l'inizio")
+		}
+		to = &t
+	}
+	return from, to, nil
 }
 
 func compact(vs ...*string) []string {

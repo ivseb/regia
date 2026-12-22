@@ -206,52 +206,18 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if open {
 		return nil, engine.Duplicate("kind", "c'è già una versione in lavorazione per questo esercizio: completala o eliminala")
 	}
-	var basedOn *string
-	switch in.Kind {
-	case "requested":
-		if approvedID != nil {
-			return nil, engine.InvalidCode("validation.finance.budget_already_approved", "kind", "il budget è già approvato: crea una revisione")
-		}
-	case "revised":
-		if approvedID == nil {
-			return nil, engine.InvalidCode("validation.finance.budget_no_approved", "kind", "non c'è un budget approvato da rivedere")
-		}
-		basedOn = approvedID
-	case "forecast":
-		basedOn = forecastID
-		if basedOn == nil {
-			basedOn = approvedID
-		}
-	default:
-		return nil, engine.InvalidValue("kind", "tipo non ammesso (requested, revised, forecast)")
+	basedOn, err := draftBasedOn(in.Kind, approvedID, forecastID)
+	if err != nil {
+		return nil, err
 	}
 	version, err := q.NextBudgetVersion(ctx, budgetsql.NextBudgetVersionParams{ElementID: el.ID, FiscalYearID: in.FiscalYearID})
 	if err != nil {
 		return nil, err
 	}
 	id := db.NewID()
-	var allocID *string
-	auto := false
-	if in.AllocationID != nil && *in.AllocationID != "" {
-		if err := s.checkAllocationLink(ctx, tx, *in.AllocationID, el.ID, in.FiscalYearID); err != nil {
-			return nil, err
-		}
-		allocID = in.AllocationID
-	} else if basedOn != nil {
-		inherited, err := q.BudgetAllocationID(ctx, *basedOn)
-		if err != nil {
-			return nil, err
-		}
-		allocID = inherited
-	}
-	if allocID == nil && in.Kind == "requested" && approvedID == nil && in.AllocationID == nil {
-		// Un solo budget: senza scelta a mano il nodo si propone dall'unità richiedente (se ce n'è uno adatto).
-		if p, err := s.proposeAllocation(ctx, tx, el.ID, in.FiscalYearID); err != nil {
-			return nil, err
-		} else if p.AllocationID != "" {
-			proposed := p.AllocationID
-			allocID, auto = &proposed, true
-		}
+	allocID, auto, err := s.draftAllocation(ctx, tx, q, in, el.ID, basedOn, approvedID)
+	if err != nil {
+		return nil, err
 	}
 	if err := q.InsertBudgetDraft(ctx, budgetsql.InsertBudgetDraftParams{ID: id, ElementID: el.ID, FiscalYearID: in.FiscalYearID, Kind: in.Kind,
 		Version: version, Note: strings.TrimSpace(in.Note), BasedOnID: basedOn, CreatedBy: sqlval.OptionalString(actor.MemberID), AllocationID: allocID, AllocationAuto: auto}); err != nil {
@@ -277,6 +243,59 @@ func (s *Service) CreateBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		BasedOn      *string `json:"based_on"`
 		TotalCents   int64   `json:"total_cents"`
 	}{el.ID, in.FiscalYearID, in.Kind, version, basedOn, b.TotalCents})
+}
+
+// draftAllocation sceglie il nodo di stanziamento della nuova bozza: quello indicato, quello della versione di partenza
+// o, per il primo budget, quello proposto dall'unità richiedente (auto).
+func (s *Service) draftAllocation(ctx context.Context, tx pgx.Tx, q *budgetsql.Queries, in BudgetInput, elementID string, basedOn, approvedID *string) (*string, bool, error) {
+	var allocID *string
+	auto := false
+	if in.AllocationID != nil && *in.AllocationID != "" {
+		if err := s.checkAllocationLink(ctx, tx, *in.AllocationID, elementID, in.FiscalYearID); err != nil {
+			return nil, false, err
+		}
+		allocID = in.AllocationID
+	} else if basedOn != nil {
+		inherited, err := q.BudgetAllocationID(ctx, *basedOn)
+		if err != nil {
+			return nil, false, err
+		}
+		allocID = inherited
+	}
+	if allocID == nil && in.Kind == "requested" && approvedID == nil && in.AllocationID == nil {
+		// Un solo budget: senza scelta a mano il nodo si propone dall'unità richiedente (se ce n'è uno adatto).
+		if p, err := s.proposeAllocation(ctx, tx, elementID, in.FiscalYearID); err != nil {
+			return nil, false, err
+		} else if p.AllocationID != "" {
+			proposed := p.AllocationID
+			allocID, auto = &proposed, true
+		}
+	}
+	return allocID, auto, nil
+}
+
+// draftBasedOn dice da quale versione parte una bozza del tipo indicato, o rifiuta il tipo se non è ammesso in questo stato.
+func draftBasedOn(kind string, approvedID, forecastID *string) (*string, error) {
+	var basedOn *string
+	switch kind {
+	case "requested":
+		if approvedID != nil {
+			return nil, engine.InvalidCode("validation.finance.budget_already_approved", "kind", "il budget è già approvato: crea una revisione")
+		}
+	case "revised":
+		if approvedID == nil {
+			return nil, engine.InvalidCode("validation.finance.budget_no_approved", "kind", "non c'è un budget approvato da rivedere")
+		}
+		basedOn = approvedID
+	case "forecast":
+		basedOn = forecastID
+		if basedOn == nil {
+			basedOn = approvedID
+		}
+	default:
+		return nil, engine.InvalidValue("kind", "tipo non ammesso (requested, revised, forecast)")
+	}
+	return basedOn, nil
 }
 
 func (s *Service) writeLines(ctx context.Context, tx pgx.Tx, budgetID string, fyStart, fyEnd time.Time, in []LineInput) error {
@@ -423,63 +442,22 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, err
 	}
 	if b.AllocationID == nil && b.Kind != "forecast" {
-		// Senza nodo: se l'unità richiedente (o una sopra di lei) ne ha uno nell'esercizio, il budget deve attingere da un
-		// nodo, altrimenti resterebbe fuori dai tetti. Il primo budget lo prende da solo; se il nodo è stato tolto a mano,
-		// o è la revisione di un budget nato senza, l'invio si ferma e chi lo invia sceglie il nodo.
-		p, err := s.proposeAllocation(ctx, tx, b.ElementID, b.FiscalYearID)
-		if err != nil {
-			return nil, err
-		}
-		if p.AllocationID != "" {
-			if declined || b.Kind != "requested" {
-				return nil, engine.InvalidParams("validation.finance.budget_needs_allocation", "allocation_id", map[string]any{"label": p.Label},
-					"il budget non attinge da nessun nodo, ma «%s» ha uno stanziamento in questo esercizio: scegli il nodo prima di inviare", p.Label)
-			}
-			if err := q.AutoLinkAllocation(ctx, budgetsql.AutoLinkAllocationParams{ID: b.ID, AllocationID: &p.AllocationID}); err != nil {
-				return nil, err
-			}
-			b.AllocationID = &p.AllocationID
-			b.AllocationAuto = true
-		}
-	}
-	if b.AllocationID != nil && b.Kind != "forecast" {
-		// Meglio saperlo all'invio che all'approvazione: il budget deve stare nello stanziamento.
-		// Vale anche per il nodo proposto dall'unità richiedente: un budget che non ci sta non parte, altrimenti
-		// proseguirebbe senza nodo e verrebbe approvato fuori dai tetti. Chi lo invia
-		// lo riduce, sceglie un altro nodo o chiede un trasferimento.
-		if err := s.commitCheckWithLines(ctx, tx, b); err != nil {
+		if err := s.autoLinkProposedAllocation(ctx, tx, q, b, declined); err != nil {
 			return nil, err
 		}
 	}
-	if b.Kind != "forecast" {
-		// Il plafond dell'esercizio vale per tutti gli approvati, con o senza area.
-		if err := s.ceilingCheck(ctx, tx, b.ID); err != nil {
-			return nil, err
-		}
+	if err := s.checkBudgetFits(ctx, tx, b); err != nil {
+		return nil, err
 	}
 	if err := q.MarkBudgetSubmitting(ctx, b.ID); err != nil {
 		return nil, err
 	}
 	if b.Kind != "forecast" {
-		el, err := s.eng.Get(ctx, tx, actor, b.ElementID)
+		submitted, err := s.submitForApproval(ctx, tx, actor, q, b)
 		if err != nil {
 			return nil, err
 		}
-		label := fmt.Sprintf("Budget %s · v%d", b.FiscalYear, b.Version)
-		reqID, err := s.ap.OpenSubject(ctx, tx, actor, el, subjectBudget, PolicyBudget, label, b.TotalCents)
-		if err != nil {
-			return nil, err
-		}
-		if reqID != "" {
-			if err := q.MarkBudgetSubmitted(ctx, budgetsql.MarkBudgetSubmittedParams{ID: b.ID, ApprovalRequestID: &reqID}); err != nil {
-				return nil, err
-			}
-			if err := audTyped(ctx, tx, actor, "budget.submit", "budget", b.ID, struct {
-				ApprovalRequestID string `json:"approval_request_id"`
-				TotalCents        int64  `json:"total_cents"`
-			}{reqID, b.TotalCents}); err != nil {
-				return nil, err
-			}
+		if submitted {
 			return s.Budget(ctx, tx, actor, b.ID)
 		}
 	}
@@ -487,6 +465,75 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, err
 	}
 	return s.Budget(ctx, tx, actor, b.ID)
+}
+
+// checkBudgetFits controlla all'invio che il budget stia nello stanziamento del nodo e nel plafond dell'esercizio (la previsione no).
+func (s *Service) checkBudgetFits(ctx context.Context, tx pgx.Tx, b *Budget) error {
+	if b.AllocationID != nil && b.Kind != "forecast" {
+		// Meglio saperlo all'invio che all'approvazione: il budget deve stare nello stanziamento.
+		// Vale anche per il nodo proposto dall'unità richiedente: un budget che non ci sta non parte, altrimenti
+		// proseguirebbe senza nodo e verrebbe approvato fuori dai tetti. Chi lo invia
+		// lo riduce, sceglie un altro nodo o chiede un trasferimento.
+		if err := s.commitCheckWithLines(ctx, tx, b); err != nil {
+			return err
+		}
+	}
+	if b.Kind != "forecast" {
+		// Il plafond dell'esercizio vale per tutti gli approvati, con o senza area.
+		if err := s.ceilingCheck(ctx, tx, b.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// submitForApproval apre la richiesta di approvazione di un budget; dice se è stata aperta (altrimenti, senza politica,
+// il chiamante approva subito la versione).
+func (s *Service) submitForApproval(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *budgetsql.Queries, b *Budget) (bool, error) {
+	el, err := s.eng.Get(ctx, tx, actor, b.ElementID)
+	if err != nil {
+		return false, err
+	}
+	label := fmt.Sprintf("Budget %s · v%d", b.FiscalYear, b.Version)
+	reqID, err := s.ap.OpenSubject(ctx, tx, actor, el, subjectBudget, PolicyBudget, label, b.TotalCents)
+	if err != nil {
+		return false, err
+	}
+	if reqID == "" {
+		return false, nil
+	}
+	if err := q.MarkBudgetSubmitted(ctx, budgetsql.MarkBudgetSubmittedParams{ID: b.ID, ApprovalRequestID: &reqID}); err != nil {
+		return false, err
+	}
+	err = audTyped(ctx, tx, actor, "budget.submit", "budget", b.ID, struct {
+		ApprovalRequestID string `json:"approval_request_id"`
+		TotalCents        int64  `json:"total_cents"`
+	}{reqID, b.TotalCents})
+	return err == nil, err
+}
+
+// autoLinkProposedAllocation collega a un budget senza nodo quello proposto dall'unità richiedente, oppure ferma l'invio
+// se il nodo non si può scegliere da soli.
+func (s *Service) autoLinkProposedAllocation(ctx context.Context, tx pgx.Tx, q *budgetsql.Queries, b *Budget, declined bool) error {
+	// Senza nodo: se l'unità richiedente (o una sopra di lei) ne ha uno nell'esercizio, il budget deve attingere da un
+	// nodo, altrimenti resterebbe fuori dai tetti. Il primo budget lo prende da solo; se il nodo è stato tolto a mano,
+	// o è la revisione di un budget nato senza, l'invio si ferma e chi lo invia sceglie il nodo.
+	p, err := s.proposeAllocation(ctx, tx, b.ElementID, b.FiscalYearID)
+	if err != nil {
+		return err
+	}
+	if p.AllocationID != "" {
+		if declined || b.Kind != "requested" {
+			return engine.InvalidParams("validation.finance.budget_needs_allocation", "allocation_id", map[string]any{"label": p.Label},
+				"il budget non attinge da nessun nodo, ma «%s» ha uno stanziamento in questo esercizio: scegli il nodo prima di inviare", p.Label)
+		}
+		if err := q.AutoLinkAllocation(ctx, budgetsql.AutoLinkAllocationParams{ID: b.ID, AllocationID: &p.AllocationID}); err != nil {
+			return err
+		}
+		b.AllocationID = &p.AllocationID
+		b.AllocationAuto = true
+	}
+	return nil
 }
 
 // approve rende corrente la versione: la precedente approvata (dello stesso genere)
@@ -719,25 +766,9 @@ func (s *Service) CreateTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.FromLineID == in.ToLineID {
 		return nil, engine.InvalidCode("validation.finance.transfer_line_same", "to_line_id", "la riga di destinazione deve essere diversa")
 	}
-	from, err := lineOf(ctx, tx, in.FromLineID)
+	from, to, err := transferLines(ctx, tx, in)
 	if err != nil {
 		return nil, err
-	}
-	to, err := lineOf(ctx, tx, in.ToLineID)
-	if err != nil {
-		return nil, err
-	}
-	if from == nil || to == nil {
-		return nil, engine.NotFound("from_line_id", "", "riga di budget inesistente")
-	}
-	if from.status != "approved" || to.status != "approved" || from.kind == "forecast" || to.kind == "forecast" {
-		return nil, engine.InvalidCode("validation.finance.transfer_only_approved_lines", "from_line_id", "si trasferisce solo tra righe di budget approvati correnti")
-	}
-	if from.fyID != to.fyID {
-		return nil, engine.InvalidCode("validation.finance.transfer_lines_same_year", "to_line_id", "le righe devono essere dello stesso esercizio")
-	}
-	if in.AmountCents > from.available {
-		return nil, engine.InvalidParams("validation.finance.transfer_insufficient", "amount_cents", map[string]any{"available": money(from.available)}, "disponibilità insufficiente sulla riga di partenza (%s)", money(from.available))
 	}
 	el, err := s.eng.Get(ctx, tx, actor, from.elementID)
 	if err != nil {
@@ -776,6 +807,31 @@ func (s *Service) CreateTransfer(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return s.transfer(ctx, tx, id)
 }
 
+// transferLines legge le due righe di un trasferimento e controlla che siano approvate, dello stesso esercizio e che la
+// riga di partenza abbia la disponibilità richiesta.
+func transferLines(ctx context.Context, tx pgx.Tx, in TransferInput) (*lineInfo, *lineInfo, error) {
+	from, err := lineOf(ctx, tx, in.FromLineID)
+	if err != nil {
+		return nil, nil, err
+	}
+	to, err := lineOf(ctx, tx, in.ToLineID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if from == nil || to == nil {
+		return nil, nil, engine.NotFound("from_line_id", "", "riga di budget inesistente")
+	}
+	if from.status != "approved" || to.status != "approved" || from.kind == "forecast" || to.kind == "forecast" {
+		return nil, nil, engine.InvalidCode("validation.finance.transfer_only_approved_lines", "from_line_id", "si trasferisce solo tra righe di budget approvati correnti")
+	}
+	if from.fyID != to.fyID {
+		return nil, nil, engine.InvalidCode("validation.finance.transfer_lines_same_year", "to_line_id", "le righe devono essere dello stesso esercizio")
+	}
+	if in.AmountCents > from.available {
+		return nil, nil, engine.InvalidParams("validation.finance.transfer_insufficient", "amount_cents", map[string]any{"available": money(from.available)}, "disponibilità insufficiente sulla riga di partenza (%s)", money(from.available))
+	}
+	return from, to, nil
+}
 func (s *Service) transfer(ctx context.Context, tx pgx.Tx, id string) (*Transfer, error) {
 	all, err := s.Transfers(ctx, tx, "")
 	if err != nil {

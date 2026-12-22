@@ -284,34 +284,10 @@ func rankingItems(ctx context.Context, tx pgx.Tx, st Settings, f RankFilter) ([]
 	return all, nil
 }
 
-// RankingFor è la graduatoria ristretta a un'area e a un periodo (filtro vuoto = tutto il portafoglio).
-func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, budget *int64, f RankFilter) (*Ranking, error) {
-	if !actor.Has(rbac.ElementRead) {
-		return nil, engine.ErrForbidden
-	}
-	st, err := GetSettings(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	out := &Ranking{Settings: st, BudgetCents: st.BudgetCents, Items: []*Item{}, CanAdmin: actor.Has(rbac.PortfolioAdmin)}
-	if budget != nil {
-		out.BudgetCents = budget
-	}
-	if out.BudgetSource, err = budgetSource(ctx, tx, st.BudgetCents); err != nil {
-		return nil, err
-	}
-	sc, err := portfoliosql.New(tx).CurrentRequestScorecard(ctx)
-	if err == nil {
-		out.Scorecard = &Ref{Key: sc.Key, Name: sc.Name, Version: int(sc.Version)}
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
-	all, err := rankingItems(ctx, tx, st, f)
-	if err != nil {
-		return nil, err
-	}
-
-	// Gruppi: obblighi normativi e altre richieste (oppure un gruppo solo).
+// orderGroups mette in graduatoria prima gli obblighi normativi (se previsto) e poi le altre richieste, rispettando i
+// blocchi fissati; restituisce l'elenco ordinato e il numero di obblighi.
+func orderGroups(st Settings, all []*Item) ([]*Item, int) {
+	out := &Ranking{Items: []*Item{}}
 	var groups [][]*Item
 	if st.MandatoryFirst {
 		var m, o []*Item
@@ -335,14 +311,11 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	for _, g := range groups {
 		out.Items = append(out.Items, placePins(g)...)
 	}
+	return out.Items, out.Mandatory
+}
 
-	// Con il budget «residuo» gli approvati sono già stati tolti dal budget: non si contano due volte nel cumulato e
-	// non possono mai stare sotto la linea di taglio.
-	approved, err := s.approvedBudgetOf(ctx, tx, out, budget, f)
-	if err != nil {
-		return nil, err
-	}
-
+// markPositionsAndCut assegna posizione, stima, valore per costo e cumulato a ogni richiesta e calcola la linea di taglio rispetto al budget.
+func markPositionsAndCut(out *Ranking, st Settings, approved map[string]bool) {
 	// Posizioni, stime cumulate e linea di taglio.
 	var cum int64
 	// cumFunded: il cumulato delle richieste non approvate che stanno nel budget (si ferma alla linea di taglio). Una
@@ -387,6 +360,45 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		c := out.FundedCount
 		out.Cut = &c
 	}
+}
+
+// RankingFor è la graduatoria ristretta a un'area e a un periodo (filtro vuoto = tutto il portafoglio).
+func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, budget *int64, f RankFilter) (*Ranking, error) {
+	if !actor.Has(rbac.ElementRead) {
+		return nil, engine.ErrForbidden
+	}
+	st, err := GetSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := &Ranking{Settings: st, BudgetCents: st.BudgetCents, Items: []*Item{}, CanAdmin: actor.Has(rbac.PortfolioAdmin)}
+	if budget != nil {
+		out.BudgetCents = budget
+	}
+	if out.BudgetSource, err = budgetSource(ctx, tx, st.BudgetCents); err != nil {
+		return nil, err
+	}
+	sc, err := portfoliosql.New(tx).CurrentRequestScorecard(ctx)
+	if err == nil {
+		out.Scorecard = &Ref{Key: sc.Key, Name: sc.Name, Version: int(sc.Version)}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	all, err := rankingItems(ctx, tx, st, f)
+	if err != nil {
+		return nil, err
+	}
+
+	out.Items, out.Mandatory = orderGroups(st, all)
+
+	// Con il budget «residuo» gli approvati sono già stati tolti dal budget: non si contano due volte nel cumulato e
+	// non possono mai stare sotto la linea di taglio.
+	approved, err := s.approvedBudgetOf(ctx, tx, out, budget, f)
+	if err != nil {
+		return nil, err
+	}
+
+	markPositionsAndCut(out, st, approved)
 	if err := s.markMovable(ctx, tx, actor, st, out.Items); err != nil {
 		return nil, err
 	}

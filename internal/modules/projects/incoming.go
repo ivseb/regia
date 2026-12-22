@@ -57,6 +57,51 @@ type IncomingInput struct {
 	Weeks int
 }
 
+// visibleIncomingItem prepara una voce del lavoro in arrivo per chi guarda: false se la voce non è leggibile; i titoli di
+// progetto, work package ed epic non leggibili vengono tolti.
+func (s *Service) visibleIncomingItem(ctx context.Context, tx pgx.Tx, rd *reader, q *suppliersql.Queries, r suppliersql.IncomingWorkRow) (IncomingItem, bool, error) {
+	it := incomingItem(r)
+	ok, err := rd.can(ctx, tx, it.ID)
+	if err != nil {
+		return it, false, err
+	}
+	if !ok {
+		return it, false, nil
+	}
+	if ok, err := rd.can(ctx, tx, it.Project.ID); err != nil {
+		return it, false, err
+	} else if !ok {
+		it.Project.Title = ""
+	}
+	if it.WorkPackage != nil {
+		if ok, err := rd.can(ctx, tx, it.WorkPackage.ID); err != nil {
+			return it, false, err
+		} else if !ok {
+			it.WorkPackage.Title = ""
+		}
+	}
+	if it.Kind == TypeWorkPackage && sqlval.Deref(it.Mode) == ModeAgile {
+		ids, err := work.EpicsOfWorkPackage(ctx, tx, it.ID)
+		if err != nil {
+			return it, false, err
+		}
+		if len(ids) > 0 {
+			epics, err := q.Epics(ctx, ids)
+			if err != nil {
+				return it, false, err
+			}
+			for _, e := range epics {
+				if ok, err := rd.can(ctx, tx, e.EID); err != nil {
+					return it, false, err
+				} else if ok {
+					it.Epics = append(it.Epics, Ref{ID: e.EID, Key: e.Ref, Title: e.Title})
+				}
+			}
+		}
+	}
+	return it, true, nil
+}
+
 // IncomingWork restituisce il lavoro dei progetti pianificato sul team nelle prossime settimane.
 func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, in IncomingInput) (*Incoming, error) {
 	if in.Team == "" && in.Space == "" {
@@ -88,45 +133,13 @@ func (s *Service) IncomingWork(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	rd := s.reader(actor)
 	for _, r := range rows {
-		it := incomingItem(r)
-		ok, err := rd.can(ctx, tx, it.ID)
+		it, visible, err := s.visibleIncomingItem(ctx, tx, rd, q, r)
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
+		if !visible {
 			out.Restricted++
 			continue
-		}
-		if ok, err := rd.can(ctx, tx, it.Project.ID); err != nil {
-			return nil, err
-		} else if !ok {
-			it.Project.Title = ""
-		}
-		if it.WorkPackage != nil {
-			if ok, err := rd.can(ctx, tx, it.WorkPackage.ID); err != nil {
-				return nil, err
-			} else if !ok {
-				it.WorkPackage.Title = ""
-			}
-		}
-		if it.Kind == TypeWorkPackage && sqlval.Deref(it.Mode) == ModeAgile {
-			ids, err := work.EpicsOfWorkPackage(ctx, tx, it.ID)
-			if err != nil {
-				return nil, err
-			}
-			if len(ids) > 0 {
-				epics, err := q.Epics(ctx, ids)
-				if err != nil {
-					return nil, err
-				}
-				for _, e := range epics {
-					if ok, err := rd.can(ctx, tx, e.EID); err != nil {
-						return nil, err
-					} else if ok {
-						it.Epics = append(it.Epics, Ref{ID: e.EID, Key: e.Ref, Title: e.Title})
-					}
-				}
-			}
 		}
 		out.Items = append(out.Items, it)
 	}

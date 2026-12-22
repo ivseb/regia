@@ -386,13 +386,8 @@ var requestPath = []phaseStyle{
 	{phaseRunning, "In progress", "Il progetto è partito: la richiesta lo segue.", "#3A7A1C", "in_progress", engine.MeaningExecution},
 }
 
-// RequestDefinition porta il processo della richiesta sul percorso «Bozza → Candidata → In messa a punto →
-// Verifica del budget → In portafoglio → In esecuzione → Chiusa», con «Respinta», «Ritirata», «Rimandata» e
-// «Sospesa» fuori percorso. Parte dal processo corrente: ruoli dei passaggi, cancelli e regole che hanno ancora
-// senso restano, con i nomi delle fasi adattati; le fasi si riconoscono dal significato, non dal nome. Dice se
-// ha cambiato qualcosa (un processo già nel nuovo percorso non cambia).
-func RequestDefinition(w *engine.Workflow) (bool, error) {
-	// Le fasi del percorso principale per significato; senza quelle essenziali il processo non è riconoscibile.
+// pathMeanings dà le fasi del percorso principale per significato e il nome della fase di chiusura attuale.
+func pathMeanings(w *engine.Workflow) (map[string]string, string) {
 	byMeaning := map[string]string{}
 	oldClosed := ""
 	for _, p := range w.Phases {
@@ -406,21 +401,11 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 			oldClosed = p.Name
 		}
 	}
-	if byMeaning[engine.MeaningApproved] != "" && strings.EqualFold(byMeaning[engine.MeaningApproved], phasePortfolio) &&
-		strings.EqualFold(byMeaning[engine.MeaningApproval], phaseBudget) {
-		// Già applicato: si aggiunge solo ciò che il modello ha preso dopo.
-		follow, period, closes, back := followProjectGate(w), periodGate(w), closeWithProjectGate(w), cancelledProjectStep(w)
-		return follow || period || closes || back, nil
-	}
-	for _, m := range []string{engine.MeaningDraft, engine.MeaningSent, engine.MeaningAssessment, engine.MeaningApproval, engine.MeaningApproved, engine.MeaningExecution} {
-		if byMeaning[m] == "" {
-			return false, fmt.Errorf("il processo non ha una fase con significato «%s»", m)
-		}
-	}
-	if oldClosed == "" {
-		return false, errors.New("il processo non ha una fase di chiusura (categoria «done»)")
-	}
-	// Vecchio nome → nuovo nome. Triage, Valutazione e Prioritizzazione diventano una fase sola.
+	return byMeaning, oldClosed
+}
+
+// phaseRenames dà la corrispondenza dal vecchio nome di fase al nuovo; Triage, Valutazione e Prioritizzazione diventano una fase sola.
+func phaseRenames(byMeaning map[string]string, oldClosed string) map[string]string {
 	rename := map[string]string{
 		byMeaning[engine.MeaningDraft]:      phaseDraft,
 		byMeaning[engine.MeaningSent]:       phaseCandidate,
@@ -435,19 +420,12 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 			rename[n] = phaseTuning
 		}
 	}
-	old := map[string]engine.Phase{}
-	for _, p := range w.Phases {
-		old[p.Name] = p
-	}
-	// Fasi del percorso principale senza significato né rinomina (aggiunte dall'organizzazione): il modello non
-	// sa dove metterle. Si lasciano fuori dal nuovo percorso e i loro passaggi cadono.
-	dropped := map[string]bool{}
-	for _, p := range w.Phases {
-		if _, ok := rename[p.Name]; !ok && !p.OffPath {
-			dropped[p.Name] = true
-		}
-	}
+	return rename
+}
 
+// requestPhases costruisce le fasi del nuovo percorso: quelle del percorso, la chiusura già esistente e le fuori percorso
+// del processo, con «Rimandata» aggiunta se manca.
+func requestPhases(w *engine.Workflow, old map[string]engine.Phase, byMeaning map[string]string, oldClosed string) []engine.Phase {
 	phases := make([]engine.Phase, 0, len(w.Phases)+1)
 	for _, st := range requestPath {
 		p := engine.Phase{Name: st.name, Category: st.category, Color: st.color, Description: st.desc, Meaning: st.meaning,
@@ -480,7 +458,12 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 			Description: "Rimandata all'anno dopo: la richiesta resta, ma non entra nel portafoglio di quest'anno.",
 			Labels:      map[string]string{"en": "Postponed"}})
 	}
+	return phases
+}
 
+// requestTransitions riscrive i passaggi sulle nuove fasi: toglie quelli di fasi cadute, unisce quelli tra fasi unite
+// passando i loro cancelli alla verifica del budget e aggiunge «Rimanda all'anno dopo» e il ritorno alla messa a punto.
+func requestTransitions(w *engine.Workflow, rename map[string]string, dropped map[string]bool) []engine.Transition {
 	mapName := func(n string) (string, bool) {
 		if n == "*" {
 			return n, true
@@ -529,6 +512,11 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 		}
 		trs = append(trs, t)
 	}
+	return completeRequestTransitions(w.Gates, trs, merged)
+}
+
+// completeRequestTransitions fa partire la verifica del budget dalla messa a punto, con i cancelli che già c'erano e quelli dei passaggi uniti, e aggiunge «Rimanda all'anno dopo» e il ritorno alla messa a punto se mancano.
+func completeRequestTransitions(gates []engine.Gate, trs []engine.Transition, merged []string) []engine.Transition {
 	// Il passaggio che chiede la verifica del budget si fa dalla messa a punto, con i cancelli che già c'erano.
 	for i := range trs {
 		t := &trs[i]
@@ -536,7 +524,7 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 			continue
 		}
 		t.From = []string{phaseTuning}
-		t.Gates = mergeGates(w.Gates, merged, t.Gates)
+		t.Gates = mergeGates(gates, merged, t.Gates)
 	}
 	// Rimandata all'anno dopo, e il ritorno alla messa a punto.
 	hasPostpone := false
@@ -549,13 +537,13 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 				Roles: []string{"demand_manager", "pmo", "sponsor"}, CommentRequired: true},
 			engine.Transition{From: []string{phaseDeferred}, To: phaseTuning, Label: "Rimetti a punto", Roles: []string{"demand_manager", "pmo"}})
 	}
-	w.Phases, w.Transitions = phases, trs
-	w.Initial = phaseDraft
-	stripTechnicalReviews(w)
+	return trs
+}
 
-	// Regole: gli eventi di fase seguono i nuovi nomi; le regole che citano una fase caduta cadono.
+// requestRules fa seguire agli eventi di fase i nuovi nomi, lascia cadere le regole che citano una fase caduta e aggiunge le regole che legano richiesta e progetto.
+func requestRules(old []engine.Rule, rename map[string]string, dropped map[string]bool) []engine.Rule {
 	var rules []engine.Rule
-	for _, r := range w.Rules {
+	for _, r := range old {
 		on, keep := renameEvent(r.On, rename, dropped)
 		if !keep {
 			continue
@@ -563,7 +551,7 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 		r.On = on
 		rules = append(rules, r)
 	}
-	w.Rules = withRule(rules,
+	return withRule(rules,
 		engine.Rule{Key: "dp_crea_progetto", Name: "Dall'ingresso in portafoglio nasce il progetto", On: "enter:" + phasePortfolio,
 			Actions: []engine.Action{{Kind: projects.ActionCreateProject}}},
 		engine.Rule{Key: "dp_segue_progetto", Name: "La richiesta segue il progetto che parte", On: "linked:enter:meaning:" + engine.MeaningExecution,
@@ -571,6 +559,51 @@ func RequestDefinition(w *engine.Workflow) (bool, error) {
 		engine.Rule{Key: "dp_chiude_con_progetto", Name: "La richiesta si chiude con il progetto", On: "linked:enter:category:done",
 			Actions: []engine.Action{{Kind: engine.ActionSetPhase, Params: map[string]string{"phase": "Chiusa"}}}},
 	)
+}
+
+// RequestDefinition porta il processo della richiesta sul percorso «Bozza → Candidata → In messa a punto →
+// Verifica del budget → In portafoglio → In esecuzione → Chiusa», con «Respinta», «Ritirata», «Rimandata» e
+// «Sospesa» fuori percorso. Parte dal processo corrente: ruoli dei passaggi, cancelli e regole che hanno ancora
+// senso restano, con i nomi delle fasi adattati; le fasi si riconoscono dal significato, non dal nome. Dice se
+// ha cambiato qualcosa (un processo già nel nuovo percorso non cambia).
+func RequestDefinition(w *engine.Workflow) (bool, error) {
+	byMeaning, oldClosed := pathMeanings(w)
+	if byMeaning[engine.MeaningApproved] != "" && strings.EqualFold(byMeaning[engine.MeaningApproved], phasePortfolio) &&
+		strings.EqualFold(byMeaning[engine.MeaningApproval], phaseBudget) {
+		// Già applicato: si aggiunge solo ciò che il modello ha preso dopo.
+		follow, period, closes, back := followProjectGate(w), periodGate(w), closeWithProjectGate(w), cancelledProjectStep(w)
+		return follow || period || closes || back, nil
+	}
+	for _, m := range []string{engine.MeaningDraft, engine.MeaningSent, engine.MeaningAssessment, engine.MeaningApproval, engine.MeaningApproved, engine.MeaningExecution} {
+		if byMeaning[m] == "" {
+			return false, fmt.Errorf("il processo non ha una fase con significato «%s»", m)
+		}
+	}
+	if oldClosed == "" {
+		return false, errors.New("il processo non ha una fase di chiusura (categoria «done»)")
+	}
+	rename := phaseRenames(byMeaning, oldClosed)
+	old := map[string]engine.Phase{}
+	for _, p := range w.Phases {
+		old[p.Name] = p
+	}
+	// Fasi del percorso principale senza significato né rinomina (aggiunte dall'organizzazione): il modello non
+	// sa dove metterle. Si lasciano fuori dal nuovo percorso e i loro passaggi cadono.
+	dropped := map[string]bool{}
+	for _, p := range w.Phases {
+		if _, ok := rename[p.Name]; !ok && !p.OffPath {
+			dropped[p.Name] = true
+		}
+	}
+
+	phases := requestPhases(w, old, byMeaning, oldClosed)
+
+	trs := requestTransitions(w, rename, dropped)
+	w.Phases, w.Transitions = phases, trs
+	w.Initial = phaseDraft
+	stripTechnicalReviews(w)
+
+	w.Rules = requestRules(w.Rules, rename, dropped)
 	followProjectGate(w)
 	periodGate(w)
 	closeWithProjectGate(w)
@@ -859,55 +892,44 @@ func withRule(rules []engine.Rule, add ...engine.Rule) []engine.Rule {
 // ---------------------------------------------------------------------
 // Processo del progetto
 
-// ProjectDefinition porta il processo del progetto a partire da «Disegno»: si nomina chi coordina, poi si
-// pianifica, e l'esecuzione parte solo se il costo pianificato sta nel budget approvato della richiesta.
-func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
-	var planning, running string
-	for _, p := range w.Phases {
-		if p.OffPath {
+// refreshProjectDefinition corregge un processo già portato su «Disegno»: dal disegno non si salta all'esecuzione, il
+// messaggio del cancello del costo dice anche quando il costo manca e i cancelli e i passaggi aggiunti dopo si
+// completano; dice se ha cambiato qualcosa.
+func refreshProjectDefinition(w *engine.Workflow, planning, running string) bool {
+	// Già applicato: si corregge ciò che la prima stesura del modello lasciava (dal disegno non si salta
+	// all'esecuzione; il messaggio del cancello dice anche quando il costo manca).
+	changed := false
+	for i := range w.Transitions {
+		t := &w.Transitions[i]
+		if running == "" || !strings.EqualFold(t.To, running) || len(t.From) < 2 {
 			continue
 		}
-		switch engine.ResolveMeaning(p.Meaning, p.Name) {
-		case engine.MeaningPlanning:
-			planning = p.Name
-		case engine.MeaningExecution:
-			running = p.Name
-		}
-	}
-	if slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, phaseDesign) }) {
-		// Già applicato: si corregge ciò che la prima stesura del modello lasciava (dal disegno non si salta
-		// all'esecuzione; il messaggio del cancello dice anche quando il costo manca).
-		changed := false
-		for i := range w.Transitions {
-			t := &w.Transitions[i]
-			if running == "" || !strings.EqualFold(t.To, running) || len(t.From) < 2 {
-				continue
-			}
-			if j := slices.IndexFunc(t.From, func(f string) bool { return strings.EqualFold(f, phaseDesign) }); j >= 0 {
-				t.From = slices.Delete(slices.Clone(t.From), j, j+1)
-				changed = true
-			}
-		}
-		for i := range w.Gates {
-			if g := &w.Gates[i]; g.Key == "costo_nel_budget" && g.Message != costGateMsg && strings.HasPrefix(g.Message, "Il costo pianificato supera") {
-				g.Message = costGateMsg
-				changed = true
-			}
-		}
-		if partsGate(w, planning, running) {
+		if j := slices.IndexFunc(t.From, func(f string) bool { return strings.EqualFold(f, phaseDesign) }); j >= 0 {
+			t.From = slices.Delete(slices.Clone(t.From), j, j+1)
 			changed = true
 		}
-		if sizeGate(w, planning) {
+	}
+	for i := range w.Gates {
+		if g := &w.Gates[i]; g.Key == "costo_nel_budget" && g.Message != costGateMsg && strings.HasPrefix(g.Message, "Il costo pianificato supera") {
+			g.Message = costGateMsg
 			changed = true
 		}
-		if businessStep(w, planning, running) {
-			changed = true
-		}
-		return changed, nil
 	}
-	if planning == "" || running == "" {
-		return false, errors.New("il processo non ha le fasi di pianificazione e di esecuzione")
+	if partsGate(w, planning, running) {
+		changed = true
 	}
+	if sizeGate(w, planning) {
+		changed = true
+	}
+	if businessStep(w, planning, running) {
+		changed = true
+	}
+	return changed
+}
+
+// addProjectDesign aggiunge al processo del progetto la fase «Disegno», i cancelli del coordinatore e del costo nel
+// budget, i passaggi relativi e le regole che aprono le valutazioni dei work package.
+func addProjectDesign(w *engine.Workflow, planning, running string, wpReviews []string) {
 	w.Phases = append([]engine.Phase{{Name: phaseDesign, Category: "todo", Color: "#6B7280",
 		Description: "Il progetto prende forma: si nomina chi lo coordina, si completa il documento dei requisiti di business e si imposta il disegno.",
 		Labels:      map[string]string{"en": "Design"}}}, w.Phases...)
@@ -941,6 +963,30 @@ func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
 	}
 	w.Rules = withRule(w.Rules, engine.Rule{Key: "dp_registra_in_portafoglio", Name: "Il progetto senza richiesta entra nel portafoglio", On: "enter:" + running,
 		Actions: []engine.Action{{Kind: projects.ActionRegisterInPortfolio}}})
+}
+
+// ProjectDefinition porta il processo del progetto a partire da «Disegno»: si nomina chi coordina, poi si
+// pianifica, e l'esecuzione parte solo se il costo pianificato sta nel budget approvato della richiesta.
+func ProjectDefinition(w *engine.Workflow, wpReviews []string) (bool, error) {
+	var planning, running string
+	for _, p := range w.Phases {
+		if p.OffPath {
+			continue
+		}
+		switch engine.ResolveMeaning(p.Meaning, p.Name) {
+		case engine.MeaningPlanning:
+			planning = p.Name
+		case engine.MeaningExecution:
+			running = p.Name
+		}
+	}
+	if slices.ContainsFunc(w.Phases, func(p engine.Phase) bool { return strings.EqualFold(p.Name, phaseDesign) }) {
+		return refreshProjectDefinition(w, planning, running), nil
+	}
+	if planning == "" || running == "" {
+		return false, errors.New("il processo non ha le fasi di pianificazione e di esecuzione")
+	}
+	addProjectDesign(w, planning, running, wpReviews)
 	return true, nil
 }
 

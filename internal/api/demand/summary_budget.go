@@ -50,6 +50,24 @@ func (s *Server) setBudgetCheck(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// approvalProgress dice se la richiesta è in approvazione (in corso o già approvata) e con quale importo è stata approvata; contano solo le approvazioni del cancello di fase.
+func approvalProgress(apr []approval.RequestView) (bool, *int64) {
+	inApproval := false
+	var approved *int64
+	for _, a := range apr {
+		if a.Subject != "" && a.Subject != "stage_gate" {
+			continue
+		}
+		if a.Status == "pending" || a.Status == "approved" || a.Status == "approved_with_conditions" {
+			inApproval = true
+		}
+		if approved == nil && (a.Status == "approved" || a.Status == "approved_with_conditions") {
+			approved = a.AmountCents
+		}
+	}
+	return inApproval, approved
+}
+
 // summaryBudget aggiunge alla Sintesi lo stato del budget, i numeri della decisione e il controllo.
 func (s *Server) summaryBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, out *requestSummaryOut,
 	apr []approval.RequestView, estimate *int64, closed bool) error {
@@ -70,19 +88,7 @@ func (s *Server) summaryBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return err
 		}
 	}
-	inApproval := false
-	var approved *int64
-	for _, a := range apr {
-		if a.Subject != "" && a.Subject != "stage_gate" {
-			continue
-		}
-		if a.Status == "pending" || a.Status == "approved" || a.Status == "approved_with_conditions" {
-			inApproval = true
-		}
-		if approved == nil && (a.Status == "approved" || a.Status == "approved_with_conditions") {
-			approved = a.AmountCents
-		}
-	}
+	inApproval, approved := approvalProgress(apr)
 	b.Warning = !closed && !st.Approved && (inApproval || st.State == demand.BudgetDraft || st.State == demand.BudgetSubmitted)
 	out.Budget = b
 	if b.Warning {

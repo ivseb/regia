@@ -153,30 +153,27 @@ type CrossDepInput struct {
 	Note        string  `json:"note"`
 }
 
-// CreateCrossDep: il progetto (o una sua voce) dipende da una milestone di un altro progetto.
-// Serve poter pianificare il progetto e leggere la milestone.
-func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string, in CrossDepInput) (*Plan, error) {
-	proj, err := s.project(ctx, tx, actor, projectRef)
-	if err != nil {
-		return nil, err
-	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
-	}
+// crossDepMilestone risolve la milestone di un altro progetto da cui si dipende: deve esistere, essere leggibile e non essere di questo progetto.
+func (s *Service) crossDepMilestone(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, in CrossDepInput) (string, error) {
 	mID := resolveID(ctx, tx, strings.TrimSpace(in.MilestoneID))
 	var other *string
 	if engine.IsUUID(mID) {
 		other, _ = itemssql.New(tx).MilestoneProject(ctx, mID)
 	}
 	if other == nil || *other == "" {
-		return nil, engine.NotFound("milestone_id", "milestone", "milestone inesistente")
+		return "", engine.NotFound("milestone_id", "milestone", "milestone inesistente")
 	}
 	if ok, err := s.eng.CanRead(ctx, tx, actor, mID); err != nil || !ok {
-		return nil, firstErr(err, engine.NotFound("milestone_id", "milestone", "milestone inesistente"))
+		return "", firstErr(err, engine.NotFound("milestone_id", "milestone", "milestone inesistente"))
 	}
 	if *other == proj.ID {
-		return nil, engine.InvalidCode("validation.projects.xdep_same", "milestone_id", "la milestone è di questo progetto: usa le dipendenze del piano")
+		return "", engine.InvalidCode("validation.projects.xdep_same", "milestone_id", "la milestone è di questo progetto: usa le dipendenze del piano")
 	}
+	return mID, nil
+}
+
+// crossDepItem risolve la voce del progetto che dipende dalla milestone (nil se non indicata) e controlla che sia di questo progetto.
+func crossDepItem(ctx context.Context, tx pgx.Tx, proj *engine.Element, in CrossDepInput) (*string, error) {
 	var itemID *string
 	if in.ItemID != nil && strings.TrimSpace(*in.ItemID) != "" {
 		id := resolveID(ctx, tx, strings.TrimSpace(*in.ItemID))
@@ -189,6 +186,11 @@ func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		itemID = &id
 	}
+	return itemID, nil
+}
+
+// crossDepNeed legge la data entro cui serve la milestone (nil se non indicata).
+func crossDepNeed(in CrossDepInput) (*string, error) {
 	var need *string
 	if in.NeedBy != nil && strings.TrimSpace(*in.NeedBy) != "" {
 		d, err := calendar.Parse(strings.TrimSpace(*in.NeedBy))
@@ -196,6 +198,31 @@ func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, engine.InvalidValue("need_by", "data non valida (AAAA-MM-GG)")
 		}
 		need = new(d.Format(time.DateOnly))
+	}
+	return need, nil
+}
+
+// CreateCrossDep: il progetto (o una sua voce) dipende da una milestone di un altro progetto.
+// Serve poter pianificare il progetto e leggere la milestone.
+func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string, in CrossDepInput) (*Plan, error) {
+	proj, err := s.project(ctx, tx, actor, projectRef)
+	if err != nil {
+		return nil, err
+	}
+	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
+		return nil, firstErr(err, engine.ErrForbidden)
+	}
+	mID, err := s.crossDepMilestone(ctx, tx, actor, proj, in)
+	if err != nil {
+		return nil, err
+	}
+	itemID, err := crossDepItem(ctx, tx, proj, in)
+	if err != nil {
+		return nil, err
+	}
+	need, err := crossDepNeed(in)
+	if err != nil {
+		return nil, err
 	}
 	if itemID == nil && need == nil {
 		return nil, engine.InvalidCode("validation.projects.xdep_need", "need_by", "indica la data che serve o la voce che dipende")

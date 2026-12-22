@@ -115,21 +115,8 @@ func (s *Service) ProjectTotals(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return t, nil
 }
 
-// totalsOf calcola i totali di un insieme di elementi: il primo dà l'earned value (la richiesta o il
-// progetto), i budget sono quelli di tutti, i costi quelli dell'unione delle loro famiglie.
-func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, st Settings, ids []string) (*Totals, error) {
-	t := &Totals{Currency: st.BaseCurrency, AlertThresholds: st.AlertThresholds, CanSeeDetails: CanRead(actor), CanEdit: actor.Has("finance.write")}
-	first := ids[0]
-	q := allocsql.New(tx)
-	// Versioni non sostituite: approvate (correnti), in lavorazione, previsione.
-	budgets, err := q.TotalsBudgets(ctx, allocsql.TotalsBudgetsParams{Ids: ids, First: first})
-	if err != nil {
-		return nil, err
-	}
-	for _, b := range budgets {
-		t.Budgets = append(t.Budgets, BudgetRef{ID: b.ID, ElementKey: b.ElementKey, Restricted: b.Restricted, FiscalYear: b.FiscalYear,
-			Kind: b.Kind, Version: int(b.Version), Status: b.Status, TotalCents: b.TotalCents})
-	}
+// sumBudgetKinds somma i budget per genere: approvati, in approvazione e previsione pubblicata.
+func (t *Totals) sumBudgetKinds() {
 	var approved, pending, forecast int64
 	var hasApproved, hasPending, hasForecast bool
 	for _, b := range t.Budgets {
@@ -153,6 +140,39 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		src := "forecast"
 		t.ForecastCents, t.ForecastSource = &forecast, &src
 	}
+}
+
+// setConsumption calcola consumo, esposizione e sforamento rispetto al budget approvato (se c'è e non è zero).
+func (t *Totals) setConsumption() {
+	if t.ApprovedCents != nil && *t.ApprovedCents > 0 {
+		v := float64(t.ActualCents) * 100 / float64(*t.ApprovedCents)
+		t.ConsumptionPct = &v
+		exposure := t.ActualCents + t.CommittedCents
+		x := float64(exposure) * 100 / float64(*t.ApprovedCents)
+		t.ExposurePct = &x
+		if exposure > *t.ApprovedCents {
+			over := exposure - *t.ApprovedCents
+			t.OverrunCents = &over
+		}
+	}
+}
+
+// totalsOf calcola i totali di un insieme di elementi: il primo dà l'earned value (la richiesta o il
+// progetto), i budget sono quelli di tutti, i costi quelli dell'unione delle loro famiglie.
+func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, st Settings, ids []string) (*Totals, error) {
+	t := &Totals{Currency: st.BaseCurrency, AlertThresholds: st.AlertThresholds, CanSeeDetails: CanRead(actor), CanEdit: actor.Has("finance.write")}
+	first := ids[0]
+	q := allocsql.New(tx)
+	// Versioni non sostituite: approvate (correnti), in lavorazione, previsione.
+	budgets, err := q.TotalsBudgets(ctx, allocsql.TotalsBudgetsParams{Ids: ids, First: first})
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range budgets {
+		t.Budgets = append(t.Budgets, BudgetRef{ID: b.ID, ElementKey: b.ElementKey, Restricted: b.Restricted, FiscalYear: b.FiscalYear,
+			Kind: b.Kind, Version: int(b.Version), Status: b.Status, TotalCents: b.TotalCents})
+	}
+	t.sumBudgetKinds()
 	// Consuntivo e impegnato dagli aggregati (elemento, impatti e figli).
 	cats, err := q.TotalsByCategory(ctx, ids)
 	if err != nil {
@@ -174,17 +194,7 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	for _, m := range months {
 		t.ByMonth = append(t.ByMonth, MonthTotal{Month: m.Period.Format("2006-01"), ActualCents: m.ActualCents, CommittedCents: m.CommittedCents})
 	}
-	if t.ApprovedCents != nil && *t.ApprovedCents > 0 {
-		v := float64(t.ActualCents) * 100 / float64(*t.ApprovedCents)
-		t.ConsumptionPct = &v
-		exposure := t.ActualCents + t.CommittedCents
-		x := float64(exposure) * 100 / float64(*t.ApprovedCents)
-		t.ExposurePct = &x
-		if exposure > *t.ApprovedCents {
-			over := exposure - *t.ApprovedCents
-			t.OverrunCents = &over
-		}
-	}
+	t.setConsumption()
 	// Earned value: se attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata).
 	ev, err := q.ProjectEarnedValue(ctx, first)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {

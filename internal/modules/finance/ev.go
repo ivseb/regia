@@ -103,6 +103,17 @@ func loadPlan(ctx context.Context, tx pgx.Tx, elementID string) (*evPlan, error)
 	if err != nil {
 		return nil, err
 	}
+	p.tasks = evTasksOf(rs)
+	if err := addWindowTask(ctx, q, p, elementID); err != nil {
+		return nil, err
+	}
+	p.start, p.end = scheduledBounds(p.tasks)
+	return p, nil
+}
+
+// evTasksOf trasforma gli impatti della richiesta in attività con peso (giorni indicati o giorni lavorativi della finestra).
+func evTasksOf(rs []allocsql.EvImpactsRow) []evTask {
+	var tasks []evTask
 	for _, r := range rs {
 		t := evTask{category: r.Category, weight: 1}
 		if r.StartAt != nil && r.DueAt != nil && !r.DueAt.Before(*r.StartAt) {
@@ -112,8 +123,13 @@ func loadPlan(ctx context.Context, tx pgx.Tx, elementID string) (*evPlan, error)
 		if r.Days != nil && *r.Days > 0 {
 			t.weight = *r.Days
 		}
-		p.tasks = append(p.tasks, t)
+		tasks = append(tasks, t)
 	}
+	return tasks
+}
+
+// addWindowTask, se nessun impatto è datato, aggiunge come unica attività la finestra della richiesta.
+func addWindowTask(ctx context.Context, q *allocsql.Queries, p *evPlan, elementID string) error {
 	scheduled := 0
 	for _, t := range p.tasks {
 		if t.scheduled {
@@ -124,26 +140,31 @@ func loadPlan(ctx context.Context, tx pgx.Tx, elementID string) (*evPlan, error)
 		// Nessun impatto datato: la finestra della richiesta.
 		w, err := q.ElementWindow(ctx, elementID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if w.StartAt != nil && w.DueAt != nil && !w.DueAt.Before(*w.StartAt) {
 			p.tasks = append(p.tasks, evTask{start: calendar.Day(*w.StartAt), end: calendar.Day(*w.DueAt), scheduled: true, weight: 1, category: "window"})
 		}
 	}
-	for _, t := range p.tasks {
+	return nil
+}
+
+// scheduledBounds dà il primo giorno e l'ultimo delle attività datate (nil se non ce n'è).
+func scheduledBounds(tasks []evTask) (start, end *time.Time) {
+	for _, t := range tasks {
 		if !t.scheduled {
 			continue
 		}
-		if p.start == nil || t.start.Before(*p.start) {
+		if start == nil || t.start.Before(*start) {
 			v := t.start
-			p.start = &v
+			start = &v
 		}
-		if p.end == nil || t.end.After(*p.end) {
+		if end == nil || t.end.After(*end) {
 			v := t.end
-			p.end = &v
+			end = &v
 		}
 	}
-	return p, nil
+	return start, end
 }
 
 // planned è la quota di lavoro pianificata conclusa alla data d (0..1).
@@ -308,6 +329,32 @@ type ProjectInput struct {
 	BaselineBudgetID *string  `json:"baseline_budget_id"` // "" = budget approvato corrente
 }
 
+// setEvMethod imposta il metodo di calcolo sul piano se è tra quelli ammessi.
+func setEvMethod(p *evPlan, method string, ptr *string) error {
+	switch method {
+	case "percent_complete", "milestones", "work_packages":
+		p.method = ptr
+		return nil
+	}
+	return engine.InvalidValue("ev_method", "metodo non ammesso (percent_complete, milestones, work_packages)")
+}
+
+// setEvBaseline imposta la baseline del piano: vuota vale «budget approvato corrente», altrimenti deve essere una versione approvata del progetto.
+func setEvBaseline(ctx context.Context, tx pgx.Tx, p *evPlan, elementID string, baselineID *string) error {
+	p.baseline = nil
+	if *baselineID != "" {
+		ok, err := allocsql.New(tx).EvBaselineValid(ctx, allocsql.EvBaselineValidParams{BudgetID: *baselineID, ElementID: elementID})
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.InvalidCode("validation.finance.ev_baseline_invalid", "baseline_budget_id", "la baseline deve essere una versione approvata del budget del progetto")
+		}
+		p.baseline = baselineID
+	}
+	return nil
+}
+
 func (s *Service) SaveProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ProjectInput) (*Project, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -324,11 +371,8 @@ func (s *Service) SaveProject(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		p.enabled = *in.Enabled
 	}
 	if in.Method != nil {
-		switch *in.Method {
-		case "percent_complete", "milestones", "work_packages":
-			p.method = in.Method
-		default:
-			return nil, engine.InvalidValue("ev_method", "metodo non ammesso (percent_complete, milestones, work_packages)")
+		if err := setEvMethod(p, *in.Method, in.Method); err != nil {
+			return nil, err
 		}
 	}
 	if p.enabled && p.method == nil {
@@ -342,16 +386,8 @@ func (s *Service) SaveProject(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		p.pct = math.Round(*in.PercentComplete*100) / 100
 	}
 	if in.BaselineBudgetID != nil {
-		p.baseline = nil
-		if *in.BaselineBudgetID != "" {
-			ok, err := allocsql.New(tx).EvBaselineValid(ctx, allocsql.EvBaselineValidParams{BudgetID: *in.BaselineBudgetID, ElementID: el.ID})
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.InvalidCode("validation.finance.ev_baseline_invalid", "baseline_budget_id", "la baseline deve essere una versione approvata del budget del progetto")
-			}
-			p.baseline = in.BaselineBudgetID
+		if err := setEvBaseline(ctx, tx, p, el.ID, in.BaselineBudgetID); err != nil {
+			return nil, err
 		}
 	}
 	if err := allocsql.New(tx).SaveEvSettings(ctx, allocsql.SaveEvSettingsParams{ElementID: el.ID, EvEnabled: p.enabled, EvMethod: p.method,

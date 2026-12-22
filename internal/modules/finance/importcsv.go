@@ -432,153 +432,19 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 	for _, u := range unitRows {
 		units[strings.ToLower(u.Name)] = u.ID
 	}
-	elements := map[string]*engine.Element{}
-	fx := map[string]string{} // valuta|data → errore o ""
-
+	ci := &costImport{s: s, ctx: ctx, tx: tx, actor: actor, m: m, base: base, cats: cats, units: units,
+		elements: map[string]*engine.Element{}, fx: map[string]string{}, refs: map[string]bool{}, layout: dateLayouts[m.DateFormat]}
 	a := &analysis{}
-	refs := map[string]bool{}
-	layout := dateLayouts[m.DateFormat]
 	err = sh.each(a, func(line int, get func(f string) string, fail func(field, msg string)) error {
-		var p parsedRow
-		p.Row = line
-		ok := true
-		// Elemento
-		key := strings.ToUpper(get("element"))
-		el, seen := elements[key]
-		if !seen {
-			if e, err := s.eng.Get(ctx, tx, actor, key); err == nil {
-				el = e
-			} else if !errors.Is(err, engine.ErrNotFound) {
-				return err
-			}
-			elements[key] = el
-		}
-		if el == nil {
-			fail("element", fmt.Sprintf("elemento %q inesistente o non visibile", key))
-			ok = false
-		} else {
-			p.elementID, p.ElementKey = el.ID, el.Key
-		}
-		// Data
-		if d, err := time.Parse(layout, get("entry_date")); err != nil {
-			fail("entry_date", fmt.Sprintf("data %q non valida (formato %s)", get("entry_date"), dateFormatName(m.DateFormat)))
-			ok = false
-		} else {
-			p.date, p.EntryDate = d, d.Format(time.DateOnly)
-			if closed, err := closedPeriodOn(ctx, tx, d); err != nil {
-				return err
-			} else if closed != "" {
-				fail("entry_date", fmt.Sprintf("la data cade nel periodo %s, già chiuso: riapri il periodo o usa una data successiva", closed))
-				ok = false
-			}
-		}
-		// Importo
-		if c, err := parseAmount(get("amount"), m.Decimal); err != nil {
-			fail("amount", err.Error())
-			ok = false
-		} else {
-			p.AmountCents = c
-		}
-		// Valuta
-		if cur, err := normCurrency(get("currency"), base); err != nil {
-			fail("currency", "valuta non valida")
-			ok = false
-		} else {
-			p.Currency = cur
-		}
-		// Categoria
-		if c, found := cats[strings.ToLower(get("category"))]; found {
-			p.categoryID, p.Category = c[0], c[1]
-		} else {
-			fail("category", fmt.Sprintf("categoria %q inesistente", get("category")))
-			ok = false
-		}
-		// Tipo
-		switch strings.ToLower(get("kind")) {
-		case "", "actual", "consuntivo", "fattura", "speso":
-			p.Kind = "actual"
-		case "committed", "impegnato", "impegno", "ordine":
-			p.Kind = "committed"
-		default:
-			fail("kind", fmt.Sprintf("tipo %q non riconosciuto (consuntivo o impegnato)", get("kind")))
-			ok = false
-		}
-		if u := get("org_unit"); u != "" {
-			if id, found := units[strings.ToLower(u)]; found {
-				p.orgUnitID = &id
-			} else {
-				fail("org_unit", fmt.Sprintf("centro di costo %q inesistente", u))
-				ok = false
-			}
-		}
-		switch strings.ToLower(get("capitalizable")) {
-		case "", "no", "n", "false", "0":
-		case "si", "sì", "s", "yes", "y", "true", "1":
-			p.capitalizable = true
-		default:
-			fail("capitalizable", "valore non riconosciuto (sì o no)")
-			ok = false
-		}
-		p.Description = get("description")
-		if v := get("supplier"); v != "" {
-			p.supplier = &v
-		}
-		if !ok {
-			return nil
-		}
-		// Conversione: un controllo per valuta e data.
-		k := p.Currency + "|" + p.EntryDate
-		if msg, done := fx[k]; done && msg != "" {
-			fail("currency", msg)
-			return nil
-		}
-		base2, rate, err := convert(ctx, tx, p.AmountCents, p.Currency, base, p.date)
-		if errors.Is(err, ErrNoRate) {
-			fx[k] = err.Error()
-			fail("currency", err.Error())
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		fx[k] = ""
-		p.AmountBaseCents, p.fxRate = base2, rate
-		// Riferimento per l'idempotenza.
-		if ref := get("source_ref"); ref != "" {
-			p.SourceRef = "ref:" + ref
-		} else {
-			sum := sha256.Sum256([]byte(strings.Join([]string{p.elementID, p.EntryDate, fmt.Sprint(p.AmountCents), p.Currency,
-				p.categoryID, p.Kind, p.Description, get("supplier")}, "\x1f")))
-			p.SourceRef = "sha:" + hex.EncodeToString(sum[:16])
-		}
-		if refs[p.SourceRef] {
-			p.Duplicate = true
-		}
-		refs[p.SourceRef] = true
-		a.rows = append(a.rows, p)
-		return nil
+		return ci.row(a, line, get, fail)
 	})
 	if err != nil {
 		return nil, err
 	}
 	// Righe già importate (anche da file precedenti).
 	if len(a.rows) > 0 {
-		all := make([]string, 0, len(refs))
-		for r := range refs {
-			all = append(all, r)
-		}
-		found, err := q.ImportedCostRefs(ctx, all)
-		if err != nil {
+		if err := ci.markImported(q, a); err != nil {
 			return nil, err
-		}
-		existing := map[string]bool{}
-		for _, r := range found {
-			existing[sqlval.Deref(r)] = true
-		}
-		for i := range a.rows {
-			if existing[a.rows[i].SourceRef] {
-				a.rows[i].Duplicate = true
-			}
 		}
 	}
 	for _, r := range a.rows {
@@ -587,6 +453,178 @@ func (s *Service) analyze(ctx context.Context, tx pgx.Tx, actor engine.Actor, m 
 		}
 	}
 	return a, nil
+}
+
+// costImport tiene lo stato dell'analisi del file dei costi: le tabelle di riferimento caricate una volta, le cache
+// di elementi e cambi e i riferimenti già visti.
+type costImport struct {
+	s        *Service
+	ctx      context.Context
+	tx       pgx.Tx
+	actor    engine.Actor
+	m        Mapping
+	base     string
+	cats     map[string][2]string
+	units    map[string]string
+	elements map[string]*engine.Element
+	fx       map[string]string // valuta|data → errore o ""
+	refs     map[string]bool
+	layout   string
+}
+
+// row analizza una riga del file: se valida la aggiunge all'analisi, altrimenti segnala gli errori con fail.
+func (ci *costImport) row(a *analysis, line int, get func(f string) string, fail func(field, msg string)) error {
+	var p parsedRow
+	p.Row = line
+	ok := true
+	// Elemento
+	key := strings.ToUpper(get("element"))
+	el, seen := ci.elements[key]
+	if !seen {
+		if e, err := ci.s.eng.Get(ci.ctx, ci.tx, ci.actor, key); err == nil {
+			el = e
+		} else if !errors.Is(err, engine.ErrNotFound) {
+			return err
+		}
+		ci.elements[key] = el
+	}
+	if el == nil {
+		fail("element", fmt.Sprintf("elemento %q inesistente o non visibile", key))
+		ok = false
+	} else {
+		p.elementID, p.ElementKey = el.ID, el.Key
+	}
+	rowOK, err := ci.rowValues(&p, get, fail)
+	if err != nil {
+		return err
+	}
+	if !ok || !rowOK {
+		return nil
+	}
+	// Conversione: un controllo per valuta e data.
+	k := p.Currency + "|" + p.EntryDate
+	if msg, done := ci.fx[k]; done && msg != "" {
+		fail("currency", msg)
+		return nil
+	}
+	base2, rate, err := convert(ci.ctx, ci.tx, p.AmountCents, p.Currency, ci.base, p.date)
+	if errors.Is(err, ErrNoRate) {
+		ci.fx[k] = err.Error()
+		fail("currency", err.Error())
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	ci.fx[k] = ""
+	p.AmountBaseCents, p.fxRate = base2, rate
+	// Riferimento per l'idempotenza.
+	if ref := get("source_ref"); ref != "" {
+		p.SourceRef = "ref:" + ref
+	} else {
+		sum := sha256.Sum256([]byte(strings.Join([]string{p.elementID, p.EntryDate, fmt.Sprint(p.AmountCents), p.Currency,
+			p.categoryID, p.Kind, p.Description, get("supplier")}, "\x1f")))
+		p.SourceRef = "sha:" + hex.EncodeToString(sum[:16])
+	}
+	if ci.refs[p.SourceRef] {
+		p.Duplicate = true
+	}
+	ci.refs[p.SourceRef] = true
+	a.rows = append(a.rows, p)
+	return nil
+}
+
+// rowValues legge e controlla data, importo, valuta, categoria, tipo, centro di costo, capitalizzabile, descrizione e
+// fornitore; false se qualche valore non va.
+func (ci *costImport) rowValues(p *parsedRow, get func(f string) string, fail func(field, msg string)) (bool, error) {
+	ok := true
+	// Data
+	if d, err := time.Parse(ci.layout, get("entry_date")); err != nil {
+		fail("entry_date", fmt.Sprintf("data %q non valida (formato %s)", get("entry_date"), dateFormatName(ci.m.DateFormat)))
+		ok = false
+	} else {
+		p.date, p.EntryDate = d, d.Format(time.DateOnly)
+		if closed, err := closedPeriodOn(ci.ctx, ci.tx, d); err != nil {
+			return false, err
+		} else if closed != "" {
+			fail("entry_date", fmt.Sprintf("la data cade nel periodo %s, già chiuso: riapri il periodo o usa una data successiva", closed))
+			ok = false
+		}
+	}
+	// Importo
+	if c, err := parseAmount(get("amount"), ci.m.Decimal); err != nil {
+		fail("amount", err.Error())
+		ok = false
+	} else {
+		p.AmountCents = c
+	}
+	// Valuta
+	if cur, err := normCurrency(get("currency"), ci.base); err != nil {
+		fail("currency", "valuta non valida")
+		ok = false
+	} else {
+		p.Currency = cur
+	}
+	// Categoria
+	if c, found := ci.cats[strings.ToLower(get("category"))]; found {
+		p.categoryID, p.Category = c[0], c[1]
+	} else {
+		fail("category", fmt.Sprintf("categoria %q inesistente", get("category")))
+		ok = false
+	}
+	// Tipo
+	switch strings.ToLower(get("kind")) {
+	case "", "actual", "consuntivo", "fattura", "speso":
+		p.Kind = "actual"
+	case "committed", "impegnato", "impegno", "ordine":
+		p.Kind = "committed"
+	default:
+		fail("kind", fmt.Sprintf("tipo %q non riconosciuto (consuntivo o impegnato)", get("kind")))
+		ok = false
+	}
+	if u := get("org_unit"); u != "" {
+		if id, found := ci.units[strings.ToLower(u)]; found {
+			p.orgUnitID = &id
+		} else {
+			fail("org_unit", fmt.Sprintf("centro di costo %q inesistente", u))
+			ok = false
+		}
+	}
+	switch strings.ToLower(get("capitalizable")) {
+	case "", "no", "n", "false", "0":
+	case "si", "sì", "s", "yes", "y", "true", "1":
+		p.capitalizable = true
+	default:
+		fail("capitalizable", "valore non riconosciuto (sì o no)")
+		ok = false
+	}
+	p.Description = get("description")
+	if v := get("supplier"); v != "" {
+		p.supplier = &v
+	}
+	return ok, nil
+}
+
+// markImported segna come duplicate le righe i cui riferimenti risultano già importati da file precedenti.
+func (ci *costImport) markImported(q *structuresql.Queries, a *analysis) error {
+	all := make([]string, 0, len(ci.refs))
+	for r := range ci.refs {
+		all = append(all, r)
+	}
+	found, err := q.ImportedCostRefs(ci.ctx, all)
+	if err != nil {
+		return err
+	}
+	existing := map[string]bool{}
+	for _, r := range found {
+		existing[sqlval.Deref(r)] = true
+	}
+	for i := range a.rows {
+		if existing[a.rows[i].SourceRef] {
+			a.rows[i].Duplicate = true
+		}
+	}
+	return nil
 }
 
 func dateFormatName(f string) string {

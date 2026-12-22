@@ -599,6 +599,35 @@ func (s *Service) ChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return &out[0], nil
 }
 
+// hideRestrictedDeviations completa gli scostamenti con chiave e titolo e nasconde il titolo delle voci che chi legge non può vedere.
+func hideRestrictedDeviations(ctx context.Context, tx pgx.Tx, r *reader, c *ChangeRequest, items map[string]changesql.DeviationItemsRow) error {
+	for i := range c.Deviations {
+		d := &c.Deviations[i]
+		item := items[d.ItemID]
+		d.Key, d.Title = item.Ref, item.Title
+		if d.Kind == TypeMilestone || d.Kind == DevScopeAdded || d.Kind == DevScopeRemoved {
+			if ok, err := r.can(ctx, tx, d.ItemID); err != nil {
+				return err
+			} else if !ok {
+				d.Restricted, d.Title = true, ""
+			}
+		}
+	}
+	return nil
+}
+
+// dropBudgetData toglie da una richiesta di variazione i numeri di budget e gli scostamenti di budget, per chi non può vederli.
+func dropBudgetData(c *ChangeRequest) {
+	c.BudgetPct, c.ProposedBudgetCents, c.CurrentBudgetCents = nil, nil, nil
+	devs := c.Deviations[:0]
+	for _, d := range c.Deviations {
+		if d.Kind != DevBudget {
+			devs = append(devs, d)
+		}
+	}
+	c.Deviations = devs
+}
+
 func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, only string) ([]ChangeRequest, error) {
 	q := changesql.New(tx)
 	rows, err := q.ListChanges(ctx, changesql.ListChangesParams{ProjectID: proj.ID, OnlyID: only})
@@ -641,31 +670,13 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if !ok {
 			continue
 		}
-		for i := range c.Deviations {
-			d := &c.Deviations[i]
-			item := items[d.ItemID]
-			d.Key, d.Title = item.Ref, item.Title
-			if d.Kind == TypeMilestone || d.Kind == DevScopeAdded || d.Kind == DevScopeRemoved {
-				if ok, err := r.can(ctx, tx, d.ItemID); err != nil {
-					return nil, err
-				} else if !ok {
-					d.Restricted, d.Title = true, ""
-				}
-			}
-		}
-		if !budgetOK {
-			c.BudgetPct, c.ProposedBudgetCents, c.CurrentBudgetCents = nil, nil, nil
+		if err := hideRestrictedDeviations(ctx, tx, r, &c, items); err != nil {
+			return nil, err
 		}
 		c.CanSubmit = canPlanIt && c.Status == "draft"
 		c.CanWithdraw = canPlanIt && (c.Status == "draft" || c.Status == "pending")
 		if !budgetOK {
-			devs := c.Deviations[:0]
-			for _, d := range c.Deviations {
-				if d.Kind != DevBudget {
-					devs = append(devs, d)
-				}
-			}
-			c.Deviations = devs
+			dropBudgetData(&c)
 		}
 		kept = append(kept, c)
 	}

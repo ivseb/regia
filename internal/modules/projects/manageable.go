@@ -106,6 +106,69 @@ type DeliverableEdit struct {
 	MilestoneID *string `json:"milestone_id"`
 }
 
+// deliverableChange dice quali campi di un deliverable sono cambiati, per l'audit.
+type deliverableChange struct {
+	Title       *string `json:"title,omitempty"`
+	Due         *string `json:"due,omitempty"`
+	MilestoneID *string `json:"milestone_id,omitempty"`
+}
+
+// editDeliverableTitle cambia il titolo se presente e diverso (obbligatorio, al massimo 500 caratteri).
+func (s *Service) editDeliverableTitle(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in DeliverableEdit, changed *deliverableChange) error {
+	if in.Title != nil {
+		t := strings.TrimSpace(*in.Title)
+		if t == "" {
+			return engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+		}
+		if len(t) > 500 {
+			return engine.TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
+		}
+		if t != el.Title {
+			if _, err := s.eng.Update(ctx, tx, sysActor(actor), el.ID, engine.UpdateInput{Version: el.Version, Title: &t}); err != nil {
+				return err
+			}
+			changed.Title = &t
+		}
+	}
+	return nil
+}
+
+// editDeliverableDue cambia o toglie la scadenza se presente nella richiesta.
+func editDeliverableDue(ctx context.Context, tx pgx.Tx, elementID string, in DeliverableEdit, changed *deliverableChange) error {
+	if in.Due != nil {
+		if *in.Due == "" {
+			if err := suppliersql.New(tx).ClearDue(ctx, elementID); err != nil {
+				return err
+			}
+		} else {
+			d, err := calendar.Parse(*in.Due)
+			if err != nil {
+				return engine.DateInvalid("due", "data non valida, formato AAAA-MM-GG")
+			}
+			if err := suppliersql.New(tx).SetDue(ctx, suppliersql.SetDueParams{ID: elementID, StartAt: &d}); err != nil {
+				return err
+			}
+		}
+		changed.Due = in.Due
+	}
+	return nil
+}
+
+// editDeliverableMilestone collega il deliverable a una milestone del progetto se presente nella richiesta.
+func editDeliverableMilestone(ctx context.Context, tx pgx.Tx, elementID, projectID string, in DeliverableEdit, changed *deliverableChange) error {
+	if in.MilestoneID != nil {
+		milestone, err := milestoneIn(ctx, tx, projectID, *in.MilestoneID)
+		if err != nil {
+			return err
+		}
+		if err := suppliersql.New(tx).SetMilestone(ctx, suppliersql.SetMilestoneParams{ElementID: elementID, MilestoneID: milestone}); err != nil {
+			return err
+		}
+		changed.MilestoneID = in.MilestoneID
+	}
+	return nil
+}
+
 // UpdateDeliverable cambia titolo, scadenza e milestone di un deliverable finché non è consegnato né accettato
 // (da consegnare o respinto). Lo fa chi pianifica il progetto.
 func (s *Service) UpdateDeliverable(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in DeliverableEdit) (*SupplierView, error) {
@@ -123,51 +186,15 @@ func (s *Service) UpdateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if status != "pending" && status != "rejected" {
 		return nil, engine.InvalidCode("validation.projects.deliverable_edit_status", "status", "si modifica solo un deliverable ancora da consegnare")
 	}
-	var changed struct {
-		Title       *string `json:"title,omitempty"`
-		Due         *string `json:"due,omitempty"`
-		MilestoneID *string `json:"milestone_id,omitempty"`
+	var changed deliverableChange
+	if err := s.editDeliverableTitle(ctx, tx, actor, el, in, &changed); err != nil {
+		return nil, err
 	}
-	if in.Title != nil {
-		t := strings.TrimSpace(*in.Title)
-		if t == "" {
-			return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
-		}
-		if len(t) > 500 {
-			return nil, engine.TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
-		}
-		if t != el.Title {
-			if _, err := s.eng.Update(ctx, tx, sysActor(actor), el.ID, engine.UpdateInput{Version: el.Version, Title: &t}); err != nil {
-				return nil, err
-			}
-			changed.Title = &t
-		}
+	if err := editDeliverableDue(ctx, tx, el.ID, in, &changed); err != nil {
+		return nil, err
 	}
-	if in.Due != nil {
-		if *in.Due == "" {
-			if err := suppliersql.New(tx).ClearDue(ctx, el.ID); err != nil {
-				return nil, err
-			}
-		} else {
-			d, err := calendar.Parse(*in.Due)
-			if err != nil {
-				return nil, engine.DateInvalid("due", "data non valida, formato AAAA-MM-GG")
-			}
-			if err := suppliersql.New(tx).SetDue(ctx, suppliersql.SetDueParams{ID: el.ID, StartAt: &d}); err != nil {
-				return nil, err
-			}
-		}
-		changed.Due = in.Due
-	}
-	if in.MilestoneID != nil {
-		milestone, err := milestoneIn(ctx, tx, projectID, *in.MilestoneID)
-		if err != nil {
-			return nil, err
-		}
-		if err := suppliersql.New(tx).SetMilestone(ctx, suppliersql.SetMilestoneParams{ElementID: el.ID, MilestoneID: milestone}); err != nil {
-			return nil, err
-		}
-		changed.MilestoneID = in.MilestoneID
+	if err := editDeliverableMilestone(ctx, tx, el.ID, projectID, in, &changed); err != nil {
+		return nil, err
 	}
 	if changed.Title != nil || changed.Due != nil || changed.MilestoneID != nil {
 		if err := suppliersql.New(tx).BumpVersion(ctx, suppliersql.BumpVersionParams{ID: el.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {

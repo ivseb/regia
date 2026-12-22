@@ -201,6 +201,162 @@ func (s *Server) percorso(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// pathGuides aggiunge le guide della fase e del processo e, se la richiesta è aperta, l'avviso di versione deprecata, l'offerta di ripresa e la correzione di fase.
+func (s *Server) pathGuides(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, proc *engine.ProcessRef, out *pathOut) {
+	if proc != nil {
+		if g, err := s.Engine.GuidesFor(ctx, tx, proc.ID, el.State); err == nil {
+			out.Guides = g
+		}
+		if !out.Closed {
+			if n, err := s.Engine.VersionNoticeOf(ctx, tx, actor, el); err == nil {
+				out.VersionNotice = n
+			}
+		}
+		if o, err := s.Engine.ResumeOfferOf(ctx, tx, actor, el); err == nil {
+			out.ResumeOffer = o
+		}
+		if c, err := s.Engine.PhaseCorrectionOf(ctx, tx, actor, el); err == nil {
+			out.PhaseCorrection = c
+		}
+	}
+}
+
+// pathReviews aggiunge i pareri della richiesta (se l'area richieste è attiva) e segna quali sono da compilare per chi guarda.
+func (s *Server) pathReviews(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, off map[string]bool, out *pathOut) error {
+	var inbox map[string]string // chiave valutazione → compile | team, per chi guarda
+	if !off["demand"] {
+		inbox = map[string]string{}
+		if er, err := s.Reviews.ForElement(ctx, tx, actor, el.ID); err != nil {
+			if _, err2 := soft(err); err2 != nil {
+				return err2
+			}
+		} else {
+			if ib, err := s.Reviews.Inbox(ctx, tx, actor); err == nil {
+				for _, it := range ib.Compile {
+					inbox[it.Key] = "compile"
+				}
+				for _, it := range ib.Team {
+					if _, ok := inbox[it.Key]; !ok {
+						inbox[it.Key] = "team"
+					}
+				}
+			}
+			for _, it := range er.Items {
+				if it.Superseded {
+					continue
+				}
+				open := !(it.StateCategory == "done" || it.StateCategory == "cancelled" || it.Stage == "concluded" || it.Stage == "cancelled")
+				rv := pcReview{Key: it.Key, Title: it.Title, Type: it.TypeName, Team: it.Team, Stage: it.Stage, Mandatory: it.Mandatory, Open: open}
+				if it.Application != nil {
+					rv.Impact = *it.Application
+				}
+				_, rv.Mine = inbox[it.Key]
+				out.Reviews = append(out.Reviews, rv)
+			}
+		}
+	}
+	return nil
+}
+
+// pathApprovals aggiunge le approvazioni in corso: passi fatti, chi si aspetta e se chi guarda può decidere o sollecitare.
+func (s *Server) pathApprovals(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, out *pathOut) error {
+	apr, err := s.Approvals.ForElement(ctx, tx, actor, el.ID)
+	if err != nil {
+		return err
+	}
+	for _, ar := range apr {
+		if ar.Status != "pending" {
+			continue
+		}
+		a := pcApproval{Stage: ar.Stage, Status: ar.Status, Waiting: []string{}, StepsAll: len(ar.Steps), CanNudge: ar.CanWithdraw || ar.CanRemind}
+		for _, st := range ar.Steps {
+			if st.Decision != "pending" && st.Decision != "" {
+				a.StepsDone++
+				continue
+			}
+			a.Waiting = append(a.Waiting, st.Approver)
+			if st.Yours() {
+				a.CanDecide = true
+			}
+		}
+		out.Approvals = append(out.Approvals, a)
+	}
+	return nil
+}
+
+// pathFactNames dà i nomi leggibili dei fatti e dei valori citati dalle condizioni delle regole di ingresso: quelle della regola sono sui fatti della richiesta, quelle delle azioni sui fatti degli impatti.
+func (s *Server) pathFactNames(ctx context.Context, tx pgx.Tx, el *engine.Element, out *pathOut) {
+	out.FactNames, out.ValueNames = map[string]string{}, map[string]map[string]string{}
+	if len(out.Triggers) > 0 {
+		if names, values, err := s.Engine.FactAndValueNames(ctx, tx, el.TypeKey, "impact"); err == nil {
+			for _, tr := range out.Triggers {
+				for _, src := range []string{tr.When, tr.ActionIf} {
+					c, err := engine.ParseCondition(src)
+					if err != nil {
+						continue
+					}
+					for _, k := range c.Keys() {
+						if n, ok := names[k]; ok {
+							out.FactNames[k] = n
+						}
+						if v, ok := values[k]; ok {
+							out.ValueNames[k] = v
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// pathTodo compone le voci «Da fare» del percorso: progetto annullato, voci calcolate dallo stato della richiesta e, se
+// il progetto porta avanti la richiesta, senza l'attesa dei team; le voci che aspettano solo il progetto sostituiscono quelle da sbloccare.
+func (s *Server) pathTodo(ctx context.Context, tx pgx.Tx, el *engine.Element, out *pathOut, def *engine.Workflow, states []engine.State, cur engine.State, facts engine.Facts, avail []engine.TransitionView) error {
+	// Progetto annullato: la richiesta è ferma fuori percorso e aspetta la scelta di chi governa la domanda (la
+	// stessa voce di «Da fare», todo_canceled_project.go). I passaggi da lì non sono «in avanti»: senza questa
+	// riga la pagina direbbe che non c'è niente da fare.
+	if cur.OffPath && !out.Closed {
+		if c, perr := engine.ParseCondition(projects.FactOpenProjects + ": <1 " + projects.FactCancelledProjects + ": >0"); perr == nil && facts != nil && c.Eval(facts) {
+			if len(avail) > 0 {
+				out.Todo = append(out.Todo, pcTodo{Kind: "project_cancelled", Mine: true, Key: el.Key})
+			} else {
+				out.Todo = append(out.Todo, pcTodo{Kind: "project_cancelled_wait", Key: el.Key})
+			}
+		}
+	}
+	for _, t := range buildTodo(el.Key, el.TypeKey, out) {
+		if t.Kind == "nothing" && len(out.Todo) > 0 {
+			continue
+		}
+		out.Todo = append(out.Todo, t)
+	}
+	// Quando è il progetto a portare avanti la richiesta, le aree toccate le stimano i team nel progetto (sono i
+	// suoi work package): la richiesta non aspetta i team, e non ha un piano suo da aprire.
+	if s.ProjectLed(ctx, tx, el) {
+		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "wait_team" })
+	}
+	// Il passaggio in avanti aspetta solo il progetto nato dalla richiesta: non c'è niente da sbloccare qui.
+	if wp, err := s.waitsProject(ctx, tx, el, def, states, cur); err != nil {
+		return err
+	} else if wp != nil {
+		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "unblock" || t.Kind == "nothing" })
+		out.Todo = append(out.Todo, *wp)
+	}
+	return nil
+}
+
+// pathDelivery aggiunge il lavoro (richiesta → impatti → epic → story, la stessa funzione della scheda «Piano») e, se chi guarda può creare epic, la voce da fare.
+func (s *Server) pathDelivery(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, out *pathOut) {
+	if dv, err := s.Work.DeliveryOf(ctx, tx, actor, el.ID); err == nil && dv != nil {
+		if len(dv.Epics) > 0 || dv.CanCreateEpic {
+			out.Delivery = &pcDelivery{Epics: dv.Epics, Progress: dv.Progress}
+		}
+		if dv.CanCreateEpic {
+			out.Todo = append(out.Todo, pcTodo{Kind: "create_epic", Mine: true, Key: el.Key, Tab: "plan"})
+		}
+	}
+}
+
 func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, ref string) (*pathOut, error) {
 	el, err := s.Engine.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -233,79 +389,14 @@ func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, ac
 		out.Process = proc.Name
 	}
 
-	// Guide della fase e del processo; avviso se la richiesta è su una versione deprecata.
-	if proc != nil {
-		if g, err := s.Engine.GuidesFor(ctx, tx, proc.ID, el.State); err == nil {
-			out.Guides = g
-		}
-		if !out.Closed {
-			if n, err := s.Engine.VersionNoticeOf(ctx, tx, actor, el); err == nil {
-				out.VersionNotice = n
-			}
-		}
-		if o, err := s.Engine.ResumeOfferOf(ctx, tx, actor, el); err == nil {
-			out.ResumeOffer = o
-		}
-		if c, err := s.Engine.PhaseCorrectionOf(ctx, tx, actor, el); err == nil {
-			out.PhaseCorrection = c
-		}
-	}
+	s.pathGuides(ctx, tx, actor, el, proc, out)
 
-	// Valutazioni (pareri).
-	var inbox map[string]string // chiave valutazione → compile | team, per chi guarda
-	if !off["demand"] {
-		inbox = map[string]string{}
-		if er, err := s.Reviews.ForElement(ctx, tx, actor, el.ID); err != nil {
-			if _, err2 := soft(err); err2 != nil {
-				return nil, err2
-			}
-		} else {
-			if ib, err := s.Reviews.Inbox(ctx, tx, actor); err == nil {
-				for _, it := range ib.Compile {
-					inbox[it.Key] = "compile"
-				}
-				for _, it := range ib.Team {
-					if _, ok := inbox[it.Key]; !ok {
-						inbox[it.Key] = "team"
-					}
-				}
-			}
-			for _, it := range er.Items {
-				if it.Superseded {
-					continue
-				}
-				open := !(it.StateCategory == "done" || it.StateCategory == "cancelled" || it.Stage == "concluded" || it.Stage == "cancelled")
-				rv := pcReview{Key: it.Key, Title: it.Title, Type: it.TypeName, Team: it.Team, Stage: it.Stage, Mandatory: it.Mandatory, Open: open}
-				if it.Application != nil {
-					rv.Impact = *it.Application
-				}
-				_, rv.Mine = inbox[it.Key]
-				out.Reviews = append(out.Reviews, rv)
-			}
-		}
-	}
-
-	// Approvazioni.
-	if apr, err := s.Approvals.ForElement(ctx, tx, actor, el.ID); err != nil {
+	if err := s.pathReviews(ctx, tx, actor, el, off, out); err != nil {
 		return nil, err
-	} else {
-		for _, ar := range apr {
-			if ar.Status != "pending" {
-				continue
-			}
-			a := pcApproval{Stage: ar.Stage, Status: ar.Status, Waiting: []string{}, StepsAll: len(ar.Steps), CanNudge: ar.CanWithdraw || ar.CanRemind}
-			for _, st := range ar.Steps {
-				if st.Decision != "pending" && st.Decision != "" {
-					a.StepsDone++
-					continue
-				}
-				a.Waiting = append(a.Waiting, st.Approver)
-				if st.Yours() {
-					a.CanDecide = true
-				}
-			}
-			out.Approvals = append(out.Approvals, a)
-		}
+	}
+
+	if err := s.pathApprovals(ctx, tx, actor, el, out); err != nil {
+		return nil, err
 	}
 
 	// Impatti per team.
@@ -313,15 +404,7 @@ func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, ac
 		out.Impacts = list
 	}
 
-	// Lavoro: richiesta → impatti → epic → story (la stessa funzione della scheda «Piano»).
-	if dv, err := s.Work.DeliveryOf(ctx, tx, actor, el.ID); err == nil && dv != nil {
-		if len(dv.Epics) > 0 || dv.CanCreateEpic {
-			out.Delivery = &pcDelivery{Epics: dv.Epics, Progress: dv.Progress}
-		}
-		if dv.CanCreateEpic {
-			out.Todo = append(out.Todo, pcTodo{Kind: "create_epic", Mine: true, Key: el.Key, Tab: "plan"})
-		}
-	}
+	s.pathDelivery(ctx, tx, actor, el, out)
 
 	// Cosa succede dopo: i passaggi possibili, chi li fa, cosa li blocca; le regole dell'ingresso.
 	avail, err := s.Engine.Available(ctx, tx, actor, el)
@@ -336,57 +419,9 @@ func (s *Server) buildPath(ctx context.Context, tx pgx.Tx, p *auth.Principal, ac
 		out.Triggers = triggersFor(def, out.Next, facts)
 		s.nameTriggers(ctx, tx, out.Triggers)
 	}
-	out.FactNames, out.ValueNames = map[string]string{}, map[string]map[string]string{}
-	if len(out.Triggers) > 0 {
-		// Le condizioni della regola sono sui fatti della richiesta, quelle delle azioni sui fatti degli impatti.
-		if names, values, err := s.Engine.FactAndValueNames(ctx, tx, el.TypeKey, "impact"); err == nil {
-			for _, tr := range out.Triggers {
-				for _, src := range []string{tr.When, tr.ActionIf} {
-					c, err := engine.ParseCondition(src)
-					if err != nil {
-						continue
-					}
-					for _, k := range c.Keys() {
-						if n, ok := names[k]; ok {
-							out.FactNames[k] = n
-						}
-						if v, ok := values[k]; ok {
-							out.ValueNames[k] = v
-						}
-					}
-				}
-			}
-		}
-	}
-	// Progetto annullato: la richiesta è ferma fuori percorso e aspetta la scelta di chi governa la domanda (la
-	// stessa voce di «Da fare», todo_canceled_project.go). I passaggi da lì non sono «in avanti»: senza questa
-	// riga la pagina direbbe che non c'è niente da fare.
-	if cur.OffPath && !out.Closed {
-		if c, perr := engine.ParseCondition(projects.FactOpenProjects + ": <1 " + projects.FactCancelledProjects + ": >0"); perr == nil && facts != nil && c.Eval(facts) {
-			if len(avail) > 0 {
-				out.Todo = append(out.Todo, pcTodo{Kind: "project_cancelled", Mine: true, Key: el.Key})
-			} else {
-				out.Todo = append(out.Todo, pcTodo{Kind: "project_cancelled_wait", Key: el.Key})
-			}
-		}
-	}
-	for _, t := range buildTodo(el.Key, el.TypeKey, out) {
-		if t.Kind == "nothing" && len(out.Todo) > 0 {
-			continue
-		}
-		out.Todo = append(out.Todo, t)
-	}
-	// Quando è il progetto a portare avanti la richiesta, le aree toccate le stimano i team nel progetto (sono i
-	// suoi work package): la richiesta non aspetta i team, e non ha un piano suo da aprire.
-	if s.ProjectLed(ctx, tx, el) {
-		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "wait_team" })
-	}
-	// Il passaggio in avanti aspetta solo il progetto nato dalla richiesta: non c'è niente da sbloccare qui.
-	if wp, err := s.waitsProject(ctx, tx, el, def, states, cur); err != nil {
+	s.pathFactNames(ctx, tx, el, out)
+	if err := s.pathTodo(ctx, tx, el, out, def, states, cur, facts, avail); err != nil {
 		return nil, err
-	} else if wp != nil {
-		out.Todo = slices.DeleteFunc(out.Todo, func(t pcTodo) bool { return t.Kind == "unblock" || t.Kind == "nothing" })
-		out.Todo = append(out.Todo, *wp)
 	}
 	return out, nil
 }
@@ -441,12 +476,8 @@ func (s *Server) loadPcWorkflow(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	return w
 }
 
-// nextSteps elenca i passaggi che partono dalla fase attuale: quelli in avanti per primi. Per ognuno,
-// i motivi che oggi lo bloccano (dal motore) e cosa si aspetta: valutazioni obbligatorie aperte e
-// approvazioni in sospeso. Se il processo non è leggibile, restano i passaggi disponibili per l'attore.
-func nextSteps(def *engine.Workflow, states []engine.State, cur engine.State, avail []engine.TransitionView, reviews []pcReview, approvals []pcApproval) []pcNext {
-	out := []pcNext{}
-	seen := map[string]bool{}
+// openMandatoryReviews conta le valutazioni obbligatorie ancora aperte e i team che le devono fare, senza ripetizioni.
+func openMandatoryReviews(reviews []pcReview) (int, []string) {
 	mand, teams := 0, []string{}
 	for _, rv := range reviews {
 		if rv.Open && rv.Mandatory {
@@ -456,6 +487,29 @@ func nextSteps(def *engine.Workflow, states []engine.State, cur engine.State, av
 			}
 		}
 	}
+	return mand, teams
+}
+
+// forwardFirst porta in testa i passaggi in avanti, senza cambiare l'ordine degli altri.
+func forwardFirst(out []pcNext) {
+	slices.SortStableFunc(out, func(a, b pcNext) int {
+		switch {
+		case a.Forward && !b.Forward:
+			return -1
+		case !a.Forward && b.Forward:
+			return 1
+		}
+		return 0
+	})
+}
+
+// nextSteps elenca i passaggi che partono dalla fase attuale: quelli in avanti per primi. Per ognuno,
+// i motivi che oggi lo bloccano (dal motore) e cosa si aspetta: valutazioni obbligatorie aperte e
+// approvazioni in sospeso. Se il processo non è leggibile, restano i passaggi disponibili per l'attore.
+func nextSteps(def *engine.Workflow, states []engine.State, cur engine.State, avail []engine.TransitionView, reviews []pcReview, approvals []pcApproval) []pcNext {
+	out := []pcNext{}
+	seen := map[string]bool{}
+	mand, teams := openMandatoryReviews(reviews)
 	add := func(to, label string, forward bool, roles []string, mine bool, blocked []string) {
 		key := strings.ToLower(to)
 		if seen[key] {
@@ -497,15 +551,7 @@ func nextSteps(def *engine.Workflow, states []engine.State, cur engine.State, av
 	for _, a := range avail {
 		add(a.To, a.Label, a.Forward, nil, true, a.Blocked)
 	}
-	slices.SortStableFunc(out, func(a, b pcNext) int {
-		switch {
-		case a.Forward && !b.Forward:
-			return -1
-		case !a.Forward && b.Forward:
-			return 1
-		}
-		return 0
-	})
+	forwardFirst(out)
 	return out
 }
 
@@ -654,37 +700,10 @@ func (s *Server) openProjectOf(ctx context.Context, tx pgx.Tx, requestID string)
 	return nil, nil
 }
 
-// buildTodo: cosa tocca a chi guarda, e se non tocca a lui, chi si aspetta. Prima ciò che è suo.
-func buildTodo(key, typ string, o *pathOut) []pcTodo {
+// waitingTodos elenca ciò che si aspetta e non è di chi guarda: approvazioni, valutazioni e, per una richiesta, i team degli impatti. Chi può sollecitare o ritirare
+// l'approvazione non è solo in attesa: la cosa è sua, e porta alla scheda Approvazioni.
+func waitingTodos(key, typ string, o *pathOut) []pcTodo {
 	out := []pcTodo{}
-	for _, a := range o.Approvals {
-		if a.CanDecide {
-			out = append(out, pcTodo{Kind: "decide", Mine: true, Key: key, Detail: a.Stage, Tab: "approvals"})
-		}
-	}
-	for _, rv := range o.Reviews {
-		if !rv.Open || !rv.Mine {
-			continue
-		}
-		kind := "exam_review"
-		if rv.Stage == "compile" || rv.Stage == "clarification" {
-			kind = "compile_review"
-		}
-		out = append(out, pcTodo{Kind: kind, Mine: true, Key: rv.Key, Detail: rv.Type, Who: rv.Team, Link: "/assessments/" + rv.Key})
-	}
-	for _, n := range o.Next {
-		if !n.Forward || !n.Mine {
-			continue
-		}
-		if len(n.Blocked) == 0 {
-			out = append(out, pcTodo{Kind: "advance", Mine: true, Key: key, Detail: n.To, Tab: "activity"})
-		} else {
-			out = append(out, pcTodo{Kind: "unblock", Mine: true, Key: key, Detail: n.To, Tab: "activity"})
-		}
-		break
-	}
-	// Ciò che si aspetta (non è suo): approvazioni, valutazioni, team. Chi può sollecitare o ritirare
-	// l'approvazione non è solo in attesa: la cosa è sua, e porta alla scheda Approvazioni.
 	for _, a := range o.Approvals {
 		switch {
 		case a.CanDecide:
@@ -720,6 +739,39 @@ func buildTodo(key, typ string, o *pathOut) []pcTodo {
 			out = append(out, pcTodo{Kind: "wait_team", Key: key, Count: pend, Who: strings.Join(tm, ", "), Tab: "plan"})
 		}
 	}
+	return out
+}
+
+// buildTodo: cosa tocca a chi guarda, e se non tocca a lui, chi si aspetta. Prima ciò che è suo.
+func buildTodo(key, typ string, o *pathOut) []pcTodo {
+	out := []pcTodo{}
+	for _, a := range o.Approvals {
+		if a.CanDecide {
+			out = append(out, pcTodo{Kind: "decide", Mine: true, Key: key, Detail: a.Stage, Tab: "approvals"})
+		}
+	}
+	for _, rv := range o.Reviews {
+		if !rv.Open || !rv.Mine {
+			continue
+		}
+		kind := "exam_review"
+		if rv.Stage == "compile" || rv.Stage == "clarification" {
+			kind = "compile_review"
+		}
+		out = append(out, pcTodo{Kind: kind, Mine: true, Key: rv.Key, Detail: rv.Type, Who: rv.Team, Link: "/assessments/" + rv.Key})
+	}
+	for _, n := range o.Next {
+		if !n.Forward || !n.Mine {
+			continue
+		}
+		if len(n.Blocked) == 0 {
+			out = append(out, pcTodo{Kind: "advance", Mine: true, Key: key, Detail: n.To, Tab: "activity"})
+		} else {
+			out = append(out, pcTodo{Kind: "unblock", Mine: true, Key: key, Detail: n.To, Tab: "activity"})
+		}
+		break
+	}
+	out = append(out, waitingTodos(key, typ, o)...)
 	if o.Delivery != nil && o.Delivery.Progress != nil && o.Delivery.Progress.Total > 0 && o.Delivery.Progress.Done < o.Delivery.Progress.Total {
 		out = append(out, pcTodo{Kind: "wait_work", Key: key, Count: o.Delivery.Progress.Total - o.Delivery.Progress.Done, Tab: "plan"})
 	}

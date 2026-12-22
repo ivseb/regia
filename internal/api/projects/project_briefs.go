@@ -137,31 +137,19 @@ func briefTitle(title string) string {
 	return strings.Join(briefWords(versionSuffix.ReplaceAllString(strings.TrimSpace(title), "")), " ")
 }
 
-func validProjectBrief(in *briefImport) bool {
-	d := &in.Document
-	d.Title = strings.TrimSpace(d.Title)
-	d.Origin = strings.TrimSpace(d.Origin)
-	if d.Systems == nil {
-		d.Systems = []BriefRow{}
-	}
-	if d.Questions == nil {
-		d.Questions = []BriefRow{}
-	}
-	if d.Requirements == nil {
-		d.Requirements = []BriefRow{}
-	}
+// briefWithinLimits controlla i limiti di lunghezza, i valori ammessi e le quantità del documento importato.
+func briefWithinLimits(in *briefImport, d *ProjectBrief) bool {
 	if len(in.RequestID) > 80 || (in.RequestID != "" && d.Origin != "") || d.Title == "" || len(d.Verifier) > 160 || len(d.Title) > 500 || len(d.Phase) > 180 || len(d.Origin) > 300 || len(d.Summary) > 10000 || len(in.Target) > 80 || in.Revision < 0 ||
 		!slices.Contains([]string{"br", "analysis", "test", "minutes", "other"}, d.Kind) ||
 		!slices.Contains([]string{"check", "save", "simulate"}, in.Mode) ||
 		len(d.Sources) < 1 || len(d.Sources) > 68 || len(d.Requirements) > 15 || len(d.Systems) > 20 || len(d.Questions) > 10 {
 		return false
 	}
-	if in.Fingerprint != "" {
-		if _, err := hex.DecodeString(in.Fingerprint); len(in.Fingerprint) != 64 || err != nil {
-			return false
-		}
-		in.Fingerprint = strings.ToLower(in.Fingerprint)
-	}
+	return true
+}
+
+// validBriefSources controlla le fonti (numerate, non vuote, entro il totale ammesso) e che ogni riga di requisiti, sistemi e domande rimandi a una fonte.
+func validBriefSources(d *ProjectBrief) bool {
 	ids := map[int]bool{}
 	total := 0
 	for _, l := range d.Sources {
@@ -183,6 +171,71 @@ func validProjectBrief(in *briefImport) bool {
 	return true
 }
 
+func validProjectBrief(in *briefImport) bool {
+	d := &in.Document
+	d.Title = strings.TrimSpace(d.Title)
+	d.Origin = strings.TrimSpace(d.Origin)
+	if d.Systems == nil {
+		d.Systems = []BriefRow{}
+	}
+	if d.Questions == nil {
+		d.Questions = []BriefRow{}
+	}
+	if d.Requirements == nil {
+		d.Requirements = []BriefRow{}
+	}
+	if !briefWithinLimits(in, d) {
+		return false
+	}
+	if in.Fingerprint != "" {
+		if _, err := hex.DecodeString(in.Fingerprint); len(in.Fingerprint) != 64 || err != nil {
+			return false
+		}
+		in.Fingerprint = strings.ToLower(in.Fingerprint)
+	}
+	return validBriefSources(d)
+}
+
+// importBriefTx esegue l'importazione nella transazione di chi chiama: controlla permessi e documento, risolve la
+// richiesta di origine (solo come riferimento, nessun legame né passaggio) e, in simulazione, annulla ogni scrittura.
+func (s *Server) importBriefTx(ctx context.Context, tx pgx.Tx, actor engine.Actor, tenantID string, in *briefImport) (*briefResult, error) {
+	if in.Tenant != tenantID || !actor.Has("element.read") || (!actor.Has("element.write") && !actor.Has(projects.PermPlan)) {
+		return nil, engine.ErrForbidden
+	}
+	if !validProjectBrief(in) {
+		return nil, engine.InvalidValue("document", "Verifica il documento e le fonti della proposta.")
+	}
+	// Resolve the visible Demand again in the caller's transaction. Store its
+	// stable key as provenance only. No link, transition or approval is implied.
+	if in.RequestID != "" {
+		el, err := s.Engine.Get(ctx, tx, actor, in.RequestID)
+		if err != nil {
+			return nil, err
+		}
+		if el.TypeKey != demand.TypeKey {
+			return nil, engine.ErrNotFound
+		}
+		in.Document.Origin = el.Key
+	}
+	if in.Mode == "simulate" {
+		// Same writes and permission checks, no durable change or notification.
+		probe, err := tx.Begin(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out, err := s.processBrief(ctx, probe, actor, *in)
+		if re := probe.Rollback(ctx); re != nil {
+			return nil, re
+		}
+		if err == nil && out.Status == "saved" {
+			out.Status = "simulated"
+			out.Key = ""
+		}
+		return out, err
+	}
+	return s.processBrief(ctx, tx, actor, *in)
+}
+
 func (s *Server) importProjectBrief(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in briefImport
 	if !shared.DecodeJSON(w, r, &in) {
@@ -199,48 +252,56 @@ func (s *Server) importProjectBrief(w http.ResponseWriter, r *http.Request, p *a
 		return
 	}
 	shared.TenantJSON(s.State, w, r, p, in.Mode == "check", http.StatusOK, func(tx pgx.Tx) (*briefResult, error) {
-		actor := shared.ActorOf(r, p)
-		if in.Tenant != p.TenantID || !actor.Has("element.read") || (!actor.Has("element.write") && !actor.Has(projects.PermPlan)) {
-			return nil, engine.ErrForbidden
-		}
-		if !validProjectBrief(&in) {
-			return nil, engine.InvalidValue("document", "Verifica il documento e le fonti della proposta.")
-		}
-		// Resolve the visible Demand again in the caller's transaction. Store its
-		// stable key as provenance only. No link, transition or approval is implied.
-		if in.RequestID != "" {
-			el, err := s.Engine.Get(ctx, tx, actor, in.RequestID)
-			if err != nil {
-				return nil, err
-			}
-			if el.TypeKey != demand.TypeKey {
-				return nil, engine.ErrNotFound
-			}
-			in.Document.Origin = el.Key
-		}
-		if in.Mode == "simulate" {
-			// Same writes and permission checks, no durable change or notification.
-			probe, err := tx.Begin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			out, err := s.processBrief(ctx, probe, actor, in)
-			if re := probe.Rollback(ctx); re != nil {
-				return nil, re
-			}
-			if err == nil && out.Status == "saved" {
-				out.Status = "simulated"
-				out.Key = ""
-			}
-			return out, err
-		}
-		return s.processBrief(ctx, tx, actor, in)
+		return s.importBriefTx(ctx, tx, shared.ActorOf(r, p), p.TenantID, &in)
 	})
 }
 
 type candidateBrief struct {
 	id   string
 	rank int
+}
+
+// consider tiene il candidato con il rango più alto; a parità di rango con progetti diversi il candidato diventa ambiguo (id vuoto).
+func (b *candidateBrief) consider(project string, rank int) {
+	if rank > b.rank {
+		*b = candidateBrief{project, rank}
+	} else if rank == b.rank && b.id != project {
+		b.id = ""
+	}
+}
+
+// considerOriginAndTitle cerca candidati tra i progetti che hanno già il riferimento della richiesta di origine e, se
+// non ce n'è, tra quelli con lo stesso titolo normalizzato (anche precedenti a questo importatore).
+func considerOriginAndTitle(ctx context.Context, tx pgx.Tx, in briefImport, best *candidateBrief) error {
+	consider := best.consider
+	// A stable Demand reference may already have a project outside this importer.
+	if referencePattern.MatchString(in.Document.Origin) {
+		pids, err := projects.ProjectsOfOrigin(ctx, tx, in.Document.Origin)
+		if err != nil {
+			return err
+		}
+		for _, pid := range pids {
+			consider(pid, 5)
+		}
+		if best.rank > 0 {
+			return nil
+		}
+	}
+	// Also surface projects that predate this importer.
+	name := briefTitle(in.Document.Title)
+	if name == "" {
+		return nil
+	}
+	titles, err := projects.LiveProjectTitles(ctx, tx)
+	if err != nil {
+		return err
+	}
+	for _, p := range titles {
+		if briefTitle(p.Title) == name {
+			consider(p.ID, 1)
+		}
+	}
+	return nil
 }
 
 // Do not silently link similar documents. An exact match is idempotent and a
@@ -251,13 +312,7 @@ func findBrief(ctx context.Context, tx pgx.Tx, in briefImport, id briefIdentity)
 		return candidateBrief{}, err
 	}
 	best := candidateBrief{}
-	consider := func(project string, rank int) {
-		if rank > best.rank {
-			best = candidateBrief{project, rank}
-		} else if rank == best.rank && best.id != project {
-			best.id = ""
-		}
-	}
+	consider := (&best).consider
 	for _, m := range matches {
 		pid, hash, ext, sig := m.ProjectID, m.Digest, m.Extract, m.Signature
 		switch {
@@ -272,32 +327,8 @@ func findBrief(ctx context.Context, tx pgx.Tx, in briefImport, id briefIdentity)
 	if best.rank > 0 {
 		return best, nil
 	}
-	// A stable Demand reference may already have a project outside this importer.
-	if referencePattern.MatchString(in.Document.Origin) {
-		pids, err := projects.ProjectsOfOrigin(ctx, tx, in.Document.Origin)
-		if err != nil {
-			return best, err
-		}
-		for _, pid := range pids {
-			consider(pid, 5)
-		}
-		if best.rank > 0 {
-			return best, nil
-		}
-	}
-	// Also surface projects that predate this importer.
-	name := briefTitle(in.Document.Title)
-	if name == "" {
-		return best, nil
-	}
-	titles, err := projects.LiveProjectTitles(ctx, tx)
-	if err != nil {
+	if err := considerOriginAndTitle(ctx, tx, in, &best); err != nil {
 		return best, err
-	}
-	for _, p := range titles {
-		if briefTitle(p.Title) == name {
-			consider(p.ID, 1)
-		}
 	}
 	return best, nil
 }
@@ -313,6 +344,58 @@ func CurrentBrief(ctx context.Context, tx pgx.Tx, pid string) (int, *ProjectBrie
 		return ver, &prev, err
 	}
 	return ver, &prev, nil
+}
+
+// loadBriefTarget legge il progetto a cui il documento si riferisce e decide se si può aggiornare: se serve fermarsi
+// restituisce subito il risultato da dare a chi chiama («restricted», «duplicate» o «review»), altrimenti il progetto da aggiornare.
+func (s *Server) loadBriefTarget(ctx context.Context, tx pgx.Tx, actor engine.Actor, in briefImport, match candidateBrief, target string, out *briefResult) (*engine.Element, *briefResult, error) {
+	if match.id != "" {
+		ok, err := s.Engine.CanRead(ctx, tx, actor, target)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !ok {
+			return nil, &briefResult{Status: "restricted"}, nil
+		}
+	}
+	project, err := s.Engine.Get(ctx, tx, actor, target)
+	if err != nil {
+		return nil, nil, err
+	}
+	if project.TypeKey != projects.TypeProject {
+		return nil, nil, engine.ErrNotFound
+	}
+	out.Title, out.Key = project.Title, project.Key
+	out.Revision, out.Previous, err = CurrentBrief(ctx, tx, project.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if match.rank == 3 || match.rank == 4 {
+		out.Status = "duplicate"
+		return nil, out, nil
+	}
+	out.Status = "review"
+	out.CanUpdate, err = s.Projects.CanSetManager(ctx, tx, actor, project)
+	if err != nil {
+		return nil, nil, err
+	}
+	out.CanUpdate = out.CanUpdate && project.StateCategory != "done" && project.StateCategory != "cancelled"
+	if in.Mode == "check" || !out.CanUpdate || in.Revision != out.Revision || (in.Target != project.Key && in.Target != project.ID) {
+		return nil, out, nil
+	}
+	return project, nil, nil
+}
+
+// createBriefProject crea il progetto nuovo dal documento, con riassunto, fase dichiarata e riferimento di origine nel testo.
+func (s *Server) createBriefProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *ProjectBrief) (*engine.Element, error) {
+	body := d.Summary
+	if d.Phase != "" {
+		body += "\n\nFase dichiarata all’importazione · " + d.Phase
+	}
+	if d.Origin != "" {
+		body += "\nRiferimento di origine · " + d.Origin
+	}
+	return s.Projects.CreateProject(ctx, tx, actor, projects.ProjectInput{Title: d.Title, BodyText: strings.TrimSpace(body)})
 }
 
 func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor, in briefImport) (*briefResult, error) {
@@ -338,39 +421,10 @@ func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	var project *engine.Element
 	if target != "" {
-		if match.id != "" {
-			ok, err := s.Engine.CanRead(ctx, tx, actor, target)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return &briefResult{Status: "restricted"}, nil
-			}
-		}
-		project, err = s.Engine.Get(ctx, tx, actor, target)
-		if err != nil {
-			return nil, err
-		}
-		if project.TypeKey != projects.TypeProject {
-			return nil, engine.ErrNotFound
-		}
-		out.Title, out.Key = project.Title, project.Key
-		out.Revision, out.Previous, err = CurrentBrief(ctx, tx, project.ID)
-		if err != nil {
-			return nil, err
-		}
-		if match.rank == 3 || match.rank == 4 {
-			out.Status = "duplicate"
-			return out, nil
-		}
-		out.Status = "review"
-		out.CanUpdate, err = s.Projects.CanSetManager(ctx, tx, actor, project)
-		if err != nil {
-			return nil, err
-		}
-		out.CanUpdate = out.CanUpdate && project.StateCategory != "done" && project.StateCategory != "cancelled"
-		if in.Mode == "check" || !out.CanUpdate || in.Revision != out.Revision || (in.Target != project.Key && in.Target != project.ID) {
-			return out, nil
+		var early *briefResult
+		project, early, err = s.loadBriefTarget(ctx, tx, actor, in, match, target, out)
+		if early != nil || err != nil {
+			return early, err
 		}
 	} else {
 		if in.Mode == "check" {
@@ -379,14 +433,7 @@ func (s *Server) processBrief(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if in.Revision != 0 {
 			return nil, engine.ErrConflict
 		}
-		body := d.Summary
-		if d.Phase != "" {
-			body += "\n\nFase dichiarata all’importazione · " + d.Phase
-		}
-		if d.Origin != "" {
-			body += "\nRiferimento di origine · " + d.Origin
-		}
-		project, err = s.Projects.CreateProject(ctx, tx, actor, projects.ProjectInput{Title: d.Title, BodyText: strings.TrimSpace(body)})
+		project, err = s.createBriefProject(ctx, tx, actor, d)
 		if err != nil {
 			return nil, err
 		}

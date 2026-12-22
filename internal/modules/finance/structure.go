@@ -228,11 +228,7 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := requireWrite(actor); err != nil {
 		return nil, err
 	}
-	var cur struct {
-		name, status string
-		start, end   time.Time
-		env          *int64
-	}
+	var cur fiscalYearState
 	q := structuresql.New(tx)
 	if id != "" {
 		row, err := q.LockFiscalYear(ctx, id)
@@ -249,43 +245,10 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, engine.Required("name", "servono nome, inizio e fine dell'esercizio")
 		}
 	}
-	if in.Name != nil {
-		cur.name = strings.TrimSpace(*in.Name)
-		if cur.name == "" {
-			return nil, engine.Required("name", "serve un nome")
-		}
+	if err := cur.apply(in); err != nil {
+		return nil, err
 	}
 	var err error
-	if in.Start != nil {
-		if cur.start, err = parseDate("start_date", *in.Start); err != nil {
-			return nil, err
-		}
-	}
-	if in.End != nil {
-		if cur.end, err = parseDate("end_date", *in.End); err != nil {
-			return nil, err
-		}
-	}
-	if !cur.end.After(cur.start) {
-		return nil, engine.InvalidCode("validation.finance.end_before_start", "end_date", "la fine deve seguire l'inizio")
-	}
-	if in.Status != nil {
-		switch *in.Status {
-		case "planning", "open", "closed":
-			cur.status = *in.Status
-		default:
-			return nil, engine.InvalidValue("status", "stato non ammesso (planning, open, closed)")
-		}
-	}
-	if in.EnvelopeCents != nil {
-		if *in.EnvelopeCents < 0 {
-			return nil, engine.InvalidCode("validation.not_negative", "envelope_cents", "il plafond non può essere negativo")
-		}
-		cur.env = in.EnvelopeCents
-	}
-	if in.ClearEnvelope {
-		cur.env = nil
-	}
 	overlap, err := q.FiscalYearOverlaps(ctx, structuresql.FiscalYearOverlapsParams{ID: id, StartDate: cur.start, EndDate: cur.end})
 	if err != nil {
 		return nil, err
@@ -312,16 +275,7 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		End: cur.end.Format(time.DateOnly), Status: cur.status, EnvelopeCents: cur.env}); err != nil {
 		return nil, err
 	}
-	if cur.env != nil && cur.status != "closed" && (action == "fiscal_year.create" || in.EnvelopeCents != nil) {
-		// Il plafond è la radice dell'albero degli stanziamenti.
-		if err := s.rootFromEnvelope(ctx, tx, actor, id, *cur.env); err != nil {
-			return nil, err
-		}
-	}
-	if err := s.autoLinkPortfolio(ctx, tx, actor, id, cur.env); err != nil {
-		return nil, err
-	}
-	if err := s.syncPortfolio(ctx, tx, actor, id); err != nil {
+	if err := s.syncFiscalYearEnvelope(ctx, tx, actor, id, action, in, cur); err != nil {
 		return nil, err
 	}
 	fys, err := s.FiscalYears(ctx, tx)
@@ -334,6 +288,72 @@ func (s *Service) SaveFiscalYear(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	return nil, engine.ErrNotFound
+}
+
+// fiscalYearState è lo stato di un esercizio mentre lo si modifica: i valori attuali su cui si applicano i campi presenti nella richiesta.
+type fiscalYearState struct {
+	name, status string
+	start, end   time.Time
+	env          *int64
+}
+
+// apply riporta sullo stato i campi presenti nella richiesta, controllando nome, date, stato e plafond.
+func (cur *fiscalYearState) apply(in FiscalYearInput) error {
+	var err error
+	if in.Name != nil {
+		cur.name = strings.TrimSpace(*in.Name)
+		if cur.name == "" {
+			return engine.Required("name", "serve un nome")
+		}
+	}
+	if in.Start != nil {
+		if cur.start, err = parseDate("start_date", *in.Start); err != nil {
+			return err
+		}
+	}
+	if in.End != nil {
+		if cur.end, err = parseDate("end_date", *in.End); err != nil {
+			return err
+		}
+	}
+	if !cur.end.After(cur.start) {
+		return engine.InvalidCode("validation.finance.end_before_start", "end_date", "la fine deve seguire l'inizio")
+	}
+	if in.Status != nil {
+		switch *in.Status {
+		case "planning", "open", "closed":
+			cur.status = *in.Status
+		default:
+			return engine.InvalidValue("status", "stato non ammesso (planning, open, closed)")
+		}
+	}
+	if in.EnvelopeCents != nil {
+		if *in.EnvelopeCents < 0 {
+			return engine.InvalidCode("validation.not_negative", "envelope_cents", "il plafond non può essere negativo")
+		}
+		cur.env = in.EnvelopeCents
+	}
+	if in.ClearEnvelope {
+		cur.env = nil
+	}
+	return nil
+}
+
+// syncFiscalYearEnvelope tiene allineata la radice dell'albero degli stanziamenti al plafond dell'esercizio e collega e sincronizza il portafoglio.
+func (s *Service) syncFiscalYearEnvelope(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, action string, in FiscalYearInput, cur fiscalYearState) error {
+	if cur.env != nil && cur.status != "closed" && (action == "fiscal_year.create" || in.EnvelopeCents != nil) {
+		// Il plafond è la radice dell'albero degli stanziamenti.
+		if err := s.rootFromEnvelope(ctx, tx, actor, id, *cur.env); err != nil {
+			return err
+		}
+	}
+	if err := s.autoLinkPortfolio(ctx, tx, actor, id, cur.env); err != nil {
+		return err
+	}
+	if err := s.syncPortfolio(ctx, tx, actor, id); err != nil {
+		return err
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------
@@ -371,6 +391,47 @@ type CategoryInput struct {
 	Active   *bool   `json:"active"`
 }
 
+// applyCategoryInput riporta sulla categoria i campi presenti nella richiesta, controllando nome, genitore, natura e provenienza.
+func applyCategoryInput(ctx context.Context, tx pgx.Tx, id string, c *Category, in CategoryInput) error {
+	if in.Name != nil {
+		c.Name = strings.TrimSpace(*in.Name)
+	}
+	if c.Name == "" {
+		return engine.Required("name", "serve un nome")
+	}
+	if in.Code != nil {
+		v := strings.TrimSpace(*in.Code)
+		c.Code = &v
+		if v == "" {
+			c.Code = nil
+		}
+	}
+	if in.ParentID != nil {
+		c.ParentID = in.ParentID
+		if *in.ParentID == "" || *in.ParentID == id {
+			c.ParentID = nil
+		} else if err := exists(ctx, tx, "cost_categories", *in.ParentID, "parent_id"); err != nil {
+			return err
+		}
+	}
+	if in.Nature != nil {
+		if *in.Nature != "capex" && *in.Nature != "opex" {
+			return engine.InvalidValue("nature", "natura non ammessa (capex, opex)")
+		}
+		c.Nature = *in.Nature
+	}
+	if in.Sourcing != nil {
+		if *in.Sourcing != "internal" && *in.Sourcing != "external" {
+			return engine.InvalidValue("sourcing", "valore non ammesso (internal, external)")
+		}
+		c.Sourcing = *in.Sourcing
+	}
+	if in.Active != nil {
+		c.Active = *in.Active
+	}
+	return nil
+}
+
 func (s *Service) SaveCategory(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in CategoryInput) (*Category, error) {
 	if err := requireWrite(actor); err != nil {
 		return nil, err
@@ -386,41 +447,8 @@ func (s *Service) SaveCategory(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if in.Name != nil {
-		c.Name = strings.TrimSpace(*in.Name)
-	}
-	if c.Name == "" {
-		return nil, engine.Required("name", "serve un nome")
-	}
-	if in.Code != nil {
-		v := strings.TrimSpace(*in.Code)
-		c.Code = &v
-		if v == "" {
-			c.Code = nil
-		}
-	}
-	if in.ParentID != nil {
-		c.ParentID = in.ParentID
-		if *in.ParentID == "" || *in.ParentID == id {
-			c.ParentID = nil
-		} else if err := exists(ctx, tx, "cost_categories", *in.ParentID, "parent_id"); err != nil {
-			return nil, err
-		}
-	}
-	if in.Nature != nil {
-		if *in.Nature != "capex" && *in.Nature != "opex" {
-			return nil, engine.InvalidValue("nature", "natura non ammessa (capex, opex)")
-		}
-		c.Nature = *in.Nature
-	}
-	if in.Sourcing != nil {
-		if *in.Sourcing != "internal" && *in.Sourcing != "external" {
-			return nil, engine.InvalidValue("sourcing", "valore non ammesso (internal, external)")
-		}
-		c.Sourcing = *in.Sourcing
-	}
-	if in.Active != nil {
-		c.Active = *in.Active
+	if err := applyCategoryInput(ctx, tx, id, &c, in); err != nil {
+		return nil, err
 	}
 	action := "cost_category.update"
 	var err error

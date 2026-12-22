@@ -90,6 +90,41 @@ func (s *Service) CreateProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return el, nil
 }
 
+// projectDates legge le date di inizio, fine e scadenza del progetto e le controlla (fine non prima dell'inizio).
+func projectDates(in ProjectInput) (start, end, deadline *time.Time, err error) {
+	if in.Start != "" || in.End != "" {
+		a, err1 := calendar.Parse(in.Start)
+		b, err2 := calendar.Parse(in.End)
+		if err1 != nil || err2 != nil || b.Before(a) {
+			return nil, nil, nil, engine.DateInvalid("start", "date non valide (AAAA-MM-GG, fine dopo l'inizio)")
+		}
+		start, end = &a, &b
+	}
+	if in.Deadline != "" {
+		d, err := calendar.Parse(in.Deadline)
+		if err != nil {
+			return nil, nil, nil, engine.DateInvalid("deadline", "data non valida, formato AAAA-MM-GG")
+		}
+		deadline = &d
+	}
+	return start, end, deadline, nil
+}
+
+// addTemplatePhases crea le fasi del progetto dal modello indicato, nell'ordine del modello.
+func addTemplatePhases(ctx context.Context, tx pgx.Tx, q *changesql.Queries, projectID, template string) error {
+	phs, err := phasesFor(ctx, tx, template)
+	if err != nil {
+		return err
+	}
+	for i, ph := range phs {
+		if err := q.AddPhase(ctx, changesql.AddPhaseParams{ProjectID: projectID, Name: ph.name,
+			Ordinal: int32(i), GateEnabled: ph.gate}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ProjectInput) (*engine.Element, error) {
 	st, err := GetSettings(ctx, tx)
 	if err != nil {
@@ -103,22 +138,9 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	} else if !ok {
 		return nil, engine.InvalidCode("validation.projects.template", "template", "modello non ammesso (agile, waterfall, mixed, contract o un modello dell'organizzazione)")
 	}
-	var start, end *time.Time
-	if in.Start != "" || in.End != "" {
-		a, err1 := calendar.Parse(in.Start)
-		b, err2 := calendar.Parse(in.End)
-		if err1 != nil || err2 != nil || b.Before(a) {
-			return nil, engine.DateInvalid("start", "date non valide (AAAA-MM-GG, fine dopo l'inizio)")
-		}
-		start, end = &a, &b
-	}
-	var deadline *time.Time
-	if in.Deadline != "" {
-		d, err := calendar.Parse(in.Deadline)
-		if err != nil {
-			return nil, engine.DateInvalid("deadline", "data non valida, formato AAAA-MM-GG")
-		}
-		deadline = &d
+	start, end, deadline, err := projectDates(in)
+	if err != nil {
+		return nil, err
 	}
 	q := changesql.New(tx)
 	if in.ProgramID != "" {
@@ -145,15 +167,8 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	if !in.NoPhases {
-		phs, err := phasesFor(ctx, tx, in.Template)
-		if err != nil {
+		if err := addTemplatePhases(ctx, tx, q, el.ID, in.Template); err != nil {
 			return nil, err
-		}
-		for i, ph := range phs {
-			if err := q.AddPhase(ctx, changesql.AddPhaseParams{ProjectID: el.ID, Name: ph.name,
-				Ordinal: int32(i), GateEnabled: ph.gate}); err != nil {
-				return nil, err
-			}
 		}
 	}
 	payload := struct {
@@ -318,36 +333,28 @@ func hasAnyHolder(ctx context.Context, tx pgx.Tx, elementID, roleKey string) (bo
 	return changesql.New(tx).HasHolder(ctx, changesql.HasHolderParams{ElementID: &elementID, RoleKey: roleKey})
 }
 
-func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, targetID string) (*engine.Element, bool, error) {
-	sys := engine.Actor{MemberID: actor.MemberID, AccountID: actor.AccountID, IP: actor.IP, Permissions: []string{"element.read"}}
-	q := changesql.New(tx)
-	existing, err := q.RequestProject(ctx, req.ID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+// restartFromCancelled gestisce la richiesta che aveva già un progetto: stop dice che non si crea né si collega nulla
+// (progetto non annullato o destinazione indicata); altrimenti scollega il progetto annullato e lo lascia tra i collegamenti.
+func (s *Service) restartFromCancelled(ctx context.Context, tx pgx.Tx, q *changesql.Queries, actor, sys engine.Actor, req *engine.Element, existing, targetID string) (*engine.Element, bool, error) {
+	el, err := s.eng.Get(ctx, tx, sys, existing)
+	if err != nil || el.StateCategory != "cancelled" || targetID != "" {
+		return el, true, err
+	}
+	// Il progetto di prima è stato annullato e la richiesta è tornata in portafoglio: ne nasce uno nuovo. La
+	// richiesta ha un progetto solo: il legame passa al nuovo e quello annullato resta tra i suoi collegamenti.
+	if err := q.UnlinkRequest(ctx, changesql.UnlinkRequestParams{RequestID: req.ID, ProjectID: el.ID}); err != nil {
 		return nil, false, err
 	}
-	restart := err == nil
-	if restart {
-		el, err := s.eng.Get(ctx, tx, sys, existing)
-		if err != nil || el.StateCategory != "cancelled" || targetID != "" {
-			return el, false, err
-		}
-		// Il progetto di prima è stato annullato e la richiesta è tornata in portafoglio: ne nasce uno nuovo. La
-		// richiesta ha un progetto solo: il legame passa al nuovo e quello annullato resta tra i suoi collegamenti.
-		if err := q.UnlinkRequest(ctx, changesql.UnlinkRequestParams{RequestID: req.ID, ProjectID: el.ID}); err != nil {
-			return nil, false, err
-		}
-		if _, err := s.eng.AddLink(ctx, tx, sysActor(actor), req.ID, "relates", "", el.ID); err != nil {
-			return nil, false, err
-		}
-	}
-	ok, err := requestApproved(ctx, tx, req)
-	if err != nil {
+	if _, err := s.eng.AddLink(ctx, tx, sysActor(actor), req.ID, "relates", "", el.ID); err != nil {
 		return nil, false, err
 	}
-	if !ok {
-		return nil, false, engine.InvalidCode("validation.projects.request_not_approved", "request", "la richiesta non è ancora approvata: diventa un progetto dopo l'approvazione")
-	}
+	return el, false, nil
+}
+
+// projectForRequest dà il progetto a cui collegare la richiesta: quello indicato o uno nuovo con titolo e testo della richiesta.
+func (s *Service) projectForRequest(ctx context.Context, tx pgx.Tx, q *changesql.Queries, actor, sys engine.Actor, req *engine.Element, targetID string) (*engine.Element, error) {
 	var proj *engine.Element
+	var err error
 	created := targetID == ""
 	if created {
 		in := ProjectInput{Title: req.Title, BodyText: req.BodyText}
@@ -357,14 +364,43 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			in.confidentialParent = req.ID
 		}
 		if proj, err = s.createProject(ctx, tx, actor, in); err != nil {
-			return nil, false, err
+			return nil, err
 		}
 		if req.StartAt != nil && req.DueAt != nil {
 			if err := q.SetDates(ctx, changesql.SetDatesParams{ID: proj.ID, StartAt: req.StartAt, DueAt: req.DueAt}); err != nil {
-				return nil, false, err
+				return nil, err
 			}
 		}
 	} else if proj, err = s.eng.Get(ctx, tx, sys, targetID); err != nil {
+		return nil, err
+	}
+	return proj, nil
+}
+
+func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, targetID string) (*engine.Element, bool, error) {
+	sys := engine.Actor{MemberID: actor.MemberID, AccountID: actor.AccountID, IP: actor.IP, Permissions: []string{"element.read"}}
+	q := changesql.New(tx)
+	existing, err := q.RequestProject(ctx, req.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, err
+	}
+	restart := err == nil
+	if restart {
+		el, stop, err := s.restartFromCancelled(ctx, tx, q, actor, sys, req, existing, targetID)
+		if stop || err != nil {
+			return el, false, err
+		}
+	}
+	ok, err := requestApproved(ctx, tx, req)
+	if err != nil {
+		return nil, false, err
+	}
+	if !ok {
+		return nil, false, engine.InvalidCode("validation.projects.request_not_approved", "request", "la richiesta non è ancora approvata: diventa un progetto dopo l'approvazione")
+	}
+	created := targetID == ""
+	proj, err := s.projectForRequest(ctx, tx, q, actor, sys, req, targetID)
+	if err != nil {
 		return nil, false, err
 	}
 	if err := q.LinkRequest(ctx, changesql.LinkRequestParams{ProjectID: proj.ID, RequestID: req.ID}); err != nil {

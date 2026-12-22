@@ -92,6 +92,53 @@ type Problem struct {
 	Message string `json:"message"`
 }
 
+// validateCriterion controlla un criterio (chiave unica, nome, peso, direzione, scala e suggerimenti) e segnala i problemi con add.
+func validateCriterion(c *Criterion, p string, seen map[string]bool, add func(path, format string, args ...any)) {
+	c.Name = strings.TrimSpace(c.Name)
+	if !keyRe.MatchString(c.Key) {
+		add(p+".key", "chiave non valida (minuscole, cifre e _)")
+	} else if seen[c.Key] {
+		add(p+".key", "chiave %q ripetuta", c.Key)
+	}
+	seen[c.Key] = true
+	if c.Name == "" {
+		add(p+".name", "il nome è obbligatorio")
+	}
+	if !(c.Weight > 0) || math.IsInf(c.Weight, 0) {
+		add(p+".weight", "il peso deve essere maggiore di zero")
+	}
+	if c.Direction == "" {
+		c.Direction = "higher_better"
+	}
+	if c.Direction != "higher_better" && c.Direction != "lower_better" {
+		add(p+".direction", "direzione non ammessa (higher_better, lower_better)")
+	}
+	if len(c.Scale) < 2 {
+		add(p+".scale", "la scala ha almeno due livelli")
+	}
+	for j, l := range c.Scale {
+		if strings.TrimSpace(l.Label) == "" {
+			add(fmt.Sprintf("%s.scale[%d].label", p, j), "ogni livello ha un'etichetta")
+		}
+		if j > 0 && l.Value <= c.Scale[j-1].Value {
+			add(fmt.Sprintf("%s.scale[%d].value", p, j), "i valori della scala vanno in ordine crescente, senza ripetizioni")
+		}
+	}
+	for j, sg := range c.Suggest {
+		if _, err := engine.ParseCondition(sg.When); err != nil {
+			add(fmt.Sprintf("%s.suggest[%d].when", p, j), "condizione non valida: %v", err)
+		}
+		if len(c.Scale) >= 2 {
+			if _, ok := c.level(sg.Value); !ok {
+				add(fmt.Sprintf("%s.suggest[%d].value", p, j), "il valore proposto non è un livello della scala")
+			}
+		}
+	}
+	if c.SuggestFact != "" && !keyRe.MatchString(strings.ReplaceAll(c.SuggestFact, ".", "_")) {
+		add(p+".suggest_fact", "nome di fatto non valido")
+	}
+}
+
 func (d *Definition) validate() []Problem {
 	var ps []Problem
 	add := func(path, format string, args ...any) {
@@ -115,51 +162,7 @@ func (d *Definition) validate() []Problem {
 	}
 	seen := map[string]bool{}
 	for i := range d.Criteria {
-		c := &d.Criteria[i]
-		p := fmt.Sprintf("criteria[%d]", i)
-		c.Name = strings.TrimSpace(c.Name)
-		if !keyRe.MatchString(c.Key) {
-			add(p+".key", "chiave non valida (minuscole, cifre e _)")
-		} else if seen[c.Key] {
-			add(p+".key", "chiave %q ripetuta", c.Key)
-		}
-		seen[c.Key] = true
-		if c.Name == "" {
-			add(p+".name", "il nome è obbligatorio")
-		}
-		if !(c.Weight > 0) || math.IsInf(c.Weight, 0) {
-			add(p+".weight", "il peso deve essere maggiore di zero")
-		}
-		if c.Direction == "" {
-			c.Direction = "higher_better"
-		}
-		if c.Direction != "higher_better" && c.Direction != "lower_better" {
-			add(p+".direction", "direzione non ammessa (higher_better, lower_better)")
-		}
-		if len(c.Scale) < 2 {
-			add(p+".scale", "la scala ha almeno due livelli")
-		}
-		for j, l := range c.Scale {
-			if strings.TrimSpace(l.Label) == "" {
-				add(fmt.Sprintf("%s.scale[%d].label", p, j), "ogni livello ha un'etichetta")
-			}
-			if j > 0 && l.Value <= c.Scale[j-1].Value {
-				add(fmt.Sprintf("%s.scale[%d].value", p, j), "i valori della scala vanno in ordine crescente, senza ripetizioni")
-			}
-		}
-		for j, sg := range c.Suggest {
-			if _, err := engine.ParseCondition(sg.When); err != nil {
-				add(fmt.Sprintf("%s.suggest[%d].when", p, j), "condizione non valida: %v", err)
-			}
-			if len(c.Scale) >= 2 {
-				if _, ok := c.level(sg.Value); !ok {
-					add(fmt.Sprintf("%s.suggest[%d].value", p, j), "il valore proposto non è un livello della scala")
-				}
-			}
-		}
-		if c.SuggestFact != "" && !keyRe.MatchString(strings.ReplaceAll(c.SuggestFact, ".", "_")) {
-			add(p+".suggest_fact", "nome di fatto non valido")
-		}
+		validateCriterion(&d.Criteria[i], fmt.Sprintf("criteria[%d]", i), seen, add)
 	}
 	return ps
 }
@@ -478,6 +481,72 @@ func mayScore(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Ele
 	return ok || engine.ActsAsAdmin(actor), err // chi amministra valuta d'ufficio (engine/by_admin.go)
 }
 
+// loadEvaluationHistory legge lo storico dei punteggi della richiesta e, se l'ultimo è di una versione diversa dalla scorecard corrente, anche la definizione di quella versione.
+func loadEvaluationHistory(ctx context.Context, q *portfoliosql.Queries, out *Evaluation, v *Version, elementID string) error {
+	results, err := q.ScoreResults(ctx, elementID)
+	if err != nil {
+		return err
+	}
+	for _, row := range results {
+		r := Result{ID: row.ID, Version: int(row.Version), VersionID: row.VersionID, Total: row.Total, Comment: row.Comment, ScoredBy: row.ScoredBy, ScoredAt: row.ScoredAt}
+		if err := json.Unmarshal(row.VoteValues, &r.Values); err != nil {
+			return err
+		}
+		out.History = append(out.History, r)
+	}
+	if len(out.History) > 0 {
+		cur := out.History[0]
+		out.Current = &cur
+		if v == nil || cur.VersionID != v.ID {
+			out.Stale = true
+			oldRow, err := q.ScorecardVersionByID(ctx, cur.VersionID)
+			if err != nil {
+				return err
+			}
+			old, err := versionOf(oldRow)
+			if err != nil {
+				return err
+			}
+			out.CurrentDefinition = old.Definition
+		}
+	}
+	return nil
+}
+
+// addProposals aggiunge le proposte di voto ricavate dai fatti della richiesta e i nomi leggibili dei fatti e dei valori usati.
+func (s *Service) addProposals(ctx context.Context, tx pgx.Tx, el *engine.Element, v *Version, out *Evaluation) error {
+	facts, err := s.eng.ElementFacts(ctx, tx, el)
+	if err != nil {
+		return err
+	}
+	for _, c := range v.Definition.Criteria {
+		if p, ok := propose(c, facts); ok {
+			out.Proposals[c.Key] = p
+		}
+	}
+	if len(out.Proposals) > 0 {
+		names, values, err := s.eng.FactAndValueNames(ctx, tx, el.TypeKey)
+		if err != nil {
+			return err
+		}
+		for _, p := range out.Proposals {
+			keys := []string{strings.ToLower(p.Reason)}
+			if c, err := engine.ParseCondition(p.Reason); err == nil && strings.Contains(p.Reason, ":") {
+				keys = c.Keys()
+			}
+			for _, k := range keys {
+				if n, ok := names[k]; ok {
+					out.FactNames[k] = n
+				}
+				if v, ok := values[k]; ok {
+					out.ValueNames[k] = v
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // Evaluation restituisce scorecard, punteggio corrente, proposte e storia della richiesta.
 func (s *Service) Evaluation(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Evaluation, error) {
 	el, err := s.loadRequest(ctx, tx, actor, ref)
@@ -496,62 +565,12 @@ func (s *Service) Evaluation(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if out.Score, err = q.DemandScore(ctx, el.ID); err != nil {
 		return nil, err
 	}
-	results, err := q.ScoreResults(ctx, el.ID)
-	if err != nil {
+	if err := loadEvaluationHistory(ctx, q, out, v, el.ID); err != nil {
 		return nil, err
 	}
-	for _, row := range results {
-		r := Result{ID: row.ID, Version: int(row.Version), VersionID: row.VersionID, Total: row.Total, Comment: row.Comment, ScoredBy: row.ScoredBy, ScoredAt: row.ScoredAt}
-		if err := json.Unmarshal(row.VoteValues, &r.Values); err != nil {
-			return nil, err
-		}
-		out.History = append(out.History, r)
-	}
-	if len(out.History) > 0 {
-		cur := out.History[0]
-		out.Current = &cur
-		if v == nil || cur.VersionID != v.ID {
-			out.Stale = true
-			oldRow, err := q.ScorecardVersionByID(ctx, cur.VersionID)
-			if err != nil {
-				return nil, err
-			}
-			old, err := versionOf(oldRow)
-			if err != nil {
-				return nil, err
-			}
-			out.CurrentDefinition = old.Definition
-		}
-	}
 	if v != nil {
-		facts, err := s.eng.ElementFacts(ctx, tx, el)
-		if err != nil {
+		if err := s.addProposals(ctx, tx, el, v, out); err != nil {
 			return nil, err
-		}
-		for _, c := range v.Definition.Criteria {
-			if p, ok := propose(c, facts); ok {
-				out.Proposals[c.Key] = p
-			}
-		}
-		if len(out.Proposals) > 0 {
-			names, values, err := s.eng.FactAndValueNames(ctx, tx, el.TypeKey)
-			if err != nil {
-				return nil, err
-			}
-			for _, p := range out.Proposals {
-				keys := []string{strings.ToLower(p.Reason)}
-				if c, err := engine.ParseCondition(p.Reason); err == nil && strings.Contains(p.Reason, ":") {
-					keys = c.Keys()
-				}
-				for _, k := range keys {
-					if n, ok := names[k]; ok {
-						out.FactNames[k] = n
-					}
-					if v, ok := values[k]; ok {
-						out.ValueNames[k] = v
-					}
-				}
-			}
 		}
 	}
 	return out, nil

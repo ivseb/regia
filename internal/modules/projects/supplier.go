@@ -609,48 +609,59 @@ type ClaimInput struct {
 	Accept      bool     `json:"accept"`
 }
 
+// checkClaimAllowed controlla che chi dichiara possa farlo (e accettare, se lo chiede), che il work package sia affidato a un fornitore, che non ci sia già un SAL da accettare e che la percentuale non scenda; restituisce il periodo e lo stato dei SAL.
+func (s *Service) checkClaimAllowed(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, projectID string, in ClaimInput) (*time.Time, suppliersql.ClaimStateRow, error) {
+	var state0 suppliersql.ClaimStateRow
+	_, declare, _, err := supplierRights(ctx, tx, actor, projectID, el.ID)
+	if err != nil {
+		return nil, state0, err
+	}
+	decide := false
+	if in.Accept {
+		if decide, err = canDecide(ctx, tx, actor, projectID); err != nil {
+			return nil, state0, err
+		}
+	}
+	mode, err := suppliersql.New(tx).DeliveryMode(ctx, el.ID)
+	if err != nil {
+		return nil, state0, err
+	}
+	if mode != ModeSupplier {
+		return nil, state0, engine.InvalidCode("validation.projects.not_supplier", "delivery_mode", "i SAL valgono solo per i work package affidati a un fornitore")
+	}
+	if !declare || in.Accept && !decide {
+		return nil, state0, engine.ErrForbidden
+	}
+	period, err := claimPeriod(in)
+	if err != nil {
+		return nil, state0, err
+	}
+	state, err := suppliersql.New(tx).ClaimState(ctx, el.ID)
+	if err != nil {
+		return nil, state0, err
+	}
+	last := state.LastPercent
+	if state.Exists {
+		return nil, state0, engine.InvalidCode("validation.projects.claim_pending", "status", "c'è già un SAL da accettare: aspetta la decisione del PM")
+	}
+	if in.Percent != nil && last != nil && *in.Percent < *last {
+		return nil, state0, engine.InvalidParam("validation.projects.claim_backwards", "percent", "percent", *last,
+			"la percentuale è complessiva e non può scendere sotto l'ultimo SAL accettato (%v%%)", *last)
+	}
+	return period, state, nil
+}
+
 // CreateClaim dichiara un nuovo SAL del work package.
 func (s *Service) CreateClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ClaimInput) (*SupplierView, error) {
 	el, projectID, err := s.supplierWP(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	_, declare, _, err := supplierRights(ctx, tx, actor, projectID, el.ID)
+	period, state, err := s.checkClaimAllowed(ctx, tx, actor, el, projectID, in)
 	if err != nil {
 		return nil, err
 	}
-	decide := false
-	if in.Accept {
-		if decide, err = canDecide(ctx, tx, actor, projectID); err != nil {
-			return nil, err
-		}
-	}
-	mode, err := suppliersql.New(tx).DeliveryMode(ctx, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	if mode != ModeSupplier {
-		return nil, engine.InvalidCode("validation.projects.not_supplier", "delivery_mode", "i SAL valgono solo per i work package affidati a un fornitore")
-	}
-	if !declare || in.Accept && !decide {
-		return nil, engine.ErrForbidden
-	}
-	period, err := claimPeriod(in)
-	if err != nil {
-		return nil, err
-	}
-	state, err := suppliersql.New(tx).ClaimState(ctx, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	last, next := state.LastPercent, int(state.NextNumber)
-	if state.Exists {
-		return nil, engine.InvalidCode("validation.projects.claim_pending", "status", "c'è già un SAL da accettare: aspetta la decisione del PM")
-	}
-	if in.Percent != nil && last != nil && *in.Percent < *last {
-		return nil, engine.InvalidParam("validation.projects.claim_backwards", "percent", "percent", *last,
-			"la percentuale è complessiva e non può scendere sotto l'ultimo SAL accettato (%v%%)", *last)
-	}
+	next := int(state.NextNumber)
 	var pct *float64
 	if in.Percent != nil {
 		v := math.Round(*in.Percent*100) / 100
@@ -810,6 +821,36 @@ type DeliverableInput struct {
 	MilestoneID string `json:"milestone_id"`
 }
 
+// deliverableDue legge la scadenza del nuovo deliverable (nil se non indicata).
+func deliverableDue(in DeliverableInput) (*time.Time, error) {
+	var due *time.Time
+	if in.Due != "" {
+		d, err := calendar.Parse(in.Due)
+		if err != nil {
+			return nil, engine.DateInvalid("due", "data non valida, formato AAAA-MM-GG")
+		}
+		due = &d
+	}
+	return due, nil
+}
+
+// deliverableMilestone risolve la milestone a cui collegare il deliverable (nil se non indicata); deve essere del progetto.
+func deliverableMilestone(ctx context.Context, tx pgx.Tx, projectID string, in DeliverableInput) (*string, error) {
+	var milestone *string
+	if in.MilestoneID != "" {
+		id := resolveID(ctx, tx, in.MilestoneID)
+		pid, kind, err := itemProject(ctx, tx, id)
+		if err != nil && !errors.Is(err, engine.ErrNotFound) {
+			return nil, err
+		}
+		if err != nil || pid != projectID || kind != TypeMilestone {
+			return nil, engine.NotFound("milestone_id", "milestone", "milestone inesistente nel progetto")
+		}
+		milestone = &id
+	}
+	return milestone, nil
+}
+
 func (s *Service) CreateDeliverable(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in DeliverableInput) (*SupplierView, error) {
 	el, projectID, err := s.supplierWP(ctx, tx, actor, ref)
 	if err != nil {
@@ -826,25 +867,13 @@ func (s *Service) CreateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if title == "" {
 		return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
 	}
-	var due *time.Time
-	if in.Due != "" {
-		d, err := calendar.Parse(in.Due)
-		if err != nil {
-			return nil, engine.DateInvalid("due", "data non valida, formato AAAA-MM-GG")
-		}
-		due = &d
+	due, err := deliverableDue(in)
+	if err != nil {
+		return nil, err
 	}
-	var milestone *string
-	if in.MilestoneID != "" {
-		id := resolveID(ctx, tx, in.MilestoneID)
-		pid, kind, err := itemProject(ctx, tx, id)
-		if err != nil && !errors.Is(err, engine.ErrNotFound) {
-			return nil, err
-		}
-		if err != nil || pid != projectID || kind != TypeMilestone {
-			return nil, engine.NotFound("milestone_id", "milestone", "milestone inesistente nel progetto")
-		}
-		milestone = &id
+	milestone, err := deliverableMilestone(ctx, tx, projectID, in)
+	if err != nil {
+		return nil, err
 	}
 	d, err := s.eng.Create(ctx, tx, sysActor(actor), engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeDeliverable, Title: title,
 		ParentID: el.ID, DeferStart: true})

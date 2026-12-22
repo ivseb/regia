@@ -71,36 +71,44 @@ func (s *Service) Scenarios(ctx context.Context, tx pgx.Tx) ([]Scenario, error) 
 	return out, nil
 }
 
-// SaveScenario salva uno scenario (permesso portfolio.admin). Un nome già usato lo sostituisce.
-func (s *Service) SaveScenario(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ScenarioInput) (*Scenario, error) {
-	if err := requireAdmin(actor); err != nil {
-		return nil, err
-	}
+// validateScenarioInput controlla nome, linea di taglio, budget e parametri della simulazione di uno scenario.
+func validateScenarioInput(in *ScenarioInput) error {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" {
-		return nil, engine.InvalidCode("validation.portfolio.scenario_name_required", "name", "serve un nome per lo scenario")
+		return engine.InvalidCode("validation.portfolio.scenario_name_required", "name", "serve un nome per lo scenario")
 	}
 	if utf8.RuneCountInString(in.Name) > 80 {
-		return nil, engine.TooLong("name", 80, "nome troppo lungo (massimo 80 caratteri)")
+		return engine.TooLong("name", 80, "nome troppo lungo (massimo 80 caratteri)")
 	}
 	if in.Cut < 0 || in.Cut > rankLimit {
-		return nil, engine.OutOfRange("cut", 0, rankLimit, "linea di taglio fuori dalla graduatoria")
+		return engine.OutOfRange("cut", 0, rankLimit, "linea di taglio fuori dalla graduatoria")
 	}
 	if in.BudgetCents != nil && *in.BudgetCents < 0 {
-		return nil, engine.InvalidCode("validation.not_negative", "budget_cents", "il budget non può essere negativo")
+		return engine.InvalidCode("validation.not_negative", "budget_cents", "il budget non può essere negativo")
 	}
 	if v := in.Simulation; v != nil {
 		if len(v.Request) > 80 || v.Offset < -52 || v.Offset > 52 || len(v.Dates) > rankLimit || v.Outside < 0 || v.Before < 0 || v.Overload < 0 {
-			return nil, engine.Invalid("simulation", "parametri dello scenario non validi")
+			return engine.Invalid("simulation", "parametri dello scenario non validi")
 		}
 		for key, day := range v.Dates {
 			if _, err := time.Parse(time.DateOnly, day); err != nil || len(key) > 80 {
-				return nil, engine.Invalid("simulation", "data prevista non valida")
+				return engine.Invalid("simulation", "data prevista non valida")
 			}
 		}
 	}
 	if in.ItemKeys == nil {
 		in.ItemKeys = []string{}
+	}
+	return nil
+}
+
+// SaveScenario salva uno scenario (permesso portfolio.admin). Un nome già usato lo sostituisce.
+func (s *Service) SaveScenario(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ScenarioInput) (*Scenario, error) {
+	if err := requireAdmin(actor); err != nil {
+		return nil, err
+	}
+	if err := validateScenarioInput(&in); err != nil {
+		return nil, err
 	}
 	q := portfoliosql.New(tx)
 	count, err := q.ScenarioCount(ctx, in.Name)

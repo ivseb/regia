@@ -127,6 +127,61 @@ type MyParts struct {
 	Parts    []MyPart `json:"parts"`
 }
 
+// myPartOf prepara la riga della parte di un progetto: false se il progetto non è leggibile o la parte non è una sola
+// per chi guarda; i piani già letti si riusano tramite plans.
+func (s *Service) myPartOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, h suppliersql.MyPartsRow, plans map[string]*Plan) (MyPart, bool, error) {
+	proj, err := s.eng.Get(ctx, tx, actor, h.WProjectID)
+	if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
+		return MyPart{}, false, nil
+	}
+	if err != nil {
+		return MyPart{}, false, err
+	}
+	ps, err := s.parts(ctx, tx, actor, proj, h.WElementID)
+	if err != nil {
+		return MyPart{}, false, err
+	}
+	if len(ps.Parts) != 1 {
+		return MyPart{}, false, nil
+	}
+	mp := MyPart{Part: ps.Parts[0], Project: ps.Project, ProjectState: h.Name}
+	plan, ok := plans[h.WProjectID]
+	if !ok {
+		if _, plan, err = s.Numbers(ctx, tx, actor, proj.Key); err != nil {
+			if !errors.Is(err, engine.ErrNotFound) && !errors.Is(err, engine.ErrForbidden) {
+				return MyPart{}, false, err
+			}
+			plan = nil
+		}
+		plans[h.WProjectID] = plan
+	}
+	fillFromPlan(&mp, plan, h.WElementID)
+	risks, err := s.linkedRisks(ctx, tx, actor, []string{h.WElementID})
+	if err != nil {
+		return MyPart{}, false, err
+	}
+	mp.OpenRisks = len(risks)
+	return mp, true, nil
+}
+
+// fillFromPlan riporta sulla parte avanzamento, date e prossima milestone aperta dal piano del progetto (se c'è).
+func fillFromPlan(mp *MyPart, plan *Plan, partID string) {
+	if plan != nil {
+		for i := range plan.Items {
+			it := &plan.Items[i]
+			switch {
+			case it.ID == partID:
+				mp.Progress, mp.Start, mp.End, mp.VarianceDays = it.Progress, it.Start, it.End, it.VarianceDays
+			case it.Kind == TypeMilestone && it.ParentID != nil && *it.ParentID == partID && it.StateCategory != "done" && it.StateCategory != "cancelled":
+				if d := it.End; d != nil && (mp.NextMilestone == nil || mp.NextMilestone.Date == nil || *d < *mp.NextMilestone.Date) {
+					r := ItemRef{ID: it.ID, Key: it.Key, Title: it.Title, Kind: it.Kind, Date: d, State: it.State}
+					mp.NextMilestone = &r
+				}
+			}
+		}
+	}
+}
+
 // GetMyParts elenca le parti dei progetti aperti in cui l'attore ha un ruolo che pianifica la parte.
 func (s *Service) GetMyParts(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*MyParts, error) {
 	st, err := finance.GetSettings(ctx, tx)
@@ -147,50 +202,13 @@ func (s *Service) GetMyParts(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	}
 	plans := map[string]*Plan{}
 	for _, h := range hits {
-		proj, err := s.eng.Get(ctx, tx, actor, h.WProjectID)
-		if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
+		mp, keep, err := s.myPartOf(ctx, tx, actor, h, plans)
+		if err != nil {
+			return nil, err
+		}
+		if !keep {
 			continue
 		}
-		if err != nil {
-			return nil, err
-		}
-		ps, err := s.parts(ctx, tx, actor, proj, h.WElementID)
-		if err != nil {
-			return nil, err
-		}
-		if len(ps.Parts) != 1 {
-			continue
-		}
-		mp := MyPart{Part: ps.Parts[0], Project: ps.Project, ProjectState: h.Name}
-		plan, ok := plans[h.WProjectID]
-		if !ok {
-			if _, plan, err = s.Numbers(ctx, tx, actor, proj.Key); err != nil {
-				if !errors.Is(err, engine.ErrNotFound) && !errors.Is(err, engine.ErrForbidden) {
-					return nil, err
-				}
-				plan = nil
-			}
-			plans[h.WProjectID] = plan
-		}
-		if plan != nil {
-			for i := range plan.Items {
-				it := &plan.Items[i]
-				switch {
-				case it.ID == h.WElementID:
-					mp.Progress, mp.Start, mp.End, mp.VarianceDays = it.Progress, it.Start, it.End, it.VarianceDays
-				case it.Kind == TypeMilestone && it.ParentID != nil && *it.ParentID == h.WElementID && it.StateCategory != "done" && it.StateCategory != "cancelled":
-					if d := it.End; d != nil && (mp.NextMilestone == nil || mp.NextMilestone.Date == nil || *d < *mp.NextMilestone.Date) {
-						r := ItemRef{ID: it.ID, Key: it.Key, Title: it.Title, Kind: it.Kind, Date: d, State: it.State}
-						mp.NextMilestone = &r
-					}
-				}
-			}
-		}
-		risks, err := s.linkedRisks(ctx, tx, actor, []string{h.WElementID})
-		if err != nil {
-			return nil, err
-		}
-		mp.OpenRisks = len(risks)
 		out.Parts = append(out.Parts, mp)
 	}
 	return out, nil
