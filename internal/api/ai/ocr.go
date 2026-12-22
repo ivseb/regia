@@ -67,6 +67,8 @@ const maxOCRBytes = 16 << 20
 
 var ocrID = regexp.MustCompile("^[0-9a-f]{32}$")
 
+// aiOCR inoltra al lettore OCR dell'organizzazione un documento (PDF, PNG o JPEG, fino a 16 MiB), ne legge l'esito o lo elimina.
+// Solo per i membri autorizzati dell'organizzazione configurata, non con token personale.
 func (s *Server) aiOCR(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.Quiet(r)
 	w.Header().Set("Cache-Control", "no-store")

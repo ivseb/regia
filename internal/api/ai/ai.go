@@ -117,6 +117,8 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 		Challenge: func(r *http.Request) string { return s.McpChallenge(r, "") }}))
 }
 
+// aiStatus dice se l'assistente AI è usabile nell'organizzazione e per chi chiama.
+// Restituisce anche se c'è un'analisi di richiesta in corso per la persona (`intake_running`), se la lettura OCR è disponibile (`ocr`) e se il riepilogo locale è attivo (`local_brief`).
 func (s *Server) aiStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		st, err := s.Assistant.StatusFor(r.Context(), tx)
@@ -192,10 +194,12 @@ func (s *Server) aiSettingsView(r *http.Request, tx pgx.Tx) (any, error) {
 	return aiSettingsBody{Settings: st, Providers: provs, Kinds: kinds, Features: ai.Features, Budget: bud, Dev: s.Dev}, nil
 }
 
+// aiSettings restituisce le impostazioni dell'assistente AI: funzioni, fornitori, tipi di fornitore disponibili e budget. Solo per l'amministratore dell'organizzazione.
 func (s *Server) aiSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) { return s.aiSettingsView(r, tx) })
 }
 
+// aiSaveSettings salva le impostazioni dell'assistente AI e restituisce la vista aggiornata. Solo per l'amministratore dell'organizzazione, con sessione.
 func (s *Server) aiSaveSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ai.SettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -209,6 +213,7 @@ func (s *Server) aiSaveSettings(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// aiCreateProvider aggiunge un fornitore di modelli AI all'organizzazione. Solo per l'amministratore dell'organizzazione, con sessione.
 func (s *Server) aiCreateProvider(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ai.ProviderInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -219,6 +224,7 @@ func (s *Server) aiCreateProvider(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// aiUpdateProvider modifica un fornitore di modelli AI. Solo per l'amministratore dell'organizzazione, con sessione.
 func (s *Server) aiUpdateProvider(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ai.ProviderInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -229,12 +235,14 @@ func (s *Server) aiUpdateProvider(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// aiDeleteProvider elimina un fornitore di modelli AI. Solo per l'amministratore dell'organizzazione, con sessione.
 func (s *Server) aiDeleteProvider(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Assistant.DeleteProvider(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// aiProviderModels elenca i modelli offerti da un fornitore AI configurato. Solo per l'amministratore dell'organizzazione.
 func (s *Server) aiProviderModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	list, err := s.Assistant.ProviderModels(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -263,6 +271,7 @@ func (s *Server) aiTestProvider(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, result)
 }
 
+// aiUsage restituisce il consumo dell'assistente AI del mese indicato in `month`. Solo per l'amministratore dell'organizzazione.
 func (s *Server) aiUsage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.Assistant.Usage(r.Context(), tx, r.URL.Query().Get("month"))
@@ -284,6 +293,7 @@ func (s *Server) aiYield(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// aiConversations elenca le conversazioni con l'assistente AI di chi chiama.
 func (s *Server) aiConversations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := s.Assistant.Conversations(r.Context(), tx, shared.ActorOf(r, p))
@@ -291,6 +301,7 @@ func (s *Server) aiConversations(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// aiConversation restituisce una conversazione con l'assistente AI e i suoi messaggi.
 func (s *Server) aiConversation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		c, msgs, err := s.Assistant.Messages(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -298,12 +309,15 @@ func (s *Server) aiConversation(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// aiDeleteConversation elimina una conversazione con l'assistente AI.
 func (s *Server) aiDeleteConversation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Assistant.DeleteConversation(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// aiAsk pone una domanda all'assistente AI e restituisce la risposta, con le eventuali proposte di modifica da confermare.
+// Con `Accept: text/event-stream` la risposta arriva in streaming.
 func (s *Server) aiAsk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ai.AskInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -435,14 +449,18 @@ func (s *Server) aiDecide(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// aiConfirm conferma una proposta dell'assistente AI e la applica con i permessi di chi chiama, ricontrollati in quel momento.
 func (s *Server) aiConfirm(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.aiDecide(w, r, p, true)
 }
 
+// aiReject rifiuta una proposta dell'assistente AI senza applicarla.
 func (s *Server) aiReject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.aiDecide(w, r, p, false)
 }
 
+// aiBrief propone titolo, requisiti, domande aperte e impatti sulle applicazioni a partire dagli estratti ricevuti.
+// Serve `portal.submit` o `element.write` (più `element.read` se ci sono applicazioni o un progetto); l'organizzazione deve essere quella del corpo, altrimenti risponde «vietato». Con `Accept: text/event-stream` risponde in streaming; oltre il tempo massimo risponde 504.
 func (s *Server) aiBrief(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ai.BriefInput
 	if !shared.DecodeJSON(w, r, &in) {
