@@ -42,6 +42,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
+	"regia/internal/modules/devsecops/connectors/gitea/internal/giteasql"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/profile"
@@ -316,38 +317,26 @@ type SyncState struct {
 	RateLimit      *ghapi.RateLimit `json:"rate_limit"`
 }
 
-func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id, Payload: payload,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP})
+func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
-const selectIntegration = `
-	select i.id, i.name, i.active, i.config, i.secret_enc, i.created_at, i.updated_at,
-	  p.name, p.current_version,
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'confirmed'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'suggested'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'ignored'),
-	  st.next_run_at, coalesce(st.lease_until > now(), false), st.last_started_at, st.last_finished_at, st.last_status, st.last_error, st.rate_limit
-	from integrations i
-	left join pipeline_profiles p on p.tenant_id = i.tenant_id and p.id = nullif(i.config->>'profile_id', '')::uuid
-	left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-	where i.kind = 'gitea'`
-
-func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
-	var it Integration
-	var cfg, sealed, rate []byte
-	err := row.Scan(&it.ID, &it.Name, &it.Active, &cfg, &sealed, &it.CreatedAt, &it.UpdatedAt, &it.ProfileName, &it.ProfileVersion,
-		&it.Repos.Total, &it.Repos.Confirmed, &it.Repos.Suggested, &it.Repos.Ignored,
-		&it.Sync.NextRunAt, &it.Sync.Running, &it.Sync.LastStartedAt, &it.Sync.LastFinishedAt, &it.Sync.LastStatus, &it.Sync.LastError, &rate)
-	if err != nil {
-		return nil, secrets{}, err
+func (s *Service) integrationOf(r giteasql.IntegrationsRow) (*Integration, secrets, error) {
+	it := Integration{ID: r.ID, Name: r.Name, Active: r.Active, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, ProfileName: r.ProfileName,
+		Repos: ghconn.RepoCounts{Total: int(r.ReposTotal), Confirmed: int(r.ReposConfirmed), Suggested: int(r.ReposSuggested), Ignored: int(r.ReposIgnored)},
+		Sync: SyncState{NextRunAt: r.NextRunAt, Running: r.Running, LastStartedAt: r.LastStartedAt, LastFinishedAt: r.LastFinishedAt,
+			LastStatus: r.LastStatus, LastError: r.LastError}}
+	if r.ProfileVersion != nil {
+		v := int(*r.ProfileVersion)
+		it.ProfileVersion = &v
 	}
-	_ = json.Unmarshal(cfg, &it.Config)
-	if len(rate) > 0 {
-		var r ghapi.RateLimit
-		if json.Unmarshal(rate, &r) == nil {
-			it.Sync.RateLimit = &r
+	sealed := r.SecretEnc
+	_ = json.Unmarshal(r.Config, &it.Config)
+	if len(r.RateLimit) > 0 {
+		var rl ghapi.RateLimit
+		if json.Unmarshal(r.RateLimit, &rl) == nil {
+			it.Sync.RateLimit = &rl
 		}
 	}
 	var sec secrets
@@ -367,19 +356,18 @@ func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
 func (s *Service) List(ctx context.Context, tenantID string) ([]Integration, error) {
 	out := []Integration{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectIntegration+" order by lower(i.name), i.created_at")
+		rows, err := giteasql.New(tx).Integrations(ctx, nil)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			it, _, err := s.scanIntegration(rows)
+		for _, r := range rows {
+			it, _, err := s.integrationOf(r)
 			if err != nil {
 				return err
 			}
 			out = append(out, *it)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -399,19 +387,22 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, id string) (*Integration,
 	if !validID(id) {
 		return nil, secrets{}, ErrNotFound
 	}
-	it, sec, err := s.scanIntegration(tx.QueryRow(ctx, selectIntegration+" and i.id = $1", id))
-	if errors.Is(err, pgx.ErrNoRows) {
+	rows, err := giteasql.New(tx).Integrations(ctx, &id)
+	if err != nil {
+		return nil, secrets{}, err
+	}
+	if len(rows) == 0 {
 		return nil, secrets{}, ErrNotFound
 	}
-	return it, sec, err
+	return s.integrationOf(rows[0])
 }
 
 func (s *Service) checkProfile(ctx context.Context, tx pgx.Tx, id string) error {
 	if id == "" {
 		return nil
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from pipeline_profiles where id = $1)", id).Scan(&ok); err != nil {
+	ok, err := giteasql.New(tx).ProfileExists(ctx, id)
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -439,8 +430,9 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 	active := in.Active == nil || *in.Active
 	cfg, _ := json.Marshal(c)
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from integrations where kind = 'gitea'").Scan(&n); err != nil {
+		q := giteasql.New(tx)
+		n, err := q.CountIntegrations(ctx)
+		if err != nil {
 			return err
 		}
 		if n >= 20 {
@@ -449,11 +441,10 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 		if err := s.checkProfile(ctx, tx, c.ProfileID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into integrations (tenant_id, id, kind, name, config, secret_enc, active)
-			values (app_tenant(), $1, 'gitea', $2, $3, $4, $5)`, id, in.Name, cfg, sealed, active); err != nil {
+		if err := q.InsertIntegration(ctx, giteasql.InsertIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id) values (app_tenant(), $1)`, id); err != nil {
+		if err := q.InsertSyncState(ctx, id); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.gitea.create", "integration", id, auditConfig(c, sec))
@@ -464,9 +455,9 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 	return id, nil
 }
 
-func auditConfig(c Config, sec secrets) map[string]any {
-	return map[string]any{"base_url": c.BaseURL, "owners": c.Owners, "repositories": c.Repositories, "interval_minutes": c.IntervalMinutes,
-		"profile_id": c.ProfileID, "private_network": c.PrivateNetwork, "webhook": sec.WebhookSecret != "", "ca": c.CACertificate != ""}
+func auditConfig(c Config, sec secrets) configAudit {
+	return configAudit{BaseURL: c.BaseURL, Owners: c.Owners, Repositories: c.Repositories, IntervalMinutes: c.IntervalMinutes,
+		ProfileID: c.ProfileID, PrivateNetwork: c.PrivateNetwork, Webhook: sec.WebhookSecret != "", CA: c.CACertificate != ""}
 }
 
 // Update modifica un'integrazione; i segreti non indicati restano.
@@ -492,18 +483,15 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, in Input) erro
 			active = *in.Active
 		}
 		cfg, _ := json.Marshal(c)
-		if _, err := tx.Exec(ctx, `update integrations set name = $2, config = $3, secret_enc = $4, active = $5, updated_at = now() where id = $1`,
-			id, in.Name, cfg, sealed, active); err != nil {
+		q := giteasql.New(tx)
+		if err := q.UpdateIntegration(ctx, giteasql.UpdateIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_state set next_run_at = least(next_run_at, now() + make_interval(mins => $2))
-			where integration_id = $1`, id, c.IntervalMinutes); err != nil {
+		if err := q.RescheduleSync(ctx, giteasql.RescheduleSyncParams{IntegrationID: id, IntervalMinutes: int32(c.IntervalMinutes)}); err != nil {
 			return err
 		}
-		p := auditConfig(c, sec)
-		p["active"] = active
-		p["secrets_changed"] = in.Token != "" || in.WebhookSecret != "" || in.RemoveWebhook
-		return audited(ctx, tx, a, "devsecops.gitea.update", "integration", id, p)
+		return audited(ctx, tx, a, "devsecops.gitea.update", "integration", id, updateAudit{configAudit: auditConfig(c, sec), Active: active,
+			SecretsChanged: in.Token != "" || in.WebhookSecret != "" || in.RemoveWebhook})
 	})
 }
 
@@ -514,11 +502,11 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from integrations where id = $1 and kind = 'gitea'", id)
+		n, err := giteasql.New(tx).DeleteIntegration(ctx, id)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return audited(ctx, tx, a, "devsecops.gitea.delete", "integration", id, nil)
@@ -540,7 +528,7 @@ func (s *Service) GenerateWebhookSecret(ctx context.Context, a Actor, id string)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update integrations set secret_enc = $2, updated_at = now() where id = $1", id, sealed); err != nil {
+		if err := giteasql.New(tx).SetIntegrationSecrets(ctx, giteasql.SetIntegrationSecretsParams{ID: id, SecretEnc: sealed}); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.gitea.webhook_secret", "integration", id, nil)
@@ -658,7 +646,7 @@ func pluralize(n int, one, many string) string {
 
 func (s *Service) recordTest(ctx context.Context, a Actor, id string, r *TestResult) (*TestResult, error) {
 	err := s.o.DB.InTenant(context.WithoutCancel(ctx), a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.gitea.test", "integration", id, map[string]any{"ok": r.OK})
+		return audited(ctx, tx, a, "devsecops.gitea.test", "integration", id, testAudit{OK: r.OK})
 	})
 	return r, err
 }
@@ -693,20 +681,16 @@ func definitionFor(ctx context.Context, tx pgx.Tx, profileID string) (*profile.D
 	if profileID == "" {
 		return nil, 0, nil
 	}
-	var raw []byte
-	var version int
-	err := tx.QueryRow(ctx, `select v.definition, v.version from pipeline_profiles p
-		join pipeline_profile_versions v on v.tenant_id = p.tenant_id and v.profile_id = p.id and v.version = p.current_version
-		where p.id = $1`, profileID).Scan(&raw, &version)
+	cur, err := giteasql.New(tx).ProfileDefinition(ctx, profileID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, 0, nil
 	}
 	if err != nil {
 		return nil, 0, err
 	}
-	def, err := profile.Parse(raw)
+	def, err := profile.Parse(cur.Definition)
 	if err != nil {
 		return nil, 0, err
 	}
-	return def, version, nil
+	return def, int(cur.CurrentVersion), nil
 }

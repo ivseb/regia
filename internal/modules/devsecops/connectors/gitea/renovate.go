@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
+	"regia/internal/modules/devsecops/connectors/gitea/internal/giteasql"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
@@ -42,15 +43,14 @@ func (s *Service) renovateRepo(ctx context.Context, tenantID, repository string)
 	var it *Integration
 	var sec secrets
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `select r.integration_id::text, r.full_name, coalesce(nullif(r.default_branch, ''), 'main') from connector_repositories r
-			join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind = 'gitea'
-			where lower(r.full_name) = lower($1) and r.missing_since is null and not r.archived limit 1`, repository).Scan(&r.integrationID, &r.fullName, &r.branch)
+		target, err := giteasql.New(tx).RenovateTarget(ctx, repository)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrRepoNotFound
 		}
 		if err != nil {
 			return err
 		}
+		r = renovateRepo{integrationID: target.IntegrationID, fullName: target.FullName, branch: target.Branch}
 		it, sec, err = s.load(ctx, tx, r.integrationID)
 		return err
 	})

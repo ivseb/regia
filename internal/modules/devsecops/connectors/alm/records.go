@@ -2,11 +2,12 @@ package alm
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/connectors/alm/internal/almsql"
 )
 
 // TestSet è un test set letto, con i numeri per stato dei test pianificati.
@@ -52,47 +53,27 @@ func TestSets(ctx context.Context, tx pgx.Tx, f TestSetFilter) ([]TestSet, error
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	q := `select s.id::text, coalesce(s.integration_id::text, ''), s.project, s.external_id, s.name, s.folder, s.status, s.cycle, s.release,
-		  s.change_number, e.ref, s.url, s.source_updated_at,
-		  count(i.id), count(i.id) filter (where i.status = 'passed'), count(i.id) filter (where i.status = 'failed'),
-		  count(i.id) filter (where i.status = 'blocked'), count(i.id) filter (where i.status = 'not_completed'),
-		  count(i.id) filter (where i.status = 'no_run'), count(i.id) filter (where i.status = 'na'),
-		  (select count(*) from test_defects d where d.open and s.id = any(d.test_set_ids))
-		from test_sets s
-		left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
-		left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id and e.deleted_at is null
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where s.origin = 'alm'`
-	args := []any{}
+	params := almsql.TestSetsParams{MaxRows: int32(limit)}
 	if f.IntegrationID != "" {
 		if !validID(f.IntegrationID) {
 			return []TestSet{}, nil
 		}
-		args = append(args, f.IntegrationID)
-		q += " and s.integration_id = $1"
+		params.IntegrationID = &f.IntegrationID
 	}
 	if n := strings.ToUpper(strings.TrimSpace(f.Change)); n != "" {
-		args = append(args, n)
-		q += ` and s.change_number in (select x from changes c, unnest(array_prepend(c.number, c.aliases)) x where c.number = $` + itoa(len(args)) +
-			` or $` + itoa(len(args)) + ` = any(c.aliases) union select $` + itoa(len(args)) + `)`
+		params.Change = &n
 	}
-	args = append(args, limit)
-	q += " group by s.tenant_id, s.id, e.ref order by s.source_updated_at desc nulls last, s.name limit $" + itoa(len(args))
-	rows, err := tx.Query(ctx, q, args...)
+	rows, err := almsql.New(tx).TestSets(ctx, params)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TestSet, error) {
-		var t TestSet
-		err := r.Scan(&t.ID, &t.Integration, &t.Project, &t.ExternalID, &t.Name, &t.Folder, &t.Status, &t.Cycle, &t.Release, &t.Change,
-			&t.Application, &t.URL, &t.UpdatedAt, &t.Counts.Planned, &t.Counts.Passed, &t.Counts.Failed, &t.Counts.Blocked,
-			&t.Counts.NotCompleted, &t.Counts.NoRun, &t.Counts.NA, &t.OpenDefects)
-		return t, err
-	})
-	if out == nil {
-		out = []TestSet{}
+	out := make([]TestSet, len(rows))
+	for i, r := range rows {
+		out[i] = TestSet{ID: r.ID, Integration: r.IntegrationID, Project: r.Project, ExternalID: r.ExternalID, Name: r.Name, Folder: r.Folder,
+			Status: r.Status, Cycle: r.Cycle, Release: r.Release, Change: r.ChangeNumber, Application: r.Ref, URL: r.Url,
+			Counts: Counts{Planned: int(r.Planned), Passed: int(r.Passed), Failed: int(r.Failed), Blocked: int(r.Blocked),
+				NotCompleted: int(r.NotCompleted), NoRun: int(r.NoRun), NA: int(r.Na)},
+			OpenDefects: int(r.OpenDefects), UpdatedAt: r.SourceUpdatedAt}
 	}
-	return out, err
+	return out, nil
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }

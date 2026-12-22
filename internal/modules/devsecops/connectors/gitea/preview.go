@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
+	"regia/internal/modules/devsecops/connectors/gitea/internal/giteasql"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
@@ -51,18 +52,14 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 			if !validID(in.ProfileID) {
 				return invalid("profile_id", "profilo inesistente")
 			}
-			var raw []byte
-			var name string
-			var v int
-			if err := tx.QueryRow(ctx, `select p.name, p.current_version, v.definition from pipeline_profiles p
-				join pipeline_profile_versions v on v.tenant_id = p.tenant_id and v.profile_id = p.id and v.version = p.current_version
-				where p.id = $1`, in.ProfileID).Scan(&name, &v, &raw); err != nil {
+			cur, err := giteasql.New(tx).ProfileDefinition(ctx, in.ProfileID)
+			if err != nil {
 				return invalid("profile_id", "profilo inesistente")
 			}
-			if def, err = profile.Parse(raw); err != nil {
+			if def, err = profile.Parse(cur.Definition); err != nil {
 				return err
 			}
-			out.Profile = fmt.Sprintf("«%s» versione %d", name, v)
+			out.Profile = fmt.Sprintf("«%s» versione %d", cur.Name, cur.CurrentVersion)
 		default:
 			var v int
 			if def, v, err = definitionFor(ctx, tx, it.Config.ProfileID); err != nil {
@@ -74,17 +71,13 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 				out.Profile = "nessun profilo: solo i dati base delle Release (tag, data, autore)"
 			}
 		}
-		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.missing_since is null", integrationID)
-		if err != nil {
-			return err
-		}
-		list, err := scanRepos(rows)
+		list, err := giteasql.New(tx).PresentRepos(ctx, integrationID)
 		if err != nil {
 			return err
 		}
 		want := strings.TrimSpace(in.Repository)
 		for i := range list {
-			r := list[i]
+			r := repoRowOf(giteasql.ReposRow(list[i]))
 			if r.ID == want || strings.EqualFold(r.FullName, want) || r.ExternalID == want {
 				proj = &r
 			}

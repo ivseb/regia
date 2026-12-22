@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/alm/almapi"
+	"regia/internal/modules/devsecops/connectors/alm/internal/almsql"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -92,8 +93,8 @@ func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger st
 		scope = "completa"
 	}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var active bool
-		err := tx.QueryRow(ctx, "select active from integrations where id = $1 and kind = 'alm'", integrationID).Scan(&active)
+		q := almsql.New(tx)
+		active, err := q.IntegrationActive(ctx, integrationID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -103,19 +104,14 @@ func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger st
 		if !active {
 			return &Error{Status: 409, Code: "integration.inactive", Msg: "integrazione disattivata: riattivala per sincronizzare"}
 		}
-		tag, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id, lease_until, last_started_at, last_status)
-			values (app_tenant(), $1, now() + make_interval(mins => $2), now(), 'running')
-			on conflict (tenant_id, integration_id) do update set lease_until = excluded.lease_until, last_started_at = now(), last_status = 'running'
-			where connector_sync_state.lease_until is null or connector_sync_state.lease_until < now()`, integrationID, leaseMinutes)
+		n, err := q.ClaimSyncState(ctx, almsql.ClaimSyncStateParams{IntegrationID: integrationID, LeaseMinutes: leaseMinutes})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrBusy
 		}
-		_, err = tx.Exec(ctx, `insert into connector_sync_runs (tenant_id, id, integration_id, trigger, scope, status)
-			values (app_tenant(), $1, $2, $3, $4, 'running')`, c.runID, integrationID, trigger, scope)
-		return err
+		return q.InsertSyncRun(ctx, almsql.InsertSyncRunParams{ID: c.runID, IntegrationID: integrationID, Trigger: trigger, Scope: scope})
 	})
 	if err != nil {
 		return nil, err
@@ -133,7 +129,7 @@ func (s *Service) SyncNow(ctx context.Context, a Actor, integrationID string, fu
 		return "", err
 	}
 	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.alm.sync", "integration", integrationID, map[string]any{"full": full, "run": c.runID})
+		return audited(ctx, tx, a, "devsecops.alm.sync", "integration", integrationID, syncAudit{Full: full, Run: c.runID})
 	}); err != nil {
 		return "", err
 	}
@@ -182,22 +178,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 
 // RunDue esegue, una dopo l'altra, le sincronizzazioni dovute di tutti i tenant.
 func (s *Service) RunDue(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `
-		select i.tenant_id::text, i.id::text from integrations i
-		left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-		where i.kind = 'alm' and i.active
-		  and (st.next_run_at is null or st.next_run_at <= now())
-		  and (st.lease_until is null or st.lease_until < now())
-		order by st.next_run_at nulls first limit 20`)
-	if err != nil {
-		return 0, err
-	}
-	type due struct{ tenant, id string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
-		var d due
-		err := r.Scan(&d.tenant, &d.id)
-		return d, err
-	})
+	list, err := almsql.New(s.o.DB.Owner).DueIntegrations(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -207,7 +188,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		c, err := s.claim(ctx, d.tenant, d.id, "schedule", false)
+		c, err := s.claim(ctx, d.TenantID, d.ID, "schedule", false)
 		if errors.Is(err, ErrBusy) {
 			continue
 		}
@@ -237,8 +218,8 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 			if it, sec, err = s.load(ctx, tx, c.integrationID); err != nil {
 				return err
 			}
-			var raw []byte
-			if err := tx.QueryRow(ctx, "select cursors from connector_sync_state where integration_id = $1", c.integrationID).Scan(&raw); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			raw, err := almsql.New(tx).SyncCursors(ctx, c.integrationID)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
 			_ = json.Unmarshal(raw, &cursors)
@@ -516,11 +497,7 @@ func (pc *projCtx) run(ctx context.Context) error {
 			keys[i] = pc.key("set", id)
 		}
 		if err := pc.s.o.DB.InTenant(ctx, pc.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			rows, err := tx.Query(ctx, "select source_key from test_sets where origin = 'alm' and source_key = any($1)", keys)
-			if err != nil {
-				return err
-			}
-			list, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			list, err := almsql.New(tx).KnownSetKeys(ctx, keys)
 			for _, k := range list {
 				known[k] = true
 			}
@@ -586,13 +563,11 @@ func (pc *projCtx) run(ctx context.Context) error {
 			return err
 		}
 		cur, _ := json.Marshal(map[string]string{"test-sets": setCur, "test-instances": instCur, "runs": runCur, "defects": defCur})
-		_, err := tx.Exec(ctx, `update connector_sync_state set cursors = cursors || jsonb_build_object($2::text, $3::jsonb) where integration_id = $1`,
-			pc.it.ID, pc.p.key(), cur)
-		if err != nil {
+		q := almsql.New(tx)
+		if err := q.SaveCursors(ctx, almsql.SaveCursorsParams{IntegrationID: pc.it.ID, Project: pc.p.key(), Cursor: cur}); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `update connector_repositories set last_synced_at = now() where integration_id = $1 and missing_since is null`, pc.it.ID)
-		return err
+		return q.MarkUnitsSynced(ctx, pc.it.ID)
 	})
 }
 
@@ -614,15 +589,10 @@ func (pc *projCtx) testNames(ctx context.Context, insts []almapi.Entity) (map[st
 		keys[i] = pc.key("test", id)
 	}
 	if err := pc.s.o.DB.InTenant(ctx, pc.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `select distinct on (test_key) test_key, test_name from test_set_items where test_key = any($1) and test_name <> ''`, keys)
-		if err != nil {
-			return err
+		list, err := almsql.New(tx).KnownTestNames(ctx, keys)
+		for _, r := range list {
+			names[r.TestKey] = r.TestName
 		}
-		var k, n string
-		_, err = pgx.ForEachRow(rows, []any{&k, &n}, func() error {
-			names[k] = n
-			return nil
-		})
 		return err
 	}); err != nil {
 		return nil, err
@@ -719,26 +689,18 @@ func (pc *projCtx) saveSets(ctx context.Context, tx pgx.Tx, sets []almapi.Entity
 			change = pc.changeOf(name)
 		}
 		_, _, path := pc.topFolder(e["parent-id"])
-		var repo, app any
+		var repo, app *string
 		if u, ok := m[unitOf[i]]; ok && unitOf[i] != "" {
-			repo = u.id
-			if u.app != nil {
-				app = *u.app
-			}
+			repo = &u.id
+			app = u.app
 		}
 		keepChange := pc.it.Config.ChangeSource == ChangeCycleField || pc.it.Config.ChangeSource == ChangeReleaseField
-		var inserted bool
-		if err := tx.QueryRow(ctx, `
-			insert into test_sets (tenant_id, id, origin, integration_id, source_key, external_id, project, name, folder, status, change_number,
-			  repository_id, application_element_id, url, source_updated_at)
-			values (app_tenant(), $1, 'alm', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-			on conflict (tenant_id, origin, source_key) do update set name = excluded.name, folder = excluded.folder, status = excluded.status,
-			  change_number = case when $14 then test_sets.change_number else excluded.change_number end,
-			  repository_id = excluded.repository_id, application_element_id = excluded.application_element_id, url = excluded.url,
-			  source_updated_at = excluded.source_updated_at, updated_at = now()
-			returning (xmax = 0)`,
-			db.NewID(), pc.it.ID, pc.key("set", id), clip.Runes(id, 64), clip.Runes(pc.p.key(), 200), clip.Runes(name, 300), clip.Runes(path, 500),
-			clip.Runes(e["status"], 40), change, repo, app, pc.link(testLabModule, "ITestSet", id), pc.cl.ParseTime(e["last-modified"]), keepChange).Scan(&inserted); err != nil {
+		inserted, err := almsql.New(tx).UpsertTestSet(ctx, almsql.UpsertTestSetParams{
+			ID: db.NewID(), IntegrationID: pc.it.ID, SourceKey: pc.key("set", id), ExternalID: clip.Runes(id, 64), Project: clip.Runes(pc.p.key(), 200),
+			Name: clip.Runes(name, 300), Folder: clip.Runes(path, 500), Status: clip.Runes(e["status"], 40), ChangeNumber: change,
+			RepositoryID: repo, ApplicationElementID: app, Url: pc.link(testLabModule, "ITestSet", id),
+			SourceUpdatedAt: pc.cl.ParseTime(e["last-modified"]), KeepChange: keepChange})
+		if err != nil {
 			return err
 		}
 		pc.st.TestSets++
@@ -758,17 +720,15 @@ func (pc *projCtx) setIDs(ctx context.Context, tx pgx.Tx, almIDs []string) (map[
 	for _, id := range almIDs {
 		keys = append(keys, pc.key("set", id))
 	}
-	rows, err := tx.Query(ctx, "select source_key, id::text from test_sets where origin = 'alm' and source_key = any($1)", keys)
+	list, err := almsql.New(tx).SetIDsByKeys(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
 	m := map[string]string{}
-	var k, id string
-	_, err = pgx.ForEachRow(rows, []any{&k, &id}, func() error {
-		m[k] = id
-		return nil
-	})
-	return m, err
+	for _, r := range list {
+		m[r.SourceKey] = r.ID
+	}
+	return m, nil
 }
 
 // NormStatus porta lo stato di ALM a quello di Regia: passed, failed, blocked, not_completed,
@@ -856,6 +816,7 @@ func (pc *projCtx) saveItems(ctx context.Context, tx pgx.Tx, insts []almapi.Enti
 	if err != nil {
 		return err
 	}
+	q := almsql.New(tx)
 	for _, e := range insts {
 		setID := sets[pc.key("set", e["cycle-id"])]
 		if setID == "" || e["id"] == "" {
@@ -869,20 +830,15 @@ func (pc *projCtx) saveItems(ctx context.Context, tx pgx.Tx, insts []almapi.Enti
 		if name == "" && e["test-id"] != "" {
 			name = "Test " + e["test-id"]
 		}
-		if _, err := tx.Exec(ctx, `
-			insert into test_set_items (tenant_id, id, test_set_id, source_key, test_key, test_name, status, raw_status, last_run_at, source_updated_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
-			on conflict (tenant_id, test_set_id, source_key) do update set test_key = excluded.test_key,
-			  test_name = coalesce(nullif(excluded.test_name, ''), test_set_items.test_name), status = excluded.status, raw_status = excluded.raw_status,
-			  last_run_at = excluded.last_run_at, source_updated_at = excluded.source_updated_at, updated_at = now()`,
-			db.NewID(), setID, pc.key("inst", e["id"]), testKey, clip.Runes(name, 300), NormStatus(e["status"]), clip.Runes(e["status"], 60),
-			pc.execTime(e["exec-date"], e["exec-time"]), pc.cl.ParseTime(e["last-modified"])); err != nil {
+		if err := q.UpsertTestItem(ctx, almsql.UpsertTestItemParams{ID: db.NewID(), TestSetID: setID, SourceKey: pc.key("inst", e["id"]),
+			TestKey: testKey, TestName: clip.Runes(name, 300), Status: NormStatus(e["status"]), RawStatus: clip.Runes(e["status"], 60),
+			LastRunAt: pc.execTime(e["exec-date"], e["exec-time"]), SourceUpdatedAt: pc.cl.ParseTime(e["last-modified"])}); err != nil {
 			return err
 		}
 		pc.st.Items++
 		// Il ciclo del test set è quello delle sue istanze.
 		if c := e["assign-rcyc"]; c != "" {
-			if _, err := tx.Exec(ctx, `update test_sets set cycle_key = $2 where id = $1 and cycle_key <> $2`, setID, pc.key("cycle", c)); err != nil {
+			if err := q.SetCycleKey(ctx, almsql.SetCycleKeyParams{ID: setID, CycleKey: pc.key("cycle", c)}); err != nil {
 				return err
 			}
 		}
@@ -893,17 +849,8 @@ func (pc *projCtx) saveItems(ctx context.Context, tx pgx.Tx, insts []almapi.Enti
 // deriveSets aggiorna nomi di ciclo e release dei test set del progetto e, se il numero di
 // change sta nel ciclo o nella release, il numero.
 func (pc *projCtx) deriveSets(ctx context.Context, tx pgx.Tx) error {
-	rows, err := tx.Query(ctx, `select id::text, cycle_key, release_key, cycle, release, change_number from test_sets
-		where origin = 'alm' and integration_id = $1 and project = $2`, pc.it.ID, pc.p.key())
-	if err != nil {
-		return err
-	}
-	type row struct{ id, cycleKey, releaseKey, cycle, release, change string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
-		var x row
-		err := r.Scan(&x.id, &x.cycleKey, &x.releaseKey, &x.cycle, &x.release, &x.change)
-		return x, err
-	})
+	q := almsql.New(tx)
+	list, err := q.DerivableSets(ctx, almsql.DerivableSetsParams{IntegrationID: pc.it.ID, Project: pc.p.key()})
 	if err != nil {
 		return err
 	}
@@ -911,7 +858,7 @@ func (pc *projCtx) deriveSets(ctx context.Context, tx pgx.Tx) error {
 	for _, x := range list {
 		cyc, rel := "", ""
 		var c named
-		if id, ok := strings.CutPrefix(x.cycleKey, cycPrefix); ok {
+		if id, ok := strings.CutPrefix(x.CycleKey, cycPrefix); ok {
 			c = pc.cycles[id]
 			cyc = c.name
 			if c.parent != "" {
@@ -923,25 +870,25 @@ func (pc *projCtx) deriveSets(ctx context.Context, tx pgx.Tx) error {
 		if rel != "" {
 			r = pc.releases[rel]
 			relKey, relName = pc.key("release", rel), r.name
-		} else if id, ok := strings.CutPrefix(x.releaseKey, relPrefix); ok {
+		} else if id, ok := strings.CutPrefix(x.ReleaseKey, relPrefix); ok {
 			r = pc.releases[id]
-			relKey, relName = x.releaseKey, r.name
+			relKey, relName = x.ReleaseKey, r.name
 		}
-		change := x.change
+		change := x.ChangeNumber
 		switch pc.it.Config.ChangeSource {
 		case ChangeCycleField:
 			change = c.change
 		case ChangeReleaseField:
 			change = r.change
 		}
-		if cyc == x.cycle && relKey == x.releaseKey && relName == x.release && change == x.change {
+		if cyc == x.Cycle && relKey == x.ReleaseKey && relName == x.Release && change == x.ChangeNumber {
 			continue
 		}
-		if _, err := tx.Exec(ctx, `update test_sets set cycle = $2, release_key = $3, release = $4, change_number = $5, updated_at = now() where id = $1`,
-			x.id, clip.Runes(cyc, 200), relKey, clip.Runes(relName, 200), change); err != nil {
+		if err := q.UpdateDerivedSet(ctx, almsql.UpdateDerivedSetParams{ID: x.ID, Cycle: clip.Runes(cyc, 200), ReleaseKey: relKey,
+			Release: clip.Runes(relName, 200), ChangeNumber: change}); err != nil {
 			return err
 		}
-		if change != "" && x.change == "" && (pc.it.Config.ChangeSource == ChangeCycleField || pc.it.Config.ChangeSource == ChangeReleaseField) {
+		if change != "" && x.ChangeNumber == "" && (pc.it.Config.ChangeSource == ChangeCycleField || pc.it.Config.ChangeSource == ChangeReleaseField) {
 			pc.st.Linked++
 		}
 	}
@@ -963,50 +910,44 @@ func (pc *projCtx) saveRuns(ctx context.Context, tx pgx.Tx, runs []almapi.Entity
 	if err != nil {
 		return err
 	}
+	q := almsql.New(tx)
 	items := map[string]string{}
-	rows, err := tx.Query(ctx, "select source_key, id::text from test_set_items where source_key = any($1)", instKeys)
+	itemRows, err := q.ItemIDsByKeys(ctx, instKeys)
 	if err != nil {
 		return err
 	}
-	var k, id string
-	if _, err := pgx.ForEachRow(rows, []any{&k, &id}, func() error {
-		items[k] = id
-		return nil
-	}); err != nil {
-		return err
+	for _, r := range itemRows {
+		items[r.SourceKey] = r.ID
 	}
 	for _, e := range runs {
 		if e["id"] == "" {
 			continue
 		}
-		var tester any
+		var tester *string
 		if pc.it.Config.KeepTester {
 			if t := strings.TrimSpace(e["owner"]); t != "" {
-				tester = clip.Runes(t, 120)
+				tester = sqlval.OptionalString(clip.Runes(t, 120))
 			}
 		}
-		var dur any
+		var dur *int32
 		if d, err := strconv.Atoi(strings.TrimSpace(e["duration"])); err == nil && d >= 0 {
-			dur = d
+			v, err := sqlval.Int32(d)
+			if err != nil {
+				return err
+			}
+			dur = &v
 		}
 		testKey := ""
 		if e["test-id"] != "" {
 			testKey = pc.key("test", e["test-id"])
 		}
-		var inserted bool
-		if err := tx.QueryRow(ctx, `
-			insert into test_runs (tenant_id, id, origin, integration_id, source_key, test_set_id, item_id, test_key, name, status, raw_status,
-			  executed_at, duration_seconds, tester, url, source_updated_at)
-			values (app_tenant(), $1, 'alm', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-			on conflict (tenant_id, origin, source_key) do update set test_set_id = excluded.test_set_id, item_id = excluded.item_id,
-			  test_key = excluded.test_key, name = excluded.name, status = excluded.status, raw_status = excluded.raw_status,
-			  executed_at = excluded.executed_at, duration_seconds = excluded.duration_seconds, tester = excluded.tester, url = excluded.url,
-			  source_updated_at = excluded.source_updated_at, updated_at = now()
-			returning (xmax = 0)`,
-			db.NewID(), pc.it.ID, pc.key("run", e["id"]), sqlval.Nullable(sets[pc.key("set", e["cycle-id"])]), sqlval.Nullable(items[pc.key("inst", e["testcycl-id"])]),
-			testKey, clip.Runes(strings.TrimSpace(e["name"]), 300), NormStatus(e["status"]), clip.Runes(e["status"], 60),
-			pc.execTime(e["execution-date"], e["execution-time"]), dur, tester, pc.link(testLabModule, "IRun", e["id"]),
-			pc.cl.ParseTime(e["last-modified"])).Scan(&inserted); err != nil {
+		inserted, err := q.UpsertTestRun(ctx, almsql.UpsertTestRunParams{
+			ID: db.NewID(), IntegrationID: pc.it.ID, SourceKey: pc.key("run", e["id"]),
+			TestSetID: sqlval.OptionalString(sets[pc.key("set", e["cycle-id"])]), ItemID: sqlval.OptionalString(items[pc.key("inst", e["testcycl-id"])]),
+			TestKey: testKey, Name: clip.Runes(strings.TrimSpace(e["name"]), 300), Status: NormStatus(e["status"]), RawStatus: clip.Runes(e["status"], 60),
+			ExecutedAt: pc.execTime(e["execution-date"], e["execution-time"]), DurationSeconds: dur, Tester: tester,
+			Url: pc.link(testLabModule, "IRun", e["id"]), SourceUpdatedAt: pc.cl.ParseTime(e["last-modified"])})
+		if err != nil {
 			return err
 		}
 		pc.st.Runs++
@@ -1027,6 +968,7 @@ func lowerAll(v []string) []string {
 
 func (pc *projCtx) saveDefects(ctx context.Context, tx pgx.Tx, defects []almapi.Entity, links map[string][]almapi.Entity) error {
 	closed := lowerAll(pc.it.Config.DefectClosed)
+	q := almsql.New(tx)
 	for _, e := range defects {
 		id := strings.TrimSpace(e["id"])
 		if id == "" {
@@ -1047,15 +989,8 @@ func (pc *projCtx) saveDefects(ctx context.Context, tx pgx.Tx, defects []almapi.
 		}
 		var setIDs []string
 		if len(setKeys)+len(instKeys)+len(runKeys) > 0 {
-			rows, err := tx.Query(ctx, `select distinct id from (
-				  select id::text from test_sets where origin = 'alm' and source_key = any($1)
-				  union select test_set_id::text from test_set_items where source_key = any($2)
-				  union select test_set_id::text from test_runs where origin = 'alm' and source_key = any($3) and test_set_id is not null) x`,
-				setKeys, instKeys, runKeys)
-			if err != nil {
-				return err
-			}
-			if setIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			var err error
+			if setIDs, err = q.LinkedSetIDs(ctx, almsql.LinkedSetIDsParams{SetKeys: setKeys, ItemKeys: instKeys, RunKeys: runKeys}); err != nil {
 				return err
 			}
 		}
@@ -1070,17 +1005,12 @@ func (pc *projCtx) saveDefects(ctx context.Context, tx pgx.Tx, defects []almapi.
 		if v := e["detected-in-rel"]; v != "" {
 			rel = pc.key("release", v)
 		}
-		if _, err := tx.Exec(ctx, `
-			insert into test_defects (tenant_id, id, origin, integration_id, source_key, external_id, project, summary, status, open, severity, raw_severity,
-			  detected_cycle_key, detected_release_key, test_set_ids, url, source_updated_at)
-			values (app_tenant(), $1, 'alm', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::uuid[], $14, $15)
-			on conflict (tenant_id, origin, source_key) do update set summary = excluded.summary, status = excluded.status, open = excluded.open,
-			  severity = excluded.severity, raw_severity = excluded.raw_severity, detected_cycle_key = excluded.detected_cycle_key,
-			  detected_release_key = excluded.detected_release_key, test_set_ids = excluded.test_set_ids, url = excluded.url,
-			  source_updated_at = excluded.source_updated_at, updated_at = now()`,
-			db.NewID(), pc.it.ID, pc.key("defect", id), clip.Runes(id, 64), clip.Runes(pc.p.key(), 200), clip.Runes(strings.Join(strings.Fields(e["name"]), " "), 300),
-			clip.Runes(status, 60), !slices.Contains(closed, strings.ToLower(status)), NormSeverity(e["severity"]), clip.Runes(e["severity"], 60),
-			cyc, rel, setIDs, pc.link(defectsModule, "IBug", id), pc.cl.ParseTime(e["last-modified"])); err != nil {
+		if err := q.UpsertDefect(ctx, almsql.UpsertDefectParams{
+			ID: db.NewID(), IntegrationID: pc.it.ID, SourceKey: pc.key("defect", id), ExternalID: clip.Runes(id, 64), Project: clip.Runes(pc.p.key(), 200),
+			Summary: clip.Runes(strings.Join(strings.Fields(e["name"]), " "), 300), Status: clip.Runes(status, 60),
+			Open: !slices.Contains(closed, strings.ToLower(status)), Severity: NormSeverity(e["severity"]), RawSeverity: clip.Runes(e["severity"], 60),
+			DetectedCycleKey: cyc, DetectedReleaseKey: rel, TestSetIds: setIDs, Url: pc.link(defectsModule, "IBug", id),
+			SourceUpdatedAt: pc.cl.ParseTime(e["last-modified"])}); err != nil {
 			return err
 		}
 		pc.st.Defects++
@@ -1094,13 +1024,7 @@ func (pc *projCtx) saveDefects(ctx context.Context, tx pgx.Tx, defects []almapi.
 func linkDefects(ctx context.Context, tx pgx.Tx, it *Integration) error {
 	byCycle := it.Config.ChangeSource == ChangeCycleField
 	byRelease := it.Config.ChangeSource == ChangeReleaseField
-	_, err := tx.Exec(ctx, `update test_defects d set change_numbers = coalesce((
-		  select array_agg(distinct s.change_number order by s.change_number) from test_sets s
-		  where s.integration_id = d.integration_id and s.change_number <> '' and (s.id = any(d.test_set_ids)
-		    or ($2 and d.detected_cycle_key <> '' and s.cycle_key = d.detected_cycle_key)
-		    or ($3 and d.detected_release_key <> '' and s.release_key = d.detected_release_key))), '{}')
-		where d.integration_id = $1`, it.ID, byCycle, byRelease)
-	return err
+	return almsql.New(tx).LinkDefects(ctx, almsql.LinkDefectsParams{IntegrationID: it.ID, ByCycle: byCycle, ByRelease: byRelease})
 }
 
 func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg string, reset time.Time) {
@@ -1111,8 +1035,9 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var interval int
-		if err := tx.QueryRow(ctx, "select coalesce((config->>'interval_minutes')::int, 60) from integrations where id = $1", c.integrationID).Scan(&interval); err != nil {
+		q := almsql.New(tx)
+		interval, err := q.IntegrationInterval(ctx, c.integrationID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil // integrazione cancellata durante la sincronizzazione
 			}
@@ -1122,17 +1047,13 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		if !reset.IsZero() && reset.Add(time.Minute).After(next) {
 			next = reset.Add(time.Minute)
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_state set lease_until = null, last_finished_at = now(), last_status = $2, last_error = $3,
-			next_run_at = $4 where integration_id = $1`, c.integrationID, status, errp, next); err != nil {
+		if err := q.FinishSyncState(ctx, almsql.FinishSyncStateParams{IntegrationID: c.integrationID, Status: status, Error: errp, NextRunAt: &next}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_runs set status = $2, stats = $3, error = $4, finished_at = now() where id = $1`,
-			c.runID, status, statsJSON, errp); err != nil {
+		if err := q.FinishSyncRun(ctx, almsql.FinishSyncRunParams{ID: c.runID, Status: status, Stats: statsJSON, Error: errp}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `delete from connector_sync_runs where integration_id = $1 and id not in (
-			select id from connector_sync_runs where integration_id = $1 order by started_at desc limit 50)`, c.integrationID)
-		return err
+		return q.PruneSyncRuns(ctx, c.integrationID)
 	})
 	if err != nil {
 		s.o.Log.Warn("connettore ALM: esito della sincronizzazione non salvato", "integration", c.integrationID, "error", err)
@@ -1146,19 +1067,16 @@ func (s *Service) Runs(ctx context.Context, tenantID, integrationID string) ([]R
 		if _, _, err := s.load(ctx, tx, integrationID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select id, trigger, scope, status, stats, error, started_at, finished_at from connector_sync_runs
-			where integration_id = $1 order by started_at desc limit 30`, integrationID)
+		rows, err := almsql.New(tx).SyncRuns(ctx, integrationID)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) {
-			var run Run
-			var stats []byte
-			err := r.Scan(&run.ID, &run.Trigger, &run.Scope, &run.Status, &stats, &run.Error, &run.StartedAt, &run.FinishedAt)
-			_ = json.Unmarshal(stats, &run.Stats)
-			return run, err
-		})
-		return err
+		for _, r := range rows {
+			run := Run{ID: r.ID, Trigger: r.Trigger, Scope: r.Scope, Status: r.Status, Error: r.Error, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
+			_ = json.Unmarshal(r.Stats, &run.Stats)
+			out = append(out, run)
+		}
+		return nil
 	})
 	if out == nil {
 		out = []Run{}
