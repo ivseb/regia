@@ -14,7 +14,7 @@ func TestRiskThresholdBasis(t *testing.T) {
 		{RiskItem{Inherent: low, Residual: high}, high, "residuo"},
 		{RiskItem{}, nil, "da valutare"},
 	} {
-		if score, basis := v.item.currentScore(); score != v.want || basis != v.basis {
+		if score, basis := v.item.CurrentScore(); score != v.want || basis != v.basis {
 			t.Fatal(score, basis)
 		}
 	}

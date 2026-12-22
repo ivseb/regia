@@ -21,7 +21,7 @@ import (
 // RequestAcceptance chiede l'accettazione del residuo fino a una data: imposta il trattamento
 // «accettare» e porta il rischio nella fase dell'azione risk_acceptance submitted.
 func (s *Service) RequestAcceptance(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, until, comment string) (*RiskView, error) {
-	el, err := s.resolveTyped(ctx, tx, actor, ref, RiskType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, RiskType)
 	if err != nil {
 		return nil, err
 	}
@@ -32,27 +32,27 @@ func (s *Service) RequestAcceptance(ctx context.Context, tx pgx.Tx, actor engine
 	if !ok {
 		return nil, engine.ErrForbidden
 	}
-	u, err := parseDate("until", until)
+	u, err := ParseDate("until", until)
 	if err != nil {
 		return nil, err
 	}
-	if u == nil || !u.After(s.today()) {
+	if u == nil || !u.After(s.Today()) {
 		return nil, engine.Required("until", "indica fino a quando vale l'accettazione (una data futura)")
 	}
-	if u.After(s.today().AddDate(3, 0, 0)) {
+	if u.After(s.Today().AddDate(3, 0, 0)) {
 		return nil, engine.InvalidCode("validation.risk.acceptance_max_3y", "until", "un'accettazione dura al massimo tre anni")
 	}
 	if err := risksql.New(tx).RequestRiskAcceptance(ctx, risksql.RequestRiskAcceptanceParams{ElementID: el.ID, AcceptedUntil: u}); err != nil {
 		return nil, err
 	}
-	phase, err := s.phaseFor(ctx, tx, el, ActionAcceptance, "submitted")
+	phase, err := s.PhaseFor(ctx, tx, el, ActionAcceptance, "submitted")
 	if err != nil {
 		return nil, err
 	}
 	if phase == "" {
 		return nil, engine.InvalidCode("validation.risk.process_no_acceptance_stage", "process", "il processo dei rischi non ha una fase con l'azione risk_acceptance submitted")
 	}
-	if _, err := s.eng.Transition(ctx, tx, actor, el.ID, phase, comment, engine.TransitionOpts{}); err != nil {
+	if _, err := s.Eng.Transition(ctx, tx, actor, el.ID, phase, comment, engine.TransitionOpts{}); err != nil {
 		return nil, err
 	}
 	return s.RiskView(ctx, tx, actor, el.ID)
@@ -64,16 +64,16 @@ func (s *Service) acceptanceSubmitted(ctx context.Context, tx pgx.Tx, actor engi
 	if res == nil {
 		return "", engine.InvalidCode("validation.risk.residual_first", "residual", "valuta il rischio residuo prima di chiederne l'accettazione")
 	}
-	if r.AcceptedUntil == nil || !r.AcceptedUntil.After(s.today()) {
+	if r.AcceptedUntil == nil || !r.AcceptedUntil.After(s.Today()) {
 		// Passaggio fatto dal processo senza la data: un anno, poi si rivaluta.
-		d := s.today().AddDate(1, 0, 0)
+		d := s.Today().AddDate(1, 0, 0)
 		r.AcceptedUntil = &d
 	}
-	if s.ap == nil {
+	if s.Ap == nil {
 		return "", engine.InvalidCode("validation.approval.engine_unavailable", "approval", "motore delle approvazioni non disponibile")
 	}
 	score := res.Score
-	reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectAcceptance, PolicyAcceptance, "Accettazione del rischio", approval.Facts{Risk: &score})
+	reqID, err := s.Ap.OpenSubjectWith(ctx, tx, actor, el, SubjectAcceptance, PolicyAcceptance, "Accettazione del rischio", approval.Facts{Risk: &score})
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +84,7 @@ func (s *Service) acceptanceSubmitted(ctx context.Context, tx pgx.Tx, actor engi
 		AcceptedUntil: r.AcceptedUntil}); err != nil {
 		return "", err
 	}
-	if err := auditedValue(ctx, tx, actor, "risk.acceptance_requested", RiskType, el.ID, acceptanceRequested{Score: score, Until: r.AcceptedUntil.Format(time.DateOnly)}); err != nil {
+	if err := AuditedValue(ctx, tx, actor, "risk.acceptance_requested", RiskType, el.ID, AcceptanceRequested{Score: score, Until: r.AcceptedUntil.Format(time.DateOnly)}); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("residuo %d (%s), fino al %s", score, res.BandName, r.AcceptedUntil.Format(time.DateOnly)), nil
@@ -99,10 +99,10 @@ func (s *Service) acceptanceAccepted(ctx context.Context, tx pgx.Tx, actor engin
 	if r.AcceptedUntil != nil {
 		until = r.AcceptedUntil.Format(time.DateOnly)
 	}
-	if err := s.notifyRisk(ctx, tx, actor, el.ID, riskNotice{Event: "risk_accepted", Until: &until}); err != nil {
+	if err := s.NotifyRisk(ctx, tx, actor, el.ID, RiskNotice{Event: "risk_accepted", Until: &until}); err != nil {
 		return "", err
 	}
-	if err := auditedValue(ctx, tx, actor, "risk.accepted", RiskType, el.ID, riskAccepted{Until: until}); err != nil {
+	if err := AuditedValue(ctx, tx, actor, "risk.accepted", RiskType, el.ID, RiskAccepted{Until: until}); err != nil {
 		return "", err
 	}
 	return "accettato fino al " + until, nil
@@ -116,7 +116,7 @@ func (s *Service) acceptanceReopened(ctx context.Context, tx pgx.Tx, actor engin
 		next = "rejected"
 	case "accepted":
 		next = "none"
-		if r.AcceptedUntil != nil && !r.AcceptedUntil.After(s.today()) {
+		if r.AcceptedUntil != nil && !r.AcceptedUntil.After(s.Today()) {
 			next = "expired"
 		}
 	default:
@@ -126,17 +126,17 @@ func (s *Service) acceptanceReopened(ctx context.Context, tx pgx.Tx, actor engin
 		return "", err
 	}
 	if next == "rejected" {
-		if err := s.notifyRisk(ctx, tx, actor, el.ID, riskNotice{Event: "risk_rejected"}); err != nil {
+		if err := s.NotifyRisk(ctx, tx, actor, el.ID, RiskNotice{Event: "risk_rejected"}); err != nil {
 			return "", err
 		}
 	}
-	if err := audited(ctx, tx, actor, "risk.acceptance_"+next, RiskType, el.ID, nil); err != nil {
+	if err := Audited(ctx, tx, actor, "risk.acceptance_"+next, RiskType, el.ID, nil); err != nil {
 		return "", err
 	}
-	return "accettazione: " + acceptanceNames[next], nil
+	return "accettazione: " + AcceptanceNames[next], nil
 }
 
-func (s *Service) actionAcceptance(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, a engine.Action) (string, error) {
+func (s *Service) ActionAcceptance(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, a engine.Action) (string, error) {
 	if el.TypeKey != RiskType {
 		return "risk_acceptance vale solo sui rischi", nil
 	}
@@ -147,7 +147,7 @@ func (s *Service) actionAcceptance(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return "", err
 	}
-	m, err := matrixByID(ctx, tx, r.MatrixID)
+	m, err := MatrixByID(ctx, tx, r.MatrixID)
 	if err != nil {
 		return "", err
 	}
@@ -162,9 +162,9 @@ func (s *Service) actionAcceptance(ctx context.Context, tx pgx.Tx, actor engine.
 	return "stadio " + a.Ref + " non ammesso", nil
 }
 
-// closeAcceptance applica l'esito dell'approvazione con un passaggio di sistema: accettato,
+// CloseAcceptance applica l'esito dell'approvazione con un passaggio di sistema: accettato,
 // oppure (respinta o rinviata) di nuovo da valutare.
-func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
+func (s *Service) CloseAcceptance(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
 	id, err := risksql.New(tx).ApprovalRequestElement(ctx, requestID)
 	if err != nil {
 		return err
@@ -173,11 +173,11 @@ func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 	if stage == "" {
 		return nil
 	}
-	el, err := s.eng.Get(ctx, tx, reader(actor.MemberID), id)
+	el, err := s.Eng.Get(ctx, tx, Reader(actor.MemberID), id)
 	if err != nil {
 		return err
 	}
-	phase, err := s.phaseFor(ctx, tx, el, ActionAcceptance, stage)
+	phase, err := s.PhaseFor(ctx, tx, el, ActionAcceptance, stage)
 	if err != nil {
 		return err
 	}
@@ -185,13 +185,13 @@ func (s *Service) closeAcceptance(ctx context.Context, tx pgx.Tx, actor engine.A
 		return engine.InvalidParams("validation.risk.process_no_stage", "process", map[string]any{"stage": stage}, "il processo dei rischi non ha una fase per lo stadio %s", stage)
 	}
 	sys := engine.Actor{AccountID: actor.AccountID, MemberID: actor.MemberID, IP: actor.IP, Permissions: []string{rbac.ElementRead}}
-	_, err = s.eng.Transition(ctx, tx, sys, id, phase, comment, engine.TransitionOpts{System: true})
+	_, err = s.Eng.Transition(ctx, tx, sys, id, phase, comment, engine.TransitionOpts{System: true})
 	return err
 }
 
-// notifyRisk avvisa il titolare e il comitato rischi.
-func (s *Service) notifyRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, payload any) error {
-	members, groups, err := roleHolders(ctx, tx, elementID, RoleRiskOwner, RoleRiskCommittee)
+// NotifyRisk avvisa il titolare e il comitato rischi.
+func (s *Service) NotifyRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, payload any) error {
+	members, groups, err := RoleHolders(ctx, tx, elementID, RoleRiskOwner, RoleRiskCommittee)
 	if err != nil {
 		return err
 	}
@@ -200,7 +200,7 @@ func (s *Service) notifyRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return err
 }
 
-func roleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles ...string) (members, groups []string, err error) {
+func RoleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles ...string) (members, groups []string, err error) {
 	rows, err := risksql.New(tx).ElementRoleHolders(ctx, risksql.ElementRoleHoldersParams{ElementID: elementID, Roles: roles})
 	if err != nil {
 		return nil, nil, err

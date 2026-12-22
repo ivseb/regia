@@ -27,17 +27,17 @@ type Event struct {
 	CreatedBy *string   `json:"created_by"`
 }
 
-func addEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID string, at time.Time, kind, text string, system bool) error {
+func AddEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID string, at time.Time, kind, text string, system bool) error {
 	return incidentsql.New(tx).InsertEvent(ctx, incidentsql.InsertEventParams{ID: db.NewID(), IncidentID: incidentID, At: at, Kind: kind,
-		Text: text, System: system, CreatedBy: optionalMember(actor.MemberID)})
+		Text: text, System: system, CreatedBy: OptionalMember(actor.MemberID)})
 }
 
 // AddEvent aggiunge una voce alla timeline (incident.manage).
 func (s *Service) AddEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, at, kind, text string) (*IncidentView, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	el, err := s.resolveTyped(ctx, tx, actor, ref, IncidentType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, IncidentType)
 	if err != nil {
 		return nil, err
 	}
@@ -51,18 +51,18 @@ func (s *Service) AddEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if text == "" || len(text) > 4000 {
 		return nil, engine.TooLong("text", 4000, "descrivi l'evento (massimo 4000 caratteri)")
 	}
-	t, err := parseTime("at", at)
+	t, err := ParseTime("at", at)
 	if err != nil {
 		return nil, err
 	}
 	if t == nil {
-		n := s.now()
+		n := s.NowUTC()
 		t = &n
 	}
-	if t.After(s.now().Add(5 * time.Minute)) {
+	if t.After(s.NowUTC().Add(5 * time.Minute)) {
 		return nil, engine.InvalidCode("validation.risk.timeline_future", "at", "un evento della timeline non può essere nel futuro")
 	}
-	if err := addEvent(ctx, tx, actor, el.ID, *t, kind, text, false); err != nil {
+	if err := AddEvent(ctx, tx, actor, el.ID, *t, kind, text, false); err != nil {
 		return nil, err
 	}
 	if kind == "contained" {
@@ -70,7 +70,7 @@ func (s *Service) AddEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			return nil, err
 		}
 	}
-	if err := auditedPayload(ctx, tx, actor, "incident.event", IncidentType, el.ID, kindAudit{Kind: kind}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "incident.event", IncidentType, el.ID, kindAudit{Kind: kind}); err != nil {
 		return nil, err
 	}
 	return s.IncidentView(ctx, tx, actor, el.ID)
@@ -115,7 +115,7 @@ func setIncidentRowFacts(f engine.Facts, r *incidentRow, now time.Time) {
 	}
 	var loss []any
 	for _, d := range r.DataLoss {
-		loss = append(loss, dataLoss[d], d)
+		loss = append(loss, DataLoss[d], d)
 	}
 	f.Set("data_loss", loss...)
 	if r.EconomicCents != nil {
@@ -127,11 +127,11 @@ func setIncidentRowFacts(f engine.Facts, r *incidentRow, now time.Time) {
 	f.Set("reputational_impact", r.Reputational)
 	f.Set("recurring", r.Recurring)
 	if r.Cause != nil {
-		f.Set("cause", causes[*r.Cause], *r.Cause)
+		f.Set("cause", Causes[*r.Cause], *r.Cause)
 	}
 }
 
-func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+func (s *Service) IncidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	r, err := loadIncident(ctx, tx, el.ID, false)
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil
@@ -139,8 +139,8 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	if err != nil {
 		return err
 	}
-	setIncidentRowFacts(f, r, s.now())
-	impacted, err := allTargetsOf(ctx, tx, RelImpacts, el.ID, true)
+	setIncidentRowFacts(f, r, s.NowUTC())
+	impacted, err := AllTargetsOf(ctx, tx, RelImpacts, el.ID, true)
 	if err != nil {
 		return err
 	}
@@ -163,7 +163,7 @@ func (s *Service) incidentFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		return err
 	}
 	if maxCrit != nil {
-		f.Set("max_criticality", critNames[*maxCrit], *maxCrit)
+		f.Set("max_criticality", CritNames[*maxCrit], *maxCrit)
 	}
 	var positive []any
 	for k, res := range r.Classification {

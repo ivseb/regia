@@ -18,5 +18,5 @@ func upsertScheme(ctx context.Context, tx pgx.Tx, actor engine.Actor, sc Scheme,
 		return "", err
 	}
 	return risksql.New(tx).UpsertScheme(ctx, risksql.UpsertSchemeParams{ID: db.NewID(), Key: sc.Key, Name: sc.Name, OutcomeName: sc.OutcomeName,
-		Reference: sc.Reference, Description: sc.Description, Active: sc.Active, Ordinal: ordinal, Definition: def, UpdatedBy: optionalTrim(actor.MemberID)})
+		Reference: sc.Reference, Description: sc.Description, Active: sc.Active, Ordinal: ordinal, Definition: def, UpdatedBy: OptionalTrim(actor.MemberID)})
 }

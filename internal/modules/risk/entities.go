@@ -151,11 +151,11 @@ func (s *Service) entities(ctx context.Context, tx pgx.Tx, arg risksql.EntitiesP
 		return nil, err
 	}
 	out := make([]Entity, 0, len(rows))
-	today := s.today()
+	today := s.Today()
 	for _, r := range rows {
 		out = append(out, Entity{ID: r.ID, LEI: r.Lei, Name: r.Name, Country: r.Country, EntityType: r.EntityType,
 			CompetentAuthority: r.CompetentAuthority, RegisterHolder: r.IsRegisterHolder, ParentLEI: r.ParentLei,
-			ParentName: r.ParentName, IncludedOn: dateStr(r.IncludedOn), ExcludedOn: dateStr(r.ExcludedOn), Notes: r.Notes,
+			ParentName: r.ParentName, IncludedOn: DateStr(r.IncludedOn), ExcludedOn: DateStr(r.ExcludedOn), Notes: r.Notes,
 			InScope:   (r.IncludedOn == nil || !r.IncludedOn.After(today)) && (r.ExcludedOn == nil || r.ExcludedOn.After(today)),
 			Contracts: []EntityContract{}})
 	}
@@ -207,7 +207,7 @@ func attachEntityContracts(ctx context.Context, q *risksql.Queries, out []Entity
 
 // Entities elenca le entità del registro (provider.read): prima chi tiene il registro, poi per nome.
 func (s *Service) Entities(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Entity, error) {
-	if err := requireType(actor, ProviderType); err != nil {
+	if err := RequireType(actor, ProviderType); err != nil {
 		return nil, err
 	}
 	return s.entities(ctx, tx, risksql.EntitiesParams{})
@@ -237,24 +237,24 @@ func (s *Service) RegisterHolder(ctx context.Context, tx pgx.Tx) (*Entity, error
 // SaveEntity crea (id vuoto) o modifica un'entità (risk.admin). Indicare un'altra entità come
 // quella che tiene il registro toglie il segno alla precedente.
 func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in EntityInput) (*Entity, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if err := in.validate(id == ""); err != nil {
 		return nil, err
 	}
-	inc, err := parseDate("included_on", sqlval.Deref(in.IncludedOn))
+	inc, err := ParseDate("included_on", sqlval.Deref(in.IncludedOn))
 	if err != nil {
 		return nil, err
 	}
-	exc, err := parseDate("excluded_on", sqlval.Deref(in.ExcludedOn))
+	exc, err := ParseDate("excluded_on", sqlval.Deref(in.ExcludedOn))
 	if err != nil {
 		return nil, err
 	}
 	if id == "" {
 		id = db.NewID()
 		if err := risksql.New(tx).InsertEntity(ctx, risksql.InsertEntityParams{ID: id, Lei: *in.LEI, Name: *in.Name,
-			CreatedBy: optionalTrim(actor.MemberID)}); err != nil {
+			CreatedBy: OptionalTrim(actor.MemberID)}); err != nil {
 			if strings.Contains(err.Error(), "ict_entities_lei_uq") {
 				return nil, engine.Duplicate("lei", "c'è già un'entità con questo LEI")
 			}
@@ -293,7 +293,7 @@ func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if lei == self.Parent {
 		return nil, engine.InvalidCode("validation.risk.entity_parent_self", "parent_lei", "un'entità non può essere madre di sé stessa")
 	}
-	if err := auditedValue(ctx, tx, actor, "ict_entity.save", "ict_entity", id, entityLEI{LEI: lei}); err != nil {
+	if err := AuditedValue(ctx, tx, actor, "ict_entity.save", "ict_entity", id, EntityLEI{LEI: lei}); err != nil {
 		return nil, err
 	}
 	return s.entity(ctx, tx, id)
@@ -302,7 +302,7 @@ func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // DeleteEntity cancella un'entità (risk.admin) e i suoi collegamenti ai contratti. Un'entità uscita
 // dal perimetro di solito non si cancella: si registra la data di esclusione.
 func (s *Service) DeleteEntity(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return err
 	}
 	gone, err := risksql.New(tx).DeleteEntity(ctx, strings.TrimSpace(id))
@@ -312,7 +312,7 @@ func (s *Service) DeleteEntity(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return err
 	}
-	return auditedValue(ctx, tx, actor, "ict_entity.delete", "ict_entity", gone.ID, entityLEI{LEI: gone.Lei})
+	return AuditedValue(ctx, tx, actor, "ict_entity.delete", "ict_entity", gone.ID, EntityLEI{LEI: gone.Lei})
 }
 
 // setContractEntities sostituisce le entità che usano un contratto (per id o per LEI).

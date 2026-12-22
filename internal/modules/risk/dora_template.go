@@ -433,12 +433,12 @@ func (s *Service) PrefillDora(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.InvalidCode("validation.risk.notification_not_dora", "notification", "il modello DORA vale solo per le notifiche dello schema DORA")
 	}
 	upTo, submission := doraSections(n.StageKey, n.StageName, n.Ordinal)
-	tenantName, currency, err := tenantProfile(ctx, tx)
+	tenantName, currency, err := TenantProfile(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	// Un contatto che manca non ferma la bozza: il campo resta da compilare.
-	leadEmail, _ := leadEmailOf(ctx, tx, iv.LeadID)
+	leadEmail, _ := LeadEmailOf(ctx, tx, iv.LeadID)
 	fill := newDoraFill(n, iv, currency)
 	// Chi invia e la capogruppo dal registro delle entità (entities.go), se è indicata chi lo tiene.
 	entities, err := s.Entities(ctx, tx, actor)

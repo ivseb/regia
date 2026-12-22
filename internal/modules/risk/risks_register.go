@@ -73,10 +73,10 @@ type RiskRegister struct {
 
 // Risks restituisce il registro dei rischi (risk.read); chi non lo legge trova solo i rischi in cui è coinvolto.
 func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f RiskFilter) (*RiskRegister, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := risksql.New(tx).RiskRegister(ctx, risksql.RiskRegisterParams{AllVisible: f.Linked || seesAll(actor, RiskType), Member: optionalTrim(actor.MemberID)})
+	rows, err := risksql.New(tx).RiskRegister(ctx, risksql.RiskRegisterParams{AllVisible: f.Linked || SeesAll(actor, RiskType), Member: OptionalTrim(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
@@ -97,13 +97,13 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 	if err != nil {
 		return nil, err
 	}
-	reg := &RiskRegister{Items: []RiskItem{}, Phases: []string{}, Categories: []string{}, CanCreate: actor.Has(PermAdmin), Partial: !seesAll(actor, RiskType)}
+	reg := &RiskRegister{Items: []RiskItem{}, Phases: []string{}, Categories: []string{}, CanCreate: actor.Has(PermAdmin), Partial: !SeesAll(actor, RiskType)}
 	if len(ms) > 0 {
 		reg.Matrix = ms[0]
 	}
 	seenPhase, seenCat := map[string]bool{}, map[string]bool{}
 	q := strings.ToLower(strings.TrimSpace(f.Q))
-	today := s.today()
+	today := s.Today()
 	for _, r := range list {
 		m := matrices[r.MatrixID]
 		if m == nil {
@@ -130,10 +130,10 @@ func (s *Service) Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Ri
 // registerItem compone la riga del registro di un rischio e dice se è ancora aperto.
 func registerItem(r *riskRow, m *Matrix, e *registerExtra, today time.Time) (RiskItem, bool) {
 	it := RiskItem{MatrixID: r.MatrixID, ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.Phase, PhaseCategory: r.PhaseCat, Category: r.Category,
-		Inherent: scoreOf(m, r.IL, r.II), Residual: scoreOf(m, r.RL, r.RI), TreatmentDue: dateStr(r.TreatmentDue), ReviewDue: dateStr(r.ReviewDue),
-		Acceptance: r.Acceptance, AcceptanceNm: acceptanceNames[r.Acceptance], Owner: e.owner, Targets: e.targets, Controls: e.controls}
+		Inherent: scoreOf(m, r.IL, r.II), Residual: scoreOf(m, r.RL, r.RI), TreatmentDue: DateStr(r.TreatmentDue), ReviewDue: DateStr(r.ReviewDue),
+		Acceptance: r.Acceptance, AcceptanceNm: AcceptanceNames[r.Acceptance], Owner: e.owner, Targets: e.targets, Controls: e.controls}
 	if r.Treatment != nil {
-		it.Treatment, it.TreatmentName = *r.Treatment, treatments[*r.Treatment]
+		it.Treatment, it.TreatmentName = *r.Treatment, Treatments[*r.Treatment]
 	}
 	open := r.PhaseCat != "done" && r.PhaseCat != "cancelled"
 	it.Overdue = open && ((r.TreatmentDue != nil && r.TreatmentDue.Before(today) && r.PhaseCat == "in_progress" && strings.EqualFold(r.Phase, "In trattamento")) ||
@@ -148,7 +148,7 @@ func riskFiltered(f RiskFilter, q string, r *riskRow, it RiskItem, e *registerEx
 
 // riskFilteredByState applica i filtri su fase, fascia, trattamento, categoria e soglia.
 func riskFilteredByState(f RiskFilter, r *riskRow, it RiskItem, open bool) bool {
-	current, _ := it.currentScore()
+	current, _ := it.CurrentScore()
 	switch {
 	case f.Phase == PhaseOpen && !open:
 		return true
@@ -156,7 +156,7 @@ func riskFilteredByState(f RiskFilter, r *riskRow, it RiskItem, open bool) bool 
 		return true
 	case f.Band != "" && (current == nil || current.Band != f.Band):
 		return true
-	case f.Treatment != "" && (r.Treatment == nil || (*r.Treatment != f.Treatment && treatments[*r.Treatment] != f.Treatment)):
+	case f.Treatment != "" && (r.Treatment == nil || (*r.Treatment != f.Treatment && Treatments[*r.Treatment] != f.Treatment)):
 		return true
 	case f.Category != "" && !strings.EqualFold(f.Category, r.Category):
 		return true
@@ -253,7 +253,7 @@ func (reg *RiskRegister) WriteCSV(w io.Writer) error {
 	}
 	for _, it := range reg.Items {
 		over := "no"
-		score, basis := it.currentScore()
+		score, basis := it.CurrentScore()
 		if score == nil {
 			over = ""
 		} else if score.Over {

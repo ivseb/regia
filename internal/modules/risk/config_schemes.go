@@ -32,7 +32,7 @@ type Due struct {
 	Days  int    `json:"days,omitempty"`
 }
 
-func (d Due) duration() time.Duration {
+func (d Due) Duration() time.Duration {
 	return time.Duration(d.Hours)*time.Hour + time.Duration(d.Days)*24*time.Hour
 }
 
@@ -141,7 +141,7 @@ func (sc *Scheme) validateStages() error {
 			default:
 				return engine.InvalidParams("validation.risk.stage_term_from", "stages", map[string]any{"key": st.Key, "from": d.From}, "tappa %s: il termine parte da detected, classified o stage:<tappa precedente> (non %q)", st.Key, d.From)
 			}
-			if d.Hours < 0 || d.Days < 0 || d.duration() <= 0 || d.duration() > 400*24*time.Hour {
+			if d.Hours < 0 || d.Days < 0 || d.Duration() <= 0 || d.Duration() > 400*24*time.Hour {
 				return engine.InvalidParams("validation.risk.stage_term_duration", "stages", map[string]any{"key": st.Key}, "tappa %s: termine in ore o giorni, positivo e al massimo 400 giorni", st.Key)
 			}
 		}
@@ -173,7 +173,7 @@ func (s *Service) Schemes(ctx context.Context, tx pgx.Tx, onlyActive bool) ([]Sc
 	return out, nil
 }
 
-func canConfigureSchemes(actor engine.Actor) bool {
+func CanConfigureSchemes(actor engine.Actor) bool {
 	return actor.Has(PermAdmin) || actor.Has(PermIncident)
 }
 
@@ -181,7 +181,7 @@ func canConfigureSchemes(actor engine.Actor) bool {
 // incident.manage). Le notifiche già generate non cambiano: le scadenze nuove valgono per le
 // classificazioni successive.
 func (s *Service) SaveScheme(ctx context.Context, tx pgx.Tx, actor engine.Actor, sc Scheme) (*Scheme, error) {
-	if !canConfigureSchemes(actor) {
+	if !CanConfigureSchemes(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if err := sc.Validate(); err != nil {
@@ -192,7 +192,7 @@ func (s *Service) SaveScheme(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if err := auditedValue(ctx, tx, actor, "incident_scheme.save", "incident_scheme", id, schemeSaved{Key: sc.Key,
+	if err := AuditedValue(ctx, tx, actor, "incident_scheme.save", "incident_scheme", id, SchemeSaved{Key: sc.Key,
 		Criteria: len(sc.Criteria), Stages: len(sc.Stages), Active: sc.Active}); err != nil {
 		return nil, err
 	}

@@ -52,10 +52,10 @@ func notificationsAt(ctx context.Context, tx pgx.Tx, incidentID string, now time
 	if err != nil {
 		return nil, err
 	}
-	return notificationsFrom(rows, now)
+	return NotificationsFrom(rows, now)
 }
 
-func (s *Service) notification(ctx context.Context, tx pgx.Tx, id string, lock bool) (*Notification, error) {
+func (s *Service) Notification(ctx context.Context, tx pgx.Tx, id string, lock bool) (*Notification, error) {
 	q := incidentsql.New(tx)
 	var rec incidentsql.GetNotificationRow
 	var err error
@@ -72,7 +72,7 @@ func (s *Service) notification(ctx context.Context, tx pgx.Tx, id string, lock b
 	if err != nil {
 		return nil, err
 	}
-	n, err := notificationRecord(rec).notification(s.now())
+	n, err := notificationRecord(rec).notification(s.NowUTC())
 	return &n, err
 }
 
@@ -89,25 +89,25 @@ type NotificationInput struct {
 // già una storia di bozze (iniziata da una bozza dell'assistente, notification_drafts.go), anche
 // questa diventa una versione, scritta dalla persona.
 func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in NotificationInput) (*Notification, error) {
-	n, err := s.saveDraft(ctx, tx, actor, id, in)
+	n, err := s.SaveDraftNow(ctx, tx, actor, id, in)
 	if err != nil {
 		return nil, err
 	}
 	if ok, err := hasDraftVersions(ctx, tx, n.ID); err != nil {
 		return nil, err
 	} else if ok {
-		if _, err := s.addDraftVersion(ctx, tx, actor, n, nil, DraftByPerson); err != nil {
+		if _, err := s.AddDraftVersion(ctx, tx, actor, n, nil, DraftByPerson); err != nil {
 			return nil, err
 		}
 	}
 	return n, nil
 }
 
-func (s *Service) saveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in NotificationInput) (*Notification, error) {
-	if err := requireIncident(actor); err != nil {
+func (s *Service) SaveDraftNow(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in NotificationInput) (*Notification, error) {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	n, err := s.notification(ctx, tx, id, true)
+	n, err := s.Notification(ctx, tx, id, true)
 	if err != nil {
 		return nil, err
 	}
@@ -121,34 +121,34 @@ func (s *Service) saveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := incidentsql.New(tx).SaveNotificationDraft(ctx, incidentsql.SaveNotificationDraftParams{ID: n.ID, Content: content}); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.draft", "regulatory_notification", n.ID, notificationAudit{Incident: n.IncidentID, Stage: n.StageKey}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "regulatory_notification.draft", "regulatory_notification", n.ID, NotificationAudit{Incident: n.IncidentID, Stage: n.StageKey}); err != nil {
 		return nil, err
 	}
-	return s.notification(ctx, tx, n.ID, false)
+	return s.Notification(ctx, tx, n.ID, false)
 }
 
 // Submit registra l'invio fatto fuori da Regia (incident.manage): data e ora, riferimento
 // (protocollo), canale. Le scadenze delle tappe successive partono da qui.
 func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in NotificationInput) (*Notification, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	n, err := s.notification(ctx, tx, id, true)
+	n, err := s.Notification(ctx, tx, id, true)
 	if err != nil {
 		return nil, err
 	}
 	if n.Status == "submitted" {
 		return nil, engine.InvalidCode("validation.risk.send_already_recorded", "status", "invio già registrato")
 	}
-	at, err := parseTime("submitted_at", sqlval.Deref(in.SubmittedAt))
+	at, err := ParseTime("submitted_at", sqlval.Deref(in.SubmittedAt))
 	if err != nil {
 		return nil, err
 	}
 	if at == nil {
-		t := s.now()
+		t := s.NowUTC()
 		at = &t
 	}
-	if at.After(s.now().Add(5 * time.Minute)) {
+	if at.After(s.NowUTC().Add(5 * time.Minute)) {
 		return nil, engine.InvalidCode("validation.risk.sent_future", "submitted_at", "l'invio non può essere nel futuro")
 	}
 	content := n.Content
@@ -163,7 +163,7 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, engine.InvalidCode("validation.risk.reference_channel_too_long", "reference", "riferimento o canale troppo lunghi")
 	}
 	if err := incidentsql.New(tx).SubmitNotification(ctx, incidentsql.SubmitNotificationParams{ID: n.ID, Content: content, SubmittedAt: at,
-		SubmittedBy: optionalMember(actor.MemberID), Reference: ref, Channel: ch, Note: strings.TrimSpace(sqlval.Deref(in.Note))}); err != nil {
+		SubmittedBy: OptionalMember(actor.MemberID), Reference: ref, Channel: ch, Note: strings.TrimSpace(sqlval.Deref(in.Note))}); err != nil {
 		return nil, err
 	}
 	late := ""
@@ -174,28 +174,28 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if ref != "" {
 		text += ", riferimento " + ref
 	}
-	if err := addEvent(ctx, tx, actor, n.IncidentID, *at, "notification", text, true); err != nil {
+	if err := AddEvent(ctx, tx, actor, n.IncidentID, *at, "notification", text, true); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "submitted", notificationStage{Scheme: n.SchemeName, Stage: n.StageName}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "submitted", NotificationStage{Scheme: n.SchemeName, Stage: n.StageName}, nil); err != nil {
 		return nil, err
 	}
-	if err := s.recomputeDue(ctx, tx, n.IncidentID); err != nil {
+	if err := s.RecomputeDue(ctx, tx, n.IncidentID); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.submit", "regulatory_notification", n.ID,
-		submitAudit{notificationAudit{Incident: n.IncidentID, Stage: n.StageKey}, late != ""}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "regulatory_notification.submit", "regulatory_notification", n.ID,
+		submitAudit{NotificationAudit{Incident: n.IncidentID, Stage: n.StageKey}, late != ""}); err != nil {
 		return nil, err
 	}
-	return s.notification(ctx, tx, n.ID, false)
+	return s.Notification(ctx, tx, n.ID, false)
 }
 
 // NotRequired dichiara la notifica non dovuta, con la motivazione (incident.manage).
 func (s *Service) NotRequired(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in NotificationInput) (*Notification, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	n, err := s.notification(ctx, tx, id, true)
+	n, err := s.Notification(ctx, tx, id, true)
 	if err != nil {
 		return nil, err
 	}
@@ -209,18 +209,18 @@ func (s *Service) NotRequired(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := incidentsql.New(tx).WaiveNotification(ctx, incidentsql.WaiveNotificationParams{ID: n.ID, Note: &note}); err != nil {
 		return nil, err
 	}
-	if err := addEvent(ctx, tx, actor, n.IncidentID, s.now(), "notification", n.SchemeName+" · "+n.StageName+": non dovuta. "+note, true); err != nil {
+	if err := AddEvent(ctx, tx, actor, n.IncidentID, s.NowUTC(), "notification", n.SchemeName+" · "+n.StageName+": non dovuta. "+note, true); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.not_required", "regulatory_notification", n.ID, notificationAudit{Incident: n.IncidentID, Stage: n.StageKey}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "regulatory_notification.not_required", "regulatory_notification", n.ID, NotificationAudit{Incident: n.IncidentID, Stage: n.StageKey}); err != nil {
 		return nil, err
 	}
-	return s.notification(ctx, tx, n.ID, false)
+	return s.Notification(ctx, tx, n.ID, false)
 }
 
 // OpenNotificationsFor è OpenNotifications per una persona: serve la lettura degli incidenti (incident.read).
 func (s *Service) OpenNotificationsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Notification, error) {
-	if err := requireType(actor, IncidentType); err != nil {
+	if err := RequireType(actor, IncidentType); err != nil {
 		return nil, err
 	}
 	return s.OpenNotifications(ctx, tx)
@@ -232,5 +232,5 @@ func (s *Service) OpenNotifications(ctx context.Context, tx pgx.Tx) ([]Notificat
 	if err != nil {
 		return nil, err
 	}
-	return notificationsFrom(rows, s.now())
+	return NotificationsFrom(rows, s.NowUTC())
 }

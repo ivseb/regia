@@ -21,15 +21,15 @@ import (
 // Incidenti: criteri di impatto, timeline, applicazioni impattate, classificazione con gli
 // schemi del tenant, notifiche normative con scadenze, postmortem e azioni correttive.
 
-var dataLoss = map[string]string{"availability": "disponibilità", "integrity": "integrità", "confidentiality": "riservatezza", "authenticity": "autenticità"}
-var causes = map[string]string{"cyber": "attacco informatico", "process": "errore di processo", "system": "guasto di sistema", "external": "evento esterno", "human": "errore umano", "provider": "fornitore terzo"}
+var DataLoss = map[string]string{"availability": "disponibilità", "integrity": "integrità", "confidentiality": "riservatezza", "authenticity": "autenticità"}
+var Causes = map[string]string{"cyber": "attacco informatico", "process": "errore di processo", "system": "guasto di sistema", "external": "evento esterno", "human": "errore umano", "provider": "fornitore terzo"}
 var eventKinds = []string{"detected", "classified", "contained", "resolved", "update", "communication", "decision", "notification", "action", "closed"}
 
-// causeCodes sono i valori proposti per il fatto «cause»; il fatto porta anche il nome italiano,
+// CauseCodes sono i valori proposti per il fatto «cause»; il fatto porta anche il nome italiano,
 // così le condizioni già scritte con il nome continuano a valere.
-func causeCodes() []string {
-	out := make([]string, 0, len(causes))
-	for k := range causes {
+func CauseCodes() []string {
+	out := make([]string, 0, len(Causes))
+	for k := range Causes {
 		out = append(out, k)
 	}
 	slices.Sort(out)
@@ -103,7 +103,7 @@ type IncidentInput struct {
 	Clear []string `json:"clear"`
 }
 
-func parseTime(field, v string) (*time.Time, error) {
+func ParseTime(field, v string) (*time.Time, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return nil, nil
@@ -132,7 +132,7 @@ func (in *IncidentInput) validate() error {
 	if in.DataLoss != nil {
 		out := []string{}
 		for _, d := range in.DataLoss {
-			k, ok := normFrom(dataLoss, d)
+			k, ok := normFrom(DataLoss, d)
 			if !ok {
 				return engine.InvalidValue("data_loss", "perdita di dati %q non ammessa (disponibilità, integrità, riservatezza, autenticità)", d)
 			}
@@ -143,7 +143,7 @@ func (in *IncidentInput) validate() error {
 		in.DataLoss = out
 	}
 	if in.Cause != nil {
-		k, ok := normFrom(causes, *in.Cause)
+		k, ok := normFrom(Causes, *in.Cause)
 		if !ok {
 			return engine.InvalidValue("cause", "causa non ammessa")
 		}
@@ -152,23 +152,23 @@ func (in *IncidentInput) validate() error {
 	return nil
 }
 
-// canReport: chi crea elementi può segnalare un incidente; chi gestisce gli incidenti anche, e chi
+// CanReport: chi crea elementi può segnalare un incidente; chi gestisce gli incidenti anche, e chi
 // ha «Segnalare rischi e incidenti» (risk.report, il ruolo «Sicurezza operativa»).
-func canReport(actor engine.Actor) bool {
+func CanReport(actor engine.Actor) bool {
 	return actor.Has(rbac.ElementWrite) || actor.Has(PermIncident) || actor.Has(rbac.RiskReport)
 }
 
-// canReportRisk: chi può segnalare un rischio (titolo, valutazione inerente, cosa è esposto).
-func canReportRisk(actor engine.Actor) bool {
+// CanReportRisk: chi può segnalare un rischio (titolo, valutazione inerente, cosa è esposto).
+func CanReportRisk(actor engine.Actor) bool {
 	return actor.Has(PermAdmin) || actor.Has(rbac.ElementWrite) || actor.Has(rbac.RiskReport)
 }
 
 // CreateIncident registra un incidente (element.write o incident.manage).
 func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, in IncidentInput) (*IncidentView, error) {
-	if !canReport(actor) {
+	if !CanReport(actor) {
 		return nil, engine.ErrForbidden
 	}
-	if ok, err := typeExists(ctx, tx, IncidentType); err != nil {
+	if ok, err := TypeExists(ctx, tx, IncidentType); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, engine.InvalidCode("validation.risk.incidents_not_configured", "type", "gli incidenti non sono configurati in questo tenant")
@@ -183,7 +183,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: IncidentSpace, TypeKey: IncidentType, Title: *in.Title,
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: IncidentSpace, TypeKey: IncidentType, Title: *in.Title,
 		BodyText: sqlval.Deref(in.Description), DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -202,7 +202,7 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if lead == "" && actor.Has(PermIncident) {
 		lead = actor.MemberID
 	}
-	if err := setOwner(ctx, tx, actor, el.ID, RoleIncidentLead, lead); err != nil {
+	if err := SetOwner(ctx, tx, actor, el.ID, RoleIncidentLead, lead); err != nil {
 		return nil, err
 	}
 	for _, t := range in.Impacted {
@@ -210,10 +210,10 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "incident.create", IncidentType, el.ID, incidentCreatedAudit{DetectedAt: detected.Format(time.RFC3339)}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "incident.create", IncidentType, el.ID, incidentCreatedAudit{DetectedAt: detected.Format(time.RFC3339)}); err != nil {
 		return nil, err
 	}
 	// Dati personali colpiti: il DPO lo sa subito, con la scadenza del Garante.
@@ -225,30 +225,30 @@ func (s *Service) CreateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // detectionTime ricava il momento di rilevazione (adesso se manca) e rifiuta quello nel futuro.
 func (s *Service) detectionTime(in IncidentInput) (*time.Time, error) {
-	detected, err := parseTime("detected_at", sqlval.Deref(in.DetectedAt))
+	detected, err := ParseTime("detected_at", sqlval.Deref(in.DetectedAt))
 	if err != nil {
 		return nil, err
 	}
 	if detected == nil {
-		n := s.now()
+		n := s.NowUTC()
 		detected = &n
 	}
-	if detected.After(s.now().Add(5 * time.Minute)) {
+	if detected.After(s.NowUTC().Add(5 * time.Minute)) {
 		return nil, engine.InvalidCode("validation.risk.detected_future", "detected_at", "la rilevazione non può essere nel futuro")
 	}
 	return detected, nil
 }
 
 func (s *Service) writeIncident(ctx context.Context, tx pgx.Tx, id string, in IncidentInput) error {
-	detected, err := parseTime("detected_at", sqlval.Deref(in.DetectedAt))
+	detected, err := ParseTime("detected_at", sqlval.Deref(in.DetectedAt))
 	if err != nil {
 		return err
 	}
-	contained, err := parseTime("contained_at", sqlval.Deref(in.ContainedAt))
+	contained, err := ParseTime("contained_at", sqlval.Deref(in.ContainedAt))
 	if err != nil {
 		return err
 	}
-	resolved, err := parseTime("resolved_at", sqlval.Deref(in.ResolvedAt))
+	resolved, err := ParseTime("resolved_at", sqlval.Deref(in.ResolvedAt))
 	if err != nil {
 		return err
 	}
@@ -278,7 +278,7 @@ func (s *Service) writeCauseProvider(ctx context.Context, tx pgx.Tx, actor engin
 	if ref == "" {
 		return q.ClearCauseProvider(ctx, id)
 	}
-	p, err := s.resolveTyped(ctx, tx, actor, ref, ProviderType)
+	p, err := s.ResolveTyped(ctx, tx, actor, ref, ProviderType)
 	if errors.Is(err, engine.ErrNotFound) {
 		return engine.NotFound("cause_provider", "provider", "fornitore %q inesistente", ref)
 	}
@@ -296,8 +296,8 @@ func recordMilestoneEvents(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		kind string
 		text string
 	}{{in.ContainedAt, cur.ContainedAt, "contained", "Incidente contenuto"}, {in.ResolvedAt, cur.ResolvedAt, "resolved", "Servizio ripristinato"}} {
-		if at, _ := parseTime("", sqlval.Deref(t.v)); at != nil && (t.prev == nil || !t.prev.Equal(*at)) {
-			if err := addEvent(ctx, tx, actor, id, *at, t.kind, t.text, true); err != nil {
+		if at, _ := ParseTime("", sqlval.Deref(t.v)); at != nil && (t.prev == nil || !t.prev.Equal(*at)) {
+			if err := AddEvent(ctx, tx, actor, id, *at, t.kind, t.text, true); err != nil {
 				return err
 			}
 		}
@@ -308,10 +308,10 @@ func recordMilestoneEvents(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 // UpdateIncident modifica criteri e momenti dell'incidente (incident.manage). Se è già
 // classificato, la classificazione si ripete: un incidente può diventare grave dopo.
 func (s *Service) UpdateIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in IncidentInput) (*IncidentView, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	el, err := s.resolveTyped(ctx, tx, actor, ref, IncidentType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, IncidentType)
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +323,7 @@ func (s *Service) UpdateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if in.Title != nil || in.Description != nil {
-		if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Title: in.Title, BodyText: in.Description}); err != nil {
+		if _, err := s.Eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Title: in.Title, BodyText: in.Description}); err != nil {
 			return nil, err
 		}
 	}
@@ -334,14 +334,14 @@ func (s *Service) UpdateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if in.LeadID != nil {
-		if err := changeOwner(ctx, tx, actor, el.ID, RoleIncidentLead, *in.LeadID); err != nil {
+		if err := ChangeOwner(ctx, tx, actor, el.ID, RoleIncidentLead, *in.LeadID); err != nil {
 			return nil, err
 		}
 	}
 	if err := recordMilestoneEvents(ctx, tx, actor, el.ID, in, cur); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "incident.update", IncidentType, el.ID, nil); err != nil {
+	if err := Audited(ctx, tx, actor, "incident.update", IncidentType, el.ID, nil); err != nil {
 		return nil, err
 	}
 	if cur.ClassifiedAt != nil {
@@ -350,7 +350,7 @@ func (s *Service) UpdateIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	var move *PhaseMove
-	if at, _ := parseTime("", sqlval.Deref(in.ResolvedAt)); at != nil && cur.ResolvedAt == nil {
+	if at, _ := ParseTime("", sqlval.Deref(in.ResolvedAt)); at != nil && cur.ResolvedAt == nil {
 		if move, err = s.advanceOnResolution(ctx, tx, actor, el.ID); err != nil {
 			return nil, err
 		}
@@ -385,30 +385,30 @@ type PhaseMoveOption struct {
 // altrimenti elenca i passaggi avanti possibili perché la persona scelga. Nessun effetto se
 // l'incidente è già in quella fase o oltre.
 func (s *Service) advanceOnResolution(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*PhaseMove, error) {
-	el, err := s.eng.Get(ctx, tx, actor, id)
+	el, err := s.Eng.Get(ctx, tx, actor, id)
 	if err != nil {
 		return nil, err
 	}
-	target, err := s.eng.EntryPhaseWithAction(ctx, tx, el, ActionIncident, "resolved")
+	target, err := s.Eng.EntryPhaseWithAction(ctx, tx, el, ActionIncident, "resolved")
 	if err != nil {
 		return nil, err
 	}
 	if target != "" {
-		beyond, err := s.eng.AtOrBeyondPhase(ctx, tx, el, target)
+		beyond, err := s.Eng.AtOrBeyondPhase(ctx, tx, el, target)
 		if err != nil || beyond {
 			return nil, err
 		}
 	} else if el.StateCategory == "done" || el.StateCategory == "cancelled" {
 		return nil, nil
 	}
-	avail, err := s.eng.Available(ctx, tx, actor, el)
+	avail, err := s.Eng.Available(ctx, tx, actor, el)
 	if err != nil {
 		return nil, err
 	}
 	if target != "" {
 		for _, t := range avail {
 			if strings.EqualFold(t.To, target) && len(t.Blocked) == 0 && (!t.CommentRequired) {
-				if _, err := s.eng.Transition(ctx, tx, actor, el.ID, t.To, "", engine.TransitionOpts{}); err != nil {
+				if _, err := s.Eng.Transition(ctx, tx, actor, el.ID, t.To, "", engine.TransitionOpts{}); err != nil {
 					return nil, err
 				}
 				return &PhaseMove{Status: "moved", Phase: t.To, Target: target, Options: []PhaseMoveOption{},
@@ -434,7 +434,7 @@ func (s *Service) advanceOnResolution(ctx context.Context, tx pgx.Tx, actor engi
 }
 
 func (s *Service) linkImpacted(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID, target string) error {
-	t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
+	t, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(target))
 	if errors.Is(err, engine.ErrNotFound) {
 		return engine.NotFound("target", "element", "elemento %q inesistente", target)
 	}
@@ -443,17 +443,17 @@ func (s *Service) linkImpacted(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	switch t.TypeKey {
 	case AppType, AssetType:
-		_, err = relate(ctx, tx, actor, RelImpacts, incidentID, t.ID)
+		_, err = Relate(ctx, tx, actor, RelImpacts, incidentID, t.ID)
 	case RiskType:
-		_, err = relate(ctx, tx, actor, RelMaterializes, incidentID, t.ID)
+		_, err = Relate(ctx, tx, actor, RelMaterializes, incidentID, t.ID)
 	case changemodel.ChangeType:
 		// L'incidente è stato causato da un change: se era standard, il suo modello riceve la proposta di revoca.
 		if err = changemodel.EnsureRelation(ctx, tx); err != nil {
 			return err
 		}
 		var added bool
-		if added, err = relate(ctx, tx, actor, changemodel.RelCausedByChange, incidentID, t.ID); err == nil && added && s.models != nil {
-			err = s.models.OnIncidentLinked(ctx, tx, actor, incidentID, t.ID)
+		if added, err = Relate(ctx, tx, actor, changemodel.RelCausedByChange, incidentID, t.ID); err == nil && added && s.Models != nil {
+			err = s.Models.OnIncidentLinked(ctx, tx, actor, incidentID, t.ID)
 		}
 	default:
 		return engine.InvalidParams("validation.risk.incident_link_kind", "target", map[string]any{"kind": t.TypeName}, "un incidente si collega ad applicazioni, asset (servizi) o rischi (non a %s)", t.TypeName)
@@ -464,15 +464,15 @@ func (s *Service) linkImpacted(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // LinkIncident collega un'applicazione o un asset impattato, oppure un rischio che si è
 // concretizzato (incident.manage). Se l'incidente è classificato si riclassifica.
 func (s *Service) LinkIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, target string, remove bool) (*IncidentView, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	el, err := s.resolveTyped(ctx, tx, actor, ref, IncidentType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, IncidentType)
 	if err != nil {
 		return nil, err
 	}
 	if remove {
-		t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
+		t, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(target))
 		if err != nil {
 			return nil, err
 		}
@@ -483,7 +483,7 @@ func (s *Service) LinkIncident(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		case changemodel.ChangeType:
 			rel = changemodel.RelCausedByChange
 		}
-		if err := unrelate(ctx, tx, actor, rel, el.ID, t.ID); err != nil {
+		if err := Unrelate(ctx, tx, actor, rel, el.ID, t.ID); err != nil {
 			return nil, err
 		}
 	} else if err := s.linkImpacted(ctx, tx, actor, el.ID, target); err != nil {

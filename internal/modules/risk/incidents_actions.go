@@ -21,10 +21,10 @@ import (
 
 // SavePostmortem salva il postmortem (incident.manage).
 func (s *Service) SavePostmortem(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, pm Postmortem) (*IncidentView, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	el, err := s.resolveTyped(ctx, tx, actor, ref, IncidentType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, IncidentType)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func (s *Service) SavePostmortem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidCode("validation.risk.text_too_long", "summary", "postmortem troppo lungo")
 	}
 	raw, _ := json.Marshal(pm)
-	if err := incidentsql.New(tx).SavePostmortem(ctx, incidentsql.SavePostmortemParams{ID: el.ID, Postmortem: raw, By: optionalMember(actor.MemberID)}); err != nil {
+	if err := incidentsql.New(tx).SavePostmortem(ctx, incidentsql.SavePostmortemParams{ID: el.ID, Postmortem: raw, By: OptionalMember(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "incident", "postmortem", struct {
@@ -44,7 +44,7 @@ func (s *Service) SavePostmortem(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}{true}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "incident.postmortem", IncidentType, el.ID, nil); err != nil {
+	if err := Audited(ctx, tx, actor, "incident.postmortem", IncidentType, el.ID, nil); err != nil {
 		return nil, err
 	}
 	return s.IncidentView(ctx, tx, actor, el.ID)
@@ -62,14 +62,14 @@ type ActionInput struct {
 // AddAction crea un task collegato all'incidente (incident.manage): nello spazio del team
 // indicato (così compare nella sua board) oppure nello spazio degli incidenti.
 func (s *Service) AddAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ActionInput) (*IncidentView, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	el, err := s.resolveTyped(ctx, tx, actor, ref, IncidentType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, IncidentType)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := typeExists(ctx, tx, TaskType); err != nil {
+	if ok, err := TypeExists(ctx, tx, TaskType); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, engine.Required("type", "le azioni correttive sono task: serve il work management")
@@ -88,7 +88,7 @@ func (s *Service) AddAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		space = sp
 	}
-	due, err := parseDate("due", in.Due)
+	due, err := ParseDate("due", in.Due)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (s *Service) AddAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	sys := actor
 	sys.Permissions = append(slices.Clone(actor.Permissions), rbac.ElementWrite)
-	task, err := s.eng.Create(ctx, tx, sys, engine.CreateInput{SpaceKey: space, TypeKey: TaskType, Title: in.Title, BodyText: body, AssigneeID: strings.TrimSpace(in.AssigneeID)})
+	task, err := s.Eng.Create(ctx, tx, sys, engine.CreateInput{SpaceKey: space, TypeKey: TaskType, Title: in.Title, BodyText: body, AssigneeID: strings.TrimSpace(in.AssigneeID)})
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "assignee_id", "membro inesistente")
@@ -110,13 +110,13 @@ func (s *Service) AddAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 	}
-	if _, err := relate(ctx, tx, actor, RelCorrective, task.ID, el.ID); err != nil {
+	if _, err := Relate(ctx, tx, actor, RelCorrective, task.ID, el.ID); err != nil {
 		return nil, err
 	}
-	if err := addEvent(ctx, tx, actor, el.ID, s.now(), "action", "Azione correttiva "+task.Key+": "+task.Title, true); err != nil {
+	if err := AddEvent(ctx, tx, actor, el.ID, s.NowUTC(), "action", "Azione correttiva "+task.Key+": "+task.Title, true); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "incident.action", IncidentType, el.ID, taskAudit{Task: task.ID}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "incident.action", IncidentType, el.ID, taskAudit{Task: task.ID}); err != nil {
 		return nil, err
 	}
 	return s.IncidentView(ctx, tx, actor, el.ID)
@@ -137,7 +137,7 @@ func correctiveActions(ctx context.Context, tx pgx.Tx, incidentID string) ([]Act
 	out := make([]ActionRef, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, ActionRef{Ref: Ref{ID: r.ID, Key: r.Key, Title: r.Title, Type: r.Type, TypeName: r.TypeName, State: r.State,
-			StateCat: r.StateCat, Critical: r.Critical}, Assignee: r.Assignee, Due: dateStr(r.DueAt)})
+			StateCat: r.StateCat, Critical: r.Critical}, Assignee: r.Assignee, Due: DateStr(r.DueAt)})
 	}
 	return out, nil
 }
@@ -145,7 +145,7 @@ func correctiveActions(ctx context.Context, tx pgx.Tx, incidentID string) ([]Act
 // ---------------------------------------------------------------------------
 // Azione incident_stage
 
-func (s *Service) actionIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, a engine.Action) (string, error) {
+func (s *Service) ActionIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, a engine.Action) (string, error) {
 	if el.TypeKey != IncidentType {
 		return "incident_stage vale solo sugli incidenti", nil
 	}
@@ -165,7 +165,7 @@ func (s *Service) actionIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if has {
 			return "", engine.ErrNoEffect
 		}
-		if err := addEvent(ctx, tx, actor, el.ID, r.DetectedAt, "detected", "Incidente rilevato", true); err != nil {
+		if err := AddEvent(ctx, tx, actor, el.ID, r.DetectedAt, "detected", "Incidente rilevato", true); err != nil {
 			return "", err
 		}
 		return "", engine.ErrNoEffect
@@ -185,18 +185,18 @@ func (s *Service) actionIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		return fmt.Sprintf("%s: %d notifiche da preparare", strings.Join(pos, ", "), c.Created), nil
 	case "resolved":
-		now := s.now()
+		now := s.NowUTC()
 		if err := incidentsql.New(tx).MarkResolved(ctx, incidentsql.MarkResolvedParams{ID: el.ID, At: &now}); err != nil {
 			return "", err
 		}
 		if r.ResolvedAt == nil {
-			if err := addEvent(ctx, tx, actor, el.ID, s.now(), "resolved", "Servizio ripristinato", true); err != nil {
+			if err := AddEvent(ctx, tx, actor, el.ID, s.NowUTC(), "resolved", "Servizio ripristinato", true); err != nil {
 				return "", err
 			}
 		}
 		return "", engine.ErrNoEffect
 	case "closed":
-		if err := addEvent(ctx, tx, actor, el.ID, s.now(), "closed", "Incidente chiuso", true); err != nil {
+		if err := AddEvent(ctx, tx, actor, el.ID, s.NowUTC(), "closed", "Incidente chiuso", true); err != nil {
 			return "", err
 		}
 		return "", engine.ErrNoEffect
@@ -204,9 +204,9 @@ func (s *Service) actionIncident(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return "stadio " + a.Ref + " non ammesso", nil
 }
 
-// notifyIncident avvisa il responsabile e la gestione incidenti.
-func (s *Service) notifyIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, payload any) error {
-	members, groups, err := roleHolders(ctx, tx, id, RoleIncidentLead, RoleIncidentTeam)
+// NotifyIncident avvisa il responsabile e la gestione incidenti.
+func (s *Service) NotifyIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, payload any) error {
+	members, groups, err := RoleHolders(ctx, tx, id, RoleIncidentLead, RoleIncidentTeam)
 	if err != nil {
 		return err
 	}

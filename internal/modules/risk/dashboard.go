@@ -64,17 +64,17 @@ func (s *Service) dashboardIncidents(ctx context.Context, tx pgx.Tx, actor engin
 
 // DashboardView calcola il cruscotto (element.read): ogni riquadro con la lettura del suo modulo.
 func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Dashboard, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	d := &Dashboard{OverThreshold: []RiskItem{}, Overdue: []RiskItem{}, Can: map[string]bool{
-		"risk": actor.Has(PermAdmin), "incident": canReport(actor), "manage_incidents": actor.Has(PermIncident),
+		"risk": actor.Has(PermAdmin), "incident": CanReport(actor), "manage_incidents": actor.Has(PermIncident),
 		// report_risk: «Segnala un rischio» anche dal cruscotto.
-		"report_risk": canReportRisk(actor)},
+		"report_risk": CanReportRisk(actor)},
 		Critical: []Provider{}, Expiring: []Contract{}, Incidents: []IncidentItem{}, Notifications: []Notification{},
-		Sees: map[string]bool{"risks": seesAll(actor, RiskType), "incidents": seesAll(actor, IncidentType), "providers": seesAll(actor, ProviderType)}}
+		Sees: map[string]bool{"risks": SeesAll(actor, RiskType), "incidents": SeesAll(actor, IncidentType), "providers": SeesAll(actor, ProviderType)}}
 	var err error
-	if d.Settings, err = loadSettings(ctx, tx); err != nil {
+	if d.Settings, err = LoadSettings(ctx, tx); err != nil {
 		return nil, err
 	}
 	ms, err := s.Matrices(ctx, tx)
@@ -94,7 +94,7 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	d.OpenRisks = len(reg.Items)
 	for _, it := range reg.Items {
-		if score, _ := it.currentScore(); score != nil && score.Over {
+		if score, _ := it.CurrentScore(); score != nil && score.Over {
 			d.OverThreshold = append(d.OverThreshold, it)
 		}
 		if it.Overdue {

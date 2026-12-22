@@ -139,7 +139,7 @@ func (m *Matrix) Validate() error {
 }
 
 func matrixFromRow(r risksql.MatricesRow) (*Matrix, error) {
-	m := &Matrix{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, Default: r.IsDefault, Appetite: convertPtr[int32, int](r.AppetiteScore)}
+	m := &Matrix{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, Default: r.IsDefault, Appetite: ConvertPtr[int32, int](r.AppetiteScore)}
 	if err := errors.Join(json.Unmarshal(r.LikelihoodLevels, &m.Likelihood), json.Unmarshal(r.ImpactLevels, &m.Impact), json.Unmarshal(r.ScoreBands, &m.Bands)); err != nil {
 		return nil, err
 	}
@@ -183,12 +183,12 @@ func (s *Service) Matrices(ctx context.Context, tx pgx.Tx) ([]*Matrix, error) {
 	return loadMatrices(ctx, tx, risksql.MatricesParams{})
 }
 
-func matrixByID(ctx context.Context, tx pgx.Tx, id string) (*Matrix, error) {
+func MatrixByID(ctx context.Context, tx pgx.Tx, id string) (*Matrix, error) {
 	return loadMatrix(ctx, tx, risksql.MatricesParams{ID: &id})
 }
 
-// matrixFor trova la matrice per chiave o id; vuoto = la predefinita.
-func matrixFor(ctx context.Context, tx pgx.Tx, ref string) (*Matrix, error) {
+// MatrixFor trova la matrice per chiave o id; vuoto = la predefinita.
+func MatrixFor(ctx context.Context, tx pgx.Tx, ref string) (*Matrix, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		m, err := loadMatrix(ctx, tx, risksql.MatricesParams{})
@@ -207,7 +207,7 @@ func matrixFor(ctx context.Context, tx pgx.Tx, ref string) (*Matrix, error) {
 // SaveMatrix crea o sostituisce la matrice con la chiave indicata (risk.admin). I rischi che
 // la usano devono restare nei nuovi livelli; i punteggi salvati si ricalcolano.
 func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, m Matrix) (*Matrix, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if err := m.Validate(); err != nil {
@@ -244,7 +244,7 @@ func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	// Il «prima» completo va nell'audit: «Ripristina questi valori» (docs/development/restore-version.md).
 	var before *Matrix
 	if id != "" {
-		if before, err = matrixByID(ctx, tx, id); err != nil {
+		if before, err = MatrixByID(ctx, tx, id); err != nil {
 			return nil, err
 		}
 		before.ID = ""
@@ -255,19 +255,19 @@ func (s *Service) SaveMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if id == "" {
 		id = db.NewID()
 		err = q.InsertMatrix(ctx, risksql.InsertMatrixParams{ID: id, Key: &m.Key, Name: m.Name, Description: m.Description, IsDefault: m.Default,
-			AppetiteScore: convertPtr[int, int32](m.Appetite), LikelihoodLevels: l, ImpactLevels: im, ScoreBands: b, UpdatedBy: optionalTrim(actor.MemberID)})
+			AppetiteScore: ConvertPtr[int, int32](m.Appetite), LikelihoodLevels: l, ImpactLevels: im, ScoreBands: b, UpdatedBy: OptionalTrim(actor.MemberID)})
 	} else {
 		err = q.UpdateMatrix(ctx, risksql.UpdateMatrixParams{ID: id, Name: m.Name, Description: m.Description, IsDefault: m.Default,
-			AppetiteScore: convertPtr[int, int32](m.Appetite), LikelihoodLevels: l, ImpactLevels: im, ScoreBands: b, UpdatedBy: optionalTrim(actor.MemberID)})
+			AppetiteScore: ConvertPtr[int, int32](m.Appetite), LikelihoodLevels: l, ImpactLevels: im, ScoreBands: b, UpdatedBy: OptionalTrim(actor.MemberID)})
 	}
 	if err != nil {
 		return nil, err
 	}
-	pl := matrixSaved{Key: m.Key, Likelihood: len(m.Likelihood), Impact: len(m.Impact), Bands: len(m.Bands), Appetite: m.Appetite, Before: before}
-	if err := auditedValue(ctx, tx, actor, "risk_matrix.save", "risk_matrix", id, pl); err != nil {
+	pl := MatrixSaved{Key: m.Key, Likelihood: len(m.Likelihood), Impact: len(m.Impact), Bands: len(m.Bands), Appetite: m.Appetite, Before: before}
+	if err := AuditedValue(ctx, tx, actor, "risk_matrix.save", "risk_matrix", id, pl); err != nil {
 		return nil, err
 	}
-	return matrixByID(ctx, tx, id)
+	return MatrixByID(ctx, tx, id)
 }
 
 // ---------------------------------------------------------------------------
@@ -287,7 +287,7 @@ type Settings struct {
 	NotificationWarningHours int      `json:"notification_warning_hours"`
 }
 
-func loadSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
+func LoadSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 	st := &Settings{RegisterColumns: defaultColumns(), ContractNoticeDays: 90, ReviewNoticeDays: 14, NotificationWarningHours: 4}
 	row, err := risksql.New(tx).Settings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -309,10 +309,10 @@ func loadSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 
 // UpdateSettings salva le impostazioni (risk.admin).
 func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Settings) (*Settings, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	cols, err := validColumns(in.RegisterColumns)
+	cols, err := ValidColumns(in.RegisterColumns)
 	if err != nil {
 		return nil, err
 	}
@@ -325,23 +325,23 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.NotificationWarningHours < 0 || in.NotificationWarningHours > 168 {
 		return nil, engine.OutOfRange("notification_warning_hours", 0, 168, "preavviso delle notifiche tra 0 e 168 ore")
 	}
-	prev, err := loadSettings(ctx, tx)
+	prev, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	raw, _ := json.Marshal(cols)
 	if err := risksql.New(tx).UpsertSettings(ctx, risksql.UpsertSettingsParams{RegisterColumns: raw, ContractNoticeDays: int32(in.ContractNoticeDays),
-		ReviewNoticeDays: int32(in.ReviewNoticeDays), NotificationWarningHours: int32(in.NotificationWarningHours), UpdatedBy: optionalTrim(actor.MemberID)}); err != nil {
+		ReviewNoticeDays: int32(in.ReviewNoticeDays), NotificationWarningHours: int32(in.NotificationWarningHours), UpdatedBy: OptionalTrim(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := auditedValue(ctx, tx, actor, "risk_settings.update", "risk_settings", "", settingsUpdated{Columns: len(cols),
+	if err := AuditedValue(ctx, tx, actor, "risk_settings.update", "risk_settings", "", SettingsUpdated{Columns: len(cols),
 		ContractNoticeDays: in.ContractNoticeDays, ReviewNoticeDays: in.ReviewNoticeDays, Before: prev}); err != nil {
 		return nil, err
 	}
-	return loadSettings(ctx, tx)
+	return LoadSettings(ctx, tx)
 }
 
-func validColumns(in []Column) ([]Column, error) {
+func ValidColumns(in []Column) ([]Column, error) {
 	if len(in) == 0 {
 		return defaultColumns(), nil
 	}
@@ -459,7 +459,7 @@ func validatePolicyRules(ctx context.Context, tx pgx.Tx, rules []approval.Rule) 
 // UpdatePolicy salva le regole della politica (risk.admin): solo soglie sul punteggio
 // residuo, ogni regola con almeno un passo e approvatori esistenti.
 func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor, rules []approval.Rule) (*Policy, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if len(rules) == 0 || len(rules) > 20 {
@@ -483,7 +483,7 @@ func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if err := auditedValue(ctx, tx, actor, "risk_policy.update", "approval_policy", "", policyUpdated{Rules: len(rules)}); err != nil {
+	if err := AuditedValue(ctx, tx, actor, "risk_policy.update", "approval_policy", "", PolicyUpdated{Rules: len(rules)}); err != nil {
 		return nil, err
 	}
 	return s.GetPolicy(ctx, tx)

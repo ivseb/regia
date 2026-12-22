@@ -36,7 +36,7 @@ func saveMinutes(col string, o optMinutes, set func(*int32) error) error {
 	if o.V != nil && (*o.V < 0 || *o.V > 5256000) {
 		return engine.OutOfRange(col, 0, 5256000, "minuti fuori intervallo")
 	}
-	return set(convertPtr[int, int32](o.V))
+	return set(ConvertPtr[int, int32](o.V))
 }
 
 // contractSaved è il dato scritto nella storia del fornitore quando si salva un contratto.
@@ -63,8 +63,8 @@ type registerExported struct {
 	Grain     string `json:"grain"`
 }
 
-// contractExpiring è il dato della notifica di un contratto in scadenza.
-type contractExpiring struct {
+// ContractExpiring è il dato della notifica di un contratto in scadenza.
+type ContractExpiring struct {
 	Event    string `json:"event"`
 	Contract string `json:"contract"`
 	Provider string `json:"provider"`

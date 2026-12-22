@@ -18,14 +18,14 @@ type AppProviders struct {
 
 // ApplicationProviders elenca i fornitori ICT di un'applicazione (element.read).
 func (s *Service) ApplicationProviders(ctx context.Context, tx pgx.Tx, actor engine.Actor, appRef string) (*AppProviders, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	app, err := s.resolveTyped(ctx, tx, actor, appRef, AppType)
+	app, err := s.ResolveTyped(ctx, tx, actor, appRef, AppType)
 	if err != nil {
 		return nil, err
 	}
-	refs, err := targetsOf(ctx, tx, RelProvidedBy, app.ID, true)
+	refs, err := TargetsOf(ctx, tx, RelProvidedBy, app.ID, true)
 	if err != nil {
 		return nil, err
 	}

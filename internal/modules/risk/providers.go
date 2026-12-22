@@ -25,14 +25,14 @@ import (
 var leiRe = regexp.MustCompile(`^[A-Z0-9]{18}[0-9]{2}$`)
 var countryRe = regexp.MustCompile(`^[A-Z]{2}$`)
 
-var substitutability = map[string]string{"easy": "facile", "medium": "media", "hard": "difficile", "none": "impossibile"}
+var Substitutability = map[string]string{"easy": "facile", "medium": "media", "hard": "difficile", "none": "impossibile"}
 
 func normSubst(s string) (string, bool) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	if s == "" {
 		return "", true
 	}
-	for en, it := range substitutability {
+	for en, it := range Substitutability {
 		if s == en || s == it {
 			return en, true
 		}
@@ -40,14 +40,14 @@ func normSubst(s string) (string, bool) {
 	return "", false
 }
 
-var critNames = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
+var CritNames = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
 
 func normCriticality(s string) (string, bool) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	if s == "" {
 		return "", true
 	}
-	for en, it := range critNames {
+	for en, it := range CritNames {
 		if s == en || s == it {
 			return en, true
 		}
@@ -104,7 +104,7 @@ func (in *ProviderInput) validate() error {
 
 // CreateProvider crea un fornitore ICT (risk.admin).
 func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ProviderInput) (*ProviderView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if in.Name == nil || strings.TrimSpace(*in.Name) == "" {
@@ -113,12 +113,12 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := in.validate(); err != nil {
 		return nil, err
 	}
-	if ok, err := typeExists(ctx, tx, ProviderType); err != nil {
+	if ok, err := TypeExists(ctx, tx, ProviderType); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, engine.InvalidCode("validation.risk.providers_not_configured", "type", "i fornitori ICT non sono configurati in questo tenant")
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: ProviderSpace, TypeKey: ProviderType, Title: *in.Name,
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: ProviderSpace, TypeKey: ProviderType, Title: *in.Name,
 		BodyText: sqlval.Deref(in.Description), DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := writeProvider(ctx, tx, el.ID, in); err != nil {
 		return nil, err
 	}
-	if err := setOwner(ctx, tx, actor, el.ID, RoleProviderOwner, sqlval.Deref(in.OwnerID)); err != nil {
+	if err := SetOwner(ctx, tx, actor, el.ID, RoleProviderOwner, sqlval.Deref(in.OwnerID)); err != nil {
 		return nil, err
 	}
 	for _, a := range in.Applications {
@@ -142,10 +142,10 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "ict_provider.create", ProviderType, el.ID, nil); err != nil {
+	if err := Audited(ctx, tx, actor, "ict_provider.create", ProviderType, el.ID, nil); err != nil {
 		return nil, err
 	}
 	return s.ProviderView(ctx, tx, actor, el.ID)
@@ -160,10 +160,10 @@ func writeProvider(ctx context.Context, tx pgx.Tx, id string, in ProviderInput) 
 
 // UpdateProvider modifica il fornitore (risk.admin).
 func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ProviderInput) (*ProviderView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	el, err := s.resolveTyped(ctx, tx, actor, ref, ProviderType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, ProviderType)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if in.Name != nil || in.Description != nil {
-		if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Title: in.Name, BodyText: in.Description}); err != nil {
+		if _, err := s.Eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Title: in.Name, BodyText: in.Description}); err != nil {
 			return nil, err
 		}
 	}
@@ -179,11 +179,11 @@ func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if in.OwnerID != nil {
-		if err := changeOwner(ctx, tx, actor, el.ID, RoleProviderOwner, *in.OwnerID); err != nil {
+		if err := ChangeOwner(ctx, tx, actor, el.ID, RoleProviderOwner, *in.OwnerID); err != nil {
 			return nil, err
 		}
 	}
-	if err := audited(ctx, tx, actor, "ict_provider.update", ProviderType, el.ID, nil); err != nil {
+	if err := Audited(ctx, tx, actor, "ict_provider.update", ProviderType, el.ID, nil); err != nil {
 		return nil, err
 	}
 	return s.ProviderView(ctx, tx, actor, el.ID)
@@ -191,21 +191,21 @@ func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // LinkApplication collega un'applicazione al fornitore (provided_by: applicazione → fornitore).
 func (s *Service) LinkApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, providerRef, appRef string) (*ProviderView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	p, err := s.resolveTyped(ctx, tx, actor, providerRef, ProviderType)
+	p, err := s.ResolveTyped(ctx, tx, actor, providerRef, ProviderType)
 	if err != nil {
 		return nil, err
 	}
-	app, err := s.resolveTyped(ctx, tx, actor, appRef, AppType)
+	app, err := s.ResolveTyped(ctx, tx, actor, appRef, AppType)
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil, engine.NotFound("application", "application", "applicazione %q inesistente", appRef)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if _, err := relate(ctx, tx, actor, RelProvidedBy, app.ID, p.ID); err != nil {
+	if _, err := Relate(ctx, tx, actor, RelProvidedBy, app.ID, p.ID); err != nil {
 		return nil, err
 	}
 	return s.ProviderView(ctx, tx, actor, p.ID)
@@ -213,21 +213,21 @@ func (s *Service) LinkApplication(ctx context.Context, tx pgx.Tx, actor engine.A
 
 // UnlinkApplication toglie il collegamento (e l'applicazione dai contratti del fornitore).
 func (s *Service) UnlinkApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, providerRef, appRef string) error {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return err
 	}
-	p, err := s.resolveTyped(ctx, tx, actor, providerRef, ProviderType)
+	p, err := s.ResolveTyped(ctx, tx, actor, providerRef, ProviderType)
 	if err != nil {
 		return err
 	}
-	app, err := s.resolveTyped(ctx, tx, actor, appRef, AppType)
+	app, err := s.ResolveTyped(ctx, tx, actor, appRef, AppType)
 	if err != nil {
 		return err
 	}
 	if err := risksql.New(tx).DeleteContractApplications(ctx, risksql.DeleteContractApplicationsParams{ProviderElementID: p.ID, ApplicationID: app.ID}); err != nil {
 		return err
 	}
-	return unrelate(ctx, tx, actor, RelProvidedBy, app.ID, p.ID)
+	return Unrelate(ctx, tx, actor, RelProvidedBy, app.ID, p.ID)
 }
 
 // providerStats: fornitori critici con il motivo (applicazioni con funzione critica servite, o contratti
@@ -239,13 +239,13 @@ type providerStats struct {
 	NextEnd          *time.Time
 }
 
-func (ps providerStats) critical() bool { return ps.CriticalApps > 0 || ps.CriticalContract }
+func (ps providerStats) Critical() bool { return ps.CriticalApps > 0 || ps.CriticalContract }
 
 func statsFromRow(r risksql.ProviderStatsRow) providerStats {
 	return providerStats{CriticalApps: int(r.CriticalApps), CriticalContract: r.CriticalContract, Contracts: int(r.Contracts), NextEnd: r.NextEnd}
 }
 
-func statsOf(ctx context.Context, tx pgx.Tx, providerID string) (providerStats, error) {
+func StatsOf(ctx context.Context, tx pgx.Tx, providerID string) (providerStats, error) {
 	rows, err := risksql.New(tx).ProviderStats(ctx, &providerID)
 	if err != nil {
 		return providerStats{}, err
@@ -282,7 +282,7 @@ func providerFromRow(r risksql.ProviderRowsRow) Provider {
 	p := Provider{ID: r.ID, Key: r.Key, Name: r.Name, Phase: r.Phase, LegalName: r.LegalName, LEI: r.Lei, Country: r.Country,
 		ProviderType: r.ProviderType, Intragroup: r.Intragroup, Substitutability: r.Substitutability, Applications: []string{}}
 	if p.Substitutability != nil {
-		p.SubstName = substitutability[*p.Substitutability]
+		p.SubstName = Substitutability[*p.Substitutability]
 	}
 	return p
 }
@@ -322,10 +322,10 @@ func (s *Service) providerNames(ctx context.Context, tx pgx.Tx, q string, critic
 
 // Providers elenca i fornitori con la criticità calcolata (provider.read; senza, solo chiave e nome). critical = solo i critici.
 func (s *Service) Providers(ctx context.Context, tx pgx.Tx, actor engine.Actor, q string, critical bool) ([]Provider, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	if !seesAll(actor, ProviderType) {
+	if !SeesAll(actor, ProviderType) {
 		return s.providerNames(ctx, tx, q, critical)
 	}
 	qs := risksql.New(tx)
@@ -353,7 +353,7 @@ func (s *Service) Providers(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	for _, row := range rows {
 		p := providerFromRow(row)
 		st := stats[p.ID]
-		p.Critical, p.CriticalReason, p.CriticalApps, p.Contracts, p.NextEnd = st.critical(), reasonOf(st), st.CriticalApps, st.Contracts, dateStr(st.NextEnd)
+		p.Critical, p.CriticalReason, p.CriticalApps, p.Contracts, p.NextEnd = st.Critical(), reasonOf(st), st.CriticalApps, st.Contracts, DateStr(st.NextEnd)
 		if a := apps[p.ID]; a != nil {
 			p.Applications = a
 		}
@@ -379,7 +379,7 @@ type ProviderView struct {
 
 // ProviderView restituisce il fornitore con contratti, applicazioni e rischi.
 func (s *Service) ProviderView(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ProviderView, error) {
-	el, err := s.resolveTyped(ctx, tx, actor, ref, ProviderType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, ProviderType)
 	if err != nil {
 		return nil, err
 	}
@@ -391,31 +391,31 @@ func (s *Service) ProviderView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, engine.ErrNotFound
 	}
 	v := &ProviderView{Provider: providerFromRow(rows[0]), Element: el, Can: map[string]bool{"edit": actor.Has(PermAdmin)}}
-	st, err := statsOf(ctx, tx, el.ID)
+	st, err := StatsOf(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	v.Critical, v.CriticalReason, v.CriticalApps, v.Contracts, v.NextEnd = st.critical(), reasonOf(st), st.CriticalApps, st.Contracts, dateStr(st.NextEnd)
-	if v.Apps, err = targetsOf(ctx, tx, RelProvidedBy, el.ID, false); err != nil {
+	v.Critical, v.CriticalReason, v.CriticalApps, v.Contracts, v.NextEnd = st.Critical(), reasonOf(st), st.CriticalApps, st.Contracts, DateStr(st.NextEnd)
+	if v.Apps, err = TargetsOf(ctx, tx, RelProvidedBy, el.ID, false); err != nil {
 		return nil, err
 	}
 	for _, a := range v.Apps {
 		v.Applications = append(v.Applications, a.Title)
 	}
-	if v.Risks, err = targetsOf(ctx, tx, RelRiskOf, el.ID, false); err != nil {
+	if v.Risks, err = TargetsOf(ctx, tx, RelRiskOf, el.ID, false); err != nil {
 		return nil, err
 	}
 	if v.Contract, err = s.Contracts(ctx, tx, actor, el.ID, false); err != nil {
 		return nil, err
 	}
-	if v.OwnerID, v.Owner, err = holderName(ctx, tx, el.ID, RoleProviderOwner); err != nil {
+	if v.OwnerID, v.Owner, err = HolderName(ctx, tx, el.ID, RoleProviderOwner); err != nil {
 		return nil, err
 	}
 	return v, nil
 }
 
-func (s *Service) providerFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	st, err := statsOf(ctx, tx, el.ID)
+func (s *Service) ProviderFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+	st, err := StatsOf(ctx, tx, el.ID)
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil
 	}
@@ -427,16 +427,16 @@ func (s *Service) providerFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 		return err
 	}
 	country, subst, intragroup := row.Country, row.Substitutability, row.IsIntragroup
-	f.Set("critical", st.critical())
+	f.Set("critical", st.Critical())
 	f.Set("critical_functions", st.CriticalApps)
 	f.Set("contracts", st.Contracts)
 	f.Set("contract_end", st.NextEnd)
 	f.Set("country", country)
 	f.Set("intragroup", intragroup)
 	if subst != nil {
-		f.Set("substitutability", *subst, substitutability[*subst])
+		f.Set("substitutability", *subst, Substitutability[*subst])
 	}
-	apps, err := targetsOf(ctx, tx, RelProvidedBy, el.ID, false)
+	apps, err := TargetsOf(ctx, tx, RelProvidedBy, el.ID, false)
 	if err != nil {
 		return err
 	}
@@ -448,9 +448,9 @@ func (s *Service) providerFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	return nil
 }
 
-// appFacts: sull'applicazione, i fornitori ICT da cui dipende e i rischi oltre la soglia.
-func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	provs, err := targetsOf(ctx, tx, RelProvidedBy, el.ID, true)
+// AppFacts: sull'applicazione, i fornitori ICT da cui dipende e i rischi oltre la soglia.
+func (s *Service) AppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+	provs, err := TargetsOf(ctx, tx, RelProvidedBy, el.ID, true)
 	if err != nil {
 		return err
 	}
@@ -467,9 +467,9 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	return nil
 }
 
-// notifyContract avvisa il referente del fornitore e il gruppo Risk management.
-func (s *Service) notifyContract(ctx context.Context, tx pgx.Tx, c Contract) error {
-	members, groups, err := roleHolders(ctx, tx, c.ProviderID, RoleProviderOwner)
+// NotifyContract avvisa il referente del fornitore e il gruppo Risk management.
+func (s *Service) NotifyContract(ctx context.Context, tx pgx.Tx, c Contract) error {
+	members, groups, err := RoleHolders(ctx, tx, c.ProviderID, RoleProviderOwner)
 	if err != nil {
 		return err
 	}
@@ -480,6 +480,6 @@ func (s *Service) notifyContract(ctx context.Context, tx pgx.Tx, c Contract) err
 		return err
 	}
 	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: c.ProviderID, Members: members, Groups: groups},
-		contractExpiring{Event: "contract_expiring", Contract: c.Reference, Provider: c.Provider, EndDate: sqlval.Deref(c.EndDate)})
+		ContractExpiring{Event: "contract_expiring", Contract: c.Reference, Provider: c.Provider, EndDate: sqlval.Deref(c.EndDate)})
 	return err
 }

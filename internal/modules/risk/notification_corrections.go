@@ -55,7 +55,7 @@ func orDash(s *string) string {
 func (s *Service) fixedSubmission(n *Notification, in NotificationFix) (*time.Time, *string, *string, error) {
 	at := n.SubmittedAt
 	if in.SubmittedAt != nil {
-		t, err := parseTime("submitted_at", *in.SubmittedAt)
+		t, err := ParseTime("submitted_at", *in.SubmittedAt)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -63,7 +63,7 @@ func (s *Service) fixedSubmission(n *Notification, in NotificationFix) (*time.Ti
 			at = t
 		}
 	}
-	if at != nil && at.After(s.now().Add(5*time.Minute)) {
+	if at != nil && at.After(s.NowUTC().Add(5*time.Minute)) {
 		return nil, nil, nil, engine.InvalidCode("validation.risk.sent_future", "submitted_at", "l'invio non può essere nel futuro")
 	}
 	ref, ch := n.Reference, n.Channel
@@ -88,10 +88,10 @@ func (s *Service) fixedSubmission(n *Notification, in NotificationFix) (*time.Ti
 
 // CorrectSubmission corregge data, protocollo e canale di un invio già registrato.
 func (s *Service) CorrectSubmission(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in NotificationFix) (*Notification, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	n, err := s.notification(ctx, tx, id, true)
+	n, err := s.Notification(ctx, tx, id, true)
 	if err != nil {
 		return nil, err
 	}
@@ -112,29 +112,29 @@ func (s *Service) CorrectSubmission(ctx context.Context, tx pgx.Tx, actor engine
 	}
 	text := fmt.Sprintf("%s · %s: invio corretto. Prima: %s, protocollo %s, canale %s. Ora: %s, protocollo %s, canale %s. Motivo: %s",
 		n.SchemeName, n.StageName, shownAt(n.SubmittedAt), orDash(n.Reference), orDash(n.Channel), shownAt(at), orDash(ref), orDash(ch), reason)
-	if err := addEvent(ctx, tx, actor, n.IncidentID, s.now(), "notification", text, true); err != nil {
+	if err := AddEvent(ctx, tx, actor, n.IncidentID, s.NowUTC(), "notification", text, true); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "corrected", notificationStage{n.SchemeName, n.StageName}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "corrected", NotificationStage{n.SchemeName, n.StageName}, nil); err != nil {
 		return nil, err
 	}
 	// Le scadenze delle tappe successive partono dalla data dell'invio: si ricalcolano.
-	if err := s.recomputeDue(ctx, tx, n.IncidentID); err != nil {
+	if err := s.RecomputeDue(ctx, tx, n.IncidentID); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.correct", "regulatory_notification", n.ID, correctAudit{
-		notificationAudit{n.IncidentID, n.StageKey}, reason, submissionSnapshot{n.SubmittedAt, n.Reference, n.Channel}, submissionSnapshot{at, ref, ch}}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "regulatory_notification.correct", "regulatory_notification", n.ID, CorrectAudit{
+		NotificationAudit{n.IncidentID, n.StageKey}, reason, SubmissionSnapshot{n.SubmittedAt, n.Reference, n.Channel}, SubmissionSnapshot{at, ref, ch}}); err != nil {
 		return nil, err
 	}
-	return s.notification(ctx, tx, n.ID, false)
+	return s.Notification(ctx, tx, n.ID, false)
 }
 
 // ReopenNotRequired riporta una notifica dichiarata «non dovuta» tra quelle da fare.
 func (s *Service) ReopenNotRequired(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) (*Notification, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	n, err := s.notification(ctx, tx, id, true)
+	n, err := s.Notification(ctx, tx, id, true)
 	if err != nil {
 		return nil, err
 	}
@@ -153,15 +153,15 @@ func (s *Service) ReopenNotRequired(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	text := fmt.Sprintf("%s · %s: la notifica torna da fare (era dichiarata non dovuta: %s). Motivo: %s", n.SchemeName, n.StageName, orDash(n.Note), reason)
-	if err := addEvent(ctx, tx, actor, n.IncidentID, s.now(), "notification", text, true); err != nil {
+	if err := AddEvent(ctx, tx, actor, n.IncidentID, s.NowUTC(), "notification", text, true); err != nil {
 		return nil, err
 	}
-	if err := s.recomputeDue(ctx, tx, n.IncidentID); err != nil {
+	if err := s.RecomputeDue(ctx, tx, n.IncidentID); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.reopen", "regulatory_notification", n.ID,
-		reopenAudit{notificationAudit{n.IncidentID, n.StageKey}, reason, sqlval.Deref(n.Note)}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "regulatory_notification.reopen", "regulatory_notification", n.ID,
+		ReopenAudit{NotificationAudit{n.IncidentID, n.StageKey}, reason, sqlval.Deref(n.Note)}); err != nil {
 		return nil, err
 	}
-	return s.notification(ctx, tx, n.ID, false)
+	return s.Notification(ctx, tx, n.ID, false)
 }

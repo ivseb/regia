@@ -50,7 +50,7 @@ type ImportResult struct {
 // Import porta un pacchetto nel tenant (risk.admin): ogni matrice e schema per chiave,
 // impostazioni e politica se presenti.
 func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package) (*ImportResult, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	res := &ImportResult{Matrices: []string{}, Schemes: []string{}}
@@ -78,19 +78,19 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 		}
 		res.Schemes = append(res.Schemes, sc.Key)
 	}
-	return res, auditedValue(ctx, tx, actor, "risk_config.import", "risk_config", "", *res)
+	return res, AuditedValue(ctx, tx, actor, "risk_config.import", "risk_config", "", *res)
 }
 
 // Export restituisce la configurazione corrente come pacchetto (risk.admin).
 func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Package, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	ms, err := s.Matrices(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 	if err != nil {
 		return nil, err
 	}
-	p := &Package{Format: PackageFormat, ExportedAt: s.now().Format(time.RFC3339), Settings: st, AcceptancePolicy: pol.Rules, Matrices: []Matrix{}, Schemes: []Scheme{}}
+	p := &Package{Format: PackageFormat, ExportedAt: s.NowUTC().Format(time.RFC3339), Settings: st, AcceptancePolicy: pol.Rules, Matrices: []Matrix{}, Schemes: []Scheme{}}
 	for _, m := range ms {
 		x := *m
 		x.ID = ""
@@ -129,14 +129,14 @@ type Config struct {
 
 // GetConfig restituisce la configurazione (lettura per chi legge gli elementi).
 func (s *Service) GetConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Config, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	ms, err := s.Matrices(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -149,10 +149,10 @@ func (s *Service) GetConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		return nil, err
 	}
 	return &Config{Matrices: ms, Settings: st, Policy: pol, Schemes: scs, Columns: ColumnCatalog(), Tones: tones,
-		CanEdit: actor.Has(PermAdmin), CanEditScheme: canConfigureSchemes(actor)}, nil
+		CanEdit: actor.Has(PermAdmin), CanEditScheme: CanConfigureSchemes(actor)}, nil
 }
 
 // CurrentSettings: le impostazioni in vigore, per il ripristino dal registro (config_restore.go).
 func (s *Service) CurrentSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
-	return loadSettings(ctx, tx)
+	return LoadSettings(ctx, tx)
 }

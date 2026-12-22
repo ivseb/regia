@@ -21,10 +21,10 @@ type noticeContext struct {
 func (s *Service) loadNoticeContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, iv *IncidentView) (*noticeContext, error) {
 	nc := &noticeContext{}
 	var err error
-	if nc.tenantName, nc.currency, err = tenantProfile(ctx, tx); err != nil {
+	if nc.tenantName, nc.currency, err = TenantProfile(ctx, tx); err != nil {
 		return nil, err
 	}
-	if nc.leadEmail, err = leadEmailOf(ctx, tx, iv.LeadID); err != nil {
+	if nc.leadEmail, err = LeadEmailOf(ctx, tx, iv.LeadID); err != nil {
 		return nil, err
 	}
 	if nc.entities, err = s.Entities(ctx, tx, actor); err != nil {
@@ -82,7 +82,7 @@ func impactSummary(iv *IncidentView, currency string) string {
 	if len(iv.DataLoss) > 0 {
 		var dl []string
 		for _, d := range iv.DataLoss {
-			dl = append(dl, dataLoss[d])
+			dl = append(dl, DataLoss[d])
 		}
 		out = append(out, "perdita di dati: "+strings.Join(dl, ", "))
 	}
@@ -208,7 +208,7 @@ func (s *Service) PrefillNotice(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		nf = append(nf, NoticeField{Num: f.Num, Name: f.Name, Value: f.Value, Status: f.Status, Source: f.Source, Hint: f.Hint})
 	}
-	out.Markdown = NoticeMarkdown(n, nf, 0, "", s.now())
+	out.Markdown = NoticeMarkdown(n, nf, 0, "", s.NowUTC())
 	return out, nil
 }
 
@@ -290,7 +290,7 @@ func (s *Service) prefillDoraThreat(ctx context.Context, tx pgx.Tx, p *prefillVa
 	}
 	p.guess("2.4", exposed, "applicazioni impattate e fornitore collegato")
 	// Criteri DORA che la minaccia soddisferebbe, dalla classificazione (anche solo in anteprima).
-	c, err := s.evaluate(ctx, tx, iv.Element)
+	c, err := s.Evaluate(ctx, tx, iv.Element)
 	if err != nil {
 		return err
 	}

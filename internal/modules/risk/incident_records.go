@@ -88,8 +88,8 @@ type notificationRows interface {
 		incidentsql.NotificationsOfIncidentRow | incidentsql.DueNotificationsRow
 }
 
-// notificationsFrom converte le righe lette in notifiche; l'elenco vuoto resta un elenco, non nil.
-func notificationsFrom[R notificationRows](rows []R, now time.Time) ([]Notification, error) {
+// NotificationsFrom converte le righe lette in notifiche; l'elenco vuoto resta un elenco, non nil.
+func NotificationsFrom[R notificationRows](rows []R, now time.Time) ([]Notification, error) {
 	out := make([]Notification, 0, len(rows))
 	for _, r := range rows {
 		n, err := notificationRecord(r).notification(now)
@@ -101,8 +101,8 @@ func notificationsFrom[R notificationRows](rows []R, now time.Time) ([]Notificat
 	return out, nil
 }
 
-// optionalMember è l'id di chi agisce, nullo se manca (sistema).
-func optionalMember(id string) *string {
+// OptionalMember è l'id di chi agisce, nullo se manca (sistema).
+func OptionalMember(id string) *string {
 	if strings.TrimSpace(id) == "" {
 		return nil
 	}
@@ -128,56 +128,56 @@ type taskAudit struct {
 	Task string `json:"task"`
 }
 
-// notificationAudit identifica la notifica normativa nel registro.
-type notificationAudit struct {
+// NotificationAudit identifica la notifica normativa nel registro.
+type NotificationAudit struct {
 	Incident string `json:"incident"`
 	Stage    string `json:"stage"`
 }
 
 type submitAudit struct {
-	notificationAudit
+	NotificationAudit
 	Late bool `json:"late"`
 }
 
-type voluntaryAudit struct {
+type VoluntaryAudit struct {
 	Incident string `json:"incident"`
 	Kind     string `json:"kind"`
 }
 
-type draftVersionAudit struct {
-	notificationAudit
+type DraftVersionAudit struct {
+	NotificationAudit
 	Version int    `json:"version"`
 	Source  string `json:"source"`
 }
 
-type reopenAudit struct {
-	notificationAudit
+type ReopenAudit struct {
+	NotificationAudit
 	Reason             string `json:"reason"`
 	WasNotRequiredNote string `json:"was_not_required_note"`
 }
 
-// submissionSnapshot è l'invio com'era prima e com'è dopo una correzione.
-type submissionSnapshot struct {
+// SubmissionSnapshot è l'invio com'era prima e com'è dopo una correzione.
+type SubmissionSnapshot struct {
 	SubmittedAt *time.Time `json:"submitted_at"`
 	Reference   *string    `json:"reference"`
 	Channel     *string    `json:"channel"`
 }
 
-type correctAudit struct {
-	notificationAudit
+type CorrectAudit struct {
+	NotificationAudit
 	Reason string             `json:"reason"`
-	Before submissionSnapshot `json:"before"`
-	After  submissionSnapshot `json:"after"`
+	Before SubmissionSnapshot `json:"before"`
+	After  SubmissionSnapshot `json:"after"`
 }
 
-// notificationStage è il payload della storia dell'incidente per una notifica.
-type notificationStage struct {
+// NotificationStage è il payload della storia dell'incidente per una notifica.
+type NotificationStage struct {
 	Scheme string `json:"scheme"`
 	Stage  string `json:"stage"`
 }
 
-type draftVersionActivity struct {
-	notificationStage
+type DraftVersionActivity struct {
+	NotificationStage
 	Version int    `json:"version"`
 	Source  string `json:"source"`
 }
@@ -193,22 +193,22 @@ type classifiedNotice struct {
 	Outcome string `json:"outcome"`
 }
 
-type dueNotice struct {
+type DueNotice struct {
 	Event  string `json:"event"`
 	Scheme string `json:"scheme"`
 	Stage  string `json:"stage"`
 	Due    string `json:"due"`
 }
 
-// auditedPayload è audited con un payload tipizzato.
-func auditedPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity, id string, payload any) error {
+// AuditedPayload è audited con un payload tipizzato.
+func AuditedPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity, id string, payload any) error {
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entity, EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
-// noticePayload è il payload di una notifica normativa: suggerimento, riferimento di legge e, per le
+// NoticePayload è il payload di una notifica normativa: suggerimento, riferimento di legge e, per le
 // notifiche volontarie, il segno che non sono dovute per obbligo.
-type noticePayload struct {
+type NoticePayload struct {
 	Hint      string `json:"hint"`
 	Reference string `json:"reference"`
 	Voluntary bool   `json:"voluntary,omitempty"`
@@ -225,14 +225,14 @@ type IncidentCan struct {
 	Manage bool `json:"manage"`
 }
 
-// tenantProfile dà il nome e la valuta di base dell'organizzazione, per le bozze delle notifiche.
-func tenantProfile(ctx context.Context, tx pgx.Tx) (name, currency string, err error) {
+// TenantProfile dà il nome e la valuta di base dell'organizzazione, per le bozze delle notifiche.
+func TenantProfile(ctx context.Context, tx pgx.Tx) (name, currency string, err error) {
 	p, err := incidentsql.New(tx).TenantProfile(ctx)
 	return p.Name, p.BaseCurrency, err
 }
 
-// leadEmailOf è l'email del responsabile dell'incidente; vuota se non c'è o non ne ha una.
-func leadEmailOf(ctx context.Context, tx pgx.Tx, leadID *string) (string, error) {
+// LeadEmailOf è l'email del responsabile dell'incidente; vuota se non c'è o non ne ha una.
+func LeadEmailOf(ctx context.Context, tx pgx.Tx, leadID *string) (string, error) {
 	if leadID == nil {
 		return "", nil
 	}
@@ -243,8 +243,8 @@ func leadEmailOf(ctx context.Context, tx pgx.Tx, leadID *string) (string, error)
 	return email, err
 }
 
-// insertVoluntary crea la notifica volontaria dell'incidente, senza scadenza.
-func insertVoluntary(ctx context.Context, tx pgx.Tx, id, incidentID, schemeKey, schemeName string, p noticePayload) error {
+// InsertVoluntary crea la notifica volontaria dell'incidente, senza scadenza.
+func InsertVoluntary(ctx context.Context, tx pgx.Tx, id, incidentID, schemeKey, schemeName string, p NoticePayload) error {
 	payload, err := json.Marshal(p)
 	if err != nil {
 		return err

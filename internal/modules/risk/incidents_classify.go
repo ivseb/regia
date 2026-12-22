@@ -81,21 +81,21 @@ type Classification struct {
 // (anteprima); altrimenti salva, segna la classificazione nella timeline e genera le
 // notifiche degli schemi con esito positivo (incident.manage).
 func (s *Service) Classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, dryRun bool) (*Classification, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	el, err := s.resolveTyped(ctx, tx, actor, ref, IncidentType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, IncidentType)
 	if err != nil {
 		return nil, err
 	}
 	if dryRun {
-		return s.evaluate(ctx, tx, el)
+		return s.Evaluate(ctx, tx, el)
 	}
 	return s.classify(ctx, tx, actor, el.ID, false)
 }
 
-func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, el *engine.Element) (*Classification, error) {
-	facts, err := s.eng.ElementFacts(ctx, tx, el)
+func (s *Service) Evaluate(ctx context.Context, tx pgx.Tx, el *engine.Element) (*Classification, error) {
+	facts, err := s.Eng.ElementFacts(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 		return nil, err
 	}
 	out := &Classification{Results: []SchemeResult{}}
-	now := s.now()
+	now := s.NowUTC()
 	for _, sc := range schemes {
 		res := evalScheme(sc, facts)
 		res.At = now
@@ -142,7 +142,7 @@ func (s *Service) classifySchemes(ctx context.Context, tx pgx.Tx, actor engine.A
 			}
 			c.Created += n
 			if n > 0 {
-				if err := s.notifyIncident(ctx, tx, actor, id, classifiedNotice{Event: "incident_classified", Scheme: sc.Name, Outcome: sc.OutcomeName}); err != nil {
+				if err := s.NotifyIncident(ctx, tx, actor, id, classifiedNotice{Event: "incident_classified", Scheme: sc.Name, Outcome: sc.OutcomeName}); err != nil {
 					return nil, err
 				}
 			}
@@ -156,7 +156,7 @@ func (s *Service) classifySchemes(ctx context.Context, tx pgx.Tx, actor engine.A
 // classify salva la classificazione e allinea le notifiche. again = riclassificazione dopo
 // una modifica (nella timeline solo se l'esito cambia).
 func (s *Service) classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, again bool) (*Classification, error) {
-	el, err := s.eng.Get(ctx, tx, reader(actor.MemberID), id)
+	el, err := s.Eng.Get(ctx, tx, Reader(actor.MemberID), id)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func (s *Service) classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.evaluate(ctx, tx, el)
+	c, err := s.Evaluate(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +173,7 @@ func (s *Service) classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		stored[r.Key] = r
 	}
 	raw, _ := json.Marshal(stored)
-	now := s.now()
+	now := s.NowUTC()
 	if err := incidentsql.New(tx).SaveClassification(ctx, incidentsql.SaveClassificationParams{ID: id, Classification: raw, Major: c.Major, At: &now}); err != nil {
 		return nil, err
 	}
@@ -186,14 +186,14 @@ func (s *Service) classify(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		return nil, err
 	}
 	if changed {
-		if err := addEvent(ctx, tx, actor, id, now, "classified", strings.Join(summary, " · "), true); err != nil {
+		if err := AddEvent(ctx, tx, actor, id, now, "classified", strings.Join(summary, " · "), true); err != nil {
 			return nil, err
 		}
 		if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "incident", "classified", classifiedActivity{Major: c.Major, Summary: strings.Join(summary, " · ")}, nil); err != nil {
 			return nil, err
 		}
 	}
-	if err := auditedPayload(ctx, tx, actor, "incident.classify", IncidentType, id, classifyAudit{Major: c.Major, Notifications: c.Created}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "incident.classify", IncidentType, id, classifyAudit{Major: c.Major, Notifications: c.Created}); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -205,7 +205,7 @@ func (s *Service) ensureNotifications(ctx context.Context, tx pgx.Tx, actor engi
 	created := 0
 	for i, st := range sc.Stages {
 		rule, _ := json.Marshal(st)
-		payload, _ := json.Marshal(noticePayload{Hint: st.Hint, Reference: sc.Reference})
+		payload, _ := json.Marshal(NoticePayload{Hint: st.Hint, Reference: sc.Reference})
 		inserted, err := incidentsql.New(tx).EnsureNotification(ctx, incidentsql.EnsureNotificationParams{ID: db.NewID(), IncidentID: inc.ID,
 			SchemeKey: &sc.Key, SchemeName: &sc.Name, StageKey: &st.Key, StageName: &st.Name, Ordinal: i + 1, DueRule: rule, Payload: payload})
 		if err != nil {
@@ -216,18 +216,18 @@ func (s *Service) ensureNotifications(ctx context.Context, tx pgx.Tx, actor engi
 		}
 	}
 	if created > 0 {
-		if err := addEvent(ctx, tx, actor, inc.ID, s.now(), "notification", fmt.Sprintf("%s: %d notifiche da preparare", sc.Name, created), true); err != nil {
+		if err := AddEvent(ctx, tx, actor, inc.ID, s.NowUTC(), "notification", fmt.Sprintf("%s: %d notifiche da preparare", sc.Name, created), true); err != nil {
 			return 0, err
 		}
 	}
-	return created, s.recomputeDue(ctx, tx, inc.ID)
+	return created, s.RecomputeDue(ctx, tx, inc.ID)
 }
 
-// recomputeDue ricalcola le scadenze delle notifiche non inviate di un incidente: ogni
+// RecomputeDue ricalcola le scadenze delle notifiche non inviate di un incidente: ogni
 // termine parte dalla rilevazione, dalla classificazione o dall'invio di una tappa
 // precedente; vale il primo. Se manca il punto di partenza (tappa precedente non inviata)
 // la scadenza resta vuota.
-func (s *Service) recomputeDue(ctx context.Context, tx pgx.Tx, incidentID string) error {
+func (s *Service) RecomputeDue(ctx context.Context, tx pgx.Tx, incidentID string) error {
 	inc, err := loadIncident(ctx, tx, incidentID, false)
 	if err != nil {
 		return err
@@ -262,7 +262,7 @@ func (s *Service) recomputeDue(ctx context.Context, tx pgx.Tx, incidentID string
 			if from == nil {
 				continue
 			}
-			t := from.Add(d.duration())
+			t := from.Add(d.Duration())
 			if due == nil || t.Before(*due) {
 				due = &t
 			}

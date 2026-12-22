@@ -340,10 +340,10 @@ func (d *registerData) writeProviderRows(write func(registerRow) error, grain st
 //
 // columns vuoto = quelle configurate.
 func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Actor, w io.Writer, keys []string, grain string) error {
-	if err := requireType(actor, ProviderType); err != nil {
+	if err := RequireType(actor, ProviderType); err != nil {
 		return err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -353,7 +353,7 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		for _, k := range keys {
 			in = append(in, Column{Key: strings.TrimSpace(k)})
 		}
-		if cols, err = validColumns(in); err != nil {
+		if cols, err = ValidColumns(in); err != nil {
 			return err
 		}
 	}
@@ -397,5 +397,5 @@ func (s *Service) RegisterExport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := cw.Error(); err != nil {
 		return err
 	}
-	return auditedValue(ctx, tx, actor, "ict_register.export", "ict_register", "", registerExported{len(cols), len(d.providerByID), len(d.entities), grain})
+	return AuditedValue(ctx, tx, actor, "ict_register.export", "ict_register", "", registerExported{len(cols), len(d.providerByID), len(d.entities), grain})
 }

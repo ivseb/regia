@@ -24,7 +24,7 @@ const (
 // rischi ai progetti di cui è project manager.
 func (s *Service) LinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, riskID, target string) error {
 	if !actor.Has(PermAdmin) {
-		t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
+		t, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(target))
 		if err != nil {
 			return err
 		}
@@ -38,7 +38,7 @@ func (s *Service) LinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 // linkRisk collega il rischio (permesso già controllato). Chi segnala (reported) collega solo
 // ciò che è esposto: applicazioni, asset, fornitori, progetti e richieste, non i controlli che lo mitigano.
 func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, riskID, target string, reported bool) error {
-	t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
+	t, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(target))
 	if errors.Is(err, engine.ErrNotFound) {
 		return engine.NotFound("target", "element", "elemento %q inesistente", target)
 	}
@@ -47,12 +47,12 @@ func (s *Service) linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	}
 	switch t.TypeKey {
 	case AppType, AssetType, ProviderType, projectType, requestType, workPackageType:
-		_, err = relate(ctx, tx, actor, RelRiskOf, riskID, t.ID)
+		_, err = Relate(ctx, tx, actor, RelRiskOf, riskID, t.ID)
 	case ControlType:
 		if reported {
 			return engine.InvalidCode("validation.risk.report_controls", "target", "i controlli che mitigano il rischio li collega il risk manager")
 		}
-		_, err = relate(ctx, tx, actor, RelMitigates, t.ID, riskID)
+		_, err = Relate(ctx, tx, actor, RelMitigates, t.ID, riskID)
 	default:
 		return engine.InvalidParams("validation.risk.link_target_kind", "target", map[string]any{"kind": t.TypeName}, "un rischio si collega ad applicazioni, asset, fornitori ICT, progetti, richieste o controlli (non a %s)", t.TypeName)
 	}
@@ -84,7 +84,7 @@ func managesProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engi
 
 // CanLinkToProject dice se l'attore può collegare rischi al progetto: chi gestisce i rischi o il suo project manager.
 func CanLinkToProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, project *engine.Element) (bool, error) {
-	if ok, err := typeExists(ctx, tx, RiskType); err != nil || !ok {
+	if ok, err := TypeExists(ctx, tx, RiskType); err != nil || !ok {
 		return false, err
 	}
 	if actor.Has(PermAdmin) {
@@ -114,17 +114,17 @@ func managesAnyProject(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool
 // project manager collega ai suoi progetti i rischi che trova per titolo (LinkableRisks) anche senza leggere
 // il registro: per lui il rischio si risolve lo stesso, ma readable è falso e della scheda non torna nulla.
 func (s *Service) riskForLink(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (el *engine.Element, readable bool, err error) {
-	el, err = s.resolveTyped(ctx, tx, actor, ref, RiskType)
+	el, err = s.ResolveTyped(ctx, tx, actor, ref, RiskType)
 	if err == nil {
 		return el, true, nil
 	}
-	if !errors.Is(err, engine.ErrNotFound) || seesAll(actor, RiskType) {
+	if !errors.Is(err, engine.ErrNotFound) || SeesAll(actor, RiskType) {
 		return nil, false, err
 	}
 	if ok, e := managesAnyProject(ctx, tx, actor); e != nil || !ok {
 		return nil, false, errors.Join(e, err)
 	}
-	el, err = s.resolveTyped(ctx, tx, reader(actor.MemberID), ref, RiskType)
+	el, err = s.ResolveTyped(ctx, tx, Reader(actor.MemberID), ref, RiskType)
 	return el, false, err
 }
 
@@ -132,7 +132,7 @@ func (s *Service) riskForLink(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // la chiave agli altri. Si guarda a cose fatte: il project manager legge i rischi collegati ai suoi progetti,
 // quindi collegandone uno lo legge e togliendo il collegamento smette.
 func (s *Service) linkedView(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, _ bool) (*RiskView, error) {
-	readable, err := s.eng.CanRead(ctx, tx, actor, el.ID)
+	readable, err := s.Eng.CanRead(ctx, tx, actor, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func (s *Service) linkedView(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // LinkableRisks cerca per chiave o titolo i rischi aperti da collegare a un progetto: solo chiave e titolo,
 // non il registro. Per chi legge i rischi e per chi è project manager di almeno un progetto.
 func (s *Service) LinkableRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor, q string, limit int, ids []string) ([]Ref, error) {
-	if !seesAll(actor, RiskType) {
+	if !SeesAll(actor, RiskType) {
 		if ok, err := managesAnyProject(ctx, tx, actor); err != nil || !ok {
 			return nil, errors.Join(err, engine.ErrForbidden)
 		}
@@ -164,7 +164,7 @@ func (s *Service) LinkableRisks(ctx context.Context, tx pgx.Tx, actor engine.Act
 	// Gli spazi riservati valgono anche qui: resta fuori ciò che l'attore non vedrebbe nemmeno in breve.
 	out := found[:0]
 	for _, r := range found {
-		ok, err := s.eng.CanRead(ctx, tx, actor.Brief(), r.ID)
+		ok, err := s.Eng.CanRead(ctx, tx, actor.Brief(), r.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -194,7 +194,7 @@ func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
-	t, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(target))
+	t, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(target))
 	if err != nil {
 		return err
 	}
@@ -203,7 +203,7 @@ func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return errors.Join(err, engine.ErrForbidden)
 		}
 		own, err := risksql.New(tx).OwnRelationExists(ctx, risksql.OwnRelationExistsParams{RelKey: RelRiskOf, SourceID: el.ID, TargetID: t.ID,
-			CreatedBy: optionalTrim(actor.MemberID)})
+			CreatedBy: OptionalTrim(actor.MemberID)})
 		if err != nil {
 			return err
 		}
@@ -212,9 +212,9 @@ func (s *Service) UnlinkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	if t.TypeKey == ControlType {
-		return unrelate(ctx, tx, actor, RelMitigates, t.ID, el.ID)
+		return Unrelate(ctx, tx, actor, RelMitigates, t.ID, el.ID)
 	}
-	return unrelate(ctx, tx, actor, RelRiskOf, el.ID, t.ID)
+	return Unrelate(ctx, tx, actor, RelRiskOf, el.ID, t.ID)
 }
 
 // LinkRiskRef è LinkRisk con il riferimento del rischio.

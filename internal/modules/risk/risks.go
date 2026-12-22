@@ -15,14 +15,14 @@ import (
 )
 
 // Trattamenti: chiave interna e nome italiano.
-var treatments = map[string]string{"mitigate": "mitigare", "accept": "accettare", "transfer": "trasferire", "avoid": "evitare"}
+var Treatments = map[string]string{"mitigate": "mitigare", "accept": "accettare", "transfer": "trasferire", "avoid": "evitare"}
 
 func normTreatment(s string) (string, bool) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	if s == "" {
 		return "", true
 	}
-	for en, it := range treatments {
+	for en, it := range Treatments {
 		if s == en || s == it {
 			return en, true
 		}
@@ -30,7 +30,7 @@ func normTreatment(s string) (string, bool) {
 	return "", false
 }
 
-var acceptanceNames = map[string]string{"none": "nessuna", "pending": "in approvazione", "accepted": "accettato", "rejected": "non approvata", "expired": "scaduta"}
+var AcceptanceNames = map[string]string{"none": "nessuna", "pending": "in approvazione", "accepted": "accettato", "rejected": "non approvata", "expired": "scaduta"}
 
 // Score è una valutazione su una matrice: probabilità, impatto, punteggio e fascia.
 type Score struct {
@@ -156,14 +156,14 @@ func setsManagerFields(in RiskInput) bool {
 // e trattamento li decide poi il risk manager.
 func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RiskInput) (*RiskView, error) {
 	admin := actor.Has(PermAdmin)
-	if !canReportRisk(actor) {
+	if !CanReportRisk(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if !admin && setsManagerFields(in) {
 		return nil, engine.InvalidCode("validation.risk.report_fields", "owner_id",
 			"chi segnala un rischio indica titolo, descrizione, categoria, valutazione inerente e cosa è esposto: titolare, residuo e trattamento li decide il risk manager")
 	}
-	if ok, err := typeExists(ctx, tx, RiskType); err != nil {
+	if ok, err := TypeExists(ctx, tx, RiskType); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, engine.InvalidCode("validation.risk.not_configured", "type", "i rischi non sono configurati in questo tenant")
@@ -171,12 +171,12 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.Title == nil {
 		return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
 	}
-	m, err := matrixFor(ctx, tx, sqlval.Deref(in.Matrix))
+	m, err := MatrixFor(ctx, tx, sqlval.Deref(in.Matrix))
 	if err != nil {
 		return nil, err
 	}
 	desc := sqlval.Deref(in.Description)
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: RiskSpace, TypeKey: RiskType, Title: *in.Title, BodyText: desc, DeferStart: true})
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: RiskSpace, TypeKey: RiskType, Title: *in.Title, BodyText: desc, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +187,7 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := s.writeRisk(ctx, tx, actor, el.ID, m, in, true); err != nil {
 		return nil, err
 	}
-	if err := setOwner(ctx, tx, actor, el.ID, RoleRiskOwner, sqlval.Deref(in.OwnerID)); err != nil {
+	if err := SetOwner(ctx, tx, actor, el.ID, RoleRiskOwner, sqlval.Deref(in.OwnerID)); err != nil {
 		return nil, err
 	}
 	for _, t := range in.Targets {
@@ -195,17 +195,17 @@ func (s *Service) CreateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := auditedValue(ctx, tx, actor, "risk.create", RiskType, el.ID, riskCreated{Matrix: m.Key, Reported: !admin}); err != nil {
+	if err := AuditedValue(ctx, tx, actor, "risk.create", RiskType, el.ID, RiskCreated{Matrix: m.Key, Reported: !admin}); err != nil {
 		return nil, err
 	}
 	return s.RiskView(ctx, tx, actor, el.ID)
 }
 
 // scoresToWrite applica le valutazioni indicate sopra quelle correnti e rifiuta un residuo oltre l'inerente.
-func scoresToWrite(m *Matrix, cur *riskRow, in RiskInput, changes *riskChanges) (il, ii, rl, ri *int16, err error) {
+func scoresToWrite(m *Matrix, cur *riskRow, in RiskInput, changes *RiskChanges) (il, ii, rl, ri *int16, err error) {
 	il, ii, rl, ri = cur.IL, cur.II, cur.RL, cur.RI
 	if in.InherentLikelihood != nil || in.InherentImpact != nil {
 		if il, ii, err = pair("inherent", m, in.InherentLikelihood, in.InherentImpact); err != nil {
@@ -227,7 +227,7 @@ func scoresToWrite(m *Matrix, cur *riskRow, in RiskInput, changes *riskChanges) 
 }
 
 // treatmentToWrite ricava il trattamento da scrivere, validando quello indicato.
-func treatmentToWrite(cur *riskRow, in RiskInput, changes *riskChanges) (*string, error) {
+func treatmentToWrite(cur *riskRow, in RiskInput, changes *RiskChanges) (*string, error) {
 	treatment := cur.Treatment
 	if in.Treatment != nil {
 		t, ok := normTreatment(*in.Treatment)
@@ -245,7 +245,7 @@ func treatmentToWrite(cur *riskRow, in RiskInput, changes *riskChanges) (*string
 }
 
 // textsToWrite ricava categoria e piano di trattamento da scrivere, con i limiti di lunghezza.
-func textsToWrite(cur *riskRow, in RiskInput, changes *riskChanges) (string, string, error) {
+func textsToWrite(cur *riskRow, in RiskInput, changes *RiskChanges) (string, string, error) {
 	category, plan := cur.Category, cur.Plan
 	if in.Category != nil {
 		category = strings.TrimSpace(*in.Category)
@@ -265,16 +265,16 @@ func textsToWrite(cur *riskRow, in RiskInput, changes *riskChanges) (string, str
 }
 
 // duesToWrite ricava le scadenze di trattamento e di revisione da scrivere.
-func duesToWrite(cur *riskRow, in RiskInput, changes *riskChanges) (tdue, rdue *time.Time, err error) {
+func duesToWrite(cur *riskRow, in RiskInput, changes *RiskChanges) (tdue, rdue *time.Time, err error) {
 	tdue, rdue = cur.TreatmentDue, cur.ReviewDue
 	if in.TreatmentDue != nil {
-		if tdue, err = parseDate("treatment_due", *in.TreatmentDue); err != nil {
+		if tdue, err = ParseDate("treatment_due", *in.TreatmentDue); err != nil {
 			return nil, nil, err
 		}
 		changes.TreatmentDue = true
 	}
 	if in.ReviewDue != nil {
-		if rdue, err = parseDate("review_due", *in.ReviewDue); err != nil {
+		if rdue, err = ParseDate("review_due", *in.ReviewDue); err != nil {
 			return nil, nil, err
 		}
 		changes.ReviewDue = true
@@ -288,7 +288,7 @@ func (s *Service) writeRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return err
 	}
-	var changes riskChanges
+	var changes RiskChanges
 	il, ii, rl, ri, err := scoresToWrite(m, cur, in, &changes)
 	if err != nil {
 		return err
@@ -307,15 +307,15 @@ func (s *Service) writeRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	if err := risksql.New(tx).UpdateRiskAssessment(ctx, risksql.UpdateRiskAssessmentParams{ElementID: id,
 		InherentLikelihood: il, InherentImpact: ii, ResidualLikelihood: rl, ResidualImpact: ri,
-		InherentScore: scoreProduct(il, ii), ResidualScore: scoreProduct(rl, ri), Treatment: treatment,
+		InherentScore: ScoreProduct(il, ii), ResidualScore: ScoreProduct(rl, ri), Treatment: treatment,
 		Category: category, TreatmentPlan: plan, TreatmentDue: tdue, ReviewDue: rdue,
 		Assessed: changes.Inherent || changes.Residual, TreatmentDueChanged: changes.TreatmentDue, ReviewDueChanged: changes.ReviewDue}); err != nil {
 		return err
 	}
-	if changes.none() || created {
+	if changes.None() || created {
 		return nil
 	}
-	payload := riskAssessment{}
+	payload := RiskAssessment{}
 	if sc := scoreOf(m, il, ii); sc != nil && changes.Inherent {
 		v := fmt.Sprintf("%d × %d = %d (%s)", sc.Likelihood, sc.Impact, sc.Score, sc.BandName)
 		payload.Inherent = &v
@@ -325,13 +325,13 @@ func (s *Service) writeRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		payload.Residual = &v
 	}
 	if changes.Treatment != nil {
-		v := treatments[*changes.Treatment]
+		v := Treatments[*changes.Treatment]
 		payload.Treatment = &v
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "risk", "assessment", payload, nil); err != nil {
 		return err
 	}
-	return auditedValue(ctx, tx, actor, "risk.update", RiskType, id, riskUpdated{Changed: changes.fields()})
+	return AuditedValue(ctx, tx, actor, "risk.update", RiskType, id, RiskUpdated{Changed: changes.Fields()})
 }
 
 // touchesAdminFields dice se l'input cambia campi che solo risk.admin può modificare.
@@ -343,7 +343,7 @@ func touchesAdminFields(in RiskInput) bool {
 // switchRiskMatrix passa il rischio alla matrice indicata (azzerando la valutazione) e restituisce quella in uso.
 func switchRiskMatrix(ctx context.Context, tx pgx.Tx, id string, m *Matrix, in RiskInput) (*Matrix, error) {
 	if in.Matrix != nil {
-		nm, err := matrixFor(ctx, tx, *in.Matrix)
+		nm, err := MatrixFor(ctx, tx, *in.Matrix)
 		if err != nil {
 			return nil, err
 		}
@@ -361,7 +361,7 @@ func switchRiskMatrix(ctx context.Context, tx pgx.Tx, id string, m *Matrix, in R
 // UpdateRisk modifica valutazione, trattamento, titolare e testi del rischio. Il titolare può
 // aggiornare trattamento, piano, scadenze e residuo; il resto vuole risk.admin.
 func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in RiskInput) (*RiskView, error) {
-	el, err := s.resolveTyped(ctx, tx, actor, ref, RiskType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, RiskType)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +383,7 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if cur.Acceptance == "pending" && (in.ResidualImpact != nil || in.ResidualLikelihood != nil || in.Treatment != nil) {
 		return nil, engine.InvalidCode("validation.risk.acceptance_pending", "acceptance", "l'accettazione è in approvazione: il residuo e il trattamento non si cambiano ora")
 	}
-	m, err := matrixByID(ctx, tx, cur.MatrixID)
+	m, err := MatrixByID(ctx, tx, cur.MatrixID)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +391,7 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if in.Title != nil || in.Description != nil {
-		if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Title: in.Title, BodyText: in.Description}); err != nil {
+		if _, err := s.Eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Title: in.Title, BodyText: in.Description}); err != nil {
 			return nil, err
 		}
 	}
@@ -399,7 +399,7 @@ func (s *Service) UpdateRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if in.OwnerID != nil {
-		if err := changeOwner(ctx, tx, actor, el.ID, RoleRiskOwner, *in.OwnerID); err != nil {
+		if err := ChangeOwner(ctx, tx, actor, el.ID, RoleRiskOwner, *in.OwnerID); err != nil {
 			return nil, err
 		}
 	}
@@ -469,9 +469,9 @@ func (s *Service) HeatmapOf(ctx context.Context, tx pgx.Tx, m *Matrix) (*Heatmap
 	return h, nil
 }
 
-// phaseFor trova la fase del processo dell'elemento in cui una regola esegue l'azione
+// PhaseFor trova la fase del processo dell'elemento in cui una regola esegue l'azione
 // indicata con quel riferimento (le fasi restano configurabili).
-func (s *Service) phaseFor(ctx context.Context, tx pgx.Tx, el *engine.Element, kind, ref string) (string, error) {
+func (s *Service) PhaseFor(ctx context.Context, tx pgx.Tx, el *engine.Element, kind, ref string) (string, error) {
 	if el.ProcessVersionID == nil {
 		return "", nil
 	}
@@ -497,9 +497,9 @@ func (s *Service) phaseFor(ctx context.Context, tx pgx.Tx, el *engine.Element, k
 	return "", nil
 }
 
-// currentScore usa l'inerente solo finché non è disponibile il residuo.
+// CurrentScore usa l'inerente solo finché non è disponibile il residuo.
 // La matrice dei residui continua a mostrare esclusivamente misure effettive.
-func (it RiskItem) currentScore() (*Score, string) {
+func (it RiskItem) CurrentScore() (*Score, string) {
 	if it.Residual != nil {
 		return it.Residual, "residuo"
 	}

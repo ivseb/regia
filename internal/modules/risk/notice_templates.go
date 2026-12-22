@@ -403,7 +403,7 @@ func (s *Service) VoluntaryOptions(ctx context.Context, tx pgx.Tx, iv *IncidentV
 // CreateVoluntary crea la notifica volontaria dell'incidente (incident.manage): senza scadenza,
 // con la tappa unica «Notifica volontaria». key: dora_voluntary o nis2_voluntary.
 func (s *Service) CreateVoluntary(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, key string) (*Notification, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
 	iv, err := s.IncidentView(ctx, tx, actor, ref)
@@ -432,14 +432,14 @@ func (s *Service) CreateVoluntary(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	tpl := templateFor(&Notification{SchemeKey: key}, "")
 	id := db.NewID()
-	if err := insertVoluntary(ctx, tx, id, iv.Element.ID, key, tpl.Name, noticePayload{Hint: tpl.Note, Reference: opt.Reference, Voluntary: true}); err != nil {
+	if err := InsertVoluntary(ctx, tx, id, iv.Element.ID, key, tpl.Name, NoticePayload{Hint: tpl.Note, Reference: opt.Reference, Voluntary: true}); err != nil {
 		return nil, err
 	}
-	if err := addEvent(ctx, tx, actor, iv.Element.ID, s.now(), "notification", tpl.Name+": da preparare (volontaria, senza scadenza)", true); err != nil {
+	if err := AddEvent(ctx, tx, actor, iv.Element.ID, s.NowUTC(), "notification", tpl.Name+": da preparare (volontaria, senza scadenza)", true); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.voluntary", "regulatory_notification", id, voluntaryAudit{Incident: iv.Element.ID, Kind: key}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "regulatory_notification.voluntary", "regulatory_notification", id, VoluntaryAudit{Incident: iv.Element.ID, Kind: key}); err != nil {
 		return nil, err
 	}
-	return s.notification(ctx, tx, id, false)
+	return s.Notification(ctx, tx, id, false)
 }

@@ -40,13 +40,13 @@ type RiskView struct {
 
 func (s *Service) viewOf(ctx context.Context, tx pgx.Tx, r *riskRow, m *Matrix) (*RiskView, error) {
 	v := &RiskView{Key: r.Key, Matrix: m, Category: r.Category, Inherent: scoreOf(m, r.IL, r.II), Residual: scoreOf(m, r.RL, r.RI),
-		Treatment: r.Treatment, TreatmentPlan: r.Plan, TreatmentDue: dateStr(r.TreatmentDue), ReviewDue: dateStr(r.ReviewDue),
-		Acceptance: r.Acceptance, AcceptanceNm: acceptanceNames[r.Acceptance], AcceptedAt: r.AcceptedAt, AcceptedUntil: dateStr(r.AcceptedUntil)}
+		Treatment: r.Treatment, TreatmentPlan: r.Plan, TreatmentDue: DateStr(r.TreatmentDue), ReviewDue: DateStr(r.ReviewDue),
+		Acceptance: r.Acceptance, AcceptanceNm: AcceptanceNames[r.Acceptance], AcceptedAt: r.AcceptedAt, AcceptedUntil: DateStr(r.AcceptedUntil)}
 	if r.Treatment != nil {
-		v.TreatmentName = treatments[*r.Treatment]
+		v.TreatmentName = Treatments[*r.Treatment]
 	}
 	var err error
-	if v.OwnerID, v.Owner, err = holderName(ctx, tx, r.ID, RoleRiskOwner); err != nil {
+	if v.OwnerID, v.Owner, err = HolderName(ctx, tx, r.ID, RoleRiskOwner); err != nil {
 		return nil, err
 	}
 	return v, nil
@@ -54,7 +54,7 @@ func (s *Service) viewOf(ctx context.Context, tx pgx.Tx, r *riskRow, m *Matrix) 
 
 // RiskView restituisce il rischio con valutazioni, collegamenti e permessi.
 func (s *Service) RiskView(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*RiskView, error) {
-	el, err := s.resolveTyped(ctx, tx, actor, ref, RiskType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, RiskType)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (s *Service) RiskView(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	m, err := matrixByID(ctx, tx, r.MatrixID)
+	m, err := MatrixByID(ctx, tx, r.MatrixID)
 	if err != nil {
 		return nil, err
 	}
@@ -71,19 +71,19 @@ func (s *Service) RiskView(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	v.Element = el
-	if s.ap != nil && v.Residual != nil && r.Acceptance != "pending" {
-		v.Route, err = s.ap.PreviewRisk(ctx, tx, actor, el, PolicyAcceptance, v.Residual.Score)
+	if s.Ap != nil && v.Residual != nil && r.Acceptance != "pending" {
+		v.Route, err = s.Ap.PreviewRisk(ctx, tx, actor, el, PolicyAcceptance, v.Residual.Score)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if v.Targets, err = targetsOf(ctx, tx, RelRiskOf, el.ID, true); err != nil {
+	if v.Targets, err = TargetsOf(ctx, tx, RelRiskOf, el.ID, true); err != nil {
 		return nil, err
 	}
-	if v.Controls, err = targetsOf(ctx, tx, RelMitigates, el.ID, false); err != nil {
+	if v.Controls, err = TargetsOf(ctx, tx, RelMitigates, el.ID, false); err != nil {
 		return nil, err
 	}
-	if v.Incidents, err = targetsOf(ctx, tx, RelMaterializes, el.ID, false); err != nil {
+	if v.Incidents, err = TargetsOf(ctx, tx, RelMaterializes, el.ID, false); err != nil {
 		return nil, err
 	}
 	owner, err := canEditRisk(ctx, tx, actor, el.ID)
@@ -95,7 +95,7 @@ func (s *Service) RiskView(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	return v, nil
 }
 
-func (s *Service) riskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+func (s *Service) RiskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	r, err := loadRisk(ctx, tx, el.ID, false)
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil
@@ -103,7 +103,7 @@ func (s *Service) riskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	if err != nil {
 		return err
 	}
-	m, err := matrixByID(ctx, tx, r.MatrixID)
+	m, err := MatrixByID(ctx, tx, r.MatrixID)
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func (s *Service) riskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		f.Set("over_threshold", false)
 	}
 	if r.Treatment != nil {
-		f.Set("treatment", *r.Treatment, treatments[*r.Treatment])
+		f.Set("treatment", *r.Treatment, Treatments[*r.Treatment])
 	}
 	if r.Plan != "" {
 		f.Set("treatment_plan", true)
@@ -129,14 +129,14 @@ func (s *Service) riskFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	if r.Category != "" {
 		f.Set("category", r.Category)
 	}
-	f.Set("acceptance", r.Acceptance, acceptanceNames[r.Acceptance])
+	f.Set("acceptance", r.Acceptance, AcceptanceNames[r.Acceptance])
 	var apps, providers []any
 	counts, err := risksql.New(tx).RiskLinkCounts(ctx, risksql.RiskLinkCountsParams{ElementID: el.ID, MitigatesKey: RelMitigates,
 		MaterializesKey: RelMaterializes, RiskOfKey: RelRiskOf})
 	if err != nil {
 		return err
 	}
-	targets, err := targetsOf(ctx, tx, RelRiskOf, el.ID, true)
+	targets, err := TargetsOf(ctx, tx, RelRiskOf, el.ID, true)
 	if err != nil {
 		return err
 	}

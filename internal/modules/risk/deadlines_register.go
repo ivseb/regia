@@ -14,11 +14,11 @@ import (
 // deadlineRow è una riga di scadenza di rischio: i due elenchi (riesame e trattamento) hanno gli stessi campi.
 type deadlineRow = incidentsql.RiskReviewDeadlinesRow
 
-func registerDeadlines() {
+func RegisterDeadlines() {
 	for kind, label := range map[string]string{deadlines.KindReview: "Riesame del rischio", deadlines.KindTreatment: "Trattamento del rischio"} {
 		deadlines.Register(deadlines.Source{Kind: kind, Label: label, Load: func(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]deadlines.Item, error) {
 			q := incidentsql.New(tx)
-			role, member, all := RoleRiskOwner, optionalMember(actor.MemberID), seesAll(actor, RiskType)
+			role, member, all := RoleRiskOwner, OptionalMember(actor.MemberID), SeesAll(actor, RiskType)
 			var rows []deadlineRow
 			if kind == deadlines.KindTreatment {
 				found, err := q.RiskTreatmentDeadlines(ctx, incidentsql.RiskTreatmentDeadlinesParams{OwnerRole: &role, SeesAll: all, Member: member})

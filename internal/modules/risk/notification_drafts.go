@@ -56,7 +56,7 @@ type DraftVersionInput struct {
 // SaveDraftVersion salva il contenuto come bozza (come SaveDraft) e ne registra una versione con i
 // campi del modello (incident.manage).
 func (s *Service) SaveDraftVersion(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in DraftVersionInput) (*Notification, *DraftVersion, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, nil, err
 	}
 	if in.Source != DraftByAssistant && in.Source != DraftByPerson {
@@ -79,19 +79,19 @@ func (s *Service) SaveDraftVersion(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 	}
 	content := in.Content
-	n, err := s.saveDraft(ctx, tx, actor, id, NotificationInput{Content: &content})
+	n, err := s.SaveDraftNow(ctx, tx, actor, id, NotificationInput{Content: &content})
 	if err != nil {
 		return nil, nil, err
 	}
-	v, err := s.addDraftVersion(ctx, tx, actor, n, in.Fields, in.Source)
+	v, err := s.AddDraftVersion(ctx, tx, actor, n, in.Fields, in.Source)
 	if err != nil {
 		return nil, nil, err
 	}
 	return n, v, nil
 }
 
-// addDraftVersion scrive la versione successiva e la segna nella storia dell'incidente.
-func (s *Service) addDraftVersion(ctx context.Context, tx pgx.Tx, actor engine.Actor, n *Notification, fields []NoticeField, source string) (*DraftVersion, error) {
+// AddDraftVersion scrive la versione successiva e la segna nella storia dell'incidente.
+func (s *Service) AddDraftVersion(ctx context.Context, tx pgx.Tx, actor engine.Actor, n *Notification, fields []NoticeField, source string) (*DraftVersion, error) {
 	if fields == nil {
 		fields = []NoticeField{}
 	}
@@ -100,16 +100,16 @@ func (s *Service) addDraftVersion(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	version, err := incidentsql.New(tx).InsertDraftVersion(ctx, incidentsql.InsertDraftVersionParams{NotificationID: n.ID, Content: n.Content,
-		Fields: raw, Source: source, CreatedBy: optionalMember(actor.MemberID)})
+		Fields: raw, Source: source, CreatedBy: OptionalMember(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, n.IncidentID, actor.MemberID, "notification", "draft_version",
-		draftVersionActivity{notificationStage{n.SchemeName, n.StageName}, version, source}, nil); err != nil {
+		DraftVersionActivity{NotificationStage{n.SchemeName, n.StageName}, version, source}, nil); err != nil {
 		return nil, err
 	}
-	if err := auditedPayload(ctx, tx, actor, "regulatory_notification.draft_version", "regulatory_notification", n.ID,
-		draftVersionAudit{notificationAudit{n.IncidentID, n.StageKey}, version, source}); err != nil {
+	if err := AuditedPayload(ctx, tx, actor, "regulatory_notification.draft_version", "regulatory_notification", n.ID,
+		DraftVersionAudit{NotificationAudit{n.IncidentID, n.StageKey}, version, source}); err != nil {
 		return nil, err
 	}
 	vs, err := s.versions(ctx, tx, n.ID, version)
@@ -148,10 +148,10 @@ func (s *Service) versions(ctx context.Context, tx pgx.Tx, notificationID string
 
 // DraftVersions elenca le versioni della bozza di una notifica, dalla più recente (incident.manage).
 func (s *Service) DraftVersions(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Notification, []DraftVersion, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, nil, err
 	}
-	n, err := s.notification(ctx, tx, id, false)
+	n, err := s.Notification(ctx, tx, id, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -175,10 +175,10 @@ func (s *Service) DraftVersionOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // NotificationOf restituisce una notifica con i permessi di chi gestisce gli incidenti.
 func (s *Service) NotificationOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Notification, error) {
-	if err := requireIncident(actor); err != nil {
+	if err := RequireIncident(actor); err != nil {
 		return nil, err
 	}
-	n, err := s.notification(ctx, tx, id, false)
+	n, err := s.Notification(ctx, tx, id, false)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}

@@ -60,7 +60,7 @@ type IncidentView struct {
 
 // IncidentView restituisce l'incidente con timeline, notifiche, postmortem e azioni.
 func (s *Service) IncidentView(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*IncidentView, error) {
-	el, err := s.resolveTyped(ctx, tx, actor, ref, IncidentType)
+	el, err := s.ResolveTyped(ctx, tx, actor, ref, IncidentType)
 	if err != nil {
 		return nil, err
 	}
@@ -69,13 +69,13 @@ func (s *Service) IncidentView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	v := &IncidentView{Element: el, Key: r.Key, DetectedAt: r.DetectedAt, ClassifiedAt: r.ClassifiedAt, ContainedAt: r.ContainedAt,
-		ResolvedAt: r.ResolvedAt, DurationHours: r.durationHours(s.now()), Major: r.Major, Classification: []SchemeResult{},
+		ResolvedAt: r.ResolvedAt, DurationHours: r.durationHours(s.NowUTC()), Major: r.Major, Classification: []SchemeResult{},
 		ClientsAffected: r.ClientsAffected, ClientsPct: r.ClientsPct, DowntimeMinutes: r.DowntimeMinutes, DataLoss: r.DataLoss,
 		EconomicCents: r.EconomicCents, MemberStates: r.MemberStates, Reputational: r.Reputational, Recurring: r.Recurring, Cause: r.Cause,
 		Postmortem: r.Postmortem, PostmortemAt: r.PostmortemAt, PostmortemBy: r.PostmortemBy,
-		Options: IncidentOptions{DataLoss: dataLoss, Cause: causes}}
+		Options: IncidentOptions{DataLoss: DataLoss, Cause: Causes}}
 	if r.Cause != nil {
-		v.CauseName = causes[*r.Cause]
+		v.CauseName = Causes[*r.Cause]
 	}
 	if v.CauseProvider, err = causeProviderRef(ctx, tx, el.ID); err != nil {
 		return nil, err
@@ -89,19 +89,19 @@ func (s *Service) IncidentView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			v.Classification = append(v.Classification, res)
 		}
 	}
-	if v.LeadID, v.Lead, err = holderName(ctx, tx, el.ID, RoleIncidentLead); err != nil {
+	if v.LeadID, v.Lead, err = HolderName(ctx, tx, el.ID, RoleIncidentLead); err != nil {
 		return nil, err
 	}
-	if v.Impacted, err = targetsOf(ctx, tx, RelImpacts, el.ID, true); err != nil {
+	if v.Impacted, err = TargetsOf(ctx, tx, RelImpacts, el.ID, true); err != nil {
 		return nil, err
 	}
-	if v.Risks, err = targetsOf(ctx, tx, RelMaterializes, el.ID, true); err != nil {
+	if v.Risks, err = TargetsOf(ctx, tx, RelMaterializes, el.ID, true); err != nil {
 		return nil, err
 	}
 	if v.Events, err = events(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
-	if v.Notifications, err = notificationsAt(ctx, tx, el.ID, s.now()); err != nil {
+	if v.Notifications, err = notificationsAt(ctx, tx, el.ID, s.NowUTC()); err != nil {
 		return nil, err
 	}
 	if v.Actions, err = correctiveActions(ctx, tx, el.ID); err != nil {
@@ -146,11 +146,11 @@ type IncidentItem struct {
 
 // Incidents elenca gli incidenti (element.read); open = solo quelli non chiusi.
 func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, q string, open, major bool) ([]IncidentItem, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	rows, err := incidentsql.New(tx).ListIncidents(ctx, incidentsql.ListIncidentsParams{Q: strings.TrimSpace(q), OpenOnly: open, MajorOnly: major,
-		SeesAll: seesAll(actor, IncidentType), Member: optionalMember(actor.MemberID)})
+		SeesAll: SeesAll(actor, IncidentType), Member: OptionalMember(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 				it.NextDue, it.NextStage = n.DueAt, n.SchemeName+" · "+n.StageName
 			}
 		}
-		imp, err := targetsOf(ctx, tx, RelImpacts, r.ID, true)
+		imp, err := TargetsOf(ctx, tx, RelImpacts, r.ID, true)
 		if err != nil {
 			return nil, err
 		}
@@ -200,7 +200,7 @@ func (s *Service) Incidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // PreviewScheme valida uno schema (anche non salvato) e, se c'è un incidente, ne mostra
 // l'esito sui suoi fatti: serve all'anteprima nella configurazione.
 func (s *Service) PreviewScheme(ctx context.Context, tx pgx.Tx, actor engine.Actor, sc Scheme, incidentRef string) (*SchemeResult, error) {
-	if !canConfigureSchemes(actor) {
+	if !CanConfigureSchemes(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if err := sc.Validate(); err != nil {
@@ -209,15 +209,15 @@ func (s *Service) PreviewScheme(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if strings.TrimSpace(incidentRef) == "" {
 		return nil, nil
 	}
-	el, err := s.resolveTyped(ctx, tx, actor, incidentRef, IncidentType)
+	el, err := s.ResolveTyped(ctx, tx, actor, incidentRef, IncidentType)
 	if err != nil {
 		return nil, err
 	}
-	facts, err := s.eng.ElementFacts(ctx, tx, el)
+	facts, err := s.Eng.ElementFacts(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
 	res := evalScheme(sc, facts)
-	res.At = s.now()
+	res.At = s.NowUTC()
 	return &res, nil
 }

@@ -126,7 +126,7 @@ func (s *Service) Crisis(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
+	now := s.NowUTC()
 	v := &CrisisView{Incident: iv, Applications: []CrisisApp{}, Providers: []CrisisProvider{}, Timeline: []TimelineItem{}, Decisions: []Event{}, Communications: []Event{}}
 	pv := &crisisProviders{byID: map[string]*CrisisProvider{}}
 	if iv.CauseProvider != nil {
@@ -191,12 +191,12 @@ func (p *crisisProviders) add(r Ref, cause bool, app string) {
 func (p *crisisProviders) collect(ctx context.Context, tx pgx.Tx, out []CrisisProvider) ([]CrisisProvider, error) {
 	for _, id := range p.order {
 		cp := p.byID[id]
-		st, err := statsOf(ctx, tx, cp.Ref.ID)
+		st, err := StatsOf(ctx, tx, cp.Ref.ID)
 		if err != nil && err != engine.ErrNotFound {
 			return out, err
 		}
-		cp.Critical = st.critical()
-		cp.NextEnd = dateStr(st.NextEnd)
+		cp.Critical = st.Critical()
+		cp.NextEnd = DateStr(st.NextEnd)
 		out = append(out, *cp)
 	}
 	return out, nil
@@ -246,12 +246,12 @@ func (s *Service) crisisApp(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return a, err
 	}
 	a.Vulns = CrisisVulns{Open: int(vulns.Open), Overdue: int(vulns.Overdue), Critical: int(vulns.Critical)}
-	risks, err := targetsOf(ctx, tx, RelRiskOf, imp.ID, false)
+	risks, err := TargetsOf(ctx, tx, RelRiskOf, imp.ID, false)
 	if err != nil {
 		return a, err
 	}
 	a.Risks = append(a.Risks, openRisks(risks)...)
-	others, err := targetsOf(ctx, tx, RelImpacts, imp.ID, false)
+	others, err := TargetsOf(ctx, tx, RelImpacts, imp.ID, false)
 	if err != nil {
 		return a, err
 	}
@@ -262,7 +262,7 @@ func (s *Service) crisisApp(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if a.Dependents, err = dependentsOf(ctx, tx, imp.ID); err != nil {
 		return a, err
 	}
-	provs, err := targetsOf(ctx, tx, RelProvidedBy, imp.ID, true)
+	provs, err := TargetsOf(ctx, tx, RelProvidedBy, imp.ID, true)
 	if err != nil {
 		return a, err
 	}
@@ -296,7 +296,7 @@ func (s *Service) documentsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	out := []Ref{}
 	for _, row := range rows {
 		d := Ref(row)
-		ok, err := s.eng.CanRead(ctx, tx, actor, d.ID)
+		ok, err := s.Eng.CanRead(ctx, tx, actor, d.ID)
 		if err != nil {
 			return nil, err
 		}

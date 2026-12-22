@@ -100,11 +100,11 @@ func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (Deadline
 		return DeadlineReport{}, err
 	}
 	var rep DeadlineReport
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return rep, err
 	}
-	today := s.today()
+	today := s.Today()
 	sys := engine.Actor{Permissions: []string{rbac.ElementRead}}
 	if rep.Contracts, err = s.contractDeadlines(ctx, tx, st, today); err != nil {
 		return rep, err
@@ -122,12 +122,12 @@ func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (Deadline
 // contractDeadlines avvisa dei contratti in scadenza e ne conta gli avvisi.
 func (s *Service) contractDeadlines(ctx context.Context, tx pgx.Tx, st *Settings, today time.Time) (sent int, err error) {
 	// selectContract è il testo condiviso con l'elenco dei contratti (providers.go): per questo resta testuale.
-	rows, err := tx.Query(ctx, selectContract+` where c.end_date is not null and c.end_date >= $1 and c.expiry_notice_sent_at is null
+	rows, err := tx.Query(ctx, SelectContract+` where c.end_date is not null and c.end_date >= $1 and c.expiry_notice_sent_at is null
 		and c.end_date <= $1 + (coalesce(c.notice_days, 0) + $2) * interval '1 day' for update of c skip locked`, today, st.ContractNoticeDays)
 	if err != nil {
 		return 0, err
 	}
-	contracts, err := s.scanContracts(ctx, tx, rows, st.ContractNoticeDays)
+	contracts, err := s.ScanContracts(ctx, tx, rows, st.ContractNoticeDays)
 	if err != nil {
 		return 0, err
 	}
@@ -135,7 +135,7 @@ func (s *Service) contractDeadlines(ctx context.Context, tx pgx.Tx, st *Settings
 		if err := incidentsql.New(tx).MarkContractNoticed(ctx, c.ID); err != nil {
 			return sent, err
 		}
-		if err := s.notifyContract(ctx, tx, c); err != nil {
+		if err := s.NotifyContract(ctx, tx, c); err != nil {
 			return sent, err
 		}
 		sent++
@@ -161,7 +161,7 @@ func (s *Service) riskDeadlines(ctx context.Context, tx pgx.Tx, sys engine.Actor
 			return reviews, treatments, err
 		}
 		// Il payload passa al servizio degli avvisi del rischio, che lo riceve come mappa.
-		if err := s.notifyRisk(ctx, tx, sys, d.ID, map[string]any{"event": event, "due": d.At.Format(time.DateOnly)}); err != nil {
+		if err := s.NotifyRisk(ctx, tx, sys, d.ID, map[string]any{"event": event, "due": d.At.Format(time.DateOnly)}); err != nil {
 			return reviews, treatments, err
 		}
 		if treatment {
@@ -181,11 +181,11 @@ func (s *Service) expiredAcceptances(ctx context.Context, tx pgx.Tx, sys engine.
 		return done, err
 	}
 	for _, id := range expired {
-		el, err := s.eng.Get(ctx, tx, reader(""), id)
+		el, err := s.Eng.Get(ctx, tx, Reader(""), id)
 		if err != nil {
 			return done, err
 		}
-		phase, err := s.phaseFor(ctx, tx, el, ActionAcceptance, "reopened")
+		phase, err := s.PhaseFor(ctx, tx, el, ActionAcceptance, "reopened")
 		if err != nil {
 			return done, err
 		}
@@ -193,10 +193,10 @@ func (s *Service) expiredAcceptances(ctx context.Context, tx pgx.Tx, sys engine.
 			if err := q.ExpireAcceptance(ctx, id); err != nil {
 				return done, err
 			}
-		} else if _, err := s.eng.Transition(ctx, tx, sys, id, phase, "Accettazione scaduta: il rischio va rivalutato", engine.TransitionOpts{System: true}); err != nil {
+		} else if _, err := s.Eng.Transition(ctx, tx, sys, id, phase, "Accettazione scaduta: il rischio va rivalutato", engine.TransitionOpts{System: true}); err != nil {
 			return done, err
 		}
-		if err := s.notifyRisk(ctx, tx, sys, id, map[string]any{"event": "risk_acceptance_expired", "due": today.Format(time.DateOnly)}); err != nil {
+		if err := s.NotifyRisk(ctx, tx, sys, id, map[string]any{"event": "risk_acceptance_expired", "due": today.Format(time.DateOnly)}); err != nil {
 			return done, err
 		}
 		done++
@@ -206,13 +206,13 @@ func (s *Service) expiredAcceptances(ctx context.Context, tx pgx.Tx, sys engine.
 
 // notificationDeadlines avvisa delle notifiche normative vicine alla scadenza e di quelle scadute.
 func (s *Service) notificationDeadlines(ctx context.Context, tx pgx.Tx, sys engine.Actor, st *Settings) (soon, overdue int, err error) {
-	now := s.now()
+	now := s.NowUTC()
 	warn := now.Add(time.Duration(st.NotificationWarningHours) * time.Hour)
 	rows, err := incidentsql.New(tx).DueNotifications(ctx, incidentsql.DueNotificationsParams{WarnBefore: &warn, Now: &now})
 	if err != nil {
 		return soon, overdue, err
 	}
-	notices, err := notificationsFrom(rows, now)
+	notices, err := NotificationsFrom(rows, now)
 	if err != nil {
 		return soon, overdue, err
 	}
@@ -226,7 +226,7 @@ func (s *Service) notificationDeadlines(ctx context.Context, tx pgx.Tx, sys engi
 		if err := incidentsql.New(tx).MarkNotificationReminded(ctx, incidentsql.MarkNotificationRemindedParams{ID: n.ID, Overdue: late}); err != nil {
 			return soon, overdue, err
 		}
-		if err := s.notifyIncident(ctx, tx, sys, n.IncidentID, dueNotice{Event: event, Scheme: n.SchemeName, Stage: n.StageName,
+		if err := s.NotifyIncident(ctx, tx, sys, n.IncidentID, DueNotice{Event: event, Scheme: n.SchemeName, Stage: n.StageName,
 			Due: n.DueAt.In(rome).Format("02/01/2006 15:04")}); err != nil {
 			return soon, overdue, err
 		}
