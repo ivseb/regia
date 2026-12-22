@@ -228,6 +228,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
           ? [{ to: "/devsecops/vulnerabilities", label: tr("panels.vulnerabilita") }]
           : []),
         { to: "/security/test", label: tr("security.nav.menu"), match: "/security/test" },
+        // La pagina di chi risponde della sicurezza: una voce sua, non una scheda fra i pannelli di lavoro.
+        ...(reads(perms, "vuln.read") ? [{ to: "/devsecops/posture", label: tr("posture.title") }] : []),
         { to: "/devsecops/metrics", label: tr("shell.nav.metrics") },
       ]
     : [];
@@ -345,6 +347,8 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     ...(me.active_tenant?.discovery ? [{ to: "/discovery", label: tr("discovery.name") }] : []),
     { to: "/todo", label: tr("todo.nav.todo"), count: c.todo, more: c.todoMore, hot: true },
     { to: "/notifications", label: tr("todo.nav.activity"), count: c.activity },
+    // Il referente di un team trova qui che cosa gli chiede la sicurezza e che cosa scade.
+    ...(me.active_tenant?.leads_team ? [{ to: "/my-applications", label: tr("posture.m.title") }] : []),
   ];
 
   const sections: NavSection[] = [

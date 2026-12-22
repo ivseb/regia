@@ -86,6 +86,10 @@ export type Policy = {
   exception_notice_days: number;
   max_exception_days: number;
   escalation: Esc[];
+  /** Da quale gravità «non ci riguarda» e «falso positivo» aspettano una seconda persona. */
+  second_person: "off" | "critical" | "high";
+  /** Giorni per i problemi già usati in attacchi; null = vale la tabella. */
+  exploited_days: number | null;
   updated_at: string | null;
   default: boolean;
 };
@@ -420,7 +424,7 @@ export type StatementBody = {
   note: string;
   until: string;
 };
-export type StatementResult = { statement: Statement; applied: number; ended: number };
+export type StatementResult = { statement: Statement; applied: number; ended: number; waiting: number };
 
 // ---------------------------------------------------------------------
 // Correzioni giudicate (passo 3; internal/modules/devsecops/metrics/fixes.go e remedy/fixview.go)
@@ -549,7 +553,7 @@ export type FixFilters = {
 export type DepPath = { kind: "direct" | "transitive" | "unknown"; via: string[]; scope: string; reason?: string };
 export type BulkBody = { ids: string[]; action: string; team?: string; assignee?: string; note?: string };
 /** reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team owner. */
-export type BulkResult = { changed: number; skipped: number; notes: string[]; reserved?: number };
+export type BulkResult = { changed: number; skipped: number; notes: string[]; reserved?: number; waiting?: number };
 export type ExceptionBody = {
   ids: string[];
   reason: string;

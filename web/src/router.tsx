@@ -9,6 +9,7 @@ import { lazyRouteComponent, useNavigate, useSearch } from "@tanstack/react-rout
 import { SCHEDE_VULN, type VulnCard } from "./pages/vulnerabilities/vulnConfigTabs";
 import { lazy, Suspense } from "react";
 import { searchFlag, searchText, validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
+import { validatePosture } from "./lib/posture";
 import { NotFound } from "./components/NotFound";
 import { PERIODI, SOLO, type DashboardSearch } from "./lib/dashboard";
 import { isAction } from "./pages/guided/readyActionsModel";
@@ -390,6 +391,17 @@ const cruscottoRoute = createRoute({
     return <CruscottoPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
   },
 });
+const SecurityPosturePage = lazyRouteComponent(() => import("./pages/posture/SecurityPosture"), "SecurityPosturePage");
+const postureRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/posture",
+  validateSearch: validatePosture,
+  component: function PostureRoute() {
+    const search = postureRoute.useSearch();
+    const navigate = postureRoute.useNavigate();
+    return <SecurityPosturePage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
 const developmentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/development",
@@ -651,6 +663,12 @@ const devsecopsRoutes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/gate", component: GateConfigPage }),
   createRoute({ getParentRoute: () => rootRoute, path: "/devsecops", component: DeciderePage }),
   cruscottoRoute,
+  postureRoute,
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/my-applications",
+    component: lazyRouteComponent(() => import("./pages/posture/MyApplications"), "MyApplicationsPage"),
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/devsecops/pipeline",

@@ -16,6 +16,7 @@ export type RuleKind =
   | "code_quality"
   | "acceptance"
   | "security_test"
+  | "code_findings"
   | "condition";
 
 export type GateRule = {
@@ -416,10 +417,32 @@ export const RULE_NAMES: Record<RuleKind, string> = {
   get security_test() {
     return tr("governance.gateapi.security_tests");
   },
+  get code_findings() {
+    return tr("settings.gate.code.name");
+  },
   get condition() {
     return tr("governance.gateapi.free_condition");
   },
 };
+
+export const CODE_CATEGORIES = ["secret", "code", "config", "license"] as const;
+/** Parametri della regola code_findings (internal/modules/devsecops/gate/gate_code_findings.go). */
+export type CodeFindingsParams = {
+  categories: (typeof CODE_CATEGORIES)[number][];
+  severity: "critical" | "high" | "medium";
+  max: number;
+  require_scan: boolean;
+};
+export const CODE_FINDINGS_DEFAULTS: CodeFindingsParams = {
+  categories: ["secret", "code"],
+  severity: "high",
+  max: 0,
+  require_scan: false,
+};
+export const codeFindingsParams = (p: Record<string, unknown> | undefined): CodeFindingsParams => ({
+  ...CODE_FINDINGS_DEFAULTS,
+  ...(p as Partial<CodeFindingsParams> | undefined),
+});
 
 export const RULE_HELP: Record<RuleKind, string> = {
   get requirements() {
@@ -448,6 +471,9 @@ export const RULE_HELP: Record<RuleKind, string> = {
   },
   get security_test() {
     return tr("governance.gateapi.security_tests_help");
+  },
+  get code_findings() {
+    return tr("settings.gate.code.help");
   },
   get condition() {
     return tr("governance.gateapi.a_condition_on_the_data_of");

@@ -58,6 +58,12 @@ export default {
   "settings.audit.action.devsecops.vuln_report": "Rapporto sulle vulnerabilità caricato",
   "settings.audit.action.devsecops.vuln_exception_policy": "Politica delle eccezioni alle vulnerabilità modificata",
   "settings.audit.action.devsecops.vuln_exception_requested": "Eccezione a una vulnerabilità richiesta",
+  "settings.audit.action.devsecops.vuln_exception_shortened": "Eccezione accettata con una scadenza anticipata",
+  "settings.audit.action.devsecops.closure_confirm":
+    "Conferma di una seconda persona su un problema dichiarato non contare",
+  "settings.audit.action.devsecops.security_ask": "Domanda della sicurezza a chi risponde dell'applicazione",
+  "settings.audit.action.devsecops.security_answer": "Risposta a una domanda della sicurezza",
+  "settings.audit.action.devsecops.unapproved_release_seen": "Presa visione di una versione senza il via libera",
   "settings.audit.action.devsecops.vuln_exception_approved": "Eccezione a una vulnerabilità approvata",
   "settings.audit.action.devsecops.vuln_exception_rejected": "Eccezione a una vulnerabilità respinta",
   "settings.audit.action.devsecops.vuln_exception_risk": "Rischio dell'eccezione collegato",

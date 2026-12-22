@@ -161,4 +161,8 @@ export default {
   "vulnerabilities.registro.titolo": "Triage statements",
   "vulnerabilities.registro.stato": "Statement status",
   "vulnerabilities.registro.nessuna": "No statements. They are written from the «By CVE» view, by opening a CVE.",
+  "vulnerabilities.esito.waiting": {
+    one: "{code}: {count} vulnerability still has to be fixed until a second person confirms.",
+    other: "{code}: {count} vulnerabilities still have to be fixed until a second person confirms.",
+  },
 } satisfies Source;

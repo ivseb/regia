@@ -56,4 +56,23 @@ export default {
     "The latest changes to this configuration: who, when, what. From here you can also go back to earlier values.",
   "settings.vuln.apre.history.quando": "When something behaves differently from yesterday.",
   "settings.vuln.apre.history.chi": "Anyone who can see the configuration.",
+  "settings.vuln.level.title": "How strict to be",
+  "settings.vuln.level.strict": "Cautious",
+  "settings.vuln.level.strictText": "Short deadlines, and a second person for high and critical problems.",
+  "settings.vuln.level.balanced": "Balanced",
+  "settings.vuln.level.balancedText": "Reasonable deadlines, and a second person for critical problems only.",
+  "settings.vuln.level.basic": "Basic",
+  "settings.vuln.level.basicText": "Long deadlines, one person is enough. A place to start.",
+  "settings.vuln.level.hint": "Choosing a level changes the days and the rules below. Nothing applies until you save.",
+  "settings.vuln.level.custom":
+    "The current rules are custom. Choosing a level replaces them; nothing applies until you save.",
+  "settings.vuln.exploited.label": "Problems already used in attacks: fix within",
+  "settings.vuln.exploited.hint":
+    "From when it is known. Empty: the days in the table apply. If the table gives an earlier date, that one applies.",
+  "settings.vuln.second.label": "Saying a problem does not count",
+  "settings.vuln.second.off": "One person is enough",
+  "settings.vuln.second.critical": "A second person is needed for critical problems",
+  "settings.vuln.second.high": "A second person is needed for critical and high problems",
+  "settings.vuln.second.hint":
+    "Applies to “does not affect us” and “false positive”, and to every problem already used in attacks. Until it is confirmed the problem stays open. Applies to what is declared from when you save.",
 } satisfies Translation<typeof it>;

@@ -524,9 +524,11 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
             ...(reads(perms, "vuln.read") || me?.active_tenant?.leads_team
               ? ([[t("palette.page.vulns"), "/devsecops/vulnerabilities"]] as typeof pages)
               : []),
+            ...(reads(perms, "vuln.read") ? ([[t("posture.title"), "/devsecops/posture"]] as typeof pages) : []),
             [t("palette.page.adherence"), "/settings/devsecops/policy", { tab: "adherence" }],
           ] as typeof pages)
         : []),
+      ...(me?.active_tenant?.leads_team ? ([[t("posture.m.title"), "/my-applications"]] as typeof pages) : []),
       [t("palette.page.profile"), "/profile"],
       [t("palette.page.timesheet"), "/time"],
       ...(wholeOrg

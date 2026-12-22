@@ -46,6 +46,7 @@ export default {
   "byAdmin.azione.requirement.verify": "verified the requirement",
   "byAdmin.azione.exception.edit": "changed the exception",
   "byAdmin.azione.devsecops.fix_decision": "decided the fix",
+  "byAdmin.azione.security.answer": "answered security",
   "byAdmin.azione.meeting.decide": "recorded the meeting decision",
   "byAdmin.azione.meeting.approve_minutes": "approved the minutes",
   "byAdmin.azione.meeting.correct": "corrected the meeting decision",
@@ -77,4 +78,5 @@ export default {
     "{actor} assigned, as administrator, a section of {key}, in place of whoever had to do it — {who}",
   "byAdmin.notif.gate_override": "{actor} moved, as administrator, {key} past the checks that were not met: “{reason}”",
   "byAdmin.notif.field_locked": "{actor} changed, as administrator, a locked field of {key}",
+  "byAdmin.azione.security.closure": "confirmed their own declaration",
 } satisfies Translation<typeof it>;

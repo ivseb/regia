@@ -52,6 +52,7 @@ export function esito(r: StatementResult, ritiro = false): string {
       ? tr("vulnerabilities.esito.returned", { code, count: r.ended })
       : tr("vulnerabilities.esito.ritirata", { code });
   if (r.statement.status === "affected") return tr("vulnerabilities.esito.affected", { code });
+  if (r.waiting > 0) return tr("vulnerabilities.esito.waiting", { code, count: r.waiting });
   return r.applied > 0
     ? tr("vulnerabilities.esito.uscite", { code, count: r.applied })
     : tr("vulnerabilities.esito.nessuna", { code });

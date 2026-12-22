@@ -1,0 +1,75 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Posture, Waiver } from "../src/api/postureApi.ts";
+import {
+  addDays,
+  count,
+  csv,
+  daysUntil,
+  expiring,
+  filterQuery,
+  fromQuery,
+  onTime,
+  requests,
+  validatePosture,
+} from "../src/lib/posture.ts";
+
+const month = (m: string, due: number, on_time: number) => ({ month: m, due, on_time });
+const waiver = (id: string, pending: boolean) => ({ id, pending, can_decide: pending }) as Waiver;
+
+test("una richiesta già accanto a un problema usato in attacchi non si conta due volte", () => {
+  const o = {
+    exploited: [{ problems: [{ waiver: "a" }, {}] }],
+    waivers: [waiver("a", true), waiver("b", true), waiver("c", false)],
+  } as unknown as Posture;
+  assert.deepEqual(
+    requests(o).map((w) => w.id),
+    ["b"],
+  );
+  assert.deepEqual(
+    expiring(o).map((w) => w.id),
+    ["c"],
+  );
+  assert.equal(count(o, "exploited"), 1);
+});
+
+test("la quota in tempo si confronta con un periodo lungo uguale, e senza scadenze non c'è", () => {
+  const trend = [
+    month("2026-08", 10, 5),
+    month("2026-09", 0, 0),
+    month("2026-10", 4, 3),
+    month("2026-11", 6, 3),
+    month("2026-12", 10, 9),
+  ];
+  assert.deepEqual(onTime(trend, 30).now, { due: 10, onTime: 9, pct: 90 });
+  assert.equal(onTime(trend, 30).before.pct, 50);
+  assert.deepEqual(onTime(trend, 90).now, { due: 20, onTime: 15, pct: 75 });
+  assert.equal(onTime([month("2026-12", 0, 0)], 30).now.pct, null);
+  assert.equal(onTime(trend, 365).before.pct, null);
+});
+
+test("una vista salvata riporta gli stessi filtri e niente altro", () => {
+  const s = validatePosture({
+    area: "x",
+    supplier: "-",
+    all: "1",
+    days: "90",
+    open: "coverage",
+    report: 1,
+    altro: "no",
+  });
+  assert.deepEqual(s, { area: "x", supplier: "-", all: true, days: 90, open: "coverage", report: true });
+  assert.deepEqual(fromQuery(filterQuery(s)), { ...s, open: undefined, report: undefined });
+  assert.equal(validatePosture({ days: "30" }).days, undefined);
+  assert.equal(validatePosture({ days: "7", open: "boh" }).open, undefined);
+});
+
+test("il foglio di calcolo protegge separatori e formule", () => {
+  assert.equal(csv([["Area; nord", 'detta "A"', "=1+1", 3]]), '\ufeff"Area; nord";"detta ""A""";\'=1+1;3\r\n');
+});
+
+test("le date si spostano senza fuso orario", () => {
+  assert.equal(addDays("2026-12-30", 3), "2027-01-02");
+  assert.equal(daysUntil("2026-12-25", new Date(2026, 11, 22, 23, 30)), 3);
+  assert.equal(daysUntil(""), 0);
+});

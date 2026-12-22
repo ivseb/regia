@@ -46,6 +46,7 @@ export default {
   "byAdmin.azione.requirement.verify": "ha verificato il requisito",
   "byAdmin.azione.exception.edit": "ha modificato la deroga",
   "byAdmin.azione.devsecops.fix_decision": "ha deciso la correzione",
+  "byAdmin.azione.security.answer": "ha risposto alla sicurezza",
   "byAdmin.azione.meeting.decide": "ha registrato la decisione della seduta",
   "byAdmin.azione.meeting.approve_minutes": "ha approvato il verbale",
   "byAdmin.azione.meeting.correct": "ha corretto la decisione della seduta",
@@ -79,4 +80,5 @@ export default {
   "byAdmin.notif.gate_override":
     "{actor} ha portato d'ufficio, da amministratore, {key} oltre i controlli non superati: «{reason}»",
   "byAdmin.notif.field_locked": "{actor} ha modificato d'ufficio, da amministratore, un dato bloccato di {key}",
+  "byAdmin.azione.security.closure": "ha confermato una propria dichiarazione",
 } satisfies Source;

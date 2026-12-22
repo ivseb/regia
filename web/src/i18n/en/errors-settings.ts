@@ -494,6 +494,7 @@ export default {
   "errors.validation.devsecops.evidence_source": "Row {row}: the source is a pipeline check or the gate decision.",
   "errors.validation.devsecops.evidence_too_many": "At most 300 rows.",
   "errors.validation.devsecops.evidence_validity": "Row {row}: validity must be between 1 and 3650 days.",
+  "errors.validation.devsecops.closure_decided": "This request has already been answered.",
   "errors.validation.devsecops.exception_closed": "The exception is already closed.",
   "errors.validation.devsecops.exception_no_policy":
     "No exception approval policy: set one up in Configuration → Vulnerability rules.",
@@ -503,6 +504,11 @@ export default {
     "Vulnerabilities of a service with no application cannot be given an exception: link the service to an application first.",
   "errors.validation.devsecops.exception_too_long": "An exception can last {max} at most.",
   "errors.validation.devsecops.exception_until_past": "The exception's expiry must be in the future.",
+  "errors.validation.devsecops.ask_nobody":
+    "Nobody is responsible for this application: assign it a team with a lead, then ask.",
+  "errors.validation.devsecops.ask_recent": "You already asked today: you can send one reminder a day.",
+  "errors.validation.devsecops.ask_closed": "This question has already been answered.",
+  "errors.validation.devsecops.waiver_only_earlier": "Whoever decides can only bring the requested deadline forward.",
   "errors.validation.devsecops.gate_mode": "The mode is off, warn or block.",
   "errors.validation.devsecops.gate_ref_scope": "The gate applies to applications, requests and changes.",
   "errors.validation.devsecops.gate_at": "Invalid date and time: use the format 2026-12-10T21:00:00+01:00.",

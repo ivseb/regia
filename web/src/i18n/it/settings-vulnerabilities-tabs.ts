@@ -58,4 +58,24 @@ export default {
     "Le ultime modifiche a questa configurazione: chi, quando, cosa. Da qui si può anche tornare a valori di prima.",
   "settings.vuln.apre.history.quando": "Quando qualcosa si comporta diversamente da ieri.",
   "settings.vuln.apre.history.chi": "Chiunque possa vedere la configurazione.",
+  "settings.vuln.level.title": "Quanto essere severi",
+  "settings.vuln.level.strict": "Prudente",
+  "settings.vuln.level.strictText": "Tempi stretti, e una seconda persona per i problemi gravi e critici.",
+  "settings.vuln.level.balanced": "Equilibrato",
+  "settings.vuln.level.balancedText": "Tempi ragionevoli, e una seconda persona per i soli problemi critici.",
+  "settings.vuln.level.basic": "Essenziale",
+  "settings.vuln.level.basicText": "Tempi larghi, basta una persona. Per cominciare.",
+  "settings.vuln.level.hint":
+    "Scegliendo un livello cambiano i giorni e le regole qui sotto. Niente vale finché non salvi.",
+  "settings.vuln.level.custom":
+    "Le regole di adesso sono su misura. Scegliendo un livello si sostituiscono; niente vale finché non salvi.",
+  "settings.vuln.exploited.label": "Problemi già usati in attacchi: correggere entro",
+  "settings.vuln.exploited.hint":
+    "Da quando si sa. Vuoto: valgono i giorni della tabella. Se la tabella dà una data più vicina, vale quella.",
+  "settings.vuln.second.label": "Dire che un problema non conta",
+  "settings.vuln.second.off": "Basta una persona",
+  "settings.vuln.second.critical": "Serve una seconda persona per i problemi critici",
+  "settings.vuln.second.high": "Serve una seconda persona per i problemi critici e alti",
+  "settings.vuln.second.hint":
+    "Vale per «non ci riguarda» e «falso positivo», e per tutti i problemi già usati in attacchi. Finché manca la conferma il problema resta aperto. Vale per ciò che si dichiara da quando salvi.",
 } satisfies Source;

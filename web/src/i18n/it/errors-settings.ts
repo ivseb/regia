@@ -521,6 +521,7 @@ export default {
     "Riga {row}: la sorgente è un controllo della pipeline o la decisione di gate.",
   "errors.validation.devsecops.evidence_too_many": "Al massimo 300 righe.",
   "errors.validation.devsecops.evidence_validity": "Riga {row}: la validità va da 1 a 3650 giorni.",
+  "errors.validation.devsecops.closure_decided": "A questa richiesta è già stata data una risposta.",
   "errors.validation.devsecops.exception_closed": "L'eccezione è già conclusa.",
   "errors.validation.devsecops.exception_no_policy":
     "Nessuna politica di approvazione delle eccezioni: configurala in Configurazione → Regole delle vulnerabilità.",
@@ -530,6 +531,11 @@ export default {
     "Le vulnerabilità di un servizio senza applicazione non si possono mettere in eccezione: associa prima il servizio a un'applicazione.",
   "errors.validation.devsecops.exception_too_long": "Un'eccezione dura al massimo {max}.",
   "errors.validation.devsecops.exception_until_past": "La scadenza dell'eccezione deve essere nel futuro.",
+  "errors.validation.devsecops.ask_nobody":
+    "Nessuno risponde di questa applicazione: assegnale un team con un referente, poi chiedi.",
+  "errors.validation.devsecops.ask_recent": "L'hai già chiesto oggi: si può sollecitare una volta al giorno.",
+  "errors.validation.devsecops.ask_closed": "A questa domanda è già stata data una risposta.",
+  "errors.validation.devsecops.waiver_only_earlier": "Chi decide può solo anticipare la scadenza chiesta.",
   "errors.validation.devsecops.gate_mode": "La modalità è off, warn o block.",
   "errors.validation.devsecops.gate_ref_scope": "Il gate vale per applicazioni, richieste e change.",
   "errors.validation.devsecops.gate_at": "Data e ora non valide: usa il formato 2026-12-10T21:00:00+01:00.",

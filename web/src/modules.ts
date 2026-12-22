@@ -57,6 +57,7 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
   knowledge: ["/documents", "/lists/documents"],
   devsecops: [
     "/devsecops",
+    "/my-applications",
     "/releases",
     "/change",
     "/settings/devsecops",

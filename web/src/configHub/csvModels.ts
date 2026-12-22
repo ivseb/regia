@@ -113,10 +113,15 @@ export function csvText(m: CsvModel): string {
 /** Avvia il download del modello nel browser. */
 export function downloadCsv(kind: CsvKind): void {
   const m = csvModel(kind);
-  const url = URL.createObjectURL(new Blob([csvText(m)], { type: "text/csv;charset=utf-8" }));
+  downloadText(m.file, csvText(m));
+}
+
+/** Salva un testo CSV nel computer di chi guarda. */
+export function downloadText(file: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = m.file;
+  a.download = file;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -1,3 +1,4 @@
+import { fromQuery } from "../../lib/posture";
 import { Fragment, createContext, useContext, useState, type ReactNode } from "react";
 import { SECTION_ID } from "./TodoParts";
 import { Link } from "@tanstack/react-router";
@@ -549,6 +550,18 @@ export function Describe({ n }: { n: Notification }) {
         case "vuln_exception_approved":
         case "vuln_exception_expiring":
           return R(`vuln.${ev}`, { exception: str(p.exception), until: str(p.until) });
+        case "security_ask":
+          return <Rich k="posture.notif.ask" slots={{ actor, key }} />;
+        case "security_answer":
+          return <Rich k="posture.notif.answer" slots={{ actor, key }} />;
+        case "closure_waiting":
+          return <Rich k="posture.notif.closure" slots={{ actor, key }} />;
+        case "closure_decided":
+          return (
+            <Rich k={p.accepted ? "posture.notif.closureYes" : "posture.notif.closureNo"} slots={{ actor, key }} />
+          );
+        case "security_report":
+          return <>{t("posture.notif.monthly")}</>;
         case "vuln_plan_step_late":
           return (
             <Rich
@@ -747,6 +760,24 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
                 ? str(n.payload.member_id) || undefined
                 : undefined,
           }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
+          {body}
+        </Link>
+      ) : n.kind === "vulnerability" && str(n.payload.event) === "security_ask" ? (
+        <Link to="/my-applications" className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
+      ) : n.kind === "vulnerability" &&
+        ["security_answer", "security_report", "closure_waiting"].includes(str(n.payload.event)) ? (
+        <Link
+          to="/devsecops/posture"
+          search={
+            str(n.payload.event) === "security_report"
+              ? { ...fromQuery(str(n.payload.query)), report: true }
+              : { all: true, open: str(n.payload.event) === "closure_waiting" ? "closures" : undefined }
+          }
           className={cls}
           onClick={() => onOpen(n)}
         >

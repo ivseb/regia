@@ -184,4 +184,8 @@ export default {
   "vulnerabilities.registro.titolo": "Dichiarazioni di triage",
   "vulnerabilities.registro.stato": "Stato delle dichiarazioni",
   "vulnerabilities.registro.nessuna": "Nessuna dichiarazione. Si scrivono dalla vista «Per CVE», aprendo una CVE.",
+  "vulnerabilities.esito.waiting": {
+    one: "{code}: {count} vulnerabilità resta da correggere finché una seconda persona non conferma.",
+    other: "{code}: {count} vulnerabilità restano da correggere finché una seconda persona non conferma.",
+  },
 } satisfies Source;

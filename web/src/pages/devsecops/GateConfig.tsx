@@ -14,6 +14,7 @@ import {
   RULE_NAMES,
   TESTS_DEFAULTS,
   QUALITY_DEFAULTS,
+  codeFindingsParams,
   qualityParams,
   type QualityParams,
   checkLabel,
@@ -55,6 +56,7 @@ import {
   recordDataNames,
   ruleWhen,
 } from "./gateConfigModel";
+import { CodeFindingsFields } from "./CodeFindingsFields";
 import { useDebounced } from "../../lib/useDebounced";
 
 /** Giorni della settimana abbreviati nella lingua corrente (lunedì = 1). */
@@ -72,6 +74,7 @@ const GATE_CONFIG_ACTIONS = [
 const KINDS: RuleKind[] = [
   "requirements",
   "vulnerabilities",
+  "code_findings",
   "change_approved",
   "checks",
   "tests",
@@ -359,6 +362,7 @@ function PolicyEditor({
                                     ? { ...QUALITY_DEFAULTS }
                                     : {},
                           };
+                      if (k === "code_findings") rule.params = codeFindingsParams(rule.params);
                       if (k === "tests") rule.params = testsParams(rule.params);
                       if (k === "code_quality") rule.params = qualityParams(rule.params);
                       fresh.current.add(rule);
@@ -755,6 +759,13 @@ function RuleEditor({
                 onChange={(names) => set({ names })}
               />
             </>
+          )}
+          {rule.kind === "code_findings" && (
+            <CodeFindingsFields
+              p={codeFindingsParams(p)}
+              disabled={disabled}
+              onChange={(x) => onChange({ ...rule, params: x })}
+            />
           )}
           {rule.kind === "tests" && (
             <TestsFields p={testsParams(p)} disabled={disabled} onChange={(x) => onChange({ ...rule, params: x })} />

@@ -17,7 +17,7 @@ const areas: [string, RegExp][] = [
   ["access", /pages\/access\//],
   [
     "devops",
-    /pages\/(devsecops\/(?!(Alm|CodeSection|Gate\w+|GitHub\w*|GitLab|Gitea|PlannedRelease|Release|ReleaseChanges|ReleaseGate|ReleaseSettings|Releases|RepositoryRoleField|ServiceNow|ServicePipelines|Sonar|TagSchemes|WaiverClasses|gateConfigModel|pipelineExample|releaseGateChecks|releaseNotes)\.)|risk\/Dora\.)/,
+    /pages\/(devsecops\/(?!(Alm|CodeSection|Gate\w+|GitHub\w*|GitLab|Gitea|PlannedRelease|Release|ReleaseChanges|ReleaseGate|ReleaseSettings|Releases|RepositoryRoleField|ServiceNow|ServicePipelines|Sonar|TagSchemes|WaiverClasses|gateConfigModel|pipelineExample|releaseGateChecks|releaseNotes)\.)|posture\/|risk\/Dora\.)/,
   ],
   ["pipelines", /pages\/(adherence\/Pipeline|devsecops\/GateConfig\.|vulnerabilities\/VulnerabilityConfig\.)/],
   ["vulnerability", /pages\/vulnerabilities\/Vulnerabilities\./],
