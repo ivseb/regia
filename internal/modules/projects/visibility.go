@@ -8,22 +8,22 @@ import (
 	"regia/internal/engine"
 )
 
-// reader ricorda quali elementi l'attore può leggere, così ogni elemento si chiede una volta sola.
-type reader struct {
+// Reader ricorda quali elementi l'attore può leggere, così ogni elemento si chiede una volta sola.
+type Reader struct {
 	s     *Service
 	actor engine.Actor
 	seen  map[string]bool
 }
 
-func (s *Service) reader(actor engine.Actor) *reader {
-	return &reader{s: s, actor: actor, seen: map[string]bool{}}
+func (s *Service) Reader(actor engine.Actor) *Reader {
+	return &Reader{s: s, actor: actor, seen: map[string]bool{}}
 }
 
-func (r *reader) can(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+func (r *Reader) Can(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 	if ok, done := r.seen[id]; done {
 		return ok, nil
 	}
-	ok, err := r.s.eng.CanRead(ctx, tx, r.actor, id)
+	ok, err := r.s.Eng.CanRead(ctx, tx, r.actor, id)
 	if err != nil {
 		return false, err
 	}
@@ -32,8 +32,8 @@ func (r *reader) can(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 }
 
 // limitItem toglie a una voce che chi guarda non può leggere titolo, persone, team, fornitore e collegamenti (restano date e avanzamento); per una leggibile toglie solo impatto ed epic non leggibili.
-func limitItem(ctx context.Context, tx pgx.Tx, r *reader, it *Item) error {
-	ok, err := r.can(ctx, tx, it.ID)
+func limitItem(ctx context.Context, tx pgx.Tx, r *Reader, it *Item) error {
+	ok, err := r.Can(ctx, tx, it.ID)
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func limitItem(ctx context.Context, tx pgx.Tx, r *reader, it *Item) error {
 		return err
 	}
 	if it.Impact != nil {
-		if ok, err := r.can(ctx, tx, it.Impact.ID); err != nil {
+		if ok, err := r.Can(ctx, tx, it.Impact.ID); err != nil {
 			return err
 		} else if !ok {
 			it.Impact = nil
@@ -63,7 +63,7 @@ func limitItem(ctx context.Context, tx pgx.Tx, r *reader, it *Item) error {
 	}
 	epics := it.Epics[:0]
 	for _, e := range it.Epics {
-		ok, err := r.can(ctx, tx, e.ID)
+		ok, err := r.Can(ctx, tx, e.ID)
 		if err != nil {
 			return err
 		}
@@ -76,29 +76,29 @@ func limitItem(ctx context.Context, tx pgx.Tx, r *reader, it *Item) error {
 }
 
 // limitBaselineScope toglie il titolo alle voci del perimetro della baseline che chi guarda non legge.
-func limitBaselineScope(ctx context.Context, tx pgx.Tx, r *reader, b *BaselineHead) error {
+func limitBaselineScope(ctx context.Context, tx pgx.Tx, r *Reader, b *BaselineHead) error {
 	if b != nil {
-		for i := range b.scope {
-			ok, err := r.can(ctx, tx, b.scope[i].ID)
+		for i := range b.Scope {
+			ok, err := r.Can(ctx, tx, b.Scope[i].ID)
 			if err != nil {
 				return err
 			}
 			if !ok {
-				b.scope[i].Restricted, b.scope[i].Title = true, ""
+				b.Scope[i].Restricted, b.Scope[i].Title = true, ""
 			}
 		}
 	}
 	return nil
 }
 
-// limitPlan applica al piano i limiti di visibilità del singolo elemento. Una voce che l'attore
+// LimitPlan applica al piano i limiti di visibilità del singolo elemento. Una voce che l'attore
 // non può leggere resta nel piano con date, avanzamento e dipendenze, perché il Gantt e i numeri
 // del progetto tornino, ma perde titolo, persone, team, fornitore e collegamenti. Le epiche, le
 // richieste e il programma non leggibili spariscono o perdono il titolo allo stesso modo.
 // Va chiamata dopo loadPlan e prima di computeNumbers, così anche ritardi e blocchi la rispettano.
-func (s *Service) limitPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, r *reader) error {
+func (s *Service) LimitPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, r *Reader) error {
 	if r == nil {
-		r = s.reader(actor)
+		r = s.Reader(actor)
 	}
 	for i := range p.Items {
 		if err := limitItem(ctx, tx, r, &p.Items[i]); err != nil {
@@ -108,7 +108,7 @@ func (s *Service) limitPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// Le richieste restano (servono al budget aggregato e alle scadenze), senza titolo se riservate.
 	for i := range p.Project.Requests {
 		rq := &p.Project.Requests[i]
-		ok, err := r.can(ctx, tx, rq.ID)
+		ok, err := r.Can(ctx, tx, rq.ID)
 		if err != nil {
 			return err
 		}
@@ -126,7 +126,7 @@ func (s *Service) limitPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return err
 	}
 	if pg := p.Project.Program; pg != nil {
-		ok, err := r.can(ctx, tx, pg.ID)
+		ok, err := r.Can(ctx, tx, pg.ID)
 		if err != nil {
 			return err
 		}
@@ -137,11 +137,11 @@ func (s *Service) limitPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return nil
 }
 
-// limitRefs toglie dall'elenco i riferimenti che l'attore non può leggere (i rischi collegati).
-func limitRefs(ctx context.Context, tx pgx.Tx, r *reader, refs []ItemRef) ([]ItemRef, error) {
+// LimitRefs toglie dall'elenco i riferimenti che l'attore non può leggere (i rischi collegati).
+func LimitRefs(ctx context.Context, tx pgx.Tx, r *Reader, refs []ItemRef) ([]ItemRef, error) {
 	out := refs[:0]
 	for _, ir := range refs {
-		ok, err := r.can(ctx, tx, ir.ID)
+		ok, err := r.Can(ctx, tx, ir.ID)
 		if err != nil {
 			return nil, err
 		}

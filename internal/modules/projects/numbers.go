@@ -82,8 +82,8 @@ type SpendAhead struct {
 	ProgressPct    int `json:"progress_pct"`
 }
 
-// applySpendAhead: si è speso molto più di quanto il lavoro sia avanzato: giallo, mai rosso.
-func applySpendAhead(n *Numbers) {
+// ApplySpendAhead: si è speso molto più di quanto il lavoro sia avanzato: giallo, mai rosso.
+func ApplySpendAhead(n *Numbers) {
 	if n.Budget == nil || n.Budget.ConsumptionPct == nil || *n.Budget.ConsumptionPct-n.Progress <= spendAheadPoints {
 		return
 	}
@@ -162,11 +162,11 @@ type BudgetRef struct {
 	TotalCents int64  `json:"total_cents"`
 }
 
-func ref(it *Item) ItemRef {
+func ItemRefOf(it *Item) ItemRef {
 	return ItemRef{ID: it.ID, Key: it.Key, Title: it.Title, Kind: it.Kind, Team: it.Team, Progress: it.Progress, State: it.State, Date: it.End, Restricted: it.Restricted}
 }
 
-func parse(s *string) *time.Time {
+func Parse(s *string) *time.Time {
 	if s == nil {
 		return nil
 	}

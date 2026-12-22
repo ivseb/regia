@@ -96,7 +96,7 @@ type ProgramSummary struct {
 
 var signalRank = map[string]int{"none": 0, "green": 1, "amber": 2, "red": 3}
 
-func canEditProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor, programID string) (bool, error) {
+func CanEditProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor, programID string) (bool, error) {
 	if ok, err := engine.WritesElement(ctx, tx, actor, programID); err != nil || ok {
 		return ok, err
 	}
@@ -104,7 +104,7 @@ func canEditProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor, programI
 }
 
 func (s *Service) program(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -131,9 +131,9 @@ func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	merged.Project.ID = programID
 	out := []ProgramProject{}
 	var budgets []*Budget
-	rd := s.reader(actor)
+	rd := s.Reader(actor)
 	for _, id := range ids {
-		el, err := s.eng.Get(ctx, tx, actor, id)
+		el, err := s.Eng.Get(ctx, tx, actor, id)
 		if err != nil {
 			if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
 				continue // progetto che l'attore non vede
@@ -150,7 +150,7 @@ func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		out = append(out, pp)
 	}
-	agg := computeNumbers(merged, today())
+	agg := ComputeNumbers(merged, Today())
 	agg.Budget = sumBudgets(budgets)
 	for _, pp := range out {
 		if signalRank[pp.Signal] > signalRank[agg.Signal] {
@@ -167,15 +167,15 @@ func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // projectRow carica il piano del progetto con i limiti dell'attore e ne fa la riga della roadmap:
 // numeri, milestone e dipendenze da altri progetti.
-func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rd *reader, withBudget bool) (ProgramProject, *Plan, *Numbers, error) {
-	p, err := s.loadPlan(ctx, tx, el)
+func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rd *Reader, withBudget bool) (ProgramProject, *Plan, *Numbers, error) {
+	p, err := s.LoadPlan(ctx, tx, el)
 	if err != nil {
 		return ProgramProject{}, nil, nil, err
 	}
-	if err := s.limitPlan(ctx, tx, actor, p, rd); err != nil {
+	if err := s.LimitPlan(ctx, tx, actor, p, rd); err != nil {
 		return ProgramProject{}, nil, nil, err
 	}
-	n, err := s.numbersOf(ctx, tx, actor, p, withBudget)
+	n, err := s.NumbersOf(ctx, tx, actor, p, withBudget)
 	if err != nil {
 		return ProgramProject{}, nil, nil, err
 	}
@@ -247,7 +247,7 @@ func (s *Service) Program(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		return nil, err
 	}
 	v := &ProgramView{Program: Ref{ID: el.ID, Key: el.Key, Title: el.Title}, State: el.State, Numbers: n, Projects: projects}
-	if v.CanEdit, err = canEditProgram(ctx, tx, actor, el.ID); err != nil {
+	if v.CanEdit, err = CanEditProgram(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
 	return v, nil
@@ -264,7 +264,7 @@ func (s *Service) Programs(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	}
 	out := []ProgramSummary{}
 	for _, id := range ids {
-		el, err := s.eng.Get(ctx, tx, actor, id)
+		el, err := s.Eng.Get(ctx, tx, actor, id)
 		if err != nil {
 			continue
 		}
@@ -290,7 +290,7 @@ func (s *Service) CreateProgram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.Has("element.write") {
 		return nil, engine.ErrForbidden
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeProgram, Title: in.Title,
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeProgram, Title: in.Title,
 		BodyText: in.BodyText, DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -300,13 +300,13 @@ func (s *Service) CreateProgram(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
-	return s.eng.StartProcess(ctx, tx, actor, el)
+	return s.Eng.StartProcess(ctx, tx, actor, el)
 }
 
 // SetProgram mette il progetto in un programma ("" lo toglie). Serve poter pianificare il
 // progetto oppure governare il programma.
 func (s *Service) SetProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef, programRef string) (*Ref, error) {
-	proj, err := s.project(ctx, tx, actor, projectRef)
+	proj, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return nil, err
 	}
@@ -319,12 +319,12 @@ func (s *Service) SetProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	ok, err := canPlan(ctx, tx, actor, proj.ID)
+	ok, err := CanPlan(ctx, tx, actor, proj.ID)
 	if err != nil {
 		return nil, err
 	}
 	if !ok && prog != nil {
-		if ok, err = canEditProgram(ctx, tx, actor, prog.ID); err != nil {
+		if ok, err = CanEditProgram(ctx, tx, actor, prog.ID); err != nil {
 			return nil, err
 		}
 	}

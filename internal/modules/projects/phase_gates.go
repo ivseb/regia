@@ -32,14 +32,14 @@ func (s *Service) RequestWaiver(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID, waiver string) (*Phase, error) {
-	p, err := s.phaseProject(ctx, tx, actor, phaseID)
+	p, err := s.PhaseProject(ctx, tx, actor, phaseID)
 	if err != nil {
 		return nil, err
 	}
-	if ok, e := phaseMandate(ctx, tx, actor, p.ID); e != nil || !ok {
-		return nil, firstErr(e, engine.ErrForbidden)
+	if ok, e := PhaseMandate(ctx, tx, actor, p.ID); e != nil || !ok {
+		return nil, FirstErr(e, engine.ErrForbidden)
 	}
-	if s.ap == nil {
+	if s.Ap == nil {
 		return nil, engine.InvalidCode("validation.projects.no_approvals", "gate", "il motore delle approvazioni non è disponibile")
 	}
 	q := itemssql.New(tx)
@@ -75,7 +75,7 @@ func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	facts.PhaseID = phaseID
-	reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, p, SubjectPhaseGate, GatePolicyStage, label, facts)
+	reqID, err := s.Ap.OpenSubjectWith(ctx, tx, actor, p, SubjectPhaseGate, GatePolicyStage, label, facts)
 	if err != nil {
 		return nil, err
 	}
@@ -85,12 +85,12 @@ func (s *Service) requestPhase(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := q.StartGate(ctx, itemssql.StartGateParams{PhaseID: phaseID, RequestID: reqID, Waiver: waiver}); err != nil {
 		return nil, err
 	}
-	return s.phase(ctx, tx, p, phaseID)
+	return s.Phase(ctx, tx, p, phaseID)
 }
 
-// gateClosed applica l'esito dell'approvazione del cancello: approvato apre la fase
+// GateClosed applica l'esito dell'approvazione del cancello: approvato apre la fase
 // successiva, respinto la blocca, rimandato torna da chiedere.
-func (s *Service) gateClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
+func (s *Service) GateClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
 	status := map[string]string{"approved": "approved", "approved_with_conditions": "approved", "rejected": "rejected", "deferred": "open"}[outcome]
 	if status == "" {
 		status = "open"
@@ -102,12 +102,12 @@ func (s *Service) gateClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, phase.ProjectID, actor.MemberID, "plan", "gate", gateOutcomeActivity{Phase: phase.Name, Outcome: outcome, Comment: comment}, nil)
+	return engine.AddActivity(ctx, tx, phase.ProjectID, actor.MemberID, "plan", "gate", GateOutcomeActivity{Phase: phase.Name, Outcome: outcome, Comment: comment}, nil)
 }
 
-// gateDetails completa le fasi con chi decide il cancello: in approvazione, gli assegnatari del passo
+// GateDetails completa le fasi con chi decide il cancello: in approvazione, gli assegnatari del passo
 // attivo; deciso, chi ha deciso e con quale commento; da chiedere, il percorso viene risolto da openGateBody.
-func gateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phase) error {
+func GateDetails(ctx context.Context, tx pgx.Tx, projectID string, phases []Phase) error {
 
 	for i := range phases {
 		ph := &phases[i]
@@ -225,25 +225,25 @@ func fillGateRoutes(ctx context.Context, tx pgx.Tx, phases []Phase, cases map[st
 	return nil
 }
 
-// openGateBody completa i cancelli da chiedere con l'organo che li deciderebbe, chi ne fa parte e la sua prossima seduta.
+// OpenGateBody completa i cancelli da chiedere con l'organo che li deciderebbe, chi ne fa parte e la sua prossima seduta.
 // Non sta in loadPlan: per scegliere la regola il motore delle approvazioni legge i dati del progetto
 // (projectFacts), che a loro volta leggono il piano.
-func (s *Service) openGateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, p *Plan) error {
+func (s *Service) OpenGateBody(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, p *Plan) error {
 	phases := p.Phases
-	mandate, e := phaseMandate(ctx, tx, actor, el.ID)
+	mandate, e := PhaseMandate(ctx, tx, actor, el.ID)
 	if e != nil {
 		return e
 	}
 	markPhaseLocks(actor, p, mandate)
 	ask := gateAsked
-	if s.ap == nil || !slices.ContainsFunc(phases, ask) {
+	if s.Ap == nil || !slices.ContainsFunc(phases, ask) {
 		return nil
 	}
 	cases, e := gateCases(ctx, tx, el, phases)
 	if e != nil {
 		return e
 	}
-	paths, err := s.ap.PreviewCases(ctx, tx, actor, el, GatePolicyStage, cases)
+	paths, err := s.Ap.PreviewCases(ctx, tx, actor, el, GatePolicyStage, cases)
 	if err != nil {
 		return err
 	}
@@ -295,14 +295,14 @@ func gateWaiting(ctx context.Context, tx pgx.Tx, projectID string, ph *Phase) er
 }
 
 // Un incarico consultivo non autorizza modifiche alla struttura.
-func phaseMandate(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (bool, error) {
+func PhaseMandate(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (bool, error) {
 	if engine.ActsAsAdmin(a) {
 		return true, nil
 	}
-	if ok, err := canDecide(ctx, tx, a, id); ok || err != nil {
+	if ok, err := CanDecide(ctx, tx, a, id); ok || err != nil {
 		return ok, err
 	}
-	return canConfigureProcess(ctx, tx, a, id)
+	return CanConfigureProcess(ctx, tx, a, id)
 }
 
 func (s *Service) checkGateDocuments(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, phaseID, name string) error {
@@ -327,20 +327,20 @@ func (s *Service) checkGateDocuments(ctx context.Context, tx pgx.Tx, actor engin
 				"doc_names": strings.Join(names, "\n"), "doc_pages": strings.Join(keys, "\n")},
 			"la fase «%s» ha ancora %d documenti richiesti da approvare: %s", name, len(missing), list)
 	}
-	return engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "gate_docs_warning", gateDocsActivity{Phase: name, Documents: names}, nil)
+	return engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "gate_docs_warning", GateDocsActivity{Phase: name, Documents: names}, nil)
 }
 
-type gateDocsActivity struct {
+type GateDocsActivity struct {
 	Phase     string   `json:"phase"`
 	Documents []string `json:"documents"`
 }
 
-type gateCancelledActivity struct {
+type GateCancelledActivity struct {
 	Phase string `json:"phase"`
 	Why   string `json:"why"`
 }
 
-type gateOutcomeActivity struct {
+type GateOutcomeActivity struct {
 	Phase   string `json:"phase"`
 	Outcome string `json:"outcome"`
 	Comment string `json:"comment"`

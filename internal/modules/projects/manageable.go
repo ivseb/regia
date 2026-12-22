@@ -20,11 +20,11 @@ import (
 // CanPlanItem dice se l'attore può modificare il piano del progetto della voce (work package, attività, milestone).
 // Lo usano i moduli che agiscono sul work package (le epic) per non ripetere la regola.
 func (s *Service) CanPlanItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) (bool, error) {
-	_, projectID, err := s.item(ctx, tx, actor, itemRef)
+	_, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return false, err
 	}
-	return canPlan(ctx, tx, actor, projectID)
+	return CanPlan(ctx, tx, actor, projectID)
 }
 
 // ownEpics: le epic che hanno il work package stesso come genitore. Sono le uniche che si staccano a mano: quelle
@@ -45,14 +45,14 @@ func ownEpics(ctx context.Context, tx pgx.Tx, wpID string, epics []Ref) ([]strin
 // nato non si toglie se i work package nati dai suoi impatti sono già avviati. I work package nati dagli impatti
 // restano nel progetto. Dopo, la richiesta può essere collegata a un altro progetto.
 func (s *Service) DetachRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef, requestRef string) error {
-	proj, err := s.project(ctx, tx, actor, projectRef)
+	proj, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return err
 	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
+		return FirstErr(err, engine.ErrForbidden)
 	}
-	req, err := s.eng.Get(ctx, tx, actor, requestRef)
+	req, err := s.Eng.Get(ctx, tx, actor, requestRef)
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,7 @@ func (s *Service) editDeliverableTitle(ctx context.Context, tx pgx.Tx, actor eng
 			return engine.TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
 		}
 		if t != el.Title {
-			if _, err := s.eng.Update(ctx, tx, sysActor(actor), el.ID, engine.UpdateInput{Version: el.Version, Title: &t}); err != nil {
+			if _, err := s.Eng.Update(ctx, tx, SysActor(actor), el.ID, engine.UpdateInput{Version: el.Version, Title: &t}); err != nil {
 				return err
 			}
 			changed.Title = &t
@@ -172,12 +172,12 @@ func editDeliverableMilestone(ctx context.Context, tx pgx.Tx, elementID, project
 // UpdateDeliverable cambia titolo, scadenza e milestone di un deliverable finché non è consegnato né accettato
 // (da consegnare o respinto). Lo fa chi pianifica il progetto.
 func (s *Service) UpdateDeliverable(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in DeliverableEdit) (*SupplierView, error) {
-	el, projectID, wpID, err := s.deliverableOf(ctx, tx, actor, ref)
+	el, projectID, wpID, err := s.DeliverableOf(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, projectID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	status, err := suppliersql.New(tx).DeliverableStatus(ctx, el.ID)
 	if err != nil {
@@ -200,7 +200,7 @@ func (s *Service) UpdateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 		if err := suppliersql.New(tx).BumpVersion(ctx, suppliersql.BumpVersionParams{ID: el.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
-		if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "deliverable_edited", deliverablePayload{el.Key}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "deliverable_edited", DeliverablePayload{el.Key}, nil); err != nil {
 			return nil, err
 		}
 		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.deliverable.update", EntityType: TypeDeliverable, EntityID: el.ID,
@@ -217,8 +217,8 @@ func milestoneIn(ctx context.Context, tx pgx.Tx, projectID, ref string) (*string
 	if ref == "" {
 		return nil, nil
 	}
-	id := resolveID(ctx, tx, ref)
-	pid, kind, err := itemProject(ctx, tx, id)
+	id := ResolveID(ctx, tx, ref)
+	pid, kind, err := ItemProject(ctx, tx, id)
 	if err != nil && !errors.Is(err, engine.ErrNotFound) {
 		return nil, err
 	}

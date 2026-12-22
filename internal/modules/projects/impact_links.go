@@ -42,11 +42,11 @@ type ProjectTrace struct {
 // I collegamenti supplementari non trasferiscono costi e non cambiano l'origine.
 // Le ore si contano sull'unione delle famiglie di lavoro, prima di ogni collegamento.
 func (s *Service) ImpactLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in *TraceLink) (*ProjectTrace, error) {
-	p, err := s.project(ctx, tx, actor, ref)
+	p, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, p.ID); err != nil {
+	if ok, err := CanPlan(ctx, tx, actor, p.ID); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, engine.ErrForbidden
@@ -66,7 +66,7 @@ func (s *Service) ImpactLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if ok, exists := seen[id]; exists {
 			return ok, nil
 		}
-		ok, err := s.eng.CanRead(ctx, tx, actor, id)
+		ok, err := s.Eng.CanRead(ctx, tx, actor, id)
 		seen[id] = ok
 		return ok, err
 	}
@@ -116,7 +116,7 @@ func (s *Service) changeImpactLink(ctx context.Context, tx pgx.Tx, actor engine.
 		return err
 	}
 	for _, id := range []string{row.IRequestID, in.Package, in.Impact} {
-		if ok, er := s.eng.CanRead(ctx, tx, actor, id); er != nil {
+		if ok, er := s.Eng.CanRead(ctx, tx, actor, id); er != nil {
 			return er
 		} else if !ok {
 			return engine.ErrNotFound

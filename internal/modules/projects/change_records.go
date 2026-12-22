@@ -6,39 +6,39 @@ import (
 	"regia/internal/modules/projects/internal/changesql"
 )
 
-type changeOpenedActivity struct {
+type ChangeOpenedActivity struct {
 	ChangeRequest string `json:"change_request"`
 	Origin        string `json:"origin"`
 }
 
-type changeOpenedAudit struct {
+type ChangeOpenedAudit struct {
 	ProjectID  string `json:"project_id"`
 	Origin     string `json:"origin"`
 	Deviations int    `json:"deviations"`
 }
 
-type changeWithdrawnActivity struct {
+type ChangeWithdrawnActivity struct {
 	ChangeRequest string `json:"change_request"`
 	Was           string `json:"was"`
 }
 
-type changeWithdrawnAudit struct {
+type ChangeWithdrawnAudit struct {
 	ProjectID         string  `json:"project_id"`
 	Status            string  `json:"status"`
 	ApprovalRequestID *string `json:"approval_request_id"`
 }
 
-type changeDeadline struct {
+type ChangeDeadline struct {
 	Deadline      string `json:"deadline"`
 	ChangeRequest string `json:"change_request"`
 }
 
-type changeClosedActivity struct {
+type ChangeClosedActivity struct {
 	Outcome string `json:"outcome"`
 	Comment string `json:"comment"`
 }
 
-func changeFromRow(row changesql.ListChangesRow) (ChangeRequest, error) {
+func ChangeFromRow(row changesql.ListChangesRow) (ChangeRequest, error) {
 	c := ChangeRequest{
 		ID: row.ID, Key: row.Ref, Title: row.Title, State: row.State, StateCategory: row.StateCategory,
 		Status: row.Status, Origin: row.Origin, Reason: row.Reason, NewBaselineID: row.NewBaselineID, ApprovalRequestID: row.ApprovalRequestID,

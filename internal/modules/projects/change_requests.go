@@ -69,8 +69,8 @@ type crAsk struct {
 	BudgetCents *int64
 }
 
-// crTitle è il titolo della change request automatica, secondo cosa è uscito dalla baseline.
-func crTitle(devs []Deviation) string {
+// CrTitle è il titolo della change request automatica, secondo cosa è uscito dalla baseline.
+func CrTitle(devs []Deviation) string {
 	var dates, scope, budget bool
 	for _, d := range devs {
 		switch d.Kind {
@@ -94,22 +94,22 @@ func crTitle(devs []Deviation) string {
 // newChangeRequest crea la change request con il piano proposto e prova ad avviarne l'approvazione.
 func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, p *Plan,
 	origin, title, reason string, devs []Deviation, ask crAsk) (string, error) {
-	sn := snapshotOf(p)
+	sn := SnapshotOf(p)
 	var err error
-	if sn.Budget, err = s.budgetSnapshot(ctx, tx, p); err != nil {
+	if sn.Budget, err = s.BudgetSnapshot(ctx, tx, p); err != nil {
 		return "", err
 	}
 	var budgetPct *float64
 	if p.Baseline != nil {
-		budgetPct = budgetVariance(p.Baseline.budget, sn.Budget)
+		budgetPct = BudgetVariance(p.Baseline.Budget, sn.Budget)
 	}
 	if title == "" {
 		title = "Variazione del piano"
 		if origin == "tolerance" {
-			title = crTitle(devs)
+			title = CrTitle(devs)
 		}
 	}
-	el, err := s.eng.Create(ctx, tx, sysActor(actor), engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeChangeRequest, Title: title,
+	el, err := s.Eng.Create(ctx, tx, SysActor(actor), engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeChangeRequest, Title: title,
 		BodyText: reason, ParentID: proj.ID, DeferStart: true})
 	if err != nil {
 		return "", err
@@ -131,18 +131,18 @@ func (s *Service) newChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.
 		ElementID: el.ID, ProjectID: proj.ID, Origin: origin, Reason: strings.TrimSpace(reason),
 		BaselineID: baselineID, Proposal: proposal, Deviations: devRaw, BudgetPct: budgetPct,
 		ToleranceDays: int32(p.Tolerance.Days), ToleranceBudgetPct: p.Tolerance.BudgetPct,
-		ProposedEnd: ask.End, CurrentTarget: curTarget, ProposedBudgetCents: ask.BudgetCents, CurrentBudgetCents: cost(sn.Budget),
+		ProposedEnd: ask.End, CurrentTarget: curTarget, ProposedBudgetCents: ask.BudgetCents, CurrentBudgetCents: Cost(sn.Budget),
 	}); err != nil {
 		return "", err
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, sysActor(actor), el); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, SysActor(actor), el); err != nil {
 		return "", err
 	}
-	activity := changeOpenedActivity{ChangeRequest: el.Key, Origin: origin}
+	activity := ChangeOpenedActivity{ChangeRequest: el.Key, Origin: origin}
 	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "plan", "change_request", activity, nil); err != nil {
 		return "", err
 	}
-	payload := changeOpenedAudit{ProjectID: proj.ID, Origin: origin, Deviations: len(devs)}
+	payload := ChangeOpenedAudit{ProjectID: proj.ID, Origin: origin, Deviations: len(devs)}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.change_request", EntityType: TypeChangeRequest, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return "", err
@@ -158,7 +158,7 @@ func (s *Service) submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, pro
 		raw, _ := json.Marshal(b.Params)
 		return q.BlockChange(ctx, changesql.BlockChangeParams{ElementID: crID, BlockedCode: &b.Code, BlockedParams: raw})
 	}
-	if s.ap == nil {
+	if s.Ap == nil {
 		if strict {
 			return engine.InvalidCode("validation.projects.no_approvals", "approval", "il motore delle approvazioni non è disponibile")
 		}
@@ -168,7 +168,7 @@ func (s *Service) submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, pro
 	if err != nil {
 		return err
 	}
-	reqID, err := s.ap.OpenSubject(ctx, sp, actor, proj, SubjectChangeRequest, CRPolicyStage, CRPolicyStage+": "+crKey, 0)
+	reqID, err := s.Ap.OpenSubject(ctx, sp, actor, proj, SubjectChangeRequest, CRPolicyStage, CRPolicyStage+": "+crKey, 0)
 	if err == nil && reqID == "" {
 		err = engine.InvalidCode("validation.projects.cr_no_policy", "approval", "nessuna politica di approvazione per le change request: configurala in Approvazioni")
 	}
@@ -200,12 +200,12 @@ func (s *Service) submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, pro
 	if err := q.SubmitChange(ctx, changesql.SubmitChangeParams{ElementID: crID, ApprovalRequestID: &reqID}); err != nil {
 		return err
 	}
-	return forceState(ctx, tx, crID, TypeChangeRequest, "In approvazione")
+	return ForceState(ctx, tx, crID, TypeChangeRequest, "In approvazione")
 }
 
 // crProject trova la change request (id o chiave) e il suo progetto, controllando che l'attore li veda.
 func (s *Service) crProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, *engine.Element, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -219,22 +219,22 @@ func (s *Service) crProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		return nil, nil, err
 	}
-	proj, err := s.project(ctx, tx, actor, projectID)
+	proj, err := s.Project(ctx, tx, actor, projectID)
 	return el, proj, err
 }
 
 // CreateChangeRequest apre a mano una change request sul piano attuale (serve una baseline).
 func (s *Service) CreateChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ChangeRequestInput) (*ChangeRequest, error) {
 	// La variazione la chiede chi pianifica il progetto o chi segue una delle sue parti; la decide chi approva.
-	proj, err := s.project(ctx, tx, actor, ref)
+	proj, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil {
+	if ok, err := CanPlan(ctx, tx, actor, proj.ID); err != nil {
 		return nil, err
 	} else if !ok {
-		if ok, err := followsAPart(ctx, tx, actor, proj.ID); err != nil || !ok {
-			return nil, firstErr(err, engine.ErrForbidden)
+		if ok, err := FollowsAPart(ctx, tx, actor, proj.ID); err != nil || !ok {
+			return nil, FirstErr(err, engine.ErrForbidden)
 		}
 	}
 	title := strings.TrimSpace(in.Title)
@@ -270,15 +270,15 @@ func (s *Service) CreateChangeRequest(ctx context.Context, tx pgx.Tx, actor engi
 	} else if open {
 		return nil, engine.InvalidCode("validation.projects.cr_open", "change_request", "il progetto ha già una change request aperta")
 	}
-	p, err := s.loadPlan(ctx, tx, proj)
+	p, err := s.LoadPlan(ctx, tx, proj)
 	if err != nil {
 		return nil, err
 	}
 	if p.Baseline == nil {
 		return nil, engine.InvalidCode("validation.projects.baseline_missing", "baseline", "il piano non ha ancora una baseline: fissala prima di chiedere una variazione")
 	}
-	n := computeNumbers(p, today())
-	id, err := s.newChangeRequest(ctx, tx, actor, proj, p, "manual", title, reason, deviationsOf(p, &n), ask)
+	n := ComputeNumbers(p, Today())
+	id, err := s.newChangeRequest(ctx, tx, actor, proj, p, "manual", title, reason, DeviationsOf(p, &n), ask)
 	if err != nil {
 		return nil, err
 	}
@@ -291,8 +291,8 @@ func (s *Service) SubmitChangeRequest(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	q := changesql.New(tx)
 	status, err := q.LockStatus(ctx, el.ID)
@@ -324,8 +324,8 @@ func (s *Service) WithdrawChangeRequest(ctx context.Context, tx pgx.Tx, actor en
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	q := changesql.New(tx)
 	row, err := q.LockChange(ctx, el.ID)
@@ -353,14 +353,14 @@ func (s *Service) WithdrawChangeRequest(ctx context.Context, tx pgx.Tx, actor en
 			}
 		}
 	}
-	if err := forceState(ctx, tx, el.ID, TypeChangeRequest, "Ritirata"); err != nil {
+	if err := ForceState(ctx, tx, el.ID, TypeChangeRequest, "Ritirata"); err != nil {
 		return nil, err
 	}
-	activity := changeWithdrawnActivity{ChangeRequest: el.Key, Was: status}
+	activity := ChangeWithdrawnActivity{ChangeRequest: el.Key, Was: status}
 	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "plan", "change_request_withdrawn", activity, nil); err != nil {
 		return nil, err
 	}
-	payload := changeWithdrawnAudit{ProjectID: proj.ID, Status: status, ApprovalRequestID: reqID}
+	payload := ChangeWithdrawnAudit{ProjectID: proj.ID, Status: status, ApprovalRequestID: reqID}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.change_request.withdraw", EntityType: TypeChangeRequest, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
@@ -368,10 +368,10 @@ func (s *Service) WithdrawChangeRequest(ctx context.Context, tx pgx.Tx, actor en
 	return s.ChangeRequest(ctx, tx, actor, el.ID)
 }
 
-// changeRequestClosed applica l'esito dell'approvazione: approvata, il piano proposto diventa
+// ChangeRequestClosed applica l'esito dell'approvazione: approvata, il piano proposto diventa
 // la nuova baseline (e se il piano è già andato oltre si riapre il controllo); respinta, la
 // baseline resta; rimandata, la change request torna da inviare.
-func (s *Service) changeRequestClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
+func (s *Service) ChangeRequestClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
 	q := changesql.New(tx)
 	row, err := q.LockPendingChange(ctx, &requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -392,13 +392,13 @@ func (s *Service) changeRequestClosed(ctx context.Context, tx pgx.Tx, actor engi
 	}
 	var newID *string
 	if status == "approved" {
-		var sn snapshot
+		var sn Snapshot
 		if err := json.Unmarshal(row.Proposal, &sn); err != nil {
 			return err
 		}
 		// La nuova scadenza vale prima della baseline: così la nuova baseline nasce già con quella.
 		if row.ProposedEnd != nil {
-			payload := changeDeadline{Deadline: row.ProposedEnd.Format(time.DateOnly), ChangeRequest: crID}
+			payload := ChangeDeadline{Deadline: row.ProposedEnd.Format(time.DateOnly), ChangeRequest: crID}
 			if err := q.SetDeadline(ctx, changesql.SetDeadlineParams{ElementID: projectID, Deadline: row.ProposedEnd}); err != nil {
 				return err
 			}
@@ -410,7 +410,7 @@ func (s *Service) changeRequestClosed(ctx context.Context, tx pgx.Tx, actor engi
 				return err
 			}
 		}
-		id, _, err := writeBaseline(ctx, tx, actor, projectID, crID, comment, sn)
+		id, _, err := WriteBaseline(ctx, tx, actor, projectID, crID, comment, sn)
 		if err != nil {
 			return err
 		}
@@ -419,23 +419,23 @@ func (s *Service) changeRequestClosed(ctx context.Context, tx pgx.Tx, actor engi
 	if err := q.DecideChange(ctx, changesql.DecideChangeParams{ElementID: crID, Status: status, NewBaselineID: newID}); err != nil {
 		return err
 	}
-	if err := forceState(ctx, tx, crID, TypeChangeRequest, state); err != nil {
+	if err := ForceState(ctx, tx, crID, TypeChangeRequest, state); err != nil {
 		return err
 	}
-	activity := changeClosedActivity{Outcome: outcome, Comment: comment}
+	activity := ChangeClosedActivity{Outcome: outcome, Comment: comment}
 	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "change_request_closed", activity, nil); err != nil {
 		return err
 	}
 	if status == "approved" {
 		// Il piano può essersi mosso durante l'approvazione: si confronta con la nuova baseline.
-		return s.checkTolerances(ctx, tx, sysActor(actor), projectID)
+		return s.CheckTolerances(ctx, tx, SysActor(actor), projectID)
 	}
 	return nil
 }
 
 // ChangeRequests elenca le change request del progetto, dalla più recente.
 func (s *Service) ChangeRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]ChangeRequest, error) {
-	proj, err := s.project(ctx, tx, actor, ref)
+	proj, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -459,13 +459,13 @@ func (s *Service) ChangeRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 // hideRestrictedDeviations completa gli scostamenti con chiave e titolo e nasconde il titolo delle voci che chi legge non può vedere.
-func hideRestrictedDeviations(ctx context.Context, tx pgx.Tx, r *reader, c *ChangeRequest, items map[string]changesql.DeviationItemsRow) error {
+func hideRestrictedDeviations(ctx context.Context, tx pgx.Tx, r *Reader, c *ChangeRequest, items map[string]changesql.DeviationItemsRow) error {
 	for i := range c.Deviations {
 		d := &c.Deviations[i]
 		item := items[d.ItemID]
 		d.Key, d.Title = item.Ref, item.Title
 		if d.Kind == TypeMilestone || d.Kind == DevScopeAdded || d.Kind == DevScopeRemoved {
-			if ok, err := r.can(ctx, tx, d.ItemID); err != nil {
+			if ok, err := r.Can(ctx, tx, d.ItemID); err != nil {
 				return err
 			} else if !ok {
 				d.Restricted, d.Title = true, ""
@@ -495,13 +495,13 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	out := make([]ChangeRequest, len(rows))
 	for i, row := range rows {
-		out[i], err = changeFromRow(row)
+		out[i], err = ChangeFromRow(row)
 		if err != nil {
 			return nil, err
 		}
 	}
 	// Titoli e chiavi degli scostamenti dal piano, con i limiti di visibilità dell'attore.
-	r := s.reader(actor)
+	r := s.Reader(actor)
 	items := map[string]changesql.DeviationItemsRow{}
 	if len(out) > 0 {
 		refs, err := q.DeviationItems(ctx, proj.ID)
@@ -512,17 +512,17 @@ func (s *Service) changeRequests(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			items[ref.ID] = ref
 		}
 	}
-	budgetOK, err := s.budgetVisible(ctx, tx, actor, proj)
+	budgetOK, err := s.BudgetVisible(ctx, tx, actor, proj)
 	if err != nil {
 		return nil, err
 	}
-	canPlanIt, err := canPlan(ctx, tx, actor, proj.ID)
+	canPlanIt, err := CanPlan(ctx, tx, actor, proj.ID)
 	if err != nil {
 		return nil, err
 	}
 	kept := out[:0]
 	for _, c := range out {
-		ok, err := r.can(ctx, tx, c.ID)
+		ok, err := r.Can(ctx, tx, c.ID)
 		if err != nil {
 			return nil, err
 		}

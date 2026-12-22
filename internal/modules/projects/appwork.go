@@ -50,7 +50,7 @@ type AppProjects struct {
 
 // ApplicationProjects restituisce i work package dei progetti sull'applicazione e i conflitti.
 func (s *Service) ApplicationProjects(ctx context.Context, tx pgx.Tx, actor engine.Actor, appRef string) (*AppProjects, error) {
-	app, err := s.eng.Get(ctx, tx, actor, appRef)
+	app, err := s.Eng.Get(ctx, tx, actor, appRef)
 	if err != nil {
 		return nil, err
 	}
@@ -67,13 +67,13 @@ func (s *Service) ApplicationProjects(ctx context.Context, tx pgx.Tx, actor engi
 			WorkPackage: &Ref{ID: r.WElementID, Key: sqlval.Deref(r.Ref), Title: r.Title},
 			Project:     &Ref{ID: r.WProjectID, Key: sqlval.Deref(r.ProjectRef), Title: r.ProjectTitle},
 			State:       r.State, StateCategory: r.Category, Phase: r.Phase, Mode: &r.DeliveryMode, Team: r.Team,
-			Start: dateStr(r.StartAt), End: dateStr(r.DueAt), Open: r.Category != "done" && r.ProjectCategory != "done"})
+			Start: DateStr(r.StartAt), End: DateStr(r.DueAt), Open: r.Category != "done" && r.ProjectCategory != "done"})
 	}
 	out := &AppProjects{Application: Ref{ID: app.ID, Key: app.Key, Title: app.Title}, Items: items, Conflicts: appConflicts(items)}
-	rd := s.reader(actor)
+	rd := s.Reader(actor)
 	for i := range out.Items {
 		a := &out.Items[i]
-		ok, err := rd.can(ctx, tx, a.projectID)
+		ok, err := rd.Can(ctx, tx, a.projectID)
 		if err != nil {
 			return nil, err
 		}
@@ -81,7 +81,7 @@ func (s *Service) ApplicationProjects(ctx context.Context, tx pgx.Tx, actor engi
 			a.Project, a.WorkPackage, a.Team, a.Phase, a.Restricted = nil, nil, nil, nil, true
 			continue
 		}
-		if ok, err = rd.can(ctx, tx, a.ID); err != nil {
+		if ok, err = rd.Can(ctx, tx, a.ID); err != nil {
 			return nil, err
 		} else if !ok {
 			a.WorkPackage, a.Team, a.Restricted = nil, nil, true

@@ -65,18 +65,18 @@ func (s *Service) PortalProgress(ctx context.Context, tx pgx.Tx, requestID strin
 	if err != nil {
 		return nil, err
 	}
-	el, err := s.eng.Get(ctx, tx, engine.SystemReader, projectID)
+	el, err := s.Eng.Get(ctx, tx, engine.SystemReader, projectID)
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.loadPlan(ctx, tx, el)
+	p, err := s.LoadPlan(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
-	n := computeNumbers(p, today())
+	n := ComputeNumbers(p, Today())
 	out := &PortalProgress{ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, StateCategory: el.StateCategory,
 		Phases: make([]PortalPhase, 0, len(p.Phases)), Planned: n.WorkPackages > 0, Progress: n.Progress, Coordinators: []PortalCoordinator{}}
 	for _, ph := range p.Phases {

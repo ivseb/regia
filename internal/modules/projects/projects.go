@@ -131,8 +131,8 @@ type AfterCreateFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, pr
 // Service è il modulo dei progetti. Budget, Epic, DocsGate e AfterCreate sono agganci opzionali di altri
 // moduli, impostati all'avvio: se nil la funzione corrispondente è semplicemente assente.
 type Service struct {
-	eng    *engine.Service
-	ap     *approval.Service
+	Eng    *engine.Service
+	Ap     *approval.Service
 	Budget BudgetFunc
 	Epic   EpicFunc
 	// DocsGate e AfterCreate: gli agganci del piano documentale (modulo pianodoc); nil = nessun piano.
@@ -143,15 +143,15 @@ type Service struct {
 // Register collega il modulo al motore: fatti, pacchetti di partenza, reazione ai passaggi
 // (la richiesta approvata diventa il progetto; cancelli delle fasi) ed esito dei cancelli.
 func Register(eng *engine.Service, ap *approval.Service) *Service {
-	s := &Service{eng: eng, ap: ap}
+	s := &Service{Eng: eng, Ap: ap}
 	eng.Facts(TypeWorkPackage, s.wpFacts)
 	eng.Facts(TypeProject, s.projectFacts)
 	describe(eng)
 	eng.OnTransition(s.afterTransition)
 	// Condizioni dell'approvazione ancora aperte all'avvio dell'esecuzione (start_conditions.go).
-	eng.OnTransitionWarning(s.conditionsWarning)
+	eng.OnTransitionWarning(s.ConditionsWarning)
 	// Cancello di una fase precedente ancora da approvare: il passaggio è bloccato prima del clic (start_gate.go).
-	eng.OnTransitionWarning(s.gateBlocks)
+	eng.OnTransitionWarning(s.GateBlocks)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)
 		if err != nil {
@@ -160,13 +160,13 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		eng.Starter(raw)
 	}
 	if ap != nil {
-		ap.OnClose(SubjectPhaseGate, s.gateClosed)
+		ap.OnClose(SubjectPhaseGate, s.GateClosed)
 		// I firmatari esclusi all'invio restano tali. Le nuove assegnazioni
 		// e ore vengono verificate di nuovo alla firma, anche per i delegati.
 		approval.RegisterContributors(SubjectPhaseGate, `select unnest(st.review_exclusions)
             union select phase_contributors(p.id) from plan_phases p
             where st.review_exclusions is not null and p.tenant_id=rq.tenant_id and p.gate_request_id=rq.id`)
-		ap.OnClose(SubjectChangeRequest, s.changeRequestClosed)
+		ap.OnClose(SubjectChangeRequest, s.ChangeRequestClosed)
 	}
 	return s
 }
@@ -199,7 +199,7 @@ func describe(eng *engine.Service) {
 // PermPlan: pianificare tutti i progetti e decidere su SAL e deliverable (rbac.ProjectsPlan).
 const PermPlan = "projects.plan"
 
-// canPlan dice chi modifica il piano del progetto. Prima bastava
+// CanPlan dice chi modifica il piano del progetto. Prima bastava
 // element.write, su qualsiasi progetto; ora serve una di queste:
 //   - il permesso projects.plan (l'ufficio di PMO; chi ha portfolio.admin lo ha per implicazione);
 //   - un ruolo che pianifica sul progetto (capacità «plans»: di partenza PM e PMO);
@@ -207,14 +207,14 @@ const PermPlan = "projects.plan"
 //     responsabile del processo);
 //   - compatibilità: element.write insieme a un ruolo qualsiasi sul progetto. Chi pianificava un
 //     progetto in cui ha un ruolo non perde l'accesso; chi non c'entra non lo modifica più.
-func canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
+func CanPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
 	if actor.Has(PermPlan) {
 		return true, nil
 	}
 	if ok, err := engine.HasRoleWith(ctx, tx, projectID, actor.MemberID, engine.CapPlans); err != nil || ok {
 		return ok, err
 	}
-	if ok, err := canConfigureProcess(ctx, tx, actor, projectID); err != nil || ok {
+	if ok, err := CanConfigureProcess(ctx, tx, actor, projectID); err != nil || ok {
 		return ok, err
 	}
 	if rules, err := rbac.Governance(ctx, tx); err != nil || rules.Mandates {
@@ -226,18 +226,18 @@ func canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID strin
 	return changesql.New(tx).HoldsRole(ctx, changesql.HoldsRoleParams{ElementID: &projectID, MemberID: actor.MemberID})
 }
 
-// canDecide dice chi accetta, respinge o annulla l'accettazione di SAL e deliverable: il PM e il PMO
+// CanDecide dice chi accetta, respinge o annulla l'accettazione di SAL e deliverable: il PM e il PMO
 // del progetto e chi ha projects.plan. La decisione conta per i pagamenti: non basta poter
 // modificare il piano, e resta separata da chi dichiara (il contatto del fornitore).
-func canDecide(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
+func CanDecide(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
 	if actor.Has(PermPlan) {
 		return true, nil
 	}
 	return engine.HasRoleWith(ctx, tx, projectID, actor.MemberID, engine.CapPlans)
 }
 
-// canConfigureProcess: l'attore configura il processo del progetto (delega o permesso d'area).
-func canConfigureProcess(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
+// CanConfigureProcess: l'attore configura il processo del progetto (delega o permesso d'area).
+func CanConfigureProcess(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
 	if actor.Has("process.admin") || actor.Has("tenant.admin") {
 		return true, nil
 	}
@@ -251,10 +251,10 @@ func canConfigureProcess(ctx context.Context, tx pgx.Tx, actor engine.Actor, pro
 	return engine.CanConfigure(ctx, tx, actor, engine.AreaProcesses, engine.KindProcess, key)
 }
 
-// canUpdateItem: oltre a chi pianifica, il responsabile della voce (assegnatario, referente
+// CanUpdateItem: oltre a chi pianifica, il responsabile della voce (assegnatario, referente
 // del team) aggiorna avanzamento e date previste del suo perimetro.
-func canUpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, el *engine.Element) (bool, error) {
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || ok {
+func CanUpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, el *engine.Element) (bool, error) {
+	if ok, err := CanPlan(ctx, tx, actor, projectID); err != nil || ok {
 		return ok, err
 	}
 	if el.AssigneeID != nil && *el.AssigneeID == actor.MemberID {
@@ -276,16 +276,16 @@ func canUpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID
 	return engine.HasRole(ctx, tx, *el.ParentID, actor.MemberID, owners)
 }
 
-// sysActor agisce per conto del motore (regole, migrazione): chi ha fatto avanzare la
+// SysActor agisce per conto del motore (regole, migrazione): chi ha fatto avanzare la
 // richiesta non deve per forza poter scrivere i progetti.
-func sysActor(a engine.Actor) engine.Actor {
+func SysActor(a engine.Actor) engine.Actor {
 	sys := a
 	sys.Permissions = append(slices.Clone(a.Permissions), "element.read", "element.write")
 	return sys
 }
 
-func (s *Service) project(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+func (s *Service) Project(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -295,8 +295,8 @@ func (s *Service) project(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	return el, nil
 }
 
-// installed dice se il tenant ha il modulo dei progetti (tipo project presente).
-func installed(ctx context.Context, tx pgx.Tx) (bool, error) {
+// Installed dice se il tenant ha il modulo dei progetti (tipo project presente).
+func Installed(ctx context.Context, tx pgx.Tx) (bool, error) {
 	return changesql.New(tx).Installed(ctx, TypeProject)
 }
 
@@ -326,7 +326,7 @@ func (s *Service) wpFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f 
 	f.Set("project", row.Project)
 	f.Set("phase", row.Phase)
 	f.Set("owner", row.Team != nil || el.AssigneeID != nil || row.Supplier != nil)
-	p, err := s.loadPlanByItem(ctx, tx, el.ID)
+	p, err := s.LoadPlanByItem(ctx, tx, el.ID)
 	if err != nil || p == nil {
 		return err
 	}
@@ -347,11 +347,11 @@ func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 		return err
 	}
 	f.Set("model", tpl)
-	p, err := s.loadPlan(ctx, tx, el)
+	p, err := s.LoadPlan(ctx, tx, el)
 	if err != nil {
 		return err
 	}
-	n := computeNumbers(p, today())
+	n := ComputeNumbers(p, Today())
 	f.Set("progress", n.Progress)
 	f.Set("work_package", n.WorkPackages)
 	f.Set("open_work_packages", n.WorkPackages-n.WorkPackagesDone)
@@ -375,11 +375,11 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 		return s.requestMoved(ctx, tx, ev)
 	case TypeProject:
 		// Il progetto in esecuzione o chiuso porta con sé la richiesta (consistency.go).
-		return s.projectMoved(ctx, tx, ev)
+		return s.ProjectMoved(ctx, tx, ev)
 	case TypeProgressClaim, TypeDeliverable:
 		// «Ritira» il SAL o «Annulla» il deliverable dal processo.
 		if el.StateCategory == "cancelled" {
-			return supplierCancelled(ctx, tx, el)
+			return SupplierCancelled(ctx, tx, el)
 		}
 		return nil
 	case TypeChangeRequest:
@@ -396,8 +396,8 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 		}
 		// Un work package o una milestone annullati escono dal perimetro della baseline.
 		if el.StateCategory == "cancelled" && el.TypeKey != TypeActivity {
-			if projectID, _, err := itemProject(ctx, tx, el.ID); err == nil {
-				return s.checkTolerances(ctx, tx, sysActor(ev.Actor), projectID)
+			if projectID, _, err := ItemProject(ctx, tx, el.ID); err == nil {
+				return s.CheckTolerances(ctx, tx, SysActor(ev.Actor), projectID)
 			} else if !errors.Is(err, engine.ErrNotFound) {
 				return err
 			}
@@ -408,7 +408,7 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 			return nil
 		}
 		// Accettare la parte non è avviare il lavoro (start_gate.go).
-		if m, _, err := s.eng.MeaningOfElement(ctx, tx, el.ID); err == nil && m == engine.MeaningAccepted {
+		if m, _, err := s.Eng.MeaningOfElement(ctx, tx, el.ID); err == nil && m == engine.MeaningAccepted {
 			return nil
 		}
 		return checkGate(ctx, tx, el)
@@ -419,7 +419,7 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 // requestMoved: la richiesta approvata diventa direttamente il progetto (se il tenant non
 // l'ha spento nelle impostazioni dei progetti).
 func (s *Service) requestMoved(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
-	if ok, err := installed(ctx, tx); err != nil || !ok {
+	if ok, err := Installed(ctx, tx); err != nil || !ok {
 		return err
 	}
 	st, err := GetSettings(ctx, tx)
@@ -429,11 +429,11 @@ func (s *Service) requestMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if has, err := changesql.New(tx).HasProject(ctx, ev.Element.ID); err != nil || has {
 		return err
 	}
-	ok, err := requestApproved(ctx, tx, ev.Element)
+	ok, err := RequestApproved(ctx, tx, ev.Element)
 	if err != nil || !ok {
 		return err
 	}
-	_, _, err = s.fromRequest(ctx, tx, sysActor(ev.Actor), ev.Element, "")
+	_, _, err = s.FromRequestElement(ctx, tx, SysActor(ev.Actor), ev.Element, "")
 	return err
 }
 
@@ -441,7 +441,7 @@ func (s *Service) requestMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 // non è approvato (cancello facoltativo, per fase). Per le persone il passaggio è
 // già bloccato prima (gateBlocks, start_gate.go); qui restano le regole dei processi.
 func checkGate(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
-	g, err := closedGateOf(ctx, tx, el.ID)
+	g, err := ClosedGateOf(ctx, tx, el.ID)
 	if err != nil || g == nil {
 		return err
 	}

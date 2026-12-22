@@ -26,9 +26,9 @@ import (
 // FactPartsToAccept: quante parti del progetto non sono ancora state accettate dalla loro area.
 const FactPartsToAccept = "parts_to_accept"
 
-// canPlanPart dice chi pianifica dentro un work package.
-func canPlanPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, wpID string) (bool, error) {
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || ok {
+// CanPlanPart dice chi pianifica dentro un work package.
+func CanPlanPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, wpID string) (bool, error) {
+	if ok, err := CanPlan(ctx, tx, actor, projectID); err != nil || ok {
 		return ok, err
 	}
 	if wpID == "" {
@@ -52,9 +52,9 @@ func partOf(el *engine.Element) string {
 // non tocca ciò che decide chi coordina (titolo, fase, modo di consegna, team, applicazione, fornitore, peso).
 func canPlanItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, el *engine.Element) (bool, error) {
 	if el.TypeKey == TypeWorkPackage {
-		return canPlan(ctx, tx, actor, projectID)
+		return CanPlan(ctx, tx, actor, projectID)
 	}
-	return canPlanPart(ctx, tx, actor, projectID, partOf(el))
+	return CanPlanPart(ctx, tx, actor, projectID, partOf(el))
 }
 
 // PartRole è un ruolo che segue la parte, con chi lo ha.
@@ -113,27 +113,27 @@ func accepted(category string) bool { return category == "in_progress" || catego
 
 // GetParts restituisce le parti del progetto.
 func (s *Service) GetParts(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string) (*Parts, error) {
-	proj, err := s.project(ctx, tx, actor, projectRef)
+	proj, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return nil, err
 	}
-	return s.parts(ctx, tx, actor, proj, "")
+	return s.Parts(ctx, tx, actor, proj, "")
 }
 
 // GetPart restituisce il quadro limitato al work package indicato.
 func (s *Service) GetPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) (*Parts, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}
 	if el.TypeKey != TypeWorkPackage {
 		return nil, engine.ErrNotFound
 	}
-	proj, err := s.eng.Get(ctx, tx, actor, projectID)
+	proj, err := s.Eng.Get(ctx, tx, actor, projectID)
 	if err != nil {
 		return nil, err
 	}
-	return s.parts(ctx, tx, actor, proj, el.ID)
+	return s.Parts(ctx, tx, actor, proj, el.ID)
 }
 
 // shapePartsForActor completa ogni parte con i ruoli e i permessi di chi guarda, conta quelle da accettare e somma gli
@@ -168,16 +168,16 @@ func shapePartsForActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, out 
 	return nil
 }
 
-func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, only string) (*Parts, error) {
+func (s *Service) Parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, only string) (*Parts, error) {
 	st, err := finance.GetSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	out := &Parts{Project: Ref{ID: proj.ID, Key: proj.Key, Title: proj.Title}, Currency: st.BaseCurrency, Parts: []Part{}}
-	if out.CanAssign, err = canPlan(ctx, tx, actor, proj.ID); err != nil {
+	if out.CanAssign, err = CanPlan(ctx, tx, actor, proj.ID); err != nil {
 		return nil, err
 	}
-	if m, cat, err := s.eng.MeaningOfElement(ctx, tx, proj.ID); err != nil {
+	if m, cat, err := s.Eng.MeaningOfElement(ctx, tx, proj.ID); err != nil {
 		return nil, err
 	} else if m == engine.MeaningExecution || m == engine.MeaningClosure || cat == "done" {
 		out.Started = true
@@ -204,10 +204,10 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 		out.CanSeeMoney = true
 	}
 	if out.CanSeeMoney {
-		if out.ApprovedCents, err = approvedOfProject(ctx, tx, proj.ID); err != nil {
+		if out.ApprovedCents, err = ApprovedOfProject(ctx, tx, proj.ID); err != nil {
 			return nil, err
 		}
-		if out.UnlockedCents, err = unlockedFor(ctx, tx, proj.ID, out.ApprovedCents); err != nil {
+		if out.UnlockedCents, err = UnlockedFor(ctx, tx, proj.ID, out.ApprovedCents); err != nil {
 			return nil, err
 		}
 	}
@@ -248,8 +248,8 @@ func partRoles(ctx context.Context, tx pgx.Tx, wpID string, roles []string) ([]P
 	return out, nil
 }
 
-// approvedOfProject: il budget approvato del progetto e delle richieste da cui nasce (versioni correnti).
-func approvedOfProject(ctx context.Context, tx pgx.Tx, projectID string) (*int64, error) {
+// ApprovedOfProject: il budget approvato del progetto e delle richieste da cui nasce (versioni correnti).
+func ApprovedOfProject(ctx context.Context, tx pgx.Tx, projectID string) (*int64, error) {
 	return suppliersql.New(tx).Approved(ctx, projectID)
 }
 
@@ -277,7 +277,7 @@ func partClearFlags(clear []string) (clearEstimate, clearBudget bool, err error)
 
 // checkPartBudgetShare controlla che la quota della parte, sommata alle altre, non superi il budget approvato né la parte sbloccata a tranche.
 func checkPartBudgetShare(ctx context.Context, tx pgx.Tx, projectID, elementID string, budget int64) error {
-	approved, err := approvedOfProject(ctx, tx, projectID)
+	approved, err := ApprovedOfProject(ctx, tx, projectID)
 	if err != nil {
 		return err
 	}
@@ -298,13 +298,13 @@ func checkPartBudgetShare(ctx context.Context, tx pgx.Tx, projectID, elementID s
 // checkPartMoneyRights controlla che chi scrive possa pianificare il progetto (per la quota di budget) e la parte (per la stima).
 func checkPartMoneyRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, partID string, touchEstimate, touchBudget bool) error {
 	if touchBudget {
-		if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
-			return firstErr(err, engine.ErrForbidden)
+		if ok, err := CanPlan(ctx, tx, actor, projectID); err != nil || !ok {
+			return FirstErr(err, engine.ErrForbidden)
 		}
 	}
 	if touchEstimate {
-		if ok, err := canPlanPart(ctx, tx, actor, projectID, partID); err != nil || !ok {
-			return firstErr(err, engine.ErrForbidden)
+		if ok, err := CanPlanPart(ctx, tx, actor, projectID, partID); err != nil || !ok {
+			return FirstErr(err, engine.ErrForbidden)
 		}
 	}
 	return nil
@@ -314,7 +314,7 @@ func checkPartMoneyRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, pr
 // La somma delle quote non supera il budget approvato, quando un budget approvato c'è; con il budget a tranche
 // (tranche.go) non supera nemmeno ciò che è sbloccato.
 func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string, in PartMoney) (*Parts, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}
@@ -357,16 +357,16 @@ func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}{strings.Join(what, ","), in.EstimateCostCents, in.BudgetCents}, nil); err != nil {
 		return nil, err
 	}
-	proj, err := s.eng.Get(ctx, tx, actor, projectID)
+	proj, err := s.Eng.Get(ctx, tx, actor, projectID)
 	if err != nil {
 		return nil, err
 	}
-	return s.parts(ctx, tx, actor, proj, el.ID)
+	return s.Parts(ctx, tx, actor, proj, el.ID)
 }
 
-// partsToAcceptFact: quante parti del progetto la loro area non ha ancora accettato. Serve al cancello che lascia
+// PartsToAcceptFact: quante parti del progetto la loro area non ha ancora accettato. Serve al cancello che lascia
 // partire il progetto solo quando ogni area ha preso in carico la sua parte.
-func (s *Service) partsToAcceptFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+func (s *Service) PartsToAcceptFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	n, err := suppliersql.New(tx).PartsToAccept(ctx, el.ID)
 	if err != nil {
 		return err

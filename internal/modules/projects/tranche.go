@@ -67,9 +67,9 @@ func EnsureTranches(ctx context.Context, tx pgx.Tx, memberID string) (bool, erro
 	return true, writeTrancheSetting(ctx, tx, memberID, true)
 }
 
-// unlockedOfProject: la somma delle tranche sbloccate del progetto, mai oltre il budget approvato. on = la scelta
+// UnlockedOfProject: la somma delle tranche sbloccate del progetto, mai oltre il budget approvato. on = la scelta
 // è accesa; con la scelta spenta, o senza un budget approvato, non c'è niente di sbloccato da contare.
-func unlockedOfProject(ctx context.Context, tx pgx.Tx, projectID string, approved *int64) (on bool, unlocked int64, err error) {
+func UnlockedOfProject(ctx context.Context, tx pgx.Tx, projectID string, approved *int64) (on bool, unlocked int64, err error) {
 	if on, _, err = TrancheSetting(ctx, tx); err != nil || !on || approved == nil {
 		return on, 0, err
 	}
@@ -79,9 +79,9 @@ func unlockedOfProject(ctx context.Context, tx pgx.Tx, projectID string, approve
 	return on, min(unlocked, *approved), nil
 }
 
-// unlockedFor è lo sbloccato da mostrare accanto al budget approvato: nil con la scelta spenta o senza budget.
-func unlockedFor(ctx context.Context, tx pgx.Tx, projectID string, approved *int64) (*int64, error) {
-	on, unlocked, err := unlockedOfProject(ctx, tx, projectID, approved)
+// UnlockedFor è lo sbloccato da mostrare accanto al budget approvato: nil con la scelta spenta o senza budget.
+func UnlockedFor(ctx context.Context, tx pgx.Tx, projectID string, approved *int64) (*int64, error) {
+	on, unlocked, err := UnlockedOfProject(ctx, tx, projectID, approved)
 	if err != nil || !on || approved == nil {
 		return nil, err
 	}
@@ -92,7 +92,7 @@ func unlockedFor(ctx context.Context, tx pgx.Tx, projectID string, approved *int
 // delle quote delle altre parti. Abbassare una quota (o lasciarla com'è) passa sempre: ciò che era assegnato prima
 // che la scelta fosse accesa non si tocca.
 func checkPartInUnlocked(ctx context.Context, tx pgx.Tx, projectID, wpID string, approved *int64, others, quota int64) error {
-	on, unlocked, err := unlockedOfProject(ctx, tx, projectID, approved)
+	on, unlocked, err := UnlockedOfProject(ctx, tx, projectID, approved)
 	if err != nil || !on || approved == nil || others+quota <= unlocked {
 		return err
 	}
@@ -138,7 +138,7 @@ type Tranches struct {
 
 // GetTranches restituisce il budget sbloccato del progetto con l'elenco delle tranche, dalla più recente.
 func (s *Service) GetTranches(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string) (*Tranches, error) {
-	proj, err := s.project(ctx, tx, actor, projectRef)
+	proj, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return nil, err
 	}
@@ -153,17 +153,17 @@ func (s *Service) tranches(ctx context.Context, tx pgx.Tx, actor engine.Actor, p
 	}
 	governs := finance.CanGovern(actor)
 	if out.CanSee = governs || finance.CanRead(actor); !out.CanSee {
-		if out.CanSee, err = canPlan(ctx, tx, actor, proj.ID); err != nil || !out.CanSee {
+		if out.CanSee, err = CanPlan(ctx, tx, actor, proj.ID); err != nil || !out.CanSee {
 			return out, err
 		}
 	}
 	if out.Currency, err = finance.BaseCurrency(ctx, tx); err != nil {
 		return nil, err
 	}
-	if out.ApprovedCents, err = approvedOfProject(ctx, tx, proj.ID); err != nil {
+	if out.ApprovedCents, err = ApprovedOfProject(ctx, tx, proj.ID); err != nil {
 		return nil, err
 	}
-	if _, out.UnlockedCents, err = unlockedOfProject(ctx, tx, proj.ID, out.ApprovedCents); err != nil {
+	if _, out.UnlockedCents, err = UnlockedOfProject(ctx, tx, proj.ID, out.ApprovedCents); err != nil {
 		return nil, err
 	}
 	if out.AssignedCents, err = suppliersql.New(tx).Assigned(ctx, proj.ID); err != nil {
@@ -194,7 +194,7 @@ type TrancheInput struct {
 // UnlockTranche sblocca una tranche del budget approvato del progetto. Solo chi governa il budget; la somma delle
 // tranche non supera il budget approvato.
 func (s *Service) UnlockTranche(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string, in TrancheInput) (*Tranches, error) {
-	proj, err := s.project(ctx, tx, actor, projectRef)
+	proj, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return nil, err
 	}
@@ -221,14 +221,14 @@ func (s *Service) UnlockTranche(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := suppliersql.New(tx).LockTranches(ctx, "tranche/"+proj.ID); err != nil {
 		return nil, err
 	}
-	approved, err := approvedOfProject(ctx, tx, proj.ID)
+	approved, err := ApprovedOfProject(ctx, tx, proj.ID)
 	if err != nil {
 		return nil, err
 	}
 	if approved == nil {
 		return nil, engine.InvalidCode(CodeTrancheNoBudget, "amount_cents", "il progetto non ha ancora un budget approvato: non c'è niente da sbloccare")
 	}
-	_, unlocked, err := unlockedOfProject(ctx, tx, proj.ID, approved)
+	_, unlocked, err := UnlockedOfProject(ctx, tx, proj.ID, approved)
 	if err != nil {
 		return nil, err
 	}

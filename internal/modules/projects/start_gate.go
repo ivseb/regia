@@ -48,8 +48,8 @@ type closedGate struct {
 	Plan string // vuoto se chi guarda non vede il progetto
 }
 
-// closedGateOf restituisce il cancello che ferma la voce, o nil se niente la ferma.
-func closedGateOf(ctx context.Context, tx pgx.Tx, elementID string) (*closedGate, error) {
+// ClosedGateOf restituisce il cancello che ferma la voce, o nil se niente la ferma.
+func ClosedGateOf(ctx context.Context, tx pgx.Tx, elementID string) (*closedGate, error) {
 	row, err := projectsql.New(tx).ClosedGate(ctx, elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -69,9 +69,9 @@ func closedGateOf(ctx context.Context, tx pgx.Tx, elementID string) (*closedGate
 	return &g, nil
 }
 
-// gateBlocks: il passaggio che porta una voce del piano al lavoro (in corso o completata) è bloccato
+// GateBlocks: il passaggio che porta una voce del piano al lavoro (in corso o completata) è bloccato
 // finché il cancello di una fase precedente non è approvato.
-func (s *Service) gateBlocks(ctx context.Context, tx pgx.Tx, el *engine.Element, step engine.TransitionStep) ([]engine.TransitionWarning, error) {
+func (s *Service) GateBlocks(ctx context.Context, tx pgx.Tx, el *engine.Element, step engine.TransitionStep) ([]engine.TransitionWarning, error) {
 	switch el.TypeKey {
 	case TypeWorkPackage, TypeActivity, TypeMilestone:
 	default:
@@ -84,7 +84,7 @@ func (s *Service) gateBlocks(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	if step.To.Meaning == engine.MeaningAccepted {
 		return nil, nil
 	}
-	g, err := closedGateOf(ctx, tx, el.ID)
+	g, err := ClosedGateOf(ctx, tx, el.ID)
 	if err != nil || g == nil {
 		return nil, err
 	}

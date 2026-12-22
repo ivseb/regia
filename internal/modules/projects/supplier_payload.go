@@ -1,32 +1,32 @@
 package projects
 
-type decisionPayload struct {
+type DecisionPayload struct {
 	Note string `json:"note"`
 }
-type deliverablePayload struct {
+type DeliverablePayload struct {
 	Deliverable string `json:"deliverable"`
 }
-type deliveryPayload struct {
+type DeliveryPayload struct {
 	Deliverable string `json:"deliverable"`
 	Note        string `json:"note"`
 }
 
-type pmNotice struct {
+type PmNotice struct {
 	Event string `json:"event"`
 	NoPM  bool   `json:"no_pm,omitempty"`
 }
 
-func (n *pmNotice) setEvent(event string, noPM bool) {
+func (n *PmNotice) SetEvent(event string, noPM bool) {
 	n.Event, n.NoPM = event, noPM
 }
 
-type claimNotice struct {
-	pmNotice
+type ClaimNotice struct {
+	PmNotice
 	WorkPackage string `json:"work_package"`
 	Number      int    `json:"number"`
 }
 
-type deliveryNotice struct {
-	pmNotice
+type DeliveryNotice struct {
+	PmNotice
 	Deliverable string `json:"deliverable"`
 }

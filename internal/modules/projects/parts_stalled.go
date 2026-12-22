@@ -33,33 +33,33 @@ type HeldParts struct {
 // HeldParts conta le parti del progetto ferme a un cancello di fase non approvato. Senza parti ferme
 // restituisce Held = 0 (e nessuna fase).
 func (s *Service) HeldParts(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*HeldParts, error) {
-	el, err := s.project(ctx, tx, actor, ref)
+	el, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.gateHold(ctx, tx, el.ID, el.StateCategory)
+	out, err := s.GateHold(ctx, tx, el.ID, el.StateCategory)
 	if err != nil {
 		return nil, err
 	}
 	if out.Held > 0 {
-		if out.CanAsk, err = canPlan(ctx, tx, actor, el.ID); err != nil {
+		if out.CanAsk, err = CanPlan(ctx, tx, actor, el.ID); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
 }
 
-// gateHold usa la prima fase con approvazione ancora mancante, come closedGateOf.
+// GateHold usa la prima fase con approvazione ancora mancante, come closedGateOf.
 // Le parti della stessa versione e nello stesso stato condividono il significato:
 // una sola lettura per gruppo anche quando il piano contiene centinaia di parti.
-func (s *Service) gateHold(ctx context.Context, tx pgx.Tx, projectID, category string) (*HeldParts, error) {
+func (s *Service) GateHold(ctx context.Context, tx pgx.Tx, projectID, category string) (*HeldParts, error) {
 	out := &HeldParts{Running: category == "in_progress"}
 	groups, err := suppliersql.New(tx).HeldParts(ctx, &projectID)
 	if err != nil {
 		return nil, err
 	}
 	for _, g := range groups {
-		meaning, _, err := s.eng.MeaningOfElement(ctx, tx, g.ID)
+		meaning, _, err := s.Eng.MeaningOfElement(ctx, tx, g.ID)
 		if err != nil {
 			return nil, err
 		}

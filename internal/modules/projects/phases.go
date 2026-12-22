@@ -22,12 +22,12 @@ type PhaseInput struct {
 }
 
 func (s *Service) planProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
-	p, err := s.project(ctx, tx, actor, ref)
+	p, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, p.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, p.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	return p, nil
 }
@@ -79,14 +79,14 @@ func (s *Service) CreatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "phase", phaseActivity{Phase: name}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "phase", PhaseActivity{Phase: name}, nil); err != nil {
 		return nil, err
 	}
-	return s.phase(ctx, tx, p, id)
+	return s.Phase(ctx, tx, p, id)
 }
 
-func (s *Service) phase(ctx context.Context, tx pgx.Tx, proj *engine.Element, id string) (*Phase, error) {
-	pl, err := s.loadPlan(ctx, tx, proj)
+func (s *Service) Phase(ctx context.Context, tx pgx.Tx, proj *engine.Element, id string) (*Phase, error) {
+	pl, err := s.LoadPlan(ctx, tx, proj)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (s *Service) phase(ctx context.Context, tx pgx.Tx, proj *engine.Element, id
 	return nil, engine.ErrNotFound
 }
 
-func (s *Service) phaseProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string) (*engine.Element, error) {
+func (s *Service) PhaseProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string) (*engine.Element, error) {
 	projectID, err := itemssql.New(tx).PhaseProject(ctx, phaseID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -130,7 +130,7 @@ func cancelPendingGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, proje
 			return err
 		}
 		if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "gate_cancelled",
-			gateCancelledActivity{Phase: phaseName, Why: "gate_off"}, nil); err != nil {
+			GateCancelledActivity{Phase: phaseName, Why: "gate_off"}, nil); err != nil {
 			return err
 		}
 	}
@@ -140,7 +140,7 @@ func cancelPendingGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, proje
 // UpdatePhase rinomina, sposta o accende/spegne il cancello di una fase. Spegnendo un cancello in
 // approvazione, l'approvazione aperta si annulla (come il ritiro della change request).
 func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string, in PhaseInput) (*Phase, error) {
-	p, err := s.phaseProject(ctx, tx, actor, phaseID)
+	p, err := s.PhaseProject(ctx, tx, actor, phaseID)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +181,7 @@ func (s *Service) UpdatePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, in); err != nil {
 		return nil, err
 	}
-	return s.phase(ctx, tx, p, phaseID)
+	return s.Phase(ctx, tx, p, phaseID)
 }
 
 // cancelGate annulla l'approvazione del cancello ancora aperta: la richiesta passa ad annullata, i passi
@@ -201,7 +201,7 @@ func cancelGate(ctx context.Context, tx pgx.Tx, reqID string) error {
 // DeletePhase toglie la fase: le sue voci restano nel piano, senza fase. Un'approvazione del cancello
 // ancora aperta si annulla.
 func (s *Service) DeletePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID string) error {
-	p, err := s.phaseProject(ctx, tx, actor, phaseID)
+	p, err := s.PhaseProject(ctx, tx, actor, phaseID)
 	if err != nil {
 		return err
 	}
@@ -229,10 +229,10 @@ func (s *Service) DeletePhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.phase.delete", EntityType: "plan_phase", EntityID: phaseID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		phaseDeleted{ProjectID: p.ID, Name: phase.Name, GateCancelled: cancelled}); err != nil {
+		PhaseDeleted{ProjectID: p.ID, Name: phase.Name, GateCancelled: cancelled}); err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "phase_removed", phaseRemovedActivity{Phase: phase.Name, GateCancelled: cancelled}, nil)
+	return engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "phase_removed", PhaseRemovedActivity{Phase: phase.Name, GateCancelled: cancelled}, nil)
 }
 
 // Il blocco vale anche quando inserire, eliminare o spostare una fase locale
@@ -245,8 +245,8 @@ func protectStructure(ctx context.Context, tx pgx.Tx, a engine.Actor, id, phase 
 	if engine.ActsAsAdmin(a) {
 		return nil
 	}
-	if ok, err := phaseMandate(ctx, tx, a, id); err != nil || !ok {
-		return firstErr(err, engine.ErrForbidden)
+	if ok, err := PhaseMandate(ctx, tx, a, id); err != nil || !ok {
+		return FirstErr(err, engine.ErrForbidden)
 	}
 	var position *int64
 	if to != nil {
@@ -262,17 +262,17 @@ func protectStructure(ctx context.Context, tx pgx.Tx, a engine.Actor, id, phase 
 	return nil
 }
 
-type phaseActivity struct {
+type PhaseActivity struct {
 	Phase string `json:"phase"`
 }
 
-type phaseDeleted struct {
+type PhaseDeleted struct {
 	ProjectID     string `json:"project_id"`
 	Name          string `json:"name"`
 	GateCancelled bool   `json:"gate_cancelled"`
 }
 
-type phaseRemovedActivity struct {
+type PhaseRemovedActivity struct {
 	Phase         string `json:"phase"`
 	GateCancelled bool   `json:"gate_cancelled"`
 }

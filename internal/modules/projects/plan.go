@@ -142,9 +142,9 @@ type Item struct {
 	Conflicts []Conflict `json:"conflicts,omitempty"`
 	// Restricted: l'attore non può leggere la voce; restano date, avanzamento e dipendenze.
 	Restricted    bool           `json:"restricted,omitempty"`
-	declared      *float64       // ultima percentuale dichiarata (work package senza epic)
-	epicProgress  *work.Progress // avanzamento degli epic (work package agile)
-	claimProgress *float64       // avanzamento dai SAL accettati (work package del fornitore)
+	Declared      *float64 `json:"-"`       // ultima percentuale dichiarata (work package senza epic)
+	EpicProgress  *work.Progress `json:"-"` // avanzamento degli epic (work package agile)
+	ClaimProgress *float64 `json:"-"`       // avanzamento dai SAL accettati (work package del fornitore)
 }
 
 // Plan è il piano del progetto.
@@ -185,9 +185,9 @@ type BaselineHead struct {
 	CreatedAt string  `json:"created_at"`
 	CreatedBy *string `json:"created_by"`
 	// Budget della baseline: lo vede solo chi vede il budget del progetto (numbersOf).
-	budget *Budget
+	Budget *Budget `json:"-"`
 	// scope: work package e milestone della baseline (scostamento di perimetro).
-	scope []BaselineItem
+	Scope []BaselineItem `json:"-"`
 }
 
 // Tolerance sono le tolleranze del progetto: quelle del tenant, se il progetto non ne ha di sue.
@@ -196,7 +196,7 @@ type Tolerance struct {
 	BudgetPct float64 `json:"budget_pct"`
 }
 
-func dateStr(t *time.Time) *string {
+func DateStr(t *time.Time) *string {
 	if t == nil {
 		return nil
 	}
@@ -204,40 +204,40 @@ func dateStr(t *time.Time) *string {
 	return &s
 }
 
-func today() time.Time { return time.Now().UTC().Truncate(24 * time.Hour) }
+func Today() time.Time { return time.Now().UTC().Truncate(24 * time.Hour) }
 
 // GetPlan restituisce il piano del progetto.
 func (s *Service) GetPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Plan, error) {
-	el, err := s.project(ctx, tx, actor, ref)
+	el, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.loadPlan(ctx, tx, el)
+	p, err := s.LoadPlan(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.openGateBody(ctx, tx, actor, el, p); err != nil {
+	if err := s.OpenGateBody(ctx, tx, actor, el, p); err != nil {
 		return nil, err
 	}
-	if err := s.limitPlan(ctx, tx, actor, p, nil); err != nil {
+	if err := s.LimitPlan(ctx, tx, actor, p, nil); err != nil {
 		return nil, err
 	}
-	if p.CanEdit, err = canPlan(ctx, tx, actor, el.ID); err != nil {
+	if p.CanEdit, err = CanPlan(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
 	if p.CanAskChange = p.CanEdit; !p.CanAskChange {
-		if p.CanAskChange, err = followsAPart(ctx, tx, actor, el.ID); err != nil {
+		if p.CanAskChange, err = FollowsAPart(ctx, tx, actor, el.ID); err != nil {
 			return nil, err
 		}
 	}
-	if p.CanEditTolerance, err = canEditTolerance(ctx, tx, actor, el.ID); err != nil {
+	if p.CanEditTolerance, err = CanEditTolerance(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
 	return p, nil
 }
 
-// loadPlanByItem carica il piano del progetto di una voce (nil se non è una voce di piano).
-func (s *Service) loadPlanByItem(ctx context.Context, tx pgx.Tx, itemID string) (*Plan, error) {
+// LoadPlanByItem carica il piano del progetto di una voce (nil se non è una voce di piano).
+func (s *Service) LoadPlanByItem(ctx context.Context, tx pgx.Tx, itemID string) (*Plan, error) {
 	projectID, err := itemssql.New(tx).PlanByItem(ctx, &itemID)
 	if errors.Is(err, pgx.ErrNoRows) || projectID == "" {
 		return nil, nil
@@ -245,15 +245,15 @@ func (s *Service) loadPlanByItem(ctx context.Context, tx pgx.Tx, itemID string) 
 	if err != nil {
 		return nil, err
 	}
-	el, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
+	el, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
 	if err != nil {
 		return nil, err
 	}
-	return s.loadPlan(ctx, tx, el)
+	return s.LoadPlan(ctx, tx, el)
 }
 
-// itemProject restituisce il progetto della voce e il tipo di voce.
-func itemProject(ctx context.Context, tx pgx.Tx, itemID string) (string, string, error) {
+// ItemProject restituisce il progetto della voce e il tipo di voce.
+func ItemProject(ctx context.Context, tx pgx.Tx, itemID string) (string, string, error) {
 	item, err := itemssql.New(tx).ItemProject(ctx, &itemID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", engine.ErrNotFound
@@ -269,7 +269,7 @@ func loadPlanHead(ctx context.Context, q *itemssql.Queries, p *Plan) error {
 	} else if err != nil {
 		return err
 	}
-	h.Template, h.Deadline = details.Template, dateStr(details.Deadline)
+	h.Template, h.Deadline = details.Template, DateStr(details.Deadline)
 	if details.ToleranceDays != nil {
 		p.Tolerance.Days = int(*details.ToleranceDays)
 		p.ProjectTolerance.Days = new(p.Tolerance.Days)
@@ -295,9 +295,9 @@ func loadPlanHead(ctx context.Context, q *itemssql.Queries, p *Plan) error {
 	}
 	switch {
 	case targets.Regulatory != nil:
-		h.RequestTarget, h.RequestTargetKind = dateStr(targets.Regulatory), "regulatory"
+		h.RequestTarget, h.RequestTargetKind = DateStr(targets.Regulatory), "regulatory"
 	case targets.Desired != nil:
-		h.RequestTarget, h.RequestTargetKind = dateStr(targets.Desired), "desired"
+		h.RequestTarget, h.RequestTargetKind = DateStr(targets.Desired), "desired"
 	}
 	h.Target, h.TargetKind = h.RequestTarget, h.RequestTargetKind
 	if h.Deadline != nil {
@@ -309,17 +309,17 @@ func loadPlanHead(ctx context.Context, q *itemssql.Queries, p *Plan) error {
 func planItem(r itemssql.ListItemsRow) (Item, error) {
 	it := Item{
 		ID: r.ID, Key: r.Ref, Title: r.Title, Kind: r.Kind, PhaseID: r.PhaseID, ParentID: r.ParentID,
-		State: r.State, StateCategory: r.StateCategory, Start: dateStr(r.StartAt), End: dateStr(r.DueAt),
+		State: r.State, StateCategory: r.StateCategory, Start: DateStr(r.StartAt), End: DateStr(r.DueAt),
 		Mode: r.DeliveryMode, TeamID: r.TeamID, Team: r.Team, ApplicationID: r.ApplicationID, Application: r.Application,
 		SupplierID: r.SupplierID, Supplier: r.Supplier, AssigneeID: r.AssigneeID, Assignee: r.Assignee,
-		EffortDays: r.EffortDays, Weight: r.Weight, Contractual: r.Contractual, declared: r.Declared,
+		EffortDays: r.EffortDays, Weight: r.Weight, Contractual: r.Contractual, Declared: r.Declared,
 		Capacity: r.Capacity, Epics: []Ref{},
 	}
 	if r.ImpactID != nil && r.ImpactRef != nil {
 		it.Impact = &Ref{ID: *r.ImpactID, Key: *r.ImpactRef, Title: sqlval.Deref(r.ImpactTitle)}
 	}
 	if r.ActivityPercent != nil {
-		it.declared = r.ActivityPercent
+		it.Declared = r.ActivityPercent
 	}
 	if err := json.Unmarshal(r.Deps, &it.Deps); err != nil {
 		return Item{}, err
@@ -327,12 +327,12 @@ func planItem(r itemssql.ListItemsRow) (Item, error) {
 	return it, nil
 }
 
-// loadPlan legge fasi e voci del progetto e calcola l'avanzamento di ogni voce.
-func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (*Plan, error) {
+// LoadPlan legge fasi e voci del progetto e calcola l'avanzamento di ogni voce.
+func (s *Service) LoadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (*Plan, error) {
 	p := &Plan{}
 	h := &p.Project
 	h.ID, h.Key, h.Title, h.State, h.StateCategory = el.ID, el.Key, el.Title, el.State, el.StateCategory
-	h.Start, h.End = dateStr(el.StartAt), dateStr(el.DueAt)
+	h.Start, h.End = DateStr(el.StartAt), DateStr(el.DueAt)
 	st, err := GetSettings(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -354,7 +354,7 @@ func (s *Service) loadPlan(ctx context.Context, tx pgx.Tx, el *engine.Element) (
 			GateRequestID: r.GateRequestID, GateFromModel: r.GateFromModel, Waiver: r.Waiver, GateContext: r.GateContext,
 		}
 	}
-	if err := gateDetails(ctx, tx, el.ID, p.Phases); err != nil {
+	if err := GateDetails(ctx, tx, el.ID, p.Phases); err != nil {
 		return nil, err
 	}
 	rows, err := q.ListItems(ctx, el.ID)
@@ -405,7 +405,7 @@ func loadPlanEpics(ctx context.Context, tx pgx.Tx, p *Plan) error {
 		if err != nil {
 			return err
 		}
-		it.epicProgress = &pr
+		it.EpicProgress = &pr
 		rows, err := itemssql.New(tx).VisibleEpics(ctx, ids)
 		if err != nil {
 			return err
@@ -418,8 +418,8 @@ func loadPlanEpics(ctx context.Context, tx pgx.Tx, p *Plan) error {
 	return nil
 }
 
-// tasks traduce le voci per il motore del Gantt.
-func (p *Plan) tasks() []planning.Task {
+// Tasks traduce le voci per il motore del Gantt.
+func (p *Plan) Tasks() []planning.Task {
 	out := make([]planning.Task, 0, len(p.Items))
 	for _, it := range p.Items {
 		deps := it.Deps
@@ -432,4 +432,4 @@ func (p *Plan) tasks() []planning.Task {
 	return out
 }
 
-func round1(v float64) float64 { return math.Round(v*10) / 10 }
+func Round1(v float64) float64 { return math.Round(v*10) / 10 }

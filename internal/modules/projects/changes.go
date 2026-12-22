@@ -57,8 +57,8 @@ type Blocker struct {
 	Params map[string]any `json:"params,omitempty"`
 }
 
-// deviationsOf: milestone e fine del progetto oltre la tolleranza in giorni.
-func deviationsOf(p *Plan, n *Numbers) []Deviation {
+// DeviationsOf: milestone e fine del progetto oltre la tolleranza in giorni.
+func DeviationsOf(p *Plan, n *Numbers) []Deviation {
 	out := []Deviation{}
 	byID := map[string]*Item{}
 	for i := range p.Items {
@@ -81,13 +81,13 @@ func deviationsOf(p *Plan, n *Numbers) []Deviation {
 	return out
 }
 
-// budgetDeviation: il costo del progetto oltre la tolleranza sul budget della baseline (nil se
+// BudgetDeviation: il costo del progetto oltre la tolleranza sul budget della baseline (nil se
 // dentro, se manca un termine di confronto o se la baseline non ha budget).
-func budgetDeviation(p *Plan, cur *Budget) *Deviation {
+func BudgetDeviation(p *Plan, cur *Budget) *Deviation {
 	if p.Baseline == nil {
 		return nil
 	}
-	pct := budgetVariance(p.Baseline.budget, cur)
+	pct := BudgetVariance(p.Baseline.Budget, cur)
 	if pct == nil || *pct <= p.Tolerance.BudgetPct {
 		return nil
 	}
@@ -99,32 +99,32 @@ func openChangeRequest(ctx context.Context, tx pgx.Tx, projectID string) (bool, 
 	return changesql.New(tx).HasOpenChange(ctx, projectID)
 }
 
-// checkTolerances: dopo una modifica del piano, se una milestone o la fine del progetto sono
+// CheckTolerances: dopo una modifica del piano, se una milestone o la fine del progetto sono
 // oltre la tolleranza e non c'è già una change request aperta, ne apre una. Non fallisce mai
 // per l'approvazione: se non parte, la change request resta da inviare.
-func (s *Service) checkTolerances(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error {
+func (s *Service) CheckTolerances(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error {
 	if has, err := changesql.New(tx).HasBaseline(ctx, projectID); err != nil || !has {
 		return err
 	}
 	if open, err := openChangeRequest(ctx, tx, projectID); err != nil || open {
 		return err
 	}
-	proj, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
+	proj, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
 	if err != nil {
 		return err
 	}
-	p, err := s.loadPlan(ctx, tx, proj)
+	p, err := s.LoadPlan(ctx, tx, proj)
 	if err != nil {
 		return err
 	}
-	n := computeNumbers(p, today())
-	devs := deviationsOf(p, &n)
+	n := ComputeNumbers(p, Today())
+	devs := DeviationsOf(p, &n)
 	// Il budget cambia nel modulo della finanza (BudgetChanged) ma conta come le date.
-	cur, err := s.budgetSnapshot(ctx, tx, p)
+	cur, err := s.BudgetSnapshot(ctx, tx, p)
 	if err != nil {
 		return err
 	}
-	if d := budgetDeviation(p, cur); d != nil {
+	if d := BudgetDeviation(p, cur); d != nil {
 		devs = append(devs, *d)
 	}
 	if len(devs) == 0 {
@@ -139,7 +139,7 @@ func (s *Service) checkTolerances(ctx context.Context, tx pgx.Tx, actor engine.A
 // si ricontrollano le tolleranze di quel progetto: il budget oltre la tolleranza apre da solo la
 // change request, come una milestone fuori tolleranza.
 func (s *Service) BudgetChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) error {
-	if ok, err := installed(ctx, tx); err != nil || !ok {
+	if ok, err := Installed(ctx, tx); err != nil || !ok {
 		return err
 	}
 	ids, err := changesql.New(tx).AffectedProjects(ctx, changesql.AffectedProjectsParams{ID: elementID, Key: TypeProject})
@@ -147,7 +147,7 @@ func (s *Service) BudgetChanged(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return err
 	}
 	for _, id := range ids {
-		if err := s.checkTolerances(ctx, tx, sysActor(actor), id); err != nil {
+		if err := s.CheckTolerances(ctx, tx, SysActor(actor), id); err != nil {
 			return err
 		}
 	}

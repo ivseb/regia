@@ -135,7 +135,7 @@ func (s *Service) SavePlanTemplate(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "projects.plan_template", EntityType: "plan_template",
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		templateSaved{Key: in.Key, Phases: len(in.Phases), Archived: in.Archived}); err != nil {
+		TemplateSaved{Key: in.Key, Phases: len(in.Phases), Archived: in.Archived}); err != nil {
 		return nil, err
 	}
 	in.System = false
@@ -193,7 +193,7 @@ func buildPhaseNamesOf(ctx context.Context, tx pgx.Tx, projectID string) ([]stri
 	return out, nil
 }
 
-type templateSaved struct {
+type TemplateSaved struct {
 	Key      string `json:"key"`
 	Phases   int    `json:"phases"`
 	Archived bool   `json:"archived"`

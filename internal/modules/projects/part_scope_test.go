@@ -13,7 +13,7 @@ func TestInternalMilestonesOutOfScope(t *testing.T) {
 		{ID: "ms-progetto", Kind: TypeMilestone},
 		{ID: "wp-nuovo", Kind: TypeWorkPackage},
 	}}
-	added, removed := scopeChanges(p)
+	added, removed := ScopeChanges(p)
 	got := map[string]bool{}
 	for _, a := range added {
 		got[a.ID] = true

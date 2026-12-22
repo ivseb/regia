@@ -48,18 +48,18 @@ type Baseline struct {
 	Current bool `json:"current"`
 }
 
-// snapshot è il contenuto di una baseline (o del piano proposto da una change request).
-type snapshot struct {
+// Snapshot è il contenuto di una baseline (o del piano proposto da una change request).
+type Snapshot struct {
 	Start  *string        `json:"start"`
 	End    *string        `json:"end"`
 	Budget *Budget        `json:"budget"`
 	Items  []BaselineItem `json:"items"`
 }
 
-// snapshotOf fotografa il piano già caricato (senza limiti di visibilità: la baseline è del
+// SnapshotOf fotografa il piano già caricato (senza limiti di visibilità: la baseline è del
 // progetto, non di chi la fissa). Le voci annullate non entrano.
-func snapshotOf(p *Plan) snapshot {
-	sn := snapshot{Items: []BaselineItem{}}
+func SnapshotOf(p *Plan) Snapshot {
+	sn := Snapshot{Items: []BaselineItem{}}
 	phases := map[string]string{}
 	for _, ph := range p.Phases {
 		phases[ph.ID] = ph.Name
@@ -85,9 +85,9 @@ func snapshotOf(p *Plan) snapshot {
 	return sn
 }
 
-// budgetSnapshot legge il budget aggregato delle richieste del progetto, senza i limiti
+// BudgetSnapshot legge il budget aggregato delle richieste del progetto, senza i limiti
 // dell'attore: entra nella baseline così com'è.
-func (s *Service) budgetSnapshot(ctx context.Context, tx pgx.Tx, p *Plan) (*Budget, error) {
+func (s *Service) BudgetSnapshot(ctx context.Context, tx pgx.Tx, p *Plan) (*Budget, error) {
 	if s.Budget == nil {
 		return nil, nil
 	}
@@ -102,9 +102,9 @@ func (s *Service) budgetSnapshot(ctx context.Context, tx pgx.Tx, p *Plan) (*Budg
 	return b, err
 }
 
-// writeBaseline scrive la nuova baseline (numero successivo) e aggiorna la data di baseline
+// WriteBaseline scrive la nuova baseline (numero successivo) e aggiorna la data di baseline
 // delle milestone. crID è la change request approvata da cui nasce ("" per la prima).
-func writeBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, crID, note string, sn snapshot) (string, int, error) {
+func WriteBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, crID, note string, sn Snapshot) (string, int, error) {
 	q := changesql.New(tx)
 	number, err := q.NextNumber(ctx, projectID)
 	if err != nil {
@@ -159,10 +159,10 @@ func loadBaseline(ctx context.Context, tx pgx.Tx, p *Plan) error {
 	if err != nil {
 		return err
 	}
-	b := &BaselineHead{ID: row.ID, Number: int(row.Number), Start: dateStr(row.StartDate), End: dateStr(row.EndDate),
+	b := &BaselineHead{ID: row.ID, Number: int(row.Number), Start: DateStr(row.StartDate), End: DateStr(row.EndDate),
 		CreatedAt: row.CreatedAt, CreatedBy: row.DisplayName}
 	if row.Currency != nil {
-		b.budget = &Budget{Currency: *row.Currency, ApprovedCents: row.ApprovedCents, ForecastCents: row.ForecastCents}
+		b.Budget = &Budget{Currency: *row.Currency, ApprovedCents: row.ApprovedCents, ForecastCents: row.ForecastCents}
 	}
 	p.Baseline = b
 	rows, err := q.BaselineDates(ctx, b.ID)
@@ -172,9 +172,9 @@ func loadBaseline(ctx context.Context, tx pgx.Tx, p *Plan) error {
 	type bd struct{ s, e *string }
 	dates := map[string]bd{}
 	for _, item := range rows {
-		dates[item.ItemID] = bd{dateStr(item.StartDate), dateStr(item.EndDate)}
+		dates[item.ItemID] = bd{DateStr(item.StartDate), DateStr(item.EndDate)}
 		if item.Kind == TypeWorkPackage || item.Kind == TypeMilestone {
-			b.scope = append(b.scope, BaselineItem{ID: item.ItemID, Kind: item.Kind, Key: item.Key, Title: item.Title, End: dateStr(item.EndDate)})
+			b.Scope = append(b.Scope, BaselineItem{ID: item.ItemID, Kind: item.Kind, Key: item.Key, Title: item.Title, End: DateStr(item.EndDate)})
 		}
 	}
 	for i := range p.Items {
@@ -186,9 +186,9 @@ func loadBaseline(ctx context.Context, tx pgx.Tx, p *Plan) error {
 	return nil
 }
 
-// shift è lo scostamento in giorni lavorativi tra la data di baseline e quella prevista:
+// Shift è lo scostamento in giorni lavorativi tra la data di baseline e quella prevista:
 // positivo se la prevista è più tardi.
-func shift(base, cur time.Time) int {
+func Shift(base, cur time.Time) int {
 	switch {
 	case cur.After(base):
 		return calendar.Workdays(base.AddDate(0, 0, 1), cur)
@@ -202,11 +202,11 @@ func shift(base, cur time.Time) int {
 func computeItemVariance(p *Plan) {
 	for i := range p.Items {
 		it := &p.Items[i]
-		b, e := parse(it.BaselineEnd), parse(it.End)
+		b, e := Parse(it.BaselineEnd), Parse(it.End)
 		if b == nil || e == nil {
 			continue
 		}
-		d := shift(*b, *e)
+		d := Shift(*b, *e)
 		it.VarianceDays = &d
 	}
 }
@@ -243,18 +243,18 @@ func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	p, err := s.loadPlan(ctx, tx, proj)
+	p, err := s.LoadPlan(ctx, tx, proj)
 	if err != nil {
 		return nil, err
 	}
-	sn := snapshotOf(p)
+	sn := SnapshotOf(p)
 	if len(sn.Items) == 0 {
 		return nil, engine.InvalidCode("validation.projects.baseline_empty", "baseline", "il piano è vuoto: aggiungi almeno una voce prima di fissare la baseline")
 	}
-	if sn.Budget, err = s.budgetSnapshot(ctx, tx, p); err != nil {
+	if sn.Budget, err = s.BudgetSnapshot(ctx, tx, p); err != nil {
 		return nil, err
 	}
-	id, _, err := writeBaseline(ctx, tx, actor, proj.ID, "", note, sn)
+	id, _, err := WriteBaseline(ctx, tx, actor, proj.ID, "", note, sn)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +274,7 @@ func BaselineLocked(proj *engine.Element, number int) error {
 
 // Baselines elenca le baseline del progetto, dalla più recente, senza le voci.
 func (s *Service) Baselines(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]Baseline, error) {
-	proj, err := s.project(ctx, tx, actor, ref)
+	proj, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +303,7 @@ func (s *Service) GetBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return nil, err
 	}
-	proj, err := s.project(ctx, tx, actor, projectID)
+	proj, err := s.Project(ctx, tx, actor, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -330,12 +330,12 @@ func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	b := &Baseline{Note: row.Note, BaselineHead: BaselineHead{ID: row.ID, Number: int(row.Number), Start: dateStr(row.StartDate), End: dateStr(row.EndDate),
+	b := &Baseline{Note: row.Note, BaselineHead: BaselineHead{ID: row.ID, Number: int(row.Number), Start: DateStr(row.StartDate), End: DateStr(row.EndDate),
 		CreatedAt: row.CreatedAt, CreatedBy: row.DisplayName}}
-	r := s.reader(actor)
+	r := s.Reader(actor)
 	if row.ChangeRequestID != nil && row.Ref != nil {
 		ref := &Ref{ID: *row.ChangeRequestID, Key: *row.Ref, Title: sqlval.Deref(row.Title)}
-		if ok, err := r.can(ctx, tx, *row.ChangeRequestID); err != nil {
+		if ok, err := r.Can(ctx, tx, *row.ChangeRequestID); err != nil {
 			return nil, err
 		} else if !ok {
 			ref.Title = ""
@@ -343,7 +343,7 @@ func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		b.ChangeRequest = ref
 	}
 	if row.Currency != nil {
-		if ok, err := s.budgetVisible(ctx, tx, actor, proj); err != nil {
+		if ok, err := s.BudgetVisible(ctx, tx, actor, proj); err != nil {
 			return nil, err
 		} else if ok {
 			b.Budget = &Budget{Currency: *row.Currency, ApprovedCents: row.ApprovedCents, ForecastCents: row.ForecastCents}
@@ -359,9 +359,9 @@ func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	b.Items = make([]BaselineItem, len(items))
 	for i, item := range items {
 		b.Items[i] = BaselineItem{ID: item.ItemID, Kind: item.Kind, Key: item.Key, Title: item.Title, PhaseID: item.PhaseID, Phase: item.PhaseName,
-			Start: dateStr(item.StartDate), End: dateStr(item.EndDate), EffortDays: item.EstimateEffortDays}
+			Start: DateStr(item.StartDate), End: DateStr(item.EndDate), EffortDays: item.EstimateEffortDays}
 		it := &b.Items[i]
-		ok, err := r.can(ctx, tx, it.ID)
+		ok, err := r.Can(ctx, tx, it.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -374,7 +374,7 @@ func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // BudgetVisibleTo dice se l'attore vede il budget del progetto (lo usa lo status report).
 func (s *Service) BudgetVisibleTo(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
-	return s.budgetVisible(ctx, tx, actor, &engine.Element{ID: projectID})
+	return s.BudgetVisible(ctx, tx, actor, &engine.Element{ID: projectID})
 }
 
 // budgetRoles vedono il budget del progetto oltre a chi lo pianifica (projects.md §5): sponsor,
@@ -382,17 +382,17 @@ func (s *Service) BudgetVisibleTo(ctx context.Context, tx pgx.Tx, actor engine.A
 // fornitore no.
 var budgetRoles = []string{"sponsor", "business_owner", "pmo", "program_manager", "operations_manager"}
 
-// budgetVisible: l'attore vede il budget del progetto se ha finance.read, se pianifica il progetto,
+// BudgetVisible: l'attore vede il budget del progetto se ha finance.read, se pianifica il progetto,
 // se ha sul progetto (o sul suo programma) uno dei ruoli che lo vedono, oppure se legge una delle
 // richieste confluite (lo stesso criterio dei totali della richiesta, che sono aggregati).
-func (s *Service) budgetVisible(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element) (bool, error) {
+func (s *Service) BudgetVisible(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element) (bool, error) {
 	if s.Budget == nil {
 		return false, nil
 	}
 	if actor.Has("finance.read") {
 		return true, nil
 	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || ok {
+	if ok, err := CanPlan(ctx, tx, actor, proj.ID); err != nil || ok {
 		return ok, err
 	}
 	if ok, err := engine.HasRole(ctx, tx, proj.ID, actor.MemberID, budgetRoles); err != nil || ok {
@@ -413,7 +413,7 @@ func (s *Service) budgetVisible(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return false, err
 	}
 	for _, id := range ids {
-		if ok, err := s.eng.CanRead(ctx, tx, actor, id); err != nil || ok {
+		if ok, err := s.Eng.CanRead(ctx, tx, actor, id); err != nil || ok {
 			return ok, err
 		}
 	}

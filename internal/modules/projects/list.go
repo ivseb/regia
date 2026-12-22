@@ -52,7 +52,7 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	hidden, err := s.eng.HiddenSpaces(ctx, tx, actor)
+	hidden, err := s.Eng.HiddenSpaces(ctx, tx, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -75,23 +75,23 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 
 func (s *Service) projectSummaries(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids, roles []string) ([]Summary, error) {
 	out := make([]Summary, 0, len(ids))
-	rd := s.reader(actor)
+	rd := s.Reader(actor)
 	for _, id := range ids {
-		el, err := s.eng.Get(ctx, tx, actor, id)
+		el, err := s.Eng.Get(ctx, tx, actor, id)
 		if err != nil {
 			continue // non visibile all'attore
 		}
-		p, err := s.loadPlan(ctx, tx, el)
+		p, err := s.LoadPlan(ctx, tx, el)
 		if err != nil {
 			return nil, err
 		}
-		n, err := s.numbersOf(ctx, tx, actor, p, false)
+		n, err := s.NumbersOf(ctx, tx, actor, p, false)
 		if err != nil {
 			return nil, err
 		}
 		// Nell'elenco serve solo il titolo della prossima milestone: si controlla quella, non tutto il piano.
 		if nm := n.NextMilestone; nm != nil {
-			ok, err := rd.can(ctx, tx, nm.ID)
+			ok, err := rd.Can(ctx, tx, nm.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -135,7 +135,7 @@ func (s *Service) projectSummaries(ctx context.Context, tx pgx.Tx, actor engine.
 
 // ProjectOfRequest restituisce il progetto in cui è confluita la richiesta (nil se non c'è).
 func (s *Service) ProjectOfRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef string) (*Ref, bool, error) {
-	req, err := s.eng.Get(ctx, tx, actor, requestRef)
+	req, err := s.Eng.Get(ctx, tx, actor, requestRef)
 	if err != nil {
 		return nil, false, err
 	}
@@ -143,7 +143,7 @@ func (s *Service) ProjectOfRequest(ctx context.Context, tx pgx.Tx, actor engine.
 	if err == pgx.ErrNoRows {
 		ok := false
 		if req.TypeKey == RequestType {
-			if ok, err = requestApproved(ctx, tx, req); err != nil {
+			if ok, err = RequestApproved(ctx, tx, req); err != nil {
 				return nil, false, err
 			}
 		}

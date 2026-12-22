@@ -16,11 +16,11 @@ func contractChangeRow() changesql.ListChangesRow {
 // Il JSON di una change request è quello che il vecchio codice componeva scorrendo le colonne:
 // elenchi mai nulli quando la colonna è `[]`, «blocked» solo con un codice, facoltativi a null.
 func TestChangeFromRowMinimal(t *testing.T) {
-	c, err := changeFromRow(contractChangeRow())
+	c, err := ChangeFromRow(contractChangeRow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	contractJSON(t, "minimal", c, `{"id":"c1","key":"CR-1","title":"Slitta","state":"Approvata","state_category":"done","status":"approved",
+	ContractJSON(t, "minimal", c, `{"id":"c1","key":"CR-1","title":"Slitta","state":"Approvata","state_category":"done","status":"approved",
 		"origin":"manual","reason":"ritardo","baseline":null,"new_baseline":null,"new_baseline_id":null,"approval_request_id":null,
 		"blocked":null,"deviations":[],"budget_pct":null,"tolerance":{"days":5,"budget_pct":10},"proposed_end":null,"current_target":null,
 		"proposed_budget_cents":null,"current_budget_cents":null,"created_at":"2026-01-02T03:04:05Z","created_by":null,"decided_at":null,
@@ -38,11 +38,11 @@ func TestChangeFromRowFull(t *testing.T) {
 	pct, amount := 12.5, int64(100)
 	row.BudgetPct, row.ProposedBudgetCents, row.CurrentBudgetCents = &pct, &amount, &amount
 	row.ProposedEnd, row.CurrentTarget, row.DecidedAt, row.DisplayName = contractStr("2026-06-30"), contractStr("2026-05-31"), contractStr("2026-01-03T00:00:00Z"), contractStr("Ada")
-	c, err := changeFromRow(row)
+	c, err := ChangeFromRow(row)
 	if err != nil {
 		t.Fatal(err)
 	}
-	contractJSON(t, "full", c, `{"id":"c1","key":"CR-1","title":"Slitta","state":"Approvata","state_category":"done","status":"approved",
+	ContractJSON(t, "full", c, `{"id":"c1","key":"CR-1","title":"Slitta","state":"Approvata","state_category":"done","status":"approved",
 		"origin":"manual","reason":"ritardo","baseline":1,"new_baseline":2,"new_baseline_id":"b2","approval_request_id":"r1",
 		"blocked":{"code":"approval.missing","params":{"detail":"manca il PM"}},
 		"deviations":[{"id":"i1","kind":"work_package","key":"WP-1","title":"Uno","baseline_end":"2026-01-01","end":null,"days":4}],
@@ -56,19 +56,19 @@ func TestChangeFromRowBlockedWithoutParams(t *testing.T) {
 	row := contractChangeRow()
 	code := "approval.missing"
 	row.BlockedCode = &code
-	c, err := changeFromRow(row)
+	c, err := ChangeFromRow(row)
 	if err != nil {
 		t.Fatal(err)
 	}
 	blocked := c.Blocked
-	contractJSON(t, "blocked", blocked, `{"code":"approval.missing"}`)
+	ContractJSON(t, "blocked", blocked, `{"code":"approval.missing"}`)
 }
 
 // Deviazioni che non sono JSON valido erano un errore, non una lista vuota in silenzio.
 func TestChangeFromRowBadDeviations(t *testing.T) {
 	row := contractChangeRow()
 	row.Deviations = nil
-	if _, err := changeFromRow(row); err == nil {
+	if _, err := ChangeFromRow(row); err == nil {
 		t.Fatal("attesa un errore con deviazioni assenti")
 	}
 }

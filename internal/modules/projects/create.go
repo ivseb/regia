@@ -78,7 +78,7 @@ func (s *Service) CreateProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
-	el, err = s.eng.StartProcess(ctx, tx, actor, el)
+	el, err = s.Eng.StartProcess(ctx, tx, actor, el)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +152,7 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, engine.NotFound("program_id", "program", "programma inesistente")
 		}
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeProject, Title: in.Title,
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeProject, Title: in.Title,
 		BodyText: in.BodyText, ParentID: in.confidentialParent, DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -182,9 +182,9 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return el, nil
 }
 
-// requestApproved: la richiesta ha un'approvazione dello stage-gate concessa, oppure è su una
+// RequestApproved: la richiesta ha un'approvazione dello stage-gate concessa, oppure è su una
 // fase del percorso principale che viene dopo l'esito «approvato» della sua politica.
-func requestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool, error) {
+func RequestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool, error) {
 	if req.StateCategory == "cancelled" {
 		return false, nil
 	}
@@ -231,7 +231,7 @@ func requestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool,
 // esistente, se projectRef è indicato): dati, ruoli ereditati, date, fasi del modello e gli
 // impatti come work package agili. Se la richiesta ha già un progetto lo restituisce.
 func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestRef, projectRef string) (*engine.Element, bool, error) {
-	req, err := s.eng.Get(ctx, tx, actor, requestRef)
+	req, err := s.Eng.Get(ctx, tx, actor, requestRef)
 	if err != nil {
 		return nil, false, err
 	}
@@ -241,24 +241,24 @@ func (s *Service) FromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !engine.WritesOn(actor, req.UnitID, req.SharedWrite) {
 		ok, err := engine.HasRoleWith(ctx, tx, req.ID, actor.MemberID, engine.CapCreatesProject)
 		if err != nil || !ok {
-			return nil, false, firstErr(err, engine.ErrForbidden)
+			return nil, false, FirstErr(err, engine.ErrForbidden)
 		}
 	}
 	targetID := ""
 	if projectRef != "" {
-		p, err := s.project(ctx, tx, actor, projectRef)
+		p, err := s.Project(ctx, tx, actor, projectRef)
 		if err != nil {
 			return nil, false, err
 		}
-		if ok, err := canPlan(ctx, tx, actor, p.ID); err != nil || !ok {
-			return nil, false, firstErr(err, engine.ErrForbidden)
+		if ok, err := CanPlan(ctx, tx, actor, p.ID); err != nil || !ok {
+			return nil, false, FirstErr(err, engine.ErrForbidden)
 		}
 		if err := CheckTransferScope(ctx, tx, req.ID, p.ID); err != nil {
 			return nil, false, err
 		}
 		targetID = p.ID
 	}
-	return s.fromRequest(ctx, tx, sysActor(actor), req, targetID)
+	return s.FromRequestElement(ctx, tx, SysActor(actor), req, targetID)
 }
 
 // RequestRoles sono i ruoli che chi crea il progetto dalla richiesta sceglie nel modulo «Crea il
@@ -278,7 +278,7 @@ func (s *Service) FromRequestWithRoles(ctx context.Context, tx pgx.Tx, actor eng
 		return proj, created, err
 	}
 	// Chi ha potuto creare il progetto ne sceglie i ruoli: il controllo l'ha fatto FromRequest.
-	sys := sysActor(actor)
+	sys := SysActor(actor)
 	pm := roles.ManagerID
 	if pm == "" {
 		has, err := hasAnyHolder(ctx, tx, proj.ID, "project_manager")
@@ -336,7 +336,7 @@ func hasAnyHolder(ctx context.Context, tx pgx.Tx, elementID, roleKey string) (bo
 // restartFromCancelled gestisce la richiesta che aveva già un progetto: stop dice che non si crea né si collega nulla
 // (progetto non annullato o destinazione indicata); altrimenti scollega il progetto annullato e lo lascia tra i collegamenti.
 func (s *Service) restartFromCancelled(ctx context.Context, tx pgx.Tx, q *changesql.Queries, actor, sys engine.Actor, req *engine.Element, existing, targetID string) (*engine.Element, bool, error) {
-	el, err := s.eng.Get(ctx, tx, sys, existing)
+	el, err := s.Eng.Get(ctx, tx, sys, existing)
 	if err != nil || el.StateCategory != "cancelled" || targetID != "" {
 		return el, true, err
 	}
@@ -345,7 +345,7 @@ func (s *Service) restartFromCancelled(ctx context.Context, tx pgx.Tx, q *change
 	if err := q.UnlinkRequest(ctx, changesql.UnlinkRequestParams{RequestID: req.ID, ProjectID: el.ID}); err != nil {
 		return nil, false, err
 	}
-	if _, err := s.eng.AddLink(ctx, tx, sysActor(actor), req.ID, "relates", "", el.ID); err != nil {
+	if _, err := s.Eng.AddLink(ctx, tx, SysActor(actor), req.ID, "relates", "", el.ID); err != nil {
 		return nil, false, err
 	}
 	return el, false, nil
@@ -371,13 +371,13 @@ func (s *Service) projectForRequest(ctx context.Context, tx pgx.Tx, q *changesql
 				return nil, err
 			}
 		}
-	} else if proj, err = s.eng.Get(ctx, tx, sys, targetID); err != nil {
+	} else if proj, err = s.Eng.Get(ctx, tx, sys, targetID); err != nil {
 		return nil, err
 	}
 	return proj, nil
 }
 
-func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, targetID string) (*engine.Element, bool, error) {
+func (s *Service) FromRequestElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, targetID string) (*engine.Element, bool, error) {
 	sys := engine.Actor{MemberID: actor.MemberID, AccountID: actor.AccountID, IP: actor.IP, Permissions: []string{"element.read"}}
 	q := changesql.New(tx)
 	existing, err := q.RequestProject(ctx, req.ID)
@@ -391,7 +391,7 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return el, false, err
 		}
 	}
-	ok, err := requestApproved(ctx, tx, req)
+	ok, err := RequestApproved(ctx, tx, req)
 	if err != nil {
 		return nil, false, err
 	}
@@ -413,7 +413,7 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, false, err
 	}
 	if created {
-		if proj, err = s.eng.StartProcess(ctx, tx, actor, proj); err != nil {
+		if proj, err = s.Eng.StartProcess(ctx, tx, actor, proj); err != nil {
 			return nil, false, err
 		}
 		if s.AfterCreate != nil {
@@ -524,7 +524,7 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 			target = ""
 		}
 		if target != "" && !restart {
-			if err := forceState(ctx, tx, wp.ID, TypeWorkPackage, target); err != nil {
+			if err := ForceState(ctx, tx, wp.ID, TypeWorkPackage, target); err != nil {
 				return err
 			}
 		}
@@ -536,15 +536,15 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		return err
 	}
 	// Verifica anche le relazioni storiche, prima di confermare la conversione.
-	el, err := s.eng.Get(ctx, tx, engine.SystemReader, projectID)
+	el, err := s.Eng.Get(ctx, tx, engine.SystemReader, projectID)
 	if err != nil {
 		return err
 	}
-	p, err := s.loadPlan(ctx, tx, el)
+	p, err := s.LoadPlan(ctx, tx, el)
 	if err != nil {
 		return err
 	}
-	return planning.NewScheduler(p.tasks()).CheckCycle()
+	return planning.NewScheduler(p.Tasks()).CheckCycle()
 }
 
 func buildPhaseNames() []string {
@@ -577,12 +577,12 @@ func valuesOf(m map[string]string) []string {
 	return out
 }
 
-// forceState porta una voce in una fase senza passaggio (migrazione dagli impatti).
-func forceState(ctx context.Context, tx pgx.Tx, id, typeKey, state string) error {
+// ForceState porta una voce in una fase senza passaggio (migrazione dagli impatti).
+func ForceState(ctx context.Context, tx pgx.Tx, id, typeKey, state string) error {
 	return changesql.New(tx).SetState(ctx, changesql.SetStateParams{ID: id, Key: typeKey, Name: state})
 }
 
-func firstErr(err, fallback error) error {
+func FirstErr(err, fallback error) error {
 	if err != nil {
 		return err
 	}

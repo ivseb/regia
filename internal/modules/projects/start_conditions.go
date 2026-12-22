@@ -60,7 +60,7 @@ func openConditionsOf(ctx context.Context, tx pgx.Tx, requestIDs []string) ([]Op
 		return nil, err
 	}
 	for _, r := range rows {
-		out = append(out, OpenCondition{ID: r.CID, Text: r.Text, Owner: r.DisplayName, Due: dateStr(r.DueDate), Late: r.Late,
+		out = append(out, OpenCondition{ID: r.CID, Text: r.Text, Owner: r.DisplayName, Due: DateStr(r.DueDate), Late: r.Late,
 			Request: Ref{ID: r.RequestID, Key: sqlval.Deref(r.Ref), Title: r.Title}})
 	}
 	return out, nil
@@ -80,7 +80,7 @@ func requestsOf(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, e
 // OpenConditions elenca le condizioni dell'approvazione non ancora soddisfatte di una richiesta o delle
 // richieste di un progetto (vuoto per gli altri tipi), a chi vede l'elemento.
 func (s *Service) OpenConditions(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]OpenCondition, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -99,8 +99,8 @@ func isStart(el *engine.Element, step engine.TransitionStep) bool {
 	return el.TypeKey == TypeProject && step.From.Category == "todo" && step.To.Category == "in_progress" && !step.To.OffPath
 }
 
-// conditionsWarning: all'avvio dell'esecuzione, le condizioni aperte chiedono conferma e motivazione.
-func (s *Service) conditionsWarning(ctx context.Context, tx pgx.Tx, el *engine.Element, step engine.TransitionStep) ([]engine.TransitionWarning, error) {
+// ConditionsWarning: all'avvio dell'esecuzione, le condizioni aperte chiedono conferma e motivazione.
+func (s *Service) ConditionsWarning(ctx context.Context, tx pgx.Tx, el *engine.Element, step engine.TransitionStep) ([]engine.TransitionWarning, error) {
 	if (el.TypeKey != RequestType && el.TypeKey != TypeProject) || !isStart(el, step) {
 		return nil, nil
 	}

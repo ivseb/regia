@@ -36,12 +36,12 @@ type ProgressInput struct {
 // aggiorna anche la percentuale corrente. Il work package agile con epic prende l'avanzamento
 // dagli epic: lì la dichiarazione non serve.
 func (s *Service) RecordProgress(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string, in ProgressInput) (*ItemView, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canUpdateItem(ctx, tx, actor, projectID, el); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanUpdateItem(ctx, tx, actor, projectID, el); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if el.TypeKey == TypeMilestone {
 		return nil, engine.InvalidCode("validation.projects.progress_milestone", "percent", "la milestone si raggiunge, non avanza: usa il passaggio «Segna come raggiunta»")
@@ -52,7 +52,7 @@ func (s *Service) RecordProgress(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if len(in.Note) > 2000 {
 		return nil, engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")
 	}
-	day := today()
+	day := Today()
 	if in.Date != "" {
 		d, err := calendar.Parse(in.Date)
 		if err != nil {
@@ -72,11 +72,11 @@ func (s *Service) RecordProgress(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "progress", "percent", progressActivity{Percent: pct, Note: in.Note}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "progress", "percent", ProgressActivity{Percent: pct, Note: in.Note}, nil); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.progress", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, progressRecorded{Percent: pct}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, ProgressRecorded{Percent: pct}); err != nil {
 		return nil, err
 	}
 	return s.ItemView(ctx, tx, actor, el.ID)
@@ -84,7 +84,7 @@ func (s *Service) RecordProgress(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // ProgressHistory è l'andamento dichiarato della voce, dal più recente.
 func (s *Service) ProgressHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) ([]ProgressEntry, error) {
-	el, _, err := s.item(ctx, tx, actor, itemRef)
+	el, _, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}

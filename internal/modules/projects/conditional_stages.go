@@ -42,7 +42,7 @@ func (s *Service) reviewConditionalPhase(ctx context.Context, tx pgx.Tx, ev engi
 		return nil
 	}
 	if cs.facts == nil {
-		if cs.facts, err = s.eng.ElementFacts(ctx, tx, ev.Element); err != nil {
+		if cs.facts, err = s.Eng.ElementFacts(ctx, tx, ev.Element); err != nil {
 			return err
 		}
 	}
@@ -117,14 +117,14 @@ func (s *Service) saveConditionalStages(ctx context.Context, tx pgx.Tx, ev engin
 	}
 	for field, names := range map[string][]string{"phase_added": added, "phase_skipped": removed} {
 		for _, n := range names {
-			if err := engine.AddActivity(ctx, tx, ev.Element.ID, ev.Actor.MemberID, "docplan", field, stageActivity{Document: n}, nil); err != nil {
+			if err := engine.AddActivity(ctx, tx, ev.Element.ID, ev.Actor.MemberID, "docplan", field, StageActivity{Document: n}, nil); err != nil {
 				return err
 			}
 		}
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.phases.fit", EntityType: TypeProject, EntityID: ev.Element.ID,
 		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP},
-		stagesFitted{Template: tpl, Added: added, Removed: removed}); err != nil {
+		StagesFitted{Template: tpl, Added: added, Removed: removed}); err != nil {
 		return err
 	}
 	// I documenti richiesti si riagganciano alla fase appena rientrata.
@@ -173,10 +173,10 @@ func addTemplatePhase(ctx context.Context, tx pgx.Tx, el *engine.Element, phs []
 	return true, err
 }
 
-type stageActivity struct {
+type StageActivity struct {
 	Document string `json:"document"`
 }
-type stagesFitted struct {
+type StagesFitted struct {
 	Template string   `json:"template"`
 	Added    []string `json:"added"`
 	Removed  []string `json:"removed"`

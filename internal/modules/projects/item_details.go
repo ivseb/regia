@@ -63,9 +63,9 @@ func insertItemDetails(ctx context.Context, tx pgx.Tx, actor engine.Actor, eleme
 func authorizeItemPatch(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, el *engine.Element, in ItemPatch) error {
 	if ok, err := canPlanItem(ctx, tx, actor, projectID, el); err != nil || !ok {
 		// Il responsabile della voce corregge solo la stima.
-		if ok2, err2 := canUpdateItem(ctx, tx, actor, projectID, el); err2 != nil || !ok2 || in.Title != nil || in.PhaseID != nil || in.Mode != nil ||
+		if ok2, err2 := CanUpdateItem(ctx, tx, actor, projectID, el); err2 != nil || !ok2 || in.Title != nil || in.PhaseID != nil || in.Mode != nil ||
 			in.TeamID != nil || in.ApplicationID != nil || in.SupplierID != nil || in.AssigneeID != nil || in.Weight != nil {
-			return firstErr(firstErr(err, err2), engine.ErrForbidden)
+			return FirstErr(FirstErr(err, err2), engine.ErrForbidden)
 		}
 	}
 	return nil

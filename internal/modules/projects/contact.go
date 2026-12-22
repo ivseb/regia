@@ -40,8 +40,8 @@ func (s *Service) ContactInviteCheck(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canDecide(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanDecide(ctx, tx, actor, projectID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	email = strings.TrimSpace(email)
 	addr, err := mail.ParseAddress(email)
@@ -73,8 +73,8 @@ func (s *Service) LinkInvitedContact(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canDecide(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanDecide(ctx, tx, actor, projectID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if err := s.setContact(ctx, tx, actor, el.ID, memberID); err != nil {
 		return nil, err

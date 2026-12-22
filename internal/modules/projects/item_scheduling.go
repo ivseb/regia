@@ -16,12 +16,12 @@ import (
 
 // Schedule sposta o ridimensiona una voce; con cascade chi ne dipende slitta in avanti.
 func (s *Service) Schedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef, startS, endS string, cascade bool) ([]planning.Change, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canUpdateItem(ctx, tx, actor, projectID, el); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanUpdateItem(ctx, tx, actor, projectID, el); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	start, err1 := calendar.Parse(startS)
 	end, err2 := calendar.Parse(endS)
@@ -34,27 +34,27 @@ func (s *Service) Schedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if end.Sub(start) > 5*365*24*time.Hour {
 		return nil, engine.InvalidCode("validation.planning.duration_too_long", "end", "durata eccessiva (massimo 5 anni)")
 	}
-	proj, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
+	proj, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.loadPlan(ctx, tx, proj)
+	p, err := s.LoadPlan(ctx, tx, proj)
 	if err != nil {
 		return nil, err
 	}
-	sch := planning.NewScheduler(p.tasks())
+	sch := planning.NewScheduler(p.Tasks())
 	changes := sch.Move(el.ID, start, end, cascade)
 	return changes, s.saveChanges(ctx, tx, actor, proj.ID, sch, changes)
 }
 
 // AutoPlan dà le date alle voci senza date (o a tutte con replan), rispettando le dipendenze.
 func (s *Service) AutoPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, replan bool, from string) ([]planning.Change, error) {
-	proj, err := s.project(ctx, tx, actor, ref)
+	proj, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	base := calendar.NextWorkday(time.Now())
 	if proj.StartAt != nil && proj.StartAt.After(base) {
@@ -67,11 +67,11 @@ func (s *Service) AutoPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		}
 		base = calendar.NextWorkday(t)
 	}
-	p, err := s.loadPlan(ctx, tx, proj)
+	p, err := s.LoadPlan(ctx, tx, proj)
 	if err != nil {
 		return nil, err
 	}
-	sch := planning.NewScheduler(p.tasks())
+	sch := planning.NewScheduler(p.Tasks())
 	changes, err := sch.Auto(base, replan)
 	if err != nil {
 		return nil, err
@@ -91,7 +91,7 @@ func (s *Service) saveChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err := itemssql.New(tx).ScheduleItem(ctx, itemssql.ScheduleItemParams{ID: c.ID, StartAt: st, DueAt: en, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return err
 		}
-		if err := engine.AddActivity(ctx, tx, c.ID, actor.MemberID, "schedule", c.Cause, scheduledDates{Start: c.Start, End: c.End}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, c.ID, actor.MemberID, "schedule", c.Cause, ScheduledDates{Start: c.Start, End: c.End}, nil); err != nil {
 			return err
 		}
 	}
@@ -106,7 +106,7 @@ func (s *Service) saveChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := s.notifyConflicts(ctx, tx, actor, projectID); err != nil {
 		return err
 	}
-	if err := s.notifyDeps(ctx, tx, actor, projectID); err != nil {
+	if err := s.NotifyDeps(ctx, tx, actor, projectID); err != nil {
 		return err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.update", EntityType: TypeProject, EntityID: projectID,
@@ -114,5 +114,5 @@ func (s *Service) saveChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return err
 	}
 	// Oltre le tolleranze rispetto alla baseline nasce la change request.
-	return s.checkTolerances(ctx, tx, actor, projectID)
+	return s.CheckTolerances(ctx, tx, actor, projectID)
 }

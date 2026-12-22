@@ -12,8 +12,8 @@ import (
 func setWorkPackageProgress(it *Item, acts0 []*Item, equal bool) {
 	mode := sqlval.Deref(it.Mode)
 	switch {
-	case mode == ModeAgile && it.epicProgress != nil && it.epicProgress.Total > 0:
-		it.Progress, it.ProgressFrom = it.epicProgress.Percent, "epics"
+	case mode == ModeAgile && it.EpicProgress != nil && it.EpicProgress.Total > 0:
+		it.Progress, it.ProgressFrom = it.EpicProgress.Percent, "epics"
 	case mode == ModeWaterfall && len(live(acts0)) > 0:
 		acts := live(acts0)
 		ws := make([]float64, len(acts))
@@ -22,17 +22,17 @@ func setWorkPackageProgress(it *Item, acts0 []*Item, equal bool) {
 			ws[j] = valueOr(a.EffortDays, -1)
 			vs[j] = a.Progress
 		}
-		it.Progress, it.ProgressFrom = weighted(vs, fillWeights(ws, equal)), "activities"
-	case mode == ModeSupplier && it.claimProgress != nil:
-		it.Progress, it.ProgressFrom = *it.claimProgress, "claims"
+		it.Progress, it.ProgressFrom = Weighted(vs, fillWeights(ws, equal)), "activities"
+	case mode == ModeSupplier && it.ClaimProgress != nil:
+		it.Progress, it.ProgressFrom = *it.ClaimProgress, "claims"
 	case mode == ModeSupplier && it.DeliverablesAccepted > 0:
 		it.Progress, it.ProgressFrom = float64(it.DeliverablesAccepted)*100/float64(it.Deliverables), "deliverables"
-	case it.declared != nil:
-		it.Progress, it.ProgressFrom = *it.declared, "declared"
+	case it.Declared != nil:
+		it.Progress, it.ProgressFrom = *it.Declared, "declared"
 	default:
 		it.Progress, it.ProgressFrom = 0, "none"
 	}
-	it.Progress = round1(it.Progress)
+	it.Progress = Round1(it.Progress)
 }
 
 // Avanzamento e numeri del progetto (projects.md §3, «Avanzamento e numeri del progetto»).
@@ -70,7 +70,7 @@ func computeItemProgress(p *Plan) {
 		case it.Kind == TypeMilestone:
 			it.Progress, it.ProgressFrom = 0, "state"
 		case it.Kind == TypeActivity:
-			it.Progress, it.ProgressFrom = valueOr(it.declared, 0), "declared"
+			it.Progress, it.ProgressFrom = valueOr(it.Declared, 0), "declared"
 		}
 	}
 	for i := range p.Items {
@@ -126,7 +126,7 @@ func fillWeights(ws []float64, equal bool) []float64 {
 	return out
 }
 
-func weighted(vs, ws []float64) float64 {
+func Weighted(vs, ws []float64) float64 {
 	num, den := 0.0, 0.0
 	for i := range vs {
 		num += vs[i] * ws[i]
@@ -138,8 +138,8 @@ func weighted(vs, ws []float64) float64 {
 	return num / den
 }
 
-// wpWeights sono i pesi dei work package non annullati, nell'ordine di Items.
-func wpWeights(p *Plan) ([]*Item, []float64) {
+// WpWeights sono i pesi dei work package non annullati, nell'ordine di Items.
+func WpWeights(p *Plan) ([]*Item, []float64) {
 	var wps []*Item
 	var ws []float64
 	for i := range p.Items {
@@ -167,14 +167,14 @@ func computePhases(p *Plan) {
 	for i := range p.Phases {
 		ph := &p.Phases[i]
 		var vs, ws []float64
-		wps, weights := wpWeights(p)
+		wps, weights := WpWeights(p)
 		for j, it := range wps {
 			if it.PhaseID != nil && *it.PhaseID == ph.ID {
 				vs = append(vs, it.Progress)
 				ws = append(ws, weights[j])
 			}
 		}
-		ph.Progress = round1(weighted(vs, ws))
+		ph.Progress = Round1(Weighted(vs, ws))
 		for _, it := range p.Items {
 			if it.PhaseID == nil || *it.PhaseID != ph.ID || it.Start == nil || it.StateCategory == "cancelled" {
 				continue
@@ -189,8 +189,8 @@ func computePhases(p *Plan) {
 	}
 }
 
-// cost è il costo di riferimento: il forecast, altrimenti l'approvato.
-func cost(b *Budget) *int64 {
+// Cost è il costo di riferimento: il forecast, altrimenti l'approvato.
+func Cost(b *Budget) *int64 {
 	if b == nil {
 		return nil
 	}
@@ -200,14 +200,14 @@ func cost(b *Budget) *int64 {
 	return b.ApprovedCents
 }
 
-// budgetVariance: di quanto il costo previsto supera (o resta sotto) quello della baseline, in
+// BudgetVariance: di quanto il costo previsto supera (o resta sotto) quello della baseline, in
 // percentuale; nil se uno dei due manca, la valuta è diversa o la baseline è a zero.
-func budgetVariance(base, cur *Budget) *float64 {
-	b, c := cost(base), cost(cur)
+func BudgetVariance(base, cur *Budget) *float64 {
+	b, c := Cost(base), Cost(cur)
 	if b == nil || c == nil || *b <= 0 || base.Currency != cur.Currency {
 		return nil
 	}
-	pct := round1(float64(*c-*b) * 100 / float64(*b))
+	pct := Round1(float64(*c-*b) * 100 / float64(*b))
 	return &pct
 }
 
@@ -215,10 +215,10 @@ func budgetVariance(base, cur *Budget) *float64 {
 // già trascorsa (in giorni lavorativi), pesata come l'avanzamento del progetto. Serve al confronto
 // «fatto contro atteso» dello status report; nil senza work package datati.
 func PlannedPct(p *Plan, asOf time.Time) *float64 {
-	wps, ws := wpWeights(p)
+	wps, ws := WpWeights(p)
 	var num, den float64
 	for i, it := range wps {
-		st, en := parse(it.Start), parse(it.End)
+		st, en := Parse(it.Start), Parse(it.End)
 		if st == nil || en == nil {
 			continue
 		}
@@ -241,6 +241,6 @@ func PlannedPct(p *Plan, asOf time.Time) *float64 {
 	if den == 0 {
 		return nil
 	}
-	v := round1(num * 100 / den)
+	v := Round1(num * 100 / den)
 	return &v
 }

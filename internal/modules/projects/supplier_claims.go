@@ -18,16 +18,16 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// claimRow è un SAL accettato, per il calcolo dell'avanzamento.
-type claimRow struct {
+// ClaimRow è un SAL accettato, per il calcolo dell'avanzamento.
+type ClaimRow struct {
 	Percent *float64
 	Amount  *int64
 }
 
-// claimValues restituisce, SAL per SAL (in ordine di numero), l'avanzamento che quel SAL porta:
+// ClaimValues restituisce, SAL per SAL (in ordine di numero), l'avanzamento che quel SAL porta:
 // la percentuale dichiarata, oppure gli importi accettati fin lì sul valore del contratto.
 // Senza percentuale né contratto il SAL non dice nulla (nil).
-func claimValues(claims []claimRow, contract *int64) []*float64 {
+func ClaimValues(claims []ClaimRow, contract *int64) []*float64 {
 	out := make([]*float64, len(claims))
 	var cum int64
 	for i, c := range claims {
@@ -39,16 +39,16 @@ func claimValues(claims []claimRow, contract *int64) []*float64 {
 			v := *c.Percent
 			out[i] = &v
 		case contract != nil && *contract > 0:
-			v := math.Min(100, round1(float64(cum)*100/float64(*contract)))
+			v := math.Min(100, Round1(float64(cum)*100/float64(*contract)))
 			out[i] = &v
 		}
 	}
 	return out
 }
 
-// claimProgress è l'avanzamento dai SAL accettati: il valore dell'ultimo che ne porta uno.
-func claimProgress(claims []claimRow, contract *int64) *float64 {
-	vals := claimValues(claims, contract)
+// ClaimProgress è l'avanzamento dai SAL accettati: il valore dell'ultimo che ne porta uno.
+func ClaimProgress(claims []ClaimRow, contract *int64) *float64 {
+	vals := ClaimValues(claims, contract)
 	for i := len(vals) - 1; i >= 0; i-- {
 		if vals[i] != nil {
 			return vals[i]
@@ -57,12 +57,12 @@ func claimProgress(claims []claimRow, contract *int64) *float64 {
 	return nil
 }
 
-func progressFromClaims(data []byte, contract *int64) (*float64, error) {
-	var claims []claimRow
+func ProgressFromClaims(data []byte, contract *int64) (*float64, error) {
+	var claims []ClaimRow
 	if err := json.Unmarshal(data, &claims); err != nil {
 		return nil, err
 	}
-	return claimProgress(claims, contract), nil
+	return ClaimProgress(claims, contract), nil
 }
 
 func readClaimProgress(ctx context.Context, tx pgx.Tx, wpID string) (*float64, error) {
@@ -70,7 +70,7 @@ func readClaimProgress(ctx context.Context, tx pgx.Tx, wpID string) (*float64, e
 	if err != nil {
 		return nil, err
 	}
-	return progressFromClaims(row.Claims, row.ContractAmountCents)
+	return ProgressFromClaims(row.Claims, row.ContractAmountCents)
 }
 
 // ClaimInput dichiara un SAL: percentuale complessiva raggiunta e/o importo del periodo.
@@ -92,7 +92,7 @@ func (s *Service) checkClaimAllowed(ctx context.Context, tx pgx.Tx, actor engine
 	}
 	decide := false
 	if in.Accept {
-		if decide, err = canDecide(ctx, tx, actor, projectID); err != nil {
+		if decide, err = CanDecide(ctx, tx, actor, projectID); err != nil {
 			return nil, state0, err
 		}
 	}
@@ -145,7 +145,7 @@ func (s *Service) CreateClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(title) > 500 {
 		title = title[:500]
 	}
-	cl, err := s.eng.Create(ctx, tx, sysActor(actor), engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeProgressClaim, Title: title,
+	cl, err := s.Eng.Create(ctx, tx, SysActor(actor), engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeProgressClaim, Title: title,
 		BodyText: strings.TrimSpace(in.Note), ParentID: el.ID, DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -154,7 +154,7 @@ func (s *Service) CreateClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		PeriodEnd: period, Percent: pct, AmountCents: in.AmountCents, Note: strings.TrimSpace(in.Note), SubmittedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, sysActor(actor), cl); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, SysActor(actor), cl); err != nil {
 		return nil, err
 	}
 	if err := shareContacts(ctx, tx, el.ID, cl.ID); err != nil {
@@ -180,7 +180,7 @@ func (s *Service) CreateClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err := s.decideClaim(ctx, tx, actor, cl.ID, "accepted", ""); err != nil {
 			return nil, err
 		}
-	} else if err := s.notifyPM(ctx, tx, actor, projectID, cl.ID, "claim_submitted", &claimNotice{WorkPackage: el.Key, Number: next}); err != nil {
+	} else if err := s.NotifyPM(ctx, tx, actor, projectID, cl.ID, "claim_submitted", &ClaimNotice{WorkPackage: el.Key, Number: next}); err != nil {
 		return nil, err
 	}
 	return s.Supplier(ctx, tx, actor, el.ID)
@@ -212,7 +212,7 @@ func claimPeriod(in ClaimInput) (*time.Time, error) {
 
 // DecideClaim accetta o respinge il SAL dichiarato (il PM o il PMO del progetto, canDecide).
 func (s *Service) DecideClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, outcome, note string) (*SupplierView, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -227,8 +227,8 @@ func (s *Service) DecideClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return nil, err
 	}
-	if ok, err := canDecide(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanDecide(ctx, tx, actor, projectID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if outcome != "accepted" && outcome != "rejected" {
 		return nil, engine.InvalidValue("outcome", "esito non ammesso (accepted, rejected)")
@@ -264,7 +264,7 @@ func (s *Service) decideClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if outcome == "rejected" {
 		state = "Respinto"
 	}
-	if err := forceState(ctx, tx, claimID, TypeProgressClaim, state); err != nil {
+	if err := ForceState(ctx, tx, claimID, TypeProgressClaim, state); err != nil {
 		return err
 	}
 	if outcome == "accepted" {
@@ -285,5 +285,5 @@ func (s *Service) decideClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return err
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.claim." + outcome, EntityType: TypeProgressClaim, EntityID: claimID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, decisionPayload{note})
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, DecisionPayload{note})
 }

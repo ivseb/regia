@@ -42,7 +42,7 @@ type PartBoard struct {
 
 // GetPartBoard restituisce il cruscotto del work package indicato.
 func (s *Service) GetPartBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) (*PartBoard, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ func (s *Service) GetPartBoard(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, engine.ErrNotFound
 	}
 	out := &PartBoard{Months: []PartMonth{}, People: []PartPerson{}, Risks: []ItemRef{}}
-	plans, err := canPlanPart(ctx, tx, actor, projectID, el.ID)
+	plans, err := CanPlanPart(ctx, tx, actor, projectID, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -89,12 +89,12 @@ func (s *Service) linkedRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		risks = append(risks, ItemRef{Kind: "risk", ID: r.KID, Key: r.Ref, Title: r.Title, State: r.Name, Via: r.Via, OwnLink: r.OwnLink})
 	}
 	// I rischi si vedono in breve (chiave, titolo, stato) anche senza leggere il registro.
-	if risks, err = limitRefs(ctx, tx, s.reader(actor.Brief()), risks); err != nil {
+	if risks, err = LimitRefs(ctx, tx, s.Reader(actor.Brief()), risks); err != nil {
 		return nil, err
 	}
-	full := s.reader(actor)
+	full := s.Reader(actor)
 	for i := range risks {
-		ok, err := full.can(ctx, tx, risks[i].ID)
+		ok, err := full.Can(ctx, tx, risks[i].ID)
 		if err != nil {
 			return nil, err
 		}
@@ -130,14 +130,14 @@ type MyParts struct {
 // myPartOf prepara la riga della parte di un progetto: false se il progetto non è leggibile o la parte non è una sola
 // per chi guarda; i piani già letti si riusano tramite plans.
 func (s *Service) myPartOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, h suppliersql.MyPartsRow, plans map[string]*Plan) (MyPart, bool, error) {
-	proj, err := s.eng.Get(ctx, tx, actor, h.WProjectID)
+	proj, err := s.Eng.Get(ctx, tx, actor, h.WProjectID)
 	if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
 		return MyPart{}, false, nil
 	}
 	if err != nil {
 		return MyPart{}, false, err
 	}
-	ps, err := s.parts(ctx, tx, actor, proj, h.WElementID)
+	ps, err := s.Parts(ctx, tx, actor, proj, h.WElementID)
 	if err != nil {
 		return MyPart{}, false, err
 	}
@@ -189,7 +189,7 @@ func (s *Service) GetMyParts(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	out := &MyParts{Currency: st.BaseCurrency, Parts: []MyPart{}}
-	if ok, err := installed(ctx, tx); err != nil || !ok || actor.MemberID == "" {
+	if ok, err := Installed(ctx, tx); err != nil || !ok || actor.MemberID == "" {
 		return out, err
 	}
 	roles, err := engine.RolesWith(ctx, tx, engine.CapPlansPart)
@@ -214,8 +214,8 @@ func (s *Service) GetMyParts(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	return out, nil
 }
 
-// followsAPart: l'attore segue almeno una parte aperta del progetto (un ruolo che pianifica la parte).
-func followsAPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
+// FollowsAPart: l'attore segue almeno una parte aperta del progetto (un ruolo che pianifica la parte).
+func FollowsAPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
 	roles, err := engine.RolesWith(ctx, tx, engine.CapPlansPart)
 	if err != nil || len(roles) == 0 {
 		return false, err

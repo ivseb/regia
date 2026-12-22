@@ -52,7 +52,7 @@ func (s *Service) workPackageCoherence(ctx context.Context, tx pgx.Tx, p *Plan, 
 		}
 		if pc == "todo" && it.StateCategory == "in_progress" {
 			// La presa in carico è un prerequisito della pianificazione, non un avvio.
-			m, _, err := s.eng.MeaningOfElement(ctx, tx, it.ID)
+			m, _, err := s.Eng.MeaningOfElement(ctx, tx, it.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -68,10 +68,10 @@ func (s *Service) workPackageCoherence(ctx context.Context, tx pgx.Tx, p *Plan, 
 		}
 	}
 	if pc == "todo" && len(started) > 0 {
-		out = append(out, Coherence{Code: "wp_started_project_planning", Count: len(started), Ref: itemRef(started[0]), State: started[0].State})
+		out = append(out, Coherence{Code: "wp_started_project_planning", Count: len(started), Ref: RefOfItem(started[0]), State: started[0].State})
 	}
 	if (pc == "done" || pc == "cancelled") && len(open) > 0 {
-		out = append(out, Coherence{Code: "open_wps_project_closed", Count: len(open), Ref: itemRef(open[0])})
+		out = append(out, Coherence{Code: "open_wps_project_closed", Count: len(open), Ref: RefOfItem(open[0])})
 	}
 	return out, nil
 }
@@ -83,7 +83,7 @@ func (s *Service) requestCoherence(ctx context.Context, tx pgx.Tx, p *Plan, pc s
 		if rq.Restricted {
 			continue
 		}
-		req, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, rq.ID)
+		req, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, rq.ID)
 		if err != nil {
 			if errors.Is(err, engine.ErrNotFound) {
 				continue
@@ -116,28 +116,28 @@ func (s *Service) requestCoherence(ctx context.Context, tx pgx.Tx, p *Plan, pc s
 // datesCoherence segnala le voci con date fuori da quelle del progetto.
 func datesCoherence(p *Plan) []Coherence {
 	out := []Coherence{}
-	if ps, pe := parse(p.Project.Start), parse(p.Project.End); ps != nil && pe != nil {
+	if ps, pe := Parse(p.Project.Start), Parse(p.Project.End); ps != nil && pe != nil {
 		var outside []*Item
 		for i := range p.Items {
 			it := &p.Items[i]
 			if it.StateCategory == "cancelled" || it.Restricted {
 				continue
 			}
-			if st := parse(it.Start); st != nil && st.Before(*ps) {
+			if st := Parse(it.Start); st != nil && st.Before(*ps) {
 				outside = append(outside, it)
-			} else if en := parse(it.End); en != nil && en.After(*pe) {
+			} else if en := Parse(it.End); en != nil && en.After(*pe) {
 				outside = append(outside, it)
 			}
 		}
 		if len(outside) > 0 {
-			out = append(out, Coherence{Code: "items_outside_dates", Count: len(outside), Ref: itemRef(outside[0])})
+			out = append(out, Coherence{Code: "items_outside_dates", Count: len(outside), Ref: RefOfItem(outside[0])})
 		}
 	}
 	return out
 }
 
-// coherence calcola i segnali di coerenza dal piano già caricato (e ristretto a ciò che l'attore legge).
-func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherence, error) {
+// Coherence calcola i segnali di coerenza dal piano già caricato (e ristretto a ciò che l'attore legge).
+func (s *Service) Coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherence, error) {
 	out := []Coherence{}
 	pc := p.Project.StateCategory
 	projOffPath, err := s.offPath(ctx, tx, p.Project.ID)
@@ -156,13 +156,13 @@ func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherenc
 	out = append(out, rq...)
 	out = append(out, datesCoherence(p)...)
 	// La scadenza del progetto dopo la scadenza normativa di una richiesta.
-	if d, r := parse(p.Project.Deadline), parse(p.Project.RequestTarget); d != nil && r != nil && p.Project.RequestTargetKind == "regulatory" && d.After(*r) {
+	if d, r := Parse(p.Project.Deadline), Parse(p.Project.RequestTarget); d != nil && r != nil && p.Project.RequestTargetKind == "regulatory" && d.After(*r) {
 		out = append(out, Coherence{Code: "deadline_after_regulatory", Count: 1, Date: p.Project.RequestTarget})
 	}
 	return out, nil
 }
 
-func itemRef(it *Item) *Ref {
+func RefOfItem(it *Item) *Ref {
 	if it.Restricted {
 		return &Ref{ID: it.ID, Key: it.Key}
 	}
@@ -171,11 +171,11 @@ func itemRef(it *Item) *Ref {
 
 // offPath dice se l'elemento è in una fase fuori dal percorso (Sospeso).
 func (s *Service) offPath(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
-	el, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, id)
+	el, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, id)
 	if err != nil {
 		return false, err
 	}
-	states, _, err := s.eng.Phases(ctx, tx, el)
+	states, _, err := s.Eng.Phases(ctx, tx, el)
 	if err != nil {
 		return false, err
 	}
@@ -216,7 +216,7 @@ func (s *Service) requestBehind(ctx context.Context, tx pgx.Tx, req *engine.Elem
 	if req.StateID == nil {
 		return false, "", nil
 	}
-	states, _, err := s.eng.Phases(ctx, tx, req)
+	states, _, err := s.Eng.Phases(ctx, tx, req)
 	if err != nil {
 		return false, "", err
 	}
@@ -238,7 +238,7 @@ func firstDone(states []engine.State) string {
 // passaggio non è consentito la richiesta resta dov'è.
 func (s *Service) alignRequest(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent, sys engine.Actor, id string) error {
 	el := ev.Element
-	req, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, id)
+	req, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, id)
 	if err != nil {
 		if errors.Is(err, engine.ErrNotFound) {
 			return nil
@@ -248,7 +248,7 @@ func (s *Service) alignRequest(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if req.StateID == nil || req.StateCategory == "done" || req.StateCategory == "cancelled" {
 		return nil
 	}
-	states, _, err := s.eng.Phases(ctx, tx, req)
+	states, _, err := s.Eng.Phases(ctx, tx, req)
 	if err != nil {
 		return err
 	}
@@ -271,7 +271,7 @@ func (s *Service) alignRequest(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if err != nil {
 		return err
 	}
-	if _, err := s.eng.Transition(ctx, sp, sys, req.ID, target, "", engine.TransitionOpts{System: true}); err != nil {
+	if _, err := s.Eng.Transition(ctx, sp, sys, req.ID, target, "", engine.TransitionOpts{System: true}); err != nil {
 		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return rbErr
 		}
@@ -280,16 +280,16 @@ func (s *Service) alignRequest(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if err := sp.Commit(ctx); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, req.ID, ev.Actor.MemberID, "project", "aligned", alignmentEvent{Project: el.Key, To: target}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, req.ID, ev.Actor.MemberID, "project", "aligned", AlignmentEvent{Project: el.Key, To: target}, nil); err != nil {
 		return err
 	}
 	return nil
 }
 
-// projectMoved allinea le richieste del progetto quando il progetto va in esecuzione o si chiude.
+// ProjectMoved allinea le richieste del progetto quando il progetto va in esecuzione o si chiude.
 // Ogni passaggio sta in un savepoint: se il processo della richiesta non lo consente (passaggio
 // mancante, gate, campi obbligatori) la richiesta resta dov'è e la Panoramica lo segnala.
-func (s *Service) projectMoved(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+func (s *Service) ProjectMoved(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	el := ev.Element
 	if ev.System || (el.StateCategory != "in_progress" && el.StateCategory != "done") {
 		return nil
@@ -303,7 +303,7 @@ func (s *Service) projectMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if err != nil {
 		return err
 	}
-	sys := sysActor(ev.Actor)
+	sys := SysActor(ev.Actor)
 	for _, id := range ids {
 		if err := s.alignRequest(ctx, tx, ev, sys, id); err != nil {
 			return err
@@ -314,12 +314,12 @@ func (s *Service) projectMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 
 // SetDeadline imposta la scadenza del progetto ("" la toglie: torna a valere quella delle richieste).
 func (s *Service) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, deadline string) (*Plan, error) {
-	el, err := s.project(ctx, tx, actor, ref)
+	el, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, el.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, el.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	var d *time.Time
 	if deadline = strings.TrimSpace(deadline); deadline != "" {
@@ -332,7 +332,7 @@ func (s *Service) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := projectsql.New(tx).SetDeadline(ctx, projectsql.SetDeadlineParams{ElementID: el.ID, Deadline: d}); err != nil {
 		return nil, err
 	}
-	event := deadlineEvent{Deadline: deadline}
+	event := DeadlineEvent{Deadline: deadline}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "deadline", event, nil); err != nil {
 		return nil, err
 	}
@@ -354,30 +354,30 @@ type RequestCandidate struct {
 // RequestCandidates elenca le richieste approvate, senza progetto, che l'attore legge: quelle che
 // «Collega una richiesta» propone nel selettore. Solo per chi pianifica.
 func (s *Service) RequestCandidates(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, q string) ([]RequestCandidate, error) {
-	el, err := s.project(ctx, tx, actor, ref)
+	el, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, el.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, el.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	ids, err := projectsql.New(tx).RequestCandidates(ctx, projectsql.RequestCandidatesParams{Key: RequestType, FilterText: likeEscape(strings.TrimSpace(q))})
 	if err != nil {
 		return nil, err
 	}
 	out := []RequestCandidate{}
-	rd := s.reader(actor)
+	rd := s.Reader(actor)
 	for _, id := range ids {
-		if ok, err := rd.can(ctx, tx, id); err != nil {
+		if ok, err := rd.Can(ctx, tx, id); err != nil {
 			return nil, err
 		} else if !ok {
 			continue
 		}
-		req, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, id)
+		req, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, id)
 		if err != nil {
 			return nil, err
 		}
-		ok, err := requestApproved(ctx, tx, req)
+		ok, err := RequestApproved(ctx, tx, req)
 		if err != nil {
 			return nil, err
 		}
@@ -396,11 +396,11 @@ func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s)
 }
 
-type alignmentEvent struct {
+type AlignmentEvent struct {
 	Project string `json:"project"`
 	To      string `json:"to"`
 }
 
-type deadlineEvent struct {
+type DeadlineEvent struct {
 	Deadline string `json:"deadline"`
 }

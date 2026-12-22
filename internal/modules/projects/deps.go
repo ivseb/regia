@@ -49,26 +49,26 @@ type CrossDep struct {
 	LateDays int `json:"late_days"`
 	// Restricted: una delle due parti non è leggibile («un altro progetto»).
 	Restricted bool `json:"restricted,omitempty"`
-	projectID  string
-	providerID string
-	alerted    *string
+	ProjectID  string `json:"-"`
+	ProviderID string `json:"-"`
+	Alerted    *string `json:"-"`
 }
 
-func crossDependency(r itemssql.DependenciesRow, now time.Time) CrossDep {
+func CrossDependency(r itemssql.DependenciesRow, now time.Time) CrossDep {
 	d := CrossDep{
-		ID: r.ID, projectID: r.ProjectID, providerID: r.ProviderID, ItemID: r.ItemID, MilestoneID: r.MilestoneID,
+		ID: r.ID, ProjectID: r.ProjectID, ProviderID: r.ProviderID, ItemID: r.ItemID, MilestoneID: r.MilestoneID,
 		Project:       &Ref{ID: r.ProjectID, Key: r.ProjectRef, Title: r.ProjectTitle},
 		Milestone:     &Ref{ID: r.MilestoneID, Key: r.MilestoneRef, Title: r.MilestoneTitle},
 		MilestoneOf:   &Ref{ID: r.ProviderID, Key: r.ProviderRef, Title: r.ProviderTitle},
-		MilestoneDate: dateStr(r.DueAt), MilestoneBase: dateStr(r.BaselineDate), MilestoneState: r.MilestoneState,
-		NeedBySet: dateStr(r.NeedBy), alerted: dateStr(r.AlertedEnd), Note: r.Note,
+		MilestoneDate: DateStr(r.DueAt), MilestoneBase: DateStr(r.BaselineDate), MilestoneState: r.MilestoneState,
+		NeedBySet: DateStr(r.NeedBy), Alerted: DateStr(r.AlertedEnd), Note: r.Note,
 	}
 	if r.ItemID != nil && r.ItemRef != nil {
 		d.Item = &Ref{ID: *r.ItemID, Key: *r.ItemRef, Title: sqlval.Deref(r.ItemTitle)}
 	}
 	d.NeedBy = d.NeedBySet
 	if d.NeedBy == nil && d.Item != nil {
-		d.NeedBy = dateStr(r.StartAt)
+		d.NeedBy = DateStr(r.StartAt)
 	}
 	d.LateDays = depLate(d.NeedBy, d.MilestoneDate, d.MilestoneState, now)
 	return d
@@ -80,12 +80,12 @@ func depLate(need, date *string, state string, now time.Time) int {
 	if need == nil || state == "done" || state == "cancelled" {
 		return 0
 	}
-	n := parse(need)
+	n := Parse(need)
 	if n == nil {
 		return 0
 	}
 	eff := now
-	if d := parse(date); d != nil && d.After(now) {
+	if d := Parse(date); d != nil && d.After(now) {
 		eff = *d
 	}
 	if !eff.After(*n) {
@@ -102,10 +102,10 @@ func loadDeps(ctx context.Context, tx pgx.Tx, p *Plan) error {
 	if err != nil {
 		return err
 	}
-	now := today()
+	now := Today()
 	for _, row := range rows {
-		d := crossDependency(row, now)
-		if d.projectID == p.Project.ID {
+		d := CrossDependency(row, now)
+		if d.ProjectID == p.Project.ID {
 			p.External = append(p.External, d)
 		} else {
 			p.Dependents = append(p.Dependents, d)
@@ -115,14 +115,14 @@ func loadDeps(ctx context.Context, tx pgx.Tx, p *Plan) error {
 }
 
 // limitDeps applica i limiti di visibilità del singolo elemento alle dipendenze.
-func limitDeps(ctx context.Context, tx pgx.Tx, r *reader, ds []CrossDep) error {
+func limitDeps(ctx context.Context, tx pgx.Tx, r *Reader, ds []CrossDep) error {
 	for i := range ds {
 		d := &ds[i]
 		for _, side := range []struct {
 			proj, item **Ref
 		}{{&d.Project, &d.Item}, {&d.MilestoneOf, &d.Milestone}} {
 			if *side.proj != nil {
-				ok, err := r.can(ctx, tx, (*side.proj).ID)
+				ok, err := r.Can(ctx, tx, (*side.proj).ID)
 				if err != nil {
 					return err
 				}
@@ -132,7 +132,7 @@ func limitDeps(ctx context.Context, tx pgx.Tx, r *reader, ds []CrossDep) error {
 				}
 			}
 			if *side.item != nil {
-				ok, err := r.can(ctx, tx, (*side.item).ID)
+				ok, err := r.Can(ctx, tx, (*side.item).ID)
 				if err != nil {
 					return err
 				}
@@ -155,7 +155,7 @@ type CrossDepInput struct {
 
 // crossDepMilestone risolve la milestone di un altro progetto da cui si dipende: deve esistere, essere leggibile e non essere di questo progetto.
 func (s *Service) crossDepMilestone(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, in CrossDepInput) (string, error) {
-	mID := resolveID(ctx, tx, strings.TrimSpace(in.MilestoneID))
+	mID := ResolveID(ctx, tx, strings.TrimSpace(in.MilestoneID))
 	var other *string
 	if engine.IsUUID(mID) {
 		other, _ = itemssql.New(tx).MilestoneProject(ctx, mID)
@@ -163,8 +163,8 @@ func (s *Service) crossDepMilestone(ctx context.Context, tx pgx.Tx, actor engine
 	if other == nil || *other == "" {
 		return "", engine.NotFound("milestone_id", "milestone", "milestone inesistente")
 	}
-	if ok, err := s.eng.CanRead(ctx, tx, actor, mID); err != nil || !ok {
-		return "", firstErr(err, engine.NotFound("milestone_id", "milestone", "milestone inesistente"))
+	if ok, err := s.Eng.CanRead(ctx, tx, actor, mID); err != nil || !ok {
+		return "", FirstErr(err, engine.NotFound("milestone_id", "milestone", "milestone inesistente"))
 	}
 	if *other == proj.ID {
 		return "", engine.InvalidCode("validation.projects.xdep_same", "milestone_id", "la milestone è di questo progetto: usa le dipendenze del piano")
@@ -176,10 +176,10 @@ func (s *Service) crossDepMilestone(ctx context.Context, tx pgx.Tx, actor engine
 func crossDepItem(ctx context.Context, tx pgx.Tx, proj *engine.Element, in CrossDepInput) (*string, error) {
 	var itemID *string
 	if in.ItemID != nil && strings.TrimSpace(*in.ItemID) != "" {
-		id := resolveID(ctx, tx, strings.TrimSpace(*in.ItemID))
+		id := ResolveID(ctx, tx, strings.TrimSpace(*in.ItemID))
 		pid := ""
 		if engine.IsUUID(id) {
-			pid, _, _ = itemProject(ctx, tx, id)
+			pid, _, _ = ItemProject(ctx, tx, id)
 		}
 		if pid != proj.ID {
 			return nil, engine.InvalidCode("validation.projects.xdep_item", "item_id", "la voce non è di questo progetto")
@@ -205,12 +205,12 @@ func crossDepNeed(in CrossDepInput) (*string, error) {
 // CreateCrossDep: il progetto (o una sua voce) dipende da una milestone di un altro progetto.
 // Serve poter pianificare il progetto e leggere la milestone.
 func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string, in CrossDepInput) (*Plan, error) {
-	proj, err := s.project(ctx, tx, actor, projectRef)
+	proj, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	mID, err := s.crossDepMilestone(ctx, tx, actor, proj, in)
 	if err != nil {
@@ -241,7 +241,7 @@ func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	payload := dependencyCreated{Dependency: id, Milestone: mID, Item: itemID, NeedBy: need}
+	payload := DependencyCreated{Dependency: id, Milestone: mID, Item: itemID, NeedBy: need}
 	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "plan", "cross_dependency", payload, nil); err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
-	if err := s.notifyDeps(ctx, tx, actor, proj.ID); err != nil {
+	if err := s.NotifyDeps(ctx, tx, actor, proj.ID); err != nil {
 		return nil, err
 	}
 	return s.GetPlan(ctx, tx, actor, proj.ID)
@@ -257,12 +257,12 @@ func (s *Service) CreateCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // DeleteCrossDep toglie la dipendenza (chi pianifica il progetto che dipende).
 func (s *Service) DeleteCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef, id string) (*Plan, error) {
-	proj, err := s.project(ctx, tx, actor, projectRef)
+	proj, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, proj.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
@@ -275,7 +275,7 @@ func (s *Service) DeleteCrossDep(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.ErrNotFound
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.xdep.delete", EntityType: TypeProject, EntityID: proj.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, dependencyDeleted{Dependency: id}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, DependencyDeleted{Dependency: id}); err != nil {
 		return nil, err
 	}
 	return s.GetPlan(ctx, tx, actor, proj.ID)
@@ -294,7 +294,7 @@ type DepCandidate struct {
 // DepCandidates elenca le milestone aperte degli altri progetti aperti che l'attore legge: prima
 // quelle dello stesso programma, poi per data.
 func (s *Service) DepCandidates(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string) ([]DepCandidate, error) {
-	proj, err := s.project(ctx, tx, actor, projectRef)
+	proj, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return nil, err
 	}
@@ -303,18 +303,18 @@ func (s *Service) DepCandidates(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	out := []DepCandidate{}
-	rd := s.reader(actor)
+	rd := s.Reader(actor)
 	for _, r := range rows {
 		c := DepCandidate{
 			Milestone: Ref{ID: r.MilestoneID, Key: r.MilestoneRef, Title: r.MilestoneTitle},
 			Project:   Ref{ID: r.ProjectID, Key: r.ProjectRef, Title: r.ProjectTitle},
-			Date:      dateStr(r.DueAt), StateCategory: r.StateCategory, SameProgram: r.SameProgram,
+			Date:      DateStr(r.DueAt), StateCategory: r.StateCategory, SameProgram: r.SameProgram,
 		}
-		okM, err := rd.can(ctx, tx, c.Milestone.ID)
+		okM, err := rd.Can(ctx, tx, c.Milestone.ID)
 		if err != nil {
 			return nil, err
 		}
-		okP, err := rd.can(ctx, tx, c.Project.ID)
+		okP, err := rd.Can(ctx, tx, c.Project.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -325,20 +325,20 @@ func (s *Service) DepCandidates(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return out, nil
 }
 
-// notifyDeps controlla le dipendenze che toccano il progetto (le sue verso altri e quelle degli
+// NotifyDeps controlla le dipendenze che toccano il progetto (le sue verso altri e quelle degli
 // altri sulle sue milestone): quando una milestone va oltre la data che serve avvisa i PM del
 // progetto che dipende, una volta per data della milestone; quando rientra dimentica l'avviso.
-func (s *Service) notifyDeps(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error {
+func (s *Service) NotifyDeps(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error {
 	q := itemssql.New(tx)
 	rows, err := q.Dependencies(ctx, itemssql.DependenciesParams{ProjectID: projectID})
 	if err != nil {
 		return err
 	}
-	now := today()
+	now := Today()
 	for _, row := range rows {
-		d := crossDependency(row, now)
+		d := CrossDependency(row, now)
 		if d.LateDays == 0 {
-			if d.alerted != nil {
+			if d.Alerted != nil {
 				if err := q.ClearAlert(ctx, d.ID); err != nil {
 					return err
 				}
@@ -346,41 +346,41 @@ func (s *Service) notifyDeps(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			continue
 		}
 		mark := d.MilestoneDate
-		if mark == nil || parse(mark).Before(today()) {
-			t := today().Format(time.DateOnly)
+		if mark == nil || Parse(mark).Before(Today()) {
+			t := Today().Format(time.DateOnly)
 			mark = &t
 		}
 		// Già segnalata per questa data (o, con la data passata, già segnalata dopo la scadenza).
-		if d.alerted != nil && (*d.alerted == *mark || d.MilestoneDate == nil || parse(d.MilestoneDate).Before(today())) {
+		if d.Alerted != nil && (*d.Alerted == *mark || d.MilestoneDate == nil || Parse(d.MilestoneDate).Before(Today())) {
 			continue
 		}
 		if err := q.SetAlert(ctx, itemssql.SetAlertParams{ID: d.ID, AlertedEnd: *mark}); err != nil {
 			return err
 		}
-		payload := dependencyLateNotice{Project: d.Project.Key, Other: d.MilestoneOf.Key, Milestone: d.Milestone.Key,
+		payload := DependencyLateNotice{Project: d.Project.Key, Other: d.MilestoneOf.Key, Milestone: d.Milestone.Key,
 			Need: *d.NeedBy, Date: sqlval.Deref(d.MilestoneDate), Days: d.LateDays}
 		if d.Item != nil {
 			payload.Item = &d.Item.Key
 		}
-		if err := s.notifyPM(ctx, tx, actor, d.projectID, d.projectID, "dependency_late", &payload); err != nil {
+		if err := s.NotifyPM(ctx, tx, actor, d.ProjectID, d.ProjectID, "dependency_late", &payload); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-type dependencyCreated struct {
+type DependencyCreated struct {
 	Dependency string  `json:"dependency"`
 	Milestone  string  `json:"milestone"`
 	Item       *string `json:"item"`
 	NeedBy     *string `json:"need_by"`
 }
-type dependencyDeleted struct {
+type DependencyDeleted struct {
 	Dependency string `json:"dependency"`
 }
 
-type dependencyLateNotice struct {
-	pmNotice
+type DependencyLateNotice struct {
+	PmNotice
 	Project   string  `json:"project"`
 	Other     string  `json:"other"`
 	Milestone string  `json:"milestone"`

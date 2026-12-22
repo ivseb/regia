@@ -19,7 +19,7 @@ import (
 // toleranceRoles cambiano le tolleranze del progetto.
 var toleranceRoles = []string{"pmo", "sponsor"}
 
-func canEditTolerance(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
+func CanEditTolerance(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
 	if actor.Has("tenant.admin") || actor.Has("portfolio.admin") {
 		return true, nil
 	}
@@ -35,12 +35,12 @@ type ToleranceInput struct {
 // SetTolerance salva le tolleranze del progetto e ricontrolla il piano: con tolleranze più strette
 // la change request può nascere subito.
 func (s *Service) SetTolerance(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ToleranceInput) (*Plan, error) {
-	proj, err := s.project(ctx, tx, actor, ref)
+	proj, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canEditTolerance(ctx, tx, actor, proj.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanEditTolerance(ctx, tx, actor, proj.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if in.Days != nil && (*in.Days < 0 || *in.Days > 365) {
 		return nil, engine.InvalidCode("validation.projects.tolerance_days", "days", "la tolleranza va da 0 a 365 giorni lavorativi")
@@ -69,7 +69,7 @@ func (s *Service) SetTolerance(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, in); err != nil {
 		return nil, err
 	}
-	if err := s.checkTolerances(ctx, tx, actor, proj.ID); err != nil {
+	if err := s.CheckTolerances(ctx, tx, actor, proj.ID); err != nil {
 		return nil, err
 	}
 	return s.GetPlan(ctx, tx, actor, proj.ID)

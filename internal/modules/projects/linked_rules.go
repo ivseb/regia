@@ -59,7 +59,7 @@ type RetroRequestFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 // azioni e il fatto del costo pianificato. createRequest può essere nil: senza, register_in_portfolio
 // non si registra.
 func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
-	eng := s.eng
+	eng := s.Eng
 	eng.LinkedElements(RequestType, func(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, error) {
 		return itemssql.New(tx).LinkedProjects(ctx, el.ID)
 	})
@@ -77,7 +77,7 @@ func (s *Service) RegisterLinkedRules(createRequest RetroRequestFunc) {
 	eng.DescribeFacts(TypeProject, engine.FactInfo{Key: FactPlannedCost,
 		Name: "Costo pianificato del progetto (euro: la somma delle stime di costo delle sue parti)", Kind: "number", Example: "50000"})
 
-	eng.Facts(TypeProject, s.partsToAcceptFact)
+	eng.Facts(TypeProject, s.PartsToAcceptFact)
 	eng.DescribeFacts(TypeProject, engine.FactInfo{Key: FactPartsToAccept,
 		Name: "Parti del progetto che la loro area non ha ancora accettato", Kind: "number", Example: "0"})
 
@@ -123,7 +123,7 @@ func (s *Service) startedProjectsFact(ctx context.Context, tx pgx.Tx, el *engine
 	}
 	n, open, cancelled := 0, 0, 0
 	for _, id := range ids {
-		m, cat, err := s.eng.MeaningOfElement(ctx, tx, id)
+		m, cat, err := s.Eng.MeaningOfElement(ctx, tx, id)
 		if errors.Is(err, engine.ErrNotFound) {
 			continue
 		}
@@ -150,8 +150,8 @@ func (s *Service) actionCreateProject(ctx context.Context, tx pgx.Tx, actor engi
 	if el.TypeKey != RequestType {
 		return "create_project vale solo sulle richieste", nil
 	}
-	if ok, err := installed(ctx, tx); err != nil || !ok {
-		return "", firstErr(err, engine.ErrNoEffect)
+	if ok, err := Installed(ctx, tx); err != nil || !ok {
+		return "", FirstErr(err, engine.ErrNoEffect)
 	}
 	// Un progetto annullato non conta: la richiesta che rientra in portafoglio ne fa nascere uno nuovo (fromRequest).
 	has, err := itemssql.New(tx).HasActiveProject(ctx, el.ID)
@@ -161,7 +161,7 @@ func (s *Service) actionCreateProject(ctx context.Context, tx pgx.Tx, actor engi
 	if has {
 		return "", engine.ErrNoEffect
 	}
-	ok, err := requestApproved(ctx, tx, el)
+	ok, err := RequestApproved(ctx, tx, el)
 	if err != nil {
 		return "", err
 	}
@@ -172,7 +172,7 @@ func (s *Service) actionCreateProject(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return "", err
 	}
-	proj, _, err := s.fromRequest(ctx, sp, sysActor(actor), el, "")
+	proj, _, err := s.FromRequestElement(ctx, sp, SysActor(actor), el, "")
 	if err != nil {
 		_ = sp.Rollback(ctx)
 		var ve *engine.ValidationError
@@ -210,7 +210,7 @@ func (s *Service) actionRegisterInPortfolio(ctx context.Context, tx pgx.Tx, acto
 	if roles.UnitID != nil {
 		in.UnitID = *roles.UnitID
 	}
-	sys := sysActor(actor)
+	sys := SysActor(actor)
 	sp, err := tx.Begin(ctx)
 	if err != nil {
 		return "", err
@@ -230,19 +230,19 @@ func (s *Service) actionRegisterInPortfolio(ctx context.Context, tx pgx.Tx, acto
 	if err := sp.Commit(ctx); err != nil {
 		return "", err
 	}
-	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "project", "created", retroProjectActivity{Project: el.Key, Retro: true}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "project", "created", RetroProjectActivity{Project: el.Key, Retro: true}, nil); err != nil {
 		return "", err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "request", retroRequestActivity{Request: req.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "request", RetroRequestActivity{Request: req.Key}, nil); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("creata la richiesta d'origine %s", req.Key), nil
 }
 
-type retroProjectActivity struct {
+type RetroProjectActivity struct {
 	Project string `json:"project"`
 	Retro   bool   `json:"retro"`
 }
-type retroRequestActivity struct {
+type RetroRequestActivity struct {
 	Request string `json:"request"`
 }

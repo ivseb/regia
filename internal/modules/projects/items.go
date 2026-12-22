@@ -48,17 +48,17 @@ type ItemInput struct {
 
 // CreateItem aggiunge una voce al piano del progetto.
 func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectRef string, in ItemInput) (*ItemView, error) {
-	p, err := s.project(ctx, tx, actor, projectRef)
+	p, err := s.Project(ctx, tx, actor, projectRef)
 	if err != nil {
 		return nil, err
 	}
 	// Attività e milestone dentro una parte le aggiunge anche chi segue quella parte.
 	part := ""
 	if (in.Kind == TypeActivity || in.Kind == TypeMilestone) && in.ParentID != "" {
-		part = resolveID(ctx, tx, in.ParentID)
+		part = ResolveID(ctx, tx, in.ParentID)
 	}
-	if ok, err := canPlanPart(ctx, tx, actor, p.ID, part); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlanPart(ctx, tx, actor, p.ID, part); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	el, err := s.createItem(ctx, tx, actor, p.ID, in)
 	if err != nil {
@@ -72,7 +72,7 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "item", itemActivity{Item: el.Key, Kind: in.Kind}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, p.ID, actor.MemberID, "plan", "item", ItemActivity{Item: el.Key, Kind: in.Kind}, nil); err != nil {
 		return nil, err
 	}
 	if in.Kind == TypeWorkPackage {
@@ -82,7 +82,7 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	// Una voce nuova dopo la baseline è uno scostamento di perimetro.
 	if in.Kind == TypeWorkPackage || in.Kind == TypeMilestone {
-		if err := s.checkTolerances(ctx, tx, actor, p.ID); err != nil {
+		if err := s.CheckTolerances(ctx, tx, actor, p.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -154,14 +154,14 @@ func (s *Service) createItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		in.Mode = &mode
 	case TypeActivity, TypeMilestone:
 		if in.ParentID != "" {
-			pid, kind, err := itemProject(ctx, tx, resolveID(ctx, tx, in.ParentID))
+			pid, kind, err := ItemProject(ctx, tx, ResolveID(ctx, tx, in.ParentID))
 			if err != nil && !errors.Is(err, engine.ErrNotFound) {
 				return nil, err
 			}
 			if err != nil || pid != projectID || kind != TypeWorkPackage {
 				return nil, engine.NotFound("parent_id", "work_package", "work package inesistente nel progetto")
 			}
-			wpID = resolveID(ctx, tx, in.ParentID)
+			wpID = ResolveID(ctx, tx, in.ParentID)
 			parent = wpID
 			phase, _ := itemssql.New(tx).PackagePhase(ctx, wpID)
 			wpPhase = sqlval.Deref(phase)
@@ -171,7 +171,7 @@ func (s *Service) createItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	default:
 		return nil, engine.InvalidValue("kind", "tipo di voce non ammesso (work_package, plan_activity, milestone)")
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: in.Kind, Title: in.Title,
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: in.Kind, Title: in.Title,
 		BodyText: in.BodyText, AssigneeID: sqlval.Deref(in.AssigneeID), ParentID: parent, DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -179,15 +179,15 @@ func (s *Service) createItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := insertItemDetails(ctx, tx, actor, el.ID, projectID, wpID, wpPhase, in); err != nil {
 		return nil, err
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
 	return el, audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.item.create", EntityType: in.Kind, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, itemCreated{ProjectID: projectID})
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, ItemCreated{ProjectID: projectID})
 }
 
-// resolveID trasforma una chiave (PRJ-12) nell'id; restituisce il riferimento com'è se non la trova.
-func resolveID(ctx context.Context, tx pgx.Tx, ref string) string {
+// ResolveID trasforma una chiave (PRJ-12) nell'id; restituisce il riferimento com'è se non la trova.
+func ResolveID(ctx context.Context, tx pgx.Tx, ref string) string {
 	ref = strings.TrimSpace(ref)
 	if engine.IsUUID(ref) {
 		return ref
@@ -262,8 +262,8 @@ func (s *Service) replaceDeps(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if d.Lag < 0 || d.Lag > 365 {
 			return engine.InvalidCode("validation.projects.dep_lag", "depends_on", "ritardo non ammesso (da 0 a 365 giorni lavorativi)")
 		}
-		depID := resolveID(ctx, tx, d.Ref)
-		pid, _, err := itemProject(ctx, tx, depID)
+		depID := ResolveID(ctx, tx, d.Ref)
+		pid, _, err := ItemProject(ctx, tx, depID)
 		if errors.Is(err, engine.ErrNotFound) || (err == nil && pid != projectID) {
 			return engine.InvalidParam("validation.projects.dep_unknown", "depends_on", "ref", d.Ref, "%q non è una voce di questo progetto", d.Ref)
 		}
@@ -280,25 +280,25 @@ func (s *Service) replaceDeps(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	// Niente cicli nel piano.
-	el, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
+	el, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
 	if err != nil {
 		return err
 	}
-	p, err := s.loadPlan(ctx, tx, el)
+	p, err := s.LoadPlan(ctx, tx, el)
 	if err != nil {
 		return err
 	}
-	return planning.NewScheduler(p.tasks()).CheckCycle()
+	return planning.NewScheduler(p.Tasks()).CheckCycle()
 }
 
 // SetDependencies sostituisce le dipendenze di una voce.
 func (s *Service) SetDependencies(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string, deps []DepInput) (*ItemView, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}
 	if ok, err := canPlanItem(ctx, tx, actor, projectID, el); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if err := s.replaceDeps(ctx, tx, actor, projectID, el.ID, deps); err != nil {
 		return nil, err
@@ -309,13 +309,13 @@ func (s *Service) SetDependencies(ctx context.Context, tx pgx.Tx, actor engine.A
 	return s.ItemView(ctx, tx, actor, el.ID)
 }
 
-// item restituisce la voce e il suo progetto, controllando che l'attore la veda.
-func (s *Service) item(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, string, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+// Item restituisce la voce e il suo progetto, controllando che l'attore la veda.
+func (s *Service) Item(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, string, error) {
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, "", err
 	}
-	projectID, _, err := itemProject(ctx, tx, el.ID)
+	projectID, _, err := ItemProject(ctx, tx, el.ID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -344,7 +344,7 @@ type ItemPatch struct {
 // patch. Controlla che chi agisce possa pianificare, valida il patch, alza la versione della voce e scrive
 // attività e audit. Restituisce la voce riletta.
 func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string, in ItemPatch) (*ItemView, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}
@@ -377,12 +377,12 @@ func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // DeleteItem toglie la voce dal piano (cancellazione logica, con le sue attività).
 func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) error {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return err
 	}
 	if ok, err := canPlanItem(ctx, tx, actor, projectID, el); err != nil || !ok {
-		return firstErr(err, engine.ErrForbidden)
+		return FirstErr(err, engine.ErrForbidden)
 	}
 	// Un work package con SAL dichiarati o deliverable già consegnati non sparisce: fanno prova. Lo si annulla.
 	q := itemssql.New(tx)
@@ -399,7 +399,7 @@ func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := q.DeleteDependencies(ctx, el.ID); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "item_removed", itemActivity{Item: el.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "item_removed", ItemActivity{Item: el.Key}, nil); err != nil {
 		return err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.item.delete", EntityType: el.TypeKey, EntityID: el.ID,
@@ -408,7 +408,7 @@ func (s *Service) DeleteItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	// Una voce della baseline tolta dal piano è uno scostamento di perimetro.
 	if el.TypeKey == TypeWorkPackage || el.TypeKey == TypeMilestone {
-		return s.checkTolerances(ctx, tx, actor, projectID)
+		return s.CheckTolerances(ctx, tx, actor, projectID)
 	}
 	return nil
 }
@@ -432,19 +432,19 @@ type ItemView struct {
 
 // ItemView restituisce la voce di piano (ErrNotFound se l'elemento non è una voce di piano).
 func (s *Service) ItemView(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string) (*ItemView, error) {
-	el, projectID, err := s.item(ctx, tx, actor, itemRef)
+	el, projectID, err := s.Item(ctx, tx, actor, itemRef)
 	if err != nil {
 		return nil, err
 	}
-	proj, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
+	proj, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID)
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.loadPlan(ctx, tx, proj)
+	p, err := s.LoadPlan(ctx, tx, proj)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.limitPlan(ctx, tx, actor, p, nil); err != nil {
+	if err := s.LimitPlan(ctx, tx, actor, p, nil); err != nil {
 		return nil, err
 	}
 	out := &ItemView{Project: Ref{ID: proj.ID, Key: proj.Key, Title: proj.Title}}
@@ -466,13 +466,13 @@ func (s *Service) ItemView(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if out.CanEdit, err = canPlanItem(ctx, tx, actor, projectID, el); err != nil {
 		return nil, err
 	}
-	if out.CanPlanPart, err = canPlanPart(ctx, tx, actor, projectID, partOf(el)); err != nil {
+	if out.CanPlanPart, err = CanPlanPart(ctx, tx, actor, projectID, partOf(el)); err != nil {
 		return nil, err
 	}
-	if out.CanUpdate, err = canUpdateItem(ctx, tx, actor, projectID, el); err != nil {
+	if out.CanUpdate, err = CanUpdateItem(ctx, tx, actor, projectID, el); err != nil {
 		return nil, err
 	}
-	if out.Awaiting, err = s.awaitingOf(ctx, tx, el, &out.Item); err != nil {
+	if out.Awaiting, err = s.AwaitingOf(ctx, tx, el, &out.Item); err != nil {
 		return nil, err
 	}
 	if out.OwnEpics, err = ownEpics(ctx, tx, el.ID, out.Epics); err != nil {

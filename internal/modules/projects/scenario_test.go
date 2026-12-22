@@ -93,9 +93,9 @@ func TestScenarioCascade(t *testing.T) {
 
 // Sta qui perché questo file usa già i tipi del pianificatore.
 func TestPlanUpdatedPayload(t *testing.T) {
-	contractJSON(t, "full", planUpdated{Changes: []planning.Change{{ID: "i1", Key: "WP-1", Start: "2026-01-05", End: "2026-01-09", Cause: "moved"}}},
+	ContractJSON(t, "full", planUpdated{Changes: []planning.Change{{ID: "i1", Key: "WP-1", Start: "2026-01-05", End: "2026-01-09", Cause: "moved"}}},
 		`{"changes":[{"id":"i1","key":"WP-1","start":"2026-01-05","end":"2026-01-09","cause":"moved"}]}`)
-	contractJSON(t, "empty list", planUpdated{Changes: []planning.Change{}}, `{"changes":[]}`)
+	ContractJSON(t, "empty list", planUpdated{Changes: []planning.Change{}}, `{"changes":[]}`)
 	// Come la mappa con «changes» nullo: l'assenza di modifiche non diventa una lista vuota.
-	contractJSON(t, "nil list", planUpdated{}, `{"changes":null}`)
+	ContractJSON(t, "nil list", planUpdated{}, `{"changes":null}`)
 }

@@ -103,9 +103,9 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	out := &Portfolio{Projects: []PortfolioProject{}, Programs: []Ref{}}
 	seen := map[string]bool{}
-	rd := s.reader(actor)
+	rd := s.Reader(actor)
 	for _, id := range ids {
-		el, err := s.eng.Get(ctx, tx, actor, id)
+		el, err := s.Eng.Get(ctx, tx, actor, id)
 		if err != nil {
 			continue // non visibile all'attore
 		}

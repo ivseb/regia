@@ -28,8 +28,8 @@ type Conflict struct {
 	End           *string `json:"end"`
 	// Restricted: l'altro progetto non è leggibile («un altro progetto»).
 	Restricted bool `json:"restricted,omitempty"`
-	otherID    string
-	ownerTeam  *string
+	OtherID    string `json:"-"`
+	OwnerTeam  *string `json:"-"`
 }
 
 // conflictsOf restituisce i conflitti dei work package del progetto, senza limiti di visibilità.
@@ -42,7 +42,7 @@ func conflictsOf(ctx context.Context, tx pgx.Tx, projectID string) ([]Conflict, 
 	for _, r := range rows {
 		out = append(out, Conflict{ItemID: r.WElementID, ApplicationID: r.ApID, Application: r.Application,
 			WorkPackage: &Ref{ID: r.OElementID, Key: r.Ref, Title: r.Title}, Project: &Ref{ID: r.OpID, Key: r.ProjectRef, Title: r.ProjectTitle},
-			otherID: r.OElementID, ownerTeam: r.OwnerTeamID, Start: dateStr(r.StartAt), End: dateStr(r.DueAt)})
+			OtherID: r.OElementID, OwnerTeam: r.OwnerTeamID, Start: DateStr(r.StartAt), End: DateStr(r.DueAt)})
 	}
 	return out, nil
 }
@@ -71,11 +71,11 @@ func loadConflicts(ctx context.Context, tx pgx.Tx, p *Plan) error {
 
 // limitConflicts toglie dai conflitti ciò che l'attore non legge: l'altro progetto diventa «un
 // altro progetto», l'altro work package perde il titolo. L'applicazione resta: il conflitto è suo.
-func limitConflicts(ctx context.Context, tx pgx.Tx, r *reader, cs []Conflict) error {
+func limitConflicts(ctx context.Context, tx pgx.Tx, r *Reader, cs []Conflict) error {
 	for i := range cs {
 		c := &cs[i]
 		if c.Project != nil {
-			ok, err := r.can(ctx, tx, c.Project.ID)
+			ok, err := r.Can(ctx, tx, c.Project.ID)
 			if err != nil {
 				return err
 			}
@@ -85,7 +85,7 @@ func limitConflicts(ctx context.Context, tx pgx.Tx, r *reader, cs []Conflict) er
 			}
 		}
 		if c.WorkPackage != nil {
-			ok, err := r.can(ctx, tx, c.WorkPackage.ID)
+			ok, err := r.Can(ctx, tx, c.WorkPackage.ID)
 			if err != nil {
 				return err
 			}
@@ -107,7 +107,7 @@ func (s *Service) notifyConflicts(ctx context.Context, tx pgx.Tx, actor engine.A
 	type pair struct{ a, b string }
 	live := map[pair]bool{}
 	for _, c := range cs {
-		a, b := c.ItemID, c.otherID
+		a, b := c.ItemID, c.OtherID
 		if b < a {
 			a, b = b, a
 		}
@@ -120,7 +120,7 @@ func (s *Service) notifyConflicts(ctx context.Context, tx pgx.Tx, actor engine.A
 		if err != nil {
 			return err
 		}
-		if tag == 0 || c.ownerTeam == nil {
+		if tag == 0 || c.OwnerTeam == nil {
 			continue
 		}
 		mine, err := suppliersql.New(tx).ProjectKey(ctx, projectID)
@@ -128,11 +128,11 @@ func (s *Service) notifyConflicts(ctx context.Context, tx pgx.Tx, actor engine.A
 			return err
 		}
 		// Fine del periodo sovrapposto: la prima delle due fini.
-		until, err := suppliersql.New(tx).ConflictEnd(ctx, suppliersql.ConflictEndParams{FirstID: c.ItemID, SecondID: c.otherID})
+		until, err := suppliersql.New(tx).ConflictEnd(ctx, suppliersql.ConflictEndParams{FirstID: c.ItemID, SecondID: c.OtherID})
 		if err != nil {
 			return err
 		}
-		members, err := suppliersql.New(tx).ConflictManagers(ctx, *c.ownerTeam)
+		members, err := suppliersql.New(tx).ConflictManagers(ctx, *c.OwnerTeam)
 		if err != nil {
 			return err
 		}

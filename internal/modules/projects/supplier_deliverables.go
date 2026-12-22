@@ -40,8 +40,8 @@ func deliverableDue(in DeliverableInput) (*time.Time, error) {
 func deliverableMilestone(ctx context.Context, tx pgx.Tx, projectID string, in DeliverableInput) (*string, error) {
 	var milestone *string
 	if in.MilestoneID != "" {
-		id := resolveID(ctx, tx, in.MilestoneID)
-		pid, kind, err := itemProject(ctx, tx, id)
+		id := ResolveID(ctx, tx, in.MilestoneID)
+		pid, kind, err := ItemProject(ctx, tx, id)
 		if err != nil && !errors.Is(err, engine.ErrNotFound) {
 			return nil, err
 		}
@@ -60,11 +60,11 @@ func (s *Service) CreateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil {
+	if ok, err := CanPlan(ctx, tx, actor, projectID); err != nil {
 		return nil, err
 	} else if !ok {
 		if own, err := followsOwnPart(ctx, tx, actor, projectID, el.ID); err != nil || !own {
-			return nil, firstErr(err, engine.ErrForbidden)
+			return nil, FirstErr(err, engine.ErrForbidden)
 		}
 	}
 	title := strings.TrimSpace(in.Title)
@@ -79,7 +79,7 @@ func (s *Service) CreateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	d, err := s.eng.Create(ctx, tx, sysActor(actor), engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeDeliverable, Title: title,
+	d, err := s.Eng.Create(ctx, tx, SysActor(actor), engine.CreateInput{SpaceKey: SpaceKey, TypeKey: TypeDeliverable, Title: title,
 		ParentID: el.ID, DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -92,13 +92,13 @@ func (s *Service) CreateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if err := suppliersql.New(tx).AddDeliverable(ctx, suppliersql.AddDeliverableParams{ElementID: d.ID, ProjectID: projectID, WorkPackageID: &el.ID, MilestoneID: milestone}); err != nil {
 		return nil, err
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, sysActor(actor), d); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, SysActor(actor), d); err != nil {
 		return nil, err
 	}
 	if err := shareContacts(ctx, tx, el.ID, d.ID); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "supplier", "deliverable", deliverablePayload{d.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "supplier", "deliverable", DeliverablePayload{d.Key}, nil); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.deliverable.create", EntityType: TypeDeliverable, EntityID: d.ID,
@@ -110,9 +110,9 @@ func (s *Service) CreateDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	return s.Supplier(ctx, tx, actor, el.ID)
 }
 
-// deliverableOf trova il deliverable e il suo work package.
-func (s *Service) deliverableOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, string, string, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+// DeliverableOf trova il deliverable e il suo work package.
+func (s *Service) DeliverableOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, string, string, error) {
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -135,7 +135,7 @@ func (s *Service) deliverableOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // Deliver consegna il deliverable (contatto del fornitore, se il work package lo prevede, o PM).
 func (s *Service) Deliver(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, note string) (*SupplierView, error) {
-	el, projectID, wpID, err := s.deliverableOf(ctx, tx, actor, ref)
+	el, projectID, wpID, err := s.DeliverableOf(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func (s *Service) Deliver(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	if !declare {
 		if own, err := followsOwnPart(ctx, tx, actor, projectID, wpID); err != nil || !own {
-			return nil, firstErr(err, engine.ErrForbidden)
+			return nil, FirstErr(err, engine.ErrForbidden)
 		}
 	}
 	if len(note) > 2000 {
@@ -158,13 +158,13 @@ func (s *Service) Deliver(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if tag == 0 {
 		return nil, engine.InvalidCode("validation.projects.deliverable_status", "status", "si consegna solo un deliverable da consegnare o respinto")
 	}
-	if err := forceState(ctx, tx, el.ID, TypeDeliverable, "Consegnato"); err != nil {
+	if err := ForceState(ctx, tx, el.ID, TypeDeliverable, "Consegnato"); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "delivered", deliveryPayload{el.Key, note}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "delivered", DeliveryPayload{el.Key, note}, nil); err != nil {
 		return nil, err
 	}
-	if err := s.notifyPM(ctx, tx, actor, projectID, el.ID, "deliverable_delivered", &deliveryNotice{Deliverable: el.Key}); err != nil {
+	if err := s.NotifyPM(ctx, tx, actor, projectID, el.ID, "deliverable_delivered", &DeliveryNotice{Deliverable: el.Key}); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.deliverable.deliver", EntityType: TypeDeliverable, EntityID: el.ID,
@@ -177,12 +177,12 @@ func (s *Service) Deliver(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 // DecideDeliverable accetta o respinge il deliverable consegnato (il PM o il PMO, canDecide).
 // Respinto, torna da consegnare.
 func (s *Service) DecideDeliverable(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, outcome, note string) (*SupplierView, error) {
-	el, projectID, wpID, err := s.deliverableOf(ctx, tx, actor, ref)
+	el, projectID, wpID, err := s.DeliverableOf(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canDecide(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanDecide(ctx, tx, actor, projectID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if outcome != "accepted" && outcome != "rejected" {
 		return nil, engine.InvalidValue("outcome", "esito non ammesso (accepted, rejected)")
@@ -204,21 +204,21 @@ func (s *Service) DecideDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if outcome == "rejected" {
 		state = "Da consegnare"
 	}
-	if err := forceState(ctx, tx, el.ID, TypeDeliverable, state); err != nil {
+	if err := ForceState(ctx, tx, el.ID, TypeDeliverable, state); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "deliverable_"+outcome, deliveryPayload{el.Key, note}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "deliverable_"+outcome, DeliveryPayload{el.Key, note}, nil); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.deliverable." + outcome, EntityType: TypeDeliverable, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, decisionPayload{note}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, DecisionPayload{note}); err != nil {
 		return nil, err
 	}
 	return s.Supplier(ctx, tx, actor, wpID)
 }
 
-// supplierCancelled: «Ritira» sul SAL dichiarato o «Annulla» sul deliverable, dal processo.
-func supplierCancelled(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
+// SupplierCancelled: «Ritira» sul SAL dichiarato o «Annulla» sul deliverable, dal processo.
+func SupplierCancelled(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
 	if el.TypeKey == TypeProgressClaim {
 		err := suppliersql.New(tx).WithdrawClaim(ctx, el.ID)
 		return err
@@ -227,9 +227,9 @@ func supplierCancelled(ctx context.Context, tx pgx.Tx, el *engine.Element) error
 	return err
 }
 
-// notifyPM avvisa i PM del progetto (SAL dichiarato, deliverable consegnato). Se il progetto non ha
+// NotifyPM avvisa i PM del progetto (SAL dichiarato, deliverable consegnato). Se il progetto non ha
 // un PM l'avviso va al PMO del progetto: altrimenti non lo saprebbe nessuno.
-func (s *Service) notifyPM(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, elementID, event string, payload interface{ setEvent(string, bool) }) error {
+func (s *Service) NotifyPM(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, elementID, event string, payload interface{ SetEvent(string, bool) }) error {
 	holders := func(role string) (members, groups []string, err error) {
 		rows, err := suppliersql.New(tx).RoleHolders(ctx, suppliersql.RoleHoldersParams{ElementID: &projectID, Key: &role})
 		if err != nil {
@@ -260,7 +260,7 @@ func (s *Service) notifyPM(ctx context.Context, tx pgx.Tx, actor engine.Actor, p
 	if len(members) == 0 && len(groups) == 0 {
 		return nil
 	}
-	payload.setEvent(event, noPM)
+	payload.SetEvent(event, noPM)
 	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindProject, ElementID: elementID, ActorID: actor.MemberID, Members: members, Groups: groups}, payload)
 	return err
 }

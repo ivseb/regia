@@ -47,8 +47,8 @@ func acceptanceTransitionFrom(w engine.Workflow, states []engine.State, state st
 	return false
 }
 
-// awaitingOf restituisce chi deve accettare il work package (nil se non aspetta nessuno).
-func (s *Service) awaitingOf(ctx context.Context, tx pgx.Tx, el *engine.Element, it *Item) (*Awaiting, error) {
+// AwaitingOf restituisce chi deve accettare il work package (nil se non aspetta nessuno).
+func (s *Service) AwaitingOf(ctx context.Context, tx pgx.Tx, el *engine.Element, it *Item) (*Awaiting, error) {
 	if it.Kind != TypeWorkPackage || it.StateCategory != "todo" || el.ProcessVersionID == nil {
 		return nil, nil
 	}
@@ -63,7 +63,7 @@ func (s *Service) awaitingOf(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	if json.Unmarshal(raw, &w) != nil {
 		return nil, nil
 	}
-	states, _, err := s.eng.Phases(ctx, tx, el)
+	states, _, err := s.Eng.Phases(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}

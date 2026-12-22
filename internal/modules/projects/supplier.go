@@ -157,7 +157,7 @@ func loadSupplier(ctx context.Context, tx pgx.Tx, p *Plan) error {
 		it.SupplierUpdates = row.SupplierUpdates
 		it.ClaimsPending = int(row.Pending)
 		it.Deliverables, it.DeliverablesAccepted = int(row.Deliverables), int(row.Accepted)
-		it.claimProgress, err = progressFromClaims(row.Claims, row.ContractAmountCents)
+		it.ClaimProgress, err = ProgressFromClaims(row.Claims, row.ContractAmountCents)
 		if err != nil {
 			return err
 		}
@@ -167,7 +167,7 @@ func loadSupplier(ctx context.Context, tx pgx.Tx, p *Plan) error {
 
 // supplierWP restituisce il work package (letto con i permessi dell'attore) e il suo progetto.
 func (s *Service) supplierWP(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, string, error) {
-	el, projectID, err := s.item(ctx, tx, actor, ref)
+	el, projectID, err := s.Item(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, "", err
 	}
@@ -179,7 +179,7 @@ func (s *Service) supplierWP(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // supplierRights: chi pianifica (contratto, accettazione) e chi dichiara (SAL, consegne).
 func supplierRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, wpID string) (plan, declare, contact bool, err error) {
-	if plan, err = canPlan(ctx, tx, actor, projectID); err != nil {
+	if plan, err = CanPlan(ctx, tx, actor, projectID); err != nil {
 		return
 	}
 	if contact, err = engine.HasRole(ctx, tx, wpID, actor.MemberID, []string{RoleSupplierContact}); err != nil {
@@ -203,7 +203,7 @@ func followsOwnPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectI
 	if mode == ModeSupplier {
 		return false, nil
 	}
-	return canPlanPart(ctx, tx, actor, projectID, wpID)
+	return CanPlanPart(ctx, tx, actor, projectID, wpID)
 }
 
 // Supplier restituisce contratto, SAL e deliverable del work package.
@@ -216,7 +216,7 @@ func (s *Service) Supplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	decide, err := canDecide(ctx, tx, actor, projectID)
+	decide, err := CanDecide(ctx, tx, actor, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -276,8 +276,8 @@ func (v *SupplierView) applyContract(r suppliersql.SupplierContractRow) *int64 {
 	if r.ContractID != nil {
 		end := contractDate(r.IcEndDate)
 		lc := &LinkedContract{ID: *r.ContractID, Reference: sqlval.Deref(r.Reference), ProviderID: sqlval.Deref(r.ProviderElementID),
-			Provider: sqlval.Deref(r.Provider), ServiceType: sqlval.Deref(r.ServiceType), StartDate: dateStr(contractDate(r.IcStartDate)),
-			EndDate: dateStr(end), Currency: r.Currency, Expired: end != nil && end.Before(today())}
+			Provider: sqlval.Deref(r.Provider), ServiceType: sqlval.Deref(r.ServiceType), StartDate: DateStr(contractDate(r.IcStartDate)),
+			EndDate: DateStr(end), Currency: r.Currency, Expired: end != nil && end.Before(Today())}
 		if v.AmountsVisible {
 			lc.AnnualCostCents = r.AnnualCostCents
 		}
@@ -300,20 +300,20 @@ func (v *SupplierView) applyContract(r suppliersql.SupplierContractRow) *int64 {
 
 func (v *SupplierView) applyClaims(rows []suppliersql.ClaimsRow, amount *int64) {
 	for _, r := range rows {
-		v.Claims = append(v.Claims, Claim{ID: r.EID, Key: r.Ref, Number: int(r.Number), PeriodEnd: dateStr(r.PeriodEnd), Percent: r.Percent,
+		v.Claims = append(v.Claims, Claim{ID: r.EID, Key: r.Ref, Number: int(r.Number), PeriodEnd: DateStr(r.PeriodEnd), Percent: r.Percent,
 			AmountCents: r.AmountCents, Status: r.Status, State: r.State, Note: r.Note, SubmittedBy: r.SubmittedBy, SubmittedAt: r.SubmittedAt,
 			DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt, DecisionNote: r.DecisionNote,
 			RevokedBy: r.RevokedBy, RevokedAt: r.RevokedAt, RevokeNote: r.RevokeNote})
 	}
 	// Valore di ogni SAL: gli accettati in ordine, e per quello da accettare il valore che avrebbe.
-	var acc []claimRow
+	var acc []ClaimRow
 	var accIdx []int
 	var accepted int64
 	for i, c := range v.Claims {
 		if c.Status == "accepted" || c.Status == "submitted" {
-			acc = append(acc, claimRow{Percent: c.Percent, Amount: c.AmountCents})
+			acc = append(acc, ClaimRow{Percent: c.Percent, Amount: c.AmountCents})
 			accIdx = append(accIdx, i)
-			vals := claimValues(acc, amount)
+			vals := ClaimValues(acc, amount)
 			v.Claims[i].Value = vals[len(vals)-1]
 			if c.Status == "submitted" {
 				acc, accIdx = acc[:len(acc)-1], accIdx[:len(accIdx)-1]
@@ -336,15 +336,15 @@ func (v *SupplierView) applyClaims(rows []suppliersql.ClaimsRow, amount *int64) 
 
 func (s *Service) applyDeliverables(ctx context.Context, tx pgx.Tx, actor engine.Actor, v *SupplierView, rows []suppliersql.DeliverablesRow) error {
 	for _, r := range rows {
-		v.Deliverables = append(v.Deliverables, Deliverable{ID: r.EID, Key: r.Ref, Title: r.Title, Status: r.Status, State: r.State, Due: dateStr(r.DueAt),
+		v.Deliverables = append(v.Deliverables, Deliverable{ID: r.EID, Key: r.Ref, Title: r.Title, Status: r.Status, State: r.State, Due: DateStr(r.DueAt),
 			MilestoneID: r.MilestoneID, Milestone: r.Milestone, DeliveredBy: r.DeliveredBy, DeliveredAt: r.DeliveredAt, DeliveryNote: r.DeliveryNote,
 			DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt, DecisionNote: r.DecisionNote,
 			RevokedBy: r.RevokedBy, RevokedAt: r.RevokedAt, RevokeNote: r.RevokeNote})
 	}
-	rd := s.reader(actor)
+	rd := s.Reader(actor)
 	for i := range v.Deliverables {
 		d := &v.Deliverables[i]
-		ok, err := rd.can(ctx, tx, d.ID)
+		ok, err := rd.Can(ctx, tx, d.ID)
 		if err != nil {
 			return err
 		}
@@ -352,7 +352,7 @@ func (s *Service) applyDeliverables(ctx context.Context, tx pgx.Tx, actor engine
 			d.Restricted, d.Title, d.DeliveryNote, d.DecisionNote, d.RevokeNote, d.Milestone = true, "", "", "", "", nil
 		}
 		if d.MilestoneID != nil && d.Milestone != nil {
-			if ok, err := rd.can(ctx, tx, *d.MilestoneID); err != nil {
+			if ok, err := rd.Can(ctx, tx, *d.MilestoneID); err != nil {
 				return err
 			} else if !ok {
 				d.Milestone = nil
@@ -383,8 +383,8 @@ func (s *Service) UpdateSupplier(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, projectID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if in.ContractRef != nil {
 		r := strings.TrimSpace(*in.ContractRef)
@@ -443,8 +443,8 @@ func (s *Service) linkContract(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return engine.NotFound("contract_id", "contract", "contratto inesistente")
 	}
 	// Come nella scelta (ContractOptions): chi pianifica collega il contratto anche senza leggere i fornitori.
-	if ok, err := s.eng.CanRead(ctx, tx, actor.Brief(), provider); err != nil || !ok {
-		return firstErr(err, engine.NotFound("contract_id", "contract", "contratto inesistente"))
+	if ok, err := s.Eng.CanRead(ctx, tx, actor.Brief(), provider); err != nil || !ok {
+		return FirstErr(err, engine.NotFound("contract_id", "contract", "contratto inesistente"))
 	}
 	supplier, err := suppliersql.New(tx).SupplierID(ctx, wpID)
 	if err != nil {
@@ -475,8 +475,8 @@ func (s *Service) ContractOptions(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanPlan(ctx, tx, actor, projectID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	rows, err := suppliersql.New(tx).ContractOptions(ctx, el.ID)
 	if err != nil {
@@ -485,12 +485,12 @@ func (s *Service) ContractOptions(ctx context.Context, tx pgx.Tx, actor engine.A
 	out := []ContractOption{}
 	// Chi pianifica sceglie il contratto anche senza leggere fornitori e contratti (lettura per modulo): qui
 	// passano riferimento, fornitore, tipo di servizio e date, non i costi.
-	rd := s.reader(actor.Brief())
+	rd := s.Reader(actor.Brief())
 	for _, r := range rows {
 		end := contractDate(r.CEndDate)
 		c := ContractOption{ID: r.CID, Reference: r.Reference, ProviderID: r.CProviderElementID, Provider: r.Title, ServiceType: r.ServiceType,
-			StartDate: dateStr(contractDate(r.CStartDate)), EndDate: dateStr(end), Expired: end != nil && end.Before(today())}
-		if ok, err := rd.can(ctx, tx, c.ProviderID); err != nil {
+			StartDate: DateStr(contractDate(r.CStartDate)), EndDate: DateStr(end), Expired: end != nil && end.Before(Today())}
+		if ok, err := rd.Can(ctx, tx, c.ProviderID); err != nil {
 			return nil, err
 		} else if ok {
 			out = append(out, c)

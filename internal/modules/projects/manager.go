@@ -25,7 +25,7 @@ func ManagerRole(typeKey string) string {
 // IsPlanItem dice se l'elemento è una voce di piano di un progetto (work package, attività,
 // milestone): l'assegnatario si cambia con UpdateItem.
 func (s *Service) IsPlanItem(ctx context.Context, tx pgx.Tx, elementID string) (bool, error) {
-	_, _, err := itemProject(ctx, tx, elementID)
+	_, _, err := ItemProject(ctx, tx, elementID)
 	if errors.Is(err, engine.ErrNotFound) {
 		return false, nil
 	}
@@ -35,11 +35,11 @@ func (s *Service) IsPlanItem(ctx context.Context, tx pgx.Tx, elementID string) (
 // CanAssignItem dice se l'attore può cambiare l'assegnatario della voce di piano: chi
 // pianifica il progetto, come in UpdateItem.
 func (s *Service) CanAssignItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) (bool, error) {
-	projectID, _, err := itemProject(ctx, tx, elementID)
+	projectID, _, err := ItemProject(ctx, tx, elementID)
 	if err != nil {
 		return false, err
 	}
-	return canPlan(ctx, tx, actor, projectID)
+	return CanPlan(ctx, tx, actor, projectID)
 }
 
 // CanSetManager dice se l'attore può cambiare il responsabile: chi pianifica il progetto
@@ -47,9 +47,9 @@ func (s *Service) CanAssignItem(ctx context.Context, tx pgx.Tx, actor engine.Act
 func (s *Service) CanSetManager(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (bool, error) {
 	switch el.TypeKey {
 	case TypeProject:
-		return canPlan(ctx, tx, actor, el.ID)
+		return CanPlan(ctx, tx, actor, el.ID)
 	case TypeProgram:
-		return canEditProgram(ctx, tx, actor, el.ID)
+		return CanEditProgram(ctx, tx, actor, el.ID)
 	}
 	return false, nil
 }
@@ -57,7 +57,7 @@ func (s *Service) CanSetManager(ctx context.Context, tx pgx.Tx, actor engine.Act
 // SetManager sostituisce il responsabile del progetto o del programma con un membro attivo.
 // Version 0 = nessun controllo della versione.
 func (s *Service) SetManager(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, memberID string, version int) (*engine.Element, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (s *Service) SetManager(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.ErrConflict
 	}
 	if ok, err := s.CanSetManager(ctx, tx, actor, el); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if memberID == "" {
 		return nil, engine.InvalidCode("validation.projects.manager_required", "member_id", "il responsabile è obbligatorio")
@@ -78,13 +78,13 @@ func (s *Service) SetManager(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "projects.manager", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, managerEvent{Role: role, MemberID: memberID}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, ManagerEvent{Role: role, MemberID: memberID}); err != nil {
 		return nil, err
 	}
 	return el, nil
 }
 
-type managerEvent struct {
+type ManagerEvent struct {
 	Role     string `json:"role"`
 	MemberID string `json:"member_id"`
 }

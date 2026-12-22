@@ -34,7 +34,7 @@ func canRevoke(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID str
 	if actor.Has("finance.write") {
 		return true, nil
 	}
-	return canDecide(ctx, tx, actor, projectID)
+	return CanDecide(ctx, tx, actor, projectID)
 }
 
 func revokeReason(note string) (string, error) {
@@ -51,7 +51,7 @@ func revokeReason(note string) (string, error) {
 // RevokeClaim annulla l'accettazione di un SAL: torna respinto e l'avanzamento del work package si
 // ricalcola sui SAL accettati che restano.
 func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, note string) (*SupplierView, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if ok, err := canRevoke(ctx, tx, actor, claim.ProjectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if note, err = revokeReason(note); err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if count == 0 {
 		return nil, engine.InvalidCode("validation.projects.revoke_status", "status", "si annulla solo l'accettazione di un SAL accettato")
 	}
-	if err := forceState(ctx, tx, el.ID, TypeProgressClaim, "Respinto"); err != nil {
+	if err := ForceState(ctx, tx, el.ID, TypeProgressClaim, "Respinto"); err != nil {
 		return nil, err
 	}
 	// L'avanzamento dai SAL che restano entra nello storico, come all'accettazione: senza, il work
@@ -104,12 +104,12 @@ func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "claim_revoked", activity, nil); err != nil {
 		return nil, err
 	}
-	payload := revocationAudit{WorkPackageID: wpID, Number: &number, Note: note}
+	payload := RevocationAudit{WorkPackageID: wpID, Number: &number, Note: note}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.claim.revoke", EntityType: TypeProgressClaim, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
-	notice := revocationNotice{Event: "claim_revoked", Number: &number, Key: el.Key}
+	notice := RevocationNotice{Event: "claim_revoked", Number: &number, Key: el.Key}
 	if err := notifyContacts(ctx, tx, actor, wpID, el.ID, notice); err != nil {
 		return nil, err
 	}
@@ -118,12 +118,12 @@ func (s *Service) RevokeClaim(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // RevokeDeliverable annulla l'accettazione di un deliverable: torna da consegnare.
 func (s *Service) RevokeDeliverable(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, note string) (*SupplierView, error) {
-	el, projectID, wpID, err := s.deliverableOf(ctx, tx, actor, ref)
+	el, projectID, wpID, err := s.DeliverableOf(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
 	if ok, err := canRevoke(ctx, tx, actor, projectID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if note, err = revokeReason(note); err != nil {
 		return nil, err
@@ -136,7 +136,7 @@ func (s *Service) RevokeDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if count == 0 {
 		return nil, engine.InvalidCode("validation.projects.revoke_status", "status", "si annulla solo l'accettazione di un deliverable accettato")
 	}
-	if err := forceState(ctx, tx, el.ID, TypeDeliverable, "Da consegnare"); err != nil {
+	if err := ForceState(ctx, tx, el.ID, TypeDeliverable, "Da consegnare"); err != nil {
 		return nil, err
 	}
 	activity := struct {
@@ -146,32 +146,32 @@ func (s *Service) RevokeDeliverable(ctx context.Context, tx pgx.Tx, actor engine
 	if err := engine.AddActivity(ctx, tx, wpID, actor.MemberID, "supplier", "deliverable_revoked", activity, nil); err != nil {
 		return nil, err
 	}
-	payload := revocationAudit{WorkPackageID: wpID, Note: note}
+	payload := RevocationAudit{WorkPackageID: wpID, Note: note}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.deliverable.revoke", EntityType: TypeDeliverable, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
-	notice := revocationNotice{Event: "deliverable_revoked", Key: el.Key}
+	notice := RevocationNotice{Event: "deliverable_revoked", Key: el.Key}
 	if err := notifyContacts(ctx, tx, actor, wpID, el.ID, notice); err != nil {
 		return nil, err
 	}
 	return s.Supplier(ctx, tx, actor, wpID)
 }
 
-type revocationAudit struct {
+type RevocationAudit struct {
 	WorkPackageID string `json:"work_package_id"`
 	Number        *int   `json:"number,omitempty"`
 	Note          string `json:"note"`
 }
 
-type revocationNotice struct {
+type RevocationNotice struct {
 	Event  string `json:"event"`
 	Number *int   `json:"number,omitempty"`
 	Key    string `json:"key"`
 }
 
 // notifyContacts avvisa i contatti del fornitore del work package (tranne chi agisce).
-func notifyContacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpID, elementID string, payload revocationNotice) error {
+func notifyContacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpID, elementID string, payload RevocationNotice) error {
 	ids, err := changesql.New(tx).SupplierContacts(ctx, changesql.SupplierContactsParams{ElementID: &wpID, RoleKey: RoleSupplierContact})
 	if err != nil {
 		return err

@@ -88,7 +88,7 @@ func (p *Plan) delay(in ScenarioInput, out *Scenario) error {
 	if err != nil {
 		return err
 	}
-	changes := planning.NewScheduler(p.tasks()).Move(root.ID, calendar.AddWorkdays(start, in.Days), calendar.AddWorkdays(end, in.Days), true)
+	changes := planning.NewScheduler(p.Tasks()).Move(root.ID, calendar.AddWorkdays(start, in.Days), calendar.AddWorkdays(end, in.Days), true)
 	for _, c := range changes {
 		it := byID[c.ID]
 		if it == nil || it.Restricted || it.StateCategory == "done" {
@@ -285,7 +285,7 @@ func (p *Plan) Preview(in ScenarioInput) (*Scenario, error) {
 // ApplyScenario viene eseguito nella transazione del chiamante. Il blocco
 // serializza le conferme concorrenti. Qualunque errore annulla tutte le voci.
 func (s *Service) ApplyScenario(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ScenarioInput, expected string) (*Scenario, error) {
-	project, err := s.project(ctx, tx, actor, ref)
+	project, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}

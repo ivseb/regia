@@ -25,16 +25,16 @@ func TestWaitingItemsPermissions(t *testing.T) {
 	const withAmount = `[{"kind":"claim","id":"e1","key":"SAL-1","title":"SAL 1","number":1,"percent":40,"amount_cents":5000,
 		"project":{"id":"p1","key":"P-1","title":"Progetto"},"work_package":{"id":"w1","key":"WP-1","title":"Pacchetto"},
 		"by":"Ada","since":"2026-01-02T03:04:05Z","note":"nota","can_decide":true}]`
-	contractJSON(t, "decide and plan", waitingItems([]projectsql.WaitingRow{claim}, true, true), withAmount)
+	ContractJSON(t, "decide and plan", WaitingItems([]projectsql.WaitingRow{claim}, true, true), withAmount)
 
 	// Chi non pianifica né decide: importo nullo, ma la riga resta con i suoi campi.
-	contractJSON(t, "no amounts", waitingItems([]projectsql.WaitingRow{claim}, false, false),
+	ContractJSON(t, "no amounts", WaitingItems([]projectsql.WaitingRow{claim}, false, false),
 		`[{"kind":"claim","id":"e1","key":"SAL-1","title":"SAL 1","number":1,"percent":40,"amount_cents":null,
 		"project":{"id":"p1","key":"P-1","title":"Progetto"},"work_package":{"id":"w1","key":"WP-1","title":"Pacchetto"},
 		"by":"Ada","since":"2026-01-02T03:04:05Z","note":"nota","can_decide":false}]`)
 
 	// Chi pianifica ma non decide vede l'importo senza poter decidere.
-	contractJSON(t, "plan only", waitingItems([]projectsql.WaitingRow{claim}, true, false),
+	ContractJSON(t, "plan only", WaitingItems([]projectsql.WaitingRow{claim}, true, false),
 		`[{"kind":"claim","id":"e1","key":"SAL-1","title":"SAL 1","number":1,"percent":40,"amount_cents":5000,
 		"project":{"id":"p1","key":"P-1","title":"Progetto"},"work_package":{"id":"w1","key":"WP-1","title":"Pacchetto"},
 		"by":"Ada","since":"2026-01-02T03:04:05Z","note":"nota","can_decide":false}]`)
@@ -43,7 +43,7 @@ func TestWaitingItemsPermissions(t *testing.T) {
 func TestWaitingItemsMissingValues(t *testing.T) {
 	d := contractWaitingRow("deliverable")
 	d.Number, d.Ref, d.ProjectRef, d.WpRef = 0, nil, nil, nil
-	contractJSON(t, "deliverable", waitingItems([]projectsql.WaitingRow{d}, true, true),
+	ContractJSON(t, "deliverable", WaitingItems([]projectsql.WaitingRow{d}, true, true),
 		`[{"kind":"deliverable","id":"e1","key":"","title":"SAL 1","number":0,"percent":null,"amount_cents":null,
 		"project":{"id":"p1","key":"","title":"Progetto"},"work_package":{"id":"w1","key":"","title":"Pacchetto"},
 		"by":null,"since":"2026-01-02T03:04:05Z","note":"nota","can_decide":true}]`)
@@ -51,7 +51,7 @@ func TestWaitingItemsMissingValues(t *testing.T) {
 
 // Nessuna riga: lista vuota e non null, come prima.
 func TestWaitingItemsEmpty(t *testing.T) {
-	contractJSON(t, "empty", waitingItems(nil, true, true), `[]`)
+	ContractJSON(t, "empty", WaitingItems(nil, true, true), `[]`)
 }
 
 // Una percentuale zero dichiarata è diversa da una percentuale assente, e le righe non condividono il valore.
@@ -59,7 +59,7 @@ func TestWaitingItemsPercentPerRow(t *testing.T) {
 	zero, forty, none := contractWaitingRow("claim"), contractWaitingRow("claim"), contractWaitingRow("deliverable")
 	zero.HasPct, zero.Pct = true, 0
 	forty.HasPct, forty.Pct = true, 40
-	got := waitingItems([]projectsql.WaitingRow{zero, forty, none}, false, false)
+	got := WaitingItems([]projectsql.WaitingRow{zero, forty, none}, false, false)
 	if got[0].Percent == nil || *got[0].Percent != 0 || got[1].Percent == nil || *got[1].Percent != 40 || got[2].Percent != nil {
 		t.Fatalf("percentuali sbagliate: %v %v %v", got[0].Percent, got[1].Percent, got[2].Percent)
 	}

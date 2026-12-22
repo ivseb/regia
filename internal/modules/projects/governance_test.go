@@ -19,7 +19,7 @@ func TestSpendAhead(t *testing.T) {
 	}
 	for _, c := range cases {
 		n := Numbers{Progress: c.progress, Signal: "green", Reasons: []string{}, Budget: &Budget{ConsumptionPct: c.consumed}}
-		applySpendAhead(&n)
+		ApplySpendAhead(&n)
 		if n.Signal != c.signal || (len(n.Reasons) == 1 && n.Reasons[0] == "spend_ahead") != c.reason {
 			t.Errorf("%s: semaforo %s motivi %v", c.name, n.Signal, n.Reasons)
 		}
@@ -29,7 +29,7 @@ func TestSpendAhead(t *testing.T) {
 	}
 	// Un rosso resta rosso: il giallo non lo attenua.
 	n := Numbers{Progress: 10, Signal: "red", Reasons: []string{"past_target"}, Budget: &Budget{ConsumptionPct: func() *float64 { v := 80.0; return &v }()}}
-	applySpendAhead(&n)
+	ApplySpendAhead(&n)
 	if n.Signal != "red" || len(n.Reasons) != 2 {
 		t.Errorf("rosso: %s %v", n.Signal, n.Reasons)
 	}

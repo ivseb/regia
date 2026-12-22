@@ -33,7 +33,7 @@ type Waiting struct {
 	CanDecide   bool      `json:"can_decide"`
 }
 
-func waitingItems(rows []projectsql.WaitingRow, amounts, decide bool) []Waiting {
+func WaitingItems(rows []projectsql.WaitingRow, amounts, decide bool) []Waiting {
 	out := make([]Waiting, 0, len(rows))
 	for _, r := range rows {
 		x := Waiting{Kind: r.Kind, ID: r.EID, Key: sqlval.Deref(r.Ref), Title: r.Title, Number: int(r.Number),
@@ -54,15 +54,15 @@ func waitingItems(rows []projectsql.WaitingRow, amounts, decide bool) []Waiting 
 // WaitingOf: SAL e deliverable in attesa del progetto, per la Panoramica. Gli importi li vede chi
 // pianifica; decide il PM o il PMO (canDecide).
 func (s *Service) WaitingOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]Waiting, error) {
-	el, err := s.project(ctx, tx, actor, ref)
+	el, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	plan, err := canPlan(ctx, tx, actor, el.ID)
+	plan, err := CanPlan(ctx, tx, actor, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	decide, err := canDecide(ctx, tx, actor, el.ID)
+	decide, err := CanDecide(ctx, tx, actor, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (s *Service) WaitingOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	return waitingItems(rows, plan || decide, decide), nil
+	return WaitingItems(rows, plan || decide, decide), nil
 }
 
 // WaitingFor: SAL e deliverable in attesa nei progetti di cui il membro è PM (o PMO, senza PM).
@@ -83,5 +83,5 @@ func WaitingFor(ctx context.Context, tx pgx.Tx, memberID string, limit int) ([]W
 	if err != nil {
 		return nil, err
 	}
-	return waitingItems(rows, true, true), nil
+	return WaitingItems(rows, true, true), nil
 }

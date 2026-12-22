@@ -215,18 +215,18 @@ func (s *Service) migrateRequests(ctx context.Context, tx pgx.Tx, actor engine.A
 		return err
 	}
 	for _, id := range ids {
-		req, err := s.eng.Get(ctx, tx, actor, id)
+		req, err := s.Eng.Get(ctx, tx, actor, id)
 		if err != nil {
 			return err
 		}
-		ok, err := requestApproved(ctx, tx, req)
+		ok, err := RequestApproved(ctx, tx, req)
 		if err != nil {
 			return err
 		}
 		if !ok {
 			continue
 		}
-		if _, _, err := s.fromRequest(ctx, tx, actor, req, ""); err != nil {
+		if _, _, err := s.FromRequestElement(ctx, tx, actor, req, ""); err != nil {
 			return fmt.Errorf("progetto dalla richiesta %s: %w", req.Key, err)
 		}
 	}

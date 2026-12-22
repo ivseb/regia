@@ -16,7 +16,7 @@ import (
 
 // progressByMode calcola il numero di work package, l'avanzamento complessivo (pesato) e quello per modalità di esecuzione.
 func (n *Numbers) progressByMode(p *Plan) {
-	wps, ws := wpWeights(p)
+	wps, ws := WpWeights(p)
 	vs := make([]float64, len(wps))
 	byMode := map[string]*struct {
 		n      int
@@ -39,10 +39,10 @@ func (n *Numbers) progressByMode(p *Plan) {
 		bm.n++
 		bm.vs, bm.ws = append(bm.vs, it.Progress), append(bm.ws, ws[i])
 	}
-	n.Progress = round1(weighted(vs, ws))
+	n.Progress = Round1(Weighted(vs, ws))
 	for _, m := range Modes {
 		if bm := byMode[m]; bm != nil {
-			n.ByMode = append(n.ByMode, ModeStat{Mode: m, Count: bm.n, Progress: round1(weighted(bm.vs, bm.ws))})
+			n.ByMode = append(n.ByMode, ModeStat{Mode: m, Count: bm.n, Progress: Round1(Weighted(bm.vs, bm.ws))})
 		}
 	}
 }
@@ -54,7 +54,7 @@ func (n *Numbers) noteMilestone(it *Item) {
 		if it.StateCategory == "done" {
 			n.MilestonesDone++
 		} else if it.End != nil && (n.NextMilestone == nil || *it.End < *n.NextMilestone.Date) {
-			r := ref(it)
+			r := ItemRefOf(it)
 			n.NextMilestone = &r
 		}
 	}
@@ -64,8 +64,8 @@ func (n *Numbers) noteMilestone(it *Item) {
 func (n *Numbers) noteLate(it *Item, now time.Time, todayS string) {
 	// In ritardo: work package e milestone scaduti e non chiusi.
 	if (it.Kind == TypeWorkPackage || it.Kind == TypeMilestone) && it.StateCategory != "done" && it.End != nil && *it.End < todayS {
-		r := ref(it)
-		if d := parse(it.End); d != nil {
+		r := ItemRefOf(it)
+		if d := Parse(it.End); d != nil {
 			r.DaysLate = calendar.Late(*d, now)
 		}
 		if r.DaysLate > 0 {
@@ -117,7 +117,7 @@ func (n *Numbers) scanItems(p *Plan, now time.Time, todayS string) {
 		n.noteLate(it, now, todayS)
 	}
 	if n.NextMilestone != nil {
-		if d := parse(n.NextMilestone.Date); d != nil {
+		if d := Parse(n.NextMilestone.Date); d != nil {
 			n.NextMilestone.DaysLate = calendar.Late(*d, now)
 		}
 	}
@@ -127,7 +127,7 @@ func (n *Numbers) scanItems(p *Plan, now time.Time, todayS string) {
 
 // addBlocked elenca le dipendenze che bloccano una voce: il predecessore non chiuso di chi doveva già partire e le date che violano una dipendenza.
 func (n *Numbers) addBlocked(p *Plan, byID map[string]*Item, todayS string) {
-	sch := planning.NewScheduler(p.tasks())
+	sch := planning.NewScheduler(p.Tasks())
 	for i := range p.Items {
 		it := &p.Items[i]
 		if it.StateCategory == "done" || it.StateCategory == "cancelled" {
@@ -144,9 +144,9 @@ func (n *Numbers) addBlocked(p *Plan, byID map[string]*Item, todayS string) {
 			}
 			switch {
 			case violated[d.ID]:
-				n.Blocked = append(n.Blocked, Blocked{Item: ref(it), WaitsOn: ref(pred), Reason: "violated", Kind: d.Kind})
+				n.Blocked = append(n.Blocked, Blocked{Item: ItemRefOf(it), WaitsOn: ItemRefOf(pred), Reason: "violated", Kind: d.Kind})
 			case pred.StateCategory != "done" && it.Start != nil && *it.Start <= todayS && d.Kind != planning.DepSS:
-				n.Blocked = append(n.Blocked, Blocked{Item: ref(it), WaitsOn: ref(pred), Reason: "waiting", Kind: d.Kind})
+				n.Blocked = append(n.Blocked, Blocked{Item: ItemRefOf(it), WaitsOn: ItemRefOf(pred), Reason: "waiting", Kind: d.Kind})
 			}
 		}
 	}
@@ -155,7 +155,7 @@ func (n *Numbers) addBlocked(p *Plan, byID map[string]*Item, todayS string) {
 // setMargin imposta scadenza e margine in giorni lavorativi rispetto alla fine del piano; dice se la scadenza è già passata senza date di piano.
 func (n *Numbers) setMargin(p *Plan, now time.Time) bool {
 	n.Target, n.TargetKind = p.Project.Target, p.Project.TargetKind
-	if t, e := parse(n.Target), parse(n.End); t != nil && e != nil {
+	if t, e := Parse(n.Target), Parse(n.End); t != nil && e != nil {
 		var m int
 		if !e.After(*t) {
 			m = calendar.Workdays(e.AddDate(0, 0, 1), *t)
@@ -169,7 +169,7 @@ func (n *Numbers) setMargin(p *Plan, now time.Time) bool {
 	// lavorativi di ritardo rispetto a oggi.
 	pastTarget := false
 	if cat := p.Project.StateCategory; cat != "done" && cat != "cancelled" && n.MarginDays == nil {
-		if t := parse(n.Target); t != nil && t.Before(now) {
+		if t := Parse(n.Target); t != nil && t.Before(now) {
 			m := -calendar.Workdays(t.AddDate(0, 0, 1), now)
 			if m == 0 {
 				m = -1
@@ -187,12 +187,12 @@ func (n *Numbers) setBaseline(p *Plan) {
 	if b := p.Baseline; b != nil {
 		num := b.Number
 		n.Baseline, n.BaselineStart, n.BaselineEnd = &num, b.Start, b.End
-		if be, e := parse(b.End), parse(n.End); be != nil && e != nil {
-			d := shift(*be, *e)
+		if be, e := Parse(b.End), Parse(n.End); be != nil && e != nil {
+			d := Shift(*be, *e)
 			n.VarianceDays = &d
-			if bs := parse(b.Start); bs != nil {
+			if bs := Parse(b.Start); bs != nil {
 				if dur := calendar.Workdays(*bs, *be); dur > 0 {
-					pct := round1(float64(d) * 100 / float64(dur))
+					pct := Round1(float64(d) * 100 / float64(dur))
 					n.VariancePct = &pct
 				}
 			}
@@ -204,13 +204,13 @@ func (n *Numbers) setBaseline(p *Plan) {
 				continue
 			}
 			if *it.VarianceDays > p.Tolerance.Days {
-				r := ref(it)
+				r := ItemRefOf(it)
 				r.DaysLate = *it.VarianceDays
 				n.OverTolerance = append(n.OverTolerance, r)
 			}
 		}
 		sort.SliceStable(n.OverTolerance, func(i, j int) bool { return n.OverTolerance[i].DaysLate > n.OverTolerance[j].DaysLate })
-		n.ScopeAdded, n.ScopeRemoved = scopeChanges(p)
+		n.ScopeAdded, n.ScopeRemoved = ScopeChanges(p)
 	}
 }
 
@@ -267,8 +267,8 @@ func (n *Numbers) setSignal(p *Plan, pastTarget bool) {
 	}
 }
 
-// computeNumbers calcola i numeri del piano già caricato: è l'unica funzione che li calcola.
-func computeNumbers(p *Plan, now time.Time) Numbers {
+// ComputeNumbers calcola i numeri del piano già caricato: è l'unica funzione che li calcola.
+func ComputeNumbers(p *Plan, now time.Time) Numbers {
 	n := Numbers{Late: []ItemRef{}, Blocked: []Blocked{}, Risks: []ItemRef{}, MissingRoles: []RoleRef{}, ByMode: []ModeStat{}, Reasons: []string{}, Coherence: []Coherence{},
 		OverTolerance: []ItemRef{}, Tolerance: p.Tolerance, Conflicts: []Conflict{}, ScopeAdded: []ItemRef{}, ScopeRemoved: []ItemRef{},
 		ExternalLate: []CrossDep{}}
@@ -296,28 +296,28 @@ func computeNumbers(p *Plan, now time.Time) Numbers {
 // Numbers calcola i numeri del progetto: piano, ruoli obbligatori mancanti, change request
 // aperte, rischi collegati e budget delle richieste.
 func (s *Service) Numbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Numbers, *Plan, error) {
-	el, err := s.project(ctx, tx, actor, ref)
+	el, err := s.Project(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, nil, err
 	}
-	p, err := s.loadPlan(ctx, tx, el)
+	p, err := s.LoadPlan(ctx, tx, el)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.openGateBody(ctx, tx, actor, el, p); err != nil {
+	if err := s.OpenGateBody(ctx, tx, actor, el, p); err != nil {
 		return nil, nil, err
 	}
-	if err := s.limitPlan(ctx, tx, actor, p, nil); err != nil {
+	if err := s.LimitPlan(ctx, tx, actor, p, nil); err != nil {
 		return nil, nil, err
 	}
-	if p.CanEdit, err = canPlan(ctx, tx, actor, el.ID); err != nil {
+	if p.CanEdit, err = CanPlan(ctx, tx, actor, el.ID); err != nil {
 		return nil, nil, err
 	}
-	n, err := s.numbersOf(ctx, tx, actor, p, true)
+	n, err := s.NumbersOf(ctx, tx, actor, p, true)
 	if err != nil {
 		return nil, nil, err
 	}
-	if n.Coherence, err = s.coherence(ctx, tx, p); err != nil {
+	if n.Coherence, err = s.Coherence(ctx, tx, p); err != nil {
 		return nil, nil, err
 	}
 	return n, p, nil
@@ -330,7 +330,7 @@ func (s *Service) noteWaitingGate(ctx context.Context, tx pgx.Tx, p *Plan, n *Nu
 			if !phase.GateEnabled || phase.GateStatus == "approved" {
 				continue
 			}
-			hold, err := s.gateHold(ctx, tx, p.Project.ID, p.Project.StateCategory)
+			hold, err := s.GateHold(ctx, tx, p.Project.ID, p.Project.StateCategory)
 			if err != nil {
 				return err
 			}
@@ -365,12 +365,12 @@ func (s *Service) attachRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		n.Risks = append(n.Risks, ItemRef{Kind: "risk", ID: r.KID, Key: sqlval.Deref(r.Ref), Title: r.Title, State: r.State, Via: sqlval.Deref(r.Via), OwnLink: r.OwnLink})
 	}
 	// I rischi del progetto si vedono in breve (chiave, titolo, stato) anche senza leggere il registro.
-	if n.Risks, err = limitRefs(ctx, tx, s.reader(actor.Brief()), n.Risks); err != nil {
+	if n.Risks, err = LimitRefs(ctx, tx, s.Reader(actor.Brief()), n.Risks); err != nil {
 		return err
 	}
-	full := s.reader(actor)
+	full := s.Reader(actor)
 	for i := range n.Risks {
-		ok, err := full.can(ctx, tx, n.Risks[i].ID)
+		ok, err := full.Can(ctx, tx, n.Risks[i].ID)
 		if err != nil {
 			return err
 		}
@@ -383,7 +383,7 @@ func (s *Service) attachRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor
 func (s *Service) attachBudgetNumbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, n *Numbers, reqIDs []string) error {
 	var err error
 	proj := &engine.Element{ID: p.Project.ID}
-	if n.BudgetVisible, err = s.budgetVisible(ctx, tx, actor, proj); err != nil {
+	if n.BudgetVisible, err = s.BudgetVisible(ctx, tx, actor, proj); err != nil {
 		return err
 	}
 	if n.BudgetVisible {
@@ -391,7 +391,7 @@ func (s *Service) attachBudgetNumbers(ctx context.Context, tx pgx.Tx, actor engi
 			return err
 		}
 		if n.Budget != nil {
-			if n.Budget.UnlockedCents, err = unlockedFor(ctx, tx, p.Project.ID, n.Budget.ApprovedCents); err != nil {
+			if n.Budget.UnlockedCents, err = UnlockedFor(ctx, tx, p.Project.ID, n.Budget.ApprovedCents); err != nil {
 				return err
 			}
 		}
@@ -399,8 +399,8 @@ func (s *Service) attachBudgetNumbers(ctx context.Context, tx pgx.Tx, actor engi
 	return nil
 }
 
-func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, withBudget bool) (*Numbers, error) {
-	n := computeNumbers(p, today())
+func (s *Service) NumbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, withBudget bool) (*Numbers, error) {
+	n := ComputeNumbers(p, Today())
 	if err := s.noteWaitingGate(ctx, tx, p, &n); err != nil {
 		return nil, err
 	}
@@ -441,12 +441,12 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		n.Reasons = append(n.Reasons, "budget_overrun")
 		n.Signal = "red"
 	}
-	applySpendAhead(&n)
+	ApplySpendAhead(&n)
 	if n.Quality, n.QualityReasons, err = s.qualityOf(ctx, tx, p); err != nil {
 		return nil, err
 	}
 	if p.Baseline != nil && n.Budget != nil {
-		if pct := budgetVariance(p.Baseline.budget, n.Budget); pct != nil {
+		if pct := BudgetVariance(p.Baseline.Budget, n.Budget); pct != nil {
 			n.BudgetVariancePct = pct
 			if *pct > p.Tolerance.BudgetPct {
 				n.BudgetOverTolerance = true
@@ -458,12 +458,12 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return &n, nil
 }
 
-// scopeChanges confronta il perimetro del piano con quello della baseline in vigore: work package
+// ScopeChanges confronta il perimetro del piano con quello della baseline in vigore: work package
 // e milestone nati dopo la baseline, e quelli della baseline annullati o tolti dal piano. Le
 // attività restano fuori: sono il dettaglio di un work package a cascata, che il PM raffina. Per lo
 // stesso motivo restano fuori le milestone interne a una parte (sotto un work package e non
 // contrattuali): le fissa chi segue la parte e non cambiano il perimetro del progetto.
-func scopeChanges(p *Plan) (added, removed []ItemRef) {
+func ScopeChanges(p *Plan) (added, removed []ItemRef) {
 	added, removed = []ItemRef{}, []ItemRef{}
 	if p.Baseline == nil {
 		return
@@ -473,10 +473,10 @@ func scopeChanges(p *Plan) (added, removed []ItemRef) {
 		it := &p.Items[i]
 		byID[it.ID] = it
 		if (it.Kind == TypeWorkPackage || it.Kind == TypeMilestone) && !it.InBaseline && it.StateCategory != "cancelled" && !innerMilestone(it) {
-			added = append(added, ref(it))
+			added = append(added, ItemRefOf(it))
 		}
 	}
-	for _, bi := range p.Baseline.scope {
+	for _, bi := range p.Baseline.Scope {
 		if bi.Kind != TypeWorkPackage && bi.Kind != TypeMilestone {
 			continue
 		}
@@ -485,7 +485,7 @@ func scopeChanges(p *Plan) (added, removed []ItemRef) {
 		case ok && (it.StateCategory != "cancelled" || innerMilestone(it)):
 			continue
 		case ok:
-			r := ref(it)
+			r := ItemRefOf(it)
 			r.Date = bi.End
 			removed = append(removed, r)
 		default:
