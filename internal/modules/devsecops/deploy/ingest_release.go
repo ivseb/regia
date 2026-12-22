@@ -75,160 +75,260 @@ func (s *Service) IngestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	default:
 		return nil, engine.InvalidValue("state", "stato non ammesso (candidate, approved, published, withdrawn)")
 	}
-	var envID string
-	var prod bool
-	if core.NormEnv(r.Environment) != "" {
-		if envID, prod, err = ensureEnv(ctx, tx, r.Environment, st); err != nil {
+	in := &releaseIngest{s: s, actor: actor, ref: ref, r: r, version: version, checks: checks, st: st, application: application}
+	if err := in.prepare(ctx, tx); err != nil {
+		return nil, err
+	}
+	// È uscita: non è più una candidata. Ciò che la candidata sapeva, e il rilascio non ripete, resta.
+	if application {
+		if err := s.publishCandidate(ctx, tx, ref.ID, &in.r); err != nil {
 			return nil, err
 		}
 	}
+	if in.alreadyReceived(ctx, tx) {
+		return in.rc, nil
+	}
+	if err := in.resolveChange(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := in.save(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := in.recordDeploy(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := in.verifyEvidence(ctx, tx); err != nil {
+		return nil, err
+	}
+	in.rc.Summary = fmt.Sprintf("%s %s %s", ref.Name, version, in.where)
+	if ref.AppID == "" {
+		in.rc.Warnings = append(in.rc.Warnings, "servizio non associato a un'applicazione del catalogo: indicare service.application o associarlo da Configurazione → DevSecOps")
+	}
+	return in.rc, nil
+}
+
+// releaseIngest tiene i valori che i passi dell'ingest di un rilascio pubblicato si passano.
+type releaseIngest struct {
+	s           *Service
+	actor       engine.Actor
+	ref         vulns.SvcRef
+	r           contract.Release
+	version     string
+	checks      []contract.CheckResult
+	st          core.Settings
+	application bool
+
+	envID        string
+	prod         bool
+	hash         string
+	rc           *vulns.Receipt
+	where        string
+	existing     string
+	oldHash      string
+	known        bool
+	voided       bool
+	changeID     string
+	requestID    string
+	checksSource string
+}
+
+// prepare risolve l'ambiente, normalizza il rilascio e cerca quello già registrato.
+func (in *releaseIngest) prepare(ctx context.Context, tx pgx.Tx) error {
+	if err := in.environment(ctx, tx); err != nil {
+		return err
+	}
+	if err := in.normalize(); err != nil {
+		return err
+	}
+	return in.lookup(ctx, tx)
+}
+
+// environment risolve l'ambiente del rilascio; senza ambiente è una versione pubblicata.
+func (in *releaseIngest) environment(ctx context.Context, tx pgx.Tx) error {
+	if core.NormEnv(in.r.Environment) == "" {
+		return nil
+	}
+	var err error
+	in.envID, in.prod, err = ensureEnv(ctx, tx, in.r.Environment, in.st)
+	return err
+}
+
+// normalize porta il rilascio in forma canonica e ne calcola l'impronta per riconoscere i reinvii.
+func (in *releaseIngest) normalize() error {
+	r := &in.r
 	at := r.At
 	if at.IsZero() {
-		at = s.NowUTC()
+		at = in.s.NowUTC()
 	}
 	if r.IncludedKeys != nil {
 		if len(*r.IncludedKeys) > 500 {
-			return nil, engine.Invalid("included_keys", "massimo 500 elementi")
+			return engine.Invalid("included_keys", "massimo 500 elementi")
 		}
 		for i, k := range *r.IncludedKeys {
 			k = strings.ToUpper(strings.TrimSpace(k))
 			if k == "" || len(k) > 80 {
-				return nil, engine.Invalid("included_keys", "chiave non valida")
+				return engine.Invalid("included_keys", "chiave non valida")
 			}
 			(*r.IncludedKeys)[i] = k
 		}
 	}
-	r.Version, r.Checks, r.At, r.CVEsAtRelease = version, checks, at.UTC(), normSummary(r.CVEsAtRelease)
+	r.Version, r.Checks, r.At, r.CVEsAtRelease = in.version, in.checks, at.UTC(), normSummary(r.CVEsAtRelease)
 	r.Environment = core.NormEnv(r.Environment)
-	r.Service = contract.Service{Name: ref.Name}
-	norm, _ := json.Marshal(r)
+	r.Service = contract.Service{Name: in.ref.Name}
+	norm, _ := json.Marshal(*r)
 	sum := sha256.Sum256(norm)
-	hash := hex.EncodeToString(sum[:])
+	in.hash = hex.EncodeToString(sum[:])
+	return nil
+}
 
-	rc := &vulns.Receipt{Kind: "release", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Production: prod}
-	where := "pubblicata"
+// lookup prepara la ricevuta e cerca il rilascio già registrato per servizio, versione e ambiente.
+func (in *releaseIngest) lookup(ctx context.Context, tx pgx.Tx) error {
+	ref := in.ref
+	in.rc = &vulns.Receipt{Kind: "release", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Production: in.prod}
+	in.where = "pubblicata"
 	q := deploysql.New(tx)
-	if envID != "" {
-		if name, err := q.EnvironmentName(ctx, envID); err == nil {
-			rc.Environment = name
+	if in.envID != "" {
+		if name, err := q.EnvironmentName(ctx, in.envID); err == nil {
+			in.rc.Environment = name
 		}
-		where = "in " + rc.Environment
+		in.where = "in " + in.rc.Environment
 	}
-	var existing, oldHash string
-	var known, voided bool
 	// Una versione sta in una riga sola finché si può: il primo rilascio che dice l'ambiente prende la
 	// riga della versione pubblicata, e una pubblicazione non si aggiunge a un rilascio che l'ambiente
 	// ce l'ha già (known: non c'è niente da cambiare).
-	prev, err := q.ReleaseForIngest(ctx, deploysql.ReleaseForIngestParams{ServiceID: ref.ID, Version: version, EnvironmentID: core.IngestOptional(envID)})
+	prev, err := q.ReleaseForIngest(ctx, deploysql.ReleaseForIngestParams{ServiceID: ref.ID, Version: in.version, EnvironmentID: core.IngestOptional(in.envID)})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
+		return err
 	}
 	if err == nil {
-		existing, oldHash, known, voided = prev.ID, prev.PayloadSha256, prev.Known, prev.Voided
+		in.existing, in.oldHash, in.known, in.voided = prev.ID, prev.PayloadSha256, prev.Known, prev.Voided
 	}
-	// È uscita: non è più una candidata. Ciò che la candidata sapeva, e il rilascio non ripete, resta.
-	if application {
-		if err := s.publishCandidate(ctx, tx, ref.ID, &r); err != nil {
-			return nil, err
-		}
-	}
+	return nil
+}
+
+// alreadyReceived completa la ricevuta se il rilascio è già registrato e identico.
+func (in *releaseIngest) alreadyReceived(ctx context.Context, tx pgx.Tx) bool {
 	// Una registrazione annullata a mano (release_void.go) si riapre con un rilascio nuovo: non è «già ricevuto».
-	if existing != "" && !voided && (oldHash == hash || known) {
-		rc.ID, rc.Summary = existing, fmt.Sprintf("%s %s %s: già ricevuto, nessuna modifica", ref.Name, version, where)
-		if cr, err := q.ReleaseChangeRequest(ctx, existing); err == nil {
-			rc.Change, rc.Request = cr.Change, cr.Request
-		}
-		return rc, nil
+	if in.existing == "" || in.voided || (in.oldHash != in.hash && !in.known) {
+		return false
 	}
-	changeID, requestID, err := s.EnsureChange(ctx, tx, actor, r.ChangeNumber, r.ChangeTitle, r.ChangeAliases, st)
+	rc := in.rc
+	rc.ID, rc.Summary = in.existing, fmt.Sprintf("%s %s %s: già ricevuto, nessuna modifica", in.ref.Name, in.version, in.where)
+	if cr, err := deploysql.New(tx).ReleaseChangeRequest(ctx, in.existing); err == nil {
+		rc.Change, rc.Request = cr.Change, cr.Request
+	}
+	return true
+}
+
+// resolveChange trova o crea il change del rilascio e stabilisce da dove vengono i controlli.
+func (in *releaseIngest) resolveChange(ctx context.Context, tx pgx.Tx) error {
+	r := in.r
+	changeID, requestID, err := in.s.EnsureChange(ctx, tx, in.actor, r.ChangeNumber, r.ChangeTitle, r.ChangeAliases, in.st)
 	if err != nil {
-		return nil, err
+		return err
 	}
+	in.changeID, in.requestID = changeID, requestID
 	if err := markProvisional(ctx, tx, changeID, r.ChangeProvisional); err != nil {
-		return nil, err
+		return err
 	}
 	// Controlli del commit rilasciato: dal rilascio, altrimenti dall'ultimo esito del commit.
-	checksSource := "release"
-	if len(checks) == 0 {
-		checksSource = ""
+	in.checksSource = "release"
+	if len(in.checks) == 0 {
+		in.checksSource = ""
 		if c := core.Clip(r.Commit, 80); c != "" {
-			raw, err := q.LatestCheckRunChecks(ctx, deploysql.LatestCheckRunChecksParams{ServiceID: ref.ID, Commit: c})
+			raw, err := deploysql.New(tx).LatestCheckRunChecks(ctx, deploysql.LatestCheckRunChecksParams{ServiceID: in.ref.ID, Commit: c})
 			if err == nil {
-				_ = json.Unmarshal(raw, &checks)
-				checksSource = "check_run"
+				_ = json.Unmarshal(raw, &in.checks)
+				in.checksSource = "check_run"
 			} else if !errors.Is(err, pgx.ErrNoRows) {
-				return nil, err
+				return err
 			}
 		}
 	}
-	rawChecks, _ := json.Marshal(checks)
+	return nil
+}
+
+// save scrive il rilascio (nuovo o aggiornato), le chiavi incluse, la riapertura e l'aggancio al piano.
+func (in *releaseIngest) save(ctx context.Context, tx pgx.Tx) error {
+	q := deploysql.New(tx)
+	r, ref, version, envID := in.r, in.ref, in.version, in.envID
+	rawChecks, _ := json.Marshal(in.checks)
 	var cves []byte
 	if r.CVEsAtRelease != nil {
 		cves, _ = json.Marshal(r.CVEsAtRelease)
 	}
+	var err error
 	// received_by: il membro del token che ha inviato il rilascio (migrazione 0190).
-	if existing == "" {
-		existing = db.NewID()
-		rc.Created = true
-		err = q.InsertRelease(ctx, deploysql.InsertReleaseParams{ID: existing, ServiceID: ref.ID, EnvironmentID: core.IngestOptional(envID), Version: version,
-			Commit: core.IngestOptional(core.Clip(r.Commit, 80)), Image: core.IngestOptional(core.Clip(r.Image, 500)), Digest: core.IngestOptional(core.Clip(r.Digest, 200)), ChangeID: core.IngestOptional(changeID),
+	if in.existing == "" {
+		in.existing = db.NewID()
+		in.rc.Created = true
+		err = q.InsertRelease(ctx, deploysql.InsertReleaseParams{ID: in.existing, ServiceID: ref.ID, EnvironmentID: core.IngestOptional(envID), Version: version,
+			Commit: core.IngestOptional(core.Clip(r.Commit, 80)), Image: core.IngestOptional(core.Clip(r.Image, 500)), Digest: core.IngestOptional(core.Clip(r.Digest, 200)), ChangeID: core.IngestOptional(in.changeID),
 			ChangeNumber: core.IngestOptional(plan.NormChange(r.ChangeNumber)), RequestedBy: core.IngestOptional(core.Clip(r.RequestedBy, 200)), ApprovedBy: core.IngestOptional(core.Clip(r.ApprovedBy, 200)),
 			ApprovedAt: r.ApprovedAt, PullRequest: core.IngestOptional(vulns.CleanURL(r.PullRequest)), ReleaseUrl: core.IngestOptional(vulns.CleanURL(r.ReleaseURL)), ReleasedAt: r.At,
-			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: core.IngestOptional(checksSource), PayloadSha256: hash, ReceivedBy: core.IngestOptional(actor.MemberID)})
+			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: core.IngestOptional(in.checksSource), PayloadSha256: in.hash, ReceivedBy: core.IngestOptional(in.actor.MemberID)})
 	} else {
-		err = q.UpdateRelease(ctx, deploysql.UpdateReleaseParams{ID: existing, ServiceID: ref.ID, EnvironmentID: core.IngestOptional(envID), Version: version,
-			Commit: core.IngestOptional(core.Clip(r.Commit, 80)), Image: core.IngestOptional(core.Clip(r.Image, 500)), Digest: core.IngestOptional(core.Clip(r.Digest, 200)), ChangeID: core.IngestOptional(changeID),
+		err = q.UpdateRelease(ctx, deploysql.UpdateReleaseParams{ID: in.existing, ServiceID: ref.ID, EnvironmentID: core.IngestOptional(envID), Version: version,
+			Commit: core.IngestOptional(core.Clip(r.Commit, 80)), Image: core.IngestOptional(core.Clip(r.Image, 500)), Digest: core.IngestOptional(core.Clip(r.Digest, 200)), ChangeID: core.IngestOptional(in.changeID),
 			ChangeNumber: core.IngestOptional(plan.NormChange(r.ChangeNumber)), RequestedBy: core.IngestOptional(core.Clip(r.RequestedBy, 200)), ApprovedBy: core.IngestOptional(core.Clip(r.ApprovedBy, 200)),
 			ApprovedAt: r.ApprovedAt, PullRequest: core.IngestOptional(vulns.CleanURL(r.PullRequest)), ReleaseUrl: core.IngestOptional(vulns.CleanURL(r.ReleaseURL)), ReleasedAt: r.At,
-			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: core.IngestOptional(checksSource), PayloadSha256: hash, ReceivedBy: core.IngestOptional(actor.MemberID)})
+			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: core.IngestOptional(in.checksSource), PayloadSha256: in.hash, ReceivedBy: core.IngestOptional(in.actor.MemberID)})
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var included []string
 	if r.IncludedKeys != nil {
 		included = *r.IncludedKeys
 	}
-	if err = q.SetReleaseIncludedKeys(ctx, deploysql.SetReleaseIncludedKeysParams{ID: existing, IncludedKeys: included}); err != nil {
-		return nil, err
+	if err = q.SetReleaseIncludedKeys(ctx, deploysql.SetReleaseIncludedKeysParams{ID: in.existing, IncludedKeys: included}); err != nil {
+		return err
 	}
-	rc.ID, rc.Changed = existing, true
-	if err := q.ReopenRelease(ctx, deploysql.ReopenReleaseParams{ID: existing, PlannedFor: r.PlannedFor}); err != nil {
-		return nil, err
+	in.rc.ID, in.rc.Changed = in.existing, true
+	if err := q.ReopenRelease(ctx, deploysql.ReopenReleaseParams{ID: in.existing, PlannedFor: r.PlannedFor}); err != nil {
+		return err
 	}
 	// Il rilascio pianificato con la stessa versione si aggancia (plans.go); se la pipeline non
 	// dichiara il change, vale quello del piano.
-	if err := s.MatchPlan(ctx, tx, actor, existing); err != nil {
-		return nil, err
+	if err := in.s.MatchPlan(ctx, tx, in.actor, in.existing); err != nil {
+		return err
 	}
-	if changeID == "" {
-		plan, err := q.ReleasePlanChange(ctx, existing)
+	if in.changeID == "" {
+		pl, err := q.ReleasePlanChange(ctx, in.existing)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		changeID, requestID = sqlval.Deref(plan.ChangeID), sqlval.Deref(plan.RequestElementID)
+		in.changeID, in.requestID = sqlval.Deref(pl.ChangeID), sqlval.Deref(pl.RequestElementID)
 	}
+	return nil
+}
+
+// recordDeploy registra il deploy dell'ambiente, aggiorna i rilievi, emette gli eventi del change
+// e scrive l'attività sulla richiesta e il registro di audit.
+func (in *releaseIngest) recordDeploy(ctx context.Context, tx pgx.Tx) error {
+	q := deploysql.New(tx)
+	s, ref, r, existing, envID, changeID, requestID, rc := in.s, in.ref, in.r, in.existing, in.envID, in.changeID, in.requestID, in.rc
 	// Il rilascio in un ambiente è anche un deploy riuscito lì; una versione pubblicata no.
 	if envID == "" {
 		// niente deploy
-	} else if err := q.UpsertReleaseDeployment(ctx, releaseDeployment(existing, envID, version, ref, r, changeID)); err != nil {
-		return nil, err
+	} else if err := q.UpsertReleaseDeployment(ctx, releaseDeployment(existing, envID, in.version, ref, r, changeID)); err != nil {
+		return err
 	} else if err := markInstalled(ctx, tx, ref.ID, envID, r.At); err != nil {
-		return nil, err
+		return err
 	}
 	if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
-		return nil, err
+		return err
 	}
 	if changeID != "" {
 		// Il rilascio ora c'è: l'elemento del change può annotarne l'origine.
 		if err := s.Eng.Emit(ctx, tx, plan.EventChange, changeID); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if changeID != "" && envID != "" && prod {
+	if changeID != "" && envID != "" && in.prod {
 		// Un rilascio riuscito in produzione porta il change in attuazione e in osservazione.
 		if err := s.Eng.Emit(ctx, tx, plan.EventChangeInProduction, changeID); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if changeID != "" {
@@ -236,44 +336,43 @@ func (s *Service) IngestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 			rc.Change, rc.Request = cr.Number, cr.Request
 		}
 		if requestID != "" {
-			if err := engine.AddActivity(ctx, tx, requestID, actor.MemberID, "release", "devsecops",
-				releaseActivityPayload{Service: ref.Name, Version: version, Environment: rc.Environment, Change: rc.Change}, nil); err != nil {
-				return nil, err
+			if err := engine.AddActivity(ctx, tx, requestID, in.actor.MemberID, "release", "devsecops",
+				releaseActivityPayload{Service: ref.Name, Version: in.version, Environment: rc.Environment, Change: rc.Change}, nil); err != nil {
+				return err
 			}
 		}
 	}
-	if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.release", "release", existing, ReleaseAudit{Service: ref.ID, Environment: core.IngestOptional(envID),
-		Change: changeID, Request: requestID, Created: rc.Created, Checks: len(checks)}); err != nil {
-		return nil, err
-	}
+	return core.AuditDeployPayload(ctx, tx, in.actor, "devsecops.release", "release", existing, ReleaseAudit{Service: ref.ID, Environment: core.IngestOptional(envID),
+		Change: changeID, Request: requestID, Created: rc.Created, Checks: len(in.checks)})
+}
+
+// verifyEvidence verifica i requisiti dalle evidenze del rilascio e registra quelle dei controlli GRC mappati.
+func (in *releaseIngest) verifyEvidence(ctx context.Context, tx pgx.Tx) error {
+	s, ref, r, rc, checks, application := in.s, in.ref, in.r, in.rc, in.checks, in.application
 	// Requisiti da evidenza: i controlli in block superati senza eccezioni.
 	if application && s.Req != nil && ref.AppID != "" {
 		passed := evidenceKeys(checks, r.CVEsAtRelease)
 		if len(passed) > 0 {
 			note := fmt.Sprintf("Rilascio %s %s %s del %s: controlli in modalità block superati (%s).",
-				ref.Name, version, where, r.At.Format("02/01/2006"), strings.Join(BlockPassed(checks), ", "))
+				ref.Name, in.version, in.where, r.At.Format("02/01/2006"), strings.Join(BlockPassed(checks), ", "))
 			if rc.Change != "" {
 				note += " Change " + rc.Change + "."
 			}
-			v, err := s.Req.VerifyFromEvidence(ctx, tx, actor, requirements.PipelineEvidence{ApplicationID: ref.AppID, RequestID: requestID,
-				Checks: passed, Collector: "devsecops", Note: note, Links: []string{vulns.CleanURL(r.ReleaseURL), vulns.CleanURL(r.PullRequest)}, Ref: existing})
+			v, err := s.Req.VerifyFromEvidence(ctx, tx, in.actor, requirements.PipelineEvidence{ApplicationID: ref.AppID, RequestID: in.requestID,
+				Checks: passed, Collector: "devsecops", Note: note, Links: []string{vulns.CleanURL(r.ReleaseURL), vulns.CleanURL(r.PullRequest)}, Ref: in.existing})
 			if err != nil {
-				return nil, err
+				return err
 			}
 			rc.Verified = v
 		}
 	}
 	// Evidenze automatiche dei controlli GRC mappati (gate_evidence.go).
 	if application && ref.AppID != "" {
-		if _, err := s.ReleaseEvidence(ctx, tx, actor, ref.AppID, existing, ref.Name, version, rc.Environment, prod, checks, r.At, r.ReleaseURL, rc.Change); err != nil {
-			return nil, err
+		if _, err := s.ReleaseEvidence(ctx, tx, in.actor, ref.AppID, in.existing, ref.Name, in.version, rc.Environment, in.prod, checks, r.At, r.ReleaseURL, rc.Change); err != nil {
+			return err
 		}
 	}
-	rc.Summary = fmt.Sprintf("%s %s %s", ref.Name, version, where)
-	if ref.AppID == "" {
-		rc.Warnings = append(rc.Warnings, "servizio non associato a un'applicazione del catalogo: indicare service.application o associarlo da Configurazione → DevSecOps")
-	}
-	return rc, nil
+	return nil
 }
 
 // releaseDeployment è il deploy riuscito che un rilascio in un ambiente porta con sé.
