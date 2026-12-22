@@ -18,8 +18,6 @@ import (
 // che li avviano, job) letti dal connettore e i controlli che le pipeline hanno riportato
 // (adherence_observed.go: nome, ultimo esito e quando, link all'esecuzione).
 
-var _ contract.WorkflowIngestor = (*Service)(nil)
-
 const (
 	maxWorkflows        = 100
 	maxWorkflowTriggers = 20

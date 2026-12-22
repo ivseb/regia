@@ -22,8 +22,6 @@ import (
 // connettore; chi manda solo controlli e analisi di un ramo lo vede comparire lo stesso (source seen).
 // L'ordine degli eventi non conta: vale la data dell'ultima attività.
 
-var _ contract.BranchIngestor = (*Service)(nil)
-
 const maxPushBranches = 2000
 
 // Origini di una riga. Un elenco completo chiude solo le righe della sua stessa origine.

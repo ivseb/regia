@@ -13,8 +13,6 @@ import (
 	"regia/internal/platform/db"
 )
 
-var _ contract.CommitLogIngestor = (*Service)(nil)
-
 // IngestCommitLog salva nel registro del servizio i commit letti (titolo, autore, data, link).
 // Idempotente: lo stesso sha si registra una volta.
 func (s *Service) IngestCommitLog(ctx context.Context, tx pgx.Tx, actor engine.Actor, svc contract.Service, commits []contract.Commit) (int, error) {

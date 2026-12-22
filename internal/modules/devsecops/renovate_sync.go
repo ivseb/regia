@@ -17,8 +17,6 @@ import (
 // request aperte del repository. Così, unita la pull request proposta da Regia, la scheda del
 // servizio dice «usa la configurazione di Regia» senza che nessuno debba premere «Rileggi».
 
-var _ contract.RenovateConfigIngestor = (*Service)(nil)
-
 // IngestRenovateConfig salva il file letto per un servizio già noto (un repository senza
 // servizio non ne crea uno) e chiude le proposte di Regia che non sono più aperte.
 func (s *Service) IngestRenovateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.RenovateConfigRead) error {

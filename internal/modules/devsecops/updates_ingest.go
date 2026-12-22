@@ -17,8 +17,6 @@ import (
 // nella pipeline. Differenza: il connettore manda un elenco completo per motore, e chiude solo
 // gli aggiornamenti dello stesso motore; quelli mandati dal CI con un altro motore restano.
 
-var _ contract.DependencyUpdateIngestor = (*Service)(nil)
-
 // IngestDependencyUpdates salva l'elenco degli aggiornamenti aperti di un motore per un servizio.
 // Un elenco vuoto chiude gli aperti di quel motore; se non ce ne sono, non scrive niente (né il
 // registro): un connettore che non trova pull request dei robot non lascia tracce.

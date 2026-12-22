@@ -19,9 +19,6 @@ import (
 // commit che citano una chiave («HL-12»); qui si tengono solo le coppie per cui esiste uno
 // spazio con quella chiave e un elemento con quel numero, non cancellato.
 
-var _ contract.CommitIngestor = (*Service)(nil)
-var _ contract.DoraRecomputer = (*Service)(nil)
-
 const (
 	maxCommitTitle  = 200
 	maxCommitAuthor = 120

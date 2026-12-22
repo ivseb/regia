@@ -53,8 +53,15 @@ type Service struct {
 
 // Il servizio riceve gli oggetti del contratto neutro dall'API di push e dai connettori.
 var (
-	_ contract.Ingestor        = (*Service)(nil)
-	_ contract.ServiceIngestor = (*Service)(nil)
+	_ contract.Ingestor                 = (*Service)(nil)
+	_ contract.ServiceIngestor          = (*Service)(nil)
+	_ contract.BranchIngestor           = (*Service)(nil)
+	_ contract.CommitLogIngestor        = (*Service)(nil)
+	_ contract.CommitIngestor           = (*Service)(nil)
+	_ contract.DoraRecomputer           = (*Service)(nil)
+	_ contract.WorkflowIngestor         = (*Service)(nil)
+	_ contract.RenovateConfigIngestor   = (*Service)(nil)
+	_ contract.DependencyUpdateIngestor = (*Service)(nil)
 )
 
 func newService() *Service { return &Service{} }
