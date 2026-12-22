@@ -249,7 +249,7 @@ func newSGEnv(t *testing.T, prefix string) *sgEnv {
 	apiSrv := api.New(api.Options{
 		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
 		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour,
+		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
 	})
 	srv := httptest.NewServer(apiSrv.Handler())
 	t.Cleanup(func() { srv.Close(); apiSrv.Close() })

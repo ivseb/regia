@@ -36,6 +36,9 @@ type viewResponse struct {
 	Sources            []dsc.Source    `json:"sources"`
 	Records            []dsc.Record    `json:"records"`
 	Links              []discoveryLink `json:"links"`
+	Topics             []dsc.Topic     `json:"topics"`
+	Leads              []dsc.Lead      `json:"leads"`
+	Materials          []dsc.Material  `json:"materials"`
 	AI                 bool            `json:"ai"`
 	AIReason           string          `json:"ai_reason"`
 	Configure          bool            `json:"configure"`
@@ -47,6 +50,11 @@ type viewResponse struct {
 	Architecture       bool            `json:"architecture"`
 	Repository         bool            `json:"repository"`
 	VulnerabilityScope bool            `json:"vulnerability_scope"`
+}
+
+// searchResponse sono le fonti che contengono il testo cercato.
+type searchResponse struct {
+	Hits []dsc.SourceHit `json:"hits"`
 }
 
 // editResult è l'esito di una modifica: l'identificativo e, per la pubblicazione o il trasferimento, ciò che ne è nato.

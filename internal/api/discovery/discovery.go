@@ -44,6 +44,7 @@ type discoveryRequest struct {
 	Selected     []string          `json:"selected"`
 	Project      string            `json:"project"`
 	Mapping      map[string]string `json:"mapping"`
+	Notebook     notebookRequest   `json:"notebook"`
 }
 
 type discoveryHead = dsc.Head
@@ -63,6 +64,9 @@ func (s *Server) discoveryRoutes(mux *http.ServeMux) {
 		mux.HandleFunc(route, shared.InTenant(s.discoveryHTTP))
 	}
 	mux.HandleFunc("POST "+path+"/{id}/assist", shared.InTenant(s.discoveryAssist))
+	mux.HandleFunc("GET "+path+"/{id}/search", shared.InTenant(s.searchSources))
+	mux.HandleFunc("POST "+path+"/{id}/files", shared.InTenant(s.uploadSource))
+	mux.HandleFunc("GET "+path+"/{id}/files/{source}", shared.InTenant(s.downloadSource))
 }
 
 func (s *Server) discoverySession(r *http.Request, p *auth.Principal) (*discoveryEnv, error) {
@@ -140,7 +144,7 @@ func (s *Server) discoveryHTTP(w http.ResponseWriter, r *http.Request, p *auth.P
 			out, err = e.history(tx, id, entry)
 		case read:
 			out, err = s.discoveryView(tx, e, h)
-		case h.Rev != in.Rev:
+		case h.Rev != in.Rev && !slices.Contains(entryActions, in.Action):
 			return engine.ErrConflict
 		default:
 			out, err = s.discoveryEdit(tx, e, h, in)
@@ -310,6 +314,29 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		repos = nil
 		targets = nil
 	}
+	reason := s.aiReason(tx, e)
+	notebook, err := dsc.LoadNotebook(e.ctx, tx, h.ID)
+	if err != nil {
+		return nil, err
+	}
+	links, err := s.discoveryLinks(tx, e, h.ID)
+	if err != nil {
+		return nil, err
+	}
+	live, releases, err := e.analysisVisibility(tx)
+	if err != nil {
+		return nil, err
+	}
+	return viewResponse{ProductionScope: live, ReleaseScope: releases, Space: h, People: people, Sources: sources, Records: notes, Links: links,
+		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials,
+		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos, SourceTargets: targets,
+		Demand: !e.off["demand"] && e.actor.Has("element.write"), Projects: !e.off["projects"] && e.actor.Has("projects.plan"),
+		Knowledge: !e.off["knowledge"], Architecture: !e.off["architecture"] && e.actor.Has("element.read"),
+		Repository: len(repos) > 0, VulnerabilityScope: devsecopshttp.SeesVulns(e.p)}, nil
+}
+
+// aiReason dice perché l'AI non è disponibile; vuoto se si può usare.
+func (s *Server) aiReason(tx pgx.Tx, e *discoveryEnv) string {
 	reason := ""
 	// L'AI di Discovery segue l'impostazione dell'organizzazione: non c'è un interruttore proprio del modulo.
 	switch {
@@ -335,17 +362,5 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 			}
 		}
 	}
-	links, err := s.discoveryLinks(tx, e, h.ID)
-	if err != nil {
-		return nil, err
-	}
-	live, releases, err := e.analysisVisibility(tx)
-	if err != nil {
-		return nil, err
-	}
-	return viewResponse{ProductionScope: live, ReleaseScope: releases, Space: h, People: people, Sources: sources, Records: notes, Links: links,
-		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos, SourceTargets: targets,
-		Demand: !e.off["demand"] && e.actor.Has("element.write"), Projects: !e.off["projects"] && e.actor.Has("projects.plan"),
-		Knowledge: !e.off["knowledge"], Architecture: !e.off["architecture"] && e.actor.Has("element.read"),
-		Repository: len(repos) > 0, VulnerabilityScope: devsecopshttp.SeesVulns(e.p)}, nil
+	return reason
 }

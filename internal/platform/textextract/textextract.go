@@ -19,11 +19,13 @@ import (
 const MaxInput = 16 << 20
 
 // Kind dice se un file si sa leggere, dal tipo MIME o dall'estensione: «text», «docx», «odt»,
-// «pdf» o vuoto.
+// «pdf», «vtt» o vuoto.
 func Kind(name, mime string) string {
 	ext := strings.ToLower(path.Ext(name))
 	mime = strings.ToLower(strings.TrimSpace(strings.Split(mime, ";")[0]))
 	switch {
+	case mime == "text/vtt" || ext == ".vtt":
+		return "vtt"
 	case mime == "application/pdf" || ext == ".pdf":
 		return "pdf"
 	case mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || ext == ".docx":
@@ -47,6 +49,8 @@ func Extract(r io.Reader, name, mime string, max int) string {
 	switch Kind(name, mime) {
 	case "text":
 		out = strings.ToValidUTF8(string(data), "")
+	case "vtt":
+		out = VTT(strings.ToValidUTF8(string(data), ""))
 	case "docx":
 		out = zipXML(data, "word/document.xml", "p")
 	case "odt":

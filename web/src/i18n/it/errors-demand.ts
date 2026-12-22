@@ -51,6 +51,9 @@ export default {
   "errors.validation.portal.route_target_unknown": "Nella regola {rule} il team o il gruppo scelto non esiste.",
   "errors.validation.portal.field_required": "Il campo «{field}» è obbligatorio.",
   "errors.validation.portal.support_text": "Scrivi una riga per dire che hai la stessa esigenza.",
+  "errors.validation.discovery.file_unreadable":
+    "Dal file non si ricava testo. Prova con un documento non scansionato oppure incolla il testo.",
+  "errors.validation.discovery.file_too_long": "Il testo del file supera {max} caratteri. Dividilo in più file.",
   "errors.validation.portal.too_many_files": "Al massimo {max} allegati per richiesta.",
 
   // Messaggi di validazione della riassegnazione di un passo di approvazione (internal/engine/approval/reassign.go).

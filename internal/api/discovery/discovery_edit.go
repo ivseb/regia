@@ -56,7 +56,11 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		}
 		err = s.discoveryHandOver(tx, e, h, in, &result)
 	default:
-		return nil, engine.ErrNotFound
+		var handled bool
+		handled, err = editNotebook(tx, e, h, &in, &result)
+		if !handled {
+			return nil, engine.ErrNotFound
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -72,7 +76,7 @@ func (s *Server) finishDiscoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead
 			return err
 		}
 	}
-	if in.Action == "source" || in.Action == "note" {
+	if slices.Contains(entryActions, in.Action) {
 		meta.Entry = in.ID
 		meta.Version = in.Version + 1
 	}
@@ -107,7 +111,7 @@ func (s *Server) discoveryReadOnlyAction(tx pgx.Tx, e *discoveryEnv, h discovery
 // editSource salva una nuova versione di una fonte; dupe è valorizzato se lo stesso testo esiste già e non si scrive nulla.
 func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (dupe *duplicateResult, touched bool, err error) {
 	ctx, id := e.ctx, h.ID
-	if !dsc.Valid(in.Title, 240) || !dsc.Valid(in.Text, 300000) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
+	if !dsc.Valid(in.Title, 240) || (in.Text != "" || in.Kind != "interview") && !dsc.Valid(in.Text, maxSourceText) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
 		return nil, true, engine.InvalidValue("source", "Verifica titolo e contenuto della fonte.")
 	}
 	if !in.Private && !in.Consent {
@@ -131,7 +135,15 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 		}
 	}
 	hash := dsc.Hash(strings.Join(strings.Fields(in.Text), " "))
-	dupID, err := dsc.DuplicateSource(ctx, tx, id, hash, in.Private)
+	var dupID string
+	err = pgx.ErrNoRows
+	if in.Text != "" {
+		dupID, err = dsc.DuplicateSource(ctx, tx, id, hash, in.Private)
+	}
+	// Lo stesso testo con un titolo nuovo è una correzione della fonte, non un doppione.
+	if err == nil && dupID == in.ID && in.Version > 0 {
+		err = pgx.ErrNoRows
+	}
 	if err == nil {
 		return &duplicateResult{ID: dupID, Duplicate: true}, true, nil
 	}

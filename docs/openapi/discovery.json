@@ -177,6 +177,67 @@
         ],
         "type": "object"
       },
+      "Lead": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "suggested_by": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "waiting_since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "id",
+          "kind",
+          "name",
+          "note",
+          "parent_id",
+          "rev",
+          "state",
+          "suggested_by",
+          "title",
+          "topic_id",
+          "waiting_since"
+        ],
+        "type": "object"
+      },
       "Match": {
         "properties": {
           "app": {
@@ -204,6 +265,58 @@
           "code",
           "key",
           "recorded"
+        ],
+        "type": "object"
+      },
+      "Material": {
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "file_size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "held_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meeting_id": {
+            "type": "string"
+          },
+          "people": {
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_name",
+          "file_size",
+          "held_at",
+          "meeting_id",
+          "people",
+          "questions",
+          "rev",
+          "source_id",
+          "topic_id"
         ],
         "type": "object"
       },
@@ -386,6 +499,21 @@
         ],
         "type": "object"
       },
+      "Question": {
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "done",
+          "text"
+        ],
+        "type": "object"
+      },
       "SearchHit": {
         "properties": {
           "excerpt": {
@@ -428,6 +556,21 @@
         },
         "required": [
           "t"
+        ],
+        "type": "object"
+      },
+      "SourceHit": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "passage"
         ],
         "type": "object"
       },
@@ -490,6 +633,48 @@
           }
         },
         "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "Topic": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "known": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "id",
+          "known",
+          "name",
+          "position",
+          "rev",
+          "state",
           "title"
         ],
         "type": "object"
@@ -618,6 +803,9 @@
           "member": {
             "type": "string"
           },
+          "notebook": {
+            "$ref": "#/components/schemas/notebookRequest"
+          },
           "private": {
             "type": "boolean"
           },
@@ -677,6 +865,7 @@
           "kind",
           "mapping",
           "member",
+          "notebook",
           "private",
           "project",
           "reason",
@@ -705,6 +894,32 @@
         "required": [
           "evidence",
           "snapshot"
+        ],
+        "type": "object"
+      },
+      "notebookRequest": {
+        "properties": {
+          "lead": {
+            "$ref": "#/components/schemas/Lead"
+          },
+          "material": {
+            "$ref": "#/components/schemas/Material"
+          },
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/Topic"
+          }
+        },
+        "required": [
+          "lead",
+          "material",
+          "order",
+          "topic"
         ],
         "type": "object"
       },
@@ -784,6 +999,20 @@
           "personal",
           "result",
           "tokens"
+        ],
+        "type": "object"
+      },
+      "searchResponse": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SourceHit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hits"
         ],
         "type": "object"
       }
@@ -909,6 +1138,285 @@
           }
         },
         "summary": "Chiede all'assistente di lavorare su una Discovery a partire dalle fonti scelte: visione, intervista, analisi, candidato, domanda o sintesi (campo action), oppure esplora il codice dell'organizzazione (explore) o restituisce un file di un repository (file)",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}/files": {
+      "post": {
+        "description": "I campi sono `tenant`, `kind`, `private`, `consent`, `meeting` (facoltativo, l'incontro da cui viene) e `file`. Risponde 413 se il file supera il limite e 422 se dal file non si ricava testo.",
+        "operationId": "discovery_uploadSource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Crea una fonte da un file (`multipart/form-data`): conserva l'originale e ne estrae il testo",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}/files/{source}": {
+      "get": {
+        "operationId": "discovery_downloadSource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce il file originale di una fonte a chi può leggerla",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v1/discovery/{id}/search": {
+      "get": {
+        "description": "Restituisce al massimo 200 fonti, dalla più recente, con il passaggio trovato.",
+        "operationId": "discovery_searchSources",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/searchResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Cerca nei testi delle fonti che la persona può leggere (parametro `q`, almeno due caratteri)",
         "tags": [
           "discovery"
         ]

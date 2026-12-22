@@ -313,7 +313,7 @@ func (q *Queries) RecordVersions(ctx context.Context, arg RecordVersionsParams) 
 }
 
 const sourceIsCurrent = `-- name: SourceIsCurrent :one
-select (max(version)=$1::int and bool_and(private=$2::boolean and (author_id=app_member() or $3::boolean)))::boolean as current
+select (max(version)=$1::int and bool_and(private=$2::boolean and (author_id=app_member() or $3::boolean or (not private and kind in ('interview','minutes')))))::boolean as current
 from discovery_sources where discovery_id=$4::uuid and id=$5::uuid having count(*)>0
 `
 

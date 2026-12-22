@@ -2,6 +2,76 @@
 
 package schema
 
+// DiscoveryLeads descrive public.discovery_leads.
+var DiscoveryLeads = struct {
+	TableName    string
+	TenantID     Column
+	DiscoveryID  Column
+	ID           Column
+	TopicID      Column
+	ParentID     Column
+	Kind         Column
+	Title        Column
+	Note         Column
+	SuggestedBy  Column
+	State        Column
+	WaitingSince Column
+	Rev          Column
+	AuthorID     Column
+	Added        Column
+	Changed      Column
+}{
+	TableName:    "discovery_leads",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	DiscoveryID:  Column{"discovery_id", "uuid", false},
+	ID:           Column{"id", "uuid", false},
+	TopicID:      Column{"topic_id", "uuid", false},
+	ParentID:     Column{"parent_id", "uuid", true},
+	Kind:         Column{"kind", "text", false},
+	Title:        Column{"title", "text", false},
+	Note:         Column{"note", "text", false},
+	SuggestedBy:  Column{"suggested_by", "text", false},
+	State:        Column{"state", "text", false},
+	WaitingSince: Column{"waiting_since", "timestamp with time zone", true},
+	Rev:          Column{"rev", "integer", false},
+	AuthorID:     Column{"author_id", "uuid", false},
+	Added:        Column{"added", "timestamp with time zone", false},
+	Changed:      Column{"changed", "timestamp with time zone", false},
+}
+
+// DiscoveryMaterials descrive public.discovery_materials.
+var DiscoveryMaterials = struct {
+	TableName   string
+	TenantID    Column
+	DiscoveryID Column
+	SourceID    Column
+	TopicID     Column
+	MeetingID   Column
+	HeldAt      Column
+	People      Column
+	Questions   Column
+	FileName    Column
+	FileMime    Column
+	FileSize    Column
+	FileSha256  Column
+	Rev         Column
+}{
+	TableName:   "discovery_materials",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	DiscoveryID: Column{"discovery_id", "uuid", false},
+	SourceID:    Column{"source_id", "uuid", false},
+	TopicID:     Column{"topic_id", "uuid", true},
+	MeetingID:   Column{"meeting_id", "uuid", true},
+	HeldAt:      Column{"held_at", "timestamp with time zone", true},
+	People:      Column{"people", "text", false},
+	Questions:   Column{"questions", "jsonb", false},
+	FileName:    Column{"file_name", "text", true},
+	FileMime:    Column{"file_mime", "text", true},
+	FileSize:    Column{"file_size", "bigint", true},
+	FileSha256:  Column{"file_sha256", "bytea", true},
+	Rev:         Column{"rev", "integer", false},
+}
+
 // DiscoveryNotes descrive public.discovery_notes.
 var DiscoveryNotes = struct {
 	TableName   string
@@ -128,6 +198,35 @@ var DiscoverySummaries = struct {
 	Digest:      Column{"digest", "text", false},
 	Result:      Column{"result", "jsonb", false},
 	Expires:     Column{"expires", "timestamp with time zone", false},
+}
+
+// DiscoveryTopics descrive public.discovery_topics.
+var DiscoveryTopics = struct {
+	TableName   string
+	TenantID    Column
+	DiscoveryID Column
+	ID          Column
+	Title       Column
+	Known       Column
+	State       Column
+	Position    Column
+	Rev         Column
+	AuthorID    Column
+	Added       Column
+	Changed     Column
+}{
+	TableName:   "discovery_topics",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	DiscoveryID: Column{"discovery_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	Title:       Column{"title", "text", false},
+	Known:       Column{"known", "text", false},
+	State:       Column{"state", "text", false},
+	Position:    Column{"position", "integer", false},
+	Rev:         Column{"rev", "integer", false},
+	AuthorID:    Column{"author_id", "uuid", false},
+	Added:       Column{"added", "timestamp with time zone", false},
+	Changed:     Column{"changed", "timestamp with time zone", false},
 }
 
 // DiscoveryTransfers descrive public.discovery_transfers.

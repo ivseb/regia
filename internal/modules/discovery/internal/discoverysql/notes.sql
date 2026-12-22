@@ -19,7 +19,7 @@ select n.id::text as id, n.kind, n.version, m.display_name as name, n.added as a
 from discovery_notes n join members m on m.id=n.author_id where n.discovery_id=sqlc.arg(discovery_id)::uuid and n.kind='candidate' and n.id=sqlc.arg(id)::uuid and (sqlc.arg(version)::int=0 or n.version=sqlc.arg(version)::int) order by n.version desc limit 1;
 
 -- name: SourceIsCurrent :one
-select (max(version)=sqlc.arg(version)::int and bool_and(private=sqlc.arg(private)::boolean and (author_id=app_member() or sqlc.arg(admin)::boolean)))::boolean as current
+select (max(version)=sqlc.arg(version)::int and bool_and(private=sqlc.arg(private)::boolean and (author_id=app_member() or sqlc.arg(admin)::boolean or (not private and kind in ('interview','minutes')))))::boolean as current
 from discovery_sources where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid having count(*)>0;
 
 -- name: DuplicateSource :one

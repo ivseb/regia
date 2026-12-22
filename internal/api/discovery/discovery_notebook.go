@@ -1,0 +1,195 @@
+package discovery
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	pgx "github.com/jackc/pgx/v5"
+
+	"regia/internal/api/shared"
+	"regia/internal/engine"
+	dsc "regia/internal/modules/discovery"
+	"regia/internal/platform/auth"
+	"regia/internal/platform/db"
+)
+
+// notebookRequest porta la voce del quaderno da salvare: ogni azione ne usa una sola.
+type notebookRequest struct {
+	Topic    dsc.Topic    `json:"topic"`
+	Lead     dsc.Lead     `json:"lead"`
+	Material dsc.Material `json:"material"`
+	Order    []string     `json:"order"`
+}
+
+const maxTopics = 100
+
+// entryActions sono le azioni che confrontano la revisione della singola voce: due persone possono
+// scrivere insieme cose diverse, quindi la revisione dell'intera Discovery non le ferma.
+var entryActions = []string{"source", "note", "topic", "topic_delete", "topic_order", "lead", "lead_delete", "material"}
+
+// editNotebook salva o elimina una voce del quaderno; handled dice se l'azione era una di queste.
+func editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (handled bool, err error) {
+	var saved bool
+	n := &in.Notebook
+	switch in.Action {
+	case "topic":
+		saved, err = saveTopic(tx, e, h.ID, &n.Topic)
+		result.ID, in.ID, in.Version = n.Topic.ID, n.Topic.ID, n.Topic.Rev
+	case "topic_delete":
+		if !engine.IsUUID(n.Topic.ID) {
+			return true, engine.ErrNotFound
+		}
+		in.ID = n.Topic.ID
+		saved, err = dsc.DeleteTopic(e.ctx, tx, h.ID, n.Topic.ID, n.Topic.Rev)
+	case "topic_order":
+		if len(n.Order) > maxTopics || slices.ContainsFunc(n.Order, func(id string) bool { return !engine.IsUUID(id) }) {
+			return true, engine.ErrNotFound
+		}
+		saved, err = dsc.OrderTopics(e.ctx, tx, h.ID, n.Order)
+	case "lead":
+		saved, err = saveLead(tx, e, h.ID, &n.Lead)
+		result.ID, in.ID, in.Version = n.Lead.ID, n.Lead.ID, n.Lead.Rev
+	case "lead_delete":
+		if !engine.IsUUID(n.Lead.ID) {
+			return true, engine.ErrNotFound
+		}
+		in.ID = n.Lead.ID
+		saved, err = dsc.DeleteLead(e.ctx, tx, h.ID, n.Lead.ID, n.Lead.Rev)
+	case "material":
+		in.ID, in.Version = n.Material.SourceID, n.Material.Rev
+		result.ID = n.Material.SourceID
+		saved, err = saveMaterial(tx, e, h, n.Material)
+	default:
+		return false, nil
+	}
+	if err == nil && !saved {
+		err = engine.ErrConflict
+	}
+	return true, err
+}
+
+func saveTopic(tx pgx.Tx, e *discoveryEnv, id string, t *dsc.Topic) (bool, error) {
+	t.Title, t.Known = strings.TrimSpace(t.Title), strings.TrimSpace(t.Known)
+	if t.State == "" {
+		t.State = "open"
+	}
+	if !t.Valid() {
+		return false, engine.InvalidValue("topic", "Indica che cosa volete capire.")
+	}
+	if t.ID == "" && t.Rev == 0 {
+		t.ID = db.NewID()
+	} else if !engine.IsUUID(t.ID) || t.Rev < 1 {
+		return false, engine.ErrNotFound
+	}
+	return dsc.SaveTopic(e.ctx, tx, id, *t)
+}
+
+func saveLead(tx pgx.Tx, e *discoveryEnv, id string, l *dsc.Lead) (bool, error) {
+	l.Title, l.Note, l.SuggestedBy = strings.TrimSpace(l.Title), strings.TrimSpace(l.Note), strings.TrimSpace(l.SuggestedBy)
+	if l.State == "" {
+		l.State = "todo"
+		if l.Kind == "idea" {
+			l.State = "unconfirmed"
+		}
+	}
+	if !l.Valid() {
+		return false, engine.InvalidValue("lead", "Indica da chi o da dove partire.")
+	}
+	if l.ID == "" && l.Rev == 0 {
+		l.ID = db.NewID()
+	} else if !engine.IsUUID(l.ID) || l.Rev < 1 {
+		return false, engine.ErrNotFound
+	}
+	if err := checkTopic(tx, e, id, l.TopicID); err != nil {
+		return false, err
+	}
+	if l.ParentID != "" {
+		if !engine.IsUUID(l.ParentID) {
+			return false, engine.ErrNotFound
+		}
+		// Una pista nasce sotto un'altra dello stesso argomento, altrimenti l'albero non si legge.
+		topic, err := dsc.LeadTopic(e.ctx, tx, id, l.ParentID)
+		if err != nil {
+			return false, err
+		}
+		if topic != l.TopicID && l.Rev == 0 {
+			return false, engine.ErrNotFound
+		}
+	}
+	return dsc.SaveLead(e.ctx, tx, id, *l)
+}
+
+func checkTopic(tx pgx.Tx, e *discoveryEnv, id, topic string) error {
+	if !engine.IsUUID(topic) {
+		return engine.ErrNotFound
+	}
+	ok, err := dsc.TopicExists(e.ctx, tx, id, topic)
+	if err == nil && !ok {
+		err = engine.ErrNotFound
+	}
+	return err
+}
+
+func saveMaterial(tx pgx.Tx, e *discoveryEnv, h discoveryHead, m dsc.Material) (bool, error) {
+	if !engine.IsUUID(m.SourceID) {
+		return false, engine.ErrNotFound
+	}
+	if !m.Valid() {
+		return false, engine.InvalidValue("material", "Verifica persone e domande.")
+	}
+	if m.TopicID != "" {
+		if err := checkTopic(tx, e, h.ID, m.TopicID); err != nil {
+			return false, err
+		}
+	}
+	if err := writableSource(tx, e, h, m.SourceID); err != nil {
+		return false, err
+	}
+	return dsc.SaveMaterial(e.ctx, tx, h.ID, m)
+}
+
+// writableSource nega la scrittura sulle fonti altrui, tranne gli incontri comuni e l'accesso d'emergenza.
+func writableSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, source string) error {
+	ok, err := dsc.SourceWritable(e.ctx, tx, h.ID, source)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrNotFound
+	}
+	if err == nil && !ok && h.Access != "admin" {
+		err = engine.ErrForbidden
+	}
+	return err
+}
+
+// searchSources cerca nei testi delle fonti che la persona può leggere (parametro `q`, almeno due caratteri).
+// Restituisce al massimo 200 fonti, dalla più recente, con il passaggio trovato.
+func (s *Server) searchSources(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.Quiet(r)
+	w.Header().Set("Cache-Control", "private, no-store")
+	e, err := s.discoverySession(r, p)
+	out := searchResponse{Hits: []dsc.SourceHit{}}
+	if err == nil {
+		id, query := r.PathValue("id"), strings.TrimSpace(r.URL.Query().Get("q"))
+		err = s.discoveryTx(e, true, func(tx pgx.Tx) error {
+			if !engine.IsUUID(id) {
+				return engine.ErrNotFound
+			}
+			if _, err := e.load(tx, id, false); err != nil {
+				return err
+			}
+			if utf8.RuneCountInString(query) < 2 || !dsc.Valid(query, 160) {
+				return nil
+			}
+			var err error
+			out.Hits, err = dsc.SearchSources(e.ctx, tx, id, query)
+			return err
+		})
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	shared.WriteJSON(w, http.StatusOK, out)
+}
