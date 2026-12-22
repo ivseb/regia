@@ -13,10 +13,10 @@ import (
 // riferimento;padre;tipo;titolo;sintesi (anche in inglese: ref;parent;kind;title;summary).
 // Colonne delle corrispondenze: da;a;relazione (riferimenti "chiave:riferimento").
 
-const bom = "\xef\xbb\xbf" // BOM UTF-8
+const Bom = "\xef\xbb\xbf" // BOM UTF-8
 
 func newCSVWriter(w io.Writer) *csv.Writer {
-	_, _ = io.WriteString(w, bom)
+	_, _ = io.WriteString(w, Bom)
 	cw := csv.NewWriter(w)
 	cw.Comma = ';'
 	return cw
@@ -35,7 +35,7 @@ func WriteCatalogCSV(w io.Writer, c *CatalogFile) error {
 
 // readCSV legge un CSV con intestazione: righe come mappe colonna → valore.
 func readCSV(raw string) ([]map[string]string, error) {
-	raw = strings.TrimPrefix(raw, bom)
+	raw = strings.TrimPrefix(raw, Bom)
 	first, _, _ := strings.Cut(raw, "\n")
 	r := csv.NewReader(strings.NewReader(raw))
 	r.Comma = ';'

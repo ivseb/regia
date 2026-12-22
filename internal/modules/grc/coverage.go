@@ -31,66 +31,66 @@ var StatusNames = map[string]string{StCovered: "coperto", StPartial: "parziale",
 
 var statusRank = map[string]int{StCovered: 0, StPartial: 1, StNoEvidence: 2, StNoControl: 3, StNotApplicable: -1}
 
-type fwModel struct {
+type FwModel struct {
 	ID, Key, Name, VersionID, Version string
-	reqs                              []*reqModel
+	Reqs                              []*ReqModel `json:"-"`
 }
 
-type applRow struct {
-	scope         string
-	status        string
+type ApplRow struct {
+	Scope         string
+	Status        string
 	rule          string
 	justification string
 	decidedBy     string
 	decidedAt     time.Time
 }
 
-type ctrlMap struct {
-	c        *ctrlModel
-	coverage string
+type CtrlMap struct {
+	C        *CtrlModel
+	Coverage string
 }
 
-type reqModel struct {
+type ReqModel struct {
 	ID, Ref, Title, Kind, Summary, Parent string
 	Assessable                            bool
-	fw                                    *fwModel
+	Fw                                    *FwModel `json:"-"`
 	ruled                                 bool
-	rows                                  []applRow
-	maps                                  []ctrlMap
+	Rows                                  []ApplRow `json:"-"`
+	Maps                                  []CtrlMap `json:"-"`
 }
 
-type ctrlModel struct {
+type CtrlModel struct {
 	ID, Key, Title, Phase, PhaseCat            string
 	OwnerID, Owner                             string
 	Frequency, Effectiveness, Kind, Automation string
 	AssessedAt                                 *time.Time
 	collectors                                 []string
-	rows                                       []applRow
-	evidence                                   []*evModel
-	reqs                                       []*reqModel
+	Rows                                       []ApplRow `json:"-"`
+	Evidence                                   []*EvModel `json:"-"`
+	Reqs                                       []*ReqModel `json:"-"`
 }
 
-func (c *ctrlModel) operational() bool { return c.PhaseCat == "in_progress" }
+func (c *CtrlModel) Operational() bool { return c.PhaseCat == "in_progress" }
 
 // applies dice se il controllo vale nel perimetro: ovunque se non ha righe di applicabilità,
 // altrimenti dove c'è una riga applicabile (o una del tenant), mai dove è non applicabile.
-func (c *ctrlModel) applies(scope string) bool {
-	if len(c.rows) == 0 {
+func (c *CtrlModel) applies(scope string) bool {
+	if len(c.Rows) == 0 {
 		return true
 	}
 	tenant := false
-	for _, r := range c.rows {
-		if r.scope == scope {
-			return r.status != "not_applicable"
+	for _, r := range c.Rows {
+		if r.Scope == scope {
+			return r.Status != "not_applicable"
 		}
-		if r.scope == tenantScope.id() && r.status != "not_applicable" {
+		if r.Scope == TenantScope.Id() && r.Status != "not_applicable" {
 			tenant = true
 		}
 	}
 	return tenant
 }
 
-type evModel struct {
+type EvModel struct {
 	ID, Key, Title, Kind, Collector, Status string
 	Scope                                   string
 	ValidFrom                               time.Time
@@ -102,31 +102,31 @@ type evModel struct {
 	SourceKey                               string
 }
 
-func (e *evModel) valid(now time.Time) bool {
+func (e *EvModel) Valid(now time.Time) bool {
 	return e.Status == "valid" && !e.ValidFrom.After(now) && (e.ValidUntil == nil || e.ValidUntil.After(now))
 }
 
-type model struct {
-	now, notice time.Time
-	settings    *Settings
-	fws         []*fwModel
-	reqs        map[string]*reqModel
-	ctrls       map[string]*ctrlModel
-	ctrlOrder   []*ctrlModel
-	scopes      map[string]Scope
+type Model struct {
+	Now, Notice time.Time
+	Settings    *Settings
+	Fws         []*FwModel
+	Reqs        map[string]*ReqModel
+	Ctrls       map[string]*CtrlModel
+	CtrlOrder   []*CtrlModel
+	Scopes      map[string]Scope
 	// weights: peso del perimetro per la copertura pesata (applicazioni per criticità).
-	weights map[string]int
+	Weights map[string]int
 }
 
 // Pesi della copertura pesata: un'applicazione critica conta quattro volte una a bassa
 // criticità; il tenant, le entità legali, i processi e le applicazioni senza criticità valgono
 // come una media.
-var criticalityWeight = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1}
+var CriticalityWeight = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1}
 
 const defaultScopeWeight = 2
 
-func (m *model) weight(scope string) int {
-	if w, ok := m.weights[scope]; ok {
+func (m *Model) weight(scope string) int {
+	if w, ok := m.Weights[scope]; ok {
 		return w
 	}
 	return defaultScopeWeight
@@ -146,53 +146,53 @@ func containsVerif(vs []verif, id string) bool {
 	return false
 }
 
-// pair è un requisito in un perimetro.
-type pair struct {
-	req      *reqModel
-	scope    string
-	status   string
+// Pair è un requisito in un perimetro.
+type Pair struct {
+	req      *ReqModel
+	Scope    string
+	Status   string
 	source   string // "tenant" (implicito), "rule:<chiave>", "manual"
 	note     string
-	controls []pairControl
+	Controls []pairControl
 	expiring bool
 	weight   int
 }
 
 type pairControl struct {
-	c        *ctrlModel
-	coverage string
-	evidence []*evModel
+	C        *CtrlModel
+	Coverage string
+	Evidence []*EvModel
 }
 
-// pairs calcola le coppie di un requisito.
-func (m *model) pairs(r *reqModel) []*pair {
+// Pairs calcola le coppie di un requisito.
+func (m *Model) Pairs(r *ReqModel) []*Pair {
 	if !r.Assessable {
 		return nil
 	}
 	type slot struct {
-		row    applRow
+		row    ApplRow
 		manual bool
 	}
 	slots := map[string]slot{}
 	order := []string{}
-	for _, row := range r.rows {
+	for _, row := range r.Rows {
 		manual := row.rule == ""
-		if old, ok := slots[row.scope]; ok && old.manual && !manual {
+		if old, ok := slots[row.Scope]; ok && old.manual && !manual {
 			continue
 		}
-		if _, ok := slots[row.scope]; !ok {
-			order = append(order, row.scope)
+		if _, ok := slots[row.Scope]; !ok {
+			order = append(order, row.Scope)
 		}
-		slots[row.scope] = slot{row, manual}
+		slots[row.Scope] = slot{row, manual}
 	}
-	if _, ok := slots[tenantScope.id()]; !ok && !r.ruled {
-		slots[tenantScope.id()] = slot{row: applRow{scope: tenantScope.id(), status: "applicable"}}
-		order = append([]string{tenantScope.id()}, order...)
+	if _, ok := slots[TenantScope.Id()]; !ok && !r.ruled {
+		slots[TenantScope.Id()] = slot{row: ApplRow{Scope: TenantScope.Id(), Status: "applicable"}}
+		order = append([]string{TenantScope.Id()}, order...)
 	}
-	out := make([]*pair, 0, len(order))
+	out := make([]*Pair, 0, len(order))
 	for _, sid := range order {
 		sl := slots[sid]
-		p := &pair{req: r, scope: sid, note: sl.row.justification, weight: m.weight(sid)}
+		p := &Pair{req: r, Scope: sid, note: sl.row.justification, weight: m.weight(sid)}
 		switch {
 		case sl.manual:
 			p.source = "manual"
@@ -201,8 +201,8 @@ func (m *model) pairs(r *reqModel) []*pair {
 		default:
 			p.source = "tenant"
 		}
-		if sl.row.status == "not_applicable" {
-			p.status = StNotApplicable
+		if sl.row.Status == "not_applicable" {
+			p.Status = StNotApplicable
 			out = append(out, p)
 			continue
 		}
@@ -213,40 +213,40 @@ func (m *model) pairs(r *reqModel) []*pair {
 }
 
 // evaluate dà lo stato alla coppia.
-func (m *model) evaluate(p *pair) {
+func (m *Model) evaluate(p *Pair) {
 	best := StNoControl
-	var used []*evModel
-	for _, mp := range p.req.maps {
-		c := mp.c
-		if !c.operational() || !c.applies(p.scope) {
+	var used []*EvModel
+	for _, mp := range p.req.Maps {
+		c := mp.C
+		if !c.Operational() || !c.applies(p.Scope) {
 			continue
 		}
-		pc := pairControl{c: c, coverage: mp.coverage}
-		for _, ev := range c.evidence {
-			if ev.valid(m.now) && (ev.Scope == tenantScope.id() || ev.Scope == p.scope) {
-				pc.evidence = append(pc.evidence, ev)
+		pc := pairControl{C: c, Coverage: mp.Coverage}
+		for _, ev := range c.Evidence {
+			if ev.Valid(m.Now) && (ev.Scope == TenantScope.Id() || ev.Scope == p.Scope) {
+				pc.Evidence = append(pc.Evidence, ev)
 			}
 		}
-		p.controls = append(p.controls, pc)
+		p.Controls = append(p.Controls, pc)
 		st := StNoEvidence
-		if len(pc.evidence) > 0 {
+		if len(pc.Evidence) > 0 {
 			st = StPartial
-			if mp.coverage == "full" && (c.Effectiveness == "effective" || c.Effectiveness == "not_assessed") {
+			if mp.Coverage == "full" && (c.Effectiveness == "effective" || c.Effectiveness == "not_assessed") {
 				st = StCovered
 			}
 		}
 		if statusRank[st] < statusRank[best] {
 			best = st
-			used = pc.evidence
+			used = pc.Evidence
 		} else if st == best && st != StNoControl {
-			used = append(used, pc.evidence...)
+			used = append(used, pc.Evidence...)
 		}
 	}
-	p.status = best
+	p.Status = best
 	if best == StCovered || best == StPartial {
 		p.expiring = true
 		for _, ev := range used {
-			if ev.ValidUntil == nil || !ev.ValidUntil.Before(m.notice) {
+			if ev.ValidUntil == nil || !ev.ValidUntil.Before(m.Notice) {
 				p.expiring = false
 				break
 			}
@@ -274,8 +274,8 @@ type Counts struct {
 	wCovered, wApplicable int
 }
 
-func (c *Counts) add(p *pair) {
-	switch p.status {
+func (c *Counts) Add(p *Pair) {
+	switch p.Status {
 	case StNotApplicable:
 		c.NotApplicable++
 		return
@@ -294,7 +294,7 @@ func (c *Counts) add(p *pair) {
 		w = defaultScopeWeight
 	}
 	c.wApplicable += w
-	if p.status == StCovered {
+	if p.Status == StCovered {
 		c.wCovered += w
 	}
 	if p.expiring {
@@ -302,7 +302,7 @@ func (c *Counts) add(p *pair) {
 	}
 }
 
-func (c *Counts) finish() {
+func (c *Counts) Finish() {
 	if c.Applicable > 0 {
 		c.Percent = c.Covered * 100 / c.Applicable
 		if c.wApplicable > 0 {
@@ -329,7 +329,7 @@ func (c *Counts) Worst() string {
 	return StNotApplicable
 }
 
-func containsStr(ss []string, s string) bool {
+func ContainsStr(ss []string, s string) bool {
 	for _, x := range ss {
 		if x == s {
 			return true

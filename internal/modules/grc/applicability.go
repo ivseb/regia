@@ -42,17 +42,17 @@ type Scope struct {
 	Name string `json:"name"`
 }
 
-func (sc Scope) id() string { return sc.Kind + ":" + sc.ID }
+func (sc Scope) Id() string { return sc.Kind + ":" + sc.ID }
 
-var tenantScope = Scope{Kind: "tenant", Name: ScopeNames["tenant"]}
+var TenantScope = Scope{Kind: "tenant", Name: ScopeNames["tenant"]}
 
-// resolveScope trova il perimetro indicato da tipo e destinazione (chiave o id dell'elemento,
+// ResolveScope trova il perimetro indicato da tipo e destinazione (chiave o id dell'elemento,
 // id o codice dell'entità legale).
-func (s *Service) resolveScope(ctx context.Context, tx pgx.Tx, kind, target string) (Scope, error) {
+func (s *Service) ResolveScope(ctx context.Context, tx pgx.Tx, kind, target string) (Scope, error) {
 	target = strings.TrimSpace(target)
 	switch kind {
 	case "tenant", "":
-		return tenantScope, nil
+		return TenantScope, nil
 	case "legal_entity":
 		row, err := grcsql.New(tx).LegalEntityByTarget(ctx, target)
 		sc := Scope{ID: row.ID, Key: row.Code, Name: row.Name}
@@ -62,11 +62,11 @@ func (s *Service) resolveScope(ctx context.Context, tx pgx.Tx, kind, target stri
 		sc.Kind = kind
 		return sc, err
 	case "application", "process":
-		el, err := s.eng.Get(ctx, tx, sysActor, target)
+		el, err := s.Eng.Get(ctx, tx, SysActor, target)
 		if errors.Is(err, engine.ErrNotFound) && kind == "application" {
 			// Anche per codice del catalogo (API-CLI).
 			if id, e := grcsql.New(tx).ApplicationElementByCode(ctx, target); e == nil {
-				el, err = s.eng.Get(ctx, tx, sysActor, id)
+				el, err = s.Eng.Get(ctx, tx, SysActor, id)
 			}
 		}
 		if err != nil {
@@ -79,7 +79,7 @@ func (s *Service) resolveScope(ctx context.Context, tx pgx.Tx, kind, target stri
 			return Scope{}, engine.InvalidParams("validation.grc.target_not_application", "target", map[string]any{"key": el.Key}, "%s non è un'applicazione", el.Key)
 		}
 		if kind == "process" {
-			st, err := loadSettings(ctx, tx)
+			st, err := LoadSettings(ctx, tx)
 			if err != nil {
 				return Scope{}, err
 			}
@@ -92,7 +92,7 @@ func (s *Service) resolveScope(ctx context.Context, tx pgx.Tx, kind, target stri
 	return Scope{}, engine.InvalidValue("scope", "perimetro non ammesso (%s)", strings.Join(scopeKinds, ", "))
 }
 
-var sysActor = engine.Actor{Permissions: []string{"element.read"}}
+var SysActor = engine.Actor{Permissions: []string{"element.read"}}
 
 // scopedFacts è un perimetro con i suoi fatti.
 type scopedFacts struct {
@@ -127,11 +127,11 @@ func (s *Service) scopesOf(ctx context.Context, tx pgx.Tx, kind string, st *Sett
 			return nil, err
 		}
 		for _, id := range ids {
-			el, err := s.eng.Get(ctx, tx, sysActor, id)
+			el, err := s.Eng.Get(ctx, tx, SysActor, id)
 			if err != nil {
 				return nil, err
 			}
-			f, err := s.eng.ElementFacts(ctx, tx, el)
+			f, err := s.Eng.ElementFacts(ctx, tx, el)
 			if err != nil {
 				return nil, err
 			}
@@ -241,14 +241,14 @@ func frameworkTargets(ctx context.Context, tx pgx.Tx, key string, refs []string)
 
 // Rules elenca le regole con il numero di perimetri che le soddisfano oggi.
 func (s *Service) Rules(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*RulesView, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	rs, err := s.loadRules(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +277,7 @@ func (s *Service) Rules(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Ru
 // checkRule valida una regola e risolve i controlli citati.
 func (s *Service) checkRule(ctx context.Context, tx pgx.Tx, r *RuleInput) ([]string, error) {
 	r.Key, r.Name = strings.TrimSpace(r.Key), strings.TrimSpace(r.Name)
-	if !keyRe.MatchString(r.Key) {
+	if !KeyRe.MatchString(r.Key) {
 		return nil, engine.InvalidValue("key", "chiave della regola %q non valida (minuscole, cifre e _)", r.Key)
 	}
 	if r.Name == "" || len(r.Name) > 200 {
@@ -307,7 +307,7 @@ func (s *Service) checkRule(ctx context.Context, tx pgx.Tx, r *RuleInput) ([]str
 	}
 	ids := []string{}
 	for _, k := range r.Controls {
-		c, err := s.controlRef(ctx, tx, k)
+		c, err := s.ControlRef(ctx, tx, k)
 		if err != nil {
 			return nil, engine.NotFound("controls", "control", "controllo %q inesistente", k)
 		}
@@ -318,7 +318,7 @@ func (s *Service) checkRule(ctx context.Context, tx pgx.Tx, r *RuleInput) ([]str
 
 // SaveRules sostituisce le regole e ricalcola l'applicabilità.
 func (s *Service) SaveRules(ctx context.Context, tx pgx.Tx, actor engine.Actor, rules []RuleInput) (*RulesView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	seen := map[string]bool{}
@@ -331,7 +331,7 @@ func (s *Service) SaveRules(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := grcsql.New(tx).DeleteAllRules(ctx); err != nil {
 		return nil, err
 	}
-	if _, err := s.addRules(ctx, tx, actor, rules); err != nil {
+	if _, err := s.AddRules(ctx, tx, actor, rules); err != nil {
 		return nil, err
 	}
 	if _, err := s.Recompute(ctx, tx, actor); err != nil {
@@ -340,8 +340,8 @@ func (s *Service) SaveRules(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return s.Rules(ctx, tx, actor)
 }
 
-// addRules crea le regole, sostituendo quelle con la stessa chiave.
-func (s *Service) addRules(ctx context.Context, tx pgx.Tx, actor engine.Actor, rules []RuleInput) ([]string, error) {
+// AddRules crea le regole, sostituendo quelle con la stessa chiave.
+func (s *Service) AddRules(ctx context.Context, tx pgx.Tx, actor engine.Actor, rules []RuleInput) ([]string, error) {
 	keys := []string{}
 	for i := range rules {
 		r := rules[i]
@@ -364,7 +364,7 @@ func (s *Service) addRules(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		keys = append(keys, r.Key)
 	}
 	if len(keys) > 0 {
-		if err := audited(ctx, tx, actor, "grc.rules.save", "grc_applicability_rule", "", map[string]any{"rules": keys}); err != nil {
+		if err := Audited(ctx, tx, actor, "grc.rules.save", "grc_applicability_rule", "", map[string]any{"rules": keys}); err != nil {
 			return nil, err
 		}
 	}
@@ -380,14 +380,14 @@ type PreviewItem struct {
 
 // Preview valuta una condizione sui perimetri di un tipo, senza salvare.
 func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope, condition string) ([]PreviewItem, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	cond, err := engine.ParseCondition(condition)
 	if err != nil {
 		return nil, engine.InvalidValue("condition", "condizione non valida: %v", err)
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +418,7 @@ func factString(v any) string {
 	case string:
 		return x
 	default:
-		b, _ := jsonMarshal(x)
+		b, _ := JsonMarshal(x)
 		return string(b)
 	}
 }
@@ -431,14 +431,14 @@ type RecomputeResult struct {
 
 // Recompute ricalcola le righe di applicabilità delle regole. Le decisioni a mano restano.
 func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*RecomputeResult, error) {
-	if ok, err := configured(ctx, tx); err != nil || !ok {
+	if ok, err := Configured(ctx, tx); err != nil || !ok {
 		return &RecomputeResult{At: s.Now()}, err
 	}
 	rules, err := s.loadRules(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -482,7 +482,7 @@ func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		return nil, err
 	}
 	if actor.MemberID != "" {
-		if err := audited(ctx, tx, actor, "grc.applicability.recompute", "grc", "", map[string]any{"rows": rows}); err != nil {
+		if err := Audited(ctx, tx, actor, "grc.applicability.recompute", "grc", "", map[string]any{"rows": rows}); err != nil {
 			return nil, err
 		}
 	}
@@ -502,17 +502,17 @@ type Decision struct {
 
 // SetRequirementApplicability sostituisce le decisioni a mano su un requisito normativo.
 func (s *Service) SetRequirementApplicability(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID string, items []Decision) error {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return err
 	}
 	ok, err := grcsql.New(tx).RequirementExists(ctx, reqID)
 	if err != nil || !ok {
 		return errors.Join(err, engine.ErrNotFound)
 	}
-	return s.setApplicability(ctx, tx, actor, "requirement_id", reqID, items)
+	return s.SetApplicability(ctx, tx, actor, "requirement_id", reqID, items)
 }
 
-func (s *Service) setApplicability(ctx context.Context, tx pgx.Tx, actor engine.Actor, col, subject string, items []Decision) error {
+func (s *Service) SetApplicability(ctx context.Context, tx pgx.Tx, actor engine.Actor, col, subject string, items []Decision) error {
 	if len(items) > 1000 {
 		return engine.InvalidCode("validation.grc.too_many_decisions", "items", "troppe decisioni")
 	}
@@ -532,15 +532,15 @@ func (s *Service) setApplicability(ctx context.Context, tx pgx.Tx, actor engine.
 		if len(d.Justification) > 2000 {
 			return engine.InvalidCode("validation.grc.text_too_long", "justification", "motivazione troppo lunga")
 		}
-		sc, err := s.resolveScope(ctx, tx, d.Scope, d.Target)
+		sc, err := s.ResolveScope(ctx, tx, d.Scope, d.Target)
 		if err != nil {
 			return err
 		}
-		if seen[sc.id()] {
+		if seen[sc.Id()] {
 			return engine.InvalidParams("validation.grc.scope_repeated", "target", map[string]any{"name": sc.Name}, "perimetro %s ripetuto", sc.Name)
 		}
-		seen[sc.id()] = true
-		el, ou := scopeTargets(sc)
+		seen[sc.Id()] = true
+		el, ou := ScopeTargets(sc)
 		// La decisione prende il posto della riga calcolata da una regola.
 		if err := store.replaceRuleRow(ctx, subject, sc.Kind, el, ou); err != nil {
 			return err
@@ -553,7 +553,7 @@ func (s *Service) setApplicability(ctx context.Context, tx pgx.Tx, actor engine.
 	if _, err := s.Recompute(ctx, tx, engine.Actor{}); err != nil {
 		return err
 	}
-	return audited(ctx, tx, actor, "grc.applicability.set", col, subject, map[string]any{"decisions": len(items)})
+	return Audited(ctx, tx, actor, "grc.applicability.set", col, subject, map[string]any{"decisions": len(items)})
 }
 
 // decisionStore scrive le decisioni a mano su un requisito normativo o su un controllo: le due

@@ -55,7 +55,7 @@ type RiskControlsView struct {
 // RiskControls restituisce i controlli di trattamento e i fatti che hanno concretizzato il
 // rischio. Chi vede il rischio vede l'elenco; efficacia ed evidenze solo chi legge la conformità.
 func (s *Service) RiskControls(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*RiskControlsView, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -70,20 +70,20 @@ func (s *Service) RiskControls(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	if len(ids) > 0 {
-		m, err := s.loadModel(ctx, tx)
+		m, err := s.LoadModel(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
 		detail := CanRead(actor)
 		for _, id := range ids {
-			c := m.ctrls[id]
+			c := m.Ctrls[id]
 			if c == nil {
 				continue
 			}
 			rc := RiskControl{Key: c.Key, Title: c.Title, Owner: c.Owner, Detail: detail}
 			if detail {
-				sum := m.summary(c)
-				rc.Effectiveness, rc.ValidEvidence, rc.NextExpiry, rc.Operational = c.Effectiveness, sum.ValidEvidence, sum.NextExpiry, c.operational()
+				sum := m.Summary(c)
+				rc.Effectiveness, rc.ValidEvidence, rc.NextExpiry, rc.Operational = c.Effectiveness, sum.ValidEvidence, sum.NextExpiry, c.Operational()
 				p, err := s.proposalFor(ctx, tx, actor, m, c)
 				if err != nil {
 					return nil, err

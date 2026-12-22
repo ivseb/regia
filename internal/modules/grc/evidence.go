@@ -48,7 +48,7 @@ type EvidenceInput struct {
 	ValidUntil string   `json:"valid_until"`
 }
 
-func parseDay(field, s string) (*time.Time, error) {
+func ParseDay(field, s string) (*time.Time, error) {
 	if strings.TrimSpace(s) == "" {
 		return nil, nil
 	}
@@ -59,7 +59,7 @@ func parseDay(field, s string) (*time.Time, error) {
 	return &t, nil
 }
 
-func checkURL(s string) error {
+func CheckURL(s string) error {
 	u, err := url.Parse(s)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || len(s) > 2000 {
 		return engine.InvalidValue("url", "indirizzo non valido (http o https)")
@@ -86,7 +86,7 @@ func (s *Service) CreateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	sc, err := s.resolveScope(ctx, tx, in.Scope, in.Target)
+	sc, err := s.ResolveScope(ctx, tx, in.Scope, in.Target)
 	if err != nil {
 		return nil, err
 	}
@@ -94,12 +94,12 @@ func (s *Service) CreateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: EvidenceType, Title: in.Title,
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: EvidenceType, Title: in.Title,
 		BodyText: strings.TrimSpace(in.Note)})
 	if err != nil {
 		return nil, err
 	}
-	el2, ou := scopeTargets(sc)
+	el2, ou := ScopeTargets(sc)
 	if err := grcsql.New(tx).InsertManualEvidence(ctx, grcsql.InsertManualEvidenceParams{ElementID: el.ID, Kind: in.Kind,
 		Url: sqlval.OptionalString(in.URL), PageID: pageID, ScopeKind: sc.Kind, TargetElementID: el2, TargetOrgUnitID: ou,
 		ValidFrom: validFrom, ValidUntil: until, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
@@ -108,7 +108,7 @@ func (s *Service) CreateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := linkControls(ctx, tx, el.ID, ids); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.evidence.create", EvidenceType, el.ID, map[string]any{"key": el.Key, "kind": in.Kind,
+	if err := Audited(ctx, tx, actor, "grc.evidence.create", EvidenceType, el.ID, map[string]any{"key": el.Key, "kind": in.Kind,
 		"controls": ids, "scope": sc.Kind}); err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (s *Service) manualEvidenceControls(ctx context.Context, tx pgx.Tx, actor e
 	}
 	ids := []string{}
 	for _, k := range in.Controls {
-		id, err := s.controlRef(ctx, tx, k)
+		id, err := s.ControlRef(ctx, tx, k)
 		if err != nil {
 			return nil, engine.NotFound("controls", "control", "controllo %q inesistente", k)
 		}
@@ -155,7 +155,7 @@ func (s *Service) checkManualContent(ctx context.Context, tx pgx.Tx, actor engin
 		return nil, engine.InvalidCode("validation.grc.link_needs_url", "url", "per un link serve l'indirizzo")
 	}
 	if in.URL != "" {
-		if err := checkURL(in.URL); err != nil {
+		if err := CheckURL(in.URL); err != nil {
 			return nil, err
 		}
 	}
@@ -164,7 +164,7 @@ func (s *Service) checkManualContent(ctx context.Context, tx pgx.Tx, actor engin
 		if strings.TrimSpace(in.Page) == "" {
 			return nil, engine.Required("page", "indica la pagina")
 		}
-		pg, err := s.eng.Get(ctx, tx, actor, in.Page)
+		pg, err := s.Eng.Get(ctx, tx, actor, in.Page)
 		if err != nil {
 			return nil, engine.NotFound("page", "page", "pagina %q inesistente", in.Page)
 		}
@@ -181,11 +181,11 @@ func (s *Service) checkManualContent(ctx context.Context, tx pgx.Tx, actor engin
 
 // manualValidity calcola inizio e fine di validità di un'evidenza manuale (l'inizio di default è adesso).
 func (s *Service) manualValidity(in EvidenceInput) (time.Time, *time.Time, error) {
-	from, err := parseDay("valid_from", in.ValidFrom)
+	from, err := ParseDay("valid_from", in.ValidFrom)
 	if err != nil {
 		return time.Time{}, nil, err
 	}
-	until, err := parseDay("valid_until", in.ValidUntil)
+	until, err := ParseDay("valid_until", in.ValidUntil)
 	if err != nil {
 		return time.Time{}, nil, err
 	}
@@ -199,7 +199,7 @@ func (s *Service) manualValidity(in EvidenceInput) (time.Time, *time.Time, error
 	return validFrom, until, nil
 }
 
-func scopeTargets(sc Scope) (el, ou *string) {
+func ScopeTargets(sc Scope) (el, ou *string) {
 	switch sc.Kind {
 	case "legal_entity":
 		return nil, &sc.ID
@@ -272,7 +272,7 @@ func (r *evRow) signer() string {
 }
 
 func (s *Service) evidenceID(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
-	el, err := s.eng.Get(ctx, tx, sysActor, ref)
+	el, err := s.Eng.Get(ctx, tx, SysActor, ref)
 	if err != nil {
 		return "", err
 	}
@@ -290,7 +290,7 @@ type ValidateInput struct {
 
 // Validate valida un'evidenza in bozza e la firma (grc.admin, mai chi l'ha caricata).
 func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ValidateInput) (*EvidenceView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	id, err := s.evidenceID(ctx, tx, ref)
@@ -313,7 +313,7 @@ func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if r.kind == "attachment" && len(r.attachments) == 0 {
 		return nil, engine.InvalidCode("validation.grc.evidence_no_attachments", "attachments", "allega almeno un file prima di validare")
 	}
-	until, err := parseDay("valid_until", in.ValidUntil)
+	until, err := ParseDay("valid_until", in.ValidUntil)
 	if err != nil {
 		return nil, err
 	}
@@ -339,7 +339,7 @@ func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "validated", map[string]any{"valid_until": u.Format(time.DateOnly), "signature": signature}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.evidence.validate", EvidenceType, id, map[string]any{"signature": signature, "valid_until": u}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.evidence.validate", EvidenceType, id, map[string]any{"signature": signature, "valid_until": u}); err != nil {
 		return nil, err
 	}
 	return s.Evidence(ctx, tx, actor, id)
@@ -361,7 +361,7 @@ func requireOtherValidator(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 
 // defaultValidUntil calcola la scadenza di default: la durata più breve tra le frequenze dei controlli collegati.
 func defaultValidUntil(ctx context.Context, tx pgx.Tx, id string, at time.Time) (*time.Time, error) {
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func defaultValidUntil(ctx context.Context, tx pgx.Tx, id string, at time.Time) 
 		return nil, err
 	}
 	for i, f := range freqs {
-		if d := validityDays(f, st); i == 0 || d < days {
+		if d := ValidityDays(f, st); i == 0 || d < days {
 			days = d
 		}
 	}
@@ -381,7 +381,7 @@ func defaultValidUntil(ctx context.Context, tx pgx.Tx, id string, at time.Time) 
 
 // SetStatus respinge un'evidenza in bozza (rejected) o revoca una valida (revoked).
 func (s *Service) SetEvidenceStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, status, note string) (*EvidenceView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	note = strings.TrimSpace(note)
@@ -406,7 +406,7 @@ func (s *Service) SetEvidenceStatus(ctx context.Context, tx pgx.Tx, actor engine
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", status, note, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.evidence."+status, EvidenceType, id, nil); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.evidence."+status, EvidenceType, id, nil); err != nil {
 		return nil, err
 	}
 	return s.Evidence(ctx, tx, actor, id)

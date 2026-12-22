@@ -70,7 +70,7 @@ func (s *Service) findings(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 }
 
 func (s *Service) oneFinding(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Finding, error) {
-	if !uuidRe.MatchString(id) {
+	if !UuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
 	l, err := s.findings(ctx, tx, actor, findingFilter{id: id})
@@ -117,10 +117,10 @@ func (s *Service) OpenFinding(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.finding.open", "grc_audit_finding", id, map[string]any{"engagement": engID, "control": in.Control, "severity": in.Severity, "title": in.Title}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.finding.open", "grc_audit_finding", id, map[string]any{"engagement": engID, "control": in.Control, "severity": in.Severity, "title": in.Title}); err != nil {
 		return nil, err
 	}
-	if err := s.notifyAudit(ctx, tx, actor, cid, []string{owner}, auditNotice{Event: "finding_opened", Title: in.Title, Severity: in.Severity, Finding: id}); err != nil {
+	if err := s.notifyAudit(ctx, tx, actor, cid, []string{owner}, AuditNotice{Event: "finding_opened", Title: in.Title, Severity: in.Severity, Finding: id}); err != nil {
 		return nil, err
 	}
 	return s.oneFinding(ctx, tx, actor, id)
@@ -151,7 +151,7 @@ func (s *Service) ProposePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(in.Plan) > 10000 {
 		return nil, engine.InvalidCode("validation.note_too_long", "action_plan", "piano troppo lungo")
 	}
-	due, err := parseDay("action_due", in.Due)
+	due, err := ParseDay("action_due", in.Due)
 	if err != nil {
 		return nil, err
 	}
@@ -159,11 +159,11 @@ func (s *Service) ProposePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err := q.ProposeFindingPlan(ctx, grcsql.ProposeFindingPlanParams{ID: id, ActionPlan: in.Plan, ActionDue: due, PlanBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.finding.plan", "grc_audit_finding", id, map[string]any{"control": f.Control.Key, "due": in.Due}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.finding.plan", "grc_audit_finding", id, map[string]any{"control": f.Control.Key, "due": in.Due}); err != nil {
 		return nil, err
 	}
 	opener, _ := q.FindingOpener(ctx, id)
-	if err := s.notifyAudit(ctx, tx, actor, f.Control.ID, []string{opener}, auditNotice{Event: "finding_plan", Title: f.Title, Finding: id}); err != nil {
+	if err := s.notifyAudit(ctx, tx, actor, f.Control.ID, []string{opener}, AuditNotice{Event: "finding_plan", Title: f.Title, Finding: id}); err != nil {
 		return nil, err
 	}
 	return s.oneFinding(ctx, tx, actor, id)
@@ -192,7 +192,7 @@ func (s *Service) CloseFinding(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := q.CloseFindingRow(ctx, grcsql.CloseFindingRowParams{ID: id, ClosureNote: note, ClosedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.finding.close", "grc_audit_finding", id, map[string]any{"control": f.Control.Key}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.finding.close", "grc_audit_finding", id, map[string]any{"control": f.Control.Key}); err != nil {
 		return nil, err
 	}
 	_, _, owner, err := controlInfo(ctx, tx, f.Control.ID)
@@ -200,7 +200,7 @@ func (s *Service) CloseFinding(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	planner, _ := q.FindingPlanner(ctx, id)
-	if err := s.notifyAudit(ctx, tx, actor, f.Control.ID, []string{owner, planner}, auditNotice{Event: "finding_closed", Title: f.Title, Finding: id}); err != nil {
+	if err := s.notifyAudit(ctx, tx, actor, f.Control.ID, []string{owner, planner}, AuditNotice{Event: "finding_closed", Title: f.Title, Finding: id}); err != nil {
 		return nil, err
 	}
 	return s.oneFinding(ctx, tx, actor, id)
@@ -208,10 +208,10 @@ func (s *Service) CloseFinding(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // Findings elenca i rilievi di un incarico.
 func (s *Service) Findings(ctx context.Context, tx pgx.Tx, actor engine.Actor, engID string) ([]Finding, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	if !uuidRe.MatchString(engID) {
+	if !UuidRe.MatchString(engID) {
 		return nil, engine.ErrNotFound
 	}
 	return s.findings(ctx, tx, actor, findingFilter{engagement: engID})

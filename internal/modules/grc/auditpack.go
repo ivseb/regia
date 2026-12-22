@@ -72,7 +72,7 @@ type packFilter struct {
 	Header   string
 }
 
-func (f *packFilter) keepEvidence(ev *evModel) bool {
+func (f *packFilter) keepEvidence(ev *EvModel) bool {
 	if f == nil || f.From == nil || f.To == nil {
 		return true
 	}
@@ -86,23 +86,23 @@ func (s *Service) WriteAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // writeAuditPack compone lo zip passo per passo: copertura, mappature, evidenze, file dell'incarico, allegati, LEGGIMI.
 func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Actor, w io.Writer, framework string, files FileSource, flt *packFilter) error {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if framework != "" && !containsFw(m.fws, framework) {
+	if framework != "" && !containsFw(m.Fws, framework) {
 		return engine.InvalidParams("validation.grc.framework_disabled", "framework", map[string]any{"framework": framework}, "normativa %q non abilitata", framework)
 	}
-	d := m.dashboardFor(framework)
+	d := m.DashboardFor(framework)
 	covs, err := s.packCoverages(ctx, tx, actor, m, framework)
 	if err != nil {
 		return err
 	}
-	hz := &hashedZip{z: zip.NewWriter(w), stamp: m.now}
-	body, err := json.MarshalIndent(map[string]any{"generated_at": m.now, "framework": framework, "dashboard": d, "coverage": covs}, "", "  ")
+	hz := &hashedZip{z: zip.NewWriter(w), stamp: m.Now}
+	body, err := json.MarshalIndent(map[string]any{"generated_at": m.Now, "framework": framework, "dashboard": d, "coverage": covs}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -130,13 +130,13 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := hz.z.Close(); err != nil {
 		return err
 	}
-	return audited(ctx, tx, actor, "grc.audit_pack.export", "grc", "", map[string]any{"framework": framework, "evidence": len(ids)})
+	return Audited(ctx, tx, actor, "grc.audit_pack.export", "grc", "", map[string]any{"framework": framework, "evidence": len(ids)})
 }
 
 // packCoverages raccoglie la copertura voce per voce delle normative richieste, senza il cruscotto.
-func (s *Service) packCoverages(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *model, framework string) ([]*FrameworkCoverage, error) {
+func (s *Service) packCoverages(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Model, framework string) ([]*FrameworkCoverage, error) {
 	covs := []*FrameworkCoverage{}
-	for _, f := range m.fws {
+	for _, f := range m.Fws {
 		if framework != "" && f.Key != framework {
 			continue
 		}
@@ -151,24 +151,24 @@ func (s *Service) packCoverages(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 // writePackMappings scrive mappature.csv e restituisce le evidenze incontrate con i controlli che le citano.
-func writePackMappings(hz *hashedZip, m *model, framework string, flt *packFilter) (map[string]*evModel, map[string][]string, error) {
-	evidence := map[string]*evModel{}
+func writePackMappings(hz *hashedZip, m *Model, framework string, flt *packFilter) (map[string]*EvModel, map[string][]string, error) {
+	evidence := map[string]*EvModel{}
 	evControls := map[string][]string{}
 	mw, done, err := hz.create("mappature.csv")
 	if err != nil {
 		return nil, nil, err
 	}
-	_, _ = io.WriteString(mw, bom)
+	_, _ = io.WriteString(mw, Bom)
 	cw := csv.NewWriter(mw)
 	cw.Comma = ';'
 	_ = cw.Write([]string{"normativa", "riferimento", "titolo", "perimetro", "stato", "controllo", "titolo del controllo", "responsabile",
 		"copertura", "efficacia", "evidenza", "tipo di evidenza", "valida fino al", "validata da", "firma"})
-	for _, f := range m.fws {
+	for _, f := range m.Fws {
 		if framework != "" && f.Key != framework {
 			continue
 		}
-		for _, r := range f.reqs {
-			for _, p := range m.pairs(r) {
+		for _, r := range f.Reqs {
+			for _, p := range m.Pairs(r) {
 				writePackPairRows(cw, m, f, r, p, flt, evidence, evControls)
 			}
 		}
@@ -182,36 +182,36 @@ func writePackMappings(hz *hashedZip, m *model, framework string, flt *packFilte
 }
 
 // writePackPairRows scrive le righe di un legame requisito-perimetro e annota le evidenze che passano il filtro.
-func writePackPairRows(cw *csv.Writer, m *model, f *fwModel, r *reqModel, p *pair, flt *packFilter, evidence map[string]*evModel, evControls map[string][]string) {
-	sc := m.scopes[p.scope]
+func writePackPairRows(cw *csv.Writer, m *Model, f *FwModel, r *ReqModel, p *Pair, flt *packFilter, evidence map[string]*EvModel, evControls map[string][]string) {
+	sc := m.Scopes[p.Scope]
 	scope := sc.Name
 	if sc.Key != "" {
 		scope = sc.Key + " " + sc.Name
 	}
-	base := []string{f.Key, r.Ref, r.Title, scope, StatusNames[p.status]}
-	if flt != nil && len(p.controls) == 0 {
+	base := []string{f.Key, r.Ref, r.Title, scope, StatusNames[p.Status]}
+	if flt != nil && len(p.Controls) == 0 {
 		return
 	}
-	if len(p.controls) == 0 {
+	if len(p.Controls) == 0 {
 		_ = cw.Write(append(base, "", "", "", "", "", "", "", "", "", ""))
 		return
 	}
-	for _, pc := range p.controls {
-		if flt != nil && !flt.Controls[pc.c.ID] {
+	for _, pc := range p.Controls {
+		if flt != nil && !flt.Controls[pc.C.ID] {
 			continue
 		}
-		cb := append(append([]string{}, base...), pc.c.Key, pc.c.Title, pc.c.Owner, pc.coverage, effectivenessNames[pc.c.Effectiveness])
-		if len(pc.evidence) == 0 {
+		cb := append(append([]string{}, base...), pc.C.Key, pc.C.Title, pc.C.Owner, pc.Coverage, EffectivenessNames[pc.C.Effectiveness])
+		if len(pc.Evidence) == 0 {
 			_ = cw.Write(append(cb, "", "", "", "", ""))
 			continue
 		}
-		for _, ev := range pc.evidence {
+		for _, ev := range pc.Evidence {
 			if !flt.keepEvidence(ev) {
 				continue
 			}
 			evidence[ev.ID] = ev
-			if !containsStr(evControls[ev.ID], pc.c.Key) {
-				evControls[ev.ID] = append(evControls[ev.ID], pc.c.Key)
+			if !ContainsStr(evControls[ev.ID], pc.C.Key) {
+				evControls[ev.ID] = append(evControls[ev.ID], pc.C.Key)
 			}
 			until := ""
 			if ev.ValidUntil != nil {
@@ -223,7 +223,7 @@ func writePackPairRows(cw *csv.Writer, m *model, f *fwModel, r *reqModel, p *pai
 }
 
 // writePackEvidence scrive evidenze.csv e restituisce gli id in ordine di chiave e quelli delle evidenze manuali.
-func writePackEvidence(hz *hashedZip, m *model, evidence map[string]*evModel, evControls map[string][]string) ([]string, []string, error) {
+func writePackEvidence(hz *hashedZip, m *Model, evidence map[string]*EvModel, evControls map[string][]string) ([]string, []string, error) {
 	ids := make([]string, 0, len(evidence))
 	for id := range evidence {
 		ids = append(ids, id)
@@ -233,14 +233,14 @@ func writePackEvidence(hz *hashedZip, m *model, evidence map[string]*evModel, ev
 	if err != nil {
 		return nil, nil, err
 	}
-	_, _ = io.WriteString(ew, bom)
+	_, _ = io.WriteString(ew, Bom)
 	cw := csv.NewWriter(ew)
 	cw.Comma = ';'
 	_ = cw.Write([]string{"evidenza", "titolo", "tipo", "perimetro", "stato", "valida dal", "valida fino al", "validata da", "validata il", "firma", "controlli"})
 	manual := []string{}
 	for _, id := range ids {
 		ev := evidence[id]
-		ref := m.evRef(ev)
+		ref := m.EvRef(ev)
 		until, at := "", ""
 		if ev.ValidUntil != nil {
 			until = ev.ValidUntil.Format(time.DateOnly)
@@ -336,9 +336,9 @@ func writePackAttachments(ctx context.Context, tx pgx.Tx, hz *hashedZip, files F
 }
 
 // packReadme compone il LEGGIMI con il contenuto del pacchetto e gli SHA-256 dei file già scritti.
-func packReadme(m *model, d *Dashboard, framework string, flt *packFilter, sums []string, skipped int) string {
+func packReadme(m *Model, d *Dashboard, framework string, flt *packFilter, sums []string, skipped int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Pacchetto per l'audit della conformità (Regia)\n\nProdotto il: %s\n", m.now.UTC().Format(time.RFC3339))
+	fmt.Fprintf(&b, "Pacchetto per l'audit della conformità (Regia)\n\nProdotto il: %s\n", m.Now.UTC().Format(time.RFC3339))
 	if framework != "" {
 		fmt.Fprintf(&b, "Normativa: %s\n", framework)
 	} else {
@@ -368,7 +368,7 @@ func packReadme(m *model, d *Dashboard, framework string, flt *packFilter, sums 
 	return b.String()
 }
 
-func containsFw(fws []*fwModel, key string) bool {
+func containsFw(fws []*FwModel, key string) bool {
 	for _, f := range fws {
 		if f.Key == key {
 			return true

@@ -69,7 +69,7 @@ func (s *Service) UpdateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if !slices.Equal(sortedCopy(ids), sortedCopy(current)) {
+	if !slices.Equal(SortedCopy(ids), SortedCopy(current)) {
 		changed = append(changed, "controls")
 	}
 	if len(changed) == 0 && !expired {
@@ -112,7 +112,7 @@ func recordEvidenceUpdate(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, act
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "corrected", changed, nil); err != nil {
 		return err
 	}
-	return audited(ctx, tx, actor, "grc.evidence.update", EvidenceType, id, map[string]any{"fields": changed, "was_expired": expired})
+	return Audited(ctx, tx, actor, "grc.evidence.update", EvidenceType, id, map[string]any{"fields": changed, "was_expired": expired})
 }
 
 // checkEvidenceEditable dice perché un'evidenza non si può correggere: automatica, firmata e ancora valida, respinta o revocata.
@@ -141,7 +141,7 @@ func (s *Service) evidenceControlChange(ctx context.Context, tx pgx.Tx, actor en
 		}
 		ids = []string{}
 		for _, k := range *in.Controls {
-			cid, err := s.controlRef(ctx, tx, k)
+			cid, err := s.ControlRef(ctx, tx, k)
 			if err != nil {
 				return nil, nil, engine.NotFound("controls", "control", "controllo %q inesistente", k)
 			}
@@ -182,7 +182,7 @@ func (s *Service) updateEvidenceTexts(ctx context.Context, tx pgx.Tx, actor engi
 	if in.Note != nil && r.kind == "note" && strings.TrimSpace(*in.Note) == "" {
 		return engine.Required("note", "scrivi la nota")
 	}
-	el, err := s.eng.Get(ctx, tx, actor, id)
+	el, err := s.Eng.Get(ctx, tx, actor, id)
 	if err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func (s *Service) updateEvidenceTexts(ctx context.Context, tx pgx.Tx, actor engi
 		*changed = append(*changed, "note")
 	}
 	if up.Title != nil || up.BodyText != nil {
-		if _, err := s.eng.Update(ctx, tx, actor, id, up); err != nil {
+		if _, err := s.Eng.Update(ctx, tx, actor, id, up); err != nil {
 			return err
 		}
 	}
@@ -214,7 +214,7 @@ func (s *Service) evidenceLinkChange(ctx context.Context, tx pgx.Tx, actor engin
 			return "", "", engine.InvalidCode("validation.grc.link_needs_url", "url", "per un link serve l'indirizzo")
 		}
 		if u != "" {
-			if err := checkURL(u); err != nil {
+			if err := CheckURL(u); err != nil {
 				return "", "", err
 			}
 		}
@@ -227,7 +227,7 @@ func (s *Service) evidenceLinkChange(ctx context.Context, tx pgx.Tx, actor engin
 		if strings.TrimSpace(*in.Page) == "" {
 			return "", "", engine.Required("page", "indica la pagina")
 		}
-		pg, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(*in.Page))
+		pg, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(*in.Page))
 		if err != nil {
 			return "", "", engine.NotFound("page", "page", "pagina %q inesistente", *in.Page)
 		}
@@ -247,7 +247,7 @@ func (s *Service) evidenceScopeChange(ctx context.Context, tx pgx.Tx, r *evRow, 
 		if in.Target != nil {
 			tg = *in.Target
 		}
-		sc, err := s.resolveScope(ctx, tx, *in.Scope, tg)
+		sc, err := s.ResolveScope(ctx, tx, *in.Scope, tg)
 		if err != nil {
 			return "", "", err
 		}
@@ -263,7 +263,7 @@ func (s *Service) evidenceScopeChange(ctx context.Context, tx pgx.Tx, r *evRow, 
 func evidenceValidityChange(r *evRow, in EvidenceUpdate, expired bool, changed *[]string) (time.Time, *time.Time, error) {
 	validFrom, validUntil := r.validFrom, r.validUntil
 	if in.ValidFrom != nil {
-		from, err := parseDay("valid_from", *in.ValidFrom)
+		from, err := ParseDay("valid_from", *in.ValidFrom)
 		if err != nil {
 			return validFrom, validUntil, err
 		}
@@ -273,7 +273,7 @@ func evidenceValidityChange(r *evRow, in EvidenceUpdate, expired bool, changed *
 		}
 	}
 	if in.ValidUntil != nil {
-		until, err := parseDay("valid_until", *in.ValidUntil)
+		until, err := ParseDay("valid_until", *in.ValidUntil)
 		if err != nil {
 			return validFrom, validUntil, err
 		}
@@ -291,12 +291,12 @@ func evidenceValidityChange(r *evRow, in EvidenceUpdate, expired bool, changed *
 	return validFrom, validUntil, nil
 }
 
-func sortedCopy(in []string) []string {
+func SortedCopy(in []string) []string {
 	out := slices.Clone(in)
 	slices.Sort(out)
 	return out
 }
 
 func scopeTargetsOf(kind, id string) (el, ou *string) {
-	return scopeTargets(Scope{Kind: kind, ID: id})
+	return ScopeTargets(Scope{Kind: kind, ID: id})
 }

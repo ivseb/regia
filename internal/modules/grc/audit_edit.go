@@ -69,7 +69,7 @@ func (s *Service) UpdateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 	if len(changed) == 0 {
 		return nil, engine.InvalidCode("validation.audit.nothing_changed", "title", "non è cambiato niente")
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.engagement.update", "grc_audit_engagement", id, map[string]any{"fields": changed}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.engagement.update", "grc_audit_engagement", id, map[string]any{"fields": changed}); err != nil {
 		return nil, err
 	}
 	return s.EngagementDetail(ctx, tx, actor, id)
@@ -135,7 +135,7 @@ func (s *Service) replaceEngagementControls(ctx context.Context, tx pgx.Tx, q *g
 	}
 	ids := []string{}
 	for _, ref := range *in.Controls {
-		cid, err := s.controlRef(ctx, tx, ref)
+		cid, err := s.ControlRef(ctx, tx, ref)
 		if err != nil {
 			return err
 		}
@@ -153,7 +153,7 @@ func (s *Service) replaceEngagementApps(ctx context.Context, tx pgx.Tx, q *grcsq
 	}
 	ids := []string{}
 	for _, ref := range *in.Apps {
-		el, err := s.eng.Get(ctx, tx, sysActor, ref)
+		el, err := s.Eng.Get(ctx, tx, SysActor, ref)
 		if err != nil || el.TypeKey != AppType {
 			return engine.ErrNotFound
 		}
@@ -188,7 +188,7 @@ func checkScopeChange(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, id, fra
 		}
 		*changed = append(*changed, "controls")
 	}
-	if len(after) != len(before) || len(removed) > 0 || (in.Controls != nil && !slices.Equal(sortedCopy(before), sortedCopy(after))) {
+	if len(after) != len(before) || len(removed) > 0 || (in.Controls != nil && !slices.Equal(SortedCopy(before), SortedCopy(after))) {
 		if !slices.Contains(*changed, "controls") {
 			*changed = append(*changed, "controls")
 		}
@@ -232,12 +232,12 @@ func (s *Service) UpdateRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := grcsql.New(tx).UpdateRequestFields(ctx, grcsql.UpdateRequestFieldsParams{ID: id, Title: title, Body: body, DueDate: due}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.request.update", "grc_audit_request", id, map[string]any{"control": q.Control.Key, "title": title, "due": due}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.request.update", "grc_audit_request", id, map[string]any{"control": q.Control.Key, "title": title, "due": due}); err != nil {
 		return nil, err
 	}
 	if q.AssigneeID != "" && due != nil && (q.Due == "" || due.Format(time.DateOnly) != q.Due) {
 		dueText := due.Format(time.DateOnly)
-		if err := s.notifyAudit(ctx, tx, actor, q.Control.ID, []string{q.AssigneeID}, auditNotice{Event: "request_opened", Title: title, Due: &dueText, Request: id}); err != nil {
+		if err := s.notifyAudit(ctx, tx, actor, q.Control.ID, []string{q.AssigneeID}, AuditNotice{Event: "request_opened", Title: title, Due: &dueText, Request: id}); err != nil {
 			return nil, err
 		}
 	}
@@ -271,7 +271,7 @@ func requestDue(q *Request, in RequestUpdate) (*time.Time, error) {
 	}
 	if in.Due != nil {
 		var err error
-		if due, err = parseDay("due", *in.Due); err != nil {
+		if due, err = ParseDay("due", *in.Due); err != nil {
 			return nil, err
 		}
 	}
@@ -327,7 +327,7 @@ func (s *Service) UpdateFinding(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := grcsql.New(tx).UpdateFindingFields(ctx, grcsql.UpdateFindingFieldsParams{ID: id, Title: title, Description: desc, Severity: sev}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.finding.update", "grc_audit_finding", id, map[string]any{"control": f.Control.Key, "severity": sev, "title": title}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.finding.update", "grc_audit_finding", id, map[string]any{"control": f.Control.Key, "severity": sev, "title": title}); err != nil {
 		return nil, err
 	}
 	return s.oneFinding(ctx, tx, actor, id)

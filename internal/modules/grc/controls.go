@@ -19,7 +19,7 @@ import (
 // l'efficacia valutata dalla compliance. Un controllo copre requisiti di più normative
 // (control_requirements) e vale ovunque, salvo decisioni o regole di applicabilità.
 
-var collectorRe = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,62}$`)
+var CollectorRe = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,62}$`)
 
 // MappedInput è un requisito coperto da un controllo.
 type MappedInput struct {
@@ -50,29 +50,29 @@ type ControlUpdate struct {
 }
 
 func checkControlFields(freq, kind, auto string, collectors []string) error {
-	if _, ok := frequencies[freq]; !ok {
+	if _, ok := Frequencies[freq]; !ok {
 		return engine.InvalidValue("frequency", "frequenza non ammessa (continuous, monthly, quarterly, semiannual, annual, biennial)")
 	}
-	if _, ok := controlKinds[kind]; !ok {
+	if _, ok := ControlKinds[kind]; !ok {
 		return engine.InvalidValue("kind", "tipo non ammesso (preventive, detective, corrective)")
 	}
-	if _, ok := automations[auto]; !ok {
+	if _, ok := Automations[auto]; !ok {
 		return engine.InvalidValue("automation", "automazione non ammessa (manual, semi, automatic)")
 	}
 	if len(collectors) > 20 {
 		return engine.InvalidCode("validation.grc.collectors_too_many", "collectors", "al massimo 20 raccolte automatiche")
 	}
 	for _, c := range collectors {
-		if !collectorRe.MatchString(c) {
+		if !CollectorRe.MatchString(c) {
 			return engine.InvalidValue("collectors", "raccolta %q non valida (es. devsecops.release)", c)
 		}
 	}
 	return nil
 }
 
-// controlRef trova l'id di un controllo per chiave (GRC-3) o id.
-func (s *Service) controlRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
-	el, err := s.eng.Get(ctx, tx, sysActor, ref)
+// ControlRef trova l'id di un controllo per chiave (GRC-3) o id.
+func (s *Service) ControlRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
+	el, err := s.Eng.Get(ctx, tx, SysActor, ref)
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +84,7 @@ func (s *Service) controlRef(ctx context.Context, tx pgx.Tx, ref string) (string
 
 // CreateControl crea un controllo con il responsabile e i requisiti coperti (grc.admin).
 func (s *Service) CreateControl(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ControlInput) (*ControlView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if in.Frequency == "" {
@@ -102,10 +102,10 @@ func (s *Service) CreateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := checkControlFields(in.Frequency, in.Kind, in.Automation, in.Collectors); err != nil {
 		return nil, err
 	}
-	if ok, err := configured(ctx, tx); err != nil || !ok {
+	if ok, err := Configured(ctx, tx); err != nil || !ok {
 		return nil, errors.Join(err, engine.InvalidCode("validation.grc.module_not_configured", "type", "modulo della conformità non configurato nel tenant"))
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: ControlType, Title: in.Title,
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: ControlType, Title: in.Title,
 		BodyText: strings.TrimSpace(in.Text), DeferStart: true})
 	if err != nil {
 		return nil, err
@@ -127,10 +127,10 @@ func (s *Service) CreateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.control.create", ControlType, el.ID, map[string]any{"key": el.Key, "requirements": len(in.Requirements)}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.control.create", ControlType, el.ID, map[string]any{"key": el.Key, "requirements": len(in.Requirements)}); err != nil {
 		return nil, err
 	}
 	return s.Control(ctx, tx, actor, el.ID)
@@ -138,10 +138,10 @@ func (s *Service) CreateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // UpdateControl modifica responsabile, frequenza, tipo, automazione e raccolte (grc.admin).
 func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ControlUpdate) (*ControlView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +186,7 @@ func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := s.changeControlOwner(ctx, tx, actor, q, id, owner, in.OwnerID); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.control.update", ControlType, id, map[string]any{"frequency": freq, "kind": kind, "automation": auto}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.control.update", ControlType, id, map[string]any{"frequency": freq, "kind": kind, "automation": auto}); err != nil {
 		return nil, err
 	}
 	return s.Control(ctx, tx, actor, id)
@@ -211,10 +211,10 @@ func (s *Service) changeControlOwner(ctx context.Context, tx pgx.Tx, actor engin
 
 // Assess registra la valutazione dell'efficacia (grc.admin).
 func (s *Service) Assess(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, effectiveness, note string) (*ControlView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	if _, ok := effectivenessNames[effectiveness]; !ok || effectiveness == "not_assessed" {
+	if _, ok := EffectivenessNames[effectiveness]; !ok || effectiveness == "not_assessed" {
 		return nil, engine.InvalidValue("effectiveness", "efficacia non ammessa (effective, partial, ineffective)")
 	}
 	note = strings.TrimSpace(note)
@@ -224,7 +224,7 @@ func (s *Service) Assess(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if len(note) > 10000 {
 		return nil, engine.InvalidCode("validation.note_too_long", "note", "nota troppo lunga")
 	}
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -238,10 +238,10 @@ func (s *Service) Assess(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		AssessedBy: sqlval.OptionalString(actor.MemberID), AssessedAt: &assessedAt}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "effectiveness", effectivenessNames[effectiveness], effectivenessNames[old]); err != nil {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "effectiveness", EffectivenessNames[effectiveness], EffectivenessNames[old]); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.control.assess", ControlType, id, map[string]any{"effectiveness": effectiveness}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.control.assess", ControlType, id, map[string]any{"effectiveness": effectiveness}); err != nil {
 		return nil, err
 	}
 	return s.Control(ctx, tx, actor, id)
@@ -249,10 +249,10 @@ func (s *Service) Assess(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 
 // SetControlRequirements sostituisce i requisiti coperti dal controllo (grc.admin).
 func (s *Service) SetControlRequirements(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, items []MappedInput) (*ControlView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -261,12 +261,12 @@ func (s *Service) SetControlRequirements(ctx context.Context, tx pgx.Tx, actor e
 	}
 	refs := make([]string, 0, len(items))
 	for _, it := range items {
-		refs = append(refs, normRef(it.Ref))
+		refs = append(refs, NormRef(it.Ref))
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "requirements", refs, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.control.requirements", ControlType, id, map[string]any{"count": len(items)}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.control.requirements", ControlType, id, map[string]any{"count": len(items)}); err != nil {
 		return nil, err
 	}
 	return s.Control(ctx, tx, actor, id)
@@ -289,7 +289,7 @@ func (s *Service) setMapped(ctx context.Context, tx pgx.Tx, controlID string, it
 		}
 		refs = append(refs, items[i].Ref)
 	}
-	found, err := resolveRefs(ctx, tx, refs)
+	found, err := ResolveRefs(ctx, tx, refs)
 	if err != nil {
 		return err
 	}
@@ -301,7 +301,7 @@ func (s *Service) setMapped(ctx context.Context, tx pgx.Tx, controlID string, it
 	}
 	seen := map[string]bool{}
 	for _, it := range items {
-		r, ok := found[normRef(it.Ref)]
+		r, ok := found[NormRef(it.Ref)]
 		if !ok {
 			return engine.NotFound("requirements", "requirement", "requisito %q inesistente nelle versioni pubblicate", it.Ref)
 		}
@@ -322,14 +322,14 @@ func (s *Service) setMapped(ctx context.Context, tx pgx.Tx, controlID string, it
 
 // SetControlScopes sostituisce le decisioni a mano sui perimetri del controllo (grc.admin).
 func (s *Service) SetControlScopes(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, items []Decision) (*ControlView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.setApplicability(ctx, tx, actor, "control_element_id", id, items); err != nil {
+	if err := s.SetApplicability(ctx, tx, actor, "control_element_id", id, items); err != nil {
 		return nil, err
 	}
 	return s.Control(ctx, tx, actor, id)
@@ -361,22 +361,22 @@ type ControlSummary struct {
 	NextReview       *time.Time `json:"next_review"`
 }
 
-func (m *model) summary(c *ctrlModel) ControlSummary {
-	cs := ControlSummary{ID: c.ID, Key: c.Key, Title: c.Title, Phase: c.Phase, Operational: c.operational(), OwnerID: c.OwnerID, Owner: c.Owner,
+func (m *Model) Summary(c *CtrlModel) ControlSummary {
+	cs := ControlSummary{ID: c.ID, Key: c.Key, Title: c.Title, Phase: c.Phase, Operational: c.Operational(), OwnerID: c.OwnerID, Owner: c.Owner,
 		Frequency: c.Frequency, Kind: c.Kind, Automation: c.Automation, Effectiveness: c.Effectiveness, AssessedAt: c.AssessedAt,
-		Frameworks: []string{}, Requirements: len(c.reqs)}
-	for _, r := range c.reqs {
-		if !containsStr(cs.Frameworks, r.fw.Key) {
-			cs.Frameworks = append(cs.Frameworks, r.fw.Key)
+		Frameworks: []string{}, Requirements: len(c.Reqs)}
+	for _, r := range c.Reqs {
+		if !ContainsStr(cs.Frameworks, r.Fw.Key) {
+			cs.Frameworks = append(cs.Frameworks, r.Fw.Key)
 		}
 	}
-	for _, ev := range c.evidence {
-		if !ev.valid(m.now) {
+	for _, ev := range c.Evidence {
+		if !ev.Valid(m.Now) {
 			continue
 		}
 		cs.ValidEvidence++
 		if ev.ValidUntil != nil {
-			if ev.ValidUntil.Before(m.notice) {
+			if ev.ValidUntil.Before(m.Notice) {
 				cs.ExpiringEvidence++
 			}
 			if cs.NextExpiry == nil || ev.ValidUntil.Before(*cs.NextExpiry) {
@@ -386,16 +386,16 @@ func (m *model) summary(c *ctrlModel) ControlSummary {
 		}
 	}
 	if c.AssessedAt != nil {
-		t := c.AssessedAt.AddDate(0, 0, validityDays(c.Frequency, m.settings))
+		t := c.AssessedAt.AddDate(0, 0, ValidityDays(c.Frequency, m.Settings))
 		cs.NextReview = &t
 	}
-	if c.operational() {
+	if c.Operational() {
 		missing := map[string]bool{}
-		for _, r := range c.reqs {
-			for _, p := range m.pairs(r) {
-				for _, pc := range p.controls {
-					if pc.c == c && len(pc.evidence) == 0 {
-						missing[p.scope] = true
+		for _, r := range c.Reqs {
+			for _, p := range m.Pairs(r) {
+				for _, pc := range p.Controls {
+					if pc.C == c && len(pc.Evidence) == 0 {
+						missing[p.Scope] = true
 					}
 				}
 			}
@@ -407,16 +407,16 @@ func (m *model) summary(c *ctrlModel) ControlSummary {
 
 // Controls elenca i controlli con lo stato delle evidenze.
 func (s *Service) Controls(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]ControlSummary, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]ControlSummary, 0, len(m.ctrlOrder))
-	for _, c := range m.ctrlOrder {
-		out = append(out, m.summary(c))
+	out := make([]ControlSummary, 0, len(m.CtrlOrder))
+	for _, c := range m.CtrlOrder {
+		out = append(out, m.Summary(c))
 	}
 	return out, nil
 }
@@ -467,7 +467,7 @@ type ControlCan struct {
 // Control restituisce il dettaglio di un controllo: chi ha grc.read lo vede, e anche il suo
 // responsabile.
 func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ControlView, error) {
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -481,16 +481,16 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if !CanRead(actor) && !isOwner {
 		return nil, engine.ErrForbidden
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	c := m.ctrls[id]
+	c := m.Ctrls[id]
 	if c == nil {
 		return nil, engine.ErrNotFound
 	}
-	v := &ControlView{ControlSummary: m.summary(c), Text: text, EffectivenessNote: note, AssessedBy: assessedBy, Collectors: collectors,
-		Mapped: []MappedReq{}, Scopes: m.decisions(c.rows), Needs: []ScopeNeed{}, Evidence: []EvidenceRef{},
+	v := &ControlView{ControlSummary: m.Summary(c), Text: text, EffectivenessNote: note, AssessedBy: assessedBy, Collectors: collectors,
+		Mapped: []MappedReq{}, Scopes: m.Decisions(c.Rows), Needs: []ScopeNeed{}, Evidence: []EvidenceRef{},
 		Can: ControlCan{Edit: actor.Has(PermAdmin), AddEvidence: actor.Has(PermAdmin) || isOwner, Validate: actor.Has(PermAdmin)}}
 	mapped, err := q.ControlMappedRequirements(ctx, id)
 	if err != nil {
@@ -501,33 +501,33 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 			ReqRef: mr.Ref, Title: mr.Title, Coverage: mr.Coverage, Note: mr.Note, Current: mr.Current, Enabled: mr.Enabled})
 	}
 	v.Needs = controlNeeds(m, c)
-	for _, ev := range c.evidence {
-		v.Evidence = append(v.Evidence, m.evRef(ev))
+	for _, ev := range c.Evidence {
+		v.Evidence = append(v.Evidence, m.EvRef(ev))
 	}
 	return v, nil
 }
 
 // controlNeeds elenca i perimetri in cui il controllo serve (quelli delle coppie dei requisiti coperti) con lo stato delle evidenze.
-func controlNeeds(m *model, c *ctrlModel) []ScopeNeed {
+func controlNeeds(m *Model, c *CtrlModel) []ScopeNeed {
 	out := []ScopeNeed{}
 	needs := map[string]*ScopeNeed{}
 	order := []string{}
-	for _, r := range c.reqs {
-		for _, p := range m.pairs(r) {
-			for _, pc := range p.controls {
-				if pc.c != c {
+	for _, r := range c.Reqs {
+		for _, p := range m.Pairs(r) {
+			for _, pc := range p.Controls {
+				if pc.C != c {
 					continue
 				}
-				n := needs[p.scope]
+				n := needs[p.Scope]
 				if n == nil {
-					n = &ScopeNeed{Scope: m.scopes[p.scope], Requirements: []string{}, Evidence: []EvidenceRef{}}
-					needs[p.scope] = n
-					order = append(order, p.scope)
-					for _, ev := range pc.evidence {
-						n.Evidence = append(n.Evidence, m.evRef(ev))
+					n = &ScopeNeed{Scope: m.Scopes[p.Scope], Requirements: []string{}, Evidence: []EvidenceRef{}}
+					needs[p.Scope] = n
+					order = append(order, p.Scope)
+					for _, ev := range pc.Evidence {
+						n.Evidence = append(n.Evidence, m.EvRef(ev))
 					}
 				}
-				n.Requirements = append(n.Requirements, r.fw.Key+":"+r.Ref)
+				n.Requirements = append(n.Requirements, r.Fw.Key+":"+r.Ref)
 			}
 		}
 	}
@@ -548,8 +548,8 @@ func controlNeeds(m *model, c *ctrlModel) []ScopeNeed {
 	return out
 }
 
-// controlFacts: fatti del controllo per i gate del processo.
-func (s *Service) controlFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+// ControlFacts: fatti del controllo per i gate del processo.
+func (s *Service) ControlFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	row, err := grcsql.New(tx).ControlFactsRow(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -563,9 +563,9 @@ func (s *Service) controlFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	}
 	// Codice e nome italiano: le condizioni salvate con il nome continuano a valere.
 	if freq != "" {
-		f.Set("frequency", freq, frequencies[freq].name)
+		f.Set("frequency", freq, Frequencies[freq].Name)
 	}
-	f.Set("effectiveness", eff, effectivenessNames[eff])
+	f.Set("effectiveness", eff, EffectivenessNames[eff])
 	f.Set("requirements", int(row.Requirements))
 	vals := make([]any, len(fws))
 	for i, k := range fws {
@@ -577,8 +577,8 @@ func (s *Service) controlFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	return nil
 }
 
-// appFacts: normative a cui l'applicazione è soggetta (righe di applicabilità del perimetro).
-func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+// AppFacts: normative a cui l'applicazione è soggetta (righe di applicabilità del perimetro).
+func (s *Service) AppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	keys, err := grcsql.New(tx).ApplicationRegulations(ctx, &el.ID)
 	if err != nil {
 		return err

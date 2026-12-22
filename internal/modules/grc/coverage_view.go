@@ -23,18 +23,18 @@ type EvidenceRef struct {
 	Controls    []string   `json:"controls,omitempty"`
 }
 
-func (m *model) evRef(ev *evModel) EvidenceRef {
+func (m *Model) EvRef(ev *EvModel) EvidenceRef {
 	st := ev.Status
 	if st == "valid" {
 		switch {
-		case !ev.valid(m.now):
+		case !ev.Valid(m.Now):
 			st = "expired"
-		case ev.ValidUntil != nil && ev.ValidUntil.Before(m.notice):
+		case ev.ValidUntil != nil && ev.ValidUntil.Before(m.Notice):
 			st = "expiring"
 		}
 	}
 	return EvidenceRef{ID: ev.ID, Key: ev.Key, Title: ev.Title, Kind: ev.Kind, Status: st, ValidUntil: ev.ValidUntil,
-		ValidatedBy: ev.ValidatedBy, Derived: ev.Derived, Scope: m.scopes[ev.Scope]}
+		ValidatedBy: ev.ValidatedBy, Derived: ev.Derived, Scope: m.Scopes[ev.Scope]}
 }
 
 // ReqRef è un requisito citato nel cruscotto.
@@ -79,12 +79,12 @@ type PairControlView struct {
 	Evidence      []EvidenceRef `json:"evidence"`
 }
 
-func (m *model) pairView(p *pair) PairView {
-	pv := PairView{Scope: m.scopes[p.scope], Status: p.status, Source: p.source, Note: p.note, Expiring: p.expiring, Controls: []PairControlView{}}
-	for _, pc := range p.controls {
-		v := PairControlView{ID: pc.c.ID, Key: pc.c.Key, Title: pc.c.Title, Coverage: pc.coverage, Effectiveness: pc.c.Effectiveness, Evidence: []EvidenceRef{}}
-		for _, ev := range pc.evidence {
-			v.Evidence = append(v.Evidence, m.evRef(ev))
+func (m *Model) pairView(p *Pair) PairView {
+	pv := PairView{Scope: m.Scopes[p.Scope], Status: p.Status, Source: p.source, Note: p.note, Expiring: p.expiring, Controls: []PairControlView{}}
+	for _, pc := range p.Controls {
+		v := PairControlView{ID: pc.C.ID, Key: pc.C.Key, Title: pc.C.Title, Coverage: pc.Coverage, Effectiveness: pc.C.Effectiveness, Evidence: []EvidenceRef{}}
+		for _, ev := range pc.Evidence {
+			v.Evidence = append(v.Evidence, m.EvRef(ev))
 		}
 		pv.Controls = append(pv.Controls, v)
 	}
@@ -115,20 +115,20 @@ type FrameworkCoverage struct {
 	StatusNames map[string]string `json:"status_names"`
 }
 
-func (m *model) itemOf(r *reqModel, withPairs bool) CoverageItem {
+func (m *Model) itemOf(r *ReqModel, withPairs bool) CoverageItem {
 	it := CoverageItem{ID: r.ID, Ref: r.Ref, Parent: r.Parent, Kind: r.Kind, Title: r.Title, Summary: r.Summary, Assessable: r.Assessable}
 	ctrls := map[string]bool{}
-	for _, mp := range r.maps {
-		ctrls[mp.c.ID] = true
+	for _, mp := range r.Maps {
+		ctrls[mp.C.ID] = true
 	}
 	it.Controls = len(ctrls)
-	for _, p := range m.pairs(r) {
-		it.Counts.add(p)
+	for _, p := range m.Pairs(r) {
+		it.Counts.Add(p)
 		if withPairs {
 			it.Pairs = append(it.Pairs, m.pairView(p))
 		}
 	}
-	it.Counts.finish()
+	it.Counts.Finish()
 	it.Status = it.Counts.Worst()
 	if !r.Assessable {
 		it.Status = ""
@@ -138,26 +138,26 @@ func (m *model) itemOf(r *reqModel, withPairs bool) CoverageItem {
 
 // FrameworkCoverage restituisce la copertura di una normativa voce per voce, con le coppie.
 func (s *Service) FrameworkCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*FrameworkCoverage, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range m.fws {
+	for _, f := range m.Fws {
 		if f.Key != key {
 			continue
 		}
-		d := m.dashboardFor(key)
+		d := m.DashboardFor(key)
 		out := &FrameworkCoverage{Enabled: true, Items: []CoverageItem{}, Dashboard: d, StatusNames: StatusNames}
 		if len(d.Frameworks) > 0 {
 			out.Framework = &d.Frameworks[0]
 		}
 		// I totali dei capi e degli articoli con figli sommano le voci sotto.
-		items := make([]CoverageItem, 0, len(f.reqs))
+		items := make([]CoverageItem, 0, len(f.Reqs))
 		idx := map[string]int{}
-		for _, r := range f.reqs {
+		for _, r := range f.Reqs {
 			idx[r.Ref] = len(items)
 			items = append(items, m.itemOf(r, true))
 		}
@@ -181,7 +181,7 @@ func (s *Service) FrameworkCoverage(ctx context.Context, tx pgx.Tx, actor engine
 		}
 		for i := range items {
 			if !items[i].Assessable {
-				items[i].Counts.finish()
+				items[i].Counts.Finish()
 				items[i].Status = items[i].Counts.Worst()
 			}
 		}

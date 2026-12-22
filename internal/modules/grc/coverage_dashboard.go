@@ -59,7 +59,7 @@ type Dashboard struct {
 
 // dashboardAcc raccoglie, durante il calcolo del cruscotto, gli accumuli che servono alle fasi successive.
 type dashboardAcc struct {
-	m             *model
+	m             *Model
 	d             *Dashboard
 	scopeSum      map[string]*ScopeSummary
 	scopeFw       map[string]map[string]*ScopeFramework
@@ -74,19 +74,19 @@ type fwTally struct {
 	fwExp    map[string]bool
 }
 
-// dashboardFor calcola il cruscotto (framework = solo quella normativa).
-func (m *model) dashboardFor(framework string) *Dashboard {
-	d := &Dashboard{GeneratedAt: m.now, Frameworks: []FrameworkSummary{}, Scopes: []ScopeSummary{}, WithoutControl: []ReqRef{},
-		NoEvidence: []ControlRef{}, Expiring: []EvidenceRef{}, Settings: m.settings, StatusNames: StatusNames}
+// DashboardFor calcola il cruscotto (framework = solo quella normativa).
+func (m *Model) DashboardFor(framework string) *Dashboard {
+	d := &Dashboard{GeneratedAt: m.Now, Frameworks: []FrameworkSummary{}, Scopes: []ScopeSummary{}, WithoutControl: []ReqRef{},
+		NoEvidence: []ControlRef{}, Expiring: []EvidenceRef{}, Settings: m.Settings, StatusNames: StatusNames}
 	a := &dashboardAcc{m: m, d: d, scopeSum: map[string]*ScopeSummary{}, scopeFw: map[string]map[string]*ScopeFramework{},
 		missingByCtrl: map[string]map[string]bool{}, expiringEv: map[string]*EvidenceRef{}}
-	for _, f := range m.fws {
+	for _, f := range m.Fws {
 		if framework != "" && f.Key != framework {
 			continue
 		}
 		d.Frameworks = append(d.Frameworks, a.summarizeFramework(f))
 	}
-	d.Tenant.finish()
+	d.Tenant.Finish()
 	a.collectScopes()
 	a.collectControls(framework)
 	for _, er := range a.expiringEv {
@@ -97,16 +97,16 @@ func (m *model) dashboardFor(framework string) *Dashboard {
 }
 
 // summarizeFramework conta requisiti, perimetri ed evidenze di una normativa e aggiorna gli accumuli del cruscotto.
-func (a *dashboardAcc) summarizeFramework(f *fwModel) FrameworkSummary {
+func (a *dashboardAcc) summarizeFramework(f *FwModel) FrameworkSummary {
 	fs := FrameworkSummary{Key: f.Key, Name: f.Name, Version: f.Version}
 	t := &fwTally{scopes: map[string]bool{}, ctrlNoEv: map[string]bool{}, fwExp: map[string]bool{}}
-	for _, r := range f.reqs {
+	for _, r := range f.Reqs {
 		if !r.Assessable {
 			continue
 		}
 		fs.Requirements++
 		noCtrl := 0
-		for _, p := range a.m.pairs(r) {
+		for _, p := range a.m.Pairs(r) {
 			noCtrl += a.countPair(f, p, &fs, t)
 		}
 		if noCtrl > 0 {
@@ -117,61 +117,61 @@ func (a *dashboardAcc) summarizeFramework(f *fwModel) FrameworkSummary {
 	fs.Scopes = len(t.scopes)
 	fs.ControlsWithoutEvidence = len(t.ctrlNoEv)
 	fs.ExpiringEvidence = len(t.fwExp)
-	fs.Counts.finish()
+	fs.Counts.Finish()
 	return fs
 }
 
 // countPair somma un legame requisito-perimetro e restituisce 1 se è senza controllo, 0 altrimenti.
-func (a *dashboardAcc) countPair(f *fwModel, p *pair, fs *FrameworkSummary, t *fwTally) int {
-	fs.Counts.add(p)
-	a.d.Tenant.add(p)
-	if p.status == StNotApplicable {
+func (a *dashboardAcc) countPair(f *FwModel, p *Pair, fs *FrameworkSummary, t *fwTally) int {
+	fs.Counts.Add(p)
+	a.d.Tenant.Add(p)
+	if p.Status == StNotApplicable {
 		return 0
 	}
-	t.scopes[p.scope] = true
+	t.scopes[p.Scope] = true
 	noCtrl := 0
-	if p.status == StNoControl {
+	if p.Status == StNoControl {
 		noCtrl = 1
 	}
 	a.noteControlEvidence(p, t)
-	if p.scope == tenantScope.id() {
+	if p.Scope == TenantScope.Id() {
 		return noCtrl
 	}
-	ss := a.scopeSum[p.scope]
+	ss := a.scopeSum[p.Scope]
 	if ss == nil {
-		ss = &ScopeSummary{Scope: a.m.scopes[p.scope]}
-		a.scopeSum[p.scope] = ss
-		a.scopeFw[p.scope] = map[string]*ScopeFramework{}
+		ss = &ScopeSummary{Scope: a.m.Scopes[p.Scope]}
+		a.scopeSum[p.Scope] = ss
+		a.scopeFw[p.Scope] = map[string]*ScopeFramework{}
 	}
-	ss.Counts.add(p)
-	sf := a.scopeFw[p.scope][f.Key]
+	ss.Counts.Add(p)
+	sf := a.scopeFw[p.Scope][f.Key]
 	if sf == nil {
 		sf = &ScopeFramework{Key: f.Key, Name: f.Name}
-		a.scopeFw[p.scope][f.Key] = sf
+		a.scopeFw[p.Scope][f.Key] = sf
 	}
-	sf.Counts.add(p)
+	sf.Counts.Add(p)
 	return noCtrl
 }
 
 // noteControlEvidence segna i controlli senza evidenza e le evidenze in scadenza di un legame.
-func (a *dashboardAcc) noteControlEvidence(p *pair, t *fwTally) {
-	for _, pc := range p.controls {
-		if len(pc.evidence) == 0 {
-			t.ctrlNoEv[pc.c.ID] = true
-			if a.missingByCtrl[pc.c.ID] == nil {
-				a.missingByCtrl[pc.c.ID] = map[string]bool{}
+func (a *dashboardAcc) noteControlEvidence(p *Pair, t *fwTally) {
+	for _, pc := range p.Controls {
+		if len(pc.Evidence) == 0 {
+			t.ctrlNoEv[pc.C.ID] = true
+			if a.missingByCtrl[pc.C.ID] == nil {
+				a.missingByCtrl[pc.C.ID] = map[string]bool{}
 			}
-			a.missingByCtrl[pc.c.ID][p.scope] = true
+			a.missingByCtrl[pc.C.ID][p.Scope] = true
 		}
-		for _, ev := range pc.evidence {
-			if ev.ValidUntil != nil && ev.ValidUntil.Before(a.m.notice) {
+		for _, ev := range pc.Evidence {
+			if ev.ValidUntil != nil && ev.ValidUntil.Before(a.m.Notice) {
 				t.fwExp[ev.ID] = true
 				if a.expiringEv[ev.ID] == nil {
-					ref := a.m.evRef(ev)
+					ref := a.m.EvRef(ev)
 					a.expiringEv[ev.ID] = &ref
 				}
-				if er := a.expiringEv[ev.ID]; !containsStr(er.Controls, pc.c.Key) {
-					er.Controls = append(er.Controls, pc.c.Key)
+				if er := a.expiringEv[ev.ID]; !ContainsStr(er.Controls, pc.C.Key) {
+					er.Controls = append(er.Controls, pc.C.Key)
 				}
 			}
 		}
@@ -183,14 +183,14 @@ func (a *dashboardAcc) collectScopes() {
 	d := a.d
 	for sid, ss := range a.scopeSum {
 		ss.Frameworks = []ScopeFramework{}
-		for _, f := range a.m.fws {
+		for _, f := range a.m.Fws {
 			if sf := a.scopeFw[sid][f.Key]; sf != nil {
-				sf.Counts.finish()
+				sf.Counts.Finish()
 				sf.Worst = sf.Counts.Worst()
 				ss.Frameworks = append(ss.Frameworks, *sf)
 			}
 		}
-		ss.Counts.finish()
+		ss.Counts.Finish()
 		ss.Worst = ss.Counts.Worst()
 		d.Scopes = append(d.Scopes, *ss)
 	}
@@ -205,8 +205,8 @@ func (a *dashboardAcc) collectScopes() {
 // collectControls conta i controlli operativi e le evidenze valide (solo a livello di organizzazione) ed elenca quelli senza evidenza.
 func (a *dashboardAcc) collectControls(framework string) {
 	d, m := a.d, a.m
-	for _, c := range m.ctrlOrder {
-		if !c.operational() {
+	for _, c := range m.CtrlOrder {
+		if !c.Operational() {
 			continue
 		}
 		if framework == "" {
@@ -221,14 +221,14 @@ func (a *dashboardAcc) collectControls(framework string) {
 		if miss := a.missingByCtrl[c.ID]; len(miss) > 0 {
 			cr := ControlRef{ID: c.ID, Key: c.Key, Title: c.Title, Owner: c.Owner, Missing: []Scope{}}
 			for sid := range miss {
-				cr.Missing = append(cr.Missing, m.scopes[sid])
+				cr.Missing = append(cr.Missing, m.Scopes[sid])
 			}
 			sort.Slice(cr.Missing, func(i, j int) bool { return cr.Missing[i].Key < cr.Missing[j].Key })
 			d.NoEvidence = append(d.NoEvidence, cr)
 		}
 		if framework == "" {
-			for _, ev := range c.evidence {
-				if ev.valid(m.now) {
+			for _, ev := range c.Evidence {
+				if ev.Valid(m.Now) {
 					d.ValidEvidence++
 				}
 			}
@@ -238,14 +238,14 @@ func (a *dashboardAcc) collectControls(framework string) {
 
 // Dashboard calcola il cruscotto della conformità.
 func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Dashboard, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	d := m.dashboardFor("")
+	d := m.DashboardFor("")
 	d.CanEdit = actor.Has(PermAdmin)
 	return d, nil
 }

@@ -25,12 +25,12 @@ type SyncResult struct {
 // non duplica; un'evidenza scaduta si rinnova se esiste un dato più recente (grc.admin).
 // Se only non è vuoto limita la sincronizzazione a quel controllo.
 func (s *Service) SyncLiving(ctx context.Context, tx pgx.Tx, actor engine.Actor, only string) (*SyncResult, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	var onlyID *string
 	if only != "" {
-		id, err := s.controlRef(ctx, tx, only)
+		id, err := s.ControlRef(ctx, tx, only)
 		if err != nil {
 			return nil, err
 		}
@@ -44,12 +44,12 @@ func (s *Service) SyncLiving(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if len(jobs) == 0 {
 		return res, nil
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	for _, jb := range jobs {
-		c := m.ctrls[jb.ControlID]
+		c := m.Ctrls[jb.ControlID]
 		if c == nil {
 			continue
 		}
@@ -61,7 +61,7 @@ func (s *Service) SyncLiving(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if len(apps) > syncAppLimit {
 			apps = apps[:syncAppLimit]
 		}
-		days := validityDays(c.Frequency, m.settings)
+		days := ValidityDays(c.Frequency, m.Settings)
 		for _, src := range jb.Sources {
 			n, err := s.syncSource(ctx, tx, actor, m, c, src, apps, days)
 			if err != nil {
@@ -73,10 +73,10 @@ func (s *Service) SyncLiving(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return res, nil
 }
 
-func (s *Service) syncSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *model, c *ctrlModel, src string, apps []appRef, days int) (int, error) {
+func (s *Service) syncSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Model, c *CtrlModel, src string, apps []appRef, days int) (int, error) {
 	created := 0
 	record := func(in AutoEvidence, at time.Time) error {
-		if at.AddDate(0, 0, days).Before(m.now) {
+		if at.AddDate(0, 0, days).Before(m.Now) {
 			return nil // più vecchio della validità: nascerebbe già scaduto
 		}
 		in.Collector = "graph." + src
@@ -120,8 +120,8 @@ func (s *Service) syncSource(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if p.State != "effective" {
 			return created, nil
 		}
-		for _, ev := range c.evidence {
-			if ev.Collector == "graph.rule" && ev.valid(m.now) {
+		for _, ev := range c.Evidence {
+			if ev.Collector == "graph.rule" && ev.Valid(m.Now) {
 				return created, nil // ancora valida: si rinnova alla scadenza
 			}
 		}
@@ -131,7 +131,7 @@ func (s *Service) syncSource(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				parts = append(parts, fmt.Sprintf("%s = %g", f.Key, *f.Value))
 			}
 		}
-		at := m.now.UTC().Truncate(time.Hour)
+		at := m.Now.UTC().Truncate(time.Hour)
 		name := p.Rule.Name
 		if name == "" {
 			name = c.Key

@@ -61,23 +61,23 @@ type Workbench struct {
 
 // Workbench restituisce i requisiti senza controllo (per normativa abilitata) e i controlli.
 func (s *Service) Workbench(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Workbench, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	w := &Workbench{Frameworks: []WorkFramework{}, Controls: []WorkControl{}}
 	w.Can.Edit = actor.Has(PermAdmin)
-	for _, f := range m.fws {
+	for _, f := range m.Fws {
 		wf := WorkFramework{Key: f.Key, Name: f.Name, Requests: []WorkReq{}}
-		for _, r := range f.reqs {
+		for _, r := range f.Reqs {
 			if !r.Assessable {
 				continue
 			}
 			wf.Total++
-			if len(r.maps) > 0 {
+			if len(r.Maps) > 0 {
 				continue
 			}
 			wf.Missing++
@@ -89,11 +89,11 @@ func (s *Service) Workbench(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range m.ctrlOrder {
-		wc := WorkControl{Key: c.Key, Title: c.Title, Text: clip(texts[c.ID], 240), Owner: c.Owner, Frameworks: []string{}, Requirements: len(c.reqs), Effectiveness: c.Effectiveness}
-		for _, r := range c.reqs {
-			if !slices.Contains(wc.Frameworks, r.fw.Key) {
-				wc.Frameworks = append(wc.Frameworks, r.fw.Key)
+	for _, c := range m.CtrlOrder {
+		wc := WorkControl{Key: c.Key, Title: c.Title, Text: clip(texts[c.ID], 240), Owner: c.Owner, Frameworks: []string{}, Requirements: len(c.Reqs), Effectiveness: c.Effectiveness}
+		for _, r := range c.Reqs {
+			if !slices.Contains(wc.Frameworks, r.Fw.Key) {
+				wc.Frameworks = append(wc.Frameworks, r.Fw.Key)
 			}
 		}
 		w.Controls = append(w.Controls, wc)
@@ -155,13 +155,13 @@ type Suggestion struct {
 // parole in comune tra titolo e testo e, come categoria, lo stesso capitolo (+) o la stessa
 // normativa (+) di requisiti che il controllo copre già.
 func (s *Service) Suggest(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqIDs []string) ([]Suggestion, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	if len(reqIDs) > 200 {
 		return nil, engine.InvalidCode("validation.grc.requirements_too_many", "requirements", "al massimo 500 requisiti per controllo")
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -169,9 +169,9 @@ func (s *Service) Suggest(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, err
 	}
-	var reqs []*reqModel
+	var reqs []*ReqModel
 	for _, id := range reqIDs {
-		if r := m.reqs[id]; r != nil {
+		if r := m.Reqs[id]; r != nil {
 			reqs = append(reqs, r)
 		}
 	}
@@ -179,7 +179,7 @@ func (s *Service) Suggest(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if len(reqs) == 0 {
 		return out, nil
 	}
-	for _, c := range m.ctrlOrder {
+	for _, c := range m.CtrlOrder {
 		if sg, ok := suggestionFor(c, texts[c.ID], reqs); ok {
 			out = append(out, sg)
 		}
@@ -192,7 +192,7 @@ func (s *Service) Suggest(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 }
 
 // suggestionFor calcola quanto un controllo somiglia ai requisiti (media sui requisiti); ok è falso se il punteggio non è positivo.
-func suggestionFor(c *ctrlModel, text string, reqs []*reqModel) (Suggestion, bool) {
+func suggestionFor(c *CtrlModel, text string, reqs []*ReqModel) (Suggestion, bool) {
 	ct := tokens(c.Title + " " + text)
 	var total float64
 	words := map[string]int{}
@@ -226,10 +226,10 @@ func suggestionFor(c *ctrlModel, text string, reqs []*reqModel) (Suggestion, boo
 }
 
 // categoryBonus premia il controllo che copre già requisiti della stessa normativa o dello stesso capitolo.
-func categoryBonus(c *ctrlModel, r *reqModel) (float64, string) {
+func categoryBonus(c *CtrlModel, r *ReqModel) (float64, string) {
 	bonus, label := 0.0, ""
-	for _, cr := range c.reqs {
-		if cr.fw != r.fw {
+	for _, cr := range c.Reqs {
+		if cr.Fw != r.Fw {
 			continue
 		}
 		if bonus < 0.08 {
@@ -275,13 +275,13 @@ type BulkMapInput struct {
 
 // MapBulk aggiunge i requisiti al controllo (grc.admin) e restituisce il controllo.
 func (s *Service) MapBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkMapInput) (*ControlView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if len(in.Requirements) == 0 {
 		return nil, engine.Required("requirements", "scegli almeno un requisito")
 	}
-	id, err := s.controlRef(ctx, tx, in.Control)
+	id, err := s.ControlRef(ctx, tx, in.Control)
 	if err != nil {
 		return nil, engine.NotFound("control", "control", "controllo %q inesistente", in.Control)
 	}
@@ -295,11 +295,11 @@ func (s *Service) MapBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	}
 	have := map[string]bool{}
 	for _, it := range items {
-		have[normRef(it.Ref)] = true
+		have[NormRef(it.Ref)] = true
 	}
 	for _, r := range in.Requirements {
-		if !have[normRef(r)] {
-			have[normRef(r)] = true
+		if !have[NormRef(r)] {
+			have[NormRef(r)] = true
 			items = append(items, MappedInput{Ref: r, Coverage: in.Coverage})
 		}
 	}

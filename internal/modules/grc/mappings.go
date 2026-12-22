@@ -46,7 +46,7 @@ type MappingView struct {
 
 // Mappings elenca le corrispondenze tra versioni pubblicate (framework = solo quelle che lo toccano).
 func (s *Service) Mappings(ctx context.Context, tx pgx.Tx, actor engine.Actor, framework string) ([]MappingView, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	rows, err := grcsql.New(tx).ListMappings(ctx, framework)
@@ -62,10 +62,10 @@ func (s *Service) Mappings(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 
 // AddMapping crea una corrispondenza (grc.admin).
 func (s *Service) AddMapping(ctx context.Context, tx pgx.Tx, actor engine.Actor, in MappingInput) (*MappingView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	n, err := s.applyMappings(ctx, tx, actor, []MappingInput{in}, false)
+	n, err := s.ApplyMappings(ctx, tx, actor, []MappingInput{in}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (s *Service) AddMapping(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	for i := range ms {
-		if ms[i].From == normRef(in.From) && ms[i].To == normRef(in.To) {
+		if ms[i].From == NormRef(in.From) && ms[i].To == NormRef(in.To) {
 			return &ms[i], nil
 		}
 	}
@@ -84,14 +84,14 @@ func (s *Service) AddMapping(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return nil, engine.ErrNotFound
 }
 
-func normRef(s string) string {
+func NormRef(s string) string {
 	fw, ref, _ := SplitRef(s)
 	return fw + ":" + ref
 }
 
-// applyMappings crea le corrispondenze che mancano. Con skipMissing quelle verso normative o
+// ApplyMappings crea le corrispondenze che mancano. Con skipMissing quelle verso normative o
 // riferimenti assenti si saltano (pacchetti); altrimenti sono un errore.
-func (s *Service) applyMappings(ctx context.Context, tx pgx.Tx, actor engine.Actor, ms []MappingInput, skipMissing bool) (int, error) {
+func (s *Service) ApplyMappings(ctx context.Context, tx pgx.Tx, actor engine.Actor, ms []MappingInput, skipMissing bool) (int, error) {
 	if len(ms) == 0 {
 		return 0, nil
 	}
@@ -108,15 +108,15 @@ func (s *Service) applyMappings(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		refs = append(refs, m.From, m.To)
 	}
-	found, err := resolveRefs(ctx, tx, refs)
+	found, err := ResolveRefs(ctx, tx, refs)
 	if err != nil {
 		return 0, err
 	}
 	q := grcsql.New(tx)
 	n := 0
 	for _, m := range ms {
-		from, okf := found[normRef(m.From)]
-		to, okt := found[normRef(m.To)]
+		from, okf := found[NormRef(m.From)]
+		to, okt := found[NormRef(m.To)]
 		if !okf || !okt {
 			if skipMissing {
 				continue
@@ -144,7 +144,7 @@ func (s *Service) applyMappings(ctx context.Context, tx pgx.Tx, actor engine.Act
 		n++
 	}
 	if n > 0 {
-		if err := audited(ctx, tx, actor, "grc.mapping.add", "requirement_mapping", "", map[string]any{"count": n}); err != nil {
+		if err := Audited(ctx, tx, actor, "grc.mapping.add", "requirement_mapping", "", map[string]any{"count": n}); err != nil {
 			return 0, err
 		}
 	}
@@ -153,10 +153,10 @@ func (s *Service) applyMappings(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // DeleteMapping toglie una corrispondenza del tenant.
 func (s *Service) DeleteMapping(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return err
 	}
-	if !uuidRe.MatchString(id) {
+	if !UuidRe.MatchString(id) {
 		return engine.ErrNotFound
 	}
 	rows, err := grcsql.New(tx).DeleteMapping(ctx, id)
@@ -166,5 +166,5 @@ func (s *Service) DeleteMapping(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if rows == 0 {
 		return engine.ErrNotFound
 	}
-	return audited(ctx, tx, actor, "grc.mapping.delete", "requirement_mapping", id, nil)
+	return Audited(ctx, tx, actor, "grc.mapping.delete", "requirement_mapping", id, nil)
 }

@@ -10,19 +10,19 @@ import (
 func TestWeightedCoverage(t *testing.T) {
 	now := time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC)
 	build := func(coveredScope string) Counts {
-		m := &model{now: now, notice: now.AddDate(0, 0, 30), weights: map[string]int{
-			"application:crit": criticalityWeight["critical"], "application:low": criticalityWeight["low"]}}
-		ev := &evModel{ID: "e1", Status: "valid", ValidFrom: now.Add(-time.Hour), Scope: coveredScope}
-		ctrl := &ctrlModel{ID: "c1", PhaseCat: "in_progress", Effectiveness: "effective", evidence: []*evModel{ev}}
-		r := &reqModel{ID: "r1", Assessable: true, rows: []applRow{
-			{scope: "application:crit", status: "applicable"},
-			{scope: "application:low", status: "applicable"},
-		}, maps: []ctrlMap{{c: ctrl, coverage: "full"}}}
+		m := &Model{Now: now, Notice: now.AddDate(0, 0, 30), Weights: map[string]int{
+			"application:crit": CriticalityWeight["critical"], "application:low": CriticalityWeight["low"]}}
+		ev := &EvModel{ID: "e1", Status: "valid", ValidFrom: now.Add(-time.Hour), Scope: coveredScope}
+		ctrl := &CtrlModel{ID: "c1", PhaseCat: "in_progress", Effectiveness: "effective", Evidence: []*EvModel{ev}}
+		r := &ReqModel{ID: "r1", Assessable: true, Rows: []ApplRow{
+			{Scope: "application:crit", Status: "applicable"},
+			{Scope: "application:low", Status: "applicable"},
+		}, Maps: []CtrlMap{{C: ctrl, Coverage: "full"}}}
 		var c Counts
-		for _, p := range m.pairs(r) {
-			c.add(p)
+		for _, p := range m.Pairs(r) {
+			c.Add(p)
 		}
-		c.finish()
+		c.Finish()
 		return c
 	}
 	onCrit, onLow := build("application:crit"), build("application:low")

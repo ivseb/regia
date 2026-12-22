@@ -43,14 +43,14 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !actor.Has(PermCollect) && !actor.Has(PermAdmin) {
 		return nil, engine.ErrForbidden
 	}
-	if !collectorRe.MatchString(in.Collector) || in.Collector == CollectorVerification {
+	if !CollectorRe.MatchString(in.Collector) || in.Collector == CollectorVerification {
 		return nil, engine.InvalidValue("collector", "collettore non valido (es. devsecops.release)")
 	}
 	in.ExternalRef = strings.TrimSpace(in.ExternalRef)
 	if in.ExternalRef == "" || len(in.ExternalRef) > 200 {
 		return nil, engine.TooLong("external_ref", 200, "riferimento esterno obbligatorio (massimo 200 caratteri), per l'idempotenza")
 	}
-	if ok, err := configured(ctx, tx); err != nil || !ok {
+	if ok, err := Configured(ctx, tx); err != nil || !ok {
 		return nil, errors.Join(err, engine.InvalidCode("validation.grc.module_not_configured", "collector", "modulo della conformità non configurato nel tenant"))
 	}
 	q := grcsql.New(tx)
@@ -70,12 +70,12 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 	if in.OccurredAt != nil {
 		from = in.OccurredAt.UTC().Truncate(time.Microsecond)
 	}
-	until, err := parseDay("valid_until", in.ValidUntil)
+	until, err := ParseDay("valid_until", in.ValidUntil)
 	if err != nil {
 		return nil, err
 	}
 	if until == nil {
-		st, err := loadSettings(ctx, tx)
+		st, err := LoadSettings(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
@@ -104,22 +104,22 @@ func (s *Service) autoScopeAndControls(ctx context.Context, tx pgx.Tx, q *grcsql
 	var err error
 	in.URL = strings.TrimSpace(in.URL)
 	if in.URL != "" {
-		if err := checkURL(in.URL); err != nil {
+		if err := CheckURL(in.URL); err != nil {
 			return Scope{}, nil, err
 		}
 	}
 	if len(in.Summary) > 20000 {
 		return Scope{}, nil, engine.InvalidCode("validation.grc.text_too_long", "summary", "sintesi troppo lunga")
 	}
-	sc := tenantScope
+	sc := TenantScope
 	if strings.TrimSpace(in.Application) != "" {
-		if sc, err = s.resolveScope(ctx, tx, "application", in.Application); err != nil {
+		if sc, err = s.ResolveScope(ctx, tx, "application", in.Application); err != nil {
 			return Scope{}, nil, err
 		}
 	}
 	ids := []string{}
 	for _, k := range in.Controls {
-		id, err := s.controlRef(ctx, tx, k)
+		id, err := s.ControlRef(ctx, tx, k)
 		if err != nil {
 			return Scope{}, nil, engine.NotFound("controls", "control", "controllo %q inesistente", k)
 		}
@@ -143,7 +143,7 @@ func (s *Service) insertAutoEvidence(ctx context.Context, tx pgx.Tx, actor engin
 	if title == "" {
 		title = in.Collector + " " + in.ExternalRef
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: EvidenceType, Title: title, BodyText: strings.TrimSpace(in.Summary)})
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: EvidenceType, Title: title, BodyText: strings.TrimSpace(in.Summary)})
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +151,7 @@ func (s *Service) insertAutoEvidence(ctx context.Context, tx pgx.Tx, actor engin
 	if strings.HasPrefix(in.Collector, "devsecops.") {
 		kind = "release"
 	}
-	elT, ou := scopeTargets(sc)
+	elT, ou := ScopeTargets(sc)
 	target := sc.ID
 	sig := sigInput{id: el.ID, kind: kind, title: el.Title, body: strings.TrimSpace(in.Summary), url: in.URL, scopeKind: sc.Kind, target: target,
 		attachments: []string{}, validFrom: from, validUntil: &u, signer: "collector:" + in.Collector + ":" + actor.MemberID, at: at}
@@ -164,7 +164,7 @@ func (s *Service) insertAutoEvidence(ctx context.Context, tx pgx.Tx, actor engin
 	if err := linkControls(ctx, tx, el.ID, ids); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.evidence.automatic", EvidenceType, el.ID, map[string]any{"collector": in.Collector,
+	if err := Audited(ctx, tx, actor, "grc.evidence.automatic", EvidenceType, el.ID, map[string]any{"collector": in.Collector,
 		"external_ref": in.ExternalRef, "controls": ids}); err != nil {
 		return nil, err
 	}

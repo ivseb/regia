@@ -13,7 +13,7 @@ import (
 )
 
 // Una sola riga per evidenza, anche quando copre più controlli.
-func registerDeadlines() {
+func RegisterDeadlines() {
 	deadlines.Register(deadlines.Source{Kind: deadlines.KindEvidence, Label: "Rinnovo evidenza", Load: evidenceDeadlines})
 }
 

@@ -28,7 +28,7 @@ type ImportOptions struct {
 // ImportCatalog porta un catalogo nel tenant: crea la normativa se manca e mette le voci in
 // una bozza (sostituendo quella esistente). Con Publish la pubblica, con Enable la abilita.
 func (s *Service) ImportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor, c *CatalogFile, o ImportOptions) (*FrameworkInfo, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if err := c.Validate(); err != nil {
@@ -64,7 +64,7 @@ func (s *Service) ImportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.catalog.import", "framework", fwID, map[string]any{
+	if err := Audited(ctx, tx, actor, "grc.catalog.import", "framework", fwID, map[string]any{
 		"key": f.Key, "version": c.Version.Version, "items": len(c.Items), "starter": o.Starter}); err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func writeItems(ctx context.Context, q *grcsql.Queries, versionID string, items 
 }
 
 // fromDB ricostruisce il file del catalogo di una versione.
-func catalogFromDB(ctx context.Context, tx pgx.Tx, f *FrameworkInfo, v *VersionInfo) (*CatalogFile, error) {
+func CatalogFromDB(ctx context.Context, tx pgx.Tx, f *FrameworkInfo, v *VersionInfo) (*CatalogFile, error) {
 	items, err := loadItems(ctx, tx, v.ID)
 	if err != nil {
 		return nil, err
@@ -161,7 +161,7 @@ func catalogFromDB(ctx context.Context, tx pgx.Tx, f *FrameworkInfo, v *VersionI
 
 // Export restituisce il catalogo di una versione (vuota = la corrente, oppure la bozza).
 func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, version string) (*CatalogFile, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	f, err := s.framework(ctx, tx, key)
@@ -181,5 +181,5 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor, key
 	if v == nil {
 		return nil, engine.ErrNotFound
 	}
-	return catalogFromDB(ctx, tx, f, v)
+	return CatalogFromDB(ctx, tx, f, v)
 }

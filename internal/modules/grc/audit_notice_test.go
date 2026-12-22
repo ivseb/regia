@@ -11,17 +11,17 @@ func TestAuditNoticeJSON(t *testing.T) {
 	empty, due := "", "2026-01-31"
 	cases := []struct {
 		name string
-		in   auditNotice
+		in   AuditNotice
 		want string
 	}{
-		{"richiesta senza scadenza", auditNotice{Event: "request_opened", Title: "T", Due: &empty, Request: "r1"},
+		{"richiesta senza scadenza", AuditNotice{Event: "request_opened", Title: "T", Due: &empty, Request: "r1"},
 			`{"event":"request_opened","title":"T","due":"","request":"r1"}`},
-		{"richiesta con scadenza", auditNotice{Event: "request_opened", Title: "T", Due: &due, Request: "r1"},
+		{"richiesta con scadenza", AuditNotice{Event: "request_opened", Title: "T", Due: &due, Request: "r1"},
 			`{"event":"request_opened","title":"T","due":"2026-01-31","request":"r1"}`},
-		{"commento", auditNotice{Event: "comment"}, `{"event":"comment"}`},
-		{"rilievo", auditNotice{Event: "finding_opened", Title: "T", Severity: "high", Finding: "f1"},
+		{"commento", AuditNotice{Event: "comment"}, `{"event":"comment"}`},
+		{"rilievo", AuditNotice{Event: "finding_opened", Title: "T", Severity: "high", Finding: "f1"},
 			`{"event":"finding_opened","title":"T","severity":"high","finding":"f1"}`},
-		{"risposta", auditNotice{Event: "request_answered", Title: "T", Request: "r1"}, `{"event":"request_answered","title":"T","request":"r1"}`},
+		{"risposta", AuditNotice{Event: "request_answered", Title: "T", Request: "r1"}, `{"event":"request_answered","title":"T","request":"r1"}`},
 	}
 	for _, c := range cases {
 		got, err := json.Marshal(c.in)

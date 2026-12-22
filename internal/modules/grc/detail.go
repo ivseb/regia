@@ -21,10 +21,10 @@ type DecisionView struct {
 	DecidedAt     time.Time `json:"decided_at"`
 }
 
-func (m *model) decisions(rows []applRow) []DecisionView {
+func (m *Model) Decisions(rows []ApplRow) []DecisionView {
 	out := []DecisionView{}
 	for _, r := range rows {
-		out = append(out, DecisionView{Scope: m.scopes[r.scope], Status: r.status, Rule: r.rule, Justification: r.justification,
+		out = append(out, DecisionView{Scope: m.Scopes[r.Scope], Status: r.Status, Rule: r.rule, Justification: r.justification,
 			DecidedBy: r.decidedBy, DecidedAt: r.decidedAt})
 	}
 	return out
@@ -56,26 +56,26 @@ type RequirementDetail struct {
 
 // Requirement restituisce un requisito normativo con perimetri, controlli ed evidenze.
 func (s *Service) Requirement(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*RequirementDetail, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	if !uuidRe.MatchString(id) {
+	if !UuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	d := &RequirementDetail{Mappings: []MappingView{}, Decisions: []DecisionView{}, Rules: []string{}, Controls: []ControlBrief{},
 		CanEdit: actor.Has(PermAdmin)}
-	if r := m.reqs[id]; r != nil {
+	if r := m.Reqs[id]; r != nil {
 		d.CoverageItem = m.itemOf(r, true)
-		d.Framework = FrameworkSummary{Key: r.fw.Key, Name: r.fw.Name, Version: r.fw.Version}
+		d.Framework = FrameworkSummary{Key: r.Fw.Key, Name: r.Fw.Name, Version: r.Fw.Version}
 		d.Enabled = true
-		d.Decisions = m.decisions(r.rows)
-		for _, mp := range r.maps {
-			d.Controls = append(d.Controls, ControlBrief{ID: mp.c.ID, Key: mp.c.Key, Title: mp.c.Title, Phase: mp.c.Phase,
-				Operational: mp.c.operational(), Coverage: mp.coverage, Effectiveness: mp.c.Effectiveness, Owner: mp.c.Owner})
+		d.Decisions = m.Decisions(r.Rows)
+		for _, mp := range r.Maps {
+			d.Controls = append(d.Controls, ControlBrief{ID: mp.C.ID, Key: mp.C.Key, Title: mp.C.Title, Phase: mp.C.Phase,
+				Operational: mp.C.Operational(), Coverage: mp.Coverage, Effectiveness: mp.C.Effectiveness, Owner: mp.C.Owner})
 		}
 	} else {
 		row, err := grcsql.New(tx).RequirementDetailRow(ctx, id)
@@ -140,10 +140,10 @@ type ScopeCompliance struct {
 
 // ScopeCompliance restituisce a quali normative è soggetto il perimetro e con che stato.
 func (s *Service) ScopeCompliance(ctx context.Context, tx pgx.Tx, actor engine.Actor, kind, target string) (*ScopeCompliance, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	sc, err := s.resolveScope(ctx, tx, kind, target)
+	sc, err := s.ResolveScope(ctx, tx, kind, target)
 	if err != nil {
 		var ve *engine.ValidationError
 		if errors.As(err, &ve) {
@@ -151,32 +151,32 @@ func (s *Service) ScopeCompliance(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		return nil, err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	out := &ScopeCompliance{Scope: sc, Frameworks: []ScopeFrameworkDetail{}, StatusNames: StatusNames}
-	for _, f := range m.fws {
+	for _, f := range m.Fws {
 		fd := ScopeFrameworkDetail{Key: f.Key, Name: f.Name, Items: []ScopeItem{}}
-		for _, r := range f.reqs {
-			for _, p := range m.pairs(r) {
-				switch p.scope {
-				case sc.id():
-					fd.Counts.add(p)
-					out.Counts.add(p)
+		for _, r := range f.Reqs {
+			for _, p := range m.Pairs(r) {
+				switch p.Scope {
+				case sc.Id():
+					fd.Counts.Add(p)
+					out.Counts.Add(p)
 					fd.Items = append(fd.Items, ScopeItem{ID: r.ID, Ref: r.Ref, Title: r.Title, PairView: m.pairView(p)})
-				case tenantScope.id():
-					out.Tenant.add(p)
+				case TenantScope.Id():
+					out.Tenant.Add(p)
 				}
 			}
 		}
 		if len(fd.Items) > 0 {
-			fd.Counts.finish()
+			fd.Counts.Finish()
 			fd.Worst = fd.Counts.Worst()
 			out.Frameworks = append(out.Frameworks, fd)
 		}
 	}
-	out.Counts.finish()
-	out.Tenant.finish()
+	out.Counts.Finish()
+	out.Tenant.Finish()
 	return out, nil
 }

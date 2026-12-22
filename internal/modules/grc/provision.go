@@ -56,7 +56,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err := q.ExtendAuditorRole(ctx); err != nil {
 		return err
 	}
-	raw, err := starters.ReadFile("starter/control_standard.json")
+	raw, err := Starters.ReadFile("starter/control_standard.json")
 	if err != nil {
 		return err
 	}

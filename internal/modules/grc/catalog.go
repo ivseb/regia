@@ -64,8 +64,8 @@ type CatalogItem struct {
 }
 
 var (
-	keyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
-	refRe = regexp.MustCompile(`^[^\s:][^\r\n]{0,63}$`)
+	KeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+	RefRe = regexp.MustCompile(`^[^\s:][^\r\n]{0,63}$`)
 )
 
 var frameworkKinds = []string{"regulation", "directive", "standard", "guideline", "internal"}
@@ -96,7 +96,7 @@ func (c *CatalogFile) Validate() error {
 	f := &c.Framework
 	f.Key = strings.TrimSpace(f.Key)
 	f.Name = strings.TrimSpace(f.Name)
-	if !keyRe.MatchString(f.Key) {
+	if !KeyRe.MatchString(f.Key) {
 		return engine.InvalidValue("framework.key", "chiave non valida (minuscole, cifre e _, es. dora)")
 	}
 	if f.Name == "" || len(f.Name) > 200 {
@@ -137,7 +137,7 @@ func (c *CatalogFile) validateItems() error {
 		it := &c.Items[i]
 		p := fmt.Sprintf("items[%d]", i)
 		it.Ref, it.Parent, it.Title = strings.TrimSpace(it.Ref), strings.TrimSpace(it.Parent), strings.TrimSpace(it.Title)
-		if !refRe.MatchString(it.Ref) {
+		if !RefRe.MatchString(it.Ref) {
 			return engine.InvalidParams("validation.grc.item_ref_invalid", p+".ref", map[string]any{"ref": it.Ref}, "riferimento %q non valido (1-64 caratteri, non comincia con «:»)", it.Ref)
 		}
 		if _, dup := seen[it.Ref]; dup {
@@ -216,7 +216,7 @@ type FrameworkInfo struct {
 	Versions     []VersionInfo `json:"versions"`
 }
 
-func (s *Service) loadFrameworks(ctx context.Context, tx pgx.Tx, key string) ([]*FrameworkInfo, error) {
+func (s *Service) LoadFrameworks(ctx context.Context, tx pgx.Tx, key string) ([]*FrameworkInfo, error) {
 	q := grcsql.New(tx)
 	var rows []grcsql.ListFrameworksRow
 	var err error
@@ -282,7 +282,7 @@ func loadVersions(ctx context.Context, q *grcsql.Queries, f *FrameworkInfo) erro
 }
 
 func (s *Service) framework(ctx context.Context, tx pgx.Tx, key string) (*FrameworkInfo, error) {
-	fs, err := s.loadFrameworks(ctx, tx, key)
+	fs, err := s.LoadFrameworks(ctx, tx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -312,14 +312,14 @@ type Library struct {
 
 // Library elenca i cataloghi visibili (del tenant e di sistema) e i pacchetti di partenza.
 func (s *Service) Library(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Library, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	fs, err := s.loadFrameworks(ctx, tx, "")
+	fs, err := s.LoadFrameworks(ctx, tx, "")
 	if err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -328,7 +328,7 @@ func (s *Service) Library(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*
 		out.Frameworks = []*FrameworkInfo{}
 	}
 	for _, k := range StarterKeys {
-		cf, err := starterCatalog(k)
+		cf, err := StarterCatalog(k)
 		if err != nil {
 			return nil, err
 		}
@@ -377,7 +377,7 @@ type FrameworkDetail struct {
 
 // Framework restituisce il catalogo con le voci (draft = la bozza, se c'è).
 func (s *Service) Framework(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, draft bool) (*FrameworkDetail, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	f, err := s.framework(ctx, tx, key)
@@ -404,7 +404,7 @@ func (s *Service) Framework(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 func SplitRef(s string) (fw, ref string, ok bool) {
 	fw, ref, ok = strings.Cut(strings.TrimSpace(s), ":")
 	fw, ref = strings.TrimSpace(fw), strings.TrimSpace(ref)
-	return fw, ref, ok && keyRe.MatchString(fw) && refRe.MatchString(ref)
+	return fw, ref, ok && KeyRe.MatchString(fw) && RefRe.MatchString(ref)
 }
 
 // reqRef è un requisito di una versione pubblicata.
@@ -413,8 +413,8 @@ type reqRef struct {
 	Assessable                                     bool
 }
 
-// resolveRefs trova i requisiti delle versioni pubblicate per "chiave:riferimento".
-func resolveRefs(ctx context.Context, tx pgx.Tx, refs []string) (map[string]reqRef, error) {
+// ResolveRefs trova i requisiti delle versioni pubblicate per "chiave:riferimento".
+func ResolveRefs(ctx context.Context, tx pgx.Tx, refs []string) (map[string]reqRef, error) {
 	out := map[string]reqRef{}
 	if len(refs) == 0 {
 		return out, nil

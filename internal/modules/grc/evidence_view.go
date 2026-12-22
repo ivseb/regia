@@ -88,9 +88,9 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	validatedBy, createdBy := names.ValidatedBy, names.CreatedBy
-	ev := &evModel{ID: r.id, Key: r.key, Title: r.title, Kind: r.kind, Collector: r.collector, Status: r.status, Scope: sc.id(),
+	ev := &EvModel{ID: r.id, Key: r.key, Title: r.title, Kind: r.kind, Collector: r.collector, Status: r.status, Scope: sc.Id(),
 		ValidFrom: r.validFrom, ValidUntil: r.validUntil, ValidatedBy: validatedBy, ValidatedAt: r.validatedAt, Signature: r.signature}
-	v := &EvidenceView{EvidenceRef: m.evRef(ev), Note: r.body, URL: r.url, Source: r.source, Collector: r.collector, ValidFrom: r.validFrom,
+	v := &EvidenceView{EvidenceRef: m.EvRef(ev), Note: r.body, URL: r.url, Source: r.source, Collector: r.collector, ValidFrom: r.validFrom,
 		ValidatedAt: r.validatedAt, Signature: r.signature, CreatedBy: createdBy, Linked: linked, Attachments: len(r.attachments),
 		Can: s.evidenceCan(actor, r, owner && ownAll)}
 	extra, err := q.EvidenceExtra(ctx, id)
@@ -124,20 +124,20 @@ func linkedControlsOf(rows []grcsql.EvidenceLinkedControlsRow) ([]LinkedControl,
 }
 
 // evidenceModel prepara il modello minimo (impostazioni e perimetro) che serve a descrivere una sola evidenza.
-func (s *Service) evidenceModel(ctx context.Context, tx pgx.Tx, r *evRow) (*model, Scope, error) {
-	st, err := loadSettings(ctx, tx)
+func (s *Service) evidenceModel(ctx context.Context, tx pgx.Tx, r *evRow) (*Model, Scope, error) {
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, Scope{}, err
 	}
-	m := &model{now: s.Now(), settings: st, scopes: map[string]Scope{tenantScope.id(): tenantScope}}
-	m.notice = m.now.AddDate(0, 0, st.ExpiryNoticeDays)
-	sc := tenantScope
+	m := &Model{Now: s.Now(), Settings: st, Scopes: map[string]Scope{TenantScope.Id(): TenantScope}}
+	m.Notice = m.Now.AddDate(0, 0, st.ExpiryNoticeDays)
+	sc := TenantScope
 	if r.target != "" {
 		if sc, err = s.scopeByID(ctx, tx, r.scopeKind, r.target); err != nil {
 			return nil, Scope{}, err
 		}
 	}
-	m.scopes[sc.id()] = sc
+	m.Scopes[sc.Id()] = sc
 	return m, sc, nil
 }
 
@@ -154,7 +154,7 @@ func (s *Service) fillEvidencePage(ctx context.Context, tx pgx.Tx, actor engine.
 	if r.page == "" {
 		return nil
 	}
-	readable, err := s.eng.CanRead(ctx, tx, actor, r.page)
+	readable, err := s.Eng.CanRead(ctx, tx, actor, r.page)
 	if err != nil {
 		return err
 	}
@@ -170,25 +170,25 @@ func (s *Service) fillEvidencePage(ctx context.Context, tx pgx.Tx, actor engine.
 // EvidenceList elenca le evidenze (anche le verifiche dei requisiti di progetto), con filtro
 // sullo stato: valid, expiring, expired, draft, rejected, revoked (vuoto = tutte).
 func (s *Service) EvidenceList(ctx context.Context, tx pgx.Tx, actor engine.Actor, status string) ([]EvidenceRef, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	byID := map[string]*EvidenceRef{}
 	order := []string{}
-	for _, c := range m.ctrlOrder {
-		for _, ev := range c.evidence {
+	for _, c := range m.CtrlOrder {
+		for _, ev := range c.Evidence {
 			er := byID[ev.ID]
 			if er == nil {
-				ref := m.evRef(ev)
+				ref := m.EvRef(ev)
 				er = &ref
 				byID[ev.ID] = er
 				order = append(order, ev.ID)
 			}
-			if !containsStr(er.Controls, c.Key) {
+			if !ContainsStr(er.Controls, c.Key) {
 				er.Controls = append(er.Controls, c.Key)
 			}
 		}

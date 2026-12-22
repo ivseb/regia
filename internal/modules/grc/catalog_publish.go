@@ -42,7 +42,7 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return err
 		}
 	}
-	if err := audited(ctx, tx, actor, "grc.catalog.publish", "framework", fwID, map[string]any{
+	if err := Audited(ctx, tx, actor, "grc.catalog.publish", "framework", fwID, map[string]any{
 		"version_id": versionID, "previous": oldID, "carried": carried}); err != nil {
 		return err
 	}

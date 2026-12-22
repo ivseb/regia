@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Service) ownFramework(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*FrameworkInfo, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	f, err := s.framework(ctx, tx, key)
@@ -37,7 +37,7 @@ func (s *Service) NewDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	if f.Current == nil {
 		return nil, engine.InvalidCode("validation.grc.no_published_version", "draft", "nessuna versione pubblicata da cui partire")
 	}
-	c, err := catalogFromDB(ctx, tx, f, f.Current)
+	c, err := CatalogFromDB(ctx, tx, f, f.Current)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func (s *Service) DraftItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if f.Draft == nil {
 		return nil, engine.InvalidCode("validation.grc.open_draft_first", "draft", "apri prima una nuova versione in bozza")
 	}
-	c, err := catalogFromDB(ctx, tx, f, f.Draft)
+	c, err := CatalogFromDB(ctx, tx, f, f.Draft)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (s *Service) DraftItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if _, err := s.writeDraft(ctx, tx, actor, f.ID, c); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.catalog.draft_item", "framework", f.ID, map[string]any{"ref": it.Ref, "removed": remove}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.catalog.draft_item", "framework", f.ID, map[string]any{"ref": it.Ref, "removed": remove}); err != nil {
 		return nil, err
 	}
 	return s.Framework(ctx, tx, actor, key, true)
@@ -117,7 +117,7 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return err
 		}
 	}
-	return audited(ctx, tx, actor, "grc.catalog.discard", "framework", f.ID, map[string]any{"key": key, "version": f.Draft.Version})
+	return Audited(ctx, tx, actor, "grc.catalog.discard", "framework", f.ID, map[string]any{"key": key, "version": f.Draft.Version})
 }
 
 // Publish pubblica la bozza.
@@ -137,7 +137,7 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, ke
 
 // SetStatus abilita (active), sospende (paused) o ritira (retired) la normativa nel tenant.
 func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, status string) (*FrameworkInfo, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if err := s.setStatus(ctx, tx, actor, key, status); err != nil {
@@ -163,5 +163,5 @@ func (s *Service) setStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := grcsql.New(tx).SetTenantFrameworkStatus(ctx, grcsql.SetTenantFrameworkStatusParams{VersionID: f.Current.ID, Status: status}); err != nil {
 		return err
 	}
-	return audited(ctx, tx, actor, "grc.catalog.status", "framework", f.ID, map[string]any{"key": key, "status": status, "version_id": f.Current.ID})
+	return Audited(ctx, tx, actor, "grc.catalog.status", "framework", f.ID, map[string]any{"key": key, "status": status, "version_id": f.Current.ID})
 }

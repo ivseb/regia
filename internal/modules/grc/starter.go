@@ -16,11 +16,11 @@ import (
 // StarterKeys sono i cataloghi dei pacchetti di partenza, nell'ordine in cui si offrono.
 var StarterKeys = []string{"dora", "nis2", "iso27001", "gdpr", "agid_acn"}
 
-func starterCatalog(key string) (*CatalogFile, error) {
+func StarterCatalog(key string) (*CatalogFile, error) {
 	if !slices.Contains(StarterKeys, key) {
 		return nil, engine.ErrNotFound
 	}
-	raw, err := starters.ReadFile("starter/catalogs/" + key + ".json")
+	raw, err := Starters.ReadFile("starter/catalogs/" + key + ".json")
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func ParsePackage(raw []byte) (*Package, error) {
 }
 
 func starterPackage() (*Package, error) {
-	raw, err := starters.ReadFile("starter/compliance_standard.json")
+	raw, err := Starters.ReadFile("starter/compliance_standard.json")
 	if err != nil {
 		return nil, err
 	}
@@ -75,10 +75,10 @@ type StarterResult struct {
 // requisiti; altrimenti resta in bozza da completare), con le regole di applicabilità che
 // lo riguardano e le corrispondenze verso le normative già presenti.
 func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, enable bool) (*StarterResult, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	c, err := starterCatalog(key)
+	c, err := StarterCatalog(key)
 	if err != nil {
 		return nil, err
 	}
@@ -112,10 +112,10 @@ func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Act
 				mine = append(mine, r)
 			}
 		}
-		if res.Rules, err = s.addRules(ctx, tx, actor, mine); err != nil {
+		if res.Rules, err = s.AddRules(ctx, tx, actor, mine); err != nil {
 			return nil, err
 		}
-		if res.Mappings, err = s.applyMappings(ctx, tx, actor, p.Mappings, true); err != nil {
+		if res.Mappings, err = s.ApplyMappings(ctx, tx, actor, p.Mappings, true); err != nil {
 			return nil, err
 		}
 		if _, err := s.Recompute(ctx, tx, actor); err != nil {
@@ -128,16 +128,16 @@ func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Act
 // ExportPackage restituisce la configurazione della conformità: cataloghi del tenant (versione
 // corrente, o la bozza se non c'è), regole, corrispondenze del tenant e impostazioni.
 func (s *Service) ExportPackage(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Package, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	st, err := loadSettings(ctx, tx)
+	st, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	st.RecomputedAt = nil
 	p := &Package{Format: PackageFormat, ExportedAt: s.Now().UTC().Format(time.RFC3339), Settings: st, Catalogs: []*CatalogFile{}}
-	fs, err := s.loadFrameworks(ctx, tx, "")
+	fs, err := s.LoadFrameworks(ctx, tx, "")
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ func (s *Service) ExportPackage(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if f.System || v == nil {
 			continue
 		}
-		c, err := catalogFromDB(ctx, tx, f, v)
+		c, err := CatalogFromDB(ctx, tx, f, v)
 		if err != nil {
 			return nil, err
 		}
@@ -186,7 +186,7 @@ type ImportResult struct {
 // bozza se publish è falso), impostazioni, regole (sostituite se hanno la stessa chiave) e
 // corrispondenze (quelle con normative mancanti si saltano).
 func (s *Service) ImportPackage(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, publish bool) (*ImportResult, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	res := &ImportResult{Catalogs: []string{}, Rules: []string{}}
@@ -206,15 +206,15 @@ func (s *Service) ImportPackage(ctx context.Context, tx pgx.Tx, actor engine.Act
 		res.Catalogs = append(res.Catalogs, c.Framework.Key)
 	}
 	var err error
-	if res.Rules, err = s.addRules(ctx, tx, actor, p.Rules); err != nil {
+	if res.Rules, err = s.AddRules(ctx, tx, actor, p.Rules); err != nil {
 		return nil, err
 	}
-	if res.Mappings, err = s.applyMappings(ctx, tx, actor, p.Mappings, true); err != nil {
+	if res.Mappings, err = s.ApplyMappings(ctx, tx, actor, p.Mappings, true); err != nil {
 		return nil, err
 	}
 	if _, err := s.Recompute(ctx, tx, actor); err != nil {
 		return nil, err
 	}
-	return res, audited(ctx, tx, actor, "grc.package.import", "grc", "", map[string]any{
+	return res, Audited(ctx, tx, actor, "grc.package.import", "grc", "", map[string]any{
 		"catalogs": res.Catalogs, "rules": res.Rules, "mappings": res.Mappings})
 }

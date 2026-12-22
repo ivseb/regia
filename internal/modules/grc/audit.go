@@ -90,7 +90,7 @@ type EngagementInput struct {
 }
 
 func auditDay(field, s string) (time.Time, error) {
-	t, err := parseDay(field, s)
+	t, err := ParseDay(field, s)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -139,7 +139,7 @@ func (s *Service) CreateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	for _, ref := range in.Controls {
-		cid, err := s.controlRef(ctx, tx, ref)
+		cid, err := s.ControlRef(ctx, tx, ref)
 		if err != nil {
 			return nil, err
 		}
@@ -148,7 +148,7 @@ func (s *Service) CreateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 	}
 	for _, ref := range in.Apps {
-		el, err := s.eng.Get(ctx, tx, sysActor, ref)
+		el, err := s.Eng.Get(ctx, tx, SysActor, ref)
 		if err != nil {
 			return nil, err
 		}
@@ -159,7 +159,7 @@ func (s *Service) CreateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 			return nil, err
 		}
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.engagement.create", "grc_audit_engagement", id, map[string]any{
+	if err := Audited(ctx, tx, actor, "grc.audit.engagement.create", "grc_audit_engagement", id, map[string]any{
 		"title": in.Title, "framework": in.Framework, "from": in.From, "to": in.To, "controls": len(in.Controls), "apps": len(in.Apps)}); err != nil {
 		return nil, err
 	}
@@ -252,7 +252,7 @@ func (s *Service) oneEngagement(ctx context.Context, tx pgx.Tx, id string, withC
 }
 
 func (s *Service) requireEngagement(ctx context.Context, tx pgx.Tx, id string, open bool) (*Engagement, error) {
-	if !uuidRe.MatchString(id) {
+	if !UuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
 	e, err := s.oneEngagement(ctx, tx, id, false)
@@ -267,7 +267,7 @@ func (s *Service) requireEngagement(ctx context.Context, tx pgx.Tx, id string, o
 
 // Engagements elenca gli incarichi (aperti per primi).
 func (s *Service) Engagements(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Engagement, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	return s.loadEngagements(ctx, tx, "", true)
@@ -275,10 +275,10 @@ func (s *Service) Engagements(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // EngagementDetail restituisce l'incarico con i controlli del perimetro e lo stato dell'esame.
 func (s *Service) EngagementDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*EngagementDetail, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	if !uuidRe.MatchString(id) {
+	if !UuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
 	e, err := s.oneEngagement(ctx, tx, id, true)
@@ -314,7 +314,7 @@ func (s *Service) CloseEngagement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := grcsql.New(tx).CloseEngagement(ctx, id); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.engagement.close", "grc_audit_engagement", id, nil); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.engagement.close", "grc_audit_engagement", id, nil); err != nil {
 		return nil, err
 	}
 	return s.EngagementDetail(ctx, tx, actor, id)
@@ -322,7 +322,7 @@ func (s *Service) CloseEngagement(ctx context.Context, tx pgx.Tx, actor engine.A
 
 // inScope trova il controllo e verifica che stia nel perimetro dell'incarico.
 func (s *Service) inScope(ctx context.Context, tx pgx.Tx, e *Engagement, ref string) (string, error) {
-	cid, err := s.controlRef(ctx, tx, ref)
+	cid, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return "", err
 	}
@@ -363,7 +363,7 @@ func (s *Service) ReviewControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 		ReviewedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.control.review", "grc_audit_engagement", id, map[string]any{"control": ref, "conclusion": conclusion}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.control.review", "grc_audit_engagement", id, map[string]any{"control": ref, "conclusion": conclusion}); err != nil {
 		return nil, err
 	}
 	return s.EngagementDetail(ctx, tx, actor, id)
@@ -375,7 +375,7 @@ func (s *Service) ReviewControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 // WriteEngagementPack scrive il pacchetto per l'audit sul perimetro e sul periodo dell'incarico, con
 // campioni, richieste e rilievi.
 func (s *Service) WriteEngagementPack(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, w io.Writer, files FileSource) (string, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return "", err
 	}
 	e, err := s.requireEngagement(ctx, tx, id, false)
@@ -394,7 +394,7 @@ func (s *Service) WriteEngagementPack(ctx context.Context, tx pgx.Tx, actor engi
 	to, _ := time.Parse(time.DateOnly, e.PeriodTo)
 	extra := map[string][]byte{}
 	var b strings.Builder
-	b.WriteString(bom + "controllo;campione;seme;popolazione;posizione;evidenza;titolo;esito;nota;valutata da\n")
+	b.WriteString(Bom + "controllo;campione;seme;popolazione;posizione;evidenza;titolo;esito;nota;valutata da\n")
 	q := grcsql.New(tx)
 	sids, err := q.EngagementSampleIDs(ctx, id)
 	if err != nil {
@@ -412,7 +412,7 @@ func (s *Service) WriteEngagementPack(ctx context.Context, tx pgx.Tx, actor engi
 	}
 	extra["campioni.csv"] = []byte(b.String())
 	b.Reset()
-	b.WriteString(bom + "controllo;richiesta;scadenza;stato;a;risposta;link\n")
+	b.WriteString(Bom + "controllo;richiesta;scadenza;stato;a;risposta;link\n")
 	reqs, err := q.PackRequestRows(ctx, id)
 	if err != nil {
 		return "", err
@@ -422,7 +422,7 @@ func (s *Service) WriteEngagementPack(ctx context.Context, tx pgx.Tx, actor engi
 	}
 	extra["richieste.csv"] = []byte(b.String())
 	b.Reset()
-	b.WriteString(bom + "controllo;gravità;rilievo;stato;piano d'azione;scadenza del piano;nota di chiusura\n")
+	b.WriteString(Bom + "controllo;gravità;rilievo;stato;piano d'azione;scadenza del piano;nota di chiusura\n")
 	finds, err := q.PackFindingRows(ctx, id)
 	if err != nil {
 		return "", err
@@ -437,7 +437,7 @@ func (s *Service) WriteEngagementPack(ctx context.Context, tx pgx.Tx, actor engi
 	if err := s.writeAuditPack(ctx, tx, actor, w, fw, files, flt); err != nil {
 		return "", err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.engagement.pack", "grc_audit_engagement", id, map[string]any{"controls": len(ids)}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.engagement.pack", "grc_audit_engagement", id, map[string]any{"controls": len(ids)}); err != nil {
 		return "", err
 	}
 	return fw, nil

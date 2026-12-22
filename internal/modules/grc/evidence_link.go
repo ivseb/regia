@@ -43,7 +43,7 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, engine.NotFound("evidence", "evidence", "evidenza %q inesistente", in.Evidence)
 	}
-	ctrlID, err := s.controlRef(ctx, tx, strings.TrimSpace(in.Control))
+	ctrlID, err := s.ControlRef(ctx, tx, strings.TrimSpace(in.Control))
 	if err != nil {
 		return nil, engine.NotFound("control", "control", "controllo %q inesistente", in.Control)
 	}
@@ -88,7 +88,7 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := engine.AddActivity(ctx, tx, evID, actor.MemberID, "grc", "linked", map[string]any{"control": out.ControlKey, "coverage": in.Coverage, "via": in.Via}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.evidence.link", EvidenceType, evID, map[string]any{"control": ctrlID, "coverage": in.Coverage,
+	if err := Audited(ctx, tx, actor, "grc.evidence.link", EvidenceType, evID, map[string]any{"control": ctrlID, "coverage": in.Coverage,
 		"via": in.Via, "already": existed}); err != nil {
 		return nil, err
 	}

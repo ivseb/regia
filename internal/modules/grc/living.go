@@ -148,10 +148,10 @@ func checkRule(in *EffRuleInput) error {
 // SetEffectivenessRule salva la regola di efficacia di un controllo (grc.admin). Le evidenze
 // automatiche si collegano alla prima sincronizzazione.
 func (s *Service) SetEffectivenessRule(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in EffRuleInput) (*Proposal, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ func (s *Service) SetEffectivenessRule(ctx context.Context, tx pgx.Tx, actor eng
 		UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.control.effectiveness_rule", ControlType, id, map[string]any{
+	if err := Audited(ctx, tx, actor, "grc.control.effectiveness_rule", ControlType, id, map[string]any{
 		"effective_when": in.EffectiveWhen, "at_risk_when": in.AtRiskWhen, "sources": in.Sources, "active": active}); err != nil {
 		return nil, err
 	}
@@ -173,17 +173,17 @@ func (s *Service) SetEffectivenessRule(ctx context.Context, tx pgx.Tx, actor eng
 
 // DeleteEffectivenessRule toglie la regola (le decisioni passate restano) (grc.admin).
 func (s *Service) DeleteEffectivenessRule(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Proposal, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
 	if err := grcsql.New(tx).DeleteEffectivenessRule(ctx, id); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.control.effectiveness_rule.delete", ControlType, id, nil); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.control.effectiveness_rule.delete", ControlType, id, nil); err != nil {
 		return nil, err
 	}
 	return s.Proposal(ctx, tx, actor, id)
@@ -203,15 +203,15 @@ func loadRule(ctx context.Context, tx pgx.Tx, id string) (*EffRule, error) {
 
 // controlApps sono le applicazioni del perimetro del controllo: quelle in cui serve per i
 // requisiti che copre; se non ce n'è una sola, tutte le applicazioni del tenant.
-func (s *Service) controlApps(ctx context.Context, tx pgx.Tx, m *model, c *ctrlModel) (apps []appRef, everywhere bool, err error) {
+func (s *Service) controlApps(ctx context.Context, tx pgx.Tx, m *Model, c *CtrlModel) (apps []appRef, everywhere bool, err error) {
 	ids := []string{}
-	for _, r := range c.reqs {
-		for _, p := range m.pairs(r) {
-			for _, pc := range p.controls {
-				if pc.c != c {
+	for _, r := range c.Reqs {
+		for _, p := range m.Pairs(r) {
+			for _, pc := range p.Controls {
+				if pc.C != c {
 					continue
 				}
-				if sc, ok := m.scopes[p.scope]; ok && sc.Kind == "application" && sc.ID != "" && !slices.Contains(ids, sc.ID) {
+				if sc, ok := m.Scopes[p.Scope]; ok && sc.Kind == "application" && sc.ID != "" && !slices.Contains(ids, sc.ID) {
 					ids = append(ids, sc.ID)
 				}
 			}
@@ -250,7 +250,7 @@ func appIDs(apps []appRef) []string {
 
 // livingFactValues calcola i fatti del controllo sul suo perimetro (dati già nel grafo: non
 // scrive nulla). Una chiave assente nella mappa = dato inesistente.
-func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *ctrlModel, apps []appRef) (map[string]float64, error) {
+func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *Model, c *CtrlModel, apps []appRef) (map[string]float64, error) {
 	now := s.Now()
 	ids := appIDs(apps)
 	out := map[string]float64{}
@@ -280,9 +280,9 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *
 		out["access_review_days"] = float64(int(now.Sub(*last).Hours() / 24))
 	}
 	var valid, expired int
-	for _, ev := range c.evidence {
+	for _, ev := range c.Evidence {
 		switch {
-		case ev.valid(m.now):
+		case ev.Valid(m.Now):
 			valid++
 		case ev.Status == "valid":
 			expired++
@@ -329,7 +329,7 @@ func evalRule(r *EffRule, vals map[string]float64) (state string, keys []string)
 	return "not_assessed", keys
 }
 
-func (s *Service) proposalFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *model, c *ctrlModel) (*Proposal, error) {
+func (s *Service) proposalFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Model, c *CtrlModel) (*Proposal, error) {
 	p := &Proposal{Control: c.Key, State: "none", Official: c.Effectiveness, Facts: []FactValue{}, AllFacts: []FactValue{}, Decisions: []ProposalDecision{},
 		Can: ProposalCan{Edit: actor.Has(PermAdmin), Decide: actor.Has(PermAdmin)}}
 	rule, err := loadRule(ctx, tx, c.ID)
@@ -394,18 +394,18 @@ func (s *Service) controlAccess(ctx context.Context, tx pgx.Tx, actor engine.Act
 // Proposal restituisce la proposta di efficacia del controllo (chi legge la conformità o ne è
 // il responsabile).
 func (s *Service) Proposal(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Proposal, error) {
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.controlAccess(ctx, tx, actor, id); err != nil {
 		return nil, err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	c := m.ctrls[id]
+	c := m.Ctrls[id]
 	if c == nil {
 		return nil, engine.ErrNotFound
 	}
@@ -422,7 +422,7 @@ type ProposalBrief struct {
 
 // Proposals elenca le proposte dei controlli che hanno una regola attiva.
 func (s *Service) Proposals(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]ProposalBrief, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	ids, err := grcsql.New(tx).ActiveRuleControlIDs(ctx)
@@ -433,11 +433,11 @@ func (s *Service) Proposals(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if len(ids) == 0 {
 		return out, nil
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range m.ctrlOrder {
+	for _, c := range m.CtrlOrder {
 		if !slices.Contains(ids, c.ID) {
 			continue
 		}
@@ -461,21 +461,21 @@ type DecideInput struct {
 // fida del client. «Non confermare» vuole la nota; lo stato ufficiale cambia solo con la conferma
 // o con uno stato scelto dalla persona, sempre con la nota nell'audit.
 func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in DecideInput) (*Proposal, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	if err := checkProposalDecision(&in); err != nil {
 		return nil, err
 	}
-	id, err := s.controlRef(ctx, tx, ref)
+	id, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
-	m, err := s.loadModel(ctx, tx)
+	m, err := s.LoadModel(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	c := m.ctrls[id]
+	c := m.Ctrls[id]
 	if c == nil {
 		return nil, engine.ErrNotFound
 	}
@@ -498,7 +498,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "effectiveness_proposal", decision, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.control.proposal."+in.Decision, ControlType, id, map[string]any{
+	if err := Audited(ctx, tx, actor, "grc.control.proposal."+in.Decision, ControlType, id, map[string]any{
 		"proposed": p.State, "previous": c.Effectiveness, "resulting": result, "note": in.Note, "facts": p.Facts}); err != nil {
 		return nil, err
 	}
@@ -521,7 +521,7 @@ func checkProposalDecision(in *DecideInput) error {
 }
 
 // applyProposalDecision porta lo stato ufficiale a quello proposto (conferma) o a quello scelto dalla persona, e dice che cosa è successo.
-func (s *Service) applyProposalDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, c *ctrlModel, p *Proposal, in DecideInput) (string, string, error) {
+func (s *Service) applyProposalDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, c *CtrlModel, p *Proposal, in DecideInput) (string, string, error) {
 	result := c.Effectiveness
 	decision := "not_confirmed"
 	if in.Decision == "confirm" {

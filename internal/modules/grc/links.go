@@ -37,7 +37,7 @@ type LinksView struct {
 }
 
 func (s *Service) projectRequirement(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (s *Service) RequirementLinks(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
-	found, err := resolveRefs(ctx, tx, validRefs(append(append([]string{}, manual...), catalog...)))
+	found, err := ResolveRefs(ctx, tx, validRefs(append(append([]string{}, manual...), catalog...)))
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func validRefs(rs []string) []string {
 // SetRequirementLinks sostituisce i collegamenti a mano (grc.admin). I riferimenti devono
 // esistere in una versione pubblicata.
 func (s *Service) SetRequirementLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, refs []string) (*LinksView, error) {
-	if err := requireAdmin(actor); err != nil {
+	if err := RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	el, err := s.projectRequirement(ctx, tx, actor, ref)
@@ -113,12 +113,12 @@ func (s *Service) SetRequirementLinks(ctx context.Context, tx pgx.Tx, actor engi
 	if len(refs) > 50 {
 		return nil, engine.InvalidCode("validation.grc.links_too_many", "refs", "al massimo 50 collegamenti")
 	}
-	found, err := resolveRefs(ctx, tx, refs)
+	found, err := ResolveRefs(ctx, tx, refs)
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range refs {
-		if _, ok := found[normRef(r)]; !ok {
+		if _, ok := found[NormRef(r)]; !ok {
 			return nil, engine.NotFound("refs", "requirement", "requisito normativo %q inesistente nelle versioni pubblicate", strings.TrimSpace(r))
 		}
 	}
@@ -135,7 +135,7 @@ func (s *Service) SetRequirementLinks(ctx context.Context, tx pgx.Tx, actor engi
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "grc", "regulatory_references", refs, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.requirement_links.set", "requirement", el.ID, map[string]any{"refs": refs}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.requirement_links.set", "requirement", el.ID, map[string]any{"refs": refs}); err != nil {
 		return nil, err
 	}
 	return s.RequirementLinks(ctx, tx, actor, el.ID)

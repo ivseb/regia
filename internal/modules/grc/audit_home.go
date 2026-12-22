@@ -21,7 +21,7 @@ type AuditHome struct {
 
 // Home compone la pagina iniziale; engagement vuoto = il primo incarico (aperti per primi).
 func (s *Service) Home(ctx context.Context, tx pgx.Tx, actor engine.Actor, engagement string) (*AuditHome, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
 	h := &AuditHome{CanAudit: actor.Has(PermAudit), Findings: []Finding{}, Requests: []Request{}}

@@ -26,10 +26,10 @@ func controlInfo(ctx context.Context, tx pgx.Tx, id string) (key, title, owner s
 	return sqlval.Deref(row.Ref), row.Title, row.Owner, err
 }
 
-// auditNotice è il contenuto delle notifiche dell'audit: gli eventi usano sottoinsiemi diversi
+// AuditNotice è il contenuto delle notifiche dell'audit: gli eventi usano sottoinsiemi diversi
 // dei campi, quelli vuoti non si scrivono. La scadenza è un puntatore perché una richiesta senza
 // scadenza la porta comunque, vuota.
-type auditNotice struct {
+type AuditNotice struct {
 	Event    string  `json:"event"`
 	Title    string  `json:"title,omitempty"`
 	Due      *string `json:"due,omitempty"`
@@ -38,7 +38,7 @@ type auditNotice struct {
 	Finding  string  `json:"finding,omitempty"`
 }
 
-func (s *Service) notifyAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, controlID string, members []string, payload auditNotice) error {
+func (s *Service) notifyAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, controlID string, members []string, payload AuditNotice) error {
 	var to []string
 	for _, m := range members {
 		if m != "" && m != actor.MemberID {
@@ -59,7 +59,7 @@ func canRespond(actor engine.Actor, owner string) bool {
 
 // evidenceRef risolve un'evidenza per chiave o id.
 func (s *Service) evidenceRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
-	el, err := s.eng.Get(ctx, tx, sysActor, ref)
+	el, err := s.Eng.Get(ctx, tx, SysActor, ref)
 	if err != nil {
 		return "", engine.InvalidCode("validation.audit.evidence_not_found", "evidence", "evidenza inesistente")
 	}
@@ -164,7 +164,7 @@ func (s *Service) CreateRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	var due *time.Time
-	if due, err = parseDay("due", in.Due); err != nil {
+	if due, err = ParseDay("due", in.Due); err != nil {
 		return nil, err
 	}
 	key, _, owner, err := controlInfo(ctx, tx, cid)
@@ -194,17 +194,17 @@ func (s *Service) CreateRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.request.create", "grc_audit_request", id, map[string]any{"engagement": engID, "control": key, "title": in.Title, "due": in.Due}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.request.create", "grc_audit_request", id, map[string]any{"engagement": engID, "control": key, "title": in.Title, "due": in.Due}); err != nil {
 		return nil, err
 	}
-	if err := s.notifyAudit(ctx, tx, actor, cid, []string{assignee}, auditNotice{Event: "request_opened", Title: in.Title, Due: &in.Due, Request: id}); err != nil {
+	if err := s.notifyAudit(ctx, tx, actor, cid, []string{assignee}, AuditNotice{Event: "request_opened", Title: in.Title, Due: &in.Due, Request: id}); err != nil {
 		return nil, err
 	}
 	return s.oneRequest(ctx, tx, actor, id)
 }
 
 func (s *Service) oneRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Request, error) {
-	if !uuidRe.MatchString(id) {
+	if !UuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
 	l, err := s.requests(ctx, tx, actor, requestFilter{id: id})
@@ -245,7 +245,7 @@ func (s *Service) AnswerRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.InvalidCode("validation.note_too_long", "response", "risposta troppo lunga")
 	}
 	if in.URL != "" {
-		if err := checkURL(in.URL); err != nil {
+		if err := CheckURL(in.URL); err != nil {
 			return nil, err
 		}
 	}
@@ -265,11 +265,11 @@ func (s *Service) AnswerRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		ResponseEvidenceID: evID, AnsweredBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.request.answer", "grc_audit_request", id, map[string]any{"control": q.Control.Key}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.request.answer", "grc_audit_request", id, map[string]any{"control": q.Control.Key}); err != nil {
 		return nil, err
 	}
 	requester, _ := q2.RequestRequester(ctx, id)
-	if err := s.notifyAudit(ctx, tx, actor, q.Control.ID, []string{requester}, auditNotice{Event: "request_answered", Title: q.Title, Request: id}); err != nil {
+	if err := s.notifyAudit(ctx, tx, actor, q.Control.ID, []string{requester}, AuditNotice{Event: "request_answered", Title: q.Title, Request: id}); err != nil {
 		return nil, err
 	}
 	return s.oneRequest(ctx, tx, actor, id)
@@ -290,10 +290,10 @@ func (s *Service) CloseRequest(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := grcsql.New(tx).CloseRequestRow(ctx, id); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.request.close", "grc_audit_request", id, map[string]any{"control": q.Control.Key}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.request.close", "grc_audit_request", id, map[string]any{"control": q.Control.Key}); err != nil {
 		return nil, err
 	}
-	if err := s.notifyAudit(ctx, tx, actor, q.Control.ID, []string{q.AssigneeID}, auditNotice{Event: "request_closed", Title: q.Title, Request: id}); err != nil {
+	if err := s.notifyAudit(ctx, tx, actor, q.Control.ID, []string{q.AssigneeID}, AuditNotice{Event: "request_closed", Title: q.Title, Request: id}); err != nil {
 		return nil, err
 	}
 	return s.oneRequest(ctx, tx, actor, id)
@@ -345,7 +345,7 @@ func (s *Service) comments(ctx context.Context, tx pgx.Tx, controlID string) ([]
 
 // AddComment scrive un commento sul controllo: l'auditor, il responsabile o la compliance.
 func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in CommentInput) ([]AuditComment, error) {
-	cid, err := s.controlRef(ctx, tx, ref)
+	cid, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +383,7 @@ func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.comment", "grc_audit_comment", id, map[string]any{"control": key}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.comment", "grc_audit_comment", id, map[string]any{"control": key}); err != nil {
 		return nil, err
 	}
 	// Avvisa l'altra parte: il responsabile se scrive l'auditor, altrimenti chi ha già scritto o chiesto sul controllo.
@@ -397,7 +397,7 @@ func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		to = append(to, prev...)
 	}
-	if err := s.notifyAudit(ctx, tx, actor, cid, to, auditNotice{Event: "comment"}); err != nil {
+	if err := s.notifyAudit(ctx, tx, actor, cid, to, AuditNotice{Event: "comment"}); err != nil {
 		return nil, err
 	}
 	return s.comments(ctx, tx, cid)
@@ -405,10 +405,10 @@ func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // EngagementRequests elenca le richieste di un incarico.
 func (s *Service) EngagementRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor, engID string) ([]Request, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	if !uuidRe.MatchString(engID) {
+	if !UuidRe.MatchString(engID) {
 		return nil, engine.ErrNotFound
 	}
 	return s.requests(ctx, tx, actor, requestFilter{engagement: engID})
@@ -432,7 +432,7 @@ type ControlAudit struct {
 
 // ControlAudit restituisce lo stato dell'audit sul controllo (chi legge la conformità o il responsabile).
 func (s *Service) ControlAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ControlAudit, error) {
-	cid, err := s.controlRef(ctx, tx, ref)
+	cid, err := s.ControlRef(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}

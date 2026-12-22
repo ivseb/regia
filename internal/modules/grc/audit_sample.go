@@ -128,7 +128,7 @@ func (s *Service) DrawSample(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.sample.draw", "grc_audit_sample", sid, map[string]any{
+	if err := Audited(ctx, tx, actor, "grc.audit.sample.draw", "grc_audit_sample", sid, map[string]any{
 		"engagement": id, "control": in.Control, "seed": seed, "size": len(chosen), "population": len(pop)}); err != nil {
 		return nil, err
 	}
@@ -164,10 +164,10 @@ func (s *Service) sampleView(ctx context.Context, tx pgx.Tx, sid string) (*Sampl
 
 // Sample restituisce un campione.
 func (s *Service) Sample(ctx context.Context, tx pgx.Tx, actor engine.Actor, sid string) (*Sample, error) {
-	if err := requireRead(actor); err != nil {
+	if err := RequireRead(actor); err != nil {
 		return nil, err
 	}
-	if !uuidRe.MatchString(sid) {
+	if !UuidRe.MatchString(sid) {
 		return nil, engine.ErrNotFound
 	}
 	return s.sampleView(ctx, tx, sid)
@@ -188,7 +188,7 @@ func (s *Service) AssessSampleItem(ctx context.Context, tx pgx.Tx, actor engine.
 	if outcome != "compliant" && outcome != "pending" && note == "" {
 		return nil, engine.InvalidCode("validation.audit.note_required", "note", "scrivi perché non è conforme o cosa va chiarito")
 	}
-	if !uuidRe.MatchString(sid) {
+	if !UuidRe.MatchString(sid) {
 		return nil, engine.ErrNotFound
 	}
 	q := grcsql.New(tx)
@@ -214,7 +214,7 @@ func (s *Service) AssessSampleItem(ctx context.Context, tx pgx.Tx, actor engine.
 	if changed == 0 {
 		return nil, engine.ErrNotFound
 	}
-	if err := audited(ctx, tx, actor, "grc.audit.sample.assess", "grc_audit_sample", sid, map[string]any{"position": pos, "outcome": outcome}); err != nil {
+	if err := Audited(ctx, tx, actor, "grc.audit.sample.assess", "grc_audit_sample", sid, map[string]any{"position": pos, "outcome": outcome}); err != nil {
 		return nil, err
 	}
 	return s.sampleView(ctx, tx, sid)
