@@ -305,17 +305,9 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !vulns.CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
-	cve := strings.ToUpper(strings.TrimSpace(in.CVE))
-	pkg := core.Clip(in.Package, 300)
-	if cve == "" && pkg == "" {
-		return nil, engine.InvalidCode("validation.devsecops.campaign_subject", "cve", "indica la CVE o il pacchetto vulnerabile")
-	}
-	if cve != "" && !vulns.CveRe.MatchString(cve) {
-		return nil, engine.InvalidCode("validation.devsecops.vex_cve", "cve", "identificativo non valido (es. CVE-2024-3094 o GHSA-…)")
-	}
-	title := core.Clip(in.Title, 200)
-	if title == "" {
-		title = strings.TrimSpace(cve + " " + pkg)
+	cve, pkg, title, err := campaignSubject(in)
+	if err != nil {
+		return nil, err
 	}
 	now := s.NowUTC()
 	finds, err := loadCampaignFindings(ctx, tx, cve, pkg, now)
@@ -323,12 +315,9 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	ref := campaignReference(finds, now)
-	due := ref.DueAt
-	if in.DueAt != nil {
-		due = in.DueAt.UTC()
-		if due.Before(now.Add(-time.Hour)) || due.After(now.AddDate(1, 0, 1)) {
-			return nil, engine.InvalidCode("validation.devsecops.campaign_due", "due_at", "la scadenza va da oggi a un anno")
-		}
+	due, err := campaignDueDate(in, ref, now)
+	if err != nil {
+		return nil, err
 	}
 	open := 0
 	for _, f := range finds {
@@ -339,46 +328,17 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if open == 0 {
 		return nil, engine.InvalidCode("validation.devsecops.campaign_no_targets", "cve", "nessun servizio ha questa vulnerabilità da correggere: non c'è niente da coordinare")
 	}
-	owner := strings.TrimSpace(in.Owner)
-	if owner == "" {
-		owner = actor.MemberID
-	} else {
-		ok, err := remedysql.New(tx).MemberExists(ctx, owner)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, engine.InvalidValue("owner", "responsabile non valido")
-		}
+	owner, err := campaignOwner(ctx, tx, actor, in)
+	if err != nil {
+		return nil, err
 	}
-	var recipeID *string
-	switch {
-	case in.Recipe != nil:
-		r, err := s.SaveRecipe(ctx, tx, actor, "", *in.Recipe)
-		if err != nil {
-			return nil, err
-		}
-		recipeID = &r.ID
-	case strings.TrimSpace(in.RecipeID) != "":
-		id, err := remedysql.New(tx).RecipeExists(ctx, strings.TrimSpace(in.RecipeID))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidValue("recipe_id", "ricetta inesistente")
-		}
-		if err != nil {
-			return nil, err
-		}
-		recipeID = &id
+	recipeID, err := s.campaignRecipeID(ctx, tx, actor, in)
+	if err != nil {
+		return nil, err
 	}
-	var upID *string
-	if u := strings.TrimSpace(in.UpstreamService); u != "" {
-		si, err := resolveService(ctx, tx, u)
-		if errors.Is(err, engine.ErrNotFound) {
-			return nil, engine.InvalidCode("validation.devsecops.campaign_upstream", "upstream_service", "servizio a monte inesistente")
-		}
-		if err != nil {
-			return nil, err
-		}
-		upID = &si.ID
+	upID, err := campaignUpstreamID(ctx, tx, in)
+	if err != nil {
+		return nil, err
 	}
 	if err := core.Lock(ctx, tx, "dso/campaign-number"); err != nil {
 		return nil, err
@@ -399,6 +359,86 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	return s.CampaignDetail(ctx, tx, actor, id)
+}
+
+// campaignSubject normalizza e valida CVE, pacchetto e titolo della campagna da aprire.
+func campaignSubject(in CampaignInput) (cve, pkg, title string, err error) {
+	cve = strings.ToUpper(strings.TrimSpace(in.CVE))
+	pkg = core.Clip(in.Package, 300)
+	if cve == "" && pkg == "" {
+		return "", "", "", engine.InvalidCode("validation.devsecops.campaign_subject", "cve", "indica la CVE o il pacchetto vulnerabile")
+	}
+	if cve != "" && !vulns.CveRe.MatchString(cve) {
+		return "", "", "", engine.InvalidCode("validation.devsecops.vex_cve", "cve", "identificativo non valido (es. CVE-2024-3094 o GHSA-…)")
+	}
+	title = core.Clip(in.Title, 200)
+	if title == "" {
+		title = strings.TrimSpace(cve + " " + pkg)
+	}
+	return cve, pkg, title, nil
+}
+
+// campaignDueDate sceglie la scadenza: quella indicata, entro i limiti, o quella di riferimento.
+func campaignDueDate(in CampaignInput, ref CampaignReference, now time.Time) (time.Time, error) {
+	due := ref.DueAt
+	if in.DueAt != nil {
+		due = in.DueAt.UTC()
+		if due.Before(now.Add(-time.Hour)) || due.After(now.AddDate(1, 0, 1)) {
+			return time.Time{}, engine.InvalidCode("validation.devsecops.campaign_due", "due_at", "la scadenza va da oggi a un anno")
+		}
+	}
+	return due, nil
+}
+
+func campaignOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CampaignInput) (string, error) {
+	owner := strings.TrimSpace(in.Owner)
+	if owner == "" {
+		return actor.MemberID, nil
+	}
+	ok, err := remedysql.New(tx).MemberExists(ctx, owner)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", engine.InvalidValue("owner", "responsabile non valido")
+	}
+	return owner, nil
+}
+
+func (s *Service) campaignRecipeID(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CampaignInput) (*string, error) {
+	switch {
+	case in.Recipe != nil:
+		r, err := s.SaveRecipe(ctx, tx, actor, "", *in.Recipe)
+		if err != nil {
+			return nil, err
+		}
+		return &r.ID, nil
+	case strings.TrimSpace(in.RecipeID) != "":
+		id, err := remedysql.New(tx).RecipeExists(ctx, strings.TrimSpace(in.RecipeID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, engine.InvalidValue("recipe_id", "ricetta inesistente")
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &id, nil
+	}
+	return nil, nil
+}
+
+func campaignUpstreamID(ctx context.Context, tx pgx.Tx, in CampaignInput) (*string, error) {
+	u := strings.TrimSpace(in.UpstreamService)
+	if u == "" {
+		return nil, nil
+	}
+	si, err := resolveService(ctx, tx, u)
+	if errors.Is(err, engine.ErrNotFound) {
+		return nil, engine.InvalidCode("validation.devsecops.campaign_upstream", "upstream_service", "servizio a monte inesistente")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &si.ID, nil
 }
 
 func findingIDs(fs []campaignFinding) []string {
