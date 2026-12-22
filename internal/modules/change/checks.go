@@ -216,7 +216,7 @@ func applyVerification(ctx context.Context, q *changemgmtsql.Queries, actor engi
 			outcome = *x.Outcome
 		}
 		return q.AddVerification(ctx, changemgmtsql.AddVerificationParams{ID: db.NewID(), ChangeID: id, Item: item, Outcome: outcome,
-			Note: deref2(x.Note), DecidedBy: sqlval.OptionalString(actor.MemberID)})
+			Note: sqlval.Deref(x.Note), DecidedBy: sqlval.OptionalString(actor.MemberID)})
 	case x.Remove:
 		n, err := q.RemoveVerification(ctx, changemgmtsql.RemoveVerificationParams{ID: x.ID, ChangeID: id})
 		if err != nil {
@@ -237,13 +237,6 @@ func applyVerification(ctx context.Context, q *changemgmtsql.Queries, actor engi
 		}
 		return nil
 	}
-}
-
-func deref2(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // Settings sono le impostazioni dell'organizzazione.

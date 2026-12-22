@@ -15,6 +15,7 @@ import (
 	"regia/internal/modules/collab"
 	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -176,7 +177,7 @@ func (s *Service) CreateThread(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	text := AnchorText(readBody(raw).MD)
 	prefix := lastRunes(normSpace(in.Prefix), contextRunes)
-	suffix := firstRunes(normSpace(in.Suffix), contextRunes)
+	suffix := clip.Runes(normSpace(in.Suffix), contextRunes)
 	var pos *int
 	nth := max(in.Nth, 0)
 	if loc, ok := Locate(text, Anchor{Quote: quote, Prefix: prefix, Suffix: suffix, Pos: -1, Nth: nth}); ok {

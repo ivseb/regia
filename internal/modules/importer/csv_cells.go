@@ -6,7 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
+
+	"regia/internal/platform/clip"
 )
 
 func fillName(u *UserRef, names map[string]string) {
@@ -187,9 +188,5 @@ func parseDurationText(v string) (float64, error) {
 	return total, nil
 }
 
-func short(s string) string {
-	if utf8.RuneCountInString(s) > 60 {
-		return string([]rune(s)[:60]) + "…"
-	}
-	return s
-}
+// short accorcia a 60 caratteri un valore citato in un messaggio d'errore.
+func short(s string) string { return clip.Ellipsis(s, 60) }
