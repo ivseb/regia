@@ -90,7 +90,7 @@ func (s *Server) doraPreview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		rows, err := s.DevSecOps.Preview(r.Context(), tx, shared.ActorOf(r, p), in.Period, in.Settings)
-		return map[string]any{"items": rows}, err
+		return itemsOut{Items: rows}, err
 	})
 }
 

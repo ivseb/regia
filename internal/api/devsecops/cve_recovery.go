@@ -224,6 +224,6 @@ func reconcileRecoverySources(sources []sourceRecovery, submitted []recoveryMani
 func (s *Server) cveRecoveryHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := devsecops.CVEGapHistory(r.Context(), tx)
-		return map[string]any{"items": list}, err
+		return itemsOut{Items: list}, err
 	})
 }

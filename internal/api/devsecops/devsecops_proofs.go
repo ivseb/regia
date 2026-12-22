@@ -64,6 +64,6 @@ func (s *Server) waiveArtifact(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) serviceExposure(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.DevSecOps.ServiceExposures(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("service"))
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }

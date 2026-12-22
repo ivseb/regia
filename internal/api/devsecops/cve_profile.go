@@ -31,7 +31,7 @@ func (s *Server) GetCVEProfile(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		scope := cveScope{Scope: sum.Scope, Group: sum.Group, Features: sum.Features}
 		gaps, err := devsecops.OpenCVEGaps(ctx, tx)
-		return map[string]any{"profile": scope, "open": sum.Open, "unowned": sum.Unowned, "services": sum.Services, "gaps": gaps}, err
+		return cveProfileOut{Gaps: gaps, Open: sum.Open, Profile: scope, Services: sum.Services, Unowned: sum.Unowned}, err
 	})
 }
 

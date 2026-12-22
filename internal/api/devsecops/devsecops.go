@@ -146,7 +146,7 @@ func (s *Server) pushJSON(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	if !rc.Changed {
 		status = http.StatusOK
 	}
-	shared.WriteJSON(w, status, map[string]any{"format": contract.Version, "result": rc, "receipt": receipt})
+	shared.WriteJSON(w, status, receiptOut{Format: contract.Version, Receipt: receipt, Result: rc})
 }
 
 // servicePermitted: chi ha devsecops.write solo su alcune unità scrive per i servizi delle applicazioni di
@@ -186,7 +186,7 @@ func (s *Server) dsoPushService(w http.ResponseWriter, r *http.Request, p *auth.
 	case p.Can(rbac.DevsecopsWrite):
 		shared.TenantJSON(s.State, w, r, p, false, http.StatusAccepted, func(tx pgx.Tx) (any, error) {
 			v, err := s.DevSecOps.RegisterService(r.Context(), tx, a, in.Service, "pipeline")
-			return map[string]any{"format": contract.Version, "result": v}, err
+			return formatOut{Format: contract.Version, Result: v}, err
 		})
 	default:
 		shared.WriteProblemParams(w, r, http.StatusForbidden, "auth.forbidden", "permesso mancante: "+rbac.DevsecopsWrite, map[string]any{"perm": rbac.DevsecopsWrite})
@@ -522,7 +522,7 @@ func (s *Server) pipelineCheck(w http.ResponseWriter, r *http.Request, p *auth.P
 			return nil, err
 		}
 		if p.TokenID == "" {
-			return map[string]any{"validated": true, "recorded": false}, nil
+			return validationOut{Validated: true}, nil
 		}
 		return check, nil
 	})
@@ -531,6 +531,6 @@ func (s *Server) pipelineCheck(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) pipelineChecks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := devsecops.RecentPipelineChecks(r.Context(), tx)
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }

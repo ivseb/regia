@@ -93,8 +93,7 @@ func (s *Server) ghList(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "allow_private": s.GitHub.AllowPrivate(), "dev": s.GitHub.Dev(),
-		"storing": s.GitHub.Storing(), "base_url": s.Administration.BaseURL})
+	shared.WriteJSON(w, http.StatusOK, storingConnectorsOut{AllowPrivate: s.GitHub.AllowPrivate(), BaseURL: s.Administration.BaseURL, Dev: s.GitHub.Dev(), Items: items, Storing: s.GitHub.Storing()})
 }
 
 func (s *Server) ghGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -116,7 +115,7 @@ func (s *Server) ghCreate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
 func (s *Server) ghUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -155,7 +154,7 @@ func (s *Server) ghWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"secret": secret})
+	shared.WriteJSON(w, http.StatusOK, secretOut{Secret: secret})
 }
 
 func (s *Server) ghRepos(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -164,7 +163,7 @@ func (s *Server) ghRepos(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) ghDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -235,7 +234,7 @@ func (s *Server) ghAcceptSuggestions(w http.ResponseWriter, r *http.Request, p *
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"confirmed": n})
+	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
 func (s *Server) ghSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -245,7 +244,7 @@ func (s *Server) ghSync(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusAccepted, map[string]any{"run_id": run})
+	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
 func (s *Server) ghRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -254,7 +253,7 @@ func (s *Server) ghRuns(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) ghPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -291,8 +290,7 @@ func (s *Server) profList(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "presets": profile.Presets(), "format": profile.Format,
-		"record_fields": profile.RecordFields, "gitops_fields": profile.GitOpsFields})
+	shared.WriteJSON(w, http.StatusOK, profilesOut{Format: profile.Format, GitOpsFields: profile.GitOpsFields, Items: items, Presets: profile.Presets(), RecordFields: profile.RecordFields})
 }
 
 func (s *Server) profGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -301,7 +299,7 @@ func (s *Server) profGet(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"profile": pr, "versions": versions})
+	shared.WriteJSON(w, http.StatusOK, profileOut{Profile: pr, Versions: versions})
 }
 
 func (s *Server) profVersion(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -328,7 +326,7 @@ func (s *Server) profCreate(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
 func (s *Server) profUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -341,7 +339,7 @@ func (s *Server) profUpdate(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"version": v})
+	shared.WriteJSON(w, http.StatusOK, versionOut{Version: v})
 }
 
 func (s *Server) profDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -363,7 +361,7 @@ func (s *Server) profValidate(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if ps == nil {
 		ps = []profile.Problem{}
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"valid": len(ps) == 0, "problems": ps})
+	shared.WriteJSON(w, http.StatusOK, validOut{Problems: ps, Valid: len(ps) == 0})
 }
 
 func (s *Server) profExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

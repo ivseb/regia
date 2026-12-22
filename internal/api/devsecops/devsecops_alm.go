@@ -65,7 +65,7 @@ func (s *Server) almList(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "allow_private": s.ALM.AllowPrivate(), "dev": s.ALM.Dev(), "proxy": s.ALM.Proxy()})
+	shared.WriteJSON(w, http.StatusOK, proxyConnectorsOut{AllowPrivate: s.ALM.AllowPrivate(), Dev: s.ALM.Dev(), Items: items, Proxy: s.ALM.Proxy()})
 }
 
 func (s *Server) almGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -87,7 +87,7 @@ func (s *Server) almCreate(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
 func (s *Server) almUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -125,7 +125,7 @@ func (s *Server) almUnits(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) almMapUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -153,7 +153,7 @@ func (s *Server) almAccept(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"confirmed": n})
+	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
 func (s *Server) almDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -171,7 +171,7 @@ func (s *Server) almSync(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusAccepted, map[string]any{"run_id": run})
+	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
 func (s *Server) almRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -180,7 +180,7 @@ func (s *Server) almRuns(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 // almTestSets: ?integration=<id>, ?change=<numero o alias>, ?limit=N.
@@ -201,5 +201,5 @@ func (s *Server) almTestSets(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }

@@ -76,8 +76,7 @@ func (s *Server) gtList(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.gtError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "allow_private": s.Gitea.AllowPrivate(), "dev": s.Gitea.Dev(),
-		"storing": s.Gitea.Storing(), "base_url": s.Administration.BaseURL})
+	shared.WriteJSON(w, http.StatusOK, storingConnectorsOut{AllowPrivate: s.Gitea.AllowPrivate(), BaseURL: s.Administration.BaseURL, Dev: s.Gitea.Dev(), Items: items, Storing: s.Gitea.Storing()})
 }
 
 func (s *Server) gtGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -99,7 +98,7 @@ func (s *Server) gtCreate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.gtError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
 func (s *Server) gtUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -138,7 +137,7 @@ func (s *Server) gtWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"secret": secret})
+	shared.WriteJSON(w, http.StatusOK, secretOut{Secret: secret})
 }
 
 func (s *Server) gtRepos(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -147,7 +146,7 @@ func (s *Server) gtRepos(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		s.gtError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) gtDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -198,7 +197,7 @@ func (s *Server) gtAccept(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.gtError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"confirmed": n})
+	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
 func (s *Server) gtSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -207,7 +206,7 @@ func (s *Server) gtSync(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.gtError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusAccepted, map[string]any{"run_id": run})
+	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
 func (s *Server) gtRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -216,7 +215,7 @@ func (s *Server) gtRuns(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.gtError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) gtPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -233,7 +232,7 @@ func (s *Server) gtPreview(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) gtPresets(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"presets": gtconn.Presets()})
+	shared.WriteJSON(w, http.StatusOK, presetsOut{Presets: gtconn.Presets()})
 }
 
 func (s *Server) gtWebhook(w http.ResponseWriter, r *http.Request) {

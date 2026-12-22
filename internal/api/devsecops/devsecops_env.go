@@ -25,7 +25,7 @@ func (s *Server) envPromotion(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	app := r.URL.Query().Get("application")
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.DevSecOps.Promotions(r.Context(), tx, shared.ActorOf(r, p), app)
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }
 
@@ -69,6 +69,6 @@ func (s *Server) vulnByEnv(w http.ResponseWriter, r *http.Request, p *auth.Princ
 func (s *Server) envList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		envs, err := s.DevSecOps.Envs(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": envs}, err
+		return itemsOut{Items: envs}, err
 	})
 }

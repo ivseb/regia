@@ -62,8 +62,7 @@ func (s *Server) dsoRenovateConfig(w http.ResponseWriter, r *http.Request, p *au
 		_, _ = w.Write([]byte(v.Content))
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"service": v.Service, "application": v.AppKey, "criticality": v.Criticality, "path": v.Path,
-		"config": v.Config, "locks": v.Locks, "comparison": v.Comparison})
+	shared.WriteJSON(w, http.StatusOK, dependencyViewOut{Application: v.AppKey, Comparison: v.Comparison, Config: v.Config, Criticality: v.Criticality, Locks: v.Locks, Path: v.Path, Service: v.Service})
 }
 
 func (s *Server) dsoPushDependencyUpdates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -83,7 +82,7 @@ func (s *Server) dsoDependencyUpdates(w http.ResponseWriter, r *http.Request, p 
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.DevSecOps.DependencyUpdates(r.Context(), tx, shared.ActorOf(r, p), q.Get("application"), q.Get("service"), q.Get("risky") == "1")
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }
 
@@ -222,7 +221,8 @@ func (s *Server) vulnCampaigns(w http.ResponseWriter, r *http.Request, p *auth.P
 		page := historyPage(r)
 		items, err := s.DevSecOps.ListCampaigns(r.Context(), tx, shared.ActorOf(r, p), devsecops.CampaignFilter{Page: page, Status: q.Get("status"), CVE: q.Get("cve")})
 		result := historyResult(items, page)
-		result["can_manage"] = devsecops.CanSecure(shared.ActorOf(r, p))
+		canManage := devsecops.CanSecure(shared.ActorOf(r, p))
+		result.CanManage = &canManage
 		return result, err
 	})
 }
@@ -258,7 +258,7 @@ func (s *Server) vulnCloseCampaign(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) vulnRecipes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.DevSecOps.ListRecipes(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("package"))
-		return map[string]any{"items": items, "strategies": devsecops.RecipeStrategies(), "can_manage": devsecops.CanSecure(shared.ActorOf(r, p))}, err
+		return recipesOut{CanManage: devsecops.CanSecure(shared.ActorOf(r, p)), Items: items, Strategies: devsecops.RecipeStrategies()}, err
 	})
 }
 

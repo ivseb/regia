@@ -107,6 +107,6 @@ func (s *Server) vulnSaveFixPolicy(w http.ResponseWriter, r *http.Request, p *au
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		v, n, err := s.DevSecOps.SaveFixPolicy(r.Context(), tx, shared.ActorOf(r, p), in)
-		return map[string]any{"policy": v, "recomputed": n}, err
+		return policyOut{Policy: v, Recomputed: n}, err
 	})
 }

@@ -318,6 +318,6 @@ func (s *Server) dsoCancelAssetRelease(w http.ResponseWriter, r *http.Request, p
 		if s.DevSecOps == nil {
 			return nil, engine.ErrNotFound
 		}
-		return map[string]any{"ok": true}, s.DevSecOps.CancelAssetRelease(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Reason)
+		return okOut{OK: true}, s.DevSecOps.CancelAssetRelease(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Reason)
 	})
 }

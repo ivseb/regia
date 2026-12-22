@@ -147,7 +147,7 @@ func (s *Server) gateRelease(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.Quiet(r)
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, can, err := s.DevSecOps.ReleaseGates(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), in.Items)
-		return map[string]any{"items": items, "can_configure": can}, err
+		return gatesOut{CanConfigure: can, Items: items}, err
 	})
 }
 
@@ -215,9 +215,9 @@ func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.P
 		items, err := s.DevSecOps.Decisions(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), devsecops.DecisionFilter{
 			Application: q.Get("application"), Request: q.Get("request"), Change: q.Get("change"), Result: q.Get("result"), Limit: limit, Page: page})
 		if page != nil {
-			return map[string]any{"items": items, "page": page}, err
+			return pagedOut{Items: items, Page: page}, err
 		}
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }
 

@@ -123,7 +123,7 @@ func (s *Server) vulnExceptions(w http.ResponseWriter, r *http.Request, p *auth.
 		if !SeesVulns(p) {
 			items, err := s.DevSecOps.ListTeamExceptions(r.Context(), tx, p.MemberID, r.URL.Query().Get("status"), page)
 			result := historyResult(items, page)
-			result["partial"] = true
+			result.Partial = true
 			return result, err
 		}
 		items, err := s.DevSecOps.ListExceptions(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("status"), page)
@@ -138,7 +138,7 @@ func (s *Server) vulnRequestException(w http.ResponseWriter, r *http.Request, p 
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		items, err := s.DevSecOps.RequestException(r.Context(), tx, shared.ActorOf(r, p), in)
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }
 
@@ -174,7 +174,7 @@ func (s *Server) vulnRisks(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			return nil, engine.ErrForbidden
 		}
 		items, err := s.DevSecOps.RiskChoices(r.Context(), tx, r.URL.Query().Get("q"))
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }
 
@@ -191,7 +191,7 @@ func (s *Server) vulnSavePolicy(w http.ResponseWriter, r *http.Request, p *auth.
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		pol, n, err := s.DevSecOps.SaveVulnPolicy(r.Context(), tx, shared.ActorOf(r, p), in)
-		return map[string]any{"policy": pol, "recomputed": n}, err
+		return policyOut{Policy: pol, Recomputed: n}, err
 	})
 }
 

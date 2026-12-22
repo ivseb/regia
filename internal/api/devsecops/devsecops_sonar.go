@@ -65,7 +65,7 @@ func (s *Server) sonarList(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "allow_private": s.Sonar.AllowPrivate(), "dev": s.Sonar.Dev(), "proxy": s.Sonar.Proxy()})
+	shared.WriteJSON(w, http.StatusOK, proxyConnectorsOut{AllowPrivate: s.Sonar.AllowPrivate(), Dev: s.Sonar.Dev(), Items: items, Proxy: s.Sonar.Proxy()})
 }
 
 func (s *Server) sonarGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -87,7 +87,7 @@ func (s *Server) sonarCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
 func (s *Server) sonarUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -125,7 +125,7 @@ func (s *Server) sonarProjects(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) sonarMapProject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -153,7 +153,7 @@ func (s *Server) sonarAccept(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"confirmed": n})
+	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
 func (s *Server) sonarDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -171,7 +171,7 @@ func (s *Server) sonarSync(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusAccepted, map[string]any{"run_id": run})
+	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
 func (s *Server) sonarRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -180,7 +180,7 @@ func (s *Server) sonarRuns(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 // sonarQuality: ?application=<id dell'applicazione>, ?integration=<id>, ?limit=N.
@@ -201,5 +201,5 @@ func (s *Server) sonarQuality(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }

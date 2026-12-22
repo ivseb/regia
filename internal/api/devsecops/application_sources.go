@@ -34,10 +34,10 @@ func (s *Server) sourceCandidates(w http.ResponseWriter, r *http.Request, p *aut
 				return nil, engine.ErrForbidden
 			}
 			people, x := github.ReaderCandidates(r.Context(), tx, r.URL.Query().Get("q"))
-			return map[string]any{"items": people[:min(len(people), 20)], "more": len(people) > 20}, x
+			return moreOut{Items: people[:min(len(people), 20)], More: len(people) > 20}, x
 		}
 		rows, err := github.SourceCandidates(r.Context(), tx, r.URL.Query().Get("q"))
-		return map[string]any{"items": rows[:min(len(rows), 30)], "more": len(rows) > 30}, err
+		return moreOut{Items: rows[:min(len(rows), 30)], More: len(rows) > 30}, err
 	})
 }
 
@@ -79,6 +79,6 @@ func (s *Server) applicationSources(w http.ResponseWriter, r *http.Request, p *a
 		if !available {
 			catalog.Readers = nil
 		}
-		return map[string]any{"items": catalog.Items, "readers": catalog.Readers, "configure": catalog.Configure, "edit": catalog.Edit, "discovery": available}, err
+		return sourcesOut{Configure: catalog.Configure, Discovery: available, Edit: catalog.Edit, Items: catalog.Items, Readers: catalog.Readers}, err
 	})
 }

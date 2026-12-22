@@ -71,7 +71,7 @@ func (s *Server) blackoutList(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			return nil, engine.ErrForbidden
 		}
 		items, err := devsecops.ListBlackouts(r.Context(), tx, "", "")
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }
 

@@ -109,8 +109,7 @@ func (s *Server) snList(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "allow_private": s.ServiceNow.AllowPrivate(), "dev": s.ServiceNow.Dev(),
-		"proxy": s.ServiceNow.Proxy(), "base_url": s.Administration.BaseURL})
+	shared.WriteJSON(w, http.StatusOK, serviceNowConnectorsOut{AllowPrivate: s.ServiceNow.AllowPrivate(), BaseURL: s.Administration.BaseURL, Dev: s.ServiceNow.Dev(), Items: items, Proxy: s.ServiceNow.Proxy()})
 }
 
 func (s *Server) snGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -132,7 +131,7 @@ func (s *Server) snCreate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
 func (s *Server) snUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -171,7 +170,7 @@ func (s *Server) snWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"secret": secret})
+	shared.WriteJSON(w, http.StatusOK, secretOut{Secret: secret})
 }
 
 func (s *Server) snServices(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -180,7 +179,7 @@ func (s *Server) snServices(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) snMapService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -208,7 +207,7 @@ func (s *Server) snAccept(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"confirmed": n})
+	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
 func (s *Server) snDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -226,7 +225,7 @@ func (s *Server) snSync(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusAccepted, map[string]any{"run_id": run})
+	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
 func (s *Server) snRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -235,7 +234,7 @@ func (s *Server) snRuns(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.snError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func snLimit(r *http.Request) int {
@@ -256,7 +255,7 @@ func (s *Server) snIncidents(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	snTx(s, w, r, p, true, func(tx pgx.Tx) (any, error) {
 		items, err := snconn.Incidents(r.Context(), tx, f)
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }
 
@@ -269,7 +268,7 @@ func (s *Server) snChanges(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	f := snconn.ChangeFilter{IntegrationID: q.Get("integration"), ApplicationID: q.Get("application"), Limit: snLimit(r)}
 	snTx(s, w, r, p, true, func(tx pgx.Tx) (any, error) {
 		items, err := snconn.Changes(r.Context(), tx, f)
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	})
 }
 

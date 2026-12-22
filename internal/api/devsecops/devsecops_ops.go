@@ -223,7 +223,7 @@ func (s *Server) opsAvailability(o *devsecops.Ops, w http.ResponseWriter, r *htt
 func (s *Server) opsReady(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		m, err := o.Ready(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"services": m}, err
+		return servicesOut{Services: m}, err
 	})
 }
 

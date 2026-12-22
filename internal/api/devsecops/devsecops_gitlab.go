@@ -72,8 +72,7 @@ func (s *Server) glList(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.glError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "allow_private": s.GitLab.AllowPrivate(), "dev": s.GitLab.Dev(),
-		"storing": s.GitLab.Storing(), "base_url": s.Administration.BaseURL})
+	shared.WriteJSON(w, http.StatusOK, storingConnectorsOut{AllowPrivate: s.GitLab.AllowPrivate(), BaseURL: s.Administration.BaseURL, Dev: s.GitLab.Dev(), Items: items, Storing: s.GitLab.Storing()})
 }
 
 func (s *Server) glGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -95,7 +94,7 @@ func (s *Server) glCreate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.glError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
 func (s *Server) glUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -134,7 +133,7 @@ func (s *Server) glWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"secret": secret})
+	shared.WriteJSON(w, http.StatusOK, secretOut{Secret: secret})
 }
 
 func (s *Server) glProjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -143,7 +142,7 @@ func (s *Server) glProjects(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.glError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) glDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -180,7 +179,7 @@ func (s *Server) glAccept(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		s.glError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"confirmed": n})
+	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
 func (s *Server) glSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -189,7 +188,7 @@ func (s *Server) glSync(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.glError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusAccepted, map[string]any{"run_id": run})
+	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
 func (s *Server) glRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -198,7 +197,7 @@ func (s *Server) glRuns(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		s.glError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) glPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -215,7 +214,7 @@ func (s *Server) glPreview(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) glPresets(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"presets": glconn.Presets()})
+	shared.WriteJSON(w, http.StatusOK, presetsOut{Presets: glconn.Presets()})
 }
 
 func (s *Server) glWebhook(w http.ResponseWriter, r *http.Request) {

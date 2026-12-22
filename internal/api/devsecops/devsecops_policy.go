@@ -104,7 +104,7 @@ func (s *Server) polDiff(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	}
 	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ch, err := s.DevSecOps.PolicyDiff(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), a, b)
-		return map[string]any{"from": a, "to": b, "changes": ch}, err
+		return diffOut{Changes: ch, From: a, To: b}, err
 	})
 }
 
@@ -156,7 +156,7 @@ func (s *Server) polPipeline(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		}
 		s.GitHub.RefreshAdoptionsAsync(p.TenantID, ids)
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"pipeline": v, "adoptions": adoptions})
+	shared.WriteJSON(w, http.StatusOK, adoptionsOut{Adoptions: adoptions, Pipeline: v})
 }
 
 // connectorItems sono le voci dell'elenco guidato che dipendono da GitHub.
@@ -228,7 +228,7 @@ func (s *Server) polAdoptionSync(w http.ResponseWriter, r *http.Request, p *auth
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"checked": n, "adoptions": list.Adoptions[r.PathValue("id")]})
+	shared.WriteJSON(w, http.StatusOK, checkedOut{Adoptions: list.Adoptions[r.PathValue("id")], Checked: n})
 }
 
 func (s *Server) polAdoptionRepos(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -240,7 +240,7 @@ func (s *Server) polAdoptionRepos(w http.ResponseWriter, r *http.Request, p *aut
 		s.ghError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
 func (s *Server) polAdoptionPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

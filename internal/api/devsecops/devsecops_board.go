@@ -62,11 +62,11 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 	})))
 	mux.HandleFunc("GET /api/v1/devsecops/journeys", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		items, err := s.DevSecOps.JourneysOf(r.Context(), tx, a, fl.Application)
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	}))
 	mux.HandleFunc("GET /api/v1/devsecops/signals", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
 		items, err := s.DevSecOps.SignalsOf(r.Context(), tx, a, fl)
-		return map[string]any{"items": items}, err
+		return itemsOut{Items: items}, err
 	}))
 	mux.HandleFunc("POST /api/v1/devsecops/releases/{id}/certify", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {

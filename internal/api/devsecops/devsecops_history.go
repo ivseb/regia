@@ -18,10 +18,6 @@ func historyPage(r *http.Request) *devsecops.HistoryPage {
 	return &devsecops.HistoryPage{Limit: limit, Offset: offset, Search: strings.TrimSpace(q.Get("search"))}
 }
 
-func historyResult(items any, p *devsecops.HistoryPage) map[string]any {
-	result := map[string]any{"items": items}
-	if p != nil {
-		result["page"] = p
-	}
-	return result
+func historyResult(items any, p *devsecops.HistoryPage) historyOut {
+	return historyOut{Items: items, Page: p}
 }
