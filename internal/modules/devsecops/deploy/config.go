@@ -394,28 +394,9 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	number, aliases := locked.Number, locked.Aliases
 	if in.Number != nil {
-		n := plan.NormChange(*in.Number)
-		if n == "" {
-			return nil, engine.Required("number", "serve il numero del change")
-		}
-		if n != number {
-			clash, err := deploysql.New(tx).ChangeNumberTaken(ctx, deploysql.ChangeNumberTakenParams{ID: id, Number: n})
-			if err != nil {
-				return nil, err
-			}
-			if clash {
-				// I parametri di traduzione sono una mappa per costruzione di engine.InvalidParams.
-				return nil, engine.InvalidParams("validation.devsecops.change_number_taken", "number", map[string]any{"number": n}, "il numero %s è già di un altro change", n)
-			}
-			aliases = slices.DeleteFunc(append(aliases, number), func(a string) bool { return a == n })
-			if err := deploysql.New(tx).RenumberChange(ctx, deploysql.RenumberChangeParams{ID: id, Number: n, Aliases: aliases}); err != nil {
-				return nil, err
-			}
-			if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.change.renumber", "change", id, ChangeRenumberAudit{Number: n, Previous: number}); err != nil {
-				return nil, err
-			}
+		if err := renumberChange(ctx, tx, actor, id, *in.Number, locked.Number, locked.Aliases); err != nil {
+			return nil, err
 		}
 	}
 	if in.Title != nil {
@@ -424,41 +405,7 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	if in.Request != nil {
-		req := ""
-		if ref := strings.TrimSpace(*in.Request); ref != "" {
-			rid, _, _, typ, err := vulns.ElementRef(ctx, tx, ref)
-			if err != nil || typ != "business_request" {
-				return nil, engine.NotFound("request", "request", "richiesta inesistente: %s", ref)
-			}
-			req = rid
-		}
-		// Il release manager collega qualunque change.
-		if !admin && !plan.CanManageReleases(actor) {
-			cur, err := plan.ChangeRequestID(ctx, tx, id)
-			if err != nil {
-				return nil, err
-			}
-			for _, r := range []string{cur, req} {
-				if r == "" || (r == cur && r == req) {
-					continue
-				}
-				ok, err := plan.ManagesRequest(ctx, tx, actor, r)
-				if err != nil {
-					return nil, err
-				}
-				if !ok {
-					return nil, engine.ErrForbidden
-				}
-			}
-		}
-		src := sqlval.OptionalString("manual")
-		if req == "" {
-			src = nil
-		}
-		if err := deploysql.New(tx).LinkChangeRequest(ctx, deploysql.LinkChangeRequestParams{ID: id, RequestID: sqlval.OptionalString(req), Source: src}); err != nil {
-			return nil, err
-		}
-		if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkAudit{Request: req, By: "manual"}); err != nil {
+		if err := linkChangeToRequest(ctx, tx, actor, admin, id, *in.Request); err != nil {
 			return nil, err
 		}
 	}
@@ -467,6 +414,70 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	return &list[0], nil
+}
+
+// renumberChange dà al change il numero definitivo; il precedente resta come alias.
+func renumberChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, raw, number string, aliases []string) error {
+	n := plan.NormChange(raw)
+	if n == "" {
+		return engine.Required("number", "serve il numero del change")
+	}
+	if n == number {
+		return nil
+	}
+	clash, err := deploysql.New(tx).ChangeNumberTaken(ctx, deploysql.ChangeNumberTakenParams{ID: id, Number: n})
+	if err != nil {
+		return err
+	}
+	if clash {
+		// I parametri di traduzione sono una mappa per costruzione di engine.InvalidParams.
+		return engine.InvalidParams("validation.devsecops.change_number_taken", "number", map[string]any{"number": n}, "il numero %s è già di un altro change", n)
+	}
+	aliases = slices.DeleteFunc(append(aliases, number), func(a string) bool { return a == n })
+	if err := deploysql.New(tx).RenumberChange(ctx, deploysql.RenumberChangeParams{ID: id, Number: n, Aliases: aliases}); err != nil {
+		return err
+	}
+	return core.AuditDeployPayload(ctx, tx, actor, "devsecops.change.renumber", "change", id, ChangeRenumberAudit{Number: n, Previous: number})
+}
+
+// linkChangeToRequest collega il change alla richiesta indicata ("" scollega), dopo aver
+// verificato che chi agisce possa gestire la richiesta già collegata e la nuova.
+func linkChangeToRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, admin bool, id, ref string) error {
+	req := ""
+	if ref := strings.TrimSpace(ref); ref != "" {
+		rid, _, _, typ, err := vulns.ElementRef(ctx, tx, ref)
+		if err != nil || typ != "business_request" {
+			return engine.NotFound("request", "request", "richiesta inesistente: %s", ref)
+		}
+		req = rid
+	}
+	// Il release manager collega qualunque change.
+	if !admin && !plan.CanManageReleases(actor) {
+		cur, err := plan.ChangeRequestID(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		for _, r := range []string{cur, req} {
+			if r == "" || (r == cur && r == req) {
+				continue
+			}
+			ok, err := plan.ManagesRequest(ctx, tx, actor, r)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return engine.ErrForbidden
+			}
+		}
+	}
+	src := sqlval.OptionalString("manual")
+	if req == "" {
+		src = nil
+	}
+	if err := deploysql.New(tx).LinkChangeRequest(ctx, deploysql.LinkChangeRequestParams{ID: id, RequestID: sqlval.OptionalString(req), Source: src}); err != nil {
+		return err
+	}
+	return core.AuditDeployPayload(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkAudit{Request: req, By: "manual"})
 }
 
 // CreatePlannedService censisce dall'interfaccia un servizio non ancora sulla pipeline.
