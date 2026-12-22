@@ -29,12 +29,15 @@ func (s *Server) emergencyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/admin/roles/{id}/emergency", shared.AdminSession(s.emMarkRole))
 }
 
+// emMine dice alla persona che chiama se l'accesso d'emergenza è acceso, con quali ruoli lo può chiedere e quali accessi ha in corso.
 func (s *Server) emMine(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*emergency.Me, error) {
 		return emergency.Mine(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// emRequest chiede un accesso d'emergenza con un ruolo su un'unità o su un elemento, con motivazione e durata in ore.
+// L'accesso scade da solo, si chiede una volta per bersaglio, avvisa il responsabile e chi amministra e resta da riesaminare.
 func (s *Server) emRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in emergency.RequestInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -45,6 +48,7 @@ func (s *Server) emRequest(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// emReviews elenca gli accessi d'emergenza da riesaminare (status=open, il predefinito) o già riesaminati (status=closed) che chi chiama può vedere: tutti per chi amministra, quelli delle proprie unità per un responsabile.
 func (s *Server) emReviews(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	status := r.URL.Query().Get("status")
 	if status == "" {
@@ -56,6 +60,8 @@ func (s *Server) emReviews(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// emReview chiude il riesame di un accesso d'emergenza indicando se era giustificato o no.
+// Lo fa il responsabile dell'unità o chi amministra, non chi ha chiesto l'accesso; se non era giustificato e l'accesso è ancora in corso, finisce subito.
 func (s *Server) emReview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in emergency.ReviewInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -66,6 +72,7 @@ func (s *Server) emReview(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// emSettings dice se l'accesso d'emergenza è acceso nell'organizzazione e quante ore al massimo può durare; riservato a chi amministra.
 func (s *Server) emSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		on, err := emergency.Enabled(r.Context(), tx)
@@ -73,6 +80,7 @@ func (s *Server) emSettings(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// emSetEnabled accende o spegne l'accesso d'emergenza dell'organizzazione; riservato a chi amministra.
 func (s *Server) emSetEnabled(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Enabled bool `json:"enabled"`
@@ -85,6 +93,8 @@ func (s *Server) emSetEnabled(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// emMarkRole marca o smarca un ruolo come «può chiedere accesso d'emergenza».
+// Si possono marcare solo i ruoli senza permessi di amministrazione o di configurazione.
 func (s *Server) emMarkRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Emergency bool `json:"emergency"`
