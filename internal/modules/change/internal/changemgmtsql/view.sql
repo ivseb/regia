@@ -8,7 +8,9 @@ where c.id = $1;
 select sv.name as service, d.version, en.name as environment, en.is_production as production, d.status, d.started_at as at
 from deployments d join environments en on en.tenant_id = d.tenant_id and en.id = d.environment_id
 left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id
-where d.change_id = $1 order by d.started_at desc limit 50;
+where d.change_id = $1
+  and not exists (select 1 from elements ap where ap.id = d.application_element_id and ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id))
+order by d.started_at desc limit 50;
 
 -- name: ConcernedApplications :many
 select e.ref::text as key, coalesce(a.code, '')::text as code, e.title from relations r
