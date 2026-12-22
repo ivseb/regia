@@ -96,6 +96,78 @@ var FixStatusName = map[string]string{"proposed": "proposta", "ready": "pronta",
 // PushFixAttempt riceve il resoconto di un tentativo. Idempotente sul ref: lo stesso tentativo
 // si aggiorna (stato, versione, controlli) e il verdetto si ricalcola.
 func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.FixAttempt) (*vulns.Receipt, error) {
+	p, err := parseFixAttempt(in)
+	if err != nil {
+		return nil, err
+	}
+	p.s, p.tx = s, tx
+	ref2, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
+	if err != nil {
+		return nil, err
+	}
+	if err := core.Lock(ctx, tx, "dso/fix/"+ref2.ID); err != nil {
+		return nil, err
+	}
+	p.svc = ref2
+	at := in.At
+	if at.IsZero() {
+		at = s.NowUTC()
+	}
+	p.at = at.UTC().Truncate(time.Microsecond)
+	p.strategy = "none"
+	for _, c := range p.changes {
+		if classRank[strategyClass(c.strategy)] > classRank[p.strategy] {
+			p.strategy = strategyClass(c.strategy)
+		}
+	}
+	p.q = metricssql.New(tx)
+	if err := p.openAttempt(ctx); err != nil {
+		return nil, err
+	}
+	if err := p.saveAttempt(ctx); err != nil {
+		return nil, err
+	}
+	if err := p.trackOverrides(ctx); err != nil {
+		return nil, err
+	}
+	return p.finish(ctx, actor)
+}
+
+type fixChange struct{ pkg, from, to, strategy, parent, layer string }
+
+type fixCheck struct {
+	Name   string `json:"name"`
+	Before string `json:"before"`
+	After  string `json:"after"`
+}
+
+// fixPush tiene i dati di un resoconto già validato e lo stato della sua scrittura.
+type fixPush struct {
+	s  *Service
+	tx pgx.Tx
+	q  *metricssql.Queries
+	in contract.FixAttempt
+
+	ref, status          string
+	changes              []fixChange
+	checks               []fixCheck
+	tbi, tai             *int32
+	cb, ca               *float64
+	codeFiles, codeLines *int32
+	overrides            []string
+	fixed, remaining     []string
+
+	svc       vulns.SvcRef
+	at        time.Time
+	strategy  string
+	id        string
+	number    int
+	oldStatus string
+	created   bool
+}
+
+// parseFixAttempt controlla e normalizza il resoconto, senza toccare il database.
+func parseFixAttempt(in contract.FixAttempt) (*fixPush, error) {
 	ref := core.Clip(in.Ref, 300)
 	if ref == "" {
 		return nil, engine.Required("ref", "serve l'identificativo del tentativo (es. il ramo o la pull request)")
@@ -107,49 +179,11 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if len(in.Changes) > maxFixChanges {
 		return nil, engine.InvalidParams("validation.devsecops.fix_too_many", "changes", map[string]any{"max": maxFixChanges}, "al massimo %d librerie per tentativo", maxFixChanges)
 	}
-	type change struct{ pkg, from, to, strategy, parent, layer string }
-	var changes []change
-	for i, c := range in.Changes {
-		st := strings.ToLower(strings.TrimSpace(c.Strategy))
-		if !slices.Contains(FixStrategies, st) {
-			return nil, engine.InvalidParams("validation.devsecops.fix_strategy", "changes", map[string]any{"item": i + 1},
-				"libreria %d: strada non valida (lockfile, direct, parent, major, override, base_image, os_packages, remove)", i+1)
-		}
-		pkg := core.Clip(c.Package, 300)
-		if pkg == "" {
-			return nil, engine.Required("changes", "libreria %d: manca il nome", i+1)
-		}
-		layer := strings.ToLower(strings.TrimSpace(c.Layer))
-		if layer != "image" {
-			layer = "app"
-			if st == "base_image" || st == "os_packages" {
-				layer = "image"
-			}
-		}
-		changes = append(changes, change{pkg, core.Clip(c.From, 120), core.Clip(c.To, 120), st, core.Clip(c.Parent, 300), layer})
+	changes, err := parseFixChanges(in.Changes)
+	if err != nil {
+		return nil, err
 	}
-	type check struct {
-		Name   string `json:"name"`
-		Before string `json:"before"`
-		After  string `json:"after"`
-	}
-	checks := []check{}
-	outcome := func(v string) string {
-		switch v = strings.ToLower(strings.TrimSpace(v)); v {
-		case "passed", "failed", "skipped":
-			return v
-		case "success", "ok":
-			return "passed"
-		case "failure", "error":
-			return "failed"
-		}
-		return ""
-	}
-	for _, c := range in.Checks {
-		if n := core.Clip(strings.ToLower(c.Name), 60); n != "" && len(checks) < 50 {
-			checks = append(checks, check{n, outcome(c.Before), outcome(c.After)})
-		}
-	}
+	checks := parseFixChecks(in.Checks)
 	measure := func(m *contract.FixMeasure) (b, a *float64) {
 		if m == nil {
 			return nil, nil
@@ -175,87 +209,134 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		overrides = fixList(*in.Overrides, maxFixList, false)
 	}
 	fixed, remaining := fixList(in.Fixed, maxFixList, true), fixList(in.Remaining, maxFixList, true)
+	return &fixPush{in: in, ref: ref, status: status, changes: changes, checks: checks, tbi: tbi, tai: tai, cb: cb, ca: ca,
+		codeFiles: codeFiles, codeLines: codeLines, overrides: overrides, fixed: fixed, remaining: remaining}, nil
+}
 
-	ref2, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
-	if err != nil {
-		return nil, err
+func parseFixChanges(in []contract.FixChange) ([]fixChange, error) {
+	var changes []fixChange
+	for i, c := range in {
+		st := strings.ToLower(strings.TrimSpace(c.Strategy))
+		if !slices.Contains(FixStrategies, st) {
+			return nil, engine.InvalidParams("validation.devsecops.fix_strategy", "changes", map[string]any{"item": i + 1},
+				"libreria %d: strada non valida (lockfile, direct, parent, major, override, base_image, os_packages, remove)", i+1)
+		}
+		pkg := core.Clip(c.Package, 300)
+		if pkg == "" {
+			return nil, engine.Required("changes", "libreria %d: manca il nome", i+1)
+		}
+		layer := strings.ToLower(strings.TrimSpace(c.Layer))
+		if layer != "image" {
+			layer = "app"
+			if st == "base_image" || st == "os_packages" {
+				layer = "image"
+			}
+		}
+		changes = append(changes, fixChange{pkg, core.Clip(c.From, 120), core.Clip(c.To, 120), st, core.Clip(c.Parent, 300), layer})
 	}
-	if err := core.Lock(ctx, tx, "dso/fix/"+ref2.ID); err != nil {
-		return nil, err
+	return changes, nil
+}
+
+func fixOutcome(v string) string {
+	switch v = strings.ToLower(strings.TrimSpace(v)); v {
+	case "passed", "failed", "skipped":
+		return v
+	case "success", "ok":
+		return "passed"
+	case "failure", "error":
+		return "failed"
 	}
-	at := in.At
-	if at.IsZero() {
-		at = s.NowUTC()
-	}
-	at = at.UTC().Truncate(time.Microsecond)
-	strategy := "none"
-	for _, c := range changes {
-		if classRank[strategyClass(c.strategy)] > classRank[strategy] {
-			strategy = strategyClass(c.strategy)
+	return ""
+}
+
+func parseFixChecks(in []contract.FixCheck) []fixCheck {
+	checks := []fixCheck{}
+	for _, c := range in {
+		if n := core.Clip(strings.ToLower(c.Name), 60); n != "" && len(checks) < 50 {
+			checks = append(checks, fixCheck{n, fixOutcome(c.Before), fixOutcome(c.After)})
 		}
 	}
-	checksRaw, _ := json.Marshal(checks)
-	q := metricssql.New(tx)
+	return checks
+}
+
+// openAttempt trova il tentativo con lo stesso ref o lo crea con il prossimo numero.
+func (p *fixPush) openAttempt(ctx context.Context) error {
+	q, tx, ref2, ref, at := p.q, p.tx, p.svc, p.ref, p.at
 	cur, err := q.FixAttemptLock(ctx, metricssql.FixAttemptLockParams{ServiceID: ref2.ID, Ref: ref})
 	created := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !created {
-		return nil, err
+		return err
 	}
-	id, number, oldStatus := cur.ID, int(cur.Number), cur.Status
-	if oldStatus == "withdrawn" {
+	p.id, p.number, p.oldStatus, p.created = cur.ID, int(cur.Number), cur.Status, created
+	if p.oldStatus == "withdrawn" {
 		// Ritirata da una persona: il CI non la rimette in gioco.
-		status = "withdrawn"
+		p.status = "withdrawn"
 	}
 	if created {
 		if err := core.Lock(ctx, tx, "dso/fix-number"); err != nil {
-			return nil, err
+			return err
 		}
 		n, err := q.FixAttemptNextNumber(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		number = int(n)
-		id = db.NewID()
-		if err := q.FixAttemptCreate(ctx, metricssql.FixAttemptCreateParams{ID: id, Number: n, ServiceID: ref2.ID,
-			ApplicationElementID: sqlval.OptionalString(ref2.AppID), Ref: ref, Status: status, At: at}); err != nil {
-			return nil, err
+		p.number = int(n)
+		p.id = db.NewID()
+		if err := q.FixAttemptCreate(ctx, metricssql.FixAttemptCreateParams{ID: p.id, Number: n, ServiceID: ref2.ID,
+			ApplicationElementID: sqlval.OptionalString(ref2.AppID), Ref: ref, Status: p.status, At: at}); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+// saveAttempt scrive i dati del resoconto: testata, librerie mosse, vulnerabilità corrette ed evento.
+func (p *fixPush) saveAttempt(ctx context.Context) error {
+	q, in, ref2, id, status, at := p.q, p.in, p.svc, p.id, p.status, p.at
+	tbi, tai, cb, ca, codeFiles, codeLines := p.tbi, p.tai, p.cb, p.ca, p.codeFiles, p.codeLines
+	fixed, remaining, overrides := p.fixed, p.remaining, p.overrides
+	checksRaw, _ := json.Marshal(p.checks)
 	if err := q.FixAttemptUpdate(ctx, metricssql.FixAttemptUpdateParams{ID: id, ApplicationElementID: sqlval.OptionalString(ref2.AppID),
 		BaseVersion: core.Clip(in.BaseVersion, 200), Version: core.Clip(in.Version, 200), Status: status, Engine: core.Clip(in.Engine, 120),
-		Url: sqlval.OptionalString(vulns.CleanURL(in.URL)), Branch: core.Clip(in.Branch, 300), Summary: core.Clip(in.Summary, 4000), Strategy: strategy,
+		Url: sqlval.OptionalString(vulns.CleanURL(in.URL)), Branch: core.Clip(in.Branch, 300), Summary: core.Clip(in.Summary, 4000), Strategy: p.strategy,
 		Checks: checksRaw, TestsBefore: tbi, TestsAfter: tai, CoverageBefore: cb, CoverageAfter: ca, CodeFiles: codeFiles, CodeLines: codeLines,
 		Fixed: fixed, Remaining: remaining, Overrides: overrides, At: at}); err != nil {
-		return nil, err
+		return err
 	}
 	if err := q.FixAttemptChangesClear(ctx, id); err != nil {
-		return nil, err
+		return err
 	}
-	for i, c := range changes {
+	for i, c := range p.changes {
 		if err := q.FixAttemptChangeAdd(ctx, metricssql.FixAttemptChangeAddParams{AttemptID: id, Position: int32(i), Package: c.pkg,
 			FromVersion: c.from, ToVersion: c.to, Strategy: c.strategy, Parent: c.parent, Layer: c.layer}); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	// Le vulnerabilità del servizio che dichiara di correggere.
 	if err := q.FixAttemptFindingsLink(ctx, metricssql.FixAttemptFindingsLinkParams{AttemptID: id, ServiceID: &ref2.ID, Fixed: fixed}); err != nil {
-		return nil, err
+		return err
 	}
-	if created || oldStatus != status {
-		note := fmt.Sprintf("FX-%d: correzione %s", number, FixStatusName[status])
+	if p.created || p.oldStatus != status {
+		note := fmt.Sprintf("FX-%d: correzione %s", p.number, FixStatusName[status])
 		if err := q.FixAttemptEventsAdd(ctx, metricssql.FixAttemptEventsAddParams{AttemptID: id, At: at, Note: note}); err != nil {
-			return nil, err
+			return err
 		}
 	}
+	return nil
+}
+
+// trackOverrides apre e chiude il debito degli override dichiarati.
+func (p *fixPush) trackOverrides(ctx context.Context) error {
+	q, ref2, id, status, at, overrides := p.q, p.svc, p.id, p.status, p.at, p.overrides
 	// Debito degli override: si apre quando l'override entra nel ramo principale, si chiude solo
 	// quando un resoconto dice che nei file non c'è più.
 	if status == "merged" || status == "released" {
-		for _, c := range changes {
+		for _, c := range p.changes {
 			if c.strategy != "override" {
 				continue
 			}
 			if err := q.FixOverrideOpen(ctx, metricssql.FixOverrideOpenParams{ServiceID: ref2.ID, Package: c.pkg, OpenedBy: &id, OpenedAt: at}); err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
@@ -265,14 +346,20 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			lower[i] = strings.ToLower(o)
 		}
 		if err := q.FixOverridesClose(ctx, metricssql.FixOverridesCloseParams{ServiceID: ref2.ID, Kept: lower, ClosedAt: &at, ClosedBy: id}); err != nil {
-			return nil, err
+			return err
 		}
 	}
+	return nil
+}
+
+// finish collega il tentativo alle operazioni, ricalcola il verdetto, registra l'audit e compone la ricevuta.
+func (p *fixPush) finish(ctx context.Context, actor engine.Actor) (*vulns.Receipt, error) {
+	tx, q, ref2, id, status, at, number := p.tx, p.q, p.svc, p.id, p.status, p.at, p.number
 	// Operazioni: il tentativo avviato da Regia si collega alla sua richiesta.
-	if err := ops.LinkFixAttempt(ctx, tx, ref2.ID, ref, in.Branch, id, status, at); err != nil {
+	if err := ops.LinkFixAttempt(ctx, tx, ref2.ID, p.ref, p.in.Branch, id, status, at); err != nil {
 		return nil, err
 	}
-	if err := s.evaluateFix(ctx, tx, id); err != nil {
+	if err := p.s.evaluateFix(ctx, tx, id); err != nil {
 		return nil, err
 	}
 	verdict, err := q.FixAttemptVerdict(ctx, id)
@@ -280,10 +367,10 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	if err := core.AuditEvent(ctx, tx, actor, "devsecops.fix_attempt", "fix_attempt", id, map[string]any{"number": number, "service": ref2.ID,
-		"status": status, "strategy": strategy, "verdict": verdict, "changes": len(changes)}); err != nil {
+		"status": status, "strategy": p.strategy, "verdict": verdict, "changes": len(p.changes)}); err != nil {
 		return nil, err
 	}
-	rc := &vulns.Receipt{Kind: "fix_attempt", ID: id, Service: ref2.Name, ServiceID: ref2.ID, Application: ref2.AppID, Created: created, Changed: true}
+	rc := &vulns.Receipt{Kind: "fix_attempt", ID: id, Service: ref2.Name, ServiceID: ref2.ID, Application: ref2.AppID, Created: p.created, Changed: true}
 	rc.Summary = fmt.Sprintf("correzione FX-%d di %s: %s, verdetto %s", number, ref2.Name, FixStatusName[status], VerdictName[verdict])
 	return rc, nil
 }
