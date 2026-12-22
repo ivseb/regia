@@ -164,16 +164,18 @@ func (s *Service) RemedyRowsFor(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return all, out, nil
 }
 
+// remedyAcc accumula le righe di un gruppo di rimedi prima della rifinitura.
+type remedyAcc struct {
+	r      Remedy
+	cves   map[string]bool
+	pkgs   map[string]bool
+	target string
+}
+
 // GroupRemedies raggruppa le righe per servizio e intervento e ordina i gruppi: prima le
 // vulnerabilità più gravi e sfruttate, poi quelle che ne chiudono di più.
 func GroupRemedies(rows []RemedyRow, now time.Time) (items []Remedy, total, withFix int) {
-	type acc struct {
-		r      Remedy
-		cves   map[string]bool
-		pkgs   map[string]bool
-		target string
-	}
-	byID := map[string]*acc{}
+	byID := map[string]*remedyAcc{}
 	var order []string
 	for _, f := range rows {
 		total++
@@ -195,63 +197,77 @@ func GroupRemedies(rows []RemedyRow, now time.Time) (items []Remedy, total, with
 		id := f.ServiceID + "|" + kind + "|" + f.Layer + "|" + pkg + "|" + cur
 		a := byID[id]
 		if a == nil {
-			a = &acc{r: Remedy{ID: id, Kind: kind, Layer: f.Layer, Package: pkg, Current: cur, MaxSeverity: "info", ServiceID: f.ServiceID, Service: f.Service,
+			a = &remedyAcc{r: Remedy{ID: id, Kind: kind, Layer: f.Layer, Package: pkg, Current: cur, MaxSeverity: "info", ServiceID: f.ServiceID, Service: f.Service,
 				AppID: f.AppID, AppKey: f.AppKey, App: f.App, PURL: f.PURL, CVEs: []string{}, Packages: []string{}, FindingIDs: []string{}, Where: []VulnWhere{}},
 				cves: map[string]bool{}, pkgs: map[string]bool{}}
 			byID[id] = a
 			order = append(order, id)
 		}
-		a.r.Findings++
-		a.r.FindingIDs = append(a.r.FindingIDs, f.ID)
-		a.cves[f.CVE] = true
-		a.pkgs[f.Pkg] = true
-		if SevRank[f.Sev] > SevRank[a.r.MaxSeverity] {
-			a.r.MaxSeverity = f.Sev
-		}
-		a.r.KEV = a.r.KEV || f.KEV
-		if f.Due != nil && (a.r.DueAt == nil || f.Due.Before(*a.r.DueAt)) {
-			d := *f.Due
-			a.r.DueAt = &d
-		}
-		// La versione obiettivo del gruppo è la più alta tra quelle che servono a ogni vulnerabilità.
-		if target != "" && kind != RemedyImage && (a.target == "" || core.CompareVersions(target, a.target) > 0) {
-			a.target = target
-		}
+		a.add(f, kind, target)
 	}
 	for _, id := range order {
-		a := byID[id]
-		r := a.r
-		r.Target = a.target
-		for c := range a.cves {
-			r.CVEs = append(r.CVEs, c)
-		}
-		sort.Strings(r.CVEs)
-		r.CVECount = len(r.CVEs)
-		if len(r.CVEs) > 12 {
-			r.CVEs = r.CVEs[:12]
-		}
-		for p := range a.pkgs {
-			if p != "" {
-				r.Packages = append(r.Packages, p)
-			}
-		}
-		sort.Strings(r.Packages)
-		r.PackageCount = len(r.Packages)
-		if len(r.Packages) > 12 {
-			r.Packages = r.Packages[:12]
-		}
-		if r.Kind == RemedyLibrary {
-			r.Jump, r.JumpUnstable = core.VersionJump(r.Current, r.Target)
-			if r.PURL != nil {
-				r.Release = core.NewReleaseLink(*r.PURL, r.Target)
-			}
-		}
-		if r.Kind != RemedyLibrary {
-			r.PURL = nil
-		}
-		r.Overdue = r.DueAt != nil && r.DueAt.Before(now)
-		items = append(items, r)
+		items = append(items, byID[id].finish(now))
 	}
+	sortRemedies(items)
+	return items, total, withFix
+}
+
+// add aggiunge al gruppo la riga f.
+func (a *remedyAcc) add(f RemedyRow, kind, target string) {
+	a.r.Findings++
+	a.r.FindingIDs = append(a.r.FindingIDs, f.ID)
+	a.cves[f.CVE] = true
+	a.pkgs[f.Pkg] = true
+	if SevRank[f.Sev] > SevRank[a.r.MaxSeverity] {
+		a.r.MaxSeverity = f.Sev
+	}
+	a.r.KEV = a.r.KEV || f.KEV
+	if f.Due != nil && (a.r.DueAt == nil || f.Due.Before(*a.r.DueAt)) {
+		d := *f.Due
+		a.r.DueAt = &d
+	}
+	// La versione obiettivo del gruppo è la più alta tra quelle che servono a ogni vulnerabilità.
+	if target != "" && kind != RemedyImage && (a.target == "" || core.CompareVersions(target, a.target) > 0) {
+		a.target = target
+	}
+}
+
+// finish chiude il gruppo: elenchi ordinati e troncati, salto di versione, scadenza.
+func (a *remedyAcc) finish(now time.Time) Remedy {
+	r := a.r
+	r.Target = a.target
+	for c := range a.cves {
+		r.CVEs = append(r.CVEs, c)
+	}
+	sort.Strings(r.CVEs)
+	r.CVECount = len(r.CVEs)
+	if len(r.CVEs) > 12 {
+		r.CVEs = r.CVEs[:12]
+	}
+	for p := range a.pkgs {
+		if p != "" {
+			r.Packages = append(r.Packages, p)
+		}
+	}
+	sort.Strings(r.Packages)
+	r.PackageCount = len(r.Packages)
+	if len(r.Packages) > 12 {
+		r.Packages = r.Packages[:12]
+	}
+	if r.Kind == RemedyLibrary {
+		r.Jump, r.JumpUnstable = core.VersionJump(r.Current, r.Target)
+		if r.PURL != nil {
+			r.Release = core.NewReleaseLink(*r.PURL, r.Target)
+		}
+	}
+	if r.Kind != RemedyLibrary {
+		r.PURL = nil
+	}
+	r.Overdue = r.DueAt != nil && r.DueAt.Before(now)
+	return r
+}
+
+func sortRemedies(items []Remedy) {
 	slices.SortStableFunc(items, func(a, b Remedy) int {
 		switch {
 		case a.Kind == RemedyNoFix != (b.Kind == RemedyNoFix):
@@ -272,7 +288,6 @@ func GroupRemedies(rows []RemedyRow, now time.Time) (items []Remedy, total, with
 		}
 		return strings.Compare(a.Service+"|"+a.Package, b.Service+"|"+b.Package)
 	})
-	return items, total, withFix
 }
 
 // remedyWhere riempie Where: gli ambienti dove gira una versione con le vulnerabilità del gruppo.
