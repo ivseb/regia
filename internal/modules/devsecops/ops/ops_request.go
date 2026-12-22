@@ -410,114 +410,168 @@ func (o *Ops) resolveRenovate(ctx context.Context, tx pgx.Tx, t *OpsTarget, svcR
 // uguale già in corso: Deduplicated) oppure l'errore: le richieste respinte (produzione,
 // limite, file cambiato) restano salvate e l'errore lo dice.
 func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID string, actor engine.Actor, scope OpsScope, in OpsRequestInput) (*OpItem, error) {
-	var t *OpsTarget
-	var existing *OpItem
-	var rejected error
+	st := &opsRequestState{}
 	// 1. Registrazione: controlli, idempotenza, limiti.
 	err := run(ctx, false, func(tx pgx.Tx) error {
-		var err error
-		if t, err = o.resolve(ctx, tx, actor, scope, in); err != nil {
-			return err
-		}
-		t.tenantID = tenantID
-		if t.actionID, err = actionFor(ctx, tx, t.Kind, t.svc.Provider); err != nil {
-			return err
-		}
-		if t.actionID == "" || t.svc.Repository == "" {
-			return engine.InvalidCode("validation.devsecops.ops_no_action", "kind", "nessuna azione consentita di questo tipo per il servizio")
-		}
-		if t.action, err = o.loadAction(ctx, tx, t.actionID); err != nil {
-			return err
-		}
-		if !t.action.canTrigger() {
-			return engine.InvalidCode("validation.devsecops.ops_read_only", "kind", "Regia qui può solo leggere: manca la credenziale per avviare")
-		}
-		if len(t.action.Approved) == 0 {
-			return engine.InvalidCode("validation.devsecops.ops_not_approved", "kind", "la sicurezza non ha ancora approvato il file di questa azione")
-		}
-		if err := core.Lock(ctx, tx, "dso/ops/"+t.svc.ID); err != nil {
-			return err
-		}
-		if t.settings, err = loadOpsSettings(ctx, tx); err != nil {
-			return err
-		}
-		now := o.s.NowUTC()
-		if t.production {
-			rejected = engine.InvalidCode("validation.devsecops.ops_production", "environment", "la produzione passa solo dal cancello di rilascio")
-			return o.insertRequest(ctx, tx, actor, t, "rejected", "production", "La produzione passa solo dal cancello di rilascio.", now)
-		}
-		// Idempotenza: la stessa richiesta in corso, o riuscita da poco, si restituisce.
-		q := opssql.New(tx)
-		exID, err := q.OpsRequestDuplicate(ctx, opssql.OpsRequestDuplicateParams{ServiceID: t.svc.ID, Kind: t.Kind, ParamsKey: t.paramsKey, Now: now,
-			StaleHours: opsStaleHours, WindowMinutes: int32(t.settings.WindowMinutes)})
-		if err == nil {
-			existing, err = o.item(ctx, tx, exID)
-			if existing != nil {
-				existing.Deduplicated = true
-			}
-			return err
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		// Limiti di frequenza: contano le richieste avviate o in corso dell'ultima ora.
-		if err := core.Lock(ctx, tx, "dso/ops-rate"); err != nil {
-			return err
-		}
-		rates, err := q.OpsRequestRates(ctx, opssql.OpsRequestRatesParams{ServiceID: t.svc.ID, Now: now})
-		if err != nil {
-			return err
-		}
-		perSvc, perTenant := int(rates.PerService), int(rates.PerTenant)
-		switch {
-		case perSvc >= t.settings.PerServiceHour:
-			rejected = engine.InvalidParams("validation.devsecops.ops_rate_service", "service", map[string]any{"max": t.settings.PerServiceHour},
-				"al massimo %d richieste all'ora per questo servizio: riprova più tardi", t.settings.PerServiceHour)
-			return o.insertRequest(ctx, tx, actor, t, "rejected", "rate_service", fmt.Sprintf("Limite di %d richieste all'ora per il servizio.", t.settings.PerServiceHour), now)
-		case perTenant >= t.settings.PerTenantHour:
-			rejected = engine.InvalidParams("validation.devsecops.ops_rate_tenant", "service", map[string]any{"max": t.settings.PerTenantHour},
-				"al massimo %d richieste all'ora per l'organizzazione: riprova più tardi", t.settings.PerTenantHour)
-			return o.insertRequest(ctx, tx, actor, t, "rejected", "rate_tenant", fmt.Sprintf("Limite di %d richieste all'ora per l'organizzazione.", t.settings.PerTenantHour), now)
-		}
-		if t.token, err = o.token(t.action); err != nil {
-			return err
-		}
-		return o.insertRequest(ctx, tx, actor, t, "checking", "", "", now)
+		return o.registerRequest(ctx, tx, actor, scope, in, tenantID, st)
 	})
 	if err != nil {
 		return nil, err
 	}
-	if existing != nil {
-		return existing, nil
+	if st.existing != nil {
+		return st.existing, nil
 	}
+	t, rejected := st.t, st.rejected
 	if rejected != nil {
 		return nil, withOperation(rejected, t.Code)
 	}
 	// 2. Lo SHA del file e l'avvio, fuori dalla transazione.
+	outcome, rejected := o.dispatchRequest(ctx, tenantID, t)
+	// 3. L'esito.
+	out, err := o.finishRequest(ctx, run, actor, t, outcome)
+	if err != nil {
+		return nil, err
+	}
+	if rejected != nil {
+		return nil, withOperation(rejected, t.Code)
+	}
+	return out, nil
+}
+
+// opsRequestState porta fuori dalla transazione di registrazione ciò che serve ai passi successivi.
+type opsRequestState struct {
+	t        *OpsTarget
+	existing *OpItem
+	rejected error
+}
+
+// opsOutcome è l'esito dell'avvio, da scrivere sulla richiesta.
+type opsOutcome struct {
+	status, reason, detail, sha string
+	run                         OpsRun
+}
+
+func (o *Ops) registerRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, in OpsRequestInput, tenantID string, st *opsRequestState) error {
+	var err error
+	if st.t, err = o.resolve(ctx, tx, actor, scope, in); err != nil {
+		return err
+	}
+	t := st.t
+	t.tenantID = tenantID
+	if err := o.loadRequestAction(ctx, tx, t); err != nil {
+		return err
+	}
+	if err := core.Lock(ctx, tx, "dso/ops/"+t.svc.ID); err != nil {
+		return err
+	}
+	if t.settings, err = loadOpsSettings(ctx, tx); err != nil {
+		return err
+	}
+	now := o.s.NowUTC()
+	if t.production {
+		st.rejected = engine.InvalidCode("validation.devsecops.ops_production", "environment", "la produzione passa solo dal cancello di rilascio")
+		return o.insertRequest(ctx, tx, actor, t, "rejected", "production", "La produzione passa solo dal cancello di rilascio.", now)
+	}
+	// Idempotenza: la stessa richiesta in corso, o riuscita da poco, si restituisce.
+	q := opssql.New(tx)
+	exID, err := q.OpsRequestDuplicate(ctx, opssql.OpsRequestDuplicateParams{ServiceID: t.svc.ID, Kind: t.Kind, ParamsKey: t.paramsKey, Now: now,
+		StaleHours: opsStaleHours, WindowMinutes: int32(t.settings.WindowMinutes)})
+	if err == nil {
+		st.existing, err = o.item(ctx, tx, exID)
+		if st.existing != nil {
+			st.existing.Deduplicated = true
+		}
+		return err
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if stop, err := o.rejectOverRate(ctx, tx, actor, q, t, now, st); stop || err != nil {
+		return err
+	}
+	if t.token, err = o.token(t.action); err != nil {
+		return err
+	}
+	return o.insertRequest(ctx, tx, actor, t, "checking", "", "", now)
+}
+
+// loadRequestAction trova l'azione del catalogo per la richiesta e controlla che si possa avviare.
+func (o *Ops) loadRequestAction(ctx context.Context, tx pgx.Tx, t *OpsTarget) error {
+	var err error
+	if t.actionID, err = actionFor(ctx, tx, t.Kind, t.svc.Provider); err != nil {
+		return err
+	}
+	if t.actionID == "" || t.svc.Repository == "" {
+		return engine.InvalidCode("validation.devsecops.ops_no_action", "kind", "nessuna azione consentita di questo tipo per il servizio")
+	}
+	if t.action, err = o.loadAction(ctx, tx, t.actionID); err != nil {
+		return err
+	}
+	if !t.action.canTrigger() {
+		return engine.InvalidCode("validation.devsecops.ops_read_only", "kind", "Regia qui può solo leggere: manca la credenziale per avviare")
+	}
+	if len(t.action.Approved) == 0 {
+		return engine.InvalidCode("validation.devsecops.ops_not_approved", "kind", "la sicurezza non ha ancora approvato il file di questa azione")
+	}
+	return nil
+}
+
+// rejectOverRate applica i limiti di frequenza: contano le richieste avviate o in corso dell'ultima ora.
+// Se uno è superato salva la richiesta come respinta e restituisce true.
+func (o *Ops) rejectOverRate(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *opssql.Queries, t *OpsTarget, now time.Time, st *opsRequestState) (bool, error) {
+	if err := core.Lock(ctx, tx, "dso/ops-rate"); err != nil {
+		return false, err
+	}
+	rates, err := q.OpsRequestRates(ctx, opssql.OpsRequestRatesParams{ServiceID: t.svc.ID, Now: now})
+	if err != nil {
+		return false, err
+	}
+	perSvc, perTenant := int(rates.PerService), int(rates.PerTenant)
+	switch {
+	case perSvc >= t.settings.PerServiceHour:
+		st.rejected = engine.InvalidParams("validation.devsecops.ops_rate_service", "service", map[string]any{"max": t.settings.PerServiceHour},
+			"al massimo %d richieste all'ora per questo servizio: riprova più tardi", t.settings.PerServiceHour)
+		return true, o.insertRequest(ctx, tx, actor, t, "rejected", "rate_service", fmt.Sprintf("Limite di %d richieste all'ora per il servizio.", t.settings.PerServiceHour), now)
+	case perTenant >= t.settings.PerTenantHour:
+		st.rejected = engine.InvalidParams("validation.devsecops.ops_rate_tenant", "service", map[string]any{"max": t.settings.PerTenantHour},
+			"al massimo %d richieste all'ora per l'organizzazione: riprova più tardi", t.settings.PerTenantHour)
+		return true, o.insertRequest(ctx, tx, actor, t, "rejected", "rate_tenant", fmt.Sprintf("Limite di %d richieste all'ora per l'organizzazione.", t.settings.PerTenantHour), now)
+	}
+	return false, nil
+}
+
+// dispatchRequest legge lo SHA del file e avvia il workflow; restituisce l'esito e, se il file è cambiato,
+// l'errore da dare a chi ha chiesto.
+func (o *Ops) dispatchRequest(ctx context.Context, tenantID string, t *OpsTarget) (opsOutcome, error) {
+	var rejected error
 	eng := o.engines[t.action.Engine]
 	c := o.call(tenantID, t.action, t.svc.Repository)
-	status, reason, detail, sha := "running", "", "", ""
-	var runRes OpsRun
+	out := opsOutcome{status: "running"}
 	if eng == nil {
-		status, reason, detail = "failed", "engine_error", "Motore non disponibile."
+		out.status, out.reason, out.detail = "failed", "engine_error", "Motore non disponibile."
 	} else if s, err := eng.FileSHA(ctx, c); err != nil {
-		status, reason, detail = "failed", "engine_error", "Lettura del file non riuscita: "+core.Clip(err.Error(), 1500)
+		out.status, out.reason, out.detail = "failed", "engine_error", "Lettura del file non riuscita: "+core.Clip(err.Error(), 1500)
 	} else {
-		sha = strings.ToLower(s)
-		if !slices.Contains(t.action.Approved, sha) {
-			status, reason, detail = "blocked", "sha_changed", "Il file del workflow è cambiato: la sicurezza deve riapprovarlo."
+		out.sha = strings.ToLower(s)
+		if !slices.Contains(t.action.Approved, out.sha) {
+			out.status, out.reason, out.detail = "blocked", "sha_changed", "Il file del workflow è cambiato: la sicurezza deve riapprovarlo."
 			rejected = engine.InvalidParams("validation.devsecops.ops_sha_changed", "kind", nil, "il file del workflow è cambiato: la sicurezza deve riapprovarlo")
 		} else {
 			c.Token = t.token
 			c.Inputs = OpsInputs(t)
-			if runRes, err = eng.Dispatch(ctx, c); err != nil {
-				status, reason, detail = "failed", "engine_error", "Avvio non riuscito: "+core.Clip(err.Error(), 1500)
+			if out.run, err = eng.Dispatch(ctx, c); err != nil {
+				out.status, out.reason, out.detail = "failed", "engine_error", "Avvio non riuscito: "+core.Clip(err.Error(), 1500)
 			}
 		}
 	}
-	// 3. L'esito.
+	return out, rejected
+}
+
+// finishRequest scrive sulla richiesta l'esito dell'avvio e lo porta nel registro.
+func (o *Ops) finishRequest(ctx context.Context, run TxRunner, actor engine.Actor, t *OpsTarget, r opsOutcome) (*OpItem, error) {
+	status, reason, detail, sha, runRes := r.status, r.reason, r.detail, r.sha, r.run
 	var out *OpItem
-	err = run(ctx, false, func(tx pgx.Tx) error {
+	err := run(ctx, false, func(tx pgx.Tx) error {
 		now := o.s.NowUTC()
 		var fin *time.Time
 		if status != "running" {
@@ -540,11 +594,5 @@ func (o *Ops) RequestOperation(ctx context.Context, run TxRunner, tenantID strin
 		out, err = o.item(ctx, tx, t.requestID)
 		return err
 	})
-	if err != nil {
-		return nil, err
-	}
-	if rejected != nil {
-		return nil, withOperation(rejected, t.Code)
-	}
-	return out, nil
+	return out, err
 }
