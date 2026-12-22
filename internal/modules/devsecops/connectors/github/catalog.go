@@ -13,6 +13,7 @@ import (
 	"regia/internal/platform/i18n"
 )
 
+// CatalogSource è un repository nel catalogo delle sorgenti di un'applicazione: il ramo scelto, se il codice può essere usato (Enabled), il ruolo e il consenso a leggere la documentazione.
 type CatalogSource struct {
 	Repository          string                  `json:"repository"`
 	Name                string                  `json:"name"`
@@ -25,6 +26,7 @@ type CatalogSource struct {
 	DocumentationChecks bool                    `json:"documentation_checks"`
 }
 
+// SourceCatalog è l'elenco delle sorgenti di un'applicazione con i diritti di chi lo chiede: Configure per l'amministratore, Edit per chi può cambiare il ramo.
 type SourceCatalog struct {
 	Readers   map[string][]SourceReader `json:"readers,omitempty"`
 	Items     []CatalogSource           `json:"items"`
@@ -32,6 +34,7 @@ type SourceCatalog struct {
 	Edit      bool                      `json:"edit"`
 }
 
+// SourceChange è la modifica di una sorgente: Revision è quella letta (se è cambiata la modifica è rifiutata) e Reason, da 10 a 500 caratteri, finisce nel registro.
 type SourceChange struct {
 	PreserveAccess      bool                    `json:"-"`
 	Role                contract.RepositoryRole `json:"role,omitempty"`
@@ -66,6 +69,7 @@ func sourceRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, app string
 	return rights, err
 }
 
+// ApplicationSources elenca le sorgenti di un'applicazione. Serve tenant.admin o element.read; ErrNotFound se l'identificativo non è valido o l'applicazione non c'è. I lettori delegati compaiono solo per l'amministratore.
 func ApplicationSources(ctx context.Context, tx pgx.Tx, actor engine.Actor, app string) (SourceCatalog, error) {
 	result, err := sourceRights(ctx, tx, actor, app)
 	if err != nil {
@@ -101,6 +105,7 @@ func SourceCandidates(ctx context.Context, tx pgx.Tx, q string) ([]CatalogSource
 	return out, nil
 }
 
+// ValidSourceBranch dice se il nome del ramo è accettabile; il nome vuoto vale (ramo predefinito). Rifiuta ciò che git non ammette, i prefissi refs/ e - e i nomi oltre 180 caratteri.
 func ValidSourceBranch(branch string) bool {
 	if branch == "" {
 		return true
@@ -158,6 +163,7 @@ func (s *Service) sourceBinding(ctx context.Context, tx pgx.Tx, a Actor, app str
 	return name, err
 }
 
+// ChangeSource applica la modifica di una sorgente nella transazione data e la scrive nel registro. Modificare il ramo spetta a chi ha Edit; collegare, rimuovere e delegare lettori solo all'amministratore. ErrConflict se la revisione non è più quella letta.
 func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, a Actor, app string, in SourceChange) error {
 	rights, err := sourceRights(ctx, tx, actor, app)
 	if err != nil {

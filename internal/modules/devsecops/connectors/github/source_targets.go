@@ -24,6 +24,7 @@ type SourceTarget struct {
 	Commit             string                  `json:"commit,omitempty"`
 }
 
+// Targets indicizza per nome del repository le sorgenti che chi chiede può usare.
 type Targets map[string]SourceTarget
 
 // I consensi del catalogo prevalgono sulle eccezioni configurate a mano.
@@ -77,6 +78,7 @@ func (s *Service) sourceClient(ctx context.Context, tenant string, target Source
 	return it, sec, err
 }
 
+// Reference è il punto del repository da leggere: il commit fissato, altrimenti il ramo, altrimenti HEAD.
 func (t SourceTarget) Reference() string {
 	if t.Commit != "" {
 		return t.Commit

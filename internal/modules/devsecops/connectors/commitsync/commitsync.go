@@ -27,7 +27,8 @@ const (
 	Lookback = 90 * 24 * time.Hour
 	// MaxCommits e MaxPulls sono i tetti di elementi letti per repository a ogni giro.
 	MaxCommits = 1000
-	MaxPulls   = 250
+	// MaxPulls è il tetto di pull request chiuse lette per repository a ogni giro.
+	MaxPulls = 250
 	// MaxFileReads è il tetto di commit di cui si leggono i file cambiati a ogni giro (una
 	// chiamata ciascuno).
 	MaxFileReads = 200

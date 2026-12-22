@@ -60,9 +60,12 @@ func invalid(field, msg string) error {
 }
 
 var (
-	ErrNotFound     = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrNotFound: l'integrazione ALM non esiste nell'organizzazione (404).
+	ErrNotFound = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrUnitNotFound: l'unità ALM (dominio e progetto) non esiste per questa integrazione (404).
 	ErrUnitNotFound = &Error{Status: 404, Code: "alm.unit_not_found", Msg: "unità ALM inesistente"}
-	ErrBusy         = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
+	// ErrBusy: per questa integrazione c'è già una sincronizzazione in corso (409): non se ne avvia una seconda.
+	ErrBusy = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
 )
 
 // Options configura il servizio.
@@ -94,6 +97,7 @@ type Service struct {
 	wg      sync.WaitGroup
 }
 
+// New crea il servizio. Senza indicazioni usa una chiave dei segreti casuale (valida solo per il processo), il log predefinito e 60 s di attesa per risposta di ALM.
 func New(o Options) *Service {
 	if o.Box == nil {
 		o.Box = secretbox.Random()

@@ -63,6 +63,7 @@ type ElementRef struct {
 	Number int64
 }
 
+// String restituisce la chiave leggibile dell'elemento, per esempio HL-12.
 func (r ElementRef) String() string { return r.Space + "-" + strconv.FormatInt(r.Number, 10) }
 
 // CommitKeys riconosce le chiavi di elemento (HL-12) nei testi indicati: messaggio intero di

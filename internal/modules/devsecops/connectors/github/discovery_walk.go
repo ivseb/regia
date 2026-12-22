@@ -10,6 +10,7 @@ import (
 	"strings"
 )
 
+// Reference è il riferimento stabile al passaggio, nella forma repo/percorso@commit#Lriga.
 func (e Evidence) Reference() string {
 	return fmt.Sprintf("%s/%s@%s#L%d", e.Repo, e.Path, e.Commit, e.Line)
 }

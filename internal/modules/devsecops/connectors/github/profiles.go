@@ -27,6 +27,7 @@ import (
 // ExportKind identifica il file di export di un profilo.
 const ExportKind = "regia.pipeline-profile.export"
 
+// ErrProfileNotFound: il profilo di pipeline non esiste (404).
 var ErrProfileNotFound = &Error{Status: 404, Code: "profile.not_found", Msg: "profilo inesistente"}
 
 // Profile è un profilo con la definizione della versione corrente.

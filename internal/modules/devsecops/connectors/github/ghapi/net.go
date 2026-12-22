@@ -30,11 +30,15 @@ import (
 type Policy int
 
 const (
+	// Public ammette solo indirizzi pubblici; è la politica predefinita.
 	Public Policy = iota
+	// Private ammette anche le reti private, mai link-local; serve il consenso dell'operatore.
 	Private
+	// Any non controlla nessun indirizzo: solo sviluppo e test.
 	Any
 )
 
+// String restituisce il nome della politica in minuscolo: public, private o any.
 func (p Policy) String() string {
 	switch p {
 	case Private:

@@ -84,6 +84,7 @@ type Error struct {
 	Reset       time.Time
 }
 
+// Error restituisce il messaggio già pronto da mostrare, in italiano e senza credenziali.
 func (e *Error) Error() string { return e.Msg }
 
 // IsNotFound dice se l'errore è un 404.

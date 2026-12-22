@@ -53,8 +53,10 @@ const TimeLayout = "2006-01-02 15:04:05"
 type Auth string
 
 const (
+	// AuthAPIKey accede con client id e segreto di una API key di ALM.
 	AuthAPIKey Auth = "apikey"
-	AuthUser   Auth = "user"
+	// AuthUser accede con utente e password di un utente di servizio.
+	AuthUser Auth = "user"
 )
 
 // Metodi di accesso riusciti (per la prova di connessione).
@@ -102,6 +104,7 @@ type Error struct {
 	Reset       time.Time
 }
 
+// Error restituisce il messaggio già pronto da mostrare, in italiano e senza credenziali.
 func (e *Error) Error() string { return e.Msg }
 
 // IsRateLimited dice se l'errore è un limite di velocità non atteso.

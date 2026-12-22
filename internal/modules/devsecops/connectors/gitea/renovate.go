@@ -24,7 +24,9 @@ import (
 // token dell'integrazione abbia il permesso di scrittura sul repository: senza, si copia il file.
 
 var (
+	// ErrRenovateAligned: il repository ha già la configurazione di Renovate generata da Regia (409): non c'è niente da proporre.
 	ErrRenovateAligned = &Error{Status: 409, Code: "renovate.aligned", Msg: "il repository ha già questa configurazione: non c'è niente da proporre"}
+	// ErrRenovateNoWrite: il token dell'integrazione non può scrivere sul repository (403): il file si copia e la pull request si apre a mano.
 	ErrRenovateNoWrite = &Error{Status: 403, Code: "renovate.no_write", Msg: giteaapi.ErrNoWrite.Error() + ". Copia il file e apri la pull request a mano"}
 )
 

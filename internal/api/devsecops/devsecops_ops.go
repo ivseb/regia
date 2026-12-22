@@ -89,11 +89,13 @@ func fileMissing(sha string, err error, notFound func(error) bool) (string, erro
 	return sha, err
 }
 
+// FileSHA legge lo SHA del file del workflow al ref con la credenziale di lettura; ErrOpsFileMissing se GitHub risponde 404.
 func (e ghOpsEngine) FileSHA(ctx context.Context, c devsecops.OpsCall) (string, error) {
 	sha, err := e.gh.WorkflowFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
 	return fileMissing(sha, err, ghapi.IsNotFound)
 }
 
+// Dispatch avvia il workflow con il token di avvio dell'azione o, se è vuoto, con la App «azioni» dell'integrazione; il link porta alle esecuzioni del workflow, perché GitHub non dice quale ne è nata.
 func (e ghOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devsecops.OpsRun, error) {
 	u, err := e.gh.DispatchWorkflow(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref, c.Token, c.Inputs)
 	return devsecops.OpsRun{URL: u}, err
@@ -101,11 +103,13 @@ func (e ghOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devseco
 
 type glOpsEngine struct{ gl *glconn.Service }
 
+// FileSHA legge lo SHA del file della pipeline al ref; ErrOpsFileMissing se GitLab risponde 404.
 func (e glOpsEngine) FileSHA(ctx context.Context, c devsecops.OpsCall) (string, error) {
 	sha, err := e.gl.PipelineFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
 	return fileMissing(sha, err, glapi.IsNotFound)
 }
 
+// Dispatch avvia la pipeline GitLab con il token di trigger (obbligatorio) e restituisce identificativo e link della pipeline creata.
 func (e glOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devsecops.OpsRun, error) {
 	id, u, err := e.gl.TriggerPipeline(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Ref, c.Token, c.Inputs)
 	return devsecops.OpsRun{ID: id, URL: u}, err
@@ -113,11 +117,13 @@ func (e glOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devseco
 
 type gtOpsEngine struct{ gt *gtconn.Service }
 
+// FileSHA legge lo SHA del file del workflow al ref; ErrOpsFileMissing se Gitea risponde 404.
 func (e gtOpsEngine) FileSHA(ctx context.Context, c devsecops.OpsCall) (string, error) {
 	sha, err := e.gt.WorkflowFileSHA(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref)
 	return fileMissing(sha, err, giteaapi.IsNotFound)
 }
 
+// Dispatch avvia il workflow su Gitea con il token di avvio dell'azione (obbligatorio: Gitea non ha una App che lo sostituisca) e restituisce il link alle esecuzioni.
 func (e gtOpsEngine) Dispatch(ctx context.Context, c devsecops.OpsCall) (devsecops.OpsRun, error) {
 	u, err := e.gt.DispatchWorkflow(ctx, c.TenantID, c.IntegrationID, c.Repository, c.Workflow, c.Ref, c.Token, c.Inputs)
 	return devsecops.OpsRun{URL: u}, err

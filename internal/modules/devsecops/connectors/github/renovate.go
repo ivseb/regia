@@ -21,7 +21,9 @@ import (
 // principale, mai unioni.
 
 var (
+	// ErrRenovateAligned: il repository ha già la configurazione di Renovate generata da Regia (409).
 	ErrRenovateAligned = &Error{Status: 409, Code: "renovate.aligned", Msg: "il repository ha già questa configurazione: non c'è niente da proporre"}
+	// ErrRenovateNoWrite: la GitHub App non può scrivere sul repository (403): il file si copia e la pull request si apre a mano.
 	ErrRenovateNoWrite = &Error{Status: 403, Code: "renovate.no_write", Msg: ghapi.ErrNoWrite.Error() + ". Copia il file e apri la pull request a mano"}
 )
 

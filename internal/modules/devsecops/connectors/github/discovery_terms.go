@@ -11,6 +11,7 @@ import (
 // natural language tokenizer. They are ranking hints, never paths to fetch.
 var codeIdentifier = regexp.MustCompile(`\b[A-Za-z0-9_][A-Za-z0-9_-]{1,95}\.[a-zA-Z]{1,8}\b|\b[A-Za-z]+[a-z][A-Z][A-Za-z0-9_]{2,72}\b`)
 
+// DiscoveryCodeTerms ricava dai testi al più 20 termini tecnici in minuscolo (nomi di file, identificatori, parole di dominio). Servono solo a ordinare i file già presenti nell'albero del repository: non sono mai percorsi da scaricare.
 func DiscoveryCodeTerms(materials, topics []string) []string {
 	var terms []string
 	add := func(term string) {

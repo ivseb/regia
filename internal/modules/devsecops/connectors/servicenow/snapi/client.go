@@ -40,7 +40,9 @@ const TimeLayout = "2006-01-02 15:04:05"
 type Auth string
 
 const (
+	// AuthBasic accede con utente di servizio e password.
 	AuthBasic Auth = "basic"
+	// AuthOAuth accede con OAuth 2.0 client credentials; con un 401 chiede un nuovo token una volta.
 	AuthOAuth Auth = "oauth"
 )
 
@@ -77,6 +79,7 @@ type Error struct {
 	Reset       time.Time
 }
 
+// Error restituisce il messaggio già pronto da mostrare, in italiano e senza credenziali.
 func (e *Error) Error() string { return e.Msg }
 
 // IsRateLimited dice se l'errore è un limite di velocità non atteso.

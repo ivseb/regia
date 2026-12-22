@@ -65,9 +65,12 @@ func invalid(field, msg string) error {
 }
 
 var (
-	ErrNotFound     = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrNotFound: l'integrazione Gitea non esiste nell'organizzazione (404).
+	ErrNotFound = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrRepoNotFound: il repository non è tra quelli letti dall'integrazione (404).
 	ErrRepoNotFound = &Error{Status: 404, Code: "repository.not_found", Msg: "repository inesistente"}
-	ErrBusy         = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
+	// ErrBusy: per questa integrazione c'è già una sincronizzazione in corso (409): non se ne avvia una seconda.
+	ErrBusy = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
 )
 
 // Options configura il servizio.
@@ -98,6 +101,7 @@ type Service struct {
 	wg      sync.WaitGroup
 }
 
+// New crea il servizio. Senza indicazioni usa una chiave dei segreti casuale (valida solo per il processo), il log predefinito, 30 s di attesa per risposta e nessuna archiviazione degli oggetti letti.
 func New(o Options) *Service {
 	if o.Box == nil {
 		o.Box = secretbox.Random()

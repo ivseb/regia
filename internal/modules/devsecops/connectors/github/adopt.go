@@ -28,12 +28,18 @@ import (
 // stato della pull request (aperta, unita, chiusa) si sincronizza da GitHub.
 
 var (
-	ErrNoPolicy     = &Error{Status: 409, Code: "adoption.no_policy", Msg: "definisci prima la politica della pipeline: senza, non si sa quali controlli richiedere"}
-	ErrNoAdoption   = &Error{Status: 409, Code: "adoption.no_templates", Msg: "nessun profilo di pipeline ha una sezione di adozione con template: configurala da Configurazione → DevSecOps → Politica della pipeline → Adozione"}
-	ErrNeedRepo     = &Error{Status: 422, Code: "adoption.repository", Field: "repository", Msg: "scegli il repository a cui proporre la pipeline"}
-	ErrAligned      = &Error{Status: 409, Code: "adoption.aligned", Msg: "il repository ha già questi file: non c'è niente da proporre"}
+	// ErrNoPolicy: manca la politica della pipeline, quindi non si sa quali controlli richiedere (409).
+	ErrNoPolicy = &Error{Status: 409, Code: "adoption.no_policy", Msg: "definisci prima la politica della pipeline: senza, non si sa quali controlli richiedere"}
+	// ErrNoAdoption: nessun profilo di pipeline ha una sezione di adozione con template (409).
+	ErrNoAdoption = &Error{Status: 409, Code: "adoption.no_templates", Msg: "nessun profilo di pipeline ha una sezione di adozione con template: configurala da Configurazione → DevSecOps → Politica della pipeline → Adozione"}
+	// ErrNeedRepo: non è stato scelto il repository a cui proporre la pipeline (422).
+	ErrNeedRepo = &Error{Status: 422, Code: "adoption.repository", Field: "repository", Msg: "scegli il repository a cui proporre la pipeline"}
+	// ErrAligned: il repository ha già i file proposti (409).
+	ErrAligned = &Error{Status: 409, Code: "adoption.aligned", Msg: "il repository ha già questi file: non c'è niente da proporre"}
+	// ErrAdoptionOpen: per il repository c'è già una pull request di Regia aperta (409).
 	ErrAdoptionOpen = &Error{Status: 409, Code: "adoption.open", Msg: "c'è già una pull request di Regia aperta per questo repository: uniscila o chiudila prima di proporne un'altra"}
-	ErrNoWrite      = &Error{Status: 403, Code: "adoption.no_write", Msg: ghapi.ErrNoWrite.Error() + ". In alternativa scarica i file e aprila a mano"}
+	// ErrNoWrite: la GitHub App non ha i permessi in scrittura per aprire la pull request (403): i file si scaricano.
+	ErrNoWrite = &Error{Status: 403, Code: "adoption.no_write", Msg: ghapi.ErrNoWrite.Error() + ". In alternativa scarica i file e aprila a mano"}
 )
 
 // TemplateView è un template dell'adozione come lo vede la procedura guidata.

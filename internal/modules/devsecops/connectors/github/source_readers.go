@@ -9,12 +9,14 @@ import (
 	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 )
 
+// SourceReader è un membro o un gruppo (Kind) delegato a leggere il codice di una sorgente.
 type SourceReader struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
 	Name string `json:"name,omitempty"`
 }
 
+// ReaderCandidates cerca membri e gruppi da delegare; con meno di due caratteri (spazi esclusi) restituisce una lista vuota, non nil.
 func ReaderCandidates(ctx context.Context, tx pgx.Tx, query string) ([]SourceReader, error) {
 	if len([]rune(strings.TrimSpace(query))) < 2 {
 		return []SourceReader{}, nil

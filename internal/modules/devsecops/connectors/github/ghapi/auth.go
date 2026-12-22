@@ -25,6 +25,7 @@ type cachedToken struct {
 	exp   time.Time
 }
 
+// NewTokenCache crea una cache vuota, condivisa dalle integrazioni di un servizio.
 func NewTokenCache() *TokenCache { return &TokenCache{m: map[string]cachedToken{}} }
 
 // Issued è il numero di token chiesti a GitHub (per i test della cache).
