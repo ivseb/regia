@@ -173,20 +173,36 @@ func (in DoraSettings) normalize() (DoraSettings, error) {
 	if !slices.Contains([]string{"auto", "commit", "check_run", "change", "request"}, out.LeadTimeStart) {
 		return out, engine.InvalidValue("lead_time_start", "inizio del lead time non valido")
 	}
+	words := cleanHotfixWords(in.HotfixWords)
+	if len(words) > 20 {
+		return out, engine.InvalidCode("validation.devsecops.hotfix_words_too_many", "hotfix_words", "al massimo 20 parole")
+	}
+	out.HotfixWords = words
+	th, err := checkedThresholds(in.Thresholds)
+	if err != nil {
+		return out, err
+	}
+	out.Thresholds = th
+	return out, nil
+}
+
+// cleanHotfixWords porta le parole in minuscolo, senza vuote, troppo lunghe o ripetute.
+func cleanHotfixWords(in []string) []string {
 	words := []string{}
-	for _, w := range in.HotfixWords {
+	for _, w := range in {
 		w = strings.ToLower(strings.TrimSpace(w))
 		if w != "" && len(w) <= 40 && !slices.Contains(words, w) {
 			words = append(words, w)
 		}
 	}
-	if len(words) > 20 {
-		return out, engine.InvalidCode("validation.devsecops.hotfix_words_too_many", "hotfix_words", "al massimo 20 parole")
-	}
-	out.HotfixWords = words
+	return words
+}
+
+// checkedThresholds parte dalle soglie di default, applica quelle proposte e ne verifica la coerenza.
+func checkedThresholds(in map[string]Ladder) (map[string]Ladder, error) {
 	th := DefaultThresholds()
 	for k := range th {
-		l, ok := in.Thresholds[k]
+		l, ok := in[k]
 		if !ok {
 			continue
 		}
@@ -196,7 +212,7 @@ func (in DoraSettings) normalize() (DoraSettings, error) {
 		l := th[m.Key]
 		for _, v := range []float64{l.Elite, l.High, l.Medium} {
 			if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 1e6 {
-				return out, engine.InvalidParams("validation.devsecops.dora_thresholds_invalid", "thresholds", map[string]any{"metric": m.Name}, "%s: soglie non valide", m.Name)
+				return nil, engine.InvalidParams("validation.devsecops.dora_thresholds_invalid", "thresholds", map[string]any{"metric": m.Name}, "%s: soglie non valide", m.Name)
 			}
 		}
 		ok := l.Elite < l.High && l.High < l.Medium
@@ -205,13 +221,12 @@ func (in DoraSettings) normalize() (DoraSettings, error) {
 		}
 		if !ok {
 			if m.HigherBetter {
-				return out, engine.InvalidParams("validation.devsecops.dora_thresholds_descending", "thresholds", map[string]any{"metric": m.Name}, "%s: le soglie devono scendere da elite a medium (e restare sopra zero)", m.Name)
+				return nil, engine.InvalidParams("validation.devsecops.dora_thresholds_descending", "thresholds", map[string]any{"metric": m.Name}, "%s: le soglie devono scendere da elite a medium (e restare sopra zero)", m.Name)
 			}
-			return out, engine.InvalidParams("validation.devsecops.dora_thresholds_ascending", "thresholds", map[string]any{"metric": m.Name}, "%s: le soglie devono salire da elite a medium", m.Name)
+			return nil, engine.InvalidParams("validation.devsecops.dora_thresholds_ascending", "thresholds", map[string]any{"metric": m.Name}, "%s: le soglie devono salire da elite a medium", m.Name)
 		}
 	}
-	out.Thresholds = th
-	return out, nil
+	return th, nil
 }
 
 // DoraSettings restituisce le impostazioni del tenant (readable da chi legge gli elementi).
