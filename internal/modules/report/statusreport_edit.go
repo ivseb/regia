@@ -56,6 +56,9 @@ func (s *Service) lockDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return r, nil
 }
 
+// Update modifica una bozza di status report; un report già inviato non si modifica. Rifiuta con ErrConflict
+// se la versione non è quella letta da chi scrive, controlla i semafori e il periodo, scrive l'audit e
+// restituisce il report riletto.
 func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in Input) (*Report, error) {
 	r, err := s.lockDraft(ctx, tx, actor, id)
 	if err != nil {
@@ -271,6 +274,9 @@ type ScheduleInput struct {
 	NextDue   *string `json:"next_due"`
 }
 
+// SetSchedule imposta periodicità (weekly, biweekly, monthly, off; vuoto = quella dell'organizzazione) e
+// prossima scadenza degli status report di una richiesta. Con off la scadenza si azzera. Serve poter scrivere
+// i report della richiesta; restituisce l'elenco aggiornato.
 func (s *Service) SetSchedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ScheduleInput) (*List, error) {
 	el, err := s.request(ctx, tx, actor, ref)
 	if err != nil {

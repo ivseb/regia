@@ -29,6 +29,7 @@ var Panels = []struct{ Key, Label string }{
 	{"units", "Distribuzione per unità"},
 }
 
+// PanelPref è la scelta di una persona su un pannello del cruscotto: chiave, etichetta e se è visibile.
 type PanelPref struct {
 	Key     string `json:"key"`
 	Label   string `json:"label"`

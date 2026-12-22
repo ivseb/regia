@@ -27,10 +27,14 @@ const (
 
 var analystRoles = []string{"demand_manager", "pmo", "project_manager", "architect", "technical_analyst"}
 
+// Service è il modulo di pianificazione: legge e scrive le date degli impatti e delle richieste usando il
+// motore per permessi, stati e audit.
 type Service struct {
 	eng *engine.Service
 }
 
+// New crea il servizio di pianificazione sopra il motore indicato; non apre connessioni, le transazioni
+// arrivano a ogni chiamata.
 func New(eng *engine.Service) *Service { return &Service{eng: eng} }
 
 // Task è un impatto nel piano.
@@ -421,6 +425,8 @@ type TeamLoad struct {
 	cal *calendar.Calendar
 }
 
+// WeekLoad è il carico di una settimana di un team: giorni di lavoro assegnati dagli impatti pianificati e
+// capacità disponibile (festività e assenze escluse), in giorni. Week è il lunedì.
 type WeekLoad struct {
 	Week     string  `json:"week"` // lunedì AAAA-MM-GG
 	Load     float64 `json:"load_days"`

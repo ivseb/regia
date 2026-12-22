@@ -46,6 +46,8 @@ type ScheduleData struct {
 	Late           []TaskRef `json:"late"`
 }
 
+// TaskRef cita un impatto o una voce del piano nello snapshot del report, con applicazione, team e data di
+// fine.
 type TaskRef struct {
 	// ID: la voce, per togliere il titolo a chi non la legge (report del progetto).
 	ID          string  `json:"id,omitempty"`
@@ -70,6 +72,8 @@ type CostData struct {
 	Hidden bool `json:"hidden,omitempty"`
 }
 
+// LateReview è una valutazione in ritardo nello snapshot: scadenza, giorni lavorativi di ritardo e se è
+// obbligatoria.
 type LateReview struct {
 	Key       string `json:"key"`
 	Title     string `json:"title"`
@@ -79,6 +83,7 @@ type LateReview struct {
 	Mandatory bool   `json:"mandatory"`
 }
 
+// BlockedImpact è un impatto bloccato citato nello snapshot, con il motivo.
 type BlockedImpact struct {
 	Key         string `json:"key"`
 	Application string `json:"application"`

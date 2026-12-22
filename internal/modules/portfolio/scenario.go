@@ -30,6 +30,8 @@ type Simulation struct {
 	Dates     map[string]string `json:"dates"`
 }
 
+// Scenario è uno scenario di taglio salvato: la linea Cut (quante richieste stanno sopra), il budget in
+// centesimi se indicato e le chiavi delle richieste coinvolte.
 type Scenario struct {
 	Simulation  *Simulation `json:"simulation,omitempty"`
 	ID          string      `json:"id"`

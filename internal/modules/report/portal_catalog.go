@@ -46,6 +46,8 @@ type Route struct {
 	Label    string `json:"label,omitempty"`
 }
 
+// EntryForm è il modulo di una voce del catalogo del portale: introduzione, etichette, passi del wizard con i
+// loro campi, regole di instradamento e regola per lo sponsor.
 type EntryForm struct {
 	Intro      string     `json:"intro,omitempty"`
 	TitleLabel string     `json:"title_label,omitempty"`
@@ -63,6 +65,8 @@ type SponsorRule struct {
 	MemberID string `json:"member_id,omitempty"`
 }
 
+// Entry è una voce del catalogo del portale: quello che il richiedente sceglie per aprire una richiesta, con
+// il tipo di richiesta che crea. Form è il modulo pubblicato; Draft la bozza in modifica, nil se non ce n'è.
 type Entry struct {
 	ID          string     `json:"id"`
 	Key         string     `json:"key"`

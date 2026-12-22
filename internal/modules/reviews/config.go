@@ -233,6 +233,8 @@ func typesOf(rows []reviewsql.ReviewTypesRow) ([]ReviewType, error) {
 	return out, nil
 }
 
+// Types elenca i tipi di valutazione dell'organizzazione. Chi legge li vede tutti; CanEdit dice su quali può
+// intervenire in base all'area di configurazione che gli è assegnata.
 func (s *Service) Types(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]ReviewType, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
@@ -410,6 +412,9 @@ func defaultOwnerRoles(scope string) []string {
 	return []string{"project_manager", "demand_manager"}
 }
 
+// CreateType crea un tipo di valutazione. Serve configurare tutta l'area oppure essere responsabile dell'unità
+// valutatrice indicata: il responsabile crea tipi solo sulla propria unità. La chiave deve essere in
+// minuscole, cifre e underscore.
 func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TypeInput) (*ReviewType, error) {
 	if err := requireTeamOrArea(ctx, tx, actor, in.UnitID, in.Team); err != nil {
 		return nil, err
@@ -470,6 +475,8 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.reviewType(ctx, tx, id)
 }
 
+// UpdateType modifica un tipo di valutazione. Serve poter configurare quel tipo; per spostarlo su un'altra
+// unità occorre essere responsabili anche di quella.
 func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in TypeInput) (*ReviewType, error) {
 	t, err := s.reviewType(ctx, tx, ref)
 	if errors.Is(err, engine.ErrNotFound) {

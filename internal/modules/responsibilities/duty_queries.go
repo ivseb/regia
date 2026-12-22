@@ -51,11 +51,14 @@ type DutyRole struct {
 	Name string `json:"name"`
 }
 
+// RoleWithPerms è un ruolo dell'organizzazione con i permessi che dà.
 type RoleWithPerms struct {
 	DutyRole
 	Perms []string
 }
 
+// LoadRolesWithPerms elenca i ruoli dell'organizzazione con i loro permessi, tradotti secondo le regole di
+// governo in vigore.
 func LoadRolesWithPerms(ctx context.Context, tx pgx.Tx) ([]RoleWithPerms, error) {
 	rules, err := rbac.Governance(ctx, tx)
 	if err != nil {

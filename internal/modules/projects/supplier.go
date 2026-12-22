@@ -375,6 +375,9 @@ type SupplierInput struct {
 	ContractID *string `json:"contract_id"`
 }
 
+// UpdateSupplier aggiorna i dati del fornitore di un work package (contratto, importo, valuta di tre lettere,
+// contatto, se il fornitore dichiara i SAL). Serve poter pianificare il progetto; scrive attività e audit e
+// restituisce la vista riletta.
 func (s *Service) UpdateSupplier(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in SupplierInput) (*SupplierView, error) {
 	el, projectID, err := s.supplierWP(ctx, tx, actor, ref)
 	if err != nil {

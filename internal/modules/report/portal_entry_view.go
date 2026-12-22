@@ -26,6 +26,7 @@ type StepField struct {
 	VisibleWhen string `json:"visible_when,omitempty"`
 }
 
+// StepView è un passo del wizard del portale con i campi già risolti (etichetta, aiuto, obbligo e condizione).
 type StepView struct {
 	Preset string      `json:"preset,omitempty"`
 	Title  string      `json:"title,omitempty"`

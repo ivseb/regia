@@ -150,6 +150,8 @@ func casePerson(ctx context.Context, tx pgx.Tx, id string) (*CasePerson, error) 
 	return p, nil
 }
 
+// Case dà il caso di test con i passi, la copertura (cosa verifica) e l'origine. Serve poter leggere i test;
+// ErrNotFound se il caso non esiste o non è visibile.
 func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*CaseView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden

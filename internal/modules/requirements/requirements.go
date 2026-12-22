@@ -30,27 +30,43 @@ import (
 )
 
 const (
-	TypeKey       = "requirement"
+	// TypeKey è il tipo di elemento «requisito».
+	TypeKey = "requirement"
+	// ExceptionType è il tipo di elemento «deroga» a un requisito.
 	ExceptionType = "exception"
-	SpaceKey      = "DEM" // requisiti e deroghe stanno nello spazio delle richieste, come impatti e valutazioni
-	RequestType   = "business_request"
-	ImpactType    = "impact"
-	ReviewType    = "review"
+	// SpaceKey è lo spazio «DEM» che contiene requisiti e deroghe.
+	SpaceKey = "DEM" // requisiti e deroghe stanno nello spazio delle richieste, come impatti e valutazioni
+	// RequestType è il tipo della richiesta a cui i requisiti si riferiscono.
+	RequestType = "business_request"
+	// ImpactType è il tipo degli impatti, le colonne della matrice requisito per impatto.
+	ImpactType = "impact"
+	// ReviewType è il tipo delle valutazioni da cui nascono i requisiti.
+	ReviewType = "review"
 	// Il progetto e i suoi work package: i requisiti nati dalle valutazioni del progetto stanno sul
 	// progetto, le celle della matrice sul work package.
-	ProjectType     = "project"
+	ProjectType = "project"
+	// WorkPackageType è il tipo del work package, su cui stanno le celle della matrice dei requisiti di
+	// progetto.
 	WorkPackageType = "work_package"
 
 	// Ruoli sul requisito e sulla deroga.
-	RoleOwner     = "requirement_owner"    // accetta e realizza (il referente del team o il PM)
-	RoleVerifier  = "requirement_verifier" // verifica (i membri del team valutatore o i titolari di un ruolo)
-	RoleRequester = "exception_requester"  // chi chiede la deroga (non la può approvare)
+	RoleOwner = "requirement_owner" // accetta e realizza (il referente del team o il PM)
+	// RoleVerifier è il ruolo di chi verifica il requisito e lo firma.
+	RoleVerifier = "requirement_verifier" // verifica (i membri del team valutatore o i titolari di un ruolo)
+	// RoleRequester è il ruolo di chi chiede la deroga; non la può approvare.
+	RoleRequester = "exception_requester" // chi chiede la deroga (non la può approvare)
 
 	// Azioni delle regole di processo registrate dal modulo.
-	ActionStage     = "requirement_stage" // sul requisito: proposed, accepted, implementing, to_verify, verified, waived, not_applicable
-	ActionBaseline  = "apply_baseline"    // su richiesta o impatto: applica le baseline di un catalogo
-	ActionSync      = "sync_requirements" // su un impatto nuovo: celle dei requisiti di progetto e baseline della fase
-	ActionException = "exception_stage"   // sulla deroga: draft, submitted, approved, rejected, expired, revoked
+	ActionStage = "requirement_stage" // sul requisito: proposed, accepted, implementing, to_verify, verified, waived, not_applicable
+	// ActionBaseline è l'azione di processo che applica a una richiesta o a un impatto le baseline di un
+	// catalogo di requisiti.
+	ActionBaseline = "apply_baseline" // su richiesta o impatto: applica le baseline di un catalogo
+	// ActionSync è l'azione di processo che, su un impatto nuovo, crea le celle dei requisiti di progetto e le
+	// baseline della fase.
+	ActionSync = "sync_requirements" // su un impatto nuovo: celle dei requisiti di progetto e baseline della fase
+	// ActionException è l'azione di processo che porta la deroga da uno stadio all'altro (draft, submitted,
+	// approved, rejected, expired, revoked).
+	ActionException = "exception_stage" // sulla deroga: draft, submitted, approved, rejected, expired, revoked
 
 	// CheckRelease è il controllo del gate di rilascio sull'impatto.
 	CheckRelease = "requisiti_rilascio"
@@ -59,7 +75,8 @@ const (
 	RelOrigin = "originates_from"
 
 	// PolicyException è la politica di approvazione delle deroghe (approval_policies.stage).
-	PolicyException  = "@exception"
+	PolicyException = "@exception"
+	// SubjectException è il soggetto delle approvazioni delle deroghe nel motore delle approvazioni.
 	SubjectException = "exception"
 )
 

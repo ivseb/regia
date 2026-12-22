@@ -14,12 +14,21 @@ import (
 	"strings"
 )
 
+// Target è un programma che partecipa al collaudo di un ciclo, con il firmatario (Signer). Se Mandatory la sua
+// firma è obbligatoria; Cycle è il ciclo di prove su cui si pronuncia, e le firme sullo stesso ciclo sono o
+// tutte obbligatorie o tutti pareri.
 type Target struct {
 	Program   string `json:"program"`
 	Cycle     string `json:"cycle"`
 	Signer    string `json:"signer"`
 	Mandatory bool   `json:"mandatory"`
 }
+
+// AcceptancePlan è il piano di accettazione di un ciclo di collaudo: i programmi coinvolti (Targets, al
+// massimo 100), i requisiti da verificare, chi dà l'accettazione finale (una persona, FinalMember, oppure un
+// organo, FinalBody) i giorni concessi per chiudere le riserve (Days, 0-365) e l'anticipo in giorni
+// dell'avviso di scadenza (WarningDays, 0-365; se nil, 7). Revision serve a rifiutare il salvataggio se il
+// piano è cambiato; Reason è obbligatoria per chi amministra.
 type AcceptancePlan struct {
 	WarningDays  *int     `json:"warning_days"`
 	Revision     int      `json:"revision"`
@@ -97,6 +106,9 @@ func planAudit(ctx context.Context, tx pgx.Tx, a engine.Actor, id, action, reaso
 		reasonPayload{Reason: reason})
 }
 
+// SavePlan salva il piano di accettazione del ciclo di collaudo. Serve scrivere i test (o amministrare
+// l'organizzazione); il piano deve avere almeno una firma obbligatoria sul ciclo stesso e il firmatario finale
+// non può firmare come obbligatorio. Scrive l'audit con il motivo.
 func (s *Service) SavePlan(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, p AcceptancePlan) error {
 	if !a.Has(PermWrite) && !engine.ActsAsAdmin(a) {
 		return engine.ErrForbidden
@@ -162,6 +174,8 @@ func assignTarget(ctx context.Context, tx pgx.Tx, id string, t Target) error {
 	return nil
 }
 
+// AcceptancePlan dà in JSON il piano di accettazione del ciclo, composto dal database. Serve scrivere i test
+// (o amministrare) e poter leggere il progetto del ciclo; ErrNotFound se il ciclo non ha un progetto.
 func (s *Service) AcceptancePlan(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (json.RawMessage, error) {
 	if !a.Has(PermWrite) && !engine.ActsAsAdmin(a) {
 		return nil, engine.ErrForbidden

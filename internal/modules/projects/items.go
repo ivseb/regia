@@ -340,6 +340,9 @@ type ItemPatch struct {
 	Clear []string `json:"clear,omitempty"`
 }
 
+// UpdateItem modifica una voce del piano (work package, attività, milestone) con i soli campi presenti nel
+// patch. Controlla che chi agisce possa pianificare, valida il patch, alza la versione della voce e scrive
+// attività e audit. Restituisce la voce riletta.
 func (s *Service) UpdateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, itemRef string, in ItemPatch) (*ItemView, error) {
 	el, projectID, err := s.item(ctx, tx, actor, itemRef)
 	if err != nil {

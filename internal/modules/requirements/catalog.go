@@ -79,6 +79,8 @@ var (
 // InvalidDefinition riporta i problemi di una definizione non valida.
 type InvalidDefinition struct{ Problems []engine.Problem }
 
+// Error riassume l'errore con il primo problema di livello «error» (percorso e messaggio); l'elenco completo,
+// avvisi compresi, è in Problems.
 func (e *InvalidDefinition) Error() string {
 	for _, p := range e.Problems {
 		if p.Level == "error" {

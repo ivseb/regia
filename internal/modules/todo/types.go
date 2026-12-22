@@ -10,6 +10,8 @@ import (
 	"regia/internal/engine/approval"
 )
 
+// Decision è una decisione che aspetta la persona (approvazione) con il contesto che serve per decidere senza
+// aprire la scheda; per le richieste punteggio, posizione in graduatoria, budget e cosa manca.
 type Decision struct {
 	approval.InboxItem
 	Subject string `json:"subject"`
@@ -54,6 +56,7 @@ type VulnException struct {
 	Findings     []ExcFinding `json:"findings"`
 }
 
+// ExcFinding è una vulnerabilità (CVE, pacchetto e gravità) citata in una richiesta di eccezione da decidere.
 type ExcFinding struct {
 	ID       string `json:"id"`
 	CVE      string `json:"cve"`
@@ -71,6 +74,8 @@ type Change struct {
 	CurrentBudgetCents  *int64  `json:"current_budget_cents"`
 }
 
+// Transition è un passaggio di stato che «Da fare» offre su una voce, con le stesse regole della scheda: se è
+// in avanti, se chiede un commento, cosa lo blocca e i controlli (gate) non superati o da confermare.
 type Transition struct {
 	To              string   `json:"to"`
 	Label           string   `json:"label"`
@@ -84,6 +89,8 @@ type Transition struct {
 	Gates []engine.GateResult `json:"gates,omitempty"`
 }
 
+// Impact è un impatto assegnato a un team, da prendere in carico, con la richiesta d'origine e la stima in
+// giorni.
 type Impact struct {
 	ID           string       `json:"id"`
 	Key          string       `json:"key"`
@@ -107,6 +114,8 @@ type Impact struct {
 	Weeks        int      `json:"weeks"`
 }
 
+// Week è una settimana di tempo da inviare, da approvare o con una correzione richiesta (Kind: submit,
+// approve, correction); Minutes è il totale in minuti.
 type Week struct {
 	// submit | approve | correction (settimana approvata di cui la persona chiede la correzione:
 	// si riapre o si lascia chiusa, come in /time; non è una settimana da approvare).
@@ -121,6 +130,7 @@ type Week struct {
 	Days []int `json:"days,omitempty"`
 }
 
+// Report è uno status report atteso o in bozza per una richiesta, con la scadenza.
 type Report struct {
 	ID    string `json:"id"`
 	Key   string `json:"key"`
@@ -130,6 +140,7 @@ type Report struct {
 	Draft bool   `json:"draft"`
 }
 
+// Meeting è una seduta in «Da fare», con data e ora e l'organo che la tiene.
 type Meeting struct {
 	At    time.Time `json:"at"`
 	Body  string    `json:"body"`
@@ -154,11 +165,14 @@ type Context struct {
 	Documents []ContextDocs `json:"documents,omitempty"`
 }
 
+// ContextDocs è un documento citato nel contesto di una decisione, con l'esito della sua approvazione.
 type ContextDocs struct {
 	Title    string `json:"title"`
 	Approved bool   `json:"approved"`
 }
 
+// Item è una voce di «Da fare»: la sua natura (Kind), l'elemento, il contesto, la scadenza e le azioni
+// possibili. Non tutti i campi valgono per ogni Kind.
 type Item struct {
 	Kind  string `json:"kind"`
 	ID    string `json:"id"`

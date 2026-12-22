@@ -25,27 +25,43 @@ import (
 )
 
 const (
-	TypeEpic   = "epic"
-	TypeStory  = "story"
-	TypeTask   = "task"
-	TypeBug    = "bug"
+	// TypeEpic è il tipo di elemento «epic»: ciò che un team fa per un impatto o una richiesta.
+	TypeEpic = "epic"
+	// TypeStory è il tipo di elemento «story».
+	TypeStory = "story"
+	// TypeTask è il tipo di elemento «task».
+	TypeTask = "task"
+	// TypeBug è il tipo di elemento «bug».
+	TypeBug = "bug"
+	// TypeSprint è il tipo di elemento «sprint», con il suo backlog.
 	TypeSprint = "sprint"
 
-	ImpactType      = "impact"           // modulo architettura
-	WorkPackageType = "work_package"     // modulo dei progetti
-	RequestType     = "business_request" // modulo demand
+	// ImpactType è il tipo dell'impatto di una richiesta, definito dal modulo dell'architettura; l'epic nasce
+	// nello spazio del team quando questo lo accetta.
+	ImpactType = "impact" // modulo architettura
+	// WorkPackageType è il tipo del work package, definito dal modulo dei progetti.
+	WorkPackageType = "work_package" // modulo dei progetti
+	// RequestType è il tipo della richiesta, definito dal modulo del demand.
+	RequestType = "business_request" // modulo demand
 
 	// RelPlannedIn: elemento → sprint in cui è pianificato (al massimo uno).
 	RelPlannedIn = "planned_in"
 
 	// Azioni delle regole di processo registrate dal modulo.
-	ActionCreateEpic  = "create_epic"  // sull'impatto (o sulla richiesta): epic nello spazio del team
+	ActionCreateEpic = "create_epic" // sull'impatto (o sulla richiesta): epic nello spazio del team
+	// ActionSprintStart è l'azione di processo che all'avvio dello sprint ne fotografa l'impegno, base del
+	// burndown.
 	ActionSprintStart = "sprint_start" // sullo sprint: fotografa l'impegno per il burndown
+	// ActionSprintClose è l'azione di processo che alla chiusura dello sprint sposta gli elementi incompiuti:
+	// il riferimento è next (lo sprint successivo) o backlog.
 	ActionSprintClose = "sprint_close" // sullo sprint: sposta gli incompiuti (ref = next | backlog)
 
 	// Campi di default (work_fields.json): chiavi stabili, nomi modificabili.
 	FieldPriority = "priorita"
-	FieldPoints   = "punti"
+	// FieldPoints è la chiave del campo dei punti (story point) di una story.
+	FieldPoints = "punti"
+	// FieldEstimate è la chiave del campo della stima di un elemento, numerica; il dettaglio del tempo di un
+	// elemento la riporta accanto ai minuti lavorati.
 	FieldEstimate = "stima"
 	// FieldCriteria: criteri di accettazione della story (campo di sistema, testo in Markdown).
 	FieldCriteria = "criteri_accettazione"
@@ -68,6 +84,7 @@ var starters embed.FS
 
 var processFiles = []string{"epic_standard.json", "story_standard.json", "task_standard.json", "bug_standard.json", "sprint_standard.json"}
 
+// Service è il modulo del lavoro dei team. Register lo collega al motore.
 type Service struct {
 	eng *engine.Service
 	// ap: motore delle approvazioni, per le settimane di timesheet inviate (UseApprovals).

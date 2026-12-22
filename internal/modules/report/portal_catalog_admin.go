@@ -19,6 +19,8 @@ import (
 // ---------------------------------------------------------------------------
 // Configurazione del catalogo
 
+// CatalogConfig è ciò che serve alla pagina di configurazione del catalogo: le voci e le scelte possibili
+// (tipi, campi standard, ruoli, team, gruppi, priorità). Stored dice se il catalogo è già salvato.
 type CatalogConfig struct {
 	Entries    []Entry         `json:"entries"`
 	Stored     bool            `json:"stored"`
@@ -32,6 +34,8 @@ type CatalogConfig struct {
 	CanEdit bool `json:"can_edit"`
 }
 
+// CatalogConfig dà il catalogo del portale per la configurazione. Serve un permesso di configurazione
+// dell'area portale; le voci modificabili dall'attore portano CanEdit.
 func (s *Service) CatalogConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*CatalogConfig, error) {
 	scope, err := engine.RequireAnyConfigure(ctx, tx, actor, engine.AreaPortal)
 	if err != nil {
@@ -114,6 +118,8 @@ func (s *Service) ensureStored(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return nil
 }
 
+// EntryInput è una nuova voce del catalogo del portale: Key la identifica e Type è il tipo di richiesta che
+// crea.
 type EntryInput struct {
 	Key         string `json:"key"`
 	Label       string `json:"label"`
@@ -251,6 +257,9 @@ type EntryPatch struct {
 	Form        *EntryForm `json:"form"`
 }
 
+// UpdateEntry modifica una voce del catalogo: i campi presenti nel patch cambiano nome, descrizione,
+// categoria, icona, stato o gruppo; un nuovo modulo (Form) va in bozza e resta invisibile al richiedente
+// finché non si chiama PublishEntry. Controlla che l'attore possa gestire quella voce e scrive l'audit.
 func (s *Service) UpdateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, in EntryPatch) (*Entry, error) {
 	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
 		return nil, err
@@ -370,6 +379,8 @@ type EntryPreview struct {
 	MyUnit string       `json:"my_unit"`
 }
 
+// PreviewEntry mostra la voce come la vedrebbe il richiedente con il modulo in modifica (form), senza salvarlo
+// né pubblicarlo. Controlla che l'attore possa gestire la voce.
 func (s *Service) PreviewEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, form EntryForm) (*EntryPreview, error) {
 	if err := requirePortalEntry(ctx, tx, actor, key); err != nil {
 		return nil, err

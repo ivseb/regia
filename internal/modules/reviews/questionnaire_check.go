@@ -24,6 +24,8 @@ func hasErrors(ps []Problem) bool {
 // InvalidDefinition accompagna i problemi di validazione di un modello.
 type InvalidDefinition struct{ Problems []Problem }
 
+// Error riassume l'errore con il primo problema di livello «error» (percorso e messaggio); l'elenco completo,
+// avvisi compresi, è in Problems.
 func (e *InvalidDefinition) Error() string {
 	for _, p := range e.Problems {
 		if p.Level == "error" {

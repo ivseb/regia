@@ -35,6 +35,9 @@ func (s *Service) closeIDs(pj *engine.Element, reqs []*engine.Element) []string 
 	return ids
 }
 
+// ClosePreview mostra che cosa succede chiudendo il progetto: richieste coinvolte, se c'è un ritorno aperto
+// che aspetta il business e quanto budget non impegnato tornerebbe. Non scrive nulla; ErrForbidden a chi non
+// può chiudere il progetto.
 func (s *Service) ClosePreview(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string) (*ClosePreview, error) {
 	pj, err := s.project(ctx, tx, a, ref)
 	if err != nil {

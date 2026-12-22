@@ -40,6 +40,7 @@ type Role struct {
 	InheritFromRequest bool   `json:"inherit_from_request"`
 }
 
+// RoleRef è un ruolo per oggetto del catalogo che si può aggiungere al progetto.
 type RoleRef struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
@@ -133,6 +134,8 @@ func validateSettingsInput(ctx context.Context, tx pgx.Tx, in *SettingsInput) er
 	return nil
 }
 
+// SaveSettings salva le impostazioni dei progetti dell'organizzazione. Solo per chi amministra (tenant.admin);
+// i valori sono validati prima della scrittura.
 func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SettingsInput) (*Settings, error) {
 	if !actor.Has("tenant.admin") {
 		return nil, engine.ErrForbidden

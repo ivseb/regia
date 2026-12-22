@@ -108,6 +108,8 @@ type BudgetSource struct {
 	Suggested  *SuggestedYear `json:"suggested"`
 }
 
+// SuggestedYear è l'esercizio fiscale che la graduatoria propone come fonte del budget quando non ce n'è uno
+// collegato; EnvelopeCents è il plafond in centesimi.
 type SuggestedYear struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`

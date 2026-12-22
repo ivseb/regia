@@ -274,6 +274,8 @@ func copySample(ctx context.Context, tx pgx.Tx, mainID, sbxID, sbxAdminMember st
 	return q.ResetSpaceCounters(ctx, auxNumberBase)
 }
 
+// ErrPublishedScorecard dice che la prova ha schede di valutazione pubblicate in conflitto con quelle
+// dell'organizzazione principale: la copia si ferma, perché non si sovrascrivono versioni già in uso.
 var ErrPublishedScorecard = errors.New("la prova contiene schede di valutazione pubblicate")
 
 // ClearConfig svuota la prova dalla configurazione e dagli elementi, per ricopiarla.

@@ -40,21 +40,32 @@ import (
 )
 
 const (
+	// SpaceKey è la chiave dello spazio «PRJ», in cui vive ogni progetto.
 	SpaceKey = "PRJ"
 
-	TypeProgram       = "program"
-	TypeProject       = "project"
-	TypeWorkPackage   = "work_package"
-	TypeActivity      = "plan_activity"
-	TypeMilestone     = "milestone"
-	TypeDeliverable   = "deliverable"
+	// TypeProgram è il tipo di elemento «programma di progetti».
+	TypeProgram = "program"
+	// TypeProject è il tipo di elemento «progetto».
+	TypeProject = "project"
+	// TypeWorkPackage è il tipo di elemento «work package».
+	TypeWorkPackage = "work_package"
+	// TypeActivity è il tipo di elemento «attività del piano».
+	TypeActivity = "plan_activity"
+	// TypeMilestone è il tipo di elemento «milestone», a durata zero.
+	TypeMilestone = "milestone"
+	// TypeDeliverable è il tipo di elemento «deliverable» di un work package.
+	TypeDeliverable = "deliverable"
+	// TypeChangeRequest è il tipo di elemento «change request» sul piano.
 	TypeChangeRequest = "change_request"
 	// TypeProgressClaim: SAL, stato di avanzamento lavori di un work package del fornitore.
 	TypeProgressClaim = "progress_claim"
 
+	// RequestType è il tipo della richiesta d'origine del progetto.
 	RequestType = "business_request" // modulo demand
-	ImpactType  = "impact"           // modulo architettura
+	// ImpactType è il tipo degli impatti di una richiesta, tracciati verso i work package.
+	ImpactType = "impact" // modulo architettura
 
+	// RelDependsOn è la relazione di dipendenza tra voci del piano.
 	RelDependsOn = "depends_on"
 
 	// RoleSupplierContact: il contatto del fornitore sul work package. Se il work package lo
@@ -71,9 +82,11 @@ const (
 	CRPolicyStage = "Change request"
 
 	// Modi di consegna di un work package.
-	ModeAgile     = "agile"
+	ModeAgile = "agile"
+	// ModeWaterfall: il work package è consegnato a cascata, con le date nel piano.
 	ModeWaterfall = "waterfall"
-	ModeSupplier  = "supplier"
+	// ModeSupplier: il work package è affidato a un fornitore, che dichiara i SAL e consegna i deliverable.
+	ModeSupplier = "supplier"
 )
 
 // Modes sono i modi di consegna ammessi.
@@ -115,6 +128,8 @@ type DocsGateFunc func(ctx context.Context, tx pgx.Tx, projectID, phaseID string
 // documenti richiesti dai dati del progetto.
 type AfterCreateFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element) error
 
+// Service è il modulo dei progetti. Budget, Epic, DocsGate e AfterCreate sono agganci opzionali di altri
+// moduli, impostati all'avvio: se nil la funzione corrispondente è semplicemente assente.
 type Service struct {
 	eng    *engine.Service
 	ap     *approval.Service

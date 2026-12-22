@@ -37,6 +37,8 @@ func PlafondOf(ctx context.Context, tx pgx.Tx) (*Plafond, error) {
 	return &pl, nil
 }
 
+// MeetingReview è l'esito di una revisione di una richiesta (tipo, fase, esito, polarità), come la mostra la
+// scheda per la seduta del portafoglio.
 type MeetingReview struct {
 	Type     string  `json:"type"`
 	Stage    string  `json:"stage"`
@@ -44,6 +46,8 @@ type MeetingReview struct {
 	Polarity *string `json:"polarity"`
 }
 
+// MeetingRequirements conta i requisiti di una richiesta e quanti sono già verificati, per la scheda della
+// seduta.
 type MeetingRequirements struct {
 	Total    int `json:"total"`
 	Verified int `json:"verified"`

@@ -9,11 +9,16 @@ import (
 	"regia/internal/platform/audit"
 )
 
+// TraceLink è la richiesta di collegare (o, con Remove, scollegare) un work package a un impatto della
+// richiesta d'origine, per tracciare quale parte della richiesta realizza.
 type TraceLink struct {
 	Package string `json:"package"`
 	Impact  string `json:"impact"`
 	Remove  bool   `json:"remove"`
 }
+
+// TraceImpact è un impatto della richiesta d'origine con i work package del progetto che lo realizzano (solo
+// quelli che chi legge può vedere); Included dice se almeno un work package lo copre.
 type TraceImpact struct {
 	ID       string   `json:"id"`
 	Key      string   `json:"key"`
@@ -22,6 +27,10 @@ type TraceImpact struct {
 	Included bool     `json:"included"`
 	Packages []string `json:"packages"`
 }
+
+// ProjectTrace è la tracciabilità tra progetto e impatti: elenco degli impatti, costo consuntivo (Actual) e
+// stima (Estimate, nil se manca) nella valuta di base, e minuti lavorati (Minutes) sull'insieme dei work
+// package.
 type ProjectTrace struct {
 	Actual   int64         `json:"actual"`
 	Estimate *int64        `json:"estimate"`

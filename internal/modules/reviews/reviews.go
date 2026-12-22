@@ -25,29 +25,44 @@ import (
 )
 
 const (
-	TypeKey     = "review"
-	SpaceKey    = "DEM" // le valutazioni stanno nello spazio delle richieste, come gli impatti
+	// TypeKey è il tipo di elemento «valutazione».
+	TypeKey = "review"
+	// SpaceKey è lo spazio «DEM» delle richieste, dove stanno anche le valutazioni.
+	SpaceKey = "DEM" // le valutazioni stanno nello spazio delle richieste, come gli impatti
+	// RequestType è il tipo della richiesta che si valuta.
 	RequestType = "business_request"
-	ImpactType  = "impact"
+	// ImpactType è il tipo dell'impatto che si valuta, per i tipi con ambito impatto.
+	ImpactType = "impact"
 	// Valutazioni sul progetto (docs/development/project-assessments.md).
-	ProjectType     = "project"
+	ProjectType = "project"
+	// WorkPackageType è il tipo di elemento del work package, valutabile come il progetto.
 	WorkPackageType = "work_package"
 
 	// Ambiti dei tipi di valutazione.
-	ScopeRequest     = "request"
-	ScopeImpact      = "impact"
-	ScopeProject     = "project"
+	ScopeRequest = "request"
+	// ScopeImpact: il tipo di valutazione si apre per ogni impatto della richiesta.
+	ScopeImpact = "impact"
+	// ScopeProject: il tipo di valutazione si apre sul progetto.
+	ScopeProject = "project"
+	// ScopeWorkPackage: il tipo di valutazione si apre sul work package.
 	ScopeWorkPackage = "work_package"
 
 	// Ruoli sulla valutazione.
-	RoleOwner    = "review_owner"    // avvia e invia il questionario (PM, referente)
+	RoleOwner = "review_owner" // avvia e invia il questionario (PM, referente)
+	// RoleCompiler è il ruolo di chi compila le sezioni del questionario che gli sono assegnate.
 	RoleCompiler = "review_compiler" // compila le sezioni assegnate
-	RoleTeam     = "reviewer"        // il gruppo del team valutatore
-	RoleLead     = "review_lead"     // il responsabile del team valutatore
+	// RoleTeam è il ruolo assegnato al gruppo del team valutatore.
+	RoleTeam = "reviewer" // il gruppo del team valutatore
+	// RoleLead è il ruolo del responsabile del team valutatore.
+	RoleLead = "review_lead" // il responsabile del team valutatore
 
 	// Azioni delle regole di processo registrate dal modulo.
-	ActionOpen  = "open_review"  // apre le valutazioni di un tipo (per la richiesta o per ogni impatto)
-	ActionSync  = "sync_reviews" // su un impatto nuovo: riapplica le regole open_review della fase della richiesta
+	ActionOpen = "open_review" // apre le valutazioni di un tipo (per la richiesta o per ogni impatto)
+	// ActionSync è l'azione di processo che, su un impatto nuovo, riapplica le regole open_review della fase
+	// in cui si trova la richiesta.
+	ActionSync = "sync_reviews" // su un impatto nuovo: riapplica le regole open_review della fase della richiesta
+	// ActionStage è l'azione di processo che porta la valutazione da uno stadio all'altro (compile, submitted,
+	// exam, clarification, concluded, cancelled).
 	ActionStage = "review_stage" // sulla valutazione: compile, submitted, exam, clarification, cancelled
 )
 

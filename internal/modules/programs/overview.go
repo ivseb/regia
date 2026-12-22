@@ -10,6 +10,8 @@ import (
 	"strings"
 )
 
+// Configuration dà in JSON la configurazione dei programmi (programmi, incarichi e applicazioni). Solo per chi
+// amministra l'organizzazione; per gli altri ErrForbidden.
 func Configuration(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, error) {
 	if !a.Has("tenant.admin") {
 		return nil, engine.ErrForbidden
@@ -65,6 +67,9 @@ func Overview(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, 
 	return data, err
 }
 
+// Publication è l'assegnazione di una richiesta o di un progetto (Ref) a un programma, con i partecipanti e,
+// se Headline e Summary sono entrambi compilati, la sintesi che l'organizzazione pubblica con la scadenza
+// Milestone (AAAA-MM-GG).
 type Publication struct {
 	Ref          string   `json:"ref"`
 	Program      string   `json:"program"`
@@ -75,6 +80,9 @@ type Publication struct {
 	Reason       string   `json:"reason"`
 }
 
+// Publish assegna una richiesta o un progetto a un programma e ne imposta partecipanti e sintesi pubblicata.
+// Solo per chi amministra l'organizzazione; un elemento riservato non può essere pubblicato né avere
+// partecipanti. ErrNotFound se il riferimento non esiste.
 func Publish(ctx context.Context, tx pgx.Tx, a engine.Actor, p Publication) error {
 	if !a.Has("tenant.admin") {
 		return engine.ErrForbidden
@@ -115,6 +123,8 @@ func Publish(ctx context.Context, tx pgx.Tx, a engine.Actor, p Publication) erro
 	return q.ClaimProgramTree(ctx, id)
 }
 
+// Items dà in JSON le richieste e i progetti dei programmi visibili alla persona; program può essere vuoto,
+// «all» o l'id di un programma, mine restringe a ciò che la riguarda. Richiede element.read.
 func Items(ctx context.Context, tx pgx.Tx, a engine.Actor, program string, mine bool) (json.RawMessage, error) {
 	if !a.Has("element.read") {
 		return nil, engine.ErrForbidden

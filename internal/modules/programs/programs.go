@@ -16,6 +16,8 @@ import (
 	"unicode/utf8"
 )
 
+// Assignment è un incarico sul programma: va a una sola tra persona, gruppo o team, con un compito (delivery,
+// coordinate, business, read, test) e una scadenza facoltativa.
 type Assignment struct {
 	Member string `json:"member"`
 	Group  string `json:"group"`
@@ -23,11 +25,18 @@ type Assignment struct {
 	Duty   string `json:"duty"`
 	Until  string `json:"until"`
 }
+
+// Application collega un'applicazione al programma, con il team che la segue e, se serve, una persona che
+// pianifica diversa dal responsabile; senza team vale quello di triage del programma.
 type Application struct {
 	Planner string `json:"planner"`
 	ID      string `json:"id"`
 	Team    string `json:"team"`
 }
+
+// Program è la configurazione di un programma, un'unità dell'organigramma con scadenza. Mode è open, summary o
+// restricted; Revision serve a rifiutare il salvataggio se nel frattempo è cambiato; Triage è il team che
+// riceve le anomalie senza un team proprio.
 type Program struct {
 	Triage       string        `json:"triage"`
 	ID           string        `json:"id"`

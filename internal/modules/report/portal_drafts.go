@@ -53,6 +53,8 @@ func (s *Service) withDraftFiles(ctx context.Context, tx pgx.Tx, ds []Draft) ([]
 	return ds, nil
 }
 
+// DraftInput è la bozza di richiesta salvata dal wizard del portale: voce di catalogo, tipo, titolo, dati del
+// modulo e passo raggiunto. I dati non possono superare i 64 KiB.
 type DraftInput struct {
 	Entry string `json:"entry"`
 	Type  string `json:"type"`

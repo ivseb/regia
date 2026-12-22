@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// Condition è la riserva di un collaudo: un difetto accettato con motivazione (Rationale), soluzione
+// temporanea (Workaround), responsabile, verificatore, versione e scadenza (AAAA-MM-GG). Con ID valorizzato la
+// stessa struttura chiude la riserva, con la prova (Evidence).
 type Condition struct {
 	ID         string `json:"id"`
 	Defect     string `json:"defect"`
@@ -25,6 +28,10 @@ type Condition struct {
 	Reason     string `json:"reason"`
 }
 
+// SetCondition propone una nuova riserva sul ciclo di collaudo (senza ID) oppure chiude quella indicata (con
+// ID, e Evidence obbligatoria). Per proporla serve scrivere i test; difetto, responsabile e verificatore
+// devono essere identificativi validi e motivazione, soluzione temporanea e versione non vuote. Registra
+// l'audit col motivo.
 func (s *Service) SetCondition(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, c Condition) error {
 	if !engine.IsUUID(id) {
 		return engine.ErrNotFound

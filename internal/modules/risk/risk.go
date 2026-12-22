@@ -32,45 +32,76 @@ import (
 )
 
 const (
-	RiskType     = "risk"
+	// RiskType è il tipo di elemento «rischio».
+	RiskType = "risk"
+	// IncidentType è il tipo di elemento «incidente».
 	IncidentType = "incident"
+	// ProviderType è il tipo di elemento «fornitore ICT».
 	ProviderType = "ict_provider"
-	AppType      = "application"   // modulo architecture
-	AssetType    = "logical_asset" // modulo architecture
-	ControlType  = "control"       // modulo di conformità (altro ramo): solo per nome
-	TaskType     = "task"          // modulo work
+	// AppType è il tipo di elemento «applicazione», definito dal modulo dell'architettura e usato qui per i
+	// rischi e gli incidenti che la toccano.
+	AppType = "application" // modulo architecture
+	// AssetType è il tipo di elemento «asset logico», definito dal modulo dell'architettura.
+	AssetType = "logical_asset" // modulo architecture
+	// ControlType è il tipo di elemento «controllo», definito dal modulo di conformità e qui usato solo per
+	// nome.
+	ControlType = "control" // modulo di conformità (altro ramo): solo per nome
+	// TaskType è il tipo di elemento «attività», del modulo del lavoro: le azioni correttive di un incidente
+	// sono attività.
+	TaskType = "task" // modulo work
 
-	RiskSpace     = "RIS"
+	// RiskSpace è la chiave dello spazio dei rischi.
+	RiskSpace = "RIS"
+	// IncidentSpace è la chiave dello spazio degli incidenti.
 	IncidentSpace = "INC"
+	// ProviderSpace è la chiave dello spazio dei fornitori ICT.
 	ProviderSpace = "FOR"
 
 	// Ruoli sugli elementi.
-	RoleRiskOwner     = "risk_owner"     // titolare del rischio (accetta il rischio residuo)
+	RoleRiskOwner = "risk_owner" // titolare del rischio (accetta il rischio residuo)
+	// RoleRiskCommittee è il ruolo del comitato rischi sul rischio, di solito assegnato al gruppo GroupRisk.
 	RoleRiskCommittee = "risk_committee" // comitato rischi (di solito il gruppo Risk management)
-	RoleIncidentLead  = "incident_lead"  // responsabile dell'incidente
-	RoleIncidentTeam  = "incident_team"  // gestione incidenti (di solito il gruppo Incident management)
+	// RoleIncidentLead è il ruolo del responsabile dell'incidente.
+	RoleIncidentLead = "incident_lead" // responsabile dell'incidente
+	// RoleIncidentTeam è il ruolo della gestione incidenti sull'incidente, di solito assegnato al gruppo
+	// GroupIncident.
+	RoleIncidentTeam = "incident_team" // gestione incidenti (di solito il gruppo Incident management)
+	// RoleProviderOwner è il ruolo del referente del fornitore.
 	RoleProviderOwner = "provider_owner" // referente del fornitore
 
-	GroupRisk     = "Risk management"
+	// GroupRisk è il nome del gruppo del comitato rischi.
+	GroupRisk = "Risk management"
+	// GroupIncident è il nome del gruppo della gestione incidenti.
 	GroupIncident = "Incident management"
 
 	// Relazioni.
-	RelRiskOf       = "risk_of"          // rischio → applicazione, asset o fornitore
-	RelMitigates    = "mitigates"        // controllo → rischio ("mitigato da" dal lato del rischio)
-	RelProvidedBy   = "provided_by"      // applicazione → fornitore ICT
-	RelImpacts      = "incident_impacts" // incidente → applicazione o asset
-	RelMaterializes = "materializes"     // incidente → rischio
-	RelCorrective   = "corrective_for"   // task → incidente (azione correttiva)
+	RelRiskOf = "risk_of" // rischio → applicazione, asset o fornitore
+	// RelMitigates è la relazione «controllo mitiga rischio»; dal lato del rischio si legge «mitigato da».
+	RelMitigates = "mitigates" // controllo → rischio ("mitigato da" dal lato del rischio)
+	// RelProvidedBy è la relazione «applicazione fornita da fornitore ICT».
+	RelProvidedBy = "provided_by" // applicazione → fornitore ICT
+	// RelImpacts è la relazione «incidente colpisce applicazione o asset».
+	RelImpacts = "incident_impacts" // incidente → applicazione o asset
+	// RelMaterializes è la relazione «incidente concretizza rischio».
+	RelMaterializes = "materializes" // incidente → rischio
+	// RelCorrective è la relazione «attività è azione correttiva di incidente».
+	RelCorrective = "corrective_for" // task → incidente (azione correttiva)
 
 	// Azioni delle regole di processo.
 	ActionAcceptance = "risk_acceptance" // sul rischio: submitted, accepted, reopened
-	ActionIncident   = "incident_stage"  // sull'incidente: detected, classified, resolved, closed
+	// ActionIncident è l'azione di processo che porta l'incidente da uno stadio all'altro (detected,
+	// classified, resolved, closed).
+	ActionIncident = "incident_stage" // sull'incidente: detected, classified, resolved, closed
 
 	// Politica e soggetto dell'approvazione dell'accettazione.
-	PolicyAcceptance  = "@risk_acceptance"
+	PolicyAcceptance = "@risk_acceptance"
+	// SubjectAcceptance è il soggetto delle approvazioni dell'accettazione del rischio residuo nel motore
+	// delle approvazioni.
 	SubjectAcceptance = "risk_acceptance"
 
-	PermAdmin    = rbac.RiskAdmin
+	// PermAdmin è il permesso di amministrare il registro dei rischi e delle terze parti.
+	PermAdmin = rbac.RiskAdmin
+	// PermIncident è il permesso di gestire gli incidenti.
 	PermIncident = rbac.IncidentManage
 )
 

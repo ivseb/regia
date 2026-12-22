@@ -193,11 +193,13 @@ type BulkContext struct {
 	Labels  []string    `json:"labels"`
 }
 
+// CtxMember è una persona tra cui scegliere nelle operazioni in blocco (BulkContext).
 type CtxMember struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
 
+// CtxSprint è uno sprint tra cui scegliere nelle operazioni in blocco (BulkContext).
 type CtxSprint struct {
 	ID    string `json:"id"`
 	Key   string `json:"key"`
@@ -205,6 +207,8 @@ type CtxSprint struct {
 	State string `json:"state"`
 }
 
+// CtxField è un campo modificabile in blocco, con i valori ammessi se è a scelta; Multi dice se accetta più
+// valori.
 type CtxField struct {
 	Key      string              `json:"key"`
 	Name     string              `json:"name"`

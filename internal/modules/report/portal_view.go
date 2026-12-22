@@ -23,6 +23,8 @@ type PortalTypeView struct {
 	Standard    []NamedField       `json:"standard"`
 }
 
+// Draft è una bozza di richiesta del portale così come la legge il richiedente, con gli allegati già caricati,
+// che diventano allegati della richiesta all'invio.
 type Draft struct {
 	ID    string `json:"id"`
 	Entry string `json:"entry"` // voce di catalogo (senza catalogo, la chiave del tipo)
@@ -60,6 +62,8 @@ type MyRequest struct {
 	Role string `json:"role,omitempty"`
 }
 
+// Portal è la pagina iniziale del portale del richiedente: benvenuto, tipi e voci di catalogo che la persona
+// può usare, unità, bozze e le sue richieste.
 type Portal struct {
 	Welcome string           `json:"welcome"`
 	Types   []PortalTypeView `json:"types"`

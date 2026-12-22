@@ -95,6 +95,8 @@ type Delivered struct {
 	ReleasedAt *time.Time `json:"released_at,omitempty"`
 }
 
+// PathStep è un passo del percorso di una richiesta mostrato al richiedente, con lo stato: done, current,
+// stopped (la fase in cui una richiesta respinta si è fermata) o todo.
 type PathStep struct {
 	Name  string `json:"name"`
 	State string `json:"state"` // done | current | stopped | todo (stopped: la fase in cui una richiesta respinta si è fermata)
@@ -108,6 +110,8 @@ type Contact struct {
 	Email string `json:"email,omitempty"`
 }
 
+// Person è una persona o un gruppo che segue la richiesta, col ruolo, da cui il richiedente può farsi
+// rispondere.
 type Person struct {
 	Role string `json:"role"`
 	Name string `json:"name"`
@@ -129,11 +133,14 @@ type DocAsk struct {
 	PageCategory string `json:"page_category,omitempty"`
 }
 
+// LabelValue è una riga etichetta e valore delle schede di sola lettura del portale.
 type LabelValue struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
 }
 
+// Action è un passaggio di stato che il richiedente può fare dal portale. Blocked dice perché è spento e
+// Missing quali campi obbligatori mancano; CommentRequired se serve un commento.
 type Action struct {
 	To              string `json:"to"`
 	Label           string `json:"label"`

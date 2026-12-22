@@ -47,6 +47,9 @@ type PortalType struct {
 	Standard    []string `json:"standard"` // dati della domanda mostrati
 }
 
+// PortalSettings è la configurazione del portale del richiedente: testo di benvenuto, tipi di richiesta
+// esposti e testi in parole semplici delle fasi. I campi Available, Standard e Phases sono solo di lettura e
+// servono alla pagina di configurazione.
 type PortalSettings struct {
 	Welcome    string            `json:"welcome"`
 	Types      []PortalType      `json:"types"`
@@ -59,17 +62,22 @@ type PortalSettings struct {
 	CanEdit   bool            `json:"can_edit"`
 }
 
+// AvailableType è un tipo di richiesta che si può esporre nel portale, con i suoi campi personalizzati.
 type AvailableType struct {
 	Key    string       `json:"key"`
 	Name   string       `json:"name"`
 	Fields []NamedField `json:"fields"`
 }
 
+// NamedField è una coppia chiave e nome leggibile (un campo, un ruolo, un team, un gruppo o un'unità) per le
+// scelte della configurazione del portale.
 type NamedField struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
 }
 
+// PhaseText è una fase del processo con la descrizione del processo e il testo semplice di prodotto, tra cui
+// la configurazione del portale può scegliere il testo che il richiedente legge.
 type PhaseText struct {
 	Name        string `json:"name"`
 	Description string `json:"description"` // del processo
@@ -245,6 +253,7 @@ func versionDescriptions(ctx context.Context, tx pgx.Tx, versionID string) (map[
 	return out, nil
 }
 
+// PortalSettingsInput è la modifica delle impostazioni del portale: valgono solo i campi presenti (non nil).
 type PortalSettingsInput struct {
 	Welcome    *string            `json:"welcome"`
 	Types      *[]PortalType      `json:"types"`

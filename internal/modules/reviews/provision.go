@@ -58,12 +58,17 @@ type PackageTeam struct {
 	EscalationDays int    `json:"escalation_days,omitempty"`
 }
 
+// PackageTemplate è un modello di questionario del pacchetto di partenza: chiave, note e definizione in JSON,
+// che si valida come Definition.
 type PackageTemplate struct {
 	Key        string          `json:"key"`
 	Notes      string          `json:"notes,omitempty"`
 	Definition json.RawMessage `json:"definition"`
 }
 
+// PackageType è un tipo di valutazione del pacchetto di partenza: team che valuta (per codice), ambito,
+// modello di questionario, obbligatorietà e, in giorni lavorativi, scadenza, sollecito ed escalation (0 =
+// quelli dell'unità o di default).
 type PackageType struct {
 	Key         string    `json:"key"`
 	Name        string    `json:"name"`

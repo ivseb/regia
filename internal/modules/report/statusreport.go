@@ -194,6 +194,8 @@ func (s *Service) projectLink(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return l, nil
 }
 
+// List dà gli status report di una richiesta con la periodicità e le azioni consentite. Le bozze le vede solo
+// chi può scrivere il report.
 func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*List, error) {
 	el, err := s.request(ctx, tx, actor, ref)
 	if err != nil {

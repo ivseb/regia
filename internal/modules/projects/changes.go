@@ -41,9 +41,13 @@ type Deviation struct {
 }
 
 const (
-	DevScopeAdded   = "scope_added"
+	// DevScopeAdded è lo scostamento «voce aggiunta»: nel piano c'è una voce che la baseline non aveva.
+	DevScopeAdded = "scope_added"
+	// DevScopeRemoved è lo scostamento «voce tolta»: una voce della baseline non è più nel piano.
 	DevScopeRemoved = "scope_removed"
-	DevBudget       = "budget"
+	// DevBudget è lo scostamento «budget»: il costo del progetto supera la tolleranza sul budget della
+	// baseline.
+	DevBudget = "budget"
 )
 
 // Blocker è il motivo per cui l'approvazione non è partita (codice di errore e parametri).

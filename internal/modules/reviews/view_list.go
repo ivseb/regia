@@ -219,6 +219,8 @@ const (
 	InboxMax   = 5000
 )
 
+// Inbox dà le code di lavoro dell'attore, ognuna con al più InboxLimit valutazioni, le più urgenti per prime;
+// More dice se ce ne sono altre. Senza un membro associato all'attore restituisce code vuote.
 func (s *Service) Inbox(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Inbox, error) {
 	return s.InboxN(ctx, tx, actor, InboxLimit)
 }

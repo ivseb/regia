@@ -12,6 +12,9 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// CloseValue registra la decisione dello sponsor su un punto di controllo del piano dei benefici, a partire
+// dall'approvazione indicata; scrive la decisione e l'evento di audit nella stessa transazione. Il permesso lo
+// controlla chi chiama.
 func CloseValue(ctx context.Context, tx pgx.Tx, a engine.Actor, req, outcome, comment string) error {
 	r, err := portfoliosql.New(tx).DecideValueByApproval(ctx, portfoliosql.DecideValueByApprovalParams{ApprovalID: req,
 		Decision: strings.TrimSpace(outcome + " " + comment), DecidedBy: a.MemberID})

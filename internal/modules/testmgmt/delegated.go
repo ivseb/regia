@@ -13,6 +13,9 @@ import (
 	"regia/internal/modules/testmgmt/internal/testsql"
 )
 
+// Preparation è la richiesta di un pianificatore delegato di preparare un collaudo: programma, applicazione,
+// progetto, tester, versione e ambiente. Con Reuse riusa i casi di un ciclo già preparato, altrimenti crea il
+// caso dai Steps indicati.
 type Preparation struct {
 	Program     string `json:"program"`
 	Application string `json:"application"`
@@ -25,10 +28,14 @@ type Preparation struct {
 	Reuse       string `json:"reuse"`
 }
 
+// Candidate è una persona, un programma o un'applicazione con id e nome, nei mandati di collaudo.
 type Candidate struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
+
+// PreparedCycle è un ciclo di collaudo già preparato nel mandato; Ready dice se può essere inviato in
+// accettazione.
 type PreparedCycle struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -36,6 +43,9 @@ type PreparedCycle struct {
 	Status  string `json:"status"`
 	Ready   bool   `json:"ready"`
 }
+
+// Mandate è l'incarico che una persona ha di preparare il collaudo di un'applicazione per un programma e un
+// progetto: chi firma, quali tester può indicare e quali cicli ha già preparato.
 type Mandate struct {
 	Program Candidate       `json:"program"`
 	App     Candidate       `json:"application"`
@@ -46,6 +56,8 @@ type Mandate struct {
 	Space   string          `json:"-"`
 }
 
+// Mandates elenca gli incarichi di preparazione del collaudo della persona che agisce; l'elenco è vuoto se non
+// ne ha.
 func Mandates(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Mandate, error) {
 	rows, err := testsql.New(tx).ListMandates(ctx, a.MemberID)
 	if err != nil {
@@ -72,6 +84,10 @@ func plannerActor(a engine.Actor) engine.Actor {
 	return a
 }
 
+// Prepare prepara un ciclo di collaudo nel quadro di un incarico: il tester deve essere tra quelli indicati
+// nel mandato, e versione, ambiente e titolo sono obbligatori. Crea (o riusa) i casi, il ciclo e il piano con
+// la sola firma obbligatoria del firmatario e avvisa il tester. Restituisce l'id del ciclo; ErrForbidden se
+// non c'è un incarico corrispondente.
 func (s *Service) Prepare(ctx context.Context, tx pgx.Tx, a engine.Actor, in Preparation) (string, error) {
 	mandates, err := Mandates(ctx, tx, a)
 	if err != nil {
@@ -136,6 +152,8 @@ func (s *Service) prepareCycle(ctx context.Context, tx pgx.Tx, a engine.Actor, m
 	return v.ID, err
 }
 
+// SubmitPrepared invia in accettazione un ciclo preparato dall'incarico della persona. Il ciclo deve essere
+// Ready; ErrForbidden se non è tra i suoi.
 func (s *Service) SubmitPrepared(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) error {
 	mandates, err := Mandates(ctx, tx, a)
 	if err != nil {

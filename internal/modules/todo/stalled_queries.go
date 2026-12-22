@@ -11,6 +11,8 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// JoinNames unisce i nomi in un elenco separato da virgole e spazio, per le voci di «Da fare» che citano più
+// persone.
 func JoinNames(n []string) string {
 	s := ""
 	for i, x := range n {

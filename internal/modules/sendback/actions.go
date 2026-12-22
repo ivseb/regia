@@ -284,6 +284,11 @@ type DecideResult struct {
 	Closed *CloseResult `json:"closed,omitempty"`
 }
 
+// Decide registra la decisione del business sul ritorno aperto di una richiesta: proceed (si prosegue, con
+// un'alternativa), variation (si prosegue con più budget o più giorni) o close (si chiude). Serve essere
+// decisori della richiesta o amministratore; la motivazione è obbligatoria per chi decide da amministratore e
+// per la chiusura. ErrForbidden se non si può decidere; errore di validazione se la richiesta non aspetta
+// nessuna decisione. Nell'esito per il business gli importi del budget restituito non compaiono.
 func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string, in DecideInput) (*DecideResult, error) {
 	req, err := s.eng.Get(ctx, tx, a, ref)
 	if err != nil {

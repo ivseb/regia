@@ -33,6 +33,9 @@ const (
 	reviewType  = "review"
 )
 
+// Service è il modulo degli status report, del cruscotto di portafoglio e del portale del richiedente. I campi
+// funzione sono agganci dei moduli dei progetti, collegati dal server; se mancano, il report resta quello
+// della sola richiesta.
 type Service struct {
 	eng  *engine.Service
 	plan *planning.Service
@@ -136,6 +139,9 @@ type Indicator struct {
 	Query string `json:"query"`
 }
 
+// Settings sono le impostazioni dei report dell'organizzazione: periodicità predefinita, giorni di preavviso
+// del promemoria, fasi in cui il report è atteso e indicatori normativi del cruscotto. CanEdit vale per chi
+// governa il portafoglio o amministra.
 type Settings struct {
 	Frequency    string      `json:"frequency"`
 	ReminderDays int         `json:"reminder_days"`
@@ -192,6 +198,7 @@ func (s *Service) Settings(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	return st, err
 }
 
+// SettingsInput è la modifica delle impostazioni dei report: valgono solo i campi presenti (non nil).
 type SettingsInput struct {
 	Frequency    *string      `json:"frequency"`
 	ReminderDays *int         `json:"reminder_days"`

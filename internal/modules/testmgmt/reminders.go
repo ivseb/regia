@@ -37,6 +37,8 @@ func CheckConditions(ctx context.Context, tx pgx.Tx, today time.Time) (int, erro
 	return len(pending), nil
 }
 
+// RunConditionReminders sollecita le scadenze delle riserve di collaudo ogni intervallo, finché il contesto
+// non termina. Un errore si registra nel log e il ciclo prosegue.
 func RunConditionReminders(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
 	timer := time.NewTicker(interval)
 	defer timer.Stop()

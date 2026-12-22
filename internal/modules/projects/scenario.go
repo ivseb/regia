@@ -28,6 +28,9 @@ type DraftStep struct {
 	Reason    string `json:"reason,omitempty"`
 }
 
+// ScenarioInput descrive una simulazione sul piano: o la proposta di nuove voci (Steps, a partire dalla data
+// From, sotto Parent o nella fase Phase) o, con Move, il ritardo di Days giorni lavorativi (da 1 a 365) di una
+// voce già nel piano. I due modi non si mescolano.
 type ScenarioInput struct {
 	From   string      `json:"from"`
 	Phase  string      `json:"phase"`
@@ -37,6 +40,8 @@ type ScenarioInput struct {
 	Days   int         `json:"days"`
 }
 
+// ScenarioLine è una riga dell'anteprima: date proposte e, se la voce esiste già, quelle originali; Overlap
+// segnala che si sovrappone ad altre righe proposte o alle attività aperte del work package.
 type ScenarioLine struct {
 	ID            string  `json:"-"`
 	Title         string  `json:"title"`
@@ -48,6 +53,10 @@ type ScenarioLine struct {
 	Overlap       bool    `json:"overlap,omitempty"`
 }
 
+// Scenario è l'anteprima di una simulazione, senza scritture: righe, data di fine del progetto (Finish),
+// giorni lavorativi oltre l'obiettivo (Late), capacità del team (Capacity) e Outside se le nuove voci escono
+// dalle date del contenitore. Fingerprint identifica lo stato su cui è calcolata: la conferma è rifiutata se
+// nel frattempo il piano è cambiato.
 type Scenario struct {
 	Lines       []ScenarioLine `json:"lines"`
 	Fingerprint string         `json:"fingerprint"`
@@ -225,10 +234,14 @@ func (p *Plan) propose(in ScenarioInput, out *Scenario) error {
 	return nil
 }
 
+// CanPlanScenario dice se chi legge può simulare e applicare scenari: deve poter modificare il piano e il
+// progetto non deve essere concluso né annullato.
 func (p *Plan) CanPlanScenario() bool {
 	return p.CanEdit && p.Project.StateCategory != "done" && p.Project.StateCategory != "cancelled"
 }
 
+// Preview calcola l'anteprima di una simulazione senza scrivere nulla; ErrForbidden se CanPlanScenario è
+// falso. Con Move simula un ritardo (solo date), altrimenti propone le voci di Steps.
 func (p *Plan) Preview(in ScenarioInput) (*Scenario, error) {
 	if !p.CanPlanScenario() {
 		return nil, engine.ErrForbidden

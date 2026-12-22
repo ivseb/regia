@@ -32,18 +32,26 @@ import (
 )
 
 const (
+	// RequestType è il tipo della richiesta che torna al business.
 	RequestType = "business_request"
 	// DefaultReturnPhase: la fase di ritorno del processo di partenza delle organizzazioni nuove.
 	DefaultReturnPhase = "Da ridecidere"
 
-	StatusOpen      = "open"
-	StatusProceed   = "proceed"
+	// StatusOpen: il ritorno aspetta la decisione del business.
+	StatusOpen = "open"
+	// StatusProceed: il business ha deciso di proseguire.
+	StatusProceed = "proceed"
+	// StatusVariation: il business ha deciso di proseguire con una variazione di budget o di tempi.
 	StatusVariation = "variation"
-	StatusClosed    = "closed"
+	// StatusClosed: il business ha deciso di chiudere.
+	StatusClosed = "closed"
 
-	DecisionProceed   = "proceed"
+	// DecisionProceed è la decisione «proseguire» (con un'alternativa scelta).
+	DecisionProceed = "proceed"
+	// DecisionVariation è la decisione «proseguire con una variazione» di budget o di giorni.
 	DecisionVariation = "variation"
-	DecisionClose     = "close"
+	// DecisionClose è la decisione «chiudere»: richiede sempre una motivazione.
+	DecisionClose = "close"
 
 	maxAlternatives = 10
 	maxText         = 4000
@@ -52,11 +60,14 @@ const (
 
 var businessRoles = []string{"requester", "sponsor", "business_owner"}
 
+// Service è il modulo del ritorno al business e della chiusura del progetto con la restituzione del budget non
+// impegnato (per questo usa anche la finanza).
 type Service struct {
 	eng *engine.Service
 	fin *finance.Service
 }
 
+// New crea il servizio sopra il motore e la finanza, di cui usa le anteprime e le restituzioni di budget.
 func New(eng *engine.Service, fin *finance.Service) *Service { return &Service{eng: eng, fin: fin} }
 
 func sysActor(a engine.Actor) engine.Actor {
@@ -93,6 +104,8 @@ func (s *Service) requestPhases(ctx context.Context, tx pgx.Tx) ([]string, error
 	return out, nil
 }
 
+// GetSettings dà le impostazioni del ritorno: la fase di ritorno configurata (vuota se non c'è), quella in
+// vigore e le fasi del processo della richiesta tra cui scegliere.
 func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 	st := &Settings{}
 	p, err := sendbacksql.New(tx).ReturnPhase(ctx)
@@ -402,6 +415,9 @@ type ProjectState struct {
 	BudgetReturns []finance.ProjectReturnRecord `json:"budget_returns"`
 }
 
+// State dà lo stato del ritorno di un progetto: richieste collegate, ritorno in attesa e storico, proposte
+// dalle valutazioni negative e, per chi può chiudere, i ritorni di budget. CanReturn e CanClose dicono cosa
+// può fare chi legge.
 func (s *Service) State(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string) (*ProjectState, error) {
 	pj, err := s.project(ctx, tx, a, ref)
 	if err != nil {

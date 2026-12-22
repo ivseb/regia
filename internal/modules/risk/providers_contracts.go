@@ -172,6 +172,8 @@ type optMinutes struct {
 	V   *int
 }
 
+// UnmarshalJSON segna il campo come presente anche quando il valore è null: così un aggiornamento distingue
+// «campo assente, non toccare» da «campo presente a null, azzera».
 func (o *optMinutes) UnmarshalJSON(b []byte) error {
 	o.Set = true
 	return json.Unmarshal(b, &o.V)

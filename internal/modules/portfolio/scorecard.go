@@ -26,6 +26,8 @@ type Service struct {
 	eng *engine.Service
 }
 
+// New crea il servizio del portafoglio sopra il motore, che serve a proporre i valori dei criteri dai fatti
+// della richiesta.
 func New(eng *engine.Service) *Service { return &Service{eng: eng} }
 
 // Definition è il contenuto di una versione della scorecard.
@@ -52,11 +54,15 @@ type Criterion struct {
 	SuggestFact string `json:"suggest_fact,omitempty"`
 }
 
+// Level è un valore della scala di un criterio con la sua etichetta; i voti ammessi sono solo i valori della
+// scala.
 type Level struct {
 	Value float64 `json:"value"`
 	Label string  `json:"label"`
 }
 
+// Suggestion propone il valore Value di un criterio quando la condizione When è vera sui fatti della
+// richiesta; vale la prima che risulta vera.
 type Suggestion struct {
 	When  string  `json:"when"`
 	Value float64 `json:"value"`
@@ -169,6 +175,8 @@ func (d *Definition) validate() []Problem {
 // ErrInvalidDefinition accompagna i problemi di validazione.
 type InvalidDefinition struct{ Problems []Problem }
 
+// Error riassume l'errore con il primo problema di validazione (percorso e messaggio); l'elenco completo è in
+// Problems.
 func (e *InvalidDefinition) Error() string {
 	if len(e.Problems) == 0 {
 		return "definizione della scorecard non valida"

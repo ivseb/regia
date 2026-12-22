@@ -30,11 +30,15 @@ type Filter struct {
 // Key identifica il filtro nella cache.
 func (f Filter) Key() string { return f.Unit + "|" + f.Driver + "|" + f.From + "|" + f.To }
 
+// Number è un conteggio del cruscotto con la query che elenca le richieste contate: il numero porta sempre
+// alla lista da cui nasce.
 type Number struct {
 	Count int    `json:"count"`
 	Query string `json:"query"`
 }
 
+// PhaseStat è una fase del processo nel cruscotto: quante richieste ci sono (con la query corrispondente) e il
+// tempo medio di attraversamento. OffPath segna le fasi fuori dal percorso principale.
 type PhaseStat struct {
 	Name     string `json:"name"`
 	Category string `json:"category"`
@@ -51,6 +55,8 @@ type PhaseStat struct {
 	WaitDays *float64 `json:"wait_days"`
 }
 
+// IndicatorStat è il conteggio di un indicatore normativo configurato (una query libera con etichetta); More
+// vale true se il conteggio si è fermato al limite.
 type IndicatorStat struct {
 	Label string `json:"label"`
 	Count int    `json:"count"`
@@ -58,6 +64,8 @@ type IndicatorStat struct {
 	Query string `json:"query"`
 }
 
+// FinanceStat è il quadro del budget nel cruscotto, in centesimi: approvato, speso, impegnato e percentuale di
+// consumo (nil se manca il budget). Si legge solo con finance.read.
 type FinanceStat struct {
 	Currency       string   `json:"currency"`
 	ApprovedCents  int64    `json:"approved_cents"`
@@ -74,6 +82,8 @@ type FinanceStat struct {
 	ByCategory    []CategoryCost   `json:"by_category,omitempty"`
 }
 
+// RequestFinance è il budget di una singola richiesta nel cruscotto, in centesimi: approvato, speso, impegnato
+// e percentuale di consumo (nil se manca il budget).
 type RequestFinance struct {
 	Key            string   `json:"key"`
 	Title          string   `json:"title"`
@@ -83,6 +93,8 @@ type RequestFinance struct {
 	ConsumptionPct *float64 `json:"consumption_pct"`
 }
 
+// CategoryCost è il costo di una categoria di spesa nel cruscotto, in centesimi: speso e impegnato, con la
+// natura della categoria.
 type CategoryCost struct {
 	Category       string `json:"category"`
 	Nature         string `json:"nature"`
@@ -90,12 +102,15 @@ type CategoryCost struct {
 	CommittedCents int64  `json:"committed_cents"`
 }
 
+// TeamCount è il numero di elementi di un team (qui le valutazioni in ritardo) con la query che li elenca.
 type TeamCount struct {
 	Team  string `json:"team"`
 	Count int    `json:"count"`
 	Query string `json:"query"`
 }
 
+// TeamLoadStat è il carico di un team nel periodo del cruscotto: capacità e carico in giorni, picco in
+// percentuale, settimane in sovraccarico e andamento settimanale (carico su capacità, in percentuale).
 type TeamLoadStat struct {
 	Team         string    `json:"team"`
 	CapacityDays float64   `json:"capacity_days"`
@@ -106,6 +121,8 @@ type TeamLoadStat struct {
 	Query        string    `json:"query"`
 }
 
+// Slice è una fetta di una distribuzione del cruscotto (per driver o per unità, oppure una voce del filtro):
+// chiave, etichetta, numero di richieste e query.
 type Slice struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
@@ -113,6 +130,8 @@ type Slice struct {
 	Query string `json:"query"`
 }
 
+// RAGStat riassume i semafori degli ultimi status report: quanti verdi, gialli e rossi, quanti report attesi e
+// non arrivati, e l'elenco dei più recenti con i rossi in testa.
 type RAGStat struct {
 	Green   Number    `json:"green"`
 	Amber   Number    `json:"amber"`
@@ -121,6 +140,8 @@ type RAGStat struct {
 	Items   []RAGItem `json:"items"`   // gli ultimi report, prima i rossi
 }
 
+// RAGItem è un status report nell'elenco dei semafori del cruscotto: semaforo generale e per dimensione
+// (tempi, costi, perimetro, rischi) e fine del periodo; Overdue se ne è atteso uno più recente.
 type RAGItem struct {
 	Key       string `json:"key"`
 	Title     string `json:"title"`
@@ -133,6 +154,9 @@ type RAGItem struct {
 	Overdue   bool   `json:"overdue"`
 }
 
+// Dashboard è il cruscotto di portafoglio calcolato da Portfolio: ogni numero porta la query delle richieste
+// contate. Il perimetro dipende dai permessi di chi legge e il dettaglio finanziario si vede solo con
+// finance.read.
 type Dashboard struct {
 	AsOf             string          `json:"as_of"`
 	Filter           Filter          `json:"filter"`

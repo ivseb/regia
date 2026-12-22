@@ -13,6 +13,9 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// Risks dà le voci di «Da fare» sui rischi che spettano alla persona: da valutare, da trattare, trattamento in
+// ritardo o revisione scaduta. L'accettazione del rischio residuo è delle decisioni e qui non compare. Lista
+// vuota senza membro o senza element.read.
 func Risks(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, error) {
 	if actor.MemberID == "" || !actor.Has("element.read") {
 		return nil, nil
@@ -72,6 +75,9 @@ func riskItem(r todosql.RiskItemsRow, today string) (Item, bool) {
 // di questi giorni; prima è rumore. Le finestre ancora quiete si contano in una riga.
 const QuietWindowDays = 3
 
+// Meetings dà le voci di «Da fare» sulle sedute (da approvare, verbale da scrivere, sedute in arrivo) e le
+// proposte del comitato; il secondo valore conta le finestre senza prenotazioni ancora quiete (vedi
+// QuietWindowDays), che non diventano voci.
 func Meetings(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Item, int, error) {
 	if actor.MemberID == "" || !actor.Has("element.read") {
 		return nil, 0, nil

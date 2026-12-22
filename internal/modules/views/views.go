@@ -16,9 +16,13 @@ import (
 )
 
 const (
+	// ScopePrivate: la vista è personale, la vede solo chi l'ha creata.
 	ScopePrivate = "private"
-	ScopeGroup   = "group"
-	ScopeTenant  = "tenant"
+	// ScopeGroup: la vista è condivisa con un gruppo; chi la crea deve farne parte, salvo chi amministra.
+	ScopeGroup = "group"
+	// ScopeTenant: la vista è condivisa con tutta l'organizzazione; la può condividere così solo chi
+	// amministra.
+	ScopeTenant = "tenant"
 
 	maxSettings = 16 << 10
 	maxQuery    = 4000
@@ -33,6 +37,9 @@ type Viewer struct {
 	Admin bool
 }
 
+// View è una vista salvata di una lista: la query, il modo di mostrarla (Kind e Settings) e la condivisione.
+// CanEdit dice se chi legge può cambiarla; Favorite, DefaultMe e DefaultTenant la collocano tra i preferiti e
+// le predefinite della pagina.
 type View struct {
 	ID        string          `json:"id"`
 	Page      string          `json:"page"`
@@ -54,6 +61,8 @@ type View struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
+// Input è una nuova vista da creare. Scope vuoto vale ScopePrivate, Kind vuoto vale «table»; GroupID serve
+// solo con ScopeGroup.
 type Input struct {
 	Page     string          `json:"page"`
 	Name     string          `json:"name"`
@@ -168,6 +177,9 @@ func checkScope(ctx context.Context, tx pgx.Tx, who Viewer, scope string, groupI
 	return nil
 }
 
+// Create salva una nuova vista della pagina indicata (minuscole, cifre, trattino e underscore, fino a 40
+// caratteri). Controlla nome, tipo, query e impostazioni, che la condivisione richiesta sia permessa a chi
+// crea e che non abbia già 200 viste. Restituisce la vista riletta.
 func Create(ctx context.Context, tx pgx.Tx, who Viewer, in Input) (*View, error) {
 	if !pageRE.MatchString(in.Page) {
 		return nil, engine.InvalidValue("page", "pagina non valida")
@@ -212,6 +224,9 @@ func editable(ctx context.Context, tx pgx.Tx, who Viewer, id string) (*View, err
 	return v, nil
 }
 
+// Update modifica una vista che chi agisce può cambiare (la propria, o una condivisa se amministra); i campi
+// assenti nel patch restano com'erano. La condivisione si ricontrolla solo se cambia. Una vista tornata
+// personale perde le predefinite e i preferiti degli altri.
 func Update(ctx context.Context, tx pgx.Tx, who Viewer, id string, p Patch) (*View, error) {
 	v, err := editable(ctx, tx, who, id)
 	if err != nil {
@@ -265,6 +280,7 @@ func Update(ctx context.Context, tx pgx.Tx, who Viewer, id string, p Patch) (*Vi
 	return Get(ctx, tx, who, id)
 }
 
+// Delete elimina una vista che chi agisce può cambiare; ErrForbidden se la vede ma non può modificarla.
 func Delete(ctx context.Context, tx pgx.Tx, who Viewer, id string) error {
 	if _, err := editable(ctx, tx, who, id); err != nil {
 		return err
@@ -284,6 +300,7 @@ func Duplicate(ctx context.Context, tx pgx.Tx, who Viewer, id, name string) (*Vi
 	return Create(ctx, tx, who, Input{Page: v.Page, Name: name, Kind: v.Kind, Query: v.Query, Settings: v.Settings, Scope: ScopePrivate})
 }
 
+// SetFavorite mette o toglie la vista dai preferiti di chi agisce, che deve poterla vedere.
 func SetFavorite(ctx context.Context, tx pgx.Tx, who Viewer, id string, on bool) error {
 	if _, err := Get(ctx, tx, who, id); err != nil {
 		return err
@@ -339,6 +356,8 @@ type Favorite struct {
 	More  bool `json:"more"`
 }
 
+// CountCap è il tetto del contatore di un preferito: il conteggio si ferma qui e More dice che ce ne sono
+// altri.
 const CountCap = 99
 
 // Favorites: i preferiti di chi guarda, nell'ordine scelto, con il contatore.

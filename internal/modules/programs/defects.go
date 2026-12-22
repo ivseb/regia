@@ -13,6 +13,9 @@ import (
 	"strings"
 )
 
+// Report è la segnalazione di un'anomalia condivisa tra programma e team: dal programma e dall'applicazione si
+// risale al team che riceverà il bug. Tutti i testi sono obbligatori; Origin è production, exploratory o
+// delivery, Severity è critical, high, medium o low.
 type Report struct {
 	Program     string `json:"program"`
 	Application string `json:"application"`
@@ -120,6 +123,9 @@ func Defects(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, e
 
 var defectActions = []string{"comment", "internal", "analysis", "fixing", "ready", "available", "withdraw", "verified", "reopened", "blocked"}
 
+// Update è un passo sull'anomalia condivisa: un commento, una nota interna, un allegato o un cambio di fase
+// (analysis, fixing, ready, available, withdraw, verified, reopened, blocked). Revision è quella letta da chi
+// agisce e serve a rifiutare il passo se l'anomalia è cambiata nel frattempo.
 type Update struct {
 	Revision    int    `json:"revision"`
 	Action      string `json:"action"`
@@ -166,6 +172,10 @@ func (p participant) allows(action string) bool {
 	return false
 }
 
+// ChangeDefect applica un passo all'anomalia condivisa: controlla che la persona partecipi e possa fare
+// quell'azione nella fase attuale (chi amministra vale come verificatore) e, se l'azione cambia fase, che la
+// revisione sia ancora quella letta, altrimenti ErrConflict. Registra l'aggiornamento, avvisa i partecipanti
+// (tranne per le note interne) e scrive l'audit.
 func ChangeDefect(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, u Update) error {
 	if !engine.IsUUID(id) || len(u.Message) > 6000 {
 		return invalid(ctx)
@@ -238,6 +248,8 @@ func changeStage(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, u Up
 	return err
 }
 
+// Evidence dà nome e impronta dell'allegato dell'anomalia, se la persona la può vedere; ErrNotFound se non
+// esiste o è nascosta.
 func Evidence(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (name, hash string, err error) {
 	row, err := programsql.New(tx).DefectEvidence(ctx, programsql.DefectEvidenceParams{Member: a.MemberID, Admin: engine.ActsAsAdmin(a), ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -246,6 +258,8 @@ func Evidence(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (name, 
 	return row.FileName, row.FileHash, err
 }
 
+// MayAttach dice se la persona può allegare un file all'anomalia: basta che ne sia partecipante; altrimenti
+// restituisce l'errore di visibilità.
 func MayAttach(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) error {
 	_, err := participantOf(ctx, tx, a, id)
 	return err

@@ -43,8 +43,11 @@ type Obj struct {
 	Hash            string
 }
 
+// Snap è la fotografia della configurazione di un'organizzazione, per confrontare principale e prova: oggetti
+// per chiave (vedi SnapKey).
 type Snap map[string]*Obj
 
+// SnapKey è la chiave di un oggetto in Snap: tipo e chiave separati da una barra.
 func SnapKey(kind, key string) string { return kind + "/" + key }
 
 func (o *Obj) seal() {

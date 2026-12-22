@@ -20,6 +20,9 @@ func (s *Service) RequestGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.requestPhase(ctx, tx, actor, phaseID, "")
 }
 
+// RequestWaiver chiede l'approvazione del cancello di una fase come deroga, cioè anche se il cancello non ha i
+// requisiti: serve un motivo con l'impatto, al massimo 500 caratteri. Valgono gli stessi controlli di
+// RequestGate.
 func (s *Service) RequestWaiver(ctx context.Context, tx pgx.Tx, actor engine.Actor, phaseID, reason string) (*Phase, error) {
 	reason = strings.TrimSpace(reason)
 	if reason == "" || len([]rune(reason)) > 500 {

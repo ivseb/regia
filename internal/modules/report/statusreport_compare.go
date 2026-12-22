@@ -11,6 +11,8 @@ import (
 // ---------------------------------------------------------------------------
 // Confronto tra due report
 
+// Change è una differenza tra due status report: campo, valori di partenza e di arrivo e Trend (better, worse,
+// same) per i semafori e i numeri con un verso.
 type Change struct {
 	Field string `json:"field"`
 	Label string `json:"label"`
@@ -20,6 +22,8 @@ type Change struct {
 	Trend string `json:"trend"`
 }
 
+// Comparison è il confronto tra due status report della stessa richiesta: i due report e l'elenco delle
+// differenze.
 type Comparison struct {
 	From    *Report  `json:"from"`
 	To      *Report  `json:"to"`

@@ -53,6 +53,8 @@ func deliverableMilestone(ctx context.Context, tx pgx.Tx, projectID string, in D
 	return milestone, nil
 }
 
+// CreateDeliverable aggiunge un deliverable a un work package del fornitore. Lo può fare chi pianifica il
+// progetto o chi segue quella parte; il titolo è obbligatorio.
 func (s *Service) CreateDeliverable(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in DeliverableInput) (*SupplierView, error) {
 	el, projectID, err := s.supplierWP(ctx, tx, actor, ref)
 	if err != nil {

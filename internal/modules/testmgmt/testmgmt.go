@@ -26,11 +26,15 @@ const (
 	CaseType = "test_case"
 	// RelVerifies: caso di test → elemento che verifica (story, epic, bug, requisito…).
 	RelVerifies = "verifies"
-	AppType     = "application"
+	// AppType è il tipo di elemento «applicazione» che i test verificano.
+	AppType = "application"
 
-	PermWrite   = rbac.TestingWrite
+	// PermWrite è il permesso di scrivere il piano dei test.
+	PermWrite = rbac.TestingWrite
+	// PermExecute è il permesso di eseguire i test.
 	PermExecute = rbac.TestingExecute
-	PermAdmin   = rbac.TestingAdmin
+	// PermAdmin è il permesso di amministrare la gestione dei test.
+	PermAdmin = rbac.TestingAdmin
 
 	// Limiti del piano dei test.
 	maxSteps     = 200
