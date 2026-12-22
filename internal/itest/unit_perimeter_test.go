@@ -275,7 +275,7 @@ func TestExternalsCappedOnUnits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck // dopo il commit non fa nulla
+	defer func() { _ = tx.Rollback(ctx) }() // dopo il commit non fa nulla
 	for _, q := range []string{"set local session_replication_role = replica",
 		"insert into role_assignments (tenant_id, role_id, member_id, unit_id, origin) values ($1, $2, $3, $4, 'idp')"} {
 		args := []any{}

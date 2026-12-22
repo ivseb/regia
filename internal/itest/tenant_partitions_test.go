@@ -32,7 +32,7 @@ func TestTenantPartitionsRequireParent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err = tx.Exec(ctx, `create table activities_future partition of activities for values from ('2100-01-01') to ('2100-02-01')`); err != nil {
 		t.Fatal(err)
 	}

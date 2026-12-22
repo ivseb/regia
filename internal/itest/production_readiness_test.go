@@ -202,7 +202,7 @@ func TestBackupRestore(t *testing.T) {
 	if err := pg2.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	defer pg2.Stop(10 * time.Second) //nolint:errcheck
+	defer func() { _ = pg2.Stop(10 * time.Second) }()
 	s, err := backup.Restore(ctx, backup.RestoreOptions{
 		In: out, Passphrase: pass, DataDir: dst, OwnerURL: pg2.OwnerURL(), BinDir: pg2.BinDir(), Embedded: true, Known: known, Log: quietLog,
 	})

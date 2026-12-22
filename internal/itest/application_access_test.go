@@ -42,7 +42,7 @@ func TestApplicationAccess(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer tx.Rollback(ctx) //nolint:errcheck
+			defer func() { _ = tx.Rollback(ctx) }()
 			if _, err := tx.Exec(ctx, tc.setup); err != nil {
 				t.Fatal(err)
 			}

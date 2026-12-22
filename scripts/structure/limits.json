@@ -277,12 +277,7 @@
   },
   "nolint": {
     "cmd/regia/doctor.go:errcheck": 1,
-    "internal/itest/application_access_test.go:errcheck": 1,
-    "internal/itest/external_reviewer_test.go:errcheck": 1,
     "internal/itest/main_test.go:errcheck": 2,
-    "internal/itest/production_readiness_test.go:errcheck": 1,
-    "internal/itest/tenant_partitions_test.go:errcheck": 1,
-    "internal/itest/unit_perimeter_test.go:errcheck": 1,
     "internal/modules/importer/plan.go:errcheck": 1,
     "internal/modules/importer/runner.go:errcheck": 1,
     "internal/modules/requirements/coverage.go:errcheck": 1,
