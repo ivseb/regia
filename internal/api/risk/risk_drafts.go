@@ -14,6 +14,7 @@ import (
 	"regia/internal/platform/db"
 )
 
+// notificationDrafts elenca le versioni della bozza di una notifica all'autorità.
 func (s *Server) notificationDrafts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	type out struct {
 		Notification *risk.Notification  `json:"notification"`
@@ -28,6 +29,8 @@ func (s *Server) notificationDrafts(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// notificationDraftExport scarica una versione della bozza di notifica.
+// Risponde 404 se la versione non esiste.
 func (s *Server) notificationDraftExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	version, err := strconv.Atoi(r.PathValue("version"))
 	if err != nil || version < 1 {

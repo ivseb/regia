@@ -74,6 +74,7 @@ func (s *Server) riskRoutes(mux *http.ServeMux) {
 	s.riskEntityRoutes(mux)
 }
 
+// riskDashboard restituisce il cruscotto dei rischi, limitato a ciò che la persona può vedere.
 func (s *Server) riskDashboard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.Dashboard, error) {
 		return s.Risk.DashboardView(r.Context(), tx, shared.ActorOf(r, p))
@@ -86,6 +87,7 @@ func riskFilter(r *http.Request) risk.RiskFilter {
 		Category: q.Get("category"), Over: q.Get("over_threshold") == "true", Owner: q.Get("owner"), Target: q.Get("linked")}
 }
 
+// listRisks elenca i rischi del registro, filtrabili per testo, fase, livello, trattamento, categoria, responsabile, superamento della soglia e collegamento.
 func (s *Server) listRisks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.RiskRegister, error) {
 		return s.Risk.Risks(r.Context(), tx, shared.ActorOf(r, p), riskFilter(r))
@@ -113,6 +115,8 @@ func (s *Server) linkableRisks(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// risksCSV esporta il registro dei rischi in CSV, con gli stessi filtri dell'elenco.
+// Serve il permesso di esportare il registro dei rischi; essere coinvolti in un rischio non basta.
 func (s *Server) risksCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.csvDownload(w, r, p, "registro-rischi", func(tx pgx.Tx, buf io.Writer) error {
 		// L'esportazione è del registro: serve la lettura dei rischi, non basta esserne coinvolti.
@@ -127,6 +131,7 @@ func (s *Server) risksCSV(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// createRisk crea un rischio nel registro.
 func (s *Server) createRisk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.RiskInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -137,12 +142,14 @@ func (s *Server) createRisk(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// getRisk restituisce la scheda di un rischio.
 func (s *Server) getRisk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.RiskView, error) {
 		return s.Risk.RiskView(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// updateRisk modifica i dati di un rischio.
 func (s *Server) updateRisk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.RiskInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -157,6 +164,7 @@ type targetBody struct {
 	Target string `json:"target"`
 }
 
+// linkRisk collega il rischio a un altro elemento, indicato in `target`.
 func (s *Server) linkRisk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in targetBody
 	if !shared.DecodeJSON(w, r, &in) {
@@ -167,12 +175,15 @@ func (s *Server) linkRisk(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// unlinkRisk rimuove il collegamento tra il rischio e l'elemento indicato.
 func (s *Server) unlinkRisk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*risk.RiskView, error) {
 		return s.Risk.UnlinkRiskRef(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("target"))
 	})
 }
 
+// requestAcceptance chiede l'accettazione del rischio residuo fino alla data `until`, con un commento.
+// L'accettazione segue la politica di accettazione configurata.
 func (s *Server) requestAcceptance(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Until   string `json:"until"`
@@ -186,6 +197,8 @@ func (s *Server) requestAcceptance(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// listProviders elenca i fornitori ICT, con ricerca testuale e filtro sui soli critici.
+// Con `ids` restringe l'elenco alle voci indicate, per leggere i nomi già scelti in un selettore.
 func (s *Server) listProviders(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := shared.SearchParams(r)
@@ -210,6 +223,7 @@ func (s *Server) listProviders(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// createProvider crea un fornitore ICT.
 func (s *Server) createProvider(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.ProviderInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -220,6 +234,7 @@ func (s *Server) createProvider(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// getProvider restituisce la scheda di un fornitore ICT.
 func (s *Server) getProvider(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.ProviderView, error) {
 		return s.Risk.ProviderView(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -233,6 +248,7 @@ func (s *Server) applicationProviders(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// updateProvider modifica i dati di un fornitore ICT.
 func (s *Server) updateProvider(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.ProviderInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -243,6 +259,7 @@ func (s *Server) updateProvider(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// linkProviderApp collega un'applicazione al fornitore ICT.
 func (s *Server) linkProviderApp(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Application string `json:"application"`
@@ -255,6 +272,7 @@ func (s *Server) linkProviderApp(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// unlinkProviderApp scollega un'applicazione dal fornitore ICT e restituisce la scheda aggiornata.
 func (s *Server) unlinkProviderApp(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*risk.ProviderView, error) {
 		a := shared.ActorOf(r, p)
@@ -265,6 +283,7 @@ func (s *Server) unlinkProviderApp(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// createContract registra un contratto di un fornitore ICT.
 func (s *Server) createContract(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.ContractInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -275,6 +294,7 @@ func (s *Server) createContract(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// listContracts elenca i contratti dei fornitori ICT; con `expiring=true` solo quelli in scadenza.
 func (s *Server) listContracts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Risk.Contracts(r.Context(), tx, shared.ActorOf(r, p), "", r.URL.Query().Get("expiring") == "true")
@@ -282,6 +302,7 @@ func (s *Server) listContracts(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// updateContract modifica un contratto di un fornitore ICT.
 func (s *Server) updateContract(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.ContractInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -292,12 +313,15 @@ func (s *Server) updateContract(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// deleteContract elimina un contratto di un fornitore ICT.
 func (s *Server) deleteContract(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Risk.DeleteContract(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// registerCSV esporta in CSV il registro delle informazioni sui fornitori ICT.
+// Le colonne si scelgono con `columns` (separate da virgola) e il livello di dettaglio con `grain`.
 func (s *Server) registerCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var cols []string
 	if v := strings.TrimSpace(r.URL.Query().Get("columns")); v != "" {
@@ -308,6 +332,8 @@ func (s *Server) registerCSV(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// listIncidents elenca gli incidenti, filtrabili per testo, solo aperti e solo gravi.
+// Senza il permesso di lettura degli incidenti l'elenco contiene solo quelli in cui la persona è coinvolta e la risposta lo segnala con `partial`.
 func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -317,6 +343,7 @@ func (s *Server) listIncidents(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// createIncident apre un incidente.
 func (s *Server) createIncident(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.IncidentInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -327,18 +354,21 @@ func (s *Server) createIncident(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// getIncident restituisce la scheda di un incidente.
 func (s *Server) getIncident(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.IncidentView, error) {
 		return s.Risk.IncidentView(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// incidentCrisis restituisce la vista di crisi di un incidente, con ciò che serve per gestirlo mentre è in corso.
 func (s *Server) incidentCrisis(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.CrisisView, error) {
 		return s.Risk.Crisis(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// updateIncident modifica i dati di un incidente.
 func (s *Server) updateIncident(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.IncidentInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -349,6 +379,7 @@ func (s *Server) updateIncident(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// linkIncident collega l'incidente a un altro elemento, indicato in `target`.
 func (s *Server) linkIncident(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in targetBody
 	if !shared.DecodeJSON(w, r, &in) {
@@ -359,12 +390,14 @@ func (s *Server) linkIncident(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// unlinkIncident rimuove il collegamento tra l'incidente e l'elemento indicato.
 func (s *Server) unlinkIncident(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*risk.IncidentView, error) {
 		return s.Risk.LinkIncident(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("target"), true)
 	})
 }
 
+// addIncidentEvent aggiunge una voce alla cronologia dell'incidente, con data, tipo e testo.
 func (s *Server) addIncidentEvent(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		At   string `json:"at"`
@@ -379,6 +412,8 @@ func (s *Server) addIncidentEvent(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// classifyIncident classifica la gravità dell'incidente secondo lo schema di classificazione.
+// Con `dry_run=true` calcola l'esito senza salvarlo.
 func (s *Server) classifyIncident(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	dry := r.URL.Query().Get("dry_run") == "true"
 	shared.TenantJSON(s.State, w, r, p, dry, http.StatusOK, func(tx pgx.Tx) (*risk.Classification, error) {
@@ -386,6 +421,7 @@ func (s *Server) classifyIncident(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// savePostmortem salva l'analisi a posteriori (postmortem) dell'incidente.
 func (s *Server) savePostmortem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.Postmortem
 	if !shared.DecodeJSON(w, r, &in) {
@@ -396,6 +432,7 @@ func (s *Server) savePostmortem(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// addCorrectiveAction aggiunge un'azione correttiva all'incidente.
 func (s *Server) addCorrectiveAction(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.ActionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -406,6 +443,7 @@ func (s *Server) addCorrectiveAction(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// openNotifications elenca le notifiche alle autorità ancora aperte che la persona può gestire.
 func (s *Server) openNotifications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Risk.OpenNotificationsFor(r.Context(), tx, shared.ActorOf(r, p))
@@ -413,6 +451,7 @@ func (s *Server) openNotifications(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// notificationDraft salva la bozza di una notifica all'autorità; ogni salvataggio crea una nuova versione della bozza.
 func (s *Server) notificationDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.NotificationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -423,6 +462,7 @@ func (s *Server) notificationDraft(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// notificationSubmit invia la notifica all'autorità con il contenuto indicato.
 func (s *Server) notificationSubmit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.NotificationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -433,6 +473,7 @@ func (s *Server) notificationSubmit(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// notificationNotRequired chiude la notifica come non dovuta, con la motivazione indicata.
 func (s *Server) notificationNotRequired(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.NotificationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -443,12 +484,15 @@ func (s *Server) notificationNotRequired(w http.ResponseWriter, r *http.Request,
 	})
 }
 
+// riskConfig restituisce la configurazione del registro dei rischi: matrici, impostazioni, politica di accettazione e schemi di classificazione.
 func (s *Server) riskConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.Config, error) {
 		return s.Risk.GetConfig(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// saveMatrix propone la modifica di una matrice di rischio, identificata da `key`.
+// La modifica passa dal flusso delle modifiche alla configurazione.
 func (s *Server) saveMatrix(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.Matrix
 	if !shared.DecodeJSON(w, r, &in) {
@@ -458,6 +502,7 @@ func (s *Server) saveMatrix(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VRiskMatrix, in.Key, in, http.StatusOK)
 }
 
+// saveRiskSettings salva le impostazioni del registro dei rischi.
 func (s *Server) saveRiskSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.Settings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -468,6 +513,8 @@ func (s *Server) saveRiskSettings(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// saveAcceptancePolicy propone la modifica della politica di accettazione del rischio.
+// La modifica passa dal flusso delle modifiche alla configurazione.
 func (s *Server) saveAcceptancePolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Rules []approval.Rule `json:"rules"`
@@ -478,6 +525,7 @@ func (s *Server) saveAcceptancePolicy(w http.ResponseWriter, r *http.Request, p 
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VRiskAcceptance, "", in, http.StatusOK)
 }
 
+// saveScheme salva uno schema di classificazione degli incidenti, identificato da `key`.
 func (s *Server) saveScheme(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in risk.Scheme
 	if !shared.DecodeJSON(w, r, &in) {
@@ -489,6 +537,8 @@ func (s *Server) saveScheme(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// previewScheme calcola l'esito di uno schema di classificazione su un incidente senza salvare nulla.
+// La risposta indica con `valid` se lo schema è valido.
 func (s *Server) previewScheme(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Scheme   risk.Scheme `json:"scheme"`
@@ -503,12 +553,14 @@ func (s *Server) previewScheme(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// exportRiskConfig esporta la configurazione dei rischi come pacchetto da importare in un'altra organizzazione.
 func (s *Server) exportRiskConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*risk.Package, error) {
 		return s.Risk.Export(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// importRiskConfig importa un pacchetto di configurazione dei rischi (fino a 2 MiB) e ne restituisce l'esito.
 func (s *Server) importRiskConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
 	if err != nil {
