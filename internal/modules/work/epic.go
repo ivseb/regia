@@ -29,10 +29,10 @@ type Progress struct {
 	Open    int     `json:"open_epics"`
 }
 
-// progressOf calcola l'avanzamento degli epic indicati: figli chiusi su figli non annullati.
+// EpicProgress calcola l'avanzamento degli epic indicati: figli chiusi su figli non annullati.
 // Un epic senza figli conta come una unità, chiusa se l'epic è chiuso. Gli epic annullati
 // non contano.
-func progressOf(ctx context.Context, tx pgx.Tx, epicIDs []string) (Progress, error) {
+func EpicProgress(ctx context.Context, tx pgx.Tx, epicIDs []string) (Progress, error) {
 	var p Progress
 	if len(epicIDs) == 0 {
 		return p, nil
@@ -88,17 +88,17 @@ func EpicsOfWorkPackage(ctx context.Context, tx pgx.Tx, wpID string) ([]string, 
 // ProgressOf è l'avanzamento degli epic indicati (story chiuse su story non annullate):
 // lo usa il modulo dei progetti per l'avanzamento dei work package agili.
 func ProgressOf(ctx context.Context, tx pgx.Tx, epicIDs []string) (Progress, error) {
-	return progressOf(ctx, tx, epicIDs)
+	return EpicProgress(ctx, tx, epicIDs)
 }
 
-// deliveryFacts: avanzamento degli epic dei team, sull'impatto e sulla richiesta. Senza epic
+// DeliveryFacts: avanzamento degli epic dei team, sull'impatto e sulla richiesta. Senza epic
 // i fatti mancano ("avanzamento: assente"): un gate può chiedere "avanzamento: 100".
-func (s *Service) deliveryFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+func (s *Service) DeliveryFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	ids, err := epicsOf(ctx, tx, el)
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	p, err := progressOf(ctx, tx, ids)
+	p, err := EpicProgress(ctx, tx, ids)
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func (s *Service) deliveryFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 // ---------------------------------------------------------------------------
 // Azione create_epic
 
-func (s *Service) actionCreateEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, _ engine.Action) (string, error) {
+func (s *Service) ActionCreateEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, _ engine.Action) (string, error) {
 	switch el.TypeKey {
 	case ImpactType:
 		ep, created, err := s.ensureEpic(ctx, tx, actor, el.ID)
@@ -190,7 +190,7 @@ func (s *Service) actionCreateEpic(ctx context.Context, tx pgx.Tx, actor engine.
 // gli impatti accettati prima del work management. Serve il referente del team sull'impatto,
 // un ruolo di analisi o element.write.
 func (s *Service) CreateEpicFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, impactRef string) (*engine.Element, error) {
-	imp, err := s.eng.Get(ctx, tx, actor, impactRef)
+	imp, err := s.Eng.Get(ctx, tx, actor, impactRef)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +200,7 @@ func (s *Service) CreateEpicFor(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !engine.WritesOn(actor, imp.UnitID, imp.SharedWrite) {
 		ok, err := engine.HasRole(ctx, tx, imp.ID, actor.MemberID, []string{"team_lead", "technical_analyst", "demand_manager", "pmo", "project_manager"})
 		if err != nil || !ok {
-			return nil, firstErr(err, engine.ErrForbidden)
+			return nil, FirstErr(err, engine.ErrForbidden)
 		}
 	}
 	var ep *engine.Element
@@ -214,7 +214,7 @@ func (s *Service) CreateEpicFor(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if created {
-		if err := engine.AddActivity(ctx, tx, imp.ID, actor.MemberID, "work", "epic", epicRefDTO{Epic: ep.Key}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, imp.ID, actor.MemberID, "work", "epic", EpicRefDTO{Epic: ep.Key}, nil); err != nil {
 			return nil, err
 		}
 	}
@@ -243,7 +243,7 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, false, err
 	}
 	if existing != nil {
-		ep, err := s.eng.Get(ctx, tx, sys, *existing)
+		ep, err := s.Eng.Get(ctx, tx, sys, *existing)
 		return ep, false, err
 	}
 	spaceID, err := EnsureTeamSpace(ctx, tx, actor, SpaceInput{TeamID: *teamID})
@@ -255,12 +255,12 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, false, err
 	}
 	epTitle, body := impactEpicText(src)
-	ep, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: spaceKey, TypeKey: TypeEpic, Title: epTitle,
+	ep, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: spaceKey, TypeKey: TypeEpic, Title: epTitle,
 		BodyText: body, AssigneeID: sqlval.Deref(src.Lead), ParentID: impactID})
 	if err != nil {
 		return nil, false, err
 	}
-	if err := fillRanks(ctx, tx, spaceID); err != nil {
+	if err := FillRanksIn(ctx, tx, spaceID); err != nil {
 		return nil, false, err
 	}
 	if err := q.AcceptImpactAssignment(ctx, boardsql.AcceptImpactAssignmentParams{ElementID: impactID, TeamID: *teamID, ScopeNote: src.TechnicalNote,
@@ -269,7 +269,7 @@ func (s *Service) ensureEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "assignment.accept", EntityType: "assignment", EntityID: impactID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		assignmentAcceptDTO{TeamID: *teamID, EpicID: ep.ID}); err != nil {
+		AssignmentAcceptDTO{TeamID: *teamID, EpicID: ep.ID}); err != nil {
 		return nil, false, err
 	}
 	return ep, true, nil
@@ -328,7 +328,7 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, false, err
 	}
 	if existing != nil {
-		ep, err := s.eng.Get(ctx, tx, sys, *existing)
+		ep, err := s.Eng.Get(ctx, tx, sys, *existing)
 		return ep, false, err
 	}
 	spaceID, err := EnsureTeamSpace(ctx, tx, actor, SpaceInput{TeamID: *teamID})
@@ -340,12 +340,12 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, false, err
 	}
 	epTitle, body := workPackageEpicText(src)
-	ep, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: spaceKey, TypeKey: TypeEpic, Title: epTitle,
+	ep, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: spaceKey, TypeKey: TypeEpic, Title: epTitle,
 		BodyText: body, AssigneeID: sqlval.Deref(src.Lead), ParentID: wpID})
 	if err != nil {
 		return nil, false, err
 	}
-	if err := fillRanks(ctx, tx, spaceID); err != nil {
+	if err := FillRanksIn(ctx, tx, spaceID); err != nil {
 		return nil, false, err
 	}
 	if err := q.AcceptWorkPackageAssignment(ctx, boardsql.AcceptWorkPackageAssignmentParams{ElementID: wpID, TeamID: *teamID,
@@ -354,7 +354,7 @@ func (s *Service) ensureEpicWP(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "assignment.accept", EntityType: "assignment", EntityID: wpID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		assignmentAcceptDTO{TeamID: *teamID, EpicID: ep.ID, WorkPackage: true}); err != nil {
+		AssignmentAcceptDTO{TeamID: *teamID, EpicID: ep.ID, WorkPackage: true}); err != nil {
 		return nil, false, err
 	}
 	return ep, true, nil
@@ -372,8 +372,8 @@ func workPackageEpicText(src boardsql.WorkPackageEpicSourceRow) (title, body str
 	return capTitle(src.ProjectTitle + " · " + src.Title), body
 }
 
-// afterTransition tiene allineato lo stato dell'assegnazione con quello dell'epic.
-func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+// AfterTransition tiene allineato lo stato dell'assegnazione con quello dell'epic.
+func (s *Service) AfterTransition(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	if ev.Element.TypeKey != TypeEpic {
 		return nil
 	}
@@ -427,7 +427,7 @@ type Ref struct {
 // DeliveryOf restituisce epic e avanzamento per richiesta e impatto, avanzamento per l'epic,
 // sprint per story, task e bug.
 func (s *Service) DeliveryOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Delivery, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -465,7 +465,7 @@ func (s *Service) deliveryDemand(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return err
 	}
 	if len(ids) > 0 {
-		p, err := progressOf(ctx, tx, ids)
+		p, err := EpicProgress(ctx, tx, ids)
 		if err != nil {
 			return err
 		}
@@ -495,7 +495,7 @@ func deliveryEpic(ctx context.Context, tx pgx.Tx, el *engine.Element, out *Deliv
 	if out.Epics, err = epicViews(ctx, tx, []string{el.ID}); err != nil {
 		return err
 	}
-	p, err := progressOf(ctx, tx, []string{el.ID})
+	p, err := EpicProgress(ctx, tx, []string{el.ID})
 	if err != nil {
 		return err
 	}
@@ -505,13 +505,13 @@ func deliveryEpic(ctx context.Context, tx pgx.Tx, el *engine.Element, out *Deliv
 
 // deliveryItem compila genitore e sprint di un elemento di lavoro; gli altri tipi restano «none».
 func deliveryItem(ctx context.Context, tx pgx.Tx, q *boardsql.Queries, el *engine.Element, out *Delivery) error {
-	if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, []string{anyItem}); err != nil {
+	if ok, err := MatchesTypes(ctx, tx, el.TypeID, el.TypeKey, []string{AnyItem}); err != nil {
 		return err
 	} else if !ok {
 		return nil
 	}
 	out.Kind = "item"
-	out.ParentTypes = parentTypesOf(el.TypeKey)
+	out.ParentTypes = ParentTypesOf(el.TypeKey)
 	if el.ParentID != nil {
 		pr, err := q.ItemParentRef(ctx, *el.ParentID)
 		if err == nil {
@@ -543,7 +543,7 @@ func epicViews(ctx context.Context, tx pgx.Tx, ids []string) ([]EpicView, error)
 			Team: r.Team, ImpactKey: r.ImpactKey, Application: r.Application, Assignee: r.Assignee}
 	}
 	for i := range out {
-		if out[i].Progress, err = progressOf(ctx, tx, []string{out[i].ID}); err != nil {
+		if out[i].Progress, err = EpicProgress(ctx, tx, []string{out[i].ID}); err != nil {
 			return nil, err
 		}
 	}

@@ -39,44 +39,44 @@ func (s *Service) MoveToSpace(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if err := fillRanks(ctx, tx, sp.ID); err != nil {
+	if err := FillRanksIn(ctx, tx, sp.ID); err != nil {
 		return nil, err
 	}
 	for _, b := range before {
-		after, err := s.eng.Get(ctx, tx, actor, b.ID)
+		after, err := s.Eng.Get(ctx, tx, actor, b.ID)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.eng.RealignProcess(ctx, tx, actor, b, after); err != nil {
+		if _, err := s.Eng.RealignProcess(ctx, tx, actor, b, after); err != nil {
 			return nil, err
 		}
 		if err := engine.AddActivity(ctx, tx, b.ID, actor.MemberID, "work", "space",
-			spaceKeyDTO{Space: sp.Key, Key: after.Key}, spaceKeyDTO{Space: b.SpaceKey, Key: oldKeys[b.ID]}); err != nil {
+			SpaceKeyDTO{Space: sp.Key, Key: after.Key}, SpaceKeyDTO{Space: b.SpaceKey, Key: oldKeys[b.ID]}); err != nil {
 			return nil, err
 		}
 	}
-	fresh, err := s.eng.Get(ctx, tx, actor, el.ID)
+	fresh, err := s.Eng.Get(ctx, tx, actor, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.move_space", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		moveSpaceAuditDTO{FromKey: el.Key, ToKey: fresh.Key, From: el.SpaceKey, To: sp.Key, Moved: len(ids)}); err != nil {
+		MoveSpaceAuditDTO{FromKey: el.Key, ToKey: fresh.Key, From: el.SpaceKey, To: sp.Key, Moved: len(ids)}); err != nil {
 		return nil, err
 	}
 	return fresh, nil
 }
 
 // moveToSpaceChecks fa i controlli di MoveToSpace (permessi, spazio di arrivo, tipi ammessi) e restituisce l'elemento con i suoi discendenti.
-func (s *Service) moveToSpaceChecks(ctx context.Context, tx pgx.Tx, who engine.Actor, ref, spaceKey string) (*engine.Element, engine.Actor, *spaceRow, []string, error) {
-	el, actor, err := s.workItem(ctx, tx, who, ref, anyWork)
+func (s *Service) moveToSpaceChecks(ctx context.Context, tx pgx.Tx, who engine.Actor, ref, spaceKey string) (*engine.Element, engine.Actor, *SpaceRow, []string, error) {
+	el, actor, err := s.WorkItem(ctx, tx, who, ref, AnyWork)
 	if err != nil {
 		return nil, engine.Actor{}, nil, nil, err
 	}
-	if err := s.eng.CheckEditableByID(ctx, tx, actor, el.ID); err != nil {
+	if err := s.Eng.CheckEditableByID(ctx, tx, actor, el.ID); err != nil {
 		return nil, engine.Actor{}, nil, nil, err
 	}
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, engine.Actor{}, nil, nil, engine.NotFound("space", "space", "spazio inesistente")
 	}
@@ -87,7 +87,7 @@ func (s *Service) moveToSpaceChecks(ctx context.Context, tx pgx.Tx, who engine.A
 		return nil, engine.Actor{}, nil, nil, engine.InvalidCode("validation.work.move_not_team_space", "space", "lo spazio di arrivo non è quello di un team")
 	}
 	// Scrivere nello spazio di arrivo: lo chiede alla persona vera (who), non all'attore di lavoro.
-	if ok, err := canWork(ctx, tx, who, sp.ID); err != nil {
+	if ok, err := CanWork(ctx, tx, who, sp.ID); err != nil {
 		return nil, engine.Actor{}, nil, nil, err
 	} else if !ok {
 		return nil, engine.Actor{}, nil, nil, engine.ErrForbidden
@@ -109,7 +109,7 @@ func (s *Service) moveToSpaceChecks(ctx context.Context, tx pgx.Tx, who engine.A
 func (s *Service) moveLoadBefore(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string) ([]*engine.Element, error) {
 	before := make([]*engine.Element, 0, len(ids))
 	for _, id := range ids {
-		b, err := s.eng.Get(ctx, tx, actor, id)
+		b, err := s.Eng.Get(ctx, tx, actor, id)
 		if err != nil {
 			return nil, err
 		}
@@ -128,7 +128,7 @@ func (s *Service) moveDetach(ctx context.Context, tx pgx.Tx, q *boardsql.Queries
 			return err
 		}
 	}
-	plannedID, err := relationTypeID(ctx, tx, RelPlannedIn)
+	plannedID, err := RelationTypeID(ctx, tx, RelPlannedIn)
 	if err != nil {
 		return err
 	}

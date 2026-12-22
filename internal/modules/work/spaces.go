@@ -154,7 +154,7 @@ type SpaceInput struct {
 
 // CreateTeamSpace crea lo spazio di delivery di un team (gestori dei team o amministratori).
 func (s *Service) CreateTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SpaceInput) (*TeamSpace, error) {
-	if !actor.Has(permArch) && !actor.Has("tenant.admin") {
+	if !actor.Has(PermArch) && !actor.Has("tenant.admin") {
 		return nil, engine.ErrForbidden
 	}
 	id, err := EnsureTeamSpace(ctx, tx, actor, in)
@@ -220,7 +220,7 @@ func EnsureTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Spac
 	if err := q.InsertTeamSpace(ctx, timesql.InsertTeamSpaceParams{ID: id, Key: key, Name: title, LeadID: lead, TeamID: in.TeamID}); err != nil {
 		return "", err
 	}
-	if err := q.AddSpaceTypes(ctx, timesql.AddSpaceTypesParams{SpaceID: id, Keys: typeKeys()}); err != nil {
+	if err := q.AddSpaceTypes(ctx, timesql.AddSpaceTypesParams{SpaceID: id, Keys: TypeKeys()}); err != nil {
 		return "", err
 	}
 	if err := q.SetTeamSpace(ctx, timesql.SetTeamSpaceParams{ID: in.TeamID, SpaceID: &id}); err != nil {

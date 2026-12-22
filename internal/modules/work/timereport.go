@@ -400,7 +400,7 @@ func (s *Service) fillCapacity(ctx context.Context, tx pgx.Tx, r *TimeReport, f 
 		perDay := int(weekly * 60 / float64(cal.Nominal()))
 		var total int64
 		for _, d := range calDays(cal) {
-			total += int64(max(perDay-absenceMinutes(absOf[memberID], d, perDay), 0))
+			total += int64(max(perDay-AbsenceMinutes(absOf[memberID], d, perDay), 0))
 		}
 		return total
 	}

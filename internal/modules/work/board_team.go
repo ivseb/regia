@@ -38,7 +38,7 @@ func (s *Service) targetPhase(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return "", engine.InvalidParams("validation.board.type_lacks_phase", "column", map[string]any{"type": el.TypeName, "column": col.Name}, "un elemento %s non ha fasi nella colonna «%s»", el.TypeName, col.Name)
 	}
 	if len(own) > 1 {
-		av, err := s.eng.Available(ctx, tx, actor, el)
+		av, err := s.Eng.Available(ctx, tx, actor, el)
 		if err != nil {
 			return "", err
 		}
@@ -271,7 +271,7 @@ func (s *Service) BoardConfigOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +280,7 @@ func (s *Service) BoardConfigOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	out := &BoardConfig{Space: Ref{Key: sp.Key, Title: sp.Name}, Published: pub, Models: Models()}
-	if out.CanManage, err = canManageSpace(ctx, tx, actor, sp.ID); err != nil {
+	if out.CanManage, err = CanManageSpace(ctx, tx, actor, sp.ID); err != nil {
 		return nil, err
 	}
 	if out.Draft, err = s.loadDraft(ctx, tx, sp.ID); err != nil {
@@ -305,12 +305,12 @@ type PreviewInput struct {
 
 // PreviewBoard mostra l'effetto di un modello o di una configurazione senza salvare niente.
 func (s *Service) PreviewBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, in PreviewInput) (*BoardPreview, error) {
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	pub, err := s.Settings(ctx, tx, sp.ID)
 	if err != nil {
@@ -344,16 +344,16 @@ func (s *Service) PreviewBoard(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // SaveDraft salva la bozza delle colonne.
 func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, in BoardSettings) (*BoardConfig, error) {
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if len(in.Types) == 0 {
 		var err error
-		if in.Types, err = workItemTypes(ctx, tx, false); err != nil {
+		if in.Types, err = WorkItemTypes(ctx, tx, false); err != nil {
 			return nil, err
 		}
 	}
@@ -370,12 +370,12 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 // DiscardDraft scarta la bozza.
 func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string) (*BoardConfig, error) {
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if err := boardsql.New(tx).DiscardBoardDraft(ctx, sp.ID); err != nil {
 		return nil, err
@@ -386,12 +386,12 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // PublishDraft pubblica la bozza come board del team. Le colonne senza fasi sono ammesse (la
 // bozza le segnala), ma nessuna card può entrarci.
 func (s *Service) PublishDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string) (*BoardConfig, error) {
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	d, err := s.loadDraft(ctx, tx, sp.ID)
 	if err != nil {
@@ -411,7 +411,7 @@ func (s *Service) PublishDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "board.publish", EntityType: "space", EntityID: sp.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		boardPublishAuditDTO{Model: d.Model, Columns: len(d.Columns)}); err != nil {
+		BoardPublishAuditDTO{Model: d.Model, Columns: len(d.Columns)}); err != nil {
 		return nil, err
 	}
 	return s.BoardConfigOf(ctx, tx, actor, spaceKey)

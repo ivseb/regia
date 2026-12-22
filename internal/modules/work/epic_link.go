@@ -56,14 +56,14 @@ func ownerOfEpic(ctx context.Context, tx pgx.Tx, epicID string) (epicOwner, erro
 
 // LinkEpic collega un'epic esistente al work package agile (permesso già controllato).
 func (s *Service) LinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpRef, epicRef string) (*engine.Element, error) {
-	wp, err := s.eng.Get(ctx, tx, actor, wpRef)
+	wp, err := s.Eng.Get(ctx, tx, actor, wpRef)
 	if err != nil {
 		return nil, err
 	}
 	if wp.TypeKey != WorkPackageType {
 		return nil, engine.ErrNotFound
 	}
-	ep, err := s.eng.Get(ctx, tx, actor, epicRef)
+	ep, err := s.Eng.Get(ctx, tx, actor, epicRef)
 	if err != nil {
 		return nil, err
 	}
@@ -98,14 +98,14 @@ func (s *Service) LinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 	if err := boardsql.New(tx).SetElementParent(ctx, boardsql.SetElementParentParams{ID: ep.ID, ParentID: &wp.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic", epicRefDTO{Epic: ep.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic", EpicRefDTO{Epic: ep.Key}, nil); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, ep.ID, actor.MemberID, "work", "parent", keyTitleDTO{Key: wp.Key, Title: wp.Title}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, ep.ID, actor.MemberID, "work", "parent", KeyTitleDTO{Key: wp.Key, Title: wp.Title}, nil); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.epic.link", EntityType: TypeEpic, EntityID: ep.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, workPackageKeyDTO{WorkPackage: wp.Key}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, WorkPackageKeyDTO{WorkPackage: wp.Key}); err != nil {
 		return nil, err
 	}
 	return ep, nil
@@ -113,14 +113,14 @@ func (s *Service) LinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 
 // UnlinkEpic stacca l'epic dal work package (permesso già controllato). L'epic resta sulla board del team.
 func (s *Service) UnlinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpRef, epicRef string) error {
-	wp, err := s.eng.Get(ctx, tx, actor, wpRef)
+	wp, err := s.Eng.Get(ctx, tx, actor, wpRef)
 	if err != nil {
 		return err
 	}
 	if wp.TypeKey != WorkPackageType {
 		return engine.ErrNotFound
 	}
-	ep, err := s.eng.Get(ctx, tx, actor, epicRef)
+	ep, err := s.Eng.Get(ctx, tx, actor, epicRef)
 	if err != nil {
 		return err
 	}
@@ -143,12 +143,12 @@ func (s *Service) UnlinkEpic(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := q.CancelEpicAssignments(ctx, boardsql.CancelEpicAssignmentsParams{ElementID: wp.ID, EpicID: &ep.ID}); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic_removed", epicRefDTO{Epic: ep.Key}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, wp.ID, actor.MemberID, "work", "epic_removed", EpicRefDTO{Epic: ep.Key}, nil); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, ep.ID, actor.MemberID, "work", "parent", nil, keyTitleDTO{Key: wp.Key, Title: wp.Title}); err != nil {
+	if err := engine.AddActivity(ctx, tx, ep.ID, actor.MemberID, "work", "parent", nil, KeyTitleDTO{Key: wp.Key, Title: wp.Title}); err != nil {
 		return err
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.epic.unlink", EntityType: TypeEpic, EntityID: ep.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, workPackageKeyDTO{WorkPackage: wp.Key})
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, WorkPackageKeyDTO{WorkPackage: wp.Key})
 }

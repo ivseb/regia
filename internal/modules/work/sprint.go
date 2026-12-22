@@ -20,8 +20,8 @@ import (
 // "pianificato in". Avvio e chiusura sono passaggi del processo dello sprint: le regole
 // sprint_start e sprint_close fotografano l'impegno e spostano gli incompiuti.
 
-// sprintsOf elenca gli sprint dello spazio: pianificati e attivi (e i chiusi con all).
-func sprintsOf(ctx context.Context, tx pgx.Tx, spaceID string, all bool) ([]SprintRef, error) {
+// SprintsOf elenca gli sprint dello spazio: pianificati e attivi (e i chiusi con all).
+func SprintsOf(ctx context.Context, tx pgx.Tx, spaceID string, all bool) ([]SprintRef, error) {
 	rows, err := boardsql.New(tx).SprintsOf(ctx, boardsql.SprintsOfParams{SpaceID: spaceID, AllSprints: all})
 	if err != nil {
 		return nil, err
@@ -54,14 +54,14 @@ func parseDay(field string, v *string) (*time.Time, error) {
 
 // CreateSprint crea uno sprint nello spazio (pianificato).
 func (s *Service) CreateSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, in SprintInput) (*engine.Element, error) {
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canManageSprints(ctx, tx, actor, sp.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSprints(ctx, tx, actor, sp.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
-	actor = sprintActor(actor)
+	actor = SprintActor(actor)
 	start, err := parseDay("start", in.Start)
 	if err != nil {
 		return nil, err
@@ -82,9 +82,9 @@ func (s *Service) CreateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if err != nil {
 			return nil, err
 		}
-		title = "Sprint " + itoa(int(n))
+		title = "Sprint " + Itoa(int(n))
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: sp.Key, TypeKey: TypeSprint, Title: title, DeferStart: true})
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: sp.Key, TypeKey: TypeSprint, Title: title, DeferStart: true})
 	if err != nil {
 		return nil, err
 	}
@@ -100,14 +100,14 @@ func (s *Service) CreateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	el.StartAt, el.DueAt = start, end
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+	if _, err := s.Eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	return s.eng.Get(ctx, tx, actor, el.ID)
+	return s.Eng.Get(ctx, tx, actor, el.ID)
 }
 
 func (s *Service) sprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -123,10 +123,10 @@ func (s *Service) UpdateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
-	actor = sprintActor(actor)
+	actor = SprintActor(actor)
 	if in.Title != nil {
 		t := strings.TrimSpace(*in.Title)
 		if t == "" || len(t) > 200 {
@@ -149,7 +149,7 @@ func (s *Service) UpdateSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "sprint.update", in, nil); err != nil {
 		return nil, err
 	}
-	return s.eng.Get(ctx, tx, actor, el.ID)
+	return s.Eng.Get(ctx, tx, actor, el.ID)
 }
 
 // updateSprintDates cambia inizio e fine dello sprint, controllando che la fine non preceda l'inizio.
@@ -177,7 +177,7 @@ func updateSprintDates(ctx context.Context, tx pgx.Tx, el *engine.Element, in Sp
 
 // phaseOfCategory restituisce la prima fase del processo dello sprint con la categoria.
 func (s *Service) phaseOfCategory(ctx context.Context, tx pgx.Tx, el *engine.Element, cat string) (string, error) {
-	states, _, err := s.eng.Phases(ctx, tx, el)
+	states, _, err := s.Eng.Phases(ctx, tx, el)
 	if err != nil {
 		return "", err
 	}
@@ -195,15 +195,15 @@ func (s *Service) StartSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
-	actor = sprintActor(actor)
+	actor = SprintActor(actor)
 	to, err := s.phaseOfCategory(ctx, tx, el, "in_progress")
 	if err != nil {
 		return nil, err
 	}
-	return s.eng.Transition(ctx, tx, actor, el.ID, to, "", engine.TransitionOpts{})
+	return s.Eng.Transition(ctx, tx, actor, el.ID, to, "", engine.TransitionOpts{})
 }
 
 // ReopenSprint riporta attivo uno sprint chiuso, con il motivo (il processo lo chiede; gate: un
@@ -216,19 +216,19 @@ func (s *Service) ReopenSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if el.StateCategory != "done" {
 		return nil, engine.InvalidCode("validation.work.sprint_reopen_closed", "sprint", "si riapre solo uno sprint chiuso")
 	}
-	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	comment = strings.TrimSpace(comment)
 	if comment == "" {
 		return nil, engine.Required("comment", "spiega perché riapri lo sprint")
 	}
-	actor = sprintActor(actor)
+	actor = SprintActor(actor)
 	to, err := s.phaseOfCategory(ctx, tx, el, "in_progress")
 	if err != nil {
 		return nil, err
 	}
-	return s.eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{})
+	return s.Eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{})
 }
 
 // CancelSprint annulla uno sprint pianificato o attivo (avviato per errore), con il motivo. Gli
@@ -242,15 +242,15 @@ func (s *Service) CancelSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if el.StateCategory != "todo" && el.StateCategory != "in_progress" {
 		return nil, engine.InvalidCode("validation.work.sprint_cancel_open", "sprint", "si annulla solo uno sprint pianificato o attivo")
 	}
-	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	comment = strings.TrimSpace(comment)
 	if comment == "" {
 		return nil, engine.Required("comment", "spiega perché annulli lo sprint")
 	}
-	actor = sprintActor(actor)
-	states, _, err := s.eng.Phases(ctx, tx, el)
+	actor = SprintActor(actor)
+	states, _, err := s.Eng.Phases(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +265,7 @@ func (s *Service) CancelSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, engine.InvalidParams("validation.work.sprint_no_phase", "sprint", map[string]any{"category": "cancelled"}, "il processo dello sprint non ha una fase cancelled")
 	}
 	active := el.StateCategory == "in_progress"
-	out, err := s.eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{})
+	out, err := s.Eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{})
 	if err != nil {
 		if active && strings.Contains(err.Error(), "non previsto") {
 			return nil, engine.InvalidCode("validation.work.sprint_cancel_active_process", "sprint",
@@ -273,7 +273,7 @@ func (s *Service) CancelSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		return nil, err
 	}
-	relID, err := relationTypeID(ctx, tx, RelPlannedIn)
+	relID, err := RelationTypeID(ctx, tx, RelPlannedIn)
 	if err != nil {
 		return nil, err
 	}
@@ -282,11 +282,11 @@ func (s *Service) CancelSprint(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	for _, id := range open {
-		item, err := s.eng.Get(ctx, tx, actor, id)
+		item, err := s.Eng.Get(ctx, tx, actor, id)
 		if err != nil {
 			return nil, err
 		}
-		if err := s.planIn(ctx, tx, actor, item, ""); err != nil {
+		if err := s.PlanIn(ctx, tx, actor, item, ""); err != nil {
 			return nil, err
 		}
 	}
@@ -303,10 +303,10 @@ func (s *Service) CloseSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if el.StateCategory != "in_progress" {
 		return nil, engine.InvalidCode("validation.work.sprint_close_active", "sprint", "si chiude solo uno sprint attivo")
 	}
-	if ok, err := canManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSprints(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
-	actor = sprintActor(actor)
+	actor = SprintActor(actor)
 	to, err := s.phaseOfCategory(ctx, tx, el, "done")
 	if err != nil {
 		return nil, err
@@ -317,12 +317,12 @@ func (s *Service) CloseSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if _, err := s.carryOver(ctx, tx, actor, el, moveTo); err != nil {
 		return nil, err
 	}
-	return s.eng.Transition(ctx, tx, actor, el.ID, to, "", engine.TransitionOpts{})
+	return s.Eng.Transition(ctx, tx, actor, el.ID, to, "", engine.TransitionOpts{})
 }
 
 // carryOver sposta gli elementi non chiusi dello sprint e li ricorda per il burndown.
 func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, moveTo string) (string, error) {
-	relID, err := relationTypeID(ctx, tx, RelPlannedIn)
+	relID, err := RelationTypeID(ctx, tx, RelPlannedIn)
 	if err != nil {
 		return "", err
 	}
@@ -353,11 +353,11 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		target, label = nx.ID, nx.Key
 	}
 	for _, id := range open {
-		item, err := s.eng.Get(ctx, tx, engine.Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}, id)
+		item, err := s.Eng.Get(ctx, tx, engine.Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}, id)
 		if err != nil {
 			return "", err
 		}
-		if err := s.planIn(ctx, tx, actor, item, target); err != nil {
+		if err := s.PlanIn(ctx, tx, actor, item, target); err != nil {
 			return "", err
 		}
 	}
@@ -365,16 +365,16 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return "", err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "sprint.carry_over", EntityType: TypeSprint, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, carryOverDTO{Items: len(open), To: label}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, CarryOverDTO{Items: len(open), To: label}); err != nil {
 		return "", err
 	}
-	return itoa(len(open)) + " incompiuti spostati in " + label, nil
+	return Itoa(len(open)) + " incompiuti spostati in " + label, nil
 }
 
-// actionSprintStart fotografa l'impegno: punti degli elementi pianificati (o il loro
+// ActionSprintStart fotografa l'impegno: punti degli elementi pianificati (o il loro
 // numero, se nessuno ha punti). Uno sprint chiuso per errore e riaperto («Riapri lo sprint») tiene
 // l'impegno dell'avvio, così il burndown non cambia: si toglie solo l'ora di chiusura.
-func (s *Service) actionSprintStart(ctx context.Context, tx pgx.Tx, _ engine.Actor, el *engine.Element, _ engine.Action) (string, error) {
+func (s *Service) ActionSprintStart(ctx context.Context, tx pgx.Tx, _ engine.Actor, el *engine.Element, _ engine.Action) (string, error) {
 	if el.TypeKey != TypeSprint {
 		return "azione sprint_start valida solo sugli sprint", nil
 	}
@@ -401,12 +401,12 @@ func (s *Service) actionSprintStart(ctx context.Context, tx pgx.Tx, _ engine.Act
 	if unit == "points" {
 		return "impegno: " + fmtNum(committed) + " punti", nil
 	}
-	return "impegno: " + itoa(items) + " elementi (senza punti)", nil
+	return "impegno: " + Itoa(items) + " elementi (senza punti)", nil
 }
 
-// actionSprintClose sposta gli incompiuti (se non l'ha già fatto la chiusura con la scelta
+// ActionSprintClose sposta gli incompiuti (se non l'ha già fatto la chiusura con la scelta
 // della destinazione) e registra l'ora di chiusura.
-func (s *Service) actionSprintClose(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, a engine.Action) (string, error) {
+func (s *Service) ActionSprintClose(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, a engine.Action) (string, error) {
 	if el.TypeKey != TypeSprint {
 		return "azione sprint_close valida solo sugli sprint", nil
 	}

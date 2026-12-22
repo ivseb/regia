@@ -87,7 +87,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	itemKeys, err := workItemTypes(ctx, tx, false)
+	itemKeys, err := WorkItemTypes(ctx, tx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -108,10 +108,10 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if out.CreateTypes, err = createTypesOf(ctx, tx, bst.Types); err != nil {
+	if out.CreateTypes, err = CreateTypesOf(ctx, tx, bst.Types); err != nil {
 		return nil, err
 	}
-	tids, err := typeIDs(ctx, tx, itemKeys)
+	tids, err := TypeIDs(ctx, tx, itemKeys)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	args := []any{sp.ID, ids, sprintIDs}
 	base := `e.space_id = $1 and e.type_id = any($2::uuid[]) and e.deleted_at is null and not e.is_draft`
 	if strings.TrimSpace(q) != "" {
-		pred, a, err := s.eng.QueryPredicate(ctx, tx, actor, q, args)
+		pred, a, err := s.Eng.QueryPredicate(ctx, tx, actor, q, args)
 		if err != nil {
 			return nil, err
 		}
@@ -145,26 +145,26 @@ func (s *Service) GetBacklogPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // backlogAccess compila in out i permessi di chi guarda e gli ultimi sprint chiusi.
 func backlogAccess(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string, out *Backlog) error {
 	var err error
-	if out.CanManage, err = canManageSprints(ctx, tx, actor, spaceID); err != nil {
+	if out.CanManage, err = CanManageSprints(ctx, tx, actor, spaceID); err != nil {
 		return err
 	}
-	if out.CanWork, err = canWork(ctx, tx, actor, spaceID); err != nil {
+	if out.CanWork, err = CanWork(ctx, tx, actor, spaceID); err != nil {
 		return err
 	}
-	if out.CanRank, err = canRank(ctx, tx, actor, spaceID); err != nil {
+	if out.CanRank, err = CanRank(ctx, tx, actor, spaceID); err != nil {
 		return err
 	}
 	out.Closed, out.AccessFrom = []SprintView{}, []string{}
-	if out.Lead, err = leadsSpace(ctx, tx, actor, spaceID); err != nil {
+	if out.Lead, err = LeadsSpace(ctx, tx, actor, spaceID); err != nil {
 		return err
 	}
 	if !out.CanWork {
-		if out.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
+		if out.AccessFrom, err = GrantersOf(ctx, tx, actor); err != nil {
 			return err
 		}
 	}
 	if out.CanManage {
-		all, err := sprintsOf(ctx, tx, spaceID, true)
+		all, err := SprintsOf(ctx, tx, spaceID, true)
 		if err != nil {
 			return err
 		}
@@ -179,7 +179,7 @@ func backlogAccess(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID s
 
 // backlogSprints carica gli sprint aperti in out e ne restituisce gli id.
 func backlogSprints(ctx context.Context, tx pgx.Tx, spaceID string, out *Backlog) ([]string, error) {
-	sprints, err := sprintsOf(ctx, tx, spaceID, false)
+	sprints, err := SprintsOf(ctx, tx, spaceID, false)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +257,7 @@ func (rd *backlogReader) readPage(ctx context.Context, page BacklogPage, args []
 	var err error
 	if page.Limit <= 0 {
 		a := append(append([]any{}, args...), BoardLimit+1)
-		err = rd.read(ctx, backlogOpenIDs+` union `+backlogPlanned, base+` and (e.resolved_at is null or pl.target_id = any($3::uuid[]))`, `limit $`+itoa(len(a)), a)
+		err = rd.read(ctx, backlogOpenIDs+` union `+backlogPlanned, base+` and (e.resolved_at is null or pl.target_id = any($3::uuid[]))`, `limit $`+Itoa(len(a)), a)
 		if err != nil {
 			return err
 		}
@@ -267,13 +267,13 @@ func (rd *backlogReader) readPage(ctx context.Context, page BacklogPage, args []
 	} else {
 		page.Limit = min(page.Limit, BacklogMaxPage)
 		a := append(append([]any{}, args...), BoardLimit)
-		if err = rd.read(ctx, backlogPlanned, base+` and pl.target_id = any($3::uuid[])`, `limit $`+itoa(len(a)), a); err != nil {
+		if err = rd.read(ctx, backlogPlanned, base+` and pl.target_id = any($3::uuid[])`, `limit $`+Itoa(len(a)), a); err != nil {
 			return err
 		}
 		nSprint := len(rd.out.Items)
 		backlogWhere := base + ` and e.resolved_at is null and (pl.target_id is null or pl.target_id <> all($3::uuid[]))`
 		a = append(append([]any{}, args...), page.Limit+1, max(page.Offset, 0))
-		if err = rd.read(ctx, backlogOpenIDs, backlogWhere, `limit $`+itoa(len(a)-1)+` offset $`+itoa(len(a)), a); err != nil {
+		if err = rd.read(ctx, backlogOpenIDs, backlogWhere, `limit $`+Itoa(len(a)-1)+` offset $`+Itoa(len(a)), a); err != nil {
 			return err
 		}
 		if len(rd.out.Items)-nSprint > page.Limit {
@@ -327,7 +327,7 @@ func (s *Service) backlogFinish(ctx context.Context, tx pgx.Tx, actor engine.Act
 		out.Items[i].Tags = tags[out.Items[i].ID]
 	}
 	b := &Board{Members: out.Members, Epics: out.Epics, Priorities: out.Priorities, Settings: &BoardSettings{Swimlane: "none"}}
-	if err := s.boardLabels(ctx, tx, spaceID, b, rd.members, rd.epics); err != nil {
+	if err := s.BoardLabels(ctx, tx, spaceID, b, rd.members, rd.epics); err != nil {
 		return err
 	}
 	out.Priorities = b.Priorities

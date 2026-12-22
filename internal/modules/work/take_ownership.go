@@ -14,7 +14,7 @@ import (
 // il passaggio che la prende in carico (da «Inviata» a «Triage», o quello che il processo chiama
 // «Prendi in carico») assegna anche il Responsabile a chi lo fa, se non c'è già. Per la sola
 // assegnazione, senza cambiare fase, c'è «Seguo io» nell'elenco delle richieste.
-func (s *Service) takeOnTriage(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+func (s *Service) TakeOnTriage(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	if ev.System || ev.Actor.MemberID == "" || ev.Element.TypeKey != RequestType {
 		return nil
 	}
@@ -34,5 +34,5 @@ func (s *Service) takeOnTriage(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	}
 	el := *ev.Element
 	el.AssigneeID = nil
-	return s.setAssignee(ctx, tx, ev.Actor, &el, ev.Actor.MemberID, 0)
+	return s.SetAssigneeOn(ctx, tx, ev.Actor, &el, ev.Actor.MemberID, 0)
 }

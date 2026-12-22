@@ -16,11 +16,11 @@ func TestRankBetween(t *testing.T) {
 		}
 	}
 	for _, c := range [][2]string{{"", ""}, {"", "i"}, {"i", ""}, {"a", "b"}, {"a", "a1"}, {"az", "b"}, {"zz", ""}, {"", "01"}, {"i", "i01"}} {
-		check(c[0], c[1], rankBetween(c[0], c[1]))
+		check(c[0], c[1], RankBetween(c[0], c[1]))
 	}
 	// Inserimenti casuali in una lista: l'ordine delle chiavi resta quello della lista.
 	r := rand.New(rand.NewPCG(1, 2))
-	keys := []string{rankBetween("", "")}
+	keys := []string{RankBetween("", "")}
 	for range 2000 {
 		i := r.IntN(len(keys) + 1)
 		a, b := "", ""
@@ -30,7 +30,7 @@ func TestRankBetween(t *testing.T) {
 		if i < len(keys) {
 			b = keys[i]
 		}
-		k := rankBetween(a, b)
+		k := RankBetween(a, b)
 		check(a, b, k)
 		keys = slices.Insert(keys, i, k)
 	}

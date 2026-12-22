@@ -29,24 +29,24 @@ type ItemInput struct {
 
 // CreateItem crea un elemento di lavoro (epic, story, task, bug o un tipo del modulo work) nello spazio, in fondo (o in cima) all'ordine.
 func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, in ItemInput) (*engine.Element, error) {
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	if actor, err = workActor(ctx, tx, actor, sp.ID); err != nil {
+	if actor, err = WorkActor(ctx, tx, actor, sp.ID); err != nil {
 		return nil, err
 	}
-	kinds, err := workItemTypes(ctx, tx, true)
+	kinds, err := WorkItemTypes(ctx, tx, true)
 	if err != nil {
 		return nil, err
 	}
 	if !slices.Contains(kinds, in.Type) {
 		return nil, engine.InvalidParams("validation.work.item_type_invalid", "type", map[string]any{"types": strings.Join(kinds, ", ")}, "tipo non ammesso: %s", strings.Join(kinds, ", "))
 	}
-	allowed := parentTypesOf(in.Type)
+	allowed := ParentTypesOf(in.Type)
 	parentID := ""
 	if strings.TrimSpace(in.ParentID) != "" {
-		p, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(in.ParentID))
+		p, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(in.ParentID))
 		if errors.Is(err, engine.ErrNotFound) {
 			return nil, engine.NotFound("parent", "element", "elemento genitore inesistente")
 		}
@@ -58,7 +58,7 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		parentID = p.ID
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: sp.Key, TypeKey: in.Type, Title: in.Title,
+	el, err := s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: sp.Key, TypeKey: in.Type, Title: in.Title,
 		BodyText: in.Body, Fields: in.Fields, AssigneeID: in.AssigneeID, ParentID: parentID})
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
@@ -67,7 +67,7 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	// fillRanks mette il nuovo elemento in fondo; con Top va in cima.
-	if err := fillRanks(ctx, tx, sp.ID); err != nil {
+	if err := FillRanksIn(ctx, tx, sp.ID); err != nil {
 		return nil, err
 	}
 	if in.Top {
@@ -76,46 +76,46 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if err != nil {
 			return nil, err
 		}
-		if err := q.SetRankByID(ctx, boardsql.SetRankByIDParams{ID: el.ID, Rank: rankBetween("", sqlval.Deref(first))}); err != nil {
+		if err := q.SetRankByID(ctx, boardsql.SetRankByIDParams{ID: el.ID, Rank: RankBetween("", sqlval.Deref(first))}); err != nil {
 			return nil, err
 		}
 	}
 	if strings.TrimSpace(in.Sprint) != "" {
-		if err := s.planIn(ctx, tx, actor, el, in.Sprint); err != nil {
+		if err := s.PlanIn(ctx, tx, actor, el, in.Sprint); err != nil {
 			return nil, err
 		}
 	}
-	return s.eng.Get(ctx, tx, actor, el.ID)
+	return s.Eng.Get(ctx, tx, actor, el.ID)
 }
 
-// workItem carica un elemento di lavoro (epic, story, task, bug) verificando che l'attore
+// WorkItem carica un elemento di lavoro (epic, story, task, bug) verificando che l'attore
 // possa lavorarci. Restituisce anche l'attore con cui fare l'operazione (workActor).
-func (s *Service) workItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, types ...string) (*engine.Element, engine.Actor, error) {
-	el, err := s.workElement(ctx, tx, actor, ref, types)
+func (s *Service) WorkItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, types ...string) (*engine.Element, engine.Actor, error) {
+	el, err := s.WorkElement(ctx, tx, actor, ref, types)
 	if err != nil {
 		return nil, actor, err
 	}
-	wa, err := workActor(ctx, tx, actor, el.SpaceID)
+	wa, err := WorkActor(ctx, tx, actor, el.SpaceID)
 	if err != nil {
 		return nil, actor, err
 	}
 	return el, wa, nil
 }
 
-// workElement legge l'elemento (con i permessi di lettura dell'attore) e verifica che sia di uno dei
+// WorkElement legge l'elemento (con i permessi di lettura dell'attore) e verifica che sia di uno dei
 // tipi ammessi (di partenza, il lavoro dei team); i permessi di scrittura li decide chi lo chiama.
-func (s *Service) workElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, types []string) (*engine.Element, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+func (s *Service) WorkElement(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, types []string) (*engine.Element, error) {
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
 	if len(types) == 0 {
-		types = []string{anyWork}
+		types = []string{AnyWork}
 	}
-	if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, types); err != nil {
+	if ok, err := MatchesTypes(ctx, tx, el.TypeID, el.TypeKey, types); err != nil {
 		return nil, err
 	} else if !ok {
-		names := expandTypes(ctx, tx, types)
+		names := ExpandTypes(ctx, tx, types)
 		return nil, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": names}, "operazione possibile solo su %s", names)
 	}
 	return el, nil
@@ -123,23 +123,23 @@ func (s *Service) workElement(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // assignable: gli elementi a cui si può dare un responsabile persona. Oltre al lavoro dei team, le richieste
 // («Prendi in carico»).
-var assignable = []string{anyWork, RequestType}
+var assignable = []string{AnyWork, RequestType}
 
 // Assignable dice se all'elemento si dà un assegnatario con SetAssignee (lavoro dei team e richieste).
 func (s *Service) Assignable(ctx context.Context, tx pgx.Tx, el *engine.Element) (bool, error) {
-	return matchesTypes(ctx, tx, el.TypeID, el.TypeKey, assignable)
+	return MatchesTypes(ctx, tx, el.TypeID, el.TypeKey, assignable)
 }
 
 // SetAssignee cambia l'assegnatario (vuoto = nessuno). Version 0 = nessun controllo.
 func (s *Service) SetAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, memberID string, version int) (*engine.Element, error) {
-	el, actor, err := s.workItem(ctx, tx, actor, ref, assignable...)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ref, assignable...)
 	if err != nil {
 		return nil, err
 	}
-	return el, s.setAssignee(ctx, tx, actor, el, memberID, version)
+	return el, s.SetAssigneeOn(ctx, tx, actor, el, memberID, version)
 }
 
-func (s *Service) setAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, memberID string, version int) error {
+func (s *Service) SetAssigneeOn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, memberID string, version int) error {
 	if version != 0 && version != el.Version {
 		return engine.ErrConflict
 	}
@@ -162,27 +162,27 @@ func (s *Service) setAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return err
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "element.assign", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, assigneeDTO{AssigneeID: memberID})
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, AssigneeDTO{AssigneeID: memberID})
 }
 
-// setParent cambia il genitore (swimlane per epic sulla board), con la stessa gerarchia.
-func (s *Service) setParent(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, parentID string) error {
+// SetParentOn cambia il genitore (swimlane per epic sulla board), con la stessa gerarchia.
+func (s *Service) SetParentOn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, parentID string) error {
 	return s.setParentIn(ctx, tx, actor, el, parentID, "lane")
 }
 
 // SetParent cambia l'elemento a cui appartiene (epic o story, secondo il tipo); vuoto = nessuno.
 // Vale anche per i task, che dalla board si spostano seguendo la story.
 func (s *Service) SetParent(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, parent string) (*engine.Element, error) {
-	el, actor, err := s.workItem(ctx, tx, actor, ref, anyItem)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ref, AnyItem)
 	if err != nil {
 		return nil, err
 	}
-	if len(parentTypesOf(el.TypeKey)) == 0 {
+	if len(ParentTypesOf(el.TypeKey)) == 0 {
 		return nil, engine.InvalidCode("validation.work.no_parent", "parent", "questo elemento non sta sotto nessun altro")
 	}
 	if parent = strings.TrimSpace(parent); parent != "" {
 		// La chiave si risolve qui: setParent confronta gli identificatori.
-		p, err := s.eng.Get(ctx, tx, actor, parent)
+		p, err := s.Eng.Get(ctx, tx, actor, parent)
 		if err != nil {
 			return nil, engine.NotFound("parent", "element", "elemento inesistente o non visibile")
 		}
@@ -191,7 +191,7 @@ func (s *Service) SetParent(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := s.setParentIn(ctx, tx, actor, el, parent, "parent"); err != nil {
 		return nil, err
 	}
-	return s.eng.Get(ctx, tx, actor, el.ID)
+	return s.Eng.Get(ctx, tx, actor, el.ID)
 }
 
 func (s *Service) setParentIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, parentID, field string) error {
@@ -199,11 +199,11 @@ func (s *Service) setParentIn(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil
 	}
 	if parentID != "" {
-		p, err := s.eng.Get(ctx, tx, actor, parentID)
+		p, err := s.Eng.Get(ctx, tx, actor, parentID)
 		if err != nil {
 			return engine.NotFound(field, "", "elemento inesistente")
 		}
-		if !slices.Contains(parentTypesOf(el.TypeKey), p.TypeKey) || p.SpaceID != el.SpaceID {
+		if !slices.Contains(ParentTypesOf(el.TypeKey), p.TypeKey) || p.SpaceID != el.SpaceID {
 			return engine.InvalidParams("validation.work.lane_parent", field, map[string]any{"type": el.TypeKey, "parent_type": p.TypeKey, "parent": p.Key}, "un elemento %s non può stare sotto %s %s", el.TypeKey, p.TypeKey, p.Key)
 		}
 	}
@@ -216,25 +216,25 @@ func (s *Service) setParentIn(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // PlanInSprint pianifica l'elemento in uno sprint dello stesso spazio (vuoto = backlog) e,
 // se indicati, lo mette tra after e before.
 func (s *Service) PlanInSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, sprint, after, before string) (*engine.Element, error) {
-	el, actor, err := s.workItem(ctx, tx, actor, ref, anyItem)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ref, AnyItem)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.planIn(ctx, tx, actor, el, sprint); err != nil {
+	if err := s.PlanIn(ctx, tx, actor, el, sprint); err != nil {
 		return nil, err
 	}
 	if after != "" || before != "" {
-		if _, err := placeBetween(ctx, tx, el.SpaceID, el.ID, after, before); err != nil {
+		if _, err := PlaceBetween(ctx, tx, el.SpaceID, el.ID, after, before); err != nil {
 			return nil, err
 		}
 	}
-	return s.eng.Get(ctx, tx, actor, el.ID)
+	return s.Eng.Get(ctx, tx, actor, el.ID)
 }
 
-// planIn sostituisce lo sprint dell'elemento (al massimo uno). Uno sprint chiuso o annullato
+// PlanIn sostituisce lo sprint dell'elemento (al massimo uno). Uno sprint chiuso o annullato
 // non riceve elementi nuovi.
-func (s *Service) planIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, sprint string) error {
-	relID, err := relationTypeID(ctx, tx, RelPlannedIn)
+func (s *Service) PlanIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, sprint string) error {
+	relID, err := RelationTypeID(ctx, tx, RelPlannedIn)
 	if err != nil {
 		return err
 	}
@@ -245,7 +245,7 @@ func (s *Service) planIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 	}
 	target := ""
 	if strings.TrimSpace(sprint) != "" {
-		sp, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(sprint))
+		sp, err := s.Eng.Get(ctx, tx, actor, strings.TrimSpace(sprint))
 		if errors.Is(err, engine.ErrNotFound) {
 			return engine.NotFound("sprint", "sprint", "sprint inesistente")
 		}
@@ -277,8 +277,8 @@ func (s *Service) planIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 // ---------------------------------------------------------------------------
 // Fatti per i gate dei processi
 
-// itemFacts: assegnatario, figli (aperti), sprint, ore registrate; per l'epic l'avanzamento.
-func (s *Service) itemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+// ItemFacts: assegnatario, figli (aperti), sprint, ore registrate; per l'epic l'avanzamento.
+func (s *Service) ItemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	facts, err := boardsql.New(tx).ItemFacts(ctx, boardsql.ItemFactsParams{AssigneeID: el.AssigneeID, ElementID: &el.ID})
 	if err != nil {
 		return err
@@ -289,7 +289,7 @@ func (s *Service) itemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	f.Set("sprint", facts.Sprint)
 	f.Set("logged_hours", float64(facts.Minutes)/60)
 	if el.TypeKey == TypeEpic {
-		p, err := progressOf(ctx, tx, []string{el.ID})
+		p, err := EpicProgress(ctx, tx, []string{el.ID})
 		if err != nil {
 			return err
 		}
@@ -298,8 +298,8 @@ func (s *Service) itemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	return nil
 }
 
-// sprintFacts: date, altri sprint attivi nello spazio, elementi pianificati.
-func (s *Service) sprintFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
+// SprintFacts: date, altri sprint attivi nello spazio, elementi pianificati.
+func (s *Service) SprintFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	f.Set("start", el.StartAt)
 	f.Set("end", el.DueAt)
 	sf, err := boardsql.New(tx).SprintFacts(ctx, boardsql.SprintFactsParams{SpaceID: el.SpaceID, SprintID: el.ID})
@@ -318,7 +318,7 @@ func memberRef(ctx context.Context, tx pgx.Tx, id string) any {
 		return nil
 	}
 	name, _ := boardsql.New(tx).MemberName(ctx, id)
-	return memberRefDTO{ID: id, Name: name}
+	return MemberRefDTO{ID: id, Name: name}
 }
 
 func elementRef(ctx context.Context, tx pgx.Tx, id string) any {
@@ -326,5 +326,5 @@ func elementRef(ctx context.Context, tx pgx.Tx, id string) any {
 		return nil
 	}
 	r, _ := boardsql.New(tx).ElementKeyTitle(ctx, id)
-	return elementRefDTO{ID: id, Key: r.Key, Title: r.Title}
+	return ElementRefDTO{ID: id, Key: r.Key, Title: r.Title}
 }

@@ -11,5 +11,5 @@ import (
 // FillRanks mette in fondo all'ordine manuale dello spazio gli elementi senza posizione,
 // nell'ordine del numero (come alla creazione dalla board).
 func FillRanks(ctx context.Context, tx pgx.Tx, spaceID string) error {
-	return fillRanks(ctx, tx, spaceID)
+	return FillRanksIn(ctx, tx, spaceID)
 }

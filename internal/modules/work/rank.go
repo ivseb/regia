@@ -26,9 +26,9 @@ const maxRankLen = 40
 
 func digitOf(c byte) int { return strings.IndexByte(rankDigits, c) }
 
-// rankBetween restituisce una chiave strettamente compresa tra a e b. a vuota = inizio,
+// RankBetween restituisce una chiave strettamente compresa tra a e b. a vuota = inizio,
 // b vuota = fine. Con a >= b (dati incoerenti) restituisce una chiave subito dopo a.
-func rankBetween(a, b string) string {
+func RankBetween(a, b string) string {
 	if b != "" && a >= b {
 		b = ""
 	}
@@ -105,9 +105,9 @@ func spreadRanks(after string, n int) []string {
 	return out
 }
 
-// fillRanks dà una chiave agli elementi dello spazio che non ce l'hanno (creati da altre
+// FillRanksIn dà una chiave agli elementi dello spazio che non ce l'hanno (creati da altre
 // parti dell'applicazione), in coda e nell'ordine di numero.
-func fillRanks(ctx context.Context, tx pgx.Tx, spaceID string) error {
+func FillRanksIn(ctx context.Context, tx pgx.Tx, spaceID string) error {
 	q := boardsql.New(tx)
 	ids, err := q.UnrankedElements(ctx, spaceID)
 	if err != nil || len(ids) == 0 {
@@ -137,7 +137,7 @@ func lastRank(ctx context.Context, tx pgx.Tx, spaceID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return rankBetween(sqlval.Deref(last), ""), nil
+	return RankBetween(sqlval.Deref(last), ""), nil
 }
 
 // rankOf legge la chiave di un elemento dello spazio ("" se non c'è).
@@ -164,12 +164,12 @@ func anchorRank(ctx context.Context, tx pgx.Tx, spaceID, id, field string) (stri
 	return r, nil
 }
 
-// placeBetween calcola la chiave di el tra after e before (id di elementi dello stesso
+// PlaceBetween calcola la chiave di el tra after e before (id di elementi dello stesso
 // spazio, vuoti = inizio o fine) e la scrive. Gli elementi della board e del backlog sono
 // filtrati: i vicini visti dall'utente non sono per forza consecutivi nello spazio, ma la
 // chiave nuova sta comunque tra i due, quindi l'ordine visto resta quello voluto.
-func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, before string) (string, error) {
-	if err := fillRanks(ctx, tx, spaceID); err != nil {
+func PlaceBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, before string) (string, error) {
+	if err := FillRanksIn(ctx, tx, spaceID); err != nil {
 		return "", err
 	}
 	q := boardsql.New(tx)
@@ -202,12 +202,12 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 			return "", err
 		}
 	}
-	r := rankBetween(a, b)
+	r := RankBetween(a, b)
 	if len(r) > maxRankLen {
 		if err := rebalance(ctx, tx, spaceID); err != nil {
 			return "", err
 		}
-		return placeBetween(ctx, tx, spaceID, elementID, after, before)
+		return PlaceBetween(ctx, tx, spaceID, elementID, after, before)
 	}
 	n, err := q.SetRankInSpace(ctx, boardsql.SetRankInSpaceParams{ID: elementID, SpaceID: spaceID, Rank: r})
 	if err != nil {

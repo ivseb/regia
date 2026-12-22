@@ -19,7 +19,7 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		return nil, err
 	}
 	pickSwimlane(ctx, tx, st, bq)
-	createTypes, err := createTypesOf(ctx, tx, st.Types)
+	createTypes, err := CreateTypesOf(ctx, tx, st.Types)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		}
 		out.Columns = append(out.Columns, cv)
 	}
-	if err := s.boardLabels(ctx, tx, sp.ID, out, bs.members, bs.epics); err != nil {
+	if err := s.BoardLabels(ctx, tx, sp.ID, out, bs.members, bs.epics); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -76,7 +76,7 @@ func (s *Service) GetBoard(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 
 // pickSwimlane usa la swimlane richiesta se è ammessa (l'epic solo se il tipo non è archiviato).
 func pickSwimlane(ctx context.Context, tx pgx.Tx, st *BoardSettings, bq BoardQuery) {
-	if bq.Swimlane != "" && slices.Contains(swimlanes, bq.Swimlane) && (bq.Swimlane != "epic" || !typeArchived(ctx, tx, TypeEpic)) {
+	if bq.Swimlane != "" && slices.Contains(swimlanes, bq.Swimlane) && (bq.Swimlane != "epic" || !TypeArchived(ctx, tx, TypeEpic)) {
 		st.Swimlane = bq.Swimlane
 	}
 }
@@ -117,22 +117,22 @@ func boardTypeStates(ctx context.Context, tx pgx.Tx, types []string) (map[string
 // boardAccess compila in out i permessi di chi guarda e gli sprint dello spazio.
 func boardAccess(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string, out *Board) error {
 	var err error
-	if out.CanManage, err = canManageSpace(ctx, tx, actor, spaceID); err != nil {
+	if out.CanManage, err = CanManageSpace(ctx, tx, actor, spaceID); err != nil {
 		return err
 	}
-	if out.CanWork, err = canWork(ctx, tx, actor, spaceID); err != nil {
+	if out.CanWork, err = CanWork(ctx, tx, actor, spaceID); err != nil {
 		return err
 	}
 	out.AccessFrom = []string{}
-	if out.Lead, err = leadsSpace(ctx, tx, actor, spaceID); err != nil {
+	if out.Lead, err = LeadsSpace(ctx, tx, actor, spaceID); err != nil {
 		return err
 	}
 	if !out.CanWork {
-		if out.AccessFrom, err = grantersOf(ctx, tx, actor); err != nil {
+		if out.AccessFrom, err = GrantersOf(ctx, tx, actor); err != nil {
 			return err
 		}
 	}
-	if out.Sprints, err = sprintsOf(ctx, tx, spaceID, false); err != nil {
+	if out.Sprints, err = SprintsOf(ctx, tx, spaceID, false); err != nil {
 		return err
 	}
 	return nil
@@ -167,7 +167,7 @@ func pickBoardSprint(out *Board, st *BoardSettings, bq BoardQuery, spaceKey stri
 
 // boardFilter costruisce «from», «where» e parametri delle card della board (sprint o spazio, più il filtro dell'utente).
 func (s *Service) boardFilter(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string, st *BoardSettings, out *Board, bq BoardQuery) (string, string, []any, error) {
-	tids, err := typeIDs(ctx, tx, st.Types)
+	tids, err := TypeIDs(ctx, tx, st.Types)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -192,7 +192,7 @@ func (s *Service) boardFilter(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		where += ` and (e.resolved_at is null or e.resolved_at >= $3)`
 	}
 	if strings.TrimSpace(bq.Q) != "" {
-		pred, a, err := s.eng.QueryPredicate(ctx, tx, actor, bq.Q, args)
+		pred, a, err := s.Eng.QueryPredicate(ctx, tx, actor, bq.Q, args)
 		if err != nil {
 			return "", "", nil, err
 		}
@@ -306,8 +306,8 @@ func (s *Service) boardReadCards(ctx context.Context, tx pgx.Tx, bs *boardScan, 
 	return nil
 }
 
-// boardLabels completa nomi delle persone, epic, priorità e swimlane.
-func (s *Service) boardLabels(ctx context.Context, tx pgx.Tx, spaceID string, out *Board, members, epics map[string]bool) error {
+// BoardLabels completa nomi delle persone, epic, priorità e swimlane.
+func (s *Service) BoardLabels(ctx context.Context, tx pgx.Tx, spaceID string, out *Board, members, epics map[string]bool) error {
 	q := boardsql.New(tx)
 	// Persone: chi ha card, più i membri del team (per assegnare e per le swimlane vuote).
 	people, err := q.BoardMembers(ctx, boardsql.BoardMembersParams{CardMembers: keysOf(members), SpaceID: spaceID})

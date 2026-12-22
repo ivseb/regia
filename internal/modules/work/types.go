@@ -17,26 +17,26 @@ import (
 // Segnaposto per workItem: qualunque tipo del lavoro (epic compreso, sprint escluso) o qualunque
 // elemento di lavoro (anche senza epic).
 const (
-	anyWork = "*work"
-	anyItem = "*item"
+	AnyWork = "*work"
+	AnyItem = "*item"
 )
 
-// workItemTypes elenca le chiavi dei tipi del modulo work non archiviati, senza lo sprint (e senza
+// WorkItemTypes elenca le chiavi dei tipi del modulo work non archiviati, senza lo sprint (e senza
 // l'epic se withEpic è falso): prima i tipi di sistema nel loro ordine, poi gli altri per nome.
-func workItemTypes(ctx context.Context, tx pgx.Tx, withEpic bool) ([]string, error) {
+func WorkItemTypes(ctx context.Context, tx pgx.Tx, withEpic bool) ([]string, error) {
 	return timesql.New(tx).WorkItemTypes(ctx, timesql.WorkItemTypesParams{
 		Sprint: TypeSprint, WithEpic: withEpic, Epic: TypeEpic, SystemOrder: []string{TypeEpic, TypeStory, TypeTask, TypeBug}})
 }
 
-// typeArchived dice se il tipo è archiviato (un tipo inesistente conta come archiviato).
-func typeArchived(ctx context.Context, tx pgx.Tx, key string) bool {
+// TypeArchived dice se il tipo è archiviato (un tipo inesistente conta come archiviato).
+func TypeArchived(ctx context.Context, tx pgx.Tx, key string) bool {
 	archived, err := timesql.New(tx).TypeArchived(ctx, key)
 	return err != nil || archived
 }
 
-// parentTypesOf: i tipi che possono essere genitore. Epic non ha genitori; la story sta sotto un
+// ParentTypesOf: i tipi che possono essere genitore. Epic non ha genitori; la story sta sotto un
 // epic, il task sotto una story o un bug, il bug sotto un epic o una story; un tipo nuovo sotto un epic.
-func parentTypesOf(key string) []string {
+func ParentTypesOf(key string) []string {
 	switch key {
 	case TypeEpic:
 		return nil
@@ -50,12 +50,12 @@ func parentTypesOf(key string) []string {
 	return []string{TypeEpic}
 }
 
-// matchesTypes: l'elemento è di uno dei tipi indicati (chiavi o segnaposto).
-func matchesTypes(ctx context.Context, tx pgx.Tx, typeID, key string, types []string) (bool, error) {
+// MatchesTypes: l'elemento è di uno dei tipi indicati (chiavi o segnaposto).
+func MatchesTypes(ctx context.Context, tx pgx.Tx, typeID, key string, types []string) (bool, error) {
 	if slices.Contains(types, key) {
 		return true, nil
 	}
-	if !slices.Contains(types, anyWork) && !slices.Contains(types, anyItem) {
+	if !slices.Contains(types, AnyWork) && !slices.Contains(types, AnyItem) {
 		return false, nil
 	}
 	module, err := timesql.New(tx).TypeModule(ctx, typeID)
@@ -65,16 +65,16 @@ func matchesTypes(ctx context.Context, tx pgx.Tx, typeID, key string, types []st
 	if module != "work" || key == TypeSprint {
 		return false, nil
 	}
-	return slices.Contains(types, anyWork) || key != TypeEpic, nil
+	return slices.Contains(types, AnyWork) || key != TypeEpic, nil
 }
 
-// expandTypes sostituisce i segnaposto con le chiavi correnti, per i messaggi.
-func expandTypes(ctx context.Context, tx pgx.Tx, types []string) string {
+// ExpandTypes sostituisce i segnaposto con le chiavi correnti, per i messaggi.
+func ExpandTypes(ctx context.Context, tx pgx.Tx, types []string) string {
 	out := []string{}
 	for _, t := range types {
 		switch t {
-		case anyWork, anyItem:
-			ks, _ := workItemTypes(ctx, tx, t == anyWork)
+		case AnyWork, AnyItem:
+			ks, _ := WorkItemTypes(ctx, tx, t == AnyWork)
 			out = append(out, ks...)
 		default:
 			out = append(out, t)

@@ -93,11 +93,11 @@ func (s *Service) setOneCell(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	el := elCache[c.Element]
 	if el == nil {
-		if el, err = s.eng.Get(ctx, tx, actor, c.Element); err != nil {
+		if el, err = s.Eng.Get(ctx, tx, actor, c.Element); err != nil {
 			return time.Time{}, err
 		}
 		if ok, err := canLog(ctx, tx, actor, el); err != nil || !ok {
-			return time.Time{}, firstErr(err, engine.ErrForbidden)
+			return time.Time{}, FirstErr(err, engine.ErrForbidden)
 		}
 		elCache[c.Element] = el
 	}

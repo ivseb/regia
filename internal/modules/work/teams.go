@@ -120,7 +120,7 @@ type TeamMemberInput struct {
 // indicato come responsabile diventa il lead del team (uno solo).
 func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID string, in TeamMemberInput) error {
 	if ok, err := canManageTeam(ctx, tx, actor, teamID); err != nil || !ok {
-		return firstErr(err, engine.ErrForbidden)
+		return FirstErr(err, engine.ErrForbidden)
 	}
 	if in.Allocation != nil && (*in.Allocation < 0 || *in.Allocation > 100) {
 		return engine.OutOfRange("allocation_pct", 0, 100, "l'allocazione è tra 0 e 100")
@@ -172,7 +172,7 @@ func (s *Service) SaveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // RemoveTeamMember toglie la persona dal team (e dal ruolo di responsabile).
 func (s *Service) RemoveTeamMember(ctx context.Context, tx pgx.Tx, actor engine.Actor, teamID, memberID string) error {
 	if ok, err := canManageTeam(ctx, tx, actor, teamID); err != nil || !ok {
-		return firstErr(err, engine.ErrForbidden)
+		return FirstErr(err, engine.ErrForbidden)
 	}
 	q := timesql.New(tx)
 	removed, err := q.DeleteTeamMember(ctx, timesql.DeleteTeamMemberParams{TeamID: teamID, MemberID: memberID})
@@ -214,7 +214,7 @@ type AbsenceInput struct {
 	Note        string   `json:"note"`
 }
 
-func absencesOf(ctx context.Context, tx pgx.Tx, memberID string, from, to time.Time) ([]Absence, error) {
+func AbsencesOf(ctx context.Context, tx pgx.Tx, memberID string, from, to time.Time) ([]Absence, error) {
 	rows, err := timesql.New(tx).AbsencesOf(ctx, timesql.AbsencesOfParams{MemberID: memberID, FromDate: from, ToDate: to})
 	if err != nil {
 		return nil, err
@@ -226,8 +226,8 @@ func absencesOf(ctx context.Context, tx pgx.Tx, memberID string, from, to time.T
 	return out, nil
 }
 
-// absenceMinutes: i minuti di assenza del giorno d (al massimo quelli di una giornata).
-func absenceMinutes(abs []Absence, d time.Time, perDay int) int {
+// AbsenceMinutes: i minuti di assenza del giorno d (al massimo quelli di una giornata).
+func AbsenceMinutes(abs []Absence, d time.Time, perDay int) int {
 	ds := d.Format(time.DateOnly)
 	total := 0
 	for _, a := range abs {
@@ -281,17 +281,17 @@ func (s *Service) CreateAbsence(ctx context.Context, tx pgx.Tx, actor engine.Act
 		in.MemberID = actor.MemberID
 	}
 	if ok, err := canEditAbsences(ctx, tx, actor, in.MemberID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	from, err1 := time.Parse(time.DateOnly, in.From)
-	to, err2 := time.Parse(time.DateOnly, firstNonEmpty(in.To, in.From))
+	to, err2 := time.Parse(time.DateOnly, FirstNonEmpty(in.To, in.From))
 	if err1 != nil || err2 != nil {
 		return nil, engine.DateInvalid("from", "date non valide (AAAA-MM-GG)")
 	}
 	if to.Before(from) || to.Sub(from) > 366*24*time.Hour {
 		return nil, engine.InvalidCode("validation.work.absence_range", "to", "il periodo va dal primo all'ultimo giorno, al massimo un anno")
 	}
-	kind := firstNonEmpty(in.Kind, "vacation")
+	kind := FirstNonEmpty(in.Kind, "vacation")
 	if !slices.Contains([]string{"vacation", "sick", "leave", "other"}, kind) {
 		return nil, engine.InvalidCode("validation.work.absence_kind", "kind", "tipo di assenza: vacation, sick, leave o other")
 	}
@@ -332,7 +332,7 @@ func (s *Service) DeleteAbsence(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return err
 	}
 	if ok, err := canEditAbsences(ctx, tx, actor, memberID); err != nil || !ok {
-		return firstErr(err, engine.ErrForbidden)
+		return FirstErr(err, engine.ErrForbidden)
 	}
 	if err := q.DeleteAbsence(ctx, id); err != nil {
 		return err
@@ -341,7 +341,7 @@ func (s *Service) DeleteAbsence(ctx context.Context, tx pgx.Tx, actor engine.Act
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
 }
 
-func firstNonEmpty(vals ...string) string {
+func FirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if strings.TrimSpace(v) != "" {
 			return strings.TrimSpace(v)

@@ -18,9 +18,9 @@ type CreateType struct {
 	Points  bool     `json:"points"`  // ha il campo «punti» tra quelli associati
 }
 
-// createTypesOf: i tipi indicati (nell'ordine dato) con nome, genitori ammessi e se hanno i punti.
+// CreateTypesOf: i tipi indicati (nell'ordine dato) con nome, genitori ammessi e se hanno i punti.
 // I nomi nella lingua dell'utente li risolve l'interfaccia (useTypeNames).
-func createTypesOf(ctx context.Context, tx pgx.Tx, keys []string) ([]CreateType, error) {
+func CreateTypesOf(ctx context.Context, tx pgx.Tx, keys []string) ([]CreateType, error) {
 	out := []CreateType{}
 	if len(keys) == 0 {
 		return out, nil
@@ -31,7 +31,7 @@ func createTypesOf(ctx context.Context, tx pgx.Tx, keys []string) ([]CreateType,
 	}
 	byKey := map[string]CreateType{}
 	for _, r := range rows {
-		c := CreateType{Key: r.Key, Name: r.Name, Color: r.Color, Points: r.Points, Parents: parentTypesOf(r.Key)}
+		c := CreateType{Key: r.Key, Name: r.Name, Color: r.Color, Points: r.Points, Parents: ParentTypesOf(r.Key)}
 		if c.Parents == nil {
 			c.Parents = []string{}
 		}

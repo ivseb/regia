@@ -19,12 +19,12 @@ import (
 // un savepoint: se il processo dell'epic non lo prevede, o un controllo lo ferma, l'epic resta dov'è e
 // il passaggio della story non ne risente.
 
-func (s *Service) startEpic(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+func (s *Service) StartEpic(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	el := ev.Element
 	if el.ParentID == nil || el.TypeKey == TypeEpic || el.TypeKey == TypeSprint || (el.StateCategory != "in_progress" && el.StateCategory != "done") {
 		return nil
 	}
-	epic, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, *el.ParentID)
+	epic, err := s.Eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, *el.ParentID)
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil
 	}
@@ -34,7 +34,7 @@ func (s *Service) startEpic(ctx context.Context, tx pgx.Tx, ev engine.Transition
 	if epic.TypeKey != TypeEpic || epic.StateID == nil || epic.StateCategory != "todo" {
 		return nil
 	}
-	states, _, err := s.eng.Phases(ctx, tx, epic)
+	states, _, err := s.Eng.Phases(ctx, tx, epic)
 	if err != nil {
 		return err
 	}
@@ -48,7 +48,7 @@ func (s *Service) startEpic(ctx context.Context, tx pgx.Tx, ev engine.Transition
 		if err != nil {
 			return err
 		}
-		if _, err := s.eng.Transition(ctx, sp, sys, epic.ID, st.Name, "", engine.TransitionOpts{System: true}); err != nil {
+		if _, err := s.Eng.Transition(ctx, sp, sys, epic.ID, st.Name, "", engine.TransitionOpts{System: true}); err != nil {
 			if rbErr := sp.Rollback(ctx); rbErr != nil {
 				return rbErr
 			}

@@ -35,10 +35,10 @@ var impactPatch = engine.Rule{
 // Gli spazi dei team si creano dalla scheda Team (o alla creazione del team).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	q := timesql.New(tx)
-	for _, t := range workTypes {
-		_, err := q.ElementTypeID(ctx, t.key)
+	for _, t := range WorkTypes {
+		_, err := q.ElementTypeID(ctx, t.Key)
 		if errors.Is(err, pgx.ErrNoRows) {
-			err = q.InsertWorkType(ctx, timesql.InsertWorkTypeParams{ID: db.NewID(), Key: t.key, Name: t.name, Extension: sqlval.OptionalString(t.ext)})
+			err = q.InsertWorkType(ctx, timesql.InsertWorkTypeParams{ID: db.NewID(), Key: t.Key, Name: t.Name, Extension: sqlval.OptionalString(t.Ext)})
 		}
 		if err != nil {
 			return err
@@ -48,7 +48,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return err
 	}
 	// Gli spazi dei team esistenti (creati prima di un aggiornamento) ricevono i tipi nuovi.
-	if err := q.AddTypesToTeamSpaces(ctx, typeKeys()); err != nil {
+	if err := q.AddTypesToTeamSpaces(ctx, TypeKeys()); err != nil {
 		return err
 	}
 	eng := engine.New()
@@ -121,10 +121,10 @@ func provisionCriteria(ctx context.Context, tx pgx.Tx, eng *engine.Service, acto
 	return q.MarkFieldSystem(ctx, FieldCriteria)
 }
 
-func typeKeys() []string {
-	out := make([]string, len(workTypes))
-	for i, t := range workTypes {
-		out[i] = t.key
+func TypeKeys() []string {
+	out := make([]string, len(WorkTypes))
+	for i, t := range WorkTypes {
+		out[i] = t.Key
 	}
 	return out
 }
@@ -135,7 +135,7 @@ func typeKeys() []string {
 func (s *Service) patchImpactProcess(ctx context.Context, tx pgx.Tx, actor engine.Actor) error {
 	adm := actor
 	adm.Permissions = append(slices.Clone(actor.Permissions), engine.PermProcessAdmin)
-	pi, err := s.eng.GetProcess(ctx, tx, adm, "impact_standard")
+	pi, err := s.Eng.GetProcess(ctx, tx, adm, "impact_standard")
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil
 	}
@@ -161,31 +161,31 @@ func (s *Service) patchImpactProcess(ctx context.Context, tx pgx.Tx, actor engin
 	// Il motore del provisioning conosce solo le azioni di questo modulo: quelle degli altri
 	// moduli già presenti nel processo (es. sync_reviews) erano valide alla loro pubblicazione
 	// e si registrano qui come segnaposto, solo per la validazione della nuova versione.
-	known := s.eng.ActionKinds()
+	known := s.Eng.ActionKinds()
 	for _, r := range w.Rules {
 		for _, a := range r.Actions {
 			if !slices.Contains(known, a.Kind) {
-				s.eng.Action(a.Kind, func(context.Context, pgx.Tx, engine.Actor, *engine.Element, engine.Action) (string, error) {
+				s.Eng.Action(a.Kind, func(context.Context, pgx.Tx, engine.Actor, *engine.Element, engine.Action) (string, error) {
 					return "", engine.ErrNoEffect
 				})
 				known = append(known, a.Kind)
 			}
 		}
 	}
-	guards := s.eng.GuardNames()
+	guards := s.Eng.GuardNames()
 	for _, g := range w.Gates {
 		if g.Check != "" && !slices.Contains(guards, g.Check) {
-			s.eng.Guard(g.Check, func(context.Context, pgx.Tx, *engine.Element) error { return nil })
+			s.Eng.Guard(g.Check, func(context.Context, pgx.Tx, *engine.Element) error { return nil })
 			guards = append(guards, g.Check)
 		}
 	}
 	w.Rules = append(w.Rules, impactPatch)
 	def, _ := json.Marshal(w)
 	const notes = "Work management: l'epic nasce nello spazio del team all'accettazione"
-	if _, err := s.eng.SaveDraft(ctx, tx, adm, pi.ID, def, notes); err != nil {
+	if _, err := s.Eng.SaveDraft(ctx, tx, adm, pi.ID, def, notes); err != nil {
 		return err
 	}
-	if _, problems, err := s.eng.Publish(ctx, tx, adm, pi.ID, notes); err != nil {
+	if _, problems, err := s.Eng.Publish(ctx, tx, adm, pi.ID, notes); err != nil {
 		return fmt.Errorf("processo degli impatti: %w %v", err, problems)
 	}
 	return nil

@@ -55,12 +55,12 @@ type TimeSummary struct {
 // LogTime registra le ore dell'attore sull'elemento e restituisce l'id della registrazione
 // (da passare a finance.CostWorkLogs).
 func (s *Service) LogTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in TimeInput) (string, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return "", err
 	}
 	if ok, err := canLog(ctx, tx, actor, el); err != nil || !ok {
-		return "", firstErr(err, engine.ErrForbidden)
+		return "", FirstErr(err, engine.ErrForbidden)
 	}
 	minutes := int(math.Round(in.Hours * 60))
 	if d := strings.TrimSpace(in.Duration); d != "" {
@@ -118,16 +118,16 @@ func canLog(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Eleme
 	if (el.AssigneeID != nil && *el.AssigneeID == actor.MemberID) || engine.WritesOn(actor, el.UnitID, el.SharedWrite) {
 		return true, nil
 	}
-	if ok, err := inTeam(ctx, tx, actor, el.SpaceID); err != nil || ok {
+	if ok, err := InTeam(ctx, tx, actor, el.SpaceID); err != nil || ok {
 		return ok, err
 	}
-	return onPlanTeam(ctx, tx, actor, el.ID)
+	return OnPlanTeam(ctx, tx, actor, el.ID)
 }
 
 // TimeOf restituisce le ore registrate sull'elemento (ultime 200) e i totali. Chi ha lavorato quanto si vede come nel
 // report delle ore: le proprie, quelle dei team che si guidano, o tutte; i totali dell'elemento invece li vedono tutti.
 func (s *Service) TimeOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*TimeSummary, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +173,7 @@ func (s *Service) DeleteTime(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if memberID != actor.MemberID && !actor.Has("finance.write") {
 		return engine.ErrForbidden
 	}
-	if _, err := s.eng.Get(ctx, tx, actor, elementID); err != nil {
+	if _, err := s.Eng.Get(ctx, tx, actor, elementID); err != nil {
 		return err
 	}
 	if st, err := loadTimeSettings(ctx, tx); err != nil {

@@ -25,11 +25,11 @@ import (
 // SetDue imposta (YYYY-MM-DD) o toglie (vuoto) la scadenza di una storia, un task o un bug.
 // La scadenza dello sprint è la sua data di fine (sprint.go) ed è un'altra cosa: qui lo sprint non passa.
 func (s *Service) SetDue(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, due string) (*engine.Element, error) {
-	el, actor, err := s.workItem(ctx, tx, actor, ref, anyItem)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ref, AnyItem)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.eng.CheckEditableByID(ctx, tx, actor, el.ID); err != nil {
+	if err := s.Eng.CheckEditableByID(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
 	var at *time.Time
@@ -52,19 +52,19 @@ func (s *Service) SetDue(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	var added, removed any // nil = nessuna data da una parte: la storia registra null
 	if at != nil {
-		added = dateDTO{Date: at.Format("2006-01-02")}
+		added = DateDTO{Date: at.Format("2006-01-02")}
 	}
 	if el.DueAt != nil {
-		removed = dateDTO{Date: el.DueAt.UTC().Format("2006-01-02")}
+		removed = DateDTO{Date: el.DueAt.UTC().Format("2006-01-02")}
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "due", added, removed); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.due", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, dueAuditDTO{Key: el.Key, Due: due}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, DueAuditDTO{Key: el.Key, Due: due}); err != nil {
 		return nil, err
 	}
-	return s.eng.Get(ctx, tx, actor, el.ID)
+	return s.Eng.Get(ctx, tx, actor, el.ID)
 }
 
 // ---------------------------------------------------------------------------
@@ -78,7 +78,7 @@ type ElementLabels struct {
 
 // LabelsOf dà le etichette di un elemento (lavoro o richiesta) e i nomi di quelle già in uso nell'organizzazione.
 func (s *Service) LabelsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ElementLabels, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func (s *Service) LabelsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 
 // SetLabels aggiunge e toglie etichette a un solo elemento (come il comando multiplo, con lo stesso server).
 func (s *Service) SetLabels(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, add, remove []string) (*ElementLabels, error) {
-	el, actor, err := s.workItem(ctx, tx, actor, ref, assignable...)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ref, assignable...)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func (s *Service) SetLabels(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if desc != "" {
 		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.labels", EntityType: el.TypeKey, EntityID: el.ID,
 			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-			labelsAuditDTO{Key: el.Key, Add: add, Remove: remove}); err != nil {
+			LabelsAuditDTO{Key: el.Key, Add: add, Remove: remove}); err != nil {
 			return nil, err
 		}
 	}
@@ -178,7 +178,7 @@ func (s *Service) RenameLabel(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "work.label_rename", EntityType: "tag", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, labelRenameAuditDTO{From: old, To: name}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, LabelRenameAuditDTO{From: old, To: name}); err != nil {
 		return nil, err
 	}
 	list, err := s.Labels(ctx, tx, actor)
@@ -211,7 +211,7 @@ func (s *Service) DeleteLabel(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return err
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "work.label_delete", EntityType: "tag", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, labelDeleteAuditDTO{Name: name, Uses: uses})
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, LabelDeleteAuditDTO{Name: name, Uses: uses})
 }
 
 // ---------------------------------------------------------------------------
@@ -232,14 +232,14 @@ type DeleteInfo struct {
 
 // DeletionOf descrive l'eliminazione.
 func (s *Service) DeletionOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*DeleteInfo, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, []string{anyWork}); err != nil {
+	if ok, err := MatchesTypes(ctx, tx, el.TypeID, el.TypeKey, []string{AnyWork}); err != nil {
 		return nil, err
 	} else if !ok {
-		return nil, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": expandTypes(ctx, tx, []string{anyWork})}, "operazione possibile solo sul lavoro dei team")
+		return nil, engine.InvalidParams("validation.work.element_type_only", "element", map[string]any{"types": ExpandTypes(ctx, tx, []string{AnyWork})}, "operazione possibile solo sul lavoro dei team")
 	}
 	out := &DeleteInfo{Allowed: engine.WritesOn(actor, el.UnitID, el.SharedWrite)}
 	facts, err := boardsql.New(tx).DeletionFacts(ctx, el.ID)
@@ -248,7 +248,7 @@ func (s *Service) DeletionOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	out.Children, out.Minutes, out.Links = int(facts.Children), int(facts.Minutes), int(facts.Links)
 	if sp, err := currentSprint(ctx, tx, el.ID); err == nil && sp != "" {
-		out.Sprint = keyOfElement(ctx, tx, sp)
+		out.Sprint = KeyOfElement(ctx, tx, sp)
 	}
 	switch {
 	case out.Children > 0:
@@ -289,7 +289,7 @@ func descendants(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
 func (s *Service) MoveOptions(ctx context.Context, tx pgx.Tx, who engine.Actor, ref string) (*MoveInfo, error) {
 	// who è la persona vera: il permesso sullo spazio di arrivo si chiede a lei, non all'attore di lavoro (workActor
 	// concede element.write per l'operazione sull'elemento di partenza).
-	el, actor, err := s.workItem(ctx, tx, who, ref, anyWork)
+	el, actor, err := s.WorkItem(ctx, tx, who, ref, AnyWork)
 	if err != nil {
 		return nil, err
 	}
@@ -299,10 +299,10 @@ func (s *Service) MoveOptions(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 	}
 	out := &MoveInfo{Targets: []MoveTarget{}, Children: len(ids) - 1, Space: el.SpaceKey}
 	if el.ParentID != nil {
-		out.Parent = keyOfElement(ctx, tx, *el.ParentID)
+		out.Parent = KeyOfElement(ctx, tx, *el.ParentID)
 	}
 	if sp, err := currentSprint(ctx, tx, el.ID); err == nil && sp != "" {
-		out.Sprint = keyOfElement(ctx, tx, sp)
+		out.Sprint = KeyOfElement(ctx, tx, sp)
 	}
 	spaces, _, err := s.Spaces(ctx, tx, actor)
 	if err != nil {
@@ -312,7 +312,7 @@ func (s *Service) MoveOptions(ctx context.Context, tx pgx.Tx, who engine.Actor, 
 		if sp.SpaceID == el.SpaceID {
 			continue
 		}
-		if ok, err := canWork(ctx, tx, who, sp.SpaceID); err != nil {
+		if ok, err := CanWork(ctx, tx, who, sp.SpaceID); err != nil {
 			return nil, err
 		} else if !ok {
 			continue
@@ -350,21 +350,21 @@ type TypeChoice struct {
 
 // TypeChoices elenca i tipi di lavoro verso cui si può cambiare l'elemento.
 func (s *Service) TypeChoices(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) ([]TypeChoice, error) {
-	el, actor, err := s.workItem(ctx, tx, actor, ref, anyItem)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ref, AnyItem)
 	if err != nil {
 		return nil, err
 	}
-	kinds, err := workItemTypes(ctx, tx, false)
+	kinds, err := WorkItemTypes(ctx, tx, false)
 	if err != nil {
 		return nil, err
 	}
-	oldFields, err := s.eng.TypeFields(ctx, tx, el.TypeKey)
+	oldFields, err := s.Eng.TypeFields(ctx, tx, el.TypeKey)
 	if err != nil {
 		return nil, err
 	}
 	var parent *engine.Element
 	if el.ParentID != nil {
-		if parent, err = s.eng.Get(ctx, tx, actor, *el.ParentID); err != nil {
+		if parent, err = s.Eng.Get(ctx, tx, actor, *el.ParentID); err != nil {
 			return nil, err
 		}
 	}
@@ -413,7 +413,7 @@ func (s *Service) typeChoiceFor(ctx context.Context, tx pgx.Tx, q *boardsql.Quer
 	if !admitted {
 		return nil, nil // il team non lavora con quel tipo: non lo si propone
 	}
-	newFields, err := s.eng.TypeFields(ctx, tx, k)
+	newFields, err := s.Eng.TypeFields(ctx, tx, k)
 	if err != nil {
 		return nil, err
 	}
@@ -426,12 +426,12 @@ func (s *Service) typeChoiceFor(ctx context.Context, tx pgx.Tx, q *boardsql.Quer
 		}
 	}
 	switch {
-	case parent != nil && !slices.Contains(parentTypesOf(k), parent.TypeKey):
+	case parent != nil && !slices.Contains(ParentTypesOf(k), parent.TypeKey):
 		c.Blocker, c.BlockerParams = "validation.work.change_type_parent", map[string]any{"type": name, "parent": parent.Key}
 		c.BlockerMsg = fmt.Sprintf("come %s non può stare sotto %s: staccalo prima o scegli un altro tipo", name, parent.Key)
 	default:
 		for _, ct := range childTypes {
-			if !slices.Contains(parentTypesOf(ct), k) {
+			if !slices.Contains(ParentTypesOf(ct), k) {
 				c.Blocker, c.BlockerParams = "validation.work.change_type_children", map[string]any{"type": name}
 				c.BlockerMsg = fmt.Sprintf("come %s non può avere i figli che ha: spostali o eliminali prima", name)
 				break
@@ -473,11 +473,11 @@ func emptyValue(v any) bool {
 // non ha restano nel dato (fields e element_values) ma la scheda non li mostra. La chiave non dipende dal tipo
 // (è lo spazio e il numero): se il prefisso dei due tipi fosse diverso, l'operazione si rifiuta.
 func (s *Service) ChangeType(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, typeKey string) (*engine.Element, error) {
-	el, actor, err := s.workItem(ctx, tx, actor, ref, anyItem)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ref, AnyItem)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.eng.CheckEditableByID(ctx, tx, actor, el.ID); err != nil {
+	if err := s.Eng.CheckEditableByID(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
 	typeKey = strings.TrimSpace(typeKey)
@@ -490,7 +490,7 @@ func (s *Service) ChangeType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if typeKey == el.TypeKey {
 			return nil, engine.InvalidParams("validation.work.change_type_same", "type", map[string]any{"type": el.TypeName}, "%s è già di tipo %s", el.Key, el.TypeName)
 		}
-		kinds, _ := workItemTypes(ctx, tx, false)
+		kinds, _ := WorkItemTypes(ctx, tx, false)
 		return nil, engine.InvalidParams("validation.work.item_type_invalid", "type", map[string]any{"types": strings.Join(kinds, ", ")}, "tipo non ammesso: %s", strings.Join(kinds, ", "))
 	}
 	if c := choices[i]; c.Blocker != "" {
@@ -504,26 +504,26 @@ func (s *Service) ChangeType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := q.SetElementType(ctx, boardsql.SetElementTypeParams{ID: el.ID, TypeID: newType.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	after, err := s.eng.Get(ctx, tx, actor, el.ID)
+	after, err := s.Eng.Get(ctx, tx, actor, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.eng.RealignProcess(ctx, tx, actor, el, after); err != nil {
+	if _, err := s.Eng.RealignProcess(ctx, tx, actor, el, after); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "type",
-		typeRefDTO{Type: after.TypeName, Key: after.TypeKey}, typeRefDTO{Type: el.TypeName, Key: el.TypeKey}); err != nil {
+		TypeRefDTO{Type: after.TypeName, Key: after.TypeKey}, TypeRefDTO{Type: el.TypeName, Key: el.TypeKey}); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.change_type", EntityType: after.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		changeTypeAuditDTO{Key: after.Key, From: el.TypeKey, To: after.TypeKey, LostFields: choices[i].LostFields, PhaseFrom: el.State, PhaseTo: after.State}); err != nil {
+		ChangeTypeAuditDTO{Key: after.Key, From: el.TypeKey, To: after.TypeKey, LostFields: choices[i].LostFields, PhaseFrom: el.State, PhaseTo: after.State}); err != nil {
 		return nil, err
 	}
-	return s.eng.Get(ctx, tx, actor, el.ID)
+	return s.Eng.Get(ctx, tx, actor, el.ID)
 }
 
 // CanWorkIn dice se la persona può lavorare nello spazio (element.write o referente del team).
 func (s *Service) CanWorkIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
-	return canWork(ctx, tx, actor, spaceID)
+	return CanWork(ctx, tx, actor, spaceID)
 }

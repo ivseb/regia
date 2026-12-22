@@ -66,12 +66,12 @@ const (
 	// FieldCriteria: criteri di accettazione della story (campo di sistema, testo in Markdown).
 	FieldCriteria = "criteri_accettazione"
 
-	// permArch è il permesso di gestire team e spazi (oltre a tenant.admin e ai referenti dello spazio).
-	permArch = "architecture.write"
+	// PermArch è il permesso di gestire team e spazi (oltre a tenant.admin e ai referenti dello spazio).
+	PermArch = "architecture.write"
 )
 
-// workTypes sono i tipi del modulo, ammessi in ogni spazio di team.
-var workTypes = []struct{ key, name, ext string }{
+// WorkTypes sono i tipi del modulo, ammessi in ogni spazio di team.
+var WorkTypes = []struct{ Key, Name, Ext string }{
 	{TypeEpic, "Epic", ""},
 	{TypeStory, "Story", ""},
 	{TypeTask, "Task", ""},
@@ -86,29 +86,29 @@ var processFiles = []string{"epic_standard.json", "story_standard.json", "task_s
 
 // Service è il modulo del lavoro dei team. Register lo collega al motore.
 type Service struct {
-	eng *engine.Service
+	Eng *engine.Service
 	// ap: motore delle approvazioni, per le settimane di timesheet inviate (UseApprovals).
-	ap *approval.Service
+	Ap *approval.Service
 }
 
 // Register collega il modulo al motore: fatti per i gate, azioni delle regole, pacchetti di
 // partenza, campo di query "sprint" e la reazione ai passaggi degli epic.
 func Register(eng *engine.Service) *Service {
-	s := &Service{eng: eng}
+	s := &Service{Eng: eng}
 	// Fatti dell'elemento di lavoro: per modulo, così valgono anche per i tipi creati dall'editor.
-	eng.FactsModule("work", s.itemFacts)
-	eng.Facts(TypeEpic, s.itemFacts)
-	eng.Facts(TypeSprint, s.sprintFacts)
-	eng.Facts(ImpactType, s.deliveryFacts)
-	eng.Facts(RequestType, s.deliveryFacts)
-	eng.Facts(WorkPackageType, s.deliveryFacts)
-	eng.Action(ActionCreateEpic, s.actionCreateEpic)
-	eng.Action(ActionSprintStart, s.actionSprintStart)
-	eng.Action(ActionSprintClose, s.actionSprintClose, checkSprintClose)
-	eng.OnTransition(s.afterTransition)
-	eng.OnTransition(requireDefectVerification)
-	eng.OnTransition(s.takeOnTriage) // «Prendi in carico» assegna anche il Responsabile (take_ownership.go)
-	eng.OnTransition(s.startEpic)    // la prima story che parte avvia l'epic (epic_setup.go)
+	eng.FactsModule("work", s.ItemFacts)
+	eng.Facts(TypeEpic, s.ItemFacts)
+	eng.Facts(TypeSprint, s.SprintFacts)
+	eng.Facts(ImpactType, s.DeliveryFacts)
+	eng.Facts(RequestType, s.DeliveryFacts)
+	eng.Facts(WorkPackageType, s.DeliveryFacts)
+	eng.Action(ActionCreateEpic, s.ActionCreateEpic)
+	eng.Action(ActionSprintStart, s.ActionSprintStart)
+	eng.Action(ActionSprintClose, s.ActionSprintClose, checkSprintClose)
+	eng.OnTransition(s.AfterTransition)
+	eng.OnTransition(RequireDefectVerification)
+	eng.OnTransition(s.TakeOnTriage) // «Prendi in carico» assegna anche il Responsabile (take_ownership.go)
+	eng.OnTransition(s.StartEpic)    // la prima story che parte avvia l'epic (epic_setup.go)
 	describe(eng)
 	for _, f := range processFiles {
 		raw, err := starters.ReadFile("starter/" + f)
@@ -182,20 +182,20 @@ func checkSprintClose(_ context.Context, _ pgx.Tx, a engine.Action) ([]string, e
 // ---------------------------------------------------------------------------
 // Permessi
 
-// canManageSpace: configurare la board e gestire gli sprint dello spazio. Amministratori,
+// CanManageSpace: configurare la board e gestire gli sprint dello spazio. Amministratori,
 // chi gestisce i team (architecture.write), il responsabile dello spazio o del team, e chi
 // può scrivere gli elementi (i team si organizzano da soli; il processo resta il vincolo).
-func canManageSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+func CanManageSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
 		return allowed, err
 	}
-	if actor.Has("tenant.admin") || actor.Has(permArch) {
+	if actor.Has("tenant.admin") || actor.Has(PermArch) {
 		return true, nil
 	}
 	if ok, err := writesOnSpace(ctx, tx, actor, spaceID); err != nil || ok {
 		return ok, err
 	}
-	return leadsSpace(ctx, tx, actor, spaceID)
+	return LeadsSpace(ctx, tx, actor, spaceID)
 }
 
 // writesOnSpace: element.write sull'organizzazione o sull'unità del team che lavora nello spazio (o su
@@ -222,12 +222,12 @@ func holdsOnSpaceUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceI
 	return timesql.New(tx).UnitsOnSpace(ctx, timesql.UnitsOnSpaceParams{SpaceID: spaceID, Units: units})
 }
 
-// canRank: ordinare il backlog di uno spazio di team. Lo decide backlog.rank (sull'organizzazione o
+// CanRank: ordinare il backlog di uno spazio di team. Lo decide backlog.rank (sull'organizzazione o
 // sull'unità del team), non element.write: chi pianifica non ordina per questo, e chi ordina non pianifica.
 // Il referente del team (o il responsabile dello spazio) ordina il proprio spazio come prima, anche con
 // il solo ruolo di lettura. Negli spazi dei team di un programma resta il perimetro del programma:
 // chi lo ha (responsabile o incarico di sviluppo) ordina, gli altri solo con un incarico sull'unità.
-func canRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+func CanRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil {
 		return false, err
 	} else if scoped {
@@ -242,20 +242,20 @@ func canRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string)
 	if spaceID == "" {
 		return false, nil
 	}
-	return leadsSpace(ctx, tx, actor, spaceID)
+	return LeadsSpace(ctx, tx, actor, spaceID)
 }
 
-// leadsSpace: l'attore è il responsabile dello spazio o il referente di un team che lo usa.
-func leadsSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+// LeadsSpace: l'attore è il responsabile dello spazio o il referente di un team che lo usa.
+func LeadsSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	return timesql.New(tx).LeadsSpace(ctx, timesql.LeadsSpaceParams{SpaceID: spaceID, MemberID: sqlval.OptionalString(actor.MemberID)})
 }
 
-// canManageSprints: creare, modificare, avviare, chiudere e riaprire gli sprint. Chi può
+// CanManageSprints: creare, modificare, avviare, chiudere e riaprire gli sprint. Chi può
 // lavorare sugli elementi (element.write) o amministra, se gestisce lo spazio; e il referente del
 // team (o il responsabile dello spazio) anche con il solo ruolo di lettura: gli sprint del suo
 // team li pianifica lui. Le operazioni sugli
 // sprint passano poi da sprintActor.
-func canManageSprints(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+func CanManageSprints(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
 		return allowed, err
 	}
@@ -264,15 +264,15 @@ func canManageSprints(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceI
 		return false, err
 	}
 	if actor.Has("tenant.admin") || writes {
-		return canManageSpace(ctx, tx, actor, spaceID)
+		return CanManageSpace(ctx, tx, actor, spaceID)
 	}
-	return leadsSpace(ctx, tx, actor, spaceID)
+	return LeadsSpace(ctx, tx, actor, spaceID)
 }
 
-// sprintActor è l'attore con cui il motore crea e fa avanzare lo sprint, dopo canManageSprints:
+// SprintActor è l'attore con cui il motore crea e fa avanzare lo sprint, dopo canManageSprints:
 // al referente senza element.write si aggiunge per questa operazione, così il processo dello
 // sprint (gate, regole, registro) vale come per tutti.
-func sprintActor(actor engine.Actor) engine.Actor {
+func SprintActor(actor engine.Actor) engine.Actor {
 	if actor.Has("element.write") {
 		return actor
 	}
@@ -281,20 +281,20 @@ func sprintActor(actor engine.Actor) engine.Actor {
 	return a
 }
 
-// grantersOf: chi concede i permessi nell'organizzazione (amministratori), per dire a chi
+// GrantersOf: chi concede i permessi nell'organizzazione (amministratori), per dire a chi
 // chiedere quando la pagina è in sola lettura. Al massimo tre nomi.
-func grantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
+func GrantersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
 	return timesql.New(tx).Granters(ctx, sqlval.OptionalString(actor.MemberID))
 }
 
-// canWork: lavorare sugli elementi di uno spazio di team (creare, ordinare, assegnare,
+// CanWork: lavorare sugli elementi di uno spazio di team (creare, ordinare, assegnare,
 // pianificare, spostare sulla board). Serve element.write, come per i passaggi di fase dei
 // processi senza ruoli: così la board non promette spostamenti che il motore rifiuterebbe.
 // Il referente del team (o il responsabile dello spazio) lavora sul proprio spazio anche con il
 // ruolo di lettura, come per gli sprint: chi crea lo sprint lo deve poter riempire, ordinare il
 // backlog e spostare le card. Le operazioni passano
 // poi da workItem o workActor, che gli danno element.write per quell'operazione.
-func canWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+func CanWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	if scoped, allowed, err := deliveryAccess(ctx, tx, actor, spaceID); err != nil || scoped {
 		return allowed, err
 	}
@@ -304,36 +304,36 @@ func canWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string)
 	if spaceID == "" {
 		return false, nil
 	}
-	return leadsSpace(ctx, tx, actor, spaceID)
+	return LeadsSpace(ctx, tx, actor, spaceID)
 }
 
-// workActor: l'attore con cui il motore lavora sugli elementi dello spazio, dopo canWork. Al
+// WorkActor: l'attore con cui il motore lavora sugli elementi dello spazio, dopo canWork. Al
 // referente senza element.write si aggiunge per questa operazione (come sprintActor).
-func workActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (engine.Actor, error) {
-	ok, err := canWork(ctx, tx, actor, spaceID)
+func WorkActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (engine.Actor, error) {
+	ok, err := CanWork(ctx, tx, actor, spaceID)
 	if err != nil || !ok {
-		return actor, firstErr(err, engine.ErrForbidden)
+		return actor, FirstErr(err, engine.ErrForbidden)
 	}
-	return sprintActor(actor), nil
+	return SprintActor(actor), nil
 }
 
-// inTeam: l'attore è il responsabile dello spazio, il referente o un membro del team.
-func inTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
+// InTeam: l'attore è il responsabile dello spazio, il referente o un membro del team.
+func InTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceID string) (bool, error) {
 	return timesql.New(tx).InSpaceTeam(ctx, timesql.InSpaceTeamParams{SpaceID: spaceID, MemberID: actor.MemberID})
 }
 
 // ---------------------------------------------------------------------------
 // Helper
 
-func firstErr(err, fallback error) error {
+func FirstErr(err, fallback error) error {
 	if err != nil {
 		return err
 	}
 	return fallback
 }
 
-// relationTypeID restituisce l'id del tipo di relazione (creato dal provisioning).
-func relationTypeID(ctx context.Context, tx pgx.Tx, key string) (string, error) {
+// RelationTypeID restituisce l'id del tipo di relazione (creato dal provisioning).
+func RelationTypeID(ctx context.Context, tx pgx.Tx, key string) (string, error) {
 	id, err := timesql.New(tx).RelationTypeID(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.InvalidCode("validation.work.not_provisioned", "work", "modulo non configurato in questo tenant: esegui «regia tenant provision»")
@@ -341,8 +341,8 @@ func relationTypeID(ctx context.Context, tx pgx.Tx, key string) (string, error) 
 	return id, err
 }
 
-// spaceRow è uno spazio con il team di cui è lo spazio di delivery.
-type spaceRow struct {
+// SpaceRow è uno spazio con il team di cui è lo spazio di delivery.
+type SpaceRow struct {
 	ID     string
 	Key    string
 	Name   string
@@ -350,16 +350,16 @@ type spaceRow struct {
 	Team   *string
 }
 
-func loadSpace(ctx context.Context, tx pgx.Tx, key string) (*spaceRow, error) {
+func LoadSpace(ctx context.Context, tx pgx.Tx, key string) (*SpaceRow, error) {
 	r, err := timesql.New(tx).SpaceByKey(ctx, strings.ToUpper(strings.TrimSpace(key)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return &spaceRow{ID: r.ID, Key: r.Key, Name: r.Name, TeamID: r.TeamID, Team: r.Team}, err
+	return &SpaceRow{ID: r.ID, Key: r.Key, Name: r.Name, TeamID: r.TeamID, Team: r.Team}, err
 }
 
-// typeIDs risolve le chiavi dei tipi in id.
-func typeIDs(ctx context.Context, tx pgx.Tx, keys []string) (map[string]string, error) {
+// TypeIDs risolve le chiavi dei tipi in id.
+func TypeIDs(ctx context.Context, tx pgx.Tx, keys []string) (map[string]string, error) {
 	rows, err := timesql.New(tx).TypeIDs(ctx, keys)
 	if err != nil {
 		return nil, err

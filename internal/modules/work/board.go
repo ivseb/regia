@@ -136,12 +136,12 @@ func (s *Service) Settings(ctx context.Context, tx pgx.Tx, spaceID string) (*Boa
 		return nil, err
 	}
 	// Solo tipi del lavoro non archiviati: un tipo archiviato sparisce dalla board.
-	current, err := workItemTypes(ctx, tx, true)
+	current, err := WorkItemTypes(ctx, tx, true)
 	if err != nil {
 		return nil, err
 	}
 	if len(st.Types) == 0 {
-		if st.Types, err = workItemTypes(ctx, tx, false); err != nil {
+		if st.Types, err = WorkItemTypes(ctx, tx, false); err != nil {
 			return nil, err
 		}
 	} else {
@@ -150,7 +150,7 @@ func (s *Service) Settings(ctx context.Context, tx pgx.Tx, spaceID string) (*Boa
 	if !slices.Contains(swimlanes, st.Swimlane) || (st.Swimlane == "epic" && !slices.Contains(current, TypeEpic)) {
 		st.Swimlane = "none"
 	}
-	if typeArchived(ctx, tx, TypeSprint) {
+	if TypeArchived(ctx, tx, TypeSprint) {
 		st.NoSprint = true // senza il tipo sprint la board è un flusso continuo
 	}
 	if st.DoneDays <= 0 {
@@ -176,12 +176,12 @@ func (s *Service) Settings(ctx context.Context, tx pgx.Tx, spaceID string) (*Boa
 
 // SaveSettings salva la configurazione della board.
 func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, in BoardSettings) (*BoardSettings, error) {
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	if ok, err := canManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+	if ok, err := CanManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	if err := validateSettings(ctx, tx, &in, true); err != nil {
 		return nil, err
@@ -191,7 +191,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "board.settings", EntityType: "space", EntityID: sp.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		boardSettingsAuditDTO{Swimlane: in.Swimlane, Columns: len(in.Columns)}); err != nil {
+		BoardSettingsAuditDTO{Swimlane: in.Swimlane, Columns: len(in.Columns)}); err != nil {
 		return nil, err
 	}
 	return s.Settings(ctx, tx, sp.ID)
@@ -203,7 +203,7 @@ func validateSettings(ctx context.Context, tx pgx.Tx, in *BoardSettings, require
 	if !slices.Contains(swimlanes, in.Swimlane) {
 		return engine.InvalidCode("validation.work.swimlane_invalid", "swimlane", "swimlane: none, assignee, epic o priority")
 	}
-	allowed, err := workItemTypes(ctx, tx, true)
+	allowed, err := WorkItemTypes(ctx, tx, true)
 	if err != nil {
 		return err
 	}
@@ -373,7 +373,7 @@ type BoardQuery struct {
 	Limit    int
 }
 
-func itoa(n int) string { return strconv.Itoa(n) }
+func Itoa(n int) string { return strconv.Itoa(n) }
 
 // MoveInput sposta una card: in un'altra colonna (passaggio di fase secondo il processo),
 // tra due card (ordine manuale) e in un'altra swimlane (assegnatario, epic o priorità).
@@ -398,11 +398,11 @@ type MoveResult struct {
 // (gate, ruoli, motivazione mancante, passaggio non previsto) non cambia niente e l'errore
 // spiega perché; la card torna al suo posto.
 func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey string, in MoveInput) (*MoveResult, error) {
-	sp, err := loadSpace(ctx, tx, spaceKey)
+	sp, err := LoadSpace(ctx, tx, spaceKey)
 	if err != nil {
 		return nil, err
 	}
-	el, actor, err := s.workItem(ctx, tx, actor, in.Element)
+	el, actor, err := s.WorkItem(ctx, tx, actor, in.Element)
 	if err != nil {
 		return nil, err
 	}
@@ -421,11 +421,11 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, space
 		}
 	}
 	if in.After != "" || in.Before != "" {
-		if res.Rank, err = placeBetween(ctx, tx, sp.ID, el.ID, in.After, in.Before); err != nil {
+		if res.Rank, err = PlaceBetween(ctx, tx, sp.ID, el.ID, in.After, in.Before); err != nil {
 			return nil, err
 		}
 	}
-	if res.Element, err = s.eng.Get(ctx, tx, actor, el.ID); err != nil {
+	if res.Element, err = s.Eng.Get(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -446,7 +446,7 @@ func (s *Service) moveToColumn(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		if err != nil {
 			return nil, err
 		}
-		if el, err = s.eng.Transition(ctx, tx, actor, el.ID, to, in.Comment, engine.TransitionOpts{}); err != nil {
+		if el, err = s.Eng.Transition(ctx, tx, actor, el.ID, to, in.Comment, engine.TransitionOpts{}); err != nil {
 			return nil, err
 		}
 		res.Phase = el.State
@@ -458,14 +458,14 @@ func (s *Service) moveToColumn(ctx context.Context, tx pgx.Tx, actor engine.Acto
 func (s *Service) moveToLane(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in MoveInput) error {
 	switch in.Swim {
 	case "assignee":
-		if err := s.setAssignee(ctx, tx, actor, el, *in.Lane, 0); err != nil {
+		if err := s.SetAssigneeOn(ctx, tx, actor, el, *in.Lane, 0); err != nil {
 			return err
 		}
 	case "epic":
 		if el.TypeKey == TypeTask {
 			return engine.InvalidCode("validation.work.task_follows_story", "lane", "un task segue l'epic della sua story: sposta la story")
 		}
-		if err := s.setParent(ctx, tx, actor, el, *in.Lane); err != nil {
+		if err := s.SetParentOn(ctx, tx, actor, el, *in.Lane); err != nil {
 			return err
 		}
 	case "priority":
@@ -475,11 +475,11 @@ func (s *Service) moveToLane(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			if *in.Lane == "" {
 				v = nil
 			}
-			fresh, err := s.eng.Get(ctx, tx, actor, el.ID)
+			fresh, err := s.Eng.Get(ctx, tx, actor, el.ID)
 			if err != nil {
 				return err
 			}
-			if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: fresh.Version, Fields: map[string]any{FieldPriority: v}, Manual: true}); err != nil {
+			if _, err := s.Eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: fresh.Version, Fields: map[string]any{FieldPriority: v}, Manual: true}); err != nil {
 				return err
 			}
 		}
@@ -493,15 +493,15 @@ func (s *Service) moveToLane(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // SetRank mette l'elemento tra after e before (backlog e liste). Serve l'ordinamento del backlog
 // (backlog.rank), non la pianificazione: vedi canRank.
 func (s *Service) SetRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, after, before string) (string, error) {
-	el, err := s.workElement(ctx, tx, actor, ref, nil)
+	el, err := s.WorkElement(ctx, tx, actor, ref, nil)
 	if err != nil {
 		return "", err
 	}
-	if ok, err := canRank(ctx, tx, actor, el.SpaceID); err != nil || !ok {
-		return "", firstErr(err, engine.ErrForbidden)
+	if ok, err := CanRank(ctx, tx, actor, el.SpaceID); err != nil || !ok {
+		return "", FirstErr(err, engine.ErrForbidden)
 	}
 	if after == "" && before == "" {
 		return "", engine.Required("after", "indica dopo quale (after) o prima di quale (before) elemento")
 	}
-	return placeBetween(ctx, tx, el.SpaceID, el.ID, after, before)
+	return PlaceBetween(ctx, tx, el.SpaceID, el.ID, after, before)
 }

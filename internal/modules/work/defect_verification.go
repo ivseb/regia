@@ -12,7 +12,7 @@ import (
 
 // Il passaggio viene annullato nella stessa transazione anche se parte dalla
 // board, da una regola o dalla scheda. I bug ordinari restano indipendenti.
-func requireDefectVerification(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
+func RequireDefectVerification(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent) error {
 	if ev.Element.TypeKey != TypeBug || ev.Element.StateCategory != "done" || ev.Overridden {
 		return nil
 	}

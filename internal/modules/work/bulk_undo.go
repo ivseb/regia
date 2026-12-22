@@ -107,7 +107,7 @@ func (s *Service) UndoBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "work.bulk.undo", EntityType: "bulk_command", EntityID: last.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		bulkUndoAuditDTO{Restored: res.Restored, Skipped: len(res.Skipped)}); err != nil {
+		BulkUndoAuditDTO{Restored: res.Restored, Skipped: len(res.Skipped)}); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -125,7 +125,7 @@ func (s *Service) undoOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch
 		}
 		return "", nil
 	}
-	el, actor, err := s.workItem(ctx, tx, actor, ch.Element, assignable...)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ch.Element, assignable...)
 	if err != nil {
 		return "", err
 	}
@@ -134,18 +134,18 @@ func (s *Service) undoOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch
 		if sqlval.Deref(el.AssigneeID) != toStr(ch.After) {
 			return "l'assegnatario è cambiato nel frattempo", nil
 		}
-		return "", s.setAssignee(ctx, tx, actor, el, toStr(ch.Before), 0)
+		return "", s.SetAssigneeOn(ctx, tx, actor, el, toStr(ch.Before), 0)
 	case BulkPhase:
 		if !strings.EqualFold(el.State, toStr(ch.After)) {
 			return "la fase è cambiata nel frattempo", nil
 		}
-		_, err := s.eng.Transition(ctx, tx, actor, el.ID, toStr(ch.Before), "Annullato il comando in blocco", engine.TransitionOpts{})
+		_, err := s.Eng.Transition(ctx, tx, actor, el.ID, toStr(ch.Before), "Annullato il comando in blocco", engine.TransitionOpts{})
 		return "", err
 	case BulkField:
 		if !reflect.DeepEqual(normalizeJSON(el.Fields[ch.Field]), normalizeJSON(ch.After)) {
 			return "il campo è cambiato nel frattempo", nil
 		}
-		_, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Fields: map[string]any{ch.Field: ch.Before}})
+		_, err := s.Eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Fields: map[string]any{ch.Field: ch.Before}})
 		return "", err
 	case BulkSprint:
 		cur, err := currentSprint(ctx, tx, el.ID)
@@ -155,7 +155,7 @@ func (s *Service) undoOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ch
 		if cur != toStr(ch.After) {
 			return "lo sprint è cambiato nel frattempo", nil
 		}
-		return "", s.planIn(ctx, tx, actor, el, toStr(ch.Before))
+		return "", s.PlanIn(ctx, tx, actor, el, toStr(ch.Before))
 	case BulkLabels:
 		_, _, err := s.bulkLabels(ctx, tx, actor, el, BulkCommand{Kind: BulkLabels, Add: toStrs(ch.Before), Remove: toStrs(ch.After)})
 		return "", err
@@ -240,7 +240,7 @@ func (s *Service) BulkContext(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	types := []string{RequestType}
 	if !requests {
 		var err error
-		if types, err = workItemTypes(ctx, tx, true); err != nil {
+		if types, err = WorkItemTypes(ctx, tx, true); err != nil {
 			return nil, err
 		}
 	}
@@ -255,7 +255,7 @@ func (s *Service) BulkContext(ctx context.Context, tx pgx.Tx, actor engine.Actor
 				out.Phases = append(out.Phases, st.Name)
 			}
 		}
-		fs, err := s.eng.TypeFields(ctx, tx, tk)
+		fs, err := s.Eng.TypeFields(ctx, tx, tk)
 		if err != nil {
 			return nil, err
 		}

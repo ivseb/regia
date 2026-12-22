@@ -181,7 +181,7 @@ func (s *Service) DecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !in.Approve {
 		status = "rejected"
 	}
-	if s.ap == nil {
+	if s.Ap == nil {
 		if err := s.applyDecision(ctx, tx, actor, in.Member, w, status, comment); err != nil {
 			return nil, err
 		}
@@ -206,7 +206,7 @@ func (s *Service) decidePending(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !submitted {
 		// Niente da decidere: se l'attore non può nemmeno vedere la persona, vale il divieto.
 		if ok, err := canSeeMember(ctx, tx, actor, member); err != nil || !ok {
-			return "", "", firstErr(err, engine.ErrForbidden)
+			return "", "", FirstErr(err, engine.ErrForbidden)
 		}
 		return "", "", engine.InvalidCode("validation.work.week_not_pending", "week", "la settimana non è in attesa di approvazione")
 	}
@@ -255,7 +255,7 @@ func (s *Service) decideViaApprovals(ctx context.Context, tx pgx.Tx, actor engin
 	if !in.Approve {
 		decision = "rejected"
 	}
-	if err := s.ap.Decide(ctx, tx, actor, stepID, approval.DecideInput{Decision: decision, Comment: comment}); err != nil {
+	if err := s.Ap.Decide(ctx, tx, actor, stepID, approval.DecideInput{Decision: decision, Comment: comment}); err != nil {
 		if errors.Is(err, approval.ErrNotPending) {
 			return engine.InvalidCode("validation.work.week_not_pending", "week", "la settimana non è in attesa di approvazione")
 		}
@@ -275,7 +275,7 @@ func (s *Service) ReopenWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	w := week.Format(time.DateOnly)
 	if ok, err := mayReopen(ctx, tx, actor, member, w); err != nil || !ok {
-		return firstErr(err, engine.ErrForbidden)
+		return FirstErr(err, engine.ErrForbidden)
 	}
 	asked, err := timesql.New(tx).ReopenWeekRow(ctx, timesql.ReopenWeekRowParams{MemberID: member, Week: w})
 	if errors.Is(err, pgx.ErrNoRows) {

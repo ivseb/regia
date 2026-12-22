@@ -37,7 +37,7 @@ func (s *Service) UseApprovals(ap *approval.Service) {
 	if ap == nil {
 		return
 	}
-	s.ap = ap
+	s.Ap = ap
 	ap.OnClose(SubjectTimesheet, s.closeTimesheet)
 	ap.SeparateRequester(SubjectTimesheet)
 }

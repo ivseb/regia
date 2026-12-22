@@ -199,7 +199,7 @@ func bulkRecord(ctx context.Context, outer pgx.Tx, actor engine.Actor, in BulkIn
 	}
 	if err := audit.AppendPayload(ctx, outer, audit.Event{Action: "work.bulk", EntityType: "bulk_command", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		bulkAuditDTO{Summary: summary, Text: in.Text, Applied: res.Applied, Blocked: res.Blocked, Unchanged: res.Unchanged}); err != nil {
+		BulkAuditDTO{Summary: summary, Text: in.Text, Applied: res.Applied, Blocked: res.Blocked, Unchanged: res.Unchanged}); err != nil {
 		_ = outer.Rollback(ctx)
 		return "", err
 	}
@@ -219,7 +219,7 @@ func bulkSummary(cmds []BulkCommand, n int) string {
 }
 
 func describeBulk(c BulkCommand) string {
-	lab := firstNonEmpty(c.Label, c.Value)
+	lab := FirstNonEmpty(c.Label, c.Value)
 	switch c.Kind {
 	case BulkPhase:
 		return "fase " + lab
@@ -230,9 +230,9 @@ func describeBulk(c BulkCommand) string {
 		return "assegna a " + lab
 	case BulkField:
 		if c.Raw == nil || fmt.Sprint(c.Raw) == "" {
-			return "svuota " + firstNonEmpty(c.Label, c.Field)
+			return "svuota " + FirstNonEmpty(c.Label, c.Field)
 		}
-		return firstNonEmpty(c.Label, c.Field) + " " + fmt.Sprint(c.Raw)
+		return FirstNonEmpty(c.Label, c.Field) + " " + fmt.Sprint(c.Raw)
 	case BulkLabels:
 		var p []string
 		for _, a := range c.Add {
@@ -256,7 +256,7 @@ func describeBulk(c BulkCommand) string {
 // bulkOne applica i comandi a un elemento in un punto di salvataggio proprio.
 func (s *Service) bulkOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, cmds []BulkCommand) (BulkItem, []bulkChange) {
 	item := BulkItem{ID: ref, Key: ref, Status: "blocked"}
-	el, actor, err := s.workItem(ctx, tx, actor, ref, assignable...)
+	el, actor, err := s.WorkItem(ctx, tx, actor, ref, assignable...)
 	if err != nil {
 		item.Reason = reasonOf(err)
 		return item, nil
@@ -281,7 +281,7 @@ func (s *Service) bulkOne(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		}
 		// Ricarica: ogni comando può avere cambiato versione e fase.
 		if c.Kind != BulkDelete {
-			if el, err = s.eng.Get(ctx, sp, actor, el.ID); err != nil {
+			if el, err = s.Eng.Get(ctx, sp, actor, el.ID); err != nil {
 				_ = sp.Rollback(ctx)
 				item.Reason, item.Changes = reasonOf(err), nil
 				return item, nil
@@ -358,7 +358,7 @@ func (s *Service) bulkPhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, "", engine.InvalidParams("validation.work.type_lacks_phase", "phase", map[string]any{"type": strings.ToLower(el.TypeName), "phase": to}, "un elemento %s non ha la fase «%s»", strings.ToLower(el.TypeName), to)
 	}
 	before := el.State
-	if _, err := s.eng.Transition(ctx, tx, actor, el.ID, name, c.Comment, engine.TransitionOpts{}); err != nil {
+	if _, err := s.Eng.Transition(ctx, tx, actor, el.ID, name, c.Comment, engine.TransitionOpts{}); err != nil {
 		return nil, "", err
 	}
 	return []bulkChange{{Element: el.ID, Kind: BulkPhase, Before: before, After: name}}, "fase " + before + " → " + name, nil
@@ -371,10 +371,10 @@ func (s *Service) bulkAssign(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, "", nil
 	}
 	before := sqlval.Deref(el.AssigneeID)
-	if err := s.setAssignee(ctx, tx, actor, el, member, 0); err != nil {
+	if err := s.SetAssigneeOn(ctx, tx, actor, el, member, 0); err != nil {
 		return nil, "", err
 	}
-	return []bulkChange{{Element: el.ID, Kind: BulkAssign, Before: before, After: member}}, "assegnato a " + firstNonEmpty(c.Label, nameOrNobody(ctx, tx, member)), nil
+	return []bulkChange{{Element: el.ID, Kind: BulkAssign, Before: before, After: member}}, "assegnato a " + FirstNonEmpty(c.Label, nameOrNobody(ctx, tx, member)), nil
 }
 
 // bulkField imposta un campo scelto dall'utente.
@@ -382,7 +382,7 @@ func (s *Service) bulkField(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	key := strings.TrimSpace(c.Field)
 	before := el.Fields[key]
 	// Il campo è scelto dall'utente: la mappa dei campi personalizzati è dinamica.
-	fresh, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Fields: map[string]any{key: c.Raw}, Manual: true})
+	fresh, err := s.Eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: el.Version, Fields: map[string]any{key: c.Raw}, Manual: true})
 	if err != nil {
 		return nil, "", err
 	}
@@ -391,12 +391,12 @@ func (s *Service) bulkField(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, "", nil
 	}
 	return []bulkChange{{Element: el.ID, Kind: BulkField, Field: key, Before: before, After: after}},
-		firstNonEmpty(c.Label, key) + " " + shown(after), nil
+		FirstNonEmpty(c.Label, key) + " " + shown(after), nil
 }
 
 // bulkSprint sposta l'elemento in uno sprint o nel backlog.
 func (s *Service) bulkSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, c BulkCommand) ([]bulkChange, string, error) {
-	if ok, err := matchesTypes(ctx, tx, el.TypeID, el.TypeKey, []string{anyItem}); err != nil {
+	if ok, err := MatchesTypes(ctx, tx, el.TypeID, el.TypeKey, []string{AnyItem}); err != nil {
 		return nil, "", err
 	} else if !ok {
 		return nil, "", engine.InvalidCode("validation.work.bulk_sprint_types", "sprint", "solo gli elementi di lavoro (non epic né sprint) si pianificano in uno sprint")
@@ -409,7 +409,7 @@ func (s *Service) bulkSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, "", err
 	}
-	if err := s.planIn(ctx, tx, actor, el, target); err != nil {
+	if err := s.PlanIn(ctx, tx, actor, el, target); err != nil {
 		return nil, "", err
 	}
 	after, err := currentSprint(ctx, tx, el.ID)
@@ -421,7 +421,7 @@ func (s *Service) bulkSprint(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	desc := "nel backlog"
 	if after != "" {
-		desc = "sprint " + firstNonEmpty(c.Label, c.Value)
+		desc = "sprint " + FirstNonEmpty(c.Label, c.Value)
 	}
 	return []bulkChange{{Element: el.ID, Kind: BulkSprint, Before: before, After: after}}, desc, nil
 }
@@ -449,7 +449,7 @@ func (s *Service) bulkDelete(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, "", err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.delete", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, keyDTO{Key: el.Key}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, KeyDTO{Key: el.Key}); err != nil {
 		return nil, "", err
 	}
 	return []bulkChange{{Element: el.ID, Kind: BulkDelete}}, "eliminato", nil

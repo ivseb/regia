@@ -116,7 +116,7 @@ func (s *Service) DeclineCorrection(ctx context.Context, tx pgx.Tx, actor engine
 	}
 	w := week.Format(time.DateOnly)
 	if ok, err := mayReopen(ctx, tx, actor, member, w); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	reason = strings.TrimSpace(reason)
 	if reason == "" {

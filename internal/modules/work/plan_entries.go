@@ -27,7 +27,7 @@ type PlanItem struct {
 	Assigned bool   `json:"assigned"`
 }
 
-func planItemsOf(ctx context.Context, tx pgx.Tx, memberID string) ([]PlanItem, error) {
+func PlanItemsOf(ctx context.Context, tx pgx.Tx, memberID string) ([]PlanItem, error) {
 	rows, err := timesql.New(tx).PlanItems(ctx, memberID)
 	if err != nil {
 		return nil, err
@@ -44,12 +44,12 @@ func (s *Service) PlanItems(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if !actor.HasSomewhere("element.read") || actor.MemberID == "" {
 		return []PlanItem{}, nil
 	}
-	return planItemsOf(ctx, tx, actor.MemberID)
+	return PlanItemsOf(ctx, tx, actor.MemberID)
 }
 
-// onPlanTeam: l'elemento è un work package, o un'attività di un work package, pianificato su un
+// OnPlanTeam: l'elemento è un work package, o un'attività di un work package, pianificato su un
 // team di cui l'attore fa parte. Chi ci lavora registra le ore anche senza element.write.
-func onPlanTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) (bool, error) {
+func OnPlanTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) (bool, error) {
 	if actor.MemberID == "" {
 		return false, nil
 	}

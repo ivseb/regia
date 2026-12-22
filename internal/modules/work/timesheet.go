@@ -316,7 +316,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		memberID = actor.MemberID
 	}
 	if ok, err := canSeeMember(ctx, tx, actor, memberID); err != nil || !ok {
-		return nil, firstErr(err, engine.ErrForbidden)
+		return nil, FirstErr(err, engine.ErrForbidden)
 	}
 	st, err := loadTimeSettings(ctx, tx)
 	if err != nil {
@@ -337,7 +337,7 @@ func (s *Service) GetTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	out.Member, out.WeeklyHrs = person.DisplayName, person.WeeklyHours
 	// Giorni, capacità e assenze.
-	absences, err := absencesOf(ctx, tx, memberID, week, week.AddDate(0, 0, 6))
+	absences, err := AbsencesOf(ctx, tx, memberID, week, week.AddDate(0, 0, 6))
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +383,7 @@ func fillTimesheetDays(ctx context.Context, tx pgx.Tx, out *Timesheet, week time
 		day.Locked = !lock.IsZero() && !d.After(lock)
 		day.Future = d.After(limit)
 		if cal.Workday(d) {
-			day.Absence = absenceMinutes(out.Absences, d, int(perDay))
+			day.Absence = AbsenceMinutes(out.Absences, d, int(perDay))
 			day.Capacity = max(int(perDay)-day.Absence, 0)
 		}
 		out.Days[i] = day
@@ -470,7 +470,7 @@ func loadSuggestions(ctx context.Context, tx pgx.Tx, out *Timesheet, week time.T
 			out.Assigned = append(out.Assigned, TSSuggestion{ID: a.ID, Key: a.Key, Title: a.Title, Type: a.Type, State: a.State})
 		}
 	}
-	plan, err := planItemsOf(ctx, tx, out.MemberID)
+	plan, err := PlanItemsOf(ctx, tx, out.MemberID)
 	if err != nil {
 		return err
 	}
