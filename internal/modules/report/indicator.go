@@ -3,7 +3,6 @@ package report
 import (
 	"context"
 	_ "embed"
-	"encoding/json"
 	"errors"
 	"math"
 	"regexp"
@@ -19,6 +18,10 @@ import (
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
+)
+
+import (
+	"encoding/json"
 )
 
 // Indicatori configurabili. Il catalogo delle misure sta in measures.go; il pacchetto di
@@ -310,62 +313,14 @@ func (s *Service) cleanRef(ctx context.Context, tx pgx.Tx, field string, ref *Me
 		if _, present := ref.Params[pd.Key]; !present {
 			continue
 		}
-		switch pd.Kind {
-		case ParamBool:
-			out.Params[pd.Key] = pBool(ref.Params, pd.Key)
-		case ParamNumber:
-			f := pNum(ref.Params, pd.Key, math.NaN())
-			if math.IsNaN(f) || math.IsInf(f, 0) {
-				continue
-			}
-			out.Params[pd.Key] = f
-		case ParamEnum:
-			sv := pStr(ref.Params, pd.Key)
-			if sv == "" {
-				continue
-			}
-			if !contains(pd.Options, sv) {
-				return nil, engine.InvalidParams("validation.indicators.param_invalid", field+".params."+pd.Key, map[string]any{"param": pd.Key}, "valore non ammesso per «%s»", pd.Key)
-			}
-			out.Params[pd.Key] = sv
-		case ParamEnumList:
-			l := PList(ref.Params, pd.Key)
-			for _, x := range l {
-				if !contains(pd.Options, x) {
-					return nil, engine.InvalidParams("validation.indicators.param_invalid", field+".params."+pd.Key, map[string]any{"param": pd.Key}, "valore non ammesso per «%s»", pd.Key)
-				}
-			}
-			if len(l) > 0 {
-				out.Params[pd.Key] = l
-			}
-		default:
-			sv := pStr(ref.Params, pd.Key)
-			if len([]rune(sv)) > 500 {
-				return nil, codeErr("validation.too_long", field+".params."+pd.Key, "testo troppo lungo")
-			}
-			out.Params[pd.Key] = sv
+		if err := cleanMeasureParam(field, pd, ref, out); err != nil {
+			return nil, err
 		}
 	}
 	// La ricerca si prova subito: una query scritta male si dice a chi configura, non al calcolo di domani.
 	if m.Name == "elements" {
-		if q := pStr(out.Params, "query"); q != "" {
-			sp, err := tx.Begin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			_, serr := s.eng.Search(ctx, sp, engine.Actor{Permissions: []string{"*"}}, q, 1, "")
-			_ = sp.Rollback(ctx)
-			var ve *engine.ValidationError
-			var qe *engine.QueryError
-			switch {
-			case errors.As(serr, &qe):
-				return nil, engine.InvalidParams("validation.indicators.query_invalid", field+".params.query", map[string]any{"detail": qe.Msg}, "la ricerca non è valida: %s", qe.Msg)
-			case errors.As(serr, &ve):
-				return nil, engine.InvalidParams("validation.indicators.query_invalid", field+".params.query", map[string]any{"detail": ve.Msg}, "la ricerca non è valida: %s", ve.Msg)
-			}
-			if serr != nil {
-				return nil, serr
-			}
+		if err := s.checkElementsQuery(ctx, tx, field, out); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
@@ -464,110 +419,16 @@ func (s *Service) DeleteIndicator(ctx context.Context, tx pgx.Tx, actor engine.A
 
 // applyInput porta i campi del corpo sull'indicatore, controllandoli.
 func (s *Service) applyInput(ctx context.Context, tx pgx.Tx, cur *IndicatorView, in IndicatorInput, create bool) error {
-	if create {
-		if in.Key == nil || !indicatorKeyRe.MatchString(strings.TrimSpace(*in.Key)) {
-			return codeErr("validation.indicators.key_invalid", "key", "la chiave usa minuscole, cifre e _ e comincia con una lettera")
-		}
-		cur.Key = strings.TrimSpace(*in.Key)
+	if err := applyIndicatorTexts(cur, in, create); err != nil {
+		return err
 	}
-	if in.Name != nil {
-		cur.Name = strings.TrimSpace(*in.Name)
+	if err := applyIndicatorEnums(cur, in); err != nil {
+		return err
 	}
-	if cur.Name == "" {
-		return engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
+	if err := applyIndicatorThresholds(cur, in); err != nil {
+		return err
 	}
-	if len([]rune(cur.Name)) > 160 {
-		return engine.InvalidCode("validation.too_long", "name", "il nome è troppo lungo")
-	}
-	if in.Description != nil {
-		cur.Description = strings.TrimSpace(*in.Description)
-	}
-	if in.Area != nil {
-		cur.Area = strings.TrimSpace(*in.Area)
-	}
-	if in.Source != nil {
-		cur.Source = strings.TrimSpace(*in.Source)
-	}
-	if len([]rune(cur.Description)) > 2000 || len([]rune(cur.Area)) > 60 || len([]rune(cur.Source)) > 300 {
-		return engine.InvalidCode("validation.too_long", "description", "un testo è troppo lungo")
-	}
-	if in.Aggregate != nil {
-		cur.Aggregate = *in.Aggregate
-	}
-	if !contains(indicatorAggs, cur.Aggregate) {
-		return codeErr("validation.indicators.aggregate_invalid", "aggregate", "aggregazione non ammessa")
-	}
-	if in.Unit != nil {
-		cur.Unit = *in.Unit
-	}
-	if !contains(indicatorUnits, cur.Unit) {
-		return codeErr("validation.indicators.unit_invalid", "unit", "unità non ammessa")
-	}
-	if in.Period != nil {
-		cur.Period = *in.Period
-	}
-	if !contains(indicatorPeriods, cur.Period) {
-		return codeErr("validation.indicators.period_invalid", "period", "periodo non ammesso")
-	}
-	if in.Direction != nil {
-		cur.Direction = *in.Direction
-	}
-	if !contains(indicatorDirs, cur.Direction) {
-		return codeErr("validation.indicators.direction_invalid", "direction", "direzione non ammessa")
-	}
-	if !finite(in.Target) || !finite(in.Warn) || !finite(in.Alert) {
-		return engine.InvalidCode("validation.invalid_value", "target", "numero non valido")
-	}
-	if in.Target != nil || in.ClearTarget {
-		cur.Target = in.Target
-	}
-	if in.Warn != nil || in.ClearWarn {
-		cur.Warn = in.Warn
-	}
-	if in.Alert != nil || in.ClearAlert {
-		cur.Alert = in.Alert
-	}
-	if in.Enabled != nil {
-		cur.Enabled = *in.Enabled
-	}
-	if in.Numerator != nil || create {
-		r, err := s.cleanRef(ctx, tx, "numerator", in.Numerator)
-		if err != nil {
-			return err
-		}
-		cur.Numerator = *r
-	}
-	if cur.Aggregate == "ratio" {
-		if in.Denominator != nil {
-			r, err := s.cleanRef(ctx, tx, "denominator", in.Denominator)
-			if err != nil {
-				return err
-			}
-			cur.Denominator = r
-		}
-		if cur.Denominator == nil {
-			return codeErr("validation.indicators.denominator_required", "denominator", "un rapporto ha bisogno del denominatore")
-		}
-	} else {
-		cur.Denominator = nil
-	}
-	if in.ClearBreakdown {
-		cur.Breakdown = nil
-	}
-	if in.Breakdown != nil {
-		f := strings.TrimSpace(in.Breakdown.Field)
-		if f == "" {
-			cur.Breakdown = nil
-		} else {
-			cur.Breakdown = &Breakdown{Field: f}
-		}
-	}
-	if cur.Breakdown != nil {
-		if m, ok := s.MeasureByName(cur.Numerator.Measure); ok && !m.Breakdown {
-			return codeErr("validation.indicators.breakdown_unsupported", "breakdown", "questa misura non si scompone")
-		}
-	}
-	return nil
+	return s.applyIndicatorMeasures(ctx, tx, cur, in, create)
 }
 
 // ---------------------------------------------------------------------------
@@ -652,4 +513,190 @@ func (s *Service) AddStarter(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		return nil, err
 	}
 	return added, nil
+}
+
+// cleanMeasureParam controlla un parametro presente e lo copia in out; un valore vuoto o non finito si salta.
+func cleanMeasureParam(field string, pd MeasureParam, ref, out *MeasureRef) error {
+	switch pd.Kind {
+	case ParamBool:
+		out.Params[pd.Key] = pBool(ref.Params, pd.Key)
+	case ParamNumber:
+		f := pNum(ref.Params, pd.Key, math.NaN())
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil
+		}
+		out.Params[pd.Key] = f
+	case ParamEnum:
+		sv := pStr(ref.Params, pd.Key)
+		if sv == "" {
+			return nil
+		}
+		if !contains(pd.Options, sv) {
+			return engine.InvalidParams("validation.indicators.param_invalid", field+".params."+pd.Key, map[string]any{"param": pd.Key}, "valore non ammesso per «%s»", pd.Key)
+		}
+		out.Params[pd.Key] = sv
+	case ParamEnumList:
+		l := PList(ref.Params, pd.Key)
+		for _, x := range l {
+			if !contains(pd.Options, x) {
+				return engine.InvalidParams("validation.indicators.param_invalid", field+".params."+pd.Key, map[string]any{"param": pd.Key}, "valore non ammesso per «%s»", pd.Key)
+			}
+		}
+		if len(l) > 0 {
+			out.Params[pd.Key] = l
+		}
+	default:
+		sv := pStr(ref.Params, pd.Key)
+		if len([]rune(sv)) > 500 {
+			return codeErr("validation.too_long", field+".params."+pd.Key, "testo troppo lungo")
+		}
+		out.Params[pd.Key] = sv
+	}
+	return nil
+}
+
+// checkElementsQuery prova la ricerca dell'indicatore in una transazione annidata, subito rilasciata.
+func (s *Service) checkElementsQuery(ctx context.Context, tx pgx.Tx, field string, out *MeasureRef) error {
+	q := pStr(out.Params, "query")
+	if q == "" {
+		return nil
+	}
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	_, serr := s.eng.Search(ctx, sp, engine.Actor{Permissions: []string{"*"}}, q, 1, "")
+	_ = sp.Rollback(ctx)
+	var ve *engine.ValidationError
+	var qe *engine.QueryError
+	switch {
+	case errors.As(serr, &qe):
+		return engine.InvalidParams("validation.indicators.query_invalid", field+".params.query", map[string]any{"detail": qe.Msg}, "la ricerca non è valida: %s", qe.Msg)
+	case errors.As(serr, &ve):
+		return engine.InvalidParams("validation.indicators.query_invalid", field+".params.query", map[string]any{"detail": ve.Msg}, "la ricerca non è valida: %s", ve.Msg)
+	}
+	return serr
+}
+
+// applyIndicatorTexts copia chiave, nome e testi descrittivi controllandone la lunghezza.
+func applyIndicatorTexts(cur *IndicatorView, in IndicatorInput, create bool) error {
+	if create {
+		if in.Key == nil || !indicatorKeyRe.MatchString(strings.TrimSpace(*in.Key)) {
+			return codeErr("validation.indicators.key_invalid", "key", "la chiave usa minuscole, cifre e _ e comincia con una lettera")
+		}
+		cur.Key = strings.TrimSpace(*in.Key)
+	}
+	if in.Name != nil {
+		cur.Name = strings.TrimSpace(*in.Name)
+	}
+	if cur.Name == "" {
+		return engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
+	}
+	if len([]rune(cur.Name)) > 160 {
+		return engine.InvalidCode("validation.too_long", "name", "il nome è troppo lungo")
+	}
+	if in.Description != nil {
+		cur.Description = strings.TrimSpace(*in.Description)
+	}
+	if in.Area != nil {
+		cur.Area = strings.TrimSpace(*in.Area)
+	}
+	if in.Source != nil {
+		cur.Source = strings.TrimSpace(*in.Source)
+	}
+	if len([]rune(cur.Description)) > 2000 || len([]rune(cur.Area)) > 60 || len([]rune(cur.Source)) > 300 {
+		return engine.InvalidCode("validation.too_long", "description", "un testo è troppo lungo")
+	}
+	return nil
+}
+
+// applyIndicatorEnums copia aggregazione, unità, periodo e direzione, che devono essere tra i valori ammessi.
+func applyIndicatorEnums(cur *IndicatorView, in IndicatorInput) error {
+	if in.Aggregate != nil {
+		cur.Aggregate = *in.Aggregate
+	}
+	if !contains(indicatorAggs, cur.Aggregate) {
+		return codeErr("validation.indicators.aggregate_invalid", "aggregate", "aggregazione non ammessa")
+	}
+	if in.Unit != nil {
+		cur.Unit = *in.Unit
+	}
+	if !contains(indicatorUnits, cur.Unit) {
+		return codeErr("validation.indicators.unit_invalid", "unit", "unità non ammessa")
+	}
+	if in.Period != nil {
+		cur.Period = *in.Period
+	}
+	if !contains(indicatorPeriods, cur.Period) {
+		return codeErr("validation.indicators.period_invalid", "period", "periodo non ammesso")
+	}
+	if in.Direction != nil {
+		cur.Direction = *in.Direction
+	}
+	if !contains(indicatorDirs, cur.Direction) {
+		return codeErr("validation.indicators.direction_invalid", "direction", "direzione non ammessa")
+	}
+	return nil
+}
+
+// applyIndicatorThresholds copia obiettivo, soglie e attivazione.
+func applyIndicatorThresholds(cur *IndicatorView, in IndicatorInput) error {
+	if !finite(in.Target) || !finite(in.Warn) || !finite(in.Alert) {
+		return engine.InvalidCode("validation.invalid_value", "target", "numero non valido")
+	}
+	if in.Target != nil || in.ClearTarget {
+		cur.Target = in.Target
+	}
+	if in.Warn != nil || in.ClearWarn {
+		cur.Warn = in.Warn
+	}
+	if in.Alert != nil || in.ClearAlert {
+		cur.Alert = in.Alert
+	}
+	if in.Enabled != nil {
+		cur.Enabled = *in.Enabled
+	}
+	return nil
+}
+
+// applyIndicatorMeasures copia numeratore, denominatore e scomposizione, controllando che la misura le ammetta.
+func (s *Service) applyIndicatorMeasures(ctx context.Context, tx pgx.Tx, cur *IndicatorView, in IndicatorInput, create bool) error {
+	if in.Numerator != nil || create {
+		r, err := s.cleanRef(ctx, tx, "numerator", in.Numerator)
+		if err != nil {
+			return err
+		}
+		cur.Numerator = *r
+	}
+	if cur.Aggregate == "ratio" {
+		if in.Denominator != nil {
+			r, err := s.cleanRef(ctx, tx, "denominator", in.Denominator)
+			if err != nil {
+				return err
+			}
+			cur.Denominator = r
+		}
+		if cur.Denominator == nil {
+			return codeErr("validation.indicators.denominator_required", "denominator", "un rapporto ha bisogno del denominatore")
+		}
+	} else {
+		cur.Denominator = nil
+	}
+	if in.ClearBreakdown {
+		cur.Breakdown = nil
+	}
+	if in.Breakdown != nil {
+		f := strings.TrimSpace(in.Breakdown.Field)
+		if f == "" {
+			cur.Breakdown = nil
+		} else {
+			cur.Breakdown = &Breakdown{Field: f}
+		}
+	}
+	if cur.Breakdown != nil {
+		if m, ok := s.MeasureByName(cur.Numerator.Measure); ok && !m.Breakdown {
+			return codeErr("validation.indicators.breakdown_unsupported", "breakdown", "questa misura non si scompone")
+		}
+	}
+	return nil
 }

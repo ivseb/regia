@@ -221,49 +221,16 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		st.ReminderDays = *in.ReminderDays
 	}
 	if in.Phases != nil {
-		t, err := engine.LoadType(ctx, tx, requestType)
+		out, err := s.cleanPhases(ctx, tx, *in.Phases)
 		if err != nil {
 			return st, err
-		}
-		known := map[string]bool{}
-		for _, p := range t.States {
-			known[p.Name] = true
-		}
-		out := []string{}
-		for _, p := range *in.Phases {
-			p = strings.TrimSpace(p)
-			if p == "" {
-				continue
-			}
-			if !known[p] {
-				return st, engine.NotFound("phases", "", "fase «%s» inesistente nel processo delle richieste", p)
-			}
-			out = append(out, p)
 		}
 		st.Phases = out
 	}
 	if in.Regulatory != nil {
-		out := []Indicator{}
-		for i, r := range *in.Regulatory {
-			r.Label, r.Query = strings.TrimSpace(r.Label), strings.TrimSpace(r.Query)
-			if r.Label == "" || r.Query == "" {
-				return st, engine.Required("regulatory", "indicatore %d: servono etichetta e query", i+1)
-			}
-			if len(r.Label) > 40 || len(r.Query) > 500 {
-				return st, engine.Required("regulatory", "indicatore %d: etichetta fino a 40 caratteri, query fino a 500", i+1)
-			}
-			// La query deve essere valida nel tenant (campi, valori), non solo nella sintassi.
-			if _, err := s.eng.Search(ctx, tx, actor, "tipo: "+requestType+" "+r.Query, 1, ""); err != nil {
-				var qe *engine.QueryError
-				if errors.As(err, &qe) {
-					return st, engine.Required("regulatory", "indicatore «%s»: %s", r.Label, qe.Msg)
-				}
-				return st, err
-			}
-			out = append(out, r)
-		}
-		if len(out) > 8 {
-			return st, engine.InvalidCode("validation.report.regulatory_too_many", "regulatory", "al massimo 8 indicatori")
+		out, err := s.cleanRegulatory(ctx, tx, actor, *in.Regulatory)
+		if err != nil {
+			return st, err
 		}
 		st.Regulatory = out
 	}
@@ -377,4 +344,55 @@ var driverLabel = map[string]string{"strategic": "Strategico", "regulatory": "No
 // quote mette un valore tra virgolette per la query (le virgolette interne si tolgono).
 func quote(v string) string {
 	return `"` + strings.ReplaceAll(v, `"`, "") + `"`
+}
+
+// cleanPhases tiene solo le fasi che esistono nel processo delle richieste.
+func (s *Service) cleanPhases(ctx context.Context, tx pgx.Tx, phases []string) ([]string, error) {
+	t, err := engine.LoadType(ctx, tx, requestType)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, p := range t.States {
+		known[p.Name] = true
+	}
+	out := []string{}
+	for _, p := range phases {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if !known[p] {
+			return nil, engine.NotFound("phases", "", "fase «%s» inesistente nel processo delle richieste", p)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// cleanRegulatory valida gli indicatori normativi, query compresa, nel tenant.
+func (s *Service) cleanRegulatory(ctx context.Context, tx pgx.Tx, actor engine.Actor, in []Indicator) ([]Indicator, error) {
+	out := []Indicator{}
+	for i, r := range in {
+		r.Label, r.Query = strings.TrimSpace(r.Label), strings.TrimSpace(r.Query)
+		if r.Label == "" || r.Query == "" {
+			return nil, engine.Required("regulatory", "indicatore %d: servono etichetta e query", i+1)
+		}
+		if len(r.Label) > 40 || len(r.Query) > 500 {
+			return nil, engine.Required("regulatory", "indicatore %d: etichetta fino a 40 caratteri, query fino a 500", i+1)
+		}
+		// La query deve essere valida nel tenant (campi, valori), non solo nella sintassi.
+		if _, err := s.eng.Search(ctx, tx, actor, "tipo: "+requestType+" "+r.Query, 1, ""); err != nil {
+			var qe *engine.QueryError
+			if errors.As(err, &qe) {
+				return nil, engine.Required("regulatory", "indicatore «%s»: %s", r.Label, qe.Msg)
+			}
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	if len(out) > 8 {
+		return nil, engine.InvalidCode("validation.report.regulatory_too_many", "regulatory", "al massimo 8 indicatori")
+	}
+	return out, nil
 }

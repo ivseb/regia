@@ -4,22 +4,24 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"regexp"
-	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
-
 	"regia/internal/engine"
-	"regia/internal/engine/notify"
-	"regia/internal/modules/demand"
 	"regia/internal/modules/report/internal/portalsql"
 	"regia/internal/platform/audit"
-	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
+)
+
+import (
+	"regexp"
+	"regia/internal/engine/notify"
+	"regia/internal/modules/demand"
+	"regia/internal/platform/db"
+	"slices"
+	"unicode"
 )
 
 // Portale del richiedente Il richiedente ha
@@ -274,76 +276,19 @@ func (s *Service) SavePortalConfig(ctx context.Context, tx pgx.Tx, actor engine.
 		cur.Welcome = strings.TrimSpace(*in.Welcome)
 	}
 	if in.PhaseTexts != nil {
-		clean := map[string]string{}
-		for k, v := range *in.PhaseTexts {
-			if v = strings.TrimSpace(v); v != "" {
-				if len(v) > 500 {
-					return nil, engine.TooLong("phase_texts", 500, "fase «%s»: testo troppo lungo (massimo 500 caratteri)", k)
-				}
-				clean[k] = v
-			}
+		clean, err := cleanPhaseTexts(*in.PhaseTexts)
+		if err != nil {
+			return nil, err
 		}
 		cur.PhaseTexts = clean
 	}
 	if in.Types != nil {
-		out := []PortalType{}
-		seen := map[string]bool{}
-		for _, t := range *in.Types {
-			if seen[t.Type] {
-				return nil, engine.InvalidParams("validation.report.portal_type_repeated", "types", map[string]any{"type": t.Type}, "tipo «%s» ripetuto", t.Type)
-			}
-			seen[t.Type] = true
-			info, err := engine.LoadType(ctx, tx, t.Type)
-			if errors.Is(err, engine.ErrNotFound) {
-				return nil, engine.NotFound("types", "", "tipo «%s» inesistente", t.Type)
-			}
-			if err != nil {
-				return nil, err
-			}
-			fields, err := s.typeFieldKeys(ctx, tx, t.Type)
-			if err != nil {
-				return nil, err
-			}
-			known := map[string]bool{}
-			for _, f := range fields {
-				known[f.Key] = true
-			}
-			t.Label, t.Description = strings.TrimSpace(t.Label), strings.TrimSpace(t.Description)
-			if t.Label == "" {
-				t.Label = info.Name
-			}
-			if len(t.Label) > 80 || len(t.Description) > 400 {
-				return nil, engine.InvalidParams("validation.report.portal_type_text_limits", "types", map[string]any{"type": t.Type}, "tipo «%s»: nome fino a 80 caratteri, descrizione fino a 400", t.Type)
-			}
-			if t.Fields == nil {
-				t.Fields = []string{}
-			}
-			for _, f := range t.Fields {
-				if !known[f] {
-					return nil, engine.InvalidParams("validation.report.portal_field_not_of_type", "types", map[string]any{"field": f, "type": t.Type}, "il campo «%s» non è del tipo «%s»", f, t.Type)
-				}
-			}
-			if t.Standard == nil {
-				t.Standard = []string{}
-			}
-			for _, f := range t.Standard {
-				if !standardKnown(f) || t.Type != requestType {
-					return nil, engine.InvalidParams("validation.report.portal_data_unavailable", "types", map[string]any{"field": f, "type": t.Type}, "dato «%s» non disponibile per il tipo «%s»", f, t.Type)
-				}
-			}
-			out = append(out, t)
+		out, err := s.cleanPortalTypes(ctx, tx, *in.Types)
+		if err != nil {
+			return nil, err
 		}
 		cur.Types = out
-		keys := make([]string, 0, len(out))
-		for _, t := range out {
-			keys = append(keys, t.Type)
-		}
-		if entries, _, err := s.storedEntries(ctx, tx); err == nil {
-			for _, e := range entries {
-				keys = append(keys, e.Type)
-			}
-		}
-		if err := portalsql.New(tx).SyncPortalTypes(ctx, keys); err != nil {
+		if err := s.syncPortalTypes(ctx, tx, out); err != nil {
 			return nil, err
 		}
 	}
@@ -680,351 +625,60 @@ type Action struct {
 	Missing []string `json:"missing,omitempty"`
 }
 
-// PortalRequest: solo le richieste del membro (segnalatore o richiedente).
+// PortalRequest legge la richiesta come la vede chi l'ha aperta, un passo alla volta nello stesso ordine di letture.
 func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*PortalRequest, error) {
-	// Chi non può aprire richieste (il Lettore) non ha richieste «sue» nel portale, ma se deve decidere un passo
-	// di approvazione la richiesta la apre comunque: sotto, solo dal lato di chi decide.
-	portale := canPortal(actor)
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	var mine, onlyDecides bool
-	var myRole string
-	q := portalsql.New(tx)
-	if portale {
-		if mine, err = q.IsMineInPortal(ctx, portalsql.IsMineInPortalParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
-			return nil, err
-		}
-	}
-	// Sponsor e referente di business: la richiesta la leggono nel portale, di sola lettura come chi decide.
-	if !mine && portale {
-		if myRole, err = q.ReadOnlyRole(ctx, portalsql.ReadOnlyRoleParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
-			return nil, err
-		}
-		if myRole != "" {
-			mine, onlyDecides = true, true
-		}
-	}
-	// Anche chi deve decidere (o ha deciso) un passo di approvazione sulla richiesta, come lo sponsor che non
-	// l'ha aperta, la apre dal portale: ci trova il riquadro «Tocca a te decidere», e
-	// dopo la decisione la pagina non sparisce. Non ne guadagna altro: i passaggi di fase e la modifica
-	// restano di chi l'ha aperta.
-	if !mine {
-		if mine, err = q.DecidesOnRequest(ctx, portalsql.DecidesOnRequestParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
-			return nil, err
-		}
-		if !mine {
-			if !portale {
-				return nil, engine.ErrForbidden
-			}
-			return nil, engine.ErrNotFound
-		}
-		onlyDecides = true
-	}
-	ps, entries, err := s.loadPortal(ctx, tx)
+	onlyDecides, myRole, err := s.portalAccess(ctx, tx, actor, el)
 	if err != nil {
 		return nil, err
 	}
-	out := &PortalRequest{ID: el.ID, Key: el.Key, Title: el.Title, Description: el.BodyText, TypeName: el.TypeName,
-		Phase: el.State, Category: el.StateCategory, CreatedAt: el.CreatedAt, UpdatedAt: el.UpdatedAt,
-		Path: []PathStep{}, FollowedBy: []Person{}, Data: []LabelValue{}, Actions: []Action{}, Asks: []DocAsk{}, Clarifications: []Clarification{}, MyRole: myRole}
-	phases, _, err := s.eng.Phases(ctx, tx, el)
-	if err != nil {
+	v := &portalView{s: s, tx: tx, actor: actor, el: el, q: portalsql.New(tx), onlyDecides: onlyDecides}
+	if err := v.begin(ctx, myRole); err != nil {
 		return nil, err
 	}
-	desc := map[string]string{}
-	if el.ProcessVersionID != nil {
-		if desc, err = versionDescriptions(ctx, tx, *el.ProcessVersionID); err != nil {
-			return nil, err
-		}
-	}
-	out.Text = plainText(ps, el.State, desc[el.State])
-	// Chi legge una bozza senza averla aperta (sponsor, referente) non può modificarla né inviarla.
-	if onlyDecides && out.Text == defaultPhaseTexts["Bozza"] {
-		out.Text = draftReadOnly
-	}
-	var main []string
-	for _, p := range phases {
-		if !p.OffPath {
-			main = append(main, p.Name)
-		}
-	}
-	cur := slices.Index(main, el.State)
-	// Le date dei passi: da quando la richiesta è in ogni fase, dalla storia dei passaggi.
 	entered, err := phaseEntries(ctx, tx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if len(main) > 0 {
-		if _, ok := entered[main[0]]; !ok {
-			entered[main[0]] = el.CreatedAt
+	if len(v.main) > 0 {
+		if _, ok := entered[v.main[0]]; !ok {
+			entered[v.main[0]] = el.CreatedAt
 		}
 	}
-	// Una richiesta conclusa o respinta: come è finita, e in quale fase si è fermata (la lista dei passi la segna).
-	stoppedAt := -1
-	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
-		if out.Outcome, err = lastOutcome(ctx, tx, el); err != nil {
-			return nil, err
-		}
-		if cur < 0 && out.Outcome != nil && el.StateCategory == "cancelled" {
-			stoppedAt = slices.Index(main, out.Outcome.From)
-			// Respinta da una fase fuori percorso («Da ridecidere»): si è fermata nell'ultima fase del percorso in cui è
-			// entrata. È quella che si dice, perché la lista dei passi non ha l'altra.
-			if stoppedAt < 0 {
-				for i, name := range main {
-					if at, ok := entered[name]; ok && (stoppedAt < 0 || !at.Before(entered[main[stoppedAt]])) {
-						stoppedAt = i
-					}
-				}
-				if stoppedAt >= 0 {
-					out.Outcome.From = main[stoppedAt]
-				}
-			}
-		}
-		if el.StateCategory == "done" {
-			if out.Delivered, err = deliveredOf(ctx, tx, el.ID); err != nil {
-				return nil, err
-			}
-		}
-		if el.StateCategory == "cancelled" {
-			if out.ContinuesIn, err = continuesIn(ctx, tx, actor, el, out.Outcome); err != nil {
-				return nil, err
-			}
-		}
-	}
-	// Il progetto nato dalla richiesta: chi la segue dal portale ne vede l'avanzamento senza aprirlo.
-	if el.TypeKey == requestType {
-		if out.Project, err = s.portalProject(ctx, tx, el.ID); err != nil {
-			return nil, err
-		}
-	}
-	for i, name := range main {
-		st := "todo"
-		switch {
-		case cur >= 0 && i < cur, stoppedAt >= 0 && i < stoppedAt:
-			st = "done"
-		case i == cur:
-			st = "current"
-		case i == stoppedAt:
-			st = "stopped"
-		}
-		step := PathStep{Name: name, State: st}
-		switch st {
-		case "done":
-			// Il passo è fatto quando entra il successivo; se è stato saltato vale quando è entrato lui.
-			at, ok := entered[name]
-			if i+1 < len(main) {
-				if nx, has := entered[main[i+1]]; has && (!ok || nx.After(at)) {
-					at, ok = nx, true
-				}
-			}
-			if ok {
-				step.At = &at
-			}
-		case "current":
-			if at, ok := entered[name]; ok {
-				step.At = &at
-			}
-		case "stopped":
-			at := out.Outcome.At
-			step.At = &at
-		}
-		out.Path = append(out.Path, step)
-	}
-	switch {
-	case el.StateCategory == "done" || el.StateCategory == "cancelled":
-		out.NextStep = "Nessuno: la richiesta è conclusa."
-	// «Inviala» vale per la richiesta del richiedente; per un progetto (o altro) si dice la fase che viene
-	// e cosa vi succede, come per le fasi successive.
-	case cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey:
-		if onlyDecides {
-			out.NextStep = "Quando è completa, la invierà chi l'ha aperta: passerà a «" + portalPhaseName(main[1]) + "»."
-		} else {
-			out.NextStep = "Quando è completa, inviala: passerà a «" + portalPhaseName(main[1]) + "»."
-		}
-	case cur >= 0 && cur+1 < len(main):
-		nx := main[cur+1]
-		t := plainText(ps, nx, desc[nx])
-		nxName := portalPhaseName(nx)
-		if rest, ok := strings.CutPrefix(t, afterApproval); ok || strings.EqualFold(main[cur], "Approvazione") {
-			// Finché la decisione non c'è, la richiesta non è approvata: il passo che viene vale «se viene approvata».
-			if ok {
-				t = rest
-			}
-			out.NextStep = "Se viene approvata, passa a «" + nxName + "»"
-			if t != "" {
-				out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
-			} else {
-				out.NextStep += "."
-			}
-		} else {
-			out.NextStep = "«" + nxName + "»"
-			if t != "" {
-				out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
-			}
-		}
-	case cur < 0:
-		out.NextStep = "Ti avviseremo quando la richiesta riprende."
-	}
-	// Chi la segue: demand manager, project manager, PMO (persone o gruppi).
-	followers, err := q.Followers(ctx, el.ID)
+	stoppedAt, err := v.conclusion(ctx, actor, entered)
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range followers {
-		if f.Name == "" {
-			continue
-		}
-		group := sqlval.Deref(f.GroupID)
-		p := Person{Role: f.Role, Name: f.Name, Contacts: []Contact{}, Group: group != ""}
-		if group != "" {
-			// Di un gruppo si indicano alcune persone da cui farsi rispondere («chi chiamo?»).
-			if p.Contacts, err = groupContacts(ctx, tx, group, 3); err != nil {
-				return nil, err
-			}
-		} else {
-			p.Contacts = []Contact{{Name: f.Name, Email: f.Email}}
-		}
-		out.FollowedBy = append(out.FollowedBy, p)
-	}
-	// I dati inseriti dal richiedente (solo i campi che il portale gli mostra).
-	var pt *PortalType
-	for i := range ps.Types {
-		if ps.Types[i].Type == el.TypeKey {
-			pt = &ps.Types[i]
-		}
-	}
-	if pt != nil {
-		if el.TypeKey == requestType {
-			if err := s.standardValues(ctx, tx, el.ID, pt.Standard, &out.Data); err != nil {
-				return nil, err
-			}
-		}
-		views, err := s.eng.FieldViews(ctx, tx, el)
-		if err != nil {
-			return nil, err
-		}
-		// Con le voci del catalogo salvate, il richiedente rivede solo i campi che un modulo gli chiede: gli altri
-		// (tipo di intervento, programma, stream…) li scrive chi lavora la richiesta.
-		offered := map[string]bool{}
-		for _, e := range entries {
-			if e.Type != el.TypeKey {
-				continue
-			}
-			for _, st := range e.Form.Steps {
-				for _, f := range st.Fields {
-					if !f.Std {
-						offered[f.Key] = true
-					}
-				}
-			}
-		}
-		// E non quelli che ha scritto solo chi lavora la richiesta: se un campo era vuoto e la prima persona a scriverlo
-		// non è chi l'ha aperta (e chi l'ha aperta non lo ha mai toccato), il valore è di chi la segue, non suo.
-		byOthers := map[string]bool{}
-		written, err := q.FieldsWrittenByOthers(ctx, portalsql.FieldsWrittenByOthersParams{ElementID: el.ID, ReporterID: el.ReporterID})
-		if err != nil {
-			return nil, err
-		}
-		for _, fk := range written {
-			byOthers[strings.TrimPrefix(sqlval.Deref(fk), "fields.")] = true
-		}
-		for _, key := range pt.Fields {
-			if len(entries) > 0 && !offered[key] {
-				continue
-			}
-			if byOthers[key] {
-				continue
-			}
-			for _, f := range views {
-				// Nel portale solo ciò che serve a chi chiede: non il canale (lo compila il portale) né i campi che
-				// il processo chiede più avanti a chi la segue (classificazione, piano di rilascio…).
-				if internalField(f) {
-					continue
-				}
-				if f.Key == key && f.Visible && f.Value != nil {
-					out.Data = append(out.Data, LabelValue{Label: f.Name, Value: fieldText(f)})
-				}
-			}
-		}
-	}
-	// Passaggi che il richiedente può fare da qui (inviare la bozza, ritirarla).
-	var trs []engine.TransitionView
-	if !onlyDecides {
-		if trs, err = s.eng.Available(ctx, tx, actor, el); err != nil {
+	// Il progetto nato dalla richiesta: chi la segue dal portale ne vede l'avanzamento senza aprirlo.
+	if el.TypeKey == requestType {
+		if v.out.Project, err = s.portalProject(ctx, tx, el.ID); err != nil {
 			return nil, err
 		}
 	}
-	// «Non mi serve più»: sempre presente finché la richiesta è aperta; ritira subito dove il processo lo
-	// lascia fare, altrimenti chiede la chiusura. I passaggi verso una fase annullata escono dall'elenco.
-	if !onlyDecides && canPortal(actor) {
-		if out.Withdraw, trs, err = s.withdrawInfo(ctx, tx, el, trs); err != nil {
-			return nil, err
-		}
-	}
-	for _, t := range trs {
-		a := Action{To: t.To, Label: t.Label, CommentRequired: t.CommentRequired}
-		if len(t.Blocked) > 0 {
-			a.Blocked = strings.Join(t.Blocked, "; ")
-		}
-		a.Missing = t.Missing
-		for _, g := range t.Gates {
-			if !g.Passed && a.Blocked == "" {
-				a.Blocked = g.Message
-			}
-		}
-		out.Actions = append(out.Actions, a)
-	}
-	if !onlyDecides && canPortal(actor) && el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" &&
-		!(cur == 0 && el.StateCategory == "todo") {
-		if out.Nudge, err = nudgeInfo(ctx, tx, actor, el.ID); err != nil {
-			return nil, err
-		}
-	}
-	if out.Returned, err = lastReturn(ctx, tx, actor, el); err != nil {
+	v.buildPath(entered, stoppedAt)
+	v.buildNextStep()
+	if err := v.followers(ctx); err != nil {
 		return nil, err
 	}
-	if out.Returned != nil && out.Returned.Kind == "back" && (cur != 0 || onlyDecides) {
-		out.Returned.Kind = "outcome"
-	}
-	if out.Clarifications, err = clarifications(ctx, tx, el.ID); err != nil {
+	if err := v.requesterData(ctx); err != nil {
 		return nil, err
 	}
-	out.CanAnswer = !onlyDecides
-	// Una richiesta conclusa o respinta non chiede più documenti a nessuno.
-	if el.StateCategory != "done" && el.StateCategory != "cancelled" {
-		if out.Asks, err = requestDocs(ctx, tx, actor, el.ID); err != nil {
-			return nil, err
-		}
+	if err := v.actions(ctx); err != nil {
+		return nil, err
 	}
-	draft := cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey
-	out.NextAsk = nextAsk(ps, main, cur, desc, out.Asks, el.StateCategory, draft, onlyDecides)
-	if el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
-		// Chi indicherà lo sponsor, finché manca: il demand manager che segue la richiesta, se c'è.
-		sp, err := q.SponsorState(ctx, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		dm, dmGroup := sp.Manager, sp.ManagerGroup
-		if !sp.HasSponsor {
-			switch {
-			case dm != "":
-				out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà " + dm + " (demand manager) durante la valutazione."
-			case dmGroup != "":
-				out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà il gruppo «" + dmGroup + "» durante la valutazione."
-			default:
-				out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà il demand manager durante la valutazione."
-			}
-		}
+	if err := v.tail(ctx); err != nil {
+		return nil, err
 	}
 	if onlyDecides {
-		return out, nil
+		return v.out, nil
 	}
-	if out.Edit, err = s.portalEdit(ctx, tx, actor, el); err != nil {
+	if v.out.Edit, err = s.portalEdit(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return v.out, nil
 }
 
 // portalPhaseNames: le fasi che chi chiede legge con un nome da persona. Sono le stesse etichette del portale
@@ -1414,69 +1068,11 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return nil, err
 	}
-	mine, err := portalsql.New(tx).IsRequester(ctx, portalsql.IsRequesterParams{ElementID: el.ID, MemberID: actor.MemberID})
+	entry, wasSent, err := s.editableEntry(ctx, tx, actor, el)
 	if err != nil {
 		return nil, err
 	}
-	if !mine {
-		return nil, engine.ErrNotFound
-	}
-	canEdit, wasSent, err := s.canEditFromPortal(ctx, tx, actor, el)
-	if err != nil {
-		return nil, err
-	}
-	if !canEdit {
-		return nil, engine.InvalidCode("validation.portal.edit_not_draft", "state", "la richiesta si modifica dal portale solo finché non è presa in carico")
-	}
-	entry, err := s.entryForType(ctx, tx, actor, el.TypeKey)
-	if err != nil {
-		return nil, err
-	}
-	if entry == nil {
-		return nil, engine.InvalidCode("validation.report.portal_type_gone", "type", "tipo di richiesta non più disponibile nel portale")
-	}
-	title := strings.TrimSpace(in.Title)
-	if title == "" {
-		return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
-	}
-	if in.Data == nil {
-		in.Data = map[string]any{}
-	}
-	if raw, _ := json.Marshal(in.Data); len(raw) > maxDraftBytes {
-		return nil, engine.InvalidCode("validation.report.portal_draft_too_big", "data", "richiesta troppo grande")
-	}
-	d := Draft{Entry: entry.Key, Type: entry.Type, Title: title, Data: in.Data}
-	fields, err := s.checkEntryData(ctx, tx, entry, d)
-	if err != nil {
-		return nil, err
-	}
-	// I campi del modulo svuotati (o nascosti dalla condizione) si tolgono anche dalla richiesta.
-	pt := entry.portalType()
-	for _, k := range pt.Fields {
-		if _, ok := fields[k]; !ok {
-			if v, had := el.Fields[k]; had && v != nil {
-				fields[k] = nil
-			}
-		}
-	}
-	desc, _ := in.Data["description"].(string)
-	version := in.Version
-	if version == 0 {
-		version = el.Version
-	}
-	if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: version, Title: &title, BodyText: &desc, Fields: fields}); err != nil {
-		return nil, err
-	}
-	if el.TypeKey == requestType && len(pt.Standard) > 0 {
-		if err := writePortalDemand(ctx, tx, el.ID, pt.Standard, in.Data); err != nil {
-			return nil, err
-		}
-	}
-	if err := s.applySponsor(ctx, tx, actor, el, entry.Form.Sponsor, in.Data); err != nil {
-		return nil, err
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "portal.edit", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, entryAudit{Entry: entry.Key}); err != nil {
+	if err := s.writePortalEdit(ctx, tx, actor, el, entry, in); err != nil {
 		return nil, err
 	}
 	// Corretta dopo l'invio: chi la segue lo sa subito, senza dover rileggere tutta la richiesta.
@@ -1691,55 +1287,13 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if in.Entry == "" {
 		in.Entry = in.Type
 	}
-	entry, _, err := s.entryFor(ctx, tx, actor, in.Entry)
+	raw, err := s.prepareDraft(ctx, tx, actor, &in)
 	if err != nil {
 		return nil, err
 	}
-	if entry == nil || (in.Type != "" && in.Type != entry.Type) {
-		return nil, engine.InvalidCode("validation.report.portal_type_unavailable", "type", "tipo di richiesta non disponibile nel portale")
-	}
-	in.Type = entry.Type
-	if len(in.Title) > 500 {
-		return nil, engine.TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
-	}
-	if in.Step < 0 || in.Step > 20 {
-		in.Step = 0
-	}
-	if in.Data == nil {
-		in.Data = map[string]any{}
-	}
-	raw, _ := json.Marshal(in.Data)
-	if len(raw) > maxDraftBytes {
-		return nil, engine.InvalidCode("validation.report.portal_draft_too_big", "data", "bozza troppo grande")
-	}
-	// Senza id nasce una bozza nuova, anche se la persona ne ha già una della stessa voce: il portale
-	// chiede prima se riprenderla (migrazione 0200).
 	q := portalsql.New(tx)
-	if id == "" {
-		n, err := q.CountDrafts(ctx, actor.MemberID)
-		if err != nil {
-			return nil, err
-		}
-		if n >= 50 {
-			return nil, engine.InvalidCode("validation.report.portal_drafts_limit", "drafts", "hai già 50 bozze: inviane o eliminane qualcuna")
-		}
-		id = db.NewID()
-		if err := q.InsertDraft(ctx, portalsql.InsertDraftParams{ID: id, MemberID: actor.MemberID, EntryKey: in.Entry, TypeKey: in.Type,
-			Title: strings.TrimSpace(in.Title), Data: raw, Step: in.Step}); err != nil {
-			return nil, err
-		}
-	} else {
-		if !uuidOK(id) {
-			return nil, engine.ErrNotFound
-		}
-		n, err := q.UpdateDraft(ctx, portalsql.UpdateDraftParams{ID: id, MemberID: actor.MemberID, EntryKey: in.Entry, TypeKey: in.Type,
-			Title: strings.TrimSpace(in.Title), Data: raw, Step: in.Step})
-		if err != nil {
-			return nil, err
-		}
-		if n == 0 {
-			return nil, engine.ErrNotFound
-		}
+	if id, err = storeDraft(ctx, q, actor, id, in, raw); err != nil {
+		return nil, err
 	}
 	row, err := q.DraftByID(ctx, id)
 	if err != nil {
@@ -1811,87 +1365,15 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	// Descrizione e unità richiedente: obbligatorie all'invio se il processo in vigore le chiede (organizzazioni nuove).
-	need, err := s.eng.FactsRequiredOnSend(ctx, tx, d.Type)
+	if err := s.requireFactsOnSend(ctx, tx, entry, d, pt, desc); err != nil {
+		return nil, err
+	}
+	el, err := s.createFromDraft(ctx, tx, actor, dm, d, pt, fields, desc)
 	if err != nil {
 		return nil, err
 	}
-	if need["description"] && strings.TrimSpace(desc) == "" {
-		return nil, engine.InvalidParams("validation.portal.field_required", "fields", map[string]any{"field": entryDescLabel(entry)}, "il campo «%s» è obbligatorio", entryDescLabel(entry))
-	}
-	if unit, _ := d.Data["requesting_unit_id"].(string); need["unit"] && slices.Contains(pt.Standard, "requesting_unit_id") && strings.TrimSpace(unit) == "" {
-		return nil, engine.InvalidParams("validation.portal.field_required", "fields", map[string]any{"field": "Unità richiedente"}, "il campo «%s» è obbligatorio", "Unità richiedente")
-	}
-	var el *engine.Element
-	if d.Type == requestType {
-		if dm == nil {
-			return nil, errors.New("modulo demand non disponibile")
-		}
-		// Campagna aperta: il gruppo della persona invitata precompila il campo, la richiesta entra nella campagna.
-		if fields, err = demand.CampaignPrefill(ctx, tx, actor.MemberID, fields); err != nil {
-			return nil, err
-		}
-		in := demand.NewRequest{Title: d.Title, Description: desc, Fields: fields}
-		str := func(k string) *string {
-			if !slices.Contains(pt.Standard, k) {
-				return nil
-			}
-			if v, ok := d.Data[k].(string); ok && strings.TrimSpace(v) != "" {
-				v = strings.TrimSpace(v)
-				return &v
-			}
-			return nil
-		}
-		in.RequestingUnitID = str("requesting_unit_id")
-		in.Driver = str("driver")
-		in.RegulatoryDeadline = str("regulatory_deadline")
-		in.DesiredDate = str("desired_date")
-		if slices.Contains(pt.Standard, "is_mandatory") {
-			if b, ok := d.Data["is_mandatory"].(bool); ok && b {
-				in.IsMandatory = &b
-			}
-		}
-		if el, err = dm.Create(ctx, tx, actor, in); err != nil {
-			return nil, err
-		}
-		if err := demand.AttachToOpenCampaign(ctx, tx, el.ID); err != nil {
-			return nil, err
-		}
-	} else {
-		space, err := q.SpaceForType(ctx, d.Type)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidParams("validation.report.portal_type_no_space", "type", map[string]any{"type": d.Type}, "nessuno spazio accoglie il tipo «%s»", d.Type)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if el, err = s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: space, TypeKey: d.Type, Title: d.Title, BodyText: desc, Fields: fields}); err != nil {
-			return nil, err
-		}
-	}
-	// Invio: il primo passaggio disponibile verso una fase non annullata.
-	if el.StateCategory == "todo" {
-		trs, err := s.eng.Available(ctx, tx, actor, el)
-		if err != nil {
-			return nil, err
-		}
-		phases, _, err := s.eng.Phases(ctx, tx, el)
-		if err != nil {
-			return nil, err
-		}
-		cat := map[string]string{}
-		for _, p := range phases {
-			cat[p.Name] = p.Category
-		}
-		for _, t := range trs {
-			if cat[t.To] == "cancelled" || t.CommentRequired {
-				continue
-			}
-			if el, err = s.eng.Transition(ctx, tx, actor, el.ID, t.To, "", engine.TransitionOpts{}); err != nil {
-				return nil, err
-			}
-			break
-		}
+	if el, err = s.sendFirstTransition(ctx, tx, actor, el); err != nil {
+		return nil, err
 	}
 	if err := attachDraftFiles(ctx, tx, actor, id, el.ID); err != nil {
 		return nil, err
@@ -1990,4 +1472,715 @@ func (s *Service) unitsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		}
 	}
 	return units, mine, nil
+}
+
+// cleanPhaseTexts toglie i testi vuoti e rifiuta quelli oltre il limite, perché il portale li mostra interi.
+func cleanPhaseTexts(in map[string]string) (map[string]string, error) {
+	clean := map[string]string{}
+	for k, v := range in {
+		if v = strings.TrimSpace(v); v != "" {
+			if len(v) > 500 {
+				return nil, engine.TooLong("phase_texts", 500, "fase «%s»: testo troppo lungo (massimo 500 caratteri)", k)
+			}
+			clean[k] = v
+		}
+	}
+	return clean, nil
+}
+
+// cleanPortalTypes controlla ogni tipo esposto (non ripetuto, esistente, con campi e dati suoi) prima di salvarlo.
+func (s *Service) cleanPortalTypes(ctx context.Context, tx pgx.Tx, in []PortalType) ([]PortalType, error) {
+	out := []PortalType{}
+	seen := map[string]bool{}
+	for _, t := range in {
+		if seen[t.Type] {
+			return nil, engine.InvalidParams("validation.report.portal_type_repeated", "types", map[string]any{"type": t.Type}, "tipo «%s» ripetuto", t.Type)
+		}
+		seen[t.Type] = true
+		t, err := s.cleanPortalType(ctx, tx, t)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+// cleanPortalType controlla un solo tipo esposto: esiste, testi nei limiti, campi e dati noti per quel tipo.
+func (s *Service) cleanPortalType(ctx context.Context, tx pgx.Tx, t PortalType) (PortalType, error) {
+	info, err := engine.LoadType(ctx, tx, t.Type)
+	if errors.Is(err, engine.ErrNotFound) {
+		return t, engine.NotFound("types", "", "tipo «%s» inesistente", t.Type)
+	}
+	if err != nil {
+		return t, err
+	}
+	fields, err := s.typeFieldKeys(ctx, tx, t.Type)
+	if err != nil {
+		return t, err
+	}
+	known := map[string]bool{}
+	for _, f := range fields {
+		known[f.Key] = true
+	}
+	t.Label, t.Description = strings.TrimSpace(t.Label), strings.TrimSpace(t.Description)
+	if t.Label == "" {
+		t.Label = info.Name
+	}
+	if len(t.Label) > 80 || len(t.Description) > 400 {
+		return t, engine.InvalidParams("validation.report.portal_type_text_limits", "types", map[string]any{"type": t.Type}, "tipo «%s»: nome fino a 80 caratteri, descrizione fino a 400", t.Type)
+	}
+	if t.Fields == nil {
+		t.Fields = []string{}
+	}
+	for _, f := range t.Fields {
+		if !known[f] {
+			return t, engine.InvalidParams("validation.report.portal_field_not_of_type", "types", map[string]any{"field": f, "type": t.Type}, "il campo «%s» non è del tipo «%s»", f, t.Type)
+		}
+	}
+	if t.Standard == nil {
+		t.Standard = []string{}
+	}
+	for _, f := range t.Standard {
+		if !standardKnown(f) || t.Type != requestType {
+			return t, engine.InvalidParams("validation.report.portal_data_unavailable", "types", map[string]any{"field": f, "type": t.Type}, "dato «%s» non disponibile per il tipo «%s»", f, t.Type)
+		}
+	}
+	return t, nil
+}
+
+// syncPortalTypes allinea portal_enabled ai tipi esposti e alle voci del catalogo salvate.
+func (s *Service) syncPortalTypes(ctx context.Context, tx pgx.Tx, out []PortalType) error {
+	keys := make([]string, 0, len(out))
+	for _, t := range out {
+		keys = append(keys, t.Type)
+	}
+	if entries, _, err := s.storedEntries(ctx, tx); err == nil {
+		for _, e := range entries {
+			keys = append(keys, e.Type)
+		}
+	}
+	return portalsql.New(tx).SyncPortalTypes(ctx, keys)
+}
+
+// prepareDraft controlla voce, tipo e dimensioni della bozza e ne dà i dati già in JSON; normalizza `in` sul posto.
+func (s *Service) prepareDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, in *DraftInput) ([]byte, error) {
+	entry, _, err := s.entryFor(ctx, tx, actor, in.Entry)
+	if err != nil {
+		return nil, err
+	}
+	if entry == nil || (in.Type != "" && in.Type != entry.Type) {
+		return nil, engine.InvalidCode("validation.report.portal_type_unavailable", "type", "tipo di richiesta non disponibile nel portale")
+	}
+	in.Type = entry.Type
+	if len(in.Title) > 500 {
+		return nil, engine.TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
+	}
+	if in.Step < 0 || in.Step > 20 {
+		in.Step = 0
+	}
+	if in.Data == nil {
+		in.Data = map[string]any{}
+	}
+	raw, _ := json.Marshal(in.Data)
+	if len(raw) > maxDraftBytes {
+		return nil, engine.InvalidCode("validation.report.portal_draft_too_big", "data", "bozza troppo grande")
+	}
+	return raw, nil
+}
+
+// storeDraft inserisce la bozza (senza id) o aggiorna quella del membro; restituisce l'id della bozza scritta.
+func storeDraft(ctx context.Context, q *portalsql.Queries, actor engine.Actor, id string, in DraftInput, raw []byte) (string, error) {
+	// Senza id nasce una bozza nuova, anche se la persona ne ha già una della stessa voce: il portale
+	// chiede prima se riprenderla (migrazione 0200).
+	if id == "" {
+		n, err := q.CountDrafts(ctx, actor.MemberID)
+		if err != nil {
+			return "", err
+		}
+		if n >= 50 {
+			return "", engine.InvalidCode("validation.report.portal_drafts_limit", "drafts", "hai già 50 bozze: inviane o eliminane qualcuna")
+		}
+		id = db.NewID()
+		if err := q.InsertDraft(ctx, portalsql.InsertDraftParams{ID: id, MemberID: actor.MemberID, EntryKey: in.Entry, TypeKey: in.Type,
+			Title: strings.TrimSpace(in.Title), Data: raw, Step: in.Step}); err != nil {
+			return "", err
+		}
+		return id, nil
+	}
+	if !uuidOK(id) {
+		return "", engine.ErrNotFound
+	}
+	n, err := q.UpdateDraft(ctx, portalsql.UpdateDraftParams{ID: id, MemberID: actor.MemberID, EntryKey: in.Entry, TypeKey: in.Type,
+		Title: strings.TrimSpace(in.Title), Data: raw, Step: in.Step})
+	if err != nil {
+		return "", err
+	}
+	if n == 0 {
+		return "", engine.ErrNotFound
+	}
+	return id, nil
+}
+
+// requireFactsOnSend esige descrizione e unità richiedente se il processo in vigore le chiede all'invio.
+func (s *Service) requireFactsOnSend(ctx context.Context, tx pgx.Tx, entry *Entry, d Draft, pt PortalType, desc string) error {
+	need, err := s.eng.FactsRequiredOnSend(ctx, tx, d.Type)
+	if err != nil {
+		return err
+	}
+	if need["description"] && strings.TrimSpace(desc) == "" {
+		return engine.InvalidParams("validation.portal.field_required", "fields", map[string]any{"field": entryDescLabel(entry)}, "il campo «%s» è obbligatorio", entryDescLabel(entry))
+	}
+	if unit, _ := d.Data["requesting_unit_id"].(string); need["unit"] && slices.Contains(pt.Standard, "requesting_unit_id") && strings.TrimSpace(unit) == "" {
+		return engine.InvalidParams("validation.portal.field_required", "fields", map[string]any{"field": "Unità richiedente"}, "il campo «%s» è obbligatorio", "Unità richiedente")
+	}
+	return nil
+}
+
+// createFromDraft crea l'elemento della bozza: una richiesta di demand con i dati standard, oppure l'elemento del suo tipo.
+func (s *Service) createFromDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, dm *demand.Service, d Draft, pt PortalType, fields map[string]any, desc string) (*engine.Element, error) {
+	var el *engine.Element
+	var err error
+	if d.Type == requestType {
+		if dm == nil {
+			return nil, errors.New("modulo demand non disponibile")
+		}
+		// Campagna aperta: il gruppo della persona invitata precompila il campo, la richiesta entra nella campagna.
+		if fields, err = demand.CampaignPrefill(ctx, tx, actor.MemberID, fields); err != nil {
+			return nil, err
+		}
+		in := demand.NewRequest{Title: d.Title, Description: desc, Fields: fields}
+		str := func(k string) *string {
+			if !slices.Contains(pt.Standard, k) {
+				return nil
+			}
+			if v, ok := d.Data[k].(string); ok && strings.TrimSpace(v) != "" {
+				v = strings.TrimSpace(v)
+				return &v
+			}
+			return nil
+		}
+		in.RequestingUnitID = str("requesting_unit_id")
+		in.Driver = str("driver")
+		in.RegulatoryDeadline = str("regulatory_deadline")
+		in.DesiredDate = str("desired_date")
+		if slices.Contains(pt.Standard, "is_mandatory") {
+			if b, ok := d.Data["is_mandatory"].(bool); ok && b {
+				in.IsMandatory = &b
+			}
+		}
+		if el, err = dm.Create(ctx, tx, actor, in); err != nil {
+			return nil, err
+		}
+		if err := demand.AttachToOpenCampaign(ctx, tx, el.ID); err != nil {
+			return nil, err
+		}
+		return el, nil
+	}
+	space, err := portalsql.New(tx).SpaceForType(ctx, d.Type)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.InvalidParams("validation.report.portal_type_no_space", "type", map[string]any{"type": d.Type}, "nessuno spazio accoglie il tipo «%s»", d.Type)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: space, TypeKey: d.Type, Title: d.Title, BodyText: desc, Fields: fields})
+}
+
+// sendFirstTransition invia la richiesta: il primo passaggio disponibile verso una fase non annullata.
+func (s *Service) sendFirstTransition(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (*engine.Element, error) {
+	if el.StateCategory != "todo" {
+		return el, nil
+	}
+	trs, err := s.eng.Available(ctx, tx, actor, el)
+	if err != nil {
+		return nil, err
+	}
+	phases, _, err := s.eng.Phases(ctx, tx, el)
+	if err != nil {
+		return nil, err
+	}
+	cat := map[string]string{}
+	for _, p := range phases {
+		cat[p.Name] = p.Category
+	}
+	for _, t := range trs {
+		if cat[t.To] == "cancelled" || t.CommentRequired {
+			continue
+		}
+		if el, err = s.eng.Transition(ctx, tx, actor, el.ID, t.To, "", engine.TransitionOpts{}); err != nil {
+			return nil, err
+		}
+		break
+	}
+	return el, nil
+}
+
+// editableEntry verifica che la richiesta sia di chi la modifica e ancora modificabile, e dà la voce di catalogo del suo tipo.
+func (s *Service) editableEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (*Entry, bool, error) {
+	mine, err := portalsql.New(tx).IsRequester(ctx, portalsql.IsRequesterParams{ElementID: el.ID, MemberID: actor.MemberID})
+	if err != nil {
+		return nil, false, err
+	}
+	if !mine {
+		return nil, false, engine.ErrNotFound
+	}
+	canEdit, wasSent, err := s.canEditFromPortal(ctx, tx, actor, el)
+	if err != nil {
+		return nil, false, err
+	}
+	if !canEdit {
+		return nil, false, engine.InvalidCode("validation.portal.edit_not_draft", "state", "la richiesta si modifica dal portale solo finché non è presa in carico")
+	}
+	entry, err := s.entryForType(ctx, tx, actor, el.TypeKey)
+	if err != nil {
+		return nil, false, err
+	}
+	if entry == nil {
+		return nil, false, engine.InvalidCode("validation.report.portal_type_gone", "type", "tipo di richiesta non più disponibile nel portale")
+	}
+	return entry, wasSent, nil
+}
+
+// writePortalEdit controlla i dati come all'invio e li scrive su richiesta, dati della domanda e sponsor, poi registra la modifica.
+func (s *Service) writePortalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, entry *Entry, in PortalEditInput) error {
+	title := strings.TrimSpace(in.Title)
+	if title == "" {
+		return engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+	}
+	if in.Data == nil {
+		in.Data = map[string]any{}
+	}
+	if raw, _ := json.Marshal(in.Data); len(raw) > maxDraftBytes {
+		return engine.InvalidCode("validation.report.portal_draft_too_big", "data", "richiesta troppo grande")
+	}
+	d := Draft{Entry: entry.Key, Type: entry.Type, Title: title, Data: in.Data}
+	fields, err := s.checkEntryData(ctx, tx, entry, d)
+	if err != nil {
+		return err
+	}
+	// I campi del modulo svuotati (o nascosti dalla condizione) si tolgono anche dalla richiesta.
+	pt := entry.portalType()
+	for _, k := range pt.Fields {
+		if _, ok := fields[k]; !ok {
+			if v, had := el.Fields[k]; had && v != nil {
+				fields[k] = nil
+			}
+		}
+	}
+	desc, _ := in.Data["description"].(string)
+	version := in.Version
+	if version == 0 {
+		version = el.Version
+	}
+	if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: version, Title: &title, BodyText: &desc, Fields: fields}); err != nil {
+		return err
+	}
+	if el.TypeKey == requestType && len(pt.Standard) > 0 {
+		if err := writePortalDemand(ctx, tx, el.ID, pt.Standard, in.Data); err != nil {
+			return err
+		}
+	}
+	if err := s.applySponsor(ctx, tx, actor, el, entry.Form.Sponsor, in.Data); err != nil {
+		return err
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "portal.edit", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, entryAudit{Entry: entry.Key})
+}
+
+// portalView raccoglie ciò che i passi di PortalRequest si passano: la richiesta, le fasi del suo percorso e la vista che si sta costruendo.
+type portalView struct {
+	s           *Service
+	tx          pgx.Tx
+	actor       engine.Actor
+	el          *engine.Element
+	q           *portalsql.Queries
+	ps          *PortalSettings
+	entries     []Entry
+	out         *PortalRequest
+	main        []string
+	cur         int
+	desc        map[string]string
+	onlyDecides bool
+}
+
+// portalAccess dice se la richiesta è «sua» per il portale e se la può solo leggere o decidere; l'ordine delle letture decide quale errore esce.
+func (s *Service) portalAccess(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (onlyDecides bool, myRole string, err error) {
+	// Chi non può aprire richieste (il Lettore) non ha richieste «sue» nel portale, ma se deve decidere un passo
+	// di approvazione la richiesta la apre comunque: sotto, solo dal lato di chi decide.
+	portale := canPortal(actor)
+	var mine bool
+	q := portalsql.New(tx)
+	if portale {
+		if mine, err = q.IsMineInPortal(ctx, portalsql.IsMineInPortalParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
+			return false, "", err
+		}
+	}
+	// Sponsor e referente di business: la richiesta la leggono nel portale, di sola lettura come chi decide.
+	if !mine && portale {
+		if myRole, err = q.ReadOnlyRole(ctx, portalsql.ReadOnlyRoleParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
+			return false, "", err
+		}
+		if myRole != "" {
+			mine, onlyDecides = true, true
+		}
+	}
+	// Anche chi deve decidere (o ha deciso) un passo di approvazione sulla richiesta, come lo sponsor che non
+	// l'ha aperta, la apre dal portale: ci trova il riquadro «Tocca a te decidere», e
+	// dopo la decisione la pagina non sparisce. Non ne guadagna altro: i passaggi di fase e la modifica
+	// restano di chi l'ha aperta.
+	if !mine {
+		if mine, err = q.DecidesOnRequest(ctx, portalsql.DecidesOnRequestParams{ElementID: el.ID, MemberID: actor.MemberID}); err != nil {
+			return false, "", err
+		}
+		if !mine {
+			if !portale {
+				return false, "", engine.ErrForbidden
+			}
+			return false, "", engine.ErrNotFound
+		}
+		onlyDecides = true
+	}
+	return onlyDecides, myRole, nil
+}
+
+// begin carica impostazioni e fasi del percorso e apre la vista con il testo della fase corrente.
+func (v *portalView) begin(ctx context.Context, myRole string) (err error) {
+	el := v.el
+	if v.ps, v.entries, err = v.s.loadPortal(ctx, v.tx); err != nil {
+		return err
+	}
+	v.out = &PortalRequest{ID: el.ID, Key: el.Key, Title: el.Title, Description: el.BodyText, TypeName: el.TypeName,
+		Phase: el.State, Category: el.StateCategory, CreatedAt: el.CreatedAt, UpdatedAt: el.UpdatedAt,
+		Path: []PathStep{}, FollowedBy: []Person{}, Data: []LabelValue{}, Actions: []Action{}, Asks: []DocAsk{}, Clarifications: []Clarification{}, MyRole: myRole}
+	phases, _, err := v.s.eng.Phases(ctx, v.tx, el)
+	if err != nil {
+		return err
+	}
+	v.desc = map[string]string{}
+	if el.ProcessVersionID != nil {
+		if v.desc, err = versionDescriptions(ctx, v.tx, *el.ProcessVersionID); err != nil {
+			return err
+		}
+	}
+	v.out.Text = plainText(v.ps, el.State, v.desc[el.State])
+	// Chi legge una bozza senza averla aperta (sponsor, referente) non può modificarla né inviarla.
+	if v.onlyDecides && v.out.Text == defaultPhaseTexts["Bozza"] {
+		v.out.Text = draftReadOnly
+	}
+	for _, p := range phases {
+		if !p.OffPath {
+			v.main = append(v.main, p.Name)
+		}
+	}
+	v.cur = slices.Index(v.main, el.State)
+	return nil
+}
+
+// conclusion legge come è finita una richiesta conclusa o respinta e restituisce la fase in cui si è fermata (-1 se non vale).
+func (v *portalView) conclusion(ctx context.Context, actor engine.Actor, entered map[string]time.Time) (stoppedAt int, err error) {
+	el, out, main := v.el, v.out, v.main
+	stoppedAt = -1
+	if el.StateCategory != "done" && el.StateCategory != "cancelled" {
+		return stoppedAt, nil
+	}
+	if out.Outcome, err = lastOutcome(ctx, v.tx, el); err != nil {
+		return -1, err
+	}
+	if v.cur < 0 && out.Outcome != nil && el.StateCategory == "cancelled" {
+		stoppedAt = slices.Index(main, out.Outcome.From)
+		// Respinta da una fase fuori percorso («Da ridecidere»): si è fermata nell'ultima fase del percorso in cui è
+		// entrata. È quella che si dice, perché la lista dei passi non ha l'altra.
+		if stoppedAt < 0 {
+			for i, name := range main {
+				if at, ok := entered[name]; ok && (stoppedAt < 0 || !at.Before(entered[main[stoppedAt]])) {
+					stoppedAt = i
+				}
+			}
+			if stoppedAt >= 0 {
+				out.Outcome.From = main[stoppedAt]
+			}
+		}
+	}
+	if el.StateCategory == "done" {
+		if out.Delivered, err = deliveredOf(ctx, v.tx, el.ID); err != nil {
+			return -1, err
+		}
+	}
+	if el.StateCategory == "cancelled" {
+		if out.ContinuesIn, err = continuesIn(ctx, v.tx, actor, el, out.Outcome); err != nil {
+			return -1, err
+		}
+	}
+	return stoppedAt, nil
+}
+
+// buildPath segna ogni passo del percorso come fatto, corrente, fermato o da fare, con la data in cui è entrato.
+func (v *portalView) buildPath(entered map[string]time.Time, stoppedAt int) {
+	main, cur, out := v.main, v.cur, v.out
+	for i, name := range main {
+		st := "todo"
+		switch {
+		case cur >= 0 && i < cur, stoppedAt >= 0 && i < stoppedAt:
+			st = "done"
+		case i == cur:
+			st = "current"
+		case i == stoppedAt:
+			st = "stopped"
+		}
+		step := PathStep{Name: name, State: st}
+		switch st {
+		case "done":
+			// Il passo è fatto quando entra il successivo; se è stato saltato vale quando è entrato lui.
+			at, ok := entered[name]
+			if i+1 < len(main) {
+				if nx, has := entered[main[i+1]]; has && (!ok || nx.After(at)) {
+					at, ok = nx, true
+				}
+			}
+			if ok {
+				step.At = &at
+			}
+		case "current":
+			if at, ok := entered[name]; ok {
+				step.At = &at
+			}
+		case "stopped":
+			at := out.Outcome.At
+			step.At = &at
+		}
+		out.Path = append(out.Path, step)
+	}
+}
+
+// buildNextStep scrive in parole semplici che cosa succede alla richiesta dopo la fase corrente.
+func (v *portalView) buildNextStep() {
+	el, out, main, cur := v.el, v.out, v.main, v.cur
+	switch {
+	case el.StateCategory == "done" || el.StateCategory == "cancelled":
+		out.NextStep = "Nessuno: la richiesta è conclusa."
+	// «Inviala» vale per la richiesta del richiedente; per un progetto (o altro) si dice la fase che viene
+	// e cosa vi succede, come per le fasi successive.
+	case cur == 0 && el.StateCategory == "todo" && len(main) > 1 && el.TypeKey == demand.TypeKey:
+		if v.onlyDecides {
+			out.NextStep = "Quando è completa, la invierà chi l'ha aperta: passerà a «" + portalPhaseName(main[1]) + "»."
+		} else {
+			out.NextStep = "Quando è completa, inviala: passerà a «" + portalPhaseName(main[1]) + "»."
+		}
+	case cur >= 0 && cur+1 < len(main):
+		nx := main[cur+1]
+		t := plainText(v.ps, nx, v.desc[nx])
+		nxName := portalPhaseName(nx)
+		if rest, ok := strings.CutPrefix(t, afterApproval); ok || strings.EqualFold(main[cur], "Approvazione") {
+			// Finché la decisione non c'è, la richiesta non è approvata: il passo che viene vale «se viene approvata».
+			if ok {
+				t = rest
+			}
+			out.NextStep = "Se viene approvata, passa a «" + nxName + "»"
+			if t != "" {
+				out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
+			} else {
+				out.NextStep += "."
+			}
+		} else {
+			out.NextStep = "«" + nxName + "»"
+			if t != "" {
+				out.NextStep += ": " + strings.TrimSuffix(lowerFirst(t), ".") + "."
+			}
+		}
+	case cur < 0:
+		out.NextStep = "Ti avviseremo quando la richiesta riprende."
+	}
+}
+
+// followers elenca chi segue la richiesta: demand manager, project manager, PMO (persone o gruppi).
+func (v *portalView) followers(ctx context.Context) error {
+	followers, err := v.q.Followers(ctx, v.el.ID)
+	if err != nil {
+		return err
+	}
+	for _, f := range followers {
+		if f.Name == "" {
+			continue
+		}
+		group := sqlval.Deref(f.GroupID)
+		p := Person{Role: f.Role, Name: f.Name, Contacts: []Contact{}, Group: group != ""}
+		if group != "" {
+			// Di un gruppo si indicano alcune persone da cui farsi rispondere («chi chiamo?»).
+			if p.Contacts, err = groupContacts(ctx, v.tx, group, 3); err != nil {
+				return err
+			}
+		} else {
+			p.Contacts = []Contact{{Name: f.Name, Email: f.Email}}
+		}
+		v.out.FollowedBy = append(v.out.FollowedBy, p)
+	}
+	return nil
+}
+
+// offeredFormFields elenca i campi del processo che un modulo del catalogo chiede al richiedente.
+func offeredFormFields(entries []Entry, typeKey string) map[string]bool {
+	// Con le voci del catalogo salvate, il richiedente rivede solo i campi che un modulo gli chiede: gli altri
+	// (tipo di intervento, programma, stream…) li scrive chi lavora la richiesta.
+	offered := map[string]bool{}
+	for _, e := range entries {
+		if e.Type != typeKey {
+			continue
+		}
+		for _, st := range e.Form.Steps {
+			for _, f := range st.Fields {
+				if !f.Std {
+					offered[f.Key] = true
+				}
+			}
+		}
+	}
+	return offered
+}
+
+// fieldsWrittenByOthers elenca i campi scritti solo da chi lavora la richiesta, non da chi l'ha aperta.
+func (v *portalView) fieldsWrittenByOthers(ctx context.Context) (map[string]bool, error) {
+	// Se un campo era vuoto e la prima persona a scriverlo non è chi l'ha aperta (e chi l'ha aperta non lo ha mai
+	// toccato), il valore è di chi la segue, non suo.
+	byOthers := map[string]bool{}
+	written, err := v.q.FieldsWrittenByOthers(ctx, portalsql.FieldsWrittenByOthersParams{ElementID: v.el.ID, ReporterID: v.el.ReporterID})
+	if err != nil {
+		return nil, err
+	}
+	for _, fk := range written {
+		byOthers[strings.TrimPrefix(sqlval.Deref(fk), "fields.")] = true
+	}
+	return byOthers, nil
+}
+
+// requesterData riporta i dati inseriti dal richiedente (solo i campi che il portale gli mostra).
+func (v *portalView) requesterData(ctx context.Context) error {
+	el, out := v.el, v.out
+	var pt *PortalType
+	for i := range v.ps.Types {
+		if v.ps.Types[i].Type == el.TypeKey {
+			pt = &v.ps.Types[i]
+		}
+	}
+	if pt == nil {
+		return nil
+	}
+	if el.TypeKey == requestType {
+		if err := v.s.standardValues(ctx, v.tx, el.ID, pt.Standard, &out.Data); err != nil {
+			return err
+		}
+	}
+	views, err := v.s.eng.FieldViews(ctx, v.tx, el)
+	if err != nil {
+		return err
+	}
+	offered := offeredFormFields(v.entries, el.TypeKey)
+	byOthers, err := v.fieldsWrittenByOthers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, key := range pt.Fields {
+		if len(v.entries) > 0 && !offered[key] {
+			continue
+		}
+		if byOthers[key] {
+			continue
+		}
+		for _, f := range views {
+			// Nel portale solo ciò che serve a chi chiede: non il canale (lo compila il portale) né i campi che
+			// il processo chiede più avanti a chi la segue (classificazione, piano di rilascio…).
+			if internalField(f) {
+				continue
+			}
+			if f.Key == key && f.Visible && f.Value != nil {
+				out.Data = append(out.Data, LabelValue{Label: f.Name, Value: fieldText(f)})
+			}
+		}
+	}
+	return nil
+}
+
+// actions elenca i passaggi che il richiedente può fare da qui (inviare la bozza, ritirarla) e il sollecito.
+func (v *portalView) actions(ctx context.Context) (err error) {
+	el, out := v.el, v.out
+	var trs []engine.TransitionView
+	if !v.onlyDecides {
+		if trs, err = v.s.eng.Available(ctx, v.tx, v.actor, el); err != nil {
+			return err
+		}
+	}
+	// «Non mi serve più»: sempre presente finché la richiesta è aperta; ritira subito dove il processo lo
+	// lascia fare, altrimenti chiede la chiusura. I passaggi verso una fase annullata escono dall'elenco.
+	if !v.onlyDecides && canPortal(v.actor) {
+		if out.Withdraw, trs, err = v.s.withdrawInfo(ctx, v.tx, el, trs); err != nil {
+			return err
+		}
+	}
+	for _, t := range trs {
+		a := Action{To: t.To, Label: t.Label, CommentRequired: t.CommentRequired}
+		if len(t.Blocked) > 0 {
+			a.Blocked = strings.Join(t.Blocked, "; ")
+		}
+		a.Missing = t.Missing
+		for _, g := range t.Gates {
+			if !g.Passed && a.Blocked == "" {
+				a.Blocked = g.Message
+			}
+		}
+		out.Actions = append(out.Actions, a)
+	}
+	if !v.onlyDecides && canPortal(v.actor) && el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" &&
+		!(v.cur == 0 && el.StateCategory == "todo") {
+		if out.Nudge, err = nudgeInfo(ctx, v.tx, v.actor, el.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// tail aggiunge ritorni, chiarimenti, documenti richiesti e la nota sullo sponsor, in questo ordine di letture.
+func (v *portalView) tail(ctx context.Context) (err error) {
+	el, out := v.el, v.out
+	if out.Returned, err = lastReturn(ctx, v.tx, v.actor, el); err != nil {
+		return err
+	}
+	if out.Returned != nil && out.Returned.Kind == "back" && (v.cur != 0 || v.onlyDecides) {
+		out.Returned.Kind = "outcome"
+	}
+	if out.Clarifications, err = clarifications(ctx, v.tx, el.ID); err != nil {
+		return err
+	}
+	out.CanAnswer = !v.onlyDecides
+	// Una richiesta conclusa o respinta non chiede più documenti a nessuno.
+	if el.StateCategory != "done" && el.StateCategory != "cancelled" {
+		if out.Asks, err = requestDocs(ctx, v.tx, v.actor, el.ID); err != nil {
+			return err
+		}
+	}
+	draft := v.cur == 0 && el.StateCategory == "todo" && len(v.main) > 1 && el.TypeKey == demand.TypeKey
+	out.NextAsk = nextAsk(v.ps, v.main, v.cur, v.desc, out.Asks, el.StateCategory, draft, v.onlyDecides)
+	if el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
+		return v.sponsorNote(ctx)
+	}
+	return nil
+}
+
+// sponsorNote dice chi indicherà lo sponsor, finché manca: il demand manager che segue la richiesta, se c'è.
+func (v *portalView) sponsorNote(ctx context.Context) error {
+	sp, err := v.q.SponsorState(ctx, v.el.ID)
+	if err != nil {
+		return err
+	}
+	dm, dmGroup := sp.Manager, sp.ManagerGroup
+	if !sp.HasSponsor {
+		switch {
+		case dm != "":
+			v.out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà " + dm + " (demand manager) durante la valutazione."
+		case dmGroup != "":
+			v.out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà il gruppo «" + dmGroup + "» durante la valutazione."
+		default:
+			v.out.SponsorNote = "Lo sponsor non è ancora indicato: lo indicherà il demand manager durante la valutazione."
+		}
+	}
+	return nil
 }

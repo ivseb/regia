@@ -3,22 +3,24 @@ package report
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
-
 	"regia/internal/engine"
-	"regia/internal/modules/demand"
 	"regia/internal/modules/report/internal/portalsql"
+	"regia/internal/platform/sqlval"
+)
+
+import (
+	"errors"
+	"fmt"
+	"regia/internal/modules/demand"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
+	"strings"
+	"unicode"
 )
 
 // Catalogo del portale. Ogni voce è una carta che il richiedente sceglie e
@@ -302,42 +304,7 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 		return nil, err
 	}
 	for _, st := range f.Steps {
-		sv := StepView{Preset: st.Preset, Title: st.Title, Intro: st.Intro, Fields: []StepField{}}
-		hidden := 0
-		for _, ff := range st.Fields {
-			if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == ff.Key && !x.Archived }); i >= 0 && !ff.Std && portalChannel(views[i]) != nil {
-				hidden++
-				continue
-			}
-			sf := StepField(ff)
-			if ff.Std && ff.Key == "requesting_unit_id" && need["unit"] {
-				sf.Required = true // il processo in vigore chiede l'unità richiedente per inviare
-			}
-			if !ff.Std {
-				i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == ff.Key && !x.Archived })
-				if i < 0 {
-					continue
-				}
-				fv := views[i]
-				if ff.Label != "" {
-					fv.Name = ff.Label
-				}
-				if ff.Help != "" {
-					fv.Help = ff.Help
-				}
-				if ff.Required {
-					fv.Required, fv.RequiredNow = true, true
-				}
-				if ff.VisibleWhen != "" {
-					fv.VisibleWhen = ff.VisibleWhen
-				}
-				sf.Label = fv.Name
-				sf.Required = fv.Required
-				sf.VisibleWhen = fv.VisibleWhen
-				v.Fields = append(v.Fields, fv)
-			}
-			sv.Fields = append(sv.Fields, sf)
-		}
+		sv, hidden := entryStep(v, st, views, need)
 		// Un passo fatto solo del canale (che il portale compila da sé) non si mostra.
 		if hidden > 0 && len(sv.Fields) == 0 {
 			continue
@@ -431,69 +398,13 @@ func (s *Service) checkEntryData(ctx context.Context, tx pgx.Tx, e *Entry, d Dra
 			order = append(order, f)
 		}
 	}
-	visible := func(f FormField, base string) bool {
-		cond := f.VisibleWhen
-		if cond == "" {
-			cond = base
-		}
-		if cond == "" {
-			return true
-		}
-		c, err := engine.ParseCondition(cond)
-		return err != nil || c.Eval(facts)
+	out, err := plannedEntryValues(raw, planned, views, facts)
+	if err != nil {
+		return nil, err
 	}
-	out := map[string]any{}
-	for k, v := range raw {
-		f, ok := planned[k]
-		if !ok {
-			return nil, engine.InvalidParams("validation.report.portal_field_not_planned", "fields", map[string]any{"field": k}, "il campo «%s» non è previsto nel portale", k)
-		}
-		base := ""
-		if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == k }); i >= 0 {
-			base = views[i].VisibleWhen
-		}
-		if !visible(f, base) {
-			continue
-		}
-		if !emptyValue(v) {
-			out[k] = v
-		}
-	}
-	// Il canale d'origine non lo sceglie il richiedente: «Portale», se l'opzione esiste.
-	for _, f := range order {
-		if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == f.Key && !x.Archived }); i >= 0 && !f.Std {
-			if o := portalChannel(views[i]); o != nil {
-				if views[i].Multi {
-					out[f.Key] = []any{o.ID}
-				} else {
-					out[f.Key] = o.ID
-				}
-			}
-		}
-	}
-	for _, f := range order {
-		if !f.Required || !visible(f, "") {
-			continue
-		}
-		var v any
-		if f.Std {
-			v = d.Data[f.Key]
-			if b, ok := v.(bool); ok && !b {
-				v = nil
-			}
-		} else {
-			v = out[f.Key]
-		}
-		if emptyValue(v) {
-			label := f.Label
-			if label == "" {
-				label = f.Key
-				if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == f.Key }); i >= 0 {
-					label = views[i].Name
-				}
-			}
-			return nil, engine.InvalidParams("validation.portal.field_required", "fields", map[string]any{"field": label}, "il campo «%s» è obbligatorio", label)
-		}
+	setPortalChannel(out, order, views)
+	if err := requireEntryFields(out, order, views, facts, d); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -936,21 +847,14 @@ func formLimit(code string, params map[string]any, msg string, args ...any) erro
 // cleanForm controlla il modulo contro il tipo: campi esistenti e non ripetuti, condizioni valide, regole coerenti.
 func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in EntryForm) (EntryForm, error) {
 	normalizeForm(&in)
-	trim := func(v string, max int, what string) (string, error) {
-		v = strings.TrimSpace(v)
-		if len([]rune(v)) > max {
-			return "", formLimit("validation.portal.form_text_limits", map[string]any{"what": what, "max": max}, "«%s»: massimo %d caratteri", what, max)
-		}
-		return v, nil
-	}
 	var err error
-	if in.Intro, err = trim(in.Intro, 1000, "intro"); err != nil {
+	if in.Intro, err = formTrim(in.Intro, 1000, "intro"); err != nil {
 		return in, err
 	}
-	if in.TitleLabel, err = trim(in.TitleLabel, 120, "title_label"); err != nil {
+	if in.TitleLabel, err = formTrim(in.TitleLabel, 120, "title_label"); err != nil {
 		return in, err
 	}
-	if in.DescLabel, err = trim(in.DescLabel, 120, "desc_label"); err != nil {
+	if in.DescLabel, err = formTrim(in.DescLabel, 120, "desc_label"); err != nil {
 		return in, err
 	}
 	if len(in.Steps) > maxSteps {
@@ -965,45 +869,8 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 	for _, f := range fields {
 		known[f.Key] = true
 	}
-	seen := map[string]bool{}
-	for i := range in.Steps {
-		st := &in.Steps[i]
-		if st.Preset != "" && st.Preset != "context" && st.Preset != "details" {
-			st.Preset = ""
-		}
-		if st.Title, err = trim(st.Title, 80, "title"); err != nil {
-			return in, err
-		}
-		if st.Intro, err = trim(st.Intro, 1000, "intro"); err != nil {
-			return in, err
-		}
-		for j := range st.Fields {
-			f := &st.Fields[j]
-			id := f.Key
-			if f.Std {
-				id = "std:" + f.Key
-				if typeKey != requestType || !standardKnown(f.Key) {
-					return in, formLimit("validation.portal.form_field_unknown", map[string]any{"field": f.Key}, "il dato «%s» non è disponibile per questo tipo", f.Key)
-				}
-			} else if !known[f.Key] {
-				return in, formLimit("validation.portal.form_field_unknown", map[string]any{"field": f.Key}, "il campo «%s» non è del tipo", f.Key)
-			}
-			if seen[id] {
-				return in, formLimit("validation.portal.form_field_repeated", map[string]any{"field": f.Key}, "il campo «%s» è ripetuto", f.Key)
-			}
-			seen[id] = true
-			if f.Label, err = trim(f.Label, 120, "label"); err != nil {
-				return in, err
-			}
-			if f.Help, err = trim(f.Help, 300, "help"); err != nil {
-				return in, err
-			}
-			if f.VisibleWhen = strings.TrimSpace(f.VisibleWhen); f.VisibleWhen != "" {
-				if _, err := engine.ParseCondition(f.VisibleWhen); err != nil {
-					return in, formLimit("validation.portal.condition_invalid", map[string]any{"field": f.Key}, "condizione del campo «%s» non valida: %v", f.Key, err)
-				}
-			}
-		}
+	if err := cleanFormSteps(&in, typeKey, known); err != nil {
+		return in, err
 	}
 	if err := s.cleanSponsor(ctx, tx, &in); err != nil {
 		return in, err
@@ -1011,47 +878,8 @@ func (s *Service) cleanForm(ctx context.Context, tx pgx.Tx, typeKey string, in E
 	if len(in.Routes) > maxRoutes {
 		return in, formLimit("validation.portal.route_too_many", map[string]any{"max": maxRoutes}, "al massimo %d regole", maxRoutes)
 	}
-	for i := range in.Routes {
-		r := &in.Routes[i]
-		r.When, r.Role, r.TeamID, r.GroupID, r.Label = strings.TrimSpace(r.When), strings.TrimSpace(r.Role), strings.TrimSpace(r.TeamID), strings.TrimSpace(r.GroupID), strings.TrimSpace(r.Label)
-		if _, err := engine.ParseCondition(r.When); err != nil {
-			return in, formLimit("validation.portal.condition_invalid", map[string]any{"field": fmt.Sprint(i + 1)}, "condizione della regola %d non valida: %v", i+1, err)
-		}
-		if r.Priority != "" && priorityTags[r.Priority] == "" {
-			return in, formLimit("validation.portal.route_priority_invalid", map[string]any{"rule": i + 1}, "regola %d: priorità non valida", i+1)
-		}
-		if len([]rune(r.Label)) > 40 {
-			return in, formLimit("validation.portal.form_text_limits", map[string]any{"what": "label", "max": 40}, "l'etichetta iniziale ha al massimo 40 caratteri")
-		}
-		if (r.Role == "") != (r.TeamID == "" && r.GroupID == "") || (r.TeamID != "" && r.GroupID != "") {
-			return in, formLimit("validation.portal.route_target_required", map[string]any{"rule": i + 1}, "regola %d: indica il ruolo e un team oppure un gruppo", i+1)
-		}
-		if r.Role != "" {
-			ok, err := q.ObjectRoleExists(ctx, r.Role)
-			if err != nil {
-				return in, err
-			}
-			if !ok {
-				return in, formLimit("validation.portal.route_role_unknown", map[string]any{"rule": i + 1}, "regola %d: il ruolo non esiste", i+1)
-			}
-		}
-		for _, t := range []struct {
-			id     string
-			exists func(context.Context, string) (bool, error)
-		}{{r.TeamID, q.TeamExists}, {r.GroupID, q.GroupExists}} {
-			if t.id == "" {
-				continue
-			}
-			ok := false
-			if uuidOK(t.id) {
-				if ok, err = t.exists(ctx, t.id); err != nil {
-					return in, err
-				}
-			}
-			if !ok {
-				return in, formLimit("validation.portal.route_target_unknown", map[string]any{"rule": i + 1}, "regola %d: il team o il gruppo non esiste", i+1)
-			}
-		}
+	if err := cleanFormRoutes(ctx, q, &in); err != nil {
+		return in, err
 	}
 	return in, nil
 }
@@ -1235,4 +1063,237 @@ func entryDescLabel(e *Entry) string {
 		return e.Form.DescLabel
 	}
 	return "Descrizione"
+}
+
+// formTrim pulisce un testo del modulo e rifiuta quello oltre il limite di caratteri.
+func formTrim(v string, max int, what string) (string, error) {
+	v = strings.TrimSpace(v)
+	if len([]rune(v)) > max {
+		return "", formLimit("validation.portal.form_text_limits", map[string]any{"what": what, "max": max}, "«%s»: massimo %d caratteri", what, max)
+	}
+	return v, nil
+}
+
+// cleanFormSteps controlla i passi del modulo: campi del tipo, mai ripetuti, testi nei limiti, condizioni valide.
+func cleanFormSteps(in *EntryForm, typeKey string, known map[string]bool) error {
+	var err error
+	seen := map[string]bool{}
+	for i := range in.Steps {
+		st := &in.Steps[i]
+		if st.Preset != "" && st.Preset != "context" && st.Preset != "details" {
+			st.Preset = ""
+		}
+		if st.Title, err = formTrim(st.Title, 80, "title"); err != nil {
+			return err
+		}
+		if st.Intro, err = formTrim(st.Intro, 1000, "intro"); err != nil {
+			return err
+		}
+		for j := range st.Fields {
+			f := &st.Fields[j]
+			id := f.Key
+			if f.Std {
+				id = "std:" + f.Key
+				if typeKey != requestType || !standardKnown(f.Key) {
+					return formLimit("validation.portal.form_field_unknown", map[string]any{"field": f.Key}, "il dato «%s» non è disponibile per questo tipo", f.Key)
+				}
+			} else if !known[f.Key] {
+				return formLimit("validation.portal.form_field_unknown", map[string]any{"field": f.Key}, "il campo «%s» non è del tipo", f.Key)
+			}
+			if seen[id] {
+				return formLimit("validation.portal.form_field_repeated", map[string]any{"field": f.Key}, "il campo «%s» è ripetuto", f.Key)
+			}
+			seen[id] = true
+			if f.Label, err = formTrim(f.Label, 120, "label"); err != nil {
+				return err
+			}
+			if f.Help, err = formTrim(f.Help, 300, "help"); err != nil {
+				return err
+			}
+			if f.VisibleWhen = strings.TrimSpace(f.VisibleWhen); f.VisibleWhen != "" {
+				if _, err := engine.ParseCondition(f.VisibleWhen); err != nil {
+					return formLimit("validation.portal.condition_invalid", map[string]any{"field": f.Key}, "condizione del campo «%s» non valida: %v", f.Key, err)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// cleanFormRoutes normalizza e controlla le regole di instradamento: condizione, priorità, ruolo e destinatario esistenti.
+func cleanFormRoutes(ctx context.Context, q *portalsql.Queries, in *EntryForm) error {
+	var err error
+	for i := range in.Routes {
+		r := &in.Routes[i]
+		r.When, r.Role, r.TeamID, r.GroupID, r.Label = strings.TrimSpace(r.When), strings.TrimSpace(r.Role), strings.TrimSpace(r.TeamID), strings.TrimSpace(r.GroupID), strings.TrimSpace(r.Label)
+		if _, err := engine.ParseCondition(r.When); err != nil {
+			return formLimit("validation.portal.condition_invalid", map[string]any{"field": fmt.Sprint(i + 1)}, "condizione della regola %d non valida: %v", i+1, err)
+		}
+		if r.Priority != "" && priorityTags[r.Priority] == "" {
+			return formLimit("validation.portal.route_priority_invalid", map[string]any{"rule": i + 1}, "regola %d: priorità non valida", i+1)
+		}
+		if len([]rune(r.Label)) > 40 {
+			return formLimit("validation.portal.form_text_limits", map[string]any{"what": "label", "max": 40}, "l'etichetta iniziale ha al massimo 40 caratteri")
+		}
+		if (r.Role == "") != (r.TeamID == "" && r.GroupID == "") || (r.TeamID != "" && r.GroupID != "") {
+			return formLimit("validation.portal.route_target_required", map[string]any{"rule": i + 1}, "regola %d: indica il ruolo e un team oppure un gruppo", i+1)
+		}
+		if r.Role != "" {
+			ok, err := q.ObjectRoleExists(ctx, r.Role)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return formLimit("validation.portal.route_role_unknown", map[string]any{"rule": i + 1}, "regola %d: il ruolo non esiste", i+1)
+			}
+		}
+		for _, t := range []struct {
+			id     string
+			exists func(context.Context, string) (bool, error)
+		}{{r.TeamID, q.TeamExists}, {r.GroupID, q.GroupExists}} {
+			if t.id == "" {
+				continue
+			}
+			ok := false
+			if uuidOK(t.id) {
+				if ok, err = t.exists(ctx, t.id); err != nil {
+					return err
+				}
+			}
+			if !ok {
+				return formLimit("validation.portal.route_target_unknown", map[string]any{"rule": i + 1}, "regola %d: il team o il gruppo non esiste", i+1)
+			}
+		}
+	}
+	return nil
+}
+
+// entryStep costruisce un passo del modulo; i campi personalizzati finiscono anche nell'elenco dei campi della vista.
+// Restituisce quanti campi erano il canale nascosto.
+func entryStep(v *EntryView, st FormStep, views []engine.FieldView, need map[string]bool) (StepView, int) {
+	sv := StepView{Preset: st.Preset, Title: st.Title, Intro: st.Intro, Fields: []StepField{}}
+	hidden := 0
+	for _, ff := range st.Fields {
+		if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == ff.Key && !x.Archived }); i >= 0 && !ff.Std && portalChannel(views[i]) != nil {
+			hidden++
+			continue
+		}
+		sf := StepField(ff)
+		if ff.Std && ff.Key == "requesting_unit_id" && need["unit"] {
+			sf.Required = true // il processo in vigore chiede l'unità richiedente per inviare
+		}
+		if !ff.Std {
+			fv, ok := customFieldView(views, ff, &sf)
+			if !ok {
+				continue
+			}
+			v.Fields = append(v.Fields, fv)
+		}
+		sv.Fields = append(sv.Fields, sf)
+	}
+	return sv, hidden
+}
+
+// customFieldView applica a un campo del processo le etichette e gli obblighi che la voce di catalogo gli dà.
+func customFieldView(views []engine.FieldView, ff FormField, sf *StepField) (engine.FieldView, bool) {
+	i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == ff.Key && !x.Archived })
+	if i < 0 {
+		return engine.FieldView{}, false
+	}
+	fv := views[i]
+	if ff.Label != "" {
+		fv.Name = ff.Label
+	}
+	if ff.Help != "" {
+		fv.Help = ff.Help
+	}
+	if ff.Required {
+		fv.Required, fv.RequiredNow = true, true
+	}
+	if ff.VisibleWhen != "" {
+		fv.VisibleWhen = ff.VisibleWhen
+	}
+	sf.Label = fv.Name
+	sf.Required = fv.Required
+	sf.VisibleWhen = fv.VisibleWhen
+	return fv, true
+}
+
+// fieldVisible dice se la condizione del campo (o, in mancanza, quella di base del processo) vale per i fatti della bozza.
+func fieldVisible(facts engine.Facts, f FormField, base string) bool {
+	cond := f.VisibleWhen
+	if cond == "" {
+		cond = base
+	}
+	if cond == "" {
+		return true
+	}
+	c, err := engine.ParseCondition(cond)
+	return err != nil || c.Eval(facts)
+}
+
+// plannedEntryValues tiene i valori dei campi previsti dal modulo e visibili, scartando i vuoti e i nascosti.
+func plannedEntryValues(raw map[string]any, planned map[string]FormField, views []engine.FieldView, facts engine.Facts) (map[string]any, error) {
+	out := map[string]any{}
+	for k, v := range raw {
+		f, ok := planned[k]
+		if !ok {
+			return nil, engine.InvalidParams("validation.report.portal_field_not_planned", "fields", map[string]any{"field": k}, "il campo «%s» non è previsto nel portale", k)
+		}
+		base := ""
+		if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == k }); i >= 0 {
+			base = views[i].VisibleWhen
+		}
+		if !fieldVisible(facts, f, base) {
+			continue
+		}
+		if !emptyValue(v) {
+			out[k] = v
+		}
+	}
+	return out, nil
+}
+
+// setPortalChannel imposta il canale d'origine: non lo sceglie il richiedente, è «Portale» se l'opzione esiste.
+func setPortalChannel(out map[string]any, order []FormField, views []engine.FieldView) {
+	for _, f := range order {
+		if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == f.Key && !x.Archived }); i >= 0 && !f.Std {
+			if o := portalChannel(views[i]); o != nil {
+				if views[i].Multi {
+					out[f.Key] = []any{o.ID}
+				} else {
+					out[f.Key] = o.ID
+				}
+			}
+		}
+	}
+}
+
+// requireEntryFields rifiuta la bozza se un campo obbligatorio e visibile è vuoto.
+func requireEntryFields(out map[string]any, order []FormField, views []engine.FieldView, facts engine.Facts, d Draft) error {
+	for _, f := range order {
+		if !f.Required || !fieldVisible(facts, f, "") {
+			continue
+		}
+		var v any
+		if f.Std {
+			v = d.Data[f.Key]
+			if b, ok := v.(bool); ok && !b {
+				v = nil
+			}
+		} else {
+			v = out[f.Key]
+		}
+		if emptyValue(v) {
+			label := f.Label
+			if label == "" {
+				label = f.Key
+				if i := slices.IndexFunc(views, func(x engine.FieldView) bool { return x.Key == f.Key }); i >= 0 {
+					label = views[i].Name
+				}
+			}
+			return engine.InvalidParams("validation.portal.field_required", "fields", map[string]any{"field": label}, "il campo «%s» è obbligatorio", label)
+		}
+	}
+	return nil
 }

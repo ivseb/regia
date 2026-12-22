@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/planning"
 	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/calendar"
 )
@@ -111,25 +112,7 @@ func round1(v float64) float64 { return math.Round(v*10) / 10 }
 // snapshot raccoglie i dati della richiesta alla data asOf.
 func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, asOf time.Time) (*Snapshot, error) {
 	if el.TypeKey == projectType {
-		if s.ProjectSnapshot == nil {
-			return nil, engine.ErrNotFound
-		}
-		sn, err := s.ProjectSnapshot(ctx, tx, actor, el, asOf)
-		if err != nil {
-			return nil, err
-		}
-		sn.AsOf, sn.Phase = day(asOf), el.State
-		if sn.ReviewsLate == nil {
-			sn.ReviewsLate = []LateReview{}
-		}
-		if sn.ImpactsBlocked == nil {
-			sn.ImpactsBlocked = []BlockedImpact{}
-		}
-		if sn.Schedule.Late == nil {
-			sn.Schedule.Late = []TaskRef{}
-		}
-		sn.Suggested = suggestProject(sn, asOf)
-		return sn, nil
+		return s.projectSnapshot(ctx, tx, actor, el, asOf)
 	}
 	sn := &Snapshot{AsOf: day(asOf), Phase: el.State, ReviewsLate: []LateReview{}, ImpactsBlocked: []BlockedImpact{}}
 	// --- Tempi: il piano della richiesta (Gantt).
@@ -139,51 +122,7 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 	}
 	rq := plan.Request
 	sn.Schedule = ScheduleData{Start: rq.Start, End: rq.End, DesiredDate: rq.DesiredDate, Deadline: rq.RegulatoryDeadline, Late: []TaskRef{}}
-	var plannedW, actualW, totalW float64
-	for _, t := range plan.Tasks {
-		if t.StateCategory == "cancelled" {
-			continue
-		}
-		sn.Schedule.Tasks++
-		done := t.StateCategory == "done"
-		if done {
-			sn.Schedule.TasksDone++
-		}
-		var st, en time.Time
-		dated := t.Start != nil && t.End != nil
-		if dated {
-			sn.Schedule.TasksScheduled++
-			st, _ = calendar.Parse(*t.Start)
-			en, _ = calendar.Parse(*t.End)
-		}
-		w := 1.0
-		if t.EffortDays != nil && *t.EffortDays > 0 {
-			w = *t.EffortDays
-		} else if dated {
-			w = math.Max(float64(calendar.Workdays(st, en)), 1)
-		}
-		totalW += w
-		if done {
-			actualW += w
-		}
-		if dated {
-			switch {
-			case asOf.After(en):
-				plannedW += w
-				if !done {
-					sn.Schedule.TasksLate++
-					sn.Schedule.Late = append(sn.Schedule.Late, TaskRef{Key: t.Key, Application: t.Application, Team: t.Team, End: t.End})
-				}
-			case !asOf.Before(st):
-				all := math.Max(float64(calendar.Workdays(st, en)), 1)
-				plannedW += w * math.Min(float64(calendar.Workdays(st, asOf))/all, 1)
-			}
-		}
-	}
-	if totalW > 0 {
-		p, a := round1(plannedW*100/totalW), round1(actualW*100/totalW)
-		sn.Schedule.PlannedPct, sn.Schedule.ActualPct = &p, &a
-	}
+	fillScheduleProgress(sn, plan.Tasks, asOf)
 
 	// --- Costi: i totali aggregati della richiesta ed earned value.
 	tot, err := s.fin.RequestTotals(ctx, tx, actor, el.ID)
@@ -233,74 +172,9 @@ func suggest(sn *Snapshot, asOf time.Time) Suggested {
 	}
 	end, deadline, desired := parse(sc.End), parse(sc.Deadline), parse(sc.DesiredDate)
 
-	// Tempi.
-	g.Schedule = "green"
-	gap := 0.0
-	if sc.PlannedPct != nil && sc.ActualPct != nil {
-		gap = *sc.PlannedPct - *sc.ActualPct
-	}
-	switch {
-	case end != nil && deadline != nil && end.After(*deadline):
-		g.Schedule = "red"
-		add("schedule", fmt.Sprintf("la fine pianificata (%s) supera la scadenza normativa (%s)", it(*end), it(*deadline)))
-	case gap > 25:
-		g.Schedule = "red"
-		add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
-	}
-	if g.Schedule != "red" {
-		switch {
-		case sc.TasksLate > 0:
-			g.Schedule = "amber"
-			add("schedule", fmt.Sprintf("%d %s oltre la fine pianificata", sc.TasksLate, plural(sc.TasksLate, "impatto", "impatti")))
-		case gap > 10:
-			g.Schedule = "amber"
-			add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
-		case end != nil && desired != nil && end.After(*desired):
-			g.Schedule = "amber"
-			add("schedule", fmt.Sprintf("la fine pianificata (%s) supera la data desiderata (%s)", it(*end), it(*desired)))
-		case sc.Tasks > sc.TasksScheduled:
-			g.Schedule = "amber"
-			add("schedule", fmt.Sprintf("%d %s ancora senza date", sc.Tasks-sc.TasksScheduled, plural(sc.Tasks-sc.TasksScheduled, "impatto", "impatti")))
-		}
-	}
-
+	g.Schedule = suggestSchedule(sc, end, deadline, desired, add)
 	g.Cost = suggestCost(sn, add)
-
-	// Rischi e problemi.
-	g.Risk = "green"
-	mandatoryLate := 0
-	for _, r := range sn.ReviewsLate {
-		if r.Mandatory {
-			mandatoryLate++
-		}
-	}
-	negative := 0
-	for _, b := range sn.ImpactsBlocked {
-		if strings.HasPrefix(b.Reason, "esito negativo") {
-			negative++
-		}
-	}
-	soon := deadline != nil && !deadline.After(asOf.AddDate(0, 0, 30))
-	switch {
-	case mandatoryLate > 0:
-		g.Risk = "red"
-		add("risk", fmt.Sprintf("%d %s obbligatorie in ritardo", mandatoryLate, plural(mandatoryLate, "valutazione", "valutazioni")))
-	case negative > 0:
-		g.Risk = "red"
-		add("risk", fmt.Sprintf("%d %s con esito negativo", negative, plural(negative, "impatto", "impatti")))
-	case soon && g.Schedule != "green":
-		g.Risk = "red"
-		add("risk", fmt.Sprintf("scadenza normativa vicina (%s) con i tempi non in linea", it(*deadline)))
-	case len(sn.ReviewsLate) > 0:
-		g.Risk = "amber"
-		add("risk", fmt.Sprintf("%d %s in ritardo", len(sn.ReviewsLate), plural(len(sn.ReviewsLate), "valutazione", "valutazioni")))
-	case len(sn.ImpactsBlocked) > 0:
-		g.Risk = "amber"
-		add("risk", fmt.Sprintf("%d %s bloccati", len(sn.ImpactsBlocked), plural(len(sn.ImpactsBlocked), "impatto", "impatti")))
-	}
-	if len(sn.ImpactsBlocked) > 0 && g.Risk == "red" && mandatoryLate == 0 && negative == 0 {
-		add("risk", fmt.Sprintf("%d %s bloccati", len(sn.ImpactsBlocked), plural(len(sn.ImpactsBlocked), "impatto", "impatti")))
-	}
+	g.Risk = suggestRisk(sn, g.Schedule, deadline, asOf, add)
 
 	// Perimetro: non si deduce dai dati; resta da confermare.
 	g.Scope = "green"
@@ -312,36 +186,13 @@ func suggest(sn *Snapshot, asOf time.Time) Suggested {
 
 // suggestCost propone il semaforo dei costi dagli aggregati e dall'earned value (richiesta e progetto).
 func suggestCost(sn *Snapshot, add func(dim, why string)) string {
-	c := sn.Cost
-	sc := sn.Schedule
-	cost := "green"
-	switch {
-	case c.CPI != nil && *c.CPI < 0.9:
-		cost = "red"
-		add("cost", fmt.Sprintf("CPI %.2f: si spende più del valore prodotto", *c.CPI))
-	case c.ConsumptionPct != nil && *c.ConsumptionPct > 100:
-		cost = "red"
-		add("cost", fmt.Sprintf("consumo del budget al %.0f%%", *c.ConsumptionPct))
-	case c.ApprovedCents != nil && *c.ApprovedCents > 0 && c.ActualCents+c.CommittedCents > *c.ApprovedCents:
-		cost = "red"
-		add("cost", fmt.Sprintf("speso e impegnato al %.0f%% del budget approvato", float64(c.ActualCents+c.CommittedCents)*100/float64(*c.ApprovedCents)))
-	case c.ApprovedCents != nil && c.ForecastCents != nil && float64(*c.ForecastCents) > float64(*c.ApprovedCents)*1.1:
-		cost = "red"
-		add("cost", "la previsione a finire supera il budget di oltre il 10%")
-	case c.CPI != nil && *c.CPI < 0.97:
-		cost = "amber"
-		add("cost", fmt.Sprintf("CPI %.2f", *c.CPI))
-	case c.ApprovedCents == nil && c.ActualCents > 0:
-		cost = "amber"
-		add("cost", "costi registrati senza un budget approvato")
-	case c.ApprovedCents != nil && c.ForecastCents != nil && *c.ForecastCents > *c.ApprovedCents:
-		cost = "amber"
-		add("cost", "la previsione a finire supera il budget")
-	case c.ConsumptionPct != nil && sc.ActualPct != nil && *c.ConsumptionPct > 80 && *c.ConsumptionPct > *sc.ActualPct+15:
-		cost = "amber"
-		add("cost", fmt.Sprintf("consumo del budget al %.0f%% con il %.0f%% del lavoro completato", *c.ConsumptionPct, *sc.ActualPct))
+	if cost := suggestCostRed(sn.Cost, add); cost != "" {
+		return cost
 	}
-	return cost
+	if cost := suggestCostAmber(sn.Cost, sn.Schedule, add); cost != "" {
+		return cost
+	}
+	return "green"
 }
 
 func it(t time.Time) string { return t.Format("02/01/2006") }
@@ -405,4 +256,184 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 	sort.Strings(risks)
 	sec.Risks = strings.Join(risks, "\n")
 	return sec, nil
+}
+
+// projectSnapshot costruisce l'istantanea di un progetto con il fornitore di dati dedicato e ne normalizza le liste.
+func (s *Service) projectSnapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, asOf time.Time) (*Snapshot, error) {
+	if s.ProjectSnapshot == nil {
+		return nil, engine.ErrNotFound
+	}
+	sn, err := s.ProjectSnapshot(ctx, tx, actor, el, asOf)
+	if err != nil {
+		return nil, err
+	}
+	sn.AsOf, sn.Phase = day(asOf), el.State
+	if sn.ReviewsLate == nil {
+		sn.ReviewsLate = []LateReview{}
+	}
+	if sn.ImpactsBlocked == nil {
+		sn.ImpactsBlocked = []BlockedImpact{}
+	}
+	if sn.Schedule.Late == nil {
+		sn.Schedule.Late = []TaskRef{}
+	}
+	sn.Suggested = suggestProject(sn, asOf)
+	return sn, nil
+
+}
+
+// fillScheduleProgress conta gli impatti e calcola l'avanzamento pianificato e reale pesato sull'impegno.
+func fillScheduleProgress(sn *Snapshot, tasks []planning.Task, asOf time.Time) {
+	var plannedW, actualW, totalW float64
+	for _, t := range tasks {
+		if t.StateCategory == "cancelled" {
+			continue
+		}
+		sn.Schedule.Tasks++
+		done := t.StateCategory == "done"
+		if done {
+			sn.Schedule.TasksDone++
+		}
+		var st, en time.Time
+		dated := t.Start != nil && t.End != nil
+		if dated {
+			sn.Schedule.TasksScheduled++
+			st, _ = calendar.Parse(*t.Start)
+			en, _ = calendar.Parse(*t.End)
+		}
+		w := 1.0
+		if t.EffortDays != nil && *t.EffortDays > 0 {
+			w = *t.EffortDays
+		} else if dated {
+			w = math.Max(float64(calendar.Workdays(st, en)), 1)
+		}
+		totalW += w
+		if done {
+			actualW += w
+		}
+		if dated {
+			switch {
+			case asOf.After(en):
+				plannedW += w
+				if !done {
+					sn.Schedule.TasksLate++
+					sn.Schedule.Late = append(sn.Schedule.Late, TaskRef{Key: t.Key, Application: t.Application, Team: t.Team, End: t.End})
+				}
+			case !asOf.Before(st):
+				all := math.Max(float64(calendar.Workdays(st, en)), 1)
+				plannedW += w * math.Min(float64(calendar.Workdays(st, asOf))/all, 1)
+			}
+		}
+	}
+	if totalW > 0 {
+		p, a := round1(plannedW*100/totalW), round1(actualW*100/totalW)
+		sn.Schedule.PlannedPct, sn.Schedule.ActualPct = &p, &a
+	}
+}
+
+// suggestSchedule propone il semaforo dei tempi da scostamento, scadenze e date mancanti.
+func suggestSchedule(sc ScheduleData, end, deadline, desired *time.Time, add func(dim, why string)) string {
+	sched := "green"
+	gap := 0.0
+	if sc.PlannedPct != nil && sc.ActualPct != nil {
+		gap = *sc.PlannedPct - *sc.ActualPct
+	}
+	switch {
+	case end != nil && deadline != nil && end.After(*deadline):
+		sched = "red"
+		add("schedule", fmt.Sprintf("la fine pianificata (%s) supera la scadenza normativa (%s)", it(*end), it(*deadline)))
+	case gap > 25:
+		sched = "red"
+		add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
+	}
+	if sched != "red" {
+		switch {
+		case sc.TasksLate > 0:
+			sched = "amber"
+			add("schedule", fmt.Sprintf("%d %s oltre la fine pianificata", sc.TasksLate, plural(sc.TasksLate, "impatto", "impatti")))
+		case gap > 10:
+			sched = "amber"
+			add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
+		case end != nil && desired != nil && end.After(*desired):
+			sched = "amber"
+			add("schedule", fmt.Sprintf("la fine pianificata (%s) supera la data desiderata (%s)", it(*end), it(*desired)))
+		case sc.Tasks > sc.TasksScheduled:
+			sched = "amber"
+			add("schedule", fmt.Sprintf("%d %s ancora senza date", sc.Tasks-sc.TasksScheduled, plural(sc.Tasks-sc.TasksScheduled, "impatto", "impatti")))
+		}
+	}
+	return sched
+}
+
+// suggestRisk propone il semaforo dei rischi da valutazioni in ritardo, impatti bloccati e scadenza normativa.
+func suggestRisk(sn *Snapshot, schedule string, deadline *time.Time, asOf time.Time, add func(dim, why string)) string {
+	risk := "green"
+	mandatoryLate := 0
+	for _, r := range sn.ReviewsLate {
+		if r.Mandatory {
+			mandatoryLate++
+		}
+	}
+	negative := 0
+	for _, b := range sn.ImpactsBlocked {
+		if strings.HasPrefix(b.Reason, "esito negativo") {
+			negative++
+		}
+	}
+	soon := deadline != nil && !deadline.After(asOf.AddDate(0, 0, 30))
+	switch {
+	case mandatoryLate > 0:
+		risk = "red"
+		add("risk", fmt.Sprintf("%d %s obbligatorie in ritardo", mandatoryLate, plural(mandatoryLate, "valutazione", "valutazioni")))
+	case negative > 0:
+		risk = "red"
+		add("risk", fmt.Sprintf("%d %s con esito negativo", negative, plural(negative, "impatto", "impatti")))
+	case soon && schedule != "green":
+		risk = "red"
+		add("risk", fmt.Sprintf("scadenza normativa vicina (%s) con i tempi non in linea", it(*deadline)))
+	case len(sn.ReviewsLate) > 0:
+		risk = "amber"
+		add("risk", fmt.Sprintf("%d %s in ritardo", len(sn.ReviewsLate), plural(len(sn.ReviewsLate), "valutazione", "valutazioni")))
+	case len(sn.ImpactsBlocked) > 0:
+		risk = "amber"
+		add("risk", fmt.Sprintf("%d %s bloccati", len(sn.ImpactsBlocked), plural(len(sn.ImpactsBlocked), "impatto", "impatti")))
+	}
+	if len(sn.ImpactsBlocked) > 0 && risk == "red" && mandatoryLate == 0 && negative == 0 {
+		add("risk", fmt.Sprintf("%d %s bloccati", len(sn.ImpactsBlocked), plural(len(sn.ImpactsBlocked), "impatto", "impatti")))
+	}
+	return risk
+}
+
+// suggestCostRed riconosce gli scostamenti di costo gravi; stringa vuota se non ce ne sono.
+func suggestCostRed(c CostData, add func(dim, why string)) string {
+	switch {
+	case c.CPI != nil && *c.CPI < 0.9:
+		add("cost", fmt.Sprintf("CPI %.2f: si spende più del valore prodotto", *c.CPI))
+	case c.ConsumptionPct != nil && *c.ConsumptionPct > 100:
+		add("cost", fmt.Sprintf("consumo del budget al %.0f%%", *c.ConsumptionPct))
+	case c.ApprovedCents != nil && *c.ApprovedCents > 0 && c.ActualCents+c.CommittedCents > *c.ApprovedCents:
+		add("cost", fmt.Sprintf("speso e impegnato al %.0f%% del budget approvato", float64(c.ActualCents+c.CommittedCents)*100/float64(*c.ApprovedCents)))
+	case c.ApprovedCents != nil && c.ForecastCents != nil && float64(*c.ForecastCents) > float64(*c.ApprovedCents)*1.1:
+		add("cost", "la previsione a finire supera il budget di oltre il 10%")
+	default:
+		return ""
+	}
+	return "red"
+}
+
+// suggestCostAmber riconosce i segnali di attenzione sui costi, valutati solo se non c'è un rosso.
+func suggestCostAmber(c CostData, sc ScheduleData, add func(dim, why string)) string {
+	switch {
+	case c.CPI != nil && *c.CPI < 0.97:
+		add("cost", fmt.Sprintf("CPI %.2f", *c.CPI))
+	case c.ApprovedCents == nil && c.ActualCents > 0:
+		add("cost", "costi registrati senza un budget approvato")
+	case c.ApprovedCents != nil && c.ForecastCents != nil && *c.ForecastCents > *c.ApprovedCents:
+		add("cost", "la previsione a finire supera il budget")
+	case c.ConsumptionPct != nil && sc.ActualPct != nil && *c.ConsumptionPct > 80 && *c.ConsumptionPct > *sc.ActualPct+15:
+		add("cost", fmt.Sprintf("consumo del budget al %.0f%% con il %.0f%% del lavoro completato", *c.ConsumptionPct, *sc.ActualPct))
+	default:
+		return ""
+	}
+	return "amber"
 }

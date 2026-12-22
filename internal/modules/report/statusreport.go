@@ -4,19 +4,22 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/engine/notify"
 	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
+)
+
+import (
+	"fmt"
+	"regia/internal/engine/notify"
 )
 
 // Sections sono i testi del report (markdown).
@@ -205,59 +208,14 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	if out.CanEdit, err = s.canEdit(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
-	// Le bozze le vede solo chi può scriverle.
-	rows, err := reportsql.New(tx).ListReports(ctx, reportsql.ListReportsParams{ElementID: el.ID, IncludeDrafts: out.CanEdit})
-	if err != nil {
+	if out.Items, err = s.listItems(ctx, tx, el.ID, out.CanEdit); err != nil {
 		return nil, err
 	}
-	for _, row := range rows {
-		r, err := reportFromRow(reportRow(row))
-		if err != nil {
-			return nil, err
-		}
-		out.Items = append(out.Items, r)
-	}
-	ack, err := s.canAcknowledge(ctx, tx, actor, el.ID)
-	if err != nil {
+	if err := s.markListPermissions(ctx, tx, actor, el.ID, out); err != nil {
 		return nil, err
 	}
-	for _, r := range out.Items {
-		r.CanEdit = out.CanEdit && r.Status == "draft"
-		r.CanAcknowledge = ack && r.Status == "submitted" && r.AcknowledgedAt == nil && (r.AuthorID == nil || *r.AuthorID != actor.MemberID || engine.ActsAsAdmin(actor))
-		if err := s.redactProject(ctx, tx, actor, r); err != nil {
-			return nil, err
-		}
-	}
-	st, err := GetSettings(ctx, tx)
-	if err != nil {
+	if err := s.fillListSchedule(ctx, tx, actor, el, out); err != nil {
 		return nil, err
-	}
-	c, err := s.clock(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	out.Schedule, err = s.schedule(ctx, tx, el, st, c.today)
-	if err != nil {
-		return nil, err
-	}
-	if out.CanAskUpdate, out.Managers, err = s.canAskUpdate(ctx, tx, actor, el.ID); err != nil {
-		return nil, err
-	}
-	if out.Managers == nil {
-		out.Managers = []string{}
-	}
-	if el.TypeKey == requestType {
-		pid, err := projectOf(ctx, tx, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		if pid != "" {
-			if out.Project, err = s.projectLink(ctx, tx, actor, pid); err != nil {
-				return nil, err
-			}
-			// Il report ora lo chiede il progetto.
-			out.Schedule.Expected, out.Schedule.Overdue = false, false
-		}
 	}
 	return out, nil
 }
@@ -520,40 +478,13 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			return nil, err
 		}
 	}
-	start, end := r.PeriodStart, r.PeriodEnd
-	if in.PeriodEnd != nil {
-		t, err := parseDay("period_end", *in.PeriodEnd)
-		if err != nil {
-			return nil, err
-		}
-		end = day(t)
+	start, end, err := updatedPeriod(r, in)
+	if err != nil {
+		return nil, err
 	}
-	if in.PeriodStart != nil {
-		if *in.PeriodStart == "" {
-			start = nil
-		} else {
-			t, err := parseDay("period_start", *in.PeriodStart)
-			if err != nil {
-				return nil, err
-			}
-			v := day(t)
-			start = &v
-		}
-	}
-	if start != nil && *start > end {
-		return nil, engine.InvalidCode("validation.report.status_period_inverted", "period_start", "l'inizio del periodo è dopo la fine")
-	}
-	sec := r.Sections
-	if in.Sections != nil {
-		sec = *in.Sections
-		if sec.Notes == nil {
-			sec.Notes = map[string]string{}
-		}
-		for _, t := range []string{sec.Summary, sec.Done, sec.Next, sec.Risks, sec.Decisions} {
-			if len(t) > 20000 {
-				return nil, engine.TooLong("sections", 20000, "testo troppo lungo (massimo 20.000 caratteri per sezione)")
-			}
-		}
+	sec, err := updatedSections(r, in)
+	if err != nil {
+		return nil, err
 	}
 	pick := func(v *string, cur string) string {
 		if v != nil {
@@ -940,37 +871,164 @@ func Markdown(r *Report) string {
 	sec("Rischi e problemi", r.Sections.Risks)
 	sec("Richieste di decisione", r.Sections.Decisions)
 
-	d := r.Data
+	writeMarkdownData(&b, r.Data)
+	if r.AcknowledgedAt != nil && r.Acknowledger != nil {
+		fmt.Fprintf(&b, "\nPresa visione: %s, %s\n", *r.Acknowledger, r.AcknowledgedAt.Format("02/01/2006"))
+	}
+	return b.String()
+}
+
+// listItems legge i report della richiesta; le bozze le vede solo chi può scriverle.
+func (s *Service) listItems(ctx context.Context, tx pgx.Tx, elementID string, canEdit bool) ([]*Report, error) {
+	rows, err := reportsql.New(tx).ListReports(ctx, reportsql.ListReportsParams{ElementID: elementID, IncludeDrafts: canEdit})
+	if err != nil {
+		return nil, err
+	}
+	items := []*Report{}
+	for _, row := range rows {
+		r, err := reportFromRow(reportRow(row))
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, r)
+	}
+	return items, nil
+}
+
+// markListPermissions imposta su ogni report chi può modificarlo o prenderlo in carico e oscura i dati del progetto.
+func (s *Service) markListPermissions(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, out *List) error {
+	ack, err := s.canAcknowledge(ctx, tx, actor, elementID)
+	if err != nil {
+		return err
+	}
+	for _, r := range out.Items {
+		r.CanEdit = out.CanEdit && r.Status == "draft"
+		r.CanAcknowledge = ack && r.Status == "submitted" && r.AcknowledgedAt == nil && (r.AuthorID == nil || *r.AuthorID != actor.MemberID || engine.ActsAsAdmin(actor))
+		if err := s.redactProject(ctx, tx, actor, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// fillListSchedule aggiunge la scadenza del prossimo report, chi può chiederne uno e il progetto che lo richiede.
+func (s *Service) fillListSchedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, out *List) error {
+	st, err := GetSettings(ctx, tx)
+	if err != nil {
+		return err
+	}
+	c, err := s.clock(ctx, tx)
+	if err != nil {
+		return err
+	}
+	out.Schedule, err = s.schedule(ctx, tx, el, st, c.today)
+	if err != nil {
+		return err
+	}
+	if out.CanAskUpdate, out.Managers, err = s.canAskUpdate(ctx, tx, actor, el.ID); err != nil {
+		return err
+	}
+	if out.Managers == nil {
+		out.Managers = []string{}
+	}
+	if el.TypeKey == requestType {
+		pid, err := projectOf(ctx, tx, el.ID)
+		if err != nil {
+			return err
+		}
+		if pid != "" {
+			if out.Project, err = s.projectLink(ctx, tx, actor, pid); err != nil {
+				return err
+			}
+			// Il report ora lo chiede il progetto.
+			out.Schedule.Expected, out.Schedule.Overdue = false, false
+		}
+	}
+	return nil
+}
+
+// updatedPeriod calcola inizio e fine del periodo dopo la modifica e ne controlla l'ordine.
+func updatedPeriod(r *Report, in Input) (*string, string, error) {
+	start, end := r.PeriodStart, r.PeriodEnd
+	if in.PeriodEnd != nil {
+		t, err := parseDay("period_end", *in.PeriodEnd)
+		if err != nil {
+			return nil, "", err
+		}
+		end = day(t)
+	}
+	if in.PeriodStart != nil {
+		if *in.PeriodStart == "" {
+			start = nil
+		} else {
+			t, err := parseDay("period_start", *in.PeriodStart)
+			if err != nil {
+				return nil, "", err
+			}
+			v := day(t)
+			start = &v
+		}
+	}
+	if start != nil && *start > end {
+		return nil, "", engine.InvalidCode("validation.report.status_period_inverted", "period_start", "l'inizio del periodo è dopo la fine")
+	}
+	return start, end, nil
+}
+
+// updatedSections sostituisce le sezioni se arrivano nella modifica, limitandone la lunghezza.
+func updatedSections(r *Report, in Input) (Sections, error) {
+	sec := r.Sections
+	if in.Sections != nil {
+		sec = *in.Sections
+		if sec.Notes == nil {
+			sec.Notes = map[string]string{}
+		}
+		for _, t := range []string{sec.Summary, sec.Done, sec.Next, sec.Risks, sec.Decisions} {
+			if len(t) > 20000 {
+				return sec, engine.TooLong("sections", 20000, "testo troppo lungo (massimo 20.000 caratteri per sezione)")
+			}
+		}
+	}
+	return sec, nil
+}
+
+// writeMarkdownData scrive l'elenco dei dati di avanzamento e di costo della fotografia.
+func writeMarkdownData(b *strings.Builder, d Snapshot) {
 	b.WriteString("\n## Dati al " + d.AsOf + "\n\n")
 	if d.Schedule.ActualPct != nil {
-		fmt.Fprintf(&b, "- Lavoro completato: %.0f%% (atteso %.0f%%)\n", *d.Schedule.ActualPct, *d.Schedule.PlannedPct)
+		fmt.Fprintf(b, "- Lavoro completato: %.0f%% (atteso %.0f%%)\n", *d.Schedule.ActualPct, *d.Schedule.PlannedPct)
 	}
 	if pd := d.Project; pd != nil {
-		fmt.Fprintf(&b, "- Work package: %d, chiusi %d, in ritardo %d\n", d.Schedule.Tasks, d.Schedule.TasksDone, d.Schedule.TasksLate)
-		fmt.Fprintf(&b, "- Milestone: %d, raggiunte %d\n", pd.Milestones, pd.MilestonesDone)
+		fmt.Fprintf(b, "- Work package: %d, chiusi %d, in ritardo %d\n", d.Schedule.Tasks, d.Schedule.TasksDone, d.Schedule.TasksLate)
+		fmt.Fprintf(b, "- Milestone: %d, raggiunte %d\n", pd.Milestones, pd.MilestonesDone)
 		if pd.Baseline != nil && pd.VarianceDays != nil {
-			fmt.Fprintf(&b, "- Baseline %d: fine prevista %+d giorni lavorativi\n", *pd.Baseline, *pd.VarianceDays)
+			fmt.Fprintf(b, "- Baseline %d: fine prevista %+d giorni lavorativi\n", *pd.Baseline, *pd.VarianceDays)
 		}
 		if n := len(pd.ScopeAdded) + len(pd.ScopeRemoved); n > 0 {
-			fmt.Fprintf(&b, "- Perimetro: %d voci aggiunte, %d tolte rispetto alla baseline\n", len(pd.ScopeAdded), len(pd.ScopeRemoved))
+			fmt.Fprintf(b, "- Perimetro: %d voci aggiunte, %d tolte rispetto alla baseline\n", len(pd.ScopeAdded), len(pd.ScopeRemoved))
 		}
 	} else {
-		fmt.Fprintf(&b, "- Impatti: %d, rilasciati %d, in ritardo %d\n", d.Schedule.Tasks, d.Schedule.TasksDone, d.Schedule.TasksLate)
+		fmt.Fprintf(b, "- Impatti: %d, rilasciati %d, in ritardo %d\n", d.Schedule.Tasks, d.Schedule.TasksDone, d.Schedule.TasksLate)
 	}
 	if d.Schedule.End != nil {
-		fmt.Fprintf(&b, "- Fine pianificata: %s\n", *d.Schedule.End)
+		fmt.Fprintf(b, "- Fine pianificata: %s\n", *d.Schedule.End)
 	}
 	if d.Schedule.Deadline != nil {
-		fmt.Fprintf(&b, "- Scadenza normativa: %s\n", *d.Schedule.Deadline)
+		fmt.Fprintf(b, "- Scadenza normativa: %s\n", *d.Schedule.Deadline)
 	}
+	writeMarkdownCost(b, d)
+}
+
+// writeMarkdownCost scrive le righe di budget, consuntivo, earned value e valutazioni in ritardo.
+func writeMarkdownCost(b *strings.Builder, d Snapshot) {
 	if d.Cost.ApprovedCents != nil {
-		fmt.Fprintf(&b, "- Budget approvato: %s\n", euros(*d.Cost.ApprovedCents, d.Cost.Currency))
+		fmt.Fprintf(b, "- Budget approvato: %s\n", euros(*d.Cost.ApprovedCents, d.Cost.Currency))
 	}
 	if !d.Cost.Hidden {
-		fmt.Fprintf(&b, "- Consuntivo: %s; impegnato: %s\n", euros(d.Cost.ActualCents, d.Cost.Currency), euros(d.Cost.CommittedCents, d.Cost.Currency))
+		fmt.Fprintf(b, "- Consuntivo: %s; impegnato: %s\n", euros(d.Cost.ActualCents, d.Cost.Currency), euros(d.Cost.CommittedCents, d.Cost.Currency))
 	}
 	if d.Cost.ConsumptionPct != nil {
-		fmt.Fprintf(&b, "- Consumo del budget: %.0f%%\n", *d.Cost.ConsumptionPct)
+		fmt.Fprintf(b, "- Consumo del budget: %.0f%%\n", *d.Cost.ConsumptionPct)
 	}
 	if d.Cost.CPI != nil || d.Cost.SPI != nil {
 		f := func(v *float64) string {
@@ -979,13 +1037,9 @@ func Markdown(r *Report) string {
 			}
 			return fmt.Sprintf("%.2f", *v)
 		}
-		fmt.Fprintf(&b, "- Earned value: CPI %s, SPI %s\n", f(d.Cost.CPI), f(d.Cost.SPI))
+		fmt.Fprintf(b, "- Earned value: CPI %s, SPI %s\n", f(d.Cost.CPI), f(d.Cost.SPI))
 	}
 	if d.Project == nil {
-		fmt.Fprintf(&b, "- Valutazioni in ritardo: %d; impatti bloccati: %d\n", len(d.ReviewsLate), len(d.ImpactsBlocked))
+		fmt.Fprintf(b, "- Valutazioni in ritardo: %d; impatti bloccati: %d\n", len(d.ReviewsLate), len(d.ImpactsBlocked))
 	}
-	if r.AcknowledgedAt != nil && r.Acknowledger != nil {
-		fmt.Fprintf(&b, "\nPresa visione: %s, %s\n", *r.Acknowledger, r.AcknowledgedAt.Format("02/01/2006"))
-	}
-	return b.String()
 }
