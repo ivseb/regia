@@ -377,6 +377,53 @@ func (s *Service) IngestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 func (s *Service) ReceiveSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.SBOM) (*Receipt, error) {
+	d, err := parseSBOMDocument(in)
+	if err != nil {
+		return nil, err
+	}
+	version, digest, err := resolveVersion(ctx, tx, in.Service, in.Version, in.Digest)
+	if err != nil {
+		return nil, err
+	}
+	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
+	if err != nil {
+		return nil, err
+	}
+	if err := Lock(ctx, tx, "dso/sbom/"+ref.ID); err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(d.raw)
+	hash := hex.EncodeToString(sum[:])
+	rc := &Receipt{Kind: "sbom", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Components: len(d.comps)}
+	q := vulnsql.New(tx)
+	id, already, err := storeSBOMRow(ctx, q, ref, d, version, digest, hash, rc)
+	if err != nil {
+		return nil, err
+	}
+	if already {
+		return rc, nil
+	}
+	if err := s.linkSBOMComponents(ctx, tx, q, ref, id, d, version); err != nil {
+		return nil, err
+	}
+	rc.ID, rc.Changed = id, true
+	rc.Summary = fmt.Sprintf("SBOM %s di %s %s: %d componenti", d.format, ref.Name, version, len(d.comps))
+	return rc, vulnAudit(ctx, tx, actor, "devsecops.sbom", "sbom", id, vulnSBOMAudit{Service: ref.ID, Format: d.format,
+		Components: len(d.comps), SHA256: hash})
+}
+
+// sbomDoc è la SBOM ricevuta già validata e scomposta.
+type sbomDoc struct {
+	raw     []byte
+	format  string
+	spec    string
+	comps   []comp
+	edges   []depEdge
+	refPURL map[string]string
+}
+
+// parseSBOMDocument controlla e scompone il documento: formato, componenti e dipendenze.
+func parseSBOMDocument(in contract.SBOM) (*sbomDoc, error) {
 	doc := bytes.TrimSpace(in.Document)
 	if len(doc) == 0 || doc[0] != '{' {
 		return nil, engine.Required("document", "serve il documento SBOM (oggetto JSON CycloneDX o SPDX)")
@@ -413,80 +460,82 @@ func (s *Service) ReceiveSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(cs) > MaxComponents {
 		return nil, engine.InvalidParams("validation.devsecops.sbom_too_many_components", "document", map[string]any{"max": MaxComponents}, "troppi componenti (massimo %d)", MaxComponents)
 	}
-	version, digest := Clip(in.Version, 200), Clip(in.Digest, 200)
+	return &sbomDoc{raw: doc, format: format, spec: spec, comps: cs, edges: edges, refPURL: refPURL}, nil
+}
+
+// resolveVersion restituisce versione e digest ripuliti; senza versione la cerca dal digest
+// di un artefatto già rilasciato.
+func resolveVersion(ctx context.Context, tx pgx.Tx, svc contract.Service, rawVersion, rawDigest string) (string, string, error) {
+	version, digest := Clip(rawVersion, 200), Clip(rawDigest, 200)
+	var err error
 	if version == "" {
-		if version, err = versionOfDigest(ctx, tx, in.Service, digest); err != nil {
-			return nil, err
+		if version, err = versionOfDigest(ctx, tx, svc, digest); err != nil {
+			return "", "", err
 		}
 	}
 	if version == "" {
-		return nil, engine.Required("version", "serve la versione (o il digest di un artefatto già rilasciato)")
+		return "", "", engine.Required("version", "serve la versione (o il digest di un artefatto già rilasciato)")
 	}
-	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
-	if err != nil {
-		return nil, err
-	}
-	if err := Lock(ctx, tx, "dso/sbom/"+ref.ID); err != nil {
-		return nil, err
-	}
-	sum := sha256.Sum256(doc)
-	hash := hex.EncodeToString(sum[:])
-	rc := &Receipt{Kind: "sbom", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Components: len(cs)}
-	q := vulnsql.New(tx)
-	old, err := q.FindSBOM(ctx, vulnsql.FindSBOMParams{ServiceID: ref.ID, Version: version, Digest: digest, Format: format})
+	return version, digest, nil
+}
+
+// storeSBOMRow inserisce la riga della SBOM, oppure la sostituisce se il contenuto è cambiato
+// (svuotando componenti e dipendenze). already è vero quando lo stesso documento era già
+// stato ricevuto: la ricevuta è completa e non c'è altro da fare.
+func storeSBOMRow(ctx context.Context, q *vulnsql.Queries, ref SvcRef, d *sbomDoc, version, digest, hash string, rc *Receipt) (id string, already bool, err error) {
+	old, err := q.FindSBOM(ctx, vulnsql.FindSBOMParams{ServiceID: ref.ID, Version: version, Digest: digest, Format: d.format})
 	id, oldHash, hadGraph := old.ID, old.DocumentSha256, old.HasGraph
 	switch {
 	// Lo stesso documento non cambia nulla, salvo uno ricevuto prima che si tenesse il grafo: si rilegge.
-	case err == nil && oldHash == hash && (hadGraph || len(edges) == 0):
-		rc.ID, rc.Summary = id, fmt.Sprintf("SBOM %s di %s %s già ricevuta", format, ref.Name, version)
-		return rc, nil
+	case err == nil && oldHash == hash && (hadGraph || len(d.edges) == 0):
+		rc.ID, rc.Summary = id, fmt.Sprintf("SBOM %s di %s %s già ricevuta", d.format, ref.Name, version)
+		return id, true, nil
 	case err == nil:
 		if err := q.DeleteSBOMComponents(ctx, id); err != nil {
-			return nil, err
+			return "", false, err
 		}
 		if err := q.DeleteSBOMEdges(ctx, id); err != nil {
-			return nil, err
+			return "", false, err
 		}
 		// I componenti sono al più MaxComponents (controllato sopra): stanno in un int32.
-		if err := q.ReplaceSBOM(ctx, vulnsql.ReplaceSBOMParams{ID: id, DocumentSha256: hash, SpecVersion: IngestOptional(spec), Components: int32(len(cs))}); err != nil {
-			return nil, err
+		if err := q.ReplaceSBOM(ctx, vulnsql.ReplaceSBOMParams{ID: id, DocumentSha256: hash, SpecVersion: IngestOptional(d.spec), Components: int32(len(d.comps))}); err != nil {
+			return "", false, err
 		}
 	case errors.Is(err, pgx.ErrNoRows):
 		id, rc.Created = db.NewID(), true
-		if err := q.InsertSBOM(ctx, vulnsql.InsertSBOMParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Format: format,
-			SpecVersion: IngestOptional(spec), DocumentSha256: hash, Components: int32(len(cs))}); err != nil {
-			return nil, err
+		if err := q.InsertSBOM(ctx, vulnsql.InsertSBOMParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Format: d.format,
+			SpecVersion: IngestOptional(d.spec), DocumentSha256: hash, Components: int32(len(d.comps))}); err != nil {
+			return "", false, err
 		}
 	default:
-		return nil, err
+		return "", false, err
 	}
-	ids, err := upsertComponents(ctx, tx, cs)
+	return id, false, nil
+}
+
+// linkSBOMComponents scrive componenti, dipendenze e uso nell'applicazione della SBOM id.
+func (s *Service) linkSBOMComponents(ctx context.Context, tx pgx.Tx, q *vulnsql.Queries, ref SvcRef, id string, d *sbomDoc, version string) error {
+	ids, err := upsertComponents(ctx, tx, d.comps)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	compIDs, scopes := make([]string, 0, len(ids)), make([]string, 0, len(ids))
-	for _, c := range cs {
+	for _, c := range d.comps {
 		compIDs, scopes = append(compIDs, ids[c.PURL]), append(scopes, c.Scope)
 	}
 	if err := q.InsertSBOMComponents(ctx, vulnsql.InsertSBOMComponentsParams{SbomID: id, ComponentIds: compIDs, Scopes: scopes}); err != nil {
-		return nil, err
+		return err
 	}
-	if err := saveSBOMEdges(ctx, tx, id, edges, refPURL, ids); err != nil {
-		return nil, err
+	if err := saveSBOMEdges(ctx, tx, id, d.edges, d.refPURL, ids); err != nil {
+		return err
 	}
 	if ref.AppID != "" {
 		if err := q.TouchComponentUsages(ctx, vulnsql.TouchComponentUsagesParams{ApplicationID: ref.AppID, ComponentIds: compIDs}); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	// Le correzioni di questa versione confrontano le librerie mosse con quelle dichiarate.
-	if err := s.RecheckFixes(ctx, tx, ref.ID, version); err != nil {
-		return nil, err
-	}
-	rc.ID, rc.Changed = id, true
-	rc.Summary = fmt.Sprintf("SBOM %s di %s %s: %d componenti", format, ref.Name, version, len(cs))
-	return rc, vulnAudit(ctx, tx, actor, "devsecops.sbom", "sbom", id, vulnSBOMAudit{Service: ref.ID, Format: format,
-		Components: len(cs), SHA256: hash})
+	return s.RecheckFixes(ctx, tx, ref.ID, version)
 }
 
 // versionOfDigest trova la versione di un artefatto dal digest (rilasci e deploy del servizio).
