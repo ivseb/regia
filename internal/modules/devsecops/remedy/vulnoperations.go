@@ -25,6 +25,8 @@ type CVEOperations struct {
 	Truncated bool           `json:"truncated"`
 }
 
+// CVEInstall è una versione installata di un servizio in un ambiente, con i rapporti di scansione
+// ricevuti per quell'installazione: ne prova la copertura.
 type CVEInstall struct {
 	ServiceID   string      `json:"service_id"`
 	Service     string      `json:"service"`
@@ -38,6 +40,8 @@ type CVEInstall struct {
 	Reports     []CVEReport `json:"reports"`
 }
 
+// CVEReport è l'ultimo esito di uno scanner su un'installazione: quando è stato eseguito, quando è
+// arrivato a Regia e quanti rilievi conteneva.
 type CVEReport struct {
 	Scanner  string    `json:"scanner"`
 	At       time.Time `json:"at"`
@@ -45,6 +49,9 @@ type CVEReport struct {
 	Findings int       `json:"findings"`
 }
 
+// CriticalCase è un rilievo critico di un servizio, aperto o chiuso nella finestra di osservazione,
+// con scadenza, assegnatario ed eventuale deroga. Production conta le installazioni in produzione ed
+// Exposed quelle in cui l'ultimo rapporto della versione installata riporta ancora il rilievo.
 type CriticalCase struct {
 	ID          string     `json:"id"`
 	Service     string     `json:"service"`
@@ -115,6 +122,8 @@ func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*devboar
 	return result, nil
 }
 
+// CVEReleaseOwner è chi esegue, ed eventualmente sostituisce, il rilascio della correzione in un
+// ambiente, secondo i piani di rilascio della stessa versione dello stesso servizio.
 type CVEReleaseOwner struct {
 	Environment string `json:"environment"`
 	Executor    string `json:"executor"`

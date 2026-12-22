@@ -123,6 +123,8 @@ const (
 	InterventionDecided = "decided"
 )
 
+// InterventionFilter restringe il pannello Vulnerabilità per perimetro (team, applicazione, origine)
+// e per gravità; summaryOnly salta il calcolo di installazioni e prove.
 type InterventionFilter struct {
 	summaryOnly bool // i conteggi della home e della vista per CVE non richiedono installazioni e prove
 	devboard.MatrixFilter
