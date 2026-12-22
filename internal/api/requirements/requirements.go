@@ -72,6 +72,8 @@ func ReqJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, status, out)
 }
 
+// requirementInbox elenca le celle del requisito da verificare per cui chi chiama è verificatore e che non ha realizzato (né il suo team), dalla più vecchia.
+// `limit` fissa il numero di voci.
 func (s *Server) requirementInbox(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	limit, _ := shared.PageParams(r)
 	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (inboxResponse, error) {
@@ -85,6 +87,8 @@ func matrixFilter(r *http.Request) requirements.MatrixFilter {
 	return requirements.MatrixFilter{Team: q.Get("team"), Category: q.Get("category"), Status: q.Get("status")}
 }
 
+// requirementMatrix restituisce la matrice dei requisiti di una richiesta o, indicando un impatto, solo la colonna di quell'impatto.
+// I parametri `limit` e `offset` paginano le righe; senza, la matrice è intera.
 func (s *Server) requirementMatrix(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// limit e offset (facoltativi) paginano le righe; senza, la matrice è intera come sempre.
 	flt := matrixFilter(r)
@@ -94,6 +98,7 @@ func (s *Server) requirementMatrix(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// requirementMatrixCSV scarica la matrice dei requisiti di una richiesta o di un impatto come file CSV.
 func (s *Server) requirementMatrixCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var buf bytes.Buffer
 	var name string
@@ -117,6 +122,7 @@ func (s *Server) requirementMatrixCSV(w http.ResponseWriter, r *http.Request, p 
 	_, _ = w.Write(buf.Bytes())
 }
 
+// createRequirement inserisce a mano un requisito su una richiesta (di applicazione indicando l'impatto) o su un impatto.
 func (s *Server) createRequirement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.CreateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -127,6 +133,8 @@ func (s *Server) createRequirement(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// applyBaseline applica a mano le baseline di un catalogo a una richiesta o a un impatto e restituisce le chiavi dei requisiti creati.
+// Serve poter creare requisiti; vale anche per le richieste già oltre la fase della regola.
 func (s *Server) applyBaseline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in applyBaselineRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -138,12 +146,14 @@ func (s *Server) applyBaseline(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// getRequirement restituisce un requisito con le sue celle, una per impatto.
 func (s *Server) getRequirement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*requirements.View, error) {
 		return s.Requirements.View(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// updateRequirement modifica il criterio di verifica di un requisito.
 func (s *Server) updateRequirement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.UpdateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -154,6 +164,8 @@ func (s *Server) updateRequirement(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// requirementReady segna come realizzata la cella di un requisito su un impatto e avvisa i verificatori.
+// Lo fanno il team dell'impatto, il responsabile del requisito o chi ha `element.write`.
 func (s *Server) requirementReady(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.ReadyInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -164,6 +176,8 @@ func (s *Server) requirementReady(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// verifyRequirement registra la verifica firmata della cella di un requisito su un impatto.
+// Può farla solo un verificatore del requisito che non l'ha realizzata e non fa parte del team dell'impatto. Con esito positivo la cella è verificata; con esito negativo (la motivazione è obbligatoria) torna da realizzare.
 func (s *Server) verifyRequirement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.VerifyInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -174,6 +188,8 @@ func (s *Server) verifyRequirement(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// requestException crea una deroga a un requisito e, salvo `submit=false`, ne chiede subito l'approvazione.
+// La chiede chi realizza: il responsabile del requisito, il team dell'impatto o chi ha `element.write`.
 func (s *Server) requestException(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.ExceptionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -184,12 +200,14 @@ func (s *Server) requestException(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// getException restituisce una deroga.
 func (s *Server) getException(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*requirements.ExceptionView, error) {
 		return s.Requirements.ExceptionView(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// updateException modifica motivazione, rischio, scadenza e misure di una deroga in bozza. Solo chi l'ha chiesta.
 func (s *Server) updateException(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.ExceptionUpdate
 	if !shared.DecodeJSON(w, r, &in) {
@@ -209,6 +227,7 @@ func (s *Server) releaseGate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// requirementConfig restituisce la configurazione dei requisiti: cataloghi, impostazioni e politica delle deroghe, team, ruoli, controlli DevSecOps da scegliere e se chi chiama può configurare (`can_edit`).
 func (s *Server) requirementConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*configResponse, error) {
 		ctx, a := r.Context(), shared.ActorOf(r, p)
@@ -251,6 +270,7 @@ func (s *Server) requirementConfig(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// updateRequirementSettings salva livelli di rischio, durata massima e preavviso delle deroghe. Serve `process.admin`.
 func (s *Server) updateRequirementSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in requirements.Settings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -261,6 +281,9 @@ func (s *Server) updateRequirementSettings(w http.ResponseWriter, r *http.Reques
 	})
 }
 
+// updateExceptionPolicy salva le regole della politica di approvazione delle deroghe. Serve `process.admin`.
+// Una modifica sensibile di chi non amministra l'organizzazione diventa una proposta da approvare (risposta 202).
+// Ogni regola ha almeno un passo con approvatori esistenti: una deroga non si approva da sola.
 func (s *Server) updateExceptionPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in updateExceptionPolicyRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -269,12 +292,15 @@ func (s *Server) updateExceptionPolicy(w http.ResponseWriter, r *http.Request, p
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VReqException, "", in, http.StatusOK)
 }
 
+// exportRequirements restituisce la configurazione dei requisiti (impostazioni, politica, cataloghi) come pacchetto da importare altrove.
 func (s *Server) exportRequirements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*requirements.Package, error) {
 		return s.Requirements.Export(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// importRequirements importa un pacchetto di configurazione dei requisiti: impostazioni e politica se presenti, ogni catalogo come bozza.
+// Con `?publish=true` pubblica anche i cataloghi.
 func (s *Server) importRequirements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, shared.MaxJSONBody))
 	if err != nil {
@@ -292,6 +318,7 @@ func (s *Server) importRequirements(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// previewBaseline mostra su quali applicazioni o richieste aperte (secondo `scope`) una condizione di baseline è vera, con i valori dei fatti usati. Non scrive niente.
 func (s *Server) previewBaseline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in previewBaselineRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -303,6 +330,7 @@ func (s *Server) previewBaseline(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// validateCatalog controlla la definizione di un catalogo senza salvarla e restituisce i problemi trovati.
 func (s *Server) validateCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in validateCatalogRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -316,12 +344,15 @@ func (s *Server) validateCatalog(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// getCatalog restituisce un catalogo di requisiti con la versione corrente e l'eventuale bozza.
 func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*requirements.Catalog, error) {
 		return s.Requirements.GetCatalog(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
 	})
 }
 
+// saveCatalogDraft salva la bozza di un catalogo di requisiti, creandola se non c'è.
+// La bozza può avere errori: li ferma la pubblicazione.
 func (s *Server) saveCatalogDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in saveCatalogDraftRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -332,12 +363,15 @@ func (s *Server) saveCatalogDraft(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// discardCatalogDraft scarta la bozza di un catalogo di requisiti.
 func (s *Server) discardCatalogDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ReqJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Requirements.DiscardDraft(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
 	})
 }
 
+// publishCatalog pubblica la bozza di un catalogo di requisiti.
+// Le baseline applicate da ora usano la nuova versione; i requisiti già creati restano con la loro.
 func (s *Server) publishCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in publishCatalogRequest
 	if !shared.DecodeJSON(w, r, &in) {
