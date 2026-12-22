@@ -40,23 +40,12 @@ type Set struct {
 	hasLinks bool
 }
 
-// DefaultSet: nessun calendario configurato (tutto sul predefinito).
-func DefaultSet() *Set { return &Set{def: Default} }
-
 // Default è il calendario predefinito dell'organizzazione (quello integrato se non ce n'è uno).
 func (s *Set) Default() *Calendar {
 	if s == nil || s.def == nil {
 		return Default
 	}
 	return s.def
-}
-
-// Calendar dà il calendario con quell'id (nil se non c'è).
-func (s *Set) Calendar(id string) *Calendar {
-	if s == nil {
-		return nil
-	}
-	return s.cals[id]
 }
 
 // All elenca i calendari, il predefinito per primo.

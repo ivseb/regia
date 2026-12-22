@@ -162,18 +162,6 @@ func (s *Server) AddProject(full string) *Project {
 	return p
 }
 
-// RemoveProject toglie un progetto (per provare i progetti scomparsi).
-func (s *Server) RemoveProject(full string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i, p := range s.projects {
-		if p.Full == full {
-			s.projects = append(s.projects[:i], s.projects[i+1:]...)
-			return
-		}
-	}
-}
-
 func (s *Server) project(full string) *Project {
 	for _, p := range s.projects {
 		if p.Full == full {
@@ -206,17 +194,6 @@ func (s *Server) AddRelease(full, tag, author string, at time.Time, links map[st
 	}
 	p.Releases = append(p.Releases, rel)
 	return rel
-}
-
-// AddLink aggiunge un link a una Release esistente (un allegato arrivato dopo).
-func (s *Server) AddLink(full, tag, name string, data []byte) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, r := range s.project(full).Releases {
-		if r.Tag == tag {
-			r.Links = append(r.Links, &Link{ID: s.id(), Name: name, Data: data})
-		}
-	}
 }
 
 // JobSpec descrive un job di una pipeline.
@@ -309,16 +286,6 @@ func (s *Server) FailNext(prefix string, status, retryAfter int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.failNext = append(s.failNext, injected{prefix, status, retryAfter})
-}
-
-// SetRemaining simula una finestra di limiti quasi esaurita.
-func (s *Server) SetRemaining(n int, resetIn time.Duration) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.Limit == 0 {
-		s.Limit = 2000
-	}
-	s.remaining, s.resetAt = n, s.Now().Add(resetIn)
 }
 
 // Requests restituisce (e, con reset, svuota) l'elenco delle richieste ricevute.

@@ -526,11 +526,6 @@ func CreateOrgUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, u OrgUnit
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
 }
 
-// ListOrgUnits elenca tutte le unità organizzative, senza filtro né limite.
-func ListOrgUnits(ctx context.Context, tx pgx.Tx) ([]OrgUnit, error) {
-	return SearchOrgUnits(ctx, tx, "", 0, []string{})
-}
-
 // SearchOrgUnits: come ListOrgUnits, con ricerca nel nome o nel codice (q già resa letterale per
 // ilike), massimo di righe (0 = tutte) e restrizione a certi identificativi.
 func SearchOrgUnits(ctx context.Context, tx pgx.Tx, q string, limit int, ids []string) ([]OrgUnit, error) {

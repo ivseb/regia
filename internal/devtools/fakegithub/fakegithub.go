@@ -193,13 +193,6 @@ func (s *Server) AddRepo(owner, name string) *Repo {
 	return r
 }
 
-// RemoveRepo toglie un repository (per provare i repository scomparsi).
-func (s *Server) RemoveRepo(full string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.repos, full)
-}
-
 // AddRelease pubblica una Release con gli allegati (nome → contenuto).
 func (s *Server) AddRelease(full, tag, author string, at time.Time, assets map[string][]byte) *Release {
 	s.mu.Lock()
@@ -243,17 +236,6 @@ func (s *Server) AddDeployment(full, env, ref, sha string, payload map[string]an
 	return d
 }
 
-// AddDeploymentStatus aggiunge uno stato a un deployment.
-func (s *Server) AddDeploymentStatus(full string, id int64, state string, at time.Time) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, d := range s.repos[full].Deployments {
-		if d.ID == id {
-			d.Statuses = append(d.Statuses, &DeploymentStatus{ID: s.id(), State: state, CreatedAt: at.UTC()})
-		}
-	}
-}
-
 // Push sposta il branch su un nuovo commit e imposta i check run di quel commit.
 func (s *Server) Push(full, branch string, checks []CheckRun) string {
 	s.mu.Lock()
@@ -267,22 +249,6 @@ func (s *Server) Push(full, branch string, checks []CheckRun) string {
 		r.Checks[sha] = append(r.Checks[sha], &c)
 	}
 	return sha
-}
-
-// SetCheck aggiorna (o aggiunge) un check run dell'ultimo commit di un branch.
-func (s *Server) SetCheck(full, branch string, c CheckRun) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	r := s.repos[full]
-	sha := r.Branches[branch]
-	for _, x := range r.Checks[sha] {
-		if x.Name == c.Name {
-			x.Status, x.Conclusion, x.CompletedAt = c.Status, c.Conclusion, c.CompletedAt
-			return
-		}
-	}
-	c.ID = s.id()
-	r.Checks[sha] = append(r.Checks[sha], &c)
 }
 
 // SetFile scrive un file su un branch (nuovo commit); content nil cancella il file.

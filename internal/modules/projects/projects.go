@@ -140,9 +140,6 @@ type Service struct {
 	AfterCreate AfterCreateFunc
 }
 
-// New crea il servizio senza registrarlo sul motore (per il provisioning).
-func New(eng *engine.Service) *Service { return &Service{eng: eng} }
-
 // Register collega il modulo al motore: fatti, pacchetti di partenza, reazione ai passaggi
 // (la richiesta approvata diventa il progetto; cancelli delle fasi) ed esito dei cancelli.
 func Register(eng *engine.Service, ap *approval.Service) *Service {

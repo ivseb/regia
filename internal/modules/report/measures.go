@@ -173,16 +173,9 @@ func PList(p map[string]any, k string) []string {
 	return out
 }
 
-// Helper per i moduli che registrano misure da fuori.
-func MeasureStr(p map[string]any, k string) string { return pStr(p, k) }
-
 // MeasureBool legge dai parametri di una misura il valore booleano della chiave k; per i moduli che registrano
 // misure proprie.
 func MeasureBool(p map[string]any, k string) bool { return pBool(p, k) }
-
-// MeasureNum legge dai parametri di una misura il numero della chiave k, o def se manca o non è un numero; per
-// i moduli che registrano misure proprie.
-func MeasureNum(p map[string]any, k string, def float64) float64 { return pNum(p, k, def) }
 
 func (s *Service) registerBuiltinMeasures() {
 	reg := func(m Measure) { s.measures.m[m.Name] = m }

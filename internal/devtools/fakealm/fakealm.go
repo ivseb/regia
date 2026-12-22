@@ -92,13 +92,6 @@ func (s *Server) AddProject(domain, project string) {
 	}
 }
 
-// Deny fa rispondere 403 a una collezione di tutti i progetti.
-func (s *Server) Deny(collection string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.denied[collection] = true
-}
-
 // Time scrive una data nell'ora del server finto.
 func (s *Server) Time(t time.Time) string { return t.In(s.Loc).Format(Layout) }
 

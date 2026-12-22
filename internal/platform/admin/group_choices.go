@@ -15,19 +15,6 @@ type GroupChoice struct {
 	Members int    `json:"members"`
 }
 
-// DirectGroupChoices elenca i gruppi con i soli membri diretti, per nome.
-func DirectGroupChoices(ctx context.Context, tx pgx.Tx) ([]GroupChoice, error) {
-	rows, err := membersql.New(tx).DirectGroupChoices(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]GroupChoice, len(rows))
-	for i, r := range rows {
-		out[i] = GroupChoice{ID: r.ID, Name: r.Name, Members: int(r.Members)}
-	}
-	return out, nil
-}
-
 // EffectiveGroupChoices elenca i gruppi con i membri effettivi (sottogruppi compresi), per nome senza badare alle maiuscole.
 func EffectiveGroupChoices(ctx context.Context, tx pgx.Tx) ([]GroupChoice, error) {
 	rows, err := membersql.New(tx).EffectiveGroupChoices(ctx)

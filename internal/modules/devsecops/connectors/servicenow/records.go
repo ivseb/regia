@@ -373,23 +373,3 @@ func Changes(ctx context.Context, tx pgx.Tx, f ChangeFilter) ([]Change, error) {
 	}
 	return out, nil
 }
-
-// ChangeByNumber trova la change di ServiceNow di un numero (o di un alias del change di
-// Regia con quel numero). nil se ServiceNow non la conosce.
-func ChangeByNumber(ctx context.Context, tx pgx.Tx, numbers []string) (*Change, error) {
-	var up []string
-	for _, n := range numbers {
-		if n = strings.ToUpper(strings.TrimSpace(n)); n != "" {
-			up = append(up, n)
-		}
-	}
-	if len(up) == 0 {
-		return nil, nil
-	}
-	list, err := servicenowsql.New(tx).ChangesByNumber(ctx, up)
-	if err != nil || len(list) == 0 {
-		return nil, err
-	}
-	x := changeFromRow(servicenowsql.ChangesRow(list[0]))
-	return &x, nil
-}

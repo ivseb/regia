@@ -18,14 +18,3 @@ func ExampleIndicatorStatus() {
 	// 60 alert
 	// senza valore: nodata
 }
-
-// I parametri di una misura arrivano come mappa libera: un numero mancante o di altro tipo
-// dà il valore di riserva.
-func ExampleMeasureNum() {
-	p := map[string]any{"days": 30.0, "label": "x"}
-	fmt.Println(MeasureNum(p, "days", 7))
-	fmt.Println(MeasureNum(p, "weeks", 7))
-	// Output:
-	// 30
-	// 7
-}

@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -296,6 +295,3 @@ func (s *Server) environments(w http.ResponseWriter, r *http.Request) {
 	}
 	paginate(w, r, out)
 }
-
-// Escape serve ai test per costruire percorsi di gruppo.
-func Escape(s string) string { return url.PathEscape(s) }

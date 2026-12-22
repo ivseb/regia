@@ -306,9 +306,3 @@ func (f *FourEyes) Withdraw(ctx context.Context, tx pgx.Tx, actor Actor, id stri
 
 // Describe è una riga di testo per le notifiche e i log: «type: titolo».
 func (p Proposal) Describe() string { return fmt.Sprintf("%s: %s", p.SensitiveKind, p.Title) }
-
-// HashOf calcola l'impronta di un valore (per chi costruisce Current da solo).
-func HashOf(v any) string {
-	_, h, _ := snapshotOf(v)
-	return h
-}

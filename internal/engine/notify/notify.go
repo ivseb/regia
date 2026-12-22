@@ -36,9 +36,6 @@ const (
 // elemento e si possono silenziare per elemento (Silence). Gli altri chiedono qualcosa a chi li riceve.
 var Informational = []string{KindComment, KindRole, KindPhase}
 
-// IsInformational dice se il tipo di evento è solo un avviso.
-func IsInformational(kind string) bool { return contains(Informational, kind) }
-
 // Kinds sono tutti i tipi, nell'ordine in cui li mostrano le preferenze.
 var Kinds = []string{KindMention, KindComment, KindRole, KindPhase, KindApproval, KindReferent, KindReview, KindSLA, KindReport, KindRequirement, KindDocument, KindProgram}
 
