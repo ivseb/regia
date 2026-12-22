@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/change"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/devsecops"
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/work"
 	"regia/internal/platform/admin"
@@ -317,6 +318,9 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request, p *auth.Princi
 			return err
 		}
 		if items, err = engine.History(ctx, tx, el.ID, after, 200, hours); err != nil {
+			return err
+		}
+		if items, err = devsecops.VisibleHistory(ctx, tx, items); err != nil {
 			return err
 		}
 		return s.Engine.Describe(ctx, tx, shared.ActorOf(r, p), el.ID, items)

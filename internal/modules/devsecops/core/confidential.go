@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -61,6 +62,42 @@ func readable(hidden map[string]bool, err error) error {
 
 // hiddenSet toglie vuoti e doppioni prima della lettura: gli elenchi arrivano da righe che
 // ripetono la stessa applicazione e da riferimenti facoltativi.
+// VisibleHistory toglie dalla storia di un elemento le voci di rilascio di un servizio che appartiene a
+// un'applicazione riservata nascosta a chi legge. La richiesta o il change si vedono per conto loro,
+// ma la voce porta il nome del servizio e la versione uscita.
+func VisibleHistory(ctx context.Context, tx pgx.Tx, items []engine.Activity) ([]engine.Activity, error) {
+	names := make([]string, 0, len(items))
+	for _, a := range items {
+		names = append(names, releasedService(a))
+	}
+	hidden, err := hiddenSet(names, func(clean []string) ([]string, error) {
+		return coresql.New(tx).HiddenServiceNames(ctx, clean)
+	})
+	if err != nil || len(hidden) == 0 {
+		return items, err
+	}
+	return slices.DeleteFunc(items, func(a engine.Activity) bool { return hidden[releasedService(a)] }), nil
+}
+
+// releasedService dà il nome del servizio di una voce di rilascio, vuoto per le altre voci.
+func releasedService(a engine.Activity) string {
+	if a.Kind != "release" {
+		return ""
+	}
+	// La storia dà il contenuto già letto dal JSON, senza tipo: lo si rilegge con il solo campo che serve.
+	raw, err := json.Marshal(a.Added)
+	if err != nil {
+		return ""
+	}
+	var payload struct {
+		Service string `json:"service"`
+	}
+	if json.Unmarshal(raw, &payload) != nil {
+		return ""
+	}
+	return payload.Service
+}
+
 func hiddenSet(ids []string, read func([]string) ([]string, error)) (map[string]bool, error) {
 	clean := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id == "" })
 	slices.Sort(clean)

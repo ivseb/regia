@@ -34,6 +34,31 @@ func (q *Queries) HiddenApplications(ctx context.Context, ids []string) ([]strin
 	return items, nil
 }
 
+const hiddenServiceNames = `-- name: HiddenServiceNames :many
+select distinct s.name from services s join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
+where s.name = any($1::text[]) and e.confidential_root_id is not null and not conf_viewer_ok(e.confidential_root_id)
+`
+
+func (q *Queries) HiddenServiceNames(ctx context.Context, names []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, hiddenServiceNames, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const hiddenServices = `-- name: HiddenServices :many
 select s.id::text from services s join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
 where s.id = any($1::uuid[]) and e.confidential_root_id is not null and not conf_viewer_ok(e.confidential_root_id)

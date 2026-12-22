@@ -27,7 +27,8 @@ const (
 
 // Funzioni del pacchetto core che il resto di Regia usa attraverso il modulo.
 var (
-	CanConfigure = core.CanConfigure
+	CanConfigure   = core.CanConfigure
+	VisibleHistory = core.VisibleHistory
 )
 
 // Tipi del pacchetto vulns che il resto di Regia usa attraverso il modulo.
