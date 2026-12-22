@@ -892,142 +892,205 @@ func (s *Service) IngestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 }
 
 func (s *Service) ReceiveDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, d contract.Deployment) (*Receipt, error) {
-	version := Clip(d.Version, 200)
-	if version == "" {
-		return nil, engine.Required("version", "serve la versione")
-	}
-	status, ok := deployStatus[strings.ToLower(strings.TrimSpace(d.Status))]
-	if !ok {
-		return nil, engine.InvalidValue("status", "stato non ammesso (running, succeeded, failed, rolled_back, waiting, removed)")
-	}
-	source := strings.ToLower(strings.TrimSpace(d.Source))
-	if !deploySources[source] {
-		source = "pipeline"
-	}
-	st, err := LoadSettings(ctx, tx)
-	if err != nil {
+	r := &deployReceipt{s: s, tx: tx, actor: actor, d: d}
+	if err := r.validate(); err != nil {
 		return nil, err
 	}
-	ref, err := s.EnsureService(ctx, tx, actor, d.Service, "pipeline", true)
-	if err != nil {
+	if err := r.resolveTarget(ctx); err != nil {
 		return nil, err
-	}
-	role, err := serviceRole(ctx, tx, ref.Name)
-	if err != nil {
-		return nil, err
-	}
-	if !role.Application() {
-		return nil, unsupportedVersion(ctx)
-	}
-	if err := Lock(ctx, tx, "dso/rel/"+ref.ID); err != nil {
-		return nil, err
-	}
-	envID, prod, err := ensureEnv(ctx, tx, d.Environment, st)
-	if err != nil {
-		return nil, err
-	}
-	at := d.At
-	if at.IsZero() {
-		at = s.NowUTC()
-	}
-	if err := s.describeEnv(ctx, tx, envID, prod, d); err != nil {
-		return nil, err
-	}
-	health := strings.ToLower(strings.TrimSpace(d.Health))
-	if health != "" && health != "healthy" && health != "degraded" && health != "unknown" {
-		return nil, engine.InvalidValue("health", "salute non ammessa (healthy, degraded, unknown)")
 	}
 	var finished *time.Time
-	if status != "running" {
-		finished = &at
+	if r.status != "running" {
+		finished = &r.at
 	}
-	extRef := Clip(d.ExternalRef, 300)
-	if strings.HasPrefix(extRef, "release:") {
-		extRef = "x-" + extRef // riservato ai deploy dei rilasci
+	r.extRef = Clip(d.ExternalRef, 300)
+	if strings.HasPrefix(r.extRef, "release:") {
+		r.extRef = "x-" + r.extRef // riservato ai deploy dei rilasci
 	}
-	if status == "removed" {
-		return s.removeDeployment(ctx, tx, actor, ref, envID, version, at)
+	if r.status == "removed" {
+		return s.removeDeployment(ctx, tx, actor, r.ref, r.envID, r.version, r.at)
 	}
-	changeID, requestID, err := s.EnsureChange(ctx, tx, actor, d.ChangeNumber, d.ChangeTitle, d.ChangeAliases, st)
+	if err := r.resolveChange(ctx); err != nil {
+		return nil, err
+	}
+	if r.status == "waiting" {
+		return s.waitDeployment(ctx, tx, actor, r.ref, r.envID, r.changeID, r.version, r.source, r.extRef, r.at, d)
+	}
+	id, inserted, err := r.save(ctx, finished)
 	if err != nil {
 		return nil, err
+	}
+	if err := r.afterSave(ctx); err != nil {
+		return nil, err
+	}
+	if err := r.recordEffects(ctx, id, inserted); err != nil {
+		return nil, err
+	}
+	return r.receipt(ctx, id, inserted), nil
+}
+
+// deployReceipt tiene i valori che i passi di ReceiveDeployment si passano.
+type deployReceipt struct {
+	s         *Service
+	tx        pgx.Tx
+	actor     engine.Actor
+	d         contract.Deployment
+	version   string
+	status    string
+	source    string
+	health    string
+	extRef    string
+	st        Settings
+	ref       SvcRef
+	envID     string
+	prod      bool
+	at        time.Time
+	changeID  string
+	requestID string
+}
+
+func (r *deployReceipt) validate() error {
+	r.version = Clip(r.d.Version, 200)
+	if r.version == "" {
+		return engine.Required("version", "serve la versione")
+	}
+	status, ok := deployStatus[strings.ToLower(strings.TrimSpace(r.d.Status))]
+	if !ok {
+		return engine.InvalidValue("status", "stato non ammesso (running, succeeded, failed, rolled_back, waiting, removed)")
+	}
+	r.status = status
+	r.source = strings.ToLower(strings.TrimSpace(r.d.Source))
+	if !deploySources[r.source] {
+		r.source = "pipeline"
+	}
+	return nil
+}
+
+// resolveTarget risolve impostazioni, servizio e ambiente e controlla la salute dichiarata.
+func (r *deployReceipt) resolveTarget(ctx context.Context) error {
+	var err error
+	if r.st, err = LoadSettings(ctx, r.tx); err != nil {
+		return err
+	}
+	if r.ref, err = r.s.EnsureService(ctx, r.tx, r.actor, r.d.Service, "pipeline", true); err != nil {
+		return err
+	}
+	role, err := serviceRole(ctx, r.tx, r.ref.Name)
+	if err != nil {
+		return err
+	}
+	if !role.Application() {
+		return unsupportedVersion(ctx)
+	}
+	if err := Lock(ctx, r.tx, "dso/rel/"+r.ref.ID); err != nil {
+		return err
+	}
+	if r.envID, r.prod, err = ensureEnv(ctx, r.tx, r.d.Environment, r.st); err != nil {
+		return err
+	}
+	r.at = r.d.At
+	if r.at.IsZero() {
+		r.at = r.s.NowUTC()
+	}
+	if err := r.s.describeEnv(ctx, r.tx, r.envID, r.prod, r.d); err != nil {
+		return err
+	}
+	r.health = strings.ToLower(strings.TrimSpace(r.d.Health))
+	if r.health != "" && r.health != "healthy" && r.health != "degraded" && r.health != "unknown" {
+		return engine.InvalidValue("health", "salute non ammessa (healthy, degraded, unknown)")
+	}
+	return nil
+}
+
+func (r *deployReceipt) resolveChange(ctx context.Context) error {
+	var err error
+	r.changeID, r.requestID, err = r.s.EnsureChange(ctx, r.tx, r.actor, r.d.ChangeNumber, r.d.ChangeTitle, r.d.ChangeAliases, r.st)
+	if err != nil {
+		return err
 	}
 	// Chi autorizza un arrivo parla di una versione che esiste: se nessuno l'ha mai pubblicata si registra,
 	// altrimenti il change e la certificazione non avrebbero un rilascio da mostrare.
-	if changeID != "" || d.ApprovedAt != nil || strings.TrimSpace(d.ApprovedBy) != "" {
-		known, err := deploysql.New(tx).ServiceReleaseKnown(ctx, deploysql.ServiceReleaseKnownParams{ServiceID: ref.ID, Version: version})
+	if r.changeID != "" || r.d.ApprovedAt != nil || strings.TrimSpace(r.d.ApprovedBy) != "" {
+		known, err := deploysql.New(r.tx).ServiceReleaseKnown(ctx, deploysql.ServiceReleaseKnownParams{ServiceID: r.ref.ID, Version: r.version})
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !known {
-			if _, err := s.ReceiveRelease(ctx, tx, actor, contract.Release{Service: contract.Service{Name: ref.Name}, Version: version, Digest: d.Digest, At: at}); err != nil {
-				return nil, err
+			if _, err := r.s.ReceiveRelease(ctx, r.tx, r.actor, contract.Release{Service: contract.Service{Name: r.ref.Name}, Version: r.version, Digest: r.d.Digest, At: r.at}); err != nil {
+				return err
 			}
 		}
 	}
-	if status == "waiting" {
-		return s.waitDeployment(ctx, tx, actor, ref, envID, changeID, version, source, extRef, at, d)
-	}
-	q := deploysql.New(tx)
-	write := deploymentWrite{ID: db.NewID(), ApplicationID: IngestOptional(ref.AppID), EnvironmentID: envID, Version: version, Status: status, StartedAt: at,
-		FinishedAt: finished, ServiceID: ref.ID, Digest: IngestOptional(Clip(d.Digest, 200)), Source: source, ChangeID: IngestOptional(changeID),
+	return nil
+}
+
+func (r *deployReceipt) save(ctx context.Context, finished *time.Time) (string, bool, error) {
+	d := r.d
+	write := deploymentWrite{ID: db.NewID(), ApplicationID: IngestOptional(r.ref.AppID), EnvironmentID: r.envID, Version: r.version, Status: r.status, StartedAt: r.at,
+		FinishedAt: finished, ServiceID: r.ref.ID, Digest: IngestOptional(Clip(d.Digest, 200)), Source: r.source, ChangeID: IngestOptional(r.changeID),
 		RequestedBy: IngestOptional(Clip(d.RequestedBy, 200)), ApprovedBy: IngestOptional(Clip(d.ApprovedBy, 200)), ApprovedAt: d.ApprovedAt,
 		ReworkFor: IngestOptional(Clip(strings.TrimSpace(d.ReworkFor), 200))}
-	if extRef != "" {
-		write.ExternalRef = &extRef
+	if r.extRef != "" {
+		write.ExternalRef = &r.extRef
 	}
-	id, inserted, err := saveDeployment(ctx, q, write)
-	if err != nil {
-		return nil, err
-	}
-	if status == "succeeded" || status == "running" {
-		if err := markInstalled(ctx, tx, ref.ID, envID, at); err != nil {
-			return nil, err
+	return saveDeployment(ctx, deploysql.New(r.tx), write)
+}
+
+// afterSave aggiorna l'installazione, chiude le attese e ricalcola i rilievi.
+func (r *deployReceipt) afterSave(ctx context.Context) error {
+	q := deploysql.New(r.tx)
+	if r.status == "succeeded" || r.status == "running" {
+		if err := markInstalled(ctx, r.tx, r.ref.ID, r.envID, r.at); err != nil {
+			return err
 		}
-		if health != "" {
-			if err := q.SetInstallationHealth(ctx, deploysql.SetInstallationHealthParams{ServiceID: ref.ID, EnvironmentID: envID, Health: health, At: &at}); err != nil {
-				return nil, err
+		if r.health != "" {
+			if err := q.SetInstallationHealth(ctx, deploysql.SetInstallationHealthParams{ServiceID: r.ref.ID, EnvironmentID: r.envID, Health: r.health, At: &r.at}); err != nil {
+				return err
 			}
 		}
-		if u := CleanURL(d.URL); u != "" {
-			if err := q.SetInstallationURL(ctx, deploysql.SetInstallationURLParams{ServiceID: ref.ID, EnvironmentID: envID, Url: &u}); err != nil {
-				return nil, err
+		if u := CleanURL(r.d.URL); u != "" {
+			if err := q.SetInstallationURL(ctx, deploysql.SetInstallationURLParams{ServiceID: r.ref.ID, EnvironmentID: r.envID, Url: &u}); err != nil {
+				return err
 			}
 		}
 	}
-	if err := clearWaiting(ctx, tx, ref.ID, envID, extRef, version, status, at); err != nil {
-		return nil, err
+	if err := clearWaiting(ctx, r.tx, r.ref.ID, r.envID, r.extRef, r.version, r.status, r.at); err != nil {
+		return err
 	}
-	if changeID != "" && prod && status == "succeeded" {
-		if err := s.Eng.Emit(ctx, tx, EventChangeInProduction, changeID); err != nil {
-			return nil, err
+	if r.changeID != "" && r.prod && r.status == "succeeded" {
+		if err := r.s.Eng.Emit(ctx, r.tx, EventChangeInProduction, r.changeID); err != nil {
+			return err
 		}
 	}
 	// Anche fuori produzione: può essere cambiata la versione seguita (trackedVersion).
-	if err := s.RefreshFindings(ctx, tx, ref.ID); err != nil {
-		return nil, err
-	}
-	if inserted && requestID != "" {
-		numEnv, err := q.ChangeNumberAndEnvironment(ctx, deploysql.ChangeNumberAndEnvironmentParams{ChangeID: changeID, EnvironmentID: envID})
+	return r.s.RefreshFindings(ctx, r.tx, r.ref.ID)
+}
+
+// recordEffects scrive l'attività sulla richiesta e il registro, solo per un deploy nuovo.
+func (r *deployReceipt) recordEffects(ctx context.Context, id string, inserted bool) error {
+	if inserted && r.requestID != "" {
+		numEnv, err := deploysql.New(r.tx).ChangeNumberAndEnvironment(ctx, deploysql.ChangeNumberAndEnvironmentParams{ChangeID: r.changeID, EnvironmentID: r.envID})
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if err := engine.AddActivity(ctx, tx, requestID, actor.MemberID, "release", "devsecops",
-			releaseActivityPayload{Service: ref.Name, Version: version, Environment: numEnv.Name, Change: numEnv.Number}, nil); err != nil {
-			return nil, err
+		if err := engine.AddActivity(ctx, r.tx, r.requestID, r.actor.MemberID, "release", "devsecops",
+			releaseActivityPayload{Service: r.ref.Name, Version: r.version, Environment: numEnv.Name, Change: numEnv.Number}, nil); err != nil {
+			return err
 		}
 	}
 	if inserted {
-		if err := AuditDeployPayload(ctx, tx, actor, "devsecops.deployment", "deployment", id, DeploymentAudit{Service: ref.ID, Environment: envID, Status: status, Change: IngestOptional(changeID)}); err != nil {
-			return nil, err
-		}
+		return AuditDeployPayload(ctx, r.tx, r.actor, "devsecops.deployment", "deployment", id, DeploymentAudit{Service: r.ref.ID, Environment: r.envID, Status: r.status, Change: IngestOptional(r.changeID)})
 	}
-	rc := &Receipt{Kind: "deployment", ID: id, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Production: prod, Created: inserted, Changed: true}
-	if name, err := q.EnvironmentName(ctx, envID); err == nil {
+	return nil
+}
+
+func (r *deployReceipt) receipt(ctx context.Context, id string, inserted bool) *Receipt {
+	rc := &Receipt{Kind: "deployment", ID: id, Service: r.ref.Name, ServiceID: r.ref.ID, Application: r.ref.AppID, Production: r.prod, Created: inserted, Changed: true}
+	if name, err := deploysql.New(r.tx).EnvironmentName(ctx, r.envID); err == nil {
 		rc.Environment = name
 	}
-	rc.Summary = fmt.Sprintf("%s %s in %s: %s", ref.Name, version, rc.Environment, status)
-	return rc, nil
+	rc.Summary = fmt.Sprintf("%s %s in %s: %s", r.ref.Name, r.version, rc.Environment, r.status)
+	return rc
 }
 
 // prodVersion è la versione in produzione del servizio all'istante indicato: l'ultimo deploy
