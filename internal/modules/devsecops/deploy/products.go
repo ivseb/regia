@@ -59,18 +59,38 @@ func (s *Service) JoinProduct(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if typ != architecture.AppType {
 		return nil, engine.ErrNotFound
 	}
+	out, ids, err := resolveJoinApplications(ctx, tx, target, in)
+	if err != nil {
+		return nil, err
+	}
+	q := deploysql.New(tx)
+	moved, err := s.planJoin(ctx, q, target, ids, out)
+	if err != nil {
+		return nil, err
+	}
+	if in.DryRun {
+		return out, nil
+	}
+	if err := s.applyJoin(ctx, tx, q, actor, target, ids, moved, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// resolveJoinApplications risolve le applicazioni da riunire, senza doppioni e senza il prodotto stesso.
+func resolveJoinApplications(ctx context.Context, tx pgx.Tx, target string, in JoinInput) (*JoinResult, []string, error) {
 	out := &JoinResult{Applications: []JoinedApplication{}}
 	var ids []string
 	for _, r := range in.Applications {
 		id, key, title, typ, err := vulns.ElementRef(ctx, tx, r)
 		if err != nil || typ != architecture.AppType {
 			if err != nil && !errors.Is(err, engine.ErrNotFound) {
-				return nil, err
+				return nil, nil, err
 			}
-			return nil, engine.NotFound("applications", "application", "applicazione inesistente: %s", strings.TrimSpace(r))
+			return nil, nil, engine.NotFound("applications", "application", "applicazione inesistente: %s", strings.TrimSpace(r))
 		}
 		if id == target {
-			return nil, engine.InvalidCode("validation.devsecops.join_self", "applications", "non si può riunire un'applicazione con sé stessa")
+			return nil, nil, engine.InvalidCode("validation.devsecops.join_self", "applications", "non si può riunire un'applicazione con sé stessa")
 		}
 		if !slices.Contains(ids, id) {
 			ids = append(ids, id)
@@ -78,12 +98,17 @@ func (s *Service) JoinProduct(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	if len(ids) == 0 || len(ids) > maxJoin {
-		return nil, engine.InvalidValue("applications", "scegli da 1 a %d applicazioni", maxJoin)
+		return nil, nil, engine.InvalidValue("applications", "scegli da 1 a %d applicazioni", maxJoin)
 	}
+	return out, ids, nil
+}
+
+// planJoin blocca le applicazioni, verifica che si possano riunire, conta le dichiarazioni che cambiano portata
+// e riempie i servizi che passano; restituisce gli identificatori dei servizi spostati.
+func (s *Service) planJoin(ctx context.Context, q *deploysql.Queries, target string, ids []string, out *JoinResult) ([]string, error) {
 	// Solo terze parti, e con la stessa riservatezza: i servizi di un'applicazione riservata non devono
 	// diventare visibili a chi vede l'altra.
 	all := append([]string{target}, ids...)
-	q := deploysql.New(tx)
 	if err := q.LockApplicationsToJoin(ctx, all); err != nil {
 		return nil, err
 	}
@@ -113,41 +138,42 @@ func (s *Service) JoinProduct(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		out.Applications[i].Services = append(out.Applications[i].Services, sv.Name)
 		moved = append(moved, sv.ID)
 	}
-	if in.DryRun {
-		return out, nil
-	}
+	return moved, nil
+}
 
+// applyJoin sposta i servizi sotto il prodotto, ricalcola ciò che ne dipende e ritira le applicazioni riunite.
+func (s *Service) applyJoin(ctx context.Context, tx pgx.Tx, q *deploysql.Queries, actor engine.Actor, target string, ids, moved []string, out *JoinResult) error {
 	for _, id := range moved {
 		if _, err := s.UpdateService(ctx, tx, actor, id, ServiceInput{Application: &target}); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	// Le eccezioni elencano le singole vulnerabilità: seguono i servizi senza allargarsi.
 	if err := q.MoveJoinedExceptions(ctx, deploysql.MoveJoinedExceptionsParams{Ids: ids, Target: target}); err != nil {
-		return nil, err
+		return err
 	}
 	if err := q.MoveJoinedFixAttempts(ctx, deploysql.MoveJoinedFixAttemptsParams{Ids: ids, Target: &target}); err != nil {
-		return nil, err
+		return err
 	}
 	// Scadenze e team sono quelli del prodotto, e le dichiarazioni si ricalcolano.
 	for _, id := range moved {
 		if err := s.RefreshFindings(ctx, tx, id); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if _, _, err := s.ApplyStatements(ctx, tx); err != nil {
-		return nil, err
+		return err
 	}
 	// Anche quelle riunite prima in una di queste ora puntano al prodotto.
 	if err := q.RetireJoinedApplications(ctx, deploysql.RetireJoinedApplicationsParams{Ids: ids, Target: &target}); err != nil {
-		return nil, err
+		return err
 	}
 	for i, id := range ids {
 		if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.application.join", "application", id, applicationJoinAudit{Into: target, Services: out.Applications[i].Services}); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // unjoin riporta in esercizio un'applicazione riunita in un'altra, quando le torna un servizio.
