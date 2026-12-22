@@ -174,10 +174,39 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	var todo, vendor []vulns.RemedyRow
-	type readyKey struct{ svc, version string }
-	ready := map[readyKey][]vulns.RemedyRow{}
-	var readyOrder []readyKey
+	todo, vendor, ready, readyOrder := partitionRemedyRows(rows, by, fixedVersion)
+
+	rowByID := make(map[string]vulns.RemedyRow, len(rows))
+	for _, r := range rows {
+		rowByID[r.ID] = r
+	}
+	ib := &interventionBuilder{by: by, rowByID: rowByID, now: now}
+	if err := s.addTodoInterventions(ctx, tx, ib, todo, out); err != nil {
+		return nil, err
+	}
+	ib.addVendor(board, vendor, out)
+	ib.addReady(readyOrder, ready, groups, out)
+	if err := s.codeInterventions(ctx, tx, actor, vf, by, ib.base, out); err != nil {
+		return nil, err
+	}
+	if err := s.decidedInterventions(ctx, tx, actor, vf, by, ib.base, out); err != nil {
+		return nil, err
+	}
+	sortInterventions(out.Items)
+	for i := range out.Items {
+		out.Items[i].Important = out.Items[i].important()
+	}
+	out.countOnce()
+	out.countUnowned()
+	return out, nil
+}
+
+type readyKey struct{ svc, version string }
+
+// partitionRemedyRows divide i rilievi in da correggere, di terze parti e già corretti da una
+// versione (raggruppati per servizio e versione, nell'ordine in cui compaiono).
+func partitionRemedyRows(rows []vulns.RemedyRow, by map[string]*devboard.BoardService, fixedVersion func(vulns.RemedyRow) string) (todo, vendor []vulns.RemedyRow, ready map[readyKey][]vulns.RemedyRow, readyOrder []readyKey) {
+	ready = map[readyKey][]vulns.RemedyRow{}
 	for _, r := range rows {
 		b := by[r.ServiceID]
 		if b == nil {
@@ -198,59 +227,66 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		ready[k] = append(ready[k], r)
 	}
+	return todo, vendor, ready, readyOrder
+}
 
-	base := func(b *devboard.BoardService, state, kind string) Intervention {
-		return Intervention{State: state, Kind: kind, ServiceID: b.ID, Service: b.Name, AppID: b.AppID, AppRef: b.AppRef, App: b.App, Origin: b.Origin,
-			TeamID: b.TeamID, Team: b.Team, Supplier: b.Supplier, FindingIDs: []string{}, CVEs: []string{}, Where: []string{}, MaxSeverity: "info"}
-	}
-	sum := func(it *Intervention, rs []vulns.RemedyRow) {
-		seen, free := vulns.VulnTally{}, vulns.VulnTally{}
-		for _, r := range rs {
-			if r.Assignee != "" && !slices.Contains(it.Assignees, r.Assignee) {
-				it.Assignees = append(it.Assignees, r.Assignee)
-			}
-			if r.Sev == "critical" && (it.CriticalSince == nil || r.First.Before(*it.CriticalSince)) {
-				first := r.First
-				it.CriticalSince = &first
-			}
-			if !r.Assigned {
-				free.Add(r.CVE, r.Sev)
-			}
-			if vulns.SevRank[r.Sev] > vulns.SevRank[it.MaxSeverity] {
-				it.MaxSeverity = r.Sev
-			}
-			it.KEV = it.KEV || r.KEV
-			if r.Due != nil && (it.DueAt == nil || r.Due.Before(*it.DueAt)) {
-				d := r.Due.UTC()
-				it.DueAt = &d
-			}
-			it.FindingIDs = append(it.FindingIDs, r.ID)
-			seen.Add(r.CVE, r.Sev)
-		}
-		it.Count = len(seen)
-		it.Critical, it.High = seen.Severities()
-		it.tally, it.free = seen, free
-		for c := range seen {
-			it.CVEs = append(it.CVEs, c)
-		}
-		slices.Sort(it.CVEs)
-		if it.CVECount = len(it.CVEs); it.CVECount > 12 {
-			it.CVEs = it.CVEs[:12]
-		}
-		it.Overdue = it.DueAt != nil && it.DueAt.Before(now)
-	}
-	rowByID := make(map[string]vulns.RemedyRow, len(rows))
-	for _, r := range rows {
-		rowByID[r.ID] = r
-	}
+// interventionBuilder tiene ciò che serve a comporre le righe del pannello.
+type interventionBuilder struct {
+	by      map[string]*devboard.BoardService
+	rowByID map[string]vulns.RemedyRow
+	now     time.Time
+}
 
-	// Da fare e senza correzione: gli stessi gruppi dei rimedi.
-	rem, _, _ := vulns.GroupRemedies(todo, now)
+func (ib *interventionBuilder) base(b *devboard.BoardService, state, kind string) Intervention {
+	return Intervention{State: state, Kind: kind, ServiceID: b.ID, Service: b.Name, AppID: b.AppID, AppRef: b.AppRef, App: b.App, Origin: b.Origin,
+		TeamID: b.TeamID, Team: b.Team, Supplier: b.Supplier, FindingIDs: []string{}, CVEs: []string{}, Where: []string{}, MaxSeverity: "info"}
+}
+
+func (ib *interventionBuilder) sum(it *Intervention, rs []vulns.RemedyRow) {
+	seen, free := vulns.VulnTally{}, vulns.VulnTally{}
+	for _, r := range rs {
+		if r.Assignee != "" && !slices.Contains(it.Assignees, r.Assignee) {
+			it.Assignees = append(it.Assignees, r.Assignee)
+		}
+		if r.Sev == "critical" && (it.CriticalSince == nil || r.First.Before(*it.CriticalSince)) {
+			first := r.First
+			it.CriticalSince = &first
+		}
+		if !r.Assigned {
+			free.Add(r.CVE, r.Sev)
+		}
+		if vulns.SevRank[r.Sev] > vulns.SevRank[it.MaxSeverity] {
+			it.MaxSeverity = r.Sev
+		}
+		it.KEV = it.KEV || r.KEV
+		if r.Due != nil && (it.DueAt == nil || r.Due.Before(*it.DueAt)) {
+			d := r.Due.UTC()
+			it.DueAt = &d
+		}
+		it.FindingIDs = append(it.FindingIDs, r.ID)
+		seen.Add(r.CVE, r.Sev)
+	}
+	it.Count = len(seen)
+	it.Critical, it.High = seen.Severities()
+	it.tally, it.free = seen, free
+	for c := range seen {
+		it.CVEs = append(it.CVEs, c)
+	}
+	slices.Sort(it.CVEs)
+	if it.CVECount = len(it.CVEs); it.CVECount > 12 {
+		it.CVEs = it.CVEs[:12]
+	}
+	it.Overdue = it.DueAt != nil && it.DueAt.Before(ib.now)
+}
+
+// addTodoInterventions aggiunge le righe da fare e senza correzione: gli stessi gruppi dei rimedi.
+func (s *Service) addTodoInterventions(ctx context.Context, tx pgx.Tx, ib *interventionBuilder, todo []vulns.RemedyRow, out *InterventionList) error {
+	rem, _, _ := vulns.GroupRemedies(todo, ib.now)
 	if err := s.RemedyPaths(ctx, tx, rem); err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range rem {
-		b := by[r.ServiceID]
+		b := ib.by[r.ServiceID]
 		state, kind := InterventionTodo, r.Kind
 		if r.Kind == vulns.RemedyNoFix {
 			state, kind = InterventionNoFix, map[string]string{"image": vulns.RemedyImage}[r.Layer]
@@ -258,19 +294,23 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 				kind = vulns.RemedyLibrary
 			}
 		}
-		it := base(b, state, kind)
+		it := ib.base(b, state, kind)
 		rs := make([]vulns.RemedyRow, 0, len(r.FindingIDs))
 		for _, id := range r.FindingIDs {
-			rs = append(rs, rowByID[id])
+			rs = append(rs, ib.rowByID[id])
 		}
-		sum(&it, rs)
+		ib.sum(&it, rs)
 		it.ID, it.Package, it.Current, it.Target, it.Path, it.Jump, it.Notes = r.ID, r.Package, r.Current, r.Target, r.Path, r.Jump, r.Release
 		if r.Kind == vulns.RemedyLibrary {
 			it.Update = updateOf(b, r.Package)
 		}
 		out.Items = append(out.Items, it)
 	}
-	// Software di terze parti: si aggiorna il prodotto, non la libreria.
+	return nil
+}
+
+// addVendor aggiunge le righe del software di terze parti: si aggiorna il prodotto, non la libreria.
+func (ib *interventionBuilder) addVendor(board []*devboard.BoardService, vendor []vulns.RemedyRow, out *InterventionList) {
 	vs := map[string][]vulns.RemedyRow{}
 	for _, r := range vendor {
 		vs[r.ServiceID] = append(vs[r.ServiceID], r)
@@ -280,8 +320,8 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if len(rs) == 0 {
 			continue
 		}
-		it := base(b, InterventionTodo, "vendor")
-		sum(&it, rs)
+		it := ib.base(b, InterventionTodo, "vendor")
+		ib.sum(&it, rs)
 		it.ID = b.ID + "|vendor"
 		_, it.Current = b.Reference()
 		for i := range b.Updates {
@@ -297,11 +337,14 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		out.Items = append(out.Items, it)
 	}
-	// Già corrette: una riga per versione che le porta.
+}
+
+// addReady aggiunge le righe già corrette: una per versione che le porta.
+func (ib *interventionBuilder) addReady(readyOrder []readyKey, ready map[readyKey][]vulns.RemedyRow, groups []release.RelGroup, out *InterventionList) {
 	for _, k := range readyOrder {
-		b := by[k.svc]
-		it := base(b, InterventionReady, "version")
-		sum(&it, ready[k])
+		b := ib.by[k.svc]
+		it := ib.base(b, InterventionReady, "version")
+		ib.sum(&it, ready[k])
 		it.ID, it.Target = k.svc+"|ready|"+k.version, k.version
 		if p := b.Prod(); p != nil {
 			it.Current = p.Version
@@ -319,14 +362,11 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		out.Items = append(out.Items, it)
 	}
-	if err := s.codeInterventions(ctx, tx, actor, vf, by, base, out); err != nil {
-		return nil, err
-	}
-	if err := s.decidedInterventions(ctx, tx, actor, vf, by, base, out); err != nil {
-		return nil, err
-	}
+}
+
+func sortInterventions(items []Intervention) {
 	rank := map[string]int{InterventionTodo: 0, InterventionReady: 1, InterventionNoFix: 2, InterventionDecided: 3}
-	slices.SortStableFunc(out.Items, func(a, c Intervention) int {
+	slices.SortStableFunc(items, func(a, c Intervention) int {
 		if d := rank[a.State] - rank[c.State]; d != 0 {
 			return d
 		}
@@ -350,12 +390,6 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return c.Count - a.Count
 	})
-	for i := range out.Items {
-		out.Items[i].Important = out.Items[i].important()
-	}
-	out.countOnce()
-	out.countUnowned()
-	return out, nil
 }
 
 // important dice se la riga si vede di partenza.
