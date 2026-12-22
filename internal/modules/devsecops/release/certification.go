@@ -250,21 +250,60 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 	if d.Releases, err = vulns.LoadReleases(ctx, tx, "r.id in (select rc.release_id from release_changes rc where rc.change_id = $1) order by r.released_at, sv.name", ch.ID); err != nil {
 		return nil, err
 	}
-	// Elementi: dai rilasci di produzione (se non ce ne sono, da tutti), senza doppioni.
+	// Un elemento può comparire su più componenti dello stesso change.
+	// Una prova esplicita prevale sulla semplice correlazione con i commit.
+	seen := map[string]int{}
+	if err = s.certReleaseItems(ctx, tx, actor, d, seen); err != nil {
+		return nil, err
+	}
+	// Rilasci pianificati del change, non ancora dichiarati dalla pipeline: i loro elementi
+	// collegati a mano entrano nella certificazione.
+	if d.Plans, err = s.LoadPlans(ctx, tx, "p.change_id = $1 and p.status = 'planned' order by p.planned_for nulls last, p.created_at", ch.ID); err != nil {
+		return nil, err
+	}
+	if err = s.certPlanItems(ctx, tx, actor, d, seen); err != nil {
+		return nil, err
+	}
+	certReleaseChecks(d)
+	// Test del change dagli strumenti di test (oggi ALM in lettura) e difetti aperti.
+	numbers := append([]string{ch.Number}, ch.Aliases...)
+	ext, err := certTests(ctx, tx, numbers)
+	if err != nil {
+		return nil, err
+	}
+	d.Tests = append(d.Tests, ext...)
+	if d.Defects, err = certDefects(ctx, tx, numbers); err != nil {
+		return nil, err
+	}
+	certTestTotals(d)
+	// Gate: l'ultima decisione per servizio, ambiente e versione rilasciati (o col numero).
+	decisions, err := releasesql.New(tx).CertGateDecisions(ctx, releasesql.CertGateDecisionsParams{Numbers: append([]string{ch.Number}, ch.Aliases...), ChangeID: ch.ID})
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range decisions {
+		d.Gate = append(d.Gate, CertGate{Service: g.Service, Environment: g.Environment, Version: g.Version, Outcome: g.Outcome, Overridden: g.Overridden, At: g.CreatedAt.UTC()})
+	}
+	if d.ChangeFile, err = LoadChangeFile(ctx, tx, ch.ID); err != nil {
+		return nil, err
+	}
+	d.Verdict = certVerdict(d)
+	return d, nil
+}
+
+// certReleaseItems raccoglie gli elementi dei rilasci del change: da quelli di produzione (se non ce ne sono, da tutti), senza doppioni.
+func (s *Service) certReleaseItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *CertData, seen map[string]int) error {
 	prodOnly := false
 	for _, r := range d.Releases {
 		prodOnly = prodOnly || r.Production
 	}
-	// Un elemento può comparire su più componenti dello stesso change.
-	// Una prova esplicita prevale sulla semplice correlazione con i commit.
-	seen := map[string]int{}
 	for _, r := range d.Releases {
 		if prodOnly && !r.Production {
 			continue
 		}
 		items, _, _, err := s.releaseItems(ctx, tx, actor, r.ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, it := range items {
 			if it.ID == "" {
@@ -279,15 +318,15 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 			}
 		}
 	}
-	// Rilasci pianificati del change, non ancora dichiarati dalla pipeline: i loro elementi
-	// collegati a mano entrano nella certificazione.
-	if d.Plans, err = s.LoadPlans(ctx, tx, "p.change_id = $1 and p.status = 'planned' order by p.planned_for nulls last, p.created_at", ch.ID); err != nil {
-		return nil, err
-	}
+	return nil
+}
+
+// certPlanItems aggiunge gli elementi collegati a mano ai rilasci pianificati del change.
+func (s *Service) certPlanItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *CertData, seen map[string]int) error {
 	for _, p := range d.Plans {
 		items, err := s.planItems(ctx, tx, actor, p.ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, it := range items {
 			if it.ID == "" {
@@ -300,6 +339,11 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 			}
 		}
 	}
+	return nil
+}
+
+// certReleaseChecks ricava da ogni rilascio test, controlli Sonar, sicurezza e approvazioni.
+func certReleaseChecks(d *CertData) {
 	for _, r := range d.Releases {
 		for _, c := range r.Checks {
 			switch {
@@ -313,16 +357,10 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		d.Approvals = append(d.Approvals, CertApproval{Service: r.Service, Version: r.Version, Environment: r.Environment,
 			RequestedBy: r.RequestedBy, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt})
 	}
-	// Test del change dagli strumenti di test (oggi ALM in lettura) e difetti aperti.
-	numbers := append([]string{ch.Number}, ch.Aliases...)
-	ext, err := certTests(ctx, tx, numbers)
-	if err != nil {
-		return nil, err
-	}
-	d.Tests = append(d.Tests, ext...)
-	if d.Defects, err = certDefects(ctx, tx, numbers); err != nil {
-		return nil, err
-	}
+}
+
+// certTestTotals somma i totali delle prove che riportano almeno un conteggio.
+func certTestTotals(d *CertData) {
 	for _, t := range d.Tests {
 		if t.Executed == nil && t.Passed == nil && t.Failed == nil && t.Skipped == nil {
 			continue
@@ -340,19 +378,6 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		d.TestTotals.Failed += devboard.IntOr(t.Failed)
 		d.TestTotals.Skipped += devboard.IntOr(t.Skipped)
 	}
-	// Gate: l'ultima decisione per servizio, ambiente e versione rilasciati (o col numero).
-	decisions, err := releasesql.New(tx).CertGateDecisions(ctx, releasesql.CertGateDecisionsParams{Numbers: append([]string{ch.Number}, ch.Aliases...), ChangeID: ch.ID})
-	if err != nil {
-		return nil, err
-	}
-	for _, g := range decisions {
-		d.Gate = append(d.Gate, CertGate{Service: g.Service, Environment: g.Environment, Version: g.Version, Outcome: g.Outcome, Overridden: g.Overridden, At: g.CreatedAt.UTC()})
-	}
-	if d.ChangeFile, err = LoadChangeFile(ctx, tx, ch.ID); err != nil {
-		return nil, err
-	}
-	d.Verdict = certVerdict(d)
-	return d, nil
 }
 
 func (s *Service) certVersions(ctx context.Context, tx pgx.Tx, changeID string) ([]CertVersion, error) {
