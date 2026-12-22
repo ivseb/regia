@@ -123,6 +123,8 @@ func remedyAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, ent
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
+// RecipeSaveAudit è il dettaglio scritto nel registro al salvataggio di una ricetta di bonifica:
+// pacchetto, strategia e versione sicura.
 type RecipeSaveAudit struct {
 	Number      int    `json:"number"`
 	Package     string `json:"package"`
@@ -131,6 +133,8 @@ type RecipeSaveAudit struct {
 	Parent      string `json:"parent"`
 }
 
+// RecipeDeleteAudit è il dettaglio scritto nel registro all'eliminazione di una ricetta, con il
+// numero di campagne che la usavano.
 type RecipeDeleteAudit struct {
 	Number    int    `json:"number"`
 	Package   string `json:"package"`
@@ -138,6 +142,8 @@ type RecipeDeleteAudit struct {
 	Campaigns int    `json:"campaigns"`
 }
 
+// CampaignOpenAudit è il dettaglio scritto nel registro all'apertura di una campagna: vulnerabilità,
+// pacchetto, scadenza e numero di bersagli.
 type CampaignOpenAudit struct {
 	Number   int32     `json:"number"`
 	Title    string    `json:"title"`
@@ -148,6 +154,8 @@ type CampaignOpenAudit struct {
 	Upstream bool      `json:"upstream"`
 }
 
+// CampaignCloseAudit è il dettaglio scritto nel registro alla chiusura di una campagna: se è
+// completa, quanti bersagli sono risolti su quanti e la nota di chiusura.
 type CampaignCloseAudit struct {
 	Number   int    `json:"number"`
 	Complete bool   `json:"complete"`
@@ -156,8 +164,8 @@ type CampaignCloseAudit struct {
 	Note     string `json:"note"`
 }
 
-// campaignUpdateAudit porta solo i campi cambiati; Number c'è sempre.
-
+// CampaignUpdateAudit è il dettaglio scritto nel registro alla modifica di una campagna: Number c'è
+// sempre, gli altri campi solo se cambiati.
 type CampaignUpdateAudit struct {
 	Title  bool       `json:"title,omitempty"`
 	DueAt  *time.Time `json:"due_at,omitempty"`
@@ -165,4 +173,5 @@ type CampaignUpdateAudit struct {
 	Number int        `json:"number"`
 }
 
+// Changed dice se la modifica ha cambiato almeno un campo; senza cambiamenti non si scrive nel registro.
 func (c CampaignUpdateAudit) Changed() bool { return c.Title || c.DueAt != nil || c.Owner != "" }

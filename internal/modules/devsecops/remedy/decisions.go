@@ -455,6 +455,8 @@ func loadHealth(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
 	return out, nil
 }
 
+// TemporaryEnvs elenca gli ambienti temporanei dei servizi della lavagna, dal più recente. Segna come
+// dimenticato quello il cui ramo è chiuso o cancellato, o la cui scadenza è passata.
 func (s *Service) TemporaryEnvs(ctx context.Context, tx pgx.Tx, board []*devboard.BoardService) ([]devboard.TemporaryEnv, error) {
 	by := map[string]*devboard.BoardService{}
 	ids := []string{}

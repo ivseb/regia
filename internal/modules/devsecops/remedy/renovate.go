@@ -332,6 +332,8 @@ const (
 	UpdatePendingApproval = "pending_approval"
 )
 
+// RenovatePolicyAudit è il dettaglio scritto nel registro al salvataggio della politica di
+// Renovate: classi di aggiornamento, calendario e blocchi.
 type RenovatePolicyAudit struct {
 	Classes        map[string]string `json:"classes"`
 	Schedule       string            `json:"schedule"`
@@ -339,6 +341,8 @@ type RenovatePolicyAudit struct {
 	LockFixes      bool              `json:"lock_fixes"`
 }
 
+// RenovatePRAudit è il dettaglio scritto nel registro all'apertura della pull request di
+// configurazione di Renovate su un repository.
 type RenovatePRAudit struct {
 	Repository  string `json:"repository"`
 	Path        string `json:"path"`
@@ -346,6 +350,8 @@ type RenovatePRAudit struct {
 	URL         string `json:"url"`
 }
 
+// DependencyUpdatesAudit è il dettaglio scritto nel registro alla ricezione degli aggiornamenti di
+// dipendenze di un servizio: aperti, da approvare e rischiosi.
 type DependencyUpdatesAudit struct {
 	Service         string `json:"service"`
 	Open            int    `json:"open"`
