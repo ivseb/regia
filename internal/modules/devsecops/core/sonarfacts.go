@@ -38,6 +38,8 @@ type qualityCond struct {
 	Actual     string `json:"actual"`
 }
 
+// AppQuality dà l'ultima lettura Sonar dei progetti dell'applicazione (quality gate e metriche);
+// l'elenco è vuoto se nessun progetto confermato di un'integrazione attiva è associato.
 func AppQuality(ctx context.Context, tx pgx.Tx, appID string) ([]qualityRow, error) {
 	rows, err := coresql.New(tx).ApplicationCodeQuality(ctx, &appID)
 	if err != nil {
@@ -53,6 +55,8 @@ func AppQuality(ctx context.Context, tx pgx.Tx, appID string) ([]qualityRow, err
 	return out, nil
 }
 
+// RegisterSonarFacts registra nel motore i fatti sonar_* dell'applicazione e il loro
+// catalogo descrittivo, così condizioni di gate e regole possono usarli.
 func (s *Service) RegisterSonarFacts(eng *engine.Service) {
 	eng.Facts(architecture.AppType, s.sonarFacts)
 	eng.DescribeFacts(architecture.AppType,

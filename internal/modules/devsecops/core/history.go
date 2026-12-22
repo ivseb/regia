@@ -16,6 +16,8 @@ type HistoryPage struct {
 	Search string `json:"-"`
 }
 
+// Window dà il frammento « limit N offset M » da accodare alla query; senza pagina (nil) dà
+// il frammento di riserva indicato. Limite fuori da 1–100 torna a 25.
 func (p *HistoryPage) Window(fallback string) string {
 	if p == nil {
 		return fallback

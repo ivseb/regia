@@ -44,6 +44,8 @@ type Service struct {
 	PublicURL string
 }
 
+// NowUTC è l'orologio del servizio in UTC: i test lo sostituiscono con Now, quindi i timestamp
+// scritti non vanno presi da time.Now.
 func (s *Service) NowUTC() time.Time { return s.Now().UTC() }
 
 // CanConfigure: il responsabile DevSecOps (o l'amministratore) configura il modulo.
@@ -81,6 +83,8 @@ var DefaultRuntimes = []RuntimeEOL{
 	{"dotnet", "6", "2024-11-12"}, {"dotnet", "7", "2024-05-14"},
 }
 
+// LoadSettings legge le impostazioni del modulo nella transazione; senza riga salvata dà i valori
+// predefiniti (ambienti prod/production, 30 giorni, cicli di DefaultRuntimes) con Default=true.
 func LoadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	st := Settings{ProductionEnvs: []string{"prod", "production"}, StaleDays: 30, Runtimes: slices.Clone(DefaultRuntimes), Default: true}
 	row, err := coresql.New(tx).DevsecopsSettings(ctx)
@@ -100,6 +104,8 @@ func LoadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	return st, nil
 }
 
+// IsProduction dice se l'ambiente è tra quelli di produzione configurati; il confronto ignora
+// le maiuscole nel nome passato, non nell'elenco salvato.
 func (st Settings) IsProduction(env string) bool {
 	return slices.Contains(st.ProductionEnvs, strings.ToLower(env))
 }
@@ -107,6 +113,7 @@ func (st Settings) IsProduction(env string) bool {
 // ---------------------------------------------------------------------------
 // Utilità
 
+// Clip toglie gli spazi ai bordi e taglia a n byte senza spezzare un carattere UTF-8.
 func Clip(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if len(s) <= n {
@@ -119,6 +126,7 @@ func Clip(s string, n int) string {
 	return s[:n]
 }
 
+// NormEnv porta il nome di un ambiente alla forma salvata: minuscolo e al massimo 60 byte.
 func NormEnv(s string) string { return Clip(strings.ToLower(s), 60) }
 
 // AuditEvent serve a chi ha un payload già in forma di mappa; i payload di questo gruppo di file
@@ -128,6 +136,8 @@ func AuditEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, enti
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
 }
 
+// Lock prende un blocco consultivo di transazione sulla chiave: serializza chi crea o numera lo
+// stesso oggetto; si rilascia da solo al commit o al rollback.
 func Lock(ctx context.Context, tx pgx.Tx, key string) error {
 	return coresql.New(tx).AdvisoryLock(ctx, key)
 }
@@ -151,4 +161,5 @@ func AuditDeployPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, acti
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
+// Itoa scrive un intero in base 10, per comporre chiavi e frammenti di testo.
 func Itoa(n int) string { return strconv.Itoa(n) }
