@@ -98,6 +98,7 @@ func (s *Server) starterBundle(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return nil, engine.ErrNotFound
 }
 
+// setupApplied restituisce che cosa è stato applicato in organizzazione: modelli, processi, cataloghi di partenza, organi e moduli.
 func (s *Server) setupApplied(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*setupApplied, error) {
 		return s.readApplied(r.Context(), tx, shared.ActorOf(r, p))
@@ -235,12 +236,16 @@ func (s *Server) restoreContext(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return out, nil
 }
 
+// setupRestorePreview mostra che cosa cambierebbe riportando un processo al pacchetto di partenza: versione attuale e versione originale.
+// Risponde con errore se non c'è una versione di partenza a cui tornare.
 func (s *Server) setupRestorePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*setupRestorePreview, error) {
 		return s.restoreContext(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
 	})
 }
 
+// setupRestore riporta un processo al pacchetto di partenza pubblicando una nuova versione.
+// from_version è la versione mostrata dall'anteprima: se nel frattempo qualcuno ha pubblicato la richiesta è respinta per conflitto; se il processo è già quello di partenza non fa nulla e lo segnala. Restituisce lo stato aggiornato di ciò che è applicato.
 func (s *Server) setupRestore(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		// FromVersion è la versione che l'anteprima mostrava: se nel frattempo qualcuno ha pubblicato, si ferma.

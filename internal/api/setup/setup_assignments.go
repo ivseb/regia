@@ -16,6 +16,8 @@ import (
 // La delega deve esistere ancora e appartenere al membro o a uno dei suoi gruppi.
 type launchTask = setup.Assignment
 
+// launchTasks elenca gli incarichi di configurazione affidati alla persona che chiama (GET) o ne cambia lo stato (POST).
+// Con POST indica delega, revisione e nuovo stato; se la revisione non è più quella attesa la richiesta è respinta. Lo stato di avanzamento non concede permessi e non pubblica configurazioni.
 func (s *Server) launchTasks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	write := r.Method == http.MethodPost

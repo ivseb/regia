@@ -341,6 +341,7 @@ func pathModuleStage(ctx context.Context, tx pgx.Tx, av *setupState, off map[str
 	return t6, nil
 }
 
+// setupPath restituisce le tappe della guida con i conteggi e le incoerenze trovate nei dati dell'organizzazione (team senza membri, processi non pubblicati, spazi senza responsabile…).
 func (s *Server) setupPath(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*pathState, error) {
 		return s.computePath(r.Context(), tx, p.TenantID)

@@ -52,6 +52,8 @@ type pilotInput struct {
 	Unit      string `json:"unit"`
 }
 
+// launchTest esegue la prova del piano di avvio con dati di prova, poi annullati, e restituisce i controlli con il loro esito e se l'organizzazione è pronta.
+// revision deve essere la revisione corrente del piano, altrimenti la richiesta è respinta; l'esito aggregato è registrato nel registro di audit.
 func (s *Server) launchTest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in pilotInput
 	if !shared.DecodeJSON(w, r, &in) {

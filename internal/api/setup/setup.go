@@ -240,6 +240,7 @@ func (b *setupBuilder) governanceSteps() error {
 	return nil
 }
 
+// setupSteps restituisce i passi di «Inizia da qui» con lo stato calcolato da ciò che c'è nell'organizzazione; riservato a chi amministra.
 func (s *Server) setupSteps(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*setupState, error) {
 		return s.computeSetup(r.Context(), tx, p.TenantID)

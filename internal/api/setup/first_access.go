@@ -15,6 +15,8 @@ import (
 
 var setupSlug = regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,62}$")
 
+// initialSetup configura la prima organizzazione di un'istanza appena installata e ne crea l'amministratore.
+// Serve il codice di avvio (campo code); con i campi non validi risponde 422 e, se l'istanza è già configurata, il codice è respinto.
 func (s *Server) initialSetup(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Code, Name, Slug, Language, Currency, Email, Password string }
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)

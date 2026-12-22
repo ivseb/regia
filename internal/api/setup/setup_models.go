@@ -359,6 +359,7 @@ func runModelRest(ctx context.Context, tx pgx.Tx, memberID string, m setupModel,
 	return tenant.Localize(ctx, tx, lang)
 }
 
+// setupModels elenca i modelli di partenza per tipo di azienda, indicando quali sono disponibili e quali già applicati.
 func (s *Server) setupModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (modelList, error) {
 		applied, err := setup.AppliedModelKeys(r.Context(), tx)
@@ -420,6 +421,8 @@ func (s *Server) setupPreview(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// setupApply applica un modello di partenza all'organizzazione e risponde con ciò che è stato creato e ciò che c'era già.
+// Un modello non ancora disponibile è respinto.
 func (s *Server) setupApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	m, ok := s.setupModelOf(w, r)
 	if !ok {
