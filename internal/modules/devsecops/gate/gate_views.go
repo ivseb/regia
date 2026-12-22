@@ -186,8 +186,57 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if f.Limit <= 0 || f.Limit > 200 {
 		f.Limit = 20
 	}
+	q, args, empty, err := s.decisionsQuery(ctx, tx, f)
+	if err != nil {
+		return nil, err
+	}
+	if empty {
+		return []DecisionView{}, nil
+	}
+	rows, err := tx.Query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	list, err := scanDecisions(rows)
+	if err != nil {
+		return nil, err
+	}
+	b := &decisionsBuild{s: s, ctx: ctx, tx: tx, actor: actor, f: f, refs: map[string]GateRef{}}
+	// Override per decisione: l'ultimo.
+	ids := make([]string, len(list))
+	for i, r := range list {
+		ids[i] = r.v.ID
+	}
+	if b.ovs, err = s.latestOverrides(ctx, tx, ids); err != nil {
+		return nil, err
+	}
+	if b.policies, err = LoadPolicies(ctx, tx); err != nil {
+		return nil, err
+	}
+	// Una versione che gira già non si sblocca: sulle sue decisioni passate non si chiede l'override, da qualunque
+	// pagina le si guardi (applicazione, richiesta, change, elenco).
+	b.live = map[string]string{}
+	b.canPlan = plan.CanManageReleases(actor)
+	if len(list) > 0 {
+		if b.canLink, err = plan.CanLinkChange(ctx, tx, actor, ""); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]DecisionView, 0, len(list))
+	for _, r := range list {
+		v, err := b.view(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// decisionsQuery compone la query delle decisioni con i filtri; empty = la pagina richiesta non ha decisioni.
+func (s *Service) decisionsQuery(ctx context.Context, tx pgx.Tx, f DecisionFilter) (q string, args []any, empty bool, err error) {
 	// Testuale: i filtri facoltativi, l'ordine e il limite si compongono a runtime (vedi gatePage per la paginazione).
-	q := `select d.id::text, d.application_element_id::text, d.request_element_id::text, coalesce(sv.name, ''), d.environment, coalesce(d.version, ''),
+	q = `select d.id::text, d.application_element_id::text, d.request_element_id::text, coalesce(sv.name, ''), d.environment, coalesce(d.version, ''),
 		coalesce(d.commit, ''), coalesce(d.change_number, ''), d.outcome, d.raw_outcome, d.mode, d.overridden, d.reasons, coalesce(m.display_name, 'Pipeline'), d.created_at,
 		coalesce((select r.release_id::text from release_arrivals r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
 			where r.service_id = d.service_id and lower(en.name) = lower(d.environment) and lower(r.version) = lower(d.version) limit 1), ''),
@@ -199,7 +248,7 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id where `
 	where := `exists(select 1 from elements a where a.id=d.application_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id)))
 and (d.request_element_id is null or exists(select 1 from elements a where a.id=d.request_element_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))))`
-	args := []any{}
+	args = []any{}
 	if f.Application != "" {
 		args = append(args, f.Application)
 		where += ` and d.application_element_id::text = $` + core.Itoa(len(args))
@@ -220,10 +269,10 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 	if f.Page != nil {
 		ids, err := s.gatePage(ctx, tx, f.Page, f.Limit, where, args)
 		if err != nil {
-			return nil, err
+			return "", nil, false, err
 		}
 		if len(ids) == 0 {
-			return []DecisionView{}, nil
+			return "", nil, true, nil
 		}
 		args = append(args, ids)
 		q += " and d.id=any($" + core.Itoa(len(args)) + "::uuid[]) order by d.created_at desc,d.id desc"
@@ -231,19 +280,21 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 		args = append(args, f.Limit)
 		q += ` order by d.created_at desc,d.id desc limit $` + core.Itoa(len(args))
 	}
-	rows, err := tx.Query(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	type raw struct {
-		v              DecisionView
-		app, req       string
-		hasReq, scoped bool
-		reasons        []byte
-	}
-	var list []raw
+	return q, args, false, nil
+}
+
+// decisionRaw è una riga di decisione letta dal database, prima di completarla con riferimenti e override.
+type decisionRaw struct {
+	v              DecisionView
+	app, req       string
+	hasReq, scoped bool
+	reasons        []byte
+}
+
+func scanDecisions(rows pgx.Rows) ([]decisionRaw, error) {
+	var list []decisionRaw
 	for rows.Next() {
-		var r raw
+		var r decisionRaw
 		var req *string
 		if err := rows.Scan(&r.v.ID, &r.app, &req, &r.v.Service, &r.v.Environment, &r.v.Version, &r.v.Commit, &r.v.Change, &r.v.Result,
 			&r.v.RawResult, &r.v.Mode, &r.v.Overridden, &r.reasons, &r.v.Actor, &r.v.At, &r.v.ReleaseID, &r.v.AfterInstall, &r.scoped, &r.v.Digest); err != nil {
@@ -258,20 +309,11 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	refs := map[string]GateRef{}
-	ref := func(id string) (GateRef, error) {
-		if g, ok := refs[id]; ok {
-			return g, nil
-		}
-		g, err := s.elementRefByID(ctx, tx, id)
-		refs[id] = g
-		return g, err
-	}
-	// Override per decisione: l'ultimo.
-	ids := make([]string, len(list))
-	for i, r := range list {
-		ids[i] = r.v.ID
-	}
+	return list, nil
+}
+
+// latestOverrides carica, per ogni decisione, l'ultimo override.
+func (s *Service) latestOverrides(ctx context.Context, tx pgx.Tx, ids []string) (map[string]OverrideView, error) {
 	ovs := map[string]OverrideView{}
 	if len(ids) > 0 {
 		all, err := s.loadOverrides(ctx, tx, nil, "o.id in (select distinct on (decision_id) id from gate_overrides where decision_id=any($1::uuid[]) order by decision_id, requested_at desc,id desc)", ids)
@@ -282,87 +324,110 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 			ovs[all[i].DecisionID] = all[i]
 		}
 	}
-	policies, err := LoadPolicies(ctx, tx)
-	if err != nil {
-		return nil, err
+	return ovs, nil
+}
+
+// decisionsBuild tiene i valori condivisi dai passi che completano le decisioni lette.
+type decisionsBuild struct {
+	s        *Service
+	ctx      context.Context
+	tx       pgx.Tx
+	actor    engine.Actor
+	f        DecisionFilter
+	refs     map[string]GateRef
+	ovs      map[string]OverrideView
+	policies []GatePolicy
+	live     map[string]string
+	canPlan  bool
+	canLink  bool
+}
+
+func (b *decisionsBuild) ref(id string) (GateRef, error) {
+	if g, ok := b.refs[id]; ok {
+		return g, nil
 	}
-	// Una versione che gira già non si sblocca: sulle sue decisioni passate non si chiede l'override, da qualunque
-	// pagina le si guardi (applicazione, richiesta, change, elenco).
-	live := map[string]string{}
-	runs := func(app, env, version, service string) (bool, error) {
-		k := app + "|" + strings.ToLower(env) + "|" + service
-		v, ok := live[k]
-		if !ok {
-			var err error
-			v, err = gatesql.New(tx).LiveVersion(ctx, gatesql.LiveVersionParams{AppID: app, Env: env, Service: service})
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return false, err
-			}
-			live[k] = v
+	g, err := b.s.elementRefByID(b.ctx, b.tx, id)
+	b.refs[id] = g
+	return g, err
+}
+
+// runs dice se la versione gira già in quell'ambiente.
+func (b *decisionsBuild) runs(app, env, version, service string) (bool, error) {
+	k := app + "|" + strings.ToLower(env) + "|" + service
+	v, ok := b.live[k]
+	if !ok {
+		var err error
+		v, err = gatesql.New(b.tx).LiveVersion(b.ctx, gatesql.LiveVersionParams{AppID: app, Env: env, Service: service})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return false, err
 		}
-		return v != "" && strings.EqualFold(v, version), nil
+		b.live[k] = v
 	}
-	canPlan := plan.CanManageReleases(actor)
-	canLink := false
-	if len(list) > 0 {
-		if canLink, err = plan.CanLinkChange(ctx, tx, actor, ""); err != nil {
-			return nil, err
+	return v != "" && strings.EqualFold(v, version), nil
+}
+
+// view completa una decisione con riferimenti, motivi, override e permessi.
+func (b *decisionsBuild) view(r decisionRaw) (DecisionView, error) {
+	var err error
+	if b.f.Page != nil {
+		r.v.History = b.f.Page.history[r.v.ID]
+	}
+	if r.v.Application, err = b.ref(r.app); err != nil {
+		return DecisionView{}, err
+	}
+	if r.hasReq {
+		g, err := b.ref(r.req)
+		if err != nil {
+			return DecisionView{}, err
+		}
+		r.v.Request = &g
+	}
+	r.v.Reasons = []GateReason{}
+	_ = json.Unmarshal(r.reasons, &r.v.Reasons)
+	localizeReasons(i18n.Lang(b.ctx), r.v.Reasons)
+	if o, ok := b.ovs[r.v.ID]; ok {
+		oc := o
+		r.v.Override = &oc
+	}
+	r.v.CanPlan, r.v.CanLinkChange = b.canPlan, b.canLink
+	if err := b.overrideAccess(&r); err != nil {
+		return DecisionView{}, err
+	}
+	return r.v, nil
+}
+
+// overrideAccess stabilisce se la decisione ammette un override e chi lo può chiedere.
+func (b *decisionsBuild) overrideAccess(r *decisionRaw) error {
+	pol := policyFor(b.policies, r.v.Environment)
+	possible := r.scoped && r.v.RawResult == "fail" && r.v.Result == "fail" && pol != nil && pol.OverrideEnabled &&
+		(r.v.Override == nil || r.v.Override.Status == "rejected" || r.v.Override.Status == "revoked" || r.v.Override.Status == "expired")
+	if possible {
+		on, err := b.runs(r.app, r.v.Environment, r.v.Version, r.v.Service)
+		if err != nil {
+			return err
+		}
+		possible = !on
+	}
+	var err error
+	// Il pulsante solo a chi può chiedere davvero (RequestOverride vuole element.write); agli altri il nome di chi può.
+	r.v.CanOverride = possible && b.actor.Has("element.write")
+	if r.v.CanOverride {
+		r.v.OverrideMaxHours = pol.OverrideHours
+		if r.v.OverrideApprovers, err = overrideApprovers(b.ctx, b.tx); err != nil {
+			return err
 		}
 	}
-	out := make([]DecisionView, 0, len(list))
-	for _, r := range list {
-		if f.Page != nil {
-			r.v.History = f.Page.history[r.v.ID]
+	if possible && !r.v.CanOverride {
+		_, names, err := engine.RoleHolders(b.ctx, b.tx, r.app, []string{"application_owner"})
+		if err != nil {
+			return err
 		}
-		if r.v.Application, err = ref(r.app); err != nil {
-			return nil, err
+		if names == nil {
+			names = []string{}
 		}
-		if r.hasReq {
-			g, err := ref(r.req)
-			if err != nil {
-				return nil, err
-			}
-			r.v.Request = &g
-		}
-		r.v.Reasons = []GateReason{}
-		_ = json.Unmarshal(r.reasons, &r.v.Reasons)
-		localizeReasons(i18n.Lang(ctx), r.v.Reasons)
-		if o, ok := ovs[r.v.ID]; ok {
-			oc := o
-			r.v.Override = &oc
-		}
-		r.v.CanPlan, r.v.CanLinkChange = canPlan, canLink
-		pol := policyFor(policies, r.v.Environment)
-		possible := r.scoped && r.v.RawResult == "fail" && r.v.Result == "fail" && pol != nil && pol.OverrideEnabled &&
-			(r.v.Override == nil || r.v.Override.Status == "rejected" || r.v.Override.Status == "revoked" || r.v.Override.Status == "expired")
-		if possible {
-			on, err := runs(r.app, r.v.Environment, r.v.Version, r.v.Service)
-			if err != nil {
-				return nil, err
-			}
-			possible = !on
-		}
-		// Il pulsante solo a chi può chiedere davvero (RequestOverride vuole element.write); agli altri il nome di chi può.
-		r.v.CanOverride = possible && actor.Has("element.write")
-		if r.v.CanOverride {
-			r.v.OverrideMaxHours = pol.OverrideHours
-			if r.v.OverrideApprovers, err = overrideApprovers(ctx, tx); err != nil {
-				return nil, err
-			}
-		}
-		if possible && !r.v.CanOverride {
-			_, names, err := engine.RoleHolders(ctx, tx, r.app, []string{"application_owner"})
-			if err != nil {
-				return nil, err
-			}
-			if names == nil {
-				names = []string{}
-			}
-			r.v.OverrideBy = &names
-		}
-		out = append(out, r.v)
+		r.v.OverrideBy = &names
 	}
-	return out, nil
+	return nil
 }
 
 // overrideApprovers sono i nomi di chi approva un override.
