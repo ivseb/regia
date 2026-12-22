@@ -8,7 +8,18 @@ import (
 // pipeline, metriche di consegna (i18n.Phrase). Chi cambia una frase in gate_*.go, adherence.go o dora.go
 // cambia anche la riga qui: TestFrasiInglesi la trova.
 func init() {
-	i18n.RegisterPhrases([][2]string{
+	var pairs [][2]string
+	pairs = append(pairs, phrasesGateBase()...)
+	pairs = append(pairs, phrasesGateRequirements()...)
+	pairs = append(pairs, phrasesGateChange()...)
+	pairs = append(pairs, phrasesGateChecks()...)
+	pairs = append(pairs, phrasesPipelineMetrics()...)
+	i18n.RegisterPhrases(pairs)
+}
+
+// Frasi generali del gate: errori di input, nomi delle regole ed esito.
+func phrasesGateBase() [][2]string {
+	return [][2]string{
 		{"Indica il servizio e il commit da verificare.", "Provide the service and commit to verify."},
 		{"La data dei controlli è futura o supera il limite consentito.", "The checks are dated in the future or older than the allowed limit."},
 		// Nomi delle regole
@@ -40,7 +51,12 @@ func init() {
 		{"0 regole non soddisfatte", "no rule left unmet"},
 		{"1 regola non soddisfatta", "1 rule not met"},
 		{"{n} regole non soddisfatte", "{n} rules not met"},
+	}
+}
 
+// Frasi delle regole sui requisiti di progetto e sulle vulnerabilità.
+func phrasesGateRequirements() [][2]string {
+	return [][2]string{
 		// Requisiti
 		{"Il modulo dei requisiti non è attivo.", "The requirements module is not active."},
 		{"L'applicazione non ha impatti in {key}: nessun requisito da verificare.", "The application has no impacts in {key}: no requirement to check."},
@@ -88,7 +104,12 @@ func init() {
 		{"critiche o alte", "critical or high CVEs"},
 		{"critica", "critical CVE"},
 		{"critiche", "critical CVEs"},
+	}
+}
 
+// Frasi delle regole sul change, sul CAB e sulla finestra di rilascio.
+func phrasesGateChange() [][2]string {
+	return [][2]string{
 		// Change
 		{"Il change {x} è approvato in ServiceNow.", "Change {x} is approved in ServiceNow."},
 		{"Il change {x} è stato rifiutato in ServiceNow.", "Change {x} was rejected in ServiceNow."},
@@ -144,7 +165,12 @@ func init() {
 		{"lun–{x}", "Mon–{x}"}, {"mar–{x}", "Tue–{x}"}, {"mer–{x}", "Wed–{x}"}, {"gio–{x}", "Thu–{x}"}, {"ven–{x}", "Fri–{x}"},
 		{"lun {x}", "Mon {x}"}, {"mar {x}", "Tue {x}"}, {"mer {x}", "Wed {x}"}, {"gio {x}", "Thu {x}"}, {"ven {x}", "Fri {x}"}, {"sab {x}", "Sat {x}"}, {"dom {x}", "Sun {x}"},
 		{"lun", "Mon"}, {"mar", "Tue"}, {"mer", "Wed"}, {"gio", "Thu"}, {"ven", "Fri"}, {"sab", "Sat"}, {"dom", "Sun"},
+	}
+}
 
+// Frasi delle regole su condizioni, controlli, test del change e qualità del codice.
+func phrasesGateChecks() [][2]string {
+	return [][2]string{
 		// Condizione
 		{"La condizione riguarda la richiesta, ma nessuna richiesta è collegata al rilascio.", "The condition is about the request, but no request is linked to the release."},
 		{"La condizione è vera per {x}.", "The condition is true for {x}."},
@@ -196,7 +222,12 @@ func init() {
 		{"nessun quality gate calcolato", "no quality gate computed"},
 		{"nessuna analisi", "no analysis"},
 		{"ultima analisi di {n} giorni fa (al massimo {n2})", "last analysis {n} days ago (at most {n2})"},
+	}
+}
 
+// Frasi della lista guidata della pipeline, delle metriche di consegna e delle modifiche alle regole.
+func phrasesPipelineMetrics() [][2]string {
+	return [][2]string{
 		// Lista guidata della pipeline
 		{"La politica della pipeline è definita", "The pipeline policy is defined"},
 		{"Nessuna politica salvata: non si sa cosa richiedere a questa applicazione.", "No policy saved: there is nothing to ask of this application."},
@@ -258,7 +289,7 @@ func init() {
 		{"criticità {a}", "criticality {a}"},
 		{"dati {a}", "data {a}"},
 		{"esposizione {a}", "exposure {a}"},
-	})
+	}
 }
 
 // localizeReasons mette nella lingua di chi legge i motivi di una decisione.
