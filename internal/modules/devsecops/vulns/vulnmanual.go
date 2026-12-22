@@ -279,100 +279,35 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return nil, err
 	}
-	stage, severity, title, ref, raw, appID, test := cur0.Stage, cur0.Severity, cur0.Title, cur0.Ref, cur0.Details, cur0.ApplicationElementID, cur0.SecurityTestElementID
 	if !strings.HasPrefix(cur0.Source, manualSourcePrefix) {
 		return nil, engine.InvalidCode("validation.devsecops.manual_only", "id", "si correggono solo i rilievi scritti a mano o venuti da un test: gli altri li riscrive il prossimo report dello scanner")
 	}
-	if slices.Contains([]string{"resolved", "closed", "false_positive", "not_affected"}, stage) {
+	if slices.Contains([]string{"resolved", "closed", "false_positive", "not_affected"}, cur0.Stage) {
 		return nil, engine.InvalidCode("validation.devsecops.manual_closed", "id", "il rilievo è chiuso: riaprilo per correggerlo")
 	}
-	var changed vulnManualChanged
-	if in.Title != nil {
-		t := core.Clip(strings.TrimSpace(*in.Title), 200)
-		if t == "" {
-			return nil, engine.Required("title", "scrivi che cosa è stato trovato")
-		}
-		if t != title {
-			if err := q.SetManualFindingTitle(ctx, vulnsql.SetManualFindingTitleParams{ID: id, Title: t}); err != nil {
-				return nil, err
-			}
-			changed.Title = &vulnManualChange{From: title, To: t}
-		}
+	ed := &manualEdit{s: s, tx: tx, q: q, id: id, cur: cur0}
+	if err := ed.applyTitle(ctx, in.Title); err != nil {
+		return nil, err
 	}
-	if in.Severity != nil {
-		v := strings.TrimSpace(*in.Severity)
-		if !slices.Contains([]string{"low", "medium", "high", "critical"}, v) {
-			return nil, engine.InvalidValue("severity", "la gravità è low, medium, high oppure critical")
-		}
-		if v != severity {
-			if err := q.SetManualFindingSeverity(ctx, vulnsql.SetManualFindingSeverityParams{ID: id, Severity: v}); err != nil {
-				return nil, err
-			}
-			changed.Severity = &vulnManualChange{From: severity, To: v}
-		}
+	if err := ed.applySeverity(ctx, in.Severity); err != nil {
+		return nil, err
 	}
-	if in.Description != nil {
-		d := core.Clip(strings.TrimSpace(*in.Description), 4000)
-		var cur struct {
-			Description string `json:"description"`
-		}
-		_ = json.Unmarshal(raw, &cur)
-		if d != cur.Description {
-			if err := q.SetManualFindingDescription(ctx, vulnsql.SetManualFindingDescriptionParams{ID: id, Description: d}); err != nil {
-				return nil, err
-			}
-			changed.Description = true
-		}
+	if err := ed.applyDescription(ctx, in.Description); err != nil {
+		return nil, err
 	}
-	appChanged := false
-	if in.Application != nil && strings.TrimSpace(*in.Application) != "" {
-		newApp, err := q.FindApplicationByRef(ctx, strings.TrimSpace(*in.Application))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidValue("application", "l'applicazione non è nel catalogo")
-		}
-		if err != nil {
-			return nil, err
-		}
-		if newApp != sqlval.Deref(appID) {
-			if test != nil {
-				inTest, err := q.ApplicationInSecurityTest(ctx, vulnsql.ApplicationInSecurityTestParams{ElementID: *test, ApplicationID: newApp})
-				if err != nil {
-					return nil, err
-				}
-				if !inTest {
-					return nil, engine.InvalidCode("validation.sectest.finding_app", "application", "l'applicazione non fa parte del test")
-				}
-			}
-			sp, err := tx.Begin(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if err := vulnsql.New(sp).MoveManualFinding(ctx, vulnsql.MoveManualFindingParams{ID: id, ApplicationElementID: newApp,
-				Fingerprint: manualSourcePrefix + newApp + ":" + strings.ToLower(ref)}); err != nil {
-				_ = sp.Rollback(ctx)
-				var pg *pgconn.PgError
-				if errors.As(err, &pg) && pg.Code == "23505" {
-					return nil, engine.InvalidCode("validation.devsecops.manual_duplicate", "application", "su questa applicazione c'è già un rilievo con questo identificativo")
-				}
-				return nil, err
-			}
-			if err := sp.Commit(ctx); err != nil {
-				return nil, err
-			}
-			changed.Application = &vulnManualChange{From: sqlval.Deref(appID), To: newApp}
-			appChanged = true
-		}
+	if err := ed.applyApplication(ctx, in.Application); err != nil {
+		return nil, err
 	}
-	if changed.none() {
+	if ed.changed.none() {
 		return s.VulnDetail(ctx, tx, actor, id)
 	}
 	if err := q.InsertManualEditedEvent(ctx, vulnsql.InsertManualEditedEventParams{FindingID: id, At: s.NowUTC(), ActorID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := vulnAudit(ctx, tx, actor, "devsecops.vuln_manual.update", "finding", id, changed); err != nil {
+	if err := vulnAudit(ctx, tx, actor, "devsecops.vuln_manual.update", "finding", id, ed.changed); err != nil {
 		return nil, err
 	}
-	if changed.Severity != nil || appChanged {
+	if ed.changed.Severity != nil || ed.appChanged {
 		pol, err := LoadVulnPolicy(ctx, tx)
 		if err != nil {
 			return nil, err
@@ -382,6 +317,119 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 		}
 	}
 	return s.VulnDetail(ctx, tx, actor, id)
+}
+
+// manualEdit tiene lo stato di una correzione a mano: la riga com'era all'inizio e ciò che è cambiato finora.
+type manualEdit struct {
+	s          *Service
+	tx         pgx.Tx
+	q          *vulnsql.Queries
+	id         string
+	cur        vulnsql.ManualFindingForUpdateRow
+	changed    vulnManualChanged
+	appChanged bool
+}
+
+func (e *manualEdit) applyTitle(ctx context.Context, in *string) error {
+	if in == nil {
+		return nil
+	}
+	t := core.Clip(strings.TrimSpace(*in), 200)
+	if t == "" {
+		return engine.Required("title", "scrivi che cosa è stato trovato")
+	}
+	if t != e.cur.Title {
+		if err := e.q.SetManualFindingTitle(ctx, vulnsql.SetManualFindingTitleParams{ID: e.id, Title: t}); err != nil {
+			return err
+		}
+		e.changed.Title = &vulnManualChange{From: e.cur.Title, To: t}
+	}
+	return nil
+}
+
+func (e *manualEdit) applySeverity(ctx context.Context, in *string) error {
+	if in == nil {
+		return nil
+	}
+	v := strings.TrimSpace(*in)
+	if !slices.Contains([]string{"low", "medium", "high", "critical"}, v) {
+		return engine.InvalidValue("severity", "la gravità è low, medium, high oppure critical")
+	}
+	if v != e.cur.Severity {
+		if err := e.q.SetManualFindingSeverity(ctx, vulnsql.SetManualFindingSeverityParams{ID: e.id, Severity: v}); err != nil {
+			return err
+		}
+		e.changed.Severity = &vulnManualChange{From: e.cur.Severity, To: v}
+	}
+	return nil
+}
+
+func (e *manualEdit) applyDescription(ctx context.Context, in *string) error {
+	if in == nil {
+		return nil
+	}
+	d := core.Clip(strings.TrimSpace(*in), 4000)
+	var cur struct {
+		Description string `json:"description"`
+	}
+	_ = json.Unmarshal(e.cur.Details, &cur)
+	if d != cur.Description {
+		if err := e.q.SetManualFindingDescription(ctx, vulnsql.SetManualFindingDescriptionParams{ID: e.id, Description: d}); err != nil {
+			return err
+		}
+		e.changed.Description = true
+	}
+	return nil
+}
+
+func (e *manualEdit) applyApplication(ctx context.Context, in *string) error {
+	if in == nil || strings.TrimSpace(*in) == "" {
+		return nil
+	}
+	newApp, err := e.q.FindApplicationByRef(ctx, strings.TrimSpace(*in))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.InvalidValue("application", "l'applicazione non è nel catalogo")
+	}
+	if err != nil {
+		return err
+	}
+	if newApp == sqlval.Deref(e.cur.ApplicationElementID) {
+		return nil
+	}
+	if test := e.cur.SecurityTestElementID; test != nil {
+		inTest, err := e.q.ApplicationInSecurityTest(ctx, vulnsql.ApplicationInSecurityTestParams{ElementID: *test, ApplicationID: newApp})
+		if err != nil {
+			return err
+		}
+		if !inTest {
+			return engine.InvalidCode("validation.sectest.finding_app", "application", "l'applicazione non fa parte del test")
+		}
+	}
+	if err := e.moveToApplication(ctx, newApp); err != nil {
+		return err
+	}
+	e.changed.Application = &vulnManualChange{From: sqlval.Deref(e.cur.ApplicationElementID), To: newApp}
+	e.appChanged = true
+	return nil
+}
+
+// moveToApplication sposta il rilievo in un savepoint: se esiste già un rilievo con lo stesso identificativo la
+// transazione esterna resta utilizzabile.
+func (e *manualEdit) moveToApplication(ctx context.Context, newApp string) error {
+	sp, err := e.tx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	if err := vulnsql.New(sp).MoveManualFinding(ctx, vulnsql.MoveManualFindingParams{ID: e.id, ApplicationElementID: newApp,
+		Fingerprint: manualSourcePrefix + newApp + ":" + strings.ToLower(e.cur.Ref)}); err != nil {
+		_ = sp.Rollback(ctx)
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23505" {
+			return engine.InvalidCode("validation.devsecops.manual_duplicate", "application", "su questa applicazione c'è già un rilievo con questo identificativo")
+		}
+		return err
+	}
+	return sp.Commit(ctx)
 }
 
 // vulnManualDetails è il documento «details» di un rilievo a mano: chi l'ha scritto e le parole del rapporto.
