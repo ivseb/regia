@@ -67,6 +67,51 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	var args []any
 	scope := EnvServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
+	out, at, ids, err := matrixServices(ctx, tx, scope, args)
+	if err != nil {
+		return nil, err
+	}
+	if fl.Application == "" && !out.Truncated {
+		if err := s.matrixNoData(ctx, tx, actor, fl, out); err != nil {
+			return nil, err
+		}
+	}
+	if len(ids) == 0 {
+		// Matrice vuota: le applicazioni senza dati sono già nominate qui sopra.
+		return out, nil
+	}
+	m := &matrixIndex{out: out, at: at}
+	if err := m.running(ctx, tx, ids); err != nil {
+		return nil, err
+	}
+	if err := m.published(ctx, tx, ids); err != nil {
+		return nil, err
+	}
+	if err := m.otherScans(ctx, tx, ids); err != nil {
+		return nil, err
+	}
+	if err := m.branches(ctx, tx, ids); err != nil {
+		return nil, err
+	}
+	return out, s.matrixAhead(ctx, tx, actor, fl, out)
+}
+
+// matrixPos è la posizione di un servizio nella matrice: indice dell'applicazione e del servizio.
+type matrixPos struct{ app, svc int }
+
+// matrixIndex tiene la matrice in costruzione e la posizione di ogni servizio.
+type matrixIndex struct {
+	out *EnvMatrix
+	at  map[string]matrixPos
+}
+
+func (m *matrixIndex) svc(id string) *MatrixService {
+	p := m.at[id]
+	return &m.out.Apps[p.app].Services[p.svc]
+}
+
+// matrixServices legge i servizi della matrice con la loro applicazione, quelli senza applicazione in fondo.
+func matrixServices(ctx context.Context, tx pgx.Tx, scope string, args []any) (*EnvMatrix, map[string]matrixPos, []string, error) {
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) si compone a runtime.
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name, coalesce(a.origin, 'internal')`+EnvServiceFrom+`
 		where `+scope+` and (exists (select 1 from deployments d where d.tenant_id = sv.tenant_id and d.service_id = sv.id)
@@ -74,11 +119,10 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		  or exists (select 1 from vuln_reports r where r.tenant_id = sv.tenant_id and r.service_id = sv.id))
 		order by lower(ae.title) nulls last, lower(sv.name)`, args...)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	out := &EnvMatrix{Envs: []EnvColumn{}, Apps: []MatrixApp{}, NoData: []MatrixAppRef{}, Temporary: []TemporaryEnv{}}
-	type pos struct{ app, svc int }
-	at := map[string]pos{}
+	at := map[string]matrixPos{}
 	var ids []string
 	appAt := map[string]int{}
 	for rows.Next() {
@@ -87,7 +131,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		var origin string
 		if err := rows.Scan(&sid, &sname, &appID, &ref, &title, &teamID, &team, &origin); err != nil {
 			rows.Close()
-			return nil, err
+			return nil, nil, nil, err
 		}
 		key := ""
 		if appID != nil {
@@ -104,12 +148,12 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			appAt[key] = i
 		}
 		out.Apps[i].Services = append(out.Apps[i].Services, MatrixService{ID: sid, Name: sname, Cells: map[string]*MatrixCell{}, Branches: []BranchCell{}})
-		at[sid] = pos{i, len(out.Apps[i].Services) - 1}
+		at[sid] = matrixPos{i, len(out.Apps[i].Services) - 1}
 		ids = append(ids, sid)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	// I servizi senza applicazione in fondo.
 	slices.SortStableFunc(out.Apps, func(a, b MatrixApp) int {
@@ -123,24 +167,19 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	})
 	for i := range out.Apps {
 		for j, sv := range out.Apps[i].Services {
-			at[sv.ID] = pos{i, j}
+			at[sv.ID] = matrixPos{i, j}
 		}
 	}
-	if fl.Application == "" && !out.Truncated {
-		if err := s.matrixNoData(ctx, tx, actor, fl, out); err != nil {
-			return nil, err
-		}
-	}
-	if len(ids) == 0 {
-		// Matrice vuota: le applicazioni senza dati sono già nominate qui sopra.
-		return out, nil
-	}
-	svc := func(id string) *MatrixService { p := at[id]; return &out.Apps[p.app].Services[p.svc] }
+	return out, at, ids, nil
+}
 
+// running legge le versioni che girano in ogni ambiente, con le CVE della versione e l'ultimo deploy fallito dopo.
+func (m *matrixIndex) running(ctx context.Context, tx pgx.Tx, ids []string) error {
+	out := m.out
 	// Le versioni che girano, con le CVE della versione e l'ultimo deploy fallito dopo.
 	only := "d.service_id = any($1::uuid[])"
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
-	rows, err = tx.Query(ctx, `
+	rows, err := tx.Query(ctx, `
 		with run as (`+vulns.EnvRunningSQL(only)+`),
 		rep as (`+vulns.EnvReportsSQL(only)+`),
 		cnt as (
@@ -169,7 +208,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		left join fail on fail.service_id = run.service_id and fail.environment_id = run.environment_id and fail.started_at > run.started_at
 		order by run.ordinal, run.name`, ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var sid, env string
 	var prod bool
@@ -187,16 +226,22 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if failV != nil && failAt != nil {
 			cell.Failed = &FailedDeploy{Version: *failV, At: *failAt}
 		}
-		svc(sid).Cells[env] = &cell
+		m.svc(sid).Cells[env] = &cell
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
+	return nil
+}
 
+// published legge l'ultima versione pubblicata che non gira da nessuna parte.
+func (m *matrixIndex) published(ctx context.Context, tx pgx.Tx, ids []string) error {
+	out := m.out
+	var sid string
 	// L'ultima versione pubblicata che non gira da nessuna parte: Since è la data di pubblicazione.
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
-	rows, err = tx.Query(ctx, `
+	rows, err := tx.Query(ctx, `
 		with pub as (
 			select distinct on (r.service_id) r.service_id, r.id, r.version, r.released_at from releases r
 			where r.service_id = any($1::uuid[]) and r.environment_id is null
@@ -215,13 +260,13 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		left join findings f on f.id = l.finding_id and `+vulns.EnvOpenCond+`
 		group by 1, 2, 3, 4`, ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var p MatrixCell
 	_, err = pgx.ForEachRow(rows, []any{&sid, &p.Version, &p.Since, &p.ReleaseID, &p.ScannedAt, &p.Critical, &p.High, &p.KEV, &p.FixableCritical}, func() error {
 		// Già installata da qualche parte, o superata da ciò che gira (in produzione, se c'è): non è in attesa.
 		var last, lastProd time.Time
-		for env, cell := range svc(sid).Cells {
+		for env, cell := range m.svc(sid).Cells {
 			if strings.EqualFold(cell.Version, p.Version) {
 				return nil
 			}
@@ -240,37 +285,47 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		cell := p
 		cell.Analyzed = p.ScannedAt != nil
-		svc(sid).Published = &cell
+		m.svc(sid).Published = &cell
 		out.HasPublished = true
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
+	return nil
+}
 
+// otherScans segnala le versioni mai analizzate di un servizio che ha l'analisi di un'altra versione.
+func (m *matrixIndex) otherScans(ctx context.Context, tx pgx.Tx, ids []string) error {
 	// Versioni mai analizzate: se il servizio ha un'analisi di un'altra versione lo si dice, perché
 	// «mai analizzata» accanto a un elenco di vulnerabilità di quel servizio sembra un errore.
 	others, err := devboardsql.New(tx).EnvLastScans(ctx, ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, r := range others {
 		o := OtherScan{Version: r.Version, ScannedAt: r.ScannedAt}
-		for _, cell := range svc(r.ServiceID).Cells {
+		for _, cell := range m.svc(r.ServiceID).Cells {
 			if !cell.Analyzed && !strings.EqualFold(cell.Version, o.Version) {
 				other := o
 				cell.OtherScan = &other
 			}
 		}
 	}
+	return nil
+}
 
+// branches legge le analisi dei rami duraturi.
+func (m *matrixIndex) branches(ctx context.Context, tx pgx.Tx, ids []string) error {
+	out := m.out
+	var sid string
 	// Le analisi dei rami: l'ultima per ramo, con le CVE ancora da decidere.
 	durable, err := deploy.DurableBranches(ctx, tx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
-	rows, err = tx.Query(ctx, `
+	rows, err := tx.Query(ctx, `
 		with br as (
 			select distinct on (r.service_id, r.branch) r.id, r.service_id, r.branch, r.version, r.scanned_at
 			from vuln_reports r
@@ -284,7 +339,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		left join findings f on f.id = l.finding_id and `+vulns.EnvOpenCond+`
 		group by 1, 2, 3, 4 order by 1, 4 desc`, ids, branchDays)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var b BranchCell
 	_, err = pgx.ForEachRow(rows, []any{&sid, &b.Branch, &b.Version, &b.ScannedAt, &b.Critical, &b.High}, func() error {
@@ -293,15 +348,15 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil
 		}
 		out.HasBranches = true
-		if sv := svc(sid); len(sv.Branches) < maxBranches {
+		if sv := m.svc(sid); len(sv.Branches) < maxBranches {
 			sv.Branches = append(sv.Branches, b)
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return out, s.matrixAhead(ctx, tx, actor, fl, out)
+	return nil
 }
 
 // matrixAhead aggiunge ciò che sta tra un ambiente e l'altro: le versioni approvate e non installate, chi è
