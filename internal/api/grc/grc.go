@@ -87,18 +87,21 @@ func (s *Server) grcRoutes(mux *http.ServeMux) {
 	s.grcAuditRoutes(mux)
 }
 
+// grcDashboard restituisce il cruscotto della conformità.
 func (s *Server) grcDashboard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.Dashboard, error) {
 		return s.GRC.Dashboard(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// grcLibrary restituisce la libreria delle normative, con le versioni disponibili e quelle abilitate.
 func (s *Server) grcLibrary(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.Library, error) {
 		return s.GRC.Library(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// grcSettings aggiorna le impostazioni della conformità.
 func (s *Server) grcSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.Settings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -116,6 +119,7 @@ func Download(w http.ResponseWriter, contentType, name string, body []byte) {
 	_, _ = w.Write(body)
 }
 
+// grcAuditPack scarica un archivio zip per l'audit di conformità, anche di una sola normativa (parametro framework). L'esportazione resta nel registro.
 func (s *Server) grcAuditPack(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	f, err := os.CreateTemp("", "regia-audit-*.zip")
 	if err != nil {
@@ -150,18 +154,21 @@ func (s *Server) grcAuditPack(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	_, _ = io.Copy(w, f)
 }
 
+// grcFramework restituisce una normativa con i suoi requisiti; con il parametro draft restituisce la bozza.
 func (s *Server) grcFramework(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.FrameworkDetail, error) {
 		return s.GRC.Framework(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.URL.Query().Get("draft") != "")
 	})
 }
 
+// grcCoverage restituisce la copertura dei requisiti di una normativa da parte dei controlli.
 func (s *Server) grcCoverage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.FrameworkCoverage, error) {
 		return s.GRC.FrameworkCoverage(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
 	})
 }
 
+// grcMappings elenca le corrispondenze tra requisiti di normative diverse, filtrabili per normativa, con i tipi di relazione ammessi.
 func (s *Server) grcMappings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Mappings(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("framework"))
@@ -169,6 +176,7 @@ func (s *Server) grcMappings(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// grcMappingsCSV scarica in CSV le corrispondenze tra normative, anche di una sola normativa.
 func (s *Server) grcMappingsCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var items []grc.MappingView
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -188,6 +196,7 @@ func (s *Server) grcMappingsCSV(w http.ResponseWriter, r *http.Request, p *auth.
 	Download(w, "text/csv; charset=utf-8", "corrispondenze-"+time.Now().Format(time.DateOnly)+".csv", b.Bytes())
 }
 
+// grcAddMapping aggiunge una corrispondenza tra due requisiti di normative diverse.
 func (s *Server) grcAddMapping(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.MappingInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -198,6 +207,7 @@ func (s *Server) grcAddMapping(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// grcImportMappings importa corrispondenze tra normative da un CSV e restituisce quante ne ha create e quante righe conteneva.
 func (s *Server) grcImportMappings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		CSV string `json:"csv"`
@@ -219,18 +229,21 @@ func (s *Server) grcImportMappings(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// grcDeleteMapping elimina una corrispondenza tra normative.
 func (s *Server) grcDeleteMapping(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.GRC.DeleteMapping(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// grcRequirement restituisce un requisito normativo con i controlli che lo coprono.
 func (s *Server) grcRequirement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.RequirementDetail, error) {
 		return s.GRC.Requirement(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// grcRequirementApplicability propone le decisioni di applicabilità di un requisito; passano dal circuito di approvazione della configurazione.
 func (s *Server) grcRequirementApplicability(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Items []grc.Decision `json:"items"`
@@ -241,12 +254,14 @@ func (s *Server) grcRequirementApplicability(w http.ResponseWriter, r *http.Requ
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VReqApplicability, r.PathValue("id"), in, http.StatusOK)
 }
 
+// grcRules elenca le regole che decidono l'applicabilità dei requisiti.
 func (s *Server) grcRules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.RulesView, error) {
 		return s.GRC.Rules(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// grcSaveRules salva le regole di applicabilità e restituisce l'elenco aggiornato.
 func (s *Server) grcSaveRules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Items []grc.RuleInput `json:"items"`
@@ -259,6 +274,7 @@ func (s *Server) grcSaveRules(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// grcPreview mostra quali elementi rientrano in una condizione di applicabilità su un perimetro, senza salvarla.
 func (s *Server) grcPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Scope     string `json:"scope"`
@@ -273,6 +289,7 @@ func (s *Server) grcPreview(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// grcRecompute ricalcola l'applicabilità dei requisiti con le regole in vigore. Serve il permesso di amministrazione della conformità.
 func (s *Server) grcRecompute(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*grc.RecomputeResult, error) {
 		a := shared.ActorOf(r, p)
@@ -283,12 +300,14 @@ func (s *Server) grcRecompute(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// grcScope restituisce lo stato di conformità di un perimetro (tipo e destinazione nel percorso).
 func (s *Server) grcScope(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.ScopeCompliance, error) {
 		return s.GRC.ScopeCompliance(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("kind"), r.PathValue("target"))
 	})
 }
 
+// grcControls elenca i controlli.
 func (s *Server) grcControls(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Controls(r.Context(), tx, shared.ActorOf(r, p))
@@ -296,6 +315,7 @@ func (s *Server) grcControls(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// grcCreateControl crea un controllo.
 func (s *Server) grcCreateControl(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.ControlInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -306,12 +326,14 @@ func (s *Server) grcCreateControl(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// grcControl restituisce un controllo con i requisiti che copre.
 func (s *Server) grcControl(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.ControlView, error) {
 		return s.GRC.Control(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// grcUpdateControl modifica i dati di un controllo.
 func (s *Server) grcUpdateControl(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.ControlUpdate
 	if !shared.DecodeJSON(w, r, &in) {
@@ -322,6 +344,7 @@ func (s *Server) grcUpdateControl(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// grcAssess registra la valutazione di efficacia di un controllo, con una nota.
 func (s *Server) grcAssess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Effectiveness string `json:"effectiveness"`
@@ -335,6 +358,7 @@ func (s *Server) grcAssess(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// grcControlRequirements sostituisce i requisiti normativi coperti da un controllo.
 func (s *Server) grcControlRequirements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Items []grc.MappedInput `json:"items"`
@@ -347,6 +371,7 @@ func (s *Server) grcControlRequirements(w http.ResponseWriter, r *http.Request, 
 	})
 }
 
+// grcControlScopes propone le decisioni di applicabilità di un controllo ai perimetri; passano dal circuito di approvazione della configurazione.
 func (s *Server) grcControlScopes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Items []grc.Decision `json:"items"`
@@ -357,6 +382,7 @@ func (s *Server) grcControlScopes(w http.ResponseWriter, r *http.Request, p *aut
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VCtrlApplicability, r.PathValue("ref"), in, http.StatusOK)
 }
 
+// grcEvidenceList elenca le evidenze, filtrabili per stato.
 func (s *Server) grcEvidenceList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.EvidenceList(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("status"))
@@ -364,6 +390,7 @@ func (s *Server) grcEvidenceList(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// grcCreateEvidence registra un'evidenza di un controllo.
 func (s *Server) grcCreateEvidence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.EvidenceInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -374,6 +401,7 @@ func (s *Server) grcCreateEvidence(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// grcAutomatic registra un'evidenza automatica. Risponde 201 se ne crea una nuova, 200 se esisteva già.
 func (s *Server) grcAutomatic(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.AutoEvidence
 	if !shared.DecodeJSON(w, r, &in) {
@@ -396,12 +424,14 @@ func (s *Server) grcAutomatic(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	shared.WriteJSON(w, status, out)
 }
 
+// grcEvidence restituisce un'evidenza.
 func (s *Server) grcEvidence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.EvidenceView, error) {
 		return s.GRC.Evidence(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// grcValidate convalida un'evidenza.
 func (s *Server) grcValidate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.ValidateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -426,12 +456,14 @@ func (s *Server) grcEvidenceStatus(status string) func(http.ResponseWriter, *htt
 	}
 }
 
+// grcLinks restituisce i requisiti normativi collegati a un requisito di progetto.
 func (s *Server) grcLinks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.LinksView, error) {
 		return s.GRC.RequirementLinks(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// grcSetLinks sostituisce i requisiti normativi collegati a un requisito di progetto.
 func (s *Server) grcSetLinks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Refs []string `json:"refs"`

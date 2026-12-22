@@ -23,6 +23,7 @@ func (s *Server) grcLivingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/grc/mapping/bulk", shared.InTenant(s.grcMapBulk))
 }
 
+// grcProposals elenca le proposte di efficacia dei controlli che hanno una regola attiva.
 func (s *Server) grcProposals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Proposals(r.Context(), tx, shared.ActorOf(r, p))
@@ -30,6 +31,7 @@ func (s *Server) grcProposals(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// grcLivingSync sincronizza i controlli «vivi» con i dati correnti di rilasci, cancelli e SBOM, anche di un solo controllo. Ripeterla non duplica le evidenze.
 func (s *Server) grcLivingSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Control string `json:"control"`
@@ -42,12 +44,14 @@ func (s *Server) grcLivingSync(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// grcProposal restituisce la proposta di efficacia di un controllo.
 func (s *Server) grcProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.Proposal, error) {
 		return s.GRC.Proposal(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// grcProposalRule salva la regola di efficacia di un controllo.
 func (s *Server) grcProposalRule(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.EffRuleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -58,12 +62,14 @@ func (s *Server) grcProposalRule(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// grcProposalRuleDelete elimina la regola di efficacia di un controllo.
 func (s *Server) grcProposalRuleDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*grc.Proposal, error) {
 		return s.GRC.DeleteEffectivenessRule(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// grcProposalDecide conferma o non conferma la proposta di efficacia di un controllo; per non confermarla serve la nota.
 func (s *Server) grcProposalDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.DecideInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -74,18 +80,21 @@ func (s *Server) grcProposalDecide(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// grcRiskControls restituisce i controlli di trattamento di un rischio e i fatti che lo hanno concretizzato. L'efficacia e le evidenze le vede solo chi legge la conformità.
 func (s *Server) grcRiskControls(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.RiskControlsView, error) {
 		return s.GRC.RiskControls(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// grcWorkbench restituisce i requisiti senza controllo e i controlli, per collegarli.
 func (s *Server) grcWorkbench(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.Workbench, error) {
 		return s.GRC.Workbench(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// grcSuggest suggerisce i controlli più simili ai requisiti indicati. È una lettura, anche se usa POST.
 func (s *Server) grcSuggest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Requirements []string `json:"requirements"`
@@ -101,6 +110,7 @@ func (s *Server) grcSuggest(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// grcMapBulk aggiunge più requisiti a un controllo e restituisce il controllo.
 func (s *Server) grcMapBulk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.BulkMapInput
 	if !shared.DecodeJSON(w, r, &in) {

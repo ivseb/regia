@@ -125,6 +125,7 @@ func (s *Server) auditUpdateEngagement(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// auditUpdateRequest modifica una richiesta di audit.
 func (s *Server) auditUpdateRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.RequestUpdate
 	if !shared.DecodeJSON(w, r, &in) {
@@ -135,6 +136,7 @@ func (s *Server) auditUpdateRequest(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// auditUpdateFinding modifica un rilievo di audit.
 func (s *Server) auditUpdateFinding(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.FindingUpdate
 	if !shared.DecodeJSON(w, r, &in) {

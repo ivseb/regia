@@ -39,12 +39,14 @@ func (s *Server) grcAuditRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/grc/controls/{ref}/audit/comments", shared.InTenant(s.auditComment))
 }
 
+// auditHome restituisce la pagina iniziale dell'audit per un incarico; senza incarico indicato usa il primo.
 func (s *Server) auditHome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.AuditHome, error) {
 		return s.GRC.Home(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("engagement"))
 	})
 }
 
+// auditEngagements elenca gli incarichi di audit.
 func (s *Server) auditEngagements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Engagements(r.Context(), tx, shared.ActorOf(r, p))
@@ -52,6 +54,7 @@ func (s *Server) auditEngagements(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// auditCreateEngagement crea un incarico di audit.
 func (s *Server) auditCreateEngagement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.EngagementInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -62,18 +65,21 @@ func (s *Server) auditCreateEngagement(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// auditEngagement restituisce il dettaglio di un incarico di audit.
 func (s *Server) auditEngagement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.EngagementDetail, error) {
 		return s.GRC.EngagementDetail(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// auditCloseEngagement chiude un incarico di audit.
 func (s *Server) auditCloseEngagement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*grc.EngagementDetail, error) {
 		return s.GRC.CloseEngagement(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// auditReview segna un controllo come esaminato, o da chiarire, nell'incarico.
 func (s *Server) auditReview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Conclusion string `json:"conclusion"`
@@ -87,6 +93,7 @@ func (s *Server) auditReview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// auditDraw estrae un campione di evidenze di un controllo nel periodo dell'incarico.
 func (s *Server) auditDraw(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.DrawInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -97,12 +104,14 @@ func (s *Server) auditDraw(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// auditSample restituisce un campione di evidenze con l'esito delle verifiche.
 func (s *Server) auditSample(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.Sample, error) {
 		return s.GRC.Sample(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// auditAssess registra l'esito della verifica di una voce del campione (posizione nel percorso), con una nota.
 func (s *Server) auditAssess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Outcome string `json:"outcome"`
@@ -121,6 +130,7 @@ func (s *Server) auditAssess(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// auditCreateRequest apre una richiesta di documentazione nell'incarico.
 func (s *Server) auditCreateRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.RequestInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -131,6 +141,7 @@ func (s *Server) auditCreateRequest(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// auditMyRequests elenca le richieste di audit assegnate a chi chiama.
 func (s *Server) auditMyRequests(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.MyRequests(r.Context(), tx, shared.ActorOf(r, p))
@@ -138,6 +149,7 @@ func (s *Server) auditMyRequests(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// auditAnswer risponde a una richiesta di audit.
 func (s *Server) auditAnswer(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.AnswerInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -148,12 +160,14 @@ func (s *Server) auditAnswer(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// auditCloseRequest chiude una richiesta di audit.
 func (s *Server) auditCloseRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*grc.Request, error) {
 		return s.GRC.CloseRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// auditOpenFinding apre un rilievo nell'incarico.
 func (s *Server) auditOpenFinding(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.FindingInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -164,6 +178,7 @@ func (s *Server) auditOpenFinding(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// auditPlan registra il piano d'azione di un rilievo; lo fa il responsabile del controllo o la conformità.
 func (s *Server) auditPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.PlanInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -174,6 +189,7 @@ func (s *Server) auditPlan(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// auditCloseFinding chiude un rilievo con una nota; lo fa solo l'auditor.
 func (s *Server) auditCloseFinding(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note string `json:"note"`
@@ -186,12 +202,14 @@ func (s *Server) auditCloseFinding(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// auditControl restituisce la vista di audit di un controllo.
 func (s *Server) auditControl(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*grc.ControlAudit, error) {
 		return s.GRC.ControlAudit(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// auditComment aggiunge un commento di audit a un controllo e restituisce i commenti.
 func (s *Server) auditComment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.CommentInput
 	if !shared.DecodeJSON(w, r, &in) {

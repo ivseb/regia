@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/db"
 )
 
+// grcExportPackage scarica in JSON il pacchetto della conformità dell'organizzazione.
 func (s *Server) grcExportPackage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *grc.Package
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -31,6 +32,7 @@ func (s *Server) grcExportPackage(w http.ResponseWriter, r *http.Request, p *aut
 	Download(w, "application/json", "conformita-"+time.Now().Format(time.DateOnly)+".json", body)
 }
 
+// grcImportPackage importa un pacchetto della conformità (JSON, fino a 8 MB); con publish=false le versioni restano in bozza.
 func (s *Server) grcImportPackage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
 	if err != nil {
@@ -48,6 +50,7 @@ func (s *Server) grcImportPackage(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// grcImportStarter importa un catalogo di partenza, e lo abilita salvo enable=false.
 func (s *Server) grcImportStarter(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	in := struct {
 		Enable *bool `json:"enable"`
@@ -70,6 +73,7 @@ type grcImportInput struct {
 	Enable    bool              `json:"enable"`
 }
 
+// grcImportCatalog importa il catalogo di una normativa da JSON, CSV o OSCAL.
 func (s *Server) grcImportCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grcImportInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -97,6 +101,7 @@ func (s *Server) grcImportCatalog(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// grcExportCatalog scarica il catalogo di una normativa in JSON, CSV o OSCAL (parametro format), anche di una versione precisa.
 func (s *Server) grcExportCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	format := r.URL.Query().Get("format")
 	var c *grc.CatalogFile
@@ -133,6 +138,7 @@ func (s *Server) grcExportCatalog(w http.ResponseWriter, r *http.Request, p *aut
 	}
 }
 
+// grcNewDraft crea una bozza di nuova versione di una normativa.
 func (s *Server) grcNewDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Version string `json:"version"`
@@ -145,12 +151,14 @@ func (s *Server) grcNewDraft(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// grcDiscardDraft scarta la bozza di una normativa.
 func (s *Server) grcDiscardDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.GRC.DiscardDraft(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
 	})
 }
 
+// grcDraftItem aggiunge o modifica un requisito nella bozza di una normativa.
 func (s *Server) grcDraftItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in grc.CatalogItem
 	if !shared.DecodeJSON(w, r, &in) {
@@ -161,18 +169,21 @@ func (s *Server) grcDraftItem(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// grcRemoveDraftItem toglie dalla bozza di una normativa il requisito indicato dal parametro ref.
 func (s *Server) grcRemoveDraftItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*grc.FrameworkDetail, error) {
 		return s.GRC.DraftItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), grc.CatalogItem{Ref: r.URL.Query().Get("ref")}, true)
 	})
 }
 
+// grcPublish pubblica la bozza di una normativa.
 func (s *Server) grcPublish(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*grc.FrameworkInfo, error) {
 		return s.GRC.Publish(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
 	})
 }
 
+// grcStatus cambia lo stato di una normativa.
 func (s *Server) grcStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Status string `json:"status"`
