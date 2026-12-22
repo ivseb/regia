@@ -272,50 +272,67 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, pe
 	if err != nil {
 		return nil, err
 	}
-	run := func(st DoraSettings) map[Subject]Values {
-		data.analyze(st)
-		out := map[Subject]Values{}
-		for sub, ev := range data.bySubject(tenant) {
-			if sub.Scope == ScopeService || sub.Scope == ScopeAsset {
-				continue
-			}
-			out[sub] = calcValues(ev.deploys, ev.incidents, start, end, now)
-		}
-		return out
-	}
-	a := run(cur)
-	b := run(proposed)
+	a := previewValues(data, tenant, cur, start, end, now)
+	b := previewValues(data, tenant, proposed, start, end, now)
 	rows := []PreviewRow{}
 	for sub, va := range a {
 		vb := b[sub]
 		if va.Attempts == 0 && va.MTTRN == 0 && vb.Attempts == 0 && vb.MTTRN == 0 {
 			continue
 		}
-		r := PreviewRow{Scope: sub.Scope, ID: sub.ID, Current: map[string]*float64{}, Proposed: map[string]*float64{},
-			CurLevel: map[string]string{}, NewLevel: map[string]string{}}
-		la, oa := va.Levels(cur.Thresholds)
-		lb, ob := vb.Levels(proposed.Thresholds)
-		for _, m := range Metrics {
-			r.Current[m.Key], r.Proposed[m.Key] = va.Get(m.Key), vb.Get(m.Key)
-			if l, ok := la[m.Key]; ok {
-				r.CurLevel[m.Key] = Levels[l]
-			}
-			if l, ok := lb[m.Key]; ok {
-				r.NewLevel[m.Key] = Levels[l]
-			}
-		}
-		if oa >= 0 {
-			r.CurAll = Levels[oa]
-		}
-		if ob >= 0 {
-			r.NewAll = Levels[ob]
-		}
-		r.Changed = r.CurAll != r.NewAll
+		r := previewRowOf(sub, va, vb, cur, proposed)
 		if r.Name, err = subjectName(ctx, tx, sub.Scope, sub.ID); err != nil {
 			continue
 		}
 		rows = append(rows, r)
 	}
+	sortPreviewRows(rows)
+	if len(rows) > 80 {
+		rows = rows[:80]
+	}
+	return rows, nil
+}
+
+// previewValues analizza i dati con le impostazioni date e calcola i valori di ogni soggetto
+// che non sia un servizio o un asset.
+func previewValues(data *doraData, tenant string, st DoraSettings, start, end, now time.Time) map[Subject]Values {
+	data.analyze(st)
+	out := map[Subject]Values{}
+	for sub, ev := range data.bySubject(tenant) {
+		if sub.Scope == ScopeService || sub.Scope == ScopeAsset {
+			continue
+		}
+		out[sub] = calcValues(ev.deploys, ev.incidents, start, end, now)
+	}
+	return out
+}
+
+// previewRowOf confronta i valori e i livelli di un soggetto con le impostazioni attuali e proposte.
+func previewRowOf(sub Subject, va, vb Values, cur, proposed DoraSettings) PreviewRow {
+	r := PreviewRow{Scope: sub.Scope, ID: sub.ID, Current: map[string]*float64{}, Proposed: map[string]*float64{},
+		CurLevel: map[string]string{}, NewLevel: map[string]string{}}
+	la, oa := va.Levels(cur.Thresholds)
+	lb, ob := vb.Levels(proposed.Thresholds)
+	for _, m := range Metrics {
+		r.Current[m.Key], r.Proposed[m.Key] = va.Get(m.Key), vb.Get(m.Key)
+		if l, ok := la[m.Key]; ok {
+			r.CurLevel[m.Key] = Levels[l]
+		}
+		if l, ok := lb[m.Key]; ok {
+			r.NewLevel[m.Key] = Levels[l]
+		}
+	}
+	if oa >= 0 {
+		r.CurAll = Levels[oa]
+	}
+	if ob >= 0 {
+		r.NewAll = Levels[ob]
+	}
+	r.Changed = r.CurAll != r.NewAll
+	return r
+}
+
+func sortPreviewRows(rows []PreviewRow) {
 	// Prima il tenant, poi i team, poi le applicazioni; i cambiati davanti.
 	order := map[string]int{ScopeTenant: 0, ScopeTeam: 1, ScopeApplication: 2}
 	for i := 1; i < len(rows); i++ {
@@ -328,10 +345,6 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, pe
 			}
 		}
 	}
-	if len(rows) > 80 {
-		rows = rows[:80]
-	}
-	return rows, nil
 }
 
 // ---------------------------------------------------------------------------
