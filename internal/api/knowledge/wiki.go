@@ -107,12 +107,14 @@ func (s *Server) wikiHomeView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return wikiHome{AI: wikiAI{Ready: ready, Masked: status.Masked}, ContextTokens: ai.WikiContextChars / 4, Pages: pages, Shared: shared, State: st}, nil
 }
 
+// wikiHome restituisce la wiki personale di chi chiama: le sue pagine, quelle condivise con lui, lo stato e la disponibilità dell'assistente.
 func (s *Server) wikiHome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.wikiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.wikiHomeView(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// wikiLog elenca le ultime 100 modifiche alla wiki personale, le più recenti per prime.
 func (s *Server) wikiLog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.wikiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := wiki.Log(r.Context(), tx, p.MemberID, 100)
@@ -155,6 +157,7 @@ func (s *Server) wikiPageView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return wikiOwnPageDetail{Page: pg, Refs: refs, Shares: shares}, nil
 }
 
+// wikiGet restituisce una pagina della wiki personale.
 func (s *Server) wikiGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.wikiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.wikiPageView(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -168,6 +171,7 @@ type wikiSaveIn struct {
 	Note        string `json:"note"`
 }
 
+// wikiCreate crea una pagina nella wiki personale.
 func (s *Server) wikiCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in wikiSaveIn
 	if !shared.DecodeJSON(w, r, &in) {
@@ -182,6 +186,7 @@ func (s *Server) wikiCreate(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// wikiSave modifica una pagina della wiki personale; con la versione di partenza (base_version) rileva le modifiche concorrenti.
 func (s *Server) wikiSave(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in wikiSaveIn
 	if !shared.DecodeJSON(w, r, &in) {
@@ -197,12 +202,14 @@ func (s *Server) wikiSave(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// wikiDelete toglie una pagina dalla wiki personale; resta nella storia e si ripristina con l'annullamento.
 func (s *Server) wikiDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.wikiTx(w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, wiki.Delete(r.Context(), tx, p.MemberID, r.PathValue("id"))
 	})
 }
 
+// wikiHistory elenca le revisioni di una pagina della wiki personale.
 func (s *Server) wikiHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.wikiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := wiki.History(r.Context(), tx, p.MemberID, r.PathValue("id"))
@@ -210,6 +217,7 @@ func (s *Server) wikiHistory(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// wikiVersion confronta una versione di una pagina della wiki personale con la precedente.
 func (s *Server) wikiVersion(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("n"))
 	if err != nil || n < 1 {
@@ -221,6 +229,7 @@ func (s *Server) wikiVersion(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// wikiRestore riporta una pagina della wiki personale allo stato di una versione precedente.
 func (s *Server) wikiRestore(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Version int `json:"version"`
@@ -238,6 +247,7 @@ func (s *Server) wikiRestore(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// wikiUndo annulla una modifica alla wiki personale; deve essere l'ultima della sua pagina.
 func (s *Server) wikiUndo(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.wikiTx(w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		pg, err := wiki.Undo(r.Context(), tx, p.MemberID, r.PathValue("id"), wiki.AuthorPerson)
@@ -248,6 +258,7 @@ func (s *Server) wikiUndo(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// wikiShare condivide o smette di condividere una pagina della wiki personale.
 func (s *Server) wikiShare(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Shared bool `json:"shared"`
@@ -329,6 +340,7 @@ func (s *Server) wikiPromote(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// wikiAdd aggiunge alla wiki personale un elemento o un testo, con i permessi di chi chiama.
 func (s *Server) wikiAdd(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in wiki.AddInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -343,6 +355,7 @@ func (s *Server) wikiAdd(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// wikiSettings accende o spegne l'aggiornamento automatico della wiki personale.
 func (s *Server) wikiSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Auto bool `json:"auto"`

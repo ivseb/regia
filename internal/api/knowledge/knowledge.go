@@ -131,12 +131,14 @@ func (s *Server) KbPageJSON(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// kbHome restituisce la pagina iniziale della base di conoscenza di chi chiama.
 func (s *Server) kbHome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*knowledge.Home, error) {
 		return s.Knowledge.Home(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// kbSpaces elenca gli spazi della base di conoscenza visibili a chi chiama.
 func (s *Server) kbSpaces(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Spaces(r.Context(), tx, shared.ActorOf(r, p))
@@ -144,6 +146,7 @@ func (s *Server) kbSpaces(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// kbCreateSpace crea uno spazio della base di conoscenza.
 func (s *Server) kbCreateSpace(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.SpaceInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -154,6 +157,7 @@ func (s *Server) kbCreateSpace(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// kbTree restituisce lo spazio con l'albero delle sue pagine, a finestre (parametri browse, page, parent e title).
 func (s *Server) kbTree(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *knowledge.SpaceView
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -177,6 +181,7 @@ func (s *Server) kbTree(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSONCompressed(w, r, out)
 }
 
+// kbUpdateSpace modifica i dati di uno spazio.
 func (s *Server) kbUpdateSpace(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.SpaceInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -187,6 +192,7 @@ func (s *Server) kbUpdateSpace(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// kbAccess elenca chi ha accesso a uno spazio.
 func (s *Server) kbAccess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Access(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
@@ -194,6 +200,7 @@ func (s *Server) kbAccess(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// kbGrant concede l'accesso a uno spazio e restituisce l'elenco aggiornato.
 func (s *Server) kbGrant(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.GrantInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -205,6 +212,7 @@ func (s *Server) kbGrant(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// kbRevoke toglie un accesso a uno spazio e restituisce l'elenco aggiornato.
 func (s *Server) kbRevoke(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Revoke(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.PathValue("id"))
@@ -212,6 +220,7 @@ func (s *Server) kbRevoke(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// kbSearch cerca nelle pagine di uno spazio il testo indicato (parametro q).
 func (s *Server) kbSearch(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Search(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.URL.Query().Get("q"))
@@ -219,6 +228,7 @@ func (s *Server) kbSearch(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// kbTemplates elenca i modelli di pagina di uno spazio.
 func (s *Server) kbTemplates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Templates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
@@ -226,6 +236,7 @@ func (s *Server) kbTemplates(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// kbCreateTemplate crea un modello di pagina in uno spazio.
 func (s *Server) kbCreateTemplate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.TemplateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -236,6 +247,7 @@ func (s *Server) kbCreateTemplate(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// kbCommonTemplates elenca i modelli di pagina comuni a tutti gli spazi.
 func (s *Server) kbCommonTemplates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.CommonTemplates(r.Context(), tx, shared.ActorOf(r, p))
@@ -243,6 +255,7 @@ func (s *Server) kbCommonTemplates(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// kbCreateCommonTemplate crea un modello di pagina comune a tutti gli spazi.
 func (s *Server) kbCreateCommonTemplate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.TemplateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -253,6 +266,7 @@ func (s *Server) kbCreateCommonTemplate(w http.ResponseWriter, r *http.Request, 
 	})
 }
 
+// kbUpdateTemplate modifica un modello di pagina.
 func (s *Server) kbUpdateTemplate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.TemplateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -263,6 +277,7 @@ func (s *Server) kbUpdateTemplate(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// kbCreatePage crea una pagina in uno spazio.
 func (s *Server) kbCreatePage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.CreateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -273,12 +288,14 @@ func (s *Server) kbCreatePage(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// kbPage restituisce una pagina.
 func (s *Server) kbPage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.KbPageJSON(w, r, p, true, http.StatusOK, func(tx pgx.Tx, actor engine.Actor) (*knowledge.PageView, error) {
 		return s.Knowledge.GetPage(r.Context(), tx, actor, r.PathValue("ref"))
 	})
 }
 
+// kbSavePage salva il contenuto di una pagina.
 func (s *Server) kbSavePage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.SaveInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -289,12 +306,14 @@ func (s *Server) kbSavePage(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// kbDeletePage elimina una pagina.
 func (s *Server) kbDeletePage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Knowledge.DeletePage(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// kbMovePage sposta una pagina, nello stesso spazio o in un altro.
 func (s *Server) kbMovePage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.MoveInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -305,6 +324,7 @@ func (s *Server) kbMovePage(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// kbVersions elenca le versioni di una pagina.
 func (s *Server) kbVersions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Versions(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -324,6 +344,7 @@ func versionParam(r *http.Request, name string) (int, bool) {
 	return n, err == nil && n > 0
 }
 
+// kbVersion restituisce una versione di una pagina (numero nel percorso).
 func (s *Server) kbVersion(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, ok := versionParam(r, "n")
 	if !ok || n == 0 {
@@ -335,6 +356,7 @@ func (s *Server) kbVersion(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// kbRestore ripristina una versione precedente di una pagina, con una nota facoltativa.
 func (s *Server) kbRestore(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, ok := versionParam(r, "n")
 	if !ok || n == 0 {
@@ -352,6 +374,7 @@ func (s *Server) kbRestore(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// kbDiff confronta due versioni di una pagina (parametri from e to).
 func (s *Server) kbDiff(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	from, ok1 := versionParam(r, "from")
 	to, ok2 := versionParam(r, "to")
@@ -364,6 +387,7 @@ func (s *Server) kbDiff(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// kbLock prende o rinnova il blocco di modifica di una pagina; con force=true subentra a chi lo tiene.
 func (s *Server) kbLock(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	force := r.URL.Query().Get("force") == "true"
 	KbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*knowledge.LockResult, error) {
@@ -371,12 +395,14 @@ func (s *Server) kbLock(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// kbUnlock rilascia il blocco di modifica di una pagina.
 func (s *Server) kbUnlock(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Knowledge.ReleaseLock(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// kbControl configura il documento controllato: processo, revisori, approvatori e cadenza di revisione.
 func (s *Server) kbControl(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.ControlInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -387,6 +413,7 @@ func (s *Server) kbControl(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// kbReviewed registra la revisione periodica di un documento senza modifiche e sposta la scadenza successiva. Lo fanno gli approvatori del documento o chi amministra lo spazio.
 func (s *Server) kbReviewed(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note string `json:"note"`
@@ -399,6 +426,7 @@ func (s *Server) kbReviewed(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// kbLink collega una pagina a un elemento.
 func (s *Server) kbLink(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Element string `json:"element"`
@@ -411,12 +439,14 @@ func (s *Server) kbLink(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// kbUnlink toglie il collegamento tra una pagina e un elemento.
 func (s *Server) kbUnlink(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.KbPageJSON(w, r, p, false, http.StatusOK, func(tx pgx.Tx, actor engine.Actor) (*knowledge.PageView, error) {
 		return s.Knowledge.Unlink(r.Context(), tx, actor, r.PathValue("ref"), r.PathValue("target"))
 	})
 }
 
+// kbDocuments elenca le pagine collegate a un elemento.
 func (s *Server) kbDocuments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Documents(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -424,6 +454,7 @@ func (s *Server) kbDocuments(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// kbRefs restituisce titolo e stato degli elementi indicati (parametro keys, separati da virgola, al massimo 200) che chi chiama può leggere.
 func (s *Server) kbRefs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	keys := strings.Split(r.URL.Query().Get("keys"), ",")
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -432,6 +463,7 @@ func (s *Server) kbRefs(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// kbDrafts gestisce le bozze di pagina di chi chiama: elenco, lettura, creazione e salvataggio, scarto (con il parametro revision) e pubblicazione. Il metodo e il percorso dicono quale.
 func (s *Server) kbDrafts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	id := r.PathValue("id")
 	ctx := r.Context()

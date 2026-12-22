@@ -78,12 +78,14 @@ func (f kbFiles) Store(ctx context.Context, tx pgx.Tx, actor engine.Actor, pageI
 	return att.ID, nil
 }
 
+// kbThreads elenca le discussioni di una pagina.
 func (s *Server) kbThreads(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*knowledge.ThreadList, error) {
 		return s.Knowledge.Threads(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// kbCreateThread apre una discussione su una pagina.
 func (s *Server) kbCreateThread(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.ThreadInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -94,6 +96,7 @@ func (s *Server) kbCreateThread(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// kbReplyThread risponde in una discussione di una pagina.
 func (s *Server) kbReplyThread(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Body string `json:"body"`
@@ -106,18 +109,21 @@ func (s *Server) kbReplyThread(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// kbDeleteThreadComment elimina un commento da una discussione di una pagina e restituisce le discussioni aggiornate.
 func (s *Server) kbDeleteThreadComment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*knowledge.ThreadList, error) {
 		return s.Knowledge.DeleteThreadComment(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("cid"))
 	})
 }
 
+// kbResolveThread segna come risolta una discussione di una pagina.
 func (s *Server) kbResolveThread(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*knowledge.ThreadList, error) {
 		return s.Knowledge.SetThreadStatus(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), true)
 	})
 }
 
+// kbReopenThread riapre una discussione di una pagina risolta.
 func (s *Server) kbReopenThread(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*knowledge.ThreadList, error) {
 		return s.Knowledge.SetThreadStatus(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), false)
@@ -141,12 +147,14 @@ func (s *Server) kbAudience(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// kbReadings restituisce le campagne di lettura di un documento controllato.
 func (s *Server) kbReadings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*knowledge.Readings, error) {
 		return s.Knowledge.Readings(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// kbCreateReading apre una campagna di lettura su un documento controllato.
 func (s *Server) kbCreateReading(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.ReadingInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -157,6 +165,7 @@ func (s *Server) kbCreateReading(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// kbPreviewReading mostra chi verrebbe raggiunto da un pubblico di lettura, senza aprire la campagna.
 func (s *Server) kbPreviewReading(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Audience []knowledge.AudienceRef `json:"audience"`
@@ -169,6 +178,7 @@ func (s *Server) kbPreviewReading(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// kbUpdateReading modifica una campagna di lettura.
 func (s *Server) kbUpdateReading(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.ReadingInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -179,6 +189,7 @@ func (s *Server) kbUpdateReading(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// kbConfirmReading registra «Ho letto e compreso» sulla versione richiesta dalla campagna.
 func (s *Server) kbConfirmReading(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Version int `json:"version"`
@@ -191,12 +202,14 @@ func (s *Server) kbConfirmReading(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// kbRemindReading sollecita subito chi non ha ancora confermato la lettura, al più ogni 12 ore.
 func (s *Server) kbRemindReading(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*knowledge.Readings, error) {
 		return s.Knowledge.RemindReading(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// kbExportReading scarica in CSV l'esito di una campagna di lettura.
 func (s *Server) kbExportReading(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var name string
 	var data []byte
@@ -215,6 +228,7 @@ func (s *Server) kbExportReading(w http.ResponseWriter, r *http.Request, p *auth
 	_, _ = w.Write(data)
 }
 
+// kbExport scarica uno zip con le pagine di uno spazio; si può limitare a una pagina (parametro page) o alle sole approvate (approved=1) e togliere gli allegati (attachments=0).
 func (s *Server) kbExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	opt := knowledge.ExportOptions{Root: strings.TrimSpace(q.Get("page")), Approved: q.Get("approved") == "1", Attachments: q.Get("attachments") != "0"}
@@ -242,6 +256,7 @@ func (s *Server) kbExport(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	}
 }
 
+// kbImport importa in uno spazio le pagine di uno zip caricato come multipart (campo file, fino a 64 MB); con dry=1 mostra solo l'esito, e parent indica sotto quale pagina inserirle.
 func (s *Server) kbImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mt != "multipart/form-data" {
