@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
@@ -332,14 +333,18 @@ func (s *Service) dossierTargets(ctx context.Context, tx pgx.Tx, r *reviewRow) (
 	}
 	if r.ImpactID != nil {
 		var appID *string
-		q := `select application_id::text from ext_impact where element_id = $1`
+		var err error
 		if r.OnProject {
-			q = `select application_id::text from ext_work_package where element_id = $1`
+			appID, err = reviewsql.New(tx).WorkPackageApplicationID(ctx, *r.ImpactID)
+		} else {
+			var id string
+			id, err = reviewsql.New(tx).ImpactApplicationID(ctx, *r.ImpactID)
+			appID = &id
 		}
-		if err := tx.QueryRow(ctx, q, *r.ImpactID).Scan(&appID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		if appID != nil {
+		if err == nil && appID != nil {
 			if err := add("application", *appID); err != nil {
 				return nil, err
 			}
@@ -437,6 +442,7 @@ func (s *Service) dossierPrefill(ctx context.Context, tx pgx.Tx, r *reviewRow, d
 	if err != nil {
 		return nil, err
 	}
+	// Risposte per chiave di domanda: le domande le definisce chi configura il modello.
 	pre := map[string]any{}
 	for k, e := range resolveDossier(def, ts, r.Answers) {
 		if e.Fill && e.Value != nil {
@@ -545,6 +551,7 @@ func (s *Service) dossierWrite(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return err
 	}
 	slices.SortFunc(qs, func(a, b *Question) int { return strings.Compare(a.Key, b.Key) })
+	// I valori da scrivere hanno per chiave i campi personalizzati dell'elemento: non hanno una forma fissa.
 	byTarget := map[string]map[string]any{}
 	var order []string
 	names := map[string][]string{}
@@ -573,7 +580,10 @@ func (s *Service) dossierWrite(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			continue
 		}
 		if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "dossier_written",
-			map[string]any{"fields": names[id], "element": id}, nil); err != nil {
+			struct {
+				Fields  []string `json:"fields"`
+				Element string   `json:"element"`
+			}{names[id], id}, nil); err != nil {
 			return err
 		}
 	}
@@ -600,15 +610,6 @@ type Revisit struct {
 	Reasons []RevisitReason `json:"reasons"`
 }
 
-func (s *Service) concludedFor(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]string, error) {
-	rows, err := tx.Query(ctx, `select x.element_id::text from ext_review x
-		where x.stage = 'concluded' and x.superseded_by is null and (`+where+`) order by x.element_id`, args...)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
 // onFieldsChanged segna «da rivedere» le valutazioni concluse che usavano un dato cambiato
 // (aggancio engine.OnFieldsChanged). Esclusa la valutazione che ha scritto il dato; non conta
 // nemmeno un cambio che porta il dato d'accordo con la risposta già data.
@@ -616,7 +617,7 @@ func (s *Service) onFieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fiel
 	if ev.Element == nil || !slices.Contains(dossierTypes, ev.Element.TypeKey) || len(ev.Changed) == 0 {
 		return nil
 	}
-	ids, err := s.concludedFor(ctx, tx, `x.project_id = $1 or x.work_package_id = $1 or x.request_id = $1 or x.impact_id = $1`, ev.Element.ID)
+	ids, err := reviewsql.New(tx).ConcludedForElement(ctx, ev.Element.ID)
 	if err != nil || len(ids) == 0 {
 		return err
 	}
@@ -703,8 +704,7 @@ func (s *Service) onFieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fiel
 // onApplicationChanged: lo stesso per i dati dell'applicazione (criticità, classificazione dei
 // dati, hosting, funzione critica) letti dalle domande «application.…».
 func (s *Service) onApplicationChanged(ctx context.Context, tx pgx.Tx, ev engine.ApplicationChangedEvent) error {
-	ids, err := s.concludedFor(ctx, tx, `exists (select 1 from ext_work_package w where w.element_id = x.work_package_id and w.application_id = $1)
-		or exists (select 1 from ext_impact i where i.element_id = x.impact_id and i.application_id = $1)`, ev.ApplicationID)
+	ids, err := reviewsql.New(tx).ConcludedForApplication(ctx, ev.ApplicationID)
 	if err != nil || len(ids) == 0 {
 		return err
 	}
@@ -752,8 +752,9 @@ func (s *Service) markRevisit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(reasons) == 0 {
 		return nil
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, "select revisit_reason from ext_review where element_id = $1 for update", r.ID).Scan(&raw); err != nil {
+	q := reviewsql.New(tx)
+	raw, err := q.LockRevisitReason(ctx, r.ID)
+	if err != nil {
 		return err
 	}
 	var cur []RevisitReason
@@ -773,33 +774,33 @@ func (s *Service) markRevisit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	}
 	out, _ := json.Marshal(cur)
-	if _, err := tx.Exec(ctx, `update ext_review set revisit_at = coalesce(revisit_at, now()), revisit_reason = $2 where element_id = $1`, r.ID, out); err != nil {
+	if err := q.MarkRevisit(ctx, reviewsql.MarkRevisitParams{ElementID: r.ID, RevisitReason: out}); err != nil {
 		return err
 	}
 	keys := make([]string, len(reasons))
 	for i, x := range reasons {
 		keys[i] = x.Key
 	}
-	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "revisit", map[string]any{"data": keys}, nil); err != nil {
+	payload := revisitData{Data: keys}
+	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "revisit", payload, nil); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "review.revisit", EntityType: TypeKey, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"data": keys}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "review.revisit", EntityType: TypeKey, EntityID: r.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // revisitOf legge il «da rivedere» della valutazione (nil se non c'è).
 func revisitOf(ctx context.Context, tx pgx.Tx, reviewID string) (*Revisit, error) {
-	var at *time.Time
-	var raw []byte
-	if err := tx.QueryRow(ctx, "select revisit_at, revisit_reason from ext_review where element_id = $1", reviewID).Scan(&at, &raw); err != nil {
+	x, err := reviewsql.New(tx).RevisitOf(ctx, reviewID)
+	if err != nil {
 		return nil, err
 	}
-	if at == nil {
+	if x.RevisitAt == nil {
 		return nil, nil
 	}
-	rv := &Revisit{At: *at, Reasons: []RevisitReason{}}
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &rv.Reasons); err != nil {
+	rv := &Revisit{At: *x.RevisitAt, Reasons: []RevisitReason{}}
+	if len(x.RevisitReason) > 0 {
+		if err := json.Unmarshal(x.RevisitReason, &rv.Reasons); err != nil {
 			return nil, err
 		}
 	}
@@ -840,19 +841,19 @@ func (s *Service) ClearRevisit(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update ext_review set revisit_at = null, revisit_cleared_at = now(), revisit_cleared_by = $2, revisit_cleared_note = $3
-		where element_id = $1`, r.ID, sqlval.Nullable(actor.MemberID), note); err != nil {
+	if err := reviewsql.New(tx).ClearRevisit(ctx, reviewsql.ClearRevisitParams{ElementID: r.ID, ClearedBy: sqlval.OptionalString(actor.MemberID), Note: note}); err != nil {
 		return nil, err
 	}
 	keys := make([]string, len(rv.Reasons))
 	for i, x := range rv.Reasons {
 		keys[i] = x.Key
 	}
-	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "revisit_cleared", map[string]any{"note": note, "data": keys}, nil); err != nil {
+	cleared := revisitCleared{Note: note, Data: keys}
+	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "revisit_cleared", cleared, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "review.revisit_clear", EntityType: TypeKey, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"data": keys, "note": note}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "review.revisit_clear", EntityType: TypeKey, EntityID: r.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, cleared); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -860,12 +861,11 @@ func (s *Service) ClearRevisit(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // revisitFacts: valutazioni concluse segnate «da rivedere» di un progetto, un work package, una
 // richiesta o un impatto.
-func (s *Service) revisitFacts(ctx context.Context, tx pgx.Tx, col, id string, f engine.Facts) error {
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*)::int from ext_review where `+col+` = $1 and stage = 'concluded'
-		and superseded_by is null and revisit_at is not null`, id).Scan(&n); err != nil {
+func (s *Service) revisitFacts(ctx context.Context, tx pgx.Tx, id string, f engine.Facts) error {
+	n, err := reviewsql.New(tx).RevisitCount(ctx, id)
+	if err != nil {
 		return err
 	}
-	f.Set("assessments_to_review", n)
+	f.Set("assessments_to_review", int(n))
 	return nil
 }

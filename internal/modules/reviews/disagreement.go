@@ -2,6 +2,7 @@ package reviews
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -39,11 +41,6 @@ type Dispute struct {
 	PreviousLabel string     `json:"previous_label,omitempty"`
 }
 
-// disputeOpenSQL: la valutazione ha un disaccordo che aspetta la decisione (alias della tabella come argomento).
-func disputeOpenSQL(alias string) string {
-	return alias + ".dispute_at is not null and " + alias + ".dispute_decided_at is null"
-}
-
 // disputeLead: il livello sopra chi ha deciso. Vuoto: decide chi amministra l'organizzazione.
 func disputeLead(r *reviewRow) string {
 	if r.LeadID == nil || (r.DecidedBy != nil && *r.DecidedBy == *r.LeadID) {
@@ -57,19 +54,11 @@ func (s *Service) disputeActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (a
 	lead := disputeLead(r)
 	if lead == "" {
 		// Sopra il responsabile non c'è un altro livello: decide chi amministra l'organizzazione, che va avvisato.
-		rows, err := tx.Query(ctx, `select m.id::text from members m
-			where m.status = 'active' and m.member_type = 'standard'
-			  and exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ro.permissions && array['*', 'tenant.admin']
-				  and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))`)
-		if err != nil {
-			return actors{}, err
-		}
-		admins, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		admins, err := reviewsql.New(tx).DisputeAdmins(ctx)
 		return actors{Who: "chi amministra l'organizzazione", Members: admins}, err
 	}
-	var name string
-	if err := tx.QueryRow(ctx, "select display_name from members where id = $1", lead).Scan(&name); err != nil && err != pgx.ErrNoRows {
+	name, err := reviewsql.New(tx).MemberDisplayName(ctx, lead)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return actors{}, err
 	}
 	return actors{Who: "il responsabile del team " + r.Team + ": " + name, Members: []string{lead}}, nil
@@ -82,26 +71,16 @@ func decidesDispute(p *perms, r *reviewRow) bool {
 
 // disputeOf legge il disaccordo della valutazione (nil se non c'è).
 func (s *Service) disputeOf(ctx context.Context, tx pgx.Tx, r *reviewRow) (*Dispute, error) {
-	d := &Dispute{}
-	var at *time.Time
-	var decision *string
-	err := tx.QueryRow(ctx, `select x.dispute_at, bm.display_name, x.dispute_note, x.dispute_decided_at, dm.display_name,
-		       x.dispute_decision, x.dispute_decision_note, x.dispute_previous_label
-		from ext_review x
-		left join members bm on bm.tenant_id = x.tenant_id and bm.id = x.dispute_by
-		left join members dm on dm.tenant_id = x.tenant_id and dm.id = x.dispute_decided_by
-		where x.element_id = $1`, r.ID).
-		Scan(&at, &d.By, &d.Note, &d.DecidedAt, &d.DecidedBy, &decision, &d.DecisionNote, &d.PreviousLabel)
+	x, err := reviewsql.New(tx).DisputeOf(ctx, r.ID)
 	if err != nil {
 		return nil, err
 	}
-	if at == nil {
+	if x.DisputeAt == nil {
 		return nil, nil
 	}
-	d.At, d.Open = *at, d.DecidedAt == nil
-	if decision != nil {
-		d.Decision = *decision
-	}
+	d := &Dispute{By: x.DisputeBy, Note: x.DisputeNote, DecidedAt: x.DisputeDecidedAt, DecidedBy: x.DisputeDecidedBy,
+		Decision: sqlval.Deref(x.DisputeDecision), DecisionNote: x.DisputeDecisionNote, PreviousLabel: x.DisputePreviousLabel}
+	d.At, d.Open = *x.DisputeAt, d.DecidedAt == nil
 	if d.Open {
 		a, err := s.disputeActors(ctx, tx, r)
 		if err != nil {
@@ -114,9 +93,7 @@ func (s *Service) disputeOf(ctx context.Context, tx pgx.Tx, r *reviewRow) (*Disp
 
 // subjectClosed: la richiesta o il progetto della valutazione è chiuso o annullato.
 func subjectClosed(ctx context.Context, tx pgx.Tx, r *reviewRow) (bool, error) {
-	var closed bool
-	err := tx.QueryRow(ctx, "select coalesce((select resolved_at is not null from elements where id = $1), false)", r.RequestID).Scan(&closed)
-	return closed, err
+	return reviewsql.New(tx).SubjectClosed(ctx, r.RequestID)
 }
 
 // canDispute: chi ha chiesto la valutazione (o chi amministra) apre il disaccordo su una valutazione conclusa,
@@ -166,25 +143,27 @@ func (s *Service) OpenDispute(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(note) > 10000 {
 		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
 	}
-	if _, err := tx.Exec(ctx, `update ext_review set dispute_at = now(), dispute_by = $2, dispute_note = $3 where element_id = $1`,
-		r.ID, sqlval.Nullable(actor.MemberID), note); err != nil {
+	if err := reviewsql.New(tx).OpenDispute(ctx, reviewsql.OpenDisputeParams{ElementID: r.ID, DisputeBy: sqlval.OptionalString(actor.MemberID), DisputeNote: note}); err != nil {
 		return nil, err
 	}
 	a, err := s.disputeActors(ctx, tx, r)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.disputeActivity(ctx, tx, actor, r, "dispute_opened", map[string]any{"note": note, "who": a.Who, "outcome": sqlval.Deref(r.OutcomeLabel)}); err != nil {
+	if err := s.disputeActivity(ctx, tx, actor, r, "dispute_opened", disputeOpenedEvent{reviewHead: r.head(), Note: note, Who: a.Who, Outcome: sqlval.Deref(r.OutcomeLabel)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "review.dispute", EntityType: TypeKey, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"outcome": sqlval.Deref(r.Outcome), "note": note}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "review.dispute", EntityType: TypeKey, EntityID: r.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			Outcome string `json:"outcome"`
+			Note    string `json:"note"`
+		}{sqlval.Deref(r.Outcome), note}); err != nil {
 		return nil, err
 	}
 	if len(a.Members) > 0 {
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID, Members: a.Members,
-			Payload: map[string]any{"event": "dispute", "team": r.Team, "outcome": sqlval.Deref(r.OutcomeLabel)}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID, Members: a.Members},
+			reviewNotice{Event: "dispute", Team: r.Team, Outcome: new(sqlval.Deref(r.OutcomeLabel))}); err != nil {
 			return nil, err
 		}
 	}
@@ -229,11 +208,11 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(note) > 10000 {
 		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
 	}
-	var proposed, accepted int
-	if err := tx.QueryRow(ctx, `select count(*) filter (where status = 'proposed')::int, count(*) filter (where status = 'accepted')::int
-		from review_prescriptions where review_id = $1`, r.ID).Scan(&proposed, &accepted); err != nil {
+	counts, err := reviewsql.New(tx).PrescriptionCounts(ctx, r.ID)
+	if err != nil {
 		return nil, err
 	}
+	proposed, accepted := int(counts.Proposed), int(counts.Accepted)
 	switch {
 	case proposed > 0:
 		return nil, engine.InvalidParams("validation.reviews.prescriptions_pending", "prescriptions", map[string]any{"n": proposed}, "conferma o scarta le %d prescrizioni proposte prima dell'esito", proposed)
@@ -258,21 +237,21 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if r.Outcome == nil || *r.Outcome != o.Key {
 		decision, previous = "changed", sqlval.Deref(r.OutcomeLabel)
 	}
-	if _, err := tx.Exec(ctx, `update ext_review set dispute_decided_at = now(), dispute_decided_by = $2, dispute_decision = $3,
-		dispute_decision_note = $4, dispute_previous_label = $5, outcome = $6, outcome_label = $7, outcome_polarity = $8
-		where element_id = $1`, r.ID, sqlval.Nullable(actor.MemberID), decision, note, previous, o.Key, o.Label, o.Polarity); err != nil {
+	if err := reviewsql.New(tx).DecideDispute(ctx, reviewsql.DecideDisputeParams{ElementID: r.ID, DecidedBy: sqlval.OptionalString(actor.MemberID),
+		Decision: decision, DecisionNote: note, PreviousLabel: previous, Outcome: o.Key, OutcomeLabel: o.Label, OutcomePolarity: o.Polarity}); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"decision": decision, "outcome": o.Label, "note": note}
-	if previous != "" {
-		payload["previous"] = previous
-	}
-	if err := s.disputeActivity(ctx, tx, actor, r, "dispute_decided", payload); err != nil {
+	if err := s.disputeActivity(ctx, tx, actor, r, "dispute_decided",
+		disputeDecidedEvent{reviewHead: r.head(), Decision: decision, Outcome: o.Label, Note: note, Previous: previous}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "review.dispute_decide", EntityType: TypeKey, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"decision": decision, "outcome": o.Key, "previous": sqlval.Deref(r.Outcome)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "review.dispute_decide", EntityType: TypeKey, EntityID: r.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			Decision string `json:"decision"`
+			Outcome  string `json:"outcome"`
+			Previous string `json:"previous"`
+		}{decision, o.Key, sqlval.Deref(r.Outcome)}); err != nil {
 		return nil, err
 	}
 	if decision == "changed" {
@@ -292,7 +271,7 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if decision == "changed" {
 		event = "dispute_changed"
 	}
-	if err := s.notifyOwners(ctx, tx, actor, r, event, "outcome", o.Label); err != nil {
+	if err := s.notifyOwners(ctx, tx, actor, r, event, o.Label); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -300,13 +279,9 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // disputeActivity scrive il passo del disaccordo nella storia della valutazione e in quella della richiesta o del
 // progetto (e dell'impatto o del work package).
-func (s *Service) disputeActivity(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string, extra map[string]any) error {
-	if err := s.requestActivity(ctx, tx, actor, r, event, extra); err != nil {
+func (s *Service) disputeActivity(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string, payload any) error {
+	if err := s.requestActivity(ctx, tx, actor, r, event, payload); err != nil {
 		return err
-	}
-	payload := map[string]any{"review": r.Key, "type": r.TypeName, "team": r.Team}
-	for k, v := range extra {
-		payload[k] = v
 	}
 	return engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", event, payload, nil)
 }

@@ -24,6 +24,7 @@ if [ "$#" -eq 0 ]; then
         testsql \
         reqsql \
         archsql \
+        reviewsql \
         membersql rolesql idpsql \
         authsql \
         tenantsql \
@@ -53,6 +54,7 @@ for name do
         testsql) dir="internal/modules/testmgmt/internal/$name" ;;
         reqsql) dir="internal/modules/requirements/internal/$name" ;;
         archsql) dir="internal/modules/architecture/internal/$name" ;;
+        reviewsql) dir="internal/modules/reviews/internal/$name" ;;
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;

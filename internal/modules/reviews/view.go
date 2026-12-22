@@ -2,13 +2,13 @@ package reviews
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
@@ -149,16 +149,11 @@ type CatalogProposal struct {
 }
 
 func catalogProposals(ctx context.Context, tx pgx.Tx, reviewID string) ([]CatalogProposal, error) {
-	rows, err := tx.Query(ctx, `select rule_key, catalog_key, baselines, items from review_catalog_proposals
-		where review_id = $1 order by created_at, rule_key`, reviewID)
+	rows, err := reviewsql.New(tx).CatalogProposals(ctx, reviewID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogProposal])
-	if out == nil {
-		out = []CatalogProposal{}
-	}
-	return out, err
+	return convertRows(rows, func(r reviewsql.CatalogProposalsRow) CatalogProposal { return CatalogProposal(r) }), nil
 }
 
 // View restituisce la valutazione con questionario, risposte, valutazione delle condizioni,
@@ -212,36 +207,28 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 			info.LateDays = orgCal(ctx, tx).Late(*r.DueOn, s.today())
 		}
 	}
-	if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, q.key,
-		(select c.version from questionnaire_templates c where c.key = q.key and c.status = 'published')
-		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join questionnaire_templates q on q.id = $2
-		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, r.RequestID, r.TemplateID).
-		Scan(&info.Request.ID, &info.Request.Key, &info.Request.Title, &info.TemplateKey, &info.TemplateCurrent); err != nil {
+	q := reviewsql.New(tx)
+	req, err := q.RequestRef(ctx, reviewsql.RequestRefParams{RequestID: r.RequestID, TemplateID: r.TemplateID})
+	if err != nil {
 		return nil, err
 	}
+	info.Request, info.TemplateKey = Ref{ID: req.ID, Key: req.Key, Title: req.Title}, req.TemplateKey
+	if req.TemplateCurrent != nil {
+		current := int(*req.TemplateCurrent)
+		info.TemplateCurrent = &current
+	}
 	if r.ImpactID != nil && r.OnProject {
-		imp := Ref{}
-		var app *string
-		if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, ap.title
-			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			left join ext_work_package x on x.tenant_id = e.tenant_id and x.element_id = e.id
-			left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &app); err != nil {
+		wp, err := q.WorkPackageRef(ctx, *r.ImpactID)
+		if err != nil {
 			return nil, err
 		}
-		info.Impact, info.Application = &imp, app
+		info.Impact, info.Application = &Ref{ID: wp.ID, Key: wp.Key, Title: wp.Title}, wp.Application
 	} else if r.ImpactID != nil {
-		imp := Ref{}
-		var app string
-		if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, ap.title
-			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
-			join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &app); err != nil {
+		imp, err := q.ImpactRef(ctx, *r.ImpactID)
+		if err != nil {
 			return nil, err
 		}
-		info.Impact, info.Application = &imp, &app
+		info.Impact, info.Application = &Ref{ID: imp.ID, Key: imp.Key, Title: imp.Title}, &imp.Application
 	}
 	v.Review = info
 
@@ -255,13 +242,12 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	}
 	names := map[string]string{}
 	if len(ids) > 0 {
-		rows, err := tx.Query(ctx, "select id::text, display_name from members where id::text = any($1)", ids)
+		rows, err := q.MemberNames(ctx, ids)
 		if err != nil {
 			return nil, err
 		}
-		var id, name string
-		if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error { names[id] = name; return nil }); err != nil {
-			return nil, err
+		for _, m := range rows {
+			names[m.ID] = m.DisplayName
 		}
 	}
 	for k, a := range r.Answers {
@@ -272,27 +258,22 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		}
 		v.Answers[k] = av
 	}
-	rows, err := tx.Query(ctx, `select a.section_key, a.member_id::text, m.display_name from questionnaire_assignments a
-		join members m on m.tenant_id = a.tenant_id and m.id = a.member_id where a.review_id = $1 order by a.section_key`, r.ID)
+	assignments, err := q.SectionAssignmentsWithNames(ctx, r.ID)
 	if err != nil {
 		return nil, err
 	}
-	if v.Assignments, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Assignment]); err != nil {
-		return nil, err
-	}
+	v.Assignments = convertRows(assignments, func(a reviewsql.SectionAssignmentsWithNamesRow) Assignment { return Assignment(a) })
 	if v.Prescriptions, err = prescriptions(ctx, tx, r.ID); err != nil {
 		return nil, err
 	}
 	if v.RequirementProposals, err = requirementProposals(ctx, tx, r.ID); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `select id::text, name, size_bytes from attachments where element_id = $1 and removed_at is null order by created_at`, r.ID)
+	attachments, err := q.ReviewAttachments(ctx, r.ID)
 	if err != nil {
 		return nil, err
 	}
-	if v.Attachments, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Attachment]); err != nil {
-		return nil, err
-	}
+	v.Attachments = convertRows(attachments, func(a reviewsql.ReviewAttachmentsRow) Attachment { return Attachment(a) })
 	p, err := s.permsOf(ctx, tx, actor, r)
 	if err != nil {
 		return nil, err
@@ -429,47 +410,18 @@ type Summary struct {
 	OnProject bool `json:"on_project"`
 }
 
-// Con le politiche di visibilità, un confronto diretto con coalesce può costringere
-// Postgres a rileggere gli elementi dell'intera organizzazione per ogni valutazione.
-// OFFSET 0 conserva le chiavi calcolate come colonne. Le letture laterali per chiave
-// primaria restano puntuali anche quando la coda contiene solo poche valutazioni.
-var selectSummary = `
-	select e.id, e.ref, e.title, rt.key, rt.name, rt.scope, x.mandatory, t.name, x.stage,
-	       coalesce(o.name, ''), coalesce(o.category, ''), re.ref, re.title,
-	       case when ie.id is null then null else ie.ref end, ap.title,
-	       x.due_on, x.paused_on is not null, x.outcome_label, x.outcome_polarity, x.required_total, x.required_missing,
-	       x.superseded_by is not null, e.created_at, x.project_id is not null, ` + disputeOpenSQL("x") + `
-	from ext_review x
-	join lateral (select e.id,e.ref,e.title,e.space_id,e.state_id,e.created_at,e.number,e.tenant_id from elements e
-		where e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) limit 1) e on true
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-	join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
-	cross join lateral (select coalesce(x.request_id, x.project_id) as id offset 0) re_key
-	join lateral (select re.id,re.ref,re.title,re.space_id,re.tenant_id from elements re
-		where (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = re_key.id limit 1) re on true
-	join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-	cross join lateral (select coalesce(x.impact_id, x.work_package_id) as id offset 0) ie_key
-	left join lateral (select ie.id,ie.ref,ie.number,ie.space_id,ie.tenant_id from elements ie
-		where (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.tenant_id = x.tenant_id and ie.id = ie_key.id limit 1) ie on true
-	left join spaces is_ on is_.tenant_id = ie.tenant_id and is_.id = ie.space_id
-	left join ext_impact xi on xi.tenant_id = x.tenant_id and xi.element_id = x.impact_id
-	left join ext_work_package xw on xw.tenant_id = x.tenant_id and xw.element_id = x.work_package_id
-	cross join lateral (select coalesce(xi.application_id, xw.application_id) as id offset 0) ap_key
-	left join lateral (select ap.title from elements ap
-		where (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = ap_key.id limit 1) ap on true`
-
-func (s *Service) scanSummaries(rows pgx.Rows, cal *calendar.Calendar) ([]Summary, error) {
+// summariesOf traduce le righe degli elenchi e calcola i giorni di ritardo.
+func (s *Service) summariesOf(rows []reviewsql.SummariesOfSubjectRow, cal *calendar.Calendar) []Summary {
 	today := s.today()
 	// I giorni di ritardo si contano giorno per giorno: pochi valori diversi per molte righe.
 	late := map[time.Time]int{}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Summary, error) {
-		var x Summary
-		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.TypeKey, &x.TypeName, &x.Scope, &x.Mandatory, &x.Team, &x.Stage,
-			&x.State, &x.StateCategory, &x.RequestKey, &x.RequestTitle, &x.ImpactKey, &x.Application,
-			&x.DueOn, &x.Paused, &x.OutcomeLabel, &x.OutcomePolarity, &x.RequiredTotal, &x.RequiredMissing,
-			&x.Superseded, &x.CreatedAt, &x.OnProject, &x.DisputeOpen)
+	return convertRows(rows, func(r reviewsql.SummariesOfSubjectRow) Summary {
+		x := Summary{ID: r.ID, Key: sqlval.Deref(r.Key), Title: r.Title, TypeKey: r.TypeKey, TypeName: r.TypeName, Scope: r.Scope,
+			Mandatory: r.Mandatory, Team: r.Team, Stage: r.Stage, State: sqlval.Deref(r.State), StateCategory: sqlval.Deref(r.StateCategory),
+			RequestKey: sqlval.Deref(r.RequestKey), RequestTitle: r.RequestTitle, ImpactKey: r.ImpactKey, Application: r.Application,
+			DueOn: r.DueOn, Paused: isTrue(r.Paused), OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity,
+			RequiredTotal: int(r.RequiredTotal), RequiredMissing: int(r.RequiredMissing), Superseded: isTrue(r.Superseded),
+			CreatedAt: r.CreatedAt, OnProject: isTrue(r.OnProject), DisputeOpen: isTrue(r.DisputeOpen)}
 		if x.DueOn != nil {
 			d := x.DueOn.Format(time.DateOnly)
 			x.Due = &d
@@ -482,7 +434,7 @@ func (s *Service) scanSummaries(rows pgx.Rows, cal *calendar.Calendar) ([]Summar
 				x.LateDays = n
 			}
 		}
-		return x, err
+		return x
 	})
 }
 
@@ -507,7 +459,8 @@ type ElementReviews struct {
 	Items   []Summary      `json:"items"`
 	Types   []TypeOption   `json:"types"`   // tipi apribili a mano dall'attore
 	Impacts []ImpactOption `json:"impacts"` // per i tipi con ambito impatto (solo sulla richiesta)
-	Facts   map[string]any `json:"facts"`   // conteggi per i gate
+	// Facts: i fatti che le condizioni dei gate leggono; i nomi li decide il nucleo, non c'è un elenco fisso.
+	Facts map[string]any `json:"facts"` // conteggi per i gate
 }
 
 // ForElement elenca le valutazioni di una richiesta (comprese quelle dei suoi impatti) o
@@ -518,9 +471,7 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	out := &ElementReviews{Items: []Summary{}, Types: []TypeOption{}, Impacts: []ImpactOption{}, Facts: map[string]any{}}
-	var where string
 	var req *engine.Element
-	col := map[string]string{RequestType: "request_id", ImpactType: "impact_id", ProjectType: "project_id", WorkPackageType: "work_package_id"}[el.TypeKey]
 	switch el.TypeKey {
 	case RequestType, ProjectType:
 		req = el
@@ -531,17 +482,14 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	default:
 		return nil, engine.ErrNotFound
 	}
-	where = ` where x.` + col + ` = $1`
 	cal := orgCal(ctx, tx)
-	rows, err := tx.Query(ctx, selectSummary+where+` order by x.superseded_by is not null, coalesce(ie.number, 0), rt.name, e.number desc`, el.ID)
+	rows, err := reviewsql.New(tx).SummariesOfSubject(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if out.Items, err = s.scanSummaries(rows, cal); err != nil {
-		return nil, err
-	}
+	out.Items = s.summariesOf(rows, cal)
 	f := engine.Facts{}
-	count := func() error { return s.counts(ctx, tx, col, el.ID, f) }
+	count := func() error { return s.counts(ctx, tx, el.ID, f) }
 	if el.TypeKey == ProjectType {
 		// Anche le due parti per i cancelli: il progetto nell'insieme e i work package.
 		count = func() error { return s.projectFacts(ctx, tx, el, f) }
@@ -583,33 +531,19 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	if el.TypeKey == RequestType {
-		rows, err := tx.Query(ctx, `select e.id, e.ref, ap.title from scope_impacts x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
+		impacts, err := reviewsql.New(tx).ImpactOptions(ctx, el.ID)
 		if err != nil {
 			return nil, err
 		}
-		if out.Impacts, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ImpactOption]); err != nil {
-			return nil, err
-		}
+		out.Impacts = convertRows(impacts, func(r reviewsql.ImpactOptionsRow) ImpactOption { return ImpactOption(r) })
 	}
 	if el.TypeKey == ProjectType {
 		// Per i tipi con ambito work package: i work package aperti, con l'applicazione se c'è.
-		rows, err := tx.Query(ctx, `select e.id, e.ref, coalesce(ap.title, e.title) from ext_work_package x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
+		workPackages, err := reviewsql.New(tx).WorkPackageOptions(ctx, el.ID)
 		if err != nil {
 			return nil, err
 		}
-		if out.Impacts, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ImpactOption]); err != nil {
-			return nil, err
-		}
+		out.Impacts = convertRows(workPackages, func(r reviewsql.WorkPackageOptionsRow) ImpactOption { return ImpactOption(r) })
 	}
 	return out, nil
 }
@@ -649,36 +583,35 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 		limit = InboxLimit
 	}
 	limit = min(limit, InboxMax)
-	var more bool
+	q := reviewsql.New(tx)
+	// Ogni coda chiede una voce in più del limite: se arriva, ce ne sono altre (More).
+	max := int32(limit) + 1
 	var err error
+	var more bool
 	// Da compilare: questionari avviati o con una sezione assegnata (l'indice delle code è nella migrazione 0043).
-	out.Compile, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('compile','clarification')`+subjectOpen+`
-		  and (exists (select 1 from questionnaire_assignments qa where qa.review_id = x.element_id and qa.member_id = $1)
-		       or exists (select 1 from role_assignments sh join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
-		                  where sh.element_id = x.element_id and ro.key = 'review_owner'
-		                    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1)))`, actor.MemberID)
+	out.Compile, more, err = s.inboxQueue(ctx, tx, limit, func() ([]string, error) {
+		return q.InboxCompileIDs(ctx, reviewsql.InboxCompileIDsParams{MemberID: actor.MemberID, MaxRows: max})
+	})
 	if err != nil {
 		return nil, err
 	}
 	out.More = more
 	// Da esaminare: i team di cui l'attore è responsabile o membro del gruppo. Senza team niente query.
-	rows, err := tx.Query(ctx, `select u.id::text from org_units u
-		where not u.archived and (u.manager_id = $1 or unit_has_member(u.id, $1))
-		  and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)`, actor.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	teams, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	teams, err := q.TeamsOfMember(ctx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
 	if len(teams) > 0 {
-		out.Team, more, err = s.inboxQueue(ctx, tx, limit, `x.stage in ('submitted','exam','clarification') and x.unit_id = any($1::uuid[])`+subjectOpen, teams)
+		out.Team, more, err = s.inboxQueue(ctx, tx, limit, func() ([]string, error) {
+			return q.InboxTeamIDs(ctx, reviewsql.InboxTeamIDsParams{Teams: teams, MaxRows: max})
+		})
 		if err != nil {
 			return nil, err
 		}
 		out.More = out.More || more
-		out.Revisit, more, err = s.inboxQueue(ctx, tx, limit, `x.stage = 'concluded' and x.revisit_at is not null and x.unit_id = any($1::uuid[])`, teams)
+		out.Revisit, more, err = s.inboxQueue(ctx, tx, limit, func() ([]string, error) {
+			return q.InboxRevisitIDs(ctx, reviewsql.InboxRevisitIDsParams{Teams: teams, MaxRows: max})
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -686,62 +619,46 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	}
 	// Disaccordi da decidere: quelli dei team di cui l'attore è responsabile, se non ha deciso lui l'esito; a chi
 	// amministra l'organizzazione quelli senza un livello sopra (l'esito l'ha dato il responsabile, o il team non ne ha uno).
-	out.Dispute, more, err = s.inboxQueue(ctx, tx, limit, `x.stage = 'concluded' and `+disputeOpenSQL("x")+subjectOpen+`
-		  and ((x.decided_by is distinct from $1
-		        and exists (select 1 from org_units dt where dt.tenant_id = x.tenant_id and dt.id = x.unit_id and dt.manager_id = $1))
-		    or ($2 and not exists (select 1 from org_units dt where dt.tenant_id = x.tenant_id and dt.id = x.unit_id
-		        and dt.manager_id is not null and dt.manager_id is distinct from x.decided_by)))`, actor.MemberID, engine.ActsAsAdmin(actor))
+	out.Dispute, more, err = s.inboxQueue(ctx, tx, limit, func() ([]string, error) {
+		return q.InboxDisputeIDs(ctx, reviewsql.InboxDisputeIDsParams{MemberID: actor.MemberID, IsAdmin: engine.ActsAsAdmin(actor), MaxRows: max})
+	})
 	if err != nil {
 		return nil, err
 	}
 	out.More = out.More || more
-	for i := range out.Dispute {
-		out.Dispute[i].Role = "dispute"
-	}
-	for i := range out.Revisit {
-		out.Revisit[i].Role = "revisit"
-	}
-	for i := range out.Compile {
-		out.Compile[i].Role = "compile"
-	}
-	for i := range out.Team {
-		out.Team[i].Role = "team"
-	}
+	tagRole(out.Dispute, "dispute")
+	tagRole(out.Revisit, "revisit")
+	tagRole(out.Compile, "compile")
+	tagRole(out.Team, "team")
 	return out, nil
 }
 
-// subjectOpen: una valutazione aspetta qualcuno finché la richiesta o il progetto che la chiede è aperto. Chiusi o
-// annullati (resolved_at pieno) non chiedono più niente; se si riaprono, la valutazione torna in coda.
-const subjectOpen = ` and not exists (select 1 from elements su where su.tenant_id = x.tenant_id
-		and su.id = coalesce(x.request_id, x.project_id) and su.resolved_at is not null)`
+func tagRole(items []Summary, role string) {
+	for i := range items {
+		items[i].Role = role
+	}
+}
 
 // inboxQueue legge una coda: prima gli id delle più urgenti (solo ext_review, ordinata come
 // l'indice delle code), poi il dettaglio con i join per quelle sole. Per scadenza, poi per
 // creazione (gli id degli elementi sono ordinati nel tempo).
-func (s *Service) inboxQueue(ctx context.Context, tx pgx.Tx, limit int, where string, args ...any) ([]Summary, bool, error) {
-	rows, err := tx.Query(ctx, `select x.element_id::text from ext_review x
-		where x.superseded_by is null and `+where+`
-		  and exists (select 1 from elements e where e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))
-		order by x.due_on nulls last, x.element_id limit `+fmt.Sprint(limit+1), args...)
-	if err != nil {
-		return nil, false, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil || len(ids) == 0 {
+func (s *Service) inboxQueue(ctx context.Context, tx pgx.Tx, limit int, ids func() ([]string, error)) ([]Summary, bool, error) {
+	list, err := ids()
+	if err != nil || len(list) == 0 {
 		return []Summary{}, false, err
 	}
-	more := len(ids) > limit
+	more := len(list) > limit
 	if more {
-		ids = ids[:limit]
+		list = list[:limit]
 	}
-	cal := orgCal(ctx, tx)
-	rows, err = tx.Query(ctx, selectSummary+` where x.element_id = any($1::uuid[]) order by x.due_on nulls last, x.element_id`, ids)
+	rows, err := reviewsql.New(tx).SummariesByIDs(ctx, list)
 	if err != nil {
 		return nil, false, err
 	}
-	out, err := s.scanSummaries(rows, cal)
-	if out == nil {
-		out = []Summary{}
-	}
-	return out, more, err
+	return s.summariesOf(convertRows(rows, func(r reviewsql.SummariesByIDsRow) reviewsql.SummariesOfSubjectRow {
+		return reviewsql.SummariesOfSubjectRow(r)
+	}), orgCal(ctx, tx)), more, nil
 }
+
+// isTrue legge un booleano che le query con join laterali restituiscono come puntatore.
+func isTrue(b *bool) bool { return b != nil && *b }

@@ -7,11 +7,26 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/audit"
 )
 
 // phaseNotNeeded è la fase di «non necessaria» del ciclo di partenza delle valutazioni.
 const phaseNotNeeded = "Annullata"
+
+// notNeededActivity e notNeededAudit sono il racconto di «non più necessaria» sull'elemento e nel registro.
+type notNeededActivity struct {
+	Type    string `json:"type"`
+	Process string `json:"process"`
+	Reason  string `json:"reason"`
+}
+
+type notNeededAudit struct {
+	Type    string `json:"type"`
+	Element string `json:"element"`
+	Process string `json:"process"`
+	Reason  string `json:"reason"`
+}
 
 // onVariantChanged: un elemento è passato a un'altra variante di processo (per esempio il progetto che da
 // standard diventa correttivo). Le valutazioni aperte da una regola della vecchia variante, ancora non concluse,
@@ -19,20 +34,7 @@ const phaseNotNeeded = "Annullata"
 // necessarie», con la motivazione automatica, l'attività sull'elemento e l'audit. Le concluse non si toccano.
 func (s *Service) onVariantChanged(ctx context.Context, tx pgx.Tx, ev engine.VariantChangedEvent) error {
 	el := ev.Element
-	rows, err := tx.Query(ctx, `select x.element_id::text, t.key, t.id::text, t.name from ext_review x
-		join review_types t on t.tenant_id = x.tenant_id and t.id = x.review_type_id
-		where coalesce(x.impact_id, x.work_package_id, x.request_id, x.project_id) = $1
-		  and x.superseded_by is null and x.stage not in ('concluded','cancelled') and x.opened_by_rule is not null
-		order by x.element_id`, el.ID)
-	if err != nil {
-		return err
-	}
-	type open struct{ id, key, typeID, name string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (open, error) {
-		var o open
-		err := r.Scan(&o.id, &o.key, &o.typeID, &o.name)
-		return o, err
-	})
+	list, err := reviewsql.New(tx).OpenReviewsOfSubject(ctx, el.ID)
 	if err != nil || len(list) == 0 {
 		return err
 	}
@@ -62,7 +64,7 @@ func (s *Service) onVariantChanged(ctx context.Context, tx pgx.Tx, ev engine.Var
 	}
 	reason := fmt.Sprintf("Non più necessaria: il processo è passato alla variante «%s», che non la richiede.", ev.Process)
 	for _, o := range list {
-		if wanted[o.key] || wanted[o.typeID] {
+		if wanted[o.Key] || wanted[o.TypeID] {
 			continue
 		}
 		// In un punto di salvataggio: se il ciclo della valutazione è stato cambiato e non ha la fase
@@ -71,9 +73,9 @@ func (s *Service) onVariantChanged(ctx context.Context, tx pgx.Tx, ev engine.Var
 		if err != nil {
 			return err
 		}
-		if _, err := s.eng.Transition(ctx, sp, ev.Actor, o.id, phaseNotNeeded, reason, engine.TransitionOpts{Rule: true}); err != nil {
+		if _, err := s.eng.Transition(ctx, sp, ev.Actor, o.ID, phaseNotNeeded, reason, engine.TransitionOpts{Rule: true}); err != nil {
 			if rbErr := sp.Rollback(ctx); rbErr != nil {
-				return fmt.Errorf("valutazione «%s» non più necessaria: %w", o.name, rbErr)
+				return fmt.Errorf("valutazione «%s» non più necessaria: %w", o.Name, rbErr)
 			}
 			continue
 		}
@@ -81,12 +83,12 @@ func (s *Service) onVariantChanged(ctx context.Context, tx pgx.Tx, ev engine.Var
 			return err
 		}
 		if err := engine.AddActivity(ctx, tx, el.ID, ev.Actor.MemberID, "review", "not_needed",
-			map[string]any{"type": o.name, "process": ev.Process, "reason": reason}, nil); err != nil {
+			notNeededActivity{Type: o.Name, Process: ev.Process, Reason: reason}, nil); err != nil {
 			return err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "review.not_needed", EntityType: TypeKey, EntityID: o.id,
-			ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP,
-			Payload: map[string]any{"type": o.key, "element": el.Key, "process": ev.Process, "reason": reason}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "review.not_needed", EntityType: TypeKey, EntityID: o.ID,
+			ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP},
+			notNeededAudit{Type: o.Key, Element: el.Key, Process: ev.Process, Reason: reason}); err != nil {
 			return err
 		}
 	}

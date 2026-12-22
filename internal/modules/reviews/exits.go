@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -86,8 +87,7 @@ func (s *Service) validateOutputs(ctx context.Context, tx pgx.Tx, scope, templat
 	// Le risposte (answer:<domanda>) si controllano contro il modello pubblicato del tipo.
 	var def *Definition
 	if templateKey != "" {
-		var raw []byte
-		err := tx.QueryRow(ctx, `select definition from questionnaire_templates where key = $1 and status = 'published'`, templateKey).Scan(&raw)
+		raw, err := reviewsql.New(tx).PublishedTemplateDefinition(ctx, templateKey)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -209,7 +209,9 @@ func answerFitsField(q *Question, c engine.FieldChoice, mapped bool) string {
 }
 
 // outputValues calcola i valori da scrivere alla conclusione, per campo. Le voci senza un valore
-// (nessuna risposta, esito non tradotto, nessun punteggio) non scrivono nulla.
+// (nessuna risposta, esito non tradotto, nessun punteggio) non scrivono nulla. La mappa resta:
+// le chiavi sono i campi personalizzati scelti dall'organizzazione e i valori hanno il tipo del
+// campo (testo, numero, elenco), come li vuole SetFieldsBySystem.
 func outputValues(outs []OutputField, o *Outcome, ev *Evaluation, answers map[string]any, choices map[string]engine.FieldChoice) map[string]any {
 	vals := map[string]any{}
 	for _, f := range outs {
@@ -303,13 +305,20 @@ func bandOf(m map[string]string, n float64) (string, bool) {
 	return "", false
 }
 
+// fieldsWritten è la voce di storia dei campi scritti da una valutazione conclusa.
+type fieldsWritten struct {
+	Review string   `json:"review"`
+	Type   string   `json:"type"`
+	Fields []string `json:"fields"`
+}
+
 // writeOutputs scrive i campi di uscita sull'elemento della valutazione (il work package o
 // l'impatto se il campo è suo, altrimenti la richiesta o il progetto) e fa scattare le regole
 // «review:<tipo>» del processo della richiesta o del progetto. Dopo il passaggio di sistema
 // della valutazione.
 func (s *Service) writeOutputs(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, o *Outcome, proposed string) error {
-	var raw []byte
-	if err := tx.QueryRow(ctx, `select output_fields from review_types where id = $1`, r.TypeID).Scan(&raw); err != nil {
+	raw, err := reviewsql.New(tx).TypeOutputFields(ctx, r.TypeID)
+	if err != nil {
 		return err
 	}
 	var outs []OutputField
@@ -368,7 +377,7 @@ func (s *Service) writeOutputs(ctx context.Context, tx pgx.Tx, actor engine.Acto
 					names[i] = choices[k].Name
 				}
 				if err := engine.AddActivity(ctx, tx, t.id, actor.MemberID, "review", "fields_written",
-					map[string]any{"review": r.Key, "type": r.TypeName, "fields": names}, nil); err != nil {
+					fieldsWritten{Review: r.Key, Type: r.TypeName, Fields: names}, nil); err != nil {
 					return err
 				}
 			}

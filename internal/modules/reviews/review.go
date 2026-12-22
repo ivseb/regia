@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
@@ -90,57 +91,54 @@ type AnswerAI struct {
 	Edited   bool   `json:"edited,omitempty"`
 }
 
-const selectReview = `
-	select e.id, e.ref, e.title, rt.id, rt.key, rt.name, rt.scope, t.id, t.name, t.manager_id,
-	       rt.sla_days, rt.deciders, rt.outcomes, x.template_id, coalesce(x.request_id, x.project_id), coalesce(x.impact_id, x.work_package_id), x.mandatory, x.stage, x.answers,
-	       x.submitted_at, x.due_on, x.paused_on, x.outcome, x.outcome_label, x.outcome_polarity, x.decision_note, x.decided_at,
-	       x.decided_by, x.superseded_by, x.opened_by_rule, x.required_missing, rt.escalation_days, rt.reminder_days,
-	       x.reminded_at, x.overdue_notified_at, x.escalated_at, coalesce(o.category, ''), coalesce(o.name, ''), e.created_at,
-	       e.version, e.process_version_id,
-	       (select se.ref from elements se join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id)) and se.id = x.superseded_by),
-	       dm.display_name, x.project_id is not null
-	from ext_review x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id
-	join org_units t on t.tenant_id = x.tenant_id and t.id = x.unit_id
-	left join members dm on dm.tenant_id = x.tenant_id and dm.id = x.decided_by`
-
-func scanReview(row pgx.Row) (*reviewRow, error) {
-	r := &reviewRow{}
-	var outcomes, answers []byte
-	err := row.Scan(&r.ID, &r.Key, &r.Title, &r.TypeID, &r.TypeKey, &r.TypeName, &r.Scope, &r.UnitID, &r.Team, &r.LeadID,
-		&r.SLADays, &r.Deciders, &outcomes, &r.TemplateID, &r.RequestID, &r.ImpactID, &r.Mandatory, &r.Stage, &answers,
-		&r.SubmittedAt, &r.DueOn, &r.PausedOn, &r.Outcome, &r.OutcomeLabel, &r.OutcomePolarity, &r.DecisionNote, &r.DecidedAt,
-		&r.DecidedBy, &r.SupersededBy, &r.OpenedByRule, &r.RequiredMissing, &r.EscalationDays, &r.ReminderDays,
-		&r.RemindedAt, &r.OverdueNotifiedAt, &r.EscalatedAt, &r.ElementStateCat, &r.ElementState, &r.ElementCreatedAt,
-		&r.ElementVersion, &r.ElementProcessVer, &r.SupersededByKey, &r.DecidedByName, &r.OnProject)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.ErrNotFound
+// reviewRowOf traduce la riga letta dal database; i due elenchi JSON (esiti e risposte correnti) si decodificano qui.
+func reviewRowOf(x reviewsql.ReviewByIDRow) (*reviewRow, error) {
+	r := &reviewRow{ID: x.ID, Key: sqlval.Deref(x.Ref), Title: x.Title, TypeID: x.TypeID, TypeKey: x.TypeKey, TypeName: x.TypeName,
+		Scope: x.Scope, UnitID: x.UnitID, Team: x.Team, LeadID: x.LeadID, SLADays: int(x.SlaDays), Deciders: x.Deciders,
+		TemplateID: x.TemplateID, RequestID: sqlval.Deref(x.RequestID), ImpactID: x.ImpactID, OnProject: x.OnProject,
+		Mandatory: x.Mandatory, Stage: x.Stage, SubmittedAt: x.SubmittedAt, DueOn: x.DueOn, PausedOn: x.PausedOn,
+		Outcome: x.Outcome, OutcomeLabel: x.OutcomeLabel, OutcomePolarity: x.OutcomePolarity, DecisionNote: x.DecisionNote,
+		DecidedAt: x.DecidedAt, DecidedBy: x.DecidedBy, SupersededBy: x.SupersededBy, OpenedByRule: x.OpenedByRule,
+		RequiredMissing: int(x.RequiredMissing), ReminderDays: int(x.ReminderDays), RemindedAt: x.RemindedAt,
+		OverdueNotifiedAt: x.OverdueNotifiedAt, EscalatedAt: x.EscalatedAt, ElementStateCat: x.ElementStateCat,
+		ElementState: x.ElementState, ElementCreatedAt: x.ElementCreatedAt, ElementVersion: int(x.ElementVersion),
+		ElementProcessVer: x.ElementProcessVer, SupersededByKey: x.SupersededByKey, DecidedByName: x.DecidedByName}
+	if x.EscalationDays != nil {
+		days := int(*x.EscalationDays)
+		r.EscalationDays = &days
 	}
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(outcomes, &r.Outcomes); err != nil {
+	if err := json.Unmarshal(x.Outcomes, &r.Outcomes); err != nil {
 		return nil, err
 	}
 	r.Answers = map[string]storedAnswer{}
-	if len(answers) > 0 {
-		if err := json.Unmarshal(answers, &r.Answers); err != nil {
+	if len(x.Answers) > 0 {
+		if err := json.Unmarshal(x.Answers, &r.Answers); err != nil {
 			return nil, err
 		}
 	}
 	return r, nil
 }
 
+// reviewResult traduce l'esito di una lettura per chiave: nessuna riga vuol dire valutazione inesistente (o riservata).
+func reviewResult(x reviewsql.ReviewByIDRow, err error) (*reviewRow, error) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return reviewRowOf(x)
+}
+
 // loadReview legge la valutazione; lock = blocca la riga per le modifiche.
 func (s *Service) loadReview(ctx context.Context, tx pgx.Tx, id string, lock bool) (*reviewRow, error) {
-	q := selectReview + ` where x.element_id = $1`
+	q := reviewsql.New(tx)
 	if lock {
-		q += ` for update of x`
+		x, err := q.ReviewByIDForUpdate(ctx, id)
+		return reviewResult(reviewsql.ReviewByIDRow(x), err)
 	}
-	return scanReview(tx.QueryRow(ctx, q, id))
+	x, err := q.ReviewByID(ctx, id)
+	return reviewResult(x, err)
 }
 
 // resolve trova la valutazione per chiave (DEM-30) o id, verificando che l'attore la veda.
@@ -217,13 +215,16 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, r *reviewRow) (*Evalu
 // setRole assegna un ruolo sulla valutazione senza la notifica generica dei ruoli: il
 // modulo manda le sue (valutazione aperta, sezione assegnata).
 func setRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, memberID, groupID string) error {
-	tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id)
-		select app_tenant(), $1, r.id, $3, $4 from roles r where r.key = $2 on conflict do nothing`,
-		elementID, role, sqlval.Nullable(memberID), sqlval.Nullable(groupID))
-	if err != nil || tag.RowsAffected() == 0 {
+	n, err := reviewsql.New(tx).AssignRole(ctx, reviewsql.AssignRoleParams{ElementID: elementID, Role: role,
+		MemberID: sqlval.OptionalString(memberID), GroupID: sqlval.OptionalString(groupID)})
+	if err != nil || n == 0 {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, map[string]any{"member_id": memberID, "group_id": groupID}, nil)
+	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role,
+		struct {
+			MemberID string `json:"member_id"`
+			GroupID  string `json:"group_id"`
+		}{memberID, groupID}, nil)
 }
 
 type holder struct{ member, group *string }
@@ -235,24 +236,13 @@ func ownersFor(ctx context.Context, tx pgx.Tx, roles []string, elements ...strin
 			if id == "" {
 				continue
 			}
-			rows, err := tx.Query(ctx, `select sh.member_id, sh.group_id from role_assignments sh
-				join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-				where sh.element_id = $1 and r.key = $2 and (sh.member_id is not null or sh.group_id is not null)`, id, role)
+			rows, err := reviewsql.New(tx).RoleHolders(ctx, reviewsql.RoleHoldersParams{ElementID: id, Role: role})
 			if err != nil {
 				return nil, err
 			}
 			var hs []holder
-			for rows.Next() {
-				var h holder
-				if err := rows.Scan(&h.member, &h.group); err != nil {
-					rows.Close()
-					return nil, err
-				}
-				hs = append(hs, h)
-			}
-			rows.Close()
-			if err := rows.Err(); err != nil {
-				return nil, err
+			for _, h := range rows {
+				hs = append(hs, holder{member: h.MemberID, group: h.GroupID})
 			}
 			if len(hs) > 0 {
 				return hs, nil
@@ -277,12 +267,12 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 		target = imp.ID
 	}
 	// Una sola apertura alla volta per tipo e oggetto (la regola può scattare in parallelo).
-	if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended($1, 7))", typ.ID+"/"+target); err != nil {
+	q := reviewsql.New(tx)
+	if err := q.AdvisoryLock(ctx, typ.ID+"/"+target); err != nil {
 		return nil, err
 	}
-	var prevID, prevStage string
-	err := tx.QueryRow(ctx, `select element_id, stage from ext_review where review_type_id = $1 and coalesce(impact_id, work_package_id, request_id, project_id) = $2
-		and superseded_by is null and stage <> 'cancelled'`, typ.ID, target).Scan(&prevID, &prevStage)
+	prev, err := q.ActiveReviewOf(ctx, reviewsql.ActiveReviewOfParams{ReviewTypeID: typ.ID, Subject: target})
+	prevID := prev.ElementID
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		prevID = ""
@@ -290,23 +280,21 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 		return nil, err
 	case byRule:
 		return nil, nil
-	case prevStage != StageConcluded:
+	case prev.Stage != StageConcluded:
 		return nil, engine.Duplicate("type", "c'è già una valutazione %s aperta", typ.Name)
 	}
 	title := typ.Name + " · " + req.Title
 	onProject := req.TypeKey == ProjectType
 	if imp != nil && onProject {
 		// Work package: il nome dell'applicazione che tocca, altrimenti il suo titolo.
-		var app *string
-		if err := tx.QueryRow(ctx, `select ap.title from ext_work_package x left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			where x.element_id = $1`, imp.ID).Scan(&app); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		app, err := q.WorkPackageApplicationTitle(ctx, imp.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 		title = typ.Name + " · " + derefOr(app, imp.Title) + " · " + req.Title
 	} else if imp != nil {
-		var app string
-		if err := tx.QueryRow(ctx, `select ap.title from ext_impact x join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-			where x.element_id = $1`, imp.ID).Scan(&app); err != nil {
+		app, err := q.ImpactApplicationTitle(ctx, imp.ID)
+		if err != nil {
 			return nil, err
 		}
 		title = typ.Name + " · " + app + " · " + req.Title
@@ -323,24 +311,22 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 		return nil, err
 	}
 	if prevID != "" {
-		if _, err := tx.Exec(ctx, "update ext_review set superseded_by = $2 where element_id = $1", prevID, el.ID); err != nil {
+		if err := q.SupersedeReview(ctx, reviewsql.SupersedeReviewParams{ElementID: prevID, SupersededBy: el.ID}); err != nil {
 			return nil, err
 		}
 	}
-	var impID, requestID, projectID, wpID any
+	in := reviewsql.InsertReviewParams{ElementID: el.ID, ReviewTypeID: typ.ID, UnitID: typ.UnitID, TemplateID: *typ.TemplateIDCu,
+		Mandatory: typ.Mandatory, OpenedByRule: sqlval.OptionalString(rule)}
+	var impID *string
 	if imp != nil {
-		impID = imp.ID
+		impID = &imp.ID
 	}
 	if onProject {
-		projectID, wpID = req.ID, impID
-		impID = nil
+		in.ProjectID, in.WorkPackageID = &req.ID, impID
 	} else {
-		requestID = req.ID
+		in.RequestID, in.ImpactID = &req.ID, impID
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_review (tenant_id, element_id, review_type_id, unit_id, template_id, request_id, impact_id,
-		project_id, work_package_id, mandatory, opened_by_rule)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		el.ID, typ.ID, typ.UnitID, *typ.TemplateIDCu, requestID, impID, projectID, wpID, typ.Mandatory, sqlval.Nullable(rule)); err != nil {
+	if err := q.InsertReview(ctx, in); err != nil {
 		return nil, err
 	}
 	// Ruoli: il team (l'unità), il suo responsabile, chi compila.
@@ -410,10 +396,10 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 		return nil, err
 	}
 	// Storia della richiesta (e dell'impatto), audit, notifiche.
-	payload := map[string]any{"review": el.Key, "type": typ.Name, "team": typ.Unit}
-	if rule != "" {
-		payload["rule"] = rule
-	}
+	payload := struct {
+		reviewHead
+		Rule string `json:"rule,omitempty"`
+	}{reviewHead{Review: el.Key, Type: typ.Name, Team: typ.Unit}, rule}
 	for _, id := range []string{req.ID, impRef} {
 		if id == "" {
 			continue
@@ -422,18 +408,22 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "review.open", EntityType: TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"type": typ.Key, "request": req.Key, "rule": rule}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "review.open", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			Type    string `json:"type"`
+			Request string `json:"request"`
+			Rule    string `json:"rule"`
+		}{typ.Key, req.Key, rule}); err != nil {
 		return nil, err
 	}
 	teamMembers, err := unitMembers(ctx, tx, typ.UnitID)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID,
-		Groups: ownerGroups, Members: append(teamMembers, ownerMembers...),
-		Payload: map[string]any{"event": "opened", "team": typ.Unit, "type": typ.Name}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID,
+		Groups: ownerGroups, Members: append(teamMembers, ownerMembers...)},
+		openedNotice{Event: "opened", Team: typ.Unit, Type: typ.Name}); err != nil {
 		return nil, err
 	}
 	return el, nil
@@ -539,30 +529,23 @@ func inUnit(ctx context.Context, tx pgx.Tx, unitID, memberID string) (bool, erro
 	if memberID == "" {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, "select unit_has_member($1::uuid, $2::uuid)", unitID, memberID).Scan(&ok)
-	return ok, err
+	return reviewsql.New(tx).UnitHasMember(ctx, reviewsql.UnitHasMemberParams{UnitID: unitID, MemberID: memberID})
 }
 
 // unitMembers: le persone attive che valutano per conto dell'unità.
 func unitMembers(ctx context.Context, tx pgx.Tx, unitID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select um.member_id::text from unit_members um
-		join members m on m.tenant_id = um.tenant_id and m.id = um.member_id and m.status = 'active'
-		where um.unit_id = $1::uuid and (um.valid_to is null or um.valid_to >= current_date)`, unitID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return reviewsql.New(tx).UnitMembers(ctx, unitID)
 }
 
 // setUnitRole assegna all'unità un ruolo sulla valutazione.
 func setUnitRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, unitID string) error {
-	tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, holder_unit_id)
-		select app_tenant(), $1, r.id, $3 from roles r where r.key = $2 on conflict do nothing`, elementID, role, unitID)
-	if err != nil || tag.RowsAffected() == 0 {
+	n, err := reviewsql.New(tx).AssignUnitRole(ctx, reviewsql.AssignUnitRoleParams{ElementID: elementID, Role: role, UnitID: unitID})
+	if err != nil || n == 0 {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, map[string]any{"unit_id": unitID}, nil)
+	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, struct {
+		UnitID string `json:"unit_id"`
+	}{unitID}, nil)
 }
 
 // ---------------------------------------------------------------------------
@@ -601,19 +584,15 @@ func (s *Service) permsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, r 
 		}
 	}
 	p.lead = r.LeadID != nil && *r.LeadID == actor.MemberID
-	rows, err := tx.Query(ctx, "select section_key, member_id::text from questionnaire_assignments where review_id = $1", r.ID)
+	rows, err := reviewsql.New(tx).SectionAssignments(ctx, r.ID)
 	if err != nil {
 		return nil, err
 	}
-	var sec, mem string
-	if _, err := pgx.ForEachRow(rows, []any{&sec, &mem}, func() error {
-		p.assignments[sec] = mem
-		if mem == actor.MemberID {
-			p.sections = append(p.sections, sec)
+	for _, a := range rows {
+		p.assignments[a.SectionKey] = a.MemberID
+		if a.MemberID == actor.MemberID {
+			p.sections = append(p.sections, a.SectionKey)
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	return p, nil
 }
@@ -668,6 +647,7 @@ func (s *Service) writeAnswers(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // writeAnswersFrom è writeAnswers con l'origine delle risposte accettate da una proposta dell'AI
 // (source "ai"): resta nella storia (ai_proposal_id, ai_edited) e nella risposta corrente.
 func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, def *Definition, facts engine.Facts, vals map[string]any, source string, origin map[string]*AnswerAI) error {
+	q := reviewsql.New(tx)
 	now := time.Now().UTC()
 	changed := map[string]any{}
 	for k, v := range vals {
@@ -682,13 +662,13 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 		if v == nil {
 			raw = nil
 		}
-		var propID any
+		var propID *string
 		edited := false
 		if o := origin[k]; o != nil {
-			propID, edited = o.Proposal, o.Edited
+			propID, edited = &o.Proposal, o.Edited
 		}
-		if _, err := tx.Exec(ctx, `insert into questionnaire_answers (tenant_id, review_id, question_key, value, source, answered_by, ai_proposal_id, ai_edited)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, r.ID, k, raw, source, sqlval.Nullable(actor.MemberID), propID, edited); err != nil {
+		if err := q.InsertAnswer(ctx, reviewsql.InsertAnswerParams{ReviewID: r.ID, QuestionKey: k, Value: raw, Source: source,
+			AnsweredBy: sqlval.OptionalString(actor.MemberID), AiProposalID: propID, AiEdited: edited}); err != nil {
 			return err
 		}
 		if v == nil {
@@ -704,8 +684,8 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	ev := Evaluate(def, facts, r.answerValues())
 	answers, _ := json.Marshal(r.Answers)
-	if _, err := tx.Exec(ctx, `update ext_review set answers = $2, required_total = $3, required_missing = $4 where element_id = $1`,
-		r.ID, answers, ev.Required, len(ev.Missing)); err != nil {
+	if err := q.UpdateReviewAnswers(ctx, reviewsql.UpdateReviewAnswersParams{ElementID: r.ID, Answers: answers,
+		RequiredTotal: int32(ev.Required), RequiredMissing: int32(len(ev.Missing))}); err != nil {
 		return err
 	}
 	if err := syncDerived(ctx, tx, actor, r.ID, ev.Derived); err != nil {
@@ -729,10 +709,10 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 			keys = append(keys, k)
 		}
 		slices.Sort(keys)
-		payload := map[string]any{"questions": keys}
-		if source == "ai" {
-			payload["ai"] = true
-		}
+		payload := struct {
+			Questions []string `json:"questions"`
+			AI        bool     `json:"ai,omitempty"`
+		}{keys, source == "ai"}
 		if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "answers", "", payload, nil); err != nil {
 			return err
 		}
@@ -743,8 +723,7 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 		for k := range changed {
 			keys = append(keys, k)
 		}
-		if _, err := tx.Exec(ctx, `update questionnaire_ai_proposals set status = 'superseded', decided_at = now()
-			where review_id = $1 and status = 'proposed' and question_key = any($2)`, r.ID, keys); err != nil {
+		if err := q.SupersedeAIProposalsOfQuestions(ctx, reviewsql.SupersedeAIProposalsOfQuestionsParams{ReviewID: r.ID, Questions: keys}); err != nil {
 			return err
 		}
 	}
@@ -760,18 +739,16 @@ func jsonEqual(a, b any) bool {
 // syncDerived allinea le prescrizioni proposte dalle regole alle risposte: le nuove si
 // aggiungono, quelle non più proposte si tolgono finché il team non le ha confermate o scartate.
 func syncDerived(ctx context.Context, tx pgx.Tx, actor engine.Actor, reviewID string, derived []Derivation) error {
+	q := reviewsql.New(tx)
 	keys := make([]string, 0, len(derived))
 	for _, d := range derived {
 		keys = append(keys, d.Key)
-		if _, err := tx.Exec(ctx, `insert into review_prescriptions (tenant_id, id, review_id, source, rule_key, text, category, created_by)
-			values (app_tenant(), $1, $2, 'rule', $3, $4, $5, $6) on conflict (tenant_id, review_id, rule_key) where source = 'rule' do nothing`,
-			db.NewID(), reviewID, d.Key, strings.TrimSpace(d.Text), d.Category, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.InsertRulePrescription(ctx, reviewsql.InsertRulePrescriptionParams{ID: db.NewID(), ReviewID: reviewID, RuleKey: d.Key,
+			Text: strings.TrimSpace(d.Text), Category: d.Category, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `delete from review_prescriptions where review_id = $1 and source = 'rule' and status = 'proposed'
-		and not (rule_key = any($2))`, reviewID, keys)
-	return err
+	return q.DeleteStaleRulePrescriptions(ctx, reviewsql.DeleteStaleRulePrescriptionsParams{ReviewID: reviewID, Keys: keys})
 }
 
 // syncDerivedRequirements allinea i «requisiti proposti» alle risposte: i nuovi si aggiungono,
@@ -779,42 +756,33 @@ func syncDerived(ctx context.Context, tx pgx.Tx, actor engine.Actor, reviewID st
 // una versione precedente aveva già prodotto una prescrizione decisa (accettata o scartata)
 // non propone anche il requisito: la prescrizione già creata resta com'è.
 func syncDerivedRequirements(ctx context.Context, tx pgx.Tx, reviewID string, derived []Derivation) error {
+	q := reviewsql.New(tx)
 	keys := make([]string, 0, len(derived))
 	for _, d := range derived {
 		keys = append(keys, d.Key)
-		title := strings.TrimSpace(d.Title)
-		if _, err := tx.Exec(ctx, `insert into review_requirement_proposals (tenant_id, review_id, rule_key, title, text, category, method, check_key)
-			select app_tenant(), $1, $2, $3, $4, $5, $6, $7
-			where not exists (select 1 from review_prescriptions where review_id = $1 and source = 'rule' and rule_key = $2 and status <> 'proposed')
-			on conflict (tenant_id, review_id, rule_key) do update
-			  set title = excluded.title, text = excluded.text, category = excluded.category, method = excluded.method, check_key = excluded.check_key`,
-			reviewID, d.Key, title, strings.TrimSpace(d.Text), d.Category, d.Method, sqlval.Nullable(strings.TrimSpace(d.Check))); err != nil {
+		if err := q.UpsertRequirementProposal(ctx, reviewsql.UpsertRequirementProposalParams{ReviewID: reviewID, RuleKey: d.Key,
+			Title: strings.TrimSpace(d.Title), Text: strings.TrimSpace(d.Text), Category: d.Category, Method: d.Method,
+			CheckKey: sqlval.OptionalString(strings.TrimSpace(d.Check))}); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `delete from review_requirement_proposals p where p.review_id = $1 and not (p.rule_key = any($2))
-		and not exists (select 1 from ext_requirement r where r.review_id = p.review_id and r.origin = 'questionnaire' and r.rule_key = p.rule_key)`,
-		reviewID, keys)
-	return err
+	return q.DeleteStaleRequirementProposals(ctx, reviewsql.DeleteStaleRequirementProposalsParams{ReviewID: reviewID, Keys: keys})
 }
 
 // syncDerivedCatalog allinea le voci di catalogo accese dalle risposte (derivazioni di tipo
 // «catalog»): durante la compilazione restano proposte della valutazione, alla conclusione il
 // modulo dei requisiti le trasforma in requisiti con origine catalogo.
 func syncDerivedCatalog(ctx context.Context, tx pgx.Tx, reviewID string, derived []Derivation) error {
+	q := reviewsql.New(tx)
 	keys := make([]string, 0, len(derived))
 	for _, d := range derived {
 		keys = append(keys, d.Key)
-		if _, err := tx.Exec(ctx, `insert into review_catalog_proposals (tenant_id, review_id, rule_key, catalog_key, baselines, items)
-			values (app_tenant(), $1, $2, $3, $4, $5)
-			on conflict (tenant_id, review_id, rule_key) do update
-			  set catalog_key = excluded.catalog_key, baselines = excluded.baselines, items = excluded.items`,
-			reviewID, d.Key, d.Catalog, nonNil(d.Baselines), nonNil(d.Items)); err != nil {
+		if err := q.UpsertCatalogProposal(ctx, reviewsql.UpsertCatalogProposalParams{ReviewID: reviewID, RuleKey: d.Key, CatalogKey: d.Catalog,
+			Baselines: nonNil(d.Baselines), Items: nonNil(d.Items)}); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `delete from review_catalog_proposals where review_id = $1 and not (rule_key = any($2))`, reviewID, keys)
-	return err
+	return q.DeleteStaleCatalogProposals(ctx, reviewsql.DeleteStaleCatalogProposalsParams{ReviewID: reviewID, Keys: keys})
 }
 
 func nonNil(s []string) []string {
@@ -864,12 +832,11 @@ func (s *Service) SaveAnswers(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		if q.Type == QAttachment && nv != nil {
 			ids := nv.([]string)
-			var n int
-			if err := tx.QueryRow(ctx, "select count(*) from attachments where element_id = $1 and id::text = any($2) and removed_at is null",
-				r.ID, ids).Scan(&n); err != nil {
+			n, err := reviewsql.New(tx).UploadedAttachmentCount(ctx, reviewsql.UploadedAttachmentCountParams{ElementID: r.ID, Ids: ids})
+			if err != nil {
 				return nil, err
 			}
-			if n != len(ids) {
+			if int(n) != len(ids) {
 				return nil, engine.InvalidCode("validation.reviews.attachment_not_uploaded", "answers."+k, "allegato non caricato su questa valutazione")
 			}
 		}
@@ -891,7 +858,7 @@ func (s *Service) SaveAnswers(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err := s.startCompiling(ctx, tx, actor, el); err != nil {
 			return nil, err
 		}
-	} else if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	} else if err := reviewsql.New(tx).TouchElement(ctx, reviewsql.TouchElementParams{ID: el.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -936,21 +903,21 @@ func (s *Service) History(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select a.id, a.question_key, a.value, a.source, a.ai_edited, m.display_name, a.answered_at
-		from questionnaire_answers a left join members m on m.tenant_id = a.tenant_id and m.id = a.answered_by
-		where a.review_id = $1 and ($2 = '' or a.question_key = $2) order by a.id desc limit 500`, r.ID, question)
+	rows, err := reviewsql.New(tx).AnswerHistory(ctx, reviewsql.AnswerHistoryParams{ReviewID: r.ID, Question: question})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (AnswerHistory, error) {
-		var h AnswerHistory
-		var raw []byte
-		err := row.Scan(&h.ID, &h.Question, &raw, &h.Source, &h.AIEdited, &h.By, &h.At)
-		if err == nil && len(raw) > 0 {
-			err = json.Unmarshal(raw, &h.Value)
+	out := make([]AnswerHistory, 0, len(rows))
+	for _, x := range rows {
+		h := AnswerHistory{ID: x.ID, Question: x.QuestionKey, Source: x.Source, AIEdited: x.AiEdited, By: x.AnsweredByName, At: x.AnsweredAt}
+		if len(x.Value) > 0 {
+			if err := json.Unmarshal(x.Value, &h.Value); err != nil {
+				return nil, err
+			}
 		}
-		return h, err
-	})
+		out = append(out, h)
+	}
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -992,12 +959,11 @@ func (s *Service) Assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, engine.NotFound("section", "", "sezione inesistente")
 	}
 	if memberID == "" {
-		if _, err := tx.Exec(ctx, "delete from questionnaire_assignments where review_id = $1 and section_key = $2", r.ID, section); err != nil {
+		if err := reviewsql.New(tx).DeleteSectionAssignment(ctx, reviewsql.DeleteSectionAssignmentParams{ReviewID: r.ID, SectionKey: section}); err != nil {
 			return nil, err
 		}
 	} else {
-		var name string
-		err := tx.QueryRow(ctx, "select display_name from members where id::text = $1 and status = 'active'", memberID).Scan(&name)
+		_, err := reviewsql.New(tx).ActiveMemberName(ctx, memberID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidCode("validation.member_not_found", "member_id", "membro inesistente o non attivo")
 		}
@@ -1007,22 +973,22 @@ func (s *Service) Assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		if p.assignments[section] == memberID {
 			return s.View(ctx, tx, actor, el.ID)
 		}
-		if _, err := tx.Exec(ctx, `insert into questionnaire_assignments (tenant_id, review_id, section_key, member_id, assigned_by)
-			values (app_tenant(), $1, $2, $3, $4) on conflict (tenant_id, review_id, section_key)
-			do update set member_id = excluded.member_id, assigned_by = excluded.assigned_by, assigned_at = now()`,
-			r.ID, section, memberID, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := reviewsql.New(tx).UpsertSectionAssignment(ctx, reviewsql.UpsertSectionAssignmentParams{ReviewID: r.ID, SectionKey: section,
+			MemberID: memberID, AssignedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
 		// Il compilatore vede la valutazione (ruolo sull'elemento) e riceve l'avviso.
 		if err := setRole(ctx, tx, actor, r.ID, RoleCompiler, memberID, ""); err != nil {
 			return nil, err
 		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
-			Members: []string{memberID}, Payload: map[string]any{"event": "section", "section": sec.Title, "team": r.Team}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
+			Members: []string{memberID}}, sectionNotice{Event: "section", Section: sec.Title, Team: r.Team}); err != nil {
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "assignment", section, map[string]any{"member_id": memberID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "assignment", section, struct {
+		MemberID string `json:"member_id"`
+	}{memberID}, nil); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -1045,15 +1011,11 @@ type Prescription struct {
 }
 
 func prescriptions(ctx context.Context, tx pgx.Tx, reviewID string) ([]Prescription, error) {
-	rows, err := tx.Query(ctx, `select p.id, p.source, p.rule_key, p.text, p.category, p.status, c.display_name, p.created_at, d.display_name
-		from review_prescriptions p
-		left join members c on c.tenant_id = p.tenant_id and c.id = p.created_by
-		left join members d on d.tenant_id = p.tenant_id and d.id = p.decided_by
-		where p.review_id = $1 order by p.source desc, p.created_at, p.id`, reviewID)
+	rows, err := reviewsql.New(tx).Prescriptions(ctx, reviewID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Prescription])
+	return convertRows(rows, func(r reviewsql.PrescriptionsRow) Prescription { return Prescription(r) }), nil
 }
 
 // RequirementProposal è un requisito proposto da una regola del questionario. Finché la
@@ -1069,16 +1031,11 @@ type RequirementProposal struct {
 }
 
 func requirementProposals(ctx context.Context, tx pgx.Tx, reviewID string) ([]RequirementProposal, error) {
-	rows, err := tx.Query(ctx, `select p.rule_key, p.title, p.text, p.category, p.method, p.check_key, re.ref
-		from review_requirement_proposals p
-		left join ext_requirement x on x.tenant_id = p.tenant_id and x.review_id = p.review_id and x.origin = 'questionnaire' and x.rule_key = p.rule_key
-		left join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.element_id
-		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-		where p.review_id = $1 order by p.created_at, p.rule_key`, reviewID)
+	rows, err := reviewsql.New(tx).RequirementProposals(ctx, reviewID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[RequirementProposal])
+	return convertRows(rows, func(r reviewsql.RequirementProposalsRow) RequirementProposal { return RequirementProposal(r) }), nil
 }
 
 // PrescriptionInput aggiunge o modifica una prescrizione.
@@ -1129,12 +1086,13 @@ func (s *Service) AddPrescription(ctx context.Context, tx pgx.Tx, actor engine.A
 	if text == "" || len(text) > 10000 {
 		return nil, engine.TooLong("text", 10000, "testo della prescrizione obbligatorio (massimo 10000 caratteri)")
 	}
-	if _, err := tx.Exec(ctx, `insert into review_prescriptions (tenant_id, id, review_id, source, text, category, status, created_by, decided_by, decided_at)
-		values (app_tenant(), $1, $2, 'manual', $3, $4, 'accepted', $5, $5, now())`,
-		db.NewID(), r.ID, text, strings.TrimSpace(sqlval.Deref(in.Category)), sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := reviewsql.New(tx).InsertManualPrescription(ctx, reviewsql.InsertManualPrescriptionParams{ID: db.NewID(), ReviewID: r.ID, Text: text,
+		Category: strings.TrimSpace(sqlval.Deref(in.Category)), MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "prescription", "added", map[string]any{"text": text}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "prescription", "added", struct {
+		Text string `json:"text"`
+	}{text}, nil); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -1154,16 +1112,18 @@ func (s *Service) UpdatePrescription(ctx context.Context, tx pgx.Tx, actor engin
 			return nil, engine.TooLong("text", 10000, "testo della prescrizione obbligatorio (massimo 10000 caratteri)")
 		}
 	}
-	tag, err := tx.Exec(ctx, `update review_prescriptions set text = coalesce(nullif(trim($3), ''), text), category = coalesce($4, category),
-		status = coalesce($5, status), decided_by = $6, decided_at = now() where id::text = $1 and review_id = $2`,
-		id, r.ID, in.Text, in.Category, in.Status, sqlval.Nullable(actor.MemberID))
+	n, err := reviewsql.New(tx).UpdatePrescription(ctx, reviewsql.UpdatePrescriptionParams{ID: id, ReviewID: r.ID, Text: in.Text, Category: in.Category,
+		Status: in.Status, DecidedBy: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return nil, engine.ErrNotFound
 	}
-	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "prescription", "updated", map[string]any{"id": id, "status": in.Status}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "prescription", "updated", struct {
+		ID     string  `json:"id"`
+		Status *string `json:"status"`
+	}{id, in.Status}, nil); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -1175,11 +1135,11 @@ func (s *Service) RemovePrescription(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return nil, err
 	}
-	tag, err := tx.Exec(ctx, "delete from review_prescriptions where id::text = $1 and review_id = $2 and source = 'manual'", id, r.ID)
+	n, err := reviewsql.New(tx).DeleteManualPrescription(ctx, reviewsql.DeleteManualPrescriptionParams{ID: id, ReviewID: r.ID})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return nil, engine.InvalidCode("validation.reviews.prescription_manual_only", "id", "si tolgono solo le prescrizioni aggiunte a mano: quelle proposte si scartano")
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -1222,11 +1182,11 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if o == nil {
 		return nil, engine.InvalidValue("outcome", "esito non ammesso per questo tipo di valutazione")
 	}
-	var proposed, accepted int
-	if err := tx.QueryRow(ctx, `select count(*) filter (where status = 'proposed')::int, count(*) filter (where status = 'accepted')::int
-		from review_prescriptions where review_id = $1`, r.ID).Scan(&proposed, &accepted); err != nil {
+	counts, err := reviewsql.New(tx).PrescriptionCounts(ctx, r.ID)
+	if err != nil {
 		return nil, err
 	}
+	proposed, accepted := int(counts.Proposed), int(counts.Accepted)
 	switch {
 	case proposed > 0:
 		return nil, engine.InvalidParams("validation.reviews.prescriptions_pending", "prescriptions", map[string]any{"n": proposed}, "conferma o scarta le %d prescrizioni proposte prima dell'esito", proposed)
@@ -1260,9 +1220,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update ext_review set stage = 'concluded', outcome = $2, outcome_label = $3, outcome_polarity = $4,
-		decision_note = $5, decided_at = now(), decided_by = $6 where element_id = $1`,
-		r.ID, o.Key, o.Label, o.Polarity, strings.TrimSpace(in.Note), sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := reviewsql.New(tx).ConcludeReview(ctx, reviewsql.ConcludeReviewParams{ElementID: r.ID, Outcome: &o.Key, OutcomeLabel: &o.Label,
+		OutcomePolarity: &o.Polarity, DecisionNote: strings.TrimSpace(in.Note), DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	// Fase conclusiva del processo della valutazione (passaggio di sistema).
@@ -1288,33 +1247,30 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if !moved {
 		return nil, engine.InvalidParams("validation.reviews.process_no_final_transition", "process", map[string]any{"state": r.ElementState}, "il processo della valutazione non ha un passaggio di sistema verso una fase conclusiva da %q", r.ElementState)
 	}
-	payload := map[string]any{"outcome": o.Key, "prescriptions": accepted, "by_admin": !p.ownDecide(r)}
+	payload := decideAudit{Outcome: o.Key, Prescriptions: accepted, ByAdmin: !p.ownDecide(r), Proposed: suggested}
 	if suggested != "" {
-		payload["proposed"], payload["overridden"] = suggested, overridden
+		payload.Overridden = &overridden
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "review.decide", EntityType: TypeKey, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "review.decide", EntityType: TypeKey, EntityID: r.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
-	if err := s.requestActivity(ctx, tx, actor, r, "decided", map[string]any{"outcome": o.Label, "polarity": o.Polarity, "prescriptions": accepted}); err != nil {
+	if err := s.requestActivity(ctx, tx, actor, r, "decided", decidedEvent{reviewHead: r.head(), Outcome: o.Label, Polarity: o.Polarity, Prescriptions: accepted}); err != nil {
 		return nil, err
 	}
 	// Il dato dell'elemento: i campi di uscita e le regole «review:<tipo>» (exits.go).
 	if err := s.writeOutputs(ctx, tx, actor, r, o, suggested); err != nil {
 		return nil, err
 	}
-	if err := s.notifyOwners(ctx, tx, actor, r, "decided", "outcome", o.Label); err != nil {
+	if err := s.notifyOwners(ctx, tx, actor, r, "decided", o.Label); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
 }
 
 // requestActivity scrive nella storia della richiesta (e dell'impatto) un evento della valutazione.
-func (s *Service) requestActivity(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string, extra map[string]any) error {
-	payload := map[string]any{"review": r.Key, "type": r.TypeName, "team": r.Team}
-	for k, v := range extra {
-		payload[k] = v
-	}
+// Il contenuto è quello dell'evento (decidedEvent, disputeOpenedEvent…), che porta già reviewHead.
+func (s *Service) requestActivity(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string, payload any) error {
 	for _, id := range []string{r.RequestID, sqlval.Deref(r.ImpactID)} {
 		if id == "" {
 			continue
@@ -1331,32 +1287,27 @@ func (s *Service) notifyTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
-		Members: append(members, sqlval.Deref(r.LeadID)), Payload: map[string]any{"event": event, "team": r.Team}})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
+		Members: append(members, sqlval.Deref(r.LeadID))}, reviewNotice{Event: event, Team: r.Team})
 	return err
 }
 
-// notifyOwners avvisa chi compila: i titolari del ruolo di owner e i compilatori.
-func (s *Service) notifyOwners(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string, kv ...string) error {
-	rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from role_assignments sh
-		join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
-		where sh.element_id = $1 and ro.key = any($2)`, r.ID, []string{RoleOwner, RoleCompiler})
+// notifyOwners avvisa chi compila: i titolari del ruolo di owner e i compilatori. Con outcome l'avviso
+// riporta anche l'esito.
+func (s *Service) notifyOwners(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, event string, outcome ...string) error {
+	rows, err := reviewsql.New(tx).OwnerAndCompilerHolders(ctx, reviewsql.OwnerAndCompilerHoldersParams{ElementID: r.ID, Roles: []string{RoleOwner, RoleCompiler}})
 	if err != nil {
 		return err
 	}
 	var members, groups []string
-	var m, g *string
-	if _, err := pgx.ForEachRow(rows, []any{&m, &g}, func() error {
-		members, groups = append(members, sqlval.Deref(m)), append(groups, sqlval.Deref(g))
-		return nil
-	}); err != nil {
-		return err
+	for _, h := range rows {
+		members, groups = append(members, sqlval.Deref(h.MemberID)), append(groups, sqlval.Deref(h.GroupID))
 	}
-	payload := map[string]any{"event": event, "team": r.Team}
-	for i := 0; i+1 < len(kv); i += 2 {
-		payload[kv[i]] = kv[i+1]
+	payload := reviewNotice{Event: event, Team: r.Team}
+	if len(outcome) > 0 {
+		payload.Outcome = &outcome[0]
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
-		Members: members, Groups: groups, Payload: payload})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
+		Members: members, Groups: groups}, payload)
 	return err
 }

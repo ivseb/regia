@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/sqlval"
 )
@@ -63,31 +64,25 @@ func aiProposals(ctx context.Context, tx pgx.Tx, reviewID, memberID string) ([]A
 	if memberID == "" {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select id::text, question_key, value, sources, reason, confidence, created_at
-		from questionnaire_ai_proposals where review_id = $1 and created_by = $2 and status = 'proposed' order by created_at, question_key`,
-		reviewID, memberID)
+	rows, err := reviewsql.New(tx).PendingAIProposals(ctx, reviewsql.PendingAIProposalsParams{ReviewID: reviewID, CreatedBy: memberID})
 	if err != nil {
 		return nil, err
 	}
-	var p AIProposal
-	var val, src []byte
-	_, err = pgx.ForEachRow(rows, []any{&p.ID, &p.Question, &val, &src, &p.Reason, &p.Confidence, &p.CreatedAt}, func() error {
-		x := p
-		x.Value, x.Sources = nil, []AISource{}
-		if len(val) > 0 {
-			if err := json.Unmarshal(val, &x.Value); err != nil {
-				return err
+	for _, r := range rows {
+		x := AIProposal{ID: r.ID, Question: r.QuestionKey, Sources: []AISource{}, Reason: r.Reason, Confidence: r.Confidence, CreatedAt: r.CreatedAt}
+		if len(r.Value) > 0 {
+			if err := json.Unmarshal(r.Value, &x.Value); err != nil {
+				return nil, err
 			}
 		}
-		if len(src) > 0 {
-			if err := json.Unmarshal(src, &x.Sources); err != nil {
-				return err
+		if len(r.Sources) > 0 {
+			if err := json.Unmarshal(r.Sources, &x.Sources); err != nil {
+				return nil, err
 			}
 		}
 		out = append(out, x)
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }
 
 // SaveAIProposals conserva le proposte di una sezione: sostituiscono quelle ancora in attesa
@@ -110,6 +105,7 @@ func (s *Service) SaveAIProposals(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
+	qs := reviewsql.New(tx)
 	for _, pi := range in {
 		q, sec := def.question(pi.Question)
 		if q == nil || q.Type == QAttachment || !p.canAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
@@ -143,12 +139,11 @@ func (s *Service) SaveAIProposals(ctx context.Context, tx pgx.Tx, actor engine.A
 			raw, _ = json.Marshal(val)
 		}
 		srcRaw, _ := json.Marshal(sources)
-		if _, err := tx.Exec(ctx, `update questionnaire_ai_proposals set status = 'superseded', decided_at = now()
-			where review_id = $1 and created_by = $2 and question_key = $3 and status = 'proposed'`, r.ID, actor.MemberID, q.Key); err != nil {
+		if err := qs.SupersedeAIProposal(ctx, reviewsql.SupersedeAIProposalParams{ReviewID: r.ID, CreatedBy: actor.MemberID, QuestionKey: q.Key}); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `insert into questionnaire_ai_proposals (tenant_id, review_id, question_key, value, sources, reason, confidence, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, r.ID, q.Key, raw, srcRaw, clip.Ellipsis(pi.Reason, 1000), conf, actor.MemberID); err != nil {
+		if err := qs.InsertAIProposal(ctx, reviewsql.InsertAIProposalParams{ReviewID: r.ID, QuestionKey: q.Key, Value: raw, Sources: srcRaw,
+			Reason: clip.Ellipsis(pi.Reason, 1000), Confidence: conf, CreatedBy: actor.MemberID}); err != nil {
 			return nil, err
 		}
 	}
@@ -192,14 +187,13 @@ func (s *Service) DecideAIProposals(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, nil, err
 	}
+	qs := reviewsql.New(tx)
 	res := &AIDecided{ElementIDs: []string{r.ID}}
 	vals := map[string]any{}
 	origin := map[string]*AnswerAI{}
 	for _, d := range ds {
-		var qkey string
-		var raw []byte
-		err := tx.QueryRow(ctx, `select question_key, value from questionnaire_ai_proposals
-			where id::text = $1 and review_id = $2 and created_by = $3 and status = 'proposed' for update`, d.ID, r.ID, actor.MemberID).Scan(&qkey, &raw)
+		locked, err := qs.LockAIProposal(ctx, reviewsql.LockAIProposalParams{ReviewID: r.ID, CreatedBy: actor.MemberID, ID: d.ID})
+		qkey, raw := locked.QuestionKey, locked.Value
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil, engine.InvalidCode("validation.reviews.ai_proposal_gone", "decisions", "la proposta non c'è più: la domanda ha già una risposta o è stata riproposta")
 		}
@@ -207,7 +201,7 @@ func (s *Service) DecideAIProposals(ctx context.Context, tx pgx.Tx, actor engine
 			return nil, nil, err
 		}
 		if !d.Accept {
-			if _, err := tx.Exec(ctx, `update questionnaire_ai_proposals set status = 'discarded', decided_at = now() where id::text = $1`, d.ID); err != nil {
+			if err := qs.DiscardAIProposal(ctx, d.ID); err != nil {
 				return nil, nil, err
 			}
 			res.Discarded++
@@ -262,7 +256,7 @@ func (s *Service) DecideAIProposals(ctx context.Context, tx pgx.Tx, actor engine
 		} else {
 			res.Accepted++
 		}
-		if _, err := tx.Exec(ctx, `update questionnaire_ai_proposals set status = $2, decided_at = now() where id::text = $1`, d.ID, status); err != nil {
+		if err := qs.SetAIProposalStatus(ctx, reviewsql.SetAIProposalStatusParams{ID: d.ID, Status: status}); err != nil {
 			return nil, nil, err
 		}
 		vals[q.Key] = nv
@@ -280,7 +274,7 @@ func (s *Service) DecideAIProposals(ctx context.Context, tx pgx.Tx, actor engine
 			if err := s.startCompiling(ctx, tx, actor, el); err != nil {
 				return nil, nil, err
 			}
-		} else if _, err := tx.Exec(ctx, "update elements set version = version + 1, updated_by = $2 where id = $1", el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+		} else if err := qs.TouchElement(ctx, reviewsql.TouchElementParams{ID: el.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, nil, err
 		}
 	}

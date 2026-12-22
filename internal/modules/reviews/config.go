@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -49,9 +50,19 @@ func requireRead(a engine.Actor) error {
 	return nil
 }
 
-func auditCfg(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entity, EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+func auditCfg(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entity, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
+}
+
+// cfgKey e cfgKeyVersion sono il contenuto del registro per le modifiche alla configurazione.
+type cfgKey struct {
+	Key string `json:"key"`
+}
+
+type cfgKeyVersion struct {
+	Key     string `json:"key"`
+	Version int    `json:"version"`
 }
 
 // ---------------------------------------------------------------------------
@@ -69,46 +80,34 @@ type Team struct {
 	Archived bool    `json:"archived"`
 }
 
-// selectTeam: la chiave di un'unità è il suo codice (se manca, l'id).
-const selectTeam = `
-	select u.id, coalesce(u.code, u.id::text), u.name,
-	       (select count(*) from unit_members um where um.tenant_id = u.tenant_id and um.unit_id = u.id
-	         and (um.valid_to is null or um.valid_to >= current_date))::int,
-	       u.manager_id, m.display_name, u.archived
-	from org_units u
-	left join members m on m.tenant_id = u.tenant_id and m.id = u.manager_id`
-
 // Teams elenca le unità che valutano: quelle di un tipo di valutazione o di un requisito.
 func (s *Service) Teams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Team, error) {
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectTeam+` where u.kind <> 'supplier' and (
-		exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)
-		or exists (select 1 from ext_requirement q where q.tenant_id = u.tenant_id and q.verifier_unit_id = u.id))
-		order by u.archived, u.name`)
+	rows, err := reviewsql.New(tx).ListTeams(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Team])
+	return convertRows(rows, func(r reviewsql.ListTeamsRow) Team { return teamOfRow(reviewsql.TeamByRefRow(r)) }), nil
+}
+
+// teamOfRow porta il numero dei membri, che il database dà a 32 bit, al tipo dell'interfaccia.
+func teamOfRow(r reviewsql.TeamByRefRow) Team {
+	return Team{ID: r.ID, Key: r.Key, Name: r.Name, Members: int(r.Members), LeadID: r.LeadID, Lead: r.Lead, Archived: r.Archived}
 }
 
 // teamOf cerca un'unità per id, codice o nome.
 func teamOf(ctx context.Context, tx pgx.Tx, ref string) (*Team, error) {
-	rows, err := tx.Query(ctx, selectTeam+` where u.kind <> 'supplier'
-		and (u.id::text = $1 or u.code = $1 or lower(u.name) = lower($1))
-		order by u.id::text = $1 desc, coalesce(u.code = $1, false) desc, u.kind = 'team' desc, u.archived limit 1`, ref)
-	if err != nil {
-		return nil, err
-	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Team])
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 {
+	row, err := reviewsql.New(tx).TeamByRef(ctx, ref)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return &list[0], nil
+	if err != nil {
+		return nil, err
+	}
+	t := teamOfRow(row)
+	return &t, nil
 }
 
 func dbErr(err error) error {
@@ -207,34 +206,32 @@ type ReviewType struct {
 	CanEdit bool `json:"can_edit"`
 }
 
-const selectType = `
-	select rt.id, rt.key, rt.name, rt.description, rt.unit_id, coalesce(t.code, t.id::text), t.name, lm.display_name,
-	       (select count(*) from unit_members um where um.tenant_id = t.tenant_id and um.unit_id = t.id
-	         and (um.valid_to is null or um.valid_to >= current_date))::int,
-	       rt.scope, rt.template_key, q.name, q.version,
-	       rt.mandatory, rt.outcomes, rt.deciders, rt.owner_roles, rt.sla_days, rt.reminder_days, rt.escalation_days,
-	       rt.archived, t.manager_id, q.id, rt.output_fields
-	from review_types rt
-	join org_units t on t.tenant_id = rt.tenant_id and t.id = rt.unit_id
-	left join members lm on lm.tenant_id = t.tenant_id and lm.id = t.manager_id
-	left join questionnaire_templates q on q.tenant_id = rt.tenant_id and q.key = rt.template_key and q.status = 'published'`
+// intOf porta a int i numeri a 32 bit del database, lasciando l'assenza.
+func intOf(n *int32) *int {
+	if n == nil {
+		return nil
+	}
+	v := int(*n)
+	return &v
+}
 
-func scanTypes(rows pgx.Rows) ([]ReviewType, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReviewType, error) {
-		var t ReviewType
-		var outcomes, outs []byte
-		err := r.Scan(&t.ID, &t.Key, &t.Name, &t.Description, &t.UnitID, &t.UnitKey, &t.Unit, &t.UnitLead, &t.UnitMembers, &t.Scope, &t.TemplateKey, &t.Template, &t.TemplateVer,
-			&t.Mandatory, &outcomes, &t.Deciders, &t.OwnerRoles, &t.SLADays, &t.ReminderDays, &t.EscalationDays,
-			&t.Archived, &t.LeadID, &t.TemplateIDCu, &outs)
-		if err == nil {
-			err = json.Unmarshal(outcomes, &t.Outcomes)
+func typesOf(rows []reviewsql.ReviewTypesRow) ([]ReviewType, error) {
+	out := make([]ReviewType, 0, len(rows))
+	for _, r := range rows {
+		t := ReviewType{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, UnitID: r.UnitID, UnitKey: r.UnitKey, Unit: r.Unit,
+			UnitLead: r.UnitLead, UnitMembers: int(r.UnitMembers), Scope: r.Scope, TemplateKey: r.TemplateKey, Template: r.Template,
+			TemplateVer: intOf(r.TemplateVersion), Mandatory: r.Mandatory, Deciders: r.Deciders, OwnerRoles: r.OwnerRoles,
+			SLADays: int(r.SlaDays), ReminderDays: int(r.ReminderDays), EscalationDays: intOf(r.EscalationDays),
+			Archived: r.Archived, LeadID: r.LeadID, TemplateIDCu: r.TemplateID, OutputFields: []OutputField{}}
+		if err := json.Unmarshal(r.Outcomes, &t.Outcomes); err != nil {
+			return nil, err
 		}
-		if err == nil {
-			t.OutputFields = []OutputField{}
-			err = json.Unmarshal(outs, &t.OutputFields)
+		if err := json.Unmarshal(r.OutputFields, &t.OutputFields); err != nil {
+			return nil, err
 		}
-		return t, err
-	})
+		out = append(out, t)
+	}
+	return out, nil
 }
 
 func (s *Service) Types(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]ReviewType, error) {
@@ -245,11 +242,11 @@ func (s *Service) Types(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]R
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectType+` order by rt.archived, rt.name`)
+	rows, err := reviewsql.New(tx).ReviewTypes(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	out, err := scanTypes(rows)
+	out, err := typesOf(rows)
 	for i := range out {
 		out[i].CanEdit = scope.Can(engine.AreaReviews, engine.KindReviewType, out[i].Key)
 	}
@@ -257,11 +254,11 @@ func (s *Service) Types(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]R
 }
 
 func (s *Service) reviewType(ctx context.Context, tx pgx.Tx, ref string) (*ReviewType, error) {
-	rows, err := tx.Query(ctx, selectType+` where rt.id::text = $1 or rt.key = $1`, ref)
+	rows, err := reviewsql.New(tx).ReviewTypes(ctx, &ref)
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanTypes(rows)
+	list, err := typesOf(rows)
 	if err != nil {
 		return nil, err
 	}
@@ -371,8 +368,8 @@ func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	if in.TemplateKey != nil {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from questionnaire_templates where key = $1)", *in.TemplateKey).Scan(&ok); err != nil {
+		ok, err := reviewsql.New(tx).TemplateKeyExists(ctx, *in.TemplateKey)
+		if err != nil {
 			return err
 		}
 		if !ok {
@@ -380,8 +377,8 @@ func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	for i, r := range in.OwnerRoles {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", r).Scan(&ok); err != nil {
+		ok, err := reviewsql.New(tx).ObjectRoleExists(ctx, r)
+		if err != nil {
 			return err
 		}
 		if !ok {
@@ -428,37 +425,31 @@ func (s *Service) createType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if in.OwnerRoles == nil {
 		in.OwnerRoles = defaultOwnerRoles(*in.Scope)
 	}
-	sla, rem := 5, 1
+	outcomes, _ := json.Marshal(in.Outcomes)
+	row := reviewsql.InsertReviewTypeParams{ID: db.NewID(), Key: in.Key, Name: strings.TrimSpace(*in.Name), Description: sqlval.Deref(in.Description),
+		UnitID: *in.UnitID, Scope: *in.Scope, TemplateKey: *in.TemplateKey, Mandatory: true, Outcomes: outcomes, Deciders: "team",
+		OwnerRoles: in.OwnerRoles, OutputFields: outputs, SlaDays: 5, ReminderDays: 1}
 	if in.SLADays != nil {
-		sla = *in.SLADays
+		row.SlaDays = int32(*in.SLADays)
 	}
 	if in.ReminderDays != nil {
-		rem = *in.ReminderDays
+		row.ReminderDays = int32(*in.ReminderDays)
 	}
-	var esc any
 	if in.EscalationDays != nil && *in.EscalationDays > 0 {
-		esc = *in.EscalationDays
+		esc := int32(*in.EscalationDays)
+		row.EscalationDays = &esc
 	}
-	mandatory, deciders, desc := true, "team", ""
 	if in.Mandatory != nil {
-		mandatory = *in.Mandatory
+		row.Mandatory = *in.Mandatory
 	}
 	if in.Deciders != nil {
-		deciders = *in.Deciders
+		row.Deciders = *in.Deciders
 	}
-	if in.Description != nil {
-		desc = *in.Description
-	}
-	outcomes, _ := json.Marshal(in.Outcomes)
-	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into review_types (tenant_id, id, key, name, description, unit_id, scope, template_key, mandatory, outcomes, deciders, owner_roles, output_fields,
-		sla_days, reminder_days, escalation_days)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-		id, in.Key, strings.TrimSpace(*in.Name), desc, *in.UnitID, *in.Scope, *in.TemplateKey, mandatory, outcomes, deciders, in.OwnerRoles, outputs,
-		sla, rem, esc); err != nil {
+	if err := reviewsql.New(tx).InsertReviewType(ctx, row); err != nil {
 		return nil, dbErr(err)
 	}
-	if err := auditCfg(ctx, tx, actor, "review_type.create", "review_type", id, map[string]any{"key": in.Key}); err != nil {
+	id := row.ID
+	if err := auditCfg(ctx, tx, actor, "review_type.create", "review_type", id, cfgKey{in.Key}); err != nil {
 		return nil, err
 	}
 	return s.reviewType(ctx, tx, id)
@@ -510,23 +501,18 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	var escUpdate any
+	row := reviewsql.UpdateReviewTypeParams{ID: t.ID, Name: in.Name, Description: in.Description, UnitID: in.UnitID, Scope: in.Scope,
+		TemplateKey: in.TemplateKey, Mandatory: in.Mandatory, Outcomes: outcomes, Deciders: in.Deciders, OwnerRoles: in.OwnerRoles,
+		Archived: in.Archived, OutputFields: outputs, SlaDays: int32Of(in.SLADays), ReminderDays: int32Of(in.ReminderDays),
+		SetEscalation: in.EscalationDays != nil}
 	if in.EscalationDays != nil && *in.EscalationDays > 0 {
-		escUpdate = *in.EscalationDays
+		row.EscalationDays = int32Of(in.EscalationDays)
 	}
-	if _, err := tx.Exec(ctx, `update review_types set
-		name = coalesce(nullif(trim($2), ''), name), description = coalesce($3, description),
-		unit_id = coalesce($4::uuid, unit_id), scope = coalesce($5, scope), template_key = coalesce($6, template_key),
-		mandatory = coalesce($7, mandatory), outcomes = coalesce($8::jsonb, outcomes), deciders = coalesce($9, deciders),
-		owner_roles = coalesce($10, owner_roles), archived = coalesce($11, archived), output_fields = coalesce($12::jsonb, output_fields),
-		sla_days = coalesce($13, sla_days), reminder_days = coalesce($14, reminder_days),
-		escalation_days = case when $15 then $16::int else escalation_days end, updated_at = now()
-		where id = $1`, t.ID, in.Name, in.Description, in.UnitID, in.Scope, in.TemplateKey, in.Mandatory, outcomes, in.Deciders,
-		in.OwnerRoles, in.Archived, outputs, in.SLADays, in.ReminderDays, in.EscalationDays != nil, escUpdate); err != nil {
+	if err := reviewsql.New(tx).UpdateReviewType(ctx, row); err != nil {
 		return nil, dbErr(err)
 	}
 	// Le valutazioni già aperte conservano il loro esito e la versione del modello.
-	if err := auditCfg(ctx, tx, actor, "review_type.update", "review_type", t.ID, map[string]any{"key": t.Key}); err != nil {
+	if err := auditCfg(ctx, tx, actor, "review_type.update", "review_type", t.ID, cfgKey{t.Key}); err != nil {
 		return nil, err
 	}
 	return s.reviewType(ctx, tx, t.ID)
@@ -550,27 +536,22 @@ type TemplateVersion struct {
 	Definition  *Definition `json:"definition,omitempty"`
 }
 
-const selectTemplate = `
-	select q.id, q.key, q.version, q.status, q.name, q.notes, q.created_at, q.published_at, pm.display_name,
-	       (select count(*) from ext_review r where r.tenant_id = q.tenant_id and r.template_id = q.id)::int, q.definition
-	from questionnaire_templates q
-	left join members pm on pm.tenant_id = q.tenant_id and pm.id = q.published_by`
-
-func scanTemplates(rows pgx.Rows) ([]*TemplateVersion, error) {
-	defer rows.Close()
+// templateVersions legge le versioni dei modelli, tutte o quelle di una chiave (e di un numero).
+func templateVersions(ctx context.Context, tx pgx.Tx, key *string, version *int32) ([]*TemplateVersion, error) {
+	rows, err := reviewsql.New(tx).TemplateVersions(ctx, reviewsql.TemplateVersionsParams{Key: key, Version: version})
+	if err != nil {
+		return nil, err
+	}
 	var out []*TemplateVersion
-	for rows.Next() {
-		v := &TemplateVersion{Definition: &Definition{}}
-		var def []byte
-		if err := rows.Scan(&v.ID, &v.Key, &v.Version, &v.Status, &v.Name, &v.Notes, &v.CreatedAt, &v.PublishedAt, &v.PublishedBy, &v.Reviews, &def); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(def, v.Definition); err != nil {
+	for _, r := range rows {
+		v := &TemplateVersion{ID: r.ID, Key: r.Key, Version: int(r.Version), Status: r.Status, Name: r.Name, Notes: r.Notes, CreatedAt: r.CreatedAt,
+			PublishedAt: r.PublishedAt, PublishedBy: r.PublishedBy, Reviews: int(r.Reviews), Definition: &Definition{}}
+		if err := json.Unmarshal(r.Definition, v.Definition); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // Template è un modello con versione corrente, bozza e storia delle versioni.
@@ -593,11 +574,7 @@ func (s *Service) Templates(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectTemplate+` order by q.key, q.version desc`)
-	if err != nil {
-		return nil, err
-	}
-	vs, err := scanTemplates(rows)
+	vs, err := templateVersions(ctx, tx, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -629,11 +606,7 @@ func (s *Service) Template(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectTemplate+` where q.key = $1 order by q.version desc`, key)
-	if err != nil {
-		return nil, err
-	}
-	vs, err := scanTemplates(rows)
+	vs, err := templateVersions(ctx, tx, &key, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -666,11 +639,11 @@ func (s *Service) TemplateVersionByNumber(ctx context.Context, tx pgx.Tx, actor 
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectTemplate+` where q.key = $1 and q.version = $2`, key, n)
+	number, err := sqlval.Int32(n)
 	if err != nil {
 		return nil, err
 	}
-	vs, err := scanTemplates(rows)
+	vs, err := templateVersions(ctx, tx, &key, &number)
 	if err != nil {
 		return nil, err
 	}
@@ -705,19 +678,19 @@ func saveTemplateDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key s
 	if name == "" {
 		name = key
 	}
-	tag, err := tx.Exec(ctx, `update questionnaire_templates set definition = $2, name = $3, description = $4, notes = $5, created_by = $6, created_at = now()
-		where key = $1 and status = 'draft'`, key, def, name, d.Description, notes, sqlval.Nullable(actor.MemberID))
+	q := reviewsql.New(tx)
+	by := sqlval.OptionalString(actor.MemberID)
+	n, err := q.UpdateTemplateDraft(ctx, reviewsql.UpdateTemplateDraftParams{Key: key, Definition: def, Name: name, Description: d.Description, Notes: notes, CreatedBy: by})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		if _, err := tx.Exec(ctx, `insert into questionnaire_templates (tenant_id, id, key, version, status, name, description, definition, notes, created_by)
-			values (app_tenant(), $1, $2, (select coalesce(max(version), 0) + 1 from questionnaire_templates where key = $2), 'draft', $3, $4, $5, $6, $7)`,
-			db.NewID(), key, name, d.Description, def, notes, sqlval.Nullable(actor.MemberID)); err != nil {
+	if n == 0 {
+		if err := q.InsertTemplateDraft(ctx, reviewsql.InsertTemplateDraftParams{ID: db.NewID(), Key: key, Name: name, Description: d.Description,
+			Definition: def, Notes: notes, CreatedBy: by}); err != nil {
 			return err
 		}
 	}
-	return auditCfg(ctx, tx, actor, "questionnaire.draft", "questionnaire_template", "", map[string]any{"key": key})
+	return auditCfg(ctx, tx, actor, "questionnaire.draft", "questionnaire_template", "", cfgKey{key})
 }
 
 // DiscardTemplateDraft scarta la bozza.
@@ -725,14 +698,14 @@ func (s *Service) DiscardTemplateDraft(ctx context.Context, tx pgx.Tx, actor eng
 	if err := requireTemplate(ctx, tx, actor, key); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from questionnaire_templates where key = $1 and status = 'draft'", key)
+	n, err := reviewsql.New(tx).DeleteTemplateDraft(ctx, key)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
-	return auditCfg(ctx, tx, actor, "questionnaire.discard", "questionnaire_template", "", map[string]any{"key": key})
+	return auditCfg(ctx, tx, actor, "questionnaire.discard", "questionnaire_template", "", cfgKey{key})
 }
 
 // PublishTemplate pubblica la bozza: le nuove valutazioni useranno questa versione, quelle
@@ -741,17 +714,16 @@ func (s *Service) PublishTemplate(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := requireTemplate(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
-	var id string
-	var version int
-	var raw []byte
-	err := tx.QueryRow(ctx, "select id, version, definition from questionnaire_templates where key = $1 and status = 'draft' for update", key).Scan(&id, &version, &raw)
+	q := reviewsql.New(tx)
+	draft, err := q.LockTemplateDraft(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidCode("validation.no_draft", "draft", "non c'è una bozza da pubblicare")
 	}
 	if err != nil {
 		return nil, err
 	}
-	d, err := DecodeDefinition(raw)
+	id := draft.ID
+	d, err := DecodeDefinition(draft.Definition)
 	if err != nil {
 		return nil, err
 	}
@@ -763,19 +735,18 @@ func (s *Service) PublishTemplate(ctx context.Context, tx pgx.Tx, actor engine.A
 	if ps = append(ps, more...); hasErrors(ps) {
 		return nil, &InvalidDefinition{Problems: ps}
 	}
-	if _, err := tx.Exec(ctx, "update questionnaire_templates set status = 'superseded' where key = $1 and status = 'published'", key); err != nil {
+	if err := q.SupersedePublishedTemplate(ctx, key); err != nil {
 		return nil, err
 	}
 	if notes != "" {
-		if _, err := tx.Exec(ctx, "update questionnaire_templates set notes = $2 where id = $1", id, notes); err != nil {
+		if err := q.SetTemplateNotes(ctx, reviewsql.SetTemplateNotesParams{ID: id, Notes: notes}); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update questionnaire_templates set status = 'published', published_by = $2, published_at = now() where id = $1",
-		id, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.PublishTemplateDraft(ctx, reviewsql.PublishTemplateDraftParams{ID: id, PublishedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := auditCfg(ctx, tx, actor, "questionnaire.publish", "questionnaire_template", id, map[string]any{"key": key, "version": version}); err != nil {
+	if err := auditCfg(ctx, tx, actor, "questionnaire.publish", "questionnaire_template", id, cfgKeyVersion{key, int(draft.Version)}); err != nil {
 		return nil, err
 	}
 	return s.Template(ctx, tx, actor, key)
@@ -789,18 +760,26 @@ func loadTemplateVersion(ctx context.Context, tx pgx.Tx, id string) (*Definition
 		e := c.(cachedTemplate)
 		return e.def, e.version, nil
 	}
-	var raw []byte
-	var status string
-	var version int
-	if err := tx.QueryRow(ctx, "select definition, status, version from questionnaire_templates where id = $1", id).Scan(&raw, &status, &version); err != nil {
+	row, err := reviewsql.New(tx).TemplateDefinition(ctx, id)
+	if err != nil {
 		return nil, 0, err
 	}
 	d := &Definition{}
-	if err := json.Unmarshal(raw, d); err != nil {
+	if err := json.Unmarshal(row.Definition, d); err != nil {
 		return nil, 0, err
 	}
-	if status != "draft" {
+	version := int(row.Version)
+	if row.Status != "draft" {
 		templateCache.Store(id, cachedTemplate{def: d, version: version})
 	}
 	return d, version, nil
+}
+
+// int32Of porta a 32 bit un numero opzionale dell'interfaccia, lasciando l'assenza.
+func int32Of(n *int) *int32 {
+	if n == nil {
+		return nil
+	}
+	v := int32(*n)
+	return &v
 }

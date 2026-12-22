@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -115,8 +116,7 @@ func (s *Service) checkOpen(ctx context.Context, tx pgx.Tx, a engine.Action) ([]
 	if a.Ref == "" {
 		return []string{"indica in \"ref\" la chiave del tipo di valutazione"}, nil
 	}
-	var scope string
-	err := tx.QueryRow(ctx, "select scope from review_types where key = $1", a.Ref).Scan(&scope)
+	scope, err := reviewsql.New(tx).TypeScope(ctx, a.Ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return []string{fmt.Sprintf("tipo di valutazione %q inesistente", a.Ref)}, nil
 	}
@@ -189,21 +189,12 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	case RequestType, ProjectType:
 		rootID = el.ID
 		if perItem {
-			q := `select x.element_id from scope_impacts x
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-				where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
 			if el.TypeKey == ProjectType {
-				q = `select x.element_id from ext_work_package x
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-				where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
+				items, err = reviewsql.New(tx).ReviewParentWorkPackageIDs(ctx, el.ID)
+			} else {
+				items, err = reviewsql.New(tx).ReviewParentImpactIDs(ctx, el.ID)
 			}
-			rows, err := tx.Query(ctx, q, el.ID)
 			if err != nil {
-				return "", err
-			}
-			if items, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 				return "", err
 			}
 		}
@@ -301,8 +292,7 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	case StageSubmitted:
 		if r.SubmittedAt == nil {
 			due := orgCal(ctx, tx).AddWorkdays(today, r.SLADays)
-			if _, err := tx.Exec(ctx, `update ext_review set stage = $2, submitted_at = now(), due_on = $3 where element_id = $1`,
-				el.ID, a.Ref, due); err != nil {
+			if err := reviewsql.New(tx).SubmitReview(ctx, reviewsql.SubmitReviewParams{ElementID: el.ID, Stage: a.Ref, DueOn: due}); err != nil {
 				return "", err
 			}
 			note = "scadenza " + due.Format(time.DateOnly)
@@ -318,9 +308,7 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 	case StageClarification, StageCompile:
 		// Lo SLA si ferma mentre il team aspetta i compilatori.
-		if _, err := tx.Exec(ctx, `update ext_review set stage = $2,
-			paused_on = case when due_on is not null and stage in ('submitted','exam') then $3::date else paused_on end
-			where element_id = $1`, el.ID, a.Ref, today); err != nil {
+		if err := reviewsql.New(tx).PauseReviewStage(ctx, reviewsql.PauseReviewStageParams{ElementID: el.ID, Stage: a.Ref, Today: today}); err != nil {
 			return "", err
 		}
 		if a.Ref == StageClarification {
@@ -329,10 +317,10 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			}
 		}
 	case StageCancelled:
-		if _, err := tx.Exec(ctx, `update ext_review set stage = 'cancelled' where element_id = $1`, el.ID); err != nil {
+		if err := reviewsql.New(tx).CancelReview(ctx, el.ID); err != nil {
 			return "", err
 		}
-		if err := s.requestActivity(ctx, tx, actor, r, "cancelled", nil); err != nil {
+		if err := s.requestActivity(ctx, tx, actor, r, "cancelled", r.head()); err != nil {
 			return "", err
 		}
 	default:
@@ -351,14 +339,9 @@ func (s *Service) resume(ctx context.Context, tx pgx.Tx, r *reviewRow, stage str
 		cal := orgCal(ctx, tx)
 		n := cal.Late(*r.PausedOn, today)
 		due := cal.AddWorkdays(*r.DueOn, n)
-		_, err := tx.Exec(ctx, `update ext_review set stage = $2, paused_on = null, due_on = $3,
-			reminded_at = case when $4 then null else reminded_at end,
-			overdue_notified_at = case when $4 then null else overdue_notified_at end
-			where element_id = $1`, r.ID, stage, due, n > 0)
-		return err
+		return reviewsql.New(tx).ResumeReviewShifted(ctx, reviewsql.ResumeReviewShiftedParams{ElementID: r.ID, Stage: stage, DueOn: due, RestartAlerts: n > 0})
 	}
-	_, err := tx.Exec(ctx, `update ext_review set stage = $2, paused_on = null where element_id = $1`, r.ID, stage)
-	return err
+	return reviewsql.New(tx).ResumeReview(ctx, reviewsql.ResumeReviewParams{ElementID: r.ID, Stage: stage})
 }
 
 func (s *Service) today() time.Time {
@@ -369,37 +352,22 @@ func (s *Service) today() time.Time {
 // ---------------------------------------------------------------------------
 // Fatti per le condizioni
 
-// countsSQL conta le valutazioni attive (non annullate, non sostituite da una nuova) di
-// una richiesta (comprese quelle dei suoi impatti) o di un impatto. Una valutazione conclusa con un
+// counts conta le valutazioni attive (non annullate, non sostituite da una nuova) di una richiesta (comprese
+// quelle dei suoi impatti), di un impatto, di un progetto o di un work package. Una valutazione conclusa con un
 // disaccordo sull'esito ancora da decidere conta come aperta (disagreement.go).
-const countsSQL = `
-	select count(*)::int,
-	       count(*) filter (where r.stage not in ('concluded','cancelled') or (r.dispute_at is not null and r.dispute_decided_at is null))::int,
-	       count(*) filter (where r.mandatory and (r.stage not in ('concluded','cancelled') or (r.dispute_at is not null and r.dispute_decided_at is null)))::int,
-	       count(*) filter (where r.stage = 'concluded' and r.outcome_polarity = 'negative')::int,
-	       count(*) filter (where r.stage in ('submitted','exam') and r.due_on < $2)::int,
-	       coalesce((select count(*) from review_prescriptions p join ext_review r2 on r2.tenant_id = p.tenant_id and r2.element_id = p.review_id
-	                 where p.status = 'accepted' and r2.stage = 'concluded' and r2.superseded_by is null and %s), 0)::int,
-	       coalesce(array_agg(distinct t.name) filter (where t.name is not null), '{}')
-	from ext_review r
-	join org_units t on t.tenant_id = r.tenant_id and t.id = r.unit_id
-	where r.stage <> 'cancelled' and r.superseded_by is null and %s`
-
-func (s *Service) counts(ctx context.Context, tx pgx.Tx, col, id string, f engine.Facts) error {
-	var total, open, mandatoryOpen, negative, late, prescriptions int
-	var teams []string
-	q := fmt.Sprintf(countsSQL, "r2."+col+" = $1", "r."+col+" = $1")
-	if err := tx.QueryRow(ctx, q, id, s.today()).Scan(&total, &open, &mandatoryOpen, &negative, &late, &prescriptions, &teams); err != nil {
+func (s *Service) counts(ctx context.Context, tx pgx.Tx, id string, f engine.Facts) error {
+	c, err := reviewsql.New(tx).ReviewCounts(ctx, reviewsql.ReviewCountsParams{Subject: id, Today: s.today()})
+	if err != nil {
 		return err
 	}
-	f.Set("assessments", total)
-	f.Set("open_assessments", open)
-	f.Set("open_mandatory_assessments", mandatoryOpen)
-	f.Set("unfavorable_assessments", negative)
-	f.Set("late_assessments", late)
-	f.Set("directives", prescriptions)
-	vals := make([]any, len(teams))
-	for i, t := range teams {
+	f.Set("assessments", int(c.Total))
+	f.Set("open_assessments", int(c.Open))
+	f.Set("open_mandatory_assessments", int(c.MandatoryOpen))
+	f.Set("unfavorable_assessments", int(c.Negative))
+	f.Set("late_assessments", int(c.Late))
+	f.Set("directives", int(c.Prescriptions))
+	vals := make([]any, len(c.Teams))
+	for i, t := range c.Teams {
 		vals[i] = t
 	}
 	f.Set("reviewer_teams", vals...)
@@ -407,73 +375,61 @@ func (s *Service) counts(ctx context.Context, tx pgx.Tx, col, id string, f engin
 }
 
 func (s *Service) requestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	if err := s.counts(ctx, tx, "request_id", el.ID, f); err != nil {
+	if err := s.counts(ctx, tx, el.ID, f); err != nil {
 		return err
 	}
-	return s.revisitFacts(ctx, tx, "request_id", el.ID, f)
+	return s.revisitFacts(ctx, tx, el.ID, f)
 }
 
 func (s *Service) impactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	if err := s.counts(ctx, tx, "impact_id", el.ID, f); err != nil {
+	if err := s.counts(ctx, tx, el.ID, f); err != nil {
 		return err
 	}
-	return s.revisitFacts(ctx, tx, "impact_id", el.ID, f)
+	return s.revisitFacts(ctx, tx, el.ID, f)
 }
 
 // projectFacts: le valutazioni del progetto, comprese quelle dei suoi work package (come la
 // richiesta con i suoi impatti), più le due parti separate per i cancelli: quelle del progetto
 // nell'insieme e quelle dei work package.
 func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	if err := s.counts(ctx, tx, "project_id", el.ID, f); err != nil {
+	if err := s.counts(ctx, tx, el.ID, f); err != nil {
 		return err
 	}
-	var projOpen, projNeg, wpOpen, wpNeg int
-	if err := tx.QueryRow(ctx, `select
-		count(*) filter (where work_package_id is null and mandatory and (stage not in ('concluded','cancelled') or (dispute_at is not null and dispute_decided_at is null)))::int,
-		count(*) filter (where work_package_id is null and stage = 'concluded' and outcome_polarity = 'negative')::int,
-		count(*) filter (where work_package_id is not null and mandatory and (stage not in ('concluded','cancelled') or (dispute_at is not null and dispute_decided_at is null)))::int,
-		count(*) filter (where work_package_id is not null and stage = 'concluded' and outcome_polarity = 'negative')::int
-		from ext_review where project_id = $1 and stage <> 'cancelled' and superseded_by is null`, el.ID).
-		Scan(&projOpen, &projNeg, &wpOpen, &wpNeg); err != nil {
+	c, err := reviewsql.New(tx).ProjectReviewCounts(ctx, el.ID)
+	if err != nil {
 		return err
 	}
-	f.Set("open_mandatory_project_assessments", projOpen)
-	f.Set("unfavorable_project_assessments", projNeg)
-	f.Set("open_mandatory_work_package_assessments", wpOpen)
-	f.Set("unfavorable_work_package_assessments", wpNeg)
-	return s.revisitFacts(ctx, tx, "project_id", el.ID, f)
+	f.Set("open_mandatory_project_assessments", int(c.ProjectOpen))
+	f.Set("unfavorable_project_assessments", int(c.ProjectNegative))
+	f.Set("open_mandatory_work_package_assessments", int(c.WorkPackageOpen))
+	f.Set("unfavorable_work_package_assessments", int(c.WorkPackageNegative))
+	return s.revisitFacts(ctx, tx, el.ID, f)
 }
 
 // workPackageFacts: le valutazioni del work package e, per le condizioni delle regole che le
 // aprono, criticità e funzione critica dell'applicazione che tocca.
 func (s *Service) workPackageFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	if err := s.counts(ctx, tx, "work_package_id", el.ID, f); err != nil {
+	if err := s.counts(ctx, tx, el.ID, f); err != nil {
 		return err
 	}
-	if err := s.revisitFacts(ctx, tx, "work_package_id", el.ID, f); err != nil {
+	if err := s.revisitFacts(ctx, tx, el.ID, f); err != nil {
 		return err
 	}
-	var app, crit, class *string
-	var critical *bool
-	err := tx.QueryRow(ctx, `select ap.title, a.criticality, a.supports_critical_function, a.data_classification
-		from ext_work_package x
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id and ap.deleted_at is null and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id))
-		left join ext_application a on a.tenant_id = x.tenant_id and a.element_id = x.application_id
-		where x.element_id = $1`, el.ID).Scan(&app, &crit, &critical, &class)
+	a, err := reviewsql.New(tx).WorkPackageApplicationFacts(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	f.Set("application", app)
-	if crit != nil {
-		f.Set("criticality", *crit, critNames[*crit])
+	f.Set("application", &a.Title)
+	if a.Criticality != nil {
+		f.Set("criticality", *a.Criticality, critNames[*a.Criticality])
 	}
-	if critical != nil {
-		f.Set("critical_function", *critical)
+	if a.SupportsCriticalFunction != nil {
+		f.Set("critical_function", *a.SupportsCriticalFunction)
 	}
-	f.Set("data_classification", class)
+	f.Set("data_classification", a.DataClassification)
 	return nil
 }
 
@@ -514,11 +470,11 @@ func (s *Service) reviewFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 	}
 	f.Set("missing_questions", len(ev.Missing))
 	f.Set("mandatory_questions", ev.Required)
-	var accepted int
-	if err := tx.QueryRow(ctx, "select count(*)::int from review_prescriptions where review_id = $1 and status = 'accepted'", el.ID).Scan(&accepted); err != nil {
+	accepted, err := reviewsql.New(tx).AcceptedPrescriptionCount(ctx, el.ID)
+	if err != nil {
 		return err
 	}
-	f.Set("directives", accepted)
+	f.Set("directives", int(accepted))
 	return nil
 }
 

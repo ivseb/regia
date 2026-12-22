@@ -74,6 +74,7 @@ linters:
             - "!${base-path}/internal/modules/regulated/*.go"
             - "!${base-path}/internal/modules/report/*.go"
             - "!${base-path}/internal/modules/requirements/*.go"
+            - "!${base-path}/internal/modules/reviews/*.go"
             - "!${base-path}/internal/modules/risk/*.go"
             - "!${base-path}/internal/modules/sandbox/*.go"
             - "!${base-path}/internal/modules/sectest/*.go"
@@ -344,6 +345,12 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/architecture/internal/archsql$ # Query tipizzate del catalogo di architettura.
+        reviews:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/reviews/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/reviews/internal/reviewsql$ # Query tipizzate delle valutazioni, dei modelli e dei tipi.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.

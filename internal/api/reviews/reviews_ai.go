@@ -25,9 +25,7 @@ type reviewAIOut struct {
 }
 
 func (s *Server) reviewAIPropose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Section string `json:"section"`
-	}
+	var in aiProposeIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -59,9 +57,7 @@ func (s *Server) reviewAIPropose(w http.ResponseWriter, r *http.Request, p *auth
 }
 
 func (s *Server) reviewAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Decisions []reviews.AIDecision `json:"decisions"`
-	}
+	var in aiDecideIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

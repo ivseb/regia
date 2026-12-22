@@ -1,7 +1,6 @@
 package reviews
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -84,7 +83,7 @@ func (s *Server) reviewInbox(w http.ResponseWriter, r *http.Request, p *auth.Pri
 }
 
 func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*configOut, error) {
 		ctx, a := r.Context(), shared.ActorOf(r, p)
 		types, err := s.Reviews.Types(ctx, tx, a)
 		if err != nil {
@@ -104,8 +103,7 @@ func (s *Server) reviewConfig(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"types": types, "templates": templates,
-			"triggers": triggers, "outcomes_default": reviews.DefaultOutcomes, "can_edit": canEdit}, nil
+		return &configOut{Types: types, Templates: templates, Triggers: triggers, OutcomesDefault: reviews.DefaultOutcomes, CanEdit: canEdit}, nil
 	})
 }
 
@@ -154,9 +152,7 @@ func (s *Server) updateReviewType(w http.ResponseWriter, r *http.Request, p *aut
 
 // validateTemplate controlla una definizione senza salvarla (per l'editor).
 func (s *Server) validateTemplate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Definition json.RawMessage `json:"definition"`
-	}
+	var in definitionIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -165,17 +161,17 @@ func (s *Server) validateTemplate(w http.ResponseWriter, r *http.Request, p *aut
 		s.EngineError(w, r, err)
 		return
 	}
-	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*problemsOut, error) {
 		ps, err := s.Reviews.ValidateDefinition(r.Context(), tx, shared.ActorOf(r, p), d)
-		return map[string]any{"problems": ps}, err
+		return &problemsOut{Problems: ps}, err
 	})
 }
 
 // reviewDossierFields elenca i dati a cui si può legare una domanda (editor dei modelli).
 func (s *Server) reviewDossierFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*dossierFieldsOut, error) {
 		items, err := s.Reviews.DossierFields(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
-		return map[string]any{"fields": items}, err
+		return &dossierFieldsOut{Fields: items}, err
 	})
 }
 
@@ -188,9 +184,7 @@ func (s *Server) refreshReviewDossier(w http.ResponseWriter, r *http.Request, p 
 
 // clearReviewRevisit toglie il segno «da rivedere» con una nota.
 func (s *Server) clearReviewRevisit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Note string `json:"note"`
-	}
+	var in noteIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -201,9 +195,7 @@ func (s *Server) clearReviewRevisit(w http.ResponseWriter, r *http.Request, p *a
 
 // openReviewDispute apre il disaccordo sull'esito: la valutazione sale al livello sopra.
 func (s *Server) openReviewDispute(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Note string `json:"note"`
-	}
+	var in noteIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -247,10 +239,7 @@ func (s *Server) getTemplateVersion(w http.ResponseWriter, r *http.Request, p *a
 }
 
 func (s *Server) saveTemplateDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Definition json.RawMessage `json:"definition"`
-		Notes      string          `json:"notes"`
-	}
+	var in draftIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -266,9 +255,7 @@ func (s *Server) discardTemplateDraft(w http.ResponseWriter, r *http.Request, p 
 }
 
 func (s *Server) publishTemplate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Notes string `json:"notes"`
-	}
+	var in notesIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -284,10 +271,7 @@ func (s *Server) elementReviews(w http.ResponseWriter, r *http.Request, p *auth.
 }
 
 func (s *Server) openReview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Type   string `json:"type"`
-		Impact string `json:"impact"`
-	}
+	var in openReviewIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -307,6 +291,7 @@ func (s *Server) getReview(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) saveAnswers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	// Le chiavi sono le domande del modello, scelte da chi lo configura, quindi la mappa resta.
 	var in struct {
 		Answers map[string]any `json:"answers"`
 	}
@@ -319,16 +304,14 @@ func (s *Server) saveAnswers(w http.ResponseWriter, r *http.Request, p *auth.Pri
 }
 
 func (s *Server) answerHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	reviewJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*historyOut, error) {
 		items, err := s.Reviews.History(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.URL.Query().Get("question"))
-		return map[string]any{"items": items}, err
+		return &historyOut{Items: items}, err
 	})
 }
 
 func (s *Server) assignSection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		MemberID string `json:"member_id"`
-	}
+	var in assignIn
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
@@ -60,12 +61,7 @@ func (s *Service) RunSLA(ctx context.Context, d *db.DB, interval time.Duration, 
 // CheckSLA controlla le valutazioni con lo SLA in corso in tutti i tenant.
 func (s *Service) CheckSLA(ctx context.Context, d *db.DB) (SLAReport, error) {
 	// Solo l'elenco dei tenant passa dal ruolo di piattaforma; il resto gira sotto RLS.
-	rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from ext_review
-		where stage in ('submitted','exam') and due_on is not null and escalated_at is null`)
-	if err != nil {
-		return SLAReport{}, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := reviewsql.New(d.Owner).SLATenants(ctx)
 	if err != nil {
 		return SLAReport{}, err
 	}
@@ -89,52 +85,47 @@ func (s *Service) CheckSLA(ctx context.Context, d *db.DB) (SLAReport, error) {
 // CheckSLATenant fa il controllo nel tenant della transazione.
 func (s *Service) CheckSLATenant(ctx context.Context, tx pgx.Tx) (SLAReport, error) {
 	var rep SLAReport
-	rows, err := tx.Query(ctx, selectReview+` where x.stage in ('submitted','exam') and x.due_on is not null and x.escalated_at is null
-		for update of x skip locked`)
+	rows, err := reviewsql.New(tx).ReviewsForSLA(ctx)
 	if err != nil {
 		return rep, err
 	}
 	var list []*reviewRow
-	for rows.Next() {
-		r, err := scanReview(rows)
+	for _, x := range rows {
+		r, err := reviewRowOf(reviewsql.ReviewByIDRow(x))
 		if err != nil {
-			rows.Close()
 			return rep, err
 		}
 		list = append(list, r)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return rep, err
-	}
+	q := reviewsql.New(tx)
 	today := s.today()
 	cal := orgCal(ctx, tx)
 	for _, r := range list {
 		due := *r.DueOn
 		late := cal.Late(due, today)
 		dueStr := due.Format(time.DateOnly)
-		base := map[string]any{"team": r.Team, "due": dueStr}
+		base := slaPayload{Team: r.Team, Due: dueStr}
 		team, err := unitMembers(ctx, tx, r.UnitID)
 		if err != nil {
 			return rep, err
 		}
 		switch {
 		case late == 0 && r.RemindedAt == nil && !cal.AddWorkdays(today, r.ReminderDays).Before(due):
-			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team,
-				Payload: with(base, "event", "reminder")}); err != nil {
+			if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team},
+				base.withEvent("reminder")); err != nil {
 				return rep, err
 			}
-			if _, err := tx.Exec(ctx, "update ext_review set reminded_at = now() where element_id = $1", r.ID); err != nil {
+			if err := q.MarkReminded(ctx, r.ID); err != nil {
 				return rep, err
 			}
 			rep.Reminders++
 		case late > 0 && r.OverdueNotifiedAt == nil:
 			// Al team e a chi segue la valutazione (chi compila, il responsabile).
-			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team,
-				Followers: true, Payload: with(base, "event", "overdue")}); err != nil {
+			if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team, Followers: true},
+				base.withEvent("overdue")); err != nil {
 				return rep, err
 			}
-			if _, err := tx.Exec(ctx, "update ext_review set overdue_notified_at = now(), reminded_at = coalesce(reminded_at, now()) where element_id = $1", r.ID); err != nil {
+			if err := q.MarkOverdueNotified(ctx, r.ID); err != nil {
 				return rep, err
 			}
 			if err := engine.AddActivity(ctx, tx, r.ID, "", "sla", "overdue", base, nil); err != nil {
@@ -144,15 +135,15 @@ func (s *Service) CheckSLATenant(ctx context.Context, tx pgx.Tx) (SLAReport, err
 		}
 		if late > 0 && r.EscalationDays != nil && late >= *r.EscalationDays && r.EscalatedAt == nil {
 			if r.LeadID != nil {
-				if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: []string{*r.LeadID},
-					Payload: with(base, "event", "escalation", "late_days", strconv.Itoa(late))}); err != nil {
+				if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: []string{*r.LeadID}},
+					base.withEvent("escalation").withLateDays(late)); err != nil {
 					return rep, err
 				}
 			}
-			if _, err := tx.Exec(ctx, "update ext_review set escalated_at = now() where element_id = $1", r.ID); err != nil {
+			if err := q.MarkEscalated(ctx, r.ID); err != nil {
 				return rep, err
 			}
-			if err := engine.AddActivity(ctx, tx, r.ID, "", "sla", "escalation", with(base, "late_days", strconv.Itoa(late)), nil); err != nil {
+			if err := engine.AddActivity(ctx, tx, r.ID, "", "sla", "escalation", base.withLateDays(late), nil); err != nil {
 				return rep, err
 			}
 			rep.Escalations++
@@ -161,13 +152,21 @@ func (s *Service) CheckSLATenant(ctx context.Context, tx pgx.Tx) (SLAReport, err
 	return rep, nil
 }
 
-func with(m map[string]any, kv ...string) map[string]any {
-	out := make(map[string]any, len(m)+len(kv)/2)
-	for k, v := range m {
-		out[k] = v
-	}
-	for i := 0; i+1 < len(kv); i += 2 {
-		out[kv[i]] = kv[i+1]
-	}
-	return out
+// slaPayload è il contenuto degli avvisi e delle voci di storia dello SLA: Event e LateDays
+// compaiono solo dove servono.
+type slaPayload struct {
+	Team     string `json:"team"`
+	Due      string `json:"due"`
+	Event    string `json:"event,omitempty"`
+	LateDays string `json:"late_days,omitempty"`
+}
+
+func (p slaPayload) withEvent(event string) slaPayload {
+	p.Event = event
+	return p
+}
+
+func (p slaPayload) withLateDays(days int) slaPayload {
+	p.LateDays = strconv.Itoa(days)
+	return p
 }
