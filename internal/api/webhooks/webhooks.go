@@ -24,6 +24,7 @@ func hookActor(r *http.Request, p *auth.Principal) webhooks.Actor {
 	return webhooks.Actor{TenantID: p.TenantID, AccountID: p.AccountID, MemberID: p.MemberID, IP: shared.ClientIP(r)}
 }
 
+// listWebhooks elenca i webhook dell'organizzazione con lo stato delle ultime consegne, gli eventi disponibili e la versione del formato; riservato a chi amministra.
 func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Administration.Hooks.List(r.Context(), p.TenantID)
 	if err != nil {
@@ -33,6 +34,8 @@ func (s *Server) listWebhooks(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	shared.WriteJSON(w, http.StatusOK, listResponse{AllowPrivate: s.Administration.Hooks.AllowPrivate(), Events: webhooks.Events, Items: items, Version: webhooks.Version})
 }
 
+// createWebhook crea un webhook e restituisce il segreto di firma, che si vede una sola volta.
+// Serve una sessione amministrativa.
 func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in webhooks.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -47,6 +50,7 @@ func (s *Server) createWebhook(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusCreated, createdResponse{ID: id, Secret: secret})
 }
 
+// updateWebhook modifica un webhook; il segreto resta quello di prima.
 func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in webhooks.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -59,6 +63,7 @@ func (s *Server) updateWebhook(w http.ResponseWriter, r *http.Request, p *auth.P
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// deleteWebhook cancella un webhook e le sue consegne.
 func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Hooks.Delete(r.Context(), hookActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -67,6 +72,7 @@ func (s *Server) deleteWebhook(w http.ResponseWriter, r *http.Request, p *auth.P
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// rotateWebhookSecret genera un nuovo segreto di firma per un webhook e lo restituisce una sola volta; il vecchio smette di valere subito.
 func (s *Server) rotateWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	secret, err := s.Administration.Hooks.RotateSecret(r.Context(), hookActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -77,6 +83,7 @@ func (s *Server) rotateWebhookSecret(w http.ResponseWriter, r *http.Request, p *
 	shared.WriteJSON(w, http.StatusOK, secretResponse{Secret: secret})
 }
 
+// pingWebhook accoda un evento di prova per un webhook e restituisce l'identificativo della consegna (risposta 202).
 func (s *Server) pingWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	id, err := s.Administration.Hooks.Ping(r.Context(), hookActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -86,6 +93,7 @@ func (s *Server) pingWebhook(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusAccepted, deliveryIDResponse{DeliveryID: id})
 }
 
+// webhookDeliveries elenca le ultime consegne di un webhook, al massimo 100.
 func (s *Server) webhookDeliveries(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Administration.Hooks.Deliveries(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -95,6 +103,7 @@ func (s *Server) webhookDeliveries(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusOK, deliveriesResponse{Items: items})
 }
 
+// redeliverWebhook crea una nuova consegna con lo stesso corpo e lo stesso identificativo evento di una consegna precedente (risposta 202).
 func (s *Server) redeliverWebhook(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	id, err := s.Administration.Hooks.Redeliver(r.Context(), hookActor(r, p), r.PathValue("id"))
 	if err != nil {
