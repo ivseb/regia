@@ -11,7 +11,9 @@ select exists (select 1 from org_units where kind = 'team' and manager_id = sqlc
 
 -- name: LockFindingsForException :many
 select id::text, application_element_id, severity, stage, exception_id is not null as taken from findings
-where id = any(sqlc.arg(ids)::uuid[]) for update;
+where id = any(sqlc.arg(ids)::uuid[])
+  and not exists (select 1 from elements hx where hx.id in (findings.application_element_id, (select hs.application_element_id from services hs where hs.id = findings.service_id))
+  and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update;
 
 -- name: NextExceptionNumber :one
 select coalesce(max(number), 0) + 1 from vuln_exceptions;
@@ -41,10 +43,12 @@ select app_tenant(), gen_random_uuid(), rt.id, sqlc.arg(risk_id), sqlc.arg(appli
 on conflict do nothing;
 
 -- name: ExceptionForRisk :one
-select application_id::text, status from vuln_exceptions where id::text = sqlc.arg(id) for update;
+select application_id::text, status from vuln_exceptions where id::text = sqlc.arg(id)::text
+  and not exists (select 1 from elements hx where hx.id = vuln_exceptions.application_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update;
 
 -- name: SetExceptionRiskElement :exec
 update vuln_exceptions set risk_element_id = sqlc.narg(risk_element_id) where id = sqlc.arg(id);
 
 -- name: ExceptionRequester :one
-select status, requested_by from vuln_exceptions where id::text = sqlc.arg(id) for update;
+select status, requested_by from vuln_exceptions where id::text = sqlc.arg(id)::text
+  and not exists (select 1 from elements hx where hx.id = vuln_exceptions.application_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update;

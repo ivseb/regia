@@ -407,13 +407,35 @@ func (r *dashboardRun) filters(ctx context.Context) (*VulnDashboard, error) {
 		r.d.Filter.Apps = append(r.d.Filter.Apps, t)
 	}
 	arows.Close()
+	if err := arows.Err(); err != nil {
+		return nil, err
+	}
+	// La lista delle applicazioni del filtro non passa da where: si tolgono qui quelle riservate
+	// che chi legge non vede.
+	if err := r.hideFilterApps(ctx); err != nil {
+		return nil, err
+	}
 	if r.d.Filter.Teams == nil {
 		r.d.Filter.Teams = []IDName{}
 	}
 	if r.d.Filter.Apps == nil {
 		r.d.Filter.Apps = []IDName{}
 	}
-	return r.d, arows.Err()
+	return r.d, nil
+}
+
+// hideFilterApps toglie dalle voci del filtro le applicazioni riservate nascoste a chi legge.
+func (r *dashboardRun) hideFilterApps(ctx context.Context) error {
+	ids := make([]string, 0, len(r.d.Filter.Apps))
+	for _, a := range r.d.Filter.Apps {
+		ids = append(ids, a.ID)
+	}
+	hidden, err := core.HiddenApps(ctx, r.tx, ids)
+	if err != nil || len(hidden) == 0 {
+		return err
+	}
+	r.d.Filter.Apps = slices.DeleteFunc(r.d.Filter.Apps, func(a IDName) bool { return hidden[a.ID] })
+	return nil
 }
 
 // groupOrigins segna l'origine sulle righe per applicazione (le sole di terze parti ne portano una

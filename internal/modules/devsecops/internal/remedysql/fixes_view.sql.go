@@ -21,6 +21,8 @@ where ($1::text = 'all'
 	or ($1::text = 'pending' and (fa.status not in ('failed','abandoned','withdrawn') and not fa.rejected and fa.verdict <> 'green'
 	and array_position(array['green','yellow','red'], fa.verdict) > array_position(array['green','yellow','red'], fa.approved_level)))
 	or ($1::text = 'status' and fa.status = $2::text))
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and ($3::text = '' or fa.verdict = $3::text)
   and ($4::text = '' or (fa.application_element_id::text = $4::text or ae.id = element_ref_id($4::text)))
   and ($5::text = '' or (fa.service_id::text = $5::text or lower(sv.name) = lower($5::text)))
@@ -63,7 +65,9 @@ from fix_attempts fa
 join services sv on sv.tenant_id = fa.tenant_id and sv.id = fa.service_id
 left join elements ae on ae.tenant_id = fa.tenant_id and ae.id = fa.application_element_id
 left join ext_application a on a.tenant_id = fa.tenant_id and a.element_id = fa.application_element_id
-where fa.id::text = $1::text or ('FX-' || fa.number) = upper($1::text)
+where (fa.id::text = $1::text or ('FX-' || fa.number) = upper($1::text))
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
 `
 
 type FixByRefRow struct {
@@ -266,6 +270,8 @@ left join elements ae on ae.tenant_id = fa.tenant_id and ae.id = fa.application_
 left join ext_application a on a.tenant_id = fa.tenant_id and a.element_id = fa.application_element_id
 where fa.id in (select ff.attempt_id from fix_attempt_findings ff
 	join findings f on f.tenant_id = ff.tenant_id and f.id = ff.finding_id where f.cve = $1::text)
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
 order by fa.first_at desc limit 20
 `
 
@@ -356,6 +362,8 @@ join services sv on sv.tenant_id = fa.tenant_id and sv.id = fa.service_id
 left join elements ae on ae.tenant_id = fa.tenant_id and ae.id = fa.application_element_id
 left join ext_application a on a.tenant_id = fa.tenant_id and a.element_id = fa.application_element_id
 where fa.id in (select attempt_id from fix_attempt_findings where finding_id = $1)
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
 order by fa.first_at desc limit 20
 `
 
@@ -450,6 +458,8 @@ where ($1::text = 'all'
 	or ($1::text = 'pending' and (fa.status not in ('failed','abandoned','withdrawn') and not fa.rejected and fa.verdict <> 'green'
 	and array_position(array['green','yellow','red'], fa.verdict) > array_position(array['green','yellow','red'], fa.approved_level)))
 	or ($1::text = 'status' and fa.status = $2::text))
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and ($3::text = '' or fa.verdict = $3::text)
   and ($4::text = '' or (fa.application_element_id::text = $4::text or ae.id = element_ref_id($4::text)))
   and ($5::text = '' or (fa.service_id::text = $5::text or lower(sv.name) = lower($5::text)))

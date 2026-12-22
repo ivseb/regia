@@ -21,7 +21,10 @@ insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, 
 select app_tenant(), id, sqlc.arg(at)::pg_catalog.timestamptz, 'reopened_auto', from_stage, 'open', 'È ricomparsa nei report della versione seguita' from upd;
 
 -- name: CountFindings :one
-select count(*) from findings where id = any(sqlc.arg(ids)::uuid[]);
+-- Un rilievo di un'applicazione riservata che chi legge non vede non si conta: per lui non esiste.
+select count(*) from findings where id = any(sqlc.arg(ids)::uuid[])
+  and not exists (select 1 from elements hx where hx.id in (findings.application_element_id, (select hs.application_element_id from services hs where hs.id = findings.service_id))
+  and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id));
 
 -- name: ActiveTeamExists :one
 select exists (select 1 from org_units where id::text = sqlc.arg(id) and kind = 'team' and not archived);

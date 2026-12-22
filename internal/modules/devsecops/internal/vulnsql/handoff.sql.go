@@ -130,7 +130,9 @@ func (q *Queries) InsertHandoff(ctx context.Context, arg InsertHandoffParams) er
 
 const openFindingAssignee = `-- name: OpenFindingAssignee :one
 select coalesce(assignee_id::text, '')::text from findings
-where id::text = $1 and stage = any($2::text[]) and category = 'vulnerability' for update
+where id::text = $1::text and stage = any($2::text[]) and category = 'vulnerability'
+  and not exists (select 1 from elements hx where hx.id in (findings.application_element_id, (select hs.application_element_id from services hs where hs.id = findings.service_id))
+  and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update
 `
 
 type OpenFindingAssigneeParams struct {

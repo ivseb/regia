@@ -11,7 +11,8 @@ import (
 )
 
 const exceptionForRisk = `-- name: ExceptionForRisk :one
-select application_id::text, status from vuln_exceptions where id::text = $1 for update
+select application_id::text, status from vuln_exceptions where id::text = $1::text
+  and not exists (select 1 from elements hx where hx.id = vuln_exceptions.application_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update
 `
 
 type ExceptionForRiskRow struct {
@@ -27,7 +28,8 @@ func (q *Queries) ExceptionForRisk(ctx context.Context, id string) (ExceptionFor
 }
 
 const exceptionRequester = `-- name: ExceptionRequester :one
-select status, requested_by from vuln_exceptions where id::text = $1 for update
+select status, requested_by from vuln_exceptions where id::text = $1::text
+  and not exists (select 1 from elements hx where hx.id = vuln_exceptions.application_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update
 `
 
 type ExceptionRequesterRow struct {
@@ -166,7 +168,9 @@ func (q *Queries) LinkRiskToApplication(ctx context.Context, arg LinkRiskToAppli
 
 const lockFindingsForException = `-- name: LockFindingsForException :many
 select id::text, application_element_id, severity, stage, exception_id is not null as taken from findings
-where id = any($1::uuid[]) for update
+where id = any($1::uuid[])
+  and not exists (select 1 from elements hx where hx.id in (findings.application_element_id, (select hs.application_element_id from services hs where hs.id = findings.service_id))
+  and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update
 `
 
 type LockFindingsForExceptionRow struct {

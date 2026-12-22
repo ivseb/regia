@@ -93,6 +93,7 @@ func (b *whereBuilder) scopeConds() {
 		cond = append(cond, "f.category = "+arg(fl.Category))
 	}
 	cond = append(cond, "(sv.id is null or sv.archived_at is null)") // i servizi archiviati non contano più
+	cond = append(cond, HiddenAppCond)
 	if fl.Scoped {
 		apps := fl.Apps
 		if apps == nil {
@@ -205,6 +206,12 @@ func splitList(s string) []string {
 // FindingNotArchived esclude le vulnerabilità di un servizio archiviato (alias f), per i contatori
 // che non passano da vulnFrom.
 const FindingNotArchived = ` and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)`
+
+// HiddenAppCond esclude i rilievi di un'applicazione riservata (propria o del servizio) che la
+// persona per cui si legge non vede: per chi non la vede non esistono, né negli elenchi né nei
+// conteggi. Senza persona (lavoro di sistema) conf_viewer_ok lascia passare tutto.
+const HiddenAppCond = `not exists (select 1 from elements hx where hx.tenant_id = f.tenant_id and hx.id in (f.application_element_id, sv.application_element_id)
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))`
 
 // VulnFrom è la FROM comune dell'elenco dei rilievi (alias f e join di applicazione, spazio e
 // team): le colonne da leggere sono VulnCols.
@@ -519,6 +526,9 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
+	if err := readableFinding(ctx, tx, v); err != nil {
+		return nil, err
+	}
 	one := []VulnItem{v}
 	if err := s.ClosedBy(ctx, tx, one); err != nil {
 		return nil, err
@@ -569,5 +579,9 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		d.Others = append(d.Others, o)
 	}
 	orows.Close()
-	return d, orows.Err()
+	if err := orows.Err(); err != nil {
+		return nil, err
+	}
+	d.Others, err = VisibleVulns(ctx, tx, d.Others)
+	return d, err
 }

@@ -4,7 +4,8 @@ join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id where t
 
 -- name: StatementApplicationByRef :one
 select ae.id::text from elements ae join ext_application x on x.tenant_id = ae.tenant_id and x.element_id = ae.id
-where ae.id::text = sqlc.arg(ref)::text or ae.id = element_ref_id(sqlc.arg(ref)::text);
+where (ae.id::text = sqlc.arg(ref)::text or ae.id = element_ref_id(sqlc.arg(ref)::text))
+  and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id));
 
 -- name: NextStatementNumber :one
 select coalesce(max(number), 0) + 1 from vuln_statements;
@@ -15,10 +16,11 @@ values (app_tenant(), sqlc.arg(id), sqlc.arg(number), sqlc.arg(cve), sqlc.narg(p
   sqlc.arg(note), sqlc.arg(until), sqlc.narg(created_by), sqlc.arg(created_at));
 
 -- name: StatementForRevoke :one
-select application_id, revoked_at from vuln_statements where id::text = sqlc.arg(id) for update;
+select application_id, revoked_at from vuln_statements where id::text = sqlc.arg(id)::text
+  and (application_id is null or not exists (select 1 from elements hx where hx.id = application_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))) for update;
 
 -- name: RevokeStatement :exec
-update vuln_statements set revoked_at = sqlc.arg(revoked_at), revoked_by = sqlc.narg(revoked_by), revoke_note = sqlc.arg(revoke_note) where id::text = sqlc.arg(id);
+update vuln_statements set revoked_at = sqlc.arg(revoked_at), revoked_by = sqlc.narg(revoked_by), revoke_note = sqlc.arg(revoke_note) where id::text = sqlc.arg(id)::text;
 
 -- name: ReopenEndedStatementFindings :execrows
 with old as (

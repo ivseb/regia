@@ -13,6 +13,8 @@ where (sqlc.arg(status_mode)::text = 'all'
 	or (sqlc.arg(status_mode)::text = 'pending' and (fa.status not in ('failed','abandoned','withdrawn') and not fa.rejected and fa.verdict <> 'green'
 	and array_position(array['green','yellow','red'], fa.verdict) > array_position(array['green','yellow','red'], fa.approved_level)))
 	or (sqlc.arg(status_mode)::text = 'status' and fa.status = sqlc.arg(status)::text))
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and (sqlc.arg(verdict)::text = '' or fa.verdict = sqlc.arg(verdict)::text)
   and (sqlc.arg(application)::text = '' or (fa.application_element_id::text = sqlc.arg(application)::text or ae.id = element_ref_id(sqlc.arg(application)::text)))
   and (sqlc.arg(service)::text = '' or (fa.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text)))
@@ -33,6 +35,8 @@ where (sqlc.arg(status_mode)::text = 'all'
 	or (sqlc.arg(status_mode)::text = 'pending' and (fa.status not in ('failed','abandoned','withdrawn') and not fa.rejected and fa.verdict <> 'green'
 	and array_position(array['green','yellow','red'], fa.verdict) > array_position(array['green','yellow','red'], fa.approved_level)))
 	or (sqlc.arg(status_mode)::text = 'status' and fa.status = sqlc.arg(status)::text))
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and (sqlc.arg(verdict)::text = '' or fa.verdict = sqlc.arg(verdict)::text)
   and (sqlc.arg(application)::text = '' or (fa.application_element_id::text = sqlc.arg(application)::text or ae.id = element_ref_id(sqlc.arg(application)::text)))
   and (sqlc.arg(service)::text = '' or (fa.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text)))
@@ -49,7 +53,9 @@ from fix_attempts fa
 join services sv on sv.tenant_id = fa.tenant_id and sv.id = fa.service_id
 left join elements ae on ae.tenant_id = fa.tenant_id and ae.id = fa.application_element_id
 left join ext_application a on a.tenant_id = fa.tenant_id and a.element_id = fa.application_element_id
-where fa.id::text = sqlc.arg(ref)::text or ('FX-' || fa.number) = upper(sqlc.arg(ref)::text);
+where (fa.id::text = sqlc.arg(ref)::text or ('FX-' || fa.number) = upper(sqlc.arg(ref)::text))
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id));
 
 -- name: FixesOfFinding :many
 select fa.id, fa.number, fa.service_id, sv.name as service_name, fa.application_element_id, ae.ref as application_ref, ae.title as application_title, a.criticality,
@@ -62,6 +68,8 @@ join services sv on sv.tenant_id = fa.tenant_id and sv.id = fa.service_id
 left join elements ae on ae.tenant_id = fa.tenant_id and ae.id = fa.application_element_id
 left join ext_application a on a.tenant_id = fa.tenant_id and a.element_id = fa.application_element_id
 where fa.id in (select attempt_id from fix_attempt_findings where finding_id = sqlc.arg(finding_id))
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
 order by fa.first_at desc limit 20;
 
 -- name: FixesOfCVE :many
@@ -76,6 +84,8 @@ left join elements ae on ae.tenant_id = fa.tenant_id and ae.id = fa.application_
 left join ext_application a on a.tenant_id = fa.tenant_id and a.element_id = fa.application_element_id
 where fa.id in (select ff.attempt_id from fix_attempt_findings ff
 	join findings f on f.tenant_id = ff.tenant_id and f.id = ff.finding_id where f.cve = sqlc.arg(cve)::text)
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
 order by fa.first_at desc limit 20;
 
 -- name: FixDetailExtra :one

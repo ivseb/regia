@@ -260,7 +260,7 @@ func (s *Service) exceptionsByID(ctx context.Context, tx pgx.Tx, ids []string) (
 	if len(ids) == 0 {
 		return []ExceptionView{}, nil
 	}
-	return s.scanExceptions(ctx, tx, "where x.id = any($1::uuid[])", "order by x.number", ids)
+	return s.scanExceptions(ctx, tx, "where x.id = any($1::uuid[]) and "+exceptionAppVisible, "order by x.number", ids)
 }
 
 // linkRisk collega il rischio all'applicazione con la relazione «risk_of» del registro dei

@@ -125,7 +125,9 @@ func (q *Queries) InsertManualFinding(ctx context.Context, arg InsertManualFindi
 const manualFindingForUpdate = `-- name: ManualFindingForUpdate :one
 select f.source, f.stage, f.severity, coalesce(f.package, '')::text as title, coalesce(f.cve, '')::text as ref, f.details,
   f.application_element_id, f.security_test_element_id
-from findings f where f.id = $1 for update
+from findings f where f.id = $1
+  and not exists (select 1 from elements hx where hx.id in (f.application_element_id, (select hs.application_element_id from services hs where hs.id = f.service_id))
+  and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update
 `
 
 type ManualFindingForUpdateRow struct {

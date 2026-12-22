@@ -166,7 +166,7 @@ func (q *Queries) ReopenEndedStatementFindings(ctx context.Context, arg ReopenEn
 }
 
 const revokeStatement = `-- name: RevokeStatement :exec
-update vuln_statements set revoked_at = $1, revoked_by = $2, revoke_note = $3 where id::text = $4
+update vuln_statements set revoked_at = $1, revoked_by = $2, revoke_note = $3 where id::text = $4::text
 `
 
 type RevokeStatementParams struct {
@@ -188,7 +188,8 @@ func (q *Queries) RevokeStatement(ctx context.Context, arg RevokeStatementParams
 
 const statementApplicationByRef = `-- name: StatementApplicationByRef :one
 select ae.id::text from elements ae join ext_application x on x.tenant_id = ae.tenant_id and x.element_id = ae.id
-where ae.id::text = $1::text or ae.id = element_ref_id($1::text)
+where (ae.id::text = $1::text or ae.id = element_ref_id($1::text))
+  and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
 `
 
 func (q *Queries) StatementApplicationByRef(ctx context.Context, ref string) (string, error) {
@@ -199,7 +200,8 @@ func (q *Queries) StatementApplicationByRef(ctx context.Context, ref string) (st
 }
 
 const statementForRevoke = `-- name: StatementForRevoke :one
-select application_id, revoked_at from vuln_statements where id::text = $1 for update
+select application_id, revoked_at from vuln_statements where id::text = $1::text
+  and (application_id is null or not exists (select 1 from elements hx where hx.id = application_id and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))) for update
 `
 
 type StatementForRevokeRow struct {

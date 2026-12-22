@@ -80,8 +80,11 @@ func (q *Queries) CloseFindingsGoneFromReports(ctx context.Context, arg CloseFin
 
 const countFindings = `-- name: CountFindings :one
 select count(*) from findings where id = any($1::uuid[])
+  and not exists (select 1 from elements hx where hx.id in (findings.application_element_id, (select hs.application_element_id from services hs where hs.id = findings.service_id))
+  and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
 `
 
+// Un rilievo di un'applicazione riservata che chi legge non vede non si conta: per lui non esiste.
 func (q *Queries) CountFindings(ctx context.Context, ids []string) (int64, error) {
 	row := q.db.QueryRow(ctx, countFindings, ids)
 	var count int64

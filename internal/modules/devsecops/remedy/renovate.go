@@ -200,6 +200,9 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return nil, err
 	}
+	if err := core.ServiceReadable(ctx, tx, si.ID); err != nil {
+		return nil, err
+	}
 	pol, _, err := loadRenovatePolicy(ctx, tx)
 	if err != nil {
 		return nil, err

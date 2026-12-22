@@ -11,7 +11,9 @@ where h.finding_id = any(sqlc.arg(finding_ids)::uuid[]) order by h.finding_id, h
 
 -- name: OpenFindingAssignee :one
 select coalesce(assignee_id::text, '')::text from findings
-where id::text = sqlc.arg(id) and stage = any(sqlc.arg(open_stages)::text[]) and category = 'vulnerability' for update;
+where id::text = sqlc.arg(id)::text and stage = any(sqlc.arg(open_stages)::text[]) and category = 'vulnerability'
+  and not exists (select 1 from elements hx where hx.id in (findings.application_element_id, (select hs.application_element_id from services hs where hs.id = findings.service_id))
+  and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id)) for update;
 
 -- name: HandoffState :one
 select coalesce((select max(revision) from cve_handoffs where finding_id = sqlc.arg(finding_id)), 0)::int as revision,

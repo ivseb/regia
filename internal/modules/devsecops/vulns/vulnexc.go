@@ -129,6 +129,10 @@ const selectVulnExc = `
 	       (select 'EV-' || n.number from vuln_exceptions n where n.tenant_id = x.tenant_id and n.renewal_of = x.id order by n.number desc limit 1)
 ` + exceptionFrom
 
+// exceptionAppVisible è la condizione sull'applicazione (alias e di exceptionFrom) per chi non vede
+// le riservate; sta fuori dalle costanti di selezione, che non si toccano.
+const exceptionAppVisible = `(e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
+
 const exceptionFrom = ` from vuln_exceptions x
 	left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id
 	join elements e on e.tenant_id = x.tenant_id and e.id = x.application_id
@@ -204,9 +208,10 @@ func (s *Service) ListExceptions(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	where, args := "", []any{}
+	// Le eccezioni di un'applicazione riservata nascosta a chi legge non esistono.
+	where, args := "where "+exceptionAppVisible, []any{}
 	if status != "" {
-		where, args = "where x.status = $1", []any{status}
+		where, args = where+" and x.status = $1", []any{status}
 	}
 	if err := page.Count(ctx, tx, exceptionFrom+" "+where, args...); err != nil {
 		return nil, err

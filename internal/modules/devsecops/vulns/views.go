@@ -3,6 +3,7 @@ package vulns
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -142,9 +143,18 @@ func appsOf(ctx context.Context, tx pgx.Tx, ids []string) ([]AppRef, error) {
 	return out, nil
 }
 
-// AssetApps: le applicazioni che compongono l'asset o che l'asset usa.
+// AssetApps: le applicazioni che compongono l'asset o che l'asset usa. Le riservate che chi legge
+// non vede non ne fanno parte: né loro né i loro servizi e rilasci compaiono nei pannelli.
 func AssetApps(ctx context.Context, tx pgx.Tx, assetID string) ([]string, error) {
-	return vulnsql.New(tx).AssetApplicationIDs(ctx, vulnsql.AssetApplicationIDsParams{AssetID: assetID, RelationKeys: AssetRelationKeys()})
+	ids, err := vulnsql.New(tx).AssetApplicationIDs(ctx, vulnsql.AssetApplicationIDsParams{AssetID: assetID, RelationKeys: AssetRelationKeys()})
+	if err != nil {
+		return nil, err
+	}
+	hidden, err := core.HiddenApps(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(ids, func(a string) bool { return hidden[a] }), nil
 }
 
 func panelScope(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (map[string]string, []string, error) {
@@ -308,8 +318,24 @@ func (s *Service) ServiceRows(ctx context.Context, tx pgx.Tx, where string, st c
 	if err != nil || len(list) == 0 {
 		return list, err
 	}
-	now := s.NowUTC()
+	// Il caricamento è testuale e non si tocca: i servizi di un'applicazione riservata nascosta a
+	// chi legge si tolgono qui, e con loro tutto ciò che si ricava dal loro identificativo.
 	ids := make([]string, len(list))
+	for i := range list {
+		ids[i] = list[i].ID
+	}
+	hidden, err := core.HiddenServices(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	if len(hidden) > 0 {
+		list = slices.DeleteFunc(list, func(r ServiceRow) bool { return hidden[r.ID] })
+		if len(list) == 0 {
+			return list, nil
+		}
+	}
+	now := s.NowUTC()
+	ids = make([]string, len(list))
 	byID := map[string]*ServiceRow{}
 	for i := range list {
 		ids[i] = list[i].ID

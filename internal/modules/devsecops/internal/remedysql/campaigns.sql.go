@@ -19,7 +19,11 @@ left join members om on om.tenant_id = c.tenant_id and om.id = c.owner_id
 left join members cm on cm.tenant_id = c.tenant_id and cm.id = c.created_by
 left join members xm on xm.tenant_id = c.tenant_id and xm.id = c.closed_by
 left join services us on us.tenant_id = c.tenant_id and us.id = c.upstream_service_id
-where c.id::text = $1::text or ('CMP-' || c.number) = upper($1::text)
+where (c.id::text = $1::text or ('CMP-' || c.number) = upper($1::text))
+  -- Una campagna su una CVE presente solo in applicazioni riservate nascoste a chi legge non esiste.
+  and not (exists (select 1 from findings cf where cf.cve = c.cve)
+	and not exists (select 1 from findings cf where cf.cve = c.cve and not exists (select 1 from elements hx where hx.id in (cf.application_element_id, (select hs.application_element_id from services hs where hs.id = cf.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))))
 `
 
 type CampaignByRefRow struct {
@@ -84,6 +88,8 @@ select f.id, f.service_id::uuid as service_id, f.stage, f.severity, f.due_at, f.
 from findings f
 where f.service_id is not null and f.severity <> 'info' and f.category = 'vulnerability'
   and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)
+  and not exists (select 1 from elements hx where hx.id in (f.application_element_id, (select hs.application_element_id from services hs where hs.id = f.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and ($1::text = '' or f.cve = $1::text or $1::text = any(f.aliases))
   and ($2::text = '' or lower(coalesce(f.package, '')) = lower($2::text))
   and (f.stage in ('open','taken','in_progress','resolved','exception','not_affected')
@@ -143,6 +149,8 @@ select fa.id, ('FX-' || fa.number)::text as code, fa.service_id, fa.status, fa.v
 	fa.first_at
 from fix_attempts fa
 where fa.service_id = any($1::uuid[]) and fa.status not in ('failed','abandoned','withdrawn')
+  and not exists (select 1 from elements hx where hx.id in (fa.application_element_id, (select hs.application_element_id from services hs where hs.id = fa.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
   and (exists (select 1 from fix_attempt_findings ff where ff.tenant_id = fa.tenant_id and ff.attempt_id = fa.id and ff.finding_id = any($2::uuid[]))
        or ($3::text <> '' and $3::text = any(fa.fixed)))
 order by fa.first_at
@@ -271,6 +279,9 @@ func (q *Queries) CloseCampaign(ctx context.Context, arg CloseCampaignParams) er
 const countCampaigns = `-- name: CountCampaigns :one
 select count(*) from vuln_campaigns c
 where ($1::text = '' or c.status = $1::text) and ($2::text = '' or c.cve = $2::text)
+  and not (exists (select 1 from findings cf where cf.cve = c.cve)
+	and not exists (select 1 from findings cf where cf.cve = c.cve and not exists (select 1 from elements hx where hx.id in (cf.application_element_id, (select hs.application_element_id from services hs where hs.id = cf.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))))
 `
 
 type CountCampaignsParams struct {
@@ -379,6 +390,9 @@ left join members cm on cm.tenant_id = c.tenant_id and cm.id = c.created_by
 left join members xm on xm.tenant_id = c.tenant_id and xm.id = c.closed_by
 left join services us on us.tenant_id = c.tenant_id and us.id = c.upstream_service_id
 where ($1::text = '' or c.status = $1::text) and ($2::text = '' or c.cve = $2::text)
+  and not (exists (select 1 from findings cf where cf.cve = c.cve)
+	and not exists (select 1 from findings cf where cf.cve = c.cve and not exists (select 1 from elements hx where hx.id in (cf.application_element_id, (select hs.application_element_id from services hs where hs.id = cf.service_id))
+	and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))))
 order by c.status = 'closed', case when c.status = 'open' then c.due_at end, c.closed_at desc nulls last, c.number desc
 limit $4::bigint offset $3::bigint
 `

@@ -216,6 +216,9 @@ func (s *Service) FixDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := vrows.Err(); err != nil {
 		return nil, err
 	}
+	if d.Findings, err = vulns.VisibleVulns(ctx, tx, d.Findings); err != nil {
+		return nil, err
+	}
 	// Pulita: rilasciata, e nessuna delle vulnerabilità dichiarate è ancora da correggere.
 	d.Clean = f.ReleasedAt != nil && len(d.Findings) > 0
 	for _, v := range d.Findings {

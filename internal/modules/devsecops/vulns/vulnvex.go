@@ -128,7 +128,8 @@ func (s *Service) ListStatements(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.ErrForbidden
 	}
 	args := []any{s.Today()}
-	where := " where true"
+	// Le dichiarazioni su un'applicazione riservata nascosta a chi legge non esistono.
+	where := " where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))"
 	order := " order by st.number desc,st.id"
 	if c := strings.ToUpper(strings.TrimSpace(cve)); c != "" {
 		args = append(args, c)
