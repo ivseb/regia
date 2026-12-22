@@ -39,6 +39,8 @@ type unitAssignmentsOut struct {
 	Roles []assignments.RoleOption `json:"roles"`
 }
 
+// unitAssignments elenca gli incarichi dati su un'unità, anche chiusi, con i ruoli che chi chiede può assegnarvi.
+// Se l'elenco dei ruoli è vuoto chi chiede non può assegnare nulla su quell'unità.
 func (s *Server) unitAssignments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	a := shared.ActorOf(r, p)
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*unitAssignmentsOut, error) {
@@ -51,6 +53,8 @@ func (s *Server) unitAssignments(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// assignOnUnit assegna a una persona un ruolo su un'unità e registra l'incarico.
+// Risponde con l'identificativo e gli eventuali avvisi di separazione dei compiti.
 func (s *Server) assignOnUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in assignments.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -73,6 +77,7 @@ func (s *Server) previewAssignment(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// revokeAssignment chiude subito un incarico su un'unità: resta nella storia ma non vale più.
 func (s *Server) revokeAssignment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Reason string `json:"reason"`
@@ -85,6 +90,7 @@ func (s *Server) revokeAssignment(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// memberAssignments elenca gli incarichi di una persona sull'organizzazione e sulle unità, diretti o tramite i suoi gruppi e le sue unità.
 func (s *Server) memberAssignments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*memberAssignmentsOut, error) {
 		items, err := assignments.ForMember(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -92,12 +98,14 @@ func (s *Server) memberAssignments(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// elementSharing restituisce l'unità responsabile di un elemento e le unità con cui è condiviso.
 func (s *Server) elementSharing(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*assignments.Sharing, error) {
 		return assignments.SharingOf(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// shareElement condivide un elemento con un'unità, o ne cambia il livello di condivisione; il motivo è obbligatorio.
 func (s *Server) shareElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in assignments.ShareInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -108,12 +116,15 @@ func (s *Server) shareElement(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// unshareElement toglie la condivisione di un elemento con un'unità.
 func (s *Server) unshareElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, assignments.RemoveShare(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("unit"))
 	})
 }
 
+// setElementUnit cambia l'unità responsabile di un elemento e di ciò che la eredita, con una motivazione obbligatoria.
+// Serve il permesso di scrittura sia sull'unità di partenza sia su quella di arrivo.
 func (s *Server) setElementUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		UnitID string `json:"unit_id"`
