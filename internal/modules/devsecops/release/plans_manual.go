@@ -364,46 +364,13 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	reason := strings.TrimSpace(in.Reason)
-	if reason == "" {
-		return nil, engine.InvalidCode("validation.reason_required", "reason", "serve una motivazione")
-	}
-	if len([]rune(reason)) > 1000 {
-		return nil, engine.TooLong("reason", 1000, "il motivo è troppo lungo (al massimo 1000 caratteri)")
-	}
-	now := s.NowUTC()
-	at := now
-	if v := strings.TrimSpace(in.At); v != "" {
-		t, err := time.Parse(time.RFC3339, v)
-		if err != nil {
-			return nil, engine.DateInvalid("at", "data e ora non valide (RFC 3339): %s", v)
-		}
-		at = t
-	}
-	if at.After(now.Add(5 * time.Minute)) {
-		return nil, engine.InvalidCode("validation.devsecops.release_manual_future", "at", "la data è nel futuro: si registra un rilascio quando è uscito")
-	}
-	if err := core.Lock(ctx, tx, "dso/plan/"+id); err != nil {
-		return nil, err
-	}
-	plans, err := s.LoadPlans(ctx, tx, "p.id = $1", id)
+	reason, at, err := s.parseDeclareInput(in)
 	if err != nil {
 		return nil, err
 	}
-	if len(plans) == 0 {
-		return nil, engine.ErrNotFound
-	}
-	p := plans[0]
-	if p.Status != "planned" {
-		return nil, engine.InvalidCode("validation.devsecops.plan_not_open", "status", "il rilascio non è più pianificato: è già arrivato dalla pipeline o è stato annullato")
-	}
-	if p.ApplicationID == nil {
-		return nil, engine.InvalidCode("validation.devsecops.manual_needs_application", "application",
-			"il rilascio pianificato non dice quale applicazione esce: per registrarlo a mano serve l'applicazione")
-	}
-	if p.Asset != nil {
-		return nil, engine.InvalidCode("validation.devsecops.plan_in_asset", "plan",
-			"questo rilascio fa parte del rilascio di un asset: si modifica da «Modifica il rilascio» dell'asset")
+	p, err := s.loadPlanToDeclare(ctx, tx, id)
+	if err != nil {
+		return nil, err
 	}
 	svc, known, err := manualService(ctx, tx, &p, in.Service)
 	if err != nil {
@@ -413,27 +380,9 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if p.Change != nil {
 		number = p.Change.Number
 	}
-	// Il gate dell'ambiente, la stessa domanda che farebbe la pipeline (la decisione si registra).
-	gin := gate.GateInput{Application: *p.ApplicationID, Environment: p.Environment, Change: number, Version: p.Version}
-	if known {
-		gin.Service = svc
-	}
-	out, err := s.Decide(ctx, tx, actor, gin)
+	out, byAdmin, err := s.manualGate(ctx, tx, actor, &p, svc, known, number)
 	if err != nil {
 		return nil, err
-	}
-	byAdmin := false
-	if out.Result == "fail" {
-		if !engine.ActsAsAdmin(actor) {
-			return nil, gateRefused(ctx, out, p.Version, p.Environment)
-		}
-		// Chi amministra lo supera d'ufficio: con la motivazione, nella storia dell'applicazione e nell'audit.
-		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "devsecops.manual_release_gate", ElementID: *p.ApplicationID,
-			InPlaceOf: "il gate di rilascio", NeedReason: true,
-			Extra: map[string]any{"plan": p.ID, "version": p.Version, "environment": p.Environment, "decision": out.DecisionID}}); err != nil {
-			return nil, err
-		}
-		byAdmin = true
 	}
 	rel := contract.Release{Service: contract.Service{Name: svc}, Version: p.Version, Environment: p.Environment, ChangeNumber: number, At: at}
 	if !known {
@@ -448,21 +397,8 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, err
 		}
 	}
-	// L'ingest aggancia il piano (matchPlan); se il rilascio era già di un altro piano, questo si aggancia lo stesso.
-	status, err := releasesql.New(tx).PlanStatus(ctx, id)
-	if err != nil {
+	if err := s.attachManualPlan(ctx, tx, actor, id, rc.ID); err != nil {
 		return nil, err
-	}
-	if status == "planned" {
-		taken, err := releasesql.New(tx).ReleasePlanTaken(ctx, &rc.ID)
-		if err != nil {
-			return nil, err
-		}
-		if !taken {
-			if err := s.AttachPlan(ctx, tx, actor, id, rc.ID); err != nil {
-				return nil, err
-			}
-		}
 	}
 	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.release.manual", "release", rc.ID, ReleaseManualAudit{Plan: id, Service: svc,
 		Version: p.Version, Environment: p.Environment, Change: number, At: at.UTC(), Reason: reason,
@@ -470,6 +406,105 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, rc.ID)
+}
+
+// parseDeclareInput controlla il motivo e l'istante di uscita (vuoto = adesso, mai nel futuro).
+func (s *Service) parseDeclareInput(in DeclareInput) (string, time.Time, error) {
+	reason := strings.TrimSpace(in.Reason)
+	if reason == "" {
+		return "", time.Time{}, engine.InvalidCode("validation.reason_required", "reason", "serve una motivazione")
+	}
+	if len([]rune(reason)) > 1000 {
+		return "", time.Time{}, engine.TooLong("reason", 1000, "il motivo è troppo lungo (al massimo 1000 caratteri)")
+	}
+	now := s.NowUTC()
+	at := now
+	if v := strings.TrimSpace(in.At); v != "" {
+		t, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			return "", time.Time{}, engine.DateInvalid("at", "data e ora non valide (RFC 3339): %s", v)
+		}
+		at = t
+	}
+	if at.After(now.Add(5 * time.Minute)) {
+		return "", time.Time{}, engine.InvalidCode("validation.devsecops.release_manual_future", "at", "la data è nel futuro: si registra un rilascio quando è uscito")
+	}
+	return reason, at, nil
+}
+
+// loadPlanToDeclare blocca e legge il piano da registrare a mano: ancora pianificato, con un'applicazione e
+// fuori dal rilascio di un asset.
+func (s *Service) loadPlanToDeclare(ctx context.Context, tx pgx.Tx, id string) (plan.PlanView, error) {
+	if err := core.Lock(ctx, tx, "dso/plan/"+id); err != nil {
+		return plan.PlanView{}, err
+	}
+	plans, err := s.LoadPlans(ctx, tx, "p.id = $1", id)
+	if err != nil {
+		return plan.PlanView{}, err
+	}
+	if len(plans) == 0 {
+		return plan.PlanView{}, engine.ErrNotFound
+	}
+	p := plans[0]
+	if p.Status != "planned" {
+		return plan.PlanView{}, engine.InvalidCode("validation.devsecops.plan_not_open", "status", "il rilascio non è più pianificato: è già arrivato dalla pipeline o è stato annullato")
+	}
+	if p.ApplicationID == nil {
+		return plan.PlanView{}, engine.InvalidCode("validation.devsecops.manual_needs_application", "application",
+			"il rilascio pianificato non dice quale applicazione esce: per registrarlo a mano serve l'applicazione")
+	}
+	if p.Asset != nil {
+		return plan.PlanView{}, engine.InvalidCode("validation.devsecops.plan_in_asset", "plan",
+			"questo rilascio fa parte del rilascio di un asset: si modifica da «Modifica il rilascio» dell'asset")
+	}
+	return p, nil
+}
+
+// manualGate chiede il gate dell'ambiente, la stessa domanda che farebbe la pipeline (la decisione si
+// registra); se è rosso lo supera solo chi amministra, d'ufficio.
+func (s *Service) manualGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *plan.PlanView, svc string, known bool, number string) (*gate.GateOutcome, bool, error) {
+	gin := gate.GateInput{Application: *p.ApplicationID, Environment: p.Environment, Change: number, Version: p.Version}
+	if known {
+		gin.Service = svc
+	}
+	out, err := s.Decide(ctx, tx, actor, gin)
+	if err != nil {
+		return nil, false, err
+	}
+	byAdmin := false
+	if out.Result == "fail" {
+		if !engine.ActsAsAdmin(actor) {
+			return nil, false, gateRefused(ctx, out, p.Version, p.Environment)
+		}
+		// Chi amministra lo supera d'ufficio: con la motivazione, nella storia dell'applicazione e nell'audit.
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "devsecops.manual_release_gate", ElementID: *p.ApplicationID,
+			InPlaceOf: "il gate di rilascio", NeedReason: true,
+			Extra: map[string]any{"plan": p.ID, "version": p.Version, "environment": p.Environment, "decision": out.DecisionID}}); err != nil {
+			return nil, false, err
+		}
+		byAdmin = true
+	}
+	return out, byAdmin, nil
+}
+
+// attachManualPlan: l'ingest aggancia il piano (matchPlan); se il rilascio era già di un altro piano, questo si aggancia lo stesso.
+func (s *Service) attachManualPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, releaseID string) error {
+	status, err := releasesql.New(tx).PlanStatus(ctx, id)
+	if err != nil {
+		return err
+	}
+	if status == "planned" {
+		taken, err := releasesql.New(tx).ReleasePlanTaken(ctx, &releaseID)
+		if err != nil {
+			return err
+		}
+		if !taken {
+			if err := s.AttachPlan(ctx, tx, actor, id, releaseID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // manualService sceglie il servizio del rilascio registrato a mano: quello del piano, quello scelto fra i
