@@ -52,9 +52,14 @@ test("regola a tempo: 30 giorni prima della scadenza aggiungi un commento, con l
   await expect(elenco).not.toContainText("add_comment");
 
   await page.getByRole("button", { name: "Salva bozza" }).click();
-  await expect.poll(async () => (await regole(page, key)).at(-1)?.on, { timeout: 15000 }).toBe("at:due:-30");
-  const mia = (await regole(page, key)).at(-1)!;
-  expect(mia.actions).toEqual([{ kind: "add_comment", params: { text: "Scade presto: {{titolo}}" } }]);
+  // L'editor salva la bozza da sé mentre la regola si compone: si aspetta la regola intera nella
+  // stessa lettura, non il solo evento, che può arrivare da un salvataggio intermedio senza azioni.
+  await expect
+    .poll(async () => (await regole(page, key)).at(-1), { timeout: 15000 })
+    .toMatchObject({
+      on: "at:due:-30",
+      actions: [{ kind: "add_comment", params: { text: "Scade presto: {{titolo}}" } }],
+    });
   // La versione con la regola a tempo si pubblica: il motore la accetta.
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "regola a tempo" });
 });
@@ -121,10 +126,12 @@ test("cambia fase: la fase di arrivo dal menu, la motivazione da modello, la fra
   await expect(elenco).not.toContainText("set_phase");
 
   await page.getByRole("button", { name: "Salva bozza" }).click();
-  await expect.poll(async () => (await regole(page, key)).at(-1)?.on, { timeout: 15000 }).toBe("change:titolo");
-  expect((await regole(page, key)).at(-1)!.actions).toEqual([
-    { kind: "set_phase", params: { phase: "Bozza", comment: "Titolo cambiato: {{titolo}}" } },
-  ]);
+  await expect
+    .poll(async () => (await regole(page, key)).at(-1), { timeout: 15000 })
+    .toMatchObject({
+      on: "change:titolo",
+      actions: [{ kind: "set_phase", params: { phase: "Bozza", comment: "Titolo cambiato: {{titolo}}" } }],
+    });
   await call(page.request, "POST", `/api/v1/processes/${key}/publish`, { notes: "cambia fase" });
   // Le esecuzioni di tutte le regole sono a un clic dalla pagina delle automazioni.
   await page.goto(`/settings/automations?process=${key}`);
