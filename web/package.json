@@ -11,6 +11,7 @@
     "contrast": "node ../scripts/check-contrast.mjs",
     "test": "node ../scripts/gen-i18n.mjs && node --test test/*.test.ts && node ../scripts/check-i18n.mjs --quiet",
     "e2e": "playwright test",
+    "e2e:smoke": "playwright test e2e/access/login.spec.ts e2e/demand/portal.spec.ts e2e/demand/triage.spec.ts e2e/projects/plan-templates.spec.ts e2e/work/board.spec.ts e2e/delivery/change.spec.ts e2e/governance/bodies-meetings.spec.ts e2e/devsecops/devsecops-panels.spec.ts e2e/architecture/arch-area.spec.ts e2e/settings/process-editor.spec.ts",
     "e2e:readability": "playwright test e2e/readability.spec.ts e2e/discovery/discovery.spec.ts --retries=0",
     "guide": "playwright test -c guide/playwright.config.ts",
     "format": "prettier --write . ../scripts/*.mjs",

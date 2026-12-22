@@ -18,14 +18,16 @@ cleanup() {
 trap cleanup EXIT
 export PGHOST="$dir" PGUSER=postgres PGDATABASE=pilot PGPORT=55482
 initdb -U postgres --no-locale -E UTF8 --auth-local=trust --auth-host=reject -D "$dir/pg" >/dev/null
-pg_ctl -D "$dir/pg" -o "-h '' -p $PGPORT -k $dir" -l "$dir/server.log" -w start
+# Cluster temporaneo cancellato all'uscita: disattivare fsync velocizza il caricamento dei dati di prova.
+pg_ctl -D "$dir/pg" -o "-h '' -p $PGPORT -k $dir -c fsync=off -c synchronous_commit=off -c full_page_writes=off" -l "$dir/server.log" -w start
 createdb pilot
 export PILOT_URL="postgresql://postgres@/pilot?host=$dir&port=$PGPORT&sslmode=disable"
 export DATABASE_URL="$PILOT_URL"
 export REGIA_APP_DATABASE_URL="postgresql://mytrack_app@/pilot?host=$dir&port=$PGPORT&sslmode=disable"
 REGIA_ADMIN_PASSWORD="$(openssl rand -hex 21)Aa!"
 export REGIA_ADMIN_PASSWORD
-"$binary" bench seed --data "$dir/data" --dev --tenant bench --members 500 --elements 20000 --batch 5000 >"$dir/seed.log" 2>&1 || {
+# Le prove verificano parità, isolamento e riservatezza sulle richieste: 500 richieste sintetiche bastano.
+"$binary" bench seed --data "$dir/data" --dev --tenant bench --only-requests --members 0 --elements 500 --batch 500 >"$dir/seed.log" 2>&1 || {
     echo 'bench seed' >&2
     exit 1
 }
