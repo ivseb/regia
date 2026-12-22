@@ -28,7 +28,7 @@ const maxTopics = 100
 
 // entryActions sono le azioni che confrontano la revisione della singola voce: due persone possono
 // scrivere insieme cose diverse, quindi la revisione dell'intera Discovery non le ferma.
-var entryActions = []string{"source", "note", "topic", "topic_delete", "topic_order", "lead", "lead_delete", "material"}
+var entryActions = []string{"source", "note", "topic", "topic_delete", "topic_order", "lead", "lead_delete", "material", "source_delete", "source_visibility"}
 
 // editNotebook salva o elimina una voce del quaderno; handled dice se l'azione era una di queste.
 func editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (handled bool, err error) {
@@ -62,6 +62,9 @@ func editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequ
 		in.ID, in.Version = n.Material.SourceID, n.Material.Rev
 		result.ID = n.Material.SourceID
 		saved, err = saveMaterial(tx, e, h, n.Material)
+	case "source_delete", "source_visibility":
+		result.ID = in.ID
+		saved, err = changeSource(tx, e, h, in)
 	default:
 		return false, nil
 	}
@@ -149,6 +152,22 @@ func saveMaterial(tx pgx.Tx, e *discoveryEnv, h discoveryHead, m dsc.Material) (
 		return false, err
 	}
 	return dsc.SaveMaterial(e.ctx, tx, h.ID, m)
+}
+
+// changeSource elimina una fonte o cambia chi la vede: lo fa solo chi l'ha scritta, o l'accesso d'emergenza.
+// Renderla comune è una condivisione, quindi chiede lo stesso consenso di una fonte nuova.
+func changeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) (bool, error) {
+	if !engine.IsUUID(in.ID) {
+		return false, engine.ErrNotFound
+	}
+	admin := h.Access == "admin"
+	if in.Action == "source_delete" {
+		return dsc.DeleteSource(e.ctx, tx, h.ID, in.ID, in.Version, admin)
+	}
+	if !in.Private && !in.Consent {
+		return false, engine.ErrForbidden
+	}
+	return dsc.SetSourcePrivate(e.ctx, tx, h.ID, in.ID, in.Version, in.Private, admin)
 }
 
 // describeSource salva insieme alla fonte nuova i suoi dati (argomento, quando, con chi, domande), se ci sono.

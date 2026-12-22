@@ -29,6 +29,45 @@ func (q *Queries) DeleteLead(ctx context.Context, arg DeleteLeadParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteMaterial = `-- name: DeleteMaterial :exec
+delete from discovery_materials where discovery_id=$1::uuid and source_id=$2::uuid
+`
+
+type DeleteMaterialParams struct {
+	DiscoveryID string
+	SourceID    string
+}
+
+func (q *Queries) DeleteMaterial(ctx context.Context, arg DeleteMaterialParams) error {
+	_, err := q.db.Exec(ctx, deleteMaterial, arg.DiscoveryID, arg.SourceID)
+	return err
+}
+
+const deleteSource = `-- name: DeleteSource :execrows
+delete from discovery_sources s where s.discovery_id=$1::uuid and s.id=$2::uuid and (s.author_id=app_member() or $3::boolean)
+and $4::int=(select max(v.version) from discovery_sources v where v.discovery_id=s.discovery_id and v.id=s.id)
+`
+
+type DeleteSourceParams struct {
+	DiscoveryID string
+	ID          string
+	Admin       bool
+	Version     int32
+}
+
+func (q *Queries) DeleteSource(ctx context.Context, arg DeleteSourceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSource,
+		arg.DiscoveryID,
+		arg.ID,
+		arg.Admin,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteTopic = `-- name: DeleteTopic :execrows
 delete from discovery_topics where discovery_id=$1::uuid and id=$2::uuid and rev=$3::int
 `
@@ -62,7 +101,7 @@ func (q *Queries) EnsureMaterial(ctx context.Context, arg EnsureMaterialParams) 
 }
 
 const insertLead = `-- name: InsertLead :exec
-insert into discovery_leads(discovery_id,id,topic_id,parent_id,kind,title,note,suggested_by,state,waiting_since,author_id)
+insert into discovery_leads(discovery_id,id,topic_id,parent_id,kind,title,note,suggested_by,state,waiting_since,editor_id)
 values($1::uuid,$2::uuid,$3::uuid,nullif($4::text,'')::uuid,$5,
  $6,$7,$8,$9,case when $9='waiting' then now() end,app_member())
 `
@@ -95,7 +134,7 @@ func (q *Queries) InsertLead(ctx context.Context, arg InsertLeadParams) error {
 }
 
 const insertTopic = `-- name: InsertTopic :exec
-insert into discovery_topics(discovery_id,id,title,known,state,position,author_id)
+insert into discovery_topics(discovery_id,id,title,known,state,position,editor_id)
 values($1::uuid,$2::uuid,$3,$4,$5,
  (select coalesce(max(position),0)+1 from discovery_topics where discovery_id=$1::uuid),app_member())
 `
@@ -138,7 +177,7 @@ func (q *Queries) LeadTopic(ctx context.Context, arg LeadTopicParams) (string, e
 const leads = `-- name: Leads :many
 select l.id::text as id, l.topic_id::text as topic_id, coalesce(l.parent_id::text,'')::text as parent_id, l.kind, l.title, l.note, l.suggested_by, l.state,
  l.waiting_since, l.rev, m.display_name as name, l.changed as at
-from discovery_leads l join members m on m.tenant_id=l.tenant_id and m.id=l.author_id
+from discovery_leads l join members m on m.tenant_id=l.tenant_id and m.id=l.editor_id
 where l.discovery_id=$1::uuid order by l.added, l.id
 `
 
@@ -381,6 +420,33 @@ func (q *Queries) SearchSources(ctx context.Context, arg SearchSourcesParams) ([
 	return items, nil
 }
 
+const setSourcePrivate = `-- name: SetSourcePrivate :execrows
+update discovery_sources s set private=$1::boolean where s.discovery_id=$2::uuid and s.id=$3::uuid and (s.author_id=app_member() or $4::boolean)
+and $5::int=(select max(v.version) from discovery_sources v where v.discovery_id=s.discovery_id and v.id=s.id)
+`
+
+type SetSourcePrivateParams struct {
+	Private     bool
+	DiscoveryID string
+	ID          string
+	Admin       bool
+	Version     int32
+}
+
+func (q *Queries) SetSourcePrivate(ctx context.Context, arg SetSourcePrivateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSourcePrivate,
+		arg.Private,
+		arg.DiscoveryID,
+		arg.ID,
+		arg.Admin,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sourceWritable = `-- name: SourceWritable :one
 select (not s.private and s.kind in ('interview','minutes') or s.author_id=app_member())::boolean as writable from discovery_sources s
 where s.discovery_id=$1::uuid and s.id=$2::uuid order by s.version desc limit 1
@@ -416,7 +482,7 @@ func (q *Queries) TopicExists(ctx context.Context, arg TopicExistsParams) (bool,
 
 const topics = `-- name: Topics :many
 select t.id::text as id, t.title, t.known, t.state, t.position, t.rev, m.display_name as name, t.changed as at
-from discovery_topics t join members m on m.tenant_id=t.tenant_id and m.id=t.author_id
+from discovery_topics t join members m on m.tenant_id=t.tenant_id and m.id=t.editor_id
 where t.discovery_id=$1::uuid order by t.position, t.added, t.id
 `
 
@@ -463,7 +529,7 @@ func (q *Queries) Topics(ctx context.Context, discoveryID string) ([]TopicsRow, 
 const updateLead = `-- name: UpdateLead :execrows
 update discovery_leads set topic_id=$1::uuid,kind=$2,title=$3,note=$4,
  suggested_by=$5,state=$6,
- waiting_since=case when $6='waiting' then coalesce(waiting_since,now()) end,rev=rev+1,changed=now()
+ waiting_since=case when $6='waiting' then coalesce(waiting_since,now()) end,editor_id=app_member(),rev=rev+1,changed=now()
 where discovery_id=$7::uuid and id=$8::uuid and rev=$9::int
 `
 
@@ -498,7 +564,7 @@ func (q *Queries) UpdateLead(ctx context.Context, arg UpdateLeadParams) (int64, 
 }
 
 const updateTopic = `-- name: UpdateTopic :execrows
-update discovery_topics set title=$1,known=$2,state=$3,rev=rev+1,changed=now()
+update discovery_topics set title=$1,known=$2,state=$3,editor_id=app_member(),rev=rev+1,changed=now()
 where discovery_id=$4::uuid and id=$5::uuid and rev=$6::int
 `
 

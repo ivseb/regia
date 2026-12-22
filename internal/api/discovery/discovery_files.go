@@ -191,7 +191,7 @@ func (s *Server) uploadedText(form uploadForm) (string, error) {
 		return "", engine.InvalidParams("validation.discovery.file_unreadable", "file", nil, "dal file non si ricava testo")
 	}
 	if utf8.RuneCountInString(text) > maxSourceText {
-		return "", engine.InvalidParams("validation.discovery.file_too_long", "file", map[string]any{"max": maxSourceText}, "il testo supera %d caratteri", maxSourceText)
+		return "", engine.InvalidParam("validation.discovery.file_too_long", "file", "max", maxSourceText, "il testo supera %d caratteri", maxSourceText)
 	}
 	return text, nil
 }

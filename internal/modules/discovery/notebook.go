@@ -176,7 +176,11 @@ func DeleteTopic(ctx context.Context, tx pgx.Tx, id, topic string, rev int) (boo
 func OrderTopics(ctx context.Context, tx pgx.Tx, id string, topics []string) (bool, error) {
 	q := discoverysql.New(tx)
 	for i, topic := range topics {
-		n, err := q.OrderTopic(ctx, discoverysql.OrderTopicParams{DiscoveryID: id, ID: topic, Position: int32(i + 1)}) // #nosec G115 -- l'elenco ha un tetto nel gestore
+		position, err := sqlval.Int32(i + 1)
+		if err != nil {
+			return false, err
+		}
+		n, err := q.OrderTopic(ctx, discoverysql.OrderTopicParams{DiscoveryID: id, ID: topic, Position: position})
 		if err != nil || n != 1 {
 			return false, err
 		}
@@ -267,6 +271,31 @@ func LoadMaterialFile(ctx context.Context, tx pgx.Tx, id, source string) (Materi
 // SourceWritable dice se la persona può scrivere sulla fonte: l'autore sempre, gli altri solo sugli incontri comuni.
 func SourceWritable(ctx context.Context, tx pgx.Tx, id, source string) (bool, error) {
 	return discoverysql.New(tx).SourceWritable(ctx, discoverysql.SourceWritableParams{DiscoveryID: id, ID: source})
+}
+
+// DeleteSource elimina una fonte con tutte le sue versioni e i dati che l'accompagnano. false se la versione non
+// è quella corrente o se la persona non ne è l'autore (admin è l'accesso d'emergenza).
+func DeleteSource(ctx context.Context, tx pgx.Tx, id, source string, version int, admin bool) (bool, error) {
+	v, err := sqlval.Int32(version)
+	if err != nil {
+		return false, err
+	}
+	q := discoverysql.New(tx)
+	n, err := q.DeleteSource(ctx, discoverysql.DeleteSourceParams{DiscoveryID: id, ID: source, Version: v, Admin: admin})
+	if err != nil || n == 0 {
+		return false, err
+	}
+	return true, q.DeleteMaterial(ctx, discoverysql.DeleteMaterialParams{DiscoveryID: id, SourceID: source})
+}
+
+// SetSourcePrivate cambia chi vede una fonte, in tutte le sue versioni. Vale lo stesso controllo di DeleteSource.
+func SetSourcePrivate(ctx context.Context, tx pgx.Tx, id, source string, version int, private, admin bool) (bool, error) {
+	v, err := sqlval.Int32(version)
+	if err != nil {
+		return false, err
+	}
+	n, err := discoverysql.New(tx).SetSourcePrivate(ctx, discoverysql.SetSourcePrivateParams{DiscoveryID: id, ID: source, Version: v, Private: private, Admin: admin})
+	return n > 0, err
 }
 
 // SearchSources cerca un testo in titoli, persone e contenuto delle fonti leggibili, nella loro ultima versione.

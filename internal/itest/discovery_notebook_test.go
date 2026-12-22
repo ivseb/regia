@@ -96,6 +96,11 @@ func TestDiscoveryNotebookTopicsAndLeads(t *testing.T) {
 	}
 	e.entry(e.owner, "topic", "topic", change("Manca un criterio scritto"), 200)
 	e.entry(e.editor, "topic", "topic", change("Lo decide chi insiste"), 409)
+	// Il nome accanto a una voce è di chi l'ha cambiata per ultimo, non di chi l'ha creata.
+	e.entry(e.editor, "topic", "topic", map[string]any{"id": topic, "rev": 2, "title": "Che cosa è urgente", "known": "Lo decide chi insiste"}, 200)
+	if v := e.list(e.owner, "topics")[0].(map[string]any); v["name"] != "bruno" || v["rev"] != 3.0 {
+		t.Fatalf("autore della modifica sbagliato: %v", v)
+	}
 
 	lead := func(v map[string]any, status int) string {
 		t.Helper()
@@ -131,8 +136,8 @@ func TestDiscoveryNotebookTopicsAndLeads(t *testing.T) {
 	if e.list(e.owner, "topics")[0].(map[string]any)["id"] != other {
 		t.Fatal("ordine non salvato")
 	}
-	e.entry(e.owner, "topic_delete", "topic", map[string]any{"id": topic, "rev": 1}, 409)
-	e.entry(e.owner, "topic_delete", "topic", map[string]any{"id": topic, "rev": 2}, 200)
+	e.entry(e.owner, "topic_delete", "topic", map[string]any{"id": topic, "rev": 2}, 409)
+	e.entry(e.owner, "topic_delete", "topic", map[string]any{"id": topic, "rev": 3}, 200)
 	if len(e.list(e.owner, "leads")) != 0 {
 		t.Fatal("le piste di un argomento eliminato restano")
 	}
@@ -190,6 +195,26 @@ func TestDiscoveryNotebookMaterial(t *testing.T) {
 		t.Fatal("la ricerca trova fonti private: " + hits)
 	}
 	e.stranger.raw(e.url+"/search?q=prezzi", 404)
+	// Chi vede una fonte lo decide solo chi l'ha scritta, e solo lui la elimina.
+	change := func(u *user, action, id string, v map[string]any, status int) {
+		t.Helper()
+		v["id"], v["version"] = id, 1
+		e.send(u, 1, action, v, status)
+	}
+	change(e.editor, "source_visibility", secret, map[string]any{"consent": true}, 409)
+	change(e.owner, "source_visibility", secret, map[string]any{}, 403)
+	change(e.owner, "source_visibility", secret, map[string]any{"consent": true}, 200)
+	if v := e.reader.raw(e.url, 200); !strings.Contains(v, "Nome riservato") || !strings.Contains(v, `"excerpt":"Parola segretissima"`) {
+		t.Fatal("nota condivisa non visibile al gruppo")
+	}
+	change(e.owner, "source_visibility", secret, map[string]any{"private": true}, 200)
+	change(e.editor, "source_delete", note, map[string]any{}, 409)
+	change(e.reader, "source_delete", note, map[string]any{}, 403)
+	change(e.editor, "source_delete", call, map[string]any{}, 200)
+	e.editor.raw(e.url+"/files/"+call, 404)
+	if v := e.reader.raw(e.url, 200); strings.Contains(v, "Nome riservato") || strings.Contains(v, call) || !strings.Contains(v, meeting) {
+		t.Fatal("fonte eliminata o tornata personale ancora visibile")
+	}
 	rev := int(e.owner.do("GET", e.url, nil, 200)["space"].(map[string]any)["rev"].(float64))
 	e.send(e.owner, rev, "archive", map[string]any{}, 200)
 	e.entry(e.owner, "topic", "topic", map[string]any{"title": "Archiviata"}, 403)

@@ -1,5 +1,6 @@
 -- Il quaderno di una Discovery: le cose da capire, le piste per capirle e i dati che accompagnano
 -- una fonte (quando, con chi, domande, file originale). Il testo resta in discovery_sources.
+-- editor_id è chi ha modificato la voce per ultimo: la storia completa sta nel registro.
 create table discovery_topics (
     tenant_id uuid not null default app_tenant() references tenants(id) on delete cascade,
     discovery_id uuid not null,
@@ -9,14 +10,14 @@ create table discovery_topics (
     state text not null default 'open' check (state in ('open', 'undecided', 'clear')),
     position integer not null default 0,
     rev integer not null default 1,
-    author_id uuid not null,
+    editor_id uuid not null,
     added timestamptz not null default now(),
     changed timestamptz not null default now(),
     primary key (tenant_id, discovery_id, id),
     foreign key (tenant_id, discovery_id) references discoveries(tenant_id, id) on delete cascade,
-    foreign key (tenant_id, author_id) references members(tenant_id, id)
+    foreign key (tenant_id, editor_id) references members(tenant_id, id)
 );
-create index discovery_topics_author on discovery_topics (tenant_id, author_id);
+create index discovery_topics_editor on discovery_topics (tenant_id, editor_id);
 
 -- Una pista può aprirne altre (parent_id), restare in attesa o non portare a niente. Chi si sente è
 -- testo libero: fornitori ed ex colleghi non hanno un account.
@@ -33,19 +34,19 @@ create table discovery_leads (
     state text not null default 'todo' check (state in ('todo', 'waiting', 'done', 'dead', 'unconfirmed')),
     waiting_since timestamptz,
     rev integer not null default 1,
-    author_id uuid not null,
+    editor_id uuid not null,
     added timestamptz not null default now(),
     changed timestamptz not null default now(),
     primary key (tenant_id, discovery_id, id),
     foreign key (tenant_id, discovery_id, topic_id) references discovery_topics(tenant_id, discovery_id, id) on delete cascade,
     foreign key (tenant_id, discovery_id, parent_id) references discovery_leads(tenant_id, discovery_id, id) on delete set null (parent_id),
-    foreign key (tenant_id, author_id) references members(tenant_id, id),
+    foreign key (tenant_id, editor_id) references members(tenant_id, id),
     check ((state = 'waiting') = (waiting_since is not null)),
     check (state <> 'unconfirmed' or kind = 'idea')
 );
 create index discovery_leads_topic on discovery_leads (tenant_id, discovery_id, topic_id);
 create index discovery_leads_parent on discovery_leads (tenant_id, discovery_id, parent_id);
-create index discovery_leads_author on discovery_leads (tenant_id, author_id);
+create index discovery_leads_editor on discovery_leads (tenant_id, editor_id);
 
 -- Una riga per fonte, senza versioni: descrive la fonte, non il suo testo. La trascrizione di un incontro è
 -- una fonte a sé che lo indica in meeting_id.

@@ -195,7 +195,7 @@ func ListPeople(ctx context.Context, tx pgx.Tx, id string) ([]Person, error) {
 	return out, nil
 }
 
-// LatestSources elenca l'ultima versione di ogni fonte, senza il testo.
+// LatestSources elenca l'ultima versione di ogni fonte, con l'inizio del testo al posto del testo intero.
 func LatestSources(ctx context.Context, tx pgx.Tx, id string) ([]Source, error) {
 	rows, err := discoverysql.New(tx).LatestSources(ctx, id)
 	if err != nil {
@@ -203,7 +203,9 @@ func LatestSources(ctx context.Context, tx pgx.Tx, id string) ([]Source, error) 
 	}
 	out := make([]Source, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, sourceOf(discoverysql.SourceVersionsRow(r)))
+		s := sourceOf(discoverysql.SourceVersionsRow(r))
+		s.Excerpt, s.Body = s.Body, ""
+		out = append(out, s)
 	}
 	return out, nil
 }

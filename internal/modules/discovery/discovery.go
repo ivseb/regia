@@ -58,6 +58,8 @@ type Source struct {
 	At      time.Time `json:"at"`
 	Mine    bool      `json:"mine"`
 	Body    string    `json:"body,omitempty"`
+	// Excerpt è l'inizio del testo, negli elenchi che non portano il testo intero.
+	Excerpt string `json:"excerpt,omitempty"`
 }
 
 // Hash restituisce lo sha256 del testo in esadecimale, per riconoscere un contenuto già visto.

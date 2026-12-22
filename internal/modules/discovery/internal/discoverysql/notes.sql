@@ -3,7 +3,7 @@ select s.id::text as id, s.version, m.display_name as name, s.title, s.kind, s.p
 from discovery_sources s join members m on m.id=s.author_id where s.discovery_id=sqlc.arg(discovery_id)::uuid and s.id=sqlc.arg(id)::uuid order by s.version desc limit 10;
 
 -- name: LatestSources :many
-select distinct on(s.id) s.id::text as id, s.version, m.display_name as name, s.title, s.kind, s.private, s.added as at, (s.author_id=app_member())::boolean as mine, ''::text as body
+select distinct on(s.id) s.id::text as id, s.version, m.display_name as name, s.title, s.kind, s.private, s.added as at, (s.author_id=app_member())::boolean as mine, left(s.body,320)::text as body
 from discovery_sources s join members m on m.id=s.author_id where s.discovery_id=sqlc.arg(discovery_id)::uuid order by s.id,s.version desc;
 
 -- name: RecordVersions :many

@@ -17,7 +17,7 @@ var DiscoveryLeads = struct {
 	State        Column
 	WaitingSince Column
 	Rev          Column
-	AuthorID     Column
+	EditorID     Column
 	Added        Column
 	Changed      Column
 }{
@@ -34,7 +34,7 @@ var DiscoveryLeads = struct {
 	State:        Column{"state", "text", false},
 	WaitingSince: Column{"waiting_since", "timestamp with time zone", true},
 	Rev:          Column{"rev", "integer", false},
-	AuthorID:     Column{"author_id", "uuid", false},
+	EditorID:     Column{"editor_id", "uuid", false},
 	Added:        Column{"added", "timestamp with time zone", false},
 	Changed:      Column{"changed", "timestamp with time zone", false},
 }
@@ -211,7 +211,7 @@ var DiscoveryTopics = struct {
 	State       Column
 	Position    Column
 	Rev         Column
-	AuthorID    Column
+	EditorID    Column
 	Added       Column
 	Changed     Column
 }{
@@ -224,7 +224,7 @@ var DiscoveryTopics = struct {
 	State:       Column{"state", "text", false},
 	Position:    Column{"position", "integer", false},
 	Rev:         Column{"rev", "integer", false},
-	AuthorID:    Column{"author_id", "uuid", false},
+	EditorID:    Column{"editor_id", "uuid", false},
 	Added:       Column{"added", "timestamp with time zone", false},
 	Changed:     Column{"changed", "timestamp with time zone", false},
 }

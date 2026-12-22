@@ -204,7 +204,7 @@ func (q *Queries) LatestRecords(ctx context.Context, discoveryID string) ([]Late
 }
 
 const latestSources = `-- name: LatestSources :many
-select distinct on(s.id) s.id::text as id, s.version, m.display_name as name, s.title, s.kind, s.private, s.added as at, (s.author_id=app_member())::boolean as mine, ''::text as body
+select distinct on(s.id) s.id::text as id, s.version, m.display_name as name, s.title, s.kind, s.private, s.added as at, (s.author_id=app_member())::boolean as mine, left(s.body,320)::text as body
 from discovery_sources s join members m on m.id=s.author_id where s.discovery_id=$1::uuid order by s.id,s.version desc
 `
 

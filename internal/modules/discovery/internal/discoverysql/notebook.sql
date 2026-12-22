@@ -1,15 +1,15 @@
 -- name: Topics :many
 select t.id::text as id, t.title, t.known, t.state, t.position, t.rev, m.display_name as name, t.changed as at
-from discovery_topics t join members m on m.tenant_id=t.tenant_id and m.id=t.author_id
+from discovery_topics t join members m on m.tenant_id=t.tenant_id and m.id=t.editor_id
 where t.discovery_id=sqlc.arg(discovery_id)::uuid order by t.position, t.added, t.id;
 
 -- name: InsertTopic :exec
-insert into discovery_topics(discovery_id,id,title,known,state,position,author_id)
+insert into discovery_topics(discovery_id,id,title,known,state,position,editor_id)
 values(sqlc.arg(discovery_id)::uuid,sqlc.arg(id)::uuid,sqlc.arg(title),sqlc.arg(known),sqlc.arg(state),
  (select coalesce(max(position),0)+1 from discovery_topics where discovery_id=sqlc.arg(discovery_id)::uuid),app_member());
 
 -- name: UpdateTopic :execrows
-update discovery_topics set title=sqlc.arg(title),known=sqlc.arg(known),state=sqlc.arg(state),rev=rev+1,changed=now()
+update discovery_topics set title=sqlc.arg(title),known=sqlc.arg(known),state=sqlc.arg(state),editor_id=app_member(),rev=rev+1,changed=now()
 where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and rev=sqlc.arg(rev)::int;
 
 -- name: DeleteTopic :execrows
@@ -24,21 +24,21 @@ select exists(select from discovery_topics where discovery_id=sqlc.arg(discovery
 -- name: Leads :many
 select l.id::text as id, l.topic_id::text as topic_id, coalesce(l.parent_id::text,'')::text as parent_id, l.kind, l.title, l.note, l.suggested_by, l.state,
  l.waiting_since, l.rev, m.display_name as name, l.changed as at
-from discovery_leads l join members m on m.tenant_id=l.tenant_id and m.id=l.author_id
+from discovery_leads l join members m on m.tenant_id=l.tenant_id and m.id=l.editor_id
 where l.discovery_id=sqlc.arg(discovery_id)::uuid order by l.added, l.id;
 
 -- name: LeadTopic :one
 select topic_id::text from discovery_leads where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid;
 
 -- name: InsertLead :exec
-insert into discovery_leads(discovery_id,id,topic_id,parent_id,kind,title,note,suggested_by,state,waiting_since,author_id)
+insert into discovery_leads(discovery_id,id,topic_id,parent_id,kind,title,note,suggested_by,state,waiting_since,editor_id)
 values(sqlc.arg(discovery_id)::uuid,sqlc.arg(id)::uuid,sqlc.arg(topic_id)::uuid,nullif(sqlc.arg(parent_id)::text,'')::uuid,sqlc.arg(kind),
  sqlc.arg(title),sqlc.arg(note),sqlc.arg(suggested_by),sqlc.arg(state),case when sqlc.arg(state)='waiting' then now() end,app_member());
 
 -- name: UpdateLead :execrows
 update discovery_leads set topic_id=sqlc.arg(topic_id)::uuid,kind=sqlc.arg(kind),title=sqlc.arg(title),note=sqlc.arg(note),
  suggested_by=sqlc.arg(suggested_by),state=sqlc.arg(state),
- waiting_since=case when sqlc.arg(state)='waiting' then coalesce(waiting_since,now()) end,rev=rev+1,changed=now()
+ waiting_since=case when sqlc.arg(state)='waiting' then coalesce(waiting_since,now()) end,editor_id=app_member(),rev=rev+1,changed=now()
 where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and rev=sqlc.arg(rev)::int;
 
 -- name: DeleteLead :execrows
@@ -71,6 +71,17 @@ from discovery_materials where discovery_id=sqlc.arg(discovery_id)::uuid and sou
 -- name: SourceWritable :one
 select (not s.private and s.kind in ('interview','minutes') or s.author_id=app_member())::boolean as writable from discovery_sources s
 where s.discovery_id=sqlc.arg(discovery_id)::uuid and s.id=sqlc.arg(id)::uuid order by s.version desc limit 1;
+
+-- name: DeleteSource :execrows
+delete from discovery_sources s where s.discovery_id=sqlc.arg(discovery_id)::uuid and s.id=sqlc.arg(id)::uuid and (s.author_id=app_member() or sqlc.arg(admin)::boolean)
+and sqlc.arg(version)::int=(select max(v.version) from discovery_sources v where v.discovery_id=s.discovery_id and v.id=s.id);
+
+-- name: DeleteMaterial :exec
+delete from discovery_materials where discovery_id=sqlc.arg(discovery_id)::uuid and source_id=sqlc.arg(source_id)::uuid;
+
+-- name: SetSourcePrivate :execrows
+update discovery_sources s set private=sqlc.arg(private)::boolean where s.discovery_id=sqlc.arg(discovery_id)::uuid and s.id=sqlc.arg(id)::uuid and (s.author_id=app_member() or sqlc.arg(admin)::boolean)
+and sqlc.arg(version)::int=(select max(v.version) from discovery_sources v where v.discovery_id=s.discovery_id and v.id=s.id);
 
 -- name: SearchSources :many
 select s.id::text as id, (case when position(lower(sqlc.arg(query)::text) in lower(s.body))>0
