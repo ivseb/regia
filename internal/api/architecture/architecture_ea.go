@@ -53,12 +53,14 @@ func (s *Server) eaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/catalog/import", shared.InTenant(s.eaImport))
 }
 
+// eaSettings restituisce le impostazioni dell'architettura aziendale.
 func (s *Server) eaSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*architecture.Settings, error) {
 		return s.Architecture.Settings(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// eaUpdateSettings salva le impostazioni dell'architettura aziendale.
 func (s *Server) eaUpdateSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.Settings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -69,6 +71,7 @@ func (s *Server) eaUpdateSettings(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// eaCapabilities elenca le capacità di business, con livello e percorso dalla radice.
 func (s *Server) eaCapabilities(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.Capabilities(r.Context(), tx, shared.ActorOf(r, p))
@@ -76,6 +79,7 @@ func (s *Server) eaCapabilities(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// eaCreateCapability crea una capacità di business.
 func (s *Server) eaCreateCapability(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.CapabilityInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -86,6 +90,7 @@ func (s *Server) eaCreateCapability(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// eaUpdateCapability modifica una capacità di business.
 func (s *Server) eaUpdateCapability(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.CapabilityInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -96,6 +101,7 @@ func (s *Server) eaUpdateCapability(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// eaLinkCapability collega un elemento a una capacità di business.
 func (s *Server) eaLinkCapability(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in linkCapabilityInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -106,12 +112,14 @@ func (s *Server) eaLinkCapability(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// eaUnlinkCapability scollega un elemento da una capacità di business.
 func (s *Server) eaUnlinkCapability(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Architecture.UnlinkCapability(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("element"))
 	})
 }
 
+// eaRelationTypes elenca i tipi di relazione tra elementi dell'architettura.
 func (s *Server) eaRelationTypes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.RelationTypes(r.Context(), tx, shared.ActorOf(r, p))
@@ -119,6 +127,7 @@ func (s *Server) eaRelationTypes(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// eaCreateRelationType crea un tipo di relazione tra elementi dell'architettura.
 func (s *Server) eaCreateRelationType(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.RelationTypeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -129,6 +138,7 @@ func (s *Server) eaCreateRelationType(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// eaUpdateRelationType modifica un tipo di relazione, identificato da `key`.
 func (s *Server) eaUpdateRelationType(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.RelationTypeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -139,6 +149,8 @@ func (s *Server) eaUpdateRelationType(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// eaRelations elenca le relazioni tra elementi, filtrabili per categoria, elemento e testo.
+// L'elenco è paginato (al più 5000 voci) e indica con `more` se ce ne sono altre.
 func (s *Server) eaRelations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -155,6 +167,7 @@ func (s *Server) eaRelations(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// eaCreateRelation crea una relazione tra due elementi dell'architettura.
 func (s *Server) eaCreateRelation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.RelationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -165,6 +178,7 @@ func (s *Server) eaCreateRelation(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// eaUpdateRelation modifica gli attributi di una relazione; gli attributi ammessi dipendono dal tipo di relazione.
 func (s *Server) eaUpdateRelation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// Gli attributi dipendono dallo schema del tipo di relazione, quindi restano una mappa.
 	var in struct {
@@ -178,12 +192,14 @@ func (s *Server) eaUpdateRelation(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// eaDeleteRelation elimina una relazione tra elementi.
 func (s *Server) eaDeleteRelation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Architecture.DeleteRelation(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// eaGraph restituisce il grafo delle relazioni tra gli elementi dell'architettura.
 func (s *Server) eaGraph(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*architecture.Graph, error) {
 		return s.Architecture.Graph(r.Context(), tx, shared.ActorOf(r, p))
@@ -213,12 +229,14 @@ func (s *Server) eaImpact(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// eaProfile restituisce il profilo di architettura di un elemento (id o chiave).
 func (s *Server) eaProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*architecture.Profile, error) {
 		return s.Architecture.Profile(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// eaSetTime imposta la valutazione TIME (tollerare, investire, migrare, eliminare) di un'applicazione.
 func (s *Server) eaSetTime(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.TimeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -229,6 +247,7 @@ func (s *Server) eaSetTime(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// eaSetTechnologies imposta l'elenco delle tecnologie usate da un'applicazione, sostituendo quello precedente.
 func (s *Server) eaSetTechnologies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in setTechnologiesInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -242,6 +261,7 @@ func (s *Server) eaSetTechnologies(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// eaTechnologies elenca le tecnologie del catalogo.
 func (s *Server) eaTechnologies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.Technologies(r.Context(), tx, shared.ActorOf(r, p))
@@ -249,6 +269,7 @@ func (s *Server) eaTechnologies(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// eaSaveTechnology crea una tecnologia (POST) o ne modifica una esistente (PATCH).
 func (s *Server) eaSaveTechnology(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.TechnologyInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -263,18 +284,21 @@ func (s *Server) eaSaveTechnology(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// eaDeleteTechnology elimina una tecnologia dal catalogo.
 func (s *Server) eaDeleteTechnology(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Architecture.DeleteTechnology(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// eaRationalization restituisce l'analisi di razionalizzazione del parco applicativo.
 func (s *Server) eaRationalization(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*architecture.Rationalization, error) {
 		return s.Architecture.Rationalization(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// eaDiagrams elenca i diagrammi di architettura.
 func (s *Server) eaDiagrams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.Diagrams(r.Context(), tx, shared.ActorOf(r, p))
@@ -282,12 +306,14 @@ func (s *Server) eaDiagrams(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// eaDiagram restituisce un diagramma di architettura con i suoi elementi.
 func (s *Server) eaDiagram(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*architecture.DiagramView, error) {
 		return s.Architecture.DiagramView(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// eaCreateDiagram crea un diagramma di architettura.
 func (s *Server) eaCreateDiagram(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.DiagramInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -310,6 +336,7 @@ func (s *Server) eaGenerateC4(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// eaUpdateDiagram sostituisce il contenuto di un diagramma di architettura.
 func (s *Server) eaUpdateDiagram(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.DiagramInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -320,6 +347,7 @@ func (s *Server) eaUpdateDiagram(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// eaDeleteDiagram elimina un diagramma di architettura.
 func (s *Server) eaDeleteDiagram(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Architecture.DeleteDiagram(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -362,6 +390,8 @@ func (s *Server) eaExport(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	_, _ = w.Write(body)
 }
 
+// eaImport importa elementi e relazioni del catalogo di architettura.
+// Con `dry_run=true` restituisce il rapporto dell'importazione senza salvare nulla.
 func (s *Server) eaImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.EAImportInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -381,6 +411,8 @@ func (s *Server) eaImport(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, rep)
 }
 
+// relatedDiagrams elenca i diagrammi che contengono l'elemento indicato (id o chiave).
+// Serve il permesso di lettura del catalogo.
 func (s *Server) relatedDiagrams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.RelatedDiagrams(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -388,6 +420,8 @@ func (s *Server) relatedDiagrams(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// diagramAction esegue un'azione su un diagramma salvato: collegare o scollegare un elemento, ripristinare una revisione, promuovere una proposta in applicazione o in relazione.
+// `version` deve essere quella corrente del diagramma; restituisce il diagramma aggiornato.
 func (s *Server) diagramAction(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.DiagramAction
 	if !shared.DecodeJSON(w, r, &in) {

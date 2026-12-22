@@ -23,6 +23,8 @@ func (s *Server) TeamArchiveRoutes(mux *http.ServeMux) {
 
 func canEditTeams(a engine.Actor) bool { return a.Has("architecture.write") || a.Has("tenant.admin") }
 
+// archivedTeams elenca i team archiviati.
+// Serve il permesso di scrittura sull'architettura.
 func (s *Server) archivedTeams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if !canEditTeams(shared.ActorOf(r, p)) {
@@ -36,6 +38,8 @@ func (s *Server) archivedTeams(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// archiveTeam archivia un team o lo ripristina, secondo `archived`.
+// Un team che possiede ancora applicazioni non si può archiviare. L'operazione è registrata nel registro delle attività.
 func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in archiveTeamInput
 	if !shared.DecodeJSON(w, r, &in) {

@@ -40,6 +40,7 @@ func readCriticalityLabels(r *http.Request, tx pgx.Tx) ([]CriticalityLabel, erro
 	return out, nil
 }
 
+// criticalityLabels elenca le etichette di criticità delle applicazioni.
 func (s *Server) criticalityLabels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := readCriticalityLabels(r, tx)
@@ -47,6 +48,8 @@ func (s *Server) criticalityLabels(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// setCriticalityLabels salva le etichette di criticità delle applicazioni.
+// Serve il permesso di scrittura sull'architettura.
 func (s *Server) setCriticalityLabels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in criticalityLabelsInput
 	if !shared.DecodeJSON(w, r, &in) {

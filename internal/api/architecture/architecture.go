@@ -17,6 +17,8 @@ import (
 	"regia/internal/platform/db"
 )
 
+// listTeams elenca i team, con ricerca testuale.
+// Con `ids` restringe l'elenco alle voci indicate; il portale restituisce solo id e nome.
 func (s *Server) listTeams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := shared.SearchParams(r)
@@ -45,6 +47,8 @@ func (s *Server) teamWriter(h func(http.ResponseWriter, *http.Request, *auth.Pri
 	})
 }
 
+// createTeam crea un team insieme al suo spazio di delivery.
+// Si può scegliere la chiave e il modello della board dello spazio; senza chiave la propone dal nome. Serve il permesso di gestire i team.
 func (s *Server) createTeam(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		architecture.TeamInput
@@ -86,6 +90,8 @@ func (s *Server) createTeam(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// updateTeam modifica i dati di un team.
+// Serve il permesso di gestire i team.
 func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.TeamInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -96,6 +102,7 @@ func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// listAssets elenca gli asset dell'architettura.
 func (s *Server) listAssets(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.Assets(r.Context(), tx)
@@ -103,6 +110,7 @@ func (s *Server) listAssets(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// createAsset crea un asset dell'architettura e ne restituisce l'id.
 func (s *Server) createAsset(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.AssetInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -114,6 +122,7 @@ func (s *Server) createAsset(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// addComponent aggiunge un'applicazione come componente di un asset, con il tipo di relazione.
 func (s *Server) addComponent(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in addComponentInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -124,12 +133,15 @@ func (s *Server) addComponent(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// removeComponent toglie un'applicazione dai componenti di un asset.
 func (s *Server) removeComponent(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Architecture.RemoveComponent(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("app"))
 	})
 }
 
+// listApplications elenca le applicazioni, con ricerca testuale e paginazione.
+// Con `ids` restringe l'elenco alle voci indicate; il portale restituisce solo id e nome.
 func (s *Server) listApplications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := shared.SearchParams(r)
@@ -155,6 +167,7 @@ func (s *Server) listApplications(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// createApplication crea un'applicazione nel catalogo.
 func (s *Server) createApplication(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.ApplicationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -165,6 +178,7 @@ func (s *Server) createApplication(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// updateApplication modifica i dati di un'applicazione; i campi non indicati restano come sono.
 func (s *Server) updateApplication(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.ApplicationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -175,6 +189,8 @@ func (s *Server) updateApplication(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// importApplications importa applicazioni da un testo CSV.
+// Con `dry_run=true` restituisce il rapporto dell'importazione senza salvare nulla.
 func (s *Server) importApplications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in importCSVInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -194,12 +210,14 @@ func (s *Server) importApplications(w http.ResponseWriter, r *http.Request, p *a
 	shared.WriteJSON(w, http.StatusOK, rep)
 }
 
+// analysis restituisce l'analisi di architettura di una richiesta di demand: asset citati e impatti.
 func (s *Server) analysis(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*architecture.Analysis, error) {
 		return s.Architecture.Analysis(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// citeAsset cita un asset nell'analisi di una richiesta di demand.
 func (s *Server) citeAsset(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in citeAssetInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -210,12 +228,14 @@ func (s *Server) citeAsset(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// unciteAsset toglie dall'analisi di una richiesta di demand un asset citato.
 func (s *Server) unciteAsset(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Architecture.UnciteAsset(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("asset"))
 	})
 }
 
+// createImpact registra un impatto di architettura su una richiesta di demand.
 func (s *Server) createImpact(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.ImpactInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -237,6 +257,7 @@ func (s *Server) reorderImpacts(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// updateImpact modifica un impatto di architettura.
 func (s *Server) updateImpact(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in architecture.ImpactInput
 	if !shared.DecodeJSON(w, r, &in) {
