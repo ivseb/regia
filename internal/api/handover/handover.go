@@ -28,6 +28,8 @@ func (s *Server) HandoverRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/admin/members/{id}/handover", shared.AdminSession(s.adminHandoverApply))
 }
 
+// adminHandover elenca ciò che resta a una persona: i ruoli sugli elementi aperti e, per ogni altro tipo, le voci che le sono assegnate; è l'anteprima del passaggio di consegne.
+// Serve una sessione amministrativa.
 func (s *Server) adminHandover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*Handover, error) {
 		return handover.Load(r.Context(), tx, r.PathValue("id"))
@@ -46,6 +48,8 @@ type HandoverResult struct {
 	Moved map[string]int `json:"moved"`
 }
 
+// adminHandoverApply passa a un'altra persona attiva (to) ciò che resta a una persona, per i tipi indicati in kinds (vuoto = tutti tranne i ruoli, che si cambiano uno per uno).
+// Risponde con quante voci per tipo sono passate; senza motivazione ne usa una standard (massimo 500 caratteri) e registra il passaggio nel registro di audit.
 func (s *Server) adminHandoverApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in HandoverInput
 	if !shared.DecodeJSON(w, r, &in) {
