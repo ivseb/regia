@@ -19,32 +19,42 @@ import (
 
 func (s *Server) defectRoutes(m *http.ServeMux) {
 	const base = "/api/v1/work/defects"
-	m.HandleFunc("GET "+base, s.SessionOnly(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
-			return programs.Defects(r.Context(), tx, shared.ActorOf(r, p))
-		})
-	}))
-	m.HandleFunc("POST "+base, s.SessionOnly(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		var in programs.Report
-		if !shared.DecodeJSON(w, r, &in) {
-			return
-		}
-		shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (map[string]string, error) {
-			id, err := programs.ReportDefect(r.Context(), tx, s.Engine, shared.ActorOf(r, p), in)
-			return map[string]string{"id": id}, err
-		})
-	}))
-	m.HandleFunc("POST "+base+"/{id}/updates", s.SessionOnly(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		var in programs.Update
-		if !shared.DecodeJSON(w, r, &in) {
-			return
-		}
-		shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
-			return nil, programs.ChangeDefect(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
-		})
-	}))
+	m.HandleFunc("GET "+base, s.SessionOnly(s.listDefects))
+	m.HandleFunc("POST "+base, s.SessionOnly(s.reportDefect))
+	m.HandleFunc("POST "+base+"/{id}/updates", s.SessionOnly(s.changeDefect))
 	m.HandleFunc("POST "+base+"/{id}/evidence", s.SessionOnly(s.uploadEvidence))
 	m.HandleFunc("GET "+base+"/evidence/{id}", s.SessionOnly(s.getEvidence))
+}
+
+// listDefects elenca i difetti condivisi visibili a chi chiama, con le azioni che può fare su ciascuno.
+func (s *Server) listDefects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (json.RawMessage, error) {
+		return programs.Defects(r.Context(), tx, shared.ActorOf(r, p))
+	})
+}
+
+// reportDefect segnala un difetto nel team configurato e risponde con il suo id; la chiave della richiesta evita il doppio invio.
+func (s *Server) reportDefect(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in programs.Report
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (map[string]string, error) {
+		id, err := programs.ReportDefect(r.Context(), tx, s.Engine, shared.ActorOf(r, p), in)
+		return map[string]string{"id": id}, err
+	})
+}
+
+// changeDefect registra un aggiornamento di un difetto (un'azione sulla fase o una nota) e avvisa i partecipanti, tranne che per le note interne.
+// Se l'azione cambia fase e la revisione non è più quella letta risponde con un conflitto.
+func (s *Server) changeDefect(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in programs.Update
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
+		return nil, programs.ChangeDefect(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
+	})
 }
 
 // uploadEvidence allega una prova a un difetto, caricando un file (campo file, multipart) con una motivazione facoltativa (reason).
