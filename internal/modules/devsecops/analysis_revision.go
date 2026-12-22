@@ -51,6 +51,7 @@ func AnalysisRevision(ctx context.Context, tx pgx.Tx, repository, mode, value, e
 	default:
 		return "", engine.ErrForbidden
 	}
+	// SQL testuale: la query cambia con la modalità (rilascio, progetto, produzione, vulnerabilità) e include i frammenti degli ambienti in esecuzione.
 	rows, err := tx.Query(ctx, query, repository, strings.TrimSpace(value), strings.TrimSpace(environment))
 	if err != nil {
 		return "", err

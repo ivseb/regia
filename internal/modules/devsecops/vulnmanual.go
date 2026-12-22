@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -167,12 +168,7 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return "", err
 	}
-	var appID string
-	err = tx.QueryRow(ctx, `select e.id::text from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		  and (lower(a.code) = lower($1) or e.id = element_ref_id($1) or e.id::text = $1)
-		order by (lower(a.code) = lower($1)) desc nulls last limit 1`, in.Application).Scan(&appID)
+	appID, err := vulnsql.New(tx).FindApplicationByRef(ctx, in.Application)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.InvalidValue("application", "l'applicazione non è nel catalogo")
 	}
@@ -189,21 +185,19 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		ref = manualRefPrefix(in.Kind) + "-" + now.Format("20060102") + "-" + strings.ToUpper(hex.EncodeToString(raw))
 		fingerprint = manualSourcePrefix + appID + ":" + strings.ToLower(ref)
 	}
-	details, _ := json.Marshal(map[string]any{"description": in.Description, "reporter": in.Reporter, "created_by": actor.MemberID})
+	details, _ := json.Marshal(vulnManualDetails{Description: in.Description, Reporter: in.Reporter, CreatedBy: actor.MemberID})
 	reqs := in.RequirementIDs
 	if reqs == nil {
 		reqs = []string{}
 	}
-	var id string
 	// Il punto di salvataggio lascia viva la transazione se il rilievo c'è già.
 	sp, err := tx.Begin(ctx)
 	if err != nil {
 		return "", err
 	}
-	err = sp.QueryRow(ctx, `insert into findings (tenant_id, fingerprint, source, cve, severity, application_element_id, status, stage,
-			first_seen, last_seen, details, package, url, security_test_element_id, requirement_ids)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'open', 'open', $6, $7, $8, $9, $10, $11::uuid, $12::uuid[]) returning id::text`,
-		fingerprint, manualSourcePrefix+in.Kind, ref, in.Severity, appID, found, now, details, in.Title, sqlval.NullableTrim(in.URL), sqlval.NullableTrim(in.SecurityTestID), reqs).Scan(&id)
+	id, err := vulnsql.New(sp).InsertManualFinding(ctx, vulnsql.InsertManualFindingParams{Fingerprint: fingerprint, Source: manualSourcePrefix + in.Kind,
+		Cve: ref, Severity: in.Severity, ApplicationElementID: appID, FirstSeen: found, LastSeen: now, Details: details, Package: in.Title,
+		Url: sqlval.OptionalString(strings.TrimSpace(in.URL)), SecurityTestElementID: ingestOptional(in.SecurityTestID), RequirementIds: reqs})
 	if err != nil {
 		_ = sp.Rollback(ctx)
 		var pg *pgconn.PgError
@@ -215,12 +209,12 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := sp.Commit(ctx); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, to_stage, note)
-		values (app_tenant(), $1, $2, $3::uuid, 'manual_created', 'open', $4)`, id, now, sqlval.NullableTrim(actor.MemberID), in.Reporter); err != nil {
+	if err := vulnsql.New(tx).InsertManualCreatedEvent(ctx, vulnsql.InsertManualCreatedEventParams{FindingID: id, At: now,
+		ActorID: sqlval.OptionalString(actor.MemberID), Note: in.Reporter}); err != nil {
 		return "", err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_manual", "finding", id, map[string]any{
-		"application": appID, "kind": in.Kind, "reference": ref, "severity": in.Severity, "title": in.Title, "security_test": in.SecurityTestID}); err != nil {
+	if err := vulnAudit(ctx, tx, actor, "devsecops.vuln_manual", "finding", id, vulnManualCreatedAudit{
+		Application: appID, Kind: in.Kind, Reference: ref, Severity: in.Severity, Title: in.Title, SecurityTest: in.SecurityTestID}); err != nil {
 		return "", err
 	}
 	return id, nil
@@ -228,16 +222,13 @@ func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // manualInfo legge la parte a mano di un finding; nil se viene da uno scanner.
 func manualInfo(ctx context.Context, tx pgx.Tx, id string) (*ManualInfo, error) {
-	var source, createdBy string
-	var raw []byte
-	var test *string
-	err := tx.QueryRow(ctx, `select f.source, f.details, coalesce(m.display_name, ''), f.security_test_element_id::text
-		from findings f left join members m on m.tenant_id = f.tenant_id and m.id::text = f.details ->> 'created_by'
-		where f.id::text = $1`, id).Scan(&source, &raw, &createdBy, &test)
+	q := vulnsql.New(tx)
+	row, err := q.ManualFindingSource(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	kind, ok := strings.CutPrefix(source, manualSourcePrefix)
+	raw, createdBy, test := row.Details, row.CreatedBy, row.SecurityTestElementID
+	kind, ok := strings.CutPrefix(row.Source, manualSourcePrefix)
 	if !ok {
 		return nil, nil
 	}
@@ -249,8 +240,12 @@ func manualInfo(ctx context.Context, tx pgx.Tx, id string) (*ManualInfo, error) 
 	mi := &ManualInfo{Kind: kind, Description: d.Description, Reporter: d.Reporter, CreatedBy: createdBy, TestApplications: []string{}}
 	if test != nil {
 		mi.FromTest = true
-		if err := tx.QueryRow(ctx, `select coalesce(application_ids::text[], '{}') from ext_security_test where element_id = $1`, *test).Scan(&mi.TestApplications); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		apps, err := q.SecurityTestApplications(ctx, *test)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
+		}
+		if err == nil {
+			mi.TestApplications = apps
 		}
 	}
 	return mi, nil
@@ -275,35 +270,32 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	var source, stage, severity, title, ref string
-	var raw []byte
-	var appID, test *string
-	err := tx.QueryRow(ctx, `select f.source, f.stage, f.severity, coalesce(f.package, ''), coalesce(f.cve, ''), f.details,
-			f.application_element_id::text, f.security_test_element_id::text
-		from findings f where f.id = $1 for update`, id).Scan(&source, &stage, &severity, &title, &ref, &raw, &appID, &test)
+	q := vulnsql.New(tx)
+	cur0, err := q.ManualFindingForUpdate(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	if !strings.HasPrefix(source, manualSourcePrefix) {
+	stage, severity, title, ref, raw, appID, test := cur0.Stage, cur0.Severity, cur0.Title, cur0.Ref, cur0.Details, cur0.ApplicationElementID, cur0.SecurityTestElementID
+	if !strings.HasPrefix(cur0.Source, manualSourcePrefix) {
 		return nil, engine.InvalidCode("validation.devsecops.manual_only", "id", "si correggono solo i rilievi scritti a mano o venuti da un test: gli altri li riscrive il prossimo report dello scanner")
 	}
 	if slices.Contains([]string{"resolved", "closed", "false_positive", "not_affected"}, stage) {
 		return nil, engine.InvalidCode("validation.devsecops.manual_closed", "id", "il rilievo è chiuso: riaprilo per correggerlo")
 	}
-	changed := map[string]any{}
+	var changed vulnManualChanged
 	if in.Title != nil {
 		t := clip(strings.TrimSpace(*in.Title), 200)
 		if t == "" {
 			return nil, engine.Required("title", "scrivi che cosa è stato trovato")
 		}
 		if t != title {
-			if _, err := tx.Exec(ctx, `update findings set package = $2 where id = $1`, id, t); err != nil {
+			if err := q.SetManualFindingTitle(ctx, vulnsql.SetManualFindingTitleParams{ID: id, Title: t}); err != nil {
 				return nil, err
 			}
-			changed["title"] = map[string]any{"from": title, "to": t}
+			changed.Title = &vulnManualChange{From: title, To: t}
 		}
 	}
 	if in.Severity != nil {
@@ -312,10 +304,10 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 			return nil, engine.InvalidValue("severity", "la gravità è low, medium, high oppure critical")
 		}
 		if v != severity {
-			if _, err := tx.Exec(ctx, `update findings set severity = $2 where id = $1`, id, v); err != nil {
+			if err := q.SetManualFindingSeverity(ctx, vulnsql.SetManualFindingSeverityParams{ID: id, Severity: v}); err != nil {
 				return nil, err
 			}
-			changed["severity"] = map[string]any{"from": severity, "to": v}
+			changed.Severity = &vulnManualChange{From: severity, To: v}
 		}
 	}
 	if in.Description != nil {
@@ -325,20 +317,15 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 		}
 		_ = json.Unmarshal(raw, &cur)
 		if d != cur.Description {
-			if _, err := tx.Exec(ctx, `update findings set details = coalesce(details, '{}'::jsonb) || jsonb_build_object('description', $2::text) where id = $1`, id, d); err != nil {
+			if err := q.SetManualFindingDescription(ctx, vulnsql.SetManualFindingDescriptionParams{ID: id, Description: d}); err != nil {
 				return nil, err
 			}
-			changed["description"] = true
+			changed.Description = true
 		}
 	}
 	appChanged := false
 	if in.Application != nil && strings.TrimSpace(*in.Application) != "" {
-		var newApp string
-		err := tx.QueryRow(ctx, `select e.id::text from elements e
-			join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			  and (lower(a.code) = lower($1) or e.id = element_ref_id($1) or e.id::text = $1)
-			order by (lower(a.code) = lower($1)) desc nulls last limit 1`, strings.TrimSpace(*in.Application)).Scan(&newApp)
+		newApp, err := q.FindApplicationByRef(ctx, strings.TrimSpace(*in.Application))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidValue("application", "l'applicazione non è nel catalogo")
 		}
@@ -347,8 +334,8 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 		}
 		if newApp != sqlval.Deref(appID) {
 			if test != nil {
-				var inTest bool
-				if err := tx.QueryRow(ctx, `select coalesce($2 = any(application_ids::text[]), false) from ext_security_test where element_id = $1`, *test, newApp).Scan(&inTest); err != nil {
+				inTest, err := q.ApplicationInSecurityTest(ctx, vulnsql.ApplicationInSecurityTestParams{ElementID: *test, ApplicationID: newApp})
+				if err != nil {
 					return nil, err
 				}
 				if !inTest {
@@ -359,7 +346,8 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 			if err != nil {
 				return nil, err
 			}
-			if _, err := sp.Exec(ctx, `update findings set application_element_id = $2, fingerprint = $3 where id = $1`, id, newApp, manualSourcePrefix+newApp+":"+strings.ToLower(ref)); err != nil {
+			if err := vulnsql.New(sp).MoveManualFinding(ctx, vulnsql.MoveManualFindingParams{ID: id, ApplicationElementID: newApp,
+				Fingerprint: manualSourcePrefix + newApp + ":" + strings.ToLower(ref)}); err != nil {
 				_ = sp.Rollback(ctx)
 				var pg *pgconn.PgError
 				if errors.As(err, &pg) && pg.Code == "23505" {
@@ -370,21 +358,20 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 			if err := sp.Commit(ctx); err != nil {
 				return nil, err
 			}
-			changed["application"] = map[string]any{"from": sqlval.Deref(appID), "to": newApp}
+			changed.Application = &vulnManualChange{From: sqlval.Deref(appID), To: newApp}
 			appChanged = true
 		}
 	}
-	if len(changed) == 0 {
+	if changed.none() {
 		return s.VulnDetail(ctx, tx, actor, id)
 	}
-	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, note)
-		values (app_tenant(), $1, $2, $3::uuid, 'manual_edited', '')`, id, s.now(), sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := q.InsertManualEditedEvent(ctx, vulnsql.InsertManualEditedEventParams{FindingID: id, At: s.now(), ActorID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.vuln_manual.update", "finding", id, changed); err != nil {
+	if err := vulnAudit(ctx, tx, actor, "devsecops.vuln_manual.update", "finding", id, changed); err != nil {
 		return nil, err
 	}
-	if _, sevChanged := changed["severity"]; sevChanged || appChanged {
+	if changed.Severity != nil || appChanged {
 		pol, err := loadVulnPolicy(ctx, tx)
 		if err != nil {
 			return nil, err
@@ -394,4 +381,39 @@ func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engi
 		}
 	}
 	return s.VulnDetail(ctx, tx, actor, id)
+}
+
+// vulnManualDetails è il documento «details» di un rilievo a mano: chi l'ha scritto e le parole del rapporto.
+type vulnManualDetails struct {
+	Description string `json:"description"`
+	Reporter    string `json:"reporter"`
+	CreatedBy   string `json:"created_by"`
+}
+
+// vulnManualCreatedAudit è il payload del registro alla creazione di un rilievo a mano.
+type vulnManualCreatedAudit struct {
+	Application  string `json:"application"`
+	Kind         string `json:"kind"`
+	Reference    string `json:"reference"`
+	Severity     string `json:"severity"`
+	Title        string `json:"title"`
+	SecurityTest string `json:"security_test"`
+}
+
+// vulnManualChange è il valore di un campo prima e dopo la correzione.
+type vulnManualChange struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// vulnManualChanged raccoglie i soli campi corretti: quelli non toccati restano fuori dal payload del registro.
+type vulnManualChanged struct {
+	Title       *vulnManualChange `json:"title,omitempty"`
+	Severity    *vulnManualChange `json:"severity,omitempty"`
+	Description bool              `json:"description,omitempty"`
+	Application *vulnManualChange `json:"application,omitempty"`
+}
+
+func (c vulnManualChanged) none() bool {
+	return c.Title == nil && c.Severity == nil && !c.Description && c.Application == nil
 }

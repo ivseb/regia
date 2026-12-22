@@ -131,6 +131,7 @@ func (s *Service) remedyRowsFor(ctx context.Context, tx pgx.Tx, actor engine.Act
 		args = append(args, cves)
 		where += " and f.cve=any($" + itoa(len(args)) + "::text[])"
 	}
+	// SQL testuale: il filtro (where) e le colonne di base (vulnFrom) si compongono a runtime, e gli stessi frammenti servono anche al conteggio dei rilievi a mano.
 	rows, err := tx.Query(ctx, `select f.id::text, f.cve, f.severity, coalesce(f.package, ''), coalesce(f.installed_version, ''), coalesce(f.fixed_in, ''),
 		coalesce(f.layer, 'app'), f.due_at, f.kev, f.service_id::text, sv.name, f.application_element_id::text, ae.ref, ae.title, cmp.purl, f.assignee_id is not null,coalesce(am.display_name,''), f.first_seen, f.source`+
 		vulnFrom+` left join components cmp on cmp.tenant_id = f.tenant_id and cmp.id = f.component_id

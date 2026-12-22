@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -154,6 +155,7 @@ func (s *Service) ListStatements(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 func (s *Service) statements(ctx context.Context, tx pgx.Tx, actor engine.Actor, tail string, args ...any) ([]Statement, error) {
+	// SQL testuale: la coda (condizioni, ordine, finestra di pagina) è composta da chi chiama, e lo stesso frammento serve al conteggio della pagina.
 	rows, err := tx.Query(ctx, "select "+statementCols+statementFrom+tail, args...)
 	if err != nil {
 		return nil, err
@@ -189,12 +191,7 @@ func ledApps(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, erro
 	if actor.MemberID == "" || canSecure(actor) {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select a.element_id::text from ext_application a
-		join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id where t.manager_id = $1::uuid`, actor.MemberID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return vulnsql.New(tx).LedApplications(ctx, actor.MemberID)
 }
 
 // CreateStatement scrive una dichiarazione e la applica subito ai finding.
@@ -242,8 +239,8 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	appID := ""
 	if a := strings.TrimSpace(in.Application); a != "" {
-		if err := tx.QueryRow(ctx, `select ae.id::text from elements ae join ext_application x on x.tenant_id = ae.tenant_id and x.element_id = ae.id
-			where ae.id::text = $1 or ae.id = element_ref_id($1)`, a).Scan(&appID); err != nil {
+		var err error
+		if appID, err = vulnsql.New(tx).StatementApplicationByRef(ctx, a); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.InvalidCode("validation.devsecops.vex_application", "application", "applicazione inesistente")
 			}
@@ -256,14 +253,15 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := lock(ctx, tx, "dso/vex"); err != nil {
 		return nil, err
 	}
-	var number int
-	if err := tx.QueryRow(ctx, "select coalesce(max(number), 0) + 1 from vuln_statements").Scan(&number); err != nil {
+	q := vulnsql.New(tx)
+	number, err := q.NextStatementNumber(ctx)
+	if err != nil {
 		return nil, err
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into vuln_statements (tenant_id, id, number, cve, package, application_id, status, justification, note, until, created_by, created_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, number, cve, sqlval.NullableTrim(pkg), sqlval.NullableTrim(appID), status, sqlval.NullableTrim(just), note, until, sqlval.NullableTrim(actor.MemberID), s.now()); err != nil {
+	if err := q.InsertStatement(ctx, vulnsql.InsertStatementParams{ID: id, Number: number, Cve: cve, Package: sqlval.OptionalString(pkg),
+		ApplicationID: sqlval.OptionalString(appID), Status: status, Justification: sqlval.OptionalString(just), Note: note, Until: until,
+		CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: s.now()}); err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {
 			return nil, engine.InvalidCode("validation.devsecops.vex_duplicate", "cve", "c'è già una dichiarazione in vigore per questa CVE con lo stesso pacchetto e la stessa applicazione: revocala prima")
@@ -274,17 +272,9 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"number": number, "cve": cve, "status": status, "until": until.Format(time.DateOnly), "applied": applied}
-	if pkg != "" {
-		payload["package"] = pkg
-	}
-	if appID != "" {
-		payload["application"] = appID
-	}
-	if just != "" {
-		payload["justification"] = just
-	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.vex_create", "vuln_statement", id, payload); err != nil {
+	payload := vulnStatementCreatedAudit{Number: number, CVE: cve, Status: status, Until: until.Format(time.DateOnly), Applied: applied,
+		Package: pkg, Application: appID, Justification: just}
+	if err := vulnAudit(ctx, tx, actor, "devsecops.vex_create", "vuln_statement", id, payload); err != nil {
 		return nil, err
 	}
 	return s.statementResult(ctx, tx, actor, id, applied, ended)
@@ -299,33 +289,33 @@ func (s *Service) RevokeStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if note == "" {
 		return nil, engine.Required("note", "spiega perché la ritiri")
 	}
-	var app *string
-	var revoked *time.Time
-	if err := tx.QueryRow(ctx, "select application_id::text, revoked_at from vuln_statements where id::text = $1 for update", id).Scan(&app, &revoked); err != nil {
+	q := vulnsql.New(tx)
+	st, err := q.StatementForRevoke(ctx, id)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
 		return nil, err
 	}
-	appID := ""
-	if app != nil {
-		appID = *app
-	}
+	appID, revoked := sqlval.Deref(st.ApplicationID), st.RevokedAt
 	if err := s.mayDeclare(ctx, tx, actor, appID); err != nil {
 		return nil, err
 	}
 	if revoked != nil {
 		return nil, engine.InvalidCode("validation.devsecops.vex_revoked", "id", "la dichiarazione è già stata ritirata")
 	}
-	if _, err := tx.Exec(ctx, "update vuln_statements set revoked_at = $2, revoked_by = $3, revoke_note = $4 where id::text = $1",
-		id, s.now(), sqlval.NullableTrim(actor.MemberID), note); err != nil {
+	revokedAt := s.now()
+	if err := q.RevokeStatement(ctx, vulnsql.RevokeStatementParams{ID: id, RevokedAt: &revokedAt, RevokedBy: sqlval.OptionalString(actor.MemberID), RevokeNote: note}); err != nil {
 		return nil, err
 	}
 	applied, ended, err := s.applyStatements(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.vex_revoke", "vuln_statement", id, map[string]any{"note": note, "reopened": ended}); err != nil {
+	if err := vulnAudit(ctx, tx, actor, "devsecops.vex_revoke", "vuln_statement", id, struct {
+		Note     string `json:"note"`
+		Reopened int    `json:"reopened"`
+	}{note, ended}); err != nil {
 		return nil, err
 	}
 	return s.statementResult(ctx, tx, actor, id, applied, ended)
@@ -367,50 +357,22 @@ func (s *Service) mayDeclare(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // che lo riguarda. Restituisce quanti sono usciti e quanti sono tornati.
 func (s *Service) applyStatements(ctx context.Context, tx pgx.Tx) (applied, ended int, err error) {
 	now, today := s.now(), s.today()
+	q := vulnsql.New(tx)
 	// Tornano: la dichiarazione è scaduta, revocata o superata da una più specifica.
-	tag, err := tx.Exec(ctx, `
-		with old as (
-		  select f.id from findings f
-		  left join lateral vuln_best_statement(f.cve, f.aliases, f.package, f.application_element_id, $2::date) b on true
-		  where f.stage = 'not_affected' and (b.id is null or b.status <> 'not_affected')
-		  for update of f),
-		upd as (update findings f set
-		    stage = case when f.status = 'fixed' then 'closed' else 'open' end,
-		    closed_at = case when f.status = 'fixed' then $1::timestamptz else null end,
-		    closed_reason = case when f.status = 'fixed' then 'auto' else null end,
-		    statement_id = null, notice_level = 0
-		  from old where f.id = old.id returning f.id, f.stage)
-		insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, note)
-		select app_tenant(), id, $1, 'vex_ended', 'not_affected', stage, 'La dichiarazione «non ci riguarda» non vale più (scaduta, ritirata o sostituita)' from upd`,
-		now, today)
+	reopened, err := q.ReopenEndedStatementFindings(ctx, vulnsql.ReopenEndedStatementFindingsParams{Now: now, Today: today})
 	if err != nil {
 		return 0, 0, err
 	}
-	ended = int(tag.RowsAffected())
+	ended = int(reopened)
 	// Escono: da correggere, senza una richiesta di eccezione in corso, con un «non ci riguarda».
-	tag, err = tx.Exec(ctx, `
-		with old as (
-		  select f.id, f.stage, b.id as sid, b.number, b.justification, b.created_by from findings f
-		  join lateral vuln_best_statement(f.cve, f.aliases, f.package, f.application_element_id, $2::date) b on true
-		  where f.stage in `+openStages+` and f.exception_id is null and b.status = 'not_affected'
-		  for update of f),
-		upd as (update findings f set stage = 'not_affected', statement_id = old.sid, closed_at = $1::timestamptz, closed_reason = 'not_affected'
-		  from old where f.id = old.id returning f.id, old.stage as from_stage, old.number, old.justification, old.created_by)
-		insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
-		select app_tenant(), u.id, $1, u.created_by, 'vex', u.from_stage, 'not_affected',
-		       'VEX-' || u.number || ': non ci riguarda (' || coalesce(j.name, u.justification) || ')'
-		from upd u left join unnest($3::text[], $4::text[]) as j(code, name) on j.code = u.justification`,
-		now, today, VEXJustifications, justificationNames())
+	closed, err := q.CloseFindingsNotAffected(ctx, vulnsql.CloseFindingsNotAffectedParams{Now: now, Today: today, OpenStages: vulnOpenStageList,
+		JustificationCodes: VEXJustifications, JustificationNames: justificationNames()})
 	if err != nil {
 		return 0, 0, err
 	}
-	applied = int(tag.RowsAffected())
+	applied = int(closed)
 	// Da correggere: ricordano la dichiarazione «ci riguarda» (o nessuna).
-	if _, err := tx.Exec(ctx, `
-		update findings f set statement_id = b.sid
-		from (select f2.id, (select x.id from vuln_best_statement(f2.cve, f2.aliases, f2.package, f2.application_element_id, $1::date) x) as sid
-		      from findings f2 where f2.stage in `+openStages+`) b
-		where f.id = b.id and f.statement_id is distinct from b.sid`, today); err != nil {
+	if err := q.RememberOpenStatements(ctx, vulnsql.RememberOpenStatementsParams{Today: today, OpenStages: vulnOpenStageList}); err != nil {
 		return 0, 0, err
 	}
 	if ended > 0 {

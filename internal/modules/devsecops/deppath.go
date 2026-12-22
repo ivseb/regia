@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/vulnsql"
 )
 
 // Percorso della dipendenza: un pacchetto vulnerabile è dichiarato dal servizio (diretta) o lo
@@ -65,21 +67,17 @@ type sbomGraph struct {
 }
 
 func loadGraph(ctx context.Context, tx pgx.Tx, sbomID string) (*sbomGraph, error) {
-	rows, err := tx.Query(ctx, "select coalesce(from_component_id::text, ''), to_component_id::text from sbom_edges where sbom_id = $1", sbomID)
+	edges, err := vulnsql.New(tx).SBOMEdges(ctx, sbomID)
 	if err != nil {
 		return nil, err
 	}
 	g := &sbomGraph{next: map[string][]string{}}
-	var from, to string
-	if _, err := pgx.ForEachRow(rows, []any{&from, &to}, func() error {
-		if from == "" {
-			g.roots = append(g.roots, to)
+	for _, e := range edges {
+		if e.FromID == "" {
+			g.roots = append(g.roots, e.ToID)
 		} else {
-			g.next[from] = append(g.next[from], to)
+			g.next[e.FromID] = append(g.next[e.FromID], e.ToID)
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	return g, nil
 }
@@ -122,14 +120,8 @@ func pathOf(ctx context.Context, tx pgx.Tx, graphs map[string]*sbomGraph, r *Rem
 	}
 	// Lo SBOM più recente del servizio che contiene il pacchetto: per purl, o per nome e versione se lo
 	// SBOM li scrive diversamente dallo scanner.
-	var sbomID, compID string
-	var hasGraph bool
-	var scope *string
-	err := tx.QueryRow(ctx, `select b.id::text, b.has_graph, c.id::text, sc.scope
-		from sboms b join sbom_components sc on sc.tenant_id = b.tenant_id and sc.sbom_id = b.id
-		join components c on c.tenant_id = sc.tenant_id and c.id = sc.component_id
-		where b.service_id = $1 and (c.purl = $2 or (lower(c.name) = lower($3) and ltrim(coalesce(c.version, ''), 'vV') = ltrim($4, 'vV')))
-		order by b.received_at desc, (c.purl = $2) desc limit 1`, r.ServiceID, purl, r.Package, r.Current).Scan(&sbomID, &hasGraph, &compID, &scope)
+	comp, err := vulnsql.New(tx).SBOMComponentForPackage(ctx, vulnsql.SBOMComponentForPackageParams{ServiceID: r.ServiceID, Purl: purl, Name: r.Package, Version: r.Current})
+	sbomID, compID, hasGraph, scope := comp.SbomID, comp.ComponentID, comp.HasGraph, comp.Scope
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return &DepPath{Kind: "unknown", Via: []string{}, Reason: PathNoSBOM}, nil
@@ -173,17 +165,15 @@ func pathOf(ctx context.Context, tx pgx.Tx, graphs map[string]*sbomGraph, r *Rem
 
 // componentNames: «nome versione» di ogni componente, per scrivere la catena.
 func componentNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
-	rows, err := tx.Query(ctx, "select id::text, name, coalesce(version, '') from components where id = any($1::uuid[])", ids)
+	rows, err := vulnsql.New(tx).ComponentNames(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
-	var id, name, ver string
-	_, err = pgx.ForEachRow(rows, []any{&id, &name, &ver}, func() error {
-		out[id] = strings.TrimSpace(name + " " + ver)
-		return nil
-	})
-	return out, err
+	out := make(map[string]string, len(rows))
+	for _, c := range rows {
+		out[c.ID] = strings.TrimSpace(c.Name + " " + c.Version)
+	}
+	return out, nil
 }
 
 // findingPath è il percorso della dipendenza di una vulnerabilità sola (il dettaglio).
@@ -195,10 +185,12 @@ func findingPath(ctx context.Context, tx pgx.Tx, v VulnItem) (*DepPath, error) {
 	if v.Version != nil {
 		r.Current = *v.Version
 	}
-	var purl *string
-	if err := tx.QueryRow(ctx, "select c.purl from findings f join components c on c.tenant_id = f.tenant_id and c.id = f.component_id where f.id = $1", v.ID).Scan(&purl); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	purl, err := vulnsql.New(tx).FindingComponentPURL(ctx, v.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	r.PURL = purl
+	if err == nil {
+		r.PURL = &purl
+	}
 	return pathOf(ctx, tx, map[string]*sbomGraph{}, r)
 }

@@ -14,6 +14,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -107,6 +108,7 @@ const selectRelease = `
 	left join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id and ce.deleted_at is null`
 
 func loadReleases(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ReleaseView, error) {
+	// SQL testuale: la condizione sui rilasci arriva dal chiamante (per servizio, per cambio, per elenco di id).
 	rows, err := tx.Query(ctx, selectRelease+" where "+where, args...)
 	if err != nil {
 		return nil, err
@@ -259,15 +261,16 @@ func elementRef(ctx context.Context, tx pgx.Tx, ref string) (id, key, title, typ
 	// Mantiene la ricerca sull'indice per id. Nel precedente OR la funzione
 	// element_ref_id veniva ripetuta per ogni elemento dell'organizzazione.
 	ref = strings.TrimSpace(ref)
-	match := "e.number is not null and e.id=(select element_ref_id($1))"
+	q := vulnsql.New(tx)
 	if engine.IsUUID(ref) {
-		match = "e.id=$1::uuid"
+		var row vulnsql.ElementByIDRow
+		row, err = q.ElementByID(ctx, ref)
+		id, key, title, typ = row.ID, row.Key, row.Title, row.TypeKey
+	} else {
+		var row vulnsql.ElementByRefRow
+		row, err = q.ElementByRef(ctx, ref)
+		id, key, title, typ = row.ID, row.Key, row.Title, row.TypeKey
 	}
-	err = tx.QueryRow(ctx, `select e.id::text, e.ref, e.title, t.key from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and `+match, ref).
-		Scan(&id, &key, &title, &typ)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = engine.ErrNotFound
 	}
@@ -275,26 +278,20 @@ func elementRef(ctx context.Context, tx pgx.Tx, ref string) (id, key, title, typ
 }
 
 func appsOf(ctx context.Context, tx pgx.Tx, ids []string) ([]AppRef, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, a.code, a.criticality, a.supports_critical_function, t.name
-		from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where e.id = any($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`, ids)
+	rows, err := vulnsql.New(tx).ApplicationRefs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[AppRef])
+	out := make([]AppRef, len(rows))
+	for i, r := range rows {
+		out[i] = AppRef(r)
+	}
+	return out, nil
 }
 
 // assetApps: le applicazioni che compongono l'asset o che l'asset usa.
 func assetApps(ctx context.Context, tx pgx.Tx, assetID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select r.target_id::text from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('`+architecture.RelComposedOf+`', '`+architecture.RelUses+`')
-		where r.source_id = $1`, assetID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return vulnsql.New(tx).AssetApplicationIDs(ctx, vulnsql.AssetApplicationIDsParams{AssetID: assetID, RelationKeys: assetRelationKeys()})
 }
 
 func panelScope(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (map[string]string, []string, error) {
@@ -439,17 +436,20 @@ func groupByChange(rels []ReleaseView) []ChangeGroup {
 }
 
 func envsOf(ctx context.Context, tx pgx.Tx, svcIDs []string) ([]EnvView, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, e.name, e.is_production, e.ordinal from environments e
-		where exists (select 1 from deployments_live d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id = any($1))
-		order by e.ordinal, e.name`, svcIDs)
+	rows, err := vulnsql.New(tx).ServiceEnvironments(ctx, svcIDs)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[EnvView])
+	out := make([]EnvView, len(rows))
+	for i, r := range rows {
+		out[i] = EnvView{ID: r.ID, Name: r.Name, Production: r.IsProduction, Ordinal: r.Ordinal}
+	}
+	return out, nil
 }
 
 // serviceRows carica i servizi con lo stato di oggi, gli ambienti, le CVE e i runtime.
 func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st Settings, args ...any) ([]ServiceRow, error) {
+	// SQL testuale: la condizione sui servizi arriva dal chiamante e le colonne si leggono nella stessa riga di ServiceRow.
 	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.url, s.application_element_id::text,
 		e.ref, e.title, s.first_seen_at is not null, s.first_seen_at, s.last_seen_at,
 		(select count(*) from releases r where r.service_id = s.id)
@@ -528,29 +528,16 @@ func (s *Service) serviceRows(ctx context.Context, tx pgx.Tx, where string, st S
 		byID[id].Runtimes = v
 	}
 	// Ambienti: l'ultima versione riuscita e l'ultimo tentativo per servizio e ambiente.
-	erows, err := tx.Query(ctx, `
-		select x.service_id::text, e.name, ok.version, ok.started_at, x.status, x.started_at from (
-			select distinct on (d.service_id, d.environment_id) d.service_id, d.environment_id, d.status, d.started_at
-			from deployments_live d where d.service_id = any($1) order by d.service_id, d.environment_id, d.started_at desc) x
-		join environments e on e.tenant_id = app_tenant() and e.id = x.environment_id
-		left join lateral (select d.version, d.started_at from deployments_live d where d.service_id = x.service_id and d.environment_id = x.environment_id
-			and d.status in ('succeeded', 'running') order by d.started_at desc limit 1) ok on true`, ids)
+	cells, err := vulnsql.New(tx).ServiceEnvironmentCells(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var sid, env, status string
-	var ver *string
-	var okAt *time.Time
-	var lastAt time.Time
-	if _, err := pgx.ForEachRow(erows, []any{&sid, &env, &ver, &okAt, &status, &lastAt}, func() error {
-		c := EnvCell{LastStatus: status, LastAt: lastAt}
-		if ver != nil {
-			c.Version, c.At = *ver, *okAt
+	for _, x := range cells {
+		c := EnvCell{LastStatus: x.Status, LastAt: x.LastAt}
+		if x.Version != nil {
+			c.Version, c.At = *x.Version, *x.OkAt
 		}
-		byID[sid].Envs[env] = c
-		return nil
-	}); err != nil {
-		return nil, err
+		byID[x.ServiceID].Envs[x.Name] = c
 	}
 	return list, nil
 }
@@ -622,9 +609,11 @@ func (s *Service) serviceView(ctx context.Context, tx pgx.Tx, id string) (*Servi
 		return nil, engine.ErrNotFound
 	}
 	v := &ServiceView{ServiceRow: rows[0]}
-	if err := tx.QueryRow(ctx, "select declared_application, mapping_source from services where id = $1", rows[0].ID).Scan(&v.Declared, &v.Mapping); err != nil {
+	mapping, err := vulnsql.New(tx).ServiceMapping(ctx, rows[0].ID)
+	if err != nil {
 		return nil, err
 	}
+	v.Declared, v.Mapping = mapping.DeclaredApplication, mapping.MappingSource
 	return v, nil
 }
 
@@ -723,13 +712,12 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 			}
 		}
 		if len(appIDs) > 0 {
-			trows, err := tx.Query(ctx, "select element_id::text from ext_application where origin = 'third_party' and element_id::text = any($1)", appIDs)
+			thirdIDs, err := vulnsql.New(tx).ThirdPartyApplicationIDs(ctx, appIDs)
 			if err != nil {
 				return nil, err
 			}
-			var id string
-			if _, err := pgx.ForEachRow(trows, []any{&id}, func() error { tpApps[id] = true; return nil }); err != nil {
-				return nil, err
+			for _, id := range thirdIDs {
+				tpApps[id] = true
 			}
 		}
 	}
@@ -751,15 +739,7 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	}
 	o.KPIs.ThirdPartyCritical = tpCritical
 	// Asset → applicazioni.
-	arows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title,
-		coalesce(array_agg(r.target_id::text) filter (where r.target_id is not null), '{}'),
-		coalesce(bool_or(a.supports_critical_function), false)
-		from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join relation_types rt on rt.tenant_id = e.tenant_id and rt.key in ('`+architecture.RelComposedOf+`', '`+architecture.RelUses+`')
-		left join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id and r.type_id = rt.id
-		left join ext_application a on a.tenant_id = r.tenant_id and a.element_id = r.target_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) group by 1, 2, 3 order by e.title`)
+	arows, err := vulnsql.New(tx).AssetsWithApplications(ctx, assetRelationKeys())
 	if err != nil {
 		return nil, err
 	}
@@ -767,15 +747,9 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 		sum  AssetSummary
 		apps []string
 	}
-	var assets []assetApps
-	var a assetApps
-	if _, err := pgx.ForEachRow(arows, []any{&a.sum.ID, &a.sum.Key, &a.sum.Name, &a.apps, &a.sum.DORA}, func() error {
-		x := a
-		x.sum.Applications = len(x.apps)
-		assets = append(assets, x)
-		return nil
-	}); err != nil {
-		return nil, err
+	assets := make([]assetApps, 0, len(arows))
+	for _, r := range arows {
+		assets = append(assets, assetApps{sum: AssetSummary{ID: r.ID, Key: r.Key, Name: r.Name, Applications: len(r.Applications), DORA: r.Dora}, apps: r.Applications})
 	}
 	inAsset := map[string]bool{}
 	for _, as := range assets {
@@ -846,11 +820,8 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 // prodCriticalIDs: gli id delle vulnerabilità critiche in produzione (vedi la definizione unica
 // in state.go), per contarle con gli stessi criteri nelle altre viste.
 func (s *Service) prodCriticalIDs(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, "select id::text from services where archived_at is null")
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := vulnsql.New(tx)
+	ids, err := q.LiveServiceIDs(ctx)
 	if err != nil || len(ids) == 0 {
 		return []string{}, err
 	}
@@ -867,19 +838,7 @@ func (s *Service) prodCriticalIDs(ctx context.Context, tx pgx.Tx) ([]string, err
 	if len(svcs) == 0 {
 		return []string{}, nil
 	}
-	rows, err = tx.Query(ctx, `
-		with cur as (select * from unnest($1::uuid[], $2::text[]) c(sid, v)),
-		rep as (
-			select distinct on (r.service_id, r.scanner) r.id from vuln_reports r join cur on cur.sid = r.service_id and lower(r.version) = lower(cur.v)
-			order by r.service_id, r.scanner, r.scanned_at desc
-		)
-		select distinct f.id::text from rep join vuln_report_findings l on l.tenant_id = app_tenant() and l.report_id = rep.id
-		join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.severity = 'critical'
-		  and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages, svcs, vers)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return q.CriticalInProductionIDs(ctx, vulnsql.CriticalInProductionIDsParams{ServiceIds: svcs, Versions: vers, OpenStages: vulnOpenStageList})
 }
 
 var critOrder = map[string]int{"critical": 4, "high": 3, "medium": 2, "low": 1}
@@ -888,29 +847,15 @@ func criticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]
 	if len(svcs) == 0 {
 		return []VulnRow{}, nil
 	}
-	rows, err := tx.Query(ctx, `
-		with cur as (select * from unnest($1::uuid[], $2::text[]) c(sid, v)),
-		rep as (
-			select distinct on (r.service_id, r.scanner) r.id, r.service_id, cur.v
-			from vuln_reports r join cur on cur.sid = r.service_id and lower(r.version) = lower(cur.v)
-			order by r.service_id, r.scanner, r.scanned_at desc
-		)
-		select distinct on (f.id) f.cve, f.severity, f.package, f.installed_version, f.fixed_in, f.layer, f.url, f.first_seen,
-		       sv.id::text, sv.name, rep.v, sv.application_element_id::text, ae.ref, ae.title, a.criticality,
-		       coalesce(a.supports_critical_function, false)
-		from rep join vuln_report_findings l on l.tenant_id = app_tenant() and l.report_id = rep.id
-		join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id and f.severity = 'critical' and f.status not in ('accepted', 'false_positive') and f.stage in `+openStages+`
-		join services sv on sv.tenant_id = f.tenant_id and sv.id = rep.service_id and sv.archived_at is null
-		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
-		left join spaces sp on sp.tenant_id = ae.tenant_id and sp.id = ae.space_id
-		left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
-		order by f.id limit 2000`, svcs, versions)
+	rows, err := vulnsql.New(tx).CriticalInProduction(ctx, vulnsql.CriticalInProductionParams{ServiceIds: svcs, Versions: versions, OpenStages: vulnOpenStageList})
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[VulnRow])
-	if err != nil {
-		return nil, err
+	list := make([]VulnRow, len(rows))
+	for i, r := range rows {
+		list[i] = VulnRow{CVE: r.Cve, Severity: r.Severity, Package: r.Package, Version: r.Version, FixedIn: r.FixedIn, Layer: r.Layer, URL: r.Url,
+			FirstSeen: r.FirstSeen, ServiceID: r.ServiceID, Service: r.Service, ProdVersion: r.ProdVersion, ApplicationID: r.ApplicationID,
+			ApplicationKey: r.ApplicationKey, Application: r.Application, Criticality: r.Criticality, CriticalFunction: r.CriticalFunction}
 	}
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
@@ -930,4 +875,9 @@ func criticalInProd(ctx context.Context, tx pgx.Tx, svcs, versions []string) ([]
 		list = list[:300]
 	}
 	return list, nil
+}
+
+// assetRelationKeys sono le relazioni con cui un asset logico raggiunge le sue applicazioni.
+func assetRelationKeys() []string {
+	return []string{architecture.RelComposedOf, architecture.RelUses}
 }

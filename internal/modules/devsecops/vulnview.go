@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/vulnsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Elenco, dettaglio e cruscotto delle vulnerabilità governate.
@@ -356,6 +358,7 @@ func (s *Service) ListVulns(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	now := s.now()
 	where, args := fl.where(1, actor.MemberID, false, now, pol.SoonDays)
 	var total, distinct int
+	// SQL testuale: filtro, ordine e conteggi delle vulnerabilità (VulnFilter, vulnCols, countVulns) sono frammenti costruiti a runtime; vale per le altre letture di questo file che li usano.
 	if err := tx.QueryRow(ctx, "select count(*), "+countVulns("")+" "+vulnFrom+" where "+where, args...).Scan(&total, &distinct); err != nil {
 		return nil, err
 	}
@@ -407,25 +410,16 @@ func vulnUpdates(ctx context.Context, tx pgx.Tx, items []VulnItem) error {
 	if len(svcs) == 0 {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `select u.service_id::text, lower(p->>'name'), u.ref, u.title, u.url, coalesce(p->>'to', '')
-		from dependency_updates u cross join lateral jsonb_array_elements(u.packages) p
-		where u.closed_at is null and u.service_id = any($1::uuid[]) and coalesce(p->>'name', '') <> ''
-		order by u.opened_at desc`, svcs)
+	rows, err := vulnsql.New(tx).OpenDependencyUpdates(ctx, svcs)
 	if err != nil {
 		return err
 	}
 	byKey := map[string][]VulnUpdate{}
-	var sid, pkg string
-	var u VulnUpdate
-	_, err = pgx.ForEachRow(rows, []any{&sid, &pkg, &u.Ref, &u.Title, &u.URL, &u.To}, func() error {
-		k := sid + "|" + pkg
+	for _, r := range rows {
+		k := r.ServiceID + "|" + r.Package
 		if len(byKey[k]) < 3 {
-			byKey[k] = append(byKey[k], u)
+			byKey[k] = append(byKey[k], VulnUpdate{Ref: r.Ref, Title: r.Title, URL: r.Url, To: r.Target})
 		}
-		return nil
-	})
-	if err != nil {
-		return err
 	}
 	for i, it := range items {
 		if it.ServiceID != nil && it.Package != nil {
@@ -542,7 +536,7 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	v = one[0]
 	d := &VulnDetail{VulnItem: v, Aliases: []string{}, Events: []VulnEvent{}, Exceptions: []ExceptionView{}, Others: []VulnItem{}}
-	if err := tx.QueryRow(ctx, "select aliases from findings where id = $1", id).Scan(&d.Aliases); err != nil {
+	if d.Aliases, err = vulnsql.New(tx).FindingAliases(ctx, id); err != nil {
 		return nil, err
 	}
 	if d.Phases, err = s.findingPhases(ctx, tx, id); err != nil {
@@ -561,23 +555,13 @@ func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := page.count(ctx, tx, "from vuln_events where finding_id=$1", id); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select e.at, e.kind, e.from_stage, e.to_stage, e.note, m.display_name
-		from vuln_events e left join members m on m.tenant_id = e.tenant_id and m.id = e.actor_id
-		where e.finding_id = $1 order by e.at desc, e.id`+page.window(" limit 60"), id)
+	limit, offset := vulnEventWindow(page)
+	events, err := vulnsql.New(tx).FindingEvents(ctx, vulnsql.FindingEventsParams{FindingID: id, RowLimit: limit, RowOffset: offset})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var e VulnEvent
-		if err := rows.Scan(&e.At, &e.Kind, &e.From, &e.To, &e.Note, &e.Actor); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		d.Events = append(d.Events, e)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, e := range events {
+		d.Events = append(d.Events, VulnEvent{At: e.At, Kind: e.Kind, From: e.FromStage, To: e.ToStage, Note: e.Note, Actor: e.DisplayName})
 	}
 	d.Exceptions, err = s.scanExceptions(ctx, tx, "where x.id in (select exception_id from vuln_exception_findings where finding_id = $1)", "order by x.number desc", id)
 	if err != nil {
@@ -761,16 +745,11 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	// Eccezioni: in vigore e in attesa, per le applicazioni del filtro.
-	exWhere, exArgs := "", []any{s.today()}
-	if fl.Application != "" {
-		exWhere = ` and (x.application_id::text = $2 or xe.id = (select element_ref_id($2)))`
-		exArgs = append(exArgs, fl.Application)
-	}
-	if err := tx.QueryRow(ctx, `select count(*) filter (where x.status = 'approved' and x.until >= $1), count(*) filter (where x.status = 'pending')
-		from vuln_exceptions x join elements xe on xe.tenant_id = x.tenant_id and xe.id = x.application_id
-		join spaces xs on xs.tenant_id = xe.tenant_id and xs.id = xe.space_id where true`+exWhere, exArgs...).Scan(&d.KPIs.Exceptions, &d.KPIs.Pending); err != nil {
+	exCounts, err := vulnsql.New(tx).ExceptionCountsForDashboard(ctx, vulnsql.ExceptionCountsForDashboardParams{Today: s.today(), Application: sqlval.OptionalString(fl.Application)})
+	if err != nil {
 		return nil, err
 	}
+	d.KPIs.Exceptions, d.KPIs.Pending = int(exCounts.Approved), int(exCounts.Pending)
 
 	if kpiOnly {
 		return d, nil
@@ -857,20 +836,13 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	// Le colonne dell'elenco per team contano da sole le eccezioni: una query a parte.
 	exc := map[string]int{}
-	erows, err := tx.Query(ctx, `select application_id::text, count(*) from vuln_exceptions where status = 'approved' and until >= $1::date group by 1`, s.today())
+	erows, err := vulnsql.New(tx).ApprovedExceptionsPerApplication(ctx, s.today())
 	if err != nil {
 		return nil, err
 	}
-	for erows.Next() {
-		var id string
-		var n int
-		if err := erows.Scan(&id, &n); err != nil {
-			erows.Close()
-			return nil, err
-		}
-		exc[id] = n
+	for _, e := range erows {
+		exc[e.ApplicationID] = int(e.Total)
 	}
-	erows.Close()
 	for i := range d.Apps {
 		d.Apps[i].Exceptions = exc[d.Apps[i].ID]
 	}
@@ -917,19 +889,13 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 
 	// Voci dei filtri.
-	frows, err := tx.Query(ctx, "select id::text, name from org_units where kind = 'team' and not archived order by name")
+	teams, err := vulnsql.New(tx).ActiveTeams(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for frows.Next() {
-		var t IDName
-		if err := frows.Scan(&t.ID, &t.Name); err != nil {
-			frows.Close()
-			return nil, err
-		}
-		d.Filter.Teams = append(d.Filter.Teams, t)
+	for _, t := range teams {
+		d.Filter.Teams = append(d.Filter.Teams, IDName{ID: t.ID, Name: t.Name})
 	}
-	frows.Close()
 	arows, err := tx.Query(ctx, `select distinct ae.id::text, ae.ref, ae.title
 		from findings f join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
 		join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
@@ -966,14 +932,13 @@ func (s *Service) groupOrigins(ctx context.Context, tx pgx.Tx, lists ...[]GroupR
 			}
 		}
 	}
-	rows, err := tx.Query(ctx, "select element_id::text from ext_application where origin = 'third_party' and element_id::text = any($1)", ids)
+	thirdIDs, err := vulnsql.New(tx).ThirdPartyApplicationIDs(ctx, ids)
 	if err != nil {
 		return err
 	}
 	third := map[string]bool{}
-	var id string
-	if _, err := pgx.ForEachRow(rows, []any{&id}, func() error { third[id] = true; return nil }); err != nil {
-		return err
+	for _, id := range thirdIDs {
+		third[id] = true
 	}
 	for _, l := range lists {
 		for i := range l {

@@ -1,0 +1,55 @@
+-- name: LedApplications :many
+select a.element_id::text from ext_application a
+join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id where t.manager_id = sqlc.arg(member_id)::uuid;
+
+-- name: StatementApplicationByRef :one
+select ae.id::text from elements ae join ext_application x on x.tenant_id = ae.tenant_id and x.element_id = ae.id
+where ae.id::text = sqlc.arg(ref)::text or ae.id = element_ref_id(sqlc.arg(ref)::text);
+
+-- name: NextStatementNumber :one
+select coalesce(max(number), 0) + 1 from vuln_statements;
+
+-- name: InsertStatement :exec
+insert into vuln_statements (tenant_id, id, number, cve, package, application_id, status, justification, note, until, created_by, created_at)
+values (app_tenant(), sqlc.arg(id), sqlc.arg(number), sqlc.arg(cve), sqlc.narg(package), sqlc.narg(application_id), sqlc.arg(status), sqlc.narg(justification),
+  sqlc.arg(note), sqlc.arg(until), sqlc.narg(created_by), sqlc.arg(created_at));
+
+-- name: StatementForRevoke :one
+select application_id, revoked_at from vuln_statements where id::text = sqlc.arg(id) for update;
+
+-- name: RevokeStatement :exec
+update vuln_statements set revoked_at = sqlc.arg(revoked_at), revoked_by = sqlc.narg(revoked_by), revoke_note = sqlc.arg(revoke_note) where id::text = sqlc.arg(id);
+
+-- name: ReopenEndedStatementFindings :execrows
+with old as (
+  select f.id from findings f
+  left join lateral vuln_best_statement(f.cve, f.aliases, f.package, f.application_element_id, sqlc.arg(today)::date) b on true
+  where f.stage = 'not_affected' and (b.id is null or b.status <> 'not_affected')
+  for update of f),
+upd as (update findings f set
+    stage = case when f.status = 'fixed' then 'closed' else 'open' end,
+    closed_at = case when f.status = 'fixed' then sqlc.arg(now)::pg_catalog.timestamptz else null end,
+    closed_reason = case when f.status = 'fixed' then 'auto' else null end,
+    statement_id = null, notice_level = 0
+  from old where f.id = old.id returning f.id, f.stage)
+insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, note)
+select app_tenant(), id, sqlc.arg(now)::pg_catalog.timestamptz, 'vex_ended', 'not_affected', stage, 'La dichiarazione «non ci riguarda» non vale più (scaduta, ritirata o sostituita)' from upd;
+
+-- name: CloseFindingsNotAffected :execrows
+with old as (
+  select f.id, f.stage, b.id as sid, b.number, b.justification, b.created_by from findings f
+  join lateral vuln_best_statement(f.cve, f.aliases, f.package, f.application_element_id, sqlc.arg(today)::date) b on true
+  where f.stage = any(sqlc.arg(open_stages)::text[]) and f.exception_id is null and b.status = 'not_affected'
+  for update of f),
+upd as (update findings f set stage = 'not_affected', statement_id = old.sid, closed_at = sqlc.arg(now)::pg_catalog.timestamptz, closed_reason = 'not_affected'
+  from old where f.id = old.id returning f.id, old.stage as from_stage, old.number, old.justification, old.created_by)
+insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
+select app_tenant(), u.id, sqlc.arg(now)::pg_catalog.timestamptz, u.created_by, 'vex', u.from_stage, 'not_affected',
+       'VEX-' || u.number || ': non ci riguarda (' || coalesce(j.name, u.justification) || ')'
+from upd u left join unnest(sqlc.arg(justification_codes)::text[], sqlc.arg(justification_names)::text[]) as j(code, name) on j.code = u.justification;
+
+-- name: RememberOpenStatements :exec
+update findings f set statement_id = b.sid
+from (select f2.id, (select x.id from vuln_best_statement(f2.cve, f2.aliases, f2.package, f2.application_element_id, sqlc.arg(today)::date) x) as sid
+      from findings f2 where f2.stage = any(sqlc.arg(open_stages)::text[])) b
+where f.id = b.id and f.statement_id is distinct from b.sid;

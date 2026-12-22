@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
@@ -54,16 +55,7 @@ func reservedFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []strin
 	if canSecure(actor) || (action != "resolve" && action != "false_positive") {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select f.id::text from findings f
-		left join ext_application a on a.tenant_id = f.tenant_id and a.element_id = f.application_element_id
-		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where f.id = any($1::uuid[]) and ($2 = 'false_positive' or f.severity = 'critical')
-		  and t.manager_id is distinct from $3::uuid`, ids, action, sqlval.NullableTrim(actor.MemberID))
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return vulnsql.New(tx).FindingsReservedFor(ctx, vulnsql.FindingsReservedForParams{Ids: ids, Action: action, ManagerID: sqlval.OptionalString(actor.MemberID)})
 }
 
 // syncVulnLifecycle allinea stadi, scadenze e team dei finding di un servizio dopo che i
@@ -71,24 +63,12 @@ func reservedFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []strin
 func (s *Service) syncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID string) error {
 	now := s.now()
 	// Spariti dai report della versione seguita (trackedVersion): chiusi da soli.
-	if _, err := tx.Exec(ctx, `
-		with old as (select id, stage from findings where service_id = $1 and status = 'fixed'
-		               and stage in ('open','taken','in_progress','resolved') for update),
-		upd as (update findings f set stage = 'closed', closed_at = coalesce(f.closed_at, $2), closed_reason = 'auto', exception_id = null
-		        from old where f.id = old.id returning f.id, old.stage as from_stage)
-		insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, note)
-		select app_tenant(), id, $2, 'closed_auto', from_stage, 'closed', 'Non compare più nei report della versione seguita' from upd`,
-		serviceID, now); err != nil {
+	q := vulnsql.New(tx)
+	if err := q.CloseFindingsGoneFromReports(ctx, vulnsql.CloseFindingsGoneFromReportsParams{ServiceID: serviceID, At: now}); err != nil {
 		return err
 	}
 	// Ricomparsi dopo la chiusura automatica: di nuovo aperti, con l'escalation da capo.
-	if _, err := tx.Exec(ctx, `
-		with old as (select id, stage from findings where service_id = $1 and status = 'open' and stage = 'closed' for update),
-		upd as (update findings f set stage = 'open', closed_at = null, closed_reason = null, notice_level = 0
-		        from old where f.id = old.id returning f.id, old.stage as from_stage)
-		insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, note)
-		select app_tenant(), id, $2, 'reopened_auto', from_stage, 'open', 'È ricomparsa nei report della versione seguita' from upd`,
-		serviceID, now); err != nil {
+	if err := q.ReopenFindingsBackInReports(ctx, vulnsql.ReopenFindingsBackInReportsParams{ServiceID: serviceID, At: now}); err != nil {
 		return err
 	}
 	// I finding nuovi (o ricomparsi) seguono le dichiarazioni di triage già scritte.
@@ -143,11 +123,11 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	note := clip(in.Note, 2000)
 	res := &BulkResult{Notes: []string{}}
-	var total int
-	if err := tx.QueryRow(ctx, "select count(*) from findings where id = any($1::uuid[])", ids).Scan(&total); err != nil {
+	total, err := vulnsql.New(tx).CountFindings(ctx, ids)
+	if err != nil {
 		return nil, err
 	}
-	if total != len(ids) {
+	if int(total) != len(ids) {
 		return nil, engine.ErrNotFound
 	}
 	openish := []string{"open", "taken", "in_progress"}
@@ -205,16 +185,13 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	payload := map[string]any{"count": res.Changed, "skipped": res.Skipped}
-	if res.Reserved > 0 {
-		payload["reserved"] = res.Reserved
-	}
+	payload := vulnBulkAudit{Count: res.Changed, Skipped: res.Skipped, Reserved: res.Reserved}
 	if in.Action == "reopen" {
-		payload["note"] = note
+		payload.Note = &note
 	}
 	// Le azioni composte («devsecops.vuln_take», «_false_positive»…) hanno l'etichetta del registro e
 	// sono elencate in azioniDinamiche (internal/platform/audit/labels_test.go).
-	return res, auditEvent(ctx, tx, actor, "devsecops.vuln_"+in.Action, "finding", "", payload)
+	return res, vulnAudit(ctx, tx, actor, "devsecops.vuln_"+in.Action, "finding", "", payload)
 }
 
 var bulkName = map[string]string{"take": "prendi in carico", "start": "in correzione", "resolve": "risolta", "false_positive": "falso positivo",
@@ -230,6 +207,7 @@ func dedupe(in []string) []string {
 	return out
 }
 
+// transition resta con SQL testuale: la clausola SET cambia da un'azione all'altra e arriva come frammento di chi la chiama.
 // transition porta le vulnerabilità negli stadi `from` allo stadio `to` e ne scrive il
 // registro. set è il resto della clausola SET con i parametri $4 (istante) e $5 (membro).
 // Quelle con una richiesta di eccezione in corso si lasciano stare.
@@ -252,13 +230,14 @@ func (s *Service) transition(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // assign cambia team e persona: un team scelto a mano non segue più l'applicazione.
 func (s *Service) assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string, in BulkInput, note string) (int, error) {
+	q := vulnsql.New(tx)
 	team, assignee := strings.TrimSpace(in.Team), strings.TrimSpace(in.Assignee)
 	if team == "" && assignee == "" {
 		return 0, engine.Required("team", "scegli un team o una persona")
 	}
 	if team != "" && team != "auto" {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where id::text = $1 and kind = 'team' and not archived)", team).Scan(&ok); err != nil {
+		ok, err := q.ActiveTeamExists(ctx, team)
+		if err != nil {
 			return 0, err
 		}
 		if !ok {
@@ -266,29 +245,18 @@ func (s *Service) assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids
 		}
 	}
 	if assignee != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", assignee).Scan(&ok); err != nil {
+		ok, err := q.ApproverMemberExists(ctx, assignee)
+		if err != nil {
 			return 0, err
 		}
 		if !ok {
 			return 0, engine.InvalidCode("validation.member_not_found", "assignee", "persona inesistente")
 		}
 	}
-	tag, err := tx.Exec(ctx, `
-		with old as (select id, stage from findings where id = any($1::uuid[]) and stage in ('open','taken','in_progress') for update),
-		upd as (update findings f set
-		    team_id = case when $2 = '' then f.team_id when $2 = 'auto' then f.team_id else $2::uuid end,
-		    team_manual = case when $2 = '' then f.team_manual else $2 <> 'auto' end,
-		    assignee_id = case when $3 = '' then f.assignee_id else $3::uuid end,
-		    stage = case when $3 <> '' and f.stage = 'open' then 'taken' else f.stage end,
-		    taken_at = case when $3 <> '' then coalesce(f.taken_at, $4) else f.taken_at end,
-		    notice_level = 0
-		  from old where f.id = old.id returning f.id, old.stage as from_stage, f.stage as to_stage)
-		insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
-		select app_tenant(), id, $4, $5::uuid, 'assign', from_stage, to_stage, $6 from upd`,
-		ids, team, assignee, s.now(), sqlval.NullableTrim(actor.MemberID), note)
+	assigned, err := q.AssignFindings(ctx, vulnsql.AssignFindingsParams{Ids: ids, Team: team, Assignee: assignee, At: s.now(),
+		ActorID: sqlval.OptionalString(actor.MemberID), Note: note})
 	if err != nil {
 		return 0, err
 	}
-	return int(tag.RowsAffected()), nil
+	return int(assigned), nil
 }
