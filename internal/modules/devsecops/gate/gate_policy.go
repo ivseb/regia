@@ -457,59 +457,20 @@ func (s *Service) SaveGatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !core.CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
-	env = strings.ToLower(strings.TrimSpace(env))
-	if env != GateWildcard {
-		env = core.NormEnv(env)
-	}
-	if env == "" {
-		return nil, engine.Required("environment", "indica l'ambiente")
-	}
-	if in.Mode != "off" && in.Mode != "warn" && in.Mode != "block" {
-		return nil, engine.InvalidCode("validation.devsecops.gate_mode", "mode", "la modalità è off, warn o block")
-	}
-	if len(in.Rules) > maxGateRules {
-		return nil, engine.InvalidParams("validation.devsecops.gate_rules_too_many", "rules", map[string]any{"max": maxGateRules}, "al massimo %d regole", maxGateRules)
-	}
-	if in.OverrideHours == 0 {
-		in.OverrideHours = 24
-	}
-	if in.OverrideHours < 1 || in.OverrideHours > 720 {
-		return nil, engine.OutOfRange("override_hours", 1, 720, "la durata di un override va da 1 a 720 ore")
-	}
-	rules := make([]GateRule, 0, len(in.Rules))
-	seen := map[string]bool{}
-	now := s.NowUTC()
-	for i, r := range in.Rules {
-		n, err := normRule(r, i, now)
-		if err != nil {
-			return nil, err
-		}
-		if seen[n.ID] {
-			n.ID = newRuleID()
-		}
-		seen[n.ID] = true
-		rules = append(rules, n)
-	}
-	raw, _ := json.Marshal(rules)
-	// Versione: il «prima» finisce nello storico; se nulla è cambiato non nasce una versione nuova.
-	prev, err := currentPolicyRow(ctx, tx, env)
+	env, err := validateGatePolicyInput(env, &in)
 	if err != nil {
 		return nil, err
 	}
-	var version int32
-	gq := gatesql.New(tx)
-	if prev != nil {
-		if prev.same(in.Mode, raw, in.OverrideEnabled, in.OverrideHours) {
-			version = prev.version
-		} else {
-			version = prev.version + 1
-			if err := archivePolicyRow(ctx, tx, actor, env, prev, false); err != nil {
-				return nil, err
-			}
-		}
-	} else if version, err = gq.NextPolicyVersion(ctx, env); err != nil {
+	rules, err := s.normalizedGateRules(in)
+	if err != nil {
 		return nil, err
 	}
+	raw, _ := json.Marshal(rules)
+	version, err := nextGatePolicyVersion(ctx, tx, actor, env, in, raw)
+	if err != nil {
+		return nil, err
+	}
+	gq := gatesql.New(tx)
 	// La durata è già stata limitata a 1-720 ore.
 	id, err := gq.UpsertPolicy(ctx, gatesql.UpsertPolicyParams{ID: db.NewID(), Environment: env, Mode: in.Mode, Rules: raw,
 		OverrideEnabled: in.OverrideEnabled, OverrideHours: int32(in.OverrideHours), UpdatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), Version: version})
@@ -525,6 +486,73 @@ func (s *Service) SaveGatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	return policyFor(ps, env), nil
+}
+
+// validateGatePolicyInput normalizza l'ambiente e verifica modalità, numero di regole e durata
+// dell'override (assegnando il default di 24 ore).
+func validateGatePolicyInput(env string, in *GatePolicy) (string, error) {
+	env = strings.ToLower(strings.TrimSpace(env))
+	if env != GateWildcard {
+		env = core.NormEnv(env)
+	}
+	if env == "" {
+		return env, engine.Required("environment", "indica l'ambiente")
+	}
+	if in.Mode != "off" && in.Mode != "warn" && in.Mode != "block" {
+		return env, engine.InvalidCode("validation.devsecops.gate_mode", "mode", "la modalità è off, warn o block")
+	}
+	if len(in.Rules) > maxGateRules {
+		return env, engine.InvalidParams("validation.devsecops.gate_rules_too_many", "rules", map[string]any{"max": maxGateRules}, "al massimo %d regole", maxGateRules)
+	}
+	if in.OverrideHours == 0 {
+		in.OverrideHours = 24
+	}
+	if in.OverrideHours < 1 || in.OverrideHours > 720 {
+		return env, engine.OutOfRange("override_hours", 1, 720, "la durata di un override va da 1 a 720 ore")
+	}
+	return env, nil
+}
+
+// normalizedGateRules normalizza le regole e dà un identificatore nuovo a quelle con id ripetuto.
+func (s *Service) normalizedGateRules(in GatePolicy) ([]GateRule, error) {
+	rules := make([]GateRule, 0, len(in.Rules))
+	seen := map[string]bool{}
+	now := s.NowUTC()
+	for i, r := range in.Rules {
+		n, err := normRule(r, i, now)
+		if err != nil {
+			return nil, err
+		}
+		if seen[n.ID] {
+			n.ID = newRuleID()
+		}
+		seen[n.ID] = true
+		rules = append(rules, n)
+	}
+	return rules, nil
+}
+
+// nextGatePolicyVersion sceglie la versione da salvare. Il «prima» finisce nello storico; se
+// nulla è cambiato non nasce una versione nuova.
+func nextGatePolicyVersion(ctx context.Context, tx pgx.Tx, actor engine.Actor, env string, in GatePolicy, raw []byte) (int32, error) {
+	prev, err := currentPolicyRow(ctx, tx, env)
+	if err != nil {
+		return 0, err
+	}
+	var version int32
+	if prev != nil {
+		if prev.same(in.Mode, raw, in.OverrideEnabled, in.OverrideHours) {
+			version = prev.version
+		} else {
+			version = prev.version + 1
+			if err := archivePolicyRow(ctx, tx, actor, env, prev, false); err != nil {
+				return 0, err
+			}
+		}
+	} else if version, err = gatesql.New(tx).NextPolicyVersion(ctx, env); err != nil {
+		return 0, err
+	}
+	return version, nil
 }
 
 // DeleteGatePolicy toglie le regole di un ambiente: il gate lo lascia passare.
