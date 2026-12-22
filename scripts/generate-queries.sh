@@ -59,7 +59,8 @@ if [ "$#" -eq 0 ]; then
         deadlinessql \
         responsibilitiessql \
         processmapsql \
-        regulatedsql
+        regulatedsql \
+        auditsql calendarsql separationsql rbacsql i18nsql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -89,6 +90,11 @@ for name do
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;
+        auditsql) dir="internal/platform/audit/internal/$name" ;;
+        calendarsql) dir="internal/platform/calendar/internal/$name" ;;
+        separationsql) dir="internal/platform/separation/internal/$name" ;;
+        rbacsql) dir="internal/platform/rbac/internal/$name" ;;
+        i18nsql) dir="internal/platform/i18n/internal/$name" ;;
         aisql) dir="internal/ai/internal/$name" ;;
         wikisql) dir="internal/ai/wiki/internal/$name" ;;
         problemsql) dir="internal/modules/problems/internal/$name" ;;

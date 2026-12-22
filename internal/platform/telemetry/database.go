@@ -45,6 +45,8 @@ func (q *queues) Collect(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	var email, webhook int64
+	// Resta testuale: gira sul pool di sistema, senza transazione né organizzazione (conta le code di tutte),
+	// con un limite di tempo proprio; non è una query di un'area.
 	err := q.pool.QueryRow(ctx, `select
   (select count(*) from outbox_events where kind='notification.email' and dispatched_at is null),
   (select count(*) from outbox_events where kind='webhook' and dispatched_at is null) +

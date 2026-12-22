@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/platform/i18n/internal/i18nsql"
 )
 
 const (
@@ -96,23 +98,37 @@ func MemberLang(ctx context.Context, tx pgx.Tx, memberID string) (string, error)
 // chosen sono le scelte del membro e dell'organizzazione (questa si legge solo se serve).
 func chosen(ctx context.Context, tx pgx.Tx, memberID string) (member, tenant *string, err error) {
 	if memberID != "" {
-		err := tx.QueryRow(ctx, "select locale from members where id = $1", memberID).Scan(&member)
+		var err error
+		member, err = i18nsql.New(tx).MemberLocale(ctx, memberID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil, err
 		}
 	}
 	if member == nil || !OK(*member) {
-		if err := tx.QueryRow(ctx, "select locale from tenant_language").Scan(&tenant); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		tenant, err = tenantLocale(ctx, tx)
+		if err != nil {
 			return nil, nil, err
 		}
 	}
 	return member, tenant, nil
 }
 
+// tenantLocale legge la lingua scelta dall'organizzazione; nil se non ne ha scelta una.
+func tenantLocale(ctx context.Context, tx pgx.Tx) (*string, error) {
+	l, err := i18nsql.New(tx).TenantLocale(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &l, nil
+}
+
 // TenantLang è la lingua predefinita del tenant della transazione (italiano se non scelta).
 func TenantLang(ctx context.Context, tx pgx.Tx) (string, error) {
-	var l *string
-	if err := tx.QueryRow(ctx, "select locale from tenant_language").Scan(&l); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	l, err := tenantLocale(ctx, tx)
+	if err != nil {
 		return Default, err
 	}
 	return Resolve(nil, l), nil

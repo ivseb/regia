@@ -5,15 +5,19 @@ import (
 	"encoding/json"
 	"maps"
 	"net/netip"
+	"reflect"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/audit/internal/auditsql"
 	"regia/internal/platform/sqlval"
 )
 
 type Event struct {
-	Action         string // es. "tenant.create", "element.update"
-	EntityType     string
-	EntityID       string // vuoto se non applicabile
+	Action     string // es. "tenant.create", "element.update"
+	EntityType string
+	EntityID   string // vuoto se non applicabile
+	// Payload è libero: ogni azione ha i suoi campi, quindi resta una mappa (AppendPayload accetta invece
+	// una struct tipizzata).
 	Payload        map[string]any
 	ActorAccountID string
 	ActorMemberID  string
@@ -37,13 +41,39 @@ func AppendPayload(ctx context.Context, tx pgx.Tx, e Event, value any) error {
 	if err != nil {
 		return err
 	}
-	var ip any
-	if e.IP.IsValid() {
-		ip = e.IP.String()
+	body, err := payloadJSON(payload)
+	if err != nil {
+		return err
 	}
-	_, err = tx.Exec(ctx, "select audit_append($1, $2, $3, $4, $5, $6, $7)",
-		e.Action, e.EntityType, sqlval.Nullable(e.EntityID), payload, sqlval.Nullable(e.ActorAccountID), sqlval.Nullable(e.ActorMemberID), ip)
-	return err
+	arg := auditsql.AppendEventParams{Action: e.Action, EntityType: e.EntityType, EntityID: sqlval.OptionalString(e.EntityID),
+		Payload: body, ActorAccount: sqlval.OptionalString(e.ActorAccountID), ActorMember: sqlval.OptionalString(e.ActorMemberID)}
+	if e.IP.IsValid() {
+		arg.Ip = &e.IP
+	}
+	return auditsql.New(tx).AppendEvent(ctx, arg)
+}
+
+// payloadJSON prepara il payload come faceva il driver per una colonna jsonb, perché la catena di hash
+// firma ciò che arriva al database: un valore nullo (anche una mappa, una lista o un puntatore senza
+// contenuto) resta NULL e il registro scrive un oggetto vuoto; il testo e i byte già pronti passano
+// com'erano; tutto il resto con encoding/json.
+func payloadJSON(v any) ([]byte, error) {
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Invalid:
+		return nil, nil
+	case reflect.Map, reflect.Pointer, reflect.Slice, reflect.Interface:
+		if rv.IsNil() {
+			return nil, nil
+		}
+	}
+	switch {
+	case rv.Kind() == reflect.String:
+		return []byte(rv.String()), nil
+	case rv.Kind() == reflect.Slice && rv.Type().Elem().Kind() == reflect.Uint8:
+		return rv.Bytes(), nil
+	}
+	return json.Marshal(v)
 }
 
 // Le chiavi aggiunte dal contesto dipendono dalla richiesta. Solo in quel
@@ -96,8 +126,7 @@ func eventPayload(ctx context.Context, value any) (any, error) {
 // evento e poi chiede quel lock di riga, contro una che lo tiene e aspetta l'audit, andrebbe in
 // deadlock. Con un solo ordine (audit, poi riga) l'attesa è sempre in una direzione sola.
 func LockChain(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended('mytrack.audit:' || coalesce(app_tenant()::text, 'platform'), 0))")
-	return err
+	return auditsql.New(tx).LockChain(ctx)
 }
 
 type ctxKey struct{}

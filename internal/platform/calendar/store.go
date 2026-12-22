@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/calendar/internal/calendarsql"
 	"regia/internal/platform/db"
 )
 
@@ -134,47 +135,19 @@ func (s *Set) ForMember(memberID string) *Calendar {
 // il resto sono ricerche in memoria. Senza righe nel database vale il calendario integrato.
 func Load(ctx context.Context, tx pgx.Tx) (*Set, error) {
 	s := &Set{cals: map[string]*Calendar{}, byOrg: map[string]*Calendar{}, byMember: map[string]*Calendar{}}
-	rows, err := tx.Query(ctx, `select id::text, name, country, national, work_weekdays::int[], is_default, updated_at from work_calendars order by is_default desc, lower(name)`)
+	q := calendarsql.New(tx)
+	order, err := s.loadCalendars(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	var order []*Calendar
-	for rows.Next() {
-		c := &Calendar{Days: []Special{}}
-		var wk []int32
-		if err := rows.Scan(&c.ID, &c.Name, &c.Country, &c.National, &wk, &c.IsDefault, &c.UpdatedAt); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		for _, d := range wk {
-			c.Week = append(c.Week, int(d))
-		}
-		order = append(order, c)
-		s.cals[c.ID] = c
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	drows, err := tx.Query(ctx, `select calendar_id::text, id::text, kind, name, to_char(date_from, 'YYYY-MM-DD'), to_char(date_to, 'YYYY-MM-DD'), yearly
-		from work_calendar_days order by date_from, id`)
+	days, err := q.ListCalendarDays(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for drows.Next() {
-		var cid string
-		var d Special
-		if err := drows.Scan(&cid, &d.ID, &d.Kind, &d.Name, &d.From, &d.To, &d.Yearly); err != nil {
-			drows.Close()
-			return nil, err
+	for _, d := range days {
+		if c := s.cals[d.CalendarID]; c != nil {
+			c.Days = append(c.Days, Special{ID: d.ID, Kind: d.Kind, Name: d.Name, From: d.DateFrom, To: d.DateTo, Yearly: d.Yearly})
 		}
-		if c := s.cals[cid]; c != nil {
-			c.Days = append(c.Days, d)
-		}
-	}
-	drows.Close()
-	if err := drows.Err(); err != nil {
-		return nil, err
 	}
 	for _, c := range order {
 		if err := c.Prepare(); err != nil {
@@ -184,83 +157,78 @@ func Load(ctx context.Context, tx pgx.Tx) (*Set, error) {
 			s.def = c
 		}
 	}
-	lrows, err := tx.Query(ctx, `select calendar_id::text, org_unit_id::text, member_id::text from work_calendar_links`)
-	if err != nil {
-		return nil, err
-	}
-	for lrows.Next() {
-		var cid string
-		var ou, mb *string
-		if err := lrows.Scan(&cid, &ou, &mb); err != nil {
-			lrows.Close()
-			return nil, err
-		}
-		c := s.cals[cid]
-		if c == nil || c.IsDefault {
-			continue
-		}
-		s.hasLinks = true
-		switch {
-		case ou != nil:
-			s.byOrg[*ou] = c
-		case mb != nil:
-			s.byMember[*mb] = c
-		}
-	}
-	lrows.Close()
-	if err := lrows.Err(); err != nil {
+	if err := s.loadLinks(ctx, q); err != nil {
 		return nil, err
 	}
 	if s.hasLinks {
-		if err := s.loadTree(ctx, tx); err != nil {
+		if err := s.loadTree(ctx, q); err != nil {
 			return nil, err
 		}
 	}
 	return s, nil
 }
 
-// loadTree legge le unità e l'appartenenza delle persone: servono solo se qualche calendario
-// ha dei destinatari.
-func (s *Set) loadTree(ctx context.Context, tx pgx.Tx) error {
-	s.parent, s.unitsOf = map[string]string{}, map[string][]string{}
-	if len(s.byOrg) > 0 {
-		rows, err := tx.Query(ctx, `select id::text, parent_id::text from org_units where parent_id is not null`)
-		if err != nil {
-			return err
+// loadCalendars legge i calendari nell'ordine di lettura (il predefinito per primo).
+func (s *Set) loadCalendars(ctx context.Context, q *calendarsql.Queries) ([]*Calendar, error) {
+	rows, err := q.ListCalendars(ctx)
+	if err != nil {
+		return nil, err
+	}
+	order := make([]*Calendar, 0, len(rows))
+	for _, r := range rows {
+		c := &Calendar{ID: r.ID, Name: r.Name, Country: r.Country, National: r.National, IsDefault: r.IsDefault,
+			UpdatedAt: r.UpdatedAt, Days: []Special{}}
+		for _, d := range r.WorkWeekdays {
+			c.Week = append(c.Week, int(d))
 		}
-		for rows.Next() {
-			var id, p string
-			if err := rows.Scan(&id, &p); err != nil {
-				rows.Close()
-				return err
-			}
-			s.parent[id] = p
+		order = append(order, c)
+		s.cals[c.ID] = c
+	}
+	return order, nil
+}
+
+// loadLinks legge a chi si applica ogni calendario non predefinito (unità o persona).
+func (s *Set) loadLinks(ctx context.Context, q *calendarsql.Queries) error {
+	links, err := q.ListCalendarLinks(ctx)
+	if err != nil {
+		return err
+	}
+	for _, l := range links {
+		c := s.cals[l.CalendarID]
+		if c == nil || c.IsDefault {
+			continue
 		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
+		s.hasLinks = true
+		switch {
+		case l.OrgUnitID != nil:
+			s.byOrg[*l.OrgUnitID] = c
+		case l.MemberID != nil:
+			s.byMember[*l.MemberID] = c
 		}
 	}
-	if len(s.byOrg) > 0 {
-		rows, err := tx.Query(ctx, `select r.member_id::text, r.unit_id::text from (
-				select member_id, unit_id from unit_members
-				union select manager_id, id from org_units where manager_id is not null) r
-			join org_units u on u.id = r.unit_id order by lower(u.name), u.id`)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var m, u string
-			if err := rows.Scan(&m, &u); err != nil {
-				rows.Close()
-				return err
-			}
-			s.unitsOf[m] = append(s.unitsOf[m], u)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
+	return nil
+}
+
+// loadTree legge le unità e l'appartenenza delle persone: servono solo se qualche calendario
+// ha dei destinatari.
+func (s *Set) loadTree(ctx context.Context, q *calendarsql.Queries) error {
+	s.parent, s.unitsOf = map[string]string{}, map[string][]string{}
+	if len(s.byOrg) == 0 {
+		return nil
+	}
+	parents, err := q.ListUnitParents(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range parents {
+		s.parent[p.ID] = p.ParentID
+	}
+	members, err := q.ListMemberUnits(ctx)
+	if err != nil {
+		return err
+	}
+	for _, m := range members {
+		s.unitsOf[m.MemberID] = append(s.unitsOf[m.MemberID], m.UnitID)
 	}
 	return nil
 }
@@ -275,21 +243,16 @@ func Provision(ctx context.Context, tx pgx.Tx, _ string) error {
 // EnsureDefault restituisce l'id del calendario predefinito, creandolo se manca (Italia,
 // lunedì-venerdì, festività nazionali: come si comportava Regia prima dei calendari).
 func EnsureDefault(ctx context.Context, tx pgx.Tx) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from work_calendars where is_default`).Scan(&id)
+	q := calendarsql.New(tx)
+	id, err := q.DefaultCalendarID(ctx)
 	if err == nil {
 		return id, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
-	id = db.NewID()
-	_, err = tx.Exec(ctx, `insert into work_calendars (tenant_id, id, name, country, national, work_weekdays, is_default)
-		values (app_tenant(), $1, 'Calendario aziendale', 'IT', true, '{1,2,3,4,5}', true)
-		on conflict do nothing`, id)
-	if err != nil {
+	if err = q.InsertDefaultCalendar(ctx, db.NewID()); err != nil {
 		return "", err
 	}
-	err = tx.QueryRow(ctx, `select id::text from work_calendars where is_default`).Scan(&id)
-	return id, err
+	return q.DefaultCalendarID(ctx)
 }

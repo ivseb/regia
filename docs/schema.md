@@ -118,6 +118,11 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |
 | Sessioni, permessi, MFA, identità esterne, token API e OAuth | [authsql](../internal/platform/auth/internal/authsql) |
 | Organizzazioni, account, ruoli iniziali, impostazioni e lingue | [tenantsql](../internal/platform/tenant/internal/tenantsql) |
+| Registro: scrittura, catena e ricerca | [auditsql](../internal/platform/audit/internal/auditsql) |
+| Calendario aziendale e festività | [calendarsql](../internal/platform/calendar/internal/calendarsql) |
+| Separazione dei compiti | [separationsql](../internal/platform/separation/internal/separationsql) |
+| Responsabilità dei ruoli | [rbacsql](../internal/platform/rbac/internal/rbacsql) |
+| Lingue dell'organizzazione | [i18nsql](../internal/platform/i18n/internal/i18nsql) |
 | AI: impostazioni, fornitori, budget, chiamate, conversazioni e proposte | [aisql](../internal/ai/internal/aisql) |
 | Wiki personale dell’AI: pagine, revisioni, condivisioni e stato | [wikisql](../internal/ai/wiki/internal/wikisql) |
 | Ruoli, campi, politica del budget e modello di pagina del modello di avvio | [demandprojectsql](../internal/modules/demandproject/internal/demandprojectsql) |
