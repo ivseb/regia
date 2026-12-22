@@ -425,22 +425,7 @@ func (s *Service) UpdatesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if len(b.Updates) == 0 {
 			continue
 		}
-		r := UpdatesRow{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Engines: []string{}, Items: b.Updates}
-		for _, u := range b.Updates {
-			if !slices.Contains(r.Engines, u.Engine) {
-				r.Engines = append(r.Engines, u.Engine)
-			}
-			if u.UpdateType == "major" {
-				r.Major++
-			} else {
-				r.Minor++
-			}
-			if u.State == "open" {
-				r.Open++
-			} else {
-				r.Pending++
-			}
-		}
+		r := updatesRowOf(b)
 		out.Items = append(out.Items, r)
 	}
 	rem, err := s.Remedies(ctx, tx, actor, vulns.VulnFilter{Team: fl.Team, Application: fl.Application, Q: "", Origin: "internal"})
@@ -453,25 +438,53 @@ func (s *Service) UpdatesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if r.Kind != vulns.RemedyImage || b == nil {
 			continue
 		}
-		row := ImageRow{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Closes: r.Findings}
-		_, row.Version = b.Reference()
-		for _, v := range b.Releases {
-			if strings.EqualFold(v.Version, row.Version) {
-				row.BuiltAt = v.At.UTC()
-			}
-		}
-		if row.BuiltAt.IsZero() {
-			for _, x := range b.Running {
-				if strings.EqualFold(x.Version, row.Version) && (row.BuiltAt.IsZero() || x.Since.Before(row.BuiltAt)) {
-					row.BuiltAt = x.Since.UTC()
-				}
-			}
-		}
-		if !row.BuiltAt.IsZero() {
-			row.Days = DaysSince(now, row.BuiltAt)
-		}
+		row := imageRowOf(b, r, now)
 		out.Images = append(out.Images, row)
 	}
 	slices.SortStableFunc(out.Images, func(a, c ImageRow) int { return c.Closes - a.Closes })
 	return out, nil
+}
+
+// updatesRowOf riepiloga gli aggiornamenti di dipendenze di un servizio per tipo e stato.
+func updatesRowOf(b *BoardService) UpdatesRow {
+	r := UpdatesRow{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Engines: []string{}, Items: b.Updates}
+	for _, u := range b.Updates {
+		if !slices.Contains(r.Engines, u.Engine) {
+			r.Engines = append(r.Engines, u.Engine)
+		}
+		if u.UpdateType == "major" {
+			r.Major++
+		} else {
+			r.Minor++
+		}
+		if u.State == "open" {
+			r.Open++
+		} else {
+			r.Pending++
+		}
+	}
+	return r
+}
+
+// imageRowOf descrive l'immagine da ricostruire per un rimedio, con la data di costruzione
+// ricavata dai rilasci o, in mancanza, dalle esecuzioni in corso.
+func imageRowOf(b *BoardService, r vulns.Remedy, now time.Time) ImageRow {
+	row := ImageRow{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Closes: r.Findings}
+	_, row.Version = b.Reference()
+	for _, v := range b.Releases {
+		if strings.EqualFold(v.Version, row.Version) {
+			row.BuiltAt = v.At.UTC()
+		}
+	}
+	if row.BuiltAt.IsZero() {
+		for _, x := range b.Running {
+			if strings.EqualFold(x.Version, row.Version) && (row.BuiltAt.IsZero() || x.Since.Before(row.BuiltAt)) {
+				row.BuiltAt = x.Since.UTC()
+			}
+		}
+	}
+	if !row.BuiltAt.IsZero() {
+		row.Days = DaysSince(now, row.BuiltAt)
+	}
+	return row
 }
