@@ -62,19 +62,8 @@ func (s *Service) SetReleaseChange(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := core.Lock(ctx, tx, "dso/release-change/"+rel.id); err != nil {
 		return nil, err
 	}
-	if rel.voided {
-		return nil, engine.InvalidCode("validation.devsecops.release_voided", "release", "la registrazione di questo rilascio è stata annullata")
-	}
-	inAsset, err := releasesql.New(tx).ReleaseInAsset(ctx, rel.id)
-	if err != nil {
+	if err := checkReleaseChangeAllowed(ctx, tx, rel, in); err != nil {
 		return nil, err
-	}
-	if inAsset {
-		return nil, engine.InvalidCode("validation.devsecops.plan_in_asset", "plan",
-			"questo rilascio fa parte del rilascio di un asset: il change si cambia dal rilascio dell'asset")
-	}
-	if strings.TrimSpace(in.Change) == "" && strings.TrimSpace(in.Request) == "" {
-		return nil, engine.Required("change", "indica il change da collegare al rilascio")
 	}
 	st, err := core.LoadSettings(ctx, tx)
 	if err != nil {
@@ -92,31 +81,58 @@ func (s *Service) SetReleaseChange(ctx context.Context, tx pgx.Tx, actor engine.
 	if rel.changeID != nil && *rel.changeID == changeID {
 		return s.ReleaseDetailOf(ctx, tx, actor, id)
 	}
+	if err := s.writeReleaseChange(ctx, tx, actor, rel, changeID, number, before); err != nil {
+		return nil, err
+	}
+	return s.ReleaseDetailOf(ctx, tx, actor, id)
+}
+
+func checkReleaseChangeAllowed(ctx context.Context, tx pgx.Tx, rel *relRow, in ReleaseChangeInput) error {
+	if rel.voided {
+		return engine.InvalidCode("validation.devsecops.release_voided", "release", "la registrazione di questo rilascio è stata annullata")
+	}
+	inAsset, err := releasesql.New(tx).ReleaseInAsset(ctx, rel.id)
+	if err != nil {
+		return err
+	}
+	if inAsset {
+		return engine.InvalidCode("validation.devsecops.plan_in_asset", "plan",
+			"questo rilascio fa parte del rilascio di un asset: il change si cambia dal rilascio dell'asset")
+	}
+	if strings.TrimSpace(in.Change) == "" && strings.TrimSpace(in.Request) == "" {
+		return engine.Required("change", "indica il change da collegare al rilascio")
+	}
+	return nil
+}
+
+// writeReleaseChange scrive il nuovo change su rilascio, deploy e piani, lo
+// registra e avvisa il change.
+func (s *Service) writeReleaseChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, rel *relRow, changeID, number, before string) error {
 	q := releasesql.New(tx)
 	if err := q.SetReleaseChange(ctx, releasesql.SetReleaseChangeParams{ID: rel.id, ChangeID: changeID, ChangeNumber: number}); err != nil {
-		return nil, err
+		return err
 	}
 	// I deploy della stessa versione portano lo stesso change (release_changes legge anche quelli).
 	if err := q.SetReleaseDeploymentsChange(ctx, releasesql.SetReleaseDeploymentsChangeParams{ReleaseID: rel.id, ChangeID: changeID}); err != nil {
-		return nil, err
+		return err
 	}
 	if err := q.SetReleasePlansChange(ctx, releasesql.SetReleasePlansChangeParams{ReleaseID: rel.id, ChangeID: changeID}); err != nil {
-		return nil, err
+		return err
 	}
 	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.release.change", "release", rel.id,
 		releaseChangeAudit{From: before, To: number, Version: rel.version, Environment: rel.env}); err != nil {
-		return nil, err
+		return err
 	}
 	// Il rilascio ora c'è: l'elemento del change annota l'origine e, se è in produzione, il change va avanti.
 	if err := s.Eng.Emit(ctx, tx, plan.EventChange, changeID); err != nil {
-		return nil, err
+		return err
 	}
 	if rel.production {
 		if err := s.Eng.Emit(ctx, tx, plan.EventChangeInProduction, changeID); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return s.ReleaseDetailOf(ctx, tx, actor, id)
+	return nil
 }
 
 // VoidRelease annulla la registrazione a mano di un rilascio (con il motivo) e rimette il piano «pianificato».
