@@ -57,6 +57,8 @@ var (
 	fixStatuses        = []string{"proposed", "ready", "merged", "released", "failed", "abandoned"}
 )
 
+// LevelRank ordina i livelli del verdetto di una correzione (verde < giallo < rosso) per sceglierne il
+// più grave.
 var LevelRank = map[string]int{"green": 0, "yellow": 1, "red": 2}
 
 func maxLevel(a, b string) string {
@@ -88,6 +90,7 @@ func fixList(in []string, n int, upper bool) []string {
 	return out
 }
 
+// FixStatusName dà il nome italiano, da mostrare, di ogni stato di un tentativo di correzione.
 var FixStatusName = map[string]string{"proposed": "proposta", "ready": "pronta", "merged": "unita al ramo principale", "released": "rilasciata",
 	"failed": "non riuscita", "abandoned": "abbandonata", "withdrawn": "ritirata"}
 
@@ -286,6 +289,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return rc, nil
 }
 
+// VerdictName dà il nome italiano, da mostrare, di ogni livello del verdetto di una correzione.
 var VerdictName = map[string]string{"green": "verde", "yellow": "giallo", "red": "rosso"}
 
 // ---------------------------------------------------------------------------
@@ -298,6 +302,7 @@ type FixReason struct {
 	Text  string `json:"text"`
 }
 
+// CritName dà il nome italiano, da mostrare, di ogni livello di criticità di un'applicazione.
 var CritName = map[string]string{"low": "bassa", "medium": "media", "high": "alta", "critical": "critica"}
 var classText = map[string]string{"update": "aggiornamento delle librerie", "major": "una nuova versione principale (major)",
 	"override": "un override che forza una dipendenza indiretta", "none": "nessuna libreria dichiarata"}

@@ -63,6 +63,8 @@ func (p *FixPolicy) normalize() {
 	}
 }
 
+// LoadFixPolicy legge la politica delle correzioni dell'organizzazione. Il booleano restituito è true
+// quando non è mai stata salvata e si usano i valori predefiniti.
 func LoadFixPolicy(ctx context.Context, tx pgx.Tx) (FixPolicy, bool, error) {
 	raw, err := metricssql.New(tx).FixPolicyGet(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {

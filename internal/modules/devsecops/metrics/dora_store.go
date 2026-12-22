@@ -367,6 +367,9 @@ func (s *Service) DoraFacts(ctx context.Context, tx pgx.Tx, appID string, f engi
 	return nil
 }
 
+// RegisterDoraFacts descrive al motore regole i quattro fatti DORA (frequenza dei rilasci, lead time,
+// tasso di fallimento e tempo di ripristino) per il tipo di elemento indicato, così le condizioni li
+// vedono nell'editor.
 func (s *Service) RegisterDoraFacts(eng *engine.Service, appType string) {
 	eng.DescribeFacts(appType,
 		engine.FactInfo{Key: "release_frequency", Name: "Rilasci in produzione a settimana (ultimi giorni configurati)", Kind: "number", Example: "2"},
