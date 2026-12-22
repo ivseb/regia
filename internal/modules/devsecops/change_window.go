@@ -43,6 +43,13 @@ type WindowSpec struct {
 // dalla sua chiave (campo modello_standard del change). nil o risultato nil: il modello non ha finestra.
 var ModelWindow func(ctx context.Context, tx pgx.Tx, model string) (*WindowSpec, error)
 
+// SetModelWindow imposta l'aggancio e restituisce quello di prima: una prova lo rimette a posto.
+func SetModelWindow(f func(ctx context.Context, tx pgx.Tx, model string) (*WindowSpec, error)) func(ctx context.Context, tx pgx.Tx, model string) (*WindowSpec, error) {
+	prev := ModelWindow
+	ModelWindow = f
+	return prev
+}
+
 // ChangeSchedule sono i dati di pianificazione di un change, letti dal suo elemento.
 type ChangeSchedule struct {
 	Class string     // standard, normal, emergency; vuoto se non indicata

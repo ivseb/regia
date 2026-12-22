@@ -29,13 +29,13 @@ const FieldIntervention = "tipo_intervento"
 func (s *Service) ConnectModels() {
 	ModelCheck = s.checkModel
 	// La finestra del modello vale per il cancello di rilascio dei change standard senza finestra propria.
-	devsecops.ModelWindow = func(ctx context.Context, tx pgx.Tx, model string) (*devsecops.WindowSpec, error) {
+	devsecops.SetModelWindow(func(ctx context.Context, tx pgx.Tx, model string) (*devsecops.WindowSpec, error) {
 		days, from, to, tz, ok, err := changemodel.Window(ctx, tx, model)
 		if err != nil || !ok {
 			return nil, err
 		}
 		return &devsecops.WindowSpec{Days: days, From: from, To: to, Timezone: tz}, nil
-	}
+	})
 }
 
 // skipModelKey: chi calcola i fatti per un controllo del modello non deve richiamare il controllo.
