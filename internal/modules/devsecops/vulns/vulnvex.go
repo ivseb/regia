@@ -202,43 +202,9 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
-	cve := strings.ToUpper(strings.TrimSpace(in.CVE))
-	if cve == "" {
-		return nil, engine.Required("cve", "indica la CVE")
-	}
-	if !CveRe.MatchString(cve) {
-		return nil, engine.InvalidCode("validation.devsecops.vex_cve", "cve", "identificativo non valido (es. CVE-2024-3094 o GHSA-…)")
-	}
-	pkg := core.Clip(in.Package, 300)
-	status := strings.TrimSpace(in.Status)
-	just := strings.TrimSpace(in.Justification)
-	switch status {
-	case "not_affected":
-		if just == "" {
-			return nil, engine.Required("justification", "scegli perché non ci riguarda")
-		}
-		if !slices.Contains(VEXJustifications, just) {
-			return nil, engine.InvalidValue("justification", "motivo non valido")
-		}
-	case "affected":
-		just = ""
-	default:
-		return nil, engine.InvalidValue("status", "scegli se ci riguarda o no")
-	}
-	note := core.Clip(in.Note, 4000)
-	if note == "" {
-		return nil, engine.Required("note", "spiega come lo sai: è ciò che leggerà chi la rivede")
-	}
-	until, err := time.Parse(time.DateOnly, strings.TrimSpace(in.Until))
+	d, err := parseStatement(in, s.Today())
 	if err != nil {
-		return nil, engine.Required("until", "indica fino a quando vale (AAAA-MM-GG)")
-	}
-	today := s.Today()
-	if !until.After(today) {
-		return nil, engine.InvalidCode("validation.devsecops.vex_until_past", "until", "la scadenza deve essere futura")
-	}
-	if until.After(today.AddDate(0, 0, MaxStatementDays)) {
-		return nil, engine.InvalidCode("validation.devsecops.vex_too_long", "until", "una dichiarazione dura al massimo un anno, poi si rivede")
+		return nil, err
 	}
 	appID := ""
 	if a := strings.TrimSpace(in.Application); a != "" {
@@ -262,8 +228,8 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	id := db.NewID()
-	if err := q.InsertStatement(ctx, vulnsql.InsertStatementParams{ID: id, Number: number, Cve: cve, Package: sqlval.OptionalString(pkg),
-		ApplicationID: sqlval.OptionalString(appID), Status: status, Justification: sqlval.OptionalString(just), Note: note, Until: until,
+	if err := q.InsertStatement(ctx, vulnsql.InsertStatementParams{ID: id, Number: number, Cve: d.cve, Package: sqlval.OptionalString(d.pkg),
+		ApplicationID: sqlval.OptionalString(appID), Status: d.status, Justification: sqlval.OptionalString(d.just), Note: d.note, Until: d.until,
 		CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: s.NowUTC()}); err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {
@@ -275,12 +241,63 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	payload := vulnStatementCreatedAudit{Number: number, CVE: cve, Status: status, Until: until.Format(time.DateOnly), Applied: applied,
-		Package: pkg, Application: appID, Justification: just}
+	payload := vulnStatementCreatedAudit{Number: number, CVE: d.cve, Status: d.status, Until: d.until.Format(time.DateOnly), Applied: applied,
+		Package: d.pkg, Application: appID, Justification: d.just}
 	if err := vulnAudit(ctx, tx, actor, "devsecops.vex_create", "vuln_statement", id, payload); err != nil {
 		return nil, err
 	}
 	return s.statementResult(ctx, tx, actor, id, applied, ended)
+}
+
+// statementDraft sono i campi di una dichiarazione già normalizzati e controllati.
+type statementDraft struct {
+	cve    string
+	pkg    string
+	status string
+	just   string
+	note   string
+	until  time.Time
+}
+
+func parseStatement(in StatementInput, today time.Time) (statementDraft, error) {
+	cve := strings.ToUpper(strings.TrimSpace(in.CVE))
+	if cve == "" {
+		return statementDraft{}, engine.Required("cve", "indica la CVE")
+	}
+	if !CveRe.MatchString(cve) {
+		return statementDraft{}, engine.InvalidCode("validation.devsecops.vex_cve", "cve", "identificativo non valido (es. CVE-2024-3094 o GHSA-…)")
+	}
+	pkg := core.Clip(in.Package, 300)
+	status := strings.TrimSpace(in.Status)
+	just := strings.TrimSpace(in.Justification)
+	switch status {
+	case "not_affected":
+		if just == "" {
+			return statementDraft{}, engine.Required("justification", "scegli perché non ci riguarda")
+		}
+		if !slices.Contains(VEXJustifications, just) {
+			return statementDraft{}, engine.InvalidValue("justification", "motivo non valido")
+		}
+	case "affected":
+		just = ""
+	default:
+		return statementDraft{}, engine.InvalidValue("status", "scegli se ci riguarda o no")
+	}
+	note := core.Clip(in.Note, 4000)
+	if note == "" {
+		return statementDraft{}, engine.Required("note", "spiega come lo sai: è ciò che leggerà chi la rivede")
+	}
+	until, err := time.Parse(time.DateOnly, strings.TrimSpace(in.Until))
+	if err != nil {
+		return statementDraft{}, engine.Required("until", "indica fino a quando vale (AAAA-MM-GG)")
+	}
+	if !until.After(today) {
+		return statementDraft{}, engine.InvalidCode("validation.devsecops.vex_until_past", "until", "la scadenza deve essere futura")
+	}
+	if until.After(today.AddDate(0, 0, MaxStatementDays)) {
+		return statementDraft{}, engine.InvalidCode("validation.devsecops.vex_too_long", "until", "una dichiarazione dura al massimo un anno, poi si rivede")
+	}
+	return statementDraft{cve: cve, pkg: pkg, status: status, just: just, note: note, until: until}, nil
 }
 
 // RevokeStatement ritira una dichiarazione in vigore: i finding che seguiva tornano da correggere.
