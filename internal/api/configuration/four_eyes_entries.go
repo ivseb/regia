@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/devsecops"
-	"regia/internal/modules/grc"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/risk"
 )
@@ -51,21 +49,6 @@ type policyPayload struct {
 type stagePayload struct {
 	Stage string          `json:"stage"`
 	Rules approval.Policy `json:"rules"`
-}
-
-// approversPayload è l'elenco proposto degli approvatori degli override del gate.
-type approversPayload struct {
-	Approvers []devsecops.GateApprover `json:"approvers"`
-}
-
-// evidencePayload è la mappa proposta delle evidenze del gate.
-type evidencePayload struct {
-	Items []devsecops.EvidenceMapItem `json:"items"`
-}
-
-// decisionsPayload è l'elenco proposto delle decisioni di applicabilità.
-type decisionsPayload struct {
-	Items []grc.Decision `json:"items"`
 }
 
 // sensitiveNameOf dà il titolo di una voce con il nome letto dal suo modulo; se non lo trova resta la chiave.
@@ -221,133 +204,6 @@ func (s *Server) registerSensitiveRulePolicies() {
 
 }
 
-// registerSensitiveGateApprovers registra gli approvatori degli override del gate.
-func (s *Server) registerSensitiveGateApprovers() {
-	dso := permOnly("devsecops.admin")
-	s.FourEyes.Register(engine.Sensitive{
-		Kind: VGateApprovers, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
-		Title: fixedTitle("Approvatori degli override del gate"),
-		Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) {
-			return approval.StageCurrent(ctx, tx, "@gate_override")
-		},
-		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, _ string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			in, err := decodeRaw[approversPayload](raw)
-			if err != nil {
-				return nil, err
-			}
-			cur, err := s.DevSecOps.ApproversOf(ctx, tx)
-			if err != nil {
-				return nil, err
-			}
-			names := func(l []devsecops.GateApprover) []string {
-				out := []string{}
-				for _, x := range l {
-					n := x.Name
-					if n == "" && x.Member != "" {
-						n, _ = engine.MemberDisplayName(ctx, tx, x.Member)
-					}
-					if n == "" && x.Role != "" {
-						n, _ = engine.StakeholderRoleName(ctx, tx, x.Role)
-					}
-					out = append(out, n)
-				}
-				return out
-			}
-			return engine.FieldChanges(approversOut[string]{Approvers: names(cur)}, approversOut[string]{Approvers: names(in.Approvers)}), nil
-		},
-		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) (any, error) {
-			in, err := decodeRaw[approversPayload](raw)
-			if err != nil {
-				return nil, err
-			}
-			out, err := s.DevSecOps.SaveApprovers(ctx, tx, a, in.Approvers)
-			return approversOut[devsecops.GateApprover]{Approvers: out}, err
-		},
-	})
-
-}
-
-// registerSensitiveGatePolicies registra la politica del gate per ambiente e la sua cancellazione.
-func (s *Server) registerSensitiveGatePolicies() {
-	dso := permOnly("devsecops.admin")
-	gateCurrent := func(ctx context.Context, tx pgx.Tx, env string) (any, error) {
-		return s.DevSecOps.GatePolicyOf(ctx, tx, env)
-	}
-	s.FourEyes.Register(engine.Sensitive{
-		Kind: VGatePolicy, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
-		Title:   func(_ context.Context, _ pgx.Tx, key string, _ json.RawMessage) string { return key },
-		Current: gateCurrent,
-		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, key string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			in, err := decodeRaw[devsecops.GatePolicy](raw)
-			if err != nil {
-				return nil, err
-			}
-			cur, err := s.DevSecOps.GatePolicyOf(ctx, tx, key)
-			if err != nil {
-				return nil, err
-			}
-			return engine.FieldChanges(cur, in, "id", "environment"), nil
-		},
-		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string, raw json.RawMessage) (any, error) {
-			in, err := decodeRaw[devsecops.GatePolicy](raw)
-			if err != nil {
-				return nil, err
-			}
-			return s.DevSecOps.SaveGatePolicy(ctx, tx, a, key, in)
-		},
-	})
-	s.FourEyes.Register(engine.Sensitive{
-		Kind: VGatePolicyDelete, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
-		Title:   func(_ context.Context, _ pgx.Tx, key string, _ json.RawMessage) string { return key },
-		Current: gateCurrent,
-		Changes: func(_ context.Context, _ pgx.Tx, _ engine.Actor, key string, _ json.RawMessage) ([]engine.SensitiveChange, error) {
-			return []engine.SensitiveChange{{Code: "gate_policy_deleted", Params: map[string]any{"environment": key}}}, nil
-		},
-		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string, _ json.RawMessage) (any, error) {
-			return nil, s.DevSecOps.DeleteGatePolicy(ctx, tx, a, key)
-		},
-	})
-}
-
-// registerSensitiveGateEvidence registra la mappa delle evidenze del gate.
-func (s *Server) registerSensitiveGateEvidence() {
-	dso := permOnly("devsecops.admin")
-	evidenceView := func(items []devsecops.EvidenceMapItem) itemsOut[evidenceRowOut] {
-		out := []evidenceRowOut{}
-		for _, it := range items {
-			out = append(out, evidenceRowOut{Key: it.Source + " → " + strings.ToUpper(strings.TrimSpace(it.Control)), ValidDays: it.ValidDays, ProductionOnly: it.ProductionOnly})
-		}
-		return itemsOut[evidenceRowOut]{Items: out}
-	}
-	s.FourEyes.Register(engine.Sensitive{
-		Kind: VGateEvidence, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
-		Title: fixedTitle("Evidenze del gate"),
-		Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) {
-			items, err := s.DevSecOps.EvidenceItemsOf(ctx, tx)
-			return evidenceView(items), err
-		},
-		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, _ string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			in, err := decodeRaw[evidencePayload](raw)
-			if err != nil {
-				return nil, err
-			}
-			cur, err := s.DevSecOps.EvidenceItemsOf(ctx, tx)
-			if err != nil {
-				return nil, err
-			}
-			return engine.FieldChanges(evidenceView(cur), evidenceView(in.Items)), nil
-		},
-		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) (any, error) {
-			in, err := decodeRaw[evidencePayload](raw)
-			if err != nil {
-				return nil, err
-			}
-			return s.DevSecOps.SaveEvidenceMap(ctx, tx, a, in.Items)
-		},
-	})
-
-}
-
 // registerSensitiveRiskMatrix registra le matrici dei rischi.
 func (s *Server) registerSensitiveRiskMatrix() {
 	matrixCurrent := func(ctx context.Context, tx pgx.Tx, key string) (*risk.Matrix, error) {
@@ -397,167 +253,6 @@ func (s *Server) registerSensitiveRiskMatrix() {
 		},
 	})
 
-}
-
-// registerSensitiveApplicability registra le decisioni di applicabilità di norme e controlli.
-func (s *Server) registerSensitiveApplicability() {
-	s.FourEyes.Register(engine.Sensitive{
-		Kind: VReqApplicability, Area: areaGRC, Perms: []string{grc.PermAdmin}, Default: true,
-		Title: sensitiveNameOf(grc.RequirementLabel),
-		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
-			return grc.RequirementDecisions(ctx, tx, key)
-		},
-		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, key string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			cur, err := grc.RequirementDecisions(ctx, tx, key)
-			if err != nil {
-				return nil, err
-			}
-			return decisionChanges(ctx, tx, cur, raw)
-		},
-		Rebase: func(ctx context.Context, tx pgx.Tx, key string, pending, proposed json.RawMessage) (json.RawMessage, error) {
-			cur, err := grc.RequirementDecisions(ctx, tx, key)
-			if err != nil {
-				return nil, err
-			}
-			return rebaseDecisions(cur, pending, proposed)
-		},
-		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string, raw json.RawMessage) (any, error) {
-			in, err := decodeRaw[decisionsPayload](raw)
-			if err != nil {
-				return nil, err
-			}
-			if err := s.GRC.SetRequirementApplicability(ctx, tx, a, key, in.Items); err != nil {
-				return nil, err
-			}
-			return s.GRC.Requirement(ctx, tx, a, key)
-		},
-	})
-	s.FourEyes.Register(engine.Sensitive{
-		Kind: VCtrlApplicability, Area: areaGRC, Perms: []string{grc.PermAdmin}, Default: true,
-		Title: sensitiveNameOf(grc.ControlTitle),
-		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
-			return grc.ControlDecisions(ctx, tx, key)
-		},
-		Changes: func(ctx context.Context, tx pgx.Tx, _ engine.Actor, key string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-			cur, err := grc.ControlDecisions(ctx, tx, key)
-			if err != nil {
-				return nil, err
-			}
-			return decisionChanges(ctx, tx, cur, raw)
-		},
-		Rebase: func(ctx context.Context, tx pgx.Tx, key string, pending, proposed json.RawMessage) (json.RawMessage, error) {
-			cur, err := grc.ControlDecisions(ctx, tx, key)
-			if err != nil {
-				return nil, err
-			}
-			return rebaseDecisions(cur, pending, proposed)
-		},
-		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string, raw json.RawMessage) (any, error) {
-			in, err := decodeRaw[decisionsPayload](raw)
-			if err != nil {
-				return nil, err
-			}
-			return s.GRC.SetControlScopes(ctx, tx, a, key, in.Items)
-		},
-	})
-
-}
-
-// «Cosa cambia» delle decisioni: solo le righe diverse da quelle in vigore, con il nome e la
-// chiave del perimetro e la motivazione (prima l'approvatore leggeva l'id).
-func decisionChanges(ctx context.Context, tx pgx.Tx, current json.RawMessage, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-	in, err := decodeRaw[decisionsPayload](raw)
-	if err != nil {
-		return nil, err
-	}
-	var cur []grc.Decision
-	_ = json.Unmarshal(current, &cur)
-	out := []engine.SensitiveChange{{Code: "decisions_replaced", Params: map[string]any{"before": len(cur), "after": len(in.Items)}}}
-	was := map[string]grc.Decision{}
-	for _, d := range cur {
-		was[decisionKey(d)] = d
-	}
-	now := map[string]bool{}
-	for _, d := range in.Items {
-		now[decisionKey(d)] = true
-		if old, ok := was[decisionKey(d)]; ok && old.Status == d.Status && old.Justification == d.Justification {
-			continue
-		}
-		ref, name := grc.ScopeName(ctx, tx, d.Scope, d.Target)
-		out = append(out, engine.SensitiveChange{Code: "decision", Params: map[string]any{"scope": d.Scope, "target": d.Target,
-			"ref": ref, "name": name, "status": d.Status, "justification": d.Justification}})
-	}
-	for _, d := range cur {
-		if now[decisionKey(d)] {
-			continue
-		}
-		ref, name := grc.ScopeName(ctx, tx, d.Scope, d.Target)
-		out = append(out, engine.SensitiveChange{Code: "decision_removed", Params: map[string]any{"scope": d.Scope, "target": d.Target,
-			"ref": ref, "name": name, "status": d.Status}})
-	}
-	return out, nil
-}
-
-// decisionKey identifica il perimetro di una decisione (tutta l'organizzazione non ha target).
-func decisionKey(d grc.Decision) string { return d.Scope + ":" + d.Target }
-
-// rebaseDecisions porta sulla proposta in attesa la modifica di quella nuova: le righe che la nuova
-// cambia rispetto alla configurazione in vigore (aggiunte, cambiate o tolte) si applicano al
-// contenuto in attesa. Se la nuova parte già dal contenuto in attesa il risultato non cambia.
-func rebaseDecisions(current, pending, proposed json.RawMessage) (json.RawMessage, error) {
-	var cur []grc.Decision
-	_ = json.Unmarshal(current, &cur)
-	pend, err := decodeRaw[struct {
-		Items []grc.Decision `json:"items"`
-	}](pending)
-	if err != nil {
-		return nil, err
-	}
-	in, err := decodeRaw[struct {
-		Items []grc.Decision `json:"items"`
-	}](proposed)
-	if err != nil {
-		return nil, err
-	}
-	was := map[string]grc.Decision{}
-	for _, d := range cur {
-		was[decisionKey(d)] = d
-	}
-	set, drop := map[string]grc.Decision{}, map[string]bool{}
-	inNew := map[string]bool{}
-	for _, d := range in.Items {
-		k := decisionKey(d)
-		inNew[k] = true
-		if old, ok := was[k]; !ok || old.Status != d.Status || old.Justification != d.Justification {
-			set[k] = d
-		}
-	}
-	for _, d := range cur {
-		if !inNew[decisionKey(d)] {
-			drop[decisionKey(d)] = true
-		}
-	}
-	out := []grc.Decision{}
-	seen := map[string]bool{}
-	for _, d := range pend.Items {
-		k := decisionKey(d)
-		if drop[k] || seen[k] {
-			continue
-		}
-		seen[k] = true
-		if n, ok := set[k]; ok {
-			d = n
-		}
-		out = append(out, d)
-	}
-	for _, d := range in.Items {
-		k := decisionKey(d)
-		if _, ok := set[k]; ok && !seen[k] {
-			seen[k] = true
-			out = append(out, d)
-		}
-	}
-	return json.Marshal(itemsOut[grc.Decision]{Items: out})
 }
 
 // stageChanges: «Cosa cambia» di una politica di stage, con l'anteprima di «Chi approva».
