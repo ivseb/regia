@@ -128,6 +128,11 @@ func (c *CatalogFile) Validate() error {
 	if len(c.Items) > 5000 {
 		return engine.InvalidCode("validation.grc.catalog_items_too_many", "items", "al massimo 5000 voci per catalogo")
 	}
+	return c.validateItems()
+}
+
+// validateItems controlla le voci una per una: riferimento unico, tipo, titolo, sintesi e padre già comparso.
+func (c *CatalogFile) validateItems() error {
 	seen := map[string]string{}
 	for i := range c.Items {
 		it := &c.Items[i]

@@ -68,6 +68,75 @@ func (s *Service) VerifyFromSecurityTest(ctx context.Context, tx pgx.Tx, actor e
 	if err != nil {
 		return nil, err
 	}
+	methods, err := sectestVerifyMethods(t, in)
+	if err != nil {
+		return nil, err
+	}
+	appFilter, wpFilter, err := s.sectestFilters(ctx, tx, actor, t, in)
+	if err != nil {
+		return nil, err
+	}
+	excl := map[string]bool{}
+	for _, k := range in.Exclude {
+		excl[strings.ToUpper(strings.TrimSpace(k))] = true
+	}
+	cells, err := sectestCells(ctx, tx, in.DryRun, reqsql.SectestCellsParams{Methods: methods, Project: t.project, Apps: t.apps})
+	if err != nil {
+		return nil, err
+	}
+	run := &sectestRun{s: s, t: t, in: in, lang: lang, at: s.Now().UTC().Truncate(time.Microsecond), res: newBulkResult(in.DryRun, "verify"),
+		byApp: map[string]*BulkApplicationCount{}, outcomeName: i18n.T(lang, "requirements.bulk.outcome."+t.outcome, nil),
+		verifiers: map[string]bool{}, impls: map[string]bool{}, touched: map[string]bool{}, isAdmin: engine.ActsAsAdmin(actor), excl: excl}
+	for _, c := range cells {
+		if len(appFilter) > 0 && !appFilter[c.ApplicationID] {
+			continue
+		}
+		if len(wpFilter) > 0 && !wpFilter[c.ImpactID] {
+			continue
+		}
+		if err := run.processCell(ctx, tx, actor, c); err != nil {
+			return nil, err
+		}
+	}
+	if err := run.finish(ctx, tx, actor, methods); err != nil {
+		return nil, err
+	}
+	return run.res, nil
+}
+
+// finish chiude il passo: la registrazione d'ufficio, le fasi e la storia dei requisiti toccati, il riepilogo e la traccia delle verifiche.
+func (cr *sectestRun) finish(ctx context.Context, tx pgx.Tx, actor engine.Actor, methods []string) error {
+	res := cr.res
+	if cr.adminUsed && !cr.in.DryRun {
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "requirement.verify_bulk", ElementID: cr.t.el.ID,
+			InPlaceOf: engine.InPlaceOfRole(nil, "i verificatori dei requisiti"), Members: cr.t.ownerMembers, Reason: cr.in.Note, NeedReason: true,
+			Extra: map[string]any{"verified": len(res.Verified), "rejected": len(res.Rejected)}}); err != nil {
+			return err
+		}
+	}
+	res.ByAdmin = cr.adminUsed
+	if !cr.in.DryRun {
+		for reqID := range cr.touched {
+			if err := cr.s.syncPhase(ctx, tx, actor, reqID); err != nil {
+				return err
+			}
+			if err := engine.AddActivity(ctx, tx, reqID, actor.MemberID, "verification", "bulk",
+				bulkVerifyActivity{Test: cr.t.el.Key, Method: "automatic", Collector: SectestCollector}, nil); err != nil {
+				return err
+			}
+		}
+	}
+	cr.summarize()
+	if !cr.in.DryRun {
+		if err := cr.s.bulkVerifiedTrail(ctx, tx, actor, cr.t, res, methods); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sectestVerifyMethods controlla che il test sia concluso e non fallito e sceglie i metodi di verifica che chiude (di ripiego il suo tipo).
+func sectestVerifyMethods(t *sectestInfo, in BulkVerifyInput) ([]string, error) {
 	if t.stage != "concluded" {
 		return nil, engine.InvalidCode("validation.sectest.not_concluded", "ref", "il test non è concluso: si verifica dall'esito di un test concluso")
 	}
@@ -86,159 +155,171 @@ func (s *Service) VerifyFromSecurityTest(ctx context.Context, tx pgx.Tx, actor e
 			return nil, engine.InvalidValue("methods", "metodo di verifica non ammesso: %s", m)
 		}
 	}
+	return methods, nil
+}
+
+// sectestFilters risolve le applicazioni (che devono far parte del test) e i work package a cui la persona restringe la verifica.
+func (s *Service) sectestFilters(ctx context.Context, tx pgx.Tx, actor engine.Actor, t *sectestInfo, in BulkVerifyInput) (map[string]bool, map[string]bool, error) {
 	appFilter, err := s.resolveIDs(ctx, tx, actor, in.Applications, true)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for id := range appFilter {
 		if !slices.Contains(t.apps, id) {
-			return nil, engine.InvalidCode("validation.sectest.finding_app", "applications", "l'applicazione non fa parte del test")
+			return nil, nil, engine.InvalidCode("validation.sectest.finding_app", "applications", "l'applicazione non fa parte del test")
 		}
 	}
 	wpFilter, err := s.resolveIDs(ctx, tx, actor, in.WorkPackages, false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	excl := map[string]bool{}
-	for _, k := range in.Exclude {
-		excl[strings.ToUpper(strings.TrimSpace(k))] = true
+	return appFilter, wpFilter, nil
+}
+
+// sectestRun tiene l'esito in costruzione della verifica in blocco da un test e le cache per requisito e impatto.
+type sectestRun struct {
+	s           *Service
+	t           *sectestInfo
+	in          BulkVerifyInput
+	lang        string
+	at          time.Time
+	res         *BulkResult
+	byApp       map[string]*BulkApplicationCount
+	outcomeName string
+	verifiers   map[string]bool
+	impls       map[string]bool
+	touched     map[string]bool
+	adminUsed   bool
+	isAdmin     bool
+	excl        map[string]bool
+}
+
+// count dà il conteggio dell'applicazione (le righe senza applicazione contano sotto «—»).
+func (r *sectestRun) count(app string) *BulkApplicationCount {
+	if app == "" {
+		app = "—"
 	}
-	cells, err := sectestCells(ctx, tx, in.DryRun, reqsql.SectestCellsParams{Methods: methods, Project: t.project, Apps: t.apps})
-	if err != nil {
-		return nil, err
+	c := r.byApp[app]
+	if c == nil {
+		c = &BulkApplicationCount{Application: app}
+		r.byApp[app] = c
 	}
-	res := newBulkResult(in.DryRun, "verify")
-	byApp := map[string]*BulkApplicationCount{}
-	count := func(app string) *BulkApplicationCount {
-		if app == "" {
-			app = "—"
-		}
-		c := byApp[app]
-		if c == nil {
-			c = &BulkApplicationCount{Application: app}
-			byApp[app] = c
-		}
-		return c
+	return c
+}
+
+// skip lascia fuori la cella con il motivo tradotto.
+func (r *sectestRun) skip(line BulkLine, app, reason string) {
+	line.Reason, line.Detail = reason, i18n.T(r.lang, "requirements.bulk.reason."+reason, nil)
+	r.res.Skipped = append(r.res.Skipped, line)
+	r.count(app).Skipped++
+}
+
+// processCell decide che cosa fare di una cella: lasciarla fuori, respingerla per un rilievo aperto o verificarla.
+func (r *sectestRun) processCell(ctx context.Context, tx pgx.Tx, actor engine.Actor, c reqsql.SectestCellsRow) error {
+	line := BulkLine{Requirement: c.RequirementKey, Title: c.Title, Impact: c.ImpactKey, Application: c.ApplicationCode}
+	if r.excl[strings.ToUpper(c.RequirementKey)] {
+		r.skip(line, c.ApplicationCode, SkipExcluded)
+		return nil
 	}
-	at := s.Now().UTC().Truncate(time.Microsecond)
-	outcomeName := i18n.T(lang, "requirements.bulk.outcome."+t.outcome, nil)
-	verifiers := map[string]bool{}
-	impls := map[string]bool{}
-	touched := map[string]bool{}
-	adminUsed := false
-	isAdmin := engine.ActsAsAdmin(actor)
-	for _, c := range cells {
-		if len(appFilter) > 0 && !appFilter[c.ApplicationID] {
-			continue
-		}
-		if len(wpFilter) > 0 && !wpFilter[c.ImpactID] {
-			continue
-		}
-		line := BulkLine{Requirement: c.RequirementKey, Title: c.Title, Impact: c.ImpactKey, Application: c.ApplicationCode}
-		skip := func(reason string) {
-			line.Reason, line.Detail = reason, i18n.T(lang, "requirements.bulk.reason."+reason, nil)
-			res.Skipped = append(res.Skipped, line)
-			count(c.ApplicationCode).Skipped++
-		}
-		if excl[strings.ToUpper(c.RequirementKey)] {
-			skip(SkipExcluded)
-			continue
-		}
-		// Chi può verificare: il responsabile del test (che per questo diventa verificatore), il verificatore del requisito,
-		// o chi amministra d'ufficio.
-		ver, seen := verifiers[c.RequirementID]
-		if !seen {
-			if ver, err = engine.HasRole(ctx, tx, c.RequirementID, actor.MemberID, []string{RoleVerifier}); err != nil {
-				return nil, err
-			}
-			verifiers[c.RequirementID] = ver
-		}
-		allowed := ver || t.owner
-		impl, seen := impls[c.ImpactID]
-		if !seen {
-			if impl, err = implementer(ctx, tx, c.ImpactID, actor.MemberID, nil); err != nil {
-				return nil, err
-			}
-			impls[c.ImpactID] = impl
-		}
-		if c.ImplementedBy != nil && *c.ImplementedBy == actor.MemberID {
-			impl = true
-		}
-		switch {
-		case allowed && !impl:
-		case isAdmin:
-			adminUsed = true // d'ufficio: senza il ruolo o avendo realizzato; la motivazione è nella nota
-		case !allowed:
-			skip(SkipNotVerifier)
-			continue
-		default:
-			skip(SkipSoD)
-			continue
-		}
-		// Un rilievo aperto del test che cita il requisito, sulla stessa applicazione, lo respinge.
-		var blocking []string
-		for _, f := range t.findingsByReq[c.RequirementID] {
-			if f.app == "" || c.ApplicationID == "" || f.app == c.ApplicationID {
-				blocking = append(blocking, f.ref)
-			}
-		}
-		if len(blocking) > 0 {
-			line.Finding = strings.Join(blocking, ", ")
-			note := i18n.T(lang, "requirements.bulk.verify.note.rejected", i18n.P{"test": t.label, "finding": line.Finding})
-			res.Rejected = append(res.Rejected, line)
-			count(c.ApplicationCode).Rejected++
-			if in.DryRun {
-				continue
-			}
-			if c.LastOutcome == "rejected" && c.LastEvidence == t.el.ID && c.LastNote == note {
-				continue // già registrato con lo stesso rilievo: nessuna riga nuova
-			}
-			if err := s.writeSectestVerification(ctx, tx, actor, t, c.RequirementID, c.ImpactID, "rejected", note, at); err != nil {
-				return nil, err
-			}
-			touched[c.RequirementID] = true
-			continue
-		}
-		res.Verified = append(res.Verified, line)
-		count(c.ApplicationCode).Verified++
-		if in.DryRun {
-			continue
-		}
-		note := i18n.T(lang, "requirements.bulk.verify.note", i18n.P{"test": t.label, "outcome": outcomeName})
-		if in.Note != "" {
-			note += "\n" + in.Note
-		}
-		if c.Progress == "open" {
-			if err := reqsql.New(tx).ImplementCellFromTest(ctx, reqsql.ImplementCellFromTestParams{RequirementID: c.RequirementID, ImpactID: c.ImpactID,
-				At: at, Note: i18n.T(lang, "requirements.bulk.verify.realized", i18n.P{"test": t.label})}); err != nil {
-				return nil, err
-			}
-		}
-		if err := s.writeSectestVerification(ctx, tx, actor, t, c.RequirementID, c.ImpactID, "verified", note, at); err != nil {
-			return nil, err
-		}
-		touched[c.RequirementID] = true
+	allowed, err := r.mayVerify(ctx, tx, actor, line, c)
+	if err != nil || !allowed {
+		return err
 	}
-	if adminUsed && !in.DryRun {
-		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "requirement.verify_bulk", ElementID: t.el.ID,
-			InPlaceOf: engine.InPlaceOfRole(nil, "i verificatori dei requisiti"), Members: t.ownerMembers, Reason: in.Note, NeedReason: true,
-			Extra: map[string]any{"verified": len(res.Verified), "rejected": len(res.Rejected)}}); err != nil {
-			return nil, err
+	// Un rilievo aperto del test che cita il requisito, sulla stessa applicazione, lo respinge.
+	var blocking []string
+	for _, f := range r.t.findingsByReq[c.RequirementID] {
+		if f.app == "" || c.ApplicationID == "" || f.app == c.ApplicationID {
+			blocking = append(blocking, f.ref)
 		}
 	}
-	res.ByAdmin = adminUsed
-	if !in.DryRun {
-		for reqID := range touched {
-			if err := s.syncPhase(ctx, tx, actor, reqID); err != nil {
-				return nil, err
-			}
-			if err := engine.AddActivity(ctx, tx, reqID, actor.MemberID, "verification", "bulk",
-				bulkVerifyActivity{Test: t.el.Key, Method: "automatic", Collector: SectestCollector}, nil); err != nil {
-				return nil, err
-			}
+	if len(blocking) > 0 {
+		line.Finding = strings.Join(blocking, ", ")
+		return r.rejectCell(ctx, tx, actor, line, c)
+	}
+	return r.verifyCell(ctx, tx, actor, line, c)
+}
+
+// mayVerify dice se chi agisce può verificare la cella: il responsabile del test o il verificatore del requisito che non l'ha realizzata, oppure chi amministra d'ufficio; altrimenti mette la cella tra quelle lasciate fuori.
+func (r *sectestRun) mayVerify(ctx context.Context, tx pgx.Tx, actor engine.Actor, line BulkLine, c reqsql.SectestCellsRow) (bool, error) {
+	var err error
+	ver, seen := r.verifiers[c.RequirementID]
+	if !seen {
+		if ver, err = engine.HasRole(ctx, tx, c.RequirementID, actor.MemberID, []string{RoleVerifier}); err != nil {
+			return false, err
+		}
+		r.verifiers[c.RequirementID] = ver
+	}
+	allowed := ver || r.t.owner
+	impl, seen := r.impls[c.ImpactID]
+	if !seen {
+		if impl, err = implementer(ctx, tx, c.ImpactID, actor.MemberID, nil); err != nil {
+			return false, err
+		}
+		r.impls[c.ImpactID] = impl
+	}
+	if c.ImplementedBy != nil && *c.ImplementedBy == actor.MemberID {
+		impl = true
+	}
+	switch {
+	case allowed && !impl:
+	case r.isAdmin:
+		r.adminUsed = true // d'ufficio: senza il ruolo o avendo realizzato; la motivazione è nella nota
+	case !allowed:
+		r.skip(line, c.ApplicationCode, SkipNotVerifier)
+		return false, nil
+	default:
+		r.skip(line, c.ApplicationCode, SkipSoD)
+		return false, nil
+	}
+	return true, nil
+}
+
+// rejectCell conta la cella tra le respinte e, se non è un'anteprima, scrive la verifica negativa (salvo che sia già registrata con lo stesso rilievo).
+func (r *sectestRun) rejectCell(ctx context.Context, tx pgx.Tx, actor engine.Actor, line BulkLine, c reqsql.SectestCellsRow) error {
+	note := i18n.T(r.lang, "requirements.bulk.verify.note.rejected", i18n.P{"test": r.t.label, "finding": line.Finding})
+	r.res.Rejected = append(r.res.Rejected, line)
+	r.count(c.ApplicationCode).Rejected++
+	if r.in.DryRun {
+		return nil
+	}
+	if c.LastOutcome == "rejected" && c.LastEvidence == r.t.el.ID && c.LastNote == note {
+		return nil // già registrato con lo stesso rilievo: nessuna riga nuova
+	}
+	if err := r.s.writeSectestVerification(ctx, tx, actor, r.t, c.RequirementID, c.ImpactID, "rejected", note, r.at); err != nil {
+		return err
+	}
+	r.touched[c.RequirementID] = true
+	return nil
+}
+
+// verifyCell conta la cella tra le verificate e, se non è un'anteprima, la segna realizzata (se era aperta) e scrive la verifica positiva.
+func (r *sectestRun) verifyCell(ctx context.Context, tx pgx.Tx, actor engine.Actor, line BulkLine, c reqsql.SectestCellsRow) error {
+	r.res.Verified = append(r.res.Verified, line)
+	r.count(c.ApplicationCode).Verified++
+	if r.in.DryRun {
+		return nil
+	}
+	note := i18n.T(r.lang, "requirements.bulk.verify.note", i18n.P{"test": r.t.label, "outcome": r.outcomeName})
+	if r.in.Note != "" {
+		note += "\n" + r.in.Note
+	}
+	if c.Progress == "open" {
+		if err := reqsql.New(tx).ImplementCellFromTest(ctx, reqsql.ImplementCellFromTestParams{RequirementID: c.RequirementID, ImpactID: c.ImpactID,
+			At: r.at, Note: i18n.T(r.lang, "requirements.bulk.verify.realized", i18n.P{"test": r.t.label})}); err != nil {
+			return err
 		}
 	}
-	for _, c := range byApp {
+	if err := r.s.writeSectestVerification(ctx, tx, actor, r.t, c.RequirementID, c.ImpactID, "verified", note, r.at); err != nil {
+		return err
+	}
+	r.touched[c.RequirementID] = true
+	return nil
+}
+
+// summarize ordina i conteggi per applicazione e compone conteggi e messaggio dell'esito.
+func (r *sectestRun) summarize() {
+	res := r.res
+	for _, c := range r.byApp {
 		res.Applications = append(res.Applications, *c)
 	}
 	slices.SortFunc(res.Applications, func(a, b BulkApplicationCount) int { return strings.Compare(a.Application, b.Application) })
@@ -247,13 +328,7 @@ func (s *Service) VerifyFromSecurityTest(ctx context.Context, tx pgx.Tx, actor e
 		reqs[l.Requirement] = true
 	}
 	res.Counts = map[string]int{"verified": len(res.Verified), "rejected": len(res.Rejected), "skipped": len(res.Skipped), "requirements": len(reqs)}
-	res.Message = bulkVerifyMessage(lang, res, in.DryRun)
-	if !in.DryRun {
-		if err := s.bulkVerifiedTrail(ctx, tx, actor, t, res, methods); err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
+	res.Message = bulkVerifyMessage(r.lang, res, r.in.DryRun)
 }
 
 // bulkVerifyMessage è la frase dell'anteprima o dell'esito: «Chiude 214 requisiti su CRM-CLI e POL-CORE; 3 restano aperti per

@@ -89,28 +89,8 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := requireAdmin(ctx, tx, actor); err != nil {
 		return nil, err
 	}
-	if len(in.RiskLevels) < 2 || len(in.RiskLevels) > 10 {
-		return nil, engine.Required("risk_levels", "servono da 2 a 10 livelli di rischio")
-	}
-	seen := map[string]bool{}
-	for i, l := range in.RiskLevels {
-		in.RiskLevels[i].Name = strings.TrimSpace(l.Name)
-		if !keyRe.MatchString(l.Key) || seen[l.Key] {
-			return nil, engine.InvalidValue("risk_levels", "chiave del livello %q non valida o ripetuta", l.Key)
-		}
-		seen[l.Key] = true
-		if in.RiskLevels[i].Name == "" || l.Score < 0 || l.Score > 100 {
-			return nil, engine.OutOfRange("risk_levels", 0, 100, "il livello %s vuole un nome e un punteggio tra 0 e 100", l.Key)
-		}
-		if i > 0 && l.Score <= in.RiskLevels[i-1].Score {
-			return nil, engine.InvalidCode("validation.requirements.risk_levels_order", "risk_levels", "i livelli vanno in ordine di punteggio crescente")
-		}
-	}
-	if in.MaxExceptionDays < 1 || in.MaxExceptionDays > 1095 {
-		return nil, engine.OutOfRange("max_exception_days", 1, 1095, "durata massima tra 1 e 1095 giorni")
-	}
-	if in.ExpiryNoticeDays < 0 || in.ExpiryNoticeDays > 120 {
-		return nil, engine.OutOfRange("expiry_notice_days", 0, 120, "preavviso tra 0 e 120 giorni")
+	if err := checkSettings(&in); err != nil {
+		return nil, err
 	}
 	prev, err := loadSettings(ctx, tx)
 	if err != nil {
@@ -134,6 +114,34 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	return loadSettings(ctx, tx)
+}
+
+// checkSettings controlla livelli di rischio (chiavi, nomi, punteggi crescenti) e limiti di durata e preavviso; pulisce i nomi dei livelli.
+func checkSettings(in *Settings) error {
+	if len(in.RiskLevels) < 2 || len(in.RiskLevels) > 10 {
+		return engine.Required("risk_levels", "servono da 2 a 10 livelli di rischio")
+	}
+	seen := map[string]bool{}
+	for i, l := range in.RiskLevels {
+		in.RiskLevels[i].Name = strings.TrimSpace(l.Name)
+		if !keyRe.MatchString(l.Key) || seen[l.Key] {
+			return engine.InvalidValue("risk_levels", "chiave del livello %q non valida o ripetuta", l.Key)
+		}
+		seen[l.Key] = true
+		if in.RiskLevels[i].Name == "" || l.Score < 0 || l.Score > 100 {
+			return engine.OutOfRange("risk_levels", 0, 100, "il livello %s vuole un nome e un punteggio tra 0 e 100", l.Key)
+		}
+		if i > 0 && l.Score <= in.RiskLevels[i-1].Score {
+			return engine.InvalidCode("validation.requirements.risk_levels_order", "risk_levels", "i livelli vanno in ordine di punteggio crescente")
+		}
+	}
+	if in.MaxExceptionDays < 1 || in.MaxExceptionDays > 1095 {
+		return engine.OutOfRange("max_exception_days", 1, 1095, "durata massima tra 1 e 1095 giorni")
+	}
+	if in.ExpiryNoticeDays < 0 || in.ExpiryNoticeDays > 120 {
+		return engine.OutOfRange("expiry_notice_days", 0, 120, "preavviso tra 0 e 120 giorni")
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -180,45 +188,8 @@ func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, engine.Required("rules", "servono da 1 a 20 regole")
 	}
 	q := reqsql.New(tx)
-	for i, r := range rules {
-		if r.When.AmountGT != nil || r.When.AmountLTE != nil || r.When.Driver != "" {
-			return nil, engine.InvalidParams("validation.requirements.exception_rule_thresholds", "rules", map[string]any{"rule": i + 1}, "regola %d: per le deroghe valgono solo le soglie risk_lte e risk_gt", i+1)
-		}
-		if len(r.Steps) == 0 {
-			return nil, engine.InvalidParams("validation.policy.rule_no_step", "rules", map[string]any{"rule": i + 1}, "regola %d: serve almeno un passo di approvazione", i+1)
-		}
-		for j, st := range r.Steps {
-			if len(st.Approvers) == 0 {
-				return nil, engine.InvalidParams("validation.policy.step_no_approvers", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: senza approvatori", i+1, j+1)
-			}
-			for _, a := range st.Approvers {
-				n := 0
-				for _, v := range []string{a.Role, a.Body, a.Member} {
-					if v != "" {
-						n++
-					}
-				}
-				if n != 1 {
-					return nil, engine.InvalidParams("validation.policy.step_approver_kind", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: ogni approvatore è un ruolo, un organo o un membro", i+1, j+1)
-				}
-				var ok bool
-				var err error
-				switch {
-				case a.Role != "":
-					ok, err = q.ObjectRoleExists(ctx, a.Role)
-				case a.Body != "":
-					ok, err = q.GovernanceBodyExists(ctx, a.Body)
-				default:
-					ok, err = q.ActiveMemberExists(ctx, a.Member)
-				}
-				if err != nil {
-					return nil, err
-				}
-				if !ok {
-					return nil, engine.NotFound("rules", "", "regola %d, passo %d: approvatore %s%s%s inesistente", i+1, j+1, a.Role, a.Body, a.Member)
-				}
-			}
-		}
+	if err := checkExceptionRules(ctx, q, rules); err != nil {
+		return nil, err
 	}
 	raw, _ := json.Marshal(map[string]any{"rules": rules})
 	// Storico di «Chi approva»: la versione in vigore resta per le richieste già aperte.
@@ -238,6 +209,59 @@ func (s *Service) UpdatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	return s.GetPolicy(ctx, tx, actor)
+}
+
+// checkExceptionRules controlla le regole di approvazione delle deroghe: solo soglie di rischio, almeno un passo e approvatori esistenti.
+func checkExceptionRules(ctx context.Context, q *reqsql.Queries, rules []approval.Rule) error {
+	for i, r := range rules {
+		if r.When.AmountGT != nil || r.When.AmountLTE != nil || r.When.Driver != "" {
+			return engine.InvalidParams("validation.requirements.exception_rule_thresholds", "rules", map[string]any{"rule": i + 1}, "regola %d: per le deroghe valgono solo le soglie risk_lte e risk_gt", i+1)
+		}
+		if len(r.Steps) == 0 {
+			return engine.InvalidParams("validation.policy.rule_no_step", "rules", map[string]any{"rule": i + 1}, "regola %d: serve almeno un passo di approvazione", i+1)
+		}
+		for j, st := range r.Steps {
+			if err := checkRuleStep(ctx, q, i, j, st); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkRuleStep controlla un passo di approvazione: ogni approvatore è un ruolo, un organo o un membro, e deve esistere.
+func checkRuleStep(ctx context.Context, q *reqsql.Queries, i, j int, st approval.Step) error {
+	if len(st.Approvers) == 0 {
+		return engine.InvalidParams("validation.policy.step_no_approvers", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: senza approvatori", i+1, j+1)
+	}
+	for _, a := range st.Approvers {
+		n := 0
+		for _, v := range []string{a.Role, a.Body, a.Member} {
+			if v != "" {
+				n++
+			}
+		}
+		if n != 1 {
+			return engine.InvalidParams("validation.policy.step_approver_kind", "rules", map[string]any{"rule": i + 1, "step": j + 1}, "regola %d, passo %d: ogni approvatore è un ruolo, un organo o un membro", i+1, j+1)
+		}
+		var ok bool
+		var err error
+		switch {
+		case a.Role != "":
+			ok, err = q.ObjectRoleExists(ctx, a.Role)
+		case a.Body != "":
+			ok, err = q.GovernanceBodyExists(ctx, a.Body)
+		default:
+			ok, err = q.ActiveMemberExists(ctx, a.Member)
+		}
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.NotFound("rules", "", "regola %d, passo %d: approvatore %s%s%s inesistente", i+1, j+1, a.Role, a.Body, a.Member)
+		}
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -382,6 +406,19 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
+	impacts, err := s.exceptionImpacts(ctx, tx, actor, rows, pending, owner, in)
+	if err != nil {
+		return nil, err
+	}
+	ex, err := s.createException(ctx, tx, actor, el, impacts, in, exp, lvl, class, "", 0)
+	if err != nil {
+		return nil, err
+	}
+	return s.submitNew(ctx, tx, actor, ex, in.Submit)
+}
+
+// exceptionImpacts sceglie le celle del requisito che la deroga copre: quelle indicate (o tutte), non già a posto né con una deroga in corso, e dove chi chiede può agire.
+func (s *Service) exceptionImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, rows []cellRow, pending map[string]bool, owner bool, in ExceptionInput) ([]string, error) {
 	today := s.today()
 	var impacts []string
 	for _, r := range rows {
@@ -416,11 +453,7 @@ func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.
 	if len(in.Impacts) > 0 && len(impacts) != len(slices.Compact(slices.Sorted(slices.Values(in.Impacts)))) {
 		return nil, engine.InvalidCode("validation.requirements.waiver_not_cells", "impacts", "alcuni impatti non sono celle del requisito")
 	}
-	ex, err := s.createException(ctx, tx, actor, el, impacts, in, exp, lvl, class, "", 0)
-	if err != nil {
-		return nil, err
-	}
-	return s.submitNew(ctx, tx, actor, ex, in.Submit)
+	return impacts, nil
 }
 
 // assignClass assegna la classe a una deroga nuova (o a un rinnovo, con il numero del rinnovo): la prima la cui
@@ -726,92 +759,18 @@ func (s *Service) actionException(ctx context.Context, tx pgx.Tx, actor engine.A
 			return "", err
 		}
 	case "submitted":
-		st, err := loadSettings(ctx, tx)
-		if err != nil {
-			return "", err
-		}
-		if !x.ExpiresOn.After(s.today()) {
-			return "", engine.InvalidCode("validation.requirements.waiver_expired", "expires_on", "la scadenza della deroga è passata: aggiornala prima di chiedere l'approvazione")
-		}
-		lvl := st.level(x.RiskLevel)
-		if lvl == nil {
-			return "", engine.InvalidParams("validation.requirements.risk_level_gone", "risk_level", map[string]any{"level": x.RiskLevel}, "il livello di rischio %q non è più configurato: aggiornalo", x.RiskLevel)
-		}
-		// Il rinnovo si sovrappone di proposito alla deroga che rinnova, che vale finché lui non è deciso.
-		overlap, err := q.ExceptionOverlaps(ctx, reqsql.ExceptionOverlapsParams{RequirementID: x.RequirementID, ElementID: el.ID, ImpactIds: x.ImpactIds,
-			Today: s.today(), RenewalOf: x.RenewalOf})
-		if err != nil {
-			return "", err
-		}
-		if overlap {
-			return "", engine.Duplicate("impacts", "c'è già una deroga in approvazione o in vigore sulle stesse celle")
-		}
-		if s.ap == nil {
-			return "", engine.InvalidCode("validation.approval.engine_unavailable", "approval", "motore delle approvazioni non disponibile")
-		}
-		score := lvl.Score
-		class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(x.WaiverClassID))
-		if err != nil {
-			return "", err
-		}
-		cs := deadlines.Case{Tipo: deadlines.RequirementKind, LivelloRischio: x.RiskLevel, Rinnovo: int(x.RenewalCount)}
-		reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectException, PolicyException, "Deroga", approval.Facts{Risk: &score, Extra: cs.Extra(class)})
-		if err != nil {
-			return "", err
-		}
-		if reqID == "" {
-			return "", engine.InvalidCode("validation.requirements.no_waiver_policy", "approval", "nessuna politica di approvazione delle deroghe attiva: configurala in Configurazione → Requisiti")
-		}
-		if err := q.SetExceptionPending(ctx, reqsql.SetExceptionPendingParams{ElementID: el.ID, RiskScore: int32(score), ApprovalRequestID: reqID}); err != nil {
-			return "", err
-		}
-		note = "rischio " + lvl.Name + ", scadenza " + x.ExpiresOn.Format(time.DateOnly)
+		note, err = s.submitException(ctx, tx, actor, el, x)
 	case "approved":
-		if err := q.SetExceptionApproved(ctx, el.ID); err != nil {
-			return "", err
-		}
-		if err := q.WaiveCells(ctx, reqsql.WaiveCellsParams{RequirementID: x.RequirementID, ExceptionID: el.ID, ImpactIds: x.ImpactIds}); err != nil {
-			return "", err
-		}
-		if x.RenewalOf != nil {
-			// La deroga rinnovata ha fatto il suo tempo: le celle sono già passate alla nuova.
-			if err := q.MarkExceptionRenewed(ctx, *x.RenewalOf); err != nil {
-				return "", err
-			}
-		}
-		if err := s.syncPhase(ctx, tx, actor, x.RequirementID); err != nil {
-			return "", err
-		}
-		payload.Event = "exception_approved"
-		if err := s.notifyException(ctx, tx, actor, x, payload, false); err != nil {
-			return "", err
-		}
-		note = "in vigore fino al " + x.ExpiresOn.Format(time.DateOnly)
+		note, err = s.approveException(ctx, tx, actor, el, x, payload)
 	case "rejected":
-		if err := q.SetExceptionRejected(ctx, el.ID); err != nil {
-			return "", err
-		}
-		payload.Event = "exception_rejected"
-		if err := s.notifyException(ctx, tx, actor, x, payload, false); err != nil {
-			return "", err
-		}
+		err = s.rejectException(ctx, tx, actor, el, x, payload)
 	case "expired", "revoked":
-		if err := q.CloseException(ctx, reqsql.CloseExceptionParams{ElementID: el.ID, Stage: a.Ref}); err != nil {
-			return "", err
-		}
-		// Le celle coperte tornano da realizzare: la deroga resta citata come scaduta.
-		if err := q.ReopenWaivedCells(ctx, reqsql.ReopenWaivedCellsParams{RequirementID: x.RequirementID, ExceptionID: el.ID}); err != nil {
-			return "", err
-		}
-		if err := s.syncPhase(ctx, tx, actor, x.RequirementID); err != nil {
-			return "", err
-		}
-		payload.Event = "exception_" + a.Ref
-		if err := s.notifyException(ctx, tx, actor, x, payload, true); err != nil {
-			return "", err
-		}
+		err = s.stageClosed(ctx, tx, actor, el, x, payload, a.Ref)
 	default:
 		return "stadio " + a.Ref + " non ammesso", nil
+	}
+	if err != nil {
+		return "", err
 	}
 	if err := audited(ctx, tx, actor, "exception."+a.Ref, ExceptionType, el.ID, exceptionStageAudit{Requirement: x.RequirementID}); err != nil {
 		return "", err
@@ -820,6 +779,102 @@ func (s *Service) actionException(ctx context.Context, tx pgx.Tx, actor engine.A
 		return "", engine.ErrNoEffect
 	}
 	return note, nil
+}
+
+// submitException chiede l'approvazione della deroga: controlla scadenza, livello di rischio e sovrapposizioni, poi apre la richiesta.
+func (s *Service) submitException(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, x *exceptionRow) (string, error) {
+	q := reqsql.New(tx)
+	st, err := loadSettings(ctx, tx)
+	if err != nil {
+		return "", err
+	}
+	if !x.ExpiresOn.After(s.today()) {
+		return "", engine.InvalidCode("validation.requirements.waiver_expired", "expires_on", "la scadenza della deroga è passata: aggiornala prima di chiedere l'approvazione")
+	}
+	lvl := st.level(x.RiskLevel)
+	if lvl == nil {
+		return "", engine.InvalidParams("validation.requirements.risk_level_gone", "risk_level", map[string]any{"level": x.RiskLevel}, "il livello di rischio %q non è più configurato: aggiornalo", x.RiskLevel)
+	}
+	// Il rinnovo si sovrappone di proposito alla deroga che rinnova, che vale finché lui non è deciso.
+	overlap, err := q.ExceptionOverlaps(ctx, reqsql.ExceptionOverlapsParams{RequirementID: x.RequirementID, ElementID: el.ID, ImpactIds: x.ImpactIds,
+		Today: s.today(), RenewalOf: x.RenewalOf})
+	if err != nil {
+		return "", err
+	}
+	if overlap {
+		return "", engine.Duplicate("impacts", "c'è già una deroga in approvazione o in vigore sulle stesse celle")
+	}
+	if s.ap == nil {
+		return "", engine.InvalidCode("validation.approval.engine_unavailable", "approval", "motore delle approvazioni non disponibile")
+	}
+	score := lvl.Score
+	class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(x.WaiverClassID))
+	if err != nil {
+		return "", err
+	}
+	cs := deadlines.Case{Tipo: deadlines.RequirementKind, LivelloRischio: x.RiskLevel, Rinnovo: int(x.RenewalCount)}
+	reqID, err := s.ap.OpenSubjectWith(ctx, tx, actor, el, SubjectException, PolicyException, "Deroga", approval.Facts{Risk: &score, Extra: cs.Extra(class)})
+	if err != nil {
+		return "", err
+	}
+	if reqID == "" {
+		return "", engine.InvalidCode("validation.requirements.no_waiver_policy", "approval", "nessuna politica di approvazione delle deroghe attiva: configurala in Configurazione → Requisiti")
+	}
+	if err := q.SetExceptionPending(ctx, reqsql.SetExceptionPendingParams{ElementID: el.ID, RiskScore: int32(score), ApprovalRequestID: reqID}); err != nil {
+		return "", err
+	}
+	return "rischio " + lvl.Name + ", scadenza " + x.ExpiresOn.Format(time.DateOnly), nil
+}
+
+// approveException mette in vigore la deroga: copre le celle, chiude quella che rinnova, riallinea la fase e avvisa.
+func (s *Service) approveException(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, x *exceptionRow, payload exceptionNotice) (string, error) {
+	q := reqsql.New(tx)
+	if err := q.SetExceptionApproved(ctx, el.ID); err != nil {
+		return "", err
+	}
+	if err := q.WaiveCells(ctx, reqsql.WaiveCellsParams{RequirementID: x.RequirementID, ExceptionID: el.ID, ImpactIds: x.ImpactIds}); err != nil {
+		return "", err
+	}
+	if x.RenewalOf != nil {
+		// La deroga rinnovata ha fatto il suo tempo: le celle sono già passate alla nuova.
+		if err := q.MarkExceptionRenewed(ctx, *x.RenewalOf); err != nil {
+			return "", err
+		}
+	}
+	if err := s.syncPhase(ctx, tx, actor, x.RequirementID); err != nil {
+		return "", err
+	}
+	payload.Event = "exception_approved"
+	if err := s.notifyException(ctx, tx, actor, x, payload, false); err != nil {
+		return "", err
+	}
+	return "in vigore fino al " + x.ExpiresOn.Format(time.DateOnly), nil
+}
+
+// rejectException segna la deroga come respinta e avvisa.
+func (s *Service) rejectException(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, x *exceptionRow, payload exceptionNotice) error {
+	if err := reqsql.New(tx).SetExceptionRejected(ctx, el.ID); err != nil {
+		return err
+	}
+	payload.Event = "exception_rejected"
+	return s.notifyException(ctx, tx, actor, x, payload, false)
+}
+
+// stageClosed chiude la deroga (scaduta o revocata): le celle tornano da realizzare e l'avviso va anche a verificatori e seguaci.
+func (s *Service) stageClosed(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, x *exceptionRow, payload exceptionNotice, stage string) error {
+	q := reqsql.New(tx)
+	if err := q.CloseException(ctx, reqsql.CloseExceptionParams{ElementID: el.ID, Stage: stage}); err != nil {
+		return err
+	}
+	// Le celle coperte tornano da realizzare: la deroga resta citata come scaduta.
+	if err := q.ReopenWaivedCells(ctx, reqsql.ReopenWaivedCellsParams{RequirementID: x.RequirementID, ExceptionID: el.ID}); err != nil {
+		return err
+	}
+	if err := s.syncPhase(ctx, tx, actor, x.RequirementID); err != nil {
+		return err
+	}
+	payload.Event = "exception_" + stage
+	return s.notifyException(ctx, tx, actor, x, payload, true)
 }
 
 // notifyException avvisa chi ha chiesto la deroga e chi realizza il requisito; con wide
@@ -910,57 +965,19 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if x.Stage != "approved" && x.Stage != "expired" {
 		return nil, engine.InvalidCode("validation.waivers.renew_stage", "stage", "si rinnova una deroga in vigore o scaduta da poco")
 	}
-	req, err := s.resolve(ctx, tx, actor, x.RequirementKey)
+	req, err := s.requireRenewer(ctx, tx, actor, old, x)
 	if err != nil {
 		return nil, err
-	}
-	owner, err := engine.HasRole(ctx, tx, req.ID, actor.MemberID, []string{RoleOwner})
-	if err != nil {
-		return nil, err
-	}
-	requester, err := engine.HasRole(ctx, tx, old.ID, actor.MemberID, []string{RoleRequester})
-	if err != nil {
-		return nil, err
-	}
-	if !owner && !requester && !actor.Has(rbac.ElementWrite) {
-		return nil, engine.ErrForbidden
 	}
 	st, err := loadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(x.WaiverClassID))
+	class, err := s.checkRenewable(ctx, tx, st, x, old.ID)
 	if err != nil {
 		return nil, err
-	}
-	if class == nil {
-		// Una deroga di prima delle classi, o nessuna classe la riguardava: se adesso ce n'è una, vale dal rinnovo.
-		if class, err = s.assignClass(ctx, tx, st, x.RiskLevel, int(x.RenewalCount)+1); err != nil {
-			return nil, err
-		}
-	}
-	notice := st.ExpiryNoticeDays
-	var maxR *int
-	if class != nil {
-		notice, maxR = class.NoticeDays, &class.MaxRenewals
-	}
-	if maxR != nil && int(x.RenewalCount) >= *maxR {
-		return nil, engine.InvalidParams("validation.waivers.max_renewals", "renewal", map[string]any{"max": *maxR, "used": x.RenewalCount},
-			"questa classe ammette %d rinnovi: %d già usati", *maxR, x.RenewalCount)
-	}
-	left := int(x.ExpiresOn.Sub(s.today()).Hours() / 24)
-	if !deadlines.CanRenew(left, notice, int(x.RenewalCount), maxR) {
-		return nil, engine.InvalidParams("validation.waivers.renew_window", "stage", map[string]any{"notice": notice, "grace": deadlines.RenewGrace},
-			"si rinnova negli ultimi %d giorni di validità o fino a %d giorni dopo la scadenza", notice, deadlines.RenewGrace)
 	}
 	q := reqsql.New(tx)
-	pending, err := q.RenewalPending(ctx, old.ID)
-	if err != nil {
-		return nil, err
-	}
-	if pending {
-		return nil, engine.InvalidCode("validation.waivers.renew_pending", "stage", "c'è già un rinnovo in corso per questa deroga")
-	}
 	ei := ExceptionInput{Reason: in.Reason, RiskLevel: x.RiskLevel, ExpiresOn: in.ExpiresOn, Compensating: x.Compensating, Submit: in.Submit}
 	if in.RiskLevel != nil {
 		ei.RiskLevel = *in.RiskLevel
@@ -990,6 +1007,62 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	return s.submitNew(ctx, tx, actor, ex, ei.Submit)
+}
+
+// requireRenewer risolve il requisito della deroga e chiede che chi rinnova ne sia responsabile, abbia chiesto la deroga o possa scrivere.
+func (s *Service) requireRenewer(ctx context.Context, tx pgx.Tx, actor engine.Actor, old *engine.Element, x *exceptionRow) (*engine.Element, error) {
+	req, err := s.resolve(ctx, tx, actor, x.RequirementKey)
+	if err != nil {
+		return nil, err
+	}
+	owner, err := engine.HasRole(ctx, tx, req.ID, actor.MemberID, []string{RoleOwner})
+	if err != nil {
+		return nil, err
+	}
+	requester, err := engine.HasRole(ctx, tx, old.ID, actor.MemberID, []string{RoleRequester})
+	if err != nil {
+		return nil, err
+	}
+	if !owner && !requester && !actor.Has(rbac.ElementWrite) {
+		return nil, engine.ErrForbidden
+	}
+	return req, nil
+}
+
+// checkRenewable controlla classe, numero di rinnovi, finestra di rinnovo e rinnovi in corso, e restituisce la classe che vale.
+func (s *Service) checkRenewable(ctx context.Context, tx pgx.Tx, st *Settings, x *exceptionRow, oldID string) (*deadlines.Class, error) {
+	class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(x.WaiverClassID))
+	if err != nil {
+		return nil, err
+	}
+	if class == nil {
+		// Una deroga di prima delle classi, o nessuna classe la riguardava: se adesso ce n'è una, vale dal rinnovo.
+		if class, err = s.assignClass(ctx, tx, st, x.RiskLevel, int(x.RenewalCount)+1); err != nil {
+			return nil, err
+		}
+	}
+	notice := st.ExpiryNoticeDays
+	var maxR *int
+	if class != nil {
+		notice, maxR = class.NoticeDays, &class.MaxRenewals
+	}
+	if maxR != nil && int(x.RenewalCount) >= *maxR {
+		return nil, engine.InvalidParams("validation.waivers.max_renewals", "renewal", map[string]any{"max": *maxR, "used": x.RenewalCount},
+			"questa classe ammette %d rinnovi: %d già usati", *maxR, x.RenewalCount)
+	}
+	left := int(x.ExpiresOn.Sub(s.today()).Hours() / 24)
+	if !deadlines.CanRenew(left, notice, int(x.RenewalCount), maxR) {
+		return nil, engine.InvalidParams("validation.waivers.renew_window", "stage", map[string]any{"notice": notice, "grace": deadlines.RenewGrace},
+			"si rinnova negli ultimi %d giorni di validità o fino a %d giorni dopo la scadenza", notice, deadlines.RenewGrace)
+	}
+	pending, err := reqsql.New(tx).RenewalPending(ctx, oldID)
+	if err != nil {
+		return nil, err
+	}
+	if pending {
+		return nil, engine.InvalidCode("validation.waivers.renew_pending", "stage", "c'è già un rinnovo in corso per questa deroga")
+	}
+	return class, nil
 }
 
 // ---------------------------------------------------------------------------

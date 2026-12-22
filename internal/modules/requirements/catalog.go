@@ -128,6 +128,13 @@ func (d *Definition) Validate() []engine.Problem {
 	if len(d.Items) == 0 {
 		add("items", "il catalogo non ha voci")
 	}
+	seen := d.validateItems(add)
+	d.validateBaselines(add, seen)
+	return ps
+}
+
+// validateItems controlla le voci del catalogo e restituisce le loro chiavi (in maiuscolo), per i riferimenti delle baseline.
+func (d *Definition) validateItems(add func(path, msg string)) map[string]bool {
 	seen := map[string]bool{}
 	for i, it := range d.Items {
 		p := fmt.Sprintf("items[%d]", i)
@@ -150,6 +157,11 @@ func (d *Definition) Validate() []engine.Problem {
 			}
 		}
 	}
+	return seen
+}
+
+// validateBaselines controlla le baseline e che le loro voci esistano nel catalogo.
+func (d *Definition) validateBaselines(add func(path, msg string), seen map[string]bool) {
 	bseen := map[string]bool{}
 	for i, b := range d.Baselines {
 		p := fmt.Sprintf("baselines[%d]", i)
@@ -179,7 +191,6 @@ func (d *Definition) Validate() []engine.Problem {
 			}
 		}
 	}
-	return ps
 }
 
 // checkRefs controlla i riferimenti ai dati del tenant: team valutatori e ruoli.
@@ -632,6 +643,7 @@ func (s *Service) originRequest(ctx context.Context, tx pgx.Tx, sys engine.Actor
 	return s.eng.Get(ctx, tx, sys, id)
 }
 
+// applyCatalog crea i requisiti del catalogo per l'oggetto: baseline che si applicano e voci accese dalle risposte.
 func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, catalog string, opt baselineOpts) ([]string, error) {
 	d, version, err := currentCatalog(ctx, tx, catalog)
 	if err != nil {
@@ -640,58 +652,9 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if d == nil {
 		return nil, engine.InvalidParams("validation.requirements.catalog_unpublished", "catalog", map[string]any{"catalog": catalog}, "catalogo %s senza una versione pubblicata", catalog)
 	}
-	sys := reader(actor.MemberID)
-	var top *subject // dove nascono i requisiti di progetto (nil se l'oggetto è un impatto o un work package)
-	var units []subject
-	switch el.TypeKey {
-	case RequestType:
-		top = &subject{req: el}
-		ids, err := reqsql.New(tx).ActiveImpactIDs(ctx, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range ids {
-			imp, err := s.eng.Get(ctx, tx, sys, id)
-			if err != nil {
-				return nil, err
-			}
-			units = append(units, subject{req: el, imp: imp})
-		}
-	case ImpactType:
-		req, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID))
-		if err != nil {
-			return nil, err
-		}
-		units = []subject{{req: req, imp: el}}
-	case ProjectType:
-		origin, err := s.originRequest(ctx, tx, sys, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		top = &subject{proj: el, req: origin}
-		ids, err := reqsql.New(tx).ActiveWorkPackageIDs(ctx, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range ids {
-			wp, err := s.eng.Get(ctx, tx, sys, id)
-			if err != nil {
-				return nil, err
-			}
-			units = append(units, subject{proj: el, req: origin, wp: wp})
-		}
-	case WorkPackageType:
-		proj, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID))
-		if err != nil {
-			return nil, err
-		}
-		origin, err := s.originRequest(ctx, tx, sys, proj.ID)
-		if err != nil {
-			return nil, err
-		}
-		units = []subject{{proj: proj, req: origin, wp: el}}
-	default:
-		return nil, engine.InvalidCode("validation.requirements.baseline_element", "element", "le baseline si applicano a richieste, impatti, progetti e work package")
+	top, units, err := s.catalogSubjects(ctx, tx, reader(actor.MemberID), el)
+	if err != nil {
+		return nil, err
 	}
 	var extra engine.Condition
 	if opt.When != "" {
@@ -699,53 +662,29 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, engine.InvalidValue("when", "condizione non valida: %v", err)
 		}
 	}
-	var created []string
-	newFrom := func(baseline string, it *Item) (NewRequirement, error) {
-		in := NewRequirement{Title: it.Title, Text: it.Text, Category: it.Category, Origin: "catalog", CatalogKey: catalog,
-			CatalogVersion: version, CatalogItemKey: it.Key, BaselineKey: baseline, Method: it.Verification.Method,
-			Check: it.Verification.Check, Criterion: it.Verification.Criterion, VerifierRole: it.Verification.Role, ReviewID: opt.ReviewID}
-		if it.Verification.Team != "" {
-			var err error
-			in.VerifierTeamID, err = verifierUnit(ctx, tx, it.Verification.Team, false)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return in, engine.NotFound("verification", "team", "team valutatore %q inesistente", it.Verification.Team)
-			}
-			if err != nil {
-				return in, err
-			}
-		}
-		return in, nil
+	run := &catalogRun{s: s, actor: actor, d: d, version: version, catalog: catalog, opt: opt}
+	if err := run.applyBaselines(ctx, tx, top, units, extra); err != nil {
+		return nil, err
 	}
-	apply := func(sub subject, baseline string, keys []string) error {
-		for _, k := range keys {
-			it := d.item(k)
-			if it == nil {
-				continue
-			}
-			in, err := newFrom(baseline, it)
-			if err != nil {
-				return err
-			}
-			r, err := s.create(ctx, tx, actor, sub, in)
-			if err != nil {
-				return err
-			}
-			if r != nil {
-				created = append(created, r.Key)
-			}
-		}
-		return nil
+	if err := run.applyItems(ctx, tx, top, units); err != nil {
+		return nil, err
 	}
+	return run.created, nil
+}
+
+// applyBaselines applica, nell'ordine del catalogo, le baseline che valgono: quelle di progetto sul livello più alto, le altre su ogni applicazione.
+func (cr *catalogRun) applyBaselines(ctx context.Context, tx pgx.Tx, top *subject, units []subject, extra engine.Condition) error {
 	var topFacts engine.Facts
-	for _, b := range d.Baselines {
-		if opt.Only != "" && b.Key != opt.Only {
+	var err error
+	for _, b := range cr.d.Baselines {
+		if cr.opt.Only != "" && b.Key != cr.opt.Only {
 			continue
 		}
-		if opt.IgnoreWhen && !slices.Contains(opt.Baselines, b.Key) {
+		if cr.opt.IgnoreWhen && !slices.Contains(cr.opt.Baselines, b.Key) {
 			continue // dalle risposte si accendono solo le baseline indicate
 		}
 		cond := engine.Condition{}
-		if b.When != "" && !opt.IgnoreWhen {
+		if b.When != "" && !cr.opt.IgnoreWhen {
 			if cond, err = engine.ParseCondition(b.When); err != nil {
 				continue // la pubblicazione lo impedisce; per prudenza la baseline non si applica
 			}
@@ -754,38 +693,22 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if top == nil {
 				continue
 			}
-			if !cond.Empty() {
-				if topFacts == nil {
-					if topFacts, err = s.eng.ElementFacts(ctx, tx, top.target()); err != nil {
-						return nil, err
-					}
-				}
-				if !cond.Eval(topFacts) {
-					continue
-				}
-			}
-			if err := apply(*top, b.Key, b.Items); err != nil {
-				return nil, err
+			if err := cr.applyProjectBaseline(ctx, tx, b, cond, *top, &topFacts); err != nil {
+				return err
 			}
 			continue
 		}
-		for _, u := range units {
-			if !cond.Empty() || !extra.Empty() {
-				f, err := s.eng.ElementFacts(ctx, tx, u.target())
-				if err != nil {
-					return nil, err
-				}
-				if !cond.Eval(f) || !extra.Eval(f) {
-					continue
-				}
-			}
-			if err := apply(u, b.Key, b.Items); err != nil {
-				return nil, err
-			}
+		if err := cr.applyUnitBaseline(ctx, tx, b, cond, extra, units); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+// applyItems crea le singole voci accese dalle risposte sull'oggetto della valutazione.
+func (cr *catalogRun) applyItems(ctx context.Context, tx pgx.Tx, top *subject, units []subject) error {
 	// Le singole voci accese dalle risposte nascono sull'oggetto della valutazione, al suo livello.
-	if len(opt.Items) > 0 {
+	if len(cr.opt.Items) > 0 {
 		var own *subject
 		switch {
 		case top != nil:
@@ -794,12 +717,155 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			own = &units[0]
 		}
 		if own != nil {
-			if err := apply(*own, "", opt.Items); err != nil {
-				return nil, err
+			if err := cr.apply(ctx, tx, *own, "", cr.opt.Items); err != nil {
+				return err
 			}
 		}
 	}
-	return created, nil
+	return nil
+}
+
+// catalogSubjects dice dove nascono i requisiti: top è l'oggetto dei requisiti di progetto (nil per un impatto o un work package), units sono gli impatti o i work package attivi.
+func (s *Service) catalogSubjects(ctx context.Context, tx pgx.Tx, sys engine.Actor, el *engine.Element) (*subject, []subject, error) {
+	var top *subject
+	var units []subject
+	switch el.TypeKey {
+	case RequestType:
+		top = &subject{req: el}
+		ids, err := reqsql.New(tx).ActiveImpactIDs(ctx, el.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, id := range ids {
+			imp, err := s.eng.Get(ctx, tx, sys, id)
+			if err != nil {
+				return nil, nil, err
+			}
+			units = append(units, subject{req: el, imp: imp})
+		}
+	case ImpactType:
+		req, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID))
+		if err != nil {
+			return nil, nil, err
+		}
+		units = []subject{{req: req, imp: el}}
+	case ProjectType:
+		origin, err := s.originRequest(ctx, tx, sys, el.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		top = &subject{proj: el, req: origin}
+		ids, err := reqsql.New(tx).ActiveWorkPackageIDs(ctx, el.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, id := range ids {
+			wp, err := s.eng.Get(ctx, tx, sys, id)
+			if err != nil {
+				return nil, nil, err
+			}
+			units = append(units, subject{proj: el, req: origin, wp: wp})
+		}
+	case WorkPackageType:
+		proj, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID))
+		if err != nil {
+			return nil, nil, err
+		}
+		origin, err := s.originRequest(ctx, tx, sys, proj.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		units = []subject{{proj: proj, req: origin, wp: el}}
+	default:
+		return nil, nil, engine.InvalidCode("validation.requirements.baseline_element", "element", "le baseline si applicano a richieste, impatti, progetti e work package")
+	}
+	return top, units, nil
+}
+
+// catalogRun tiene ciò che serve a creare i requisiti di un catalogo e raccoglie le chiavi di quelli creati.
+type catalogRun struct {
+	s       *Service
+	actor   engine.Actor
+	d       *Definition
+	version int
+	catalog string
+	opt     baselineOpts
+	created []string
+}
+
+// newFrom prepara il requisito da creare per una voce del catalogo, risolvendo il team valutatore.
+func (cr *catalogRun) newFrom(ctx context.Context, tx pgx.Tx, baseline string, it *Item) (NewRequirement, error) {
+	in := NewRequirement{Title: it.Title, Text: it.Text, Category: it.Category, Origin: "catalog", CatalogKey: cr.catalog,
+		CatalogVersion: cr.version, CatalogItemKey: it.Key, BaselineKey: baseline, Method: it.Verification.Method,
+		Check: it.Verification.Check, Criterion: it.Verification.Criterion, VerifierRole: it.Verification.Role, ReviewID: cr.opt.ReviewID}
+	if it.Verification.Team != "" {
+		var err error
+		in.VerifierTeamID, err = verifierUnit(ctx, tx, it.Verification.Team, false)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return in, engine.NotFound("verification", "team", "team valutatore %q inesistente", it.Verification.Team)
+		}
+		if err != nil {
+			return in, err
+		}
+	}
+	return in, nil
+}
+
+// apply crea sul soggetto i requisiti delle voci indicate (le voci che non esistono più si saltano).
+func (cr *catalogRun) apply(ctx context.Context, tx pgx.Tx, sub subject, baseline string, keys []string) error {
+	for _, k := range keys {
+		it := cr.d.item(k)
+		if it == nil {
+			continue
+		}
+		in, err := cr.newFrom(ctx, tx, baseline, it)
+		if err != nil {
+			return err
+		}
+		r, err := cr.s.create(ctx, tx, cr.actor, sub, in)
+		if err != nil {
+			return err
+		}
+		if r != nil {
+			cr.created = append(cr.created, r.Key)
+		}
+	}
+	return nil
+}
+
+// applyProjectBaseline applica una baseline di progetto all'oggetto di livello alto, se la sua condizione è vera sui suoi fatti (letti una volta sola).
+func (cr *catalogRun) applyProjectBaseline(ctx context.Context, tx pgx.Tx, b Baseline, cond engine.Condition, top subject, topFacts *engine.Facts) error {
+	if !cond.Empty() {
+		if *topFacts == nil {
+			var err error
+			if *topFacts, err = cr.s.eng.ElementFacts(ctx, tx, top.target()); err != nil {
+				return err
+			}
+		}
+		if !cond.Eval(*topFacts) {
+			return nil
+		}
+	}
+	return cr.apply(ctx, tx, top, b.Key, b.Items)
+}
+
+// applyUnitBaseline applica una baseline di applicazione a ogni impatto o work package su cui le condizioni sono vere.
+func (cr *catalogRun) applyUnitBaseline(ctx context.Context, tx pgx.Tx, b Baseline, cond, extra engine.Condition, units []subject) error {
+	for _, u := range units {
+		if !cond.Empty() || !extra.Empty() {
+			f, err := cr.s.eng.ElementFacts(ctx, tx, u.target())
+			if err != nil {
+				return err
+			}
+			if !cond.Eval(f) || !extra.Eval(f) {
+				continue
+			}
+		}
+		if err := cr.apply(ctx, tx, u, b.Key, b.Items); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ApplyBaselines applica a mano le baseline di un catalogo a una richiesta o a un impatto

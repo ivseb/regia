@@ -52,29 +52,30 @@ func (s *Service) matrixPage(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	sum := Summary{Missing: []MissingItem{}}
-	add := func(a reqAgg, st string, expired bool) {
-		if st == "not_applicable" {
-			return
-		}
-		sum.Total++
-		switch st {
-		case "proposed", "open":
-			sum.Open++
-		case "to_verify":
-			sum.ToVerify++
-		case "verified":
-			sum.Verified++
-		case "waived":
-			sum.Waived++
-		}
-		if expired {
-			sum.ExpiredExceptions++
-		}
-		if st != "verified" && st != "waived" {
-			sum.Missing = append(sum.Missing, MissingItem{Key: a.Key, Title: a.Title, Status: st, StatusLabel: StatusLabels[st]})
-		}
+	sum, all := filterMatrixRows(aggs, m, flt)
+	slices.Sort(m.Categories)
+	sum.Ready = sum.Open == 0 && sum.ToVerify == 0
+	// L'elenco dei mancanti in una matrice da 300 requisiti pesa quanto la metà della risposta e la
+	// pagina ne mostra solo il numero: si manda l'inizio e il totale.
+	if len(sum.Missing) > MatrixMissing {
+		sum.MissingTotal, sum.Missing = len(sum.Missing), sum.Missing[:MatrixMissing]
 	}
+	m.Summary = sum
+	m.TotalRows = len(all)
+	lo := min(max(flt.Offset, 0), len(all))
+	hi := min(lo+flt.Limit, len(all))
+	m.Offset, m.More = lo, hi < len(all)
+	m.Rows = all[lo:hi]
+	if err := s.matrixCells(ctx, tx, m, colIdx, today); err != nil {
+		return nil, err
+	}
+	m.Can.Create, err = s.canCreate(ctx, tx, actor, req, el)
+	return m, err
+}
+
+// filterMatrixRows riepiloga i requisiti (lo stato di ciascuno è quello della sua cella peggiore), raccoglie le categorie e tiene le righe che passano i filtri.
+func filterMatrixRows(aggs []reqAgg, m *Matrix, flt MatrixFilter) (Summary, []MatrixRow) {
+	sum := Summary{Missing: []MissingItem{}}
 	all := []MatrixRow{}
 	for _, a := range aggs {
 		if a.Category != "" && !slices.Contains(m.Categories, a.Category) {
@@ -85,9 +86,9 @@ func (s *Service) matrixPage(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if a.Stage != StageNotApplicable {
 			switch {
 			case a.Cells > 0:
-				add(a, statusByRank[a.WorstCell], a.Expired)
+				addToSummary(&sum, a, statusByRank[a.WorstCell], a.Expired)
 			case a.Scope == "project":
-				add(a, stageStatus(a.Stage), false)
+				addToSummary(&sum, a, stageStatus(a.Stage), false)
 			}
 		}
 		status := ""
@@ -113,24 +114,7 @@ func (s *Service) matrixPage(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		all = append(all, MatrixRow{ID: a.ID, Key: a.Key, Title: a.Title, Scope: a.Scope, Category: a.Category, Stage: a.Stage,
 			Phase: a.Phase, Origin: a.Origin, Method: a.Method, Status: status, Cells: make([]*MatrixCell, len(m.Columns))})
 	}
-	slices.Sort(m.Categories)
-	sum.Ready = sum.Open == 0 && sum.ToVerify == 0
-	// L'elenco dei mancanti in una matrice da 300 requisiti pesa quanto la metà della risposta e la
-	// pagina ne mostra solo il numero: si manda l'inizio e il totale.
-	if len(sum.Missing) > MatrixMissing {
-		sum.MissingTotal, sum.Missing = len(sum.Missing), sum.Missing[:MatrixMissing]
-	}
-	m.Summary = sum
-	m.TotalRows = len(all)
-	lo := min(max(flt.Offset, 0), len(all))
-	hi := min(lo+flt.Limit, len(all))
-	m.Offset, m.More = lo, hi < len(all)
-	m.Rows = all[lo:hi]
-	if err := s.matrixCells(ctx, tx, m, colIdx, today); err != nil {
-		return nil, err
-	}
-	m.Can.Create, err = s.canCreate(ctx, tx, actor, req, el)
-	return m, err
+	return sum, all
 }
 
 // matrixCells completa le righe della pagina con le celle (stato, deroga, chi ha verificato).
@@ -172,4 +156,28 @@ func (s *Service) matrixCells(ctx context.Context, tx pgx.Tx, m *Matrix, colIdx 
 		row.Cells[i] = c
 	}
 	return nil
+}
+
+// addToSummary conta un requisito nel riepilogo con il suo stato; i non applicabili non contano e i non chiusi finiscono tra i mancanti.
+func addToSummary(sum *Summary, a reqAgg, st string, expired bool) {
+	if st == "not_applicable" {
+		return
+	}
+	sum.Total++
+	switch st {
+	case "proposed", "open":
+		sum.Open++
+	case "to_verify":
+		sum.ToVerify++
+	case "verified":
+		sum.Verified++
+	case "waived":
+		sum.Waived++
+	}
+	if expired {
+		sum.ExpiredExceptions++
+	}
+	if st != "verified" && st != "waived" {
+		sum.Missing = append(sum.Missing, MissingItem{Key: a.Key, Title: a.Title, Status: st, StatusLabel: StatusLabels[st]})
+	}
 }

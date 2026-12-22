@@ -183,7 +183,29 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return "il tipo di valutazione " + typ.Name + " non si apre su questo elemento (ambito " + typ.Scope + ")", nil
 	}
 	perItem := typ.Scope == ScopeImpact || typ.Scope == ScopeWorkPackage
+	rootID, items, msg, err := s.openTargets(ctx, tx, el, perItem)
+	if err != nil || msg != "" {
+		return msg, err
+	}
+	sys := reader(actor.MemberID)
+	req, err := s.eng.Get(ctx, tx, sys, rootID)
+	if err != nil {
+		return "", err
+	}
+	opened, msg, err := s.openForItems(ctx, tx, actor, typ, req, a, items, perItem)
+	if err != nil || msg != "" {
+		return msg, err
+	}
+	if len(opened) == 0 {
+		return "", engine.ErrNoEffect
+	}
+	return typ.Name + ": " + strings.Join(opened, ", "), nil
+}
+
+// openTargets dice su quale richiesta o progetto si apre la valutazione e, per i tipi per impatto o work package, su quali elementi; un messaggio non vuoto spiega perché non c'è niente da aprire.
+func (s *Service) openTargets(ctx context.Context, tx pgx.Tx, el *engine.Element, perItem bool) (string, []string, string, error) {
 	var rootID string
+	var err error
 	var items []string
 	switch el.TypeKey {
 	case RequestType, ProjectType:
@@ -195,28 +217,30 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				items, err = reviewsql.New(tx).ReviewParentImpactIDs(ctx, el.ID)
 			}
 			if err != nil {
-				return "", err
+				return "", nil, "", err
 			}
 		}
 	default: // impatto o work package
 		if el.ParentID == nil {
-			return "elemento senza richiesta o progetto", nil
+			return "", nil, "elemento senza richiesta o progetto", nil
 		}
 		rootID = *el.ParentID
 		if perItem {
 			items = []string{el.ID}
 		}
 	}
+	return rootID, items, "", nil
+}
+
+// openForItems apre la valutazione per la richiesta o il progetto, oppure per ogni impatto o work package su cui la condizione della regola è vera; restituisce le chiavi aperte.
+func (s *Service) openForItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, req *engine.Element, a engine.Action, items []string, perItem bool) ([]string, string, error) {
 	sys := reader(actor.MemberID)
-	req, err := s.eng.Get(ctx, tx, sys, rootID)
-	if err != nil {
-		return "", err
-	}
 	var opened []string
+	var err error
 	if !perItem {
 		r, err := s.open(ctx, tx, actor, typ, req, nil, a.Ref, true)
 		if err != nil {
-			return "", err
+			return nil, "", err
 		}
 		if r != nil {
 			opened = append(opened, r.Key)
@@ -225,18 +249,18 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		var c engine.Condition
 		if a.When != "" {
 			if c, err = engine.ParseCondition(a.When); err != nil {
-				return "condizione non valida: " + err.Error(), nil
+				return nil, "condizione non valida: " + err.Error(), nil
 			}
 		}
 		for _, id := range items {
 			imp, err := s.eng.Get(ctx, tx, sys, id)
 			if err != nil {
-				return "", err
+				return nil, "", err
 			}
 			if !c.Empty() {
 				f, err := s.eng.ElementFacts(ctx, tx, imp)
 				if err != nil {
-					return "", err
+					return nil, "", err
 				}
 				if !c.Eval(f) {
 					continue
@@ -244,17 +268,14 @@ func (s *Service) actionOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 			r, err := s.open(ctx, tx, actor, typ, req, imp, a.Ref, true)
 			if err != nil {
-				return "", err
+				return nil, "", err
 			}
 			if r != nil {
 				opened = append(opened, r.Key)
 			}
 		}
 	}
-	if len(opened) == 0 {
-		return "", engine.ErrNoEffect
-	}
-	return typ.Name + ": " + strings.Join(opened, ", "), nil
+	return opened, "", nil
 }
 
 // actionSync: un impatto nuovo su una richiesta già entrata in una fase con regole

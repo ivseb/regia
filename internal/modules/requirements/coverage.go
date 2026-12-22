@@ -188,81 +188,88 @@ type MissingItem struct {
 // del requisito è quello della sua cella peggiore).
 func summarize(rows []cellRow, today time.Time, perCell bool) Summary {
 	sum := Summary{Missing: []MissingItem{}}
-	add := func(st string, r cellRow, expired bool) {
-		if st == "not_applicable" {
-			return
-		}
-		sum.Total++
-		switch st {
-		case "proposed", "open":
-			sum.Open++
-		case "to_verify":
-			sum.ToVerify++
-		case "verified":
-			sum.Verified++
-		case "waived":
-			sum.Waived++
-		}
-		if expired {
-			sum.ExpiredExceptions++
-		}
-		if st != "verified" && st != "waived" {
-			m := MissingItem{Key: r.ReqKey, Title: r.Title, Status: st, StatusLabel: StatusLabels[st]}
-			if perCell {
-				m.Impact, m.Application = r.ImpactKey, r.Application
-			}
-			sum.Missing = append(sum.Missing, m)
-		}
-	}
 	if perCell {
 		for _, r := range rows {
 			if r.relevant() {
-				add(r.status(today), r, r.exceptionExpired(today))
+				sum.addRow(r.status(today), r, r.exceptionExpired(today), perCell)
 			}
 		}
 	} else {
-		type agg struct {
-			row     cellRow
-			status  string
-			cells   int
-			expired bool
-		}
-		var order []string
-		byReq := map[string]*agg{}
-		for _, r := range rows {
-			a, ok := byReq[r.ReqID]
-			if !ok {
-				a = &agg{row: r, status: ""}
-				byReq[r.ReqID] = a
-				order = append(order, r.ReqID)
-			}
-			if !r.relevant() {
-				continue
-			}
-			st := r.status(today)
-			if a.cells == 0 || statusRank[st] < statusRank[a.status] {
-				a.status = st
-			}
-			a.cells++
-			a.expired = a.expired || r.exceptionExpired(today)
-		}
-		for _, id := range order {
-			a := byReq[id]
-			if a.row.Stage == StageNotApplicable {
-				continue
-			}
-			if a.cells == 0 {
-				// Senza celle conta solo un requisito di progetto (non ci sono ancora impatti).
-				if a.row.Scope != "project" {
-					continue
-				}
-				a.status = stageStatus(a.row.Stage)
-			}
-			add(a.status, a.row, a.expired)
-		}
+		summarizePerRequirement(&sum, rows, today)
 	}
 	sum.Ready = sum.Open == 0 && sum.ToVerify == 0
 	return sum
+}
+
+// addRow conta una riga nello stato dato e, se non è a posto, la mette tra le mancanze.
+func (sum *Summary) addRow(st string, r cellRow, expired, perCell bool) {
+	if st == "not_applicable" {
+		return
+	}
+	sum.Total++
+	switch st {
+	case "proposed", "open":
+		sum.Open++
+	case "to_verify":
+		sum.ToVerify++
+	case "verified":
+		sum.Verified++
+	case "waived":
+		sum.Waived++
+	}
+	if expired {
+		sum.ExpiredExceptions++
+	}
+	if st != "verified" && st != "waived" {
+		m := MissingItem{Key: r.ReqKey, Title: r.Title, Status: st, StatusLabel: StatusLabels[st]}
+		if perCell {
+			m.Impact, m.Application = r.ImpactKey, r.Application
+		}
+		sum.Missing = append(sum.Missing, m)
+	}
+}
+
+// summarizePerRequirement conta un requisito una volta sola, con lo stato peggiore tra le sue celle.
+func summarizePerRequirement(sum *Summary, rows []cellRow, today time.Time) {
+	type agg struct {
+		row     cellRow
+		status  string
+		cells   int
+		expired bool
+	}
+	var order []string
+	byReq := map[string]*agg{}
+	for _, r := range rows {
+		a, ok := byReq[r.ReqID]
+		if !ok {
+			a = &agg{row: r, status: ""}
+			byReq[r.ReqID] = a
+			order = append(order, r.ReqID)
+		}
+		if !r.relevant() {
+			continue
+		}
+		st := r.status(today)
+		if a.cells == 0 || statusRank[st] < statusRank[a.status] {
+			a.status = st
+		}
+		a.cells++
+		a.expired = a.expired || r.exceptionExpired(today)
+	}
+	for _, id := range order {
+		a := byReq[id]
+		if a.row.Stage == StageNotApplicable {
+			continue
+		}
+		if a.cells == 0 {
+			// Senza celle conta solo un requisito di progetto (non ci sono ancora impatti).
+			if a.row.Scope != "project" {
+				continue
+			}
+			a.status = stageStatus(a.row.Stage)
+		}
+		sum.addRow(a.status, a.row, a.expired, false)
+	}
 }
 
 // Coverage legge la copertura di una richiesta o di un impatto.
@@ -500,6 +507,38 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
+	colIdx := fillMatrixColumns(m, all, el, single, flt)
+	if flt.Limit > 0 && el.TypeKey == RequestType {
+		return s.matrixPage(ctx, tx, actor, req, el, m, colIdx, all, flt, today)
+	}
+	where := "x.request_id = $1 and x.project_id is null"
+	if req.TypeKey == ProjectType {
+		where = "x.project_id = $1"
+	}
+	rows, err := s.loadCells(ctx, tx, where, req.ID)
+	if err != nil {
+		return nil, err
+	}
+	byReq, order, inScope := buildMatrixRows(m, rows, colIdx, today)
+	slices.Sort(m.Categories)
+	finishMatrixRows(m, byReq, order, single, flt)
+	if single {
+		m.Summary = summarize(inScope, today, true)
+	} else {
+		m.Summary = summarize(rows, today, false)
+	}
+	m.TotalRows = len(m.Rows)
+	if el.TypeKey == ProjectType && flt.Limit > 0 {
+		lo := min(max(flt.Offset, 0), m.TotalRows)
+		hi := lo + min(flt.Limit, m.TotalRows-lo)
+		m.Rows, m.More = m.Rows[lo:hi], hi < m.TotalRows
+	}
+	m.Can.Create, err = s.canCreate(ctx, tx, actor, req, el)
+	return m, err
+}
+
+// fillMatrixColumns sceglie le colonne che si mostrano (impatto unico, filtro per team), raccoglie i team e restituisce l'indice di colonna di ogni impatto.
+func fillMatrixColumns(m *Matrix, all []MatrixColumn, el *engine.Element, single bool, flt MatrixFilter) map[string]int {
 	colIdx := map[string]int{}
 	for _, c := range all {
 		if c.Team != "" && !slices.Contains(m.Teams, c.Team) {
@@ -515,17 +554,11 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		m.Columns = append(m.Columns, c)
 	}
 	slices.Sort(m.Teams)
-	if flt.Limit > 0 && el.TypeKey == RequestType {
-		return s.matrixPage(ctx, tx, actor, req, el, m, colIdx, all, flt, today)
-	}
-	where := "x.request_id = $1 and x.project_id is null"
-	if req.TypeKey == ProjectType {
-		where = "x.project_id = $1"
-	}
-	rows, err := s.loadCells(ctx, tx, where, req.ID)
-	if err != nil {
-		return nil, err
-	}
+	return colIdx
+}
+
+// buildMatrixRows ordina le celle in righe per requisito (con le categorie incontrate) e restituisce anche le celle nel perimetro mostrato.
+func buildMatrixRows(m *Matrix, rows []cellRow, colIdx map[string]int, today time.Time) (map[string]*MatrixRow, []string, []cellRow) {
 	byReq := map[string]*MatrixRow{}
 	var order []string
 	inScope := []cellRow{}
@@ -559,7 +592,11 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		row.Cells[i] = c
 		inScope = append(inScope, r)
 	}
-	slices.Sort(m.Categories)
+	return byReq, order, inScope
+}
+
+// finishMatrixRows calcola lo stato di ogni riga (il peggiore tra le celle visibili), toglie quelle che non si mostrano e applica i filtri.
+func finishMatrixRows(m *Matrix, byReq map[string]*MatrixRow, order []string, single bool, flt MatrixFilter) {
 	for _, id := range order {
 		row := byReq[id]
 		visible := 0
@@ -591,19 +628,6 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		}
 		m.Rows = append(m.Rows, *row)
 	}
-	if single {
-		m.Summary = summarize(inScope, today, true)
-	} else {
-		m.Summary = summarize(rows, today, false)
-	}
-	m.TotalRows = len(m.Rows)
-	if el.TypeKey == ProjectType && flt.Limit > 0 {
-		lo := min(max(flt.Offset, 0), m.TotalRows)
-		hi := lo + min(flt.Limit, m.TotalRows-lo)
-		m.Rows, m.More = m.Rows[lo:hi], hi < m.TotalRows
-	}
-	m.Can.Create, err = s.canCreate(ctx, tx, actor, req, el)
-	return m, err
 }
 
 // matrixColumns sono gli impatti attivi della richiesta, oppure i work package attivi del progetto (anche
@@ -770,48 +794,42 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	sys := reader(actor.MemberID)
 	res.Allowed = true
 	for _, id := range ids {
-		imp, err := s.eng.Get(ctx, tx, sys, id)
-		if err != nil {
+		if err := s.gateItem(ctx, tx, sys, res, id); err != nil {
 			return nil, err
-		}
-		req, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(imp.ParentID))
-		if err != nil {
-			return nil, err
-		}
-		sum, _, err := s.Coverage(ctx, tx, imp)
-		if err != nil {
-			return nil, err
-		}
-		res.Impacts = append(res.Impacts, GateImpact{Impact: imp.Key, ImpactTtl: imp.Title, Request: req.Key, RequestTtl: req.Title, Phase: imp.State, Summary: sum})
-		if !sum.Ready {
-			res.Allowed = false
-			res.Reasons = append(res.Reasons, req.Key+" ("+imp.Key+"): "+missingMessage(sum.Missing))
 		}
 	}
 	// I work package dei progetti legati alla richiesta che toccano l'applicazione e hanno requisiti.
 	for _, id := range wpIDs {
-		wp, err := s.eng.Get(ctx, tx, sys, id)
-		if err != nil {
+		if err := s.gateItem(ctx, tx, sys, res, id); err != nil {
 			return nil, err
-		}
-		proj, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(wp.ParentID))
-		if err != nil {
-			return nil, err
-		}
-		sum, _, err := s.Coverage(ctx, tx, wp)
-		if err != nil {
-			return nil, err
-		}
-		res.Impacts = append(res.Impacts, GateImpact{Impact: wp.Key, ImpactTtl: wp.Title, Request: proj.Key, RequestTtl: proj.Title, Phase: wp.State, Summary: sum})
-		if !sum.Ready {
-			res.Allowed = false
-			res.Reasons = append(res.Reasons, proj.Key+" ("+wp.Key+"): "+missingMessage(sum.Missing))
 		}
 	}
 	if len(ids) == 0 && len(wpIDs) == 0 {
 		res.Reasons = append(res.Reasons, "nessun impatto in corso per l'applicazione: nessun requisito da verificare")
 	}
 	return res, nil
+}
+
+// gateItem aggiunge al risultato un impatto o un work package con la sua copertura; se non è pronto il cancello non passa.
+func (s *Service) gateItem(ctx context.Context, tx pgx.Tx, sys engine.Actor, res *GateResult, id string) error {
+	el, err := s.eng.Get(ctx, tx, sys, id)
+	if err != nil {
+		return err
+	}
+	parent, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID))
+	if err != nil {
+		return err
+	}
+	sum, _, err := s.Coverage(ctx, tx, el)
+	if err != nil {
+		return err
+	}
+	res.Impacts = append(res.Impacts, GateImpact{Impact: el.Key, ImpactTtl: el.Title, Request: parent.Key, RequestTtl: parent.Title, Phase: el.State, Summary: sum})
+	if !sum.Ready {
+		res.Allowed = false
+		res.Reasons = append(res.Reasons, parent.Key+" ("+el.Key+"): "+missingMessage(sum.Missing))
+	}
+	return nil
 }
 
 // gateWorkPackages: i work package che toccano l'applicazione e hanno celle di requisiti, dei progetti

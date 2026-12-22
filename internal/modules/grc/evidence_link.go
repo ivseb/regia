@@ -56,20 +56,8 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, engine.ErrForbidden
 		}
 	}
-	switch in.Coverage {
-	case "", "full", "partial":
-	default:
-		return nil, engine.InvalidValue("coverage", "copertura non ammessa (full, partial)")
-	}
-	if in.Via == "" {
-		in.Via = "manual"
-	}
-	if in.Via != "manual" && in.Via != "ai" {
-		return nil, engine.InvalidValue("via", "origine non ammessa (manual, ai)")
-	}
-	in.Note = strings.TrimSpace(in.Note)
-	if len(in.Note) > 2000 {
-		return nil, engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")
+	if err := normalizeLinkInput(&in); err != nil {
+		return nil, err
 	}
 	q := grcsql.New(tx)
 	status, err := q.EvidenceStatus(ctx, evID)
@@ -105,6 +93,26 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	return out, nil
+}
+
+// normalizeLinkInput controlla grado, origine e nota di un collegamento e porta a "manual" l'origine vuota.
+func normalizeLinkInput(in *LinkInput) error {
+	switch in.Coverage {
+	case "", "full", "partial":
+	default:
+		return engine.InvalidValue("coverage", "copertura non ammessa (full, partial)")
+	}
+	if in.Via == "" {
+		in.Via = "manual"
+	}
+	if in.Via != "manual" && in.Via != "ai" {
+		return engine.InvalidValue("via", "origine non ammessa (manual, ai)")
+	}
+	in.Note = strings.TrimSpace(in.Note)
+	if len(in.Note) > 2000 {
+		return engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")
+	}
+	return nil
 }
 
 // LinkCoverage è il grado dichiarato di un collegamento evidenza → controllo.

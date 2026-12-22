@@ -465,15 +465,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	if in.Decision != "confirm" && in.Decision != "not_confirm" {
-		return nil, engine.InvalidCode("validation.grc.proposal_decision_invalid", "decision", "decisione non ammessa (confirm, not_confirm)")
-	}
-	in.Note = strings.TrimSpace(in.Note)
-	if in.Decision == "not_confirm" && in.Note == "" {
-		return nil, engine.InvalidCode("validation.grc.proposal_note_required", "note", "spiega perché non confermi la proposta")
-	}
-	if len(in.Note) > 10000 {
-		return nil, engine.InvalidCode("validation.note_too_long", "note", "nota troppo lunga")
+	if err := checkProposalDecision(&in); err != nil {
+		return nil, err
 	}
 	id, err := s.controlRef(ctx, tx, ref)
 	if err != nil {
@@ -494,23 +487,9 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if p.State != "effective" && p.State != "at_risk" {
 		return nil, engine.InvalidCode("validation.grc.proposal_not_available", "decision", "il sistema non ha una proposta da decidere per questo controllo")
 	}
-	result := c.Effectiveness
-	decision := "not_confirmed"
-	if in.Decision == "confirm" {
-		decision = "confirmed"
-		note := in.Note
-		if note == "" {
-			note = "Proposta del sistema confermata."
-		}
-		if _, err := s.Assess(ctx, tx, actor, id, p.Proposed, note); err != nil {
-			return nil, err
-		}
-		result = p.Proposed
-	} else if in.Effectiveness != "" {
-		if _, err := s.Assess(ctx, tx, actor, id, in.Effectiveness, in.Note); err != nil {
-			return nil, err
-		}
-		result = in.Effectiveness
+	decision, result, err := s.applyProposalDecision(ctx, tx, actor, id, c, p, in)
+	if err != nil {
+		return nil, err
 	}
 	facts, _ := json.Marshal(p.Facts)
 	if err := grcsql.New(tx).InsertEffectivenessDecision(ctx, grcsql.InsertEffectivenessDecisionParams{ControlID: id, Proposed: p.State, Reason: facts,
@@ -525,6 +504,44 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	return s.Proposal(ctx, tx, actor, id)
+}
+
+// checkProposalDecision controlla decisione e nota (la nota è obbligatoria se non si conferma) e ripulisce la nota.
+func checkProposalDecision(in *DecideInput) error {
+	if in.Decision != "confirm" && in.Decision != "not_confirm" {
+		return engine.InvalidCode("validation.grc.proposal_decision_invalid", "decision", "decisione non ammessa (confirm, not_confirm)")
+	}
+	in.Note = strings.TrimSpace(in.Note)
+	if in.Decision == "not_confirm" && in.Note == "" {
+		return engine.InvalidCode("validation.grc.proposal_note_required", "note", "spiega perché non confermi la proposta")
+	}
+	if len(in.Note) > 10000 {
+		return engine.InvalidCode("validation.note_too_long", "note", "nota troppo lunga")
+	}
+	return nil
+}
+
+// applyProposalDecision porta lo stato ufficiale a quello proposto (conferma) o a quello scelto dalla persona, e dice che cosa è successo.
+func (s *Service) applyProposalDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, c *ctrlModel, p *Proposal, in DecideInput) (string, string, error) {
+	result := c.Effectiveness
+	decision := "not_confirmed"
+	if in.Decision == "confirm" {
+		decision = "confirmed"
+		note := in.Note
+		if note == "" {
+			note = "Proposta del sistema confermata."
+		}
+		if _, err := s.Assess(ctx, tx, actor, id, p.Proposed, note); err != nil {
+			return "", "", err
+		}
+		result = p.Proposed
+	} else if in.Effectiveness != "" {
+		if _, err := s.Assess(ctx, tx, actor, id, in.Effectiveness, in.Note); err != nil {
+			return "", "", err
+		}
+		result = in.Effectiveness
+	}
+	return decision, result, nil
 }
 
 // SyncResult riassume una sincronizzazione delle evidenze dal grafo.

@@ -330,7 +330,7 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	teamID, reviewKey, requestIDp, impactID, projectID, wpID := scope.TeamID, scope.Ref, scope.RequestID, scope.ImpactID, scope.ProjectID, scope.WorkPackageID
+	teamID, reviewKey := scope.TeamID, scope.Ref
 	polarity, err := q.ReviewPolarity(ctx, reviewID)
 	if err != nil {
 		return nil, err
@@ -338,32 +338,11 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if polarity == "negative" {
 		return nil, nil
 	}
-	sys := reader(actor.MemberID)
-	var sub subject
-	switch {
-	case projectID != nil:
-		if sub.proj, err = s.eng.Get(ctx, tx, sys, *projectID); err != nil {
-			return nil, err
-		}
-		if wpID != nil {
-			if sub.wp, err = s.eng.Get(ctx, tx, sys, *wpID); err != nil {
-				return nil, err
-			}
-		}
-		// La richiesta d'origine (la prima confluita nel progetto), se c'è: serve a chi guarda le deroghe e i ruoli.
-		if sub.req, err = s.originRequest(ctx, tx, sys, *projectID); err != nil {
-			return nil, err
-		}
-	case requestIDp != nil:
-		if sub.req, err = s.eng.Get(ctx, tx, sys, *requestIDp); err != nil {
-			return nil, err
-		}
-		if impactID != nil {
-			if sub.imp, err = s.eng.Get(ctx, tx, sys, *impactID); err != nil {
-				return nil, err
-			}
-		}
-	default:
+	sub, found, err := s.reviewSubject(ctx, tx, reader(actor.MemberID), scope.RequestID, scope.ImpactID, scope.ProjectID, scope.WorkPackageID)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
 		return nil, nil
 	}
 	list, err := q.AcceptedPrescriptions(ctx, reqsql.AcceptedPrescriptionsParams{ReviewID: reviewID, Polarity: polarity})
@@ -423,6 +402,39 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	return keys, nil
+}
+
+// reviewSubject trova su quale oggetto nascono i requisiti di una valutazione (progetto e work package, oppure richiesta e impatto); found è falso se non ne ha nessuno.
+func (s *Service) reviewSubject(ctx context.Context, tx pgx.Tx, sys engine.Actor, requestIDp, impactID, projectID, wpID *string) (subject, bool, error) {
+	var sub subject
+	var err error
+	switch {
+	case projectID != nil:
+		if sub.proj, err = s.eng.Get(ctx, tx, sys, *projectID); err != nil {
+			return sub, false, err
+		}
+		if wpID != nil {
+			if sub.wp, err = s.eng.Get(ctx, tx, sys, *wpID); err != nil {
+				return sub, false, err
+			}
+		}
+		// La richiesta d'origine (la prima confluita nel progetto), se c'è: serve a chi guarda le deroghe e i ruoli.
+		if sub.req, err = s.originRequest(ctx, tx, sys, *projectID); err != nil {
+			return sub, false, err
+		}
+	case requestIDp != nil:
+		if sub.req, err = s.eng.Get(ctx, tx, sys, *requestIDp); err != nil {
+			return sub, false, err
+		}
+		if impactID != nil {
+			if sub.imp, err = s.eng.Get(ctx, tx, sys, *impactID); err != nil {
+				return sub, false, err
+			}
+		}
+	default:
+		return sub, false, nil
+	}
+	return sub, true, nil
 }
 
 // titleOf ricava il titolo dal testo: la prima frase, al massimo 140 caratteri.
@@ -508,20 +520,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	if sub.imp != nil || sub.wp != nil {
 		scope = "application"
 	}
-	parent := sub.parent()
 	target := sub.target().ID
-	var impID, wpID, projID, reqID *string
-	switch {
-	case sub.wp != nil:
-		wpID, projID = &sub.wp.ID, &sub.proj.ID
-	case sub.proj != nil:
-		projID = &sub.proj.ID
-	case sub.imp != nil:
-		impID = &sub.imp.ID
-	}
-	if sub.req != nil {
-		reqID = &sub.req.ID
-	}
 	q := reqsql.New(tx)
 	// Una sola creazione alla volta per oggetto (le regole possono scattare in parallelo).
 	if err := q.LockRequirementTarget(ctx, "req/"+target); err != nil {
@@ -533,6 +532,51 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	}
 	if exists {
 		return nil, nil
+	}
+	el, err := s.insertRequirementRow(ctx, tx, actor, q, sub, in, scope)
+	if err != nil {
+		return nil, err
+	}
+	if err := addRequirementCells(ctx, tx, q, sub, el.ID); err != nil {
+		return nil, err
+	}
+	subRef, mainRef := "", sub.main().ID
+	if sub.imp != nil || sub.wp != nil {
+		subRef = target
+	}
+	ownerMembers, ownerGroups, err := s.assignRequirementRoles(ctx, tx, actor, q, sub, in, el.ID, subRef, mainRef)
+	if err != nil {
+		return nil, err
+	}
+	if in.ReviewID != "" {
+		if err := q.AddOriginRelation(ctx, reqsql.AddOriginRelationParams{SourceID: el.ID, TargetID: in.ReviewID,
+			CreatedBy: sqlval.OptionalString(actor.MemberID), Key: RelOrigin}); err != nil {
+			return nil, err
+		}
+	}
+	if el, err = s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+		return nil, err
+	}
+	if err := recordRequirementCreated(ctx, tx, actor, el, sub, in, scope, subRef, mainRef, ownerMembers, ownerGroups); err != nil {
+		return nil, err
+	}
+	return el, nil
+}
+
+// insertRequirementRow crea l'elemento e la riga del requisito, con il metodo di verifica (di ripiego «manual») e il team verificatore controllato.
+func (s *Service) insertRequirementRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *reqsql.Queries, sub subject, in NewRequirement, scope string) (*engine.Element, error) {
+	parent := sub.parent()
+	var impID, wpID, projID, reqID *string
+	switch {
+	case sub.wp != nil:
+		wpID, projID = &sub.wp.ID, &sub.proj.ID
+	case sub.proj != nil:
+		projID = &sub.proj.ID
+	case sub.imp != nil:
+		impID = &sub.imp.ID
+	}
+	if sub.req != nil {
+		reqID = &sub.req.ID
 	}
 	if in.Method == "" {
 		in.Method = "manual"
@@ -560,32 +604,26 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 		RuleKey: sqlval.OptionalString(in.RuleKey)}); err != nil {
 		return nil, err
 	}
-	// Celle: l'impatto o il work package del requisito, oppure ogni impatto attivo della richiesta o
-	// ogni work package attivo del progetto.
+	return el, nil
+}
+
+// addRequirementCells crea le celle: l'impatto o il work package del requisito, oppure ogni impatto attivo della richiesta o ogni work package attivo del progetto.
+func addRequirementCells(ctx context.Context, tx pgx.Tx, q *reqsql.Queries, sub subject, elID string) error {
 	switch {
 	case sub.imp != nil:
-		if err := addCell(ctx, tx, el.ID, sub.req.ID, "", sub.imp.ID); err != nil {
-			return nil, err
-		}
+		return addCell(ctx, tx, elID, sub.req.ID, "", sub.imp.ID)
 	case sub.wp != nil:
-		if err := addCell(ctx, tx, el.ID, "", sub.proj.ID, sub.wp.ID); err != nil {
-			return nil, err
-		}
+		return addCell(ctx, tx, elID, "", sub.proj.ID, sub.wp.ID)
 	case sub.proj != nil:
-		if err := q.AddProjectCells(ctx, reqsql.AddProjectCellsParams{RequirementID: el.ID, ProjectID: sub.proj.ID}); err != nil {
-			return nil, err
-		}
-	default:
-		if err := q.AddRequestCells(ctx, reqsql.AddRequestCellsParams{RequirementID: el.ID, RequestID: sub.req.ID}); err != nil {
-			return nil, err
-		}
+		return q.AddProjectCells(ctx, reqsql.AddProjectCellsParams{RequirementID: elID, ProjectID: sub.proj.ID})
 	}
-	// Ruoli: chi realizza (referente del team dell'impatto o del work package, altrimenti PM o demand
-	// manager), chi verifica (il gruppo del team valutatore, oppure i titolari del ruolo indicato).
-	subRef, mainRef := "", sub.main().ID
+	return q.AddRequestCells(ctx, reqsql.AddRequestCellsParams{RequirementID: elID, RequestID: sub.req.ID})
+}
+
+// requirementOwners sceglie chi realizza il requisito: il team del catalogo (se l'impostazione lo chiede), altrimenti i titolari dei ruoli, altrimenti chi lo crea.
+func (s *Service) requirementOwners(ctx context.Context, tx pgx.Tx, q *reqsql.Queries, actor engine.Actor, sub subject, in NewRequirement, subRef, mainRef string) ([]holder, string, error) {
 	ownerRoles := []string{"project_manager", "demand_manager"}
 	if sub.imp != nil || sub.wp != nil {
-		subRef = target
 		ownerRoles = []string{"team_lead", "technical_analyst"}
 	}
 	var owners []holder
@@ -595,12 +633,12 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	if in.VerifierTeamID != "" {
 		st, err := loadSettings(ctx, tx)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if st.OwnerFrom == OwnerFromCatalogTeam {
 			lead, err := q.UnitManager(ctx, in.VerifierTeamID)
 			if err != nil {
-				return nil, err
+				return nil, "", err
 			}
 			if lead != nil {
 				owners = []holder{{member: *lead}}
@@ -612,60 +650,65 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	if len(owners) == 0 && ownerUnit == "" {
 		var err error
 		if owners, err = holdersOf(ctx, tx, ownerRoles, subRef, mainRef); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	if len(owners) == 0 && ownerUnit == "" && actor.MemberID != "" {
 		owners = []holder{{member: actor.MemberID}}
 	}
+	return owners, ownerUnit, nil
+}
+
+// assignRequirementRoles assegna chi realizza (referente del team dell'impatto o del work package, altrimenti PM o demand manager) e chi verifica (il gruppo del team valutatore, oppure i titolari del ruolo indicato); restituisce chi avvisare.
+func (s *Service) assignRequirementRoles(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *reqsql.Queries, sub subject, in NewRequirement, elID, subRef, mainRef string) ([]string, []string, error) {
+	owners, ownerUnit, err := s.requirementOwners(ctx, tx, q, actor, sub, in, subRef, mainRef)
+	if err != nil {
+		return nil, nil, err
+	}
 	var ownerMembers, ownerGroups []string
 	for _, h := range owners {
-		if err := h.assign(ctx, tx, actor, el.ID, RoleOwner); err != nil {
-			return nil, err
+		if err := h.assign(ctx, tx, actor, elID, RoleOwner); err != nil {
+			return nil, nil, err
 		}
 		ownerMembers, ownerGroups = append(append(ownerMembers, h.member), h.people...), append(ownerGroups, h.group)
 	}
 	if ownerUnit != "" {
-		if err := setUnitRole(ctx, tx, actor, el.ID, RoleOwner, ownerUnit); err != nil {
-			return nil, err
+		if err := setUnitRole(ctx, tx, actor, elID, RoleOwner, ownerUnit); err != nil {
+			return nil, nil, err
 		}
 		people, err := q.UnitPeople(ctx, ownerUnit)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		ownerMembers = append(ownerMembers, people...)
 	}
 	if in.VerifierTeamID != "" {
-		if err := setUnitRole(ctx, tx, actor, el.ID, RoleVerifier, in.VerifierTeamID); err != nil {
-			return nil, err
+		if err := setUnitRole(ctx, tx, actor, elID, RoleVerifier, in.VerifierTeamID); err != nil {
+			return nil, nil, err
 		}
 	} else if in.VerifierRole != "" {
 		vs, err := holdersOf(ctx, tx, []string{in.VerifierRole}, subRef, mainRef)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, h := range vs {
-			if err := h.assign(ctx, tx, actor, el.ID, RoleVerifier); err != nil {
-				return nil, err
+			if err := h.assign(ctx, tx, actor, elID, RoleVerifier); err != nil {
+				return nil, nil, err
 			}
 		}
 	}
-	if in.ReviewID != "" {
-		if err := q.AddOriginRelation(ctx, reqsql.AddOriginRelationParams{SourceID: el.ID, TargetID: in.ReviewID,
-			CreatedBy: sqlval.OptionalString(actor.MemberID), Key: RelOrigin}); err != nil {
-			return nil, err
-		}
-	}
-	if el, err = s.eng.StartProcess(ctx, tx, actor, el); err != nil {
-		return nil, err
-	}
+	return ownerMembers, ownerGroups, nil
+}
+
+// recordRequirementCreated scrive la creazione nella storia, nel registro e avvisa chi realizza il requisito.
+func recordRequirementCreated(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, sub subject, in NewRequirement, scope, subRef, mainRef string, ownerMembers, ownerGroups []string) error {
 	payload := requirementCreatedActivity{Requirement: el.Key, Title: el.Title, Origin: in.Origin, Scope: scope}
 	for _, id := range []string{mainRef, subRef} {
 		if id == "" {
 			continue
 		}
 		if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "requirement", "created", payload, nil); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	auditPayload := requirementCreateAudit{Origin: in.Origin, Scope: scope, Request: sub.main().Key}
@@ -679,13 +722,11 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 		auditPayload.catalogOrigin = &catalogOrigin{Catalog: in.CatalogKey, CatalogVersion: in.CatalogVersion, Item: in.CatalogItemKey, Baseline: in.BaselineKey}
 	}
 	if err := audited(ctx, tx, actor, "requirement.create", TypeKey, el.ID, auditPayload); err != nil {
-		return nil, err
+		return err
 	}
-	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: el.ID, ActorID: actor.MemberID,
-		Members: ownerMembers, Groups: ownerGroups}, requirementAssignedNotice{Event: "assigned", Origin: in.Origin}); err != nil {
-		return nil, err
-	}
-	return el, nil
+	_, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: el.ID, ActorID: actor.MemberID,
+		Members: ownerMembers, Groups: ownerGroups}, requirementAssignedNotice{Event: "assigned", Origin: in.Origin})
+	return err
 }
 
 // optionalInt32 passa NULL al database al posto dello zero.
@@ -804,36 +845,7 @@ func (s *Service) syncPhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return err
 	}
-	today := s.today()
-	n, verified, waived, toVerify := 0, 0, 0, 0
-	for _, r := range rows {
-		if !r.relevant() {
-			continue
-		}
-		n++
-		switch r.status(today) {
-		case "verified":
-			verified++
-		case "waived":
-			waived++
-		case "to_verify":
-			toVerify++
-		}
-	}
-	if n == 0 {
-		return nil
-	}
-	target := ""
-	switch {
-	case verified == n:
-		target = StageVerified
-	case verified+waived == n:
-		target = StageWaived
-	case verified+waived+toVerify == n:
-		target = StageToVerify
-	case slices.Contains([]string{StageToVerify, StageVerified, StageWaived}, stage):
-		target = StageImplementing
-	}
+	target := targetStage(rows, stage, s.today())
 	if target == "" || target == stage {
 		return nil
 	}
@@ -856,4 +868,38 @@ func (s *Service) syncPhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return err
 	}
 	return nil
+}
+
+// targetStage dice a quale stadio va il requisito secondo lo stato delle sue celle, o vuoto se non cambia nulla.
+func targetStage(rows []cellRow, stage string, today time.Time) string {
+	n, verified, waived, toVerify := 0, 0, 0, 0
+	for _, r := range rows {
+		if !r.relevant() {
+			continue
+		}
+		n++
+		switch r.status(today) {
+		case "verified":
+			verified++
+		case "waived":
+			waived++
+		case "to_verify":
+			toVerify++
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	target := ""
+	switch {
+	case verified == n:
+		target = StageVerified
+	case verified+waived == n:
+		target = StageWaived
+	case verified+waived+toVerify == n:
+		target = StageToVerify
+	case slices.Contains([]string{StageToVerify, StageVerified, StageWaived}, stage):
+		target = StageImplementing
+	}
+	return target
 }

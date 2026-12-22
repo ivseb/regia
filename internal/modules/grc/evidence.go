@@ -78,6 +78,45 @@ func isOwnerOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, controlIDs []
 
 // CreateEvidence crea un'evidenza manuale in bozza, collegata ai controlli.
 func (s *Service) CreateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, in EvidenceInput) (*EvidenceView, error) {
+	ids, err := s.manualEvidenceControls(ctx, tx, actor, in)
+	if err != nil {
+		return nil, err
+	}
+	pageID, err := s.checkManualContent(ctx, tx, actor, &in)
+	if err != nil {
+		return nil, err
+	}
+	sc, err := s.resolveScope(ctx, tx, in.Scope, in.Target)
+	if err != nil {
+		return nil, err
+	}
+	validFrom, until, err := s.manualValidity(in)
+	if err != nil {
+		return nil, err
+	}
+	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: EvidenceType, Title: in.Title,
+		BodyText: strings.TrimSpace(in.Note)})
+	if err != nil {
+		return nil, err
+	}
+	el2, ou := scopeTargets(sc)
+	if err := grcsql.New(tx).InsertManualEvidence(ctx, grcsql.InsertManualEvidenceParams{ElementID: el.ID, Kind: in.Kind,
+		Url: sqlval.OptionalString(in.URL), PageID: pageID, ScopeKind: sc.Kind, TargetElementID: el2, TargetOrgUnitID: ou,
+		ValidFrom: validFrom, ValidUntil: until, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		return nil, err
+	}
+	if err := linkControls(ctx, tx, el.ID, ids); err != nil {
+		return nil, err
+	}
+	if err := audited(ctx, tx, actor, "grc.evidence.create", EvidenceType, el.ID, map[string]any{"key": el.Key, "kind": in.Kind,
+		"controls": ids, "scope": sc.Kind}); err != nil {
+		return nil, err
+	}
+	return s.Evidence(ctx, tx, actor, el.ID)
+}
+
+// manualEvidenceControls risolve i controlli indicati e chiede che chi non amministra ne sia responsabile.
+func (s *Service) manualEvidenceControls(ctx context.Context, tx pgx.Tx, actor engine.Actor, in EvidenceInput) ([]string, error) {
 	if len(in.Controls) == 0 {
 		return nil, engine.Required("controls", "indica almeno un controllo")
 	}
@@ -100,6 +139,11 @@ func (s *Service) CreateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, engine.ErrForbidden
 		}
 	}
+	return ids, nil
+}
+
+// checkManualContent controlla tipo, indirizzo, pagina e nota di un'evidenza manuale e restituisce l'id della pagina, se c'è.
+func (s *Service) checkManualContent(ctx context.Context, tx pgx.Tx, actor engine.Actor, in *EvidenceInput) (*string, error) {
 	if in.Kind == "" {
 		in.Kind = "note"
 	}
@@ -132,44 +176,27 @@ func (s *Service) CreateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if in.Kind == "note" && strings.TrimSpace(in.Note) == "" {
 		return nil, engine.Required("note", "scrivi la nota")
 	}
-	sc, err := s.resolveScope(ctx, tx, in.Scope, in.Target)
-	if err != nil {
-		return nil, err
-	}
+	return pageID, nil
+}
+
+// manualValidity calcola inizio e fine di validità di un'evidenza manuale (l'inizio di default è adesso).
+func (s *Service) manualValidity(in EvidenceInput) (time.Time, *time.Time, error) {
 	from, err := parseDay("valid_from", in.ValidFrom)
 	if err != nil {
-		return nil, err
+		return time.Time{}, nil, err
 	}
 	until, err := parseDay("valid_until", in.ValidUntil)
 	if err != nil {
-		return nil, err
+		return time.Time{}, nil, err
 	}
 	validFrom := s.Now()
 	if from != nil {
 		validFrom = *from
 	}
 	if until != nil && !until.After(validFrom) {
-		return nil, engine.InvalidCode("validation.grc.valid_until_before_start", "valid_until", "la scadenza deve venire dopo l'inizio della validità")
+		return time.Time{}, nil, engine.InvalidCode("validation.grc.valid_until_before_start", "valid_until", "la scadenza deve venire dopo l'inizio della validità")
 	}
-	el, err := s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: SpaceKey, TypeKey: EvidenceType, Title: in.Title,
-		BodyText: strings.TrimSpace(in.Note)})
-	if err != nil {
-		return nil, err
-	}
-	el2, ou := scopeTargets(sc)
-	if err := grcsql.New(tx).InsertManualEvidence(ctx, grcsql.InsertManualEvidenceParams{ElementID: el.ID, Kind: in.Kind,
-		Url: sqlval.OptionalString(in.URL), PageID: pageID, ScopeKind: sc.Kind, TargetElementID: el2, TargetOrgUnitID: ou,
-		ValidFrom: validFrom, ValidUntil: until, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
-		return nil, err
-	}
-	if err := linkControls(ctx, tx, el.ID, ids); err != nil {
-		return nil, err
-	}
-	if err := audited(ctx, tx, actor, "grc.evidence.create", EvidenceType, el.ID, map[string]any{"key": el.Key, "kind": in.Kind,
-		"controls": ids, "scope": sc.Kind}); err != nil {
-		return nil, err
-	}
-	return s.Evidence(ctx, tx, actor, el.ID)
+	return validFrom, until, nil
 }
 
 func scopeTargets(sc Scope) (el, ou *string) {
@@ -280,16 +307,8 @@ func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if r.status != "draft" {
 		return nil, engine.InvalidCode("validation.grc.evidence_only_draft", "status", "si valida solo un'evidenza in bozza")
 	}
-	if r.createdBy != "" && r.createdBy == actor.MemberID {
-		if !engine.ActsAsAdmin(actor) {
-			return nil, engine.Required("validated_by", "chi ha caricato l'evidenza non la può validare: serve un'altra persona")
-		}
-		// Chi amministra l'organizzazione valida d'ufficio anche la sua evidenza, con la motivazione
-		// (engine/by_admin.go): la separazione dei compiti cede, la storia lo dice.
-		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "evidence.validate_own", ElementID: id,
-			InPlaceOf: "un'altra persona (chi carica non valida)", NeedReason: true}); err != nil {
-			return nil, err
-		}
+	if err := requireOtherValidator(ctx, tx, actor, id, r); err != nil {
+		return nil, err
 	}
 	if r.kind == "attachment" && len(r.attachments) == 0 {
 		return nil, engine.InvalidCode("validation.grc.evidence_no_attachments", "attachments", "allega almeno un file prima di validare")
@@ -303,22 +322,9 @@ func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		until = r.validUntil
 	}
 	if until == nil {
-		st, err := loadSettings(ctx, tx)
-		if err != nil {
+		if until, err = defaultValidUntil(ctx, tx, id, at); err != nil {
 			return nil, err
 		}
-		days := st.DefaultValidityDays
-		freqs, err := grcsql.New(tx).EvidenceControlFrequencies(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		for i, f := range freqs {
-			if d := validityDays(f, st); i == 0 || d < days {
-				days = d
-			}
-		}
-		t := at.AddDate(0, 0, days)
-		until = &t
 	}
 	u := until.UTC().Truncate(time.Microsecond)
 	if !u.After(at) {
@@ -337,6 +343,40 @@ func (s *Service) Validate(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, err
 	}
 	return s.Evidence(ctx, tx, actor, id)
+}
+
+// requireOtherValidator impone che chi carica non validi la propria evidenza, salvo chi amministra l'organizzazione (con motivazione).
+func requireOtherValidator(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, r *evRow) error {
+	if r.createdBy == "" || r.createdBy != actor.MemberID {
+		return nil
+	}
+	if !engine.ActsAsAdmin(actor) {
+		return engine.Required("validated_by", "chi ha caricato l'evidenza non la può validare: serve un'altra persona")
+	}
+	// Chi amministra l'organizzazione valida d'ufficio anche la sua evidenza, con la motivazione
+	// (engine/by_admin.go): la separazione dei compiti cede, la storia lo dice.
+	return engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "evidence.validate_own", ElementID: id,
+		InPlaceOf: "un'altra persona (chi carica non valida)", NeedReason: true})
+}
+
+// defaultValidUntil calcola la scadenza di default: la durata più breve tra le frequenze dei controlli collegati.
+func defaultValidUntil(ctx context.Context, tx pgx.Tx, id string, at time.Time) (*time.Time, error) {
+	st, err := loadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	days := st.DefaultValidityDays
+	freqs, err := grcsql.New(tx).EvidenceControlFrequencies(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for i, f := range freqs {
+		if d := validityDays(f, st); i == 0 || d < days {
+			days = d
+		}
+	}
+	t := at.AddDate(0, 0, days)
+	return &t, nil
 }
 
 // SetStatus respinge un'evidenza in bozza (rejected) o revoca una valida (revoked).
@@ -419,37 +459,9 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	in.URL = strings.TrimSpace(in.URL)
-	if in.URL != "" {
-		if err := checkURL(in.URL); err != nil {
-			return nil, err
-		}
-	}
-	if len(in.Summary) > 20000 {
-		return nil, engine.InvalidCode("validation.grc.text_too_long", "summary", "sintesi troppo lunga")
-	}
-	sc := tenantScope
-	if strings.TrimSpace(in.Application) != "" {
-		if sc, err = s.resolveScope(ctx, tx, "application", in.Application); err != nil {
-			return nil, err
-		}
-	}
-	ids := []string{}
-	for _, k := range in.Controls {
-		id, err := s.controlRef(ctx, tx, k)
-		if err != nil {
-			return nil, engine.NotFound("controls", "control", "controllo %q inesistente", k)
-		}
-		ids = append(ids, id)
-	}
-	subscribed, err := q.ControlsSubscribedToCollector(ctx, in.Collector)
+	sc, ids, err := s.autoScopeAndControls(ctx, tx, q, &in)
 	if err != nil {
 		return nil, err
-	}
-	for _, id := range subscribed {
-		if !slices.Contains(ids, id) {
-			ids = append(ids, id)
-		}
 	}
 	at := s.Now().UTC().Truncate(time.Microsecond)
 	from := at
@@ -468,6 +480,63 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 		t := from.AddDate(0, 0, st.DefaultValidityDays)
 		until = &t
 	}
+	el, err := s.insertAutoEvidence(ctx, tx, actor, q, in, sc, ids, from, at, until.UTC().Truncate(time.Microsecond))
+	if err != nil {
+		return nil, err
+	}
+	keys := []string{}
+	if len(ids) > 0 {
+		refs, err := q.ElementRefsByIDs(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refs {
+			keys = append(keys, sqlval.Deref(r))
+		}
+	}
+	return &AutoResult{Key: el.Key, Created: true, Controls: keys}, nil
+}
+
+// autoScopeAndControls valida l'indirizzo e la sintesi, risolve il perimetro e raccoglie i controlli indicati più quelli iscritti al collettore.
+func (s *Service) autoScopeAndControls(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, in *AutoEvidence) (Scope, []string, error) {
+	var err error
+	in.URL = strings.TrimSpace(in.URL)
+	if in.URL != "" {
+		if err := checkURL(in.URL); err != nil {
+			return Scope{}, nil, err
+		}
+	}
+	if len(in.Summary) > 20000 {
+		return Scope{}, nil, engine.InvalidCode("validation.grc.text_too_long", "summary", "sintesi troppo lunga")
+	}
+	sc := tenantScope
+	if strings.TrimSpace(in.Application) != "" {
+		if sc, err = s.resolveScope(ctx, tx, "application", in.Application); err != nil {
+			return Scope{}, nil, err
+		}
+	}
+	ids := []string{}
+	for _, k := range in.Controls {
+		id, err := s.controlRef(ctx, tx, k)
+		if err != nil {
+			return Scope{}, nil, engine.NotFound("controls", "control", "controllo %q inesistente", k)
+		}
+		ids = append(ids, id)
+	}
+	subscribed, err := q.ControlsSubscribedToCollector(ctx, in.Collector)
+	if err != nil {
+		return Scope{}, nil, err
+	}
+	for _, id := range subscribed {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return sc, ids, nil
+}
+
+// insertAutoEvidence crea l'elemento, lo firma a nome del collettore, lo collega ai controlli e lo scrive nel registro.
+func (s *Service) insertAutoEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *grcsql.Queries, in AutoEvidence, sc Scope, ids []string, from, at, u time.Time) (*engine.Element, error) {
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
 		title = in.Collector + " " + in.ExternalRef
@@ -480,7 +549,6 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 	if strings.HasPrefix(in.Collector, "devsecops.") {
 		kind = "release"
 	}
-	u := until.UTC().Truncate(time.Microsecond)
 	elT, ou := scopeTargets(sc)
 	target := sc.ID
 	sig := sigInput{id: el.ID, kind: kind, title: el.Title, body: strings.TrimSpace(in.Summary), url: in.URL, scopeKind: sc.Kind, target: target,
@@ -498,17 +566,7 @@ func (s *Service) RecordAutomatic(ctx context.Context, tx pgx.Tx, actor engine.A
 		"external_ref": in.ExternalRef, "controls": ids}); err != nil {
 		return nil, err
 	}
-	keys := []string{}
-	if len(ids) > 0 {
-		refs, err := q.ElementRefsByIDs(ctx, ids)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range refs {
-			keys = append(keys, sqlval.Deref(r))
-		}
-	}
-	return &AutoResult{Key: el.Key, Created: true, Controls: keys}, nil
+	return el, nil
 }
 
 // ---------------------------------------------------------------------
@@ -574,6 +632,41 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
+	linked, owner, ownAll := linkedControlsOf(rows)
+	if !CanRead(actor) && !owner {
+		return nil, engine.ErrForbidden
+	}
+	m, sc, err := s.evidenceModel(ctx, tx, r)
+	if err != nil {
+		return nil, err
+	}
+	names, err := q.MemberDisplayNames(ctx, grcsql.MemberDisplayNamesParams{ValidatedBy: &r.validatedBy, CreatedBy: &r.createdBy})
+	if err != nil {
+		return nil, err
+	}
+	validatedBy, createdBy := names.ValidatedBy, names.CreatedBy
+	ev := &evModel{ID: r.id, Key: r.key, Title: r.title, Kind: r.kind, Collector: r.collector, Status: r.status, Scope: sc.id(),
+		ValidFrom: r.validFrom, ValidUntil: r.validUntil, ValidatedBy: validatedBy, ValidatedAt: r.validatedAt, Signature: r.signature}
+	v := &EvidenceView{EvidenceRef: m.evRef(ev), Note: r.body, URL: r.url, Source: r.source, Collector: r.collector, ValidFrom: r.validFrom,
+		ValidatedAt: r.validatedAt, Signature: r.signature, CreatedBy: createdBy, Linked: linked, Attachments: len(r.attachments),
+		Can: s.evidenceCan(actor, r, owner && ownAll)}
+	extra, err := q.EvidenceExtra(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	v.StatusNote, v.ExternalRef = extra.StatusNote, sqlval.Deref(extra.ExternalRef)
+	if err := s.fillEvidencePage(ctx, tx, actor, q, r, v); err != nil {
+		return nil, err
+	}
+	if r.validatedAt != nil && r.signature != "" {
+		sig.validUntil, sig.at, sig.signer = r.validUntil, *r.validatedAt, r.signer()
+		v.SignatureOK = sig.signature() == r.signature
+	}
+	return v, nil
+}
+
+// linkedControlsOf traduce i controlli collegati e dice se chi guarda è responsabile di almeno uno e di tutti.
+func linkedControlsOf(rows []grcsql.EvidenceLinkedControlsRow) ([]LinkedControl, bool, bool) {
 	linked := []LinkedControl{}
 	owner, ownAll := false, true
 	for _, l := range rows {
@@ -584,57 +677,51 @@ func (s *Service) Evidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 			ownAll = false
 		}
 	}
-	if !CanRead(actor) && !owner {
-		return nil, engine.ErrForbidden
-	}
+	return linked, owner, ownAll
+}
+
+// evidenceModel prepara il modello minimo (impostazioni e perimetro) che serve a descrivere una sola evidenza.
+func (s *Service) evidenceModel(ctx context.Context, tx pgx.Tx, r *evRow) (*model, Scope, error) {
 	st, err := loadSettings(ctx, tx)
 	if err != nil {
-		return nil, err
+		return nil, Scope{}, err
 	}
 	m := &model{now: s.Now(), settings: st, scopes: map[string]Scope{tenantScope.id(): tenantScope}}
 	m.notice = m.now.AddDate(0, 0, st.ExpiryNoticeDays)
 	sc := tenantScope
 	if r.target != "" {
 		if sc, err = s.scopeByID(ctx, tx, r.scopeKind, r.target); err != nil {
-			return nil, err
+			return nil, Scope{}, err
 		}
 	}
 	m.scopes[sc.id()] = sc
-	names, err := q.MemberDisplayNames(ctx, grcsql.MemberDisplayNamesParams{ValidatedBy: &r.validatedBy, CreatedBy: &r.createdBy})
+	return m, sc, nil
+}
+
+// evidenceCan dice quali azioni l'attore può fare su un'evidenza; ownsAll vale se è responsabile di tutti i suoi controlli.
+func (s *Service) evidenceCan(actor engine.Actor, r *evRow, ownsAll bool) EvidenceCan {
+	return EvidenceCan{Validate: actor.Has(PermAdmin) && r.status == "draft" && (r.createdBy != actor.MemberID || engine.ActsAsAdmin(actor)),
+		Reject: actor.Has(PermAdmin) && r.status == "draft", Revoke: actor.Has(PermAdmin) && r.status == "valid",
+		Edit: r.source == "manual" && (actor.Has(PermAdmin) || ownsAll) &&
+			(r.status == "draft" || (r.status == "valid" && r.validUntil != nil && !r.validUntil.After(s.Now())))}
+}
+
+// fillEvidencePage descrive la pagina dell'evidenza, o segna che c'è ma chi guarda non la può leggere.
+func (s *Service) fillEvidencePage(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *grcsql.Queries, r *evRow, v *EvidenceView) error {
+	if r.page == "" {
+		return nil
+	}
+	readable, err := s.eng.CanRead(ctx, tx, actor, r.page)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	validatedBy, createdBy := names.ValidatedBy, names.CreatedBy
-	ev := &evModel{ID: r.id, Key: r.key, Title: r.title, Kind: r.kind, Collector: r.collector, Status: r.status, Scope: sc.id(),
-		ValidFrom: r.validFrom, ValidUntil: r.validUntil, ValidatedBy: validatedBy, ValidatedAt: r.validatedAt, Signature: r.signature}
-	v := &EvidenceView{EvidenceRef: m.evRef(ev), Note: r.body, URL: r.url, Source: r.source, Collector: r.collector, ValidFrom: r.validFrom,
-		ValidatedAt: r.validatedAt, Signature: r.signature, CreatedBy: createdBy, Linked: linked, Attachments: len(r.attachments),
-		Can: EvidenceCan{Validate: actor.Has(PermAdmin) && r.status == "draft" && (r.createdBy != actor.MemberID || engine.ActsAsAdmin(actor)),
-			Reject: actor.Has(PermAdmin) && r.status == "draft", Revoke: actor.Has(PermAdmin) && r.status == "valid",
-			Edit: r.source == "manual" && (actor.Has(PermAdmin) || (owner && ownAll)) &&
-				(r.status == "draft" || (r.status == "valid" && r.validUntil != nil && !r.validUntil.After(s.Now())))}}
-	extra, err := q.EvidenceExtra(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	v.StatusNote, v.ExternalRef = extra.StatusNote, sqlval.Deref(extra.ExternalRef)
-	readable := false
-	if r.page != "" {
-		if readable, err = s.eng.CanRead(ctx, tx, actor, r.page); err != nil {
-			return nil, err
-		}
-		v.PageRestricted = !readable
-	}
+	v.PageRestricted = !readable
 	if readable {
 		if pg, err := q.ElementLinkByID(ctx, r.page); err == nil && pg.Ref != nil {
 			v.Page = &ElementLink{ID: pg.ID, Key: *pg.Ref, Title: pg.Title}
 		}
 	}
-	if r.validatedAt != nil && r.signature != "" {
-		sig.validUntil, sig.at, sig.signer = r.validUntil, *r.validatedAt, r.signer()
-		v.SignatureOK = sig.signature() == r.signature
-	}
-	return v, nil
+	return nil
 }
 
 // ignoreNoRows: un perimetro sparito lascia chiave e nome vuoti.

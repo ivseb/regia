@@ -37,47 +37,13 @@ func (s *Service) UpdateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	changed := []string{}
-	title, note := e.Title, e.Note
-	if in.Title != nil {
-		t := strings.TrimSpace(*in.Title)
-		if t == "" {
-			return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
-		}
-		if len(t) > 200 {
-			return nil, engine.InvalidCode("validation.too_long", "title", "testo troppo lungo")
-		}
-		if t != title {
-			title = t
-			changed = append(changed, "title")
-		}
+	title, note, err := engagementTexts(e, in, &changed)
+	if err != nil {
+		return nil, err
 	}
-	if in.Note != nil {
-		n := strings.TrimSpace(*in.Note)
-		if len(n) > 10000 {
-			return nil, engine.InvalidCode("validation.too_long", "note", "testo troppo lungo")
-		}
-		if n != note {
-			note = n
-			changed = append(changed, "note")
-		}
-	}
-	from, _ := time.Parse(time.DateOnly, e.PeriodFrom)
-	to, _ := time.Parse(time.DateOnly, e.PeriodTo)
-	if in.From != nil {
-		if from, err = auditDay("period_from", *in.From); err != nil {
-			return nil, err
-		}
-	}
-	if in.To != nil {
-		if to, err = auditDay("period_to", *in.To); err != nil {
-			return nil, err
-		}
-	}
-	if to.Before(from) {
-		return nil, engine.InvalidCode("validation.audit.period_invalid", "period_to", "la fine del periodo precede l'inizio")
-	}
-	if from.Format(time.DateOnly) != e.PeriodFrom || to.Format(time.DateOnly) != e.PeriodTo {
-		changed = append(changed, "period")
+	from, to, err := engagementPeriod(e, in, &changed)
+	if err != nil {
+		return nil, err
 	}
 	// Perimetro: prima com'è, poi com'è dopo; ciò che esce non deve avere lavoro registrato.
 	before, err := scopeControls(ctx, tx, id, e.Framework)
@@ -88,62 +54,14 @@ func (s *Service) UpdateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := q.UpdateEngagementFields(ctx, grcsql.UpdateEngagementFieldsParams{ID: id, Title: title, Note: note, PeriodFrom: from, PeriodTo: to}); err != nil {
 		return nil, err
 	}
-	if in.Controls != nil {
-		ids := []string{}
-		for _, ref := range *in.Controls {
-			cid, err := s.controlRef(ctx, tx, ref)
-			if err != nil {
-				return nil, err
-			}
-			if !slices.Contains(ids, cid) {
-				ids = append(ids, cid)
-			}
-		}
-		if err := replaceScope(ctx, q, id, "control", ids); err != nil {
-			return nil, err
-		}
-	}
-	if in.Apps != nil {
-		ids := []string{}
-		for _, ref := range *in.Apps {
-			el, err := s.eng.Get(ctx, tx, sysActor, ref)
-			if err != nil || el.TypeKey != AppType {
-				return nil, engine.ErrNotFound
-			}
-			if !slices.Contains(ids, el.ID) {
-				ids = append(ids, el.ID)
-			}
-		}
-		if err := replaceScope(ctx, q, id, "application", ids); err != nil {
-			return nil, err
-		}
-	}
-	after, err := scopeControls(ctx, tx, id, e.Framework)
-	if err != nil {
+	if err := s.replaceEngagementControls(ctx, tx, q, id, in); err != nil {
 		return nil, err
 	}
-	removed := []string{}
-	for _, c := range before {
-		if !slices.Contains(after, c) {
-			removed = append(removed, c)
-		}
+	if err := s.replaceEngagementApps(ctx, tx, q, id, in); err != nil {
+		return nil, err
 	}
-	if len(removed) > 0 {
-		withWork, err := q.CountControlsWithWork(ctx, grcsql.CountControlsWithWorkParams{EngagementID: &id, ControlIds: removed})
-		if err != nil {
-			return nil, err
-		}
-		if withWork > 0 {
-			// L'errore annulla l'intera modifica: niente cambia a metà.
-			return nil, engine.InvalidParams("validation.audit.control_has_work", "controls", map[string]any{"count": withWork},
-				"%d controlli hanno già campioni, esami, richieste o rilievi: non si tolgono dall'incarico", withWork)
-		}
-		changed = append(changed, "controls")
-	}
-	if len(after) != len(before) || len(removed) > 0 || (in.Controls != nil && !slices.Equal(sortedCopy(before), sortedCopy(after))) {
-		if !slices.Contains(changed, "controls") {
-			changed = append(changed, "controls")
-		}
+	if err := checkScopeChange(ctx, tx, q, id, e.Framework, in, before, &changed); err != nil {
+		return nil, err
 	}
 	if in.Apps != nil {
 		changed = append(changed, "apps")
@@ -155,6 +73,127 @@ func (s *Service) UpdateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	return s.EngagementDetail(ctx, tx, actor, id)
+}
+
+// engagementTexts valida titolo e nota nuovi e annota in changed quelli che cambiano davvero.
+func engagementTexts(e *Engagement, in EngagementUpdate, changed *[]string) (string, string, error) {
+	title, note := e.Title, e.Note
+	if in.Title != nil {
+		t := strings.TrimSpace(*in.Title)
+		if t == "" {
+			return "", "", engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+		}
+		if len(t) > 200 {
+			return "", "", engine.InvalidCode("validation.too_long", "title", "testo troppo lungo")
+		}
+		if t != title {
+			title = t
+			*changed = append(*changed, "title")
+		}
+	}
+	if in.Note != nil {
+		n := strings.TrimSpace(*in.Note)
+		if len(n) > 10000 {
+			return "", "", engine.InvalidCode("validation.too_long", "note", "testo troppo lungo")
+		}
+		if n != note {
+			note = n
+			*changed = append(*changed, "note")
+		}
+	}
+	return title, note, nil
+}
+
+// engagementPeriod calcola il periodo nuovo, rifiuta una fine prima dell'inizio e annota se cambia.
+func engagementPeriod(e *Engagement, in EngagementUpdate, changed *[]string) (time.Time, time.Time, error) {
+	var err error
+	from, _ := time.Parse(time.DateOnly, e.PeriodFrom)
+	to, _ := time.Parse(time.DateOnly, e.PeriodTo)
+	if in.From != nil {
+		if from, err = auditDay("period_from", *in.From); err != nil {
+			return from, to, err
+		}
+	}
+	if in.To != nil {
+		if to, err = auditDay("period_to", *in.To); err != nil {
+			return from, to, err
+		}
+	}
+	if to.Before(from) {
+		return from, to, engine.InvalidCode("validation.audit.period_invalid", "period_to", "la fine del periodo precede l'inizio")
+	}
+	if from.Format(time.DateOnly) != e.PeriodFrom || to.Format(time.DateOnly) != e.PeriodTo {
+		*changed = append(*changed, "period")
+	}
+	return from, to, nil
+}
+
+// replaceEngagementControls sostituisce i controlli del perimetro, se la modifica li indica.
+func (s *Service) replaceEngagementControls(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, id string, in EngagementUpdate) error {
+	if in.Controls == nil {
+		return nil
+	}
+	ids := []string{}
+	for _, ref := range *in.Controls {
+		cid, err := s.controlRef(ctx, tx, ref)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(ids, cid) {
+			ids = append(ids, cid)
+		}
+	}
+	return replaceScope(ctx, q, id, "control", ids)
+}
+
+// replaceEngagementApps sostituisce le applicazioni del perimetro, se la modifica le indica.
+func (s *Service) replaceEngagementApps(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, id string, in EngagementUpdate) error {
+	if in.Apps == nil {
+		return nil
+	}
+	ids := []string{}
+	for _, ref := range *in.Apps {
+		el, err := s.eng.Get(ctx, tx, sysActor, ref)
+		if err != nil || el.TypeKey != AppType {
+			return engine.ErrNotFound
+		}
+		if !slices.Contains(ids, el.ID) {
+			ids = append(ids, el.ID)
+		}
+	}
+	return replaceScope(ctx, q, id, "application", ids)
+}
+
+// checkScopeChange rifiuta di togliere controlli con lavoro registrato e annota se il perimetro dei controlli cambia.
+func checkScopeChange(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, id, framework string, in EngagementUpdate, before []string, changed *[]string) error {
+	after, err := scopeControls(ctx, tx, id, framework)
+	if err != nil {
+		return err
+	}
+	removed := []string{}
+	for _, c := range before {
+		if !slices.Contains(after, c) {
+			removed = append(removed, c)
+		}
+	}
+	if len(removed) > 0 {
+		withWork, err := q.CountControlsWithWork(ctx, grcsql.CountControlsWithWorkParams{EngagementID: &id, ControlIds: removed})
+		if err != nil {
+			return err
+		}
+		if withWork > 0 {
+			// L'errore annulla l'intera modifica: niente cambia a metà.
+			return engine.InvalidParams("validation.audit.control_has_work", "controls", map[string]any{"count": withWork},
+				"%d controlli hanno già campioni, esami, richieste o rilievi: non si tolgono dall'incarico", withWork)
+		}
+		*changed = append(*changed, "controls")
+	}
+	if len(after) != len(before) || len(removed) > 0 || (in.Controls != nil && !slices.Equal(sortedCopy(before), sortedCopy(after))) {
+		if !slices.Contains(*changed, "controls") {
+			*changed = append(*changed, "controls")
+		}
+	}
+	return nil
 }
 
 // RequestUpdate: titolo, testo e scadenza di una richiesta ancora aperta.
@@ -179,28 +218,13 @@ func (s *Service) UpdateRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if q.Status != "open" {
 		return nil, engine.InvalidCode("validation.audit.request_not_open", "request", "la richiesta ha già una risposta o è chiusa: non si modifica")
 	}
-	title, body := q.Title, q.Body
-	if in.Title != nil {
-		title = strings.TrimSpace(*in.Title)
-		if title == "" {
-			return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
-		}
+	title, body, err := requestTexts(q, in)
+	if err != nil {
+		return nil, err
 	}
-	if in.Body != nil {
-		body = strings.TrimSpace(*in.Body)
-	}
-	if len(title) > 200 || len(body) > 10000 {
-		return nil, engine.InvalidCode("validation.too_long", "title", "testo troppo lungo")
-	}
-	var due *time.Time
-	if q.Due != "" {
-		d, _ := time.Parse(time.DateOnly, q.Due)
-		due = &d
-	}
-	if in.Due != nil {
-		if due, err = parseDay("due", *in.Due); err != nil {
-			return nil, err
-		}
+	due, err := requestDue(q, in)
+	if err != nil {
+		return nil, err
 	}
 	if title == q.Title && body == q.Body && ((due == nil && q.Due == "") || (due != nil && due.Format(time.DateOnly) == q.Due)) {
 		return nil, engine.InvalidCode("validation.audit.nothing_changed", "title", "non è cambiato niente")
@@ -218,6 +242,40 @@ func (s *Service) UpdateRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	return s.oneRequest(ctx, tx, actor, id)
+}
+
+// requestTexts applica titolo e testo nuovi a quelli della richiesta, con gli stessi limiti di lunghezza.
+func requestTexts(q *Request, in RequestUpdate) (string, string, error) {
+	title, body := q.Title, q.Body
+	if in.Title != nil {
+		title = strings.TrimSpace(*in.Title)
+		if title == "" {
+			return "", "", engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+		}
+	}
+	if in.Body != nil {
+		body = strings.TrimSpace(*in.Body)
+	}
+	if len(title) > 200 || len(body) > 10000 {
+		return "", "", engine.InvalidCode("validation.too_long", "title", "testo troppo lungo")
+	}
+	return title, body, nil
+}
+
+// requestDue parte dalla scadenza attuale della richiesta e vi applica quella nuova, se indicata.
+func requestDue(q *Request, in RequestUpdate) (*time.Time, error) {
+	var due *time.Time
+	if q.Due != "" {
+		d, _ := time.Parse(time.DateOnly, q.Due)
+		due = &d
+	}
+	if in.Due != nil {
+		var err error
+		if due, err = parseDay("due", *in.Due); err != nil {
+			return nil, err
+		}
+	}
+	return due, nil
 }
 
 // FindingUpdate: titolo, descrizione e gravità di un rilievo non ancora chiuso.

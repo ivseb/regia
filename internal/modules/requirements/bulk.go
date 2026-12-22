@@ -132,8 +132,73 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	var scope, where string
-	var args []any
+	where, args, scope, err := bulkScopeOf(el)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.loadCells(ctx, tx, where, args...)
+	if err != nil {
+		return nil, err
+	}
+	sel, err := s.selectBulkRows(ctx, tx, actor, in, rows, scope)
+	if err != nil {
+		return nil, err
+	}
+	excl := map[string]bool{}
+	for _, k := range in.Exclude {
+		excl[strings.ToUpper(strings.TrimSpace(k))] = true
+	}
+	run := &bulkRun{res: newBulkResult(in.DryRun, in.Action), lang: i18n.Lang(ctx), excl: excl}
+	switch in.Action {
+	case "accept":
+		if err := s.bulkAccept(ctx, tx, actor, in, run, sel); err != nil {
+			return nil, err
+		}
+	case "ready":
+		if err := s.bulkReady(ctx, tx, actor, in, run, sel); err != nil {
+			return nil, err
+		}
+	}
+	res := run.res
+	res.ByAdmin = run.byAdmin
+	res.Counts["done"], res.Counts["skipped"] = len(res.Done), len(res.Skipped)
+	reqs := map[string]bool{}
+	for _, l := range res.Done {
+		reqs[l.Requirement] = true
+	}
+	res.Counts["requirements"] = len(reqs)
+	res.Message = i18n.T(run.lang, "requirements.bulk."+in.Action+boolWord(in.DryRun), i18n.P{"done": len(res.Done), "skipped": len(res.Skipped)})
+	if !in.DryRun && len(res.Done) > 0 {
+		if err := audited(ctx, tx, actor, "requirement.bulk_"+in.Action, "element", el.ID, bulkAudit{Done: len(res.Done), Skipped: len(res.Skipped), Note: in.Note}); err != nil {
+			return nil, err
+		}
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "bulk_"+in.Action, bulkActivity{Done: len(res.Done), Skipped: len(res.Skipped)}, nil); err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+// bulkRun tiene l'esito in costruzione di un'azione in blocco, con la lingua dei motivi e le righe escluse dalla persona.
+type bulkRun struct {
+	res     *BulkResult
+	lang    string
+	excl    map[string]bool
+	byAdmin bool
+}
+
+// line compone la riga della risposta per una cella.
+func (b *bulkRun) line(r cellRow, reason, detail string) BulkLine {
+	return BulkLine{Requirement: r.ReqKey, Title: r.Title, Impact: r.ImpactKey, Application: r.Application, Reason: reason, Detail: detail}
+}
+
+// skip mette la riga tra quelle lasciate fuori, con il motivo tradotto.
+func (b *bulkRun) skip(r cellRow, reason string) {
+	b.res.Skipped = append(b.res.Skipped, b.line(r, reason, i18n.T(b.lang, "requirements.bulk.reason."+reason, nil)))
+}
+
+// bulkScopeOf dice quali celle riguarda l'elemento (condizione SQL, argomenti) e, per impatto e work package, la cella a cui ci si limita.
+func bulkScopeOf(el *engine.Element) (where string, args []any, scope string, err error) {
 	switch el.TypeKey {
 	case RequestType:
 		where, args = "x.request_id = $1 and x.project_id is null", []any{el.ID}
@@ -144,12 +209,13 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	case WorkPackageType:
 		where, args, scope = "x.project_id = $1", []any{sqlval.Deref(el.ParentID)}, el.ID
 	default:
-		return nil, engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta, dell'impatto, del progetto o del work package")
+		return "", nil, "", engine.InvalidCode("validation.requirements.matrix_element", "element", "la matrice dei requisiti è della richiesta, dell'impatto, del progetto o del work package")
 	}
-	rows, err := s.loadCells(ctx, tx, where, args...)
-	if err != nil {
-		return nil, err
-	}
+	return where, args, scope, nil
+}
+
+// selectBulkRows risolve i filtri della persona e tiene le righe che li rispettano.
+func (s *Service) selectBulkRows(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkActionInput, rows []cellRow, scope string) ([]cellRow, error) {
 	apps, err := s.resolveIDs(ctx, tx, actor, in.Filter.Applications, true)
 	if err != nil {
 		return nil, err
@@ -158,11 +224,6 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	excl := map[string]bool{}
-	for _, k := range in.Exclude {
-		excl[strings.ToUpper(strings.TrimSpace(k))] = true
-	}
-	today := s.today()
 	var sel []cellRow
 	for _, r := range rows {
 		switch {
@@ -181,157 +242,161 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		sel = append(sel, r)
 	}
-	res := newBulkResult(in.DryRun, in.Action)
-	line := func(r cellRow, reason, detail string) BulkLine {
-		return BulkLine{Requirement: r.ReqKey, Title: r.Title, Impact: r.ImpactKey, Application: r.Application, Reason: reason, Detail: detail}
-	}
-	lang := i18n.Lang(ctx)
-	skip := func(r cellRow, reason string) {
-		res.Skipped = append(res.Skipped, line(r, reason, i18n.T(lang, "requirements.bulk.reason."+reason, nil)))
-	}
-	byAdmin := false
-	switch in.Action {
-	case "accept":
-		phase := ""
-		seen := map[string]bool{}
-		for _, r := range sel {
-			if seen[r.ReqID] || r.Stage != StageProposed {
-				continue
-			}
-			seen[r.ReqID] = true
-			if excl[strings.ToUpper(r.ReqKey)] {
-				skip(r, SkipExcluded)
-				continue
-			}
-			req, err := s.eng.Get(ctx, tx, reader(actor.MemberID), r.ReqID)
-			if err != nil {
-				return nil, err
-			}
-			if phase == "" || req.ProcessVersionID != nil {
-				if phase, err = s.phaseFor(ctx, tx, req, ActionStage, StageAccepted); err != nil {
-					return nil, err
-				}
-			}
-			if phase == "" {
-				skip(r, SkipNotAllowed)
-				continue
-			}
-			if in.DryRun {
-				st, err := s.acceptState(ctx, tx, actor, req, phase)
-				if err != nil {
-					return nil, err
-				}
-				switch st {
-				case "forbidden":
-					skip(r, SkipForbidden)
-					continue
-				case "failed":
-					skip(r, SkipFailed)
-					continue
-				case "admin":
-					byAdmin = true
-				}
-			}
-			if !in.DryRun {
-				sp, err := tx.Begin(ctx)
-				if err != nil {
-					return nil, err
-				}
-				if _, err := s.eng.Transition(ctx, sp, actor, r.ReqID, phase, in.Note, engine.TransitionOpts{}); err != nil {
-					_ = sp.Rollback(ctx)
-					var ve *engine.ValidationError
-					if errors.As(err, &ve) {
-						res.Skipped = append(res.Skipped, line(r, SkipFailed, ve.Msg))
-						continue
-					}
-					if errors.Is(err, engine.ErrForbidden) {
-						skip(r, SkipForbidden)
-						continue
-					}
-					return nil, err
-				}
-				if err := sp.Commit(ctx); err != nil {
-					return nil, err
-				}
-			}
-			res.Done = append(res.Done, line(r, "", ""))
+	return sel, nil
+}
+
+// bulkAccept porta ad accettato i requisiti proposti, con la transizione del loro processo; in anteprima conta soltanto.
+func (s *Service) bulkAccept(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkActionInput, run *bulkRun, sel []cellRow) error {
+	phase := ""
+	seen := map[string]bool{}
+	for _, r := range sel {
+		if seen[r.ReqID] || r.Stage != StageProposed {
+			continue
 		}
-	case "ready":
-		owners := map[string]bool{}
-		impls := map[string]bool{}
-		touched := map[string]bool{}
-		for _, r := range sel {
-			if !r.hasCell() {
+		seen[r.ReqID] = true
+		if run.excl[strings.ToUpper(r.ReqKey)] {
+			run.skip(r, SkipExcluded)
+			continue
+		}
+		req, err := s.eng.Get(ctx, tx, reader(actor.MemberID), r.ReqID)
+		if err != nil {
+			return err
+		}
+		if phase == "" || req.ProcessVersionID != nil {
+			if phase, err = s.phaseFor(ctx, tx, req, ActionStage, StageAccepted); err != nil {
+				return err
+			}
+		}
+		if phase == "" {
+			run.skip(r, SkipNotAllowed)
+			continue
+		}
+		if in.DryRun {
+			skipped, err := s.previewAccept(ctx, tx, actor, run, r, req, phase)
+			if err != nil {
+				return err
+			}
+			if skipped {
 				continue
 			}
-			if r.status(today) != "open" {
-				continue
-			}
-			if excl[strings.ToUpper(r.ReqKey)] {
-				skip(r, SkipExcluded)
-				continue
-			}
-			if r.Stage == StageProposed {
-				skip(r, SkipNotAllowed)
-				continue
-			}
-			owner, seen := owners[r.ReqID]
-			if !seen {
-				if owner, err = engine.HasRole(ctx, tx, r.ReqID, actor.MemberID, []string{RoleOwner}); err != nil {
-					return nil, err
-				}
-				owners[r.ReqID] = owner
-			}
-			impl, seen := impls[r.ImpactID]
-			if !seen {
-				if impl, err = implementer(ctx, tx, r.ImpactID, actor.MemberID, nil); err != nil {
-					return nil, err
-				}
-				impls[r.ImpactID] = impl
-			}
-			if !owner && !impl && !actor.Has(rbac.ElementWrite) {
-				skip(r, SkipForbidden)
-				continue
-			}
-			if !in.DryRun {
-				n, err := reqsql.New(tx).MarkOpenCellReady(ctx, reqsql.MarkOpenCellReadyParams{RequirementID: r.ReqID, ImpactID: r.ImpactID,
-					ImplementedBy: sqlval.OptionalString(actor.MemberID), Note: in.Note})
-				if err != nil {
-					return nil, err
-				}
-				if n == 0 {
-					skip(r, SkipNotAllowed)
-					continue
-				}
-				touched[r.ReqID] = true
-			}
-			res.Done = append(res.Done, line(r, "", ""))
 		}
 		if !in.DryRun {
-			for id := range touched {
-				if err := s.syncPhase(ctx, tx, actor, id); err != nil {
-					return nil, err
-				}
+			skipped, err := s.transitionAccepted(ctx, tx, actor, in, run, r, phase)
+			if err != nil {
+				return err
+			}
+			if skipped {
+				continue
+			}
+		}
+		run.res.Done = append(run.res.Done, run.line(r, "", ""))
+	}
+	return nil
+}
+
+// previewAccept dice in anteprima se la riga passerebbe (false) o resterebbe fuori (true), e segna se serve l'amministratore.
+func (s *Service) previewAccept(ctx context.Context, tx pgx.Tx, actor engine.Actor, run *bulkRun, r cellRow, req *engine.Element, phase string) (bool, error) {
+	st, err := s.acceptState(ctx, tx, actor, req, phase)
+	if err != nil {
+		return false, err
+	}
+	switch st {
+	case "forbidden":
+		run.skip(r, SkipForbidden)
+		return true, nil
+	case "failed":
+		run.skip(r, SkipFailed)
+		return true, nil
+	case "admin":
+		run.byAdmin = true
+	}
+	return false, nil
+}
+
+// transitionAccepted esegue il passaggio in un punto di salvataggio, così un rifiuto lascia fuori la sola riga (true) e non tutta l'azione.
+func (s *Service) transitionAccepted(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkActionInput, run *bulkRun, r cellRow, phase string) (bool, error) {
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	if _, err := s.eng.Transition(ctx, sp, actor, r.ReqID, phase, in.Note, engine.TransitionOpts{}); err != nil {
+		_ = sp.Rollback(ctx)
+		var ve *engine.ValidationError
+		if errors.As(err, &ve) {
+			run.res.Skipped = append(run.res.Skipped, run.line(r, SkipFailed, ve.Msg))
+			return true, nil
+		}
+		if errors.Is(err, engine.ErrForbidden) {
+			run.skip(r, SkipForbidden)
+			return true, nil
+		}
+		return false, err
+	}
+	return false, sp.Commit(ctx)
+}
+
+// bulkReady porta a «da verificare» le celle aperte di cui la persona è responsabile o realizzatrice; in anteprima conta soltanto.
+func (s *Service) bulkReady(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkActionInput, run *bulkRun, sel []cellRow) error {
+	today := s.today()
+	var err error
+	owners := map[string]bool{}
+	impls := map[string]bool{}
+	touched := map[string]bool{}
+	for _, r := range sel {
+		if !r.hasCell() {
+			continue
+		}
+		if r.status(today) != "open" {
+			continue
+		}
+		if run.excl[strings.ToUpper(r.ReqKey)] {
+			run.skip(r, SkipExcluded)
+			continue
+		}
+		if r.Stage == StageProposed {
+			run.skip(r, SkipNotAllowed)
+			continue
+		}
+		owner, seen := owners[r.ReqID]
+		if !seen {
+			if owner, err = engine.HasRole(ctx, tx, r.ReqID, actor.MemberID, []string{RoleOwner}); err != nil {
+				return err
+			}
+			owners[r.ReqID] = owner
+		}
+		impl, seen := impls[r.ImpactID]
+		if !seen {
+			if impl, err = implementer(ctx, tx, r.ImpactID, actor.MemberID, nil); err != nil {
+				return err
+			}
+			impls[r.ImpactID] = impl
+		}
+		if !owner && !impl && !actor.Has(rbac.ElementWrite) {
+			run.skip(r, SkipForbidden)
+			continue
+		}
+		if !in.DryRun {
+			n, err := reqsql.New(tx).MarkOpenCellReady(ctx, reqsql.MarkOpenCellReadyParams{RequirementID: r.ReqID, ImpactID: r.ImpactID,
+				ImplementedBy: sqlval.OptionalString(actor.MemberID), Note: in.Note})
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				run.skip(r, SkipNotAllowed)
+				continue
+			}
+			touched[r.ReqID] = true
+		}
+		run.res.Done = append(run.res.Done, run.line(r, "", ""))
+	}
+	if !in.DryRun {
+		for id := range touched {
+			if err := s.syncPhase(ctx, tx, actor, id); err != nil {
+				return err
 			}
 		}
 	}
-	res.ByAdmin = byAdmin
-	res.Counts["done"], res.Counts["skipped"] = len(res.Done), len(res.Skipped)
-	reqs := map[string]bool{}
-	for _, l := range res.Done {
-		reqs[l.Requirement] = true
-	}
-	res.Counts["requirements"] = len(reqs)
-	res.Message = i18n.T(lang, "requirements.bulk."+in.Action+boolWord(in.DryRun), i18n.P{"done": len(res.Done), "skipped": len(res.Skipped)})
-	if !in.DryRun && len(res.Done) > 0 {
-		if err := audited(ctx, tx, actor, "requirement.bulk_"+in.Action, "element", el.ID, bulkAudit{Done: len(res.Done), Skipped: len(res.Skipped), Note: in.Note}); err != nil {
-			return nil, err
-		}
-		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "bulk_"+in.Action, bulkActivity{Done: len(res.Done), Skipped: len(res.Skipped)}, nil); err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
+	return nil
 }
 
 func boolWord(dry bool) string {

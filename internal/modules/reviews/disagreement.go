@@ -123,25 +123,12 @@ func (s *Service) OpenDispute(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case r.Stage != StageConcluded || r.SupersededBy != nil:
-		return nil, engine.InvalidCode("validation.reviews.dispute_not_concluded", "stage", "il disaccordo si apre sull'esito di una valutazione conclusa e in vigore")
-	case d != nil && d.Open:
-		return nil, engine.InvalidCode("validation.reviews.dispute_open", "review", "il disaccordo è già aperto: aspetta la decisione")
-	case d != nil:
-		return nil, engine.InvalidCode("validation.reviews.dispute_decided", "review", "sul disaccordo ha già deciso il livello sopra: per rifare la valutazione se ne apre una nuova")
-	}
-	if ok, err := s.canDispute(ctx, tx, p, r, d); err != nil {
+	if err := s.checkDisputable(ctx, tx, p, r, d); err != nil {
 		return nil, err
-	} else if !ok {
-		return nil, engine.InvalidCode("validation.reviews.dispute_subject_closed", "review", "la richiesta o il progetto è chiuso: l'esito non si discute più")
 	}
-	note = strings.TrimSpace(note)
-	if note == "" {
-		return nil, engine.Required("note", "scrivi perché non sei d'accordo con l'esito")
-	}
-	if len(note) > 10000 {
-		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
+	note, err = disputeNoteOf(note)
+	if err != nil {
+		return nil, err
 	}
 	if err := reviewsql.New(tx).OpenDispute(ctx, reviewsql.OpenDisputeParams{ElementID: r.ID, DisputeBy: sqlval.OptionalString(actor.MemberID), DisputeNote: note}); err != nil {
 		return nil, err
@@ -170,6 +157,36 @@ func (s *Service) OpenDispute(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.View(ctx, tx, actor, el.ID)
 }
 
+// checkDisputable dice perché il disaccordo non si può aprire: esito non in vigore, già aperto o già deciso, richiesta chiusa.
+func (s *Service) checkDisputable(ctx context.Context, tx pgx.Tx, p *perms, r *reviewRow, d *Dispute) error {
+	switch {
+	case r.Stage != StageConcluded || r.SupersededBy != nil:
+		return engine.InvalidCode("validation.reviews.dispute_not_concluded", "stage", "il disaccordo si apre sull'esito di una valutazione conclusa e in vigore")
+	case d != nil && d.Open:
+		return engine.InvalidCode("validation.reviews.dispute_open", "review", "il disaccordo è già aperto: aspetta la decisione")
+	case d != nil:
+		return engine.InvalidCode("validation.reviews.dispute_decided", "review", "sul disaccordo ha già deciso il livello sopra: per rifare la valutazione se ne apre una nuova")
+	}
+	if ok, err := s.canDispute(ctx, tx, p, r, d); err != nil {
+		return err
+	} else if !ok {
+		return engine.InvalidCode("validation.reviews.dispute_subject_closed", "review", "la richiesta o il progetto è chiuso: l'esito non si discute più")
+	}
+	return nil
+}
+
+// disputeNoteOf ripulisce la motivazione del disaccordo e ne controlla presenza e lunghezza.
+func disputeNoteOf(note string) (string, error) {
+	note = strings.TrimSpace(note)
+	if note == "" {
+		return "", engine.Required("note", "scrivi perché non sei d'accordo con l'esito")
+	}
+	if len(note) > 10000 {
+		return "", engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
+	}
+	return note, nil
+}
+
 // DecideDispute è la decisione del livello sopra: conferma l'esito (lo stesso) o lo cambia, sempre con il perché.
 // Valgono le regole dell'esito: uno favorevole non ha prescrizioni accettate, uno «con prescrizioni» ne ha almeno
 // una; finché il disaccordo è aperto chi decide rivede anche le prescrizioni (teamInExam).
@@ -192,46 +209,15 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if d == nil || !d.Open {
 		return nil, engine.InvalidCode("validation.reviews.dispute_none", "review", "non c'è un disaccordo da decidere su questa valutazione")
 	}
-	var o *Outcome
-	for i := range r.Outcomes {
-		if r.Outcomes[i].Key == in.Outcome {
-			o = &r.Outcomes[i]
-		}
-	}
-	if o == nil {
-		return nil, engine.InvalidValue("outcome", "esito non ammesso per questo tipo di valutazione")
-	}
-	note := strings.TrimSpace(in.Note)
-	if note == "" {
-		return nil, engine.Required("note", "scrivi il perché della decisione sul disaccordo")
-	}
-	if len(note) > 10000 {
-		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
-	}
-	counts, err := reviewsql.New(tx).PrescriptionCounts(ctx, r.ID)
+	o, note, err := disputeDecision(r, in)
 	if err != nil {
 		return nil, err
 	}
-	proposed, accepted := int(counts.Proposed), int(counts.Accepted)
-	switch {
-	case proposed > 0:
-		return nil, engine.InvalidParams("validation.reviews.prescriptions_pending", "prescriptions", map[string]any{"n": proposed}, "conferma o scarta le %d prescrizioni proposte prima dell'esito", proposed)
-	case o.Polarity == "positive" && accepted > 0:
-		return nil, engine.InvalidCode("validation.reviews.outcome_with_prescriptions", "outcome", "ci sono prescrizioni accettate: scegli un esito con prescrizioni")
-	case o.Polarity == "conditional" && accepted == 0:
-		return nil, engine.InvalidParams("validation.reviews.outcome_needs_prescription", "outcome", map[string]any{"label": o.Label}, "«%s» richiede almeno una prescrizione accettata", o.Label)
+	if err := s.checkDisputePrescriptions(ctx, tx, r, o); err != nil {
+		return nil, err
 	}
-	lead := disputeLead(r)
-	if lead != "" && p.member != lead {
-		// Chi amministra decide al posto del responsabile: resta scritto, e il responsabile lo sa.
-		a, err := s.disputeActors(ctx, tx, r)
-		if err != nil {
-			return nil, err
-		}
-		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "review.decide", ElementID: r.ID, InPlaceOf: a.Who,
-			Members: a.Members, Reason: note, NeedReason: true, Extra: map[string]any{"review": r.Key, "team": r.Team}}); err != nil {
-			return nil, err
-		}
+	if err := s.recordDisputeByAdmin(ctx, tx, actor, p, r, note); err != nil {
+		return nil, err
 	}
 	decision, previous := "confirmed", ""
 	if r.Outcome == nil || *r.Outcome != o.Key {
@@ -255,15 +241,7 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if decision == "changed" {
-		// L'esito nuovo arriva sulla richiesta o sul progetto come quello di prima: campi di uscita e regole.
-		suggested := ""
-		if ev, _, err := s.evaluate(ctx, tx, r); err != nil {
-			return nil, err
-		} else if slices.ContainsFunc(r.Outcomes, func(x Outcome) bool { return x.Key == ev.Proposed }) {
-			suggested = ev.Proposed
-		}
-		r.Outcome, r.OutcomeLabel, r.OutcomePolarity = &o.Key, &o.Label, &o.Polarity
-		if err := s.writeOutputs(ctx, tx, actor, r, o, suggested); err != nil {
+		if err := s.applyChangedOutcome(ctx, tx, actor, r, o); err != nil {
 			return nil, err
 		}
 	}
@@ -275,6 +253,77 @@ func (s *Service) DecideDispute(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// disputeDecision sceglie l'esito deciso tra quelli del tipo e controlla la nota della decisione.
+func disputeDecision(r *reviewRow, in DecisionInput) (*Outcome, string, error) {
+	var o *Outcome
+	for i := range r.Outcomes {
+		if r.Outcomes[i].Key == in.Outcome {
+			o = &r.Outcomes[i]
+		}
+	}
+	if o == nil {
+		return nil, "", engine.InvalidValue("outcome", "esito non ammesso per questo tipo di valutazione")
+	}
+	note := strings.TrimSpace(in.Note)
+	if note == "" {
+		return nil, "", engine.Required("note", "scrivi il perché della decisione sul disaccordo")
+	}
+	if len(note) > 10000 {
+		return nil, "", engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
+	}
+	return o, note, nil
+}
+
+// checkDisputePrescriptions applica all'esito deciso le regole sulle prescrizioni: nessuna da confermare, nessuna accettata per un esito favorevole, almeno una per «con prescrizioni».
+func (s *Service) checkDisputePrescriptions(ctx context.Context, tx pgx.Tx, r *reviewRow, o *Outcome) error {
+	counts, err := reviewsql.New(tx).PrescriptionCounts(ctx, r.ID)
+	if err != nil {
+		return err
+	}
+	proposed, accepted := int(counts.Proposed), int(counts.Accepted)
+	switch {
+	case proposed > 0:
+		return engine.InvalidParams("validation.reviews.prescriptions_pending", "prescriptions", map[string]any{"n": proposed}, "conferma o scarta le %d prescrizioni proposte prima dell'esito", proposed)
+	case o.Polarity == "positive" && accepted > 0:
+		return engine.InvalidCode("validation.reviews.outcome_with_prescriptions", "outcome", "ci sono prescrizioni accettate: scegli un esito con prescrizioni")
+	case o.Polarity == "conditional" && accepted == 0:
+		return engine.InvalidParams("validation.reviews.outcome_needs_prescription", "outcome", map[string]any{"label": o.Label}, "«%s» richiede almeno una prescrizione accettata", o.Label)
+	}
+	return nil
+}
+
+// recordDisputeByAdmin lascia scritto che chi amministra decide al posto del responsabile (e lo fa sapere a lui).
+func (s *Service) recordDisputeByAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *perms, r *reviewRow, note string) error {
+	lead := disputeLead(r)
+	if lead != "" && p.member != lead {
+		// Chi amministra decide al posto del responsabile: resta scritto, e il responsabile lo sa.
+		a, err := s.disputeActors(ctx, tx, r)
+		if err != nil {
+			return err
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "review.decide", ElementID: r.ID, InPlaceOf: a.Who,
+			Members: a.Members, Reason: note, NeedReason: true, Extra: map[string]any{"review": r.Key, "team": r.Team}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// applyChangedOutcome porta l'esito cambiato sulla richiesta o sul progetto come quello di prima: campi di uscita e regole.
+func (s *Service) applyChangedOutcome(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, o *Outcome) error {
+	suggested := ""
+	if ev, _, err := s.evaluate(ctx, tx, r); err != nil {
+		return err
+	} else if slices.ContainsFunc(r.Outcomes, func(x Outcome) bool { return x.Key == ev.Proposed }) {
+		suggested = ev.Proposed
+	}
+	r.Outcome, r.OutcomeLabel, r.OutcomePolarity = &o.Key, &o.Label, &o.Polarity
+	if err := s.writeOutputs(ctx, tx, actor, r, o, suggested); err != nil {
+		return err
+	}
+	return nil
 }
 
 // disputeActivity scrive il passo del disaccordo nella storia della valutazione e in quella della richiesta o del

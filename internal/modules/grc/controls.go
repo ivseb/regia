@@ -183,24 +183,30 @@ func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		return nil, err
 	}
-	if in.OwnerID != nil && sqlval.Deref(owner) != *in.OwnerID {
-		roleKey := RoleOwner
-		if err := q.ClearControlOwnerRole(ctx, grcsql.ClearControlOwnerRoleParams{ElementID: &id, RoleKey: &roleKey}); err != nil {
-			return nil, err
-		}
-		if *in.OwnerID != "" {
-			if err := engine.SetStakeholder(ctx, tx, actor, id, RoleOwner, *in.OwnerID, "", true); err != nil {
-				return nil, err
-			}
-		}
-		if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "owner", in.OwnerID, owner); err != nil {
-			return nil, err
-		}
+	if err := s.changeControlOwner(ctx, tx, actor, q, id, owner, in.OwnerID); err != nil {
+		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.control.update", ControlType, id, map[string]any{"frequency": freq, "kind": kind, "automation": auto}); err != nil {
 		return nil, err
 	}
 	return s.Control(ctx, tx, actor, id)
+}
+
+// changeControlOwner riallinea il ruolo di responsabile quando il responsabile cambia davvero e lo scrive nella storia.
+func (s *Service) changeControlOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, q *grcsql.Queries, id string, owner, newOwner *string) error {
+	if newOwner == nil || sqlval.Deref(owner) == *newOwner {
+		return nil
+	}
+	roleKey := RoleOwner
+	if err := q.ClearControlOwnerRole(ctx, grcsql.ClearControlOwnerRoleParams{ElementID: &id, RoleKey: &roleKey}); err != nil {
+		return err
+	}
+	if *newOwner != "" {
+		if err := engine.SetStakeholder(ctx, tx, actor, id, RoleOwner, *newOwner, "", true); err != nil {
+			return err
+		}
+	}
+	return engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "owner", newOwner, owner)
 }
 
 // Assess registra la valutazione dell'efficacia (grc.admin).
@@ -494,7 +500,16 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		v.Mapped = append(v.Mapped, MappedReq{ID: mr.ID, Ref: mr.FrameworkKey + ":" + mr.Ref, Framework: mr.FrameworkKey, FrameworkName: mr.FrameworkName,
 			ReqRef: mr.Ref, Title: mr.Title, Coverage: mr.Coverage, Note: mr.Note, Current: mr.Current, Enabled: mr.Enabled})
 	}
-	// Perimetri in cui serve: quelli delle coppie dei requisiti coperti.
+	v.Needs = controlNeeds(m, c)
+	for _, ev := range c.evidence {
+		v.Evidence = append(v.Evidence, m.evRef(ev))
+	}
+	return v, nil
+}
+
+// controlNeeds elenca i perimetri in cui il controllo serve (quelli delle coppie dei requisiti coperti) con lo stato delle evidenze.
+func controlNeeds(m *model, c *ctrlModel) []ScopeNeed {
+	out := []ScopeNeed{}
 	needs := map[string]*ScopeNeed{}
 	order := []string{}
 	for _, r := range c.reqs {
@@ -528,12 +543,9 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 				n.Status = "expiring"
 			}
 		}
-		v.Needs = append(v.Needs, *n)
+		out = append(out, *n)
 	}
-	for _, ev := range c.evidence {
-		v.Evidence = append(v.Evidence, m.evRef(ev))
-	}
-	return v, nil
+	return out
 }
 
 // controlFacts: fatti del controllo per i gate del processo.

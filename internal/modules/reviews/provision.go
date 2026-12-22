@@ -142,46 +142,11 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 		teamSLA[t.Key] = t
 		res.Teams = append(res.Teams, t.Key)
 	}
-	for _, t := range p.Templates {
-		d, err := DecodeDefinition(t.Definition)
-		if err != nil {
-			return nil, fmt.Errorf("modello %s: %w", t.Key, err)
-		}
-		if !keyRe.MatchString(t.Key) {
-			return nil, engine.InvalidValue("templates", "chiave del modello %q non valida", t.Key)
-		}
-		notes := t.Notes
-		if notes == "" {
-			notes = "Importato"
-		}
-		if err := saveTemplateDraft(ctx, tx, actor, t.Key, d, notes); err != nil {
-			return nil, err
-		}
-		if publish {
-			if _, err := s.PublishTemplate(ctx, tx, actor, t.Key, ""); err != nil {
-				return nil, fmt.Errorf("modello %s: %w", t.Key, err)
-			}
-		}
-		res.Templates = append(res.Templates, t.Key)
+	if err := s.importTemplates(ctx, tx, actor, p, publish, res); err != nil {
+		return nil, err
 	}
-	for _, t := range p.Types {
-		name, desc, team, scope, tk, mand := t.Name, t.Description, t.Team, t.Scope, t.TemplateKey, t.Mandatory
-		in := TypeInput{Key: t.Key, Name: &name, Description: &desc, Team: &team, Scope: &scope, TemplateKey: &tk, Mandatory: &mand,
-			Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles, OutputFields: t.OutputFields}
-		if t.Deciders != "" {
-			in.Deciders = &t.Deciders
-		}
-		in.SLADays, in.ReminderDays, in.EscalationDays = packageTimes(t, teamSLA[t.Team])
-		if _, err := s.reviewType(ctx, tx, t.Key); errors.Is(err, engine.ErrNotFound) {
-			if _, err := s.createType(ctx, tx, actor, in); err != nil {
-				return nil, fmt.Errorf("tipo %s: %w", t.Key, err)
-			}
-		} else if err != nil {
-			return nil, err
-		} else if _, err := s.UpdateType(ctx, tx, actor, t.Key, in); err != nil {
-			return nil, fmt.Errorf("tipo %s: %w", t.Key, err)
-		}
-		res.Types = append(res.Types, t.Key)
+	if err := s.importTypes(ctx, tx, actor, p, teamSLA, res); err != nil {
+		return nil, err
 	}
 	for _, pp := range p.ProcessPatches {
 		applied, err := s.applyPatch(ctx, tx, actor, pp)
@@ -200,6 +165,57 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 		Types     int      `json:"types"`
 		Processes []string `json:"processes"`
 	}{len(res.Teams), len(res.Templates), len(res.Types), res.Processes})
+}
+
+// importTemplates salva ogni modello del pacchetto come bozza e, con publish, lo pubblica.
+func (s *Service) importTemplates(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, publish bool, res *ImportResult) error {
+	for _, t := range p.Templates {
+		d, err := DecodeDefinition(t.Definition)
+		if err != nil {
+			return fmt.Errorf("modello %s: %w", t.Key, err)
+		}
+		if !keyRe.MatchString(t.Key) {
+			return engine.InvalidValue("templates", "chiave del modello %q non valida", t.Key)
+		}
+		notes := t.Notes
+		if notes == "" {
+			notes = "Importato"
+		}
+		if err := saveTemplateDraft(ctx, tx, actor, t.Key, d, notes); err != nil {
+			return err
+		}
+		if publish {
+			if _, err := s.PublishTemplate(ctx, tx, actor, t.Key, ""); err != nil {
+				return fmt.Errorf("modello %s: %w", t.Key, err)
+			}
+		}
+		res.Templates = append(res.Templates, t.Key)
+	}
+	return nil
+}
+
+// importTypes crea i tipi di valutazione mancanti e aggiorna quelli esistenti, con i tempi del tipo o dell'unità.
+func (s *Service) importTypes(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, teamSLA map[string]PackageTeam, res *ImportResult) error {
+	for _, t := range p.Types {
+		name, desc, team, scope, tk, mand := t.Name, t.Description, t.Team, t.Scope, t.TemplateKey, t.Mandatory
+		in := TypeInput{Key: t.Key, Name: &name, Description: &desc, Team: &team, Scope: &scope, TemplateKey: &tk, Mandatory: &mand,
+			Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles, OutputFields: t.OutputFields}
+		if t.Deciders != "" {
+			in.Deciders = &t.Deciders
+		}
+		in.SLADays, in.ReminderDays, in.EscalationDays = packageTimes(t, teamSLA[t.Team])
+		if _, err := s.reviewType(ctx, tx, t.Key); errors.Is(err, engine.ErrNotFound) {
+			if _, err := s.createType(ctx, tx, actor, in); err != nil {
+				return fmt.Errorf("tipo %s: %w", t.Key, err)
+			}
+		} else if err != nil {
+			return err
+		} else if _, err := s.UpdateType(ctx, tx, actor, t.Key, in); err != nil {
+			return fmt.Errorf("tipo %s: %w", t.Key, err)
+		}
+		res.Types = append(res.Types, t.Key)
+	}
+	return nil
 }
 
 func derefInt(p *int) int {

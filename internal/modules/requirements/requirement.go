@@ -245,29 +245,9 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		if !r.hasCell() || r.ImpactCat == "cancelled" {
 			continue
 		}
-		st := r.status(today)
-		c := Cell{ImpactID: r.ImpactID, ImpactKey: r.ImpactKey, Application: r.Application, Team: r.Team, Status: st,
-			StatusLabel: StatusLabels[st], ExceptionKey: r.ExceptionKey, ExceptionExpired: r.exceptionExpired(today),
-			ImplementedBy: r.ImplementedBy, ImplementedAt: r.ImplementedAt, VerifiedBy: r.VerifiedBy, VerifiedAt: r.VerifiedAt}
-		if r.ExpiresOn != nil {
-			d := r.ExpiresOn.Format(time.DateOnly)
-			c.ExpiresOn = &d
-		}
-		impl, err := implementer(ctx, tx, r.ImpactID, actor.MemberID, r.ImplementedByID)
+		c, err := s.viewCell(ctx, tx, actor, r, today, cellRoles{owner: owner, writer: writer, verifier: verifier}, pending)
 		if err != nil {
 			return nil, err
-		}
-		teamSide := owner || writer || impl
-		c.Can.Ready = teamSide && st == "open" && slices.Contains([]string{StageAccepted, StageImplementing, StageToVerify, StageVerified, StageWaived}, r.Stage)
-		c.Can.Exception = teamSide && (st == "proposed" || st == "open" || st == "to_verify") && !pending[r.ImpactID]
-		if st == "to_verify" && engine.ActsAsAdmin(actor) && (!verifier || impl) {
-			c.Can.Verify, c.Can.ByAdmin = true, true // d'ufficio, con la motivazione
-		} else if st == "to_verify" && verifier {
-			if impl {
-				c.Can.WhyNot = "hai realizzato o fai parte del team che realizza: la verifica spetta a un altro verificatore"
-			} else {
-				c.Can.Verify = true
-			}
 		}
 		v.Can.Exception = v.Can.Exception || c.Can.Exception
 		v.Cells = append(v.Cells, c)
@@ -284,6 +264,38 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	return v, nil
+}
+
+// cellRoles raccoglie i ruoli di chi guarda il requisito, per decidere che cosa può fare su ogni cella.
+type cellRoles struct{ owner, writer, verifier bool }
+
+// viewCell compone una cella con lo stato e ciò che chi guarda può farne (pronto, deroga, verifica, anche d'ufficio).
+func (s *Service) viewCell(ctx context.Context, tx pgx.Tx, actor engine.Actor, r cellRow, today time.Time, roles cellRoles, pending map[string]bool) (Cell, error) {
+	st := r.status(today)
+	c := Cell{ImpactID: r.ImpactID, ImpactKey: r.ImpactKey, Application: r.Application, Team: r.Team, Status: st,
+		StatusLabel: StatusLabels[st], ExceptionKey: r.ExceptionKey, ExceptionExpired: r.exceptionExpired(today),
+		ImplementedBy: r.ImplementedBy, ImplementedAt: r.ImplementedAt, VerifiedBy: r.VerifiedBy, VerifiedAt: r.VerifiedAt}
+	if r.ExpiresOn != nil {
+		d := r.ExpiresOn.Format(time.DateOnly)
+		c.ExpiresOn = &d
+	}
+	impl, err := implementer(ctx, tx, r.ImpactID, actor.MemberID, r.ImplementedByID)
+	if err != nil {
+		return c, err
+	}
+	teamSide := roles.owner || roles.writer || impl
+	c.Can.Ready = teamSide && st == "open" && slices.Contains([]string{StageAccepted, StageImplementing, StageToVerify, StageVerified, StageWaived}, r.Stage)
+	c.Can.Exception = teamSide && (st == "proposed" || st == "open" || st == "to_verify") && !pending[r.ImpactID]
+	if st == "to_verify" && engine.ActsAsAdmin(actor) && (!roles.verifier || impl) {
+		c.Can.Verify, c.Can.ByAdmin = true, true // d'ufficio, con la motivazione
+	} else if st == "to_verify" && roles.verifier {
+		if impl {
+			c.Can.WhyNot = "hai realizzato o fai parte del team che realizza: la verifica spetta a un altro verificatore"
+		} else {
+			c.Can.Verify = true
+		}
+	}
+	return c, nil
 }
 
 // verifierNames: i nomi di chi ha il ruolo di verificatore sull'elemento (persone e gruppi).
@@ -370,6 +382,111 @@ func (in *CreateInput) verifier(ctx context.Context, tx pgx.Tx) (string, error) 
 	return id, err
 }
 
+// createSubject dice a quale richiesta, impatto, progetto o work package si aggancia il nuovo requisito e quale è l'oggetto principale per i permessi.
+func (s *Service) createSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in CreateInput) (subject, *engine.Element, error) {
+	switch el.TypeKey {
+	case RequestType:
+		return s.subjectOnRequest(ctx, tx, actor, el, in)
+	case ImpactType:
+		return s.subjectOnImpact(ctx, tx, actor, el, in)
+	case ProjectType:
+		return s.subjectOnProject(ctx, tx, actor, el, in)
+	case WorkPackageType:
+		return s.subjectOnWorkPackage(ctx, tx, actor, el, in)
+	}
+	return subject{}, nil, engine.InvalidCode("validation.requirements.element_kind", "element", "i requisiti si creano su richieste, impatti, progetti e work package")
+}
+
+// subjectOnRequest: il requisito nasce sulla richiesta, di progetto o (con l'impatto indicato) di applicazione.
+func (s *Service) subjectOnRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in CreateInput) (subject, *engine.Element, error) {
+	sub := subject{req: el}
+	if in.Scope == "application" {
+		if in.Impact == "" {
+			return subject{}, nil, engine.Required("impact", "indica l'impatto (applicazione) del requisito")
+		}
+		var err error
+		if sub.imp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
+			return subject{}, nil, err
+		}
+		if sub.imp.TypeKey != ImpactType || sqlval.Deref(sub.imp.ParentID) != el.ID {
+			return subject{}, nil, engine.InvalidCode("validation.requirements.impact_not_of_request", "impact", "l'impatto non è di questa richiesta")
+		}
+	} else if in.Scope != "" && in.Scope != "project" {
+		return subject{}, nil, engine.InvalidValue("scope", "ambito non ammesso (project, application)")
+	}
+	return sub, el, nil
+}
+
+// subjectOnImpact: il requisito nasce sull'impatto, oppure sulla sua richiesta se l'ambito è di progetto.
+func (s *Service) subjectOnImpact(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in CreateInput) (subject, *engine.Element, error) {
+	sub := subject{imp: el}
+	req, err := s.eng.Get(ctx, tx, reader(actor.MemberID), sqlval.Deref(el.ParentID))
+	if err != nil {
+		return subject{}, nil, err
+	}
+	sub.req = req
+	if in.Scope == "project" {
+		sub.imp = nil
+	}
+	return sub, req, nil
+}
+
+// subjectOnProject: il requisito nasce sul progetto, di progetto o (con il work package indicato) di applicazione.
+func (s *Service) subjectOnProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in CreateInput) (subject, *engine.Element, error) {
+	sub := subject{proj: el}
+	var err error
+	if sub.req, err = s.originRequest(ctx, tx, reader(actor.MemberID), el.ID); err != nil {
+		return subject{}, nil, err
+	}
+	if in.Scope == "application" {
+		if in.Impact == "" {
+			return subject{}, nil, engine.Required("impact", "indica il work package del requisito")
+		}
+		if sub.wp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
+			return subject{}, nil, err
+		}
+		if sub.wp.TypeKey != WorkPackageType || sqlval.Deref(sub.wp.ParentID) != el.ID {
+			return subject{}, nil, engine.InvalidCode("validation.requirements.wp_not_of_project", "impact", "il work package non è di questo progetto")
+		}
+	} else if in.Scope != "" && in.Scope != "project" {
+		return subject{}, nil, engine.InvalidValue("scope", "ambito non ammesso (project, application)")
+	}
+	return sub, el, nil
+}
+
+// subjectOnWorkPackage: il requisito nasce sul work package, oppure sul suo progetto se l'ambito è di progetto.
+func (s *Service) subjectOnWorkPackage(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in CreateInput) (subject, *engine.Element, error) {
+	sys := reader(actor.MemberID)
+	sub := subject{wp: el}
+	req, err := s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID))
+	if err != nil {
+		return subject{}, nil, err
+	}
+	sub.proj = req
+	if sub.req, err = s.originRequest(ctx, tx, sys, req.ID); err != nil {
+		return subject{}, nil, err
+	}
+	if in.Scope == "project" {
+		sub.wp = nil
+	}
+	return sub, req, nil
+}
+
+// normalizeText ripulisce titolo e testo (il titolo di ripiego è l'inizio del testo) e ne controlla i limiti.
+func (in *CreateInput) normalizeText() error {
+	in.Title, in.Text = strings.TrimSpace(in.Title), strings.TrimSpace(in.Text)
+	if in.Title == "" && in.Text != "" {
+		in.Title = titleOf(in.Text)
+	}
+	if in.Title == "" || len(in.Title) > 500 {
+		return engine.TooLong("title", 500, "titolo obbligatorio (massimo 500 caratteri)")
+	}
+	if len(in.Text) > 10000 || len(in.Category) > 120 {
+		return engine.InvalidCode("validation.requirements.text_too_long", "text", "testo o categoria troppo lunghi")
+	}
+	return nil
+}
+
 // Create inserisce a mano un requisito su una richiesta (di progetto, o di applicazione
 // indicando l'impatto) o su un impatto (di applicazione).
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in CreateInput) (*View, error) {
@@ -377,67 +494,9 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	sys := reader(actor.MemberID)
-	var sub subject
-	var req *engine.Element // l'oggetto principale per i permessi: la richiesta o il progetto
-	switch el.TypeKey {
-	case RequestType:
-		req = el
-		sub.req = el
-		if in.Scope == "application" {
-			if in.Impact == "" {
-				return nil, engine.Required("impact", "indica l'impatto (applicazione) del requisito")
-			}
-			if sub.imp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
-				return nil, err
-			}
-			if sub.imp.TypeKey != ImpactType || sqlval.Deref(sub.imp.ParentID) != req.ID {
-				return nil, engine.InvalidCode("validation.requirements.impact_not_of_request", "impact", "l'impatto non è di questa richiesta")
-			}
-		} else if in.Scope != "" && in.Scope != "project" {
-			return nil, engine.InvalidValue("scope", "ambito non ammesso (project, application)")
-		}
-	case ImpactType:
-		sub.imp = el
-		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
-			return nil, err
-		}
-		sub.req = req
-		if in.Scope == "project" {
-			sub.imp = nil
-		}
-	case ProjectType:
-		req, sub.proj = el, el
-		if sub.req, err = s.originRequest(ctx, tx, sys, el.ID); err != nil {
-			return nil, err
-		}
-		if in.Scope == "application" {
-			if in.Impact == "" {
-				return nil, engine.Required("impact", "indica il work package del requisito")
-			}
-			if sub.wp, err = s.eng.Get(ctx, tx, actor, in.Impact); err != nil {
-				return nil, err
-			}
-			if sub.wp.TypeKey != WorkPackageType || sqlval.Deref(sub.wp.ParentID) != el.ID {
-				return nil, engine.InvalidCode("validation.requirements.wp_not_of_project", "impact", "il work package non è di questo progetto")
-			}
-		} else if in.Scope != "" && in.Scope != "project" {
-			return nil, engine.InvalidValue("scope", "ambito non ammesso (project, application)")
-		}
-	case WorkPackageType:
-		sub.wp = el
-		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
-			return nil, err
-		}
-		sub.proj = req
-		if sub.req, err = s.originRequest(ctx, tx, sys, req.ID); err != nil {
-			return nil, err
-		}
-		if in.Scope == "project" {
-			sub.wp = nil
-		}
-	default:
-		return nil, engine.InvalidCode("validation.requirements.element_kind", "element", "i requisiti si creano su richieste, impatti, progetti e work package")
+	sub, req, err := s.createSubject(ctx, tx, actor, el, in)
+	if err != nil {
+		return nil, err
 	}
 	ok, err := s.canCreate(ctx, tx, actor, req, el)
 	if err != nil {
@@ -446,15 +505,8 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if !ok {
 		return nil, engine.ErrForbidden
 	}
-	in.Title, in.Text = strings.TrimSpace(in.Title), strings.TrimSpace(in.Text)
-	if in.Title == "" && in.Text != "" {
-		in.Title = titleOf(in.Text)
-	}
-	if in.Title == "" || len(in.Title) > 500 {
-		return nil, engine.TooLong("title", 500, "titolo obbligatorio (massimo 500 caratteri)")
-	}
-	if len(in.Text) > 10000 || len(in.Category) > 120 {
-		return nil, engine.InvalidCode("validation.requirements.text_too_long", "text", "testo o categoria troppo lunghi")
+	if err := in.normalizeText(); err != nil {
+		return nil, err
 	}
 	teamID, err := in.verifier(ctx, tx)
 	if err != nil {
@@ -510,29 +562,15 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 			return nil, err
 		}
 	}
-	ci := CreateInput{Method: info.Method, Check: sqlval.Deref(info.Check), Criterion: info.Criterion, VerifierTeam: sqlval.Deref(info.VerifierTeamK), VerifierRole: sqlval.Deref(info.VerifierRole)}
-	set := func(dst *string, v *string) {
-		if v != nil {
-			*dst = strings.TrimSpace(*v)
-		}
-	}
-	set(&ci.Method, in.Method)
-	set(&ci.Check, in.Check)
-	set(&ci.Criterion, in.Criterion)
-	if in.VerifierTeam != nil || in.VerifierRole != nil {
-		ci.VerifierTeam, ci.VerifierRole = "", ""
-		set(&ci.VerifierTeam, in.VerifierTeam)
-		set(&ci.VerifierRole, in.VerifierRole)
-	}
-	if ci.Method != "evidence" {
-		ci.Check = ""
-	}
+	ci := mergeCriterion(info, in)
 	teamID, err := ci.verifier(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	category := info.Category
-	set(&category, in.Category)
+	if in.Category != nil {
+		category = strings.TrimSpace(*in.Category)
+	}
 	q := reqsql.New(tx)
 	if err := q.UpdateRequirementCriterion(ctx, reqsql.UpdateRequirementCriterionParams{ElementID: el.ID, Category: category, VerificationMethod: ci.Method,
 		VerificationCheck: sqlval.OptionalString(ci.Check), VerificationCriterion: ci.Criterion, VerifierUnitID: sqlval.OptionalString(teamID),
@@ -553,6 +591,28 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// mergeCriterion parte dal criterio di verifica di oggi e ci applica i campi che l'aggiornamento indica; senza evidenza non c'è un controllo.
+func mergeCriterion(info *Info, in UpdateInput) CreateInput {
+	ci := CreateInput{Method: info.Method, Check: sqlval.Deref(info.Check), Criterion: info.Criterion, VerifierTeam: sqlval.Deref(info.VerifierTeamK), VerifierRole: sqlval.Deref(info.VerifierRole)}
+	set := func(dst *string, v *string) {
+		if v != nil {
+			*dst = strings.TrimSpace(*v)
+		}
+	}
+	set(&ci.Method, in.Method)
+	set(&ci.Check, in.Check)
+	set(&ci.Criterion, in.Criterion)
+	if in.VerifierTeam != nil || in.VerifierRole != nil {
+		ci.VerifierTeam, ci.VerifierRole = "", ""
+		set(&ci.VerifierTeam, in.VerifierTeam)
+		set(&ci.VerifierRole, in.VerifierRole)
+	}
+	if ci.Method != "evidence" {
+		ci.Check = ""
+	}
+	return ci
 }
 
 // reassignVerifiers toglie i verificatori del requisito e dà il ruolo al team scelto o ai titolari del ruolo indicato
@@ -599,6 +659,46 @@ func (s *Service) changeScope(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return "", err
 	}
+	impID, err := s.scopeImpact(ctx, tx, actor, info, scope, impactRef)
+	if err != nil {
+		return "", err
+	}
+	if (scope == "project" && cur == nil) || (scope == "application" && sqlval.Deref(cur) == impID) {
+		return "", nil
+	}
+	newParent := info.RequestID
+	if impID != "" {
+		newParent = impID
+	}
+	// Il requisito si sposta sotto un altro elemento: la riservatezza dev'essere la stessa (altrimenti si cambierebbe chi lo vede).
+	sameConf, err := q.SameConfidentiality(ctx, reqsql.SameConfidentialityParams{ElementID: el.ID, ParentID: newParent})
+	if err != nil {
+		return "", err
+	}
+	if !sameConf {
+		return "", engine.InvalidCode("validation.requirements.scope_confidential", "scope", "il nuovo ambito ha una riservatezza diversa: l'ambito non si cambia")
+	}
+	if err := s.moveCells(ctx, tx, q, el, info, scope, impID); err != nil {
+		return "", err
+	}
+	if err := q.SetRequirementScope(ctx, reqsql.SetRequirementScopeParams{ElementID: el.ID, Scope: scope, ImpactID: sqlval.OptionalString(impID)}); err != nil {
+		var pe *pgconn.PgError
+		if errors.As(err, &pe) && pe.Code == "23505" {
+			return "", engine.InvalidCode("validation.requirements.scope_duplicate", "scope", "c'è già lo stesso requisito di catalogo sul nuovo ambito")
+		}
+		return "", err
+	}
+	if err := q.SetElementParent(ctx, reqsql.SetElementParentParams{ElementID: el.ID, ParentID: newParent}); err != nil {
+		return "", err
+	}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "scope", scopeActivity{Scope: scope}, nil); err != nil {
+		return "", err
+	}
+	return scope, nil
+}
+
+// scopeImpact risolve l'impatto su cui il requisito diventa di applicazione (vuoto se l'ambito è di progetto) e controlla che sia della richiesta.
+func (s *Service) scopeImpact(ctx context.Context, tx pgx.Tx, actor engine.Actor, info *Info, scope, impactRef string) (string, error) {
 	impID := ""
 	if scope == "application" {
 		if impactRef == "" {
@@ -616,53 +716,30 @@ func (s *Service) changeScope(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		impID = imp.ID
 	}
-	if (scope == "project" && cur == nil) || (scope == "application" && sqlval.Deref(cur) == impID) {
-		return "", nil
-	}
-	newParent := info.RequestID
-	if impID != "" {
-		newParent = impID
-	}
-	// Il requisito si sposta sotto un altro elemento: la riservatezza dev'essere la stessa (altrimenti si cambierebbe chi lo vede).
-	sameConf, err := q.SameConfidentiality(ctx, reqsql.SameConfidentialityParams{ElementID: el.ID, ParentID: newParent})
-	if err != nil {
-		return "", err
-	}
-	if !sameConf {
-		return "", engine.InvalidCode("validation.requirements.scope_confidential", "scope", "il nuovo ambito ha una riservatezza diversa: l'ambito non si cambia")
-	}
+	return impID, nil
+}
+
+// moveCells adegua le celle al nuovo ambito: su un'applicazione sola non si perdono celle lavorate; su tutta la richiesta si aggiungono quelle che mancano.
+func (s *Service) moveCells(ctx context.Context, tx pgx.Tx, q *reqsql.Queries, el *engine.Element, info *Info, scope, impID string) error {
 	if scope == "application" {
 		worked, err := q.CountWorkedCells(ctx, reqsql.CountWorkedCellsParams{RequirementID: el.ID, ImpactID: impID})
 		if err != nil {
-			return "", err
+			return err
 		}
 		if worked > 0 {
-			return "", engine.InvalidParams("validation.requirements.scope_cells_worked", "scope", map[string]any{"count": worked},
+			return engine.InvalidParams("validation.requirements.scope_cells_worked", "scope", map[string]any{"count": worked},
 				"%d celle sono già lavorate (realizzate, verificate o coperte da deroga) e non si perdono: l'ambito non si restringe", worked)
 		}
 		if err := q.DeleteOtherCells(ctx, reqsql.DeleteOtherCellsParams{RequirementID: el.ID, ImpactID: impID}); err != nil {
-			return "", err
+			return err
 		}
 		if err := addCell(ctx, tx, el.ID, info.RequestID, "", impID); err != nil {
-			return "", err
+			return err
 		}
 	} else if err := q.AddRequestCells(ctx, reqsql.AddRequestCellsParams{RequirementID: el.ID, RequestID: info.RequestID}); err != nil {
-		return "", err
+		return err
 	}
-	if err := q.SetRequirementScope(ctx, reqsql.SetRequirementScopeParams{ElementID: el.ID, Scope: scope, ImpactID: sqlval.OptionalString(impID)}); err != nil {
-		var pe *pgconn.PgError
-		if errors.As(err, &pe) && pe.Code == "23505" {
-			return "", engine.InvalidCode("validation.requirements.scope_duplicate", "scope", "c'è già lo stesso requisito di catalogo sul nuovo ambito")
-		}
-		return "", err
-	}
-	if err := q.SetElementParent(ctx, reqsql.SetElementParentParams{ElementID: el.ID, ParentID: newParent}); err != nil {
-		return "", err
-	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "scope", scopeActivity{Scope: scope}, nil); err != nil {
-		return "", err
-	}
-	return scope, nil
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -761,87 +838,15 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	verifier, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{RoleVerifier})
-	if err != nil {
-		return nil, err
-	}
-	impl, err := implementer(ctx, tx, c.ImpactID, actor.MemberID, c.ImplementedByID)
-	if err != nil {
-		return nil, err
-	}
-	// Chi amministra l'organizzazione verifica d'ufficio, anche senza il ruolo o avendo realizzato, con
-	// la motivazione nella nota (engine/by_admin.go); chi verifica lo sa.
-	byAdmin := (!verifier || impl) && engine.ActsAsAdmin(actor)
-	if !verifier && !byAdmin {
-		return nil, engine.ErrForbidden
-	}
-	if impl && !byAdmin {
-		return nil, errSoD
-	}
-	if st := c.status(s.today()); st != "to_verify" {
-		return nil, engine.InvalidParams("validation.requirements.cell_not_ready", "status", map[string]any{"status": strings.ToLower(StatusLabels[st])}, "si verifica una cella pronta per la verifica (ora è %s)", strings.ToLower(StatusLabels[st]))
-	}
 	in.Note = strings.TrimSpace(in.Note)
-	if byAdmin {
-		ids, names, err := engine.RoleHolders(ctx, tx, el.ID, []string{RoleVerifier})
-		if err != nil {
-			return nil, err
-		}
-		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "requirement.verify", ElementID: el.ID,
-			InPlaceOf: engine.InPlaceOfRole(names, "i verificatori del requisito"), Members: ids, Reason: in.Note, NeedReason: true,
-			Extra: map[string]any{"impact": c.ImpactKey, "outcome": in.Outcome, "separation": impl}}); err != nil {
-			return nil, err
-		}
+	if err := s.authorizeVerify(ctx, tx, actor, el, c, in); err != nil {
+		return nil, err
 	}
-	switch in.Outcome {
-	case "verified":
-	case "rejected":
-		if in.Note == "" {
-			return nil, engine.Required("note", "per una verifica non superata serve la motivazione")
-		}
-	default:
-		return nil, engine.InvalidValue("outcome", "esito non ammesso (verified, rejected)")
-	}
-	if len(in.Note) > 10000 {
-		return nil, engine.InvalidCode("validation.note_too_long", "note", "nota troppo lunga")
-	}
-	links := []string{}
-	for _, l := range in.Links {
-		l = strings.TrimSpace(l)
-		if l == "" {
-			continue
-		}
-		u, err := url.Parse(l)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || len(l) > 2000 {
-			return nil, engine.InvalidValue("links", "link non valido: %s (serve http o https)", l)
-		}
-		links = append(links, l)
-	}
-	if len(links) > 20 || len(in.Attachments) > 20 {
-		return nil, engine.InvalidCode("validation.requirements.evidence_too_many", "evidence", "al massimo 20 link e 20 allegati per verifica")
+	links, atts, evidenceID, err := s.verifyEvidence(ctx, tx, actor, el, in)
+	if err != nil {
+		return nil, err
 	}
 	q := reqsql.New(tx)
-	var atts []reqsql.RequirementAttachmentsRow
-	if len(in.Attachments) > 0 {
-		var err error
-		if atts, err = q.RequirementAttachments(ctx, reqsql.RequirementAttachmentsParams{ElementID: el.ID, Ids: in.Attachments}); err != nil {
-			return nil, err
-		}
-		if len(atts) != len(slices.Compact(slices.Sorted(slices.Values(in.Attachments)))) {
-			return nil, engine.InvalidCode("validation.requirements.attachments_not_of_requirement", "attachments", "gli allegati devono essere del requisito")
-		}
-	}
-	var evidenceID string
-	if strings.TrimSpace(in.Evidence) != "" {
-		ev, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(in.Evidence))
-		if err != nil {
-			return nil, engine.NotFound("evidence_element", "", "elemento dell'evidenza inesistente")
-		}
-		evidenceID = ev.ID
-	}
-	if in.Outcome == "verified" && in.Note == "" && len(links) == 0 && len(atts) == 0 && evidenceID == "" {
-		return nil, engine.Required("evidence", "serve almeno un'evidenza: una nota, un link, un allegato o un elemento")
-	}
 	id := db.NewID()
 	at := s.Now().UTC().Truncate(time.Microsecond)
 	// Firma: SHA-256 del contenuto verificato, di chi lo firma e del momento.
@@ -885,6 +890,105 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// authorizeVerify decide se chi agisce può verificare la cella: verificatore che non l'ha realizzata, oppure chi amministra l'organizzazione (con motivazione e traccia).
+func (s *Service) authorizeVerify(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, c *cellRow, in VerifyInput) error {
+	verifier, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{RoleVerifier})
+	if err != nil {
+		return err
+	}
+	impl, err := implementer(ctx, tx, c.ImpactID, actor.MemberID, c.ImplementedByID)
+	if err != nil {
+		return err
+	}
+	// Chi amministra l'organizzazione verifica d'ufficio, anche senza il ruolo o avendo realizzato, con
+	// la motivazione nella nota (engine/by_admin.go); chi verifica lo sa.
+	byAdmin := (!verifier || impl) && engine.ActsAsAdmin(actor)
+	if !verifier && !byAdmin {
+		return engine.ErrForbidden
+	}
+	if impl && !byAdmin {
+		return errSoD
+	}
+	if st := c.status(s.today()); st != "to_verify" {
+		return engine.InvalidParams("validation.requirements.cell_not_ready", "status", map[string]any{"status": strings.ToLower(StatusLabels[st])}, "si verifica una cella pronta per la verifica (ora è %s)", strings.ToLower(StatusLabels[st]))
+	}
+	if byAdmin {
+		ids, names, err := engine.RoleHolders(ctx, tx, el.ID, []string{RoleVerifier})
+		if err != nil {
+			return err
+		}
+		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "requirement.verify", ElementID: el.ID,
+			InPlaceOf: engine.InPlaceOfRole(names, "i verificatori del requisito"), Members: ids, Reason: in.Note, NeedReason: true,
+			Extra: map[string]any{"impact": c.ImpactKey, "outcome": in.Outcome, "separation": impl}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// verifyEvidence controlla l'esito e la nota, e raccoglie le evidenze della verifica: link, allegati del requisito ed elemento collegato.
+func (s *Service) verifyEvidence(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, in VerifyInput) ([]string, []reqsql.RequirementAttachmentsRow, string, error) {
+	switch in.Outcome {
+	case "verified":
+	case "rejected":
+		if in.Note == "" {
+			return nil, nil, "", engine.Required("note", "per una verifica non superata serve la motivazione")
+		}
+	default:
+		return nil, nil, "", engine.InvalidValue("outcome", "esito non ammesso (verified, rejected)")
+	}
+	if len(in.Note) > 10000 {
+		return nil, nil, "", engine.InvalidCode("validation.note_too_long", "note", "nota troppo lunga")
+	}
+	links, err := evidenceLinks(in.Links)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	if len(links) > 20 || len(in.Attachments) > 20 {
+		return nil, nil, "", engine.InvalidCode("validation.requirements.evidence_too_many", "evidence", "al massimo 20 link e 20 allegati per verifica")
+	}
+	q := reqsql.New(tx)
+	var atts []reqsql.RequirementAttachmentsRow
+	if len(in.Attachments) > 0 {
+		var err error
+		if atts, err = q.RequirementAttachments(ctx, reqsql.RequirementAttachmentsParams{ElementID: el.ID, Ids: in.Attachments}); err != nil {
+			return nil, nil, "", err
+		}
+		if len(atts) != len(slices.Compact(slices.Sorted(slices.Values(in.Attachments)))) {
+			return nil, nil, "", engine.InvalidCode("validation.requirements.attachments_not_of_requirement", "attachments", "gli allegati devono essere del requisito")
+		}
+	}
+	var evidenceID string
+	if strings.TrimSpace(in.Evidence) != "" {
+		ev, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(in.Evidence))
+		if err != nil {
+			return nil, nil, "", engine.NotFound("evidence_element", "", "elemento dell'evidenza inesistente")
+		}
+		evidenceID = ev.ID
+	}
+	if in.Outcome == "verified" && in.Note == "" && len(links) == 0 && len(atts) == 0 && evidenceID == "" {
+		return nil, nil, "", engine.Required("evidence", "serve almeno un'evidenza: una nota, un link, un allegato o un elemento")
+	}
+	return links, atts, evidenceID, nil
+}
+
+// evidenceLinks pulisce i link dell'evidenza e accetta solo indirizzi http o https.
+func evidenceLinks(in []string) ([]string, error) {
+	links := []string{}
+	for _, l := range in {
+		l = strings.TrimSpace(l)
+		if l == "" {
+			continue
+		}
+		u, err := url.Parse(l)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || len(l) > 2000 {
+			return nil, engine.InvalidValue("links", "link non valido: %s (serve http o https)", l)
+		}
+		links = append(links, l)
+	}
+	return links, nil
 }
 
 // errSoD: separazione dei compiti sulla verifica.

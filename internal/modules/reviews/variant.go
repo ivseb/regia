@@ -38,29 +38,9 @@ func (s *Service) onVariantChanged(ctx context.Context, tx pgx.Tx, ev engine.Var
 	if err != nil || len(list) == 0 {
 		return err
 	}
-	// I tipi che le regole della nuova variante aprirebbero su questo elemento.
-	var facts engine.Facts
-	wanted := map[string]bool{}
-	for _, r := range ev.Rules {
-		if r.When != "" {
-			cond, err := engine.ParseCondition(r.When)
-			if err != nil {
-				continue
-			}
-			if facts == nil {
-				if facts, err = s.eng.ElementFacts(ctx, tx, el); err != nil {
-					return err
-				}
-			}
-			if !cond.Eval(facts) {
-				continue
-			}
-		}
-		for _, a := range r.Actions {
-			if a.Kind == ActionOpen && a.Ref != "" {
-				wanted[a.Ref] = true
-			}
-		}
+	wanted, err := s.variantWantedTypes(ctx, tx, ev)
+	if err != nil {
+		return err
 	}
 	reason := fmt.Sprintf("Non più necessaria: il processo è passato alla variante «%s», che non la richiede.", ev.Process)
 	for _, o := range list {
@@ -93,4 +73,33 @@ func (s *Service) onVariantChanged(ctx context.Context, tx pgx.Tx, ev engine.Var
 		}
 	}
 	return nil
+}
+
+// variantWantedTypes elenca i tipi di valutazione che le regole della nuova variante aprirebbero sull'elemento (condizione vera sui suoi fatti).
+func (s *Service) variantWantedTypes(ctx context.Context, tx pgx.Tx, ev engine.VariantChangedEvent) (map[string]bool, error) {
+	el := ev.Element
+	var facts engine.Facts
+	wanted := map[string]bool{}
+	for _, r := range ev.Rules {
+		if r.When != "" {
+			cond, err := engine.ParseCondition(r.When)
+			if err != nil {
+				continue
+			}
+			if facts == nil {
+				if facts, err = s.eng.ElementFacts(ctx, tx, el); err != nil {
+					return nil, err
+				}
+			}
+			if !cond.Eval(facts) {
+				continue
+			}
+		}
+		for _, a := range r.Actions {
+			if a.Kind == ActionOpen && a.Ref != "" {
+				wanted[a.Ref] = true
+			}
+		}
+	}
+	return wanted, nil
 }

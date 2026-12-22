@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/modules/reviews/internal/reviewsql"
+	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
@@ -101,55 +102,63 @@ func (s *Service) CheckSLATenant(ctx context.Context, tx pgx.Tx) (SLAReport, err
 	today := s.today()
 	cal := orgCal(ctx, tx)
 	for _, r := range list {
-		due := *r.DueOn
-		late := cal.Late(due, today)
-		dueStr := due.Format(time.DateOnly)
-		base := slaPayload{Team: r.Team, Due: dueStr}
-		team, err := unitMembers(ctx, tx, r.UnitID)
-		if err != nil {
+		if err := checkReviewSLA(ctx, tx, q, cal, today, r, &rep); err != nil {
 			return rep, err
-		}
-		switch {
-		case late == 0 && r.RemindedAt == nil && !cal.AddWorkdays(today, r.ReminderDays).Before(due):
-			if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team},
-				base.withEvent("reminder")); err != nil {
-				return rep, err
-			}
-			if err := q.MarkReminded(ctx, r.ID); err != nil {
-				return rep, err
-			}
-			rep.Reminders++
-		case late > 0 && r.OverdueNotifiedAt == nil:
-			// Al team e a chi segue la valutazione (chi compila, il responsabile).
-			if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team, Followers: true},
-				base.withEvent("overdue")); err != nil {
-				return rep, err
-			}
-			if err := q.MarkOverdueNotified(ctx, r.ID); err != nil {
-				return rep, err
-			}
-			if err := engine.AddActivity(ctx, tx, r.ID, "", "sla", "overdue", base, nil); err != nil {
-				return rep, err
-			}
-			rep.Overdue++
-		}
-		if late > 0 && r.EscalationDays != nil && late >= *r.EscalationDays && r.EscalatedAt == nil {
-			if r.LeadID != nil {
-				if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: []string{*r.LeadID}},
-					base.withEvent("escalation").withLateDays(late)); err != nil {
-					return rep, err
-				}
-			}
-			if err := q.MarkEscalated(ctx, r.ID); err != nil {
-				return rep, err
-			}
-			if err := engine.AddActivity(ctx, tx, r.ID, "", "sla", "escalation", base.withLateDays(late), nil); err != nil {
-				return rep, err
-			}
-			rep.Escalations++
 		}
 	}
 	return rep, nil
+}
+
+// checkReviewSLA manda il sollecito, l'avviso di ritardo o l'escalation che spettano a una valutazione, una volta sola ciascuno, e li conta nel rapporto.
+func checkReviewSLA(ctx context.Context, tx pgx.Tx, q *reviewsql.Queries, cal *calendar.Calendar, today time.Time, r *reviewRow, rep *SLAReport) error {
+	due := *r.DueOn
+	late := cal.Late(due, today)
+	dueStr := due.Format(time.DateOnly)
+	base := slaPayload{Team: r.Team, Due: dueStr}
+	team, err := unitMembers(ctx, tx, r.UnitID)
+	if err != nil {
+		return err
+	}
+	switch {
+	case late == 0 && r.RemindedAt == nil && !cal.AddWorkdays(today, r.ReminderDays).Before(due):
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team},
+			base.withEvent("reminder")); err != nil {
+			return err
+		}
+		if err := q.MarkReminded(ctx, r.ID); err != nil {
+			return err
+		}
+		rep.Reminders++
+	case late > 0 && r.OverdueNotifiedAt == nil:
+		// Al team e a chi segue la valutazione (chi compila, il responsabile).
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: team, Followers: true},
+			base.withEvent("overdue")); err != nil {
+			return err
+		}
+		if err := q.MarkOverdueNotified(ctx, r.ID); err != nil {
+			return err
+		}
+		if err := engine.AddActivity(ctx, tx, r.ID, "", "sla", "overdue", base, nil); err != nil {
+			return err
+		}
+		rep.Overdue++
+	}
+	if late > 0 && r.EscalationDays != nil && late >= *r.EscalationDays && r.EscalatedAt == nil {
+		if r.LeadID != nil {
+			if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindSLA, ElementID: r.ID, Members: []string{*r.LeadID}},
+				base.withEvent("escalation").withLateDays(late)); err != nil {
+				return err
+			}
+		}
+		if err := q.MarkEscalated(ctx, r.ID); err != nil {
+			return err
+		}
+		if err := engine.AddActivity(ctx, tx, r.ID, "", "sla", "escalation", base.withLateDays(late), nil); err != nil {
+			return err
+		}
+		rep.Escalations++
+	}
+	return nil
 }
 
 // slaPayload è il contenuto degli avvisi e delle voci di storia dello SLA: Event e LateDays

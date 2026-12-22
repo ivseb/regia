@@ -323,44 +323,11 @@ func validateOutcomes(os []Outcome) error {
 }
 
 func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
-	if in.Team != nil && in.UnitID == nil {
-		t, err := teamOf(ctx, tx, *in.Team)
-		if errors.Is(err, engine.ErrNotFound) {
-			return engine.NotFound("team", "unit", "unità %q inesistente", *in.Team)
-		}
-		if err != nil {
-			return err
-		}
-		in.UnitID = &t.ID
-	} else if in.UnitID != nil {
-		t, err := teamOf(ctx, tx, *in.UnitID)
-		if errors.Is(err, engine.ErrNotFound) {
-			return engine.NotFound("unit_id", "unit", "unità %q inesistente", *in.UnitID)
-		}
-		if err != nil {
-			return err
-		}
-		in.UnitID = &t.ID
+	if err := in.resolveUnit(ctx, tx); err != nil {
+		return err
 	}
-	if in.SLADays != nil && (*in.SLADays < 1 || *in.SLADays > 250) {
-		return engine.OutOfRange("sla_days", 1, 250, "lo SLA va da 1 a 250 giorni lavorativi")
-	}
-	if in.ReminderDays != nil && (*in.ReminderDays < 0 || *in.ReminderDays > 60) {
-		return engine.OutOfRange("reminder_days", 0, 60, "il sollecito va da 0 a 60 giorni lavorativi prima della scadenza")
-	}
-	if in.EscalationDays != nil && (*in.EscalationDays < 0 || *in.EscalationDays > 120) {
-		return engine.OutOfRange("escalation_days", 1, 120, "l'escalation va da 1 a 120 giorni lavorativi di ritardo (0 = nessuna)")
-	}
-	if in.Name != nil {
-		if n := strings.TrimSpace(*in.Name); n == "" || len(n) > 120 {
-			return engine.TooLong("name", 120, "nome obbligatorio (massimo 120 caratteri)")
-		}
-	}
-	if in.Scope != nil && !slices.Contains([]string{ScopeRequest, ScopeImpact, ScopeProject, ScopeWorkPackage}, *in.Scope) {
-		return engine.InvalidValue("scope", "ambito non ammesso (request, impact, project, work_package)")
-	}
-	if in.Deciders != nil && *in.Deciders != "team" && *in.Deciders != "lead" {
-		return engine.InvalidCode("validation.reviews.deciders", "deciders", "chi decide: team oppure lead")
+	if err := in.checkBounds(); err != nil {
+		return err
 	}
 	if in.Outcomes != nil {
 		if err := validateOutcomes(in.Outcomes); err != nil {
@@ -384,6 +351,55 @@ func (in *TypeInput) check(ctx context.Context, tx pgx.Tx) error {
 		if !ok {
 			return engine.NotFound(fmt.Sprintf("owner_roles[%d]", i), "role", "ruolo %q inesistente", r)
 		}
+	}
+	return nil
+}
+
+// resolveUnit porta l'unità che valuta (indicata per codice o per id) al suo id.
+func (in *TypeInput) resolveUnit(ctx context.Context, tx pgx.Tx) error {
+	if in.Team != nil && in.UnitID == nil {
+		t, err := teamOf(ctx, tx, *in.Team)
+		if errors.Is(err, engine.ErrNotFound) {
+			return engine.NotFound("team", "unit", "unità %q inesistente", *in.Team)
+		}
+		if err != nil {
+			return err
+		}
+		in.UnitID = &t.ID
+	} else if in.UnitID != nil {
+		t, err := teamOf(ctx, tx, *in.UnitID)
+		if errors.Is(err, engine.ErrNotFound) {
+			return engine.NotFound("unit_id", "unit", "unità %q inesistente", *in.UnitID)
+		}
+		if err != nil {
+			return err
+		}
+		in.UnitID = &t.ID
+	}
+	return nil
+}
+
+// checkBounds controlla i limiti dei numeri, la lunghezza del nome, l'ambito e chi decide.
+func (in *TypeInput) checkBounds() error {
+	if in.SLADays != nil && (*in.SLADays < 1 || *in.SLADays > 250) {
+		return engine.OutOfRange("sla_days", 1, 250, "lo SLA va da 1 a 250 giorni lavorativi")
+	}
+	if in.ReminderDays != nil && (*in.ReminderDays < 0 || *in.ReminderDays > 60) {
+		return engine.OutOfRange("reminder_days", 0, 60, "il sollecito va da 0 a 60 giorni lavorativi prima della scadenza")
+	}
+	if in.EscalationDays != nil && (*in.EscalationDays < 0 || *in.EscalationDays > 120) {
+		return engine.OutOfRange("escalation_days", 1, 120, "l'escalation va da 1 a 120 giorni lavorativi di ritardo (0 = nessuna)")
+	}
+	if in.Name != nil {
+		if n := strings.TrimSpace(*in.Name); n == "" || len(n) > 120 {
+			return engine.TooLong("name", 120, "nome obbligatorio (massimo 120 caratteri)")
+		}
+	}
+	if in.Scope != nil && !slices.Contains([]string{ScopeRequest, ScopeImpact, ScopeProject, ScopeWorkPackage}, *in.Scope) {
+		return engine.InvalidValue("scope", "ambito non ammesso (request, impact, project, work_package)")
+	}
+	if in.Deciders != nil && *in.Deciders != "team" && *in.Deciders != "lead" {
+		return engine.InvalidCode("validation.reviews.deciders", "deciders", "chi decide: team oppure lead")
 	}
 	return nil
 }
@@ -477,29 +493,9 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := in.check(ctx, tx); err != nil {
 		return nil, err
 	}
-	var outcomes, outputs []byte
-	if in.Outcomes != nil {
-		outcomes, _ = json.Marshal(in.Outcomes)
-	}
-	// I campi di uscita si controllano con l'ambito e gli esiti che il tipo avrà dopo la modifica.
-	finalScope, finalOutcomes, finalOuts, finalTemplate := t.Scope, t.Outcomes, t.OutputFields, t.TemplateKey
-	if in.TemplateKey != nil {
-		finalTemplate = *in.TemplateKey
-	}
-	if in.Scope != nil {
-		finalScope = *in.Scope
-	}
-	if in.Outcomes != nil {
-		finalOutcomes = in.Outcomes
-	}
-	if in.OutputFields != nil {
-		finalOuts = in.OutputFields
-		outputs, _ = json.Marshal(in.OutputFields)
-	}
-	if in.OutputFields != nil || in.Scope != nil || in.Outcomes != nil || in.TemplateKey != nil {
-		if err := s.validateOutputs(ctx, tx, finalScope, finalTemplate, finalOutcomes, finalOuts); err != nil {
-			return nil, err
-		}
+	outcomes, outputs, err := s.checkTypeOutputs(ctx, tx, t, in)
+	if err != nil {
+		return nil, err
 	}
 	row := reviewsql.UpdateReviewTypeParams{ID: t.ID, Name: in.Name, Description: in.Description, UnitID: in.UnitID, Scope: in.Scope,
 		TemplateKey: in.TemplateKey, Mandatory: in.Mandatory, Outcomes: outcomes, Deciders: in.Deciders, OwnerRoles: in.OwnerRoles,
@@ -782,4 +778,33 @@ func int32Of(n *int) *int32 {
 	}
 	v := int32(*n)
 	return &v
+}
+
+// checkTypeOutputs controlla i campi di uscita con l'ambito, gli esiti e il modello che il tipo avrà dopo la modifica e restituisce esiti e campi da scrivere (nil se non cambiano).
+func (s *Service) checkTypeOutputs(ctx context.Context, tx pgx.Tx, t *ReviewType, in TypeInput) ([]byte, []byte, error) {
+	var outcomes, outputs []byte
+	if in.Outcomes != nil {
+		outcomes, _ = json.Marshal(in.Outcomes)
+	}
+	// I campi di uscita si controllano con l'ambito e gli esiti che il tipo avrà dopo la modifica.
+	finalScope, finalOutcomes, finalOuts, finalTemplate := t.Scope, t.Outcomes, t.OutputFields, t.TemplateKey
+	if in.TemplateKey != nil {
+		finalTemplate = *in.TemplateKey
+	}
+	if in.Scope != nil {
+		finalScope = *in.Scope
+	}
+	if in.Outcomes != nil {
+		finalOutcomes = in.Outcomes
+	}
+	if in.OutputFields != nil {
+		finalOuts = in.OutputFields
+		outputs, _ = json.Marshal(in.OutputFields)
+	}
+	if in.OutputFields != nil || in.Scope != nil || in.Outcomes != nil || in.TemplateKey != nil {
+		if err := s.validateOutputs(ctx, tx, finalScope, finalTemplate, finalOutcomes, finalOuts); err != nil {
+			return nil, nil, err
+		}
+	}
+	return outcomes, outputs, nil
 }

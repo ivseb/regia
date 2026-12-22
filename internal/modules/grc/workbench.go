@@ -180,72 +180,90 @@ func (s *Service) Suggest(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		return out, nil
 	}
 	for _, c := range m.ctrlOrder {
-		ct := tokens(c.Title + " " + texts[c.ID])
-		var total float64
-		words := map[string]int{}
-		cat := ""
-		for _, r := range reqs {
-			rt := tokens(r.Title + " " + r.Summary)
-			common := 0
-			for w := range rt {
-				if ct[w] {
-					common++
-					words[w]++
-				}
-			}
-			if len(rt) > 0 && len(ct) > 0 {
-				total += float64(common) / math.Sqrt(float64(len(rt)*len(ct)))
-			}
-			bonus, label := 0.0, ""
-			for _, cr := range c.reqs {
-				if cr.fw != r.fw {
-					continue
-				}
-				if bonus < 0.08 {
-					bonus, label = 0.08, "framework"
-				}
-				if r.Parent != "" && cr.Parent == r.Parent {
-					bonus, label = 0.2, "chapter"
-					break
-				}
-			}
-			total += bonus
-			if label == "chapter" || (label == "framework" && cat == "") {
-				cat = label
-			}
+		if sg, ok := suggestionFor(c, texts[c.ID], reqs); ok {
+			out = append(out, sg)
 		}
-		score := int(math.Round(100 * total / float64(len(reqs)) * 2.2))
-		if score > 100 {
-			score = 100
-		}
-		if score <= 0 {
-			continue
-		}
-		type wc struct {
-			w string
-			n int
-		}
-		var ws []wc
-		for w, n := range words {
-			ws = append(ws, wc{w, n})
-		}
-		sort.Slice(ws, func(i, j int) bool {
-			if ws[i].n != ws[j].n {
-				return ws[i].n > ws[j].n
-			}
-			return ws[i].w < ws[j].w
-		})
-		sg := Suggestion{Control: c.Key, Score: score, Words: []string{}, Category: cat}
-		for i := 0; i < len(ws) && i < 4; i++ {
-			sg.Words = append(sg.Words, ws[i].w)
-		}
-		out = append(out, sg)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
 	if len(out) > 12 {
 		out = out[:12]
 	}
 	return out, nil
+}
+
+// suggestionFor calcola quanto un controllo somiglia ai requisiti (media sui requisiti); ok è falso se il punteggio non è positivo.
+func suggestionFor(c *ctrlModel, text string, reqs []*reqModel) (Suggestion, bool) {
+	ct := tokens(c.Title + " " + text)
+	var total float64
+	words := map[string]int{}
+	cat := ""
+	for _, r := range reqs {
+		rt := tokens(r.Title + " " + r.Summary)
+		common := 0
+		for w := range rt {
+			if ct[w] {
+				common++
+				words[w]++
+			}
+		}
+		if len(rt) > 0 && len(ct) > 0 {
+			total += float64(common) / math.Sqrt(float64(len(rt)*len(ct)))
+		}
+		bonus, label := categoryBonus(c, r)
+		total += bonus
+		if label == "chapter" || (label == "framework" && cat == "") {
+			cat = label
+		}
+	}
+	score := int(math.Round(100 * total / float64(len(reqs)) * 2.2))
+	if score > 100 {
+		score = 100
+	}
+	if score <= 0 {
+		return Suggestion{}, false
+	}
+	return Suggestion{Control: c.Key, Score: score, Words: topCommonWords(words, 4), Category: cat}, true
+}
+
+// categoryBonus premia il controllo che copre già requisiti della stessa normativa o dello stesso capitolo.
+func categoryBonus(c *ctrlModel, r *reqModel) (float64, string) {
+	bonus, label := 0.0, ""
+	for _, cr := range c.reqs {
+		if cr.fw != r.fw {
+			continue
+		}
+		if bonus < 0.08 {
+			bonus, label = 0.08, "framework"
+		}
+		if r.Parent != "" && cr.Parent == r.Parent {
+			bonus, label = 0.2, "chapter"
+			break
+		}
+	}
+	return bonus, label
+}
+
+// topCommonWords restituisce le parole più frequenti (a parità, in ordine alfabetico), al più max.
+func topCommonWords(words map[string]int, max int) []string {
+	type wc struct {
+		w string
+		n int
+	}
+	var ws []wc
+	for w, n := range words {
+		ws = append(ws, wc{w, n})
+	}
+	sort.Slice(ws, func(i, j int) bool {
+		if ws[i].n != ws[j].n {
+			return ws[i].n > ws[j].n
+		}
+		return ws[i].w < ws[j].w
+	})
+	out := []string{}
+	for i := 0; i < len(ws) && i < max; i++ {
+		out = append(out, ws[i].w)
+	}
+	return out
 }
 
 // BulkMapInput associa più requisiti a un controllo, senza togliere quelli già coperti.

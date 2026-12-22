@@ -164,21 +164,8 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	v := &View{Element: el, Outcomes: r.Outcomes}
-	if v.Transitions, err = s.eng.Available(ctx, tx, actor, el); err != nil {
+	if err := s.fillTransitions(ctx, tx, actor, el, v); err != nil {
 		return nil, err
-	}
-	// Chi amministra vede anche i passaggi riservati agli altri ruoli («Invia al team», «Prendi in carico»):
-	// li forza d'ufficio con la motivazione (engine/reserved.go).
-	if engine.ActsAsAdmin(actor) {
-		held, err := s.eng.Reserved(ctx, tx, actor, el)
-		if err != nil {
-			return nil, err
-		}
-		for _, h := range held {
-			if h.Override {
-				v.Transitions = append(v.Transitions, h)
-			}
-		}
 	}
 	if v.Phases, v.Process, err = s.eng.Phases(ctx, tx, el); err != nil {
 		return nil, err
@@ -195,6 +182,81 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	v.Evaluation = Evaluate(def, v.Facts, r.answerValues())
+	info, err := s.reviewInfo(ctx, tx, r, version)
+	if err != nil {
+		return nil, err
+	}
+	v.Review = info
+
+	q := reviewsql.New(tx)
+	// Risposte con il nome di chi ha risposto.
+	if v.Answers, err = answerViews(ctx, q, r); err != nil {
+		return nil, err
+	}
+	assignments, err := q.SectionAssignmentsWithNames(ctx, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	v.Assignments = convertRows(assignments, func(a reviewsql.SectionAssignmentsWithNamesRow) Assignment { return Assignment(a) })
+	if v.Prescriptions, err = prescriptions(ctx, tx, r.ID); err != nil {
+		return nil, err
+	}
+	if v.RequirementProposals, err = requirementProposals(ctx, tx, r.ID); err != nil {
+		return nil, err
+	}
+	attachments, err := q.ReviewAttachments(ctx, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	v.Attachments = convertRows(attachments, func(a reviewsql.ReviewAttachmentsRow) Attachment { return Attachment(a) })
+	p, err := s.permsOf(ctx, tx, actor, r)
+	if err != nil {
+		return nil, err
+	}
+	v.Can = canOf(p, r, def)
+	if err := s.fillActors(ctx, tx, p, r, v); err != nil {
+		return nil, err
+	}
+	v.Highlights = def.Highlights()
+	if v.AIProposals, err = aiProposals(ctx, tx, r.ID, actor.MemberID); err != nil {
+		return nil, err
+	}
+	if v.Dossier, err = s.viewDossier(ctx, tx, r, def); err != nil {
+		return nil, err
+	}
+	if v.CatalogProposals, err = catalogProposals(ctx, tx, r.ID); err != nil {
+		return nil, err
+	}
+	if err := s.fillConcluded(ctx, tx, p, r, v); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+// fillTransitions elenca i passaggi disponibili; chi amministra vede anche quelli riservati agli altri ruoli («Invia al team», «Prendi in carico») e li forza d'ufficio con la motivazione (engine/reserved.go).
+func (s *Service) fillTransitions(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, v *View) error {
+	var err error
+	if v.Transitions, err = s.eng.Available(ctx, tx, actor, el); err != nil {
+		return err
+	}
+	// Chi amministra vede anche i passaggi riservati agli altri ruoli («Invia al team», «Prendi in carico»):
+	// li forza d'ufficio con la motivazione (engine/reserved.go).
+	if engine.ActsAsAdmin(actor) {
+		held, err := s.eng.Reserved(ctx, tx, actor, el)
+		if err != nil {
+			return err
+		}
+		for _, h := range held {
+			if h.Override {
+				v.Transitions = append(v.Transitions, h)
+			}
+		}
+	}
+	return nil
+}
+
+// reviewInfo compone la testata della valutazione: stato, scadenza, ritardo, richiesta, impatto o work package e applicazione.
+func (s *Service) reviewInfo(ctx context.Context, tx pgx.Tx, r *reviewRow, version int) (Info, error) {
 	info := Info{ID: r.ID, Key: r.Key, Title: r.Title, TypeKey: r.TypeKey, TypeName: r.TypeName, Scope: r.Scope, Mandatory: r.Mandatory,
 		TeamID: r.UnitID, Team: r.Team, Deciders: r.Deciders, Stage: r.Stage, SubmittedAt: r.SubmittedAt, Paused: r.PausedOn != nil,
 		Outcome: r.Outcome, OutcomeLabel: r.OutcomeLabel, OutcomePolarity: r.OutcomePolarity, DecisionNote: r.DecisionNote,
@@ -210,7 +272,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	q := reviewsql.New(tx)
 	req, err := q.RequestRef(ctx, reviewsql.RequestRefParams{RequestID: r.RequestID, TemplateID: r.TemplateID})
 	if err != nil {
-		return nil, err
+		return info, err
 	}
 	info.Request, info.TemplateKey = Ref{ID: req.ID, Key: req.Key, Title: req.Title}, req.TemplateKey
 	if req.TemplateCurrent != nil {
@@ -220,20 +282,22 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	if r.ImpactID != nil && r.OnProject {
 		wp, err := q.WorkPackageRef(ctx, *r.ImpactID)
 		if err != nil {
-			return nil, err
+			return info, err
 		}
 		info.Impact, info.Application = &Ref{ID: wp.ID, Key: wp.Key, Title: wp.Title}, wp.Application
 	} else if r.ImpactID != nil {
 		imp, err := q.ImpactRef(ctx, *r.ImpactID)
 		if err != nil {
-			return nil, err
+			return info, err
 		}
 		info.Impact, info.Application = &Ref{ID: imp.ID, Key: imp.Key, Title: imp.Title}, &imp.Application
 	}
-	v.Review = info
+	return info, nil
+}
 
-	// Risposte con il nome di chi ha risposto.
-	v.Answers = map[string]AnswerView{}
+// answerViews traduce le risposte con il nome di chi ha risposto.
+func answerViews(ctx context.Context, q *reviewsql.Queries, r *reviewRow) (map[string]AnswerView, error) {
+	out := map[string]AnswerView{}
 	ids := []string{}
 	for _, a := range r.Answers {
 		if a.By != nil {
@@ -256,69 +320,64 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 			n := names[*a.By]
 			av.By = &n
 		}
-		v.Answers[k] = av
+		out[k] = av
 	}
-	assignments, err := q.SectionAssignmentsWithNames(ctx, r.ID)
-	if err != nil {
-		return nil, err
-	}
-	v.Assignments = convertRows(assignments, func(a reviewsql.SectionAssignmentsWithNamesRow) Assignment { return Assignment(a) })
-	if v.Prescriptions, err = prescriptions(ctx, tx, r.ID); err != nil {
-		return nil, err
-	}
-	if v.RequirementProposals, err = requirementProposals(ctx, tx, r.ID); err != nil {
-		return nil, err
-	}
-	attachments, err := q.ReviewAttachments(ctx, r.ID)
-	if err != nil {
-		return nil, err
-	}
-	v.Attachments = convertRows(attachments, func(a reviewsql.ReviewAttachmentsRow) Attachment { return Attachment(a) })
-	p, err := s.permsOf(ctx, tx, actor, r)
-	if err != nil {
-		return nil, err
-	}
-	v.Can = Can{Conflict: p.independent && p.conflict && (p.team || p.lead), IsTeam: p.team || p.lead, IsOwner: p.owner, Sections: []string{}}
+	return out, nil
+}
+
+// canOf dice che cosa può fare chi guarda, secondo la fase della valutazione e i suoi ruoli.
+func canOf(p *perms, r *reviewRow, def *Definition) Can {
+	can := Can{Conflict: p.independent && p.conflict && (p.team || p.lead), IsTeam: p.team || p.lead, IsOwner: p.owner, Sections: []string{}}
 	switch r.Stage {
 	case StageCompile, StageClarification:
-		v.Can.AnswerAll = p.owner || p.team
-		if p.owner && !p.team && slices.ContainsFunc(def.Sections, func(s Section) bool { return s.FilledBy == "team" }) {
-			// Ci sono sezioni solo del team: chi ha avviato il questionario compila le altre.
-			v.Can.AnswerAll = false
-			for _, s := range def.Sections {
-				if s.FilledBy != "team" || slices.Contains(p.sections, s.Key) {
-					v.Can.Sections = append(v.Can.Sections, s.Key)
-				}
-			}
-		} else if !v.Can.AnswerAll {
-			v.Can.Sections = append(v.Can.Sections, p.sections...)
-		}
-		v.Can.Assign = p.owner || p.team
+		canWhileCompiling(&can, p, def)
 	case StageExam:
-		v.Can.AnswerAll = p.team
-		v.Can.Assign = p.owner || p.team
-		v.Can.Prescribe = p.team || p.canDecide(r)
-		v.Can.Decide = p.canDecide(r)
+		can.AnswerAll = p.team
+		can.Assign = p.owner || p.team
+		can.Prescribe = p.team || p.canDecide(r)
+		can.Decide = p.canDecide(r)
 	case StageSubmitted:
-		v.Can.Assign = p.owner || p.team
-		v.Can.ReadOnlyWhy = "inviata al team: in attesa della presa in carico"
+		can.Assign = p.owner || p.team
+		can.ReadOnlyWhy = "inviata al team: in attesa della presa in carico"
 	case StageConcluded:
-		v.Can.ReadOnlyWhy = "valutazione conclusa"
+		can.ReadOnlyWhy = "valutazione conclusa"
 	case StageCancelled:
-		v.Can.ReadOnlyWhy = "valutazione annullata"
+		can.ReadOnlyWhy = "valutazione annullata"
 	}
-	if r.Stage == StageExam && !p.team && !p.admin && v.Can.ReadOnlyWhy == "" {
-		v.Can.ReadOnlyWhy = "in esame dal team " + r.Team
+	if r.Stage == StageExam && !p.team && !p.admin && can.ReadOnlyWhy == "" {
+		can.ReadOnlyWhy = "in esame dal team " + r.Team
 	}
+	return can
+}
+
+// canWhileCompiling dice quali sezioni può compilare chi guarda mentre il questionario si compila o si chiariscono i dubbi.
+func canWhileCompiling(can *Can, p *perms, def *Definition) {
+	can.AnswerAll = p.owner || p.team
+	if p.owner && !p.team && slices.ContainsFunc(def.Sections, func(s Section) bool { return s.FilledBy == "team" }) {
+		// Ci sono sezioni solo del team: chi ha avviato il questionario compila le altre.
+		can.AnswerAll = false
+		for _, s := range def.Sections {
+			if s.FilledBy != "team" || slices.Contains(p.sections, s.Key) {
+				can.Sections = append(can.Sections, s.Key)
+			}
+		}
+	} else if !can.AnswerAll {
+		can.Sections = append(can.Sections, p.sections...)
+	}
+	can.Assign = p.owner || p.team
+}
+
+// fillActors indica chi agisce nella fase e, per chi amministra, che agirebbe d'ufficio.
+func (s *Service) fillActors(ctx context.Context, tx pgx.Tx, p *perms, r *reviewRow, v *View) error {
 	// Chi agisce, e l'amministratore che lo fa d'ufficio.
 	if r.Stage != StageConcluded && r.Stage != StageCancelled {
 		who, err := s.stageActors(ctx, tx, r)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		team, err := s.teamActors(ctx, tx, r)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		v.Can.Who, v.Can.TeamWho = who.Who, team.Who
 		if p.admin {
@@ -333,40 +392,45 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 			}
 		}
 	}
-	v.Highlights = def.Highlights()
-	if v.AIProposals, err = aiProposals(ctx, tx, r.ID, actor.MemberID); err != nil {
+	return nil
+}
+
+// viewDossier risolve i dati del dossier a cui sono legate le domande, con i nomi nella lingua di chi guarda.
+func (s *Service) viewDossier(ctx context.Context, tx pgx.Tx, r *reviewRow, def *Definition) (map[string]DossierEntry, error) {
+	out := map[string]DossierEntry{}
+	if !def.hasDossier() {
+		return out, nil
+	}
+	ts, err := s.dossierTargets(ctx, tx, r)
+	if err != nil {
 		return nil, err
 	}
-	v.Dossier = map[string]DossierEntry{}
-	if def.hasDossier() {
-		ts, err := s.dossierTargets(ctx, tx, r)
-		if err != nil {
-			return nil, err
-		}
-		v.Dossier = resolveDossier(def, ts, r.Answers)
-		lang := i18n.Lang(ctx)
-		for k, e := range v.Dossier {
-			if a := appDatumOf(e.Key); a != nil {
-				e.Name = i18n.Name(lang, a.Name)
-				v.Dossier[k] = e
-			}
+	out = resolveDossier(def, ts, r.Answers)
+	lang := i18n.Lang(ctx)
+	for k, e := range out {
+		if a := appDatumOf(e.Key); a != nil {
+			e.Name = i18n.Name(lang, a.Name)
+			out[k] = e
 		}
 	}
-	if v.CatalogProposals, err = catalogProposals(ctx, tx, r.ID); err != nil {
-		return nil, err
-	}
+	return out, nil
+}
+
+// fillConcluded aggiunge a una valutazione conclusa il «da rivedere» e il disaccordo sull'esito, con ciò che chi guarda può farne.
+func (s *Service) fillConcluded(ctx context.Context, tx pgx.Tx, p *perms, r *reviewRow, v *View) error {
+	var err error
 	if r.Stage == StageConcluded && r.SupersededBy == nil {
 		if v.Revisit, err = revisitOf(ctx, tx, r.ID); err != nil {
-			return nil, err
+			return err
 		}
 		v.Can.ClearRevisit = v.Revisit != nil && (p.team || p.lead || p.owner || p.admin)
 	}
 	if r.Stage == StageConcluded {
 		if v.Dispute, err = s.disputeOf(ctx, tx, r); err != nil {
-			return nil, err
+			return err
 		}
 		if v.Can.Dispute, err = s.canDispute(ctx, tx, p, r, v.Dispute); err != nil {
-			return nil, err
+			return err
 		}
 		if v.Dispute != nil && v.Dispute.Open && decidesDispute(p, r) {
 			// Il livello sopra decide e, per farlo, rivede anche le prescrizioni.
@@ -374,7 +438,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 			v.Dispute.ByAdmin = p.member != disputeLead(r) && disputeLead(r) != ""
 		}
 	}
-	return v, nil
+	return nil
 }
 
 // Summary è una valutazione negli elenchi (dettaglio della richiesta, inbox).
@@ -497,16 +561,34 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := count(); err != nil {
 		return nil, err
 	}
-	for k, v := range f {
-		if len(v) == 1 {
-			out.Facts[k] = v[0]
-		} else {
-			out.Facts[k] = v
-		}
-	}
+	addFacts(out.Facts, f)
 	if req.StateCategory == "done" || req.StateCategory == "cancelled" {
 		return out, nil
 	}
+	if out.Types, err = s.openableTypes(ctx, tx, actor, el, req); err != nil {
+		return nil, err
+	}
+	if el.TypeKey == RequestType {
+		impacts, err := reviewsql.New(tx).ImpactOptions(ctx, el.ID)
+		if err != nil {
+			return nil, err
+		}
+		out.Impacts = convertRows(impacts, func(r reviewsql.ImpactOptionsRow) ImpactOption { return ImpactOption(r) })
+	}
+	if el.TypeKey == ProjectType {
+		// Per i tipi con ambito work package: i work package aperti, con l'applicazione se c'è.
+		workPackages, err := reviewsql.New(tx).WorkPackageOptions(ctx, el.ID)
+		if err != nil {
+			return nil, err
+		}
+		out.Impacts = convertRows(workPackages, func(r reviewsql.WorkPackageOptionsRow) ImpactOption { return ImpactOption(r) })
+	}
+	return out, nil
+}
+
+// openableTypes elenca i tipi che chi guarda può aprire a mano su questo elemento: con permesso generale sulla richiesta o come membro del team del tipo.
+func (s *Service) openableTypes(ctx context.Context, tx pgx.Tx, actor engine.Actor, el, req *engine.Element) ([]TypeOption, error) {
+	out := []TypeOption{}
 	types, err := s.Types(ctx, tx, actor)
 	if err != nil {
 		return nil, err
@@ -527,25 +609,21 @@ func (s *Service) ForElement(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 		if ok {
-			out.Types = append(out.Types, TypeOption{Key: t.Key, Name: t.Name, Scope: t.Scope, Team: t.Unit, Mandatory: t.Mandatory})
+			out = append(out, TypeOption{Key: t.Key, Name: t.Name, Scope: t.Scope, Team: t.Unit, Mandatory: t.Mandatory})
 		}
-	}
-	if el.TypeKey == RequestType {
-		impacts, err := reviewsql.New(tx).ImpactOptions(ctx, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		out.Impacts = convertRows(impacts, func(r reviewsql.ImpactOptionsRow) ImpactOption { return ImpactOption(r) })
-	}
-	if el.TypeKey == ProjectType {
-		// Per i tipi con ambito work package: i work package aperti, con l'applicazione se c'è.
-		workPackages, err := reviewsql.New(tx).WorkPackageOptions(ctx, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		out.Impacts = convertRows(workPackages, func(r reviewsql.WorkPackageOptionsRow) ImpactOption { return ImpactOption(r) })
 	}
 	return out, nil
+}
+
+// addFacts porta i fatti dei gate nella forma della risposta: un valore solo resta scalare.
+func addFacts(out map[string]any, f engine.Facts) {
+	for k, v := range f {
+		if len(v) == 1 {
+			out[k] = v[0]
+		} else {
+			out[k] = v
+		}
+	}
 }
 
 // Inbox sono le valutazioni che riguardano l'attore: da compilare (chi avvia il

@@ -180,7 +180,15 @@ func LeanDefinition(w *engine.Workflow) bool {
 		return slices.ContainsFunc(r.Actions, func(a engine.Action) bool { return a.Kind == ActionOpen })
 	})
 	changed = changed || len(w.Rules) != n
-	// La fase «Valutazione» diventa «Stima di massima».
+	if renameLeanPhase(w) {
+		changed = true
+	}
+	return changed
+}
+
+// renameLeanPhase rinomina la fase «Valutazione» in «Stima di massima» e riallinea fase iniziale, passaggi e regole; dice se ha cambiato qualcosa.
+func renameLeanPhase(w *engine.Workflow) bool {
+	changed := false
 	for i := range w.Phases {
 		ph := &w.Phases[i]
 		if ph.Name != leanOldPhase {

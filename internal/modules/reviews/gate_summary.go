@@ -157,65 +157,77 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	var out []engine.GateItem
 	nOpen, nNeg := 0, 0
 	for _, id := range ids {
-		r, err := s.loadReview(ctx, tx, id, false)
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue // riservata: chi guarda non la vede
-		}
+		it, unfavorable, skip, err := s.gateItemOf(ctx, tx, id, negative)
 		if err != nil {
 			return nil, err
 		}
-		it := engine.GateItem{Key: r.Key, Title: r.TypeName, Link: "/assessments/" + r.Key}
-		if d, err := s.disputeOf(ctx, tx, r); err != nil {
-			return nil, err
-		} else if r.Stage == StageConcluded && d != nil && d.Open && !(negative && sqlval.Deref(r.OutcomePolarity) == "negative") {
-			// Disaccordo sull'esito: la valutazione aspetta la decisione del livello sopra.
-			a, err := s.disputeActors(ctx, tx, r)
-			if err != nil {
-				return nil, err
-			}
-			it.Who = "disaccordo sull'esito: decide " + a.Who
-			it.Members = a.Members
-			nOpen++
-			out = append(out, it)
+		if skip {
 			continue
 		}
-		if r.Stage == StageConcluded {
-			lbl := ""
-			if r.OutcomeLabel != nil {
-				lbl = " («" + *r.OutcomeLabel + "»)"
-			}
-			team, err := s.teamActors(ctx, tx, r)
-			if err != nil {
-				return nil, err
-			}
-			it.Who = "esito non favorevole" + lbl + ": serve una nuova valutazione o una deroga, con " + team.Who
-			it.Members = team.Members
+		if unfavorable {
 			nNeg++
-			out = append(out, it)
-			continue
+		} else {
+			nOpen++
 		}
-		a, err := s.stageActors(ctx, tx, r)
-		if err != nil {
-			return nil, err
-		}
-		switch r.Stage {
-		case StageSubmitted:
-			it.Who = "aspetta che la prenda in carico " + a.Who
-		case StageExam:
-			it.Who = "la esamina " + a.Who
-		case StageClarification:
-			it.Who = "chiarimenti chiesti dal team " + r.Team + ": rispondono " + a.Who
-		default:
-			it.Who = "la compila " + a.Who
-		}
-		it.Members = a.Members
-		nOpen++
 		out = append(out, it)
 	}
 	if len(out) > 0 {
 		out[0].Head = gateHead(nOpen, nNeg)
 	}
 	return out, nil
+}
+
+// gateItemOf descrive una valutazione che blocca il cancello e chi deve agire; unfavorable dice se è conclusa con esito non favorevole (e non in attesa), skip se chi guarda non la vede.
+func (s *Service) gateItemOf(ctx context.Context, tx pgx.Tx, id string, negative bool) (it engine.GateItem, unfavorable, skip bool, err error) {
+	r, err := s.loadReview(ctx, tx, id, false)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return it, false, true, nil // riservata: chi guarda non la vede
+	}
+	if err != nil {
+		return it, false, false, err
+	}
+	it = engine.GateItem{Key: r.Key, Title: r.TypeName, Link: "/assessments/" + r.Key}
+	if d, err := s.disputeOf(ctx, tx, r); err != nil {
+		return it, false, false, err
+	} else if r.Stage == StageConcluded && d != nil && d.Open && !(negative && sqlval.Deref(r.OutcomePolarity) == "negative") {
+		// Disaccordo sull'esito: la valutazione aspetta la decisione del livello sopra.
+		a, err := s.disputeActors(ctx, tx, r)
+		if err != nil {
+			return it, false, false, err
+		}
+		it.Who = "disaccordo sull'esito: decide " + a.Who
+		it.Members = a.Members
+		return it, false, false, nil
+	}
+	if r.Stage == StageConcluded {
+		lbl := ""
+		if r.OutcomeLabel != nil {
+			lbl = " («" + *r.OutcomeLabel + "»)"
+		}
+		team, err := s.teamActors(ctx, tx, r)
+		if err != nil {
+			return it, false, false, err
+		}
+		it.Who = "esito non favorevole" + lbl + ": serve una nuova valutazione o una deroga, con " + team.Who
+		it.Members = team.Members
+		return it, true, false, nil
+	}
+	a, err := s.stageActors(ctx, tx, r)
+	if err != nil {
+		return it, false, false, err
+	}
+	switch r.Stage {
+	case StageSubmitted:
+		it.Who = "aspetta che la prenda in carico " + a.Who
+	case StageExam:
+		it.Who = "la esamina " + a.Who
+	case StageClarification:
+		it.Who = "chiarimenti chiesti dal team " + r.Team + ": rispondono " + a.Who
+	default:
+		it.Who = "la compila " + a.Who
+	}
+	it.Members = a.Members
+	return it, false, false, nil
 }
 
 // blocksOnUnfavorable dice se il cancello si ferma anche sugli esiti non favorevoli (fatti

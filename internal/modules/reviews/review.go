@@ -256,52 +256,97 @@ func ownersFor(ctx context.Context, tx pgx.Tx, roles []string, elements ...strin
 // valutazione già esistente (aperta o conclusa) fa saltare l'apertura (nil, nil); a mano
 // si può riaprire solo dopo la conclusione, e la nuova sostituisce la precedente.
 func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, req, imp *engine.Element, rule string, byRule bool) (*engine.Element, error) {
+	q := reviewsql.New(tx)
+	prevID, skip, err := s.checkOpenable(ctx, q, typ, req, imp, byRule)
+	if err != nil || skip {
+		return nil, err
+	}
+	title, err := reviewTitle(ctx, q, typ, req, imp)
+	if err != nil {
+		return nil, err
+	}
+	el, err := s.insertReview(ctx, tx, q, actor, typ, req, imp, rule, title, prevID)
+	if err != nil {
+		return nil, err
+	}
+	impRef := ""
+	if imp != nil {
+		impRef = imp.ID
+	}
+	ownerMembers, ownerGroups, err := s.assignReviewRoles(ctx, tx, actor, typ, el.ID, req.ID, impRef)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.prefillNewReview(ctx, tx, el.ID); err != nil {
+		return nil, err
+	}
+	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
+		return nil, err
+	}
+	if err := s.recordReviewOpened(ctx, tx, actor, typ, req, el, rule, impRef, ownerMembers, ownerGroups); err != nil {
+		return nil, err
+	}
+	return el, nil
+}
+
+// checkOpenable controlla che il modello sia pubblicato e prende il blocco per tipo e oggetto; restituisce la valutazione che la nuova sostituirà, e skip se un'apertura da regola va saltata.
+func (s *Service) checkOpenable(ctx context.Context, q *reviewsql.Queries, typ *ReviewType, req, imp *engine.Element, byRule bool) (prevID string, skip bool, err error) {
 	if typ.TemplateIDCu == nil {
 		if byRule {
-			return nil, nil
+			return "", true, nil
 		}
-		return nil, engine.InvalidParams("validation.reviews.template_unpublished", "type", map[string]any{"template": typ.TemplateKey}, "il modello di questionario %q non ha una versione pubblicata", typ.TemplateKey)
+		return "", false, engine.InvalidParams("validation.reviews.template_unpublished", "type", map[string]any{"template": typ.TemplateKey}, "il modello di questionario %q non ha una versione pubblicata", typ.TemplateKey)
 	}
 	target := req.ID
 	if imp != nil {
 		target = imp.ID
 	}
 	// Una sola apertura alla volta per tipo e oggetto (la regola può scattare in parallelo).
-	q := reviewsql.New(tx)
 	if err := q.AdvisoryLock(ctx, typ.ID+"/"+target); err != nil {
-		return nil, err
+		return "", false, err
 	}
 	prev, err := q.ActiveReviewOf(ctx, reviewsql.ActiveReviewOfParams{ReviewTypeID: typ.ID, Subject: target})
-	prevID := prev.ElementID
+	prevID = prev.ElementID
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		prevID = ""
 	case err != nil:
-		return nil, err
+		return "", false, err
 	case byRule:
-		return nil, nil
+		return "", true, nil
 	case prev.Stage != StageConcluded:
-		return nil, engine.Duplicate("type", "c'è già una valutazione %s aperta", typ.Name)
+		return "", false, engine.Duplicate("type", "c'è già una valutazione %s aperta", typ.Name)
 	}
+	return prevID, false, nil
+}
+
+// reviewTitle compone il titolo: tipo, applicazione toccata (per impatto o work package) e richiesta o progetto.
+func reviewTitle(ctx context.Context, q *reviewsql.Queries, typ *ReviewType, req, imp *engine.Element) (string, error) {
 	title := typ.Name + " · " + req.Title
 	onProject := req.TypeKey == ProjectType
 	if imp != nil && onProject {
 		// Work package: il nome dell'applicazione che tocca, altrimenti il suo titolo.
 		app, err := q.WorkPackageApplicationTitle(ctx, imp.ID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
+			return "", err
 		}
 		title = typ.Name + " · " + derefOr(app, imp.Title) + " · " + req.Title
 	} else if imp != nil {
 		app, err := q.ImpactApplicationTitle(ctx, imp.ID)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		title = typ.Name + " · " + app + " · " + req.Title
 	}
 	if len(title) > 500 {
 		title = title[:497] + "…"
 	}
+	return title, nil
+}
+
+// insertReview crea l'elemento e la riga della valutazione, e segna come sostituita quella precedente.
+func (s *Service) insertReview(ctx context.Context, tx pgx.Tx, q *reviewsql.Queries, actor engine.Actor, typ *ReviewType, req, imp *engine.Element, rule, title, prevID string) (*engine.Element, error) {
+	onProject := req.TypeKey == ProjectType
 	parent := req.ID
 	if imp != nil {
 		parent = imp.ID
@@ -329,45 +374,49 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 	if err := q.InsertReview(ctx, in); err != nil {
 		return nil, err
 	}
-	// Ruoli: il team (l'unità), il suo responsabile, chi compila.
-	if err := setUnitRole(ctx, tx, actor, el.ID, RoleTeam, typ.UnitID); err != nil {
-		return nil, err
+	return el, nil
+}
+
+// assignReviewRoles assegna il team (l'unità), il suo responsabile e chi compila; restituisce chi compila, per gli avvisi.
+func (s *Service) assignReviewRoles(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, elID, reqID, impRef string) ([]string, []string, error) {
+	if err := setUnitRole(ctx, tx, actor, elID, RoleTeam, typ.UnitID); err != nil {
+		return nil, nil, err
 	}
 	if typ.LeadID != nil {
-		if err := setRole(ctx, tx, actor, el.ID, RoleLead, *typ.LeadID, ""); err != nil {
-			return nil, err
+		if err := setRole(ctx, tx, actor, elID, RoleLead, *typ.LeadID, ""); err != nil {
+			return nil, nil, err
 		}
 	}
-	impRef := ""
-	if imp != nil {
-		impRef = imp.ID
-	}
-	owners, err := ownersFor(ctx, tx, typ.OwnerRoles, impRef, req.ID)
+	owners, err := ownersFor(ctx, tx, typ.OwnerRoles, impRef, reqID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(owners) == 0 && actor.MemberID != "" {
 		owners = []holder{{member: &actor.MemberID}}
 	}
 	var ownerMembers, ownerGroups []string
 	for _, h := range owners {
-		if err := setRole(ctx, tx, actor, el.ID, RoleOwner, sqlval.Deref(h.member), sqlval.Deref(h.group)); err != nil {
-			return nil, err
+		if err := setRole(ctx, tx, actor, elID, RoleOwner, sqlval.Deref(h.member), sqlval.Deref(h.group)); err != nil {
+			return nil, nil, err
 		}
 		ownerMembers, ownerGroups = append(ownerMembers, sqlval.Deref(h.member)), append(ownerGroups, sqlval.Deref(h.group))
 	}
-	// Precompilazione dai fatti dell'oggetto valutato.
-	r, err := s.loadReview(ctx, tx, el.ID, true)
+	return ownerMembers, ownerGroups, nil
+}
+
+// prefillNewReview precompila le risposte dai fatti dell'oggetto valutato e dai dati del dossier (con la fonte, nella pagina).
+func (s *Service) prefillNewReview(ctx context.Context, tx pgx.Tx, elID string) error {
+	r, err := s.loadReview(ctx, tx, elID, true)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	def, _, err := loadTemplateVersion(ctx, tx, r.TemplateID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	facts, err := s.contextFacts(ctx, tx, r)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	pre := map[string]any{}
 	for _, sec := range def.Sections {
@@ -384,18 +433,16 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 	// Le domande legate a un dato del dossier prendono il dato dichiarato (con la fonte, nella pagina).
 	dossier, err := s.dossierPrefill(ctx, tx, r, def)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for k, v := range dossier {
 		pre[k] = v
 	}
-	if err := s.writeAnswers(ctx, tx, engine.Actor{}, r, def, facts, pre, "prefill"); err != nil {
-		return nil, err
-	}
-	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
-		return nil, err
-	}
-	// Storia della richiesta (e dell'impatto), audit, notifiche.
+	return s.writeAnswers(ctx, tx, engine.Actor{}, r, def, facts, pre, "prefill")
+}
+
+// recordReviewOpened scrive l'apertura nella storia della richiesta (e dell'impatto), nel registro e avvisa team e chi compila.
+func (s *Service) recordReviewOpened(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *ReviewType, req, el *engine.Element, rule, impRef string, ownerMembers, ownerGroups []string) error {
 	payload := struct {
 		reviewHead
 		Rule string `json:"rule,omitempty"`
@@ -405,7 +452,7 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 			continue
 		}
 		if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "review", "opened", payload, nil); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "review.open", EntityType: TypeKey, EntityID: el.ID,
@@ -415,18 +462,16 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, actor engine.Actor, typ *
 			Request string `json:"request"`
 			Rule    string `json:"rule"`
 		}{typ.Key, req.Key, rule}); err != nil {
-		return nil, err
+		return err
 	}
 	teamMembers, err := unitMembers(ctx, tx, typ.UnitID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID,
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: el.ID, ActorID: actor.MemberID,
 		Groups: ownerGroups, Members: append(teamMembers, ownerMembers...)},
-		openedNotice{Event: "opened", Team: typ.Unit, Type: typ.Name}); err != nil {
-		return nil, err
-	}
-	return el, nil
+		openedNotice{Event: "opened", Team: typ.Unit, Type: typ.Name})
+	return err
 }
 
 // OpenManual apre a mano una valutazione di un tipo sulla richiesta o su un impatto.
@@ -447,47 +492,9 @@ func (s *Service) OpenManual(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if typ.Archived {
 		return nil, engine.InvalidParams("validation.reviews.type_archived", "type", map[string]any{"name": typ.Name}, "il tipo %s è archiviato", typ.Name)
 	}
-	sys := reader(actor.MemberID)
-	var req, imp *engine.Element
-	switch el.TypeKey {
-	case RequestType:
-		req = el
-		if typ.Scope == "impact" {
-			if impactRef == "" {
-				return nil, engine.Required("impact", "indica l'impatto da valutare")
-			}
-			if imp, err = s.eng.Get(ctx, tx, actor, impactRef); err != nil {
-				return nil, err
-			}
-		}
-	case ImpactType:
-		imp = el
-		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
-			return nil, err
-		}
-		if typ.Scope == "request" {
-			imp = nil
-		}
-	case ProjectType:
-		req = el
-		if typ.Scope == ScopeWorkPackage {
-			if impactRef == "" {
-				return nil, engine.Required("impact", "indica il work package da valutare")
-			}
-			if imp, err = s.eng.Get(ctx, tx, actor, impactRef); err != nil {
-				return nil, err
-			}
-		}
-	case WorkPackageType:
-		imp = el
-		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
-			return nil, err
-		}
-		if typ.Scope == ScopeProject {
-			imp = nil
-		}
-	default:
-		return nil, engine.InvalidCode("validation.reviews.element_kind", "element", "le valutazioni si aprono su richieste, impatti, progetti e work package")
+	req, imp, err := s.manualSubject(ctx, tx, actor, el, typ, impactRef)
+	if err != nil {
+		return nil, err
 	}
 	if onProjectScope(typ.Scope) != (req.TypeKey == ProjectType) {
 		return nil, engine.InvalidParams("validation.reviews.scope_mismatch", "type", map[string]any{"name": typ.Name},
@@ -507,6 +514,54 @@ func (s *Service) OpenManual(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, engine.ErrForbidden
 	}
 	return s.open(ctx, tx, actor, typ, req, imp, "", false)
+}
+
+// manualSubject dice su quale richiesta o progetto, e su quale impatto o work package, si apre a mano la valutazione, secondo l'elemento di partenza e l'ambito del tipo.
+func (s *Service) manualSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, typ *ReviewType, impactRef string) (*engine.Element, *engine.Element, error) {
+	sys := reader(actor.MemberID)
+	var req, imp *engine.Element
+	var err error
+	switch el.TypeKey {
+	case RequestType:
+		req = el
+		if typ.Scope == "impact" {
+			if impactRef == "" {
+				return nil, nil, engine.Required("impact", "indica l'impatto da valutare")
+			}
+			if imp, err = s.eng.Get(ctx, tx, actor, impactRef); err != nil {
+				return nil, nil, err
+			}
+		}
+	case ImpactType:
+		imp = el
+		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
+			return nil, nil, err
+		}
+		if typ.Scope == "request" {
+			imp = nil
+		}
+	case ProjectType:
+		req = el
+		if typ.Scope == ScopeWorkPackage {
+			if impactRef == "" {
+				return nil, nil, engine.Required("impact", "indica il work package da valutare")
+			}
+			if imp, err = s.eng.Get(ctx, tx, actor, impactRef); err != nil {
+				return nil, nil, err
+			}
+		}
+	case WorkPackageType:
+		imp = el
+		if req, err = s.eng.Get(ctx, tx, sys, sqlval.Deref(el.ParentID)); err != nil {
+			return nil, nil, err
+		}
+		if typ.Scope == ScopeProject {
+			imp = nil
+		}
+	default:
+		return nil, nil, engine.InvalidCode("validation.reviews.element_kind", "element", "le valutazioni si aprono su richieste, impatti, progetti e work package")
+	}
+	return req, imp, nil
 }
 
 var analystRoles = []string{"demand_manager", "pmo", "project_manager", "architect", "technical_analyst"}
@@ -648,6 +703,30 @@ func (s *Service) writeAnswers(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // (source "ai"): resta nella storia (ai_proposal_id, ai_edited) e nella risposta corrente.
 func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, def *Definition, facts engine.Facts, vals map[string]any, source string, origin map[string]*AnswerAI) error {
 	q := reviewsql.New(tx)
+	changed, err := storeAnswers(ctx, q, actor, r, vals, source, origin)
+	if err != nil {
+		return err
+	}
+	ev := Evaluate(def, facts, r.answerValues())
+	answers, _ := json.Marshal(r.Answers)
+	if err := q.UpdateReviewAnswers(ctx, reviewsql.UpdateReviewAnswersParams{ElementID: r.ID, Answers: answers,
+		RequiredTotal: int32(ev.Required), RequiredMissing: int32(len(ev.Missing))}); err != nil {
+		return err
+	}
+	if err := syncDerived(ctx, tx, actor, r.ID, ev.Derived); err != nil {
+		return err
+	}
+	if err := syncDerivedRequirements(ctx, tx, r.ID, ev.DerivedRequirements); err != nil {
+		return err
+	}
+	if err := syncDerivedCatalog(ctx, tx, r.ID, ev.DerivedCatalog); err != nil {
+		return err
+	}
+	return s.afterAnswersChanged(ctx, tx, actor, r, def, q, changed, source)
+}
+
+// storeAnswers scrive le risposte cambiate (anche sull'oggetto in memoria) e restituisce quelle che sono davvero cambiate.
+func storeAnswers(ctx context.Context, q *reviewsql.Queries, actor engine.Actor, r *reviewRow, vals map[string]any, source string, origin map[string]*AnswerAI) (map[string]any, error) {
 	now := time.Now().UTC()
 	changed := map[string]any{}
 	for k, v := range vals {
@@ -669,7 +748,7 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 		if err := q.InsertAnswer(ctx, reviewsql.InsertAnswerParams{ReviewID: r.ID, QuestionKey: k, Value: raw, Source: source,
 			AnsweredBy: sqlval.OptionalString(actor.MemberID), AiProposalID: propID, AiEdited: edited}); err != nil {
-			return err
+			return nil, err
 		}
 		if v == nil {
 			delete(r.Answers, k)
@@ -682,21 +761,11 @@ func (s *Service) writeAnswersFrom(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 		changed[k] = v
 	}
-	ev := Evaluate(def, facts, r.answerValues())
-	answers, _ := json.Marshal(r.Answers)
-	if err := q.UpdateReviewAnswers(ctx, reviewsql.UpdateReviewAnswersParams{ElementID: r.ID, Answers: answers,
-		RequiredTotal: int32(ev.Required), RequiredMissing: int32(len(ev.Missing))}); err != nil {
-		return err
-	}
-	if err := syncDerived(ctx, tx, actor, r.ID, ev.Derived); err != nil {
-		return err
-	}
-	if err := syncDerivedRequirements(ctx, tx, r.ID, ev.DerivedRequirements); err != nil {
-		return err
-	}
-	if err := syncDerivedCatalog(ctx, tx, r.ID, ev.DerivedCatalog); err != nil {
-		return err
-	}
+	return changed, nil
+}
+
+// afterAnswersChanged porta nel dossier le risposte nuove, le scrive nella storia e toglie le proposte dell'AI sulle domande che hanno ora una risposta.
+func (s *Service) afterAnswersChanged(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, def *Definition, q *reviewsql.Queries, changed map[string]any, source string) error {
 	if len(changed) > 0 && source != "prefill" {
 		// Il dato del dossier ancora vuoto prende la risposta (mai al posto di un dato dichiarato).
 		if err := s.dossierWrite(ctx, tx, actor, r, def, changed); err != nil {
@@ -807,40 +876,9 @@ func (s *Service) SaveAnswers(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if len(in) > 500 {
-		return nil, engine.InvalidCode("validation.reviews.answers_too_many", "answers", "troppe risposte in un salvataggio")
-	}
-	vals := map[string]any{}
-	byAdmin := false
-	for k, v := range in {
-		q, sec := def.question(k)
-		if q == nil {
-			return nil, engine.InvalidCode("validation.reviews.question_unknown", "answers."+k, "domanda inesistente in questo modello")
-		}
-		if !p.ownAnswer(r.Stage, sec.Key, sec.FilledBy == "team") && p.canAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
-			byAdmin = true
-		}
-		if !p.canAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
-			if r.Stage == StageCompile || r.Stage == StageClarification || r.Stage == StageExam {
-				return nil, engine.ErrForbidden
-			}
-			return nil, engine.InvalidCode("validation.reviews.not_fillable", "answers", "la valutazione non si compila in questa fase")
-		}
-		nv, err := q.NormalizeValue(v)
-		if err != nil {
-			return nil, err
-		}
-		if q.Type == QAttachment && nv != nil {
-			ids := nv.([]string)
-			n, err := reviewsql.New(tx).UploadedAttachmentCount(ctx, reviewsql.UploadedAttachmentCountParams{ElementID: r.ID, Ids: ids})
-			if err != nil {
-				return nil, err
-			}
-			if int(n) != len(ids) {
-				return nil, engine.InvalidCode("validation.reviews.attachment_not_uploaded", "answers."+k, "allegato non caricato su questa valutazione")
-			}
-		}
-		vals[k] = nv
+	vals, byAdmin, err := s.normalizeAnswers(ctx, tx, p, r, def, in)
+	if err != nil {
+		return nil, err
 	}
 	facts, err := s.contextFacts(ctx, tx, r)
 	if err != nil {
@@ -862,6 +900,46 @@ func (s *Service) SaveAnswers(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// normalizeAnswers controlla che ogni risposta sia di una domanda del modello, che la persona la possa dare in questa fase e che il valore valga; dice se serve la registrazione d'ufficio.
+func (s *Service) normalizeAnswers(ctx context.Context, tx pgx.Tx, p *perms, r *reviewRow, def *Definition, in map[string]any) (map[string]any, bool, error) {
+	if len(in) > 500 {
+		return nil, false, engine.InvalidCode("validation.reviews.answers_too_many", "answers", "troppe risposte in un salvataggio")
+	}
+	vals := map[string]any{}
+	byAdmin := false
+	for k, v := range in {
+		q, sec := def.question(k)
+		if q == nil {
+			return nil, false, engine.InvalidCode("validation.reviews.question_unknown", "answers."+k, "domanda inesistente in questo modello")
+		}
+		if !p.ownAnswer(r.Stage, sec.Key, sec.FilledBy == "team") && p.canAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
+			byAdmin = true
+		}
+		if !p.canAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
+			if r.Stage == StageCompile || r.Stage == StageClarification || r.Stage == StageExam {
+				return nil, false, engine.ErrForbidden
+			}
+			return nil, false, engine.InvalidCode("validation.reviews.not_fillable", "answers", "la valutazione non si compila in questa fase")
+		}
+		nv, err := q.NormalizeValue(v)
+		if err != nil {
+			return nil, false, err
+		}
+		if q.Type == QAttachment && nv != nil {
+			ids := nv.([]string)
+			n, err := reviewsql.New(tx).UploadedAttachmentCount(ctx, reviewsql.UploadedAttachmentCountParams{ElementID: r.ID, Ids: ids})
+			if err != nil {
+				return nil, false, err
+			}
+			if int(n) != len(ids) {
+				return nil, false, engine.InvalidCode("validation.reviews.attachment_not_uploaded", "answers."+k, "allegato non caricato su questa valutazione")
+			}
+		}
+		vals[k] = nv
+	}
+	return vals, byAdmin, nil
 }
 
 // startCompiling porta la valutazione nella prima fase "in corso" raggiungibile, come
@@ -958,33 +1036,12 @@ func (s *Service) Assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if sec == nil {
 		return nil, engine.NotFound("section", "", "sezione inesistente")
 	}
-	if memberID == "" {
-		if err := reviewsql.New(tx).DeleteSectionAssignment(ctx, reviewsql.DeleteSectionAssignmentParams{ReviewID: r.ID, SectionKey: section}); err != nil {
-			return nil, err
-		}
-	} else {
-		_, err := reviewsql.New(tx).ActiveMemberName(ctx, memberID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidCode("validation.member_not_found", "member_id", "membro inesistente o non attivo")
-		}
-		if err != nil {
-			return nil, err
-		}
-		if p.assignments[section] == memberID {
-			return s.View(ctx, tx, actor, el.ID)
-		}
-		if err := reviewsql.New(tx).UpsertSectionAssignment(ctx, reviewsql.UpsertSectionAssignmentParams{ReviewID: r.ID, SectionKey: section,
-			MemberID: memberID, AssignedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
-			return nil, err
-		}
-		// Il compilatore vede la valutazione (ruolo sull'elemento) e riceve l'avviso.
-		if err := setRole(ctx, tx, actor, r.ID, RoleCompiler, memberID, ""); err != nil {
-			return nil, err
-		}
-		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
-			Members: []string{memberID}}, sectionNotice{Event: "section", Section: sec.Title, Team: r.Team}); err != nil {
-			return nil, err
-		}
+	same, err := s.changeSectionAssignee(ctx, tx, actor, p, r, sec, memberID)
+	if err != nil {
+		return nil, err
+	}
+	if same {
+		return s.View(ctx, tx, actor, el.ID)
 	}
 	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "assignment", section, struct {
 		MemberID string `json:"member_id"`
@@ -992,6 +1049,40 @@ func (s *Service) Assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// changeSectionAssignee toglie o dà la sezione a un membro (il compilatore ottiene il ruolo e l'avviso); same dice che la sezione era già sua e non c'è niente da fare.
+func (s *Service) changeSectionAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *perms, r *reviewRow, sec *Section, memberID string) (same bool, err error) {
+	section := sec.Key
+	if memberID == "" {
+		if err := reviewsql.New(tx).DeleteSectionAssignment(ctx, reviewsql.DeleteSectionAssignmentParams{ReviewID: r.ID, SectionKey: section}); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	_, err = reviewsql.New(tx).ActiveMemberName(ctx, memberID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, engine.InvalidCode("validation.member_not_found", "member_id", "membro inesistente o non attivo")
+	}
+	if err != nil {
+		return false, err
+	}
+	if p.assignments[sec.Key] == memberID {
+		return true, nil
+	}
+	if err := reviewsql.New(tx).UpsertSectionAssignment(ctx, reviewsql.UpsertSectionAssignmentParams{ReviewID: r.ID, SectionKey: sec.Key,
+		MemberID: memberID, AssignedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+		return false, err
+	}
+	// Il compilatore vede la valutazione (ruolo sull'elemento) e riceve l'avviso.
+	if err := setRole(ctx, tx, actor, r.ID, RoleCompiler, memberID, ""); err != nil {
+		return false, err
+	}
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReview, ElementID: r.ID, ActorID: actor.MemberID,
+		Members: []string{memberID}}, sectionNotice{Event: "section", Section: sec.Title, Team: r.Team}); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -1173,44 +1264,11 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if r.Stage != StageExam {
 		return nil, engine.InvalidCode("validation.reviews.outcome_in_review", "stage", "l'esito si decide durante l'esame del team")
 	}
-	var o *Outcome
-	for i := range r.Outcomes {
-		if r.Outcomes[i].Key == in.Outcome {
-			o = &r.Outcomes[i]
-		}
-	}
-	if o == nil {
-		return nil, engine.InvalidValue("outcome", "esito non ammesso per questo tipo di valutazione")
-	}
-	counts, err := reviewsql.New(tx).PrescriptionCounts(ctx, r.ID)
+	o, accepted, suggested, err := s.checkDecision(ctx, tx, r, in)
 	if err != nil {
 		return nil, err
 	}
-	proposed, accepted := int(counts.Proposed), int(counts.Accepted)
-	switch {
-	case proposed > 0:
-		return nil, engine.InvalidParams("validation.reviews.prescriptions_pending", "prescriptions", map[string]any{"n": proposed}, "conferma o scarta le %d prescrizioni proposte prima dell'esito", proposed)
-	case o.Polarity == "positive" && accepted > 0:
-		return nil, engine.InvalidCode("validation.reviews.outcome_with_prescriptions", "outcome", "ci sono prescrizioni accettate: scegli un esito con prescrizioni")
-	case o.Polarity == "conditional" && accepted == 0:
-		return nil, engine.InvalidParams("validation.reviews.outcome_needs_prescription", "outcome", map[string]any{"label": o.Label}, "«%s» richiede almeno una prescrizione accettata", o.Label)
-	case o.Polarity == "negative" && strings.TrimSpace(in.Note) == "":
-		return nil, engine.Required("note", "per un esito non favorevole serve la motivazione")
-	}
-	// Il questionario a punteggio propone un esito: sceglierne un altro è lecito, ma serve dire perché.
-	suggested := ""
-	if ev, _, err := s.evaluate(ctx, tx, r); err != nil {
-		return nil, err
-	} else if ev.Proposed != "" && slices.ContainsFunc(r.Outcomes, func(x Outcome) bool { return x.Key == ev.Proposed }) {
-		suggested = ev.Proposed
-	}
 	overridden := suggested != "" && suggested != o.Key
-	if overridden && strings.TrimSpace(in.Note) == "" {
-		return nil, engine.InvalidCode("validation.reviews.outcome_override_reason", "note", "il questionario proponeva un altro esito: scrivi perché lo cambi")
-	}
-	if len(in.Note) > 10000 {
-		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
-	}
 	if !p.ownDecide(r) {
 		reason := strings.TrimSpace(in.Reason)
 		if reason == "" {
@@ -1224,28 +1282,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		OutcomePolarity: &o.Polarity, DecisionNote: strings.TrimSpace(in.Note), DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	// Fase conclusiva del processo della valutazione (passaggio di sistema).
-	phases, _, err := s.eng.Phases(ctx, tx, el)
-	if err != nil {
+	if err := s.moveToFinalPhase(ctx, tx, actor, el, r, in.Note); err != nil {
 		return nil, err
-	}
-	moved := false
-	for _, ph := range phases {
-		if ph.Category != "done" || ph.OffPath {
-			continue
-		}
-		if _, err := s.eng.Transition(ctx, tx, actor, el.ID, ph.Name, in.Note, engine.TransitionOpts{System: true}); err != nil {
-			var ve *engine.ValidationError
-			if errors.As(err, &ve) {
-				continue
-			}
-			return nil, err
-		}
-		moved = true
-		break
-	}
-	if !moved {
-		return nil, engine.InvalidParams("validation.reviews.process_no_final_transition", "process", map[string]any{"state": r.ElementState}, "il processo della valutazione non ha un passaggio di sistema verso una fase conclusiva da %q", r.ElementState)
 	}
 	payload := decideAudit{Outcome: o.Key, Prescriptions: accepted, ByAdmin: !p.ownDecide(r), Proposed: suggested}
 	if suggested != "" {
@@ -1266,6 +1304,76 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// checkDecision sceglie l'esito tra quelli del tipo e controlla prescrizioni, motivazioni e l'eventuale esito proposto dal punteggio; restituisce l'esito, le prescrizioni accettate e l'esito proposto.
+func (s *Service) checkDecision(ctx context.Context, tx pgx.Tx, r *reviewRow, in DecisionInput) (*Outcome, int, string, error) {
+	var o *Outcome
+	for i := range r.Outcomes {
+		if r.Outcomes[i].Key == in.Outcome {
+			o = &r.Outcomes[i]
+		}
+	}
+	if o == nil {
+		return nil, 0, "", engine.InvalidValue("outcome", "esito non ammesso per questo tipo di valutazione")
+	}
+	counts, err := reviewsql.New(tx).PrescriptionCounts(ctx, r.ID)
+	if err != nil {
+		return nil, 0, "", err
+	}
+	proposed, accepted := int(counts.Proposed), int(counts.Accepted)
+	switch {
+	case proposed > 0:
+		return nil, 0, "", engine.InvalidParams("validation.reviews.prescriptions_pending", "prescriptions", map[string]any{"n": proposed}, "conferma o scarta le %d prescrizioni proposte prima dell'esito", proposed)
+	case o.Polarity == "positive" && accepted > 0:
+		return nil, 0, "", engine.InvalidCode("validation.reviews.outcome_with_prescriptions", "outcome", "ci sono prescrizioni accettate: scegli un esito con prescrizioni")
+	case o.Polarity == "conditional" && accepted == 0:
+		return nil, 0, "", engine.InvalidParams("validation.reviews.outcome_needs_prescription", "outcome", map[string]any{"label": o.Label}, "«%s» richiede almeno una prescrizione accettata", o.Label)
+	case o.Polarity == "negative" && strings.TrimSpace(in.Note) == "":
+		return nil, 0, "", engine.Required("note", "per un esito non favorevole serve la motivazione")
+	}
+	// Il questionario a punteggio propone un esito: sceglierne un altro è lecito, ma serve dire perché.
+	suggested := ""
+	if ev, _, err := s.evaluate(ctx, tx, r); err != nil {
+		return nil, 0, "", err
+	} else if ev.Proposed != "" && slices.ContainsFunc(r.Outcomes, func(x Outcome) bool { return x.Key == ev.Proposed }) {
+		suggested = ev.Proposed
+	}
+	if suggested != "" && suggested != o.Key && strings.TrimSpace(in.Note) == "" {
+		return nil, 0, "", engine.InvalidCode("validation.reviews.outcome_override_reason", "note", "il questionario proponeva un altro esito: scrivi perché lo cambi")
+	}
+	if len(in.Note) > 10000 {
+		return nil, 0, "", engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
+	}
+	return o, accepted, suggested, nil
+}
+
+// moveToFinalPhase porta il processo della valutazione alla fase conclusiva con un passaggio di sistema.
+func (s *Service) moveToFinalPhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, r *reviewRow, note string) error {
+	// Fase conclusiva del processo della valutazione (passaggio di sistema).
+	phases, _, err := s.eng.Phases(ctx, tx, el)
+	if err != nil {
+		return err
+	}
+	moved := false
+	for _, ph := range phases {
+		if ph.Category != "done" || ph.OffPath {
+			continue
+		}
+		if _, err := s.eng.Transition(ctx, tx, actor, el.ID, ph.Name, note, engine.TransitionOpts{System: true}); err != nil {
+			var ve *engine.ValidationError
+			if errors.As(err, &ve) {
+				continue
+			}
+			return err
+		}
+		moved = true
+		break
+	}
+	if !moved {
+		return engine.InvalidParams("validation.reviews.process_no_final_transition", "process", map[string]any{"state": r.ElementState}, "il processo della valutazione non ha un passaggio di sistema verso una fase conclusiva da %q", r.ElementState)
+	}
+	return nil
 }
 
 // requestActivity scrive nella storia della richiesta (e dell'impatto) un evento della valutazione.

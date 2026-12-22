@@ -106,20 +106,6 @@ func optionFor(c engine.FieldChoice, o Option) (string, bool) {
 // elenco che ha le stesse opzioni per nome, numero con un numero, data con una data, testo con un testo.
 // Restituisce il motivo se non vanno d'accordo.
 func dossierCompatible(q *Question, c engine.FieldChoice) string {
-	choice := func(multi bool) string {
-		if c.DataType != "enum" || c.Multi != multi {
-			if multi {
-				return fmt.Sprintf("il campo «%s» non è un elenco a più valori", c.Name)
-			}
-			return fmt.Sprintf("il campo «%s» non è un elenco a valore singolo", c.Name)
-		}
-		for _, o := range q.Options {
-			if _, ok := optionFor(c, o); !ok {
-				return fmt.Sprintf("l'opzione «%s» della domanda non esiste nel campo «%s»", o.Label, c.Name)
-			}
-		}
-		return ""
-	}
 	switch q.Type {
 	case QYesNo:
 		if c.DataType != "boolean" || c.Multi {
@@ -132,9 +118,9 @@ func dossierCompatible(q *Question, c engine.FieldChoice) string {
 			}
 			return ""
 		}
-		return choice(false)
+		return dossierChoiceCompatible(q, c, false)
 	case QMulti:
-		return choice(true)
+		return dossierChoiceCompatible(q, c, true)
 	case QNumber:
 		if (c.DataType != "integer" && c.DataType != "decimal") || c.Multi {
 			return fmt.Sprintf("il campo «%s» non è un numero", c.Name)
@@ -149,6 +135,22 @@ func dossierCompatible(q *Question, c engine.FieldChoice) string {
 		}
 	default:
 		return "questo tipo di domanda non si lega a un dato del dossier"
+	}
+	return ""
+}
+
+// dossierChoiceCompatible dice se una domanda a scelta si lega a un campo elenco (singolo o multiplo) che ha le sue stesse opzioni per nome.
+func dossierChoiceCompatible(q *Question, c engine.FieldChoice, multi bool) string {
+	if c.DataType != "enum" || c.Multi != multi {
+		if multi {
+			return fmt.Sprintf("il campo «%s» non è un elenco a più valori", c.Name)
+		}
+		return fmt.Sprintf("il campo «%s» non è un elenco a valore singolo", c.Name)
+	}
+	for _, o := range q.Options {
+		if _, ok := optionFor(c, o); !ok {
+			return fmt.Sprintf("l'opzione «%s» della domanda non esiste nel campo «%s»", o.Label, c.Name)
+		}
 	}
 	return ""
 }
@@ -621,9 +623,7 @@ func (s *Service) onFieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fiel
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	var after, before engine.Facts
-	var evFields map[string]engine.FieldChoice
-	subFields := map[string]map[string]engine.FieldChoice{}
+	fc := &fieldsChange{s: s, ev: ev, subFields: map[string]map[string]engine.FieldChoice{}}
 	for _, id := range ids {
 		r, err := s.loadReview(ctx, tx, id, false)
 		if errors.Is(err, engine.ErrNotFound) {
@@ -639,66 +639,109 @@ func (s *Service) onFieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fiel
 		if err != nil {
 			return err
 		}
-		var reasons []RevisitReason
-		for _, sec := range def.Sections {
-			for i := range sec.Questions {
-				q := &sec.Questions[i]
-				if q.Dossier == "" || strings.HasPrefix(q.Dossier, dossierAppPrefix) || !slices.Contains(ev.Changed, q.Dossier) {
-					continue
-				}
-				cur, has := r.Answers[q.Key]
-				if !has || cur.V == nil {
-					continue
-				}
-				// Il dato è di questo elemento solo se l'elemento sotto non ha lo stesso campo.
-				if r.ImpactID != nil && ev.Element.ID != *r.ImpactID {
-					subType := ImpactType
-					if r.OnProject {
-						subType = WorkPackageType
-					}
-					m, ok := subFields[subType]
-					if !ok {
-						if m, err = s.eng.FieldChoices(ctx, tx, subType); err != nil && !errors.Is(err, engine.ErrNotFound) {
-							return err
-						}
-						subFields[subType] = m
-					}
-					if _, shadowed := m[q.Dossier]; shadowed {
-						continue
-					}
-				}
-				if after == nil {
-					if after, err = s.eng.ElementFacts(ctx, tx, ev.Element); err != nil {
-						return err
-					}
-					old := *ev.Element
-					old.Fields = ev.Before
-					if before, err = s.eng.ElementFacts(ctx, tx, &old); err != nil {
-						return err
-					}
-				}
-				fact := strings.ToLower(q.Dossier)
-				was, now := q.prefill(before[fact]), q.prefill(after[fact])
-				if jsonEqual(was, now) || (now != nil && jsonEqual(now, cur.V)) {
-					continue
-				}
-				name := q.Dossier
-				if evFields == nil {
-					if evFields, err = s.eng.FieldChoices(ctx, tx, ev.Element.TypeKey); err != nil && !errors.Is(err, engine.ErrNotFound) {
-						return err
-					}
-				}
-				if c, ok := evFields[q.Dossier]; ok {
-					name = c.Name
-				}
-				reasons = append(reasons, RevisitReason{Key: q.Dossier, Name: name, Question: q.Key, Element: ev.Element.Key, Before: was, After: now, At: time.Now().UTC()})
-			}
+		reasons, err := fc.reasonsFor(ctx, tx, r, def)
+		if err != nil {
+			return err
 		}
 		if err := s.markRevisit(ctx, tx, ev.Actor, r, reasons); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// fieldsChange tiene, mentre si scorrono le valutazioni, i fatti prima e dopo il cambio e i campi già letti (si leggono una volta sola).
+type fieldsChange struct {
+	s         *Service
+	ev        engine.FieldsChangedEvent
+	after     engine.Facts
+	before    engine.Facts
+	evFields  map[string]engine.FieldChoice
+	subFields map[string]map[string]engine.FieldChoice
+}
+
+// reasonsFor elenca i dati cambiati che le domande della valutazione usavano, con la risposta di prima e di dopo.
+func (fc *fieldsChange) reasonsFor(ctx context.Context, tx pgx.Tx, r *reviewRow, def *Definition) ([]RevisitReason, error) {
+	var reasons []RevisitReason
+	for _, sec := range def.Sections {
+		for i := range sec.Questions {
+			q := &sec.Questions[i]
+			if q.Dossier == "" || strings.HasPrefix(q.Dossier, dossierAppPrefix) || !slices.Contains(fc.ev.Changed, q.Dossier) {
+				continue
+			}
+			reason, ok, err := fc.reasonFor(ctx, tx, r, q)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				reasons = append(reasons, reason)
+			}
+		}
+	}
+	return reasons, nil
+}
+
+// reasonFor dice se il cambio del dato cambia davvero la risposta della domanda (non vale se l'elemento sotto ha lo stesso campo o se il dato è già d'accordo con la risposta).
+func (fc *fieldsChange) reasonFor(ctx context.Context, tx pgx.Tx, r *reviewRow, q *Question) (RevisitReason, bool, error) {
+	ev, s := fc.ev, fc.s
+	cur, has := r.Answers[q.Key]
+	if !has || cur.V == nil {
+		return RevisitReason{}, false, nil
+	}
+	// Il dato è di questo elemento solo se l'elemento sotto non ha lo stesso campo.
+	if r.ImpactID != nil && ev.Element.ID != *r.ImpactID {
+		shadowed, err := fc.shadowed(ctx, tx, r, q)
+		if err != nil {
+			return RevisitReason{}, false, err
+		}
+		if shadowed {
+			return RevisitReason{}, false, nil
+		}
+	}
+	var err error
+	if fc.after == nil {
+		if fc.after, err = s.eng.ElementFacts(ctx, tx, ev.Element); err != nil {
+			return RevisitReason{}, false, err
+		}
+		old := *ev.Element
+		old.Fields = ev.Before
+		if fc.before, err = s.eng.ElementFacts(ctx, tx, &old); err != nil {
+			return RevisitReason{}, false, err
+		}
+	}
+	fact := strings.ToLower(q.Dossier)
+	was, now := q.prefill(fc.before[fact]), q.prefill(fc.after[fact])
+	if jsonEqual(was, now) || (now != nil && jsonEqual(now, cur.V)) {
+		return RevisitReason{}, false, nil
+	}
+	name := q.Dossier
+	if fc.evFields == nil {
+		if fc.evFields, err = s.eng.FieldChoices(ctx, tx, ev.Element.TypeKey); err != nil && !errors.Is(err, engine.ErrNotFound) {
+			return RevisitReason{}, false, err
+		}
+	}
+	if c, ok := fc.evFields[q.Dossier]; ok {
+		name = c.Name
+	}
+	return RevisitReason{Key: q.Dossier, Name: name, Question: q.Key, Element: ev.Element.Key, Before: was, After: now, At: time.Now().UTC()}, true, nil
+}
+
+// shadowed dice se l'impatto o il work package della valutazione ha lo stesso campo, e quindi il dato cambiato non è suo.
+func (fc *fieldsChange) shadowed(ctx context.Context, tx pgx.Tx, r *reviewRow, q *Question) (bool, error) {
+	subType := ImpactType
+	if r.OnProject {
+		subType = WorkPackageType
+	}
+	m, ok := fc.subFields[subType]
+	if !ok {
+		var err error
+		if m, err = fc.s.eng.FieldChoices(ctx, tx, subType); err != nil && !errors.Is(err, engine.ErrNotFound) {
+			return false, err
+		}
+		fc.subFields[subType] = m
+	}
+	_, shadowed := m[q.Dossier]
+	return shadowed, nil
 }
 
 // onApplicationChanged: lo stesso per i dati dell'applicazione (criticità, classificazione dei
