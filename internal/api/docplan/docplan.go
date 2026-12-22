@@ -52,12 +52,14 @@ type remindResponse struct {
 	Sent    int           `json:"sent"`
 }
 
+// docPlanConfig restituisce il piano documentale di riferimento dell'organizzazione (fasi, documenti richiesti e regole); la stessa funzione serve anche l'esportazione.
 func (s *Server) docPlanConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*docplan.Package, error) {
 		return s.DocumentPlan.Config(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// docPlanHistory elenca le versioni salvate del piano documentale, dalla più recente.
 func (s *Server) docPlanHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsResponse[docplan.Version], error) {
 		items, err := s.DocumentPlan.History(r.Context(), tx, shared.ActorOf(r, p))
@@ -76,6 +78,7 @@ func (s *Server) docPlanPreview(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// docPlanSave salva il piano documentale dell'organizzazione e risponde con il piano salvato; la stessa funzione serve anche l'importazione.
 func (s *Server) docPlanSave(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in docplan.Package
 	if !shared.DecodeJSON(w, r, &in) {
@@ -86,24 +89,28 @@ func (s *Server) docPlanSave(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// docPlanProject restituisce la scheda del piano documentale di un progetto, con lo stato di ogni documento richiesto.
 func (s *Server) docPlanProject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*docplan.View, error) {
 		return s.DocumentPlan.ProjectView(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// docPlanRecalc ricalcola il piano documentale di un progetto e risponde con la scheda aggiornata.
 func (s *Server) docPlanRecalc(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*docplan.View, error) {
 		return s.DocumentPlan.Recalc(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// docPlanDossier restituisce il fascicolo dei documenti di un progetto.
 func (s *Server) docPlanDossier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*docplan.Dossier, error) {
 		return s.DocumentPlan.Dossier(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// docPlanPrint restituisce la pagina di stampa del documento indicato dalla chiave.
 func (s *Server) docPlanPrint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*docplan.Doc, error) {
 		return s.DocumentPlan.PagePrint(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
