@@ -52,6 +52,7 @@ type attachmentsOut struct {
 	MaxBytes int64               `json:"max_bytes"`
 }
 
+// listComments elenca i commenti di un elemento, dal più vecchio, con i loro allegati.
 func (s *Server) listComments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (commentsOut, error) {
 		items, err := s.Collab.Comments(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -63,6 +64,7 @@ type commentInput struct {
 	Body string `json:"body"`
 }
 
+// addComment aggiunge un commento a un elemento e avvisa i menzionati e chi lo segue.
 func (s *Server) addComment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in commentInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -73,6 +75,7 @@ func (s *Server) addComment(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// editComment modifica il proprio commento (d'ufficio quello di un altro, per chi amministra l'organizzazione); i nuovi menzionati ricevono la notifica.
 func (s *Server) editComment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in commentInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -83,12 +86,14 @@ func (s *Server) editComment(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// deleteComment elimina un commento con i suoi allegati; l'eliminazione è logica.
 func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Collab.DeleteComment(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// listAttachments elenca gli allegati non eliminati di un elemento, anche quelli dei commenti, con la dimensione massima ammessa per un caricamento.
 func (s *Server) listAttachments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (attachmentsOut, error) {
 		items, err := s.Collab.Attachments(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -244,12 +249,14 @@ func AsciiName(name string) string {
 	}, name)
 }
 
+// removeAttachment elimina un allegato; l'eliminazione è logica e il file resta, perché può essere un'evidenza.
 func (s *Server) removeAttachment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Collab.RemoveAttachment(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// watchStatus dice se chi chiama segue un elemento e per quale motivo.
 func (s *Server) watchStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (notify.WatchStatus, error) {
 		el, err := s.Engine.Get(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -273,14 +280,17 @@ func (s *Server) setWatch(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// watch fa seguire un elemento a chi chiama, che ne riceve le notifiche.
 func (s *Server) watch(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.setWatch(w, r, p, true)
 }
 
+// unwatch fa smettere a chi chiama di seguire un elemento.
 func (s *Server) unwatch(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.setWatch(w, r, p, false)
 }
 
+// listNotifications elenca le notifiche di chi chiama, a pagine: `unread=true` solo le non lette, `limit` il numero per pagina, `cursor` riparte dalla pagina precedente.
 func (s *Server) listNotifications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -301,6 +311,7 @@ func (s *Server) listNotifications(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusOK, page)
 }
 
+// countNotifications conta le notifiche non lette di chi chiama, fino a 100.
 func (s *Server) countNotifications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		n, err := notify.Unread(r.Context(), tx, p.MemberID)
@@ -308,6 +319,7 @@ func (s *Server) countNotifications(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// readNotification segna come letta una notifica di chi chiama; se non esiste o non è sua risponde 404.
 func (s *Server) readNotification(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var found bool
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
@@ -325,6 +337,7 @@ func (s *Server) readNotification(w http.ResponseWriter, r *http.Request, p *aut
 	}
 }
 
+// readAllNotifications segna come lette tutte le notifiche di chi chiama e dice quante ha aggiornato.
 func (s *Server) readAllNotifications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		n, err := notify.MarkAllRead(r.Context(), tx, p.MemberID)
@@ -332,12 +345,14 @@ func (s *Server) readAllNotifications(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// getNotificationPrefs restituisce le preferenze di notifica di chi chiama; di default tutto è attivo.
 func (s *Server) getNotificationPrefs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (notify.Prefs, error) {
 		return notify.GetPrefs(r.Context(), tx, p.MemberID)
 	})
 }
 
+// setNotificationPrefs salva le preferenze di notifica di chi chiama per tipo; i tipi non indicati restano attivi.
 func (s *Server) setNotificationPrefs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Kinds []notify.KindPref `json:"kinds"`
