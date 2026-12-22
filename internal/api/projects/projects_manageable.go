@@ -24,6 +24,8 @@ func (s *Server) projectManageRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/deliverables/{id}", shared.InTenant(s.updateDeliverable))
 }
 
+// detachRequest toglie una richiesta da un progetto; dopo, la richiesta può essere collegata a un altro progetto. Solo per chi pianifica.
+// La richiesta da cui il progetto è nato non si toglie se i work package nati dai suoi impatti sono già avviati; quelli già creati restano nel progetto.
 func (s *Server) detachRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Projects.DetachRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("request"))
@@ -42,6 +44,7 @@ func (s *Server) itemEpicGuard(r *http.Request, tx pgx.Tx, p *auth.Principal) er
 	return nil
 }
 
+// linkItemEpic collega un'epic esistente al work package agile e restituisce la voce aggiornata. Serve poter pianificare il progetto del work package.
 func (s *Server) linkItemEpic(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in epicInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -58,6 +61,7 @@ func (s *Server) linkItemEpic(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// unlinkItemEpic stacca un'epic dal work package agile e restituisce la voce aggiornata. Serve poter pianificare il progetto del work package.
 func (s *Server) unlinkItemEpic(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*projects.ItemView, error) {
 		if err := s.itemEpicGuard(r, tx, p); err != nil {
@@ -70,6 +74,7 @@ func (s *Server) unlinkItemEpic(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// updateDeliverable cambia titolo, scadenza e milestone di un deliverable del fornitore finché non è consegnato né accettato (da consegnare o respinto). Solo per chi pianifica il progetto.
 func (s *Server) updateDeliverable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.DeliverableEdit
 	if !shared.DecodeJSON(w, r, &in) {

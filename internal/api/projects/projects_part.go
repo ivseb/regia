@@ -38,6 +38,7 @@ func (s *Server) planItemPartBoard(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// myProjectParts elenca le parti dei progetti aperti in cui chi chiama ha un ruolo che pianifica la parte.
 func (s *Server) myProjectParts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.MyParts, error) {
 		return s.Projects.GetMyParts(r.Context(), tx, shared.ActorOf(r, p))

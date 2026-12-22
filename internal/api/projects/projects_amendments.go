@@ -32,6 +32,7 @@ type revokeInput struct {
 	Note string `json:"note"`
 }
 
+// revokeClaim annulla l'accettazione di un avanzamento (SAL) del fornitore, con una nota: l'avanzamento torna respinto e quello del work package si ricalcola sugli avanzamenti accettati che restano.
 func (s *Server) revokeClaim(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in revokeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -42,6 +43,7 @@ func (s *Server) revokeClaim(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// revokeDeliverable annulla l'accettazione di un deliverable del fornitore, con una nota: torna da consegnare.
 func (s *Server) revokeDeliverable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in revokeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -52,7 +54,8 @@ func (s *Server) revokeDeliverable(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
-// inviteSupplierContact: il controllo (chi invita, email), l'invito vero e proprio con il pacchetto
+// inviteSupplierContact invita per email una persona del fornitore e la collega al work package.
+// Il percorso fa il controllo (chi invita, email), l'invito vero e proprio con il pacchetto
 // admin (membro invitato, nessun ruolo d'organizzazione, link per email se la posta è configurata)
 // e il collegamento al work package. Il link non torna mai a chi invita: se la posta manca, lo
 // rimanda l'amministratore, che riceve l'avviso.
@@ -88,6 +91,7 @@ func (s *Server) inviteSupplierContact(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// setProjectDeadline imposta la scadenza del progetto; una scadenza vuota la toglie e torna a valere quella delle richieste.
 func (s *Server) setProjectDeadline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in deadlineInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -98,6 +102,7 @@ func (s *Server) setProjectDeadline(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// projectRequestCandidates elenca le richieste approvate, senza progetto, che chi chiama legge e che si possono collegare al progetto; `q` filtra per testo. Solo per chi pianifica il progetto.
 func (s *Server) projectRequestCandidates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := s.Projects.RequestCandidates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.URL.Query().Get("q"))

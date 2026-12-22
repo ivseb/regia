@@ -20,12 +20,14 @@ func (s *Server) projectTrancheRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/projects/{ref}/tranches", shared.InTenant(s.unlockProjectTranche))
 }
 
+// projectTranches restituisce il budget approvato e sbloccato del progetto, le quote assegnate e l'elenco delle tranche, dalla più recente.
 func (s *Server) projectTranches(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.Tranches, error) {
 		return s.Projects.GetTranches(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// unlockProjectTranche sblocca una tranche del budget approvato del progetto (`amount_cents`, `note`). Solo per chi governa il budget; la somma delle tranche non supera il budget approvato.
 func (s *Server) unlockProjectTranche(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.TrancheInput
 	if !shared.DecodeJSON(w, r, &in) {

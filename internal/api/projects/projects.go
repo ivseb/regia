@@ -306,6 +306,7 @@ func (s *Server) attachRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// requestProject restituisce il progetto in cui è confluita una richiesta, se c'è, e se la richiesta è approvata; un progetto annullato è segnalato come tale.
 func (s *Server) requestProject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ref, approved, err := s.Projects.ProjectOfRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -318,6 +319,8 @@ func (s *Server) requestProject(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// projectFromRequest fa della richiesta approvata il suo progetto; se la richiesta ne ha già uno lo restituisce senza crearne un altro.
+// Il corpo è facoltativo e indica il PM e il referente di business: senza scelta il PM resta quello della richiesta o, se manca, diventa chi crea il progetto. Se il progetto c'era già, i ruoli non si toccano.
 func (s *Server) projectFromRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// Il corpo è facoltativo: il PM e il referente di business scelti in «Crea il progetto».
 	var roles projects.RequestRoles
