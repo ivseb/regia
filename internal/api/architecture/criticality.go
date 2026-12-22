@@ -43,14 +43,12 @@ func readCriticalityLabels(r *http.Request, tx pgx.Tx) ([]CriticalityLabel, erro
 func (s *Server) criticalityLabels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := readCriticalityLabels(r, tx)
-		return map[string]any{"items": items}, err
+		return itemsResponse[CriticalityLabel]{Items: items}, err
 	})
 }
 
 func (s *Server) setCriticalityLabels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Items []CriticalityLabel `json:"items"`
-	}
+	var in criticalityLabelsInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -96,14 +94,14 @@ func (s *Server) setCriticalityLabels(w http.ResponseWriter, r *http.Request, p 
 		if err != nil {
 			return nil, err
 		}
-		payload := map[string]any{}
+		payload := map[string]string{}
 		for _, it := range items {
 			payload[it.Value] = it.Label
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "architecture.criticality_labels", EntityType: "architecture",
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "architecture.criticality_labels", EntityType: "architecture",
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 			return nil, err
 		}
-		return map[string]any{"items": items}, nil
+		return itemsResponse[CriticalityLabel]{Items: items}, nil
 	})
 }

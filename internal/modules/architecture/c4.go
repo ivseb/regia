@@ -14,6 +14,7 @@ package architecture
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -22,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/db"
 )
 
@@ -126,46 +128,42 @@ func attrStr(a map[string]any, k string) string {
 
 // c4Relations: le relazioni EA della categoria data che toccano uno degli id.
 func c4Relations(ctx context.Context, tx pgx.Tx, ids []string, categories ...string) ([]c4Rel, error) {
-	rows, err := tx.Query(ctx, `select r.id, rt.key, rt.outward_name, rt.inward_name, r.source_id, r.target_id, r.attrs
-		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = any($2)
-		where r.source_id = any($1::uuid[]) or r.target_id = any($1::uuid[])
-		order by r.created_at, r.id`, ids, categories)
+	rows, err := archsql.New(tx).C4Relations(ctx, archsql.C4RelationsParams{Ids: ids, Categories: categories})
 	if err != nil {
 		return nil, err
 	}
 	var out []c4Rel
-	var r c4Rel
-	_, err = pgx.ForEachRow(rows, []any{&r.id, &r.typeKey, &r.typeName, &r.inName, &r.src, &r.tgt, &r.attrs}, func() error {
-		out = append(out, r)
-		r = c4Rel{}
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		x := c4Rel{id: r.ID, typeKey: r.Key, typeName: r.OutwardName, inName: r.InwardName, src: r.SourceID, tgt: r.TargetID}
+		// Gli attributi dipendono dallo schema del tipo di relazione: restano una mappa.
+		if len(r.Attrs) > 0 {
+			if err := json.Unmarshal(r.Attrs, &x.attrs); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, x)
+	}
+	return out, nil
 }
 
 func critPtr(n Node) *string { return n.Criticality }
 
 // appTech: le tecnologie delle applicazioni, separate in database e altre.
 func appTech(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]string, map[string][][3]string, error) {
-	rows, err := tx.Query(ctx, `select at.application_id, tc.id, tc.name, tc.version, tc.category
-		from application_technologies at join technologies tc on tc.tenant_id = at.tenant_id and tc.id = at.technology_id
-		where at.application_id = any($1::uuid[]) order by lower(tc.name)`, ids)
+	rows, err := archsql.New(tx).TechnologiesOfApplications(ctx, ids)
 	if err != nil {
 		return nil, nil, err
 	}
 	techs := map[string][]string{}
 	dbs := map[string][][3]string{} // app -> [id, name, version]
-	var app, id, name, version, category string
-	_, err = pgx.ForEachRow(rows, []any{&app, &id, &name, &version, &category}, func() error {
-		label := strings.TrimSpace(name + " " + version)
-		if dbCategoryRe.MatchString(category) {
-			dbs[app] = append(dbs[app], [3]string{id, name, version})
+	for _, r := range rows {
+		if dbCategoryRe.MatchString(r.Category) {
+			dbs[r.ApplicationID] = append(dbs[r.ApplicationID], [3]string{r.ID, r.Name, r.Version})
 		} else {
-			techs[app] = append(techs[app], label)
+			techs[r.ApplicationID] = append(techs[r.ApplicationID], strings.TrimSpace(r.Name+" "+r.Version))
 		}
-		return nil
-	})
-	return techs, dbs, err
+	}
+	return techs, dbs, nil
 }
 
 func techText(l []string) string {
@@ -377,28 +375,18 @@ func (s *Service) c4Model(ctx context.Context, tx pgx.Tx, spec *C4Spec) (*C4Mode
 			}
 		}
 		// Servizi DevSecOps dell'applicazione.
-		rows, err := tx.Query(ctx, `select id, name, coalesce(provider, ''), coalesce(repository, '') from services
-			where archived_at is null and application_element_id = $1 order by lower(name)`, root.ID)
+		list, err := archsql.New(tx).ServicesOfApplication(ctx, root.ID)
 		if err != nil {
-			return nil, err
-		}
-		var sid, name, provider, repo string
-		type svc struct{ id, name, provider, repo string }
-		var list []svc
-		if _, err := pgx.ForEachRow(rows, []any{&sid, &name, &provider, &repo}, func() error {
-			list = append(list, svc{sid, name, provider, repo})
-			return nil
-		}); err != nil {
 			return nil, err
 		}
 		m.Sources.Services = len(list)
 		for _, v := range list {
-			tech := v.provider
-			if v.repo != "" {
-				tech = strings.TrimSpace(v.provider + " " + v.repo)
+			tech := v.Provider
+			if v.Repository != "" {
+				tech = strings.TrimSpace(v.Provider + " " + v.Repository)
 			}
-			if add(C4Node{ID: "s:" + v.id, Kind: "container", Name: v.name, TypeLabel: "Servizio", Tech: tech, Inside: true}) != nil {
-				addEdge("s:"+v.id, rootKey, "s:"+v.id, "include", "", "")
+			if add(C4Node{ID: "s:" + v.ID, Kind: "container", Name: v.Name, TypeLabel: "Servizio", Tech: tech, Inside: true}) != nil {
+				addEdge("s:"+v.ID, rootKey, "s:"+v.ID, "include", "", "")
 			}
 		}
 		for _, d := range dbs[root.ID] {
@@ -451,8 +439,7 @@ func (s *Service) c4Model(ctx context.Context, tx pgx.Tx, spec *C4Spec) (*C4Mode
 	for _, a := range spec.Actors {
 		name, desc := a.Name, a.Description
 		if a.MemberID != nil {
-			var dn string
-			if err := tx.QueryRow(ctx, `select display_name from members where id = $1`, *a.MemberID).Scan(&dn); err == nil {
+			if dn, err := archsql.New(tx).MemberDisplayName(ctx, *a.MemberID); err == nil {
 				name = dn
 			}
 		}
@@ -555,8 +542,7 @@ func (s *Service) GenerateC4(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !ok || !uuidRe.MatchString(in.RootID) {
 		return nil, false, engine.Required("level", "serve il livello (context, container, component) e l'elemento")
 	}
-	var existing string
-	err := tx.QueryRow(ctx, `select id from diagrams where kind = $1 and layout->'c4'->>'root_id' = $2 order by created_at limit 1`, kind, in.RootID).Scan(&existing)
+	existing, err := archsql.New(tx).ExistingC4Diagram(ctx, archsql.ExistingC4DiagramParams{Kind: kind, RootID: in.RootID})
 	if err == nil {
 		v, err := s.DiagramView(ctx, tx, actor, existing)
 		return v, true, err
@@ -594,21 +580,13 @@ func (s *Service) GenerateC4(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // seedActors propone un attore per ruolo di stakeholder dell'elemento; senza stakeholder, un
 // attore generico. Il tenant li modifica dal diagramma.
 func seedActors(ctx context.Context, tx pgx.Tx, id string) ([]C4Actor, error) {
-	rows, err := tx.Query(ctx, `select r.name, coalesce(string_agg(distinct coalesce(m.display_name, g.name), ', '), '')
-		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 group by r.id, r.name order by r.name limit 5`, id)
+	rows, err := archsql.New(tx).StakeholderActors(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	out := []C4Actor{}
-	var name, who string
-	if _, err := pgx.ForEachRow(rows, []any{&name, &who}, func() error {
-		out = append(out, C4Actor{ID: db.NewID(), Name: name, Kind: "role", Description: who, Label: "Usa"})
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range rows {
+		out = append(out, C4Actor{ID: db.NewID(), Name: r.Name, Kind: "role", Description: r.Who, Label: "Usa"})
 	}
 	if len(out) == 0 {
 		out = append(out, C4Actor{ID: db.NewID(), Name: "Utente", Kind: "person", Description: "Chi usa il sistema", Label: "Usa"})

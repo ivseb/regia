@@ -23,6 +23,7 @@ if [ "$#" -eq 0 ]; then
         sandboxsql \
         testsql \
         reqsql \
+        archsql \
         membersql rolesql idpsql \
         authsql \
         tenantsql \
@@ -51,6 +52,7 @@ for name do
         sandboxsql) dir="internal/modules/sandbox/internal/$name" ;;
         testsql) dir="internal/modules/testmgmt/internal/$name" ;;
         reqsql) dir="internal/modules/requirements/internal/$name" ;;
+        archsql) dir="internal/modules/architecture/internal/$name" ;;
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;

@@ -17,29 +17,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 )
 
-// depEdgesSQL: archi "dependent dipende da dependency" tra le relazioni dei tipi
-// dell'architettura, secondo il verso di ogni tipo.
-const depEdgesSQL = `select case when rt.impact_direction = 'reverse' then r.target_id else r.source_id end as dependent,
-	       case when rt.impact_direction = 'reverse' then r.source_id else r.target_id end as dependency
-	from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-	where rt.ea_category is not null and rt.impact_direction <> 'none'`
-
 // appDependents conta le applicazioni (in esercizio o no, non cancellate) che dipendono
-// da id, a tutti i livelli. "union" scarta le righe già viste: i cicli terminano.
+// da id, a tutti i livelli e direttamente.
 func appDependents(ctx context.Context, tx pgx.Tx, id string) (all, direct int, err error) {
-	err = tx.QueryRow(ctx, `with recursive edges as materialized (`+depEdgesSQL+`),
-		d(id, lvl) as (
-			select dependent, 1 from edges where dependency = $1
-			union
-			select e.dependent, 2 from edges e join d on e.dependency = d.id
-		)
-		select count(distinct x.id), count(distinct x.id) filter (where exists (select 1 from edges where dependency = $1 and dependent = x.id))
-		from d join elements x on x.id = d.id and x.deleted_at is null and (x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id))
-		join element_types t on t.tenant_id = x.tenant_id and t.id = x.type_id and t.key = 'application'
-		where d.id <> $1`, id).Scan(&all, &direct)
-	return all, direct, err
+	n, err := archsql.New(tx).AppDependents(ctx, id)
+	return int(n.Total), int(n.Direct), err
 }
 
 type appEA struct {
@@ -57,54 +42,37 @@ func loadAppEA(ctx context.Context, tx pgx.Tx, id string) (*appEA, error) {
 	if a.dependents, a.direct, err = appDependents(ctx, tx, id); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `with recursive up(id) as (
-			select r.target_id from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'supports'
-			where r.source_id = $1
-			union select e.parent_id from elements e join up on e.id = up.id where e.parent_id is not null
-		)
-		select e.title, c.code from up join elements e on e.id = up.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id`, id)
+	q := archsql.New(tx)
+	caps, err := q.SupportedCapabilities(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	var title string
-	var code *string
-	if _, err := pgx.ForEachRow(rows, []any{&title, &code}, func() error {
-		a.caps = append(a.caps, title)
-		if code != nil && *code != "" {
-			a.caps = append(a.caps, *code)
-		}
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, c := range caps {
+		a.caps = appendNameAndCode(a.caps, c.Title, c.Code)
 	}
-	rows, err = tx.Query(ctx, `with edges as (`+depEdgesSQL+`)
-		select distinct e.title, coalesce(a.code, c.code) from edges
-		join elements e on e.id = edges.dependency and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
-		where edges.dependent = $1`, id)
+	deps, err := q.DirectDependencies(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := pgx.ForEachRow(rows, []any{&title, &code}, func() error {
-		a.dependsOn = append(a.dependsOn, title)
-		if code != nil && *code != "" {
-			a.dependsOn = append(a.dependsOn, *code)
-		}
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, d := range deps {
+		a.dependsOn = appendNameAndCode(a.dependsOn, d.Title, d.Code)
 	}
-	var eos *Day
-	err = tx.QueryRow(ctx, `select a.time_rating, (select min(coalesce(least(t.end_of_support, t.end_of_life), t.end_of_support, t.end_of_life))
-		from application_technologies at join technologies t on t.tenant_id = at.tenant_id and t.id = at.technology_id where at.application_id = a.element_id)
-		from ext_application a where a.element_id = $1`, id).Scan(&a.time, &eos)
+	timing, err := q.ApplicationTimeAndSupportEnd(ctx, id)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	a.eosDays = daysLeft(eos)
+	a.time = timing.TimeRating
+	a.eosDays = daysLeft(dayOf(timing.SupportEnd))
 	return a, nil
+}
+
+// appendNameAndCode aggiunge ai valori di un fatto il titolo e, se c'è, il codice.
+func appendNameAndCode(list []any, title string, code *string) []any {
+	list = append(list, title)
+	if code != nil && *code != "" {
+		list = append(list, *code)
+	}
+	return list
 }
 
 func (a *appEA) set(f engine.Facts, withLists bool) {
@@ -132,8 +100,7 @@ func (s *Service) eaAppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 }
 
 func (s *Service) eaImpactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var appID string
-	err := tx.QueryRow(ctx, `select application_id from scope_impacts where element_id = $1`, el.ID).Scan(&appID)
+	appID, err := archsql.New(tx).ImpactApplication(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -150,12 +117,7 @@ func (s *Service) eaImpactFacts(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 }
 
 func (s *Service) eaRequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	rows, err := tx.Query(ctx, `select i.application_id from scope_impacts i
-		join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) where i.request_id = $1`, el.ID)
-	if err != nil {
-		return err
-	}
-	apps, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	apps, err := archsql.New(tx).ImpactedApplications(ctx, el.ID)
 	if err != nil || len(apps) == 0 {
 		return err
 	}

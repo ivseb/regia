@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/audit"
 )
 
@@ -22,8 +23,7 @@ import (
 
 // lockRequestAreas mette in fila chi scrive l'ordine delle aree della stessa richiesta: due aree non hanno lo stesso posto.
 func lockRequestAreas(ctx context.Context, tx pgx.Tx, requestID string) error {
-	_, err := tx.Exec(ctx, "select 1 from elements where id = $1 for update", requestID)
-	return err
+	return archsql.New(tx).LockRequestAreas(ctx, requestID)
 }
 
 // nextPriority: il posto di un'area che nasce adesso. Se la richiesta ha già un ordine è l'ultimo; altrimenti nessuno.
@@ -31,9 +31,18 @@ func nextPriority(ctx context.Context, tx pgx.Tx, requestID string) (*int, error
 	if err := lockRequestAreas(ctx, tx, requestID); err != nil {
 		return nil, err
 	}
-	var next *int
-	err := tx.QueryRow(ctx, "select max(priority_order) + 1 from ext_impact where request_id = $1", requestID).Scan(&next)
-	return next, err
+	next, err := archsql.New(tx).NextPriority(ctx, requestID)
+	if err != nil || next == nil {
+		return nil, err
+	}
+	n := int(*next)
+	return &n, nil
+}
+
+// reorderPayload è il contenuto della traccia di un nuovo ordine delle aree.
+type reorderPayload struct {
+	Request string   `json:"request"`
+	Order   []string `json:"order"`
 }
 
 // ReorderImpacts scrive l'ordine di priorità delle aree toccate della richiesta: ids sono le aree nell'ordine voluto.
@@ -57,42 +66,25 @@ func (s *Service) ReorderImpacts(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := lockRequestAreas(ctx, tx, req.ID); err != nil {
 		return nil, err
 	}
-	type area struct {
-		id, app   string
-		cancelled bool
-		placed    bool
-	}
-	rows, err := tx.Query(ctx, `select x.element_id::text, ap.title, coalesce(o.category, '') = 'cancelled' or x.change_kind in ('none','verify','pending'), impact_priority(x.element_id) is not null
-		from ext_impact x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
-		join elements ap on ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.request_id = $1 order by impact_priority(x.element_id) nulls last, e.number`, req.ID)
+	q := archsql.New(tx)
+	current, err := q.ImpactAreasInOrder(ctx, req.ID)
 	if err != nil {
 		return nil, err
 	}
-	current, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (area, error) {
-		var a area
-		err := r.Scan(&a.id, &a.app, &a.cancelled, &a.placed)
-		return a, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	byID := map[string]area{}
+	byID := map[string]archsql.ImpactAreasInOrderRow{}
 	before := []string{} // l'ordine in vigore: solo le aree che hanno un posto
 	for _, a := range current {
-		byID[a.id] = a
-		if a.placed {
-			before = append(before, a.id)
+		byID[a.ElementID] = a
+		if a.Placed {
+			before = append(before, a.ElementID)
 		}
 	}
 	order, names := []string{}, []string{}
-	place := func(a area) {
-		if a.cancelled || slices.Contains(order, a.id) {
+	place := func(a archsql.ImpactAreasInOrderRow) {
+		if a.Cancelled || slices.Contains(order, a.ElementID) {
 			return
 		}
-		order, names = append(order, a.id), append(names, a.app)
+		order, names = append(order, a.ElementID), append(names, a.Title)
 	}
 	seen := map[string]bool{}
 	for _, id := range ids {
@@ -110,19 +102,20 @@ func (s *Service) ReorderImpacts(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		place(a)
 	}
 	if !slices.Equal(order, before) {
-		if _, err := tx.Exec(ctx, "update ext_impact set priority_order = null where request_id = $1 and priority_order is not null", req.ID); err != nil {
+		if err := q.ClearPriorityOrder(ctx, req.ID); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `update ext_impact x set priority_order = o.ord
-			from unnest($2::uuid[]) with ordinality o(id, ord) where x.request_id = $1 and x.element_id = o.id`, req.ID, order); err != nil {
+		if err := q.SetPriorityOrder(ctx, archsql.SetPriorityOrderParams{RequestID: req.ID, Ids: order}); err != nil {
 			return nil, err
 		}
-		if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "impact", "reordered", map[string]any{"order": names}, nil); err != nil {
+		payload := reorderPayload{Request: req.Key, Order: names}
+		if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "impact", "reordered", struct {
+			Order []string `json:"order"`
+		}{names}, nil); err != nil {
 			return nil, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "impact.reorder", EntityType: RequestType, EntityID: req.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"request": req.Key, "order": names}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "impact.reorder", EntityType: RequestType, EntityID: req.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 			return nil, err
 		}
 	}

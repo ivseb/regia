@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/db"
 )
 
@@ -51,53 +52,62 @@ var roles = []struct{ key, name string }{
 // Provision configura il modulo in un tenant. È idempotente e va eseguito dopo quello
 // del demand (gli impatti stanno nello spazio delle richieste).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-	var spaceID string
-	err := tx.QueryRow(ctx, "select id from spaces where key = $1", SpaceKey).Scan(&spaceID)
+	q := archsql.New(tx)
+	if err := provisionCatalog(ctx, q, adminMemberID); err != nil {
+		return err
+	}
+	for _, r := range roles {
+		if err := q.CreateObjectRole(ctx, archsql.CreateObjectRoleParams{ID: db.NewID(), Key: r.key, Name: r.name}); err != nil {
+			return err
+		}
+		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
+		if err := q.AllowRoleOnObjects(ctx, r.key); err != nil {
+			return err
+		}
+	}
+	// Il gruppo Demand management serve alla regola del pacchetto degli impatti.
+	if err := q.CreateDemandGroup(ctx, db.NewID()); err != nil {
+		return err
+	}
+	if err := importStarters(ctx, tx, q, adminMemberID); err != nil {
+		return err
+	}
+	// Architettura enterprise: capability, tipi di dipendenza, impostazioni (ea.go).
+	return provisionEA(ctx, tx, adminMemberID)
+}
+
+// provisionCatalog crea lo spazio, i tipi di elemento e i tipi di relazione del modulo.
+func provisionCatalog(ctx context.Context, q *archsql.Queries, adminMemberID string) error {
+	_, err := q.SpaceByKey(ctx, SpaceKey)
 	if errors.Is(err, pgx.ErrNoRows) {
-		spaceID = db.NewID()
-		err = exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, 'Architettura', 'architecture', $3)`,
-			spaceID, SpaceKey, adminMemberID)
+		err = q.CreateArchitectureSpace(ctx, archsql.CreateArchitectureSpaceParams{ID: db.NewID(), Key: SpaceKey, LeadID: adminMemberID})
 	}
 	if err != nil {
 		return err
 	}
 	for _, t := range types {
-		var typeID string
-		err := tx.QueryRow(ctx, "select id from element_types where key = $1", t.key).Scan(&typeID)
+		typeID, err := q.ElementTypeByKey(ctx, t.key)
 		if errors.Is(err, pgx.ErrNoRows) {
 			typeID = db.NewID()
-			err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, $3, $4, $5, true)`,
-				typeID, t.key, t.name, t.module, t.ext)
+			err = q.CreateElementType(ctx, archsql.CreateElementTypeParams{ID: typeID, Key: t.key, Name: t.name, Module: t.module, Extension: t.ext})
 		}
 		if err != nil {
 			return err
 		}
-		if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-			select app_tenant(), s.id, $2 from spaces s where s.key = $1 on conflict do nothing`, t.space, typeID); err != nil {
+		if err := q.LinkSpaceType(ctx, archsql.LinkSpaceTypeParams{SpaceKey: t.space, TypeID: typeID}); err != nil {
 			return err
 		}
 	}
 	for _, r := range relationTypes {
-		if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
-			values (app_tenant(), $1, $2, $3, $4, true) on conflict do nothing`, db.NewID(), r.key, r.out, r.in); err != nil {
+		if err := q.CreateRelationType(ctx, archsql.CreateRelationTypeParams{ID: db.NewID(), Key: r.key, OutwardName: r.out, InwardName: r.in}); err != nil {
 			return err
 		}
 	}
-	for _, r := range roles {
-		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, '{}', '{object}') on conflict do nothing`,
-			db.NewID(), r.key, r.name); err != nil {
-			return err
-		}
-		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
-		if err := exec(`update roles set scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`, r.key); err != nil {
-			return err
-		}
-	}
-	// Il gruppo Demand management serve alla regola del pacchetto degli impatti.
-	if err := exec(`insert into groups (tenant_id, id, name) values (app_tenant(), $1, 'Demand management') on conflict do nothing`, db.NewID()); err != nil {
-		return err
-	}
+	return nil
+}
+
+// importStarters importa i pacchetti di processo di serie dei tipi che non ne hanno ancora uno.
+func importStarters(ctx context.Context, tx pgx.Tx, q *archsql.Queries, adminMemberID string) error {
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	for _, f := range []string{"logical_asset_standard.json", "application_standard.json", "impact_standard.json"} {
 		raw, err := starters.ReadFile("starter/" + f)
@@ -108,9 +118,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", f, err)
 		}
-		var has bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-			where t.key = $1)`, b.Type).Scan(&has); err != nil {
+		has, err := q.TypeHasProcess(ctx, b.Type)
+		if err != nil {
 			return err
 		}
 		if has {
@@ -120,6 +129,5 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return fmt.Errorf("pacchetto %s: %w %v", f, err, problems)
 		}
 	}
-	// Architettura enterprise: capability, tipi di dipendenza, impostazioni (ea.go).
-	return provisionEA(ctx, tx, adminMemberID)
+	return nil
 }

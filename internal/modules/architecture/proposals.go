@@ -8,7 +8,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
+	"regia/internal/platform/sqlval"
 )
 
 // I nodi locali hanno un identificatore distinto dagli elementi del catalogo.
@@ -58,21 +61,16 @@ func (l *DiagramLayout) validateProposals(seen map[string]bool) error {
 }
 
 func (s *Service) additions(ctx context.Context, tx pgx.Tx, actor engine.Actor, v *DiagramView) error {
-	rows, err := tx.Query(ctx, `select r.version,r.name,r.updated_at,m.display_name from diagram_revisions r
- left join members m on m.tenant_id=r.tenant_id and m.id=r.updated_by
- where r.diagram_id=$1 order by r.version desc`, v.ID)
+	q := archsql.New(tx)
+	revs, err := q.DiagramRevisions(ctx, v.ID)
 	if err != nil {
 		return err
 	}
-	v.Revisions, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Revision])
-	if err != nil {
-		return err
+	v.Revisions = make([]Revision, len(revs))
+	for i, r := range revs {
+		v.Revisions[i] = Revision{Version: int(r.Version), Name: r.Name, UpdatedAt: r.UpdatedAt, UpdatedBy: r.UpdatedBy}
 	}
-	rows, err = tx.Query(ctx, `select element_id::text from diagram_refs where diagram_id=$1 order by element_id`, v.ID)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := q.DiagramRefIDs(ctx, v.ID)
 	if err != nil {
 		return err
 	}
@@ -99,11 +97,11 @@ func (s *Service) RelatedDiagrams(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectDiagram+` where exists(select 1 from diagram_refs r where r.tenant_id=d.tenant_id and r.diagram_id=d.id and r.element_id=$1) order by d.updated_at desc`, e.ID)
+	rows, err := archsql.New(tx).DiagramsReferencing(ctx, e.ID)
 	if err != nil {
 		return nil, err
 	}
-	return scanDiagrams(rows)
+	return diagramsFromRows(asDiagramRows(rows))
 }
 
 type DiagramAction struct {
@@ -117,6 +115,24 @@ type DiagramAction struct {
 	Relation string     `json:"relation"`
 }
 
+// diagramRevision legge una revisione; un numero fuori dall'intervallo di un int4 è un errore, non un'altra revisione.
+func diagramRevision(ctx context.Context, q *archsql.Queries, id string, revision int) (archsql.DiagramRevisionRow, error) {
+	version, err := sqlval.Int32(revision)
+	if err != nil {
+		return archsql.DiagramRevisionRow{}, err
+	}
+	rev, err := q.DiagramRevision(ctx, archsql.DiagramRevisionParams{DiagramID: id, Version: version})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return rev, engine.ErrNotFound
+	}
+	return rev, err
+}
+
+// elementIDPayload è il contenuto della traccia di un elemento collegato o scollegato da un diagramma.
+type elementIDPayload struct {
+	ElementID string `json:"element_id"`
+}
+
 // La registrazione di un singolo oggetto nel catalogo e l'aggiornamento della
 // proposta condividono transazione, permessi, convalide e controllo di versione.
 func (s *Service) ActOnDiagram(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, a DiagramAction) (*DiagramView, error) {
@@ -126,22 +142,22 @@ func (s *Service) ActOnDiagram(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !uuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
-	var ver int
-	err := tx.QueryRow(ctx, `select version from diagrams where id=$1 for update`, id).Scan(&ver)
+	q := archsql.New(tx)
+	version, err := q.LockDiagramVersion(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	if a.Version != ver {
+	if a.Version != int(version) {
 		return nil, engine.ErrConflict
 	}
 	d, err := s.DiagramView(ctx, tx, actor, id)
 	if err != nil {
 		return nil, err
 	}
-	in := DiagramInput{Version: ver, Layout: &d.Layout}
+	in := DiagramInput{Version: a.Version, Layout: &d.Layout}
 	switch a.Action {
 	case "link", "unlink":
 		el, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(a.Ref))
@@ -152,28 +168,25 @@ func (s *Service) ActOnDiagram(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, engine.ErrNotFound
 		}
 		if a.Action == "link" {
-			_, err = tx.Exec(ctx, `insert into diagram_refs(tenant_id,diagram_id,element_id) values(app_tenant(),$1,$2) on conflict do nothing`, id, el.ID)
+			err = q.LinkDiagramElement(ctx, archsql.LinkDiagramElementParams{DiagramID: id, ElementID: el.ID})
 		} else {
-			_, err = tx.Exec(ctx, `delete from diagram_refs where diagram_id=$1 and element_id=$2`, id, el.ID)
+			err = q.UnlinkDiagramElement(ctx, archsql.UnlinkDiagramElementParams{DiagramID: id, ElementID: el.ID})
 		}
 		if err != nil {
 			return nil, err
 		}
-		if err = s.auditEA(ctx, tx, actor, "diagram."+a.Action, "diagram", id, map[string]any{"element_id": el.ID}); err != nil {
+		if err = s.auditEA(ctx, tx, actor, "diagram."+a.Action, "diagram", id, elementIDPayload{ElementID: el.ID}); err != nil {
 			return nil, err
 		}
 		return s.DiagramView(ctx, tx, actor, id)
 	case "restore":
-		var raw []byte
-		err = tx.QueryRow(ctx, `select name,kind,description,layout from diagram_revisions where diagram_id=$1 and version=$2`, id, a.Revision).Scan(&in.Name, &in.Kind, &in.Description, &raw)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.ErrNotFound
-		}
+		rev, err := diagramRevision(ctx, q, id, a.Revision)
 		if err != nil {
 			return nil, err
 		}
+		in.Name, in.Kind, in.Description = &rev.Name, &rev.Kind, &rev.Description
 		in.Layout = &DiagramLayout{}
-		if err = json.Unmarshal(raw, in.Layout); err != nil {
+		if err = json.Unmarshal(rev.Layout, in.Layout); err != nil {
 			return nil, err
 		}
 	case "application", "match":

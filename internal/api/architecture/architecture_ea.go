@@ -72,7 +72,7 @@ func (s *Server) eaUpdateSettings(w http.ResponseWriter, r *http.Request, p *aut
 func (s *Server) eaCapabilities(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.Capabilities(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[architecture.Capability]{Items: items}, err
 	})
 }
 
@@ -97,9 +97,7 @@ func (s *Server) eaUpdateCapability(w http.ResponseWriter, r *http.Request, p *a
 }
 
 func (s *Server) eaLinkCapability(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		ElementID string `json:"element_id"`
-	}
+	var in linkCapabilityInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -117,7 +115,7 @@ func (s *Server) eaUnlinkCapability(w http.ResponseWriter, r *http.Request, p *a
 func (s *Server) eaRelationTypes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.RelationTypes(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[architecture.RelationType]{Items: items}, err
 	})
 }
 
@@ -153,7 +151,7 @@ func (s *Server) eaRelations(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if more {
 			items = items[:limit]
 		}
-		return map[string]any{"items": items, "more": more}, err
+		return pageResponse[architecture.Relation]{Items: items, More: more}, err
 	})
 }
 
@@ -168,6 +166,7 @@ func (s *Server) eaCreateRelation(w http.ResponseWriter, r *http.Request, p *aut
 }
 
 func (s *Server) eaUpdateRelation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	// Gli attributi dipendono dallo schema del tipo di relazione, quindi restano una mappa.
 	var in struct {
 		Attrs map[string]any `json:"attrs"`
 	}
@@ -231,9 +230,7 @@ func (s *Server) eaSetTime(w http.ResponseWriter, r *http.Request, p *auth.Princ
 }
 
 func (s *Server) eaSetTechnologies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		IDs []string `json:"technology_ids"`
-	}
+	var in setTechnologiesInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -248,7 +245,7 @@ func (s *Server) eaSetTechnologies(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) eaTechnologies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.Technologies(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[architecture.Technology]{Items: items}, err
 	})
 }
 
@@ -281,7 +278,7 @@ func (s *Server) eaRationalization(w http.ResponseWriter, r *http.Request, p *au
 func (s *Server) eaDiagrams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.Diagrams(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsResponse[architecture.Diagram]{Items: items}, err
 	})
 }
 
@@ -387,7 +384,7 @@ func (s *Server) eaImport(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) relatedDiagrams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.RelatedDiagrams(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemsResponse[architecture.Diagram]{Items: items}, err
 	})
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/audit"
 )
 
@@ -39,6 +40,14 @@ type ImportRow struct {
 	Name    string `json:"name"`
 	Outcome string `json:"outcome"` // created | updated | error
 	Message string `json:"message,omitempty"`
+}
+
+// importAudit è il contenuto della traccia di un'importazione.
+type importAudit struct {
+	Created int  `json:"created"`
+	Updated int  `json:"updated"`
+	Errors  int  `json:"errors"`
+	DryRun  bool `json:"dry_run"`
 }
 
 type ImportReport struct {
@@ -150,9 +159,9 @@ func (s *Service) ImportApplications(ctx context.Context, tx pgx.Tx, actor engin
 		}
 		rep.Rows = append(rep.Rows, row)
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "application.import", EntityType: AppType,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"created": rep.Created, "updated": rep.Updated, "errors": rep.Errors, "dry_run": dryRun}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "application.import", EntityType: AppType,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		importAudit{Created: rep.Created, Updated: rep.Updated, Errors: rep.Errors, DryRun: dryRun}); err != nil {
 		return nil, err
 	}
 	if dryRun {
@@ -208,17 +217,13 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		in.TeamID = &id
 	}
-	var appID string
-	if in.Code != nil {
-		err := tx.QueryRow(ctx, "select element_id from ext_application where lower(code) = lower($1)", *in.Code).Scan(&appID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return fail(err)
-		}
+	appID, err := appByCode(ctx, tx, in.Code)
+	if err != nil {
+		return fail(err)
 	}
 	// Codice nuovo (o assente) ma nome già in catalogo: è la stessa applicazione, con il codice
 	// corretto o non ancora assegnato. Si aggiorna invece di crearne un doppione. Se il nome è di più applicazioni si chiede il codice.
 	if appID == "" {
-		var err error
 		if appID, err = appByName(ctx, tx, name); err != nil {
 			return fail(err)
 		}
@@ -259,14 +264,20 @@ func (s *Service) importRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 // appByName: l'applicazione con quel nome (maiuscole a parte), "" se non c'è. Errore se il nome è
 // di più applicazioni: allora serve il codice.
-func appByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
-	rows, err := tx.Query(ctx, `select e.id::text from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where e.deleted_at is null and lower(e.title) = lower($1) limit 2`, strings.TrimSpace(name))
-	if err != nil {
-		return "", err
+// appByCode cerca l'applicazione per codice, senza distinguere maiuscole: vuoto se il codice manca o non esiste.
+func appByCode(ctx context.Context, tx pgx.Tx, code *string) (string, error) {
+	if code == nil {
+		return "", nil
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	id, err := archsql.New(tx).ApplicationByCode(ctx, *code)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}
+
+func appByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
+	ids, err := archsql.New(tx).ApplicationsByName(ctx, strings.TrimSpace(name))
 	if err != nil {
 		return "", err
 	}

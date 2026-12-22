@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -197,8 +198,10 @@ func (s *Service) ImportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if err := s.auditEA(ctx, tx, actor, "architecture.import", "catalog", "", map[string]any{"kind": in.Kind, "created": rep.Created,
-		"updated": rep.Updated, "errors": rep.Errors, "dry_run": dryRun}); err != nil {
+	if err := s.auditEA(ctx, tx, actor, "architecture.import", "catalog", "", struct {
+		importAudit
+		Kind string `json:"kind"`
+	}{importAudit{Created: rep.Created, Updated: rep.Updated, Errors: rep.Errors, DryRun: dryRun}, in.Kind}); err != nil {
 		return nil, err
 	}
 	if dryRun {
@@ -384,8 +387,7 @@ func (s *Service) importDependency(ctx context.Context, tx pgx.Tx, actor engine.
 			return "", err
 		}
 		if src != nil && tgt != nil {
-			var id string
-			err := tx.QueryRow(ctx, `select id from relations where type_id = $1 and source_id = $2 and target_id = $3`, rt.ID, src.ID, tgt.ID).Scan(&id)
+			id, err := archsql.New(tx).RelationBetween(ctx, archsql.RelationBetweenParams{TypeID: rt.ID, SourceID: src.ID, TargetID: tgt.ID})
 			if err == nil {
 				if _, err := s.UpdateRelation(ctx, tx, actor, id, attrs); err != nil {
 					return "", err
@@ -496,14 +498,11 @@ func (s *Service) ExportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	depRows, err := tx.Query(ctx, selectRelation+`
-		where rt.ea_category = $1
-		  and (rt.key <> 'depends_on' or (st.key = any($2::text[]) and tt.key = any($2::text[])))
-		order by se.title, rt.outward_name, te.title limit 5000`, catDependency, st.NodeTypes)
+	depRows, err := archsql.New(tx).ExportDependencies(ctx, archsql.ExportDependenciesParams{Category: catDependency, NodeTypes: st.NodeTypes})
 	if err != nil {
 		return nil, err
 	}
-	rels, err := scanRelations(depRows)
+	rels, err := relationsFromRows(depRows)
 	if err != nil {
 		return nil, err
 	}
@@ -526,28 +525,18 @@ func (s *Service) ExportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 		b.RelationTypes = append(b.RelationTypes, RelationTypeInput{Key: t.Key, OutwardName: &t.OutwardName, InwardName: &t.InwardName,
 			Category: &t.Category, ImpactDirection: &t.ImpactDirection, SourceTypes: &t.SourceTypes, TargetTypes: &t.TargetTypes, Schema: t.Schema})
 	}
-	rows, err := tx.Query(ctx, `select t.name, t.version, t.vendor, t.category, coalesce(to_char(t.end_of_support, 'YYYY-MM-DD'), ''),
-		coalesce(to_char(t.end_of_life, 'YYYY-MM-DD'), ''),
-		coalesce((select array_agg(coalesce(a.code, e.ref) order by e.title) from application_technologies at
-		  join elements e on e.tenant_id = at.tenant_id and e.id = at.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		  join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		  join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		  where at.technology_id = t.id), '{}')
-		from technologies t order by lower(t.name), t.version`)
+	q := archsql.New(tx)
+	techs, err := q.ExportTechnologies(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if b.Technologies, err = pgx.CollectRows(rows, pgx.RowToStructByPos[EATechnology]); err != nil {
-		return nil, err
+	for _, t := range techs {
+		b.Technologies = append(b.Technologies, EATechnology(t))
 	}
-	trows, err := tx.Query(ctx, `select coalesce(a.code, e.ref), a.time_rating, a.time_note from ext_application a
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where a.time_rating is not null order by e.title`)
-	if err != nil {
-		return nil, err
+	ratings, err := q.ExportTimeRatings(ctx)
+	for _, r := range ratings {
+		b.Time = append(b.Time, EATime{Application: r.Application, Rating: r.TimeRating, Note: r.TimeNote})
 	}
-	b.Time, err = pgx.CollectRows(trows, pgx.RowToStructByPos[EATime])
 	return b, err
 }
 
@@ -645,8 +634,7 @@ func (s *Service) importBundle(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	for i, t := range b.Technologies {
 		outcome, msg, err := inSavepoint(ctx, tx, func(tx pgx.Tx) (string, error) {
-			var id string
-			err := tx.QueryRow(ctx, `select id from technologies where lower(name) = lower($1) and lower(version) = lower($2)`, t.Name, t.Version).Scan(&id)
+			id, err := archsql.New(tx).TechnologyByNameVersion(ctx, archsql.TechnologyByNameVersionParams{Name: t.Name, Version: t.Version})
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return "", err
 			}
@@ -667,8 +655,7 @@ func (s *Service) importBundle(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				if n == nil {
 					return "", engine.NotFound("applications", "application", "applicazione %q inesistente", a)
 				}
-				if _, err := tx.Exec(ctx, `insert into application_technologies (tenant_id, application_id, technology_id)
-					values (app_tenant(), $1, $2) on conflict do nothing`, n.ID, tech.ID); err != nil {
+				if err := archsql.New(tx).LinkApplicationTechnology(ctx, archsql.LinkApplicationTechnologyParams{ApplicationID: n.ID, TechnologyID: tech.ID}); err != nil {
 					return "", err
 				}
 			}

@@ -95,6 +95,7 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Ambienti di prova: collegamento, copia, confronto e promozione della configurazione | [sandboxsql](../internal/modules/sandbox/internal/sandboxsql) |
 | Piani di collaudo, casi, esecuzioni, difetti e importazioni dei risultati | [testsql](../internal/modules/testmgmt/internal/testsql) |
 | Cataloghi dei requisiti, matrice, celle, verifiche e deroghe | [reqsql](../internal/modules/requirements/internal/reqsql) |
+| Applicazioni, capacità, relazioni, impatti, diagrammi e tecnologie | [archsql](../internal/modules/architecture/internal/archsql) |
 | Persone, inviti e link, scadenze, accesso agli oggetti e simulazione | [membersql](../internal/platform/admin/internal/membersql) |
 | Ruoli, ruoli sugli oggetti, gruppi, MFA e separazione dei compiti | [rolesql](../internal/platform/admin/internal/rolesql) |
 | Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |

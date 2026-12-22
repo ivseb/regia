@@ -17,8 +17,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/db"
-	"regia/internal/platform/sqlval"
 )
 
 type AttrField struct {
@@ -49,26 +49,24 @@ type RelationType struct {
 	sourceIDs, targetIDs []string
 }
 
-const selectRelType = `select rt.id, rt.key, rt.outward_name, rt.inward_name, coalesce(rt.ea_category, ''), rt.impact_direction,
-	rt.source_type_ids::text[], rt.target_type_ids::text[], rt.attrs_schema, rt.is_system, rt.archived,
-	(select count(*) from relations r where r.tenant_id = rt.tenant_id and r.type_id = rt.id)
-	from relation_types rt`
+// relationTypeRow è la riga di un tipo di relazione, uguale per l'elenco e per la ricerca per chiave.
+type relationTypeRow = archsql.ListRelationTypesRow
 
-func scanRelTypes(ctx context.Context, tx pgx.Tx, rows pgx.Rows) ([]RelationType, error) {
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (RelationType, error) {
-		var t RelationType
-		var schema []byte
-		err := r.Scan(&t.ID, &t.Key, &t.OutwardName, &t.InwardName, &t.Category, &t.ImpactDirection, &t.sourceIDs, &t.targetIDs,
-			&schema, &t.System, &t.Archived, &t.Count)
-		if err == nil && len(schema) > 0 {
+func relationTypesFromRows[R archsql.ListRelationTypesRow | archsql.RelationTypeByKeyOrNameRow](ctx context.Context, tx pgx.Tx, rows []R) ([]RelationType, error) {
+	list := make([]RelationType, len(rows))
+	for i, raw := range rows {
+		r := relationTypeRow(raw)
+		t := RelationType{ID: r.ID, Key: r.Key, OutwardName: r.OutwardName, InwardName: r.InwardName, Category: r.Category,
+			ImpactDirection: r.ImpactDirection, sourceIDs: r.SourceTypeIds, targetIDs: r.TargetTypeIds, System: r.IsSystem, Archived: r.Archived, Count: int(r.Relations)}
+		if len(r.AttrsSchema) > 0 {
 			t.Schema = &AttrSchema{}
-			err = json.Unmarshal(schema, t.Schema)
+			if err := json.Unmarshal(r.AttrsSchema, t.Schema); err != nil {
+				return nil, err
+			}
 		}
-		return t, err
-	})
-	if err != nil {
-		return nil, err
+		list[i] = t
 	}
+	var err error
 	for i := range list {
 		if list[i].SourceTypes, err = typeKeys(ctx, tx, list[i].sourceIDs); err != nil {
 			return nil, err
@@ -85,11 +83,11 @@ func (s *Service) RelationTypes(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, selectRelType+` where rt.ea_category is not null order by rt.ea_category, rt.archived, rt.outward_name`)
+	rows, err := archsql.New(tx).ListRelationTypes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return scanRelTypes(ctx, tx, rows)
+	return relationTypesFromRows(ctx, tx, rows)
 }
 
 // relationType trova un tipo per chiave oppure per nome diretto ("chiama le API di") tra i
@@ -99,12 +97,11 @@ func relationType(ctx context.Context, tx pgx.Tx, key string, category ...string
 	if len(category) > 0 {
 		cat = category[0]
 	}
-	rows, err := tx.Query(ctx, selectRelType+` where rt.key = $1 or (rt.ea_category is not null and ($2 = '' or rt.ea_category = $2) and lower(rt.outward_name) = lower($1))
-		order by rt.key = $1 desc, rt.archived, rt.is_system desc, rt.key = 'uses_app' desc limit 1`, strings.TrimSpace(key), cat)
+	rows, err := archsql.New(tx).RelationTypeByKeyOrName(ctx, archsql.RelationTypeByKeyOrNameParams{Key: strings.TrimSpace(key), Category: cat})
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanRelTypes(ctx, tx, rows)
+	list, err := relationTypesFromRows(ctx, tx, rows)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
@@ -170,18 +167,18 @@ func (in *RelationTypeInput) validate() error {
 	return nil
 }
 
-func typeIDs(ctx context.Context, tx pgx.Tx, field string, keys *[]string) (any, error) {
+// typeIDs traduce le chiavi dei tipi di elemento nei loro identificativi (nil se non ce ne sono).
+func typeIDs(ctx context.Context, tx pgx.Tx, field string, keys *[]string) ([]string, error) {
 	if keys == nil || len(*keys) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select id::text, key from element_types where key = any($1)`, *keys)
+	rows, err := archsql.New(tx).ElementTypeIDsByKey(ctx, *keys)
 	if err != nil {
 		return nil, err
 	}
-	found := map[string]string{}
-	var id, key string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &key}, func() error { found[key] = id; return nil }); err != nil {
-		return nil, err
+	found := make(map[string]string, len(rows))
+	for _, r := range rows {
+		found[r.Key] = r.ID
 	}
 	ids := []string{}
 	for _, k := range *keys {
@@ -192,6 +189,20 @@ func typeIDs(ctx context.Context, tx pgx.Tx, field string, keys *[]string) (any,
 		ids = append(ids, v)
 	}
 	return ids, nil
+}
+
+// relationTypeAudit è il contenuto della traccia di un tipo di relazione.
+type relationTypeAudit struct {
+	Key string `json:"key"`
+}
+
+// schemaJSON serializza lo schema degli attributi (nil se non c'è).
+func schemaJSON(schema *AttrSchema) []byte {
+	if schema == nil {
+		return nil
+	}
+	b, _ := json.Marshal(schema)
+	return b
 }
 
 func (s *Service) CreateRelationType(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RelationTypeInput) (*RelationType, error) {
@@ -223,22 +234,16 @@ func (s *Service) CreateRelationType(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return nil, err
 	}
-	var schema any
-	if in.Schema != nil {
-		b, _ := json.Marshal(in.Schema)
-		schema = string(b)
-	}
-	tag, err := tx.Exec(ctx, `insert into relation_types (tenant_id, id, key, outward_name, inward_name, source_type_ids, target_type_ids,
-			attrs_schema, impact_direction, ea_category)
-		values (app_tenant(), $1, $2, $3, $4, $5::uuid[], $6::uuid[], $7::jsonb, $8, $9) on conflict do nothing`,
-		db.NewID(), in.Key, *in.OutwardName, *in.InwardName, src, tgt, schema, *in.ImpactDirection, *in.Category)
+	created, err := archsql.New(tx).CreateRelationTypeFull(ctx, archsql.CreateRelationTypeFullParams{ID: db.NewID(), Key: in.Key,
+		OutwardName: *in.OutwardName, InwardName: *in.InwardName, SourceIds: src, TargetIds: tgt, Schema: schemaJSON(in.Schema),
+		Direction: *in.ImpactDirection, Category: in.Category})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if created == 0 {
 		return nil, engine.Duplicate("key", "esiste già un tipo di relazione %q", in.Key)
 	}
-	if err := s.auditEA(ctx, tx, actor, "relation_type.create", "relation_type", "", map[string]any{"key": in.Key}); err != nil {
+	if err := s.auditEA(ctx, tx, actor, "relation_type.create", "relation_type", "", relationTypeAudit{in.Key}); err != nil {
 		return nil, err
 	}
 	return relationType(ctx, tx, in.Key)
@@ -258,7 +263,7 @@ func (s *Service) UpdateRelationType(ctx context.Context, tx pgx.Tx, actor engin
 	if rt == nil || rt.Key != key || rt.Category == "" {
 		return nil, engine.ErrNotFound
 	}
-	src, tgt := any(rt.sourceIDs), any(rt.targetIDs)
+	src, tgt := rt.sourceIDs, rt.targetIDs
 	if in.SourceTypes != nil {
 		if src, err = typeIDs(ctx, tx, "source_types", in.SourceTypes); err != nil {
 			return nil, err
@@ -270,32 +275,19 @@ func (s *Service) UpdateRelationType(ctx context.Context, tx pgx.Tx, actor engin
 		}
 	}
 	// I tipi ammessi non possono escludere relazioni già presenti.
-	var bad int
-	if err := tx.QueryRow(ctx, `select count(*) from relations r
-		join elements s on (s.confidential_root_id is null or conf_viewer_ok(s.confidential_root_id)) and s.tenant_id = r.tenant_id and s.id = r.source_id
-		join elements t on (t.confidential_root_id is null or conf_viewer_ok(t.confidential_root_id)) and t.tenant_id = r.tenant_id and t.id = r.target_id
-		where r.type_id = $1 and (($2::uuid[] is not null and not s.type_id = any($2::uuid[])) or ($3::uuid[] is not null and not t.type_id = any($3::uuid[])))`,
-		rt.ID, src, tgt).Scan(&bad); err != nil {
+	q := archsql.New(tx)
+	bad, err := q.CountRelationsOutsideTypes(ctx, archsql.CountRelationsOutsideTypesParams{TypeID: rt.ID, SourceIds: src, TargetIds: tgt})
+	if err != nil {
 		return nil, err
 	}
 	if bad > 0 {
 		return nil, engine.InvalidParams("validation.architecture.relations_violate_types", "source_types", map[string]any{"count": bad}, "%d relazioni esistenti non rispetterebbero i tipi ammessi", bad)
 	}
-	var schema any
-	if in.Schema != nil {
-		b, _ := json.Marshal(in.Schema)
-		schema = string(b)
-	}
-	if _, err := tx.Exec(ctx, `update relation_types set
-		outward_name = coalesce($2, outward_name), inward_name = coalesce($3, inward_name),
-		ea_category = coalesce($4, ea_category), impact_direction = coalesce($5, impact_direction),
-		source_type_ids = $6::uuid[], target_type_ids = $7::uuid[],
-		attrs_schema = case when $8::jsonb is null then attrs_schema else $8::jsonb end,
-		archived = coalesce($9, archived)
-		where id = $1`, rt.ID, in.OutwardName, in.InwardName, in.Category, in.ImpactDirection, src, tgt, schema, in.Archived); err != nil {
+	if err := q.UpdateRelationType(ctx, archsql.UpdateRelationTypeParams{ID: rt.ID, OutwardName: in.OutwardName, InwardName: in.InwardName,
+		Category: in.Category, Direction: in.ImpactDirection, SourceIds: src, TargetIds: tgt, Schema: schemaJSON(in.Schema), Archived: in.Archived}); err != nil {
 		return nil, err
 	}
-	if err := s.auditEA(ctx, tx, actor, "relation_type.update", "relation_type", rt.ID, map[string]any{"key": rt.Key}); err != nil {
+	if err := s.auditEA(ctx, tx, actor, "relation_type.update", "relation_type", rt.ID, relationTypeAudit{rt.Key}); err != nil {
 		return nil, err
 	}
 	return relationType(ctx, tx, key)
@@ -328,40 +320,29 @@ type Relation struct {
 	CreatedAt    time.Time      `json:"created_at"`
 }
 
-const selectRelation = `
-	select r.id, rt.key, rt.outward_name, coalesce(rt.ea_category, ''),
-	       se.id, coalesce(se.ref, ''), se.title, st.key, coalesce(sa.code, sc.code),
-	       te.id, coalesce(te.ref, ''), te.title, tt.key, coalesce(ta.code, tc.code),
-	       (select p.ref from elements p join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
-	         where p.tenant_id = se.tenant_id and p.id = se.parent_id and p.deleted_at is null
-	           and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))),
-	       (select p.ref from elements p join spaces ps on ps.tenant_id = p.tenant_id and ps.id = p.space_id
-	         where p.tenant_id = te.tenant_id and p.id = te.parent_id and p.deleted_at is null
-	           and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))),
-	       r.attrs, r.created_at
-	from relations r
-	join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-	join elements se on se.tenant_id = r.tenant_id and se.id = r.source_id and se.deleted_at is null and (se.confidential_root_id is null or conf_viewer_ok(se.confidential_root_id))
-	join element_types st on st.tenant_id = se.tenant_id and st.id = se.type_id
-	join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id
-	left join ext_application sa on sa.tenant_id = se.tenant_id and sa.element_id = se.id
-	left join ext_capability sc on sc.tenant_id = se.tenant_id and sc.element_id = se.id
-	join elements te on te.tenant_id = r.tenant_id and te.id = r.target_id and te.deleted_at is null and (te.confidential_root_id is null or conf_viewer_ok(te.confidential_root_id))
-	join element_types tt on tt.tenant_id = te.tenant_id and tt.id = te.type_id
-	join spaces ts on ts.tenant_id = te.tenant_id and ts.id = te.space_id
-	left join ext_application ta on ta.tenant_id = te.tenant_id and ta.element_id = te.id
-	left join ext_capability tc on tc.tenant_id = te.tenant_id and tc.element_id = te.id`
+// relationRow è la riga di una relazione, uguale per l'elenco, la lettura per identificativo e l'esportazione.
+type relationRow = archsql.ListRelationsRow
 
-func scanRelations(rows pgx.Rows) ([]Relation, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Relation, error) {
-		var x Relation
-		err := r.Scan(&x.ID, &x.Type, &x.TypeName, &x.Category, &x.SourceID, &x.SourceKey, &x.SourceName, &x.SourceType, &x.SourceCode,
-			&x.TargetID, &x.TargetKey, &x.TargetName, &x.TargetType, &x.TargetCode, &x.SourceParent, &x.TargetParent, &x.Attrs, &x.CreatedAt)
+func relationsFromRows[R archsql.ListRelationsRow | archsql.RelationByIDRow | archsql.ExportDependenciesRow](rows []R) ([]Relation, error) {
+	out := make([]Relation, len(rows))
+	for i, raw := range rows {
+		r := relationRow(raw)
+		x := Relation{ID: r.ID, Type: r.TypeKey, TypeName: r.TypeName, Category: r.Category,
+			SourceID: r.SourceID, SourceKey: r.SourceKey, SourceName: r.SourceName, SourceType: r.SourceType, SourceCode: r.SourceCode,
+			TargetID: r.TargetID, TargetKey: r.TargetKey, TargetName: r.TargetName, TargetType: r.TargetType, TargetCode: r.TargetCode,
+			SourceParent: r.SourceParent, TargetParent: r.TargetParent, CreatedAt: r.CreatedAt}
+		// Gli attributi dipendono dallo schema del tipo di relazione: restano una mappa.
+		if len(r.Attrs) > 0 {
+			if err := json.Unmarshal(r.Attrs, &x.Attrs); err != nil {
+				return nil, err
+			}
+		}
 		if x.Attrs == nil {
 			x.Attrs = map[string]any{}
 		}
-		return x, err
-	})
+		out[i] = x
+	}
+	return out, nil
 }
 
 // Relations elenca le relazioni di una categoria (vuota = tutte quelle dell'architettura),
@@ -382,26 +363,23 @@ func (s *Service) RelationsPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		elementID = n.ID
 	}
-	rows, err := tx.Query(ctx, selectRelation+`
-		where rt.ea_category is not null and ($1 = '' or rt.ea_category = $1)
-		  and ($2 = '' or r.source_id::text = $2 or r.target_id::text = $2)
-		  and ($3='' or strpos(lower(concat_ws(' ',se.title,se.ref,sa.code,sc.code,rt.outward_name,te.title,te.ref,ta.code,tc.code,r.attrs::text)),lower($3))>0)
-        order by se.title,rt.outward_name,te.title,r.id limit $4 offset $5`, category, elementID, filter, limit, offset)
+	rows, err := archsql.New(tx).ListRelations(ctx, archsql.ListRelationsParams{Category: category, ElementID: elementID, Filter: filter,
+		RowLimit: int64(limit), RowOffset: int64(offset)})
 	if err != nil {
 		return nil, err
 	}
-	return scanRelations(rows)
+	return relationsFromRows(rows)
 }
 
 func relationByID(ctx context.Context, tx pgx.Tx, id string) (*Relation, error) {
 	if !uuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, selectRelation+` where r.id = $1 and rt.ea_category is not null`, id)
+	rows, err := archsql.New(tx).RelationByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanRelations(rows)
+	list, err := relationsFromRows(rows)
 	if err != nil {
 		return nil, err
 	}
@@ -470,25 +448,37 @@ func (s *Service) createRelation(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return "", err
 	}
 	id := db.NewID()
-	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, attrs, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6) on conflict do nothing`, id, rt.ID, src.ID, tgt.ID, attrs, sqlval.NullableTrim(actor.MemberID))
+	attrsJSON, err := json.Marshal(attrs)
 	if err != nil {
 		return "", err
 	}
-	if tag.RowsAffected() == 0 {
+	q := archsql.New(tx)
+	created, err := q.InsertRelation(ctx, archsql.InsertRelationParams{ID: id, TypeID: rt.ID, SourceID: src.ID, TargetID: tgt.ID,
+		Attrs: attrsJSON, MemberID: optionalNonBlank(actor.MemberID)})
+	if err != nil {
+		return "", err
+	}
+	if created == 0 {
 		if !idempotent {
 			return "", engine.Duplicate("target", "%s %s %s: relazione già presente", src.Title, rt.OutwardName, tgt.Title)
 		}
-		err := tx.QueryRow(ctx, `select id from relations where type_id = $1 and source_id = $2 and target_id = $3`, rt.ID, src.ID, tgt.ID).Scan(&id)
-		return id, err
+		return q.RelationBetween(ctx, archsql.RelationBetweenParams{TypeID: rt.ID, SourceID: src.ID, TargetID: tgt.ID})
 	}
-	if err := engine.AddActivity(ctx, tx, src.ID, actor.MemberID, "relation", rt.Key, map[string]any{"target": tgt.ID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, src.ID, actor.MemberID, "relation", rt.Key, struct {
+		Target string `json:"target"`
+	}{tgt.ID}, nil); err != nil {
 		return "", err
 	}
-	if err := engine.AddActivity(ctx, tx, tgt.ID, actor.MemberID, "relation", rt.Key+".inverse", map[string]any{"source": src.ID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, tgt.ID, actor.MemberID, "relation", rt.Key+".inverse", struct {
+		Source string `json:"source"`
+	}{src.ID}, nil); err != nil {
 		return "", err
 	}
-	return id, s.auditEA(ctx, tx, actor, "relation.create", "relation", id, map[string]any{"type": rt.Key, "source": src.ID, "target": tgt.ID})
+	return id, s.auditEA(ctx, tx, actor, "relation.create", "relation", id, struct {
+		Type   string `json:"type"`
+		Source string `json:"source"`
+		Target string `json:"target"`
+	}{rt.Key, src.ID, tgt.ID})
 }
 
 func checkEnd(ctx context.Context, tx pgx.Tx, field string, rt *RelationType, allowed []string, n *nodeRef) error {
@@ -507,11 +497,7 @@ func checkEnd(ctx context.Context, tx pgx.Tx, field string, rt *RelationType, al
 }
 
 func typeNames(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select name from element_types where id = any($1::uuid[]) order by name`, ids)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return archsql.New(tx).ElementTypeNames(ctx, ids)
 }
 
 // cleanAttrs valida gli attributi rispetto allo schema del tipo: chiavi note, valori
@@ -611,6 +597,11 @@ func parseBool(s string) (bool, bool) {
 	return false, false
 }
 
+// relationAudit è il contenuto della traccia di una modifica o cancellazione di relazione.
+type relationAudit struct {
+	Type string `json:"type"`
+}
+
 func (s *Service) UpdateRelation(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, attrs map[string]any) (*Relation, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -627,13 +618,20 @@ func (s *Service) UpdateRelation(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update relations set attrs = $2 where id = $1`, id, clean); err != nil {
+	cleanJSON, err := json.Marshal(clean)
+	if err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, rel.SourceID, actor.MemberID, "relation", rel.Type+".attrs", map[string]any{"target": rel.TargetID, "attrs": clean}, nil); err != nil {
+	if err := archsql.New(tx).SetRelationAttrs(ctx, archsql.SetRelationAttrsParams{ID: id, Attrs: cleanJSON}); err != nil {
 		return nil, err
 	}
-	if err := s.auditEA(ctx, tx, actor, "relation.update", "relation", id, map[string]any{"type": rel.Type}); err != nil {
+	if err := engine.AddActivity(ctx, tx, rel.SourceID, actor.MemberID, "relation", rel.Type+".attrs", struct {
+		Target string         `json:"target"`
+		Attrs  map[string]any `json:"attrs"`
+	}{rel.TargetID, clean}, nil); err != nil {
+		return nil, err
+	}
+	if err := s.auditEA(ctx, tx, actor, "relation.update", "relation", id, relationAudit{rel.Type}); err != nil {
 		return nil, err
 	}
 	return relationByID(ctx, tx, id)
@@ -647,11 +645,13 @@ func (s *Service) DeleteRelation(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from relations where id = $1`, id); err != nil {
+	if err := archsql.New(tx).DeleteRelation(ctx, id); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, rel.SourceID, actor.MemberID, "relation", "removed", nil, map[string]any{"target": rel.TargetID}); err != nil {
+	if err := engine.AddActivity(ctx, tx, rel.SourceID, actor.MemberID, "relation", "removed", nil, struct {
+		Target string `json:"target"`
+	}{rel.TargetID}); err != nil {
 		return err
 	}
-	return s.auditEA(ctx, tx, actor, "relation.delete", "relation", id, map[string]any{"type": rel.Type})
+	return s.auditEA(ctx, tx, actor, "relation.delete", "relation", id, relationAudit{rel.Type})
 }

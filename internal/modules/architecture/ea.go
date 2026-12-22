@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 )
@@ -64,51 +65,12 @@ var eaRelationTypes = []struct {
 // provisionEA configura la parte enterprise del modulo (idempotente): tipo capability con
 // il suo processo, tipi di relazione, categoria dei tipi già presenti, impostazioni.
 func provisionEA(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-	var typeID string
-	err := tx.QueryRow(ctx, "select id from element_types where key = $1", CapabilityType).Scan(&typeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		typeID = db.NewID()
-		err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, 'Capability di business', 'architecture', 'capability', true)`,
-			typeID, CapabilityType)
-	}
-	if err != nil {
+	q := archsql.New(tx)
+	if err := provisionEACatalog(ctx, q); err != nil {
 		return err
 	}
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), s.id, $2 from spaces s where s.key = $1 on conflict do nothing`, SpaceKey, typeID); err != nil {
-		return err
-	}
-	for _, r := range eaRelationTypes {
-		var schema any
-		if r.attrs {
-			schema = dependencyAttrs
-		}
-		if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, source_type_ids, target_type_ids,
-				attrs_schema, impact_direction, ea_category, is_system)
-			values (app_tenant(), $1, $2, $3, $4,
-				(select array_agg(id) from element_types where key = any($5)), (select array_agg(id) from element_types where key = any($6)),
-				$7::jsonb, $8, $9, true)
-			on conflict do nothing`, db.NewID(), r.key, r.out, r.in, r.sources, r.targets, schema, r.direction, r.category); err != nil {
-			return err
-		}
-	}
-	// Tipi aggiunti: la composizione degli asset e la dipendenza generica entrano nel
-	// grafo. "dipende da" resta senza vincoli di tipo: serve anche, per esempio, per
-	// "l'applicazione dipende dal fornitore ICT".
-	if err := exec(`update relation_types set ea_category = 'composition' where key in ('composed_of', 'uses') and ea_category is null`); err != nil {
-		return err
-	}
-	if err := exec(`update relation_types set ea_category = 'dependency', attrs_schema = coalesce(attrs_schema, $1::jsonb)
-		where key = 'depends_on' and ea_category is null`, dependencyAttrs); err != nil {
-		return err
-	}
-	if err := exec(`insert into ea_settings (tenant_id) values (app_tenant()) on conflict do nothing`); err != nil {
-		return err
-	}
-	var has bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where t.key = $1)`, CapabilityType).Scan(&has); err != nil || has {
+	has, err := q.TypeHasProcess(ctx, CapabilityType)
+	if err != nil || has {
 		return err
 	}
 	raw, err := starters.ReadFile("starter/capability_standard.json")
@@ -124,6 +86,41 @@ func provisionEA(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return errors.Join(err, errors.New(problemsText(problems)))
 	}
 	return nil
+}
+
+// provisionEACatalog crea il tipo capability, i tipi di relazione enterprise e le impostazioni.
+func provisionEACatalog(ctx context.Context, q *archsql.Queries) error {
+	typeID, err := q.ElementTypeByKey(ctx, CapabilityType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		typeID = db.NewID()
+		err = q.CreateCapabilityType(ctx, archsql.CreateCapabilityTypeParams{ID: typeID, Key: CapabilityType})
+	}
+	if err != nil {
+		return err
+	}
+	if err := q.LinkSpaceType(ctx, archsql.LinkSpaceTypeParams{SpaceKey: SpaceKey, TypeID: typeID}); err != nil {
+		return err
+	}
+	for _, r := range eaRelationTypes {
+		var schema []byte
+		if r.attrs {
+			schema = []byte(dependencyAttrs)
+		}
+		if err := q.CreateEARelationType(ctx, archsql.CreateEARelationTypeParams{ID: db.NewID(), Key: r.key, OutwardName: r.out, InwardName: r.in,
+			Sources: r.sources, Targets: r.targets, Schema: schema, Direction: r.direction, Category: &r.category}); err != nil {
+			return err
+		}
+	}
+	// Tipi aggiunti: la composizione degli asset e la dipendenza generica entrano nel
+	// grafo. "dipende da" resta senza vincoli di tipo: serve anche, per esempio, per
+	// "l'applicazione dipende dal fornitore ICT".
+	if err := q.CategorizeCompositionTypes(ctx); err != nil {
+		return err
+	}
+	if err := q.CategorizeDependencyType(ctx, []byte(dependencyAttrs)); err != nil {
+		return err
+	}
+	return q.CreateEASettings(ctx)
 }
 
 func problemsText(ps []engine.Problem) string {
@@ -142,11 +139,14 @@ type Settings struct {
 
 func settings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	s := Settings{NodeTypes: []string{AppType, AssetType, CapabilityType, "ict_provider"}, EOLWarningDays: 180, DuplicateMin: 2}
-	err := tx.QueryRow(ctx, `select node_types, eol_warning_days, duplicate_min from ea_settings`).Scan(&s.NodeTypes, &s.EOLWarningDays, &s.DuplicateMin)
+	row, err := archsql.New(tx).EASettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, nil
 	}
-	return s, err
+	if err != nil {
+		return s, err
+	}
+	return Settings{NodeTypes: row.NodeTypes, EOLWarningDays: int(row.EolWarningDays), DuplicateMin: int(row.DuplicateMin)}, nil
 }
 
 func (s *Service) Settings(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Settings, error) {
@@ -181,13 +181,14 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ea_settings (tenant_id, node_types, eol_warning_days, duplicate_min, updated_at)
-		values (app_tenant(), $1, $2, $3, now())
-		on conflict (tenant_id) do update set node_types = excluded.node_types, eol_warning_days = excluded.eol_warning_days,
-			duplicate_min = excluded.duplicate_min, updated_at = now()`, in.NodeTypes, in.EOLWarningDays, in.DuplicateMin); err != nil {
+	if err := archsql.New(tx).SaveEASettings(ctx, archsql.SaveEASettingsParams{NodeTypes: in.NodeTypes,
+		EolWarningDays: int32(in.EOLWarningDays), DuplicateMin: int32(in.DuplicateMin)}); err != nil {
 		return nil, err
 	}
-	if err := s.auditEA(ctx, tx, actor, "architecture.settings.update", "ea_settings", "", map[string]any{"node_types": in.NodeTypes, "before": prev}); err != nil {
+	if err := s.auditEA(ctx, tx, actor, "architecture.settings.update", "ea_settings", "", struct {
+		NodeTypes []string `json:"node_types"`
+		Before    Settings `json:"before"`
+	}{in.NodeTypes, prev}); err != nil {
 		return nil, err
 	}
 	return s.Settings(ctx, tx, actor)
@@ -200,9 +201,9 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // del portale, che citano gli asset ma non vedono l'architettura tecnica).
 func canRead(actor engine.Actor) bool { return actor.Has("element.read") }
 
-func (s *Service) auditEA(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+func (s *Service) auditEA(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -221,39 +222,25 @@ func resolveNode(ctx context.Context, tx pgx.Tx, ref string, types []string) (*n
 	if ref == "" {
 		return nil, nil
 	}
-	base := `select e.id, coalesce(e.ref, ''), e.title, t.id, t.key, t.name
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and ($2::text[] is null or t.key = any($2)) and `
-	byCode := `(exists (select 1 from ext_application a where a.tenant_id = e.tenant_id and a.element_id = e.id and lower(a.code) = $1)
-		or exists (select 1 from ext_capability c where c.tenant_id = e.tenant_id and c.element_id = e.id and lower(c.code) = $1))`
-	lookup := func(condition, value string) ([]nodeRef, error) {
-		rows, err := tx.Query(ctx, base+condition+` limit 3`, value, nilIfEmpty(types))
-		if err != nil {
-			return nil, err
-		}
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (nodeRef, error) {
-			var n nodeRef
-			err := r.Scan(&n.ID, &n.Key, &n.Title, &n.TypeID, &n.TypeKey, &n.TypeName)
-			return n, err
-		})
+	q, kinds := archsql.New(tx), types
+	if len(kinds) == 0 {
+		kinds = nil
 	}
 	low := strings.ToLower(ref)
 	var list []nodeRef
 	var err error
 	switch {
 	case uuidRe.MatchString(low):
-		list, err = lookup(`e.id = $1::uuid`, low)
+		list, err = nodeRefs(q.ResolveNodeByID(ctx, archsql.ResolveNodeByIDParams{Types: kinds, ID: low}))
 	case elementKeyRe.MatchString(strings.ToUpper(ref)):
 		// Precede la chiave reale. In sua assenza, SIN-01 può essere un codice
 		// di catalogo: cercalo nello stesso perimetro, senza confonderlo con un titolo.
-		list, err = lookup(`e.id = element_ref_id($1)`, ref)
+		list, err = nodeRefs(q.ResolveNodeByKey(ctx, archsql.ResolveNodeByKeyParams{Types: kinds, Ref: ref}))
 		if err == nil && len(list) == 0 {
-			list, err = lookup(byCode, low)
+			list, err = nodeRefs(q.ResolveNodeByCode(ctx, archsql.ResolveNodeByCodeParams{Types: kinds, Code: low}))
 		}
 	default:
-		list, err = lookup(`(lower(e.title) = $1 or `+byCode+`)`, low)
+		list, err = nodeRefs(q.ResolveNodeByTitleOrCode(ctx, archsql.ResolveNodeByTitleOrCodeParams{Types: kinds, Value: low}))
 	}
 	if err != nil {
 		return nil, err
@@ -277,11 +264,17 @@ func resolveNode(ctx context.Context, tx pgx.Tx, ref string, types []string) (*n
 	return &list[0], nil
 }
 
-func nilIfEmpty(ss []string) any {
-	if len(ss) == 0 {
-		return nil
+// nodeRefs porta le righe delle quattro ricerche per riferimento allo stesso tipo.
+func nodeRefs[R archsql.ResolveNodeByIDRow | archsql.ResolveNodeByKeyRow | archsql.ResolveNodeByCodeRow | archsql.ResolveNodeByTitleOrCodeRow](rows []R, err error) ([]nodeRef, error) {
+	if err != nil {
+		return nil, err
 	}
-	return ss
+	out := make([]nodeRef, len(rows))
+	for i, r := range rows {
+		n := archsql.ResolveNodeByIDRow(r)
+		out[i] = nodeRef{ID: n.ID, Key: n.Ref, Title: n.Title, TypeID: n.TypeID, TypeKey: n.TypeKey, TypeName: n.TypeName}
+	}
+	return out, nil
 }
 
 // typeNames traduce id di tipi in chiavi.
@@ -289,9 +282,5 @@ func typeKeys(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
 	if ids == nil {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select key from element_types where id = any($1::uuid[]) order by key`, ids)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return archsql.New(tx).TypeKeys(ctx, ids)
 }

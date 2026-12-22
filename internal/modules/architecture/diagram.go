@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -81,39 +82,47 @@ type DiagramView struct {
 
 var diagramKinds = map[string]bool{"c4_context": true, "c4_container": true, "c4_component": true, "capability_map": true, "dependency": true, "archimate": true, "free": true}
 
-const selectDiagram = `select d.id, d.name, d.kind, d.description, d.version, d.layout, jsonb_array_length(coalesce(d.layout->'nodes', '[]')),
-	cm.display_name, um.display_name, d.updated_at
-	from diagrams d
-	left join members cm on cm.tenant_id = d.tenant_id and cm.id = d.created_by
-	left join members um on um.tenant_id = d.tenant_id and um.id = d.updated_by`
+// diagramRow è la riga di un diagramma, uguale per l'elenco, la lettura per identificativo e la ricerca per elemento.
+type diagramRow = archsql.ListDiagramsRow
 
-func scanDiagrams(rows pgx.Rows) ([]Diagram, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Diagram, error) {
-		var d Diagram
-		var raw []byte
-		err := r.Scan(&d.ID, &d.Name, &d.Kind, &d.Description, &d.Version, &raw, &d.NodeCount, &d.CreatedBy, &d.UpdatedBy, &d.UpdatedAt)
-		if err == nil {
-			err = json.Unmarshal(raw, &d.Layout)
-		}
+// asDiagramRows porta le righe delle altre due letture allo stesso tipo.
+func asDiagramRows[R archsql.DiagramByIDRow | archsql.DiagramsReferencingRow](rows []R) []diagramRow {
+	out := make([]diagramRow, len(rows))
+	for i, r := range rows {
+		out[i] = diagramRow(r)
+	}
+	return out
+}
+
+func diagramsFromRows(rows []diagramRow) ([]Diagram, error) {
+	out := make([]Diagram, 0, len(rows))
+	for _, r := range rows {
+		d := Diagram{ID: r.ID, Name: r.Name, Kind: r.Kind, Description: r.Description, Version: int(r.Version),
+			NodeCount: int(r.NodeCount), CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, UpdatedAt: r.UpdatedAt}
+		err := json.Unmarshal(r.Layout, &d.Layout)
 		if d.Layout.Nodes == nil {
 			d.Layout.Nodes = []DiagramNode{}
 		}
 		if d.Layout.Notes == nil {
 			d.Layout.Notes = []DiagramNote{}
 		}
-		return d, err
-	})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
 }
 
 func (s *Service) Diagrams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Diagram, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, selectDiagram+` order by lower(d.name)`)
+	rows, err := archsql.New(tx).ListDiagrams(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return scanDiagrams(rows)
+	return diagramsFromRows(rows)
 }
 
 func (s *Service) DiagramView(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*DiagramView, error) {
@@ -123,11 +132,11 @@ func (s *Service) DiagramView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !uuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, selectDiagram+` where d.id = $1`, id)
+	rows, err := archsql.New(tx).DiagramByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanDiagrams(rows)
+	list, err := diagramsFromRows(asDiagramRows(rows))
 	if err != nil {
 		return nil, err
 	}
@@ -285,12 +294,12 @@ func checkNodes(ctx context.Context, tx pgx.Tx, l *DiagramLayout) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	var found int
-	if err := tx.QueryRow(ctx, `select count(*) from elements where id = any($1::uuid[]) and deleted_at is null`, ids).Scan(&found); err != nil {
+	found, err := archsql.New(tx).CountLiveElements(ctx, ids)
+	if err != nil {
 		return err
 	}
-	if found != len(ids) {
-		return engine.NotFound("layout", "", "%d nodi del diagramma non esistono", len(ids)-found)
+	if int(found) != len(ids) {
+		return engine.NotFound("layout", "", "%d nodi del diagramma non esistono", len(ids)-int(found))
 	}
 	return nil
 }
@@ -320,12 +329,13 @@ func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	layout, _ := json.Marshal(in.Layout)
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into diagrams (tenant_id, id, space_id, name, kind, description, layout, created_by, updated_by)
-		select app_tenant(), $1, s.id, $2, $3, $4, $5, $6, $6 from spaces s where s.key = $7`,
-		id, *in.Name, *in.Kind, sqlval.Deref(in.Description), layout, sqlval.NullableTrim(actor.MemberID), SpaceKey); err != nil {
+	if err := archsql.New(tx).InsertDiagram(ctx, archsql.InsertDiagramParams{ID: id, Name: *in.Name, Kind: *in.Kind,
+		Description: sqlval.Deref(in.Description), Layout: layout, MemberID: optionalNonBlank(actor.MemberID), SpaceKey: SpaceKey}); err != nil {
 		return nil, err
 	}
-	if err := s.auditEA(ctx, tx, actor, "diagram.create", "diagram", id, map[string]any{"nodes": len(in.Layout.Nodes)}); err != nil {
+	if err := s.auditEA(ctx, tx, actor, "diagram.create", "diagram", id, struct {
+		Nodes int `json:"nodes"`
+	}{len(in.Layout.Nodes)}); err != nil {
 		return nil, err
 	}
 	if in.Ref != "" {
@@ -347,9 +357,9 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := checkNodes(ctx, tx, in.Layout); err != nil {
 		return nil, err
 	}
-	var version int
-	var kind string
-	err := tx.QueryRow(ctx, `select version, kind from diagrams where id = $1 for update`, id).Scan(&version, &kind)
+	q := archsql.New(tx)
+	cur, err := q.LockDiagramVersionKind(ctx, id)
+	version, kind := int(cur.Version), cur.Kind
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -363,18 +373,15 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if (in.Kind != nil && *in.Kind != kind && (isC4Kind(*in.Kind) || isC4Kind(kind))) || (in.Layout != nil && (in.Layout.C4 != nil) != isC4Kind(kind)) {
 		return nil, errC4Generate()
 	}
-	if _, err = tx.Exec(ctx, `insert into diagram_revisions (tenant_id,diagram_id,version,name,kind,description,layout,updated_at,updated_by)
- select tenant_id,id,version,name,kind,coalesce(description,''),layout,updated_at,updated_by from diagrams where id=$1`, id); err != nil {
+	if err = q.ArchiveDiagramRevision(ctx, id); err != nil {
 		return nil, err
 	}
-	var layout any
+	var layout []byte
 	if in.Layout != nil {
-		b, _ := json.Marshal(in.Layout)
-		layout = b
+		layout, _ = json.Marshal(in.Layout)
 	}
-	if _, err := tx.Exec(ctx, `update diagrams set name = coalesce($2, name), kind = coalesce($3, kind), description = coalesce($4, description),
-		layout = coalesce($5::jsonb, layout), version = version + 1, updated_by = $6, updated_at = now() where id = $1`,
-		id, in.Name, in.Kind, in.Description, layout, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := q.UpdateDiagram(ctx, archsql.UpdateDiagramParams{ID: id, Name: in.Name, Kind: in.Kind, Description: in.Description,
+		Layout: layout, MemberID: optionalNonBlank(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := s.auditEA(ctx, tx, actor, "diagram.update", "diagram", id, nil); err != nil {
@@ -390,11 +397,11 @@ func (s *Service) DeleteDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !uuidRe.MatchString(id) {
 		return engine.ErrNotFound
 	}
-	tag, err := tx.Exec(ctx, `delete from diagrams where id = $1`, id)
+	deleted, err := archsql.New(tx).DeleteDiagram(ctx, id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if deleted == 0 {
 		return engine.ErrNotFound
 	}
 	return s.auditEA(ctx, tx, actor, "diagram.delete", "diagram", id, nil)

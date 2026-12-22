@@ -21,7 +21,7 @@ func (s *Server) listTeams(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q, limit, ids := shared.SearchParams(r)
 		if restricted, search := shared.PortalNamesOnly(p, q, ids); restricted && !search {
-			return map[string]any{"items": []any{}}, nil
+			return itemsResponse[any]{Items: []any{}}, nil
 		}
 		items, err := s.Architecture.TeamsSearch(r.Context(), tx, shared.LikeEscape(q), limit, ids)
 		if err == nil && shared.PortalOnly(p) {
@@ -29,9 +29,9 @@ func (s *Server) listTeams(w http.ResponseWriter, r *http.Request, p *auth.Princ
 			for i, t := range items {
 				names[i] = shared.NameOnly{ID: t.ID, Name: t.Name}
 			}
-			return map[string]any{"items": names}, nil
+			return itemsResponse[shared.NameOnly]{Items: names}, nil
 		}
-		return map[string]any{"items": items}, err
+		return itemsResponse[architecture.Team]{Items: items}, err
 	})
 }
 
@@ -82,7 +82,7 @@ func (s *Server) createTeam(w http.ResponseWriter, r *http.Request, p *auth.Prin
 				return nil, err
 			}
 		}
-		return map[string]string{"id": id, "delivery_space_id": spaceID}, nil
+		return teamCreatedResponse{ID: id, DeliverySpaceID: spaceID}, nil
 	})
 }
 
@@ -99,7 +99,7 @@ func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) listAssets(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Architecture.Assets(r.Context(), tx)
-		return map[string]any{"items": items}, err
+		return itemsResponse[architecture.Asset]{Items: items}, err
 	})
 }
 
@@ -110,15 +110,12 @@ func (s *Server) createAsset(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		id, err := s.Architecture.CreateAsset(r.Context(), tx, shared.ActorOf(r, p), in)
-		return map[string]string{"id": id}, err
+		return idResponse{ID: id}, err
 	})
 }
 
 func (s *Server) addComponent(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		ApplicationID string `json:"application_id"`
-		Relation      string `json:"relation"`
-	}
+	var in addComponentInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -152,9 +149,9 @@ func (s *Server) listApplications(w http.ResponseWriter, r *http.Request, p *aut
 			for i, a := range items {
 				names[i] = shared.NameOnly{ID: a.ID, Key: a.Key, Code: a.Code, Name: a.Name}
 			}
-			return map[string]any{"items": names, "more": more}, nil
+			return pageResponse[shared.NameOnly]{Items: names, More: more}, nil
 		}
-		return map[string]any{"items": items, "more": more}, err
+		return pageResponse[architecture.Application]{Items: items, More: more}, err
 	})
 }
 
@@ -179,9 +176,7 @@ func (s *Server) updateApplication(w http.ResponseWriter, r *http.Request, p *au
 }
 
 func (s *Server) importApplications(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		CSV string `json:"csv"`
-	}
+	var in importCSVInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -206,9 +201,7 @@ func (s *Server) analysis(w http.ResponseWriter, r *http.Request, p *auth.Princi
 }
 
 func (s *Server) citeAsset(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		AssetID string `json:"asset_id"`
-	}
+	var in citeAssetInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -235,9 +228,7 @@ func (s *Server) createImpact(w http.ResponseWriter, r *http.Request, p *auth.Pr
 
 // reorderImpacts scrive l'ordine di priorità delle aree toccate della richiesta (architecture/impacts_order.go).
 func (s *Server) reorderImpacts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		IDs []string `json:"ids"`
-	}
+	var in reorderImpactsInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

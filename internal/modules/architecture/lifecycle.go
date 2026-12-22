@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -52,19 +53,20 @@ func (s *Service) SetTime(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil || n == nil {
 		return firstErr(err, engine.ErrNotFound)
 	}
-	var old *string
-	if err := tx.QueryRow(ctx, `select time_rating from ext_application where element_id = $1`, n.ID).Scan(&old); err != nil {
+	q := archsql.New(tx)
+	old, err := q.ApplicationTimeRating(ctx, n.ID)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update ext_application set time_rating = nullif($2, ''), time_note = $3,
-		time_rated_at = case when nullif($2, '') is distinct from time_rating then now() else time_rated_at end where element_id = $1`,
-		n.ID, r, strings.TrimSpace(in.Note)); err != nil {
+	if err := q.SetApplicationTime(ctx, archsql.SetApplicationTimeParams{ElementID: n.ID, Rating: r, Note: strings.TrimSpace(in.Note)}); err != nil {
 		return err
 	}
 	if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "field", "time_rating", sqlval.NullableTrim(r), old); err != nil {
 		return err
 	}
-	return s.auditEA(ctx, tx, actor, "application.time", AppType, n.ID, map[string]any{"time_rating": r})
+	return s.auditEA(ctx, tx, actor, "application.time", AppType, n.ID, struct {
+		Rating string `json:"time_rating"`
+	}{r})
 }
 
 // ---------------------------------------------------------------------------
@@ -121,18 +123,18 @@ func (s *Service) Technologies(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select t.id, t.name, t.version, t.vendor, t.category, t.end_of_support, t.end_of_life, t.notes,
-		(select count(*) from application_technologies a where a.technology_id = t.id)
-		from technologies t order by lower(t.name), t.version`)
+	rows, err := archsql.New(tx).ListTechnologies(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Technology, error) {
-		var t Technology
-		err := r.Scan(&t.ID, &t.Name, &t.Version, &t.Vendor, &t.Category, &t.EndOfSupport, &t.EndOfLife, &t.Notes, &t.Apps)
+	out := make([]Technology, len(rows))
+	for i, r := range rows {
+		t := Technology{ID: r.ID, Name: r.Name, Version: r.Version, Vendor: r.Vendor, Category: r.Category,
+			EndOfSupport: dayOf(r.EndOfSupport), EndOfLife: dayOf(r.EndOfLife), Notes: r.Notes, Apps: int(r.Applications)}
 		t.DaysLeft = daysLeft(t.EndOfSupport, t.EndOfLife)
-		return t, err
-	})
+		out[i] = t
+	}
+	return out, nil
 }
 
 type TechnologyInput struct {
@@ -145,7 +147,7 @@ type TechnologyInput struct {
 	Notes        *string `json:"notes"`
 }
 
-func parseDate(field string, p *string) (any, bool, error) {
+func parseDate(field string, p *string) (*time.Time, bool, error) {
 	if p == nil {
 		return nil, false, nil
 	}
@@ -159,7 +161,7 @@ func parseDate(field string, p *string) (any, bool, error) {
 			return nil, false, engine.DateInvalid(field, "data %q non valida (AAAA-MM-GG)", v)
 		}
 	}
-	return d, true, nil
+	return &d, true, nil
 }
 
 func (in *TechnologyInput) clean() error {
@@ -201,19 +203,16 @@ func (s *Service) SaveTechnology(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
 		}
 		id = db.NewID()
-		_, err = tx.Exec(ctx, `insert into technologies (tenant_id, id, name, version, vendor, category, end_of_support, end_of_life, notes)
-			values (app_tenant(), $1, $2, coalesce($3, ''), coalesce($4, ''), coalesce($5, ''), $6, $7, coalesce($8, ''))`,
-			id, *in.Name, in.Version, in.Vendor, in.Category, eos, eol, in.Notes)
+		err = archsql.New(tx).InsertTechnology(ctx, archsql.InsertTechnologyParams{ID: id, Name: *in.Name, Version: in.Version, Vendor: in.Vendor,
+			Category: in.Category, EndOfSupport: eos, EndOfLife: eol, Notes: in.Notes})
 	} else {
 		if !uuidRe.MatchString(id) {
 			return nil, engine.ErrNotFound
 		}
-		var tag interface{ RowsAffected() int64 }
-		tag, err = tx.Exec(ctx, `update technologies set name = coalesce($2, name), version = coalesce($3, version), vendor = coalesce($4, vendor),
-			category = coalesce($5, category), end_of_support = case when $6 then $7::date else end_of_support end,
-			end_of_life = case when $8 then $9::date else end_of_life end, notes = coalesce($10, notes), updated_at = now() where id = $1`,
-			id, in.Name, in.Version, in.Vendor, in.Category, setEOS, eos, setEOL, eol, in.Notes)
-		if err == nil && tag.RowsAffected() == 0 {
+		var updated int64
+		updated, err = archsql.New(tx).UpdateTechnology(ctx, archsql.UpdateTechnologyParams{ID: id, Name: in.Name, Version: in.Version, Vendor: in.Vendor,
+			Category: in.Category, SetEndOfSupport: setEOS, EndOfSupport: eos, SetEndOfLife: setEOL, EndOfLife: eol, Notes: in.Notes})
+		if err == nil && updated == 0 {
 			return nil, engine.ErrNotFound
 		}
 	}
@@ -245,11 +244,11 @@ func (s *Service) DeleteTechnology(ctx context.Context, tx pgx.Tx, actor engine.
 	if !uuidRe.MatchString(id) {
 		return engine.ErrNotFound
 	}
-	tag, err := tx.Exec(ctx, `delete from technologies where id = $1`, id)
+	deleted, err := archsql.New(tx).DeleteTechnology(ctx, id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if deleted == 0 {
 		return engine.ErrNotFound
 	}
 	return s.auditEA(ctx, tx, actor, "technology.delete", "technology", id, nil)
@@ -269,26 +268,28 @@ func (s *Service) SetTechnologies(ctx context.Context, tx pgx.Tx, actor engine.A
 			return engine.NotFound("technology_ids", "", "tecnologia %q inesistente", id)
 		}
 	}
-	if _, err := tx.Exec(ctx, `delete from application_technologies where application_id = $1 and not technology_id = any($2::uuid[])`, n.ID, ids); err != nil {
+	q := archsql.New(tx)
+	if err := q.ReleaseApplicationTechnologies(ctx, archsql.ReleaseApplicationTechnologiesParams{ApplicationID: n.ID, Ids: ids}); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `insert into application_technologies (tenant_id, application_id, technology_id)
-		select app_tenant(), $1, t.id from technologies t where t.id = any($2::uuid[]) on conflict do nothing`, n.ID, ids)
+	if err := q.AttachApplicationTechnologies(ctx, archsql.AttachApplicationTechnologiesParams{ApplicationID: n.ID, Ids: ids}); err != nil {
+		return err
+	}
+	count, err := q.CountTechnologies(ctx, ids)
 	if err != nil {
 		return err
 	}
-	var count int
-	if err := tx.QueryRow(ctx, `select count(*) from technologies where id = any($1::uuid[])`, ids).Scan(&count); err != nil {
-		return err
-	}
-	if count != len(uniq(ids)) {
+	if int(count) != len(uniq(ids)) {
 		return engine.InvalidCode("validation.architecture.technologies_missing", "technology_ids", "una o più tecnologie inesistenti")
 	}
-	_ = tag
-	if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "field", "technologies", map[string]any{"technologies": ids}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "field", "technologies", struct {
+		Technologies []string `json:"technologies"`
+	}{ids}, nil); err != nil {
 		return err
 	}
-	return s.auditEA(ctx, tx, actor, "application.technologies", AppType, n.ID, map[string]any{"count": len(ids)})
+	return s.auditEA(ctx, tx, actor, "application.technologies", AppType, n.ID, struct {
+		Count int `json:"count"`
+	}{len(ids)})
 }
 
 func uniq(ss []string) []string {
@@ -368,26 +369,18 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	out := &Rationalization{Settings: st, TimeCounts: map[string]int{"tolerate": 0, "invest": 0, "migrate": 0, "eliminate": 0, "none": 0},
 		Apps: []RatApp{}, Duplicates: []Duplicate{}, EndOfSupport: []EndOfSupport{}, Orphans: []RatApp{}, RetiringWithDependents: []RatApp{}}
-	rows, err := tx.Query(ctx, `select e.id, e.ref, e.title, a.code, t.name, a.criticality, a.supports_critical_function,
-		a.time_rating, a.time_note, coalesce(o.name, ''), coalesce(o.category, '') = 'done',
-		exists (select 1 from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'supports' where r.source_id = e.id)
-		from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`)
+	q := archsql.New(tx)
+	rows, err := q.RationalizationApplications(ctx)
 	if err != nil {
 		return nil, err
 	}
 	byID := map[string]RatApp{}
-	var a RatApp
-	var retired, hasCap bool
-	_, err = pgx.ForEachRow(rows, []any{&a.ID, &a.Key, &a.Name, &a.Code, &a.Team, &a.Criticality, &a.DORA, &a.Time, &a.TimeNote, &a.State, &retired, &hasCap}, func() error {
-		if retired {
-			return nil
+	for _, r := range rows {
+		if r.Retired {
+			continue
 		}
-		a.Dependents = appDeps(a.ID)
+		a := RatApp{ID: r.ID, Key: r.Ref, Name: r.Title, Code: r.Code, Team: r.Team, Criticality: r.Criticality, DORA: r.SupportsCriticalFunction,
+			Time: r.TimeRating, TimeNote: r.TimeNote, State: r.State, Dependents: appDeps(r.ID)}
 		byID[a.ID] = a
 		out.Apps = append(out.Apps, a)
 		if a.Time == nil {
@@ -398,13 +391,9 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 				out.RetiringWithDependents = append(out.RetiringWithDependents, a)
 			}
 		}
-		if !hasCap {
+		if !r.HasCapability {
 			out.Orphans = append(out.Orphans, a)
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 	caps, err := capabilities(ctx, tx, "")
 	if err != nil {
@@ -421,28 +410,23 @@ func (s *Service) Rationalization(ctx context.Context, tx pgx.Tx, actor engine.A
 			out.Duplicates = append(out.Duplicates, Duplicate{CapabilityID: c.ID, CapabilityKey: c.Key, CapabilityName: c.Name, Path: c.Path, Apps: apps})
 		}
 	}
-	erows, err := tx.Query(ctx, `select at.application_id, t.id, trim(t.name || ' ' || t.version), t.end_of_support, t.end_of_life
-		from application_technologies at join technologies t on t.tenant_id = at.tenant_id and t.id = at.technology_id
-		where coalesce(least(t.end_of_support, t.end_of_life), t.end_of_support, t.end_of_life) <= current_date + $1::int`, st.EOLWarningDays)
+	ends, err := q.TechnologiesNearEndOfSupport(ctx, int32(st.EOLWarningDays))
 	if err != nil {
 		return nil, err
 	}
-	var appID string
-	var e EndOfSupport
-	_, err = pgx.ForEachRow(erows, []any{&appID, &e.TechnologyID, &e.Technology, &e.EndOfSupport, &e.EndOfLife}, func() error {
-		ra, ok := byID[appID]
+	for _, r := range ends {
+		ra, ok := byID[r.ApplicationID]
 		if !ok {
-			return nil
+			continue
 		}
-		e.App = ra
+		e := EndOfSupport{App: ra, TechnologyID: r.ID, Technology: r.Technology, EndOfSupport: dayOf(r.EndOfSupport), EndOfLife: dayOf(r.EndOfLife)}
 		if d := daysLeft(e.EndOfSupport, e.EndOfLife); d != nil {
 			e.DaysLeft = *d
 		}
 		out.EndOfSupport = append(out.EndOfSupport, e)
-		return nil
-	})
+	}
 	sort.SliceStable(out.EndOfSupport, func(i, j int) bool { return out.EndOfSupport[i].DaysLeft < out.EndOfSupport[j].DaysLeft })
-	return out, err
+	return out, nil
 }
 
 func nodeIndex(g *Graph) map[string]*Node {
@@ -565,25 +549,24 @@ func (s *Service) Profile(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		}
 	}
 	if n.TypeKey == AppType {
-		if err := tx.QueryRow(ctx, `select time_note from ext_application where element_id = $1`, n.ID).Scan(&p.TimeNote); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		q := archsql.New(tx)
+		note, err := q.ApplicationTimeNote(ctx, n.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `select t.id, t.name, t.version, t.end_of_support, t.end_of_life from application_technologies at
-			join technologies t on t.tenant_id = at.tenant_id and t.id = at.technology_id where at.application_id = $1 order by lower(t.name)`, n.ID)
+		p.TimeNote = note
+		techs, err := q.ApplicationTechnologies(ctx, n.ID)
 		if err != nil {
 			return nil, err
 		}
-		var t ProfileTech
-		if _, err := pgx.ForEachRow(rows, []any{&t.ID, &t.Name, &t.Version, &t.EndOfSupport, &t.EndOfLife}, func() error {
+		for _, r := range techs {
+			t := ProfileTech{ID: r.ID, Name: r.Name, Version: r.Version, EndOfSupport: dayOf(r.EndOfSupport), EndOfLife: dayOf(r.EndOfLife)}
 			t.DaysLeft = daysLeft(t.EndOfSupport, t.EndOfLife)
 			p.Technologies = append(p.Technologies, t)
 			if t.DaysLeft != nil && (p.EOSDays == nil || *t.DaysLeft < *p.EOSDays) {
 				v := *t.DaysLeft
 				p.EOSDays = &v
 			}
-			return nil
-		}); err != nil {
-			return nil, err
 		}
 	}
 	return p, nil

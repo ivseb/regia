@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -72,28 +74,16 @@ type NamedKey struct {
 // relHierarchy è l'arco sintetico tra una capability e la sua capability padre.
 const relHierarchy = "_parent"
 
-const selectNodes = `
-	select e.id, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
-	       coalesce(a.code, c.code), coalesce(a.criticality, c.criticality), coalesce(a.supports_critical_function, false), a.time_rating,
-	       a.owner_team_id, tm.name, case when t.key = 'capability' then e.parent_id end,
-	       (select to_char(min(coalesce(tc.end_of_support, tc.end_of_life)), 'YYYY-MM-DD') from application_technologies at
-	        join technologies tc on tc.tenant_id = at.tenant_id and tc.id = at.technology_id where at.application_id = e.id)
-	from elements e
-	join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-	left join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
-	left join org_units tm on tm.tenant_id = a.tenant_id and tm.id = a.owner_team_id
-	where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and t.key = any($1)`
-
-func scanNodes(rows pgx.Rows) ([]Node, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Node, error) {
-		var n Node
-		err := r.Scan(&n.ID, &n.Key, &n.Name, &n.Type, &n.TypeName, &n.State, &n.StateCategory, &n.Code, &n.Criticality, &n.DORA, &n.Time,
-			&n.TeamID, &n.Team, &n.ParentID, &n.EndOfSupport)
-		return n, err
-	})
+// nodesFromRows porta le righe delle due letture dei nodi (tutti o per identificativo) ai nodi del grafo.
+func nodesFromRows[R archsql.GraphNodesRow | archsql.GraphNodesByIDsRow](rows []R) []Node {
+	out := make([]Node, len(rows))
+	for i, raw := range rows {
+		r := archsql.GraphNodesRow(raw)
+		out[i] = Node{ID: r.ID, Key: r.Ref, Name: r.Title, Type: r.TypeKey, TypeName: r.TypeName, State: r.State, StateCategory: r.StateCategory,
+			Code: r.Code, Criticality: r.Criticality, DORA: r.Dora, Time: r.TimeRating, TeamID: r.TeamID, Team: r.Team, ParentID: r.ParentID,
+			EndOfSupport: r.EndOfSupport}
+	}
+	return out
 }
 
 // loadGraph carica nodi e archi; ids non vuoto limita il grafo a quei nodi (diagrammi).
@@ -103,38 +93,26 @@ func loadGraph(ctx context.Context, tx pgx.Tx, ids []string) (*Graph, error) {
 		return nil, err
 	}
 	g := &Graph{Nodes: []Node{}, Edges: []Edge{}, EdgeTypes: []EdgeType{}, NodeTypes: []NamedKey{}, Teams: []NamedKey{}}
-	q, args := selectNodes+` order by t.key, e.title`, []any{st.NodeTypes}
+	q := archsql.New(tx)
 	if ids != nil {
-		q, args = selectNodes+` and e.id = any($2::uuid[]) order by t.key, e.title`, []any{st.NodeTypes, ids}
-	}
-	rows, err := tx.Query(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	if g.Nodes, err = scanNodes(rows); err != nil {
-		return nil, err
+		rows, err := q.GraphNodesByIDs(ctx, archsql.GraphNodesByIDsParams{NodeTypes: st.NodeTypes, Ids: ids})
+		if err != nil {
+			return nil, err
+		}
+		g.Nodes = nodesFromRows(rows)
+	} else {
+		rows, err := q.GraphNodes(ctx, st.NodeTypes)
+		if err != nil {
+			return nil, err
+		}
+		g.Nodes = nodesFromRows(rows)
 	}
 	in := make(map[string]bool, len(g.Nodes))
 	nodeIDs := make([]string, len(g.Nodes))
 	for i, n := range g.Nodes {
 		in[n.ID], nodeIDs[i] = true, n.ID
 	}
-	erows, err := tx.Query(ctx, `select r.id, rt.key, r.source_id, r.target_id, r.attrs from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category is not null
-		where r.source_id = any($1::uuid[]) and r.target_id = any($1::uuid[])`, nodeIDs)
-	if err != nil {
-		return nil, err
-	}
-	var e Edge
-	_, err = pgx.ForEachRow(erows, []any{&e.ID, &e.Type, &e.Source, &e.Target, &e.Attrs}, func() error {
-		if len(e.Attrs) == 0 {
-			e.Attrs = nil
-		}
-		g.Edges = append(g.Edges, e)
-		e = Edge{}
-		return nil
-	})
-	if err != nil {
+	if g.Edges, err = graphEdges(ctx, q, nodeIDs); err != nil {
 		return nil, err
 	}
 	for _, n := range g.Nodes {
@@ -142,29 +120,53 @@ func loadGraph(ctx context.Context, tx pgx.Tx, ids []string) (*Graph, error) {
 			g.Edges = append(g.Edges, Edge{ID: "p:" + n.ID, Type: relHierarchy, Source: n.ID, Target: *n.ParentID})
 		}
 	}
-	trows, err := tx.Query(ctx, `select key, outward_name, inward_name, ea_category, impact_direction from relation_types
-		where ea_category is not null order by ea_category, outward_name`)
+	types, err := q.GraphEdgeTypes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if g.EdgeTypes, err = pgx.CollectRows(trows, pgx.RowToStructByPos[EdgeType]); err != nil {
-		return nil, err
+	for _, t := range types {
+		g.EdgeTypes = append(g.EdgeTypes, EdgeType(t))
 	}
 	// La gerarchia: la capability padre dipende dalle sue figlie.
 	g.EdgeTypes = append(g.EdgeTypes, EdgeType{Key: relHierarchy, OutwardName: "fa parte di", InwardName: "comprende", Category: catCapability, ImpactDirection: "reverse"})
-	nrows, err := tx.Query(ctx, `select key, name from element_types where key = any($1) order by name`, st.NodeTypes)
+	nodeTypes, err := q.GraphNodeTypes(ctx, st.NodeTypes)
 	if err != nil {
 		return nil, err
 	}
-	if g.NodeTypes, err = pgx.CollectRows(nrows, pgx.RowToStructByPos[NamedKey]); err != nil {
-		return nil, err
+	for _, t := range nodeTypes {
+		g.NodeTypes = append(g.NodeTypes, NamedKey(t))
 	}
-	teams, err := tx.Query(ctx, `select id::text, name from org_units where kind = 'team' and not archived order by name`)
+	teams, err := q.GraphTeams(ctx)
 	if err != nil {
 		return nil, err
 	}
-	g.Teams, err = pgx.CollectRows(teams, pgx.RowToStructByPos[NamedKey])
-	return g, err
+	for _, t := range teams {
+		g.Teams = append(g.Teams, NamedKey{Key: t.ID, Name: t.Name})
+	}
+	return g, nil
+}
+
+// graphEdges legge le relazioni dell'architettura tra i nodi indicati.
+func graphEdges(ctx context.Context, q *archsql.Queries, nodeIDs []string) ([]Edge, error) {
+	rows, err := q.GraphEdges(ctx, nodeIDs)
+	if err != nil {
+		return nil, err
+	}
+	edges := []Edge{}
+	for _, r := range rows {
+		e := Edge{ID: r.ID, Type: r.Key, Source: r.SourceID, Target: r.TargetID}
+		// Gli attributi dipendono dallo schema del tipo di relazione: restano una mappa.
+		if len(r.Attrs) > 0 {
+			if err := json.Unmarshal(r.Attrs, &e.Attrs); err != nil {
+				return nil, err
+			}
+		}
+		if len(e.Attrs) == 0 {
+			e.Attrs = nil
+		}
+		edges = append(edges, e)
+	}
+	return edges, nil
 }
 
 func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Graph, error) {

@@ -56,6 +56,7 @@ linters:
           files:
             - "${base-path}/internal/modules/**"
             - "!${base-path}/internal/modules/access/*.go"
+            - "!${base-path}/internal/modules/architecture/*.go"
             - "!${base-path}/internal/modules/change/*.go"
             - "!${base-path}/internal/modules/changemodel/*.go"
             - "!${base-path}/internal/modules/continuity/*.go"
@@ -337,6 +338,12 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/sandbox/internal/sandboxsql$ # Collegamento, copia, confronto e promozione della configurazione.
+        architecture:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/architecture/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/architecture/internal/archsql$ # Query tipizzate del catalogo di architettura.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.

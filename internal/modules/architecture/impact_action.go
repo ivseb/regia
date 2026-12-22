@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 )
 
 // ActionCreateImpact è l'azione delle regole «crea l'impatto sul team» (procedura guidata
@@ -28,8 +29,8 @@ func (s *Service) checkCreateImpact(ctx context.Context, tx pgx.Tx, a engine.Act
 	if strings.TrimSpace(a.Ref) == "" {
 		return []string{"indica in \"ref\" il nome del team"}, nil
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and lower(name) = lower($1) and not archived)", strings.TrimSpace(a.Ref)).Scan(&ok); err != nil {
+	ok, err := archsql.New(tx).ActiveTeamExists(ctx, strings.TrimSpace(a.Ref))
+	if err != nil {
 		return nil, err
 	}
 	if !ok {
@@ -41,25 +42,15 @@ func (s *Service) checkCreateImpact(ctx context.Context, tx pgx.Tx, a engine.Act
 // touchedApplications sono le applicazioni toccate dalla richiesta: quelle che compongono o
 // usano gli asset logici che la richiesta cita, senza un impatto attivo della richiesta.
 func touchedApplications(ctx context.Context, tx pgx.Tx, requestID string) ([]touchedApp, error) {
-	rows, err := tx.Query(ctx, `select distinct a.target_id::text, coalesce(x.owner_team_id::text, ''), e.title
-		from relations c
-		join relation_types ct on ct.tenant_id = c.tenant_id and ct.id = c.type_id and ct.key = $2
-		join relations a on a.tenant_id = c.tenant_id and a.source_id = c.target_id
-		join relation_types at on at.tenant_id = a.tenant_id and at.id = a.type_id and at.key in ('composed_of', 'uses')
-		join ext_application x on x.tenant_id = a.tenant_id and x.element_id = a.target_id
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where c.source_id = $1
-		  and not exists (select 1 from ext_impact i join elements ie on ie.tenant_id = i.tenant_id and ie.id = i.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
-		                  where i.request_id = $1 and i.application_id = a.target_id)
-		order by e.title`, requestID, RelConcerns)
+	rows, err := archsql.New(tx).TouchedApplications(ctx, archsql.TouchedApplicationsParams{ConcernsKey: RelConcerns, RequestID: requestID})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (touchedApp, error) {
-		var t touchedApp
-		err := r.Scan(&t.ID, &t.Team, &t.Name)
-		return t, err
-	})
+	apps := make([]touchedApp, len(rows))
+	for i, r := range rows {
+		apps[i] = touchedApp{ID: r.TargetID, Team: r.Team, Name: r.Title}
+	}
+	return apps, nil
 }
 
 type touchedApp struct{ ID, Team, Name string }
@@ -68,8 +59,8 @@ func (s *Service) actionCreateImpact(ctx context.Context, tx pgx.Tx, actor engin
 	if el.TypeKey != RequestType {
 		return "create_impact vale solo sulle richieste", nil
 	}
-	var teamID, teamName string
-	err := tx.QueryRow(ctx, "select id::text, name from org_units where kind = 'team' and lower(name) = lower($1) and not archived", strings.TrimSpace(a.Ref)).Scan(&teamID, &teamName)
+	team, err := archsql.New(tx).ActiveTeamByName(ctx, strings.TrimSpace(a.Ref))
+	teamID, teamName := team.ID, team.Name
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "team " + a.Ref + " inesistente: impatto non creato", nil
 	}

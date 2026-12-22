@@ -32,14 +32,12 @@ func (s *Server) archivedTeams(w http.ResponseWriter, r *http.Request, p *auth.P
 		if items == nil {
 			items = []ArchivedTeam{}
 		}
-		return map[string]any{"items": items}, err
+		return itemsResponse[ArchivedTeam]{Items: items}, err
 	})
 }
 
 func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Archived bool `json:"archived"`
-	}
+	var in archiveTeamInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -78,7 +76,7 @@ func (s *Server) archiveTeam(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if !in.Archived {
 			action = "team.restore"
 		}
-		return nil, audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "team", EntityID: id,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"name": name}})
+		return nil, audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "team", EntityID: id,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, teamNamePayload{Name: name})
 	})
 }

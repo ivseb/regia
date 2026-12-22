@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -93,16 +94,15 @@ func (s *Service) TeamsSearch(ctx context.Context, tx pgx.Tx, q string, limit in
 	if ids == nil {
 		ids = []string{} // NULL escluderebbe ogni riga
 	}
-	rows, err := tx.Query(ctx, `select t.id, t.name, t.manager_id, m.display_name,
-		(select count(*) from ext_application a where a.owner_team_id = t.id),
-		unit_weekly_hours(t.id)::float8 / 8, t.parent_id::text
-		from org_units t left join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
-		where t.kind = 'team' and not t.archived and ($1 = '' or t.name ilike '%' || $1 || '%') and (cardinality($2::text[]) = 0 or t.id::text = any($2))
-		order by t.name, t.id limit nullif($3, 0)`, q, ids, limit)
+	rows, err := archsql.New(tx).TeamsSearch(ctx, archsql.TeamsSearchParams{Q: q, Ids: ids, RowLimit: int32(limit)})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Team])
+	teams := make([]Team, len(rows))
+	for i, r := range rows {
+		teams[i] = Team{ID: r.ID, Name: r.Name, LeadID: r.LeadID, Lead: r.Lead, Apps: int(r.Applications), Capacity: r.CapacityDaysWeek, ParentID: r.ParentID}
+	}
+	return teams, nil
 }
 
 // TeamInput: ParentID è l'unità dell'organigramma sotto cui sta il team (assente = invariata,
@@ -115,8 +115,7 @@ type TeamInput struct {
 
 // checkTeamParent verifica che l'unità padre esista e non sia a sua volta un team.
 func checkTeamParent(ctx context.Context, tx pgx.Tx, parentID string) error {
-	var kind string
-	err := tx.QueryRow(ctx, "select kind from org_units where id::text = $1", parentID).Scan(&kind)
+	kind, err := archsql.New(tx).OrgUnitKind(ctx, parentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.NotFound("parent_id", "unit", "unità inesistente")
 	}
@@ -146,49 +145,51 @@ func createTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, in TeamInput
 	if name == "" || len(name) > 120 {
 		return "", engine.TooLong("name", 120, "nome del team obbligatorio (massimo 120 caratteri)")
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where kind = 'team' and lower(name) = lower($1))", name).Scan(&exists); err != nil {
+	q := archsql.New(tx)
+	exists, err := q.TeamNameTaken(ctx, name)
+	if err != nil {
 		return "", err
 	}
 	if exists {
 		return "", engine.Duplicate("name", "esiste già un team %q", name)
 	}
-	var parent any
+	var parent *string
 	if in.ParentID != nil && strings.TrimSpace(*in.ParentID) != "" {
 		if err := checkTeamParent(ctx, tx, strings.TrimSpace(*in.ParentID)); err != nil {
 			return "", err
 		}
-		parent = strings.TrimSpace(*in.ParentID)
+		p := strings.TrimSpace(*in.ParentID)
+		parent = &p
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, kind, manager_id, parent_id) values (app_tenant(), $1, $2, 'team', $3, $4)`,
-		id, name, sqlval.NullableTrim(in.LeadID), parent); err != nil {
+	if err := q.InsertTeam(ctx, archsql.InsertTeamParams{ID: id, Name: name, LeadID: optionalNonBlank(in.LeadID), ParentID: parent}); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return "", engine.InvalidCode("validation.member_not_found", "lead_id", "membro inesistente")
 		}
 		return "", err
 	}
-	return id, audit.Append(ctx, tx, audit.Event{Action: "team.create", EntityType: "team", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"name": name}})
+	return id, audit.AppendPayload(ctx, tx, audit.Event{Action: "team.create", EntityType: "team", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Name string `json:"name"`
+	}{name})
 }
 
 func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in TeamInput) error {
 	if !CanManageTeams(actor) {
 		return engine.ErrForbidden
 	}
-	setParent, parent := false, any(nil)
+	setParent, parent := false, (*string)(nil)
 	if in.ParentID != nil {
 		setParent = true
 		if v := strings.TrimSpace(*in.ParentID); v != "" {
 			if err := checkTeamParent(ctx, tx, v); err != nil {
 				return err
 			}
-			parent = v
+			parent = &v
 		}
 	}
-	tag, err := tx.Exec(ctx, `update org_units set name = coalesce(nullif(trim($2), ''), name), manager_id = $3,
-		parent_id = case when $4 then $5::uuid else parent_id end where kind = 'team' and id = $1`,
-		id, in.Name, sqlval.NullableTrim(in.LeadID), setParent, parent)
+	updated, err := archsql.New(tx).UpdateTeam(ctx, archsql.UpdateTeamParams{ID: id, Name: in.Name, LeadID: optionalNonBlank(in.LeadID),
+		SetParent: setParent, ParentID: parent})
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return engine.InvalidCode("validation.member_not_found", "lead_id", "membro inesistente")
@@ -198,7 +199,7 @@ func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if updated == 0 {
 		return engine.ErrNotFound
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "team.update", EntityType: "team", EntityID: id,
@@ -206,12 +207,11 @@ func (s *Service) UpdateTeam(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 func teamByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, "select id from org_units where kind = 'team' and lower(name) = lower($1) and not archived", strings.TrimSpace(name)).Scan(&id)
+	team, err := archsql.New(tx).ActiveTeamByName(ctx, strings.TrimSpace(name))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
-	return id, err
+	return team.ID, err
 }
 
 // ---------------------------------------------------------------------------
@@ -246,30 +246,21 @@ type Application struct {
 	JoinedIntoTitle *string `json:"joined_into_title"`
 }
 
-const selectApp = `
-	select e.id, e.ref, e.title, e.body_text, coalesce(o.name, ''), coalesce(o.category, ''),
-	       a.code, a.criticality, a.supports_critical_function, a.data_classification, a.hosting, a.rto_minutes, a.rpo_minutes,
-	       a.owner_team_id, t.name,
-	       coalesce((select array_agg(ae.title order by ae.title) from relations r
-	                 join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('composed_of', 'uses')
-	                 join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.source_id and ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
-	                 where r.target_id = e.id), '{}'), a.origin, je.ref, je.title
-	from elements e
-	join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-	left join elements je on je.tenant_id = a.tenant_id and je.id = a.joined_into and je.deleted_at is null and (je.confidential_root_id is null or conf_viewer_ok(je.confidential_root_id))
-	where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
+// applicationRow è la riga di un'applicazione, uguale per l'elenco e per la lettura di una sola.
+type applicationRow = archsql.ApplicationsPageRow
 
-func scanApps(rows pgx.Rows) ([]Application, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Application, error) {
-		var a Application
-		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.State, &a.StateCategory, &a.Code, &a.Criticality, &a.CriticalFunction,
-			&a.DataClassification, &a.Hosting, &a.RTOMinutes, &a.RPOMinutes, &a.TeamID, &a.Team, &a.Assets, &a.Origin, &a.JoinedInto, &a.JoinedIntoTitle)
+func applicationsFromRows[R archsql.ApplicationsPageRow | archsql.ApplicationByIDRow | archsql.ApplicationsByIDsRow](rows []R) []Application {
+	out := make([]Application, len(rows))
+	for i, raw := range rows {
+		r := applicationRow(raw)
+		a := Application{ID: r.ID, Key: r.Ref, Name: r.Title, Description: r.BodyText, State: r.State, StateCategory: r.StateCategory,
+			Code: r.Code, Criticality: r.Criticality, CriticalFunction: r.SupportsCriticalFunction, DataClassification: r.DataClassification,
+			Hosting: r.Hosting, RTOMinutes: r.RtoMinutes, RPOMinutes: intPtr(r.RpoMinutes), TeamID: r.OwnerTeamID, Team: r.Team,
+			Assets: r.Assets, Origin: r.Origin, JoinedInto: r.JoinedInto, JoinedIntoTitle: r.JoinedIntoTitle}
 		a.DataKinds, a.DataGuided = ParseDataKinds(sqlval.Deref(a.DataClassification))
-		return a, err
-	})
+		out[i] = a
+	}
+	return out
 }
 
 // Applications elenca il catalogo; q filtra per nome o codice.
@@ -287,24 +278,20 @@ func (s *Service) ApplicationsPage(ctx context.Context, tx pgx.Tx, q string, lim
 	if ids == nil {
 		ids = []string{} // NULL escluderebbe ogni riga
 	}
-	rows, err := tx.Query(ctx, selectApp+` and ($1 = '' or e.title ilike '%' || $1 || '%' or a.code ilike $1 || '%' or (e.ref) ilike $1)
-		and (cardinality($2::text[]) = 0 or e.id::text = any($2))
-		order by e.title, e.id limit nullif($3, 0) offset $4`, strings.TrimSpace(q), ids, limit, max(0, offset))
+	rows, err := archsql.New(tx).ApplicationsPage(ctx, archsql.ApplicationsPageParams{Q: strings.TrimSpace(q), Ids: ids,
+		RowLimit: int32(limit), RowOffset: int64(max(0, offset))})
 	if err != nil {
 		return nil, err
 	}
-	return scanApps(rows)
+	return applicationsFromRows(rows), nil
 }
 
 func (s *Service) Application(ctx context.Context, tx pgx.Tx, id string) (*Application, error) {
-	rows, err := tx.Query(ctx, selectApp+` and e.id = $1`, id)
+	rows, err := archsql.New(tx).ApplicationByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanApps(rows)
-	if err != nil {
-		return nil, err
-	}
+	list := applicationsFromRows(rows)
 	if len(list) == 0 {
 		return nil, nil
 	}
@@ -437,7 +424,7 @@ func CreateApplicationElement(ctx context.Context, tx pgx.Tx, eng *engine.Servic
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_application (tenant_id, element_id) values (app_tenant(), $1)`, el.ID); err != nil {
+	if err := archsql.New(tx).InsertApplication(ctx, el.ID); err != nil {
 		return "", err
 	}
 	if err := writeApp(ctx, tx, el.ID, in); err != nil {
@@ -451,32 +438,32 @@ func CreateApplicationElement(ctx context.Context, tx pgx.Tx, eng *engine.Servic
 
 func writeApp(ctx context.Context, tx pgx.Tx, id string, in ApplicationInput) error {
 	// Testo vuoto = svuota; nil = lascia com'è. Per i minuti si svuota con Clear.
-	text := func(p *string, field string) (any, bool) {
+	text := func(p *string, field string) (*string, bool) {
 		if in.clears(field) {
 			return nil, true
 		}
 		if p == nil {
 			return nil, false
 		}
-		return sqlval.NullableTrim(*p), true
+		return optionalNonBlank(*p), true
 	}
 	code, setCode := text(in.Code, "code")
 	crit, setCrit := text(in.Criticality, "criticality")
 	data, setData := text(in.DataClassification, "data_classification")
 	host, setHost := text(in.Hosting, "hosting")
-	_, err := tx.Exec(ctx, `update ext_application set
-		code = case when $11 then $2 else code end,
-		criticality = case when $12 then $3 else criticality end,
-		supports_critical_function = coalesce($4, supports_critical_function),
-		data_classification = case when $13 then $5 else data_classification end,
-		hosting = case when $14 then $6 else hosting end,
-		rto_minutes = case when $15 then null else coalesce($7, rto_minutes) end,
-		rpo_minutes = case when $16 then null else coalesce($8, rpo_minutes) end,
-		owner_team_id = case when $10 then $9::uuid else owner_team_id end,
-		origin = coalesce($17, origin)
-		where element_id = $1`,
-		id, code, crit, in.CriticalFunction, data, host, in.RTOMinutes, in.RPOMinutes,
-		sqlval.NullableTrim(sqlval.Deref(in.TeamID)), in.TeamID != nil, setCode, setCrit, setData, setHost, in.clears("rto_minutes"), in.clears("rpo_minutes"), in.Origin)
+	rto, err := checkedInt32Ptr(in.RTOMinutes)
+	if err != nil {
+		return err
+	}
+	rpo, err := checkedInt32Ptr(in.RPOMinutes)
+	if err != nil {
+		return err
+	}
+	err = archsql.New(tx).WriteApplication(ctx, archsql.WriteApplicationParams{ElementID: id,
+		SetCode: setCode, Code: code, SetCriticality: setCrit, Criticality: crit, CriticalFunction: in.CriticalFunction,
+		SetData: setData, DataClassification: data, SetHosting: setHost, Hosting: host,
+		ClearRto: in.clears("rto_minutes"), RtoMinutes: rto, ClearRpo: in.clears("rpo_minutes"), RpoMinutes: rpo,
+		SetTeam: in.TeamID != nil, TeamID: optionalNonBlank(sqlval.Deref(in.TeamID)), Origin: in.Origin})
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ext_application_code_uq"):
@@ -589,50 +576,29 @@ type Asset struct {
 }
 
 func (s *Service) Assets(ctx context.Context, tx pgx.Tx) ([]Asset, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id, e.ref, e.title, e.body_text, x.kind, coalesce(o.name, ''), x.owner_unit_id, u.name
-		from elements e
-		join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join org_units u on u.tenant_id = x.tenant_id and u.id = x.owner_unit_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title`)
-	if err != nil {
-		return nil, err
+	q := archsql.New(tx)
+	rows, err := q.ListAssets(ctx)
+	if err != nil || len(rows) == 0 {
+		return []Asset{}, err
 	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Asset, error) {
-		var a Asset
-		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Description, &a.Kind, &a.State, &a.OwnerUnitID, &a.OwnerUnit)
-		a.Components = []Component{}
-		return a, err
-	})
-	if err != nil || len(list) == 0 {
-		return list, err
-	}
+	list := make([]Asset, len(rows))
 	idx := map[string]int{}
-	ids := make([]string, len(list))
-	for i, a := range list {
-		idx[a.ID], ids[i] = i, a.ID
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		list[i] = Asset{ID: r.ID, Key: r.Ref, Name: r.Title, Description: r.BodyText, Kind: r.Kind, State: r.State,
+			OwnerUnitID: r.OwnerUnitID, OwnerUnit: r.OwnerUnit, Components: []Component{}}
+		idx[r.ID], ids[i] = i, r.ID
 	}
-	crows, err := tx.Query(ctx, `
-		select r.source_id, e.id, e.ref, a.code, e.title, rt.key, t.name, a.criticality
-		from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('composed_of', 'uses')
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where r.source_id = any($1::uuid[]) order by rt.key, e.title`, ids)
+	comps, err := q.AssetComponents(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var src string
-	var c Component
-	_, err = pgx.ForEachRow(crows, []any{&src, &c.ApplicationID, &c.Key, &c.Code, &c.Name, &c.Relation, &c.Team, &c.Criticality}, func() error {
-		list[idx[src]].Components = append(list[idx[src]].Components, c)
-		return nil
-	})
-	return list, err
+	for _, c := range comps {
+		a := &list[idx[c.AssetID]]
+		a.Components = append(a.Components, Component{ApplicationID: c.ID, Key: c.Ref, Code: c.Code, Name: c.Title, Relation: c.Relation,
+			Team: c.Team, Criticality: c.Criticality})
+	}
+	return list, nil
 }
 
 type AssetInput struct {
@@ -662,8 +628,8 @@ func (s *Service) createAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_logical_asset (tenant_id, element_id, kind, owner_unit_id) values (app_tenant(), $1, $2, $3)`,
-		el.ID, in.Kind, sqlval.NullableTrim(in.OwnerUnitID)); err != nil {
+	if err := archsql.New(tx).InsertLogicalAsset(ctx, archsql.InsertLogicalAssetParams{ElementID: el.ID, Kind: in.Kind,
+		OwnerUnitID: optionalNonBlank(in.OwnerUnitID)}); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return "", engine.InvalidCode("validation.org_unit_not_found", "owner_unit_id", "unità organizzativa inesistente")
 		}
@@ -674,9 +640,7 @@ func (s *Service) createAsset(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 func assetByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select e.id from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		where lower(e.title) = lower($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) limit 1`, strings.TrimSpace(name)).Scan(&id)
+	id, err := archsql.New(tx).LogicalAssetByName(ctx, strings.TrimSpace(name))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -685,42 +649,42 @@ func assetByName(ctx context.Context, tx pgx.Tx, name string) (string, error) {
 
 // relate crea una relazione (idempotente) e la registra nella storia di entrambi gli elementi.
 func relate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKey, sourceID, targetID string) (bool, error) {
-	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), relKey, sourceID, targetID, sqlval.NullableTrim(actor.MemberID))
+	created, err := archsql.New(tx).InsertRelationByKey(ctx, archsql.InsertRelationByKeyParams{ID: db.NewID(), Key: relKey, SourceID: sourceID,
+		TargetID: targetID, MemberID: optionalNonBlank(actor.MemberID)})
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return false, engine.ErrNotFound
 		}
 		return false, err
 	}
-	if tag.RowsAffected() == 0 {
+	if created == 0 {
 		return false, nil
 	}
-	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", relKey, map[string]any{"target": targetID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", relKey, struct {
+		Target string `json:"target"`
+	}{targetID}, nil); err != nil {
 		return false, err
 	}
-	return true, engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", relKey+".inverse", map[string]any{"source": sourceID}, nil)
+	return true, engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", relKey+".inverse", struct {
+		Source string `json:"source"`
+	}{sourceID}, nil)
 }
 
 func unrelate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKeys []string, sourceID, targetID string) error {
-	tag, err := tx.Exec(ctx, `delete from relations r using relation_types rt
-		where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = any($1) and r.source_id = $2 and r.target_id = $3`,
-		relKeys, sourceID, targetID)
+	deleted, err := archsql.New(tx).DeleteRelationsByKeys(ctx, archsql.DeleteRelationsByKeysParams{Keys: relKeys, SourceID: sourceID, TargetID: targetID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if deleted == 0 {
 		return engine.ErrNotFound
 	}
-	return engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", "removed", nil, map[string]any{"target": targetID})
+	return engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", "removed", nil, struct {
+		Target string `json:"target"`
+	}{targetID})
 }
 
 func isType(ctx context.Context, tx pgx.Tx, id, typeKey string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.id::text = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`, id, typeKey).Scan(&ok)
-	return ok, err
+	return archsql.New(tx).ElementHasType(ctx, archsql.ElementHasTypeParams{ID: id, TypeKey: typeKey})
 }
 
 // AddComponent collega un'applicazione a un asset logico (composto da / usa).
@@ -741,8 +705,7 @@ func (s *Service) AddComponent(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return firstErr(err, engine.NotFound("application_id", "application", "applicazione inesistente"))
 	}
 	// Una sola relazione tra asset e applicazione: si sostituisce l'altra.
-	_, _ = tx.Exec(ctx, `delete from relations r using relation_types rt where rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		and rt.key in ('composed_of', 'uses') and rt.key <> $1 and r.source_id = $2 and r.target_id = $3`, rel, assetID, appID)
+	_ = archsql.New(tx).DeleteOtherCompositions(ctx, archsql.DeleteOtherCompositionsParams{KeepKey: rel, SourceID: assetID, TargetID: appID})
 	_, err := relate(ctx, tx, actor, rel, assetID, appID)
 	return err
 }
@@ -804,8 +767,8 @@ func (s *Service) SetAssetKind(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !assetKinds[kind] {
 		return engine.InvalidValue("kind", "tipo non ammesso (product, service, channel, capability, other)")
 	}
-	var old string
-	err := tx.QueryRow(ctx, `select kind from ext_logical_asset where element_id = $1`, id).Scan(&old)
+	q := archsql.New(tx)
+	old, err := q.LogicalAssetKind(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
@@ -815,13 +778,15 @@ func (s *Service) SetAssetKind(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if old == kind {
 		return nil
 	}
-	if _, err := tx.Exec(ctx, `update ext_logical_asset set kind = $2 where element_id = $1`, id, kind); err != nil {
+	if err := q.SetLogicalAssetKind(ctx, archsql.SetLogicalAssetKindParams{ElementID: id, Kind: kind}); err != nil {
 		return err
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "field", "kind", kind, old); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "architecture.asset.kind", EntityType: AssetType, EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"from": old, "to": kind}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "architecture.asset.kind", EntityType: AssetType, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+	}{old, kind})
 }
