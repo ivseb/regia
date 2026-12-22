@@ -78,7 +78,7 @@ func TestRenderTemplate(t *testing.T) {
 func TestChangedFieldsAndPrevious(t *testing.T) {
 	before := map[string]any{"a": "x", "b": 1.0, "c": []any{"u"}, "d": ""}
 	after := map[string]any{"a": "x", "b": 2.0, "c": []any{"u"}, "d": nil}
-	got := changedFields(before, after, []string{"a", "b", "c", "d"})
+	got := ChangedFields(before, after, []string{"a", "b", "c", "d"})
 	if len(got) != 1 || got[0] != "b" {
 		t.Fatalf("cambiati: %v", got)
 	}

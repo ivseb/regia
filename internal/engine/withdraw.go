@@ -34,7 +34,7 @@ func (s *Service) ReturnForReview(ctx context.Context, tx pgx.Tx, actor Actor, e
 }
 func (s *Service) returnTo(ctx context.Context, tx pgx.Tx, actor Actor, elementID, phase, prev, reason string) (string, error) {
 	// La lettura riusa il frammento condiviso selectElement e il blocco per aggiornare l'elemento: non è esprimibile come query tipizzata.
-	el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
+	el, err := ScanElement(tx.QueryRow(ctx, SelectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
@@ -53,18 +53,18 @@ func (s *Service) returnTo(ctx context.Context, tx pgx.Tx, actor Actor, elementI
 			return "", err
 		}
 	}
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return "", err
 	}
-	target, ok := findState(fl.states, prev)
+	target, ok := FindState(fl.States, prev)
 	if !ok || target.Category == "done" || target.Category == "cancelled" {
 		return "", nil
 	}
-	if err := writeState(ctx, tx, el.ID, target, actor.MemberID); err != nil {
+	if err := WriteState(ctx, tx, el.ID, target, actor.MemberID); err != nil {
 		return "", err
 	}
-	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "state", "state",
+	if err := AddActivity(ctx, tx, el.ID, actor.MemberID, "state", "state",
 		map[string]any{"name": target.Name, "comment": reason, "withdrawn": true}, map[string]any{"name": el.State}); err != nil {
 		return "", err
 	}
@@ -88,7 +88,7 @@ func (s *Service) StepBackNotify(ctx context.Context, tx pgx.Tx, actor Actor, el
 		return to, err
 	}
 	ev := TransitionEvent{Element: el, From: phase, To: to, Actor: actor, Comment: reason, System: true}
-	for _, fn := range s.hooks.AfterTransition {
+	for _, fn := range s.Hooks.AfterTransition {
 		if err := fn(ctx, tx, ev); err != nil {
 			return to, err
 		}

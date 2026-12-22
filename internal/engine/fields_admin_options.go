@@ -29,7 +29,7 @@ func (s *Service) attachFieldOptions(ctx context.Context, tx pgx.Tx, list []Fiel
 			bySet[k.OptionSetID] = append(bySet[k.OptionSetID], k.Key)
 		}
 	}
-	opts, err := optionsOf(ctx, tx, sets)
+	opts, err := OptionsOf(ctx, tx, sets)
 	if err != nil {
 		return err
 	}
@@ -57,10 +57,10 @@ func cleanOptions(in []OptionInput) ([]OptionInput, error) {
 			return nil, TooLong("options", 100, "ogni opzione ha un nome (massimo 100 caratteri)")
 		}
 		if seen[strings.ToLower(name)] {
-			return nil, invalid("options", "opzione %q ripetuta", name)
+			return nil, Invalid("options", "opzione %q ripetuta", name)
 		}
 		seen[strings.ToLower(name)] = true
-		if !validColor(o.Color) {
+		if !ValidColor(o.Color) {
 			return nil, InvalidValue("options", "colore %q non ammesso (accent, ok, flag, danger, muted, fg)", o.Color)
 		}
 		lb, err := CleanLabels("options", o.Labels, 100)
@@ -72,7 +72,7 @@ func cleanOptions(in []OptionInput) ([]OptionInput, error) {
 		out = append(out, o)
 	}
 	if len(out) > 500 {
-		return nil, invalid("options", "al massimo 500 opzioni")
+		return nil, Invalid("options", "al massimo 500 opzioni")
 	}
 	return out, nil
 }
@@ -87,7 +87,7 @@ func createFieldOptionSet(ctx context.Context, q *fieldsql.Queries, in FieldInpu
 			return nil, NotFound("option_set_id", "", "insieme di valori inesistente")
 		}
 		if k != kind {
-			return nil, invalid("option_set_id", "l'insieme di valori è di un altro genere (%s)", k)
+			return nil, Invalid("option_set_id", "l'insieme di valori è di un altro genere (%s)", k)
 		}
 		return in.OptionSetID, nil
 	}
@@ -101,7 +101,7 @@ func createFieldOptionSet(ctx context.Context, q *fieldsql.Queries, in FieldInpu
 	}
 	for i, o := range opts {
 		if err := q.InsertOption(ctx, fieldsql.InsertOptionParams{ID: db.NewID(), OptionSetID: sid, Name: o.Name, Color: o.Color,
-			Ordinal: int32(i), Archived: o.Archived, Labels: labelsJSON(o.Labels)}); err != nil {
+			Ordinal: int32(i), Archived: o.Archived, Labels: LabelsJSON(o.Labels)}); err != nil {
 			return nil, err
 		}
 	}
@@ -120,7 +120,7 @@ func (s *Service) SaveOptions(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		return nil, err
 	}
 	if f.optionSetID == nil {
-		return nil, invalid("options", "il campo «%s» non è a scelta", f.name)
+		return nil, Invalid("options", "il campo «%s» non è a scelta", f.name)
 	}
 	opts, err := cleanOptions(in)
 	if err != nil {
@@ -135,7 +135,7 @@ func (s *Service) SaveOptions(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	for _, o := range opts {
 		if o.ID != "" {
 			if !slices.Contains(existing, o.ID) {
-				return nil, invalid("options", "opzione %q non appartiene a questo campo", o.Name)
+				return nil, Invalid("options", "opzione %q non appartiene a questo campo", o.Name)
 			}
 			kept[o.ID] = true
 		}
@@ -156,17 +156,17 @@ func (s *Service) SaveOptions(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	for i, o := range opts {
 		if o.ID != "" {
 			if err := q.UpdateOption(ctx, fieldsql.UpdateOptionParams{ID: o.ID, Name: o.Name, Color: o.Color, Ordinal: int32(i),
-				Archived: o.Archived, Labels: labelsJSON(o.Labels)}); err != nil {
+				Archived: o.Archived, Labels: LabelsJSON(o.Labels)}); err != nil {
 				return nil, err
 			}
 			continue
 		}
 		if err := q.InsertOption(ctx, fieldsql.InsertOptionParams{ID: db.NewID(), OptionSetID: *f.optionSetID, Name: o.Name,
-			Color: o.Color, Ordinal: int32(i), Archived: o.Archived, Labels: labelsJSON(o.Labels)}); err != nil {
+			Color: o.Color, Ordinal: int32(i), Archived: o.Archived, Labels: LabelsJSON(o.Labels)}); err != nil {
 			return nil, err
 		}
 	}
-	if err := auditField(ctx, tx, actor, "field.options", f.id, fieldOptionsAudit{Key: f.key, Options: len(opts),
+	if err := auditField(ctx, tx, actor, "field.options", f.id, FieldOptionsAudit{Key: f.key, Options: len(opts),
 		Removed: removed, Archived: archived}); err != nil {
 		return nil, err
 	}
@@ -194,7 +194,7 @@ func dropOptions(ctx context.Context, q *fieldsql.Queries, existing []string, ke
 		// Un'opzione usata non si elimina: resta archiviata, in fondo, e i valori restano leggibili.
 		for _, o := range opts {
 			if strings.EqualFold(o.Name, usage.Name) {
-				return 0, 0, invalid("options", "«%s» è un'opzione usata che stai togliendo: tienila (anche archiviata) invece di crearne una nuova con lo stesso nome", usage.Name)
+				return 0, 0, Invalid("options", "«%s» è un'opzione usata che stai togliendo: tienila (anche archiviata) invece di crearne una nuova con lo stesso nome", usage.Name)
 			}
 		}
 		if err := q.ArchiveOption(ctx, id); err != nil {

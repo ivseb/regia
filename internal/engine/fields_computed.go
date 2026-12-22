@@ -45,8 +45,8 @@ type Formula struct {
 	RateField string   `json:"rate_field,omitempty"`
 }
 
-// deps sono le chiavi dei campi da cui il calcolo dipende.
-func (f *Formula) deps() []string {
+// Deps sono le chiavi dei campi da cui il calcolo dipende.
+func (f *Formula) Deps() []string {
 	if f == nil {
 		return nil
 	}
@@ -67,7 +67,7 @@ func numericOf(v any) (float64, bool) {
 	if v == nil {
 		return 0, false
 	}
-	f, err := number(v)
+	f, err := Number(v)
 	return f, err == nil
 }
 
@@ -101,9 +101,9 @@ func (f *Formula) compute(fields map[string]any) (any, bool) {
 	return nil, false
 }
 
-// overridesOf legge le forzature salvate in fields (chiave del campo -> {value, reason, at}). Resta una
+// OverridesOf legge le forzature salvate in fields (chiave del campo -> {value, reason, at}). Resta una
 // mappa perché vive dentro i valori dei campi, che l'utente definisce (elements.fields).
-func overridesOf(fields map[string]any) map[string]any {
+func OverridesOf(fields map[string]any) map[string]any {
 	m, _ := fields[overridesKey].(map[string]any)
 	return m
 }
@@ -121,7 +121,7 @@ func computeAll(defs []FieldDef, out map[string]any) {
 	if len(comps) == 0 {
 		return
 	}
-	ov := overridesOf(out)
+	ov := OverridesOf(out)
 	for pass := 0; pass <= len(comps); pass++ {
 		changed := false
 		for _, d := range comps {
@@ -135,7 +135,7 @@ func computeAll(defs []FieldDef, out map[string]any) {
 					delete(out, d.Key)
 					changed = true
 				}
-			case !sameValue(out[d.Key], v):
+			case !SameValue(out[d.Key], v):
 				out[d.Key] = v
 				changed = true
 			}
@@ -151,13 +151,13 @@ func computeAll(defs []FieldDef, out map[string]any) {
 func computedInput(d FieldDef, out map[string]any, v any) error {
 	m, ok := v.(map[string]any)
 	if _, isBool := m["override"].(bool); !ok || !isBool {
-		if sameValue(out[d.Key], v) {
+		if SameValue(out[d.Key], v) {
 			return nil
 		}
-		return invalidCode("validation.fields.computed_readonly", d.Key, "il campo «%s» è calcolato: non si scrive a mano (si può forzare con una motivazione)", d.Name)
+		return InvalidCode("validation.fields.computed_readonly", d.Key, "il campo «%s» è calcolato: non si scrive a mano (si può forzare con una motivazione)", d.Name)
 	}
 	ovs := map[string]any{}
-	for k, x := range overridesOf(out) {
+	for k, x := range OverridesOf(out) {
 		ovs[k] = x
 	}
 	defer func() {
@@ -174,14 +174,14 @@ func computedInput(d FieldDef, out map[string]any, v any) error {
 	reason, _ := m["reason"].(string)
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
-		return invalidCode("validation.fields.override_reason_required", d.Key, "per forzare il valore di «%s» serve una motivazione", d.Name)
+		return InvalidCode("validation.fields.override_reason_required", d.Key, "per forzare il valore di «%s» serve una motivazione", d.Name)
 	}
 	if len([]rune(reason)) > 500 {
 		return TooLong(d.Key, 500, "motivazione troppo lunga (massimo 500 caratteri)")
 	}
 	f := d.Settings.Formula
 	if f == nil {
-		return invalid(d.Key, "il campo «%s» non ha una formula", d.Name)
+		return Invalid(d.Key, "il campo «%s» non ha una formula", d.Name)
 	}
 	var val any
 	switch f.Kind {
@@ -189,13 +189,13 @@ func computedInput(d FieldDef, out map[string]any, v any) error {
 		s, _ := m["value"].(string)
 		i := slices.IndexFunc(f.Options, func(o string) bool { return strings.EqualFold(o, strings.TrimSpace(s)) })
 		if i < 0 {
-			return invalidCode("validation.fields.override_value", d.Key, "il valore forzato di «%s» deve essere una delle opzioni del campo", d.Name)
+			return InvalidCode("validation.fields.override_value", d.Key, "il valore forzato di «%s» deve essere una delle opzioni del campo", d.Name)
 		}
 		val = f.Options[i]
 	default:
-		n, err := number(m["value"])
+		n, err := Number(m["value"])
 		if err != nil {
-			return invalidCode("validation.fields.override_value", d.Key, "il valore forzato di «%s» deve essere un numero", d.Name)
+			return InvalidCode("validation.fields.override_value", d.Key, "il valore forzato di «%s» deve essere un numero", d.Name)
 		}
 		val = n
 	}
@@ -204,35 +204,35 @@ func computedInput(d FieldDef, out map[string]any, v any) error {
 	return nil
 }
 
-// overrideChange è una forzatura messa, cambiata o tolta da una modifica (per storia e audit).
-type overrideChange struct {
+// OverrideChange è una forzatura messa, cambiata o tolta da una modifica (per storia e audit).
+type OverrideChange struct {
 	Key    string
 	Before map[string]any // nil: non c'era
 	After  map[string]any // nil: tolta
 }
 
-func overrideChanges(before, after map[string]any) []overrideChange {
-	b, a := overridesOf(before), overridesOf(after)
-	var out []overrideChange
+func OverrideChanges(before, after map[string]any) []OverrideChange {
+	b, a := OverridesOf(before), OverridesOf(after)
+	var out []OverrideChange
 	for k, x := range a {
 		nx, _ := x.(map[string]any)
 		ox, _ := b[k].(map[string]any)
-		if ox == nil || !sameValue(ox["value"], nx["value"]) || ox["reason"] != nx["reason"] {
-			out = append(out, overrideChange{Key: k, Before: ox, After: nx})
+		if ox == nil || !SameValue(ox["value"], nx["value"]) || ox["reason"] != nx["reason"] {
+			out = append(out, OverrideChange{Key: k, Before: ox, After: nx})
 		}
 	}
 	for k, x := range b {
 		if _, still := a[k]; !still {
 			ox, _ := x.(map[string]any)
-			out = append(out, overrideChange{Key: k, Before: ox})
+			out = append(out, OverrideChange{Key: k, Before: ox})
 		}
 	}
-	slices.SortFunc(out, func(x, y overrideChange) int { return strings.Compare(x.Key, y.Key) })
+	slices.SortFunc(out, func(x, y OverrideChange) int { return strings.Compare(x.Key, y.Key) })
 	return out
 }
 
-// derivedChanges: i campi calcolati che hanno cambiato valore senza essere stati scritti.
-func derivedChanges(defs []FieldDef, before, after map[string]any, written map[string]any) []string {
+// DerivedChanges: i campi calcolati che hanno cambiato valore senza essere stati scritti.
+func DerivedChanges(defs []FieldDef, before, after map[string]any, written map[string]any) []string {
 	var out []string
 	for _, d := range defs {
 		if d.DataType != "computed" {
@@ -241,7 +241,7 @@ func derivedChanges(defs []FieldDef, before, after map[string]any, written map[s
 		if _, w := written[d.Key]; w {
 			continue
 		}
-		if !sameValue(before[d.Key], after[d.Key]) {
+		if !SameValue(before[d.Key], after[d.Key]) {
 			out = append(out, d.Key)
 		}
 	}
@@ -252,7 +252,7 @@ func derivedChanges(defs []FieldDef, before, after map[string]any, written map[s
 // nessun ciclo tra campi calcolati. Restituisce la formula pulita.
 func validateFormula(ctx context.Context, tx pgx.Tx, own string, in *Formula) (*Formula, error) {
 	if in == nil {
-		return nil, invalidCode("validation.fields.formula_required", "settings.formula", "un campo calcolato ha bisogno di una formula")
+		return nil, InvalidCode("validation.fields.formula_required", "settings.formula", "un campo calcolato ha bisogno di una formula")
 	}
 	out := &Formula{Kind: in.Kind}
 	switch in.Kind {
@@ -265,7 +265,7 @@ func validateFormula(ctx context.Context, tx pgx.Tx, own string, in *Formula) (*
 			return nil, err
 		}
 	default:
-		return nil, invalidCode("validation.fields.formula_kind", "settings.formula.kind", "la formula è una tabella a due entrate (matrix) o una percentuale (percent)")
+		return nil, InvalidCode("validation.fields.formula_kind", "settings.formula.kind", "la formula è una tabella a due entrate (matrix) o una percentuale (percent)")
 	}
 	if err := checkFormulaCycle(ctx, tx, own, out); err != nil {
 		return nil, err
@@ -285,7 +285,7 @@ type formulaDep struct {
 func loadFormulaDep(ctx context.Context, tx pgx.Tx, field, key string) (*formulaDep, error) {
 	def, err := fieldsql.New(tx).FieldDefByKey(ctx, key)
 	if err != nil {
-		return nil, invalidCode("validation.fields.formula_field", field, "il campo «%s» della formula non esiste", key)
+		return nil, InvalidCode("validation.fields.formula_field", field, "il campo «%s» della formula non esiste", key)
 	}
 	var s FieldSettings
 	_ = json.Unmarshal(def.Settings, &s)
@@ -306,10 +306,10 @@ func matrixOptions(in *Formula) ([]string, error) {
 		opts = append(opts, o)
 	}
 	if len(opts) == 0 {
-		return nil, invalidCode("validation.fields.formula_options", "settings.formula.options", "servono le opzioni del risultato (ad esempio le classi)")
+		return nil, InvalidCode("validation.fields.formula_options", "settings.formula.options", "servono le opzioni del risultato (ad esempio le classi)")
 	}
 	if len(opts) > 50 {
-		return nil, invalid("settings.formula.options", "al massimo 50 opzioni")
+		return nil, Invalid("settings.formula.options", "al massimo 50 opzioni")
 	}
 	return opts, nil
 }
@@ -323,10 +323,10 @@ func matrixAxisSets(ctx context.Context, tx pgx.Tx, own string, in *Formula) ([2
 			return sets, err
 		}
 		if r.dataType != "enum" || r.multi || r.setID == nil {
-			return sets, invalidCode("validation.fields.formula_enum", spec.field, "il campo «%s» deve essere un elenco a valore singolo", spec.key)
+			return sets, InvalidCode("validation.fields.formula_enum", spec.field, "il campo «%s» deve essere un elenco a valore singolo", spec.key)
 		}
 		if spec.key == own {
-			return sets, invalidCode("validation.fields.formula_cycle", spec.field, "un campo non può dipendere da se stesso")
+			return sets, InvalidCode("validation.fields.formula_cycle", spec.field, "un campo non può dipendere da se stesso")
 		}
 		ids, err := fieldsql.New(tx).OptionIDsOfSet(ctx, *r.setID)
 		if err != nil {
@@ -355,18 +355,18 @@ func validateMatrixFormula(ctx context.Context, tx pgx.Tx, own string, in, out *
 	out.Cells = map[string]map[string]string{}
 	for r, cols := range in.Cells {
 		if !sets[0][r] {
-			return invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella ha una riga che non è un'opzione del campo «%s»", in.Rows)
+			return InvalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella ha una riga che non è un'opzione del campo «%s»", in.Rows)
 		}
 		for c, v := range cols {
 			if v = strings.TrimSpace(v); v == "" {
 				continue
 			}
 			if !sets[1][c] {
-				return invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella ha una colonna che non è un'opzione del campo «%s»", in.Cols)
+				return InvalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella ha una colonna che non è un'opzione del campo «%s»", in.Cols)
 			}
 			i := slices.IndexFunc(opts, func(o string) bool { return strings.EqualFold(o, v) })
 			if i < 0 {
-				return invalidCode("validation.fields.formula_cell_value", "settings.formula.cells", "il valore «%s» di una cella non è tra le opzioni del risultato", v)
+				return InvalidCode("validation.fields.formula_cell_value", "settings.formula.cells", "il valore «%s» di una cella non è tra le opzioni del risultato", v)
 			}
 			if out.Cells[r] == nil {
 				out.Cells[r] = map[string]string{}
@@ -389,19 +389,19 @@ func validatePercentFormula(ctx context.Context, tx pgx.Tx, in, out *Formula) er
 		return err
 	}
 	if !numericFormulaType(r.dataType) || (r.dataType == "computed" && (r.formula == nil || r.formula.Kind != "percent")) {
-		return invalidCode("validation.fields.formula_numeric", "settings.formula.of", "il campo «%s» non è numerico", in.Of)
+		return InvalidCode("validation.fields.formula_numeric", "settings.formula.of", "il campo «%s» non è numerico", in.Of)
 	}
 	out.Of = in.Of
 	switch {
 	case in.RateField != "" && in.Rate != nil:
-		return invalidCode("validation.fields.formula_rate", "settings.formula.rate", "indica la percentuale o il campo che la contiene, non tutti e due")
+		return InvalidCode("validation.fields.formula_rate", "settings.formula.rate", "indica la percentuale o il campo che la contiene, non tutti e due")
 	case in.RateField != "":
 		rr, err := loadFormulaDep(ctx, tx, "settings.formula.rate_field", in.RateField)
 		if err != nil {
 			return err
 		}
 		if !numericFormulaType(rr.dataType) || rr.dataType == "money" {
-			return invalidCode("validation.fields.formula_numeric", "settings.formula.rate_field", "il campo «%s» non è numerico", in.RateField)
+			return InvalidCode("validation.fields.formula_numeric", "settings.formula.rate_field", "il campo «%s» non è numerico", in.RateField)
 		}
 		out.RateField = in.RateField
 	case in.Rate != nil:
@@ -411,7 +411,7 @@ func validatePercentFormula(ctx context.Context, tx pgx.Tx, in, out *Formula) er
 		rate := *in.Rate
 		out.Rate = &rate
 	default:
-		return invalidCode("validation.fields.formula_rate", "settings.formula.rate", "indica la percentuale o il campo che la contiene")
+		return InvalidCode("validation.fields.formula_rate", "settings.formula.rate", "indica la percentuale o il campo che la contiene")
 	}
 	return nil
 }
@@ -426,9 +426,9 @@ func checkFormulaCycle(ctx context.Context, tx pgx.Tx, own string, out *Formula)
 	for _, c := range computed {
 		var s FieldSettings
 		_ = json.Unmarshal(c.Settings, &s)
-		graph[c.Key] = s.Formula.deps()
+		graph[c.Key] = s.Formula.Deps()
 	}
-	graph[own] = out.deps()
+	graph[own] = out.Deps()
 	seen := map[string]bool{}
 	var visit func(k string) bool
 	visit = func(k string) bool {
@@ -446,16 +446,16 @@ func checkFormulaCycle(ctx context.Context, tx pgx.Tx, own string, out *Formula)
 		return false
 	}
 	if visit(own) {
-		return invalidCode("validation.fields.formula_cycle", "settings.formula", "la formula crea un giro tra campi calcolati: un campo finirebbe per dipendere da se stesso")
+		return InvalidCode("validation.fields.formula_cycle", "settings.formula", "la formula crea un giro tra campi calcolati: un campo finirebbe per dipendere da se stesso")
 	}
 	return nil
 }
 
-// addOverrideActivity scrive nella storia dell'elemento la forzatura di un campo calcolato (con la motivazione)
+// AddOverrideActivity scrive nella storia dell'elemento la forzatura di un campo calcolato (con la motivazione)
 // o il ritorno al calcolo.
-func addOverrideActivity(ctx context.Context, tx pgx.Tx, elementID, memberID string, o overrideChange) error {
+func AddOverrideActivity(ctx context.Context, tx pgx.Tx, elementID, memberID string, o OverrideChange) error {
 	if o.After != nil {
-		return addActivity(ctx, tx, elementID, memberID, "computed_override", o.Key, o.After, o.Before)
+		return AddActivity(ctx, tx, elementID, memberID, "computed_override", o.Key, o.After, o.Before)
 	}
-	return addActivity(ctx, tx, elementID, memberID, "computed_revert", o.Key, nil, o.Before)
+	return AddActivity(ctx, tx, elementID, memberID, "computed_revert", o.Key, nil, o.Before)
 }

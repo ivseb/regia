@@ -17,10 +17,10 @@ func init() {
 	})
 }
 
-// localizeFacts porta nella lingua del contesto i nomi dei fatti descritti dal motore e dai
+// LocalizeFacts porta nella lingua del contesto i nomi dei fatti descritti dal motore e dai
 // moduli. I campi personalizzati e i nomi dei ruoli sono dati del tenant: restano come sono
 // (un ruolo di sistema ha invece il suo nome inglese, se il tenant non l'ha già cambiato).
-func localizeFacts(ctx context.Context, facts []FactInfo) []FactInfo {
+func LocalizeFacts(ctx context.Context, facts []FactInfo) []FactInfo {
 	lang := i18n.Lang(ctx)
 	if lang == i18n.Default {
 		return facts
@@ -55,8 +55,8 @@ func localizeFacts(ctx context.Context, facts []FactInfo) []FactInfo {
 	return facts
 }
 
-// localizeActions porta nella lingua del contesto nomi, descrizioni e parametri delle azioni.
-func localizeActions(ctx context.Context, in []ActionSchema) []ActionSchema {
+// LocalizeActions porta nella lingua del contesto nomi, descrizioni e parametri delle azioni.
+func LocalizeActions(ctx context.Context, in []ActionSchema) []ActionSchema {
 	lang := i18n.Lang(ctx)
 	if lang == i18n.Default {
 		return in

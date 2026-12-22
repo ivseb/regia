@@ -44,8 +44,8 @@ func CleanLabels(field string, in map[string]string, max int) (map[string]string
 	return out, nil
 }
 
-// labelProblem dice cosa non va nelle etichette di una fase (vuoto se vanno bene).
-func labelProblem(labels map[string]string, max int) string {
+// LabelProblem dice cosa non va nelle etichette di una fase (vuoto se vanno bene).
+func LabelProblem(labels map[string]string, max int) string {
 	for lang, text := range labels {
 		if !slices.Contains(LabelLangs, lang) {
 			return "lingua " + lang + " non supportata per le etichette"
@@ -57,7 +57,7 @@ func labelProblem(labels map[string]string, max int) string {
 	return ""
 }
 
-func parseLabels(raw []byte) map[string]string {
+func ParseLabels(raw []byte) map[string]string {
 	if len(raw) == 0 {
 		return nil
 	}
@@ -68,8 +68,8 @@ func parseLabels(raw []byte) map[string]string {
 	return m
 }
 
-// labelsJSON è il valore da scrivere nella colonna labels (mai null).
-func labelsJSON(m map[string]string) []byte {
+// LabelsJSON è il valore da scrivere nella colonna labels (mai null).
+func LabelsJSON(m map[string]string) []byte {
 	if len(m) == 0 {
 		return []byte("{}")
 	}
@@ -90,7 +90,7 @@ func StateLabels(ctx context.Context, tx pgx.Tx) (map[string]map[string]string, 
 		if _, dup := out[r.Name]; dup {
 			continue
 		}
-		if m := parseLabels(r.Labels); m != nil {
+		if m := ParseLabels(r.Labels); m != nil {
 			out[r.Name] = m
 		}
 	}

@@ -57,7 +57,7 @@ func canConfigureLocks(ctx context.Context, tx pgx.Tx, a Actor, typeID string) (
 		return false, err
 	}
 	for _, k := range keys {
-		if ok, err := canProcessKey(ctx, tx, a, k); err != nil || ok {
+		if ok, err := CanProcessKey(ctx, tx, a, k); err != nil || ok {
 			return ok, err
 		}
 	}
@@ -87,12 +87,12 @@ func (s *Service) TypeLocksOf(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 		}
 	}
 	problem := func(until string) string {
-		if until != "" && len(t.States) > 0 && mainPathIndex(t.States, until) < 0 {
+		if until != "" && len(t.States) > 0 && MainPathIndex(t.States, until) < 0 {
 			return "la fase «" + until + "» non è nel percorso principale del processo corrente: il blocco non si applica"
 		}
 		return ""
 	}
-	defs, err := loadTypeFields(ctx, tx, t.ID)
+	defs, err := LoadTypeFields(ctx, tx, t.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (s *Service) TypeLocksOf(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 		def := d.DefaultUntil(t.States)
 		out.Items = append(out.Items, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "data", Until: until, Default: def,
 			Requester: d.Requester, Problem: problem(until)})
-		if out.Mode == LockModeProposed && def != "" && mainPathIndex(t.States, def) >= 0 {
+		if out.Mode == LockModeProposed && def != "" && MainPathIndex(t.States, def) >= 0 {
 			out.Proposal = append(out.Proposal, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "data", Until: def, Default: def, Requester: d.Requester})
 		}
 	}
@@ -174,7 +174,7 @@ func (s *Service) SetTypeLock(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 	default:
 		return nil, err
 	}
-	if err := auditType(ctx, tx, actor, "field.lock", t.ID, lockAudit{Type: t.Key, Key: key, Kind: kind, From: before, Until: until}); err != nil {
+	if err := AuditType(ctx, tx, actor, "field.lock", t.ID, LockAudit{Type: t.Key, Key: key, Kind: kind, From: before, Until: until}); err != nil {
 		return nil, err
 	}
 	return s.TypeLocksOf(ctx, tx, actor, t.Key)
@@ -231,7 +231,7 @@ func (s *Service) DecideLockProposal(ctx context.Context, tx pgx.Tx, actor Actor
 		DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := auditType(ctx, tx, actor, "field.lock_proposal", t.ID, lockProposalAudit{Type: t.Key, Accepted: accept, Locks: applied}); err != nil {
+	if err := AuditType(ctx, tx, actor, "field.lock_proposal", t.ID, LockProposalAudit{Type: t.Key, Accepted: accept, Locks: applied}); err != nil {
 		return nil, err
 	}
 	return s.TypeLocksOf(ctx, tx, actor, t.Key)

@@ -28,11 +28,11 @@ func TestConfirmOf(t *testing.T) {
 		}
 	}
 	for _, v := range []string{"", "start", "close", "cancel", "reject", "none"} {
-		if !validConfirm(v) {
+		if !ValidConfirm(v) {
 			t.Errorf("%q deve essere valida", v)
 		}
 	}
-	if validConfirm("sempre") {
+	if ValidConfirm("sempre") {
 		t.Error("«sempre» non è una conferma valida")
 	}
 }

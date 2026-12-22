@@ -14,10 +14,10 @@ func TestInt32ListRifiutaFuoriIntervallo(t *testing.T) {
 
 func TestOptionalInt32RifiutaFuoriIntervallo(t *testing.T) {
 	big := 4294967297
-	if _, err := optionalInt32(&big); err == nil {
+	if _, err := OptionalInt32(&big); err == nil {
 		t.Fatal("serve un errore per un valore fuori intervallo")
 	}
-	if v, err := optionalInt32(nil); v != nil || err != nil {
+	if v, err := OptionalInt32(nil); v != nil || err != nil {
 		t.Fatal("assente resta NULL")
 	}
 }

@@ -123,7 +123,7 @@ func dataLocks(ctx context.Context, tx pgx.Tx, typeID, typeKey string) (map[stri
 		var states []State
 		for _, d := range LockableOf(typeKey) {
 			if d.DefaultMeaning != "" && states == nil {
-				t, err := loadTypeByID(ctx, tx, typeID)
+				t, err := LoadTypeByID(ctx, tx, typeID)
 				if err != nil {
 					return nil, err
 				}
@@ -161,27 +161,27 @@ type FieldLock struct {
 	ByAdmin bool `json:"by_admin,omitempty"`
 }
 
-// lockPos è dove si trova l'elemento rispetto al percorso principale.
-type lockPos struct {
+// LockPos è dove si trova l'elemento rispetto al percorso principale.
+type LockPos struct {
 	states []State
-	pos    int    // posizione nel percorso principale (-1 = sconosciuta: niente blocchi)
-	phase  string // la fase attuale, per il messaggio
+	Pos    int    // posizione nel percorso principale (-1 = sconosciuta: niente blocchi)
+	Phase  string // la fase attuale, per il messaggio
 }
 
-// lockPosition calcola la posizione dell'elemento. Fuori percorso vale l'ultima fase del percorso in
+// LockPosition calcola la posizione dell'elemento. Fuori percorso vale l'ultima fase del percorso in
 // cui è stato (dalla storia dei passaggi).
-func (s *Service) lockPosition(ctx context.Context, tx pgx.Tx, el *Element) (*lockPos, error) {
-	p := &lockPos{pos: -1, phase: el.State}
+func (s *Service) LockPosition(ctx context.Context, tx pgx.Tx, el *Element) (*LockPos, error) {
+	p := &LockPos{Pos: -1, Phase: el.State}
 	if el.StateID == nil || el.State == "" {
 		return p, nil
 	}
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
-	p.states = fl.states
-	if i := mainPathIndex(fl.states, el.State); i >= 0 {
-		p.pos = i
+	p.states = fl.States
+	if i := MainPathIndex(fl.States, el.State); i >= 0 {
+		p.Pos = i
 		return p, nil
 	}
 	names, err := fieldsql.New(tx).StatePhaseNamesOfElement(ctx, el.ID)
@@ -189,27 +189,27 @@ func (s *Service) lockPosition(ctx context.Context, tx pgx.Tx, el *Element) (*lo
 		return nil, err
 	}
 	for _, n := range names {
-		if i := mainPathIndex(fl.states, n); i >= 0 {
-			p.pos = i
+		if i := MainPathIndex(fl.States, n); i >= 0 {
+			p.Pos = i
 			break
 		}
 	}
 	return p, nil
 }
 
-// lockedAfter dice se, nella posizione indicata, un campo modificabile fino a «until» è bloccato.
+// LockedAfter dice se, nella posizione indicata, un campo modificabile fino a «until» è bloccato.
 // Una fase che non è nel percorso principale non blocca (come «obbligatorio da»).
-func (p *lockPos) lockedAfter(until string) bool {
-	if until == "" || p.pos < 0 {
+func (p *LockPos) LockedAfter(until string) bool {
+	if until == "" || p.Pos < 0 {
 		return false
 	}
-	u := mainPathIndex(p.states, until)
-	return u >= 0 && p.pos > u
+	u := MainPathIndex(p.states, until)
+	return u >= 0 && p.Pos > u
 }
 
-// canonicalPhase restituisce la fase con le maiuscole del processo.
-func (p *lockPos) canonicalPhase(name string) string {
-	if st, ok := findState(p.states, name); ok {
+// CanonicalPhase restituisce la fase con le maiuscole del processo.
+func (p *LockPos) CanonicalPhase(name string) string {
+	if st, ok := FindState(p.states, name); ok {
 		return st.Name
 	}
 	return name
@@ -219,17 +219,17 @@ func (p *lockPos) canonicalPhase(name string) string {
 // chiave. Lo usano le viste per mostrare il campo in sola lettura con il lucchetto e il motivo.
 func (s *Service) ElementLocks(ctx context.Context, tx pgx.Tx, el *Element) (map[string]FieldLock, error) {
 	out := map[string]FieldLock{}
-	p, err := s.lockPosition(ctx, tx, el)
-	if err != nil || p.pos < 0 {
+	p, err := s.LockPosition(ctx, tx, el)
+	if err != nil || p.Pos < 0 {
 		return out, err
 	}
-	defs, err := loadTypeFields(ctx, tx, el.TypeID)
+	defs, err := LoadTypeFields(ctx, tx, el.TypeID)
 	if err != nil {
 		return nil, err
 	}
 	for _, d := range defs {
-		if p.lockedAfter(d.EditableUntil) {
-			out[d.Key] = FieldLock{Key: d.Key, Name: d.Name, Phase: p.phase, Until: p.canonicalPhase(d.EditableUntil), Field: true}
+		if p.LockedAfter(d.EditableUntil) {
+			out[d.Key] = FieldLock{Key: d.Key, Name: d.Name, Phase: p.Phase, Until: p.CanonicalPhase(d.EditableUntil), Field: true}
 		}
 	}
 	locks, err := dataLocks(ctx, tx, el.TypeID, el.TypeKey)
@@ -238,13 +238,13 @@ func (s *Service) ElementLocks(ctx context.Context, tx pgx.Tx, el *Element) (map
 	}
 	for k, until := range locks {
 		ld, ok := lockableData(el.TypeKey, k)
-		if !ok || !p.lockedAfter(until) {
+		if !ok || !p.LockedAfter(until) {
 			continue
 		}
 		if _, taken := out[k]; taken {
 			continue // un campo personalizzato con la stessa chiave ha la precedenza
 		}
-		out[k] = FieldLock{Key: k, Name: ld.Name, Phase: p.phase, Until: p.canonicalPhase(until), Requester: ld.Requester}
+		out[k] = FieldLock{Key: k, Name: ld.Name, Phase: p.Phase, Until: p.CanonicalPhase(until), Requester: ld.Requester}
 	}
 	return out, nil
 }
@@ -273,24 +273,24 @@ func (s *Service) CheckDataLocks(ctx context.Context, tx pgx.Tx, el *Element, ke
 	if err != nil || len(locks) == 0 {
 		return err
 	}
-	var p *lockPos
+	var p *LockPos
 	for _, k := range keys {
 		until, ok := locks[k]
 		if !ok || k == RequesterLockKey {
 			continue
 		}
 		if p == nil {
-			if p, err = s.lockPosition(ctx, tx, el); err != nil {
+			if p, err = s.LockPosition(ctx, tx, el); err != nil {
 				return err
 			}
 		}
-		if p.lockedAfter(until) {
+		if p.LockedAfter(until) {
 			ld, _ := lockableData(el.TypeKey, k)
 			name := ld.Name
 			if name == "" {
 				name = k
 			}
-			return LockError(el, FieldLock{Key: k, Name: name, Phase: p.phase, Until: p.canonicalPhase(until)})
+			return LockError(el, FieldLock{Key: k, Name: name, Phase: p.Phase, Until: p.CanonicalPhase(until)})
 		}
 	}
 	return nil
@@ -314,19 +314,19 @@ func (s *Service) CheckRequesterLock(ctx context.Context, tx pgx.Tx, actor Actor
 	if !ok {
 		return nil
 	}
-	p, err := s.lockPosition(ctx, tx, el)
+	p, err := s.LockPosition(ctx, tx, el)
 	if err != nil {
 		return err
 	}
-	if !p.lockedAfter(until) {
+	if !p.LockedAfter(until) {
 		return nil
 	}
-	return LockError(el, FieldLock{Key: RequesterLockKey, Name: ld.Name, Phase: p.phase, Until: p.canonicalPhase(until), Requester: true})
+	return LockError(el, FieldLock{Key: RequesterLockKey, Name: ld.Name, Phase: p.Phase, Until: p.CanonicalPhase(until), Requester: true})
 }
 
-// checkFieldLocks: i campi personalizzati che cambiano davvero e sono bloccati nella fase dell'elemento.
-func (s *Service) checkFieldLocks(ctx context.Context, tx pgx.Tx, el *Element, defs []FieldDef, changed []string) error {
-	var p *lockPos
+// CheckFieldLocks: i campi personalizzati che cambiano davvero e sono bloccati nella fase dell'elemento.
+func (s *Service) CheckFieldLocks(ctx context.Context, tx pgx.Tx, el *Element, defs []FieldDef, changed []string) error {
+	var p *LockPos
 	for _, k := range changed {
 		i := slices.IndexFunc(defs, func(d FieldDef) bool { return d.Key == k })
 		if i < 0 || defs[i].EditableUntil == "" {
@@ -334,12 +334,12 @@ func (s *Service) checkFieldLocks(ctx context.Context, tx pgx.Tx, el *Element, d
 		}
 		if p == nil {
 			var err error
-			if p, err = s.lockPosition(ctx, tx, el); err != nil {
+			if p, err = s.LockPosition(ctx, tx, el); err != nil {
 				return err
 			}
 		}
-		if p.lockedAfter(defs[i].EditableUntil) {
-			return LockError(el, FieldLock{Key: k, Name: defs[i].Name, Phase: p.phase, Until: p.canonicalPhase(defs[i].EditableUntil), Field: true})
+		if p.LockedAfter(defs[i].EditableUntil) {
+			return LockError(el, FieldLock{Key: k, Name: defs[i].Name, Phase: p.Phase, Until: p.CanonicalPhase(defs[i].EditableUntil), Field: true})
 		}
 	}
 	return nil
@@ -352,7 +352,7 @@ func validLockPhase(t *TypeInfo, field, phase string) (string, error) {
 	if phase == "" {
 		return "", nil
 	}
-	if mainPathIndex(t.States, phase) < 0 {
+	if MainPathIndex(t.States, phase) < 0 {
 		var names []string
 		for _, st := range t.States {
 			if !st.OffPath {
@@ -360,11 +360,11 @@ func validLockPhase(t *TypeInfo, field, phase string) (string, error) {
 			}
 		}
 		if len(names) == 0 {
-			return "", invalid(field, "il tipo %s non ha fasi", t.Name)
+			return "", Invalid(field, "il tipo %s non ha fasi", t.Name)
 		}
 		return "", NotFound(field, "", "fase %q inesistente nel percorso del tipo (%s)", phase, strings.Join(names, ", "))
 	}
-	st, _ := findState(t.States, phase)
+	st, _ := FindState(t.States, phase)
 	return st.Name, nil
 }
 

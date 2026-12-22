@@ -16,7 +16,7 @@ func TestConcurrentTypeRegistration(t *testing.T) {
 	})
 	reader := Actor{Person: true}
 	granted := Actor{Person: true, Permissions: []string{perm}}
-	admin := Actor{Person: true, Permissions: []string{permTenantAdminKey}}
+	admin := Actor{Person: true, Permissions: []string{PermTenantAdminKey}}
 	var wg sync.WaitGroup
 	// Le dichiarazioni dei moduli si ripetono per ogni nuova organizzazione.
 	for range 4 {

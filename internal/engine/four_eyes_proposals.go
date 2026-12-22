@@ -50,7 +50,7 @@ type proposalRow struct {
 // solo all'amministratore.
 func (f *FourEyes) decorate(ctx context.Context, tx pgx.Tx, actor Actor, x *proposalRow) (visible bool, err error) {
 	mine := IsUUID(actor.MemberID) && x.ProposedByID != nil && *x.ProposedByID == actor.MemberID
-	admin := actor.Has(permTenantAdminKey)
+	admin := actor.Has(PermTenantAdminKey)
 	x.CanWithdraw = (mine || ActsAsAdmin(actor)) && x.Status == "pending" // chi amministra la ritira d'ufficio (Withdraw)
 	h, herr := f.handler(x.SensitiveKind)
 	can := admin
@@ -183,7 +183,7 @@ func (f *FourEyes) finish(ctx context.Context, tx pgx.Tx, actor Actor, x *propos
 	}
 	// Avviso a chi ha proposto (se non è lui a decidere, come il ritiro).
 	if x.ProposedByID != nil && *x.ProposedByID != actor.MemberID {
-		if _, err := notify.EmitDirectPayload(ctx, tx, notify.KindConfigChange, []string{*x.ProposedByID}, proposalDecidedNotice{
+		if _, err := notify.EmitDirectPayload(ctx, tx, notify.KindConfigChange, []string{*x.ProposedByID}, ProposalDecidedNotice{
 			Event: event, ProposalID: x.ID, SensitiveKind: x.SensitiveKind, Title: x.Title, By: nameOf(ctx, tx, actor.MemberID), Note: note}); err != nil {
 			return err
 		}

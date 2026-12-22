@@ -116,8 +116,8 @@ type Action struct {
 	Params map[string]string `json:"params,omitempty"`
 }
 
-// cond restituisce la condizione analizzata (le versioni pubblicate sono già validate).
-func (w *Workflow) cond(src string) Condition {
+// Cond restituisce la condizione analizzata (le versioni pubblicate sono già validate).
+func (w *Workflow) Cond(src string) Condition {
 	if c, ok := w.conds[src]; ok {
 		return c
 	}
@@ -130,7 +130,7 @@ func (w *Workflow) cond(src string) Condition {
 	return c
 }
 
-func (w *Workflow) compile() {
+func (w *Workflow) Compile() {
 	w.conds = map[string]Condition{}
 	add := func(s string) {
 		if s == "" {
@@ -154,10 +154,7 @@ func (w *Workflow) compile() {
 	}
 }
 
-// Cond restituisce la condizione già analizzata della versione (per le azioni dei moduli).
-func (w *Workflow) Cond(src string) Condition { return w.cond(src) }
-
-func (w *Workflow) gate(key string) (Gate, bool) {
+func (w *Workflow) Gate(key string) (Gate, bool) {
 	for _, g := range w.Gates {
 		if g.Key == key {
 			return g, true
@@ -202,10 +199,10 @@ type TypeInfo struct {
 	// RefPrefix: prefisso fisso della chiave (WP, IMP...; keys.go); vuoto = chiave dello spazio.
 	RefPrefix string `json:"ref_prefix,omitempty"`
 
-	options []State // tutte le opzioni dell'insieme di stati
+	Options []State `json:"-"` // tutte le opzioni dell'insieme di stati
 }
 
-func findState(states []State, name string) (State, bool) {
+func FindState(states []State, name string) (State, bool) {
 	for _, s := range states {
 		if strings.EqualFold(s.Name, name) {
 			return s, true
@@ -214,7 +211,7 @@ func findState(states []State, name string) (State, bool) {
 	return State{}, false
 }
 
-func findStateByID(states []State, id string) (State, bool) {
+func FindStateByID(states []State, id string) (State, bool) {
 	for _, s := range states {
 		if s.ID == id {
 			return s, true
@@ -223,10 +220,10 @@ func findStateByID(states []State, id string) (State, bool) {
 	return State{}, false
 }
 
-func (t *TypeInfo) state(name string) (State, bool) { return findState(t.States, name) }
+func (t *TypeInfo) State(name string) (State, bool) { return FindState(t.States, name) }
 
-// startsFrom dice se la transizione parte dallo stato indicato.
-func (t Transition) startsFrom(from State) bool {
+// StartsFrom dice se la transizione parte dallo stato indicato.
+func (t Transition) StartsFrom(from State) bool {
 	terminal := from.Category == "done" || from.Category == "cancelled"
 	if strings.EqualFold(t.To, from.Name) {
 		return false
@@ -239,9 +236,9 @@ func (t Transition) startsFrom(from State) bool {
 	return slices.Contains(t.From, "*") && !terminal
 }
 
-// phaseStates collega le fasi della versione alle opzioni dell'insieme di stati.
+// PhaseStates collega le fasi della versione alle opzioni dell'insieme di stati.
 // Una fase senza opzione (non dovrebbe succedere: la pubblicazione le crea) viene saltata.
-func phaseStates(w *Workflow, options []State) []State {
+func PhaseStates(w *Workflow, options []State) []State {
 	if len(w.Phases) == 0 {
 		return resolveStates(options)
 	}
@@ -255,7 +252,7 @@ func phaseStates(w *Workflow, options []State) []State {
 	}
 	out := make([]State, 0, len(w.Phases))
 	for _, p := range w.Phases {
-		if o, ok := findState(options, p.Name); ok {
+		if o, ok := FindState(options, p.Name); ok {
 			labels := o.Labels
 			if len(p.Labels) > 0 {
 				labels = p.Labels
@@ -275,7 +272,7 @@ func LoadType(ctx context.Context, tx pgx.Tx, key string) (*TypeInfo, error) {
 	return loadType(ctx, tx, processsql.LoadElementTypeParams{Key: &key})
 }
 
-func loadTypeByID(ctx context.Context, tx pgx.Tx, id string) (*TypeInfo, error) {
+func LoadTypeByID(ctx context.Context, tx pgx.Tx, id string) (*TypeInfo, error) {
 	return loadType(ctx, tx, processsql.LoadElementTypeParams{ID: &id})
 }
 
@@ -296,15 +293,15 @@ func loadType(ctx context.Context, tx pgx.Tx, arg processsql.LoadElementTypePara
 			return nil, err
 		}
 		for _, o := range opts {
-			t.options = append(t.options, State{ID: o.ID, Name: o.Name, Category: o.Category, Color: o.Color,
-				OffPath: o.OffPath, Labels: parseLabels(o.Labels)})
+			t.Options = append(t.Options, State{ID: o.ID, Name: o.Name, Category: o.Category, Color: o.Color,
+				OffPath: o.OffPath, Labels: ParseLabels(o.Labels)})
 		}
 	}
 	switch {
 	case row.ProcessID != "":
 		pr.ID = row.ProcessID
 		t.Process = &pr
-		if t.Workflow, err = loadVersion(ctx, tx, pr.VersionID); err != nil {
+		if t.Workflow, err = LoadVersion(ctx, tx, pr.VersionID); err != nil {
 			return nil, err
 		}
 	case len(row.WorkflowDefinition) > 0:
@@ -312,11 +309,11 @@ func loadType(ctx context.Context, tx pgx.Tx, arg processsql.LoadElementTypePara
 		if err := json.Unmarshal(row.WorkflowDefinition, t.Workflow); err != nil {
 			return nil, err
 		}
-		t.Workflow.compile()
+		t.Workflow.Compile()
 	default:
 		t.Workflow = &Workflow{}
 	}
-	t.States = phaseStates(t.Workflow, t.options)
+	t.States = PhaseStates(t.Workflow, t.Options)
 	return t, nil
 }
 
@@ -325,7 +322,7 @@ func loadType(ctx context.Context, tx pgx.Tx, arg processsql.LoadElementTypePara
 // filtrata dalla RLS, quindi la cache non attraversa i confini del tenant.
 var versionCache sync.Map // id → *Workflow
 
-func loadVersion(ctx context.Context, tx pgx.Tx, id string) (*Workflow, error) {
+func LoadVersion(ctx context.Context, tx pgx.Tx, id string) (*Workflow, error) {
 	if w, ok := versionCache.Load(id); ok {
 		return w.(*Workflow), nil
 	}
@@ -340,32 +337,32 @@ func loadVersion(ctx context.Context, tx pgx.Tx, id string) (*Workflow, error) {
 	if err := json.Unmarshal(def, w); err != nil {
 		return nil, err
 	}
-	w.compile()
+	w.Compile()
 	if cacheable {
 		versionCache.Store(id, w)
 	}
 	return w, nil
 }
 
-// flow è il workflow effettivo di un elemento: la sua versione di processo, oppure
+// Flow è il workflow effettivo di un elemento: la sua versione di processo, oppure
 // quello corrente del tipo.
-type flow struct {
+type Flow struct {
 	t      *TypeInfo
-	w      *Workflow
-	states []State
+	W      *Workflow
+	States []State
 }
 
-func (s *Service) flowOf(ctx context.Context, tx pgx.Tx, el *Element) (*flow, error) {
-	t, err := loadTypeByID(ctx, tx, el.TypeID)
+func (s *Service) FlowOf(ctx context.Context, tx pgx.Tx, el *Element) (*Flow, error) {
+	t, err := LoadTypeByID(ctx, tx, el.TypeID)
 	if err != nil {
 		return nil, err
 	}
-	f := &flow{t: t, w: t.Workflow, states: t.States}
+	f := &Flow{t: t, W: t.Workflow, States: t.States}
 	if el.ProcessVersionID != nil && (t.Process == nil || t.Process.VersionID != *el.ProcessVersionID) {
-		if f.w, err = loadVersion(ctx, tx, *el.ProcessVersionID); err != nil {
+		if f.W, err = LoadVersion(ctx, tx, *el.ProcessVersionID); err != nil {
 			return nil, err
 		}
-		f.states = phaseStates(f.w, t.options)
+		f.States = PhaseStates(f.W, t.Options)
 	}
 	return f, nil
 }
@@ -375,11 +372,11 @@ func (s *Service) flowOf(ctx context.Context, tx pgx.Tx, el *Element) (*flow, er
 // che devono sapere quale fase corrisponde a un evento (per esempio la risoluzione di un
 // incidente) senza dipendere dal nome che il tenant ha dato alla fase. Vuoto se non c'è.
 func (s *Service) EntryPhaseWithAction(ctx context.Context, tx pgx.Tx, el *Element, kind, ref string) (string, error) {
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return "", err
 	}
-	for _, r := range fl.w.Rules {
+	for _, r := range fl.W.Rules {
 		phase, ok := strings.CutPrefix(r.On, "enter:")
 		if !ok {
 			continue
@@ -396,12 +393,12 @@ func (s *Service) EntryPhaseWithAction(ctx context.Context, tx pgx.Tx, el *Eleme
 // AtOrBeyondPhase dice se l'elemento è nella fase indicata o in una successiva del percorso,
 // oppure in una fase finale (completato o annullato).
 func (s *Service) AtOrBeyondPhase(ctx context.Context, tx pgx.Tx, el *Element, name string) (bool, error) {
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return false, err
 	}
 	cur, target := -1, -1
-	for i, st := range fl.states {
+	for i, st := range fl.States {
 		if st.ID == sqlval.Deref(el.StateID) {
 			cur = i
 			if st.Category == "done" || st.Category == "cancelled" {

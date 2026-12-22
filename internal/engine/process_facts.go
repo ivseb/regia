@@ -13,17 +13,17 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// availableFacts elenca i fatti del tipo: quelli di base, quelli descritti dai moduli,
+// AvailableFacts elenca i fatti del tipo: quelli di base, quelli descritti dai moduli,
 // i campi personalizzati, i ruoli e, se esiste un elemento del tipo, i suoi fatti con
 // i valori come esempio (così compaiono anche i fatti che nessuno ha descritto).
-func (s *Service) availableFacts(ctx context.Context, tx pgx.Tx, actor Actor, t *TypeInfo, roles []NamedKey) ([]FactInfo, string, error) {
-	out, sample, err := s.availableFactsIt(ctx, tx, actor, t, roles)
-	return localizeFacts(ctx, out), sample, err
+func (s *Service) AvailableFacts(ctx context.Context, tx pgx.Tx, actor Actor, t *TypeInfo, roles []NamedKey) ([]FactInfo, string, error) {
+	out, sample, err := s.AvailableFactsIt(ctx, tx, actor, t, roles)
+	return LocalizeFacts(ctx, out), sample, err
 }
 
-// availableFactsIt elenca i fatti con i nomi nella lingua dei moduli (italiano); availableFacts
+// AvailableFactsIt elenca i fatti con i nomi nella lingua dei moduli (italiano); availableFacts
 // li porta nella lingua di chi chiama.
-func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, t *TypeInfo, roles []NamedKey) ([]FactInfo, string, error) {
+func (s *Service) AvailableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, t *TypeInfo, roles []NamedKey) ([]FactInfo, string, error) {
 	fs := &factSet{idx: map[string]int{}, out: []FactInfo{}}
 	q := processsql.New(tx)
 	if err := s.addBaseFacts(ctx, q, t, fs); err != nil {
@@ -69,8 +69,8 @@ func (fs *factSet) add(f FactInfo) {
 
 // addBaseFacts aggiunge i dati di ogni elemento (tipo, fase, categoria, spazio) e quelli descritti dal modulo.
 func (s *Service) addBaseFacts(ctx context.Context, q *processsql.Queries, t *TypeInfo, fs *factSet) error {
-	phases := make([]string, 0, len(t.options))
-	for _, o := range t.options {
+	phases := make([]string, 0, len(t.Options))
+	for _, o := range t.Options {
 		phases = append(phases, o.Name)
 	}
 	cats := make([]string, 0, len(phaseCategoryNames))
@@ -86,12 +86,12 @@ func (s *Service) addBaseFacts(ctx context.Context, q *processsql.Queries, t *Ty
 	fs.add(FactInfo{Key: "category", Name: "Categoria della fase", Kind: "text", Values: cats, ValueNames: phaseCategoryValueNames(), Source: "base"})
 	fs.add(FactInfo{Key: "space", Name: "Spazio", Kind: "text", Values: spaces, Source: "base"})
 
-	s.editor.mu.RLock()
-	described := slices.Clone(s.editor.facts[t.Key])
+	s.Editor.Mu.RLock()
+	described := slices.Clone(s.Editor.Facts[t.Key])
 	if len(described) == 0 {
-		described = slices.Clone(s.editor.modFacts[t.Module])
+		described = slices.Clone(s.Editor.ModFacts[t.Module])
 	}
-	s.editor.mu.RUnlock()
+	s.Editor.Mu.RUnlock()
 	for _, f := range described {
 		fs.add(f)
 	}
@@ -100,7 +100,7 @@ func (s *Service) addBaseFacts(ctx context.Context, q *processsql.Queries, t *Ty
 
 // addFieldFacts aggiunge i campi del tipo e quelli dell'elemento genitore (con prefisso).
 func (s *Service) addFieldFacts(ctx context.Context, tx pgx.Tx, t *TypeInfo, fs *factSet) error {
-	defs, err := loadTypeFields(ctx, tx, t.ID)
+	defs, err := LoadTypeFields(ctx, tx, t.ID)
 	if err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func valueKind(v any) string {
 	return "text"
 }
 
-func formatFact(v any) string {
+func FormatFact(v any) string {
 	switch x := v.(type) {
 	case float64:
 		return strconv.FormatFloat(x, 'f', -1, 64)
@@ -249,7 +249,7 @@ func formatFact(v any) string {
 func exampleOf(vals []any) string {
 	parts := make([]string, 0, len(vals))
 	for _, v := range vals {
-		if s := formatFact(v); s != "" {
+		if s := FormatFact(v); s != "" {
 			parts = append(parts, s)
 		}
 	}

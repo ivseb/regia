@@ -31,10 +31,10 @@ const (
 	ActionSetPhase     = "set_phase"
 )
 
-var automationKinds = map[string]bool{ActionSetField: true, ActionNotify: true, ActionComment: true, ActionCreateLinked: true, ActionWebhook: true, ActionSetPhase: true, ActionSetLinkedPhase: true}
+var AutomationKinds = map[string]bool{ActionSetField: true, ActionNotify: true, ActionComment: true, ActionCreateLinked: true, ActionWebhook: true, ActionSetPhase: true, ActionSetLinkedPhase: true}
 
-// automationSchemas descrivono le azioni all'editor (che le mostra con i suoi testi tradotti).
-var automationSchemas = []ActionSchema{
+// AutomationSchemas descrivono le azioni all'editor (che le mostra con i suoi testi tradotti).
+var AutomationSchemas = []ActionSchema{
 	{Kind: ActionSetField, Name: "Imposta un campo", Description: "Imposta un campo dell'elemento: un valore (anche da modello), oggi ± N giorni, oppure lo svuota.",
 		Fields: []ActionField{
 			{Key: "field", Name: "Campo (chiave, o «titolo»)", Kind: "text", Required: true},
@@ -115,12 +115,12 @@ func (s *Service) actSetField(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 		if t == "" || t == el.Title {
 			return "", ErrNoEffect
 		}
-		if _, err := s.update(ctx, tx, actor, el.ID, UpdateInput{Title: &t}, true); err != nil {
+		if _, err := s.ApplyUpdate(ctx, tx, actor, el.ID, UpdateInput{Title: &t}, true); err != nil {
 			return "", err
 		}
 		return "titolo: " + t, nil
 	}
-	defs, err := loadTypeFields(ctx, tx, el.TypeID)
+	defs, err := LoadTypeFields(ctx, tx, el.TypeID)
 	if err != nil {
 		return "", err
 	}
@@ -131,7 +131,7 @@ func (s *Service) actSetField(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 		}
 	}
 	if def == nil {
-		return "", invalid(key, "il campo %q non è del tipo %s", key, el.TypeName)
+		return "", Invalid(key, "il campo %q non è del tipo %s", key, el.TypeName)
 	}
 	var v any
 	switch mode {
@@ -155,14 +155,14 @@ func (s *Service) actSetField(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 			return "", err
 		}
 	}
-	if v == nil && isEmptyValue(el.Fields[key]) {
+	if v == nil && IsEmptyValue(el.Fields[key]) {
 		return "", ErrNoEffect
 	}
-	after, err := s.update(ctx, tx, actor, el.ID, UpdateInput{Fields: map[string]any{key: v}}, true)
+	after, err := s.ApplyUpdate(ctx, tx, actor, el.ID, UpdateInput{Fields: map[string]any{key: v}}, true)
 	if err != nil {
 		return "", err
 	}
-	if sameValue(el.Fields[key], after.Fields[key]) {
+	if SameValue(el.Fields[key], after.Fields[key]) {
 		return "", ErrNoEffect
 	}
 	el.Fields, el.Version = after.Fields, after.Version
@@ -189,7 +189,7 @@ func fieldInput(d FieldDef, text string) (any, error) {
 			}
 			return nil, Required(d.Key, "serve sì o no")
 		case "integer", "decimal":
-			n, err := number(s)
+			n, err := Number(s)
 			if err != nil {
 				return nil, Required(d.Key, "serve un numero")
 			}
@@ -255,7 +255,7 @@ func (s *Service) actNotify(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 	if r := []rune(msg); len(r) > 1000 {
 		msg = string(r[:1000])
 	}
-	to, err := notify.EmitPayload(ctx, tx, n, ruleNotifyNotice{Rule: run.Rule.Name, Message: msg})
+	to, err := notify.EmitPayload(ctx, tx, n, RuleNotifyNotice{Rule: run.Rule.Name, Message: msg})
 	if err != nil {
 		return "", err
 	}
@@ -276,7 +276,7 @@ func (s *Service) actComment(ctx context.Context, tx pgx.Tx, actor Actor, el *El
 		body = string(r[:20000])
 	}
 	id := db.NewID()
-	commentBody, err := json.Marshal(ruleCommentBody{Format: "markdown", Mentions: []string{}, Rule: run.Rule.Key})
+	commentBody, err := json.Marshal(RuleCommentBody{Format: "markdown", Mentions: []string{}, Rule: run.Rule.Key})
 	if err != nil {
 		return "", err
 	}
@@ -284,16 +284,16 @@ func (s *Service) actComment(ctx context.Context, tx pgx.Tx, actor Actor, el *El
 		ID: id, ElementID: el.ID, AuthorID: sqlval.OptionalString(actor.MemberID), Body: commentBody, BodyText: body}); err != nil {
 		return "", err
 	}
-	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "comment", "added", ruleCommentAdded{CommentID: id}, nil); err != nil {
+	if err := AddActivity(ctx, tx, el.ID, actor.MemberID, "comment", "added", RuleCommentAdded{CommentID: id}, nil); err != nil {
 		return "", err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "comment.create", EntityType: "comment", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		ruleCommentAudit{ruleRunRecord: run.record(), ElementID: el.ID}); err != nil {
+		RuleCommentAudit{RuleRunRecord: run.Record(), ElementID: el.ID}); err != nil {
 		return "", err
 	}
 	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
-		Followers: true}, ruleCommentNotice{CommentID: id, Excerpt: excerpt(body, 160)}); err != nil {
+		Followers: true}, RuleCommentNotice{CommentID: id, Excerpt: excerpt(body, 160)}); err != nil {
 		return "", err
 	}
 	return "commento aggiunto", nil
@@ -313,7 +313,7 @@ func (s *Service) actCreateLinked(ctx context.Context, tx pgx.Tx, actor Actor, e
 	q := controlsql.New(tx)
 	relID, err := q.RelationTypeID(ctx, a.Params["relation"])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", invalid("relation", "relazione %q inesistente", a.Params["relation"])
+		return "", Invalid("relation", "relazione %q inesistente", a.Params["relation"])
 	}
 	if err != nil {
 		return "", err
@@ -325,7 +325,7 @@ func (s *Service) actCreateLinked(ctx context.Context, tx pgx.Tx, actor Actor, e
 		return "", err
 	}
 	if !plain {
-		return "", invalid("type", "il tipo %q ha dati propri del modulo: una regola non lo crea", a.Params["type"])
+		return "", Invalid("type", "il tipo %q ha dati propri del modulo: una regola non lo crea", a.Params["type"])
 	}
 	space := a.Params["space"]
 	if space == "" {
@@ -345,10 +345,10 @@ func (s *Service) actCreateLinked(ctx context.Context, tx pgx.Tx, actor Actor, e
 		return "", err
 	}
 	key := a.Params["relation"]
-	if err := addActivity(ctx, tx, src, actor.MemberID, "relation", key, relationTargetAdded{Target: tgt}, nil); err != nil {
+	if err := AddActivity(ctx, tx, src, actor.MemberID, "relation", key, RelationTargetAdded{Target: tgt}, nil); err != nil {
 		return "", err
 	}
-	if err := addActivity(ctx, tx, tgt, actor.MemberID, "relation", key+".inverse", relationSourceAdded{Source: src}, nil); err != nil {
+	if err := AddActivity(ctx, tx, tgt, actor.MemberID, "relation", key+".inverse", RelationSourceAdded{Source: src}, nil); err != nil {
 		return "", err
 	}
 	return "creato " + created.Key, nil
@@ -369,8 +369,8 @@ func (s *Service) actWebhook(ctx context.Context, tx pgx.Tx, actor Actor, el *El
 	if err != nil {
 		return "", err
 	}
-	payload, err := json.Marshal(ruleWebhookEnvelope{Event: WebhookEvent, ElementID: el.ID, WebhookID: id,
-		Added: run.record(), At: time.Now().UTC(), ActorID: actor.MemberID})
+	payload, err := json.Marshal(RuleWebhookEnvelope{Event: WebhookEvent, ElementID: el.ID, WebhookID: id,
+		Added: run.Record(), At: time.Now().UTC(), ActorID: actor.MemberID})
 	if err != nil {
 		return "", err
 	}
@@ -415,8 +415,8 @@ func (s *Service) actSetPhase(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 
 // --- Validazione alla pubblicazione ---
 
-// checkAutomation controlla i parametri di un'azione delle automazioni rispetto al tipo del processo.
-func (s *Service) checkAutomation(ctx context.Context, tx pgx.Tx, typeID string, a Action) ([]string, error) {
+// CheckAutomation controlla i parametri di un'azione delle automazioni rispetto al tipo del processo.
+func (s *Service) CheckAutomation(ctx context.Context, tx pgx.Tx, typeID string, a Action) ([]string, error) {
 	var out []string
 	switch a.Kind {
 	case ActionSetField:

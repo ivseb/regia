@@ -31,7 +31,7 @@ func normText(d FieldDef, v any) (any, error) {
 		max = 100_000
 	}
 	if utf8.RuneCountInString(s) > max {
-		return nil, invalid(d.Key, "testo troppo lungo (massimo %d caratteri)", max)
+		return nil, Invalid(d.Key, "testo troppo lungo (massimo %d caratteri)", max)
 	}
 	return strings.TrimSpace(s), nil
 }
@@ -55,7 +55,7 @@ func normURL(d FieldDef, v any) (any, error) {
 
 // normNumber controlla i numeri interi e decimali e il loro intervallo.
 func normNumber(d FieldDef, v any) (any, error) {
-	f, err := number(v)
+	f, err := Number(v)
 	if err != nil {
 		return nil, Required(d.Key, "serve un numero")
 	}
@@ -75,11 +75,11 @@ func normDuration(d FieldDef, v any) (any, error) {
 	case string:
 		m, err := ParseDuration(x, d.Settings.hoursPerDay())
 		if err != nil {
-			return nil, invalid(d.Key, "%v", err)
+			return nil, Invalid(d.Key, "%v", err)
 		}
 		mins = m
 	default:
-		f, err := number(v)
+		f, err := Number(v)
 		if err != nil || f != math.Trunc(f) {
 			return nil, Required(d.Key, "serve una durata in minuti o come «2g 3h 30m»")
 		}
@@ -98,7 +98,7 @@ func normDuration(d FieldDef, v any) (any, error) {
 func moneyInput(d FieldDef, v any) (float64, string, error) {
 	switch x := v.(type) {
 	case map[string]any:
-		f, err := number(x["amount"])
+		f, err := Number(x["amount"])
 		if err != nil {
 			return 0, "", Required(d.Key, "serve un importo")
 		}
@@ -108,7 +108,7 @@ func moneyInput(d FieldDef, v any) (float64, string, error) {
 		}
 		return f, currency, nil
 	default:
-		f, err := number(v)
+		f, err := Number(v)
 		if err != nil {
 			return 0, "", Required(d.Key, "serve un importo")
 		}
@@ -140,7 +140,7 @@ func (nc *normCtx) normMoney(ctx context.Context, tx pgx.Tx, d FieldDef, v any) 
 	}
 	amount = math.Round(amount*100) / 100
 	if math.Abs(amount) >= 1e13 {
-		return nil, invalid(d.Key, "importo fuori scala")
+		return nil, Invalid(d.Key, "importo fuori scala")
 	}
 	if err := d.inRange(amount); err != nil {
 		return nil, err
@@ -168,7 +168,7 @@ func normDateTime(d FieldDef, v any) (any, error) {
 	}
 	t, err := time.Parse(time.RFC3339, strings.TrimSpace(s))
 	if err != nil {
-		return nil, invalid(d.Key, "data e ora non valide: formato RFC 3339, es. 2026-11-24T10:30:00+01:00")
+		return nil, Invalid(d.Key, "data e ora non valide: formato RFC 3339, es. 2026-11-24T10:30:00+01:00")
 	}
 	return t.UTC().Format(time.RFC3339), nil
 }
@@ -198,7 +198,7 @@ func normMember(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) 
 		return nil, err
 	}
 	if !chk.Found {
-		return nil, invalidCode("validation.member_not_found", d.Key, "membro inesistente")
+		return nil, InvalidCode("validation.member_not_found", d.Key, "membro inesistente")
 	}
 	if !chk.InGroup {
 		return nil, Required(d.Key, "per «%s» serve un membro del gruppo %s", d.Name, d.Settings.Group)
@@ -220,7 +220,7 @@ func normGroup(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) {
 		return nil, err
 	}
 	if len(d.Settings.Groups) > 0 && !slices.ContainsFunc(d.Settings.Groups, func(g string) bool { return strings.EqualFold(g, grp.Name) }) {
-		return nil, invalid(d.Key, "per «%s» sono ammessi solo i gruppi %s", d.Name, strings.Join(d.Settings.Groups, ", "))
+		return nil, Invalid(d.Key, "per «%s» sono ammessi solo i gruppi %s", d.Name, strings.Join(d.Settings.Groups, ", "))
 	}
 	return grp.ID, nil
 }
@@ -240,17 +240,17 @@ func normElement(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error)
 		return nil, err
 	}
 	if len(d.Settings.Types) > 0 && !slices.Contains(d.Settings.Types, ref.TypeKey) {
-		return nil, invalid(d.Key, "per «%s» sono ammessi solo elementi di tipo %s", d.Name, strings.Join(d.Settings.Types, ", "))
+		return nil, Invalid(d.Key, "per «%s» sono ammessi solo elementi di tipo %s", d.Name, strings.Join(d.Settings.Types, ", "))
 	}
 	return ref.ID, nil
 }
 
 func (d FieldDef) inRange(f float64) error {
 	if d.Settings.Min != nil && f < *d.Settings.Min {
-		return invalid(d.Key, "il valore minimo è %s", fmtNum(*d.Settings.Min))
+		return Invalid(d.Key, "il valore minimo è %s", fmtNum(*d.Settings.Min))
 	}
 	if d.Settings.Max != nil && f > *d.Settings.Max {
-		return invalid(d.Key, "il valore massimo è %s", fmtNum(*d.Settings.Max))
+		return Invalid(d.Key, "il valore massimo è %s", fmtNum(*d.Settings.Max))
 	}
 	return nil
 }
@@ -264,8 +264,8 @@ func (s FieldSettings) hoursPerDay() float64 {
 	return 8
 }
 
-// number accetta un numero JSON o un testo numerico (con la virgola decimale italiana).
-func number(v any) (float64, error) {
+// Number accetta un numero JSON o un testo numerico (con la virgola decimale italiana).
+func Number(v any) (float64, error) {
 	switch x := v.(type) {
 	case float64:
 		if math.IsNaN(x) || math.IsInf(x, 0) {
@@ -303,7 +303,7 @@ func ParseDuration(s string, hoursPerDay float64) (float64, error) {
 	if s == "" {
 		return 0, errors.New("durata vuota")
 	}
-	if f, err := number(s); err == nil {
+	if f, err := Number(s); err == nil {
 		return math.Round(f), nil
 	}
 	// "2g3h" senza spazi: si separano le parti.

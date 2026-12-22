@@ -208,10 +208,10 @@ func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, relK
 	if err != nil {
 		return nil, err
 	}
-	if el, err = s.lockForWrite(ctx, tx, actor, el.ID); err != nil {
+	if el, err = s.LockForWrite(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
-	if ok, err := s.writeBySpace(ctx, tx, actor, el); err != nil {
+	if ok, err := s.WriteBySpace(ctx, tx, actor, el); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, ErrForbidden
@@ -277,15 +277,15 @@ func (s *Service) RemoveLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, r
 	if err != nil {
 		return nil, err
 	}
-	if el, err = s.lockForWrite(ctx, tx, actor, el.ID); err != nil {
+	if el, err = s.LockForWrite(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
-	if ok, err := s.writeBySpace(ctx, tx, actor, el); err != nil {
+	if ok, err := s.WriteBySpace(ctx, tx, actor, el); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, ErrForbidden
 	}
-	if !uuidRe.MatchString(strings.ToLower(relationID)) {
+	if !UuidRe.MatchString(strings.ToLower(relationID)) {
 		return nil, ErrNotFound
 	}
 	q := elementsql.New(tx)

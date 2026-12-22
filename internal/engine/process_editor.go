@@ -74,24 +74,24 @@ var assignRole = ActionSchema{
 
 // editorRegistry raccoglie le descrizioni registrate dai moduli all'avvio.
 type editorRegistry struct {
-	mu       sync.RWMutex
-	facts    map[string][]FactInfo // per chiave del tipo
-	modFacts map[string][]FactInfo // per modulo, per i tipi senza fatti propri
-	actions  []ActionSchema
-	starters []Bundle
-	dates    map[string][]DateSource  // date dei moduli per gli eventi «at:», per chiave del tipo
-	parents  map[string][]parentFacts // campi di un altro elemento offerti come fatti con prefisso (parent_facts.go)
+	Mu       sync.RWMutex
+	Facts    map[string][]FactInfo // per chiave del tipo
+	ModFacts map[string][]FactInfo // per modulo, per i tipi senza fatti propri
+	Actions  []ActionSchema
+	Starters []Bundle
+	Dates    map[string][]DateSource  // date dei moduli per gli eventi «at:», per chiave del tipo
+	Parents  map[string][]ParentFacts // campi di un altro elemento offerti come fatti con prefisso (parent_facts.go)
 }
 
 // DescribeFacts dà nome, tipo e valori suggeriti ai fatti che un modulo fornisce per un
 // tipo di elemento (vedi Facts). Servono all'editor anche quando non c'è ancora
 // nessun elemento del tipo da cui ricavarli.
 func (s *Service) DescribeFacts(typeKey string, facts ...FactInfo) {
-	r := &s.editor
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.facts == nil {
-		r.facts = map[string][]FactInfo{}
+	r := &s.Editor
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	if r.Facts == nil {
+		r.Facts = map[string][]FactInfo{}
 	}
 	for _, f := range facts {
 		f.Key = strings.ToLower(f.Key)
@@ -101,18 +101,18 @@ func (s *Service) DescribeFacts(typeKey string, facts ...FactInfo) {
 		if f.Kind == "" {
 			f.Kind = "text"
 		}
-		r.facts[typeKey] = append(r.facts[typeKey], f)
+		r.Facts[typeKey] = append(r.Facts[typeKey], f)
 	}
 }
 
 // DescribeFactsModule descrive i fatti di FactsModule: valgono per i tipi del modulo che non
 // hanno una descrizione propria (DescribeFacts).
 func (s *Service) DescribeFactsModule(module string, facts ...FactInfo) {
-	r := &s.editor
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.modFacts == nil {
-		r.modFacts = map[string][]FactInfo{}
+	r := &s.Editor
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	if r.ModFacts == nil {
+		r.ModFacts = map[string][]FactInfo{}
 	}
 	for _, f := range facts {
 		f.Key = strings.ToLower(f.Key)
@@ -122,43 +122,43 @@ func (s *Service) DescribeFactsModule(module string, facts ...FactInfo) {
 		if f.Kind == "" {
 			f.Kind = "text"
 		}
-		r.modFacts[module] = append(r.modFacts[module], f)
+		r.ModFacts[module] = append(r.ModFacts[module], f)
 	}
 }
 
 // DescribeAction registra lo schema di un tipo di azione delle regole (per l'editor).
 // Uno schema con lo stesso tipo sostituisce il precedente.
 func (s *Service) DescribeAction(a ActionSchema) {
-	r := &s.editor
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.actions = slices.DeleteFunc(r.actions, func(x ActionSchema) bool { return x.Kind == a.Kind })
-	r.actions = append(r.actions, a)
+	r := &s.Editor
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.Actions = slices.DeleteFunc(r.Actions, func(x ActionSchema) bool { return x.Kind == a.Kind })
+	r.Actions = append(r.Actions, a)
 }
 
 // ActionSchemas elenca i tipi di azione: assign_role e poi quelli registrati dai moduli.
 func (s *Service) ActionSchemas() []ActionSchema {
-	r := &s.editor
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	out := append([]ActionSchema{assignRole}, automationSchemas...)
+	r := &s.Editor
+	r.Mu.RLock()
+	defer r.Mu.RUnlock()
+	out := append([]ActionSchema{assignRole}, AutomationSchemas...)
 	described := map[string]bool{assignRole.Kind: true}
-	for _, a := range automationSchemas {
+	for _, a := range AutomationSchemas {
 		described[a.Kind] = true
 	}
-	for _, a := range r.actions {
+	for _, a := range r.Actions {
 		if !described[a.Kind] {
 			described[a.Kind] = true
 			out = append(out, a)
 		}
 	}
 	// I tipi registrati da un modulo senza descrizione si modificano con il modulo generico.
-	for k := range s.hooks.Actions {
+	for k := range s.Hooks.Actions {
 		if !described[k] {
 			out = append(out, ActionSchema{Kind: k, Name: k, Fields: []ActionField{}})
 		}
 	}
-	slices.SortStableFunc(out[1+len(automationSchemas):], func(a, b ActionSchema) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortStableFunc(out[1+len(AutomationSchemas):], func(a, b ActionSchema) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -170,11 +170,11 @@ func (s *Service) Starter(raw []byte) {
 	if err != nil {
 		panic("pacchetto di partenza non valido: " + err.Error())
 	}
-	r := &s.editor
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.starters = slices.DeleteFunc(r.starters, func(x Bundle) bool { return x.Key == b.Key })
-	r.starters = append(r.starters, *b)
+	r := &s.Editor
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	r.Starters = slices.DeleteFunc(r.Starters, func(x Bundle) bool { return x.Key == b.Key })
+	r.Starters = append(r.Starters, *b)
 }
 
 // NamedKey è una coppia chiave e nome (ruoli, gruppi, categorie).
@@ -242,18 +242,18 @@ func phaseCategoryValueNames() map[string]string {
 
 // ProcessMeta restituisce i metadati per l'editor del processo indicato.
 func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*ProcessMeta, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	_, typeID, err := resolveProcess(ctx, tx, ref)
+	_, typeID, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
-	t, err := loadTypeByID(ctx, tx, typeID)
+	t, err := LoadTypeByID(ctx, tx, typeID)
 	if err != nil {
 		return nil, err
 	}
-	m := &ProcessMeta{Type: NamedKey{t.Key, t.Name}, Module: t.Module, Checks: s.GuardNames(), Actions: localizeActions(ctx, s.ActionSchemas())}
+	m := &ProcessMeta{Type: NamedKey{t.Key, t.Name}, Module: t.Module, Checks: s.GuardNames(), Actions: LocalizeActions(ctx, s.ActionSchemas())}
 	m.Meanings = MeaningsFor(t.Key)
 	q := processsql.New(tx)
 	roleRows, err := q.ListObjectRolesByName(ctx)
@@ -284,7 +284,7 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		}
 		m.Policies = append(m.Policies, p)
 	}
-	if m.Facts, m.Sample, err = s.availableFacts(ctx, tx, actor, t, m.Roles); err != nil {
+	if m.Facts, m.Sample, err = s.AvailableFacts(ctx, tx, actor, t, m.Roles); err != nil {
 		return nil, err
 	}
 	if err := s.automationMeta(ctx, tx, typeID, m); err != nil {
@@ -294,7 +294,7 @@ func (s *Service) ProcessMeta(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 }
 
 func (s *Service) automationMeta(ctx context.Context, tx pgx.Tx, typeID string, m *ProcessMeta) error {
-	defs, err := loadTypeFields(ctx, tx, typeID)
+	defs, err := LoadTypeFields(ctx, tx, typeID)
 	if err != nil {
 		return err
 	}
@@ -349,7 +349,7 @@ type ProcessCatalog struct {
 
 // Catalog elenca i tipi di elemento e i pacchetti di partenza registrati dai moduli.
 func (s *Service) Catalog(ctx context.Context, tx pgx.Tx, actor Actor) (*ProcessCatalog, error) {
-	if err := requireProcessAny(ctx, tx, actor); err != nil {
+	if err := RequireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	types, err := processsql.New(tx).ListElementTypeCatalog(ctx)
@@ -360,9 +360,9 @@ func (s *Service) Catalog(ctx context.Context, tx pgx.Tx, actor Actor) (*Process
 	for i, r := range types {
 		c.Types[i] = CatalogType{Key: r.Key, Name: r.Name, Module: r.Module, Processes: int(r.Processes)}
 	}
-	s.editor.mu.RLock()
-	c.Starters = slices.Clone(s.editor.starters)
-	s.editor.mu.RUnlock()
+	s.Editor.Mu.RLock()
+	c.Starters = slices.Clone(s.Editor.Starters)
+	s.Editor.Mu.RUnlock()
 	if c.Starters == nil {
 		c.Starters = []Bundle{}
 	}
@@ -379,10 +379,10 @@ func (s *Service) Catalog(ctx context.Context, tx pgx.Tx, actor Actor) (*Process
 // pubblicazione (coerenza interna e riferimenti ai dati del tenant). L'editor la
 // chiama a ogni modifica per mostrare i problemi dal vivo.
 func (s *Service) CheckDefinition(ctx context.Context, tx pgx.Tx, actor Actor, ref string, raw []byte) ([]Problem, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	_, typeID, err := resolveProcess(ctx, tx, ref)
+	_, typeID, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -406,7 +406,7 @@ func (s *Service) CheckDefinition(ctx context.Context, tx pgx.Tx, actor Actor, r
 // condizioni fuori dall'editor dei processi, come quello dei questionari). Chi legge deve
 // poter configurare: i valori d'esempio vengono da un elemento reale.
 func (s *Service) FactsOfType(ctx context.Context, tx pgx.Tx, actor Actor, typeKey string) ([]FactInfo, error) {
-	if err := requireProcessAny(ctx, tx, actor); err != nil {
+	if err := RequireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	t, err := LoadType(ctx, tx, typeKey)
@@ -419,6 +419,6 @@ func (s *Service) FactsOfType(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 	}
 	roles := namedKeys(roleRows, func(r processsql.ListObjectRolesByNameRow) string { return sqlval.Deref(r.Key) },
 		func(r processsql.ListObjectRolesByNameRow) string { return r.Name })
-	out, _, err := s.availableFacts(ctx, tx, actor, t, roles)
+	out, _, err := s.AvailableFacts(ctx, tx, actor, t, roles)
 	return out, err
 }

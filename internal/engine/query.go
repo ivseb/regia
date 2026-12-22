@@ -49,7 +49,7 @@ func (s *Service) SearchInProgram(ctx context.Context, tx pgx.Tx, actor Actor, q
 	// Una sola parola che è il codice di catalogo di un'applicazione o di una capability
 	// (APP-MOB) trova l'elemento, come la chiave (ARC-8): in testa ai risultati.
 	if pq, perr := Parse(q); perr == nil && len(pq.Clauses) == 0 && len(pq.Text) == 1 && !pq.Text[0].Quoted {
-		if id := s.catalogCodeID(ctx, tx, pq.Text[0].Text); id != "" {
+		if id := s.CatalogCodeID(ctx, tx, pq.Text[0].Text); id != "" {
 			for _, it := range pg.Items {
 				if it.ID == id {
 					return pg, nil
@@ -246,7 +246,7 @@ func (s *Service) runBuckets(ctx context.Context, tx pgx.Tx, actor Actor, pl *pl
 		}
 		for rows.Next() {
 			var v string
-			el, err := scanElementWith(rows, &v)
+			el, err := ScanElementWith(rows, &v)
 			if err != nil {
 				rows.Close()
 				return Page{}, err
@@ -313,7 +313,7 @@ func decodeCursor(s string) (cursor, error) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		return c, err
 	}
-	if !uuidRe.MatchString(c.ID) || c.B < 0 {
+	if !UuidRe.MatchString(c.ID) || c.B < 0 {
 		return c, fmt.Errorf("id non valido")
 	}
 	return c, nil

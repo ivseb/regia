@@ -46,13 +46,13 @@ type TransitionWarningFunc func(ctx context.Context, tx pgx.Tx, el *Element, ste
 
 // OnTransitionWarning registra gli avvisi di un modulo sui passaggi.
 func (s *Service) OnTransitionWarning(fn TransitionWarningFunc) {
-	s.hooks.Warnings = append(s.hooks.Warnings, fn)
+	s.Hooks.Warnings = append(s.Hooks.Warnings, fn)
 }
 
 // transitionWarnings raccoglie gli avvisi dei moduli per il passaggio.
 func (s *Service) transitionWarnings(ctx context.Context, tx pgx.Tx, el *Element, step TransitionStep) ([]TransitionWarning, error) {
 	var out []TransitionWarning
-	for _, fn := range s.hooks.Warnings {
+	for _, fn := range s.Hooks.Warnings {
 		ws, err := fn(ctx, tx, el, step)
 		if err != nil {
 			return nil, err

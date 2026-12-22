@@ -23,15 +23,15 @@ func (s *Service) TypeFacts(ctx context.Context, tx pgx.Tx, actor Actor, typeKey
 		}
 		return nil, "", err
 	}
-	t, err := loadTypeByID(ctx, tx, id)
+	t, err := LoadTypeByID(ctx, tx, id)
 	if err != nil {
 		return nil, "", err
 	}
-	roles, err := objectRoles(ctx, tx)
+	roles, err := ObjectRoles(ctx, tx)
 	if err != nil {
 		return nil, "", err
 	}
-	return s.availableFacts(ctx, tx, actor, t, roles)
+	return s.AvailableFacts(ctx, tx, actor, t, roles)
 }
 
 // FactNames dà il nome leggibile dei fatti dei tipi indicati, nella lingua di chi chiama: quelli di
@@ -49,7 +49,7 @@ func (s *Service) FactNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) 
 func (s *Service) FactAndValueNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) (map[string]string, map[string]map[string]string, error) {
 	out := map[string]string{}
 	values := map[string]map[string]string{}
-	roles, err := objectRoles(ctx, tx)
+	roles, err := ObjectRoles(ctx, tx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -58,7 +58,7 @@ func (s *Service) FactAndValueNames(ctx context.Context, tx pgx.Tx, typeKeys ...
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, f := range localizeFacts(ctx, facts) {
+		for _, f := range LocalizeFacts(ctx, facts) {
 			if _, ok := out[f.Key]; !ok && f.Name != "" {
 				out[f.Key] = f.Name
 			}
@@ -90,14 +90,14 @@ func (s *Service) namedFacts(ctx context.Context, tx pgx.Tx, key string, roles [
 		{Key: "category", Name: "Categoria della fase", Source: "base", ValueNames: phaseCategoryValueNames()},
 		{Key: "space", Name: "Spazio", Source: "base"},
 	}
-	s.editor.mu.RLock()
-	described := slices.Clone(s.editor.facts[t.Key])
+	s.Editor.Mu.RLock()
+	described := slices.Clone(s.Editor.Facts[t.Key])
 	if len(described) == 0 {
-		described = slices.Clone(s.editor.modFacts[t.Module])
+		described = slices.Clone(s.Editor.ModFacts[t.Module])
 	}
-	s.editor.mu.RUnlock()
+	s.Editor.Mu.RUnlock()
 	facts = append(facts, described...)
-	defs, err := loadTypeFields(ctx, tx, t.ID)
+	defs, err := LoadTypeFields(ctx, tx, t.ID)
 	if err != nil {
 		return nil, err
 	}

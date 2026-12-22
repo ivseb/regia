@@ -73,11 +73,11 @@ func (r TransitionRule) ModeOf(phase string) string {
 // Check controlla che i modi siano quelli ammessi.
 func (r TransitionRule) Check() error {
 	if r.Default != "" && !validMode(r.Default) {
-		return invalid("transition", "modo di transizione non valido: %q", r.Default)
+		return Invalid("transition", "modo di transizione non valido: %q", r.Default)
 	}
 	for k, v := range r.Phases {
 		if !validMode(v) {
-			return invalid("transition", "modo di transizione non valido per la fase %q: %q", k, v)
+			return Invalid("transition", "modo di transizione non valido per la fase %q: %q", k, v)
 		}
 	}
 	return nil
@@ -150,7 +150,7 @@ func exitSignatures(w *Workflow, p Phase) []string {
 	}
 	var out []string
 	for _, t := range w.Transitions {
-		if !t.startsFrom(from) {
+		if !t.StartsFrom(from) {
 			continue
 		}
 		gates := make([]string, 0, len(t.Gates))
@@ -211,7 +211,7 @@ func ParseVigoreDate(s string) (*time.Time, error) {
 	}
 	t, err := time.ParseInLocation("2006-01-02", s, loc)
 	if err != nil {
-		return nil, invalid("effective_from", "data non valida: usa AAAA-MM-GG")
+		return nil, Invalid("effective_from", "data non valida: usa AAAA-MM-GG")
 	}
 	return &t, nil
 }
@@ -274,10 +274,10 @@ type PhaseMove struct {
 // versione in vigore e quante richieste vi sono ferme su qualunque versione pubblicata (in vigore o
 // precedente). Serve all'editor per avvisare prima di pubblicare; una definizione illeggibile non ne ha.
 func (s *Service) MovesOnPublish(ctx context.Context, tx pgx.Tx, actor Actor, ref string, raw []byte) ([]PhaseMove, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +293,7 @@ func (s *Service) MovesOnPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if err != nil {
 		return nil, err
 	}
-	prev, err := loadVersion(ctx, tx, cur.ID)
+	prev, err := LoadVersion(ctx, tx, cur.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -351,9 +351,9 @@ func (s *Service) transitionPlan(ctx context.Context, tx pgx.Tx, processID, excl
 	return plan, nil
 }
 
-// applyTransition sposta le richieste dei gruppi «auto» sulla versione che entra in vigore.
-func (s *Service) applyTransition(ctx context.Context, tx pgx.Tx, actor Actor, processID, typeID, toID string, toNumber int, rule TransitionRule) (*TransitionPlan, error) {
-	target, err := loadVersion(ctx, tx, toID)
+// ApplyTransition sposta le richieste dei gruppi «auto» sulla versione che entra in vigore.
+func (s *Service) ApplyTransition(ctx context.Context, tx pgx.Tx, actor Actor, processID, typeID, toID string, toNumber int, rule TransitionRule) (*TransitionPlan, error) {
+	target, err := LoadVersion(ctx, tx, toID)
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +370,7 @@ func (s *Service) applyTransition(ctx context.Context, tx pgx.Tx, actor Actor, p
 	if err := s.moveGroups(ctx, tx, actor, processID, typeID, toID, toNumber, target, move); err != nil {
 		return nil, err
 	}
-	err = auditProcess(ctx, tx, actor, "process.transition", processID, map[string]any{
+	err = AuditProcess(ctx, tx, actor, "process.transition", processID, map[string]any{
 		"to_version": toNumber, "auto": plan.Auto, "stay": plan.Stay, "manual": plan.Manual, "groups": plan.Groups})
 	return plan, err
 }
@@ -387,7 +387,7 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor Actor, pr
 		from = *in.EffectiveFrom
 	}
 	if in.EffectiveTo != nil && !in.EffectiveTo.After(from) {
-		return invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
+		return Invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
 	}
 	var rule []byte
 	if in.Transition != nil {
@@ -415,12 +415,12 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor Actor, pr
 	if err := processsql.New(tx).TouchProcessDefinition(ctx, processID); err != nil {
 		return err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.publish", processID, map[string]any{
+	if err := AuditProcess(ctx, tx, actor, "process.publish", processID, map[string]any{
 		"version": number, "version_id": vid, "effective_from": from, "effective_to": in.EffectiveTo, "scheduled": !immediate}); err != nil {
 		return err
 	}
 	if immediate && in.Transition != nil {
-		_, err := s.applyTransition(ctx, tx, actor, processID, typeID, vid, number, *in.Transition)
+		_, err := s.ApplyTransition(ctx, tx, actor, processID, typeID, vid, number, *in.Transition)
 		return err
 	}
 	return nil
@@ -430,17 +430,17 @@ func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor Actor, pr
 // sostituisce e, per fase, quante richieste migrano, restano o vanno spostate a mano.
 // Senza regola in input propone quella predefinita.
 func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in PublishInput) (*PublishPreview, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, typeID, err := resolveProcess(ctx, tx, ref)
+	id, typeID, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
 	draft, err := processsql.New(tx).DraftVersion(ctx, id)
 	vid, number, raw := draft.ID, int(draft.Number), draft.Definition
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, invalid("draft", "non c'è nessuna bozza da pubblicare")
+		return nil, Invalid("draft", "non c'è nessuna bozza da pubblicare")
 	}
 	if err != nil {
 		return nil, err
@@ -467,7 +467,7 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 	out.Immediate = !out.EffectiveFrom.After(now)
 	out.EffectiveTo = in.EffectiveTo
 	if in.EffectiveTo != nil && !in.EffectiveTo.After(out.EffectiveFrom) {
-		return nil, invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
+		return nil, Invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
 	}
 	// Senza una versione in vigore o programmata le righe mancano: i numeri restano 0.
 	cur, curErr := processsql.New(tx).PublishedVersionOfProcess(ctx, id)
@@ -476,7 +476,7 @@ func (s *Service) PreviewPublish(ctx context.Context, tx pgx.Tx, actor Actor, re
 	out.Withdrawn = int(scheduled)
 	var prev *Workflow
 	if curErr == nil {
-		if prev, err = loadVersion(ctx, tx, cur.ID); err != nil {
+		if prev, err = LoadVersion(ctx, tx, cur.ID); err != nil {
 			return nil, err
 		}
 	}

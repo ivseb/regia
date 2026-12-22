@@ -59,7 +59,7 @@ func attachFieldAssociations(ctx context.Context, tx pgx.Tx, list []FieldConfig,
 		if a.RequiredFrom != "" || a.EditableUntil != "" {
 			t, ok := types[x.TypeID]
 			if !ok {
-				if t, err = loadTypeByID(ctx, tx, x.TypeID); err != nil {
+				if t, err = LoadTypeByID(ctx, tx, x.TypeID); err != nil {
 					return err
 				}
 				types[x.TypeID] = t
@@ -76,10 +76,10 @@ func assocProblem(t *TypeInfo, a FieldAssoc) string {
 	if len(t.States) == 0 {
 		return ""
 	}
-	if a.RequiredFrom != "" && mainPathIndex(t.States, a.RequiredFrom) < 0 {
+	if a.RequiredFrom != "" && MainPathIndex(t.States, a.RequiredFrom) < 0 {
 		return "la fase «" + a.RequiredFrom + "» non è nel percorso principale del processo corrente: l'obbligo non si applica"
 	}
-	if a.EditableUntil != "" && mainPathIndex(t.States, a.EditableUntil) < 0 {
+	if a.EditableUntil != "" && MainPathIndex(t.States, a.EditableUntil) < 0 {
 		return "la fase «" + a.EditableUntil + "» non è nel percorso principale del processo corrente: il blocco non si applica"
 	}
 	return ""
@@ -93,7 +93,7 @@ func validateAssocVisibleWhen(in *AssocInput) error {
 			return InvalidValue("visible_when", "condizione non valida: %v", err)
 		}
 		if len(in.VisibleWhen) > 2000 {
-			return invalid("visible_when", "condizione troppo lunga")
+			return Invalid("visible_when", "condizione troppo lunga")
 		}
 	}
 	return nil
@@ -105,7 +105,7 @@ func validateAssocRequiredFrom(t *TypeInfo, in *AssocInput) error {
 	if in.RequiredFrom == "" {
 		return nil
 	}
-	idx := mainPathIndex(t.States, in.RequiredFrom)
+	idx := MainPathIndex(t.States, in.RequiredFrom)
 	if idx < 0 {
 		var names []string
 		for _, st := range t.States {
@@ -114,7 +114,7 @@ func validateAssocRequiredFrom(t *TypeInfo, in *AssocInput) error {
 			}
 		}
 		if len(names) == 0 {
-			return invalid("required_from", "il tipo %s non ha fasi", t.Name)
+			return Invalid("required_from", "il tipo %s non ha fasi", t.Name)
 		}
 		return NotFound("required_from", "", "fase %q inesistente nel percorso del tipo (%s)", in.RequiredFrom, strings.Join(names, ", "))
 	}
@@ -136,7 +136,7 @@ func (s *Service) AssociateField(ctx context.Context, tx pgx.Tx, actor Actor, re
 		return nil, err
 	}
 	if f.archived {
-		return nil, invalid("field", "il campo «%s» è archiviato: ripristinalo prima di associarlo", f.name)
+		return nil, Invalid("field", "il campo «%s» è archiviato: ripristinalo prima di associarlo", f.name)
 	}
 	t, err := LoadType(ctx, tx, typeKey)
 	if err != nil {
@@ -177,7 +177,7 @@ func (s *Service) AssociateField(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if err := rules.save(ctx, q, in, isNew); err != nil {
 		return nil, err
 	}
-	if err := auditField(ctx, tx, actor, "field.associate", f.id, fieldAssocAudit{Key: f.key, Type: t.Key, New: isNew,
+	if err := auditField(ctx, tx, actor, "field.associate", f.id, FieldAssocAudit{Key: f.key, Type: t.Key, New: isNew,
 		Required: in.Required, RequiredFrom: in.RequiredFrom, EditableUntil: until, VisibleWhen: in.VisibleWhen, Section: section}); err != nil {
 		return nil, err
 	}
@@ -223,8 +223,8 @@ func (s *Service) ReorderTypeFields(ctx context.Context, tx pgx.Tx, actor Actor,
 			return err
 		}
 		if n == 0 {
-			return invalid("fields", "il campo %q non è associato al tipo %s", k, t.Name)
+			return Invalid("fields", "il campo %q non è associato al tipo %s", k, t.Name)
 		}
 	}
-	return auditType(ctx, tx, actor, "fields.reorder", t.ID, fieldReorderAudit{Type: t.Key, Fields: keys})
+	return AuditType(ctx, tx, actor, "fields.reorder", t.ID, fieldReorderAudit{Type: t.Key, Fields: keys})
 }

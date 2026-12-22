@@ -11,11 +11,11 @@ import (
 // Punti di ingresso per il modulo delle valutazioni: scrivere i campi di un elemento a nome di
 // una valutazione conclusa e far scattare le regole «review:<tipo>» del suo processo.
 
-type originKey struct{}
+type OriginKey struct{}
 
-// originOf è l'origine di una scrittura di sistema (es. «valutazione VAL-12»), se c'è.
-func originOf(ctx context.Context) string {
-	s, _ := ctx.Value(originKey{}).(string)
+// OriginOf è l'origine di una scrittura di sistema (es. «valutazione VAL-12»), se c'è.
+func OriginOf(ctx context.Context) string {
+	s, _ := ctx.Value(OriginKey{}).(string)
 	return s
 }
 
@@ -32,14 +32,14 @@ func (s *Service) SetFieldsBySystem(ctx context.Context, tx pgx.Tx, actor Actor,
 	if err != nil {
 		return nil, err
 	}
-	ctx = context.WithValue(ctx, originKey{}, origin)
-	after, err := s.update(ctx, tx, actor, elementID, UpdateInput{Fields: values}, true)
+	ctx = context.WithValue(ctx, OriginKey{}, origin)
+	after, err := s.ApplyUpdate(ctx, tx, actor, elementID, UpdateInput{Fields: values}, true)
 	if err != nil {
 		return nil, err
 	}
 	var changed []string
 	for k := range values {
-		if !sameValue(before.Fields[k], after.Fields[k]) {
+		if !SameValue(before.Fields[k], after.Fields[k]) {
 			changed = append(changed, k)
 		}
 	}
@@ -58,12 +58,12 @@ func (s *Service) RunEvent(ctx context.Context, tx pgx.Tx, actor Actor, elementI
 	if err != nil {
 		return err
 	}
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return err
 	}
 	has := false
-	for _, r := range fl.w.Rules {
+	for _, r := range fl.W.Rules {
 		for _, ev := range events {
 			if strings.EqualFold(r.On, ev) {
 				has = true
@@ -81,7 +81,7 @@ func (s *Service) RunEvent(ctx context.Context, tx pgx.Tx, actor Actor, elementI
 		facts[k] = v
 	}
 	for _, ev := range events {
-		if err := s.runRulesWith(ctx, tx, actor, el, fl.w, ev, nil, &RuleRun{Event: ev, Facts: facts}); err != nil {
+		if err := s.runRulesWith(ctx, tx, actor, el, fl.W, ev, nil, &RuleRun{Event: ev, Facts: facts}); err != nil {
 			return err
 		}
 	}
@@ -104,7 +104,7 @@ func (s *Service) FieldChoices(ctx context.Context, tx pgx.Tx, typeKey string) (
 	if err != nil {
 		return nil, err
 	}
-	defs, err := loadTypeFields(ctx, tx, t.ID)
+	defs, err := LoadTypeFields(ctx, tx, t.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (s *Service) FieldChoices(ctx context.Context, tx pgx.Tx, typeKey string) (
 			sets = append(sets, *d.OptionSetID)
 		}
 	}
-	opts, err := optionsOf(ctx, tx, sets)
+	opts, err := OptionsOf(ctx, tx, sets)
 	if err != nil {
 		return nil, err
 	}

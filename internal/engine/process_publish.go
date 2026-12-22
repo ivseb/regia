@@ -23,10 +23,10 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor Actor, ref, note
 // PublishWith è Publish con data di entrata in vigore, data di fine e regola di transizione (versions.go).
 func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in PublishInput) (*ProcessInfo, []Problem, error) {
 	notes := in.Notes
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, nil, err
 	}
-	id, typeID, err := resolveProcess(ctx, tx, ref)
+	id, typeID, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -38,7 +38,7 @@ func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	draft, err := q.DraftVersion(ctx, id)
 	vid, number, raw := draft.ID, int(draft.Number), draft.Definition
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil, invalid("draft", "non c'è nessuna bozza da pubblicare")
+		return nil, nil, Invalid("draft", "non c'è nessuna bozza da pubblicare")
 	}
 	if err != nil {
 		return nil, nil, err
@@ -57,7 +57,7 @@ func (s *Service) PublishWith(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		if err := RuleCodeError(problems); err != nil {
 			return nil, problems, err
 		}
-		return nil, problems, invalid("definition", "la bozza ha errori: correggili prima di pubblicare")
+		return nil, problems, Invalid("definition", "la bozza ha errori: correggili prima di pubblicare")
 	}
 	if err := ensurePhaseOptions(ctx, tx, typeID, w); err != nil {
 		return nil, nil, err
@@ -96,7 +96,7 @@ func ensurePhaseOptions(ctx context.Context, tx pgx.Tx, typeID string, w *Workfl
 	}
 	for i, p := range w.Phases {
 		color := sqlval.OptionalString(p.Color)
-		lb := string(labelsJSON(p.Labels))
+		lb := string(LabelsJSON(p.Labels))
 		updated, err := q.UpdateStateOption(ctx, processsql.UpdateStateOptionParams{OptionSetID: *setID, Name: p.Name,
 			Ordinal: int32(i), Category: p.Category, Color: color, Labels: []byte(lb)})
 		if err != nil {
@@ -119,10 +119,10 @@ func ensurePhaseOptions(ctx context.Context, tx pgx.Tx, typeID string, w *Workfl
 // una bozza aperta, la sostituisce solo con replace=true: altrimenti rifiuta.
 // Audit: process.version_restore con la versione di origine.
 func (s *Service) RestoreVersionToDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref string, number int, replace bool) (*ProcessInfo, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +135,7 @@ func (s *Service) RestoreVersionToDraft(ctx context.Context, tx pgx.Tx, actor Ac
 		return nil, err
 	}
 	if status == "draft" {
-		return nil, invalid("number", "la versione %d è già la bozza", number)
+		return nil, Invalid("number", "la versione %d è già la bozza", number)
 	}
 	draftNumber, err := q.DraftVersionNumber(ctx, id)
 	hasDraft := true
@@ -146,7 +146,7 @@ func (s *Service) RestoreVersionToDraft(ctx context.Context, tx pgx.Tx, actor Ac
 		hasDraft = false
 	}
 	if hasDraft && !replace {
-		return nil, invalid("draft", "c'è già una bozza aperta (v%d): riportare la versione %d la sostituisce", draftNumber, number)
+		return nil, Invalid("draft", "c'è già una bozza aperta (v%d): riportare la versione %d la sostituisce", draftNumber, number)
 	}
 	w, err := s.VersionDefinition(ctx, tx, actor, ref, number)
 	if err != nil {
@@ -160,7 +160,7 @@ func (s *Service) RestoreVersionToDraft(ctx context.Context, tx pgx.Tx, actor Ac
 	if err != nil {
 		return nil, err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.version_restore", id, map[string]any{"from_version": number, "replaced_draft": hasDraft}); err != nil {
+	if err := AuditProcess(ctx, tx, actor, "process.version_restore", id, map[string]any{"from_version": number, "replaced_draft": hasDraft}); err != nil {
 		return nil, err
 	}
 	return info, nil

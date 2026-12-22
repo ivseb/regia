@@ -15,44 +15,44 @@ import (
 // progetto grande su una manutenzione correttiva. Il modulo registra quali campi di quale tipo offre con quale
 // prefisso (DescribeParentFacts) e, quando calcola i fatti, usa PrefixedFieldFacts.
 
-// parentFacts dice che i tipi di chiave typeKey offrono i campi del tipo parentKey con il prefisso indicato.
-type parentFacts struct {
-	parentKey, prefix, label string
+// ParentFacts dice che i tipi di chiave typeKey offrono i campi del tipo parentKey con il prefisso indicato.
+type ParentFacts struct {
+	ParentKey, Prefix, Label string
 }
 
 // DescribeParentFacts descrive per l'editor i campi del tipo parentKey come fatti «<prefisso>.<campo>» dei
 // tipi typeKey. label è il nome da anteporre ai nomi dei campi («Progetto»).
 func (s *Service) DescribeParentFacts(typeKey, parentKey, prefix, label string) {
-	r := &s.editor
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.parents == nil {
-		r.parents = map[string][]parentFacts{}
+	r := &s.Editor
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	if r.Parents == nil {
+		r.Parents = map[string][]ParentFacts{}
 	}
-	r.parents[typeKey] = append(r.parents[typeKey], parentFacts{parentKey: parentKey, prefix: strings.ToLower(prefix), label: label})
+	r.Parents[typeKey] = append(r.Parents[typeKey], ParentFacts{ParentKey: parentKey, Prefix: strings.ToLower(prefix), Label: label})
 }
 
 // parentFactInfos elenca come fatti i campi dei tipi padre descritti per il tipo typeKey.
 func (s *Service) parentFactInfos(ctx context.Context, tx pgx.Tx, typeKey string) ([]FactInfo, error) {
-	s.editor.mu.RLock()
-	list := append([]parentFacts(nil), s.editor.parents[typeKey]...)
-	s.editor.mu.RUnlock()
+	s.Editor.Mu.RLock()
+	list := append([]ParentFacts(nil), s.Editor.Parents[typeKey]...)
+	s.Editor.Mu.RUnlock()
 	var out []FactInfo
 	q := elementsql.New(tx)
 	for _, p := range list {
-		id, err := q.TypeIDByKey(ctx, p.parentKey)
+		id, err := q.TypeIDByKey(ctx, p.ParentKey)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
 			return nil, err
 		}
-		defs, err := loadTypeFields(ctx, tx, id)
+		defs, err := LoadTypeFields(ctx, tx, id)
 		if err != nil {
 			return nil, err
 		}
 		for _, d := range defs {
-			f, err := fieldFactInfo(ctx, tx, d, p.prefix+".", p.label+" · ")
+			f, err := fieldFactInfo(ctx, tx, d, p.Prefix+".", p.Label+" · ")
 			if err != nil {
 				return nil, err
 			}
@@ -80,7 +80,7 @@ func PrefixedFieldFacts(ctx context.Context, tx pgx.Tx, typeID string, fields ma
 	if len(fields) == 0 {
 		return nil
 	}
-	defs, err := loadTypeFields(ctx, tx, typeID)
+	defs, err := LoadTypeFields(ctx, tx, typeID)
 	if err != nil {
 		return err
 	}

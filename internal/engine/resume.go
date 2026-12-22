@@ -56,8 +56,8 @@ func leavesPhase(w *Workflow, phase string) bool {
 	})
 }
 
-// resumeRoles sono i ruoli dei passaggi (non di sistema) che portano nella fase: chi può ritirare può riprendere.
-func resumeRoles(w *Workflow, phase string) []string {
+// ResumeRoles sono i ruoli dei passaggi (non di sistema) che portano nella fase: chi può ritirare può riprendere.
+func ResumeRoles(w *Workflow, phase string) []string {
 	out := []string{}
 	for _, t := range w.Transitions {
 		if t.System || !strings.EqualFold(t.To, phase) {
@@ -81,7 +81,7 @@ func (s *Service) ResumeOfferOf(ctx context.Context, tx pgx.Tx, actor Actor, el 
 	if el.ProcessVersionID == nil || el.StateCategory != "cancelled" {
 		return nil, nil
 	}
-	mine, err := loadVersion(ctx, tx, *el.ProcessVersionID)
+	mine, err := LoadVersion(ctx, tx, *el.ProcessVersionID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func (s *Service) ResumeOfferOf(ctx context.Context, tx pgx.Tx, actor Actor, el 
 	}
 	o.ProcessKey, o.ProcessName = pv.Key, pv.Name
 	curID := pv.CurrentVersionID
-	if o.CanEnable, err = canProcessKey(ctx, tx, actor, o.ProcessKey); err != nil {
+	if o.CanEnable, err = CanProcessKey(ctx, tx, actor, o.ProcessKey); err != nil {
 		return nil, err
 	}
 	if o.Owners, err = ConfigOwnerNames(ctx, tx, AreaProcesses, KindProcess, o.ProcessKey); err != nil {
@@ -104,11 +104,11 @@ func (s *Service) ResumeOfferOf(ctx context.Context, tx pgx.Tx, actor Actor, el 
 	if curID == "" {
 		return nil, nil
 	}
-	cur, err := loadVersion(ctx, tx, curID)
+	cur, err := LoadVersion(ctx, tx, curID)
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := findPhase(cur, el.State); !ok {
+	if _, ok := FindPhase(cur, el.State); !ok {
 		return nil, nil // la versione in vigore non ha più questa fase: la migrazione si fa dal processo
 	}
 	o.To = cur.Initial
@@ -129,11 +129,11 @@ func (s *Service) ResumeOfferOf(ctx context.Context, tx pgx.Tx, actor Actor, el 
 	if err != nil {
 		return nil, err
 	}
-	o.Label, o.Roles = resumeLabel(lang), resumeRoles(cur, el.State)
+	o.Label, o.Roles = resumeLabel(lang), ResumeRoles(cur, el.State)
 	return o, nil
 }
 
-func findPhase(w *Workflow, name string) (Phase, bool) {
+func FindPhase(w *Workflow, name string) (Phase, bool) {
 	for _, p := range w.Phases {
 		if strings.EqualFold(p.Name, name) {
 			return p, true
@@ -147,7 +147,7 @@ func findPhase(w *Workflow, name string) (Phase, bool) {
 // richieste ferme in quella fase, che così lo vedono. Solo per chi amministra i processi; non tocca un
 // processo con una bozza aperta, per non pubblicare il lavoro di qualcun altro.
 func (s *Service) EnableResume(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*ResumeResult, error) {
-	if err := requireProcessAny(ctx, tx, actor); err != nil {
+	if err := RequireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	el, err := s.Get(ctx, tx, actor, ref)
@@ -159,14 +159,14 @@ func (s *Service) EnableResume(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 		return nil, err
 	}
 	if o == nil {
-		return nil, invalidCode("validation.process.resume_not_needed", "ref", "la richiesta non è in una fase di annullamento senza uscita")
+		return nil, InvalidCode("validation.process.resume_not_needed", "ref", "la richiesta non è in una fase di annullamento senza uscita")
 	}
 	pi, err := s.GetProcess(ctx, tx, actor, o.ProcessKey)
 	if err != nil {
 		return nil, err
 	}
 	if pi.Draft != nil {
-		return nil, invalidCode("validation.process.resume_draft_open", "process", "il processo ha una bozza aperta: pubblicala o scartala, poi riprova")
+		return nil, InvalidCode("validation.process.resume_draft_open", "process", "il processo ha una bozza aperta: pubblicala o scartala, poi riprova")
 	}
 	res := &ResumeResult{Offer: *o}
 	rule := TransitionRule{Phases: map[string]string{o.Phase: ModeAuto}}
@@ -203,11 +203,11 @@ func (s *Service) EnableResume(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 		}
 		curID := published.ID
 		res.Version = int(published.Number)
-		_, typeID, err := resolveProcess(ctx, tx, pi.ID)
+		_, typeID, err := ResolveProcess(ctx, tx, pi.ID)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.applyTransition(ctx, tx, actor, pi.ID, typeID, curID, res.Version, rule); err != nil {
+		if _, err := s.ApplyTransition(ctx, tx, actor, pi.ID, typeID, curID, res.Version, rule); err != nil {
 			return nil, err
 		}
 	}
@@ -216,7 +216,7 @@ func (s *Service) EnableResume(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 		return nil, err
 	}
 	res.Moved = int(moved)
-	err = auditProcess(ctx, tx, actor, "process.resume.enable", pi.ID, map[string]any{
+	err = AuditProcess(ctx, tx, actor, "process.resume.enable", pi.ID, map[string]any{
 		"phase": o.Phase, "to": o.To, "label": o.Label, "roles": o.Roles, "version": res.Version, "element": el.Key})
 	return res, err
 }

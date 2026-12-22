@@ -55,28 +55,28 @@ type Element struct {
 	SharedWrite []string `json:"-"`
 }
 
-// elementColumns ed elementFrom compongono selectElement; la ricerca vi aggiunge la
+// ElementColumns ed elementFrom compongono selectElement; la ricerca vi aggiunge la
 // colonna del valore di ordinamento (query_plan.go).
-const elementColumns = `
+const ElementColumns = `
 	e.id, coalesce(e.ref, ''), s.id, s.key, t.id, t.key, t.name, e.number,
 	       e.title, e.body_text, e.state_id, coalesce(o.name, ''), coalesce(o.category, ''),
 	       e.assignee_id, e.reporter_id, e.parent_id, e.fields, e.version, e.created_at, e.updated_at, e.resolved_at, e.process_version_id, e.start_at, e.due_at,
 	       e.confidential_root_id is not null, e.unit_id, e.shared_write::text[]`
 
-const elementFrom = `
+const ElementFrom = `
 	from elements e
 	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 	join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id`
 
-const selectElement = `select` + elementColumns + elementFrom
+const SelectElement = `select` + ElementColumns + ElementFrom
 
-func scanElement(row pgx.Row) (*Element, error) {
-	return scanElementWith(row)
+func ScanElement(row pgx.Row) (*Element, error) {
+	return ScanElementWith(row)
 }
 
-// scanElementWith legge le colonne di selectElement seguite da eventuali colonne extra.
-func scanElementWith(row pgx.Row, extra ...any) (*Element, error) {
+// ScanElementWith legge le colonne di selectElement seguite da eventuali colonne extra.
+func ScanElementWith(row pgx.Row, extra ...any) (*Element, error) {
 	el := &Element{}
 	var fields []byte
 	dest := []any{&el.ID, &el.Key, &el.SpaceID, &el.SpaceKey, &el.TypeID, &el.TypeKey, &el.TypeName, &el.Number,
@@ -94,8 +94,8 @@ func scanElementWith(row pgx.Row, extra ...any) (*Element, error) {
 	return el, nil
 }
 
-var keyRe = regexp.MustCompile(`^([A-Z][A-Z0-9_]{0,19})-([1-9][0-9]{0,17})$`)
-var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+var KeyRe = regexp.MustCompile(`^([A-Z][A-Z0-9_]{0,19})-([1-9][0-9]{0,17})$`)
+var UuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // Get trova un elemento per chiave leggibile (DEM-12) o per id. Le bozze sono
 // visibili solo al proprietario; gli elementi cancellati non si vedono.
@@ -104,24 +104,24 @@ var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 // con filtri diversi da più file (ricerca, liste, blocchi per scrittura), e sqlc non lo esprime.
 func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*Element, error) {
 	var row pgx.Row
-	if keyRe.MatchString(strings.ToUpper(ref)) {
+	if KeyRe.MatchString(strings.ToUpper(ref)) {
 		// Chiave di oggi o alias (una chiave di prima della rinumerazione, keys.go).
-		row = tx.QueryRow(ctx, selectElement+` where e.id = element_ref_id($1) and e.deleted_at is null`, ref)
-	} else if uuidRe.MatchString(strings.ToLower(ref)) {
+		row = tx.QueryRow(ctx, SelectElement+` where e.id = element_ref_id($1) and e.deleted_at is null`, ref)
+	} else if UuidRe.MatchString(strings.ToLower(ref)) {
 		// Senza membro (i job di sistema, es. le scadenze delle deroghe) non si vedono bozze.
 		member := actor.MemberID
 		if member == "" {
 			member = "00000000-0000-0000-0000-000000000000"
 		}
-		row = tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null
+		row = tx.QueryRow(ctx, SelectElement+` where e.id = $1 and e.deleted_at is null
 			and (not e.is_draft or e.draft_owner_id = $2)`, strings.ToLower(ref), member)
-	} else if id := s.catalogCodeID(ctx, tx, ref); id != "" {
+	} else if id := s.CatalogCodeID(ctx, tx, ref); id != "" {
 		// Codice del catalogo di architettura (APP-MOB): vale come chiave dell'elemento.
-		row = tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null and not e.is_draft`, id)
+		row = tx.QueryRow(ctx, SelectElement+` where e.id = $1 and e.deleted_at is null and not e.is_draft`, id)
 	} else {
 		return nil, ErrNotFound
 	}
-	el, err := scanElement(row)
+	el, err := ScanElement(row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -138,10 +138,10 @@ func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (
 
 var catalogCodeRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{1,59}$`)
 
-// catalogCodeID trova l'elemento il cui codice di catalogo (applicazione o capability, es.
+// CatalogCodeID trova l'elemento il cui codice di catalogo (applicazione o capability, es.
 // APP-MOB) è quello indicato. Vuoto se non esiste. Il codice di catalogo è in evidenza nelle
 // viste di architettura e vale in link e ricerca, come la chiave dell'elemento (ARC-8).
-func (s *Service) catalogCodeID(ctx context.Context, tx pgx.Tx, code string) string {
+func (s *Service) CatalogCodeID(ctx context.Context, tx pgx.Tx, code string) string {
 	code = strings.TrimSpace(code)
 	if !catalogCodeRe.MatchString(code) {
 		return ""
@@ -162,7 +162,7 @@ func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor Actor, elementID
 		return false, err
 	}
 	// Lettura per tipo (type_reads.go): rischi, incidenti e fornitori hanno un permesso proprio.
-	if ok, err := s.typeReadOK(ctx, tx, actor, elementID); err != nil || !ok {
+	if ok, err := s.TypeReadOK(ctx, tx, actor, elementID); err != nil || !ok {
 		return false, err
 	}
 	// Accesso per spazio (space_access.go): uno spazio riservato decide da solo, un ruolo
@@ -196,7 +196,7 @@ type CreateInput struct {
 // Create crea un elemento pubblicato (con numero) nello stato iniziale del workflow.
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateInput) (*Element, error) {
 	var err error
-	if in.Title, err = checkNewTitle(in.Title); err != nil {
+	if in.Title, err = CheckNewTitle(in.Title); err != nil {
 		return nil, err
 	}
 	t, err := LoadType(ctx, tx, in.TypeKey)
@@ -209,7 +209,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 		return nil, err
 	}
 	if archived {
-		return nil, invalid("type", "il tipo %s è archiviato: non si possono creare elementi nuovi", t.Name)
+		return nil, Invalid("type", "il tipo %s è archiviato: non si possono creare elementi nuovi", t.Name)
 	}
 	// Numerazione: lock di riga sullo spazio, il numero non si ripete mai. Prima il lock dell'audit
 	// (lo stesso ordine di chi ha già scritto un evento nella transazione): senza, due creazioni
@@ -219,30 +219,30 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	}
 	// La chiave la assegna il database (elements.ref); un tipo standard riceve qui il suo prefisso
 	// se non l'ha ancora (keys.go).
-	if err := ensureTypeRefPrefix(ctx, tx, t); err != nil {
+	if err := EnsureTypeRefPrefix(ctx, tx, t); err != nil {
 		return nil, err
 	}
-	spaceID, number, err := nextElementNumber(ctx, q, in.SpaceKey, t)
+	spaceID, number, err := NextElementNumber(ctx, q, in.SpaceKey, t)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound("space", "space", "spazio inesistente o tipo non ammesso nello spazio")
 	}
 	if err != nil {
 		return nil, err
 	}
-	stateID, err := initialStateID(t)
+	stateID, err := InitialStateID(t)
 	if err != nil {
 		return nil, err
 	}
-	defs, err := loadTypeFields(ctx, tx, t.ID)
+	defs, err := LoadTypeFields(ctx, tx, t.ID)
 	if err != nil {
 		return nil, err
 	}
-	fields, rows, err := normalize(ctx, tx, defs, nil, in.Fields, false)
+	fields, rows, err := Normalize(ctx, tx, defs, nil, in.Fields, false)
 	if err != nil {
 		return nil, err
 	}
 	id := db.NewID()
-	fieldsJSON, err := jsonObject(fields)
+	fieldsJSON, err := JsonObject(fields)
 	if err != nil {
 		return nil, err
 	}
@@ -252,20 +252,20 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	if err != nil {
 		return nil, err
 	}
-	if err := syncValues(ctx, tx, id, defs, rows); err != nil {
+	if err := SyncValues(ctx, tx, id, defs, rows); err != nil {
 		return nil, err
 	}
-	if err := addActivity(ctx, tx, id, actor.MemberID, "created", "", map[string]any{"type": t.Key, "state": t.Workflow.Initial}, nil); err != nil {
+	if err := AddActivity(ctx, tx, id, actor.MemberID, "created", "", map[string]any{"type": t.Key, "state": t.Workflow.Initial}, nil); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{
 		Action: "element.create", EntityType: t.Key, EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: withRuleAudit(ctx, map[string]any{"space": in.SpaceKey, "number": number}),
+		Payload: WithRuleAudit(ctx, map[string]any{"space": in.SpaceKey, "number": number}),
 	}); err != nil {
 		return nil, err
 	}
-	reader := readBack(actor)
+	reader := ReadBack(actor)
 	if actor.MemberID == "" {
 		reader = SystemReader // creato da un'automazione a tempo: nessun membro
 	}
@@ -276,11 +276,11 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	return s.StartProcess(ctx, tx, actor, el)
 }
 
-// checkNewTitle ripulisce il titolo di un elemento nuovo e ne controlla presenza e lunghezza.
-func checkNewTitle(raw string) (string, error) {
+// CheckNewTitle ripulisce il titolo di un elemento nuovo e ne controlla presenza e lunghezza.
+func CheckNewTitle(raw string) (string, error) {
 	title := strings.TrimSpace(raw)
 	if title == "" {
-		return "", invalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+		return "", InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
 	}
 	if len(title) > 500 {
 		return "", TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
@@ -288,21 +288,21 @@ func checkNewTitle(raw string) (string, error) {
 	return title, nil
 }
 
-// initialStateID dà lo stato iniziale del workflow del tipo (nessuno se il tipo non ha un workflow).
-func initialStateID(t *TypeInfo) (*string, error) {
+// InitialStateID dà lo stato iniziale del workflow del tipo (nessuno se il tipo non ha un workflow).
+func InitialStateID(t *TypeInfo) (*string, error) {
 	if t.Workflow.Initial == "" {
 		return nil, nil
 	}
-	st, ok := t.state(t.Workflow.Initial)
+	st, ok := t.State(t.Workflow.Initial)
 	if !ok {
 		return nil, fmt.Errorf("workflow del tipo %s: stato iniziale %q inesistente", t.Key, t.Workflow.Initial)
 	}
 	return &st.ID, nil
 }
 
-// withRuleAudit aggiunge all'audit di una modifica la regola che l'ha fatta, se c'è.
-func withRuleAudit(ctx context.Context, p map[string]any) map[string]any {
-	if o := originOf(ctx); o != "" {
+// WithRuleAudit aggiunge all'audit di una modifica la regola che l'ha fatta, se c'è.
+func WithRuleAudit(ctx context.Context, p map[string]any) map[string]any {
+	if o := OriginOf(ctx); o != "" {
 		p["origin"] = o
 	}
 	if run, ok := RunOf(ctx); ok {
@@ -315,10 +315,10 @@ func withRuleAudit(ctx context.Context, p map[string]any) map[string]any {
 	return p
 }
 
-// lockForWrite carica e blocca la riga dell'elemento, verificando lettura e scrittura.
-func (s *Service) lockForWrite(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (*Element, error) {
+// LockForWrite carica e blocca la riga dell'elemento, verificando lettura e scrittura.
+func (s *Service) LockForWrite(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (*Element, error) {
 	// Testuale come in Get: selectElement è il frammento condiviso, con il lock di riga.
-	el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
+	el, err := ScanElement(tx.QueryRow(ctx, SelectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -367,7 +367,7 @@ func WritesElement(ctx context.Context, tx pgx.Tx, actor Actor, elementID string
 	return err == nil && WritesOn(actor, row.UnitID, row.SharedWrite), err
 }
 
-func keys(m map[string]any) []string {
+func Keys(m map[string]any) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)

@@ -47,7 +47,8 @@ type CalendarInput struct {
 // DefaultCalendarAlias è l'id che vale per il predefinito quando la sua riga non c'è ancora.
 const DefaultCalendarAlias = "default"
 
-func problem(err error) error {
+// calendarProblem traduce un problema del calendario nell'errore di validazione corrispondente.
+func calendarProblem(err error) error {
 	var p *calendar.Problem
 	if !errors.As(err, &p) {
 		return err
@@ -70,7 +71,7 @@ func (in CalendarInput) build(id string, isDefault bool) (*calendar.Calendar, er
 		c.Days = []calendar.Special{}
 	}
 	if err := c.Prepare(); err != nil {
-		return nil, problem(err)
+		return nil, calendarProblem(err)
 	}
 	slices.SortStableFunc(c.Days, func(a, b calendar.Special) int {
 		if a.From != b.From {
@@ -215,18 +216,18 @@ func linkTargetExists(ctx context.Context, tx pgx.Tx, l calendar.Link) (bool, er
 	return q.MemberIsLinkable(ctx, l.ID)
 }
 
-// calendarMove è un destinatario che passa da un altro calendario a quello salvato.
-type calendarMove struct {
+// CalendarMove è un destinatario che passa da un altro calendario a quello salvato.
+type CalendarMove struct {
 	CalendarID string `json:"calendar_id"`
 	ID         string `json:"id"`
 	Kind       string `json:"kind"`
 }
 
-// calendarAudit è il contenuto del registro per un calendario salvato o eliminato.
-type calendarAudit struct {
+// CalendarAudit è il contenuto del registro per un calendario salvato o eliminato.
+type CalendarAudit struct {
 	Before     *CalendarView  `json:"before"`
 	After      *CalendarView  `json:"after"`
-	Reassigned []calendarMove `json:"reassigned,omitempty"`
+	Reassigned []CalendarMove `json:"reassigned,omitempty"`
 }
 
 // writeCalendar scrive la riga del calendario con i suoi giorni; un nome già usato è un doppione.
@@ -258,12 +259,12 @@ func writeCalendar(ctx context.Context, tx pgx.Tx, id string, c *calendar.Calend
 }
 
 // replaceCalendarLinks sostituisce i destinatari; chi aveva un altro calendario lo lascia e viene elencato.
-func replaceCalendarLinks(ctx context.Context, tx pgx.Tx, id string, links []calendar.Link) ([]calendarMove, error) {
+func replaceCalendarLinks(ctx context.Context, tx pgx.Tx, id string, links []calendar.Link) ([]CalendarMove, error) {
 	q := elementsql.New(tx)
 	if err := q.DeleteCalendarLinks(ctx, id); err != nil {
 		return nil, err
 	}
-	var moved []calendarMove
+	var moved []CalendarMove
 	for _, l := range links {
 		var from []string
 		var err error
@@ -280,7 +281,7 @@ func replaceCalendarLinks(ctx context.Context, tx pgx.Tx, id string, links []cal
 			return nil, err
 		}
 		for _, f := range from {
-			moved = append(moved, calendarMove{CalendarID: f, Kind: l.Kind, ID: l.ID})
+			moved = append(moved, CalendarMove{CalendarID: f, Kind: l.Kind, ID: l.ID})
 		}
 	}
 	return moved, nil
@@ -342,7 +343,7 @@ func SaveCalendar(ctx context.Context, tx pgx.Tx, actor Actor, id string, in Cal
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "work_calendar", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		calendarAudit{Before: before, After: after, Reassigned: moved}); err != nil {
+		CalendarAudit{Before: before, After: after, Reassigned: moved}); err != nil {
 		return nil, err
 	}
 	return after, nil
@@ -375,7 +376,7 @@ func DeleteCalendar(ctx context.Context, tx pgx.Tx, actor Actor, id string) erro
 		return err
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "calendar.delete", EntityType: "work_calendar", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, calendarAudit{Before: before})
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, CalendarAudit{Before: before})
 }
 
 // CalendarPreview è un mese di un calendario non ancora salvato.

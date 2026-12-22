@@ -10,8 +10,8 @@ import (
 	"regia/internal/engine/internal/elementsql"
 )
 
-// orgRecipientNames dà i nomi dei destinatari di un tipo (per id, o per chiave se è un ruolo).
-func orgRecipientNames(ctx context.Context, tx pgx.Tx, kind string, ids []string) (map[string]string, error) {
+// OrgRecipientNames dà i nomi dei destinatari di un tipo (per id, o per chiave se è un ruolo).
+func OrgRecipientNames(ctx context.Context, tx pgx.Tx, kind string, ids []string) (map[string]string, error) {
 	q := elementsql.New(tx)
 	out := map[string]string{}
 	switch kind {
@@ -41,8 +41,8 @@ func orgRecipientNames(ctx context.Context, tx pgx.Tx, kind string, ids []string
 	return out, err
 }
 
-// orgRuleView è la regola com'è nel registro: tutti i campi, senza i nomi (nel registro solo identificativi).
-type orgRuleView struct {
+// OrgRuleView è la regola com'è nel registro: tutti i campi, senza i nomi (nel registro solo identificativi).
+type OrgRuleView struct {
 	Event      string         `json:"event"`
 	Stage      string         `json:"stage"`
 	When       string         `json:"when"`
@@ -52,16 +52,16 @@ type orgRuleView struct {
 	Enabled    bool           `json:"enabled"`
 }
 
-// orgRuleAudit è il contenuto del registro di una regola: prima e dopo.
-type orgRuleAudit struct {
+// OrgRuleAudit è il contenuto del registro di una regola: prima e dopo.
+type OrgRuleAudit struct {
 	Key       string       `json:"key"`
 	ProcessID string       `json:"process_id"`
-	Before    *orgRuleView `json:"before"`
-	After     *orgRuleView `json:"after"`
+	Before    *OrgRuleView `json:"before"`
+	After     *OrgRuleView `json:"after"`
 }
 
-// orgNoticePayload sono i dati dell'avviso dell'organizzazione per chi lo legge.
-type orgNoticePayload struct {
+// OrgNoticePayload sono i dati dell'avviso dell'organizzazione per chi lo legge.
+type OrgNoticePayload struct {
 	Event   string `json:"event"`
 	Stage   string `json:"stage"`
 	Process string `json:"process"`
@@ -69,16 +69,16 @@ type orgNoticePayload struct {
 	Message string `json:"message"`
 }
 
-func (r *OrgRule) auditView() *orgRuleView {
+func (r *OrgRule) auditView() *OrgRuleView {
 	rec := make([]OrgRecipient, len(r.Recipients))
 	for i, c := range r.Recipients {
 		rec[i] = OrgRecipient{Kind: c.Kind, ID: c.ID, Key: c.Key}
 	}
-	return &orgRuleView{Event: r.Event, Stage: r.Stage, When: r.When, Recipients: rec, Email: r.Email, Message: r.Message, Enabled: r.Enabled}
+	return &OrgRuleView{Event: r.Event, Stage: r.Stage, When: r.When, Recipients: rec, Email: r.Email, Message: r.Message, Enabled: r.Enabled}
 }
 
-// checkOrgRecipient ripulisce un destinatario e controlla che esista; arg è l'id (o la chiave del ruolo).
-func checkOrgRecipient(ctx context.Context, tx pgx.Tx, r OrgRecipient) (OrgRecipient, string, error) {
+// CheckOrgRecipient ripulisce un destinatario e controlla che esista; arg è l'id (o la chiave del ruolo).
+func CheckOrgRecipient(ctx context.Context, tx pgx.Tx, r OrgRecipient) (OrgRecipient, string, error) {
 	c := OrgRecipient{Kind: r.Kind}
 	switch r.Kind {
 	case OrgToGroup, OrgToMember, OrgToBody:
@@ -91,7 +91,7 @@ func checkOrgRecipient(ctx context.Context, tx pgx.Tx, r OrgRecipient) (OrgRecip
 	arg := c.ID
 	if r.Kind == OrgToRole {
 		arg = c.Key
-	} else if !reUUID.MatchString(c.ID) {
+	} else if !ReUUID.MatchString(c.ID) {
 		return c, "", InvalidParams("validation.org_notices.recipient_unknown", "recipients", map[string]any{"kind": r.Kind}, "destinatario inesistente")
 	}
 	q := elementsql.New(tx)
@@ -116,8 +116,8 @@ func checkOrgRecipient(ctx context.Context, tx pgx.Tx, r OrgRecipient) (OrgRecip
 	return c, arg, nil
 }
 
-// decodeRecipients legge i destinatari salvati; una colonna vuota è un elenco vuoto, mai nil.
-func decodeRecipients(raw []byte) ([]OrgRecipient, error) {
+// DecodeRecipients legge i destinatari salvati; una colonna vuota è un elenco vuoto, mai nil.
+func DecodeRecipients(raw []byte) ([]OrgRecipient, error) {
 	out := []OrgRecipient{}
 	if len(raw) == 0 {
 		return out, nil

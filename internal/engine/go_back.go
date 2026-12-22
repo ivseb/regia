@@ -30,7 +30,7 @@ const (
 	ConfirmNone   = "none"
 )
 
-func validConfirm(v string) bool {
+func ValidConfirm(v string) bool {
 	switch v {
 	case "", ConfirmStart, ConfirmClose, ConfirmCancel, ConfirmReject, ConfirmNone:
 		return true
@@ -47,7 +47,7 @@ func confirmOf(w *Workflow, states []State, tr Transition) string {
 	default:
 		return tr.Confirm
 	}
-	target, ok := findState(states, tr.To)
+	target, ok := FindState(states, tr.To)
 	if !ok {
 		return ""
 	}
@@ -73,12 +73,12 @@ func previousPhase(ctx context.Context, tx pgx.Tx, elementID, current string) (s
 
 // resolveBack restituisce i passaggi del processo con la fase di arrivo vera per quelli «back»: la fase
 // da cui l'elemento era arrivato, se esiste ancora, non è finale né fuori percorso e non è quella attuale.
-func resolveBack(ctx context.Context, tx pgx.Tx, el *Element, fl *flow, from State) ([]Transition, error) {
-	out := make([]Transition, 0, len(fl.w.Transitions))
+func resolveBack(ctx context.Context, tx pgx.Tx, el *Element, fl *Flow, from State) ([]Transition, error) {
+	out := make([]Transition, 0, len(fl.W.Transitions))
 	prev := ""
 	asked := false
-	for _, tr := range fl.w.Transitions {
-		if tr.Back && tr.startsFrom(from) {
+	for _, tr := range fl.W.Transitions {
+		if tr.Back && tr.StartsFrom(from) {
 			if !asked {
 				p, err := previousPhase(ctx, tx, el.ID, from.Name)
 				if err != nil {
@@ -86,7 +86,7 @@ func resolveBack(ctx context.Context, tx pgx.Tx, el *Element, fl *flow, from Sta
 				}
 				prev, asked = p, true
 			}
-			if st, ok := findState(fl.states, prev); ok && st.ID != from.ID && !st.OffPath && st.Category != "done" && st.Category != "cancelled" {
+			if st, ok := FindState(fl.States, prev); ok && st.ID != from.ID && !st.OffPath && st.Category != "done" && st.Category != "cancelled" {
 				tr.To = st.Name
 			}
 		}
@@ -99,7 +99,7 @@ func resolveBack(ctx context.Context, tx pgx.Tx, el *Element, fl *flow, from Sta
 func findIn(list []Transition, from State, to string) []Transition {
 	var out []Transition
 	for _, t := range list {
-		if strings.EqualFold(t.To, to) && t.startsFrom(from) {
+		if strings.EqualFold(t.To, to) && t.StartsFrom(from) {
 			out = append(out, t)
 		}
 	}

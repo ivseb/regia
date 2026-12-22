@@ -90,11 +90,11 @@ func (b *binder) bindModule(f *qfield, c *QClause) (cond, error) {
 	}
 	vals, empty, present := fv.vals, fv.empty, fv.present
 	src := "(" + mf.Source + ") src"
-	exists := func(sb *sqlb, inner string) string {
+	exists := func(sb *Sqlb, inner string) string {
 		return "exists (select 1 from " + src + " where src.element_id = e.id and " + inner + " offset 0)"
 	}
-	cd := cond{pred: func(sb *sqlb) string {
-		return sb.row(func() string {
+	cd := cond{pred: func(sb *Sqlb) string {
+		return sb.Row(func() string {
 			var ors []string
 			if len(vals) > 0 {
 				ors = append(ors, exists(sb, orSQL(sb, "src.v", vals)))
@@ -115,7 +115,7 @@ func (b *binder) bindModule(f *qfield, c *QClause) (cond, error) {
 		})
 	}}
 	if !empty {
-		cd.res = func(sb *sqlb) string {
+		cd.res = func(sb *Sqlb) string {
 			if present && len(vals) == 0 {
 				return "select src.element_id from " + src + " where src.v is not null"
 			}
@@ -151,7 +151,7 @@ func (b *binder) bindText(pl *plan) error {
 	pl.text = strings.Join(plain, " ")
 	pl.prefix = strings.Join(prefix, " & ")
 	if pl.prefix == "" && len(b.q.Text) == 1 && !b.q.Text[0].Quoted {
-		if k := strings.ToUpper(pl.text); keyRe.MatchString(k) {
+		if k := strings.ToUpper(pl.text); KeyRe.MatchString(k) {
 			pl.key = &keyRef{ref: k}
 		}
 	}

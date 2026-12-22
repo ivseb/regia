@@ -97,7 +97,7 @@ func resolveStates(states []State) []State {
 // MeaningOf dà il significato (già risolto) della fase con quel nome tra gli stati; vuoto se la fase
 // non c'è o non ne ha.
 func MeaningOf(states []State, name string) string {
-	if s, ok := findState(states, name); ok {
+	if s, ok := FindState(states, name); ok {
 		return s.Meaning
 	}
 	return ""

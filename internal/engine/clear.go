@@ -37,23 +37,23 @@ func (s *Service) ClearNeedOf(ctx context.Context, tx pgx.Tx, el *Element, key, 
 	if el == nil || el.StateID == nil || len(facts) == 0 {
 		return nil, nil
 	}
-	fl, err := s.flowOf(ctx, tx, el)
-	if err != nil || fl.w == nil {
+	fl, err := s.FlowOf(ctx, tx, el)
+	if err != nil || fl.W == nil {
 		return nil, err
 	}
-	p, err := s.lockPosition(ctx, tx, el)
-	if err != nil || p.pos < 0 {
+	p, err := s.LockPosition(ctx, tx, el)
+	if err != nil || p.Pos < 0 {
 		return nil, err
 	}
 	gates := map[string]Gate{}
-	for _, g := range fl.w.Gates {
+	for _, g := range fl.W.Gates {
 		gates[g.Key] = g
 	}
 	first := -1 // la prima fase del percorso che chiede il dato, tra quelle già raggiunte
 	var by Gate
-	for _, tr := range fl.w.Transitions {
-		to := mainPathIndex(fl.states, tr.To)
-		if to < 0 || to > p.pos || (first >= 0 && to >= first) {
+	for _, tr := range fl.W.Transitions {
+		to := MainPathIndex(fl.States, tr.To)
+		if to < 0 || to > p.Pos || (first >= 0 && to >= first) {
 			continue
 		}
 		if g, ok := gateNeeding(tr, gates, facts); ok {
@@ -63,7 +63,7 @@ func (s *Service) ClearNeedOf(ctx context.Context, tx pgx.Tx, el *Element, key, 
 	if first < 0 {
 		return nil, nil
 	}
-	n := &ClearNeed{Key: key, Name: name, Phase: p.phase, Since: mainPathName(fl.states, first), Until: mainPathName(fl.states, first-1), Gate: by.Name}
+	n := &ClearNeed{Key: key, Name: name, Phase: p.Phase, Since: mainPathName(fl.States, first), Until: mainPathName(fl.States, first-1), Gate: by.Name}
 	if n.Gate == "" {
 		n.Gate = by.Key
 	}

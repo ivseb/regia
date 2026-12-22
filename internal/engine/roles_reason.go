@@ -26,9 +26,9 @@ func roleReason(ctx context.Context) string {
 	return r
 }
 
-// withReason aggiunge la motivazione del contesto ai dati di una voce della storia. Senza dati e senza
+// WithReason aggiunge la motivazione del contesto ai dati di una voce della storia. Senza dati e senza
 // motivazione restituisce nil (non una mappa nil: nella storia sarebbe «null»).
-func withReason(ctx context.Context, m map[string]any) any {
+func WithReason(ctx context.Context, m map[string]any) any {
 	r := roleReason(ctx)
 	if r == "" {
 		if m == nil {

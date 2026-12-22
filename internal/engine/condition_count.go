@@ -9,9 +9,9 @@ import (
 	"regia/internal/engine/internal/elementsql"
 )
 
-// maxCountElements è quanti elementi si valutano per il conteggio di una condizione: oltre,
+// MaxCountElements è quanti elementi si valutano per il conteggio di una condizione: oltre,
 // il risultato dice «almeno» (Truncated) senza far attendere chi sta scrivendo la condizione.
-const maxCountElements = 300
+const MaxCountElements = 300
 
 // ConditionItem è un elemento che soddisfa una condizione, per l'anteprima in parole.
 type ConditionItem struct {
@@ -40,12 +40,12 @@ func (s *Service) CountCondition(ctx context.Context, tx pgx.Tx, actor Actor, sr
 		return out, nil
 	}
 	out.OK = true
-	ids, err := elementsql.New(tx).ListConditionCandidates(ctx, elementsql.ListConditionCandidatesParams{TypeKey: typeKey, MaxRows: maxCountElements + 1})
+	ids, err := elementsql.New(tx).ListConditionCandidates(ctx, elementsql.ListConditionCandidatesParams{TypeKey: typeKey, MaxRows: MaxCountElements + 1})
 	if err != nil {
 		return nil, err
 	}
-	if len(ids) > maxCountElements {
-		ids, out.Truncated = ids[:maxCountElements], true
+	if len(ids) > MaxCountElements {
+		ids, out.Truncated = ids[:MaxCountElements], true
 	}
 	for _, id := range ids {
 		el, err := s.Get(ctx, tx, actor, id)

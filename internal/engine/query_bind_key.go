@@ -17,7 +17,7 @@ type keyPart struct {
 
 // parseKeyRef scompone «PREFISSO-NUMERO» o segnala che non è una chiave.
 func (b *binder) parseKeyRef(s string, v QValue) (string, int64, error) {
-	m := keyRe.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(s)))
+	m := KeyRe.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(s)))
 	if m == nil {
 		return "", 0, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", s)
 	}
@@ -81,22 +81,22 @@ func (b *binder) keyParts(c *QClause) ([]keyPart, map[string]bool, error) {
 
 // keyPartsCond costruisce il predicato (e la risoluzione in id) delle parti di chiave.
 func keyPartsCond(parts []keyPart) cond {
-	pred := func(sb *sqlb) string {
+	pred := func(sb *Sqlb) string {
 		var ors []string
 		for _, p := range parts {
 			if p.key != "" {
-				ors = append(ors, "e.id = element_ref_id("+sb.arg(p.key)+")")
+				ors = append(ors, "e.id = element_ref_id("+sb.Arg(p.key)+")")
 				continue
 			}
 			nv := bval{op: p.op, a: p.n1, bb: p.n2, hasA: p.has1, hasB: p.has2}
-			ors = append(ors, "(e.ref like "+sb.arg(p.prefix+"-%")+" and "+valSQL(sb, "split_part(e.ref, '-', 2)::bigint", nv)+")")
+			ors = append(ors, "(e.ref like "+sb.Arg(p.prefix+"-%")+" and "+valSQL(sb, "split_part(e.ref, '-', 2)::bigint", nv)+")")
 		}
 		if len(ors) == 1 {
 			return ors[0]
 		}
 		return "(" + strings.Join(ors, " or ") + ")"
 	}
-	return cond{pred: pred, res: func(sb *sqlb) string {
+	return cond{pred: pred, res: func(sb *Sqlb) string {
 		return "select e.id from elements e where " + pred(sb) + " and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft"
 	}}
 }
@@ -130,10 +130,10 @@ func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
 // quelli che la persona ha scelto di non seguire), come le notifiche.
 func watchCond(ids []string) cond {
 	return cond{
-		pred: func(b *sqlb) string {
+		pred: func(b *Sqlb) string {
 			var ors []string
 			for _, id := range ids {
-				m := b.arg(id) + "::uuid"
+				m := b.Arg(id) + "::uuid"
 				ors = append(ors, "((exists (select 1 from watchers w where w.tenant_id = e.tenant_id and w.element_id = e.id and w.member_id = "+m+" and not w.muted offset 0)"+
 					" or e.reporter_id = "+m+
 					" or element_assigned(e.id, "+m+"))"+
@@ -141,8 +141,8 @@ func watchCond(ids []string) cond {
 			}
 			return "(" + strings.Join(ors, " or ") + ")"
 		},
-		res: func(b *sqlb) string {
-			m := b.arg(ids) + "::uuid[]"
+		res: func(b *Sqlb) string {
+			m := b.Arg(ids) + "::uuid[]"
 			return "select element_id from watchers where member_id = any(" + m + ") and not muted" +
 				" union all select id from elements where reporter_id = any(" + m + ") and deleted_at is null and not is_draft" +
 				" union all select sh.element_id from role_assignments sh where sh.element_id is not null and assignment_active(sh.valid_from, sh.expires_at)" +

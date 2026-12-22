@@ -82,7 +82,7 @@ func (s *Service) ExportFields(ctx context.Context, tx pgx.Tx, actor Actor) (*Fi
 		case c.Default == nil:
 		case choiceType(c.DataType):
 			names := []any{}
-			for _, id := range stringsOf(c.Default) {
+			for _, id := range StringsOf(c.Default) {
 				for _, o := range c.Options {
 					if o.ID == id {
 						names = append(names, o.Name)
@@ -119,7 +119,7 @@ func ParseFieldsBundle(raw []byte) (*FieldsBundle, error) {
 		return nil, InvalidValue("bundle", "JSON non valido: %v", err)
 	}
 	if len(b.Fields) > 2000 {
-		return nil, invalid("fields", "al massimo 2000 campi per file")
+		return nil, Invalid("fields", "al massimo 2000 campi per file")
 	}
 	return b, nil
 }
@@ -138,7 +138,7 @@ func (s *Service) ImportFields(ctx context.Context, tx pgx.Tx, actor Actor, b *F
 			return nil, err
 		}
 	}
-	if err := auditField(ctx, tx, actor, "fields.import", "", importAudit{Created: rep.Created, Updated: rep.Updated,
+	if err := auditField(ctx, tx, actor, "fields.import", "", ImportAudit{Created: rep.Created, Updated: rep.Updated,
 		Associations: rep.Associations}); err != nil {
 		return nil, err
 	}
@@ -219,7 +219,7 @@ func (s *Service) importCreate(ctx context.Context, tx pgx.Tx, actor Actor, bf B
 func (s *Service) importUpdate(ctx context.Context, tx pgx.Tx, actor Actor, bf BundleField, existing *fieldRow, settings FieldSettings, aliases []string,
 	defRaw json.RawMessage, sets map[string]string, rep *ImportReport, path func(string) string) error {
 	if existing.dataType != bf.DataType {
-		return invalid("fields", "%s", path("nel tenant è di tipo "+existing.dataType+", nel file "+bf.DataType+": non si converte"))
+		return Invalid("fields", "%s", path("nel tenant è di tipo "+existing.dataType+", nel file "+bf.DataType+": non si converte"))
 	}
 	name, help := bf.Name, bf.Help
 	up := FieldInput{Name: &name, Help: &help, Settings: &settings, Aliases: &aliases, Default: defRaw, Archived: &bf.Archived}
@@ -273,9 +273,9 @@ func mergeOptions(ctx context.Context, tx pgx.Tx, setID string, in []BundleOptio
 	for i, o := range in {
 		name := strings.Join(strings.Fields(o.Name), " ")
 		if name == "" {
-			return invalid("options", "opzione senza nome")
+			return Invalid("options", "opzione senza nome")
 		}
-		if !validColor(o.Color) {
+		if !ValidColor(o.Color) {
 			return InvalidValue("options", "colore %q non ammesso", o.Color)
 		}
 		lb, err := CleanLabels("options", o.Labels, 100)
@@ -284,7 +284,7 @@ func mergeOptions(ctx context.Context, tx pgx.Tx, setID string, in []BundleOptio
 		}
 		// Le etichette del file si aggiungono a quelle già presenti (quelle del tenant non si perdono).
 		n, err := q.MergeOptionByName(ctx, fieldsql.MergeOptionByNameParams{OptionSetID: setID, Name: name, Color: o.Color,
-			Ordinal: int32(i), Archived: o.Archived, Labels: labelsJSON(lb)})
+			Ordinal: int32(i), Archived: o.Archived, Labels: LabelsJSON(lb)})
 		if err != nil {
 			return err
 		}
@@ -292,7 +292,7 @@ func mergeOptions(ctx context.Context, tx pgx.Tx, setID string, in []BundleOptio
 			continue
 		}
 		if err := q.InsertOption(ctx, fieldsql.InsertOptionParams{ID: db.NewID(), OptionSetID: setID, Name: name, Color: o.Color,
-			Ordinal: int32(i), Archived: o.Archived, Labels: labelsJSON(lb)}); err != nil {
+			Ordinal: int32(i), Archived: o.Archived, Labels: LabelsJSON(lb)}); err != nil {
 			return err
 		}
 	}
@@ -370,13 +370,13 @@ func formulaToIDs(ctx context.Context, tx pgx.Tx, f *Formula) (*Formula, error) 
 	for r, cs := range f.Cells {
 		rid := rows[strings.ToLower(r)]
 		if rid == "" {
-			return nil, invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella cita l'opzione «%s», che non c'è nel campo «%s»", r, f.Rows)
+			return nil, InvalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella cita l'opzione «%s», che non c'è nel campo «%s»", r, f.Rows)
 		}
 		out.Cells[rid] = map[string]string{}
 		for c, v := range cs {
 			cid := cols[strings.ToLower(c)]
 			if cid == "" {
-				return nil, invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella cita l'opzione «%s», che non c'è nel campo «%s»", c, f.Cols)
+				return nil, InvalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella cita l'opzione «%s», che non c'è nel campo «%s»", c, f.Cols)
 			}
 			out.Cells[rid][cid] = v
 		}

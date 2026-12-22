@@ -35,7 +35,7 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor Actor, ref string
 	for _, v := range p.Versions {
 		if (number == 0 && v.Status == "published") || (number != 0 && v.Number == number) {
 			b.Version, b.Notes = v.Number, v.Notes
-			b.Definition, err = loadVersion(ctx, tx, v.ID)
+			b.Definition, err = LoadVersion(ctx, tx, v.ID)
 			return b, err
 		}
 	}
@@ -78,14 +78,14 @@ func ParseBundle(raw []byte) (*Bundle, error) {
 // Import porta un bundle nel tenant: se il processo esiste diventa la sua bozza,
 // altrimenti si crea il processo. Con publish = true la bozza si pubblica subito.
 func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor Actor, b *Bundle, publish bool) (*ProcessInfo, []Problem, error) {
-	if err := requireProcess(ctx, tx, actor, b.Key); err != nil {
+	if err := RequireProcess(ctx, tx, actor, b.Key); err != nil {
 		return nil, nil, err
 	}
 	notes := b.Notes
 	if notes == "" {
 		notes = "Importato"
 	}
-	id, _, err := resolveProcess(ctx, tx, b.Key)
+	id, _, err := ResolveProcess(ctx, tx, b.Key)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		name, desc, when, prio := b.Name, b.Description, b.AppliesWhen, b.Priority
@@ -108,7 +108,7 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor Actor, b *Bundle,
 			return nil, nil, err
 		}
 	}
-	if err := auditProcess(ctx, tx, actor, "process.import", id, map[string]any{"key": b.Key, "publish": publish}); err != nil {
+	if err := AuditProcess(ctx, tx, actor, "process.import", id, map[string]any{"key": b.Key, "publish": publish}); err != nil {
 		return nil, nil, err
 	}
 	if publish {

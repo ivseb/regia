@@ -59,7 +59,7 @@ type QueryField struct {
 }
 
 // QueryField registra un campo di query di un modulo.
-func (s *Service) QueryField(f QueryField) { s.queryFields = append(s.queryFields, f) }
+func (s *Service) QueryField(f QueryField) { s.ModuleQueryFields = append(s.ModuleQueryFields, f) }
 
 type sysField struct {
 	key, label string
@@ -196,8 +196,8 @@ func (s *Service) catalog(ctx context.Context, tx pgx.Tx) (*catalog, error) {
 		sf := &sysFields[i]
 		add(&qfield{key: sf.key, name: sf.names[0], label: sf.label, kind: sf.kind, sys: sf}, sf.names)
 	}
-	for i := range s.queryFields {
-		mf := &s.queryFields[i]
+	for i := range s.ModuleQueryFields {
+		mf := &s.ModuleQueryFields[i]
 		add(&qfield{key: mf.Key, name: mf.Names[0], label: mf.Label, kind: mf.Kind, mod: mf}, mf.Names)
 	}
 	rows, err := tx.Query(ctx, `select id::text, key, name, data_type, option_set_id::text, aliases, is_multi, settings from field_defs order by key`)

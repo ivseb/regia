@@ -23,16 +23,16 @@ func (s *Service) QueryPredicate(ctx context.Context, tx pgx.Tx, actor Actor, q 
 	if err != nil {
 		return "", nil, err
 	}
-	sb := &sqlb{args: args}
+	sb := &Sqlb{Args: args}
 	if pl.none {
-		return "false", sb.args, nil
+		return "false", sb.Args, nil
 	}
 	where := []string{"true"}
 	for i := range pl.conds {
 		where = append(where, pl.conds[i].pred(sb))
 	}
 	if pl.key != nil {
-		where = append(where, "e.id = element_ref_id("+sb.arg(pl.key.ref)+")")
+		where = append(where, "e.id = element_ref_id("+sb.Arg(pl.key.ref)+")")
 	} else if pl.text != "" || pl.prefix != "" {
 		where = append(where, textPred(sb, pl.text, pl.prefix))
 	}
@@ -40,5 +40,5 @@ func (s *Service) QueryPredicate(ctx context.Context, tx pgx.Tx, actor Actor, q 
 	for _, w := range where[1:] {
 		out += " and " + w
 	}
-	return out + ")", sb.args, nil
+	return out + ")", sb.Args, nil
 }

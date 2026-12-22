@@ -26,15 +26,15 @@ type FieldsChangedFunc func(ctx context.Context, tx pgx.Tx, ev FieldsChangedEven
 // OnFieldsChanged registra una reazione eseguita dopo ogni modifica che cambia almeno un campo,
 // dopo le regole «change:<campo>» del processo.
 func (s *Service) OnFieldsChanged(fn FieldsChangedFunc) {
-	s.hooks.FieldsChanged = append(s.hooks.FieldsChanged, fn)
+	s.Hooks.FieldsChanged = append(s.Hooks.FieldsChanged, fn)
 }
 
-func (s *Service) fieldsChanged(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent) error {
+func (s *Service) FieldsChanged(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent) error {
 	if len(ev.Changed) == 0 {
 		return nil
 	}
-	ev.Origin = originOf(ctx)
-	for _, fn := range s.hooks.FieldsChanged {
+	ev.Origin = OriginOf(ctx)
+	for _, fn := range s.Hooks.FieldsChanged {
 		if err := fn(ctx, tx, ev); err != nil {
 			return err
 		}

@@ -28,16 +28,16 @@ import (
 var SubqueryMaxIDs = 2000
 
 // subSQL è una sottoquery annidata: le sue condizioni su «e» (planWhere con l'attore).
-type subSQL func(sb *sqlb) string
+type subSQL func(sb *Sqlb) string
 
-// row scrive f con le sottoquery annidate come predicati riga per riga: serve dentro exists,
+// Row scrive f con le sottoquery annidate come predicati riga per riga: serve dentro exists,
 // «or» e «not», dove una sottoquery non può diventare un join (inSQL).
-func (b *sqlb) row(f func() string) string {
-	if !b.set {
+func (b *Sqlb) Row(f func() string) string {
+	if !b.Set {
 		return f()
 	}
-	b.set = false
-	defer func() { b.set = true }()
+	b.Set = false
+	defer func() { b.Set = true }()
 	return f()
 }
 
@@ -62,20 +62,20 @@ type subRef struct {
 //     l'unica alternativa: dentro un exists, un «or» o un «not» Postgres non può farne un join
 //     (diventerebbe una tabella hash, o peggio una rilettura per ogni riga), quindi lì sb.row
 //     torna al predicato riga per riga.
-func inSQL(sb *sqlb, col string, ids []string, subs []subSQL) string {
+func inSQL(sb *Sqlb, col string, ids []string, subs []subSQL) string {
 	var parts []string
 	if len(ids) > 0 || len(subs) == 0 {
 		if len(ids) == 1 {
-			parts = append(parts, col+" = "+sb.arg(ids[0])+"::uuid")
+			parts = append(parts, col+" = "+sb.Arg(ids[0])+"::uuid")
 		} else {
-			parts = append(parts, col+" = any("+sb.arg(ids)+"::uuid[])")
+			parts = append(parts, col+" = any("+sb.Arg(ids)+"::uuid[])")
 		}
 	}
 	if len(subs) > 0 {
-		sb.nested = true
+		sb.Nested = true
 	}
-	if sb.set && len(parts) == 0 && len(subs) == 1 {
-		return col + " in (select e.id" + elementFrom + " where " + subs[0](sb) + ")"
+	if sb.Set && len(parts) == 0 && len(subs) == 1 {
+		return col + " in (select e.id" + ElementFrom + " where " + subs[0](sb) + ")"
 	}
 	for _, s := range subs {
 		ref := col
@@ -83,7 +83,7 @@ func inSQL(sb *sqlb, col string, ids []string, subs []subSQL) string {
 			// La sottoquery ridefinisce «e»: la colonna passa da un alias suo.
 			ref = "ref.id"
 		}
-		x := "exists (select 1" + elementFrom + " where e.id = " + ref + " and " + s(sb) + " offset 0)"
+		x := "exists (select 1" + ElementFrom + " where e.id = " + ref + " and " + s(sb) + " offset 0)"
 		if ref != col {
 			x = "exists (select 1 from (select " + col + ") ref(id) where " + x + ")"
 		}
@@ -206,17 +206,17 @@ func (b *binder) subAllowed(f *qfield, c *QClause) error {
 
 // planWhere sono le condizioni di un piano su «e»: visibilità, clausole, id già risolti, chiave
 // e testo libero valutato riga per riga.
-func planWhere(sb *sqlb, pl *plan, actor Actor, ids []string, mode textMode) []string {
-	where := visibleWhere(sb, "e", actor, pl.scope)
+func planWhere(sb *Sqlb, pl *plan, actor Actor, ids []string, mode textMode) []string {
+	where := VisibleWhere(sb, "e", actor, pl.scope)
 	for i := range pl.conds {
 		where = append(where, pl.conds[i].pred(sb))
 	}
 	if ids != nil {
-		where = append(where, "e.id = any("+sb.arg(ids)+"::uuid[])")
+		where = append(where, "e.id = any("+sb.Arg(ids)+"::uuid[])")
 	}
 	switch {
 	case pl.key != nil:
-		where = append(where, "e.id = element_ref_id("+sb.arg(pl.key.ref)+")")
+		where = append(where, "e.id = element_ref_id("+sb.Arg(pl.key.ref)+")")
 	case mode == textWalk:
 		where = append(where, textPred(sb, pl.text, pl.prefix))
 	}
@@ -249,14 +249,14 @@ func (b *binder) subIDs(v QValue) (subRef, error) {
 		}
 	}
 	actor := b.actor
-	nested := func(sb *sqlb) string { return strings.Join(planWhere(sb, pl, actor, ids, mode.mode), " and ") }
+	nested := func(sb *Sqlb) string { return strings.Join(planWhere(sb, pl, actor, ids, mode.mode), " and ") }
 	if SubqueryMaxIDs <= 0 {
 		return subRef{sql: nested}, nil
 	}
-	sb := &sqlb{}
-	sql := "select e.id::text" + elementFrom + " where " + strings.Join(planWhere(sb, pl, actor, ids, mode.mode), " and ") +
-		" limit " + sb.arg(SubqueryMaxIDs+1)
-	rows, err := b.tx.Query(b.ctx, sql, sb.execArgs()...)
+	sb := &Sqlb{}
+	sql := "select e.id::text" + ElementFrom + " where " + strings.Join(planWhere(sb, pl, actor, ids, mode.mode), " and ") +
+		" limit " + sb.Arg(SubqueryMaxIDs+1)
+	rows, err := b.tx.Query(b.ctx, sql, sb.ExecArgs()...)
 	if err != nil {
 		return subRef{}, err
 	}
@@ -282,9 +282,9 @@ func (b *binder) visibleIDs(ids []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	sb := &sqlb{}
-	where := append(visibleWhere(sb, "e", b.actor, sc), "e.id = any("+sb.arg(ids)+"::uuid[])")
-	rows, err := b.tx.Query(b.ctx, "select e.id::text from elements e where "+strings.Join(where, " and "), sb.args...)
+	sb := &Sqlb{}
+	where := append(VisibleWhere(sb, "e", b.actor, sc), "e.id = any("+sb.Arg(ids)+"::uuid[])")
+	rows, err := b.tx.Query(b.ctx, "select e.id::text from elements e where "+strings.Join(where, " and "), sb.Args...)
 	if err != nil {
 		return nil, err
 	}
@@ -323,11 +323,11 @@ func (rs *relSpec) ends() []relEnd {
 	return out
 }
 
-func (e relEnd) typeSQL(sb *sqlb) string {
+func (e relEnd) typeSQL(sb *Sqlb) string {
 	if len(e.types) == 0 {
 		return ""
 	}
-	return " and r.type_id = any(" + sb.arg(e.types) + "::uuid[])"
+	return " and r.type_id = any(" + sb.Arg(e.types) + "::uuid[])"
 }
 
 // relEqIDs risolve una chiave (o un codice del catalogo di architettura) negli id degli
@@ -345,14 +345,14 @@ func (b *binder) relEqIDs(c *QClause, v QValue) ([]string, error) {
 	}
 	if len(got) == 0 {
 		// Un codice del catalogo di architettura (APP-MOB) vale come la chiave dell'elemento.
-		if id := b.svc.catalogCodeID(b.ctx, b.tx, refKey(v)); id != "" {
+		if id := b.svc.CatalogCodeID(b.ctx, b.tx, refKey(v)); id != "" {
 			if got, err = b.visibleIDs([]string{id}); err != nil {
 				return nil, err
 			}
 		}
 	}
 	if len(got) == 0 {
-		if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) && b.svc.catalogCodeID(b.ctx, b.tx, k) == "" {
+		if k := refKey(v); !KeyRe.MatchString(k) && !UuidRe.MatchString(k) && b.svc.CatalogCodeID(b.ctx, b.tx, k) == "" {
 			return nil, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12, oppure una sottoquery come (tipo: risk)", v.A)
 		}
 		return nil, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
@@ -416,7 +416,7 @@ func (b *binder) bindRelation(pl *plan, rs *relSpec, c *QClause) (cond, error) {
 	ends := rs.ends()
 	// any: c'è un collegamento verso uno degli id o degli elementi delle sottoquery annidate;
 	// visible: verso un elemento leggibile.
-	toIDs := func(sb *sqlb) string {
+	toIDs := func(sb *Sqlb) string {
 		var ors []string
 		for _, e := range ends {
 			ors = append(ors, "exists (select 1 from "+e.from()+" where r.tenant_id = e.tenant_id and "+e.self+" = e.id"+e.typeSQL(sb)+
@@ -424,16 +424,16 @@ func (b *binder) bindRelation(pl *plan, rs *relSpec, c *QClause) (cond, error) {
 		}
 		return "(" + strings.Join(ors, " or ") + ")"
 	}
-	toVisible := func(sb *sqlb) string {
+	toVisible := func(sb *Sqlb) string {
 		var ors []string
 		for _, e := range ends {
 			ors = append(ors, "exists (select 1 from "+e.from()+" join elements o on o.tenant_id = r.tenant_id and o.id = "+e.other+
-				" where r.tenant_id = e.tenant_id and "+e.self+" = e.id"+e.typeSQL(sb)+" and "+strings.Join(visibleWhere(sb, "o", actor, sc), " and ")+" offset 0)")
+				" where r.tenant_id = e.tenant_id and "+e.self+" = e.id"+e.typeSQL(sb)+" and "+strings.Join(VisibleWhere(sb, "o", actor, sc), " and ")+" offset 0)")
 		}
 		return "(" + strings.Join(ors, " or ") + ")"
 	}
-	cd := cond{pred: func(sb *sqlb) string {
-		return sb.row(func() string {
+	cd := cond{pred: func(sb *Sqlb) string {
+		return sb.Row(func() string {
 			var ors []string
 			if hasIDs {
 				ors = append(ors, toIDs(sb))
@@ -461,7 +461,7 @@ func (b *binder) bindRelation(pl *plan, rs *relSpec, c *QClause) (cond, error) {
 		//     60-300 ms per unire relazioni e sottoquery);
 		//   - senza tipo quello scorrimento leggerebbe tutti gli elementi quando i risultati sono
 		//     pochi (1 s su 300.000), quindi la relazione si unisce alla sottoquery (inSQL, sb.set).
-		cd.res = func(sb *sqlb) string {
+		cd.res = func(sb *Sqlb) string {
 			var parts []string
 			for _, e := range ends {
 				sel, where := "select ", "true"

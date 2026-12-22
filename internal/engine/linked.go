@@ -30,11 +30,11 @@ type LinkedFunc func(ctx context.Context, tx pgx.Tx, el *Element) ([]string, err
 
 // LinkedElements registra come un modulo trova gli elementi collegati a quelli di un tipo.
 func (s *Service) LinkedElements(typeKey string, fn LinkedFunc) {
-	s.hooks.Linked[typeKey] = append(s.hooks.Linked[typeKey], fn)
+	s.Hooks.Linked[typeKey] = append(s.Hooks.Linked[typeKey], fn)
 }
 
 // HasLinked dice se per quel tipo è registrato un modo di trovare gli elementi collegati.
-func (s *Service) HasLinked(typeKey string) bool { return len(s.hooks.Linked[typeKey]) > 0 }
+func (s *Service) HasLinked(typeKey string) bool { return len(s.Hooks.Linked[typeKey]) > 0 }
 
 type fromLinkedKey struct{}
 
@@ -47,7 +47,7 @@ func fromLinked(ctx context.Context) bool {
 // linkedIDs raccoglie gli id degli elementi collegati, senza ripetizioni.
 func (s *Service) linkedIDs(ctx context.Context, tx pgx.Tx, el *Element) ([]string, error) {
 	var out []string
-	for _, fn := range s.hooks.Linked[el.TypeKey] {
+	for _, fn := range s.Hooks.Linked[el.TypeKey] {
 		ids, err := fn(ctx, tx, el)
 		if err != nil {
 			return nil, err
@@ -72,10 +72,10 @@ func (e RuleEvent) matchesPhase(to State) bool {
 	return strings.EqualFold(e.Phase, to.Name)
 }
 
-// runLinkedRules esegue, sugli elementi collegati a el, le regole «linked:enter:…» che
+// RunLinkedRules esegue, sugli elementi collegati a el, le regole «linked:enter:…» che
 // descrivono l'ingresso di el nella fase to. Si chiama dopo le regole di entrata di el.
-func (s *Service) runLinkedRules(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, to State) error {
-	if fromLinked(ctx) || !rulesAllowed(ctx) || len(s.hooks.Linked[el.TypeKey]) == 0 {
+func (s *Service) RunLinkedRules(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, to State) error {
+	if fromLinked(ctx) || !rulesAllowed(ctx) || len(s.Hooks.Linked[el.TypeKey]) == 0 {
 		return nil
 	}
 	ids, err := s.linkedIDs(ctx, tx, el)
@@ -94,12 +94,12 @@ func (s *Service) runLinkedRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 		if other.ProcessVersionID == nil {
 			continue
 		}
-		fl, err := s.flowOf(ctx, tx, other)
+		fl, err := s.FlowOf(ctx, tx, other)
 		if err != nil {
 			return err
 		}
 		var events []string
-		for _, r := range fl.w.Rules {
+		for _, r := range fl.W.Rules {
 			ev, err := ParseRuleEvent(r.On)
 			if err != nil || ev.Kind != "linked" || !ev.matchesPhase(to) || slices.Contains(events, r.On) {
 				continue
@@ -107,7 +107,7 @@ func (s *Service) runLinkedRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 			events = append(events, r.On)
 		}
 		for _, ev := range events {
-			if err := s.runRulesWith(lctx, tx, actor, other, fl.w, ev, nil, &RuleRun{Event: ev}); err != nil {
+			if err := s.runRulesWith(lctx, tx, actor, other, fl.W, ev, nil, &RuleRun{Event: ev}); err != nil {
 				return err
 			}
 		}
@@ -134,7 +134,7 @@ func linkedTarget(states []State, want string) (State, bool) {
 	if m, ok := strings.CutPrefix(want, "meaning:"); ok {
 		return StateByMeaning(states, strings.TrimSpace(m))
 	}
-	return findState(states, want)
+	return FindState(states, want)
 }
 
 func (s *Service) actSetLinkedPhase(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, a Action, f Facts, run *RuleRun) (string, error) {
@@ -159,11 +159,11 @@ func (s *Service) actSetLinkedPhase(ctx context.Context, tx pgx.Tx, actor Actor,
 		if err != nil {
 			return "", err
 		}
-		fl, err := s.flowOf(ctx, tx, other)
+		fl, err := s.FlowOf(ctx, tx, other)
 		if err != nil {
 			return "", err
 		}
-		target, ok := linkedTarget(fl.states, want)
+		target, ok := linkedTarget(fl.States, want)
 		if !ok {
 			skipped = append(skipped, s.skipLinked(ctx, tx, actor, other, run, fmt.Sprintf("il suo processo non ha la fase %q", want)))
 			continue
@@ -204,9 +204,9 @@ func (s *Service) actSetLinkedPhase(ctx context.Context, tx pgx.Tx, actor Actor,
 func (s *Service) skipLinked(ctx context.Context, tx pgx.Tx, actor Actor, other *Element, run *RuleRun, why string) string {
 	note := other.Key + " saltato: " + why
 	if run != nil {
-		p := run.payload()
+		p := run.Payload()
 		p["action"], p["note"] = ActionSetLinkedPhase, notAppliedPrefix+why
-		_ = addActivity(ctx, tx, other.ID, actor.MemberID, "rule", run.Rule.Key, p, nil)
+		_ = AddActivity(ctx, tx, other.ID, actor.MemberID, "rule", run.Rule.Key, p, nil)
 	}
 	return note
 }
@@ -266,10 +266,10 @@ func workflowRefs(w *Workflow) ([]condRef, bool) {
 	return refs, usesLinked
 }
 
-// validateLinked controlla ciò che dipende dai dati del tenant: i fatti citati tra graffe nelle
+// ValidateLinked controlla ciò che dipende dai dati del tenant: i fatti citati tra graffe nelle
 // condizioni (confronto tra due dati) devono esistere tra i fatti del tipo, e gli eventi e le
 // azioni sugli elementi collegati hanno senso solo per i tipi che ne hanno.
-func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, typeID string) ([]Problem, error) {
+func (s *Service) ValidateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, typeID string) ([]Problem, error) {
 	ps := []Problem{}
 	if typeID == "" {
 		return ps, nil
@@ -278,7 +278,7 @@ func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, ty
 	if len(refs) == 0 && !usesLinked {
 		return ps, nil
 	}
-	t, err := loadTypeByID(ctx, tx, typeID)
+	t, err := LoadTypeByID(ctx, tx, typeID)
 	if err != nil {
 		return nil, err
 	}
@@ -289,11 +289,11 @@ func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, ty
 	if len(refs) == 0 {
 		return ps, nil
 	}
-	roles, err := objectRoles(ctx, tx)
+	roles, err := ObjectRoles(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	facts, _, err := s.availableFactsIt(ctx, tx, SystemReader, t, roles)
+	facts, _, err := s.AvailableFactsIt(ctx, tx, SystemReader, t, roles)
 	if err != nil {
 		return nil, err
 	}
@@ -321,9 +321,9 @@ func (s *Service) MeaningOfElement(ctx context.Context, tx pgx.Tx, id string) (s
 	if el.ProcessVersionID == nil {
 		return "", el.StateCategory, nil
 	}
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return "", "", err
 	}
-	return MeaningOf(fl.states, el.State), el.StateCategory, nil
+	return MeaningOf(fl.States, el.State), el.StateCategory, nil
 }

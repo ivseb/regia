@@ -239,11 +239,11 @@ func (s *Service) CreateField(ctx context.Context, tx pgx.Tx, actor Actor, in Fi
 		return nil, err
 	}
 	if def != nil {
-		if err := q.SetFieldDefault(ctx, fieldsql.SetFieldDefaultParams{ID: id, DefaultValue: jsonBytes(def)}); err != nil {
+		if err := q.SetFieldDefault(ctx, fieldsql.SetFieldDefaultParams{ID: id, DefaultValue: JsonBytes(def)}); err != nil {
 			return nil, err
 		}
 	}
-	if err := auditField(ctx, tx, actor, "field.create", id, fieldCreateAudit{Key: key, DataType: in.DataType, Multi: multi}); err != nil {
+	if err := auditField(ctx, tx, actor, "field.create", id, FieldCreateAudit{Key: key, DataType: in.DataType, Multi: multi}); err != nil {
 		return nil, err
 	}
 	return s.GetField(ctx, tx, actor, id)
@@ -256,10 +256,10 @@ func updatedFieldKey(ctx context.Context, tx pgx.Tx, f *fieldRow, in FieldInput,
 	}
 	key := strings.TrimSpace(*in.Key)
 	if used {
-		return "", false, invalid("key", "la chiave non cambia su un campo con valori: aggiungi un alias")
+		return "", false, Invalid("key", "la chiave non cambia su un campo con valori: aggiungi un alias")
 	}
 	if f.system {
-		return "", false, invalid("key", "la chiave di un campo di sistema non cambia")
+		return "", false, Invalid("key", "la chiave di un campo di sistema non cambia")
 	}
 	if !fieldKeyRe.MatchString(key) {
 		return "", false, InvalidValue("key", "chiave non valida: lettere minuscole senza accenti, cifre e _")
@@ -280,10 +280,10 @@ func updatedFieldMulti(f *fieldRow, in FieldInput, used bool) (bool, bool, error
 		return f.multi, false, nil
 	}
 	if used {
-		return false, false, invalid("multi", "la molteplicità non cambia su un campo con valori")
+		return false, false, Invalid("multi", "la molteplicità non cambia su un campo con valori")
 	}
 	if *in.Multi && !slices.Contains(multiTypes, f.dataType) {
-		return false, false, invalid("multi", "il tipo %s non ammette più valori", f.dataType)
+		return false, false, Invalid("multi", "il tipo %s non ammette più valori", f.dataType)
 	}
 	return *in.Multi, true, nil
 }
@@ -328,7 +328,7 @@ func applyAliasesHelpDefault(ctx context.Context, tx pgx.Tx, f *fieldRow, in Fie
 		if err != nil {
 			return err
 		}
-		upd.SetDefault, upd.DefaultValue = true, jsonBytes(def)
+		upd.SetDefault, upd.DefaultValue = true, JsonBytes(def)
 		*changed = append(*changed, "default")
 	}
 	return nil
@@ -350,7 +350,7 @@ func (s *Service) UpdateField(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	}
 	changed := []string{}
 	if in.DataType != "" && in.DataType != f.dataType {
-		return nil, invalid("data_type", "il tipo di dato non cambia dopo la creazione: crea un nuovo campo")
+		return nil, Invalid("data_type", "il tipo di dato non cambia dopo la creazione: crea un nuovo campo")
 	}
 	key, keyChanged, err := updatedFieldKey(ctx, tx, f, in, used)
 	if err != nil {
@@ -396,7 +396,7 @@ func (s *Service) UpdateField(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	if err := fieldsql.New(tx).UpdateFieldDef(ctx, upd); err != nil {
 		return nil, err
 	}
-	if err := auditField(ctx, tx, actor, action, f.id, fieldChangeAudit{Key: key, Changed: changed}); err != nil {
+	if err := auditField(ctx, tx, actor, action, f.id, FieldChangeAudit{Key: key, Changed: changed}); err != nil {
 		return nil, err
 	}
 	return s.GetField(ctx, tx, actor, f.id)
@@ -414,7 +414,7 @@ func (s *Service) DeleteField(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		return err
 	}
 	if f.system {
-		return invalid("field", "un campo di sistema non si elimina: archivialo")
+		return Invalid("field", "un campo di sistema non si elimina: archivialo")
 	}
 	q := fieldsql.New(tx)
 	n, err := q.CountFieldElements(ctx, f.id)
@@ -422,7 +422,7 @@ func (s *Service) DeleteField(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		return err
 	}
 	if n > 0 {
-		return invalid("field", "il campo ha valori in %d elementi: non si elimina, si archivia (i valori restano)", n)
+		return Invalid("field", "il campo ha valori in %d elementi: non si elimina, si archivia (i valori restano)", n)
 	}
 	if err := q.DeleteFieldDef(ctx, f.id); err != nil {
 		return err

@@ -50,16 +50,16 @@ func (s *Service) Reserved(ctx context.Context, tx pgx.Tx, actor Actor, el *Elem
 
 // available calcola i passaggi disponibili e, se withReserved, quelli riservati a un ruolo che l'attore non ha.
 func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, withReserved bool) (out, reserved []TransitionView, err error) {
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return nil, nil, err
 	}
 	out, reserved = []TransitionView{}, []TransitionView{}
-	from, ok := findStateByID(fl.states, sqlval.Deref(el.StateID))
+	from, ok := FindStateByID(fl.States, sqlval.Deref(el.StateID))
 	if !ok {
 		return out, reserved, nil
 	}
-	lf := &lazyFacts{s: s, el: el}
+	lf := &LazyFacts{S: s, El: el}
 	seen := map[string]bool{}
 	list, err := resolveBack(ctx, tx, el, fl, from)
 	if err != nil {
@@ -68,15 +68,15 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 	b := viewBuilder{s: s, ctx: ctx, tx: tx, actor: actor, el: el, fl: fl, from: from, lf: lf}
 	var held []heldTransition
 	for _, tr := range list {
-		if tr.System || !tr.startsFrom(from) || seen[strings.ToLower(tr.To)] {
+		if tr.System || !tr.StartsFrom(from) || seen[strings.ToLower(tr.To)] {
 			continue
 		}
 		if tr.When != "" {
-			f, err := lf.get(ctx, tx)
+			f, err := lf.Get(ctx, tx)
 			if err != nil {
 				return nil, nil, err
 			}
-			if !fl.w.cond(tr.When).Eval(f) {
+			if !fl.W.Cond(tr.When).Eval(f) {
 				continue
 			}
 		}
@@ -125,9 +125,9 @@ type viewBuilder struct {
 	tx    pgx.Tx
 	actor Actor
 	el    *Element
-	fl    *flow
+	fl    *Flow
 	from  State
-	lf    *lazyFacts
+	lf    *LazyFacts
 }
 
 // reservedView prepara la voce di un passaggio riservato: se chi amministra può forzarlo ha anche gate e blocchi, e sempre i ruoli a cui spetta.
@@ -140,7 +140,7 @@ func (b viewBuilder) reservedView(h heldTransition) (TransitionView, error) {
 		}
 		v.Override, v.CommentRequired = true, true
 	}
-	if v.Roles, err = reservedFor(b.ctx, b.tx, b.el.ID, h.tr.Roles); err != nil {
+	if v.Roles, err = ReservedFor(b.ctx, b.tx, b.el.ID, h.tr.Roles); err != nil {
 		return v, err
 	}
 	return v, nil
@@ -149,13 +149,13 @@ func (b viewBuilder) reservedView(h heldTransition) (TransitionView, error) {
 // build prepara il pulsante di un passaggio: gate, avvisi, campi che mancano.
 func (b viewBuilder) build(tr Transition) (v TransitionView, err error) {
 	s, ctx, tx, el, fl := b.s, b.ctx, b.tx, b.el, b.fl
-	gates, err := s.checkGates(ctx, tx, el, fl.w, tr, b.lf)
+	gates, err := s.CheckGates(ctx, tx, el, fl.W, tr, b.lf)
 	if err != nil {
 		return v, err
 	}
 	v = TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
-		Forward: movesForward(fl.states, b.from, tr.To), Confirm: confirmOf(fl.w, fl.states, tr), Back: tr.Back}
-	if target, ok := findState(fl.states, tr.To); ok {
+		Forward: movesForward(fl.States, b.from, tr.To), Confirm: confirmOf(fl.W, fl.States, tr), Back: tr.Back}
+	if target, ok := FindState(fl.States, tr.To); ok {
 		ws, err := s.transitionWarnings(ctx, tx, el, TransitionStep{From: b.from, To: target, Label: tr.Label, Confirm: v.Confirm})
 		if err != nil {
 			return v, err
@@ -172,7 +172,7 @@ func (b viewBuilder) build(tr Transition) (v TransitionView, err error) {
 			v.Blocked = append(v.Blocked, g.Message)
 		}
 	}
-	if target, ok := findState(fl.states, tr.To); ok {
+	if target, ok := FindState(fl.States, tr.To); ok {
 		if err := b.phaseGates(&v, tr, target); err != nil {
 			return v, err
 		}
@@ -183,12 +183,12 @@ func (b viewBuilder) build(tr Transition) (v TransitionView, err error) {
 
 // phaseGates aggiunge al pulsante i campi obbligatori della fase di arrivo e quelli dell'esito dell'approvazione.
 func (b viewBuilder) phaseGates(v *TransitionView, tr Transition, target State) error {
-	missing, err := b.s.missingForPhase(b.ctx, b.tx, b.el, b.fl.states, target, b.lf)
+	missing, err := b.s.MissingForPhase(b.ctx, b.tx, b.el, b.fl.States, target, b.lf)
 	if err != nil {
 		return err
 	}
 	if len(missing) > 0 {
-		msg := requiredMessage(target.Name, missing)
+		msg := RequiredMessage(target.Name, missing)
 		v.Gates = append(v.Gates, GateResult{Key: "required_fields", Name: "Campi obbligatori", Message: msg})
 		v.Blocked = append(v.Blocked, msg)
 		v.Missing = missing

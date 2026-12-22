@@ -25,14 +25,14 @@ func TestComputedFieldTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	computeAll(defs, out)
-	if out["classe"] != "B" || overridesOf(out)["classe"] == nil {
+	if out["classe"] != "B" || OverridesOf(out)["classe"] == nil {
 		t.Fatalf("forzatura persa: %v", out)
 	}
 	if err := computedInput(defs[0], out, map[string]any{"override": false}); err != nil {
 		t.Fatal(err)
 	}
 	computeAll(defs, out)
-	if out["classe"] != "A" || overridesOf(out) != nil {
+	if out["classe"] != "A" || OverridesOf(out) != nil {
 		t.Fatalf("ritorno al calcolo: %v", out)
 	}
 	if err := computedInput(defs[0], out, "C"); err == nil {

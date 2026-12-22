@@ -23,7 +23,7 @@ type RuleRunItem struct {
 
 // RuleRuns elenca le ultime esecuzioni di una regola di un processo (process.admin).
 func (s *Service) RuleRuns(ctx context.Context, tx pgx.Tx, actor Actor, processKey, ruleKey string, limit int) ([]RuleRunItem, error) {
-	if err := requireProcess(ctx, tx, actor, processKey); err != nil {
+	if err := RequireProcess(ctx, tx, actor, processKey); err != nil {
 		return nil, err
 	}
 	if limit <= 0 || limit > 200 {
@@ -55,7 +55,7 @@ type RulePreview struct {
 // condizione valutata sui dati di oggi), per «every:» al prossimo giro, per gli altri eventi
 // oggi (come /conditions/count).
 func (s *Service) PreviewRule(ctx context.Context, tx pgx.Tx, actor Actor, typeKey, on, when string, days int) (*RulePreview, error) {
-	if err := requireProcessAny(ctx, tx, actor); err != nil {
+	if err := RequireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	ev, err := ParseRuleEvent(on)
@@ -95,12 +95,12 @@ func (s *Service) PreviewRule(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 		out.OK, out.Error = false, fmt.Sprintf("data %q non disponibile per il tipo", ev.Date)
 		return out, nil
 	}
-	ids, err := controlsql.New(tx).OpenElementIDsOfType(ctx, controlsql.OpenElementIDsOfTypeParams{TypeID: t.ID, MaxRows: maxCountElements + 1})
+	ids, err := controlsql.New(tx).OpenElementIDsOfType(ctx, controlsql.OpenElementIDsOfTypeParams{TypeID: t.ID, MaxRows: MaxCountElements + 1})
 	if err != nil {
 		return nil, err
 	}
-	if len(ids) > maxCountElements {
-		ids, out.Truncated = ids[:maxCountElements], true
+	if len(ids) > MaxCountElements {
+		ids, out.Truncated = ids[:MaxCountElements], true
 	}
 	for _, id := range ids {
 		if ev.Kind == "at" && !previewInWindow(dates, id, ev, loc, today, last) {
@@ -159,12 +159,12 @@ func (s *Service) previewDates(ctx context.Context, tx pgx.Tx, typeID string, ev
 	if err != nil {
 		return nil, false, err
 	}
-	src, found := findDate(ds, ev.Date)
+	src, found := FindDate(ds, ev.Date)
 	if !found {
 		return nil, false, nil
 	}
 	// SQL testuale: come in occurrences, la sorgente della data arriva dai moduli.
-	rows, err := tx.Query(ctx, `with d as (`+src.sql+`) select d.element_id::text, d.at from d
+	rows, err := tx.Query(ctx, `with d as (`+src.Sql+`) select d.element_id::text, d.at from d
 		join elements e on e.id = d.element_id where e.type_id = $1`, typeID)
 	if err != nil {
 		return nil, false, err

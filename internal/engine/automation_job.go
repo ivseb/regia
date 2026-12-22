@@ -60,21 +60,21 @@ func GetAutomationSettings(ctx context.Context, tx pgx.Tx) (AutomationSettings, 
 
 // SetAutomationSettings salva le impostazioni (process.admin).
 func SetAutomationSettings(ctx context.Context, tx pgx.Tx, actor Actor, st AutomationSettings) (AutomationSettings, error) {
-	if err := requireProcessArea(ctx, tx, actor); err != nil {
+	if err := RequireProcessArea(ctx, tx, actor); err != nil {
 		return st, err
 	}
 	if st.RunHour < 0 || st.RunHour > 23 {
-		return st, invalidCode("validation.out_of_range", "run_hour", "ora non valida (0-23)")
+		return st, InvalidCode("validation.out_of_range", "run_hour", "ora non valida (0-23)")
 	}
 	if st.MaxPerRun < 1 || st.MaxPerRun > 5000 {
-		return st, invalidCode("validation.out_of_range", "max_per_run", "tetto non valido (1-5000)")
+		return st, InvalidCode("validation.out_of_range", "max_per_run", "tetto non valido (1-5000)")
 	}
 	if err := controlsql.New(tx).SaveAutomationSettings(ctx, controlsql.SaveAutomationSettingsParams{
 		Enabled: st.Enabled, RunHour: int32(st.RunHour), MaxPerRun: int32(st.MaxPerRun)}); err != nil {
 		return st, err
 	}
 	err := audit.AppendPayload(ctx, tx, audit.Event{Action: "automation.settings", EntityType: "automation", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP}, automationSettingsAudit{Enabled: st.Enabled, RunHour: st.RunHour, MaxPerRun: st.MaxPerRun})
+		ActorMemberID: actor.MemberID, IP: actor.IP}, AutomationSettingsAudit{Enabled: st.Enabled, RunHour: st.RunHour, MaxPerRun: st.MaxPerRun})
 	return st, err
 }
 
@@ -86,27 +86,27 @@ type DateSource struct {
 	Name string `json:"name"`
 	// Source: base (scadenza, inizio) | field (campo data del tipo) | module.
 	Source string `json:"source"`
-	sql    string // select element_id, at …
+	Sql    string `json:"-"` // select element_id, at …
 }
 
 // DescribeDate registra una data offerta da un modulo per un tipo di elemento. sql è una query
 // che restituisce le colonne element_id (uuid) e at (timestamptz) per gli elementi del tipo.
 func (s *Service) DescribeDate(typeKey, key, name, sql string) {
-	r := &s.editor
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.dates == nil {
-		r.dates = map[string][]DateSource{}
+	r := &s.Editor
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	if r.Dates == nil {
+		r.Dates = map[string][]DateSource{}
 	}
-	r.dates[typeKey] = append(slices.DeleteFunc(r.dates[typeKey], func(d DateSource) bool { return d.Key == key }),
-		DateSource{Key: key, Name: name, Source: "module", sql: sql})
+	r.Dates[typeKey] = append(slices.DeleteFunc(r.Dates[typeKey], func(d DateSource) bool { return d.Key == key }),
+		DateSource{Key: key, Name: name, Source: "module", Sql: sql})
 }
 
 // DateSources elenca le date del tipo: scadenza e inizio, i campi data, quelle dei moduli.
 func (s *Service) DateSources(ctx context.Context, tx pgx.Tx, typeID string) ([]DateSource, error) {
 	out := []DateSource{
-		{Key: "due", Name: "Scadenza", Source: "base", sql: "select id as element_id, due_at as at from elements where due_at is not null"},
-		{Key: "start", Name: "Inizio", Source: "base", sql: "select id as element_id, start_at as at from elements where start_at is not null"},
+		{Key: "due", Name: "Scadenza", Source: "base", Sql: "select id as element_id, due_at as at from elements where due_at is not null"},
+		{Key: "start", Name: "Inizio", Source: "base", Sql: "select id as element_id, start_at as at from elements where start_at is not null"},
 	}
 	q := controlsql.New(tx)
 	fields, err := q.DateFieldsOfType(ctx, typeID)
@@ -119,7 +119,7 @@ func (s *Service) DateSources(ctx context.Context, tx pgx.Tx, typeID string) ([]
 		// La data di un campo è una sorgente testuale perché DateSource.sql è una query composta a runtime
 		// (le date dei moduli ne portano una propria): l'id viene dal database, mai dall'utente.
 		out = append(out, DateSource{Key: "field." + f.Key, Name: f.Name, Source: "field",
-			sql: fmt.Sprintf("select element_id, min(v_ts) as at from element_values where field_id = '%s' and v_ts is not null group by element_id", f.ID)})
+			Sql: fmt.Sprintf("select element_id, min(v_ts) as at from element_values where field_id = '%s' and v_ts is not null group by element_id", f.ID)})
 	}
 	if typeKey == "" {
 		var err error
@@ -127,13 +127,13 @@ func (s *Service) DateSources(ctx context.Context, tx pgx.Tx, typeID string) ([]
 			return nil, err
 		}
 	}
-	s.editor.mu.RLock()
-	out = append(out, s.editor.dates[typeKey]...)
-	s.editor.mu.RUnlock()
+	s.Editor.Mu.RLock()
+	out = append(out, s.Editor.Dates[typeKey]...)
+	s.Editor.Mu.RUnlock()
 	return out, nil
 }
 
-func findDate(ds []DateSource, key string) (DateSource, bool) {
+func FindDate(ds []DateSource, key string) (DateSource, bool) {
 	for _, d := range ds {
 		if d.Key == key {
 			return d, true
@@ -301,7 +301,7 @@ func (s *Service) timedRules(ctx context.Context, tx pgx.Tx, loc *time.Location)
 		if json.Unmarshal(v.Definition, &w) != nil {
 			continue
 		}
-		w.compile()
+		w.Compile()
 		wp := &w
 		for _, r := range w.Rules {
 			ev, err := ParseRuleEvent(r.On)
@@ -372,7 +372,7 @@ func (s *Service) dateOccurrences(ctx context.Context, tx pgx.Tx, r *timedRule, 
 	if err != nil {
 		return nil, err
 	}
-	src, ok := findDate(ds, r.ev.Date)
+	src, ok := FindDate(ds, r.ev.Date)
 	if !ok {
 		return nil, nil // data non più disponibile (campo tolto dal tipo): la validazione lo segnala
 	}
@@ -381,7 +381,7 @@ func (s *Service) dateOccurrences(ctx context.Context, tx pgx.Tx, r *timedRule, 
 	from := low.AddDate(0, 0, -r.ev.Offset-1)
 	to := today.AddDate(0, 0, -r.ev.Offset+2)
 	// SQL testuale: la sorgente della data (src.sql) è una query dei moduli composta a runtime.
-	rows, err := tx.Query(ctx, `with d as (`+src.sql+`)
+	rows, err := tx.Query(ctx, `with d as (`+src.Sql+`)
 		select e.id::text, d.at from elements e join d on d.element_id = e.id
 		where e.process_version_id = $1 and `+openElements+` and d.at >= $2 and d.at < $3
 		order by d.at, e.number`, r.versionID, from, to)
@@ -456,7 +456,7 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 		if err != nil {
 			return err
 		}
-		if c.r.rule.When != "" && !c.r.w.cond(c.r.rule.When).Eval(f) {
+		if c.r.rule.When != "" && !c.r.w.Cond(c.r.rule.When).Eval(f) {
 			return finish("skipped", "")
 		}
 		run := &RuleRun{Rule: c.r.rule, ProcessID: c.r.processID, VersionID: c.r.versionID, Version: c.r.version,
@@ -478,7 +478,7 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 			status, note = "error", failed
 		}
 		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "automation.run", EntityType: el.TypeKey, EntityID: el.ID},
-			ruleRunAudit{ruleRunRecord: run.record(), Status: status, Note: note}); err != nil {
+			RuleRunAudit{RuleRunRecord: run.Record(), Status: status, Note: note}); err != nil {
 			return err
 		}
 		// Il registro delle esecuzioni (automation_log.go): gli errori e le esecuzioni che hanno fatto qualcosa.
@@ -502,7 +502,7 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 // did dice se almeno un'azione ha avuto effetto.
 func (s *Service) runTimedActions(ctx context.Context, sp pgx.Tx, system Actor, el *Element, c candidate, run *RuleRun, id string) (notes []string, did bool, failed string) {
 	for _, a := range c.r.rule.Actions {
-		actx := context.WithValue(withRule(ctx, id, automationKinds[a.Kind]), runKey{}, run)
+		actx := context.WithValue(withRule(ctx, id, AutomationKinds[a.Kind]), RunKey{}, run)
 		note, err := s.runRuleAction(actx, sp, system, el, a)
 		if errors.Is(err, ErrNoEffect) {
 			continue
@@ -510,7 +510,7 @@ func (s *Service) runTimedActions(ctx context.Context, sp pgx.Tx, system Actor, 
 		if err != nil {
 			return notes, did, a.Kind + ": " + err.Error()
 		}
-		if err := addActivity(ctx, sp, el.ID, "", "rule", c.r.rule.Key, ruleActionRecord{ruleRunRecord: run.record(), Action: a.Kind, Note: note}, nil); err != nil {
+		if err := AddActivity(ctx, sp, el.ID, "", "rule", c.r.rule.Key, RuleActionRecord{RuleRunRecord: run.Record(), Action: a.Kind, Note: note}, nil); err != nil {
 			return notes, did, err.Error()
 		}
 		did = true

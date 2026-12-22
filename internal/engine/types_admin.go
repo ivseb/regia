@@ -165,7 +165,7 @@ type TypeUpdate struct {
 	Archived      *bool                 `json:"archived"`
 }
 
-func auditType(ctx context.Context, tx pgx.Tx, actor Actor, action, id string, payload any) error {
+func AuditType(ctx context.Context, tx pgx.Tx, actor Actor, action, id string, payload any) error {
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "element_type", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
@@ -201,7 +201,7 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor Actor, key st
 		changed = append(changed, "archived")
 	}
 	if len(changed) > 0 {
-		if err := auditType(ctx, tx, actor, "type.update", row.ID, typeUpdateAudit{Type: key, Changed: changed}); err != nil {
+		if err := AuditType(ctx, tx, actor, "type.update", row.ID, typeUpdateAudit{Type: key, Changed: changed}); err != nil {
 			return nil, err
 		}
 	}
@@ -259,7 +259,7 @@ func applyTypeLook(ctx context.Context, q *fieldsql.Queries, id string, in TypeU
 		changed = append(changed, "icon")
 	}
 	if in.Color != nil {
-		if !validColor(*in.Color) {
+		if !ValidColor(*in.Color) {
 			return nil, InvalidValue("color", "colore non ammesso: scegli uno della palette")
 		}
 		if err := q.SetTypeColor(ctx, fieldsql.SetTypeColorParams{ID: id, Color: sqlval.OptionalString(*in.Color)}); err != nil {
@@ -342,7 +342,7 @@ func resolveNewType(ctx context.Context, tx pgx.Tx, in *TypeCreate) (*TypeInfo, 
 	if in.Icon != "" && !typeIconRe.MatchString(in.Icon) {
 		return nil, InvalidValue("icon", "icona non valida")
 	}
-	if !validColor(in.Color) {
+	if !ValidColor(in.Color) {
 		return nil, InvalidValue("color", "colore non ammesso: scegli uno della palette")
 	}
 	var src *TypeInfo
@@ -361,7 +361,7 @@ func resolveNewType(ctx context.Context, tx pgx.Tx, in *TypeCreate) (*TypeInfo, 
 		in.Module = "work"
 	}
 	if !slices.Contains(CreatableModules, in.Module) {
-		return nil, invalid("module", "da qui si creano tipi dei moduli work, knowledge, strategy e core: gli altri richiedono una tabella propria")
+		return nil, Invalid("module", "da qui si creano tipi dei moduli work, knowledge, strategy e core: gli altri richiedono una tabella propria")
 	}
 	return src, nil
 }
@@ -425,7 +425,7 @@ func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in Typ
 			return nil, err
 		}
 	}
-	if err := auditType(ctx, tx, actor, "type.create", id, copied); err != nil {
+	if err := AuditType(ctx, tx, actor, "type.create", id, copied); err != nil {
 		return nil, err
 	}
 	return getTypeConfig(ctx, tx, in.Key)

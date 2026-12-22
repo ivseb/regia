@@ -34,44 +34,44 @@ import (
 // denso e resta un predicato. Regolabile per i test (0 = mai risolvere).
 var QueryMaxIDs = 5000
 
-// sqlb raccoglie i parametri di una query. set: la query è una risoluzione in id
+// Sqlb raccoglie i parametri di una query. set: la query è una risoluzione in id
 // (resolveIDs), dove una sottoquery annidata al primo livello si scrive come insieme (inSQL);
 // nested: la query contiene una sottoquery annidata.
-type sqlb struct {
-	args   []any
-	set    bool
-	nested bool
+type Sqlb struct {
+	Args   []any
+	Set    bool
+	Nested bool
 }
 
-func (b *sqlb) arg(v any) string {
-	b.args = append(b.args, v)
-	return "$" + strconv.Itoa(len(b.args))
+func (b *Sqlb) Arg(v any) string {
+	b.Args = append(b.Args, v)
+	return "$" + strconv.Itoa(len(b.Args))
 }
 
-// execArgs sono gli argomenti per eseguire la query. Con una sottoquery annidata si esegue
+// ExecArgs sono gli argomenti per eseguire la query. Con una sottoquery annidata si esegue
 // senza istruzione preparata, quindi sempre con il piano per i valori veri: il piano generico
 // (che Postgres sceglie dalla sesta esecuzione di un'istruzione preparata) non conosce tipi,
 // fasi e id della sottoquery, sbaglia il verso dei join (3,5 → 155 ms) e confronta gli elenchi
 // di id uno per uno invece che con una tabella hash (benchmark.md, 2026-12-01).
-func (b *sqlb) execArgs() []any {
-	if b.nested {
-		return append([]any{pgx.QueryExecModeCacheDescribe}, b.args...)
+func (b *Sqlb) ExecArgs() []any {
+	if b.Nested {
+		return append([]any{pgx.QueryExecModeCacheDescribe}, b.Args...)
 	}
-	return b.args
+	return b.Args
 }
 
 // cond è una condizione su "e" (elements).
 type cond struct {
-	pred func(b *sqlb) string
+	pred func(b *Sqlb) string
 	// res, se presente, è una query che restituisce gli id degli elementi che possono
 	// corrispondere (un superinsieme va bene: il predicato vale comunque).
-	res func(b *sqlb) string
+	res func(b *Sqlb) string
 }
 
 // bucket è un gruppo dell'ordinamento: gli elementi che soddisfano extra, ordinati per expr.
 type bucket struct {
 	extra *cond
-	join  func(b *sqlb) string
+	join  func(b *Sqlb) string
 	expr  string
 	cast  string
 	asc   bool
@@ -88,7 +88,7 @@ type plan struct {
 	none                           bool // la query non può avere risultati
 	// Accesso per spazio (space_access.go): spazi riservati nascosti all'attore e spazi
 	// leggibili grazie a un ruolo sullo spazio.
-	scope spaceScope
+	scope SpaceScope
 }
 
 // keyRef: il testo libero è una chiave (DEM-12, WP-3 o una chiave di prima, alias).
@@ -106,7 +106,7 @@ type binder struct {
 	nowOK bool
 	// svc e scope servono alle sottoquery (query_rel.go): si risolvono con la visibilità della persona.
 	svc   *Service
-	scope *spaceScope
+	scope *SpaceScope
 	rels  []relName // tipi di relazione del tenant, letti alla prima clausola di relazione
 }
 
@@ -189,8 +189,8 @@ func (b *binder) bind(q *Query) (*plan, error) {
 		}
 		if c.Negated {
 			p := cd.pred
-			cd = cond{pred: func(sb *sqlb) string {
-				return sb.row(func() string { return "not coalesce((" + p(sb) + "), false)" })
+			cd = cond{pred: func(sb *Sqlb) string {
+				return sb.Row(func() string { return "not coalesce((" + p(sb) + "), false)" })
 			}}
 		}
 		pl.conds = append(pl.conds, cd)
@@ -210,9 +210,9 @@ func (b *binder) bind(q *Query) (*plan, error) {
 }
 
 // spaceScope: spazi nascosti e concessi all'attore, letti una volta per query.
-func (b *binder) spaceScope() (spaceScope, error) {
+func (b *binder) spaceScope() (SpaceScope, error) {
 	if b.scope == nil {
-		sc, err := b.svc.scopeOf(b.ctx, b.tx, b.actor)
+		sc, err := b.svc.ScopeOf(b.ctx, b.tx, b.actor)
 		if err != nil {
 			return sc, err
 		}
@@ -277,7 +277,7 @@ func (b *binder) bindElementClause(sf *sysField, c *QClause, f *qfield) (cond, e
 	}
 	for i, v := range c.Values {
 		if v.Op == "eq" && !matched[i] {
-			if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) {
+			if k := refKey(v); !KeyRe.MatchString(k) && !UuidRe.MatchString(k) {
 				return cond{}, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", v.A)
 			}
 			return cond{}, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
@@ -311,7 +311,7 @@ type bval struct {
 	day    bool  // span confrontato con una colonna date
 }
 
-func valSQL(b *sqlb, col string, v bval) string {
+func valSQL(b *Sqlb, col string, v bval) string {
 	switch v.op {
 	case "in":
 		return inSQL(b, col, v.ids, v.subs)
@@ -319,9 +319,9 @@ func valSQL(b *sqlb, col string, v bval) string {
 		var parts []string
 		bound := func(t time.Time) string {
 			if v.day {
-				return b.arg(t.Format(time.DateOnly)) + "::date"
+				return b.Arg(t.Format(time.DateOnly)) + "::date"
 			}
-			return b.arg(t)
+			return b.Arg(t)
 		}
 		if v.sp.lo != nil {
 			parts = append(parts, col+" >= "+bound(*v.sp.lo))
@@ -334,22 +334,22 @@ func valSQL(b *sqlb, col string, v bval) string {
 		}
 		return "(" + strings.Join(parts, " and ") + ")"
 	case "eq":
-		return col + " = " + b.arg(v.a)
+		return col + " = " + b.Arg(v.a)
 	case "gt":
-		return col + " > " + b.arg(v.a)
+		return col + " > " + b.Arg(v.a)
 	case "ge":
-		return col + " >= " + b.arg(v.a)
+		return col + " >= " + b.Arg(v.a)
 	case "lt":
-		return col + " < " + b.arg(v.a)
+		return col + " < " + b.Arg(v.a)
 	case "le":
-		return col + " <= " + b.arg(v.a)
+		return col + " <= " + b.Arg(v.a)
 	case "range":
 		var parts []string
 		if v.hasA {
-			parts = append(parts, col+" >= "+b.arg(v.a))
+			parts = append(parts, col+" >= "+b.Arg(v.a))
 		}
 		if v.hasB {
-			parts = append(parts, col+" <= "+b.arg(v.bb))
+			parts = append(parts, col+" <= "+b.Arg(v.bb))
 		}
 		return "(" + strings.Join(parts, " and ") + ")"
 	case "empty":
@@ -360,15 +360,15 @@ func valSQL(b *sqlb, col string, v bval) string {
 	return "false"
 }
 
-func orSQL(b *sqlb, col string, vals []bval) string {
+func orSQL(b *Sqlb, col string, vals []bval) string {
 	if len(vals) > 1 {
 		// Dentro un «or» una sottoquery annidata resta un predicato riga per riga (inSQL).
-		return b.row(func() string { return orSQLParts(b, col, vals) })
+		return b.Row(func() string { return orSQLParts(b, col, vals) })
 	}
 	return orSQLParts(b, col, vals)
 }
 
-func orSQLParts(b *sqlb, col string, vals []bval) string {
+func orSQLParts(b *Sqlb, col string, vals []bval) string {
 	parts := make([]string, 0, len(vals))
 	for _, v := range vals {
 		parts = append(parts, valSQL(b, col, v))
@@ -381,9 +381,9 @@ func orSQLParts(b *sqlb, col string, vals []bval) string {
 
 // columnCond: condizione su una colonna di elements; con un indice si risolve anche in id.
 func columnCond(sf *sysField, vals []bval, resolvable bool) cond {
-	c := cond{pred: func(b *sqlb) string { return orSQL(b, sf.col, vals) }}
+	c := cond{pred: func(b *Sqlb) string { return orSQL(b, sf.col, vals) }}
 	if resolvable && sf.indexed {
-		c.res = func(b *sqlb) string {
+		c.res = func(b *Sqlb) string {
 			return "select e.id from elements e where " + orSQL(b, sf.col, vals) + " and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft"
 		}
 	}

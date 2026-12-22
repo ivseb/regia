@@ -34,7 +34,7 @@ func (s *Service) ActivateDue(ctx context.Context, tx pgx.Tx) (int, error) {
 		if err := processsql.New(tx).TouchProcessDefinition(ctx, d.ProcessID); err != nil {
 			return 0, err
 		}
-		if err := auditProcess(ctx, tx, sys, "process.activate", d.ProcessID, map[string]any{"version": int(d.Number), "version_id": d.ID}); err != nil {
+		if err := AuditProcess(ctx, tx, sys, "process.activate", d.ProcessID, map[string]any{"version": int(d.Number), "version_id": d.ID}); err != nil {
 			return 0, err
 		}
 		if len(d.Transition) > 0 {
@@ -42,7 +42,7 @@ func (s *Service) ActivateDue(ctx context.Context, tx pgx.Tx) (int, error) {
 			if err := json.Unmarshal(d.Transition, &rule); err != nil {
 				return 0, err
 			}
-			if _, err := s.applyTransition(ctx, tx, sys, d.ProcessID, d.TypeID, d.ID, int(d.Number), rule); err != nil {
+			if _, err := s.ApplyTransition(ctx, tx, sys, d.ProcessID, d.TypeID, d.ID, int(d.Number), rule); err != nil {
 				return 0, err
 			}
 		}
@@ -110,10 +110,10 @@ type InForcePatch struct {
 // InForceSet cambia la data di entrata in vigore di una versione programmata e la data di fine di una
 // versione pubblicata (il contenuto resta immutabile).
 func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref string, number int, p InForcePatch) (*ProcessInfo, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -131,18 +131,18 @@ func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 		return nil, err
 	}
 	if status == "draft" {
-		return nil, invalid("number", "la bozza non ha date: si impostano pubblicando")
+		return nil, Invalid("number", "la bozza non ha date: si impostano pubblicando")
 	}
 	if p.From != nil {
 		if status != "scheduled" {
-			return nil, invalid("effective_from", "l'entrata in vigore si cambia solo prima che arrivi")
+			return nil, Invalid("effective_from", "l'entrata in vigore si cambia solo prima che arrivi")
 		}
 		now, err := q.DatabaseNow(ctx)
 		if err != nil {
 			return nil, err
 		}
 		if !p.From.After(now) {
-			return nil, invalid("effective_from", "la nuova data deve essere futura")
+			return nil, Invalid("effective_from", "la nuova data deve essere futura")
 		}
 		from = *p.From
 	}
@@ -153,12 +153,12 @@ func (s *Service) InForceSet(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 		to = nil
 	}
 	if to != nil && !to.After(from) {
-		return nil, invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
+		return nil, Invalid("effective_to", "la data di fine deve essere dopo quella di entrata in vigore")
 	}
 	if err := q.SetVersionValidity(ctx, elementsql.SetVersionValidityParams{ID: vid, EffectiveFrom: &from, EffectiveTo: to}); err != nil {
 		return nil, err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.validity", id, map[string]any{"version": number, "effective_from": from, "effective_to": to}); err != nil {
+	if err := AuditProcess(ctx, tx, actor, "process.validity", id, map[string]any{"version": number, "effective_from": from, "effective_to": to}); err != nil {
 		return nil, err
 	}
 	return s.GetProcess(ctx, tx, actor, id)

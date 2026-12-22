@@ -35,7 +35,7 @@ import (
 
 // ActsAsAdmin dice se l'attore amministra l'organizzazione (tenant.admin, o «*») ed è una persona:
 // i token di servizio senza membro, le regole e il motore non agiscono d'ufficio.
-func ActsAsAdmin(a Actor) bool { return a.MemberID != "" && a.Has(permTenantAdminKey) }
+func ActsAsAdmin(a Actor) bool { return a.MemberID != "" && a.Has(PermTenantAdminKey) }
 
 // ByAdmin descrive un'azione compiuta d'ufficio.
 type ByAdmin struct {
@@ -111,7 +111,7 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 	}
 	payload := byAdminPayload(b, reason)
 	if b.ElementID != "" {
-		if err := addActivity(ctx, tx, b.ElementID, actor.MemberID, "by_admin", b.Action, payload, nil); err != nil {
+		if err := AddActivity(ctx, tx, b.ElementID, actor.MemberID, "by_admin", b.Action, payload, nil); err != nil {
 			return err
 		}
 	}
@@ -216,10 +216,10 @@ func ByAdminReasonOf(ctx context.Context) string {
 	return r
 }
 
-// readBack è l'attore con cui si rilegge un elemento appena scritto: solo la lettura, tranne per chi amministra
+// ReadBack è l'attore con cui si rilegge un elemento appena scritto: solo la lettura, tranne per chi amministra
 // l'organizzazione, che tiene i suoi poteri (con la sola lettura uno spazio o una richiesta riservati gli
 // risulterebbero invisibili subito dopo averli scritti, e l'operazione fallirebbe).
-func readBack(actor Actor) Actor {
+func ReadBack(actor Actor) Actor {
 	if ActsAsAdmin(actor) {
 		return Actor{AccountID: actor.AccountID, MemberID: actor.MemberID, Permissions: actor.Permissions, IP: actor.IP}
 	}

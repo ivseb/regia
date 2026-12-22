@@ -23,15 +23,15 @@ type ContentLockFunc func(ctx context.Context, tx pgx.Tx, el *Element) error
 
 // ContentLock registra il controllo del contenuto fermo per un tipo di elemento.
 func (s *Service) ContentLock(typeKey string, fn ContentLockFunc) {
-	if s.contentLocks == nil {
-		s.contentLocks = map[string][]ContentLockFunc{}
+	if s.ContentLocks == nil {
+		s.ContentLocks = map[string][]ContentLockFunc{}
 	}
-	s.contentLocks[typeKey] = append(s.contentLocks[typeKey], fn)
+	s.ContentLocks[typeKey] = append(s.ContentLocks[typeKey], fn)
 }
 
 // ContentLocked dice perché il contenuto dell'elemento non si cambia (nil se si cambia), senza guardare chi chiede.
 func (s *Service) ContentLocked(ctx context.Context, tx pgx.Tx, el *Element) error {
-	for _, fn := range s.contentLocks[el.TypeKey] {
+	for _, fn := range s.ContentLocks[el.TypeKey] {
 		if err := fn(ctx, tx, el); err != nil {
 			return err
 		}

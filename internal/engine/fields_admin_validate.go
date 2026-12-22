@@ -118,7 +118,7 @@ func settingsRange(dataType string, in FieldSettings, out *FieldSettings) error 
 	case "integer", "decimal", "money", "duration":
 		out.Min, out.Max = in.Min, in.Max
 		if out.Min != nil && out.Max != nil && *out.Min > *out.Max {
-			return invalid("settings.max", "il massimo è minore del minimo")
+			return Invalid("settings.max", "il massimo è minore del minimo")
 		}
 	}
 	return nil
@@ -127,10 +127,10 @@ func settingsRange(dataType string, in FieldSettings, out *FieldSettings) error 
 func cleanName(field, s string, max int) (string, error) {
 	s = strings.Join(strings.Fields(s), " ")
 	if s == "" {
-		return "", invalidCode("validation.name_required", field, "il nome è obbligatorio")
+		return "", InvalidCode("validation.name_required", field, "il nome è obbligatorio")
 	}
 	if utf8.RuneCountInString(s) > max {
-		return "", invalid(field, "massimo %d caratteri", max)
+		return "", Invalid(field, "massimo %d caratteri", max)
 	}
 	return s, nil
 }
@@ -156,7 +156,7 @@ func validateAliases(ctx context.Context, tx pgx.Tx, fieldID, key string, in []s
 		out = append(out, a)
 	}
 	if len(out) > 10 {
-		return nil, invalid("aliases", "al massimo 10 alias")
+		return nil, Invalid("aliases", "al massimo 10 alias")
 	}
 	return out, nil
 }
@@ -170,18 +170,18 @@ func normalizeDefault(ctx context.Context, tx pgx.Tx, d FieldDef, raw json.RawMe
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return nil, InvalidValue("default", "valore predefinito non valido")
 	}
-	if isEmptyValue(v) {
+	if IsEmptyValue(v) {
 		return nil, nil
 	}
 	d.Key = "default"
-	out, _, err := normalize(ctx, tx, []FieldDef{d}, nil, map[string]any{"default": v}, true)
+	out, _, err := Normalize(ctx, tx, []FieldDef{d}, nil, map[string]any{"default": v}, true)
 	if err != nil {
 		return nil, err
 	}
 	return out["default"], nil
 }
 
-func validColor(c string) bool { return slices.Contains(OptionColors, c) }
+func ValidColor(c string) bool { return slices.Contains(OptionColors, c) }
 
 // validateNewFieldHead controlla chiave, nome, tipo di dato e molteplicità di un campo nuovo.
 func validateNewFieldHead(ctx context.Context, q *fieldsql.Queries, in FieldInput) (key, name string, multi bool, err error) {
@@ -210,7 +210,7 @@ func validateNewFieldHead(ctx context.Context, q *fieldsql.Queries, in FieldInpu
 	}
 	multi = in.Multi != nil && *in.Multi
 	if multi && !slices.Contains(multiTypes, in.DataType) {
-		return "", "", false, invalid("multi", "il tipo %s non ammette più valori", in.DataType)
+		return "", "", false, Invalid("multi", "il tipo %s non ammette più valori", in.DataType)
 	}
 	return key, name, multi, nil
 }
@@ -221,7 +221,7 @@ func validateNewFieldBody(ctx context.Context, tx pgx.Tx, in *FieldInput, key st
 		in.Settings = &FieldSettings{}
 	}
 	if in.DataType == "computed" && len(in.Default) > 0 && string(in.Default) != "null" {
-		return settings, "", nil, "", invalidCode("validation.fields.computed_readonly", "default", "un campo calcolato non ha un valore predefinito")
+		return settings, "", nil, "", InvalidCode("validation.fields.computed_readonly", "default", "un campo calcolato non ha un valore predefinito")
 	}
 	if in.Settings != nil {
 		if settings, err = validateSettings(ctx, tx, in.DataType, key, *in.Settings); err != nil {

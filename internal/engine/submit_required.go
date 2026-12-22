@@ -19,7 +19,7 @@ func (s *Service) FactsRequiredOnSend(ctx context.Context, tx pgx.Tx, typeKey st
 	}
 	w := t.Workflow
 	if t.Process != nil && t.Process.VersionID != "" {
-		if w, err = loadVersion(ctx, tx, t.Process.VersionID); err != nil {
+		if w, err = LoadVersion(ctx, tx, t.Process.VersionID); err != nil {
 			return nil, err
 		}
 	}
@@ -31,11 +31,11 @@ func (s *Service) FactsRequiredOnSend(ctx context.Context, tx pgx.Tx, typeKey st
 		if tr.System || tr.CommentRequired || !containsFold(tr.From, initial) {
 			continue
 		}
-		if ph, ok := findPhase(w, tr.To); ok && ph.Category == "cancelled" {
+		if ph, ok := FindPhase(w, tr.To); ok && ph.Category == "cancelled" {
 			continue
 		}
 		for _, k := range tr.Gates {
-			if g, ok := w.gate(k); ok && !g.Warn {
+			if g, ok := w.Gate(k); ok && !g.Warn {
 				// «unit: presente»: il fatto è la parte prima dei due punti.
 				if i := strings.Index(g.Condition, ":"); i > 0 && strings.HasSuffix(strings.TrimSpace(g.Condition), "presente") {
 					out[strings.TrimSpace(g.Condition[:i])] = true

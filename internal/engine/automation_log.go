@@ -95,7 +95,7 @@ type AutomationRunFilter struct {
 // AutomationRuns elenca le esecuzioni delle automazioni dell'organizzazione, dalla più recente
 // (process.admin). more dice se ce ne sono altre oltre il limite.
 func (s *Service) AutomationRuns(ctx context.Context, tx pgx.Tx, actor Actor, f AutomationRunFilter) (items []AutomationRun, more bool, err error) {
-	if err := requireProcessAny(ctx, tx, actor); err != nil {
+	if err := RequireProcessAny(ctx, tx, actor); err != nil {
 		return nil, false, err
 	}
 	if f.Limit <= 0 || f.Limit > 200 {
@@ -109,7 +109,7 @@ func (s *Service) AutomationRuns(ctx context.Context, tx pgx.Tx, actor Actor, f 
 	case "problems":
 		p.Problems = true
 	default:
-		return nil, false, invalidCode("validation.out_of_range", "status", "esito %q non valido (applied, not_applied, error, problems)", f.Status)
+		return nil, false, InvalidCode("validation.out_of_range", "status", "esito %q non valido (applied, not_applied, error, problems)", f.Status)
 	}
 	if f.Days > 0 {
 		p.Days = int32(min(f.Days, 3660))

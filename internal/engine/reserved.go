@@ -23,8 +23,8 @@ import (
 // Restano fuori da Available: «Da fare», le board e le automazioni continuano a proporre a ciascuno
 // solo i passaggi suoi.
 
-// reservedFor descrive a chi spetta un passaggio: i ruoli con chi li ricopre sull'elemento
+// ReservedFor descrive a chi spetta un passaggio: i ruoli con chi li ricopre sull'elemento
 // («Responsabile dell'incidente · Anna Moretti; Team»).
-func reservedFor(ctx context.Context, tx pgx.Tx, elementID string, roles []string) (string, error) {
+func ReservedFor(ctx context.Context, tx pgx.Tx, elementID string, roles []string) (string, error) {
 	return fieldsql.New(tx).ReservedRoleLabel(ctx, fieldsql.ReservedRoleLabelParams{ElementID: elementID, Roles: roles})
 }

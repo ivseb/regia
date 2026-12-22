@@ -33,12 +33,12 @@ type GateItem struct {
 type GateItemsFunc func(ctx context.Context, tx pgx.Tx, el *Element, g Gate) ([]GateItem, error)
 
 // GateItems registra chi sa dire cosa blocca un cancello.
-func (s *Service) GateItems(fn GateItemsFunc) { s.hooks.GateItems = append(s.hooks.GateItems, fn) }
+func (s *Service) GateItems(fn GateItemsFunc) { s.Hooks.GateItems = append(s.Hooks.GateItems, fn) }
 
 // gateItems raccoglie le voci dei moduli per un cancello non superato.
 func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *Element, g Gate) ([]GateItem, error) {
 	var out []GateItem
-	for _, fn := range s.hooks.GateItems {
+	for _, fn := range s.Hooks.GateItems {
 		items, err := fn(ctx, tx, el, g)
 		if err != nil {
 			return nil, err
@@ -48,8 +48,8 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *Element, g Gate)
 	return out, nil
 }
 
-// notifyGateOverride avvisa chi doveva sbloccare i cancelli scavalcati d'ufficio.
-func notifyGateOverride(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, gates []GateResult, reason string) error {
+// NotifyGateOverride avvisa chi doveva sbloccare i cancelli scavalcati d'ufficio.
+func NotifyGateOverride(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, gates []GateResult, reason string) error {
 	seen := map[string]bool{actor.MemberID: true}
 	var members []string
 	for _, g := range gates {

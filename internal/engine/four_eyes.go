@@ -125,7 +125,7 @@ func (f *FourEyes) Kinds() []Sensitive {
 // canObject: l'attore configura quell'oggetto (amministratore compreso). Il controllo non
 // guarda chi ha proposto.
 func (f *FourEyes) canObject(ctx context.Context, tx pgx.Tx, h *Sensitive, a Actor, key string) (bool, error) {
-	if a.Has(permTenantAdminKey) {
+	if a.Has(PermTenantAdminKey) {
 		return true, nil
 	}
 	if h.Can != nil {
@@ -144,7 +144,7 @@ func (f *FourEyes) canObject(ctx context.Context, tx pgx.Tx, h *Sensitive, a Act
 
 // impliedBy: i permessi che, per implicazione, danno p (e «*»).
 func impliedBy(perms ...string) []string {
-	out := []string{"*", permTenantAdminKey}
+	out := []string{"*", PermTenantAdminKey}
 	for _, q := range rbac.Known {
 		ex := rbac.Expand([]string{q})
 		for _, p := range perms {
@@ -246,7 +246,7 @@ func (f *FourEyes) Settings(ctx context.Context, tx pgx.Tx) (*SensitiveSettings,
 
 // SaveSettings sostituisce l'elenco delle voci sensibili. Solo tenant.admin.
 func (f *FourEyes) SaveSettings(ctx context.Context, tx pgx.Tx, actor Actor, kinds []string) (*SensitiveSettings, error) {
-	if !actor.Has(permTenantAdminKey) {
+	if !actor.Has(PermTenantAdminKey) {
 		return nil, ErrForbidden
 	}
 	clean := []string{}
@@ -333,7 +333,7 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 		v, err := h.Apply(ctx, tx, actor, key, raw)
 		return &Submission{Applied: true, Value: v}, err
 	}
-	if actor.Has(permTenantAdminKey) {
+	if actor.Has(PermTenantAdminKey) {
 		return f.applySkippingReview(ctx, tx, actor, h, kind, key, raw)
 	}
 	// Una proposta in attesa sullo stesso oggetto: la nuova riparte dal suo contenuto.
@@ -374,7 +374,7 @@ func (f *FourEyes) applySkippingReview(ctx context.Context, tx pgx.Tx, actor Act
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "config.change.skipped", EntityType: "config_change",
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		fourEyesSkippedAudit{SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, FourEyes: "skipped", Reason: ByAdminReasonOf(ctx)}); err != nil {
+		FourEyesSkippedAudit{SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, FourEyes: "skipped", Reason: ByAdminReasonOf(ctx)}); err != nil {
 		return nil, err
 	}
 	return &Submission{Applied: true, Value: v}, nil
@@ -448,7 +448,7 @@ func (f *FourEyes) createProposal(ctx context.Context, tx pgx.Tx, actor Actor, h
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "config.proposal.create", EntityType: "config_proposal", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		proposalCreatedAudit{SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, Title: title, Superseded: old}); err != nil {
+		ProposalCreatedAudit{SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, Title: title, Superseded: old}); err != nil {
 		return nil, err
 	}
 	to, err := f.approvers(ctx, tx, h, key, actor.MemberID)

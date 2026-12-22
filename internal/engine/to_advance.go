@@ -75,8 +75,8 @@ func markStartAfterApproval(w *Workflow, states []State, approvalPhases map[stri
 			if !approvalPhases[strings.ToLower(f)] {
 				continue
 			}
-			from, ok := findState(states, f)
-			to, ok2 := findState(states, t.To)
+			from, ok := FindState(states, f)
+			to, ok2 := FindState(states, t.To)
 			if !ok || !ok2 || to.Category == "done" || to.Category == "cancelled" || to.OffPath {
 				continue
 			}
@@ -125,41 +125,41 @@ func advancePhases(w *Workflow, states []State) map[string]string {
 // AdvancePhasesOf restituisce le fasi da far avanzare del processo di un tipo (versione indicata o
 // quella in vigore): fase in minuscolo → tipo di mossa.
 func (s *Service) AdvancePhasesOf(ctx context.Context, tx pgx.Tx, typeID string, versionID *string) (map[string]string, error) {
-	t, err := loadTypeByID(ctx, tx, typeID)
+	t, err := LoadTypeByID(ctx, tx, typeID)
 	if err != nil {
 		return nil, err
 	}
 	w, states := t.Workflow, t.States
 	if versionID != nil && *versionID != "" && (t.Process == nil || t.Process.VersionID != *versionID) {
-		if w, err = loadVersion(ctx, tx, *versionID); err != nil {
+		if w, err = LoadVersion(ctx, tx, *versionID); err != nil {
 			return nil, err
 		}
-		states = phaseStates(w, t.options)
+		states = PhaseStates(w, t.Options)
 	}
 	return advancePhases(w, states), nil
 }
 
 // AdvanceKind è il tipo di mossa della fase attuale dell'elemento ("" = nessuna).
 func (s *Service) AdvanceKind(ctx context.Context, tx pgx.Tx, el *Element) (string, error) {
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return "", err
 	}
-	from, ok := findStateByID(fl.states, sqlval.Deref(el.StateID))
+	from, ok := FindStateByID(fl.States, sqlval.Deref(el.StateID))
 	if !ok {
 		return "", nil
 	}
-	return advancePhases(fl.w, fl.states)[strings.ToLower(from.Name)], nil
+	return advancePhases(fl.W, fl.States)[strings.ToLower(from.Name)], nil
 }
 
 // ForwardSteps elenca i passaggi in avanti che l'attore può fare (con i suoi ruoli, senza forzature
 // dell'amministratore), esclusi quelli che chiudono o annullano l'elemento.
 func (s *Service) ForwardSteps(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) ([]AdvanceStep, error) {
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
-	from, ok := findStateByID(fl.states, sqlval.Deref(el.StateID))
+	from, ok := FindStateByID(fl.States, sqlval.Deref(el.StateID))
 	if !ok {
 		return nil, nil
 	}
@@ -172,13 +172,13 @@ func (s *Service) ForwardSteps(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		if !v.Forward {
 			continue
 		}
-		if target, ok := findState(fl.states, v.To); ok && (target.Category == "done" || target.Category == "cancelled") {
+		if target, ok := FindState(fl.States, v.To); ok && (target.Category == "done" || target.Category == "cancelled") {
 			continue
 		}
 		st := AdvanceStep{TransitionView: v}
-		for _, t := range fl.w.Transitions {
-			if !t.System && strings.EqualFold(t.To, v.To) && t.startsFrom(from) {
-				st.Roles, st.Approval, st.Take = t.Roles, t.Approval != "", isTake(t, fl.states)
+		for _, t := range fl.W.Transitions {
+			if !t.System && strings.EqualFold(t.To, v.To) && t.StartsFrom(from) {
+				st.Roles, st.Approval, st.Take = t.Roles, t.Approval != "", isTake(t, fl.States)
 				break
 			}
 		}

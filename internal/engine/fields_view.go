@@ -79,8 +79,8 @@ func viewOf(d FieldDef) FieldView {
 		Archived: d.Archived, Settings: d.Settings, Default: d.Default, Visible: true}
 }
 
-// optionsOf legge le opzioni (anche archiviate) degli insiemi indicati.
-func optionsOf(ctx context.Context, tx pgx.Tx, setIDs []string) (map[string][]OptionView, error) {
+// OptionsOf legge le opzioni (anche archiviate) degli insiemi indicati.
+func OptionsOf(ctx context.Context, tx pgx.Tx, setIDs []string) (map[string][]OptionView, error) {
 	out := map[string][]OptionView{}
 	if len(setIDs) == 0 {
 		return out, nil
@@ -91,7 +91,7 @@ func optionsOf(ctx context.Context, tx pgx.Tx, setIDs []string) (map[string][]Op
 	}
 	for _, r := range rows {
 		out[r.OptionSetID] = append(out[r.OptionSetID], OptionView{ID: r.ID, Name: r.Name, Color: r.Color,
-			Archived: r.Archived, Labels: parseLabels(r.Labels)})
+			Archived: r.Archived, Labels: ParseLabels(r.Labels)})
 	}
 	return out, nil
 }
@@ -103,7 +103,7 @@ func withOptions(ctx context.Context, tx pgx.Tx, defs []FieldDef, views []FieldV
 			sets = append(sets, *d.OptionSetID)
 		}
 	}
-	opts, err := optionsOf(ctx, tx, sets)
+	opts, err := OptionsOf(ctx, tx, sets)
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func (s *Service) TypeFields(ctx context.Context, tx pgx.Tx, typeKey string) ([]
 	if err != nil {
 		return nil, err
 	}
-	all, err := loadTypeFields(ctx, tx, t.ID)
+	all, err := LoadTypeFields(ctx, tx, t.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -157,11 +157,11 @@ func (s *Service) viewInputs(ctx context.Context, tx pgx.Tx, el *Element, defs [
 	var err error
 	for _, d := range defs {
 		if (d.Required || d.RequiredFrom != "") && states == nil {
-			fl, err := s.flowOf(ctx, tx, el)
+			fl, err := s.FlowOf(ctx, tx, el)
 			if err != nil {
 				return nil, nil, err
 			}
-			states = fl.states
+			states = fl.States
 			if states == nil {
 				states = []State{}
 			}
@@ -181,7 +181,7 @@ func (s *Service) fillComputedView(ctx context.Context, tx pgx.Tx, el *Element, 
 	f := *d.Settings.Formula
 	f.Cells = nil
 	v.Settings.Formula = &f
-	for _, k := range f.deps() {
+	for _, k := range f.Deps() {
 		ref := FieldRef{Key: k, Name: k}
 		found := false
 		for _, o := range all {
@@ -197,7 +197,7 @@ func (s *Service) fillComputedView(ctx context.Context, tx pgx.Tx, el *Element, 
 		}
 		v.DependsOn = append(v.DependsOn, ref)
 	}
-	if ov, ok := overridesOf(el.Fields)[d.Key].(map[string]any); ok {
+	if ov, ok := OverridesOf(el.Fields)[d.Key].(map[string]any); ok {
 		reason, _ := ov["reason"].(string)
 		at, _ := ov["at"].(string)
 		v.Override = &FieldOverride{Reason: reason, At: at}
@@ -207,13 +207,13 @@ func (s *Service) fillComputedView(ctx context.Context, tx pgx.Tx, el *Element, 
 // FieldViews restituisce i campi dell'elemento con valore, visibilità e obbligatorietà
 // nella fase attuale. I campi archiviati compaiono solo se hanno un valore (in sola lettura).
 func (s *Service) FieldViews(ctx context.Context, tx pgx.Tx, el *Element) ([]FieldView, error) {
-	all, err := loadTypeFields(ctx, tx, el.TypeID)
+	all, err := LoadTypeFields(ctx, tx, el.TypeID)
 	if err != nil {
 		return nil, err
 	}
 	defs := make([]FieldDef, 0, len(all))
 	for _, d := range all {
-		if !d.Archived || !isEmptyValue(el.Fields[d.Key]) {
+		if !d.Archived || !IsEmptyValue(el.Fields[d.Key]) {
 			defs = append(defs, d)
 		}
 	}
@@ -225,23 +225,23 @@ func (s *Service) FieldViews(ctx context.Context, tx pgx.Tx, el *Element) ([]Fie
 	if err != nil {
 		return nil, err
 	}
-	var pos *lockPos
+	var pos *LockPos
 	for i, d := range defs {
 		v := viewOf(d)
 		v.Value = el.Fields[d.Key]
 		if d.DataType == "computed" && d.Settings.Formula != nil {
 			s.fillComputedView(ctx, tx, el, d, all, &v)
 		}
-		v.Visible = d.visibleWith(facts)
-		v.RequiredNow = v.Visible && (d.Required || d.RequiredFrom != "") && d.requiredIn(states, el.State)
+		v.Visible = d.VisibleWith(facts)
+		v.RequiredNow = v.Visible && (d.Required || d.RequiredFrom != "") && d.RequiredIn(states, el.State)
 		if d.EditableUntil != "" {
 			if pos == nil {
-				if pos, err = s.lockPosition(ctx, tx, el); err != nil {
+				if pos, err = s.LockPosition(ctx, tx, el); err != nil {
 					return nil, err
 				}
 			}
-			if pos.lockedAfter(d.EditableUntil) {
-				v.Locked = &FieldLock{Key: d.Key, Name: d.Name, Phase: pos.phase, Until: pos.canonicalPhase(d.EditableUntil), Field: true}
+			if pos.LockedAfter(d.EditableUntil) {
+				v.Locked = &FieldLock{Key: d.Key, Name: d.Name, Phase: pos.Phase, Until: pos.CanonicalPhase(d.EditableUntil), Field: true}
 			}
 		}
 		views[i] = v
@@ -266,10 +266,10 @@ func refLabels(ctx context.Context, tx pgx.Tx, defs []FieldDef, value func(Field
 	for _, d := range defs {
 		switch d.DataType {
 		case "member", "group", "element":
-			ids[d.DataType] = append(ids[d.DataType], stringsOf(value(d))...)
+			ids[d.DataType] = append(ids[d.DataType], StringsOf(value(d))...)
 		}
 	}
-	found, err := refLabelsFound(ctx, tx, ids)
+	found, err := RefLabelsFound(ctx, tx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +277,7 @@ func refLabels(ctx context.Context, tx pgx.Tx, defs []FieldDef, value func(Field
 	for _, d := range defs {
 		switch d.DataType {
 		case "member", "group", "element":
-			for _, id := range stringsOf(value(d)) {
+			for _, id := range StringsOf(value(d)) {
 				if l, ok := found[id]; ok {
 					if out[d.Key] == nil {
 						out[d.Key] = map[string]RefLabel{}
@@ -290,7 +290,7 @@ func refLabels(ctx context.Context, tx pgx.Tx, defs []FieldDef, value func(Field
 	return out, nil
 }
 
-func stringsOf(v any) []string {
+func StringsOf(v any) []string {
 	switch x := v.(type) {
 	case string:
 		return []string{x}
@@ -380,12 +380,12 @@ func fieldFacts(ctx context.Context, tx pgx.Tx, defs []FieldDef, fields map[stri
 			sets = append(sets, *d.OptionSetID)
 		}
 	}
-	opts, err := optionsOf(ctx, tx, sets)
+	opts, err := OptionsOf(ctx, tx, sets)
 	if err != nil {
 		return err
 	}
 	for _, d := range refDefs {
-		f.Set(d.Key, readableRefValues(d, stringsOf(fields[d.Key]), opts, labels)...)
+		f.Set(d.Key, readableRefValues(d, StringsOf(fields[d.Key]), opts, labels)...)
 	}
 	return nil
 }

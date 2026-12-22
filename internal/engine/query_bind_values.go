@@ -27,7 +27,7 @@ func (b *binder) bindType(pl *plan, c *QClause) (cond, error) {
 	if !c.Negated && pl.ftsTypes == nil {
 		pl.ftsTypes = ids
 	}
-	return cond{pred: func(sb *sqlb) string { return valSQL(sb, "e.type_id", bval{op: "in", ids: ids}) }}, nil
+	return cond{pred: func(sb *Sqlb) string { return valSQL(sb, "e.type_id", bval{op: "in", ids: ids}) }}, nil
 }
 
 var (
@@ -100,7 +100,7 @@ func (b *binder) stateNameIDs(c *QClause, names []string) ([]string, error) {
 
 // stateCond compone il predicato sulla fase: i valori sono in «o», le parole aperta/chiusa usano resolved_at.
 func stateCond(vals []bval) cond {
-	return cond{pred: func(sb *sqlb) string {
+	return cond{pred: func(sb *Sqlb) string {
 		parts := make([]string, 0, len(vals))
 		for _, v := range vals {
 			switch {
@@ -141,7 +141,7 @@ func (b *binder) bindSpace(pl *plan, c *QClause) (cond, error) {
 	if !c.Negated && pl.ftsSpaces == nil {
 		pl.ftsSpaces = ids
 	}
-	return cond{pred: func(sb *sqlb) string { return valSQL(sb, "e.space_id", bval{op: "in", ids: ids}) }}, nil
+	return cond{pred: func(sb *Sqlb) string { return valSQL(sb, "e.space_id", bval{op: "in", ids: ids}) }}, nil
 }
 
 // members risolve persone: "me" oppure il nome visualizzato (senza distinguere maiuscole).
@@ -190,7 +190,7 @@ func (b *binder) members(c *QClause, f *qfield) ([]string, refFlags, error) {
 // refKey è la forma di un valore con cui si cerca un elemento: chiave in maiuscolo, id o
 // titolo in minuscolo.
 func refKey(v QValue) string {
-	if k := strings.ToUpper(strings.TrimSpace(v.A)); !v.Quoted && keyRe.MatchString(k) {
+	if k := strings.ToUpper(strings.TrimSpace(v.A)); !v.Quoted && KeyRe.MatchString(k) {
 		return k
 	}
 	return strings.ToLower(strings.TrimSpace(v.A))
@@ -226,9 +226,9 @@ func (b *binder) elementRefs(c *QClause, f *qfield, refType string, titles bool)
 			flags.present = true
 		default:
 			k := refKey(v)
-			if keyRe.MatchString(k) {
+			if KeyRe.MatchString(k) {
 				keys = append(keys, k)
-			} else if uuidRe.MatchString(k) {
+			} else if UuidRe.MatchString(k) {
 				uuids = append(uuids, k)
 			} else if titles {
 				names = append(names, k)

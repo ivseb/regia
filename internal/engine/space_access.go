@@ -61,24 +61,24 @@ func (s *Service) Rights(ctx context.Context, tx pgx.Tx, actor Actor, spaceID st
 	return r, nil
 }
 
-// spaceScope: spazi da nascondere all'attore (riservati senza un suo ruolo) e spazi che può
+// SpaceScope: spazi da nascondere all'attore (riservati senza un suo ruolo) e spazi che può
 // leggere grazie a un ruolo sullo spazio. Si calcola una volta per ricerca: gli spazi
 // interessati sono pochi (indice parziale sugli spazi riservati).
-type spaceScope struct {
-	hidden, granted []string
+type SpaceScope struct {
+	Hidden, Granted []string
 	// confHidden: radici delle richieste riservate che l'attore non vede (confidentiality.go).
-	confHidden []string
+	ConfHidden []string
 	// typeHidden: tipi che l'attore non legge per permesso (type_reads.go); restano gli elementi in cui è coinvolto.
-	typeHidden []string
+	TypeHidden []string
 }
 
-func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, actor Actor) (spaceScope, error) {
-	var sc spaceScope
+func (s *Service) ScopeOf(ctx context.Context, tx pgx.Tx, actor Actor) (SpaceScope, error) {
+	var sc SpaceScope
 	var err error
-	if sc.confHidden, err = ConfHidden(ctx, tx, actor); err != nil {
+	if sc.ConfHidden, err = ConfHidden(ctx, tx, actor); err != nil {
 		return sc, err
 	}
-	if sc.typeHidden, err = hiddenTypeIDs(ctx, tx, actor); err != nil {
+	if sc.TypeHidden, err = hiddenTypeIDs(ctx, tx, actor); err != nil {
 		return sc, err
 	}
 	if actor.Has("*") {
@@ -92,9 +92,9 @@ func (s *Service) scopeOf(ctx context.Context, tx pgx.Tx, actor Actor) (spaceSco
 		r := rightsFrom(actor, row.Restricted, row.Perms)
 		switch {
 		case !r.Read && row.Restricted:
-			sc.hidden = append(sc.hidden, row.ID)
+			sc.Hidden = append(sc.Hidden, row.ID)
 		case r.Read && !actor.Has("element.read"):
-			sc.granted = append(sc.granted, row.ID)
+			sc.Granted = append(sc.Granted, row.ID)
 		}
 	}
 	return sc, nil
@@ -125,10 +125,10 @@ func (s *Service) readBySpace(ctx context.Context, tx pgx.Tx, actor Actor, eleme
 	return false, false, nil
 }
 
-// writeBySpace: scrittura secondo lo spazio. In uno spazio riservato serve un ruolo con
+// WriteBySpace: scrittura secondo lo spazio. In uno spazio riservato serve un ruolo con
 // element.write sullo spazio (o "*"); in uno aperto basta la regola del tenant (canWrite) o
 // un ruolo di scrittura sullo spazio.
-func (s *Service) writeBySpace(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (bool, error) {
+func (s *Service) WriteBySpace(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (bool, error) {
 	if actor.Has("*") {
 		return true, nil
 	}
@@ -164,6 +164,6 @@ func (s *Service) HiddenSpaces(ctx context.Context, tx pgx.Tx, actor Actor) ([]s
 	if !actor.HasSomewhere("element.read") {
 		return nil, ErrForbidden
 	}
-	sc, err := s.scopeOf(ctx, tx, actor)
-	return sc.hidden, err
+	sc, err := s.ScopeOf(ctx, tx, actor)
+	return sc.Hidden, err
 }

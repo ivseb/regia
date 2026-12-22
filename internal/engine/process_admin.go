@@ -64,11 +64,11 @@ type ProcessInfo struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// requireProcess: l'attore configura il processo indicato (chiave o id). Lo può fare chi ha
+// RequireProcess: l'attore configura il processo indicato (chiave o id). Lo può fare chi ha
 // process.admin o è amministratore, e il responsabile di quel processo (persona o gruppo) o di
 // tutti i processi (incarichi di gestore). Un processo che non esiste lo dice chi ha poteri su tutto;
 // agli altri risponde «non consentito», per non rivelare cosa c'è.
-func requireProcess(ctx context.Context, tx pgx.Tx, a Actor, ref string) error {
+func RequireProcess(ctx context.Context, tx pgx.Tx, a Actor, ref string) error {
 	if a.Has(PermProcessAdmin) || a.Has("tenant.admin") {
 		return nil
 	}
@@ -76,7 +76,7 @@ func requireProcess(ctx context.Context, tx pgx.Tx, a Actor, ref string) error {
 	if err != nil {
 		return err
 	}
-	if c.ownsArea(AreaProcesses) {
+	if c.OwnsArea(AreaProcesses) {
 		return nil
 	}
 	if !c.HasAny(AreaProcesses) {
@@ -95,14 +95,14 @@ func requireProcess(ctx context.Context, tx pgx.Tx, a Actor, ref string) error {
 	return nil
 }
 
-// requireProcessArea: l'attore configura tutti i processi (per crearne di nuovi).
-func requireProcessArea(ctx context.Context, tx pgx.Tx, a Actor) error {
+// RequireProcessArea: l'attore configura tutti i processi (per crearne di nuovi).
+func RequireProcessArea(ctx context.Context, tx pgx.Tx, a Actor) error {
 	return RequireConfigure(ctx, tx, a, AreaProcesses, "", "")
 }
 
-// requireProcessAny: l'attore ha almeno una delega sui processi (per leggere gli elenchi e il
+// RequireProcessAny: l'attore ha almeno una delega sui processi (per leggere gli elenchi e il
 // catalogo dell'editor).
-func requireProcessAny(ctx context.Context, tx pgx.Tx, a Actor) error {
+func RequireProcessAny(ctx context.Context, tx pgx.Tx, a Actor) error {
 	_, err := RequireAnyConfigure(ctx, tx, a, AreaProcesses)
 	return err
 }
@@ -149,8 +149,8 @@ func versions(ctx context.Context, tx pgx.Tx, processID string) ([]VersionInfo, 
 	return out, nil
 }
 
-// resolveProcess accetta l'id o la chiave del processo.
-func resolveProcess(ctx context.Context, tx pgx.Tx, ref string) (id, typeID string, err error) {
+// ResolveProcess accetta l'id o la chiave del processo.
+func ResolveProcess(ctx context.Context, tx pgx.Tx, ref string) (id, typeID string, err error) {
 	row, err := processsql.New(tx).ResolveProcess(ctx, ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", ErrNotFound
@@ -160,10 +160,10 @@ func resolveProcess(ctx context.Context, tx pgx.Tx, ref string) (id, typeID stri
 
 // GetProcess restituisce il processo con la definizione corrente e la bozza.
 func (s *Service) GetProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*ProcessInfo, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, typeID, err := resolveProcess(ctx, tx, ref)
+	id, typeID, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -185,11 +185,11 @@ func (s *Service) GetProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 	for _, v := range p.Versions {
 		switch v.Status {
 		case "published":
-			if p.Current, err = loadVersion(ctx, tx, v.ID); err != nil {
+			if p.Current, err = LoadVersion(ctx, tx, v.ID); err != nil {
 				return nil, err
 			}
 		case "draft":
-			if p.Draft, err = loadVersion(ctx, tx, v.ID); err != nil {
+			if p.Draft, err = LoadVersion(ctx, tx, v.ID); err != nil {
 				return nil, err
 			}
 			p.DraftProblems = Validate(p.Draft)
@@ -205,10 +205,10 @@ func (s *Service) GetProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref st
 
 // VersionDefinition restituisce la definizione di una versione per numero.
 func (s *Service) VersionDefinition(ctx context.Context, tx pgx.Tx, actor Actor, ref string, number int) (*Workflow, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +219,7 @@ func (s *Service) VersionDefinition(ctx context.Context, tx pgx.Tx, actor Actor,
 		}
 		return nil, err
 	}
-	return loadVersion(ctx, tx, vid)
+	return LoadVersion(ctx, tx, vid)
 }
 
 // ProcessInput crea o modifica le impostazioni di un processo.
@@ -245,7 +245,7 @@ func validateNewProcess(ctx context.Context, tx pgx.Tx, in ProcessInput) (string
 		name = strings.TrimSpace(*in.Name)
 	}
 	if name == "" {
-		return "", nil, invalidCode("validation.name_required", "name", "il nome è obbligatorio")
+		return "", nil, InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
 	}
 	t, err := LoadType(ctx, tx, in.TypeKey)
 	if err != nil {
@@ -269,15 +269,15 @@ func validateNewProcess(ctx context.Context, tx pgx.Tx, in ProcessInput) (string
 // processDefinitionFor sceglie la definizione di partenza: quella data, la copia di un altro processo o quella base del tipo.
 func processDefinitionFor(ctx context.Context, tx pgx.Tx, in ProcessInput, def *Workflow, t *TypeInfo) (*Workflow, error) {
 	if def == nil && in.CopyFrom != "" {
-		src, _, err := resolveProcess(ctx, tx, in.CopyFrom)
+		src, _, err := ResolveProcess(ctx, tx, in.CopyFrom)
 		if err != nil {
 			return nil, NotFound("copy_from", "process", "processo %q inesistente", in.CopyFrom)
 		}
 		published, err := processsql.New(tx).PublishedVersionOfProcess(ctx, src)
 		if err != nil {
-			return nil, invalid("copy_from", "il processo %q non ha una versione pubblicata", in.CopyFrom)
+			return nil, Invalid("copy_from", "il processo %q non ha una versione pubblicata", in.CopyFrom)
 		}
-		if def, err = loadVersion(ctx, tx, published.ID); err != nil {
+		if def, err = LoadVersion(ctx, tx, published.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -289,7 +289,7 @@ func processDefinitionFor(ctx context.Context, tx pgx.Tx, in ProcessInput, def *
 
 // CreateProcess crea un processo con una prima bozza (vuota o copiata).
 func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in ProcessInput, def *Workflow) (*ProcessInfo, error) {
-	if err := requireProcessArea(ctx, tx, actor); err != nil {
+	if err := RequireProcessArea(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	name, t, err := validateNewProcess(ctx, tx, in)
@@ -318,7 +318,7 @@ func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in 
 	if err := saveDraft(ctx, tx, actor, id, def, "Prima bozza"); err != nil {
 		return nil, err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.create", id, map[string]any{"key": in.Key, "type": t.Key}); err != nil {
+	if err := AuditProcess(ctx, tx, actor, "process.create", id, map[string]any{"key": in.Key, "type": t.Key}); err != nil {
 		return nil, err
 	}
 	return s.GetProcess(ctx, tx, actor, id)
@@ -332,7 +332,7 @@ func starterDefinition(t *TypeInfo) *Workflow {
 		_ = json.Unmarshal(b, w)
 	}
 	if len(w.Phases) == 0 {
-		for _, st := range t.options {
+		for _, st := range t.Options {
 			w.Phases = append(w.Phases, Phase{Name: st.Name, Category: st.Category})
 		}
 	}
@@ -347,15 +347,15 @@ func starterDefinition(t *TypeInfo) *Workflow {
 
 // UpdateProcess modifica nome, descrizione, priorità, applicabilità o archiviazione.
 func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in ProcessInput) (*ProcessInfo, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
 	if in.Name != nil && strings.TrimSpace(*in.Name) == "" {
-		return nil, invalidCode("validation.name_required", "name", "il nome è obbligatorio")
+		return nil, InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
 	}
 	if in.AppliesWhen != nil && *in.AppliesWhen != "" {
 		if _, err := ParseCondition(*in.AppliesWhen); err != nil {
@@ -365,12 +365,12 @@ func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref
 	// Senza condizione il processo vale per tutti gli elementi del tipo: la priorità è l'unica cosa che
 	// decide chi vince contro gli altri processi, quindi va detta (non si lascia quella di prima per caso).
 	if in.AppliesWhen != nil && strings.TrimSpace(*in.AppliesWhen) == "" && in.Priority == nil {
-		return nil, invalidCode("validation.process.priority_required", "priority", "la priorità è obbligatoria quando il processo non ha una condizione: vale per tutti gli elementi del tipo")
+		return nil, InvalidCode("validation.process.priority_required", "priority", "la priorità è obbligatoria quando il processo non ha una condizione: vale per tutti gli elementi del tipo")
 	}
 	if in.Priority != nil && *in.Priority < 0 {
-		return nil, invalidCode("validation.process.priority_negative", "priority", "la priorità è un numero intero, zero o positivo")
+		return nil, InvalidCode("validation.process.priority_negative", "priority", "la priorità è un numero intero, zero o positivo")
 	}
-	priority, err := optionalInt32(in.Priority)
+	priority, err := OptionalInt32(in.Priority)
 	if err != nil {
 		return nil, err
 	}
@@ -378,7 +378,7 @@ func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref
 		Description: in.Description, Priority: priority, AppliesWhen: in.AppliesWhen, Archived: in.Archived}); err != nil {
 		return nil, err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.update", id, map[string]any{"input": in}); err != nil {
+	if err := AuditProcess(ctx, tx, actor, "process.update", id, map[string]any{"input": in}); err != nil {
 		return nil, err
 	}
 	return s.GetProcess(ctx, tx, actor, id)
@@ -387,10 +387,10 @@ func (s *Service) UpdateProcess(ctx context.Context, tx pgx.Tx, actor Actor, ref
 // SaveDraft salva la bozza (anche con errori, che si vedono nei problemi: chi configura
 // non perde il lavoro). La pubblicazione rifiuta le bozze con errori.
 func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref string, raw []byte, notes string) (*ProcessInfo, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -401,7 +401,7 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref str
 	if err := saveDraft(ctx, tx, actor, id, w, notes); err != nil {
 		return nil, err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.draft.save", id, nil); err != nil {
+	if err := AuditProcess(ctx, tx, actor, "process.draft.save", id, nil); err != nil {
 		return nil, err
 	}
 	return s.GetProcess(ctx, tx, actor, id)
@@ -430,10 +430,10 @@ func saveDraft(ctx context.Context, tx pgx.Tx, actor Actor, processID string, w 
 
 // DiscardDraft cancella la bozza.
 func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref string) error {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return err
 	}
@@ -442,9 +442,9 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 		return err
 	}
 	if deleted == 0 {
-		return invalid("draft", "non c'è nessuna bozza")
+		return Invalid("draft", "non c'è nessuna bozza")
 	}
-	return auditProcess(ctx, tx, actor, "process.draft.discard", id, nil)
+	return AuditProcess(ctx, tx, actor, "process.draft.discard", id, nil)
 }
 
 // ConditionCheck è l'esito di CheckCondition: se la condizione è valida, le chiavi dei fatti che usa e, con un elemento, il risultato sui suoi fatti.

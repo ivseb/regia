@@ -32,7 +32,7 @@ var (
 	colorRe   = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 )
 
-var categories = map[string]bool{"todo": true, "in_progress": true, "done": true, "cancelled": true}
+var Categories = map[string]bool{"todo": true, "in_progress": true, "done": true, "cancelled": true}
 
 // DecodeDefinition legge una definizione JSON rifiutando i campi sconosciuti
 // (un errore di battitura in un campo non deve sparire in silenzio).
@@ -114,13 +114,13 @@ func (c *defCheck) checkPhase(i int, p Phase, meaningSeen map[string]string) {
 		c.errf(path+".name", "fase %q ripetuta", name)
 	}
 	c.phases[strings.ToLower(name)] = p
-	if !categories[p.Category] {
+	if !Categories[p.Category] {
 		c.errf(path+".category", "categoria %q non ammessa (todo, in_progress, done, cancelled)", p.Category)
 	}
 	if p.Color != "" && !colorRe.MatchString(p.Color) {
 		c.errf(path+".color", "colore %q non valido (formato #RRGGBB)", p.Color)
 	}
-	if msg := labelProblem(p.Labels, 80); msg != "" {
+	if msg := LabelProblem(p.Labels, 80); msg != "" {
 		c.errf(path+".labels", "%s", msg)
 	}
 	if m := strings.TrimSpace(p.Meaning); m != "" {
@@ -229,7 +229,7 @@ func (c *defCheck) checkTransition(i int, t Transition, gates, usedGates map[str
 		}
 	}
 	c.cond(path+".when", t.When)
-	if !validConfirm(t.Confirm) {
+	if !ValidConfirm(t.Confirm) {
 		c.errf(path+".confirm", "conferma %q non riconosciuta (start, close, cancel, reject o none)", t.Confirm)
 	}
 	if t.Back && t.System {
@@ -341,11 +341,11 @@ func (c *defCheck) checkRuleAction(ap string, a Action) {
 
 // missingParams elenca i parametri obbligatori (dallo schema registrato dall'azione) che mancano.
 func (s *Service) missingParams(a Action) []ActionField {
-	r := &s.editor
-	r.mu.RLock()
-	defer r.mu.RUnlock()
+	r := &s.Editor
+	r.Mu.RLock()
+	defer r.Mu.RUnlock()
 	var out []ActionField
-	for _, sc := range append(append([]ActionSchema{}, automationSchemas...), r.actions...) {
+	for _, sc := range append(append([]ActionSchema{}, AutomationSchemas...), r.Actions...) {
 		if sc.Kind != a.Kind {
 			continue
 		}
@@ -380,7 +380,7 @@ func (s *Service) missingParams(a Action) []ActionField {
 func RuleCodeError(ps []Problem) error {
 	for _, p := range ps {
 		if p.Level == "error" && strings.HasPrefix(p.Code, "validation.rule.") {
-			return invalidCode(p.Code, p.Path, "%s", p.Msg)
+			return InvalidCode(p.Code, p.Path, "%s", p.Msg)
 		}
 	}
 	return nil

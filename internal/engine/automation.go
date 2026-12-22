@@ -99,7 +99,7 @@ func parseLinkedEvent(rest string) (RuleEvent, error) {
 		}
 	case strings.HasPrefix(val, "category:"):
 		ev.Category = strings.TrimPrefix(val, "category:")
-		if !categories[ev.Category] {
+		if !Categories[ev.Category] {
 			return RuleEvent{}, fmt.Errorf("categoria %q non ammessa (todo, in_progress, done, cancelled)", ev.Category)
 		}
 	default:
@@ -202,17 +202,17 @@ type RuleRun struct {
 	Today  string // AAAA-MM-GG nel fuso del tenant
 }
 
-type runKey struct{}
+type RunKey struct{}
 
 // RunOf restituisce l'esecuzione di regola in corso, se c'è.
 func RunOf(ctx context.Context) (*RuleRun, bool) {
-	r, ok := ctx.Value(runKey{}).(*RuleRun)
+	r, ok := ctx.Value(RunKey{}).(*RuleRun)
 	return r, ok
 }
 
-// payload è la parte comune delle voci della storia e dell'audit di un'esecuzione, in forma di mappa
+// Payload è la parte comune delle voci della storia e dell'audit di un'esecuzione, in forma di mappa
 // per i chiamanti che vi aggiungono chiavi proprie (record è la versione tipizzata).
-func (r *RuleRun) payload() map[string]any {
+func (r *RuleRun) Payload() map[string]any {
 	p := map[string]any{"rule": r.Rule.Name, "key": r.Rule.Key, "event": r.Event, "version": r.Version}
 	if r.ProcessID != "" {
 		p["process_id"] = r.ProcessID
@@ -279,7 +279,7 @@ func Render(tpl string, el *Element, f Facts, run *RuleRun) string {
 		vals := f[name]
 		parts := make([]string, 0, len(vals))
 		for _, v := range vals {
-			parts = append(parts, formatFact(v))
+			parts = append(parts, FormatFact(v))
 		}
 		return strings.Join(parts, ", ")
 	})
@@ -287,19 +287,19 @@ func Render(tpl string, el *Element, f Facts, run *RuleRun) string {
 
 // --- Cambio di campo ---
 
-// changedFields confronta i campi prima e dopo una modifica (stesso valore salvato = nessun cambio).
-func changedFields(before, after map[string]any, keys []string) []string {
+// ChangedFields confronta i campi prima e dopo una modifica (stesso valore salvato = nessun cambio).
+func ChangedFields(before, after map[string]any, keys []string) []string {
 	var out []string
 	for _, k := range keys {
-		if !sameValue(before[k], after[k]) {
+		if !SameValue(before[k], after[k]) {
 			out = append(out, k)
 		}
 	}
 	return out
 }
 
-func sameValue(a, b any) bool {
-	if isEmptyValue(a) && isEmptyValue(b) {
+func SameValue(a, b any) bool {
+	if IsEmptyValue(a) && IsEmptyValue(b) {
 		return true
 	}
 	ja, _ := json.Marshal(a)
@@ -340,17 +340,17 @@ func withPrevious(f, before Facts, fields []string) Facts {
 	return out
 }
 
-// runChangeRules esegue le regole «change:<campo>» dei campi cambiati da una modifica.
-func (s *Service) runChangeRules(ctx context.Context, tx pgx.Tx, actor Actor, before, after *Element, fields []string) error {
+// RunChangeRules esegue le regole «change:<campo>» dei campi cambiati da una modifica.
+func (s *Service) RunChangeRules(ctx context.Context, tx pgx.Tx, actor Actor, before, after *Element, fields []string) error {
 	if len(fields) == 0 || !rulesAllowed(ctx) {
 		return nil
 	}
-	fl, err := s.flowOf(ctx, tx, after)
+	fl, err := s.FlowOf(ctx, tx, after)
 	if err != nil {
 		return err
 	}
 	var events []string
-	for _, r := range fl.w.Rules {
+	for _, r := range fl.W.Rules {
 		ev, err := ParseRuleEvent(r.On)
 		if err != nil || ev.Kind != "change" {
 			continue
@@ -382,7 +382,7 @@ func (s *Service) runChangeRules(ctx context.Context, tx pgx.Tx, actor Actor, be
 			continue
 		}
 		done[ev] = true
-		if err := s.runRulesWith(ctx, tx, actor, after, fl.w, ev, nil, &RuleRun{Event: ev, Facts: facts}); err != nil {
+		if err := s.runRulesWith(ctx, tx, actor, after, fl.W, ev, nil, &RuleRun{Event: ev, Facts: facts}); err != nil {
 			return err
 		}
 	}

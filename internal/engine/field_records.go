@@ -15,18 +15,18 @@ import (
 func lookupElementRef(ctx context.Context, tx pgx.Tx, fieldKey, s string) (fieldsql.ElementByKeyRow, error) {
 	q := fieldsql.New(tx)
 	switch {
-	case keyRe.MatchString(strings.ToUpper(s)):
+	case KeyRe.MatchString(strings.ToUpper(s)):
 		return q.ElementByKey(ctx, s)
-	case uuidRe.MatchString(strings.ToLower(s)):
+	case UuidRe.MatchString(strings.ToLower(s)):
 		r, err := q.ElementByID(ctx, strings.ToLower(s))
 		return fieldsql.ElementByKeyRow(r), err
 	}
-	return fieldsql.ElementByKeyRow{}, invalid(fieldKey, "«%s» non è una chiave: scrivi ad esempio DEM-12", s)
+	return fieldsql.ElementByKeyRow{}, Invalid(fieldKey, "«%s» non è una chiave: scrivi ad esempio DEM-12", s)
 }
 
-// refLabelsFound legge le etichette dei riferimenti con una query per genere (persone, gruppi,
+// RefLabelsFound legge le etichette dei riferimenti con una query per genere (persone, gruppi,
 // elementi): id → etichetta.
-func refLabelsFound(ctx context.Context, tx pgx.Tx, ids map[string][]string) (map[string]RefLabel, error) {
+func RefLabelsFound(ctx context.Context, tx pgx.Tx, ids map[string][]string) (map[string]RefLabel, error) {
 	q := fieldsql.New(tx)
 	found := map[string]RefLabel{}
 	for kind, list := range ids {
@@ -64,7 +64,7 @@ func refLabelsFound(ctx context.Context, tx pgx.Tx, ids map[string][]string) (ma
 }
 
 // Dati scritti nel registro dalle modifiche ai blocchi per fase.
-type lockAudit struct {
+type LockAudit struct {
 	Type  string `json:"type"`
 	Key   string `json:"key"`
 	Kind  string `json:"kind"`
@@ -72,27 +72,27 @@ type lockAudit struct {
 	Until string `json:"until"`
 }
 
-type lockProposalAudit struct {
+type LockProposalAudit struct {
 	Type     string `json:"type"`
 	Accepted bool   `json:"accepted"`
 	// Locks: blocchi applicati, chiave del dato → fase (le chiavi le definiscono i moduli).
 	Locks map[string]string `json:"locks"`
 }
 
-type importAudit struct {
+type ImportAudit struct {
 	Created      []string `json:"created"`
 	Updated      []string `json:"updated"`
 	Associations int      `json:"associations"`
 }
 
 // Dati scritti nel registro dalle modifiche ai campi personalizzati.
-type fieldCreateAudit struct {
+type FieldCreateAudit struct {
 	Key      string `json:"key"`
 	DataType string `json:"data_type"`
 	Multi    bool   `json:"multi"`
 }
 
-type fieldChangeAudit struct {
+type FieldChangeAudit struct {
 	Key     string   `json:"key"`
 	Changed []string `json:"changed"`
 }
@@ -101,14 +101,14 @@ type fieldKeyAudit struct {
 	Key string `json:"key"`
 }
 
-type fieldOptionsAudit struct {
+type FieldOptionsAudit struct {
 	Key      string `json:"key"`
 	Options  int    `json:"options"`
 	Removed  int    `json:"removed"`
 	Archived int    `json:"archived"`
 }
 
-type fieldAssocAudit struct {
+type FieldAssocAudit struct {
 	Key           string `json:"key"`
 	Type          string `json:"type"`
 	New           bool   `json:"new"`

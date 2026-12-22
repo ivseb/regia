@@ -55,7 +55,7 @@ func budgetCond(mode string) string {
 
 // budgetMode legge il modo dalla definizione: il gate deve esserci ed essere usato dai passaggi.
 func budgetMode(w *Workflow) string {
-	g, ok := w.gate(BudgetGateKey)
+	g, ok := w.Gate(BudgetGateKey)
 	if !ok {
 		return BudgetCheckOff
 	}
@@ -100,10 +100,10 @@ func (s *Service) BudgetCheckOf(ctx context.Context, tx pgx.Tx, actor Actor, el 
 	if curID == "" {
 		return nil, nil
 	}
-	if ok, err := canProcessKey(ctx, tx, actor, c.ProcessKey); err != nil || !ok {
+	if ok, err := CanProcessKey(ctx, tx, actor, c.ProcessKey); err != nil || !ok {
 		return nil, err
 	}
-	w, err := loadVersion(ctx, tx, curID)
+	w, err := LoadVersion(ctx, tx, curID)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (s *Service) SetBudgetCheck(ctx context.Context, tx pgx.Tx, actor Actor, re
 		return nil, ErrForbidden
 	}
 	if c.Draft {
-		return nil, invalidCode("validation.process.resume_draft_open", "process", "il processo ha una bozza aperta: pubblicala o scartala, poi riprova")
+		return nil, InvalidCode("validation.process.resume_draft_open", "process", "il processo ha una bozza aperta: pubblicala o scartala, poi riprova")
 	}
 	if c.Mode == mode {
 		return c, nil
@@ -192,7 +192,7 @@ func (s *Service) SetBudgetCheck(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if _, _, err := s.PublishWith(ctx, tx, actor, pi.ID, PublishInput{Notes: notes, Transition: &rule}); err != nil {
 		return nil, err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.budget_check", pi.ID, map[string]any{
+	if err := AuditProcess(ctx, tx, actor, "process.budget_check", pi.ID, map[string]any{
 		"mode": mode, "before": c.Mode, "element": el.Key}); err != nil {
 		return nil, err
 	}

@@ -35,7 +35,7 @@ type GuideInput struct {
 
 // Guides elenca le guide del processo (la lettura è di tutti, dentro il tenant).
 func (s *Service) Guides(ctx context.Context, tx pgx.Tx, ref string) ([]Guide, error) {
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -72,20 +72,20 @@ func (s *Service) GuidesFor(ctx context.Context, tx pgx.Tx, processID, phase str
 func (in *GuideInput) check(ctx context.Context, tx pgx.Tx, processID string) error {
 	in.Title, in.Target = strings.TrimSpace(in.Title), strings.TrimSpace(in.Target)
 	if !slices.Contains([]string{"document", "link", "knowledge"}, in.Kind) {
-		return invalid("kind", "tipo di guida non valido: documento, link o pagina Knowledge")
+		return Invalid("kind", "tipo di guida non valido: documento, link o pagina Knowledge")
 	}
 	if in.Title == "" || len([]rune(in.Title)) > 200 {
-		return invalid("title", "il titolo è obbligatorio (fino a 200 caratteri)")
+		return Invalid("title", "il titolo è obbligatorio (fino a 200 caratteri)")
 	}
 	if in.Target == "" || len(in.Target) > 2000 {
-		return invalid("target", "la destinazione è obbligatoria")
+		return Invalid("target", "la destinazione è obbligatoria")
 	}
 	if in.Kind == "knowledge" {
 		if strings.ContainsAny(in.Target, " /?#\\") {
-			return invalid("target", "indica la chiave della pagina Knowledge, per esempio DOC-12")
+			return Invalid("target", "indica la chiave della pagina Knowledge, per esempio DOC-12")
 		}
 	} else if !(strings.HasPrefix(in.Target, "https://") || strings.HasPrefix(in.Target, "http://") || (strings.HasPrefix(in.Target, "/") && !strings.HasPrefix(in.Target, "//"))) {
-		return invalid("target", "l'indirizzo deve iniziare con https://, http:// o /")
+		return Invalid("target", "l'indirizzo deve iniziare con https://, http:// o /")
 	}
 	if in.Phase != nil {
 		ph := strings.TrimSpace(*in.Phase)
@@ -98,7 +98,7 @@ func (in *GuideInput) check(ctx context.Context, tx pgx.Tx, processID string) er
 				return err
 			}
 			if !ok {
-				return invalid("phase", "il processo non ha una fase %q", ph)
+				return Invalid("phase", "il processo non ha una fase %q", ph)
 			}
 		}
 	}
@@ -107,10 +107,10 @@ func (in *GuideInput) check(ctx context.Context, tx pgx.Tx, processID string) er
 
 // CreateGuide allega una guida al processo o a una sua fase.
 func (s *Service) CreateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in GuideInput) (*Guide, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -127,22 +127,22 @@ func (s *Service) CreateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 		Target: in.Target, Position: pos, MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	return g, auditProcess(ctx, tx, actor, "process.guide.add", id, map[string]any{"guide": g.ID, "kind": g.Kind})
+	return g, AuditProcess(ctx, tx, actor, "process.guide.add", id, map[string]any{"guide": g.ID, "kind": g.Kind})
 }
 
 // UpdateGuide sostituisce i dati di una guida.
 func (s *Service) UpdateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, guideID string, in GuideInput) (*Guide, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
 	if err := in.check(ctx, tx, id); err != nil {
 		return nil, err
 	}
-	position, err := optionalInt32(in.Position)
+	position, err := OptionalInt32(in.Position)
 	if err != nil {
 		return nil, err
 	}
@@ -155,15 +155,15 @@ func (s *Service) UpdateGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, 
 		return nil, err
 	}
 	g := &Guide{ID: row.ID, Phase: row.Phase, Kind: row.Kind, Title: row.Title, Target: row.Target, Position: int(row.Position)}
-	return g, auditProcess(ctx, tx, actor, "process.guide.update", id, map[string]any{"guide": g.ID})
+	return g, AuditProcess(ctx, tx, actor, "process.guide.update", id, map[string]any{"guide": g.ID})
 }
 
 // DeleteGuide toglie una guida.
 func (s *Service) DeleteGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, guideID string) error {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func (s *Service) DeleteGuide(ctx context.Context, tx pgx.Tx, actor Actor, ref, 
 	if removed == 0 {
 		return ErrNotFound
 	}
-	return auditProcess(ctx, tx, actor, "process.guide.remove", id, map[string]any{"guide": guideID})
+	return AuditProcess(ctx, tx, actor, "process.guide.remove", id, map[string]any{"guide": guideID})
 }
 
 // VersionNotice avvisa chi lavora su una richiesta ancora su una versione sostituita.
@@ -210,7 +210,7 @@ func (s *Service) VersionNoticeOf(ctx context.Context, tx pgx.Tx, actor Actor, e
 		return nil, nil
 	}
 	n.Since = *since
-	if n.CanMigrate, err = canProcessKey(ctx, tx, actor, n.ProcessKey); err != nil {
+	if n.CanMigrate, err = CanProcessKey(ctx, tx, actor, n.ProcessKey); err != nil {
 		return nil, err
 	}
 	if n.Owners, err = ConfigOwnerNames(ctx, tx, AreaProcesses, KindProcess, n.ProcessKey); err != nil {
@@ -224,7 +224,7 @@ func (s *Service) VersionNoticeOf(ctx context.Context, tx pgx.Tx, actor Actor, e
 		return nil, err
 	}
 	n.CurrentVersion = int(published.Number)
-	cur, err := loadVersion(ctx, tx, published.ID)
+	cur, err := LoadVersion(ctx, tx, published.ID)
 	if err != nil {
 		return nil, err
 	}

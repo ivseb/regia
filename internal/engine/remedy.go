@@ -71,8 +71,8 @@ var remedyFacts = map[string]Remedy{
 	"open_notifications": {Kind: "incident_notifications"},
 }
 
-// remedyChecks: i controlli scritti nel codice dei moduli.
-var remedyChecks = map[string]Remedy{
+// RemedyChecks: i controlli scritti nel codice dei moduli.
+var RemedyChecks = map[string]Remedy{
 	"estimate": {Kind: "estimate"},
 	"sponsor":  {Kind: "roles", Target: "sponsor"},
 }
@@ -88,16 +88,13 @@ func (r *Remedy) valid() bool {
 	return len(r.Label) <= 80 && len(r.Target) <= 200
 }
 
-// GateRemedy è gateRemedy per chi legge un processo da fuori (il percorso della richiesta).
-func GateRemedy(g Gate) *Remedy { return gateRemedy(g) }
-
-// gateRemedy restituisce il rimedio del controllo: quello dichiarato, o quello ricavato.
-func gateRemedy(g Gate) *Remedy {
+// GateRemedy restituisce il rimedio del controllo: quello dichiarato, o quello ricavato.
+func GateRemedy(g Gate) *Remedy {
 	if g.Remedy != nil && g.Remedy.valid() {
 		r := *g.Remedy
 		return &r
 	}
-	if r, ok := remedyChecks[g.Check]; ok && g.Condition == "" {
+	if r, ok := RemedyChecks[g.Check]; ok && g.Condition == "" {
 		return &r
 	}
 	return remedyFromCondition(g.Condition)

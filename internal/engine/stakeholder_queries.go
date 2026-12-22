@@ -87,7 +87,7 @@ func ApprovalPolicyRoles(ctx context.Context, tx pgx.Tx, typeID string) ([]strin
 
 // StakeholderRoleChoices elenca i ruoli dell'organizzazione per nome.
 func StakeholderRoleChoices(ctx context.Context, tx pgx.Tx) ([]StakeholderRoleChoice, error) {
-	roles, err := objectRoles(ctx, tx)
+	roles, err := ObjectRoles(ctx, tx)
 	if err != nil {
 		return nil, err
 	}

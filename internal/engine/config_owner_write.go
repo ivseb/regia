@@ -100,7 +100,7 @@ func configRole(ctx context.Context, tx pgx.Tx, area, kind string) (string, erro
 // AddConfigOwner dà a una persona, a un gruppo o a un'unità l'incarico di gestore di un'area o di un oggetto di
 // configurazione. Solo chi amministra l'organizzazione.
 func AddConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, in ConfigOwnerInput) (*ConfigOwner, error) {
-	if !actor.Has(permTenantAdminKey) {
+	if !actor.Has(PermTenantAdminKey) {
 		return nil, ErrForbidden
 	}
 	if err := in.validate(); err != nil {
@@ -137,7 +137,7 @@ func AddConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, in ConfigOwnerI
 		Kind: in.Kind, Key: in.Key, Reason: strings.TrimSpace(in.Note), GrantedBy: actor.MemberID}); err != nil {
 		return nil, err
 	}
-	payload := configOwnerAudit{Assignment: id, Area: in.Area, Kind: in.Kind, Key: in.Key,
+	payload := ConfigOwnerAudit{Assignment: id, Area: in.Area, Kind: in.Kind, Key: in.Key,
 		Member: sqlval.OptionalString(in.MemberID), Group: sqlval.OptionalString(in.GroupID), HolderUnit: sqlval.OptionalString(in.HolderUnitID)}
 	if err := recordConfigOwner(ctx, tx, actor, "role.assign", roleID, payload); err != nil {
 		return nil, err
@@ -153,7 +153,7 @@ func AddConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, in ConfigOwnerI
 
 // RemoveConfigOwner toglie l'incarico di gestore: resta nella storia, revocato. Solo chi amministra l'organizzazione.
 func RemoveConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, id string) error {
-	if !actor.Has(permTenantAdminKey) {
+	if !actor.Has(PermTenantAdminKey) {
 		return ErrForbidden
 	}
 	if !IsUUID(id) {
@@ -170,12 +170,12 @@ func RemoveConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, id string) e
 	if err := q.RevokeConfigAssignment(ctx, controlsql.RevokeConfigAssignmentParams{ID: id, RevokedBy: actor.MemberID}); err != nil {
 		return err
 	}
-	return recordConfigOwner(ctx, tx, actor, "role.unassign", row.RoleID, configOwnerAudit{
+	return recordConfigOwner(ctx, tx, actor, "role.unassign", row.RoleID, ConfigOwnerAudit{
 		Assignment: id, Area: sqlval.Deref(row.Area), Kind: sqlval.Deref(row.Kind), Key: sqlval.Deref(row.Key),
 		Member: row.MemberID, Group: row.GroupID, HolderUnit: row.HolderUnitID})
 }
 
-func recordConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, action, roleID string, payload configOwnerAudit) error {
+func recordConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, action, roleID string, payload ConfigOwnerAudit) error {
 	payload.ByAdminReason = ByAdminReasonOf(ctx)
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "role", EntityID: roleID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)

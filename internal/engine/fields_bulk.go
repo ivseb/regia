@@ -25,7 +25,7 @@ type IndexedValue struct {
 
 // TypeFieldDefs restituisce i campi associati al tipo (id del tipo), come li usa il motore.
 func TypeFieldDefs(ctx context.Context, tx pgx.Tx, typeID string) ([]FieldDef, error) {
-	return loadTypeFields(ctx, tx, typeID)
+	return LoadTypeFields(ctx, tx, typeID)
 }
 
 // IndexValues calcola le righe dell'indice per i valori già normalizzati di un elemento.
@@ -39,4 +39,4 @@ func IndexValues(defs []FieldDef, fields map[string]any) []IndexedValue {
 }
 
 // IsUUID dice se il testo è un id (minuscolo) di un elemento, un'opzione o un membro.
-func IsUUID(s string) bool { return uuidRe.MatchString(s) }
+func IsUUID(s string) bool { return UuidRe.MatchString(s) }

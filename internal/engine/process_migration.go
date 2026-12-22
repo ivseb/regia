@@ -54,7 +54,7 @@ func (s *Service) migrationPlan(ctx context.Context, tx pgx.Tx, processID string
 		return nil, "", nil, err
 	}
 	toID, toNum := to.ID, int(to.Number)
-	target, err := loadVersion(ctx, tx, toID)
+	target, err := LoadVersion(ctx, tx, toID)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -89,10 +89,10 @@ func (s *Service) migrationPlan(ctx context.Context, tx pgx.Tx, processID string
 
 // PreviewMigration mostra cosa succederebbe migrando gli elementi alla versione di arrivo.
 func (s *Service) PreviewMigration(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in MigrationInput) (*MigrationPlan, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, _, err := resolveProcess(ctx, tx, ref)
+	id, _, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -104,10 +104,10 @@ func (s *Service) PreviewMigration(ctx context.Context, tx pgx.Tx, actor Actor, 
 // corrispondenza: chi configura deve indicarla in PhaseMap. Ogni elemento migrato ha
 // una voce nella storia; l'audit registra la migrazione con i numeri.
 func (s *Service) Migrate(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in MigrationInput) (*MigrationPlan, error) {
-	if err := requireProcess(ctx, tx, actor, ref); err != nil {
+	if err := RequireProcess(ctx, tx, actor, ref); err != nil {
 		return nil, err
 	}
-	id, typeID, err := resolveProcess(ctx, tx, ref)
+	id, typeID, err := ResolveProcess(ctx, tx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -116,12 +116,12 @@ func (s *Service) Migrate(ctx context.Context, tx pgx.Tx, actor Actor, ref strin
 		return nil, err
 	}
 	if plan.Blocked > 0 {
-		return plan, invalid("phase_map", "%d elementi sono in fasi che la versione %d non ha: indica dove portarli", plan.Blocked, plan.ToVersion)
+		return plan, Invalid("phase_map", "%d elementi sono in fasi che la versione %d non ha: indica dove portarli", plan.Blocked, plan.ToVersion)
 	}
 	if err := s.moveGroups(ctx, tx, actor, id, typeID, toID, plan.ToVersion, target, plan.Groups); err != nil {
 		return nil, err
 	}
-	if err := auditProcess(ctx, tx, actor, "process.migrate", id, map[string]any{
+	if err := AuditProcess(ctx, tx, actor, "process.migrate", id, map[string]any{
 		"to_version": plan.ToVersion, "total": plan.Total, "groups": plan.Groups, "phase_map": in.PhaseMap}); err != nil {
 		return nil, err
 	}
@@ -132,13 +132,13 @@ func (s *Service) Migrate(ctx context.Context, tx pgx.Tx, actor Actor, ref strin
 // con una voce nella storia di ciascuno. È la macchina di migrazione, usata dalla migrazione
 // esplicita e dalla regola di transizione all'entrata in vigore.
 func (s *Service) moveGroups(ctx context.Context, tx pgx.Tx, actor Actor, processID, typeID, toID string, toNumber int, target *Workflow, groups []MigrationGroup) error {
-	t, err := loadTypeByID(ctx, tx, typeID)
+	t, err := LoadTypeByID(ctx, tx, typeID)
 	if err != nil {
 		return err
 	}
-	states := phaseStates(target, t.options)
+	states := PhaseStates(target, t.Options)
 	for _, g := range groups {
-		st, ok := findState(states, g.TargetPhase)
+		st, ok := FindState(states, g.TargetPhase)
 		if !ok {
 			return fmt.Errorf("fase %q senza opzione di stato", g.TargetPhase)
 		}

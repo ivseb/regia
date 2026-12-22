@@ -53,10 +53,10 @@ const (
 )
 
 const (
-	permTenantAdminKey  = "tenant.admin"
+	PermTenantAdminKey  = "tenant.admin"
 	permRequirementsKey = "requirements.admin"
 	permDevsecopsKey    = "devsecops.admin"
-	permPortfolioKey    = "portfolio.admin"
+	PermPortfolioKey    = "portfolio.admin"
 	permFinanceWriteKey = "finance.write"
 	permGRCAdminKey     = "grc.admin"
 	permRiskAdminKey    = "risk.admin"
@@ -90,8 +90,8 @@ var areaPerm = map[string]string{
 	AreaReviews:      PermProcessAdmin,
 	AreaRequirements: permRequirementsKey,
 	AreaDevsecops:    permDevsecopsKey,
-	AreaPortal:       permPortfolioKey,
-	AreaGovernance:   permPortfolioKey,
+	AreaPortal:       PermPortfolioKey,
+	AreaGovernance:   PermPortfolioKey,
 	AreaOrganization: permFinanceWriteKey,
 	AreaCompliance:   permGRCAdminKey,
 	AreaRisks:        permRiskAdminKey,
@@ -117,7 +117,7 @@ type ConfigScope struct {
 // LoadConfigScope legge le deleghe dell'attore: gli incarichi di gestore tenuti di persona, per gruppo o per unità.
 func LoadConfigScope(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigScope, error) {
 	c := &ConfigScope{actor: a, leadTeams: map[string]bool{}, leadTypes: map[string]bool{}, leadTemplates: map[string]bool{}}
-	if !IsUUID(a.MemberID) || a.Has(permTenantAdminKey) {
+	if !IsUUID(a.MemberID) || a.Has(PermTenantAdminKey) {
 		return c, nil
 	}
 	q := controlsql.New(tx)
@@ -162,7 +162,7 @@ func LoadConfigScope(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigScope, err
 }
 
 // admin: tenant.admin e «*» possono tutto.
-func (c *ConfigScope) admin() bool { return c.actor.Has(permTenantAdminKey) }
+func (c *ConfigScope) admin() bool { return c.actor.Has(PermTenantAdminKey) }
 
 // Global: l'attore ha il permesso che copre tutta l'area (o è amministratore).
 func (c *ConfigScope) Global(area string) bool {
@@ -173,15 +173,15 @@ func (c *ConfigScope) Global(area string) bool {
 	return p != "" && c.actor.Has(p)
 }
 
-// ownsArea: responsabile dell'area intera.
-func (c *ConfigScope) ownsArea(area string) bool {
+// OwnsArea: responsabile dell'area intera.
+func (c *ConfigScope) OwnsArea(area string) bool {
 	return slices.ContainsFunc(c.owned, func(r ConfigRef) bool { return r.Area == area && r.Kind == "" })
 }
 
 // Owns: responsabile (per delega o implicito) dell'area o dell'oggetto, senza contare i
 // permessi globali. Serve alle aree dove il permesso dipende dall'oggetto (le approvazioni).
 func (c *ConfigScope) Owns(area, kind, key string) bool {
-	if c.ownsArea(area) {
+	if c.OwnsArea(area) {
 		return true
 	}
 	if kind == "" || key == "" {
@@ -226,7 +226,7 @@ func (c *ConfigScope) Owned() []ConfigRef { return c.owned }
 
 // CanConfigure è la funzione unica: l'attore configura l'area (kind e key vuoti) o l'oggetto?
 func CanConfigure(ctx context.Context, tx pgx.Tx, a Actor, area, kind, key string) (bool, error) {
-	if a.Has(permTenantAdminKey) {
+	if a.Has(PermTenantAdminKey) {
 		return true, nil
 	}
 	if p := areaPerm[area]; p != "" && a.Has(p) {
@@ -468,7 +468,7 @@ func ConfigOf(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigMine, error) {
 		if !c.HasAny(area) {
 			continue
 		}
-		x := ConfigMineArea{Area: area, All: c.Global(area) || c.ownsArea(area), Objects: []ConfigObject{}}
+		x := ConfigMineArea{Area: area, All: c.Global(area) || c.OwnsArea(area), Objects: []ConfigObject{}}
 		if !x.All {
 			seen := map[ConfigRef]bool{}
 			add := func(kind, key string) {

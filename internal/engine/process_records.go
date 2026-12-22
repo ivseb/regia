@@ -4,15 +4,15 @@ import (
 	"regia/internal/engine/internal/processsql"
 )
 
-// variantCand è un processo pubblicato che può applicarsi a un elemento: la condizione
+// VariantCand è un processo pubblicato che può applicarsi a un elemento: la condizione
 // di applicabilità e la versione in vigore.
-type variantCand struct {
-	id, name, when, versionID string
+type VariantCand struct {
+	id, Name, When, VersionID string
 	number                    int
 }
 
-func newProcessCandidate(r processsql.PublishedProcessCandidatesRow) variantCand {
-	return variantCand{id: r.ID, name: r.Name, when: r.AppliesWhen, versionID: r.VersionID, number: int(r.Number)}
+func newProcessCandidate(r processsql.PublishedProcessCandidatesRow) VariantCand {
+	return VariantCand{id: r.ID, Name: r.Name, When: r.AppliesWhen, VersionID: r.VersionID, number: int(r.Number)}
 }
 
 // namedKeys converte coppie chiave/nome lette dal database nel tipo della risposta.

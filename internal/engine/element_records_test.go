@@ -13,12 +13,12 @@ func TestElementRecordsJSONContract(t *testing.T) {
 		v    any
 		want string
 	}{
-		{"calendario eliminato", calendarAudit{}, `{"before":null,"after":null}`},
-		{"calendario spostato", calendarAudit{Reassigned: []calendarMove{{CalendarID: "c", ID: "u", Kind: "org_unit"}}},
+		{"calendario eliminato", CalendarAudit{}, `{"before":null,"after":null}`},
+		{"calendario spostato", CalendarAudit{Reassigned: []CalendarMove{{CalendarID: "c", ID: "u", Kind: "org_unit"}}},
 			`{"before":null,"after":null,"reassigned":[{"calendar_id":"c","id":"u","kind":"org_unit"}]}`},
-		{"regola eliminata", orgRuleAudit{Key: "k", ProcessID: "p", Before: &orgRuleView{Recipients: []OrgRecipient{{Kind: "role", Key: "owner"}}}},
+		{"regola eliminata", OrgRuleAudit{Key: "k", ProcessID: "p", Before: &OrgRuleView{Recipients: []OrgRecipient{{Kind: "role", Key: "owner"}}}},
 			`{"key":"k","process_id":"p","before":{"event":"","stage":"","when":"","recipients":[{"kind":"role","key":"owner"}],"email":false,"message":"","enabled":false},"after":null}`},
-		{"avviso", orgNoticePayload{Event: "created", Process: "Richieste", RuleID: "r"},
+		{"avviso", OrgNoticePayload{Event: "created", Process: "Richieste", RuleID: "r"},
 			`{"event":"created","stage":"","process":"Richieste","rule_id":"r","message":""}`},
 		{"blocco di eliminazione", DeletionBlocker{Code: "children", Count: 2}, `{"code":"children","count":2}`},
 	}
@@ -32,7 +32,7 @@ func TestElementRecordsJSONContract(t *testing.T) {
 
 func TestDecodeRecipientsEmptyIsList(t *testing.T) {
 	for _, raw := range [][]byte{nil, []byte("null"), []byte("[]")} {
-		got, err := decodeRecipients(raw)
+		got, err := DecodeRecipients(raw)
 		if err != nil || got == nil || len(got) != 0 {
 			t.Errorf("%q: %v %v", raw, got, err)
 		}
@@ -40,13 +40,13 @@ func TestDecodeRecipientsEmptyIsList(t *testing.T) {
 }
 
 func TestJSONBytesKeepsRawAndNil(t *testing.T) {
-	if jsonBytes(nil) != nil {
+	if JsonBytes(nil) != nil {
 		t.Error("nil deve restare NULL")
 	}
-	if got := jsonBytes(json.RawMessage(`{"a":1}`)); string(got) != `{"a":1}` {
+	if got := JsonBytes(json.RawMessage(`{"a":1}`)); string(got) != `{"a":1}` {
 		t.Errorf("raw: %s", got)
 	}
-	if got := jsonBytes(map[string]any{"target": "x"}); string(got) != `{"target":"x"}` {
+	if got := JsonBytes(map[string]any{"target": "x"}); string(got) != `{"target":"x"}` {
 		t.Errorf("mappa: %s", got)
 	}
 }

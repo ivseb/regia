@@ -43,7 +43,7 @@ func (s *Service) validateRefs(ctx context.Context, tx pgx.Tx, w *Workflow, type
 			return nil, err
 		}
 	}
-	more, err := s.validateLinked(ctx, tx, w, typeID)
+	more, err := s.ValidateLinked(ctx, tx, w, typeID)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func (rc *refsCheck) checkTransitionRefs(w *Workflow) error {
 func (rc *refsCheck) checkGateRefs(w *Workflow, knownGuards map[string]bool) {
 	for i, g := range w.Gates {
 		if g.Check != "" && !knownGuards[g.Check] {
-			if _, ok := rc.s.hooks.Guards[g.Check]; !ok {
+			if _, ok := rc.s.Hooks.Guards[g.Check]; !ok {
 				rc.problem("error", fmt.Sprintf("gates[%d].check", i), fmt.Sprintf("controllo %q non disponibile", g.Check), "")
 			}
 		}
@@ -142,7 +142,7 @@ func (rc *refsCheck) checkEventRef(i int, r Rule) error {
 				return err
 			}
 		}
-		if _, ok := findDate(rc.dates, ev.Date); !ok {
+		if _, ok := FindDate(rc.dates, ev.Date); !ok {
 			rc.problem("error", path, fmt.Sprintf("la data %q non è del tipo", ev.Date), "validation.rule.date_unknown")
 		}
 	}
@@ -198,12 +198,12 @@ func (rc *refsCheck) checkGroupRef(ap string, a Action) error {
 // non va controllata oltre.
 func (rc *refsCheck) checkKindRef(ap string, a Action) (bool, error) {
 	s := rc.s
-	if automationKinds[a.Kind] {
+	if AutomationKinds[a.Kind] {
 		if missing := s.missingParams(a); len(missing) > 0 {
 			rc.missingProblems(ap, missing)
 			return false, nil
 		}
-		msgs, err := s.checkAutomation(rc.ctx, rc.tx, rc.typeID, a)
+		msgs, err := s.CheckAutomation(rc.ctx, rc.tx, rc.typeID, a)
 		if err != nil {
 			return false, err
 		}
@@ -215,7 +215,7 @@ func (rc *refsCheck) checkKindRef(ap string, a Action) (bool, error) {
 	if a.Kind == "assign_role" || a.Kind == "" {
 		return false, nil
 	}
-	d, ok := s.hooks.Actions[a.Kind]
+	d, ok := s.Hooks.Actions[a.Kind]
 	if !ok && rc.knownActions[a.Kind] {
 		return true, nil
 	}
@@ -227,8 +227,8 @@ func (rc *refsCheck) checkKindRef(ap string, a Action) (bool, error) {
 		rc.missingProblems(ap, missing)
 		return false, nil
 	}
-	if d.check != nil {
-		msgs, err := d.check(withRuleType(rc.ctx, rc.tx, rc.typeID), rc.tx, a)
+	if d.Check != nil {
+		msgs, err := d.Check(withRuleType(rc.ctx, rc.tx, rc.typeID), rc.tx, a)
 		if err != nil {
 			return false, err
 		}
@@ -249,8 +249,8 @@ func (rc *refsCheck) missingProblems(ap string, missing []ActionField) {
 
 // Guards elenca i controlli registrati dai moduli (per l'editor dei gate).
 func (s *Service) GuardNames() []string {
-	out := make([]string, 0, len(s.hooks.Guards))
-	for k := range s.hooks.Guards {
+	out := make([]string, 0, len(s.Hooks.Guards))
+	for k := range s.Hooks.Guards {
 		out = append(out, k)
 	}
 	slices.Sort(out)

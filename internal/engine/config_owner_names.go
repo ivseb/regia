@@ -9,8 +9,8 @@ import (
 	"regia/internal/engine/internal/controlsql"
 )
 
-// canProcessKey: l'attore configura il processo con questa chiave (booleano, senza errore di accesso).
-func canProcessKey(ctx context.Context, tx pgx.Tx, a Actor, key string) (bool, error) {
+// CanProcessKey: l'attore configura il processo con questa chiave (booleano, senza errore di accesso).
+func CanProcessKey(ctx context.Context, tx pgx.Tx, a Actor, key string) (bool, error) {
 	return CanConfigure(ctx, tx, a, AreaProcesses, KindProcess, key)
 }
 

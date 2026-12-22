@@ -157,7 +157,7 @@ func confCanRemove(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (bo
 	if err != nil || mine {
 		return mine, err
 	}
-	return HasRole(ctx, tx, el.ID, actor.MemberID, correctionRoles[el.TypeKey])
+	return HasRole(ctx, tx, el.ID, actor.MemberID, CorrectionRoles[el.TypeKey])
 }
 
 // SetConfidential marca (on) o smarca la richiesta e imposta chi la vede. La propagazione ai
@@ -167,7 +167,7 @@ func confCanRemove(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (bo
 // altrimenti perderebbe la vista. Smarcare è più stretto di marcare (confCanRemove). Ogni cambio va nell'audit e
 // nella storia.
 func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, on bool, members, groups []string) (*Confidentiality, error) {
-	el, err := s.lockForWrite(ctx, tx, actor, elementID)
+	el, err := s.LockForWrite(ctx, tx, actor, elementID)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +186,7 @@ func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, e
 		return nil, err
 	}
 	if root != nil && *root != el.ID {
-		return nil, invalidCode("validation.confidential_inherited", "confidential",
+		return nil, InvalidCode("validation.confidential_inherited", "confidential",
 			"la riservatezza viene dalla richiesta madre: si cambia da lì")
 	}
 	oldM, oldG, err := confList(ctx, tx, el.ID)
@@ -280,12 +280,12 @@ func confCheckHolders(ctx context.Context, tx pgx.Tx, members, groups []string) 
 	q := controlsql.New(tx)
 	for _, m := range members {
 		if ok, err := q.ConfMemberActive(ctx, m); err != nil || !ok {
-			return invalidCode("validation.member_not_found", "members", "persona inesistente")
+			return InvalidCode("validation.member_not_found", "members", "persona inesistente")
 		}
 	}
 	for _, g := range groups {
 		if ok, err := q.ConfGroupExists(ctx, g); err != nil || !ok {
-			return invalidCode("validation.group_not_found", "groups", "gruppo inesistente")
+			return InvalidCode("validation.group_not_found", "groups", "gruppo inesistente")
 		}
 	}
 	return nil
@@ -303,13 +303,13 @@ func dedupe(in []string) []string {
 
 // confRecord scrive la storia dell'elemento e l'audit del cambio.
 func confRecord(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, kind string, members, groups, oldM, oldG []string) error {
-	added := confidentialAdded{Change: kind, Members: members, Groups: groups}
-	removed := confidentialRemoved{Members: oldM, Groups: oldG}
-	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "confidential", "", added, removed); err != nil {
+	added := ConfidentialAdded{Change: kind, Members: members, Groups: groups}
+	removed := ConfidentialRemoved{Members: oldM, Groups: oldG}
+	if err := AddActivity(ctx, tx, el.ID, actor.MemberID, "confidential", "", added, removed); err != nil {
 		return err
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{
 		Action: "element.confidential", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-	}, confidentialAudit{Change: kind, Key: el.Key, Members: len(members), Groups: len(groups)})
+	}, ConfidentialAudit{Change: kind, Key: el.Key, Members: len(members), Groups: len(groups)})
 }

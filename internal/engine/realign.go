@@ -32,15 +32,15 @@ type Realigned struct {
 // RealignProcess ricalcola processo e fase di `after` (l'elemento riletto dopo la modifica) rispetto a `before`
 // (com'era prima). Non scrive nulla se tutto è già a posto.
 func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, before, after *Element) (*Realigned, error) {
-	old, err := s.flowOf(ctx, tx, before)
+	old, err := s.FlowOf(ctx, tx, before)
 	if err != nil {
 		return nil, err
 	}
-	t, err := loadTypeByID(ctx, tx, after.TypeID)
+	t, err := LoadTypeByID(ctx, tx, after.TypeID)
 	if err != nil {
 		return nil, err
 	}
-	cands, err := s.variantCandidates(ctx, tx, after.TypeID)
+	cands, err := s.VariantCandidates(ctx, tx, after.TypeID)
 	if err != nil {
 		return nil, err
 	}
@@ -53,16 +53,16 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 			return nil, err
 		}
 		if chosen == nil {
-			return nil, invalid("process", "nessun processo si applica a questo elemento: chiedi all'amministratore di processo")
+			return nil, Invalid("process", "nessun processo si applica a questo elemento: chiedi all'amministratore di processo")
 		}
-		if w, err = loadVersion(ctx, tx, chosen.versionID); err != nil {
+		if w, err = LoadVersion(ctx, tx, chosen.VersionID); err != nil {
 			return nil, err
 		}
-		states = phaseStates(w, t.options)
-		versionID, procName = &chosen.versionID, chosen.name
+		states = PhaseStates(w, t.Options)
+		versionID, procName = &chosen.VersionID, chosen.Name
 	}
 	// La fase: per nome, poi la iniziale, poi per categoria.
-	target, ok := matchingPhase(states, before, old.w, w)
+	target, ok := matchingPhase(states, before, old.W, w)
 	if !ok {
 		return nil, InvalidParams("validation.work.no_matching_phase", "phase", map[string]any{"phase": before.State},
 			"il processo di destinazione non ha una fase come «%s»", before.State)
@@ -76,13 +76,13 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 	if err := q.SetElementProcessVersion(ctx, elementsql.SetElementProcessVersionParams{ElementID: after.ID, VersionID: versionID}); err != nil {
 		return nil, err
 	}
-	if err := writeState(ctx, tx, after.ID, target, actor.MemberID); err != nil {
+	if err := WriteState(ctx, tx, after.ID, target, actor.MemberID); err != nil {
 		return nil, err
 	}
 	out.Changed = true
 	if versionID != nil {
 		number, _ := q.ProcessVersionNumber(ctx, *versionID)
-		if err := addActivity(ctx, tx, after.ID, actor.MemberID, "process", "variant",
+		if err := AddActivity(ctx, tx, after.ID, actor.MemberID, "process", "variant",
 			map[string]any{"process": procName, "version": number, "state": target.Name, "by": "realign"},
 			map[string]any{"state": before.State}); err != nil {
 			return nil, err
@@ -93,11 +93,11 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 
 // chooseCandidate sceglie la prima variante senza condizione o con la condizione vera per l'elemento; una
 // condizione che non si legge si salta. I fatti si leggono una volta sola, alla prima condizione.
-func (s *Service) chooseCandidate(ctx context.Context, tx pgx.Tx, after *Element, cands []variantCand) (*variantCand, error) {
+func (s *Service) chooseCandidate(ctx context.Context, tx pgx.Tx, after *Element, cands []VariantCand) (*VariantCand, error) {
 	var facts Facts
 	var err error
 	for i, c := range cands {
-		if c.when == "" {
+		if c.When == "" {
 			return &cands[i], nil
 		}
 		if facts == nil {
@@ -105,7 +105,7 @@ func (s *Service) chooseCandidate(ctx context.Context, tx pgx.Tx, after *Element
 				return nil, err
 			}
 		}
-		cond, err := ParseCondition(c.when)
+		cond, err := ParseCondition(c.When)
 		if err != nil {
 			continue
 		}
@@ -118,9 +118,9 @@ func (s *Service) chooseCandidate(ctx context.Context, tx pgx.Tx, after *Element
 
 // matchingPhase cerca la fase di destinazione: per nome, poi la iniziale (se prima era nella iniziale), poi per categoria.
 func matchingPhase(states []State, before *Element, oldW, w *Workflow) (State, bool) {
-	target, ok := findState(states, before.State)
+	target, ok := FindState(states, before.State)
 	if !ok && oldW != nil && oldW.Initial != "" && strings.EqualFold(before.State, oldW.Initial) && w != nil {
-		target, ok = findState(states, w.Initial)
+		target, ok = FindState(states, w.Initial)
 	}
 	if !ok {
 		for _, st := range states {

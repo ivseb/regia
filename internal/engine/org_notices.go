@@ -97,7 +97,7 @@ type OrgRuleInput struct {
 // Esecuzione: una query sola per transizione.
 
 // orgRuleApplies valuta la condizione di una regola sui fatti dell'elemento, letti una sola volta.
-func (s *Service) orgRuleApplies(ctx context.Context, tx pgx.Tx, el *Element, lf **lazyFacts, when string) (bool, error) {
+func (s *Service) orgRuleApplies(ctx context.Context, tx pgx.Tx, el *Element, lf **LazyFacts, when string) (bool, error) {
 	if when == "" {
 		return true, nil
 	}
@@ -106,9 +106,9 @@ func (s *Service) orgRuleApplies(ctx context.Context, tx pgx.Tx, el *Element, lf
 		return false, nil // la regola si è scritta con una condizione valida: una illeggibile non è mai vera
 	}
 	if *lf == nil {
-		*lf = &lazyFacts{s: s, el: el}
+		*lf = &LazyFacts{S: s, El: el}
 	}
-	f, err := (*lf).get(ctx, tx)
+	f, err := (*lf).Get(ctx, tx)
 	if err != nil {
 		return false, err
 	}
@@ -157,10 +157,10 @@ func (s *Service) NotifyOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 	if err != nil || len(rules) == 0 {
 		return err
 	}
-	var lf *lazyFacts
+	var lf *LazyFacts
 	done := map[string]bool{} // chi ha già l'avviso di questo evento
 	for _, d := range rules {
-		recipients, err := decodeRecipients(d.Recipients)
+		recipients, err := DecodeRecipients(d.Recipients)
 		if err != nil {
 			return err
 		}
@@ -176,7 +176,7 @@ func (s *Service) NotifyOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 		for id := range done {
 			n.Exclude = append(n.Exclude, id)
 		}
-		got, err := notify.EmitPayload(ctx, tx, n, orgNoticePayload{Event: event, Stage: stage, Process: d.Process, RuleID: d.ID, Message: d.Message})
+		got, err := notify.EmitPayload(ctx, tx, n, OrgNoticePayload{Event: event, Stage: stage, Process: d.Process, RuleID: d.ID, Message: d.Message})
 		if err != nil {
 			return err
 		}
@@ -234,7 +234,7 @@ type OrgRuleList struct {
 
 // orgRuleOf converte la riga letta in regola, con i destinatari decodificati.
 func orgRuleOf(r elementsql.ListOrgRulesRow) (OrgRule, error) {
-	recipients, err := decodeRecipients(r.Recipients)
+	recipients, err := DecodeRecipients(r.Recipients)
 	return OrgRule{ID: r.ID, ProcessKey: r.ProcessKey, ProcessName: r.ProcessName, Event: r.Event, Stage: r.Stage, When: r.WhenExpr,
 		Recipients: recipients, Email: r.Email, Message: r.Message, Enabled: r.Enabled, CreatedByName: r.CreatedByName,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, processID: r.ProcessID}, err
@@ -248,7 +248,7 @@ func (s *Service) ListOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, proc
 		return nil, err
 	}
 	if process != "" {
-		if err := requireProcess(ctx, tx, actor, process); err != nil {
+		if err := RequireProcess(ctx, tx, actor, process); err != nil {
 			return nil, err
 		}
 	}
@@ -275,7 +275,7 @@ func (s *Service) ListOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, proc
 	if out.Processes, err = orgProcessOptions(ctx, tx, scope, process); err != nil {
 		return nil, err
 	}
-	roles, err := objectRoles(ctx, tx)
+	roles, err := ObjectRoles(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -325,7 +325,7 @@ func nameOrgRecipients(ctx context.Context, tx pgx.Tx, rules []OrgRule) error {
 	}
 	names := map[string]map[string]string{}
 	for kind, ids := range need {
-		m, err := orgRecipientNames(ctx, tx, kind, ids)
+		m, err := OrgRecipientNames(ctx, tx, kind, ids)
 		if err != nil {
 			return err
 		}
@@ -365,7 +365,7 @@ func getOrgRule(ctx context.Context, tx pgx.Tx, id string) (*OrgRule, error) {
 // ---------------------------------------------------------------------------------------------
 // Scrittura.
 
-var reUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+var ReUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // validateOrgRule controlla la regola e la rende pulita (testo senza spazi in testa e in coda,
 // destinatari senza doppioni). processID è il processo a cui appartiene.
@@ -410,7 +410,7 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 	var clean []OrgRecipient
 	seen := map[string]bool{}
 	for _, r := range in.Recipients {
-		c, arg, err := checkOrgRecipient(ctx, tx, r)
+		c, arg, err := CheckOrgRecipient(ctx, tx, r)
 		if err != nil {
 			return err
 		}
@@ -425,10 +425,10 @@ func validateOrgRule(ctx context.Context, tx pgx.Tx, processID string, in *OrgRu
 
 // CreateOrgRule crea una regola: serve poter configurare il processo.
 func (s *Service) CreateOrgRule(ctx context.Context, tx pgx.Tx, actor Actor, in OrgRuleInput) (*OrgRule, error) {
-	if err := requireProcess(ctx, tx, actor, in.Process); err != nil {
+	if err := RequireProcess(ctx, tx, actor, in.Process); err != nil {
 		return nil, err
 	}
-	pid, _, err := resolveProcess(ctx, tx, in.Process)
+	pid, _, err := ResolveProcess(ctx, tx, in.Process)
 	if err != nil {
 		return nil, err
 	}
@@ -462,14 +462,14 @@ func orgRuleFor(ctx context.Context, tx pgx.Tx, actor Actor, id string) (*OrgRul
 	if _, err := RequireAnyConfigure(ctx, tx, actor, AreaProcesses); err != nil {
 		return nil, err
 	}
-	if !reUUID.MatchString(id) {
+	if !ReUUID.MatchString(id) {
 		return nil, ErrNotFound
 	}
 	r, err := getOrgRule(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
-	if err := requireProcess(ctx, tx, actor, r.ProcessKey); err != nil {
+	if err := RequireProcess(ctx, tx, actor, r.ProcessKey); err != nil {
 		return nil, err
 	}
 	r.CanEdit = true
@@ -522,8 +522,8 @@ func (s *Service) DeleteOrgRule(ctx context.Context, tx pgx.Tx, actor Actor, id 
 
 // auditOrg scrive l'evento con prima e dopo; `key` è la chiave del processo, così il riquadro
 // «Ultime modifiche qui» della pagina del processo la trova.
-func auditOrg(ctx context.Context, tx pgx.Tx, actor Actor, action string, r *OrgRule, before, after *orgRuleView) error {
+func auditOrg(ctx context.Context, tx pgx.Tx, actor Actor, action string, r *OrgRule, before, after *OrgRuleView) error {
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: auditOrgEntity, EntityID: r.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		orgRuleAudit{Key: r.ProcessKey, ProcessID: r.processID, Before: before, After: after})
+		OrgRuleAudit{Key: r.ProcessKey, ProcessID: r.processID, Before: before, After: after})
 }

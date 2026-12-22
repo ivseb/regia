@@ -59,7 +59,7 @@ func CanReadType(actor Actor, typeKey string) bool {
 }
 
 func canReadWith(actor Actor, perm string) bool {
-	return perm == "" || !actor.Person || actor.Has(perm) || actor.Has(permTenantAdminKey)
+	return perm == "" || !actor.Person || actor.Has(perm) || actor.Has(PermTenantAdminKey)
 }
 
 // HiddenTypes sono i tipi che l'attore non legge per permesso (in ordine, per le prove). Nil per chi
@@ -137,8 +137,8 @@ func TypeReadSQL(a string, actor Actor, arg func(any) string) string {
 		".type_id and tr.key = any(" + arg(hidden) + "::text[])) or " + InvolvedSQL(a+".id", arg(actor.MemberID)+"::uuid") + ")"
 }
 
-// typeReadOK applica la lettura per tipo a un solo elemento.
-func (s *Service) typeReadOK(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (bool, error) {
+// TypeReadOK applica la lettura per tipo a un solo elemento.
+func (s *Service) TypeReadOK(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (bool, error) {
 	hidden := HiddenTypes(actor)
 	if len(hidden) == 0 {
 		return true, nil
@@ -150,7 +150,7 @@ func (s *Service) typeReadOK(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 // TypeRestricted dice se l'elemento esiste ma l'attore non lo legge solo per via del tipo: serve a
 // mostrare un collegato «in breve» (chiave e titolo) dentro una scheda che l'attore legge.
 func (s *Service) TypeRestricted(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (bool, error) {
-	ok, err := s.typeReadOK(ctx, tx, actor, elementID)
+	ok, err := s.TypeReadOK(ctx, tx, actor, elementID)
 	return !ok, err
 }
 

@@ -11,13 +11,13 @@ func TestFieldAuditPayloadsJSON(t *testing.T) {
 		v    any
 		want string
 	}{
-		{fieldCreateAudit{Key: "k", DataType: "enum", Multi: true}, `{"key":"k","data_type":"enum","multi":true}`},
-		{fieldChangeAudit{Key: "k", Changed: []string{}}, `{"key":"k","changed":[]}`},
-		{fieldOptionsAudit{Key: "k", Options: 2}, `{"key":"k","options":2,"removed":0,"archived":0}`},
-		{fieldAssocAudit{Key: "k", Type: "demand", New: true}, `{"key":"k","type":"demand","new":true,"required":false,"required_from":"","editable_until":"","visible_when":"","section":""}`},
-		{lockAudit{Type: "demand", Key: "k", Kind: "field"}, `{"type":"demand","key":"k","kind":"field","from":"","until":""}`},
-		{lockProposalAudit{Type: "demand", Locks: map[string]string{}}, `{"type":"demand","accepted":false,"locks":{}}`},
-		{importAudit{Created: []string{"a"}, Updated: []string{}}, `{"created":["a"],"updated":[],"associations":0}`},
+		{FieldCreateAudit{Key: "k", DataType: "enum", Multi: true}, `{"key":"k","data_type":"enum","multi":true}`},
+		{FieldChangeAudit{Key: "k", Changed: []string{}}, `{"key":"k","changed":[]}`},
+		{FieldOptionsAudit{Key: "k", Options: 2}, `{"key":"k","options":2,"removed":0,"archived":0}`},
+		{FieldAssocAudit{Key: "k", Type: "demand", New: true}, `{"key":"k","type":"demand","new":true,"required":false,"required_from":"","editable_until":"","visible_when":"","section":""}`},
+		{LockAudit{Type: "demand", Key: "k", Kind: "field"}, `{"type":"demand","key":"k","kind":"field","from":"","until":""}`},
+		{LockProposalAudit{Type: "demand", Locks: map[string]string{}}, `{"type":"demand","accepted":false,"locks":{}}`},
+		{ImportAudit{Created: []string{"a"}, Updated: []string{}}, `{"created":["a"],"updated":[],"associations":0}`},
 		{typeCreateAudit{Type: "t", Module: "work"}, `{"type":"t","module":"work"}`},
 		{typeUpdateAudit{Type: "t", Changed: []string{"name"}}, `{"type":"t","changed":["name"]}`},
 	}

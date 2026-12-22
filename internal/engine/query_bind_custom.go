@@ -153,7 +153,7 @@ func (b *binder) customElement(c *QClause, f *qfield, cf *customField) (fieldVal
 	}
 	for i, v := range c.Values {
 		if v.Op == "eq" && !matched[i] {
-			if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) {
+			if k := refKey(v); !KeyRe.MatchString(k) && !UuidRe.MatchString(k) {
 				return fv, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", v.A)
 			}
 			return fv, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
@@ -216,15 +216,15 @@ func (b *binder) bindCustom(f *qfield, c *QClause) (cond, error) {
 	}
 	vals, empty, present := fv.vals, fv.empty, fv.present
 	fieldID := cf.ID
-	exists := func(sb *sqlb, inner string) string {
-		s := "exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " + sb.arg(fieldID) + "::uuid"
+	exists := func(sb *Sqlb, inner string) string {
+		s := "exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " + sb.Arg(fieldID) + "::uuid"
 		if inner != "" {
 			s += " and " + inner
 		}
 		return s + " offset 0)"
 	}
-	cd := cond{pred: func(sb *sqlb) string {
-		return sb.row(func() string {
+	cd := cond{pred: func(sb *Sqlb) string {
+		return sb.Row(func() string {
 			var ors []string
 			if len(vals) > 0 {
 				ors = append(ors, exists(sb, orSQL(sb, col, vals)))
@@ -242,13 +242,13 @@ func (b *binder) bindCustom(f *qfield, c *QClause) (cond, error) {
 		})
 	}}
 	if !empty {
-		cd.res = func(sb *sqlb) string {
+		cd.res = func(sb *Sqlb) string {
 			if lo, loIncl, hi, hiIncl, ok := numRange(col, vals, present); ok {
 				// Intervallo su un numero: field_num_match (migrazione 0032) usa l'indice anche con la RLS.
-				return "select field_num_match(" + sb.arg(fieldID) + "::uuid, " + sb.arg(lo) + "::numeric, " + sb.arg(loIncl) + "::boolean, " +
-					sb.arg(hi) + "::numeric, " + sb.arg(hiIncl) + "::boolean)"
+				return "select field_num_match(" + sb.Arg(fieldID) + "::uuid, " + sb.Arg(lo) + "::numeric, " + sb.Arg(loIncl) + "::boolean, " +
+					sb.Arg(hi) + "::numeric, " + sb.Arg(hiIncl) + "::boolean)"
 			}
-			s := "select v.element_id from element_values v where v.field_id = " + sb.arg(fieldID) + "::uuid"
+			s := "select v.element_id from element_values v where v.field_id = " + sb.Arg(fieldID) + "::uuid"
 			if !present {
 				s += " and " + orSQL(sb, col, vals)
 			}

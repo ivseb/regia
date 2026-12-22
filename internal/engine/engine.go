@@ -68,22 +68,15 @@ func (e *ValidationError) Error() string {
 	return e.Field + ": " + e.Msg
 }
 
-func invalid(field, format string, args ...any) error {
+// Invalid crea un errore di validazione sul campo indicato.
+func Invalid(field, format string, args ...any) error {
 	return &ValidationError{Field: field, Msg: fmt.Sprintf(format, args...)}
 }
 
-// Invalid è la versione esportata per i moduli.
-func Invalid(field, format string, args ...any) error { return invalid(field, format, args...) }
-
-// invalidCode è invalid con un code specifico (validation.name_required…): il client lo traduce.
+// InvalidCode è Invalid con un code specifico (validation.name_required…): il client lo traduce.
 // I codici stanno in ValidationCodes, e ognuno ha una voce in web/src/i18n/{it,en}/errors.ts.
-func invalidCode(code, field, format string, args ...any) error {
-	return &ValidationError{Field: field, Msg: fmt.Sprintf(format, args...), Code: code}
-}
-
-// InvalidCode è la versione esportata per i moduli.
 func InvalidCode(code, field, format string, args ...any) error {
-	return invalidCode(code, field, format, args...)
+	return &ValidationError{Field: field, Msg: fmt.Sprintf(format, args...), Code: code}
 }
 
 // ValidationCodes sono i code specifici degli errori di validazione (per il controllo dei cataloghi).
@@ -117,7 +110,7 @@ type Hooks struct {
 	Facts           map[string][]FactsFunc // per chiave del tipo; più moduli possono contribuire
 	ModuleFacts     map[string][]FactsFunc // per modulo: valgono per i tipi del modulo senza fatti propri (anche creati dopo)
 	AfterTransition []func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error
-	Actions         map[string]actionDef // azioni delle regole registrate dai moduli
+	Actions         map[string]ActionDef // azioni delle regole registrate dai moduli
 	// Warnings: avvisi dei moduli sui passaggi delle persone (transition_notices.go).
 	Warnings []TransitionWarningFunc
 	// GateItems: chi sa dire cosa blocca un cancello e chi deve agire (gate_approvers.go).
@@ -144,28 +137,28 @@ var ErrNoEffect = errors.New("azione senza effetto")
 // riferimenti ai dati del tenant. Restituisce i problemi trovati (vuoto = valida).
 type ActionCheck func(ctx context.Context, tx pgx.Tx, a Action) ([]string, error)
 
-type actionDef struct {
-	run   ActionFunc
-	check ActionCheck
+type ActionDef struct {
+	Run   ActionFunc
+	Check ActionCheck
 }
 
 // Action registra un tipo di azione delle regole di processo (es. "open_review").
 // check è facoltativo: senza, l'azione si valida solo per il tipo.
 func (s *Service) Action(kind string, fn ActionFunc, check ...ActionCheck) {
-	d := actionDef{run: fn}
+	d := ActionDef{Run: fn}
 	if len(check) > 0 {
-		d.check = check[0]
+		d.Check = check[0]
 	}
-	s.hooks.Actions[kind] = d
+	s.Hooks.Actions[kind] = d
 }
 
 // ActionKinds elenca i tipi di azione disponibili (per l'editor delle regole).
 func (s *Service) ActionKinds() []string {
 	out := []string{"assign_role"}
-	for k := range s.hooks.Actions {
+	for k := range s.Hooks.Actions {
 		out = append(out, k)
 	}
-	for k := range automationKinds {
+	for k := range AutomationKinds {
 		out = append(out, k)
 	}
 	slices.Sort(out[1:])
@@ -174,29 +167,29 @@ func (s *Service) ActionKinds() []string {
 
 // Service è il motore degli elementi: li legge e li scrive con i controlli di visibilità e permesso, fa avanzare i processi e ospita ciò che i moduli vi registrano (guardie, fatti, azioni, campi di ricerca). Ogni metodo lavora dentro la transazione che passa il chiamante.
 type Service struct {
-	preview map[string]previewLoader
-	// queryFields: campi del linguaggio di query offerti dai moduli (query_fields.go).
-	queryFields []QueryField
-	hooks       Hooks
+	Preview map[string]PreviewLoader
+	// moduleQueryFields: campi del linguaggio di query offerti dai moduli (query_fields.go).
+	ModuleQueryFields []QueryField
+	Hooks             Hooks
 	// events: reazioni dei moduli agli eventi di altri moduli (events.go).
-	events map[string][]func(ctx context.Context, tx pgx.Tx, id string) error
-	editor editorRegistry // descrizioni per l'editor dei processi (process_editor.go)
+	Events map[string][]func(ctx context.Context, tx pgx.Tx, id string) error
+	Editor editorRegistry // descrizioni per l'editor dei processi (process_editor.go)
 	// contentLocks: quando il contenuto di un elemento non si cambia più a mano, per tipo (frozen_content.go).
-	contentLocks map[string][]ContentLockFunc
+	ContentLocks map[string][]ContentLockFunc
 }
 
 // New crea il motore senza moduli registrati: guardie, fatti e azioni li aggiungono i moduli all'avvio. Registra subito la scelta della variante di processo quando cambia un campo.
 func New() *Service {
-	s := &Service{hooks: Hooks{Guards: map[string]GuardFunc{}, Facts: map[string][]FactsFunc{}, ModuleFacts: map[string][]FactsFunc{}, Actions: map[string]actionDef{}, Linked: map[string][]LinkedFunc{}}}
+	s := &Service{Hooks: Hooks{Guards: map[string]GuardFunc{}, Facts: map[string][]FactsFunc{}, ModuleFacts: map[string][]FactsFunc{}, Actions: map[string]ActionDef{}, Linked: map[string][]LinkedFunc{}}}
 	// La variante di processo si sceglie anche dopo la creazione, quando cambia un campo (variant.go).
-	s.OnFieldsChanged(s.variantOnChange)
+	s.OnFieldsChanged(s.VariantOnChange)
 	return s
 }
 
 // Guard registra un controllo usabile nel campo "requires" delle transizioni.
-func (s *Service) Guard(name string, fn GuardFunc) { s.hooks.Guards[name] = fn }
+func (s *Service) Guard(name string, fn GuardFunc) { s.Hooks.Guards[name] = fn }
 
 // OnTransition registra una reazione eseguita nella stessa transazione del cambio di stato.
 func (s *Service) OnTransition(fn func(ctx context.Context, tx pgx.Tx, ev TransitionEvent) error) {
-	s.hooks.AfterTransition = append(s.hooks.AfterTransition, fn)
+	s.Hooks.AfterTransition = append(s.Hooks.AfterTransition, fn)
 }

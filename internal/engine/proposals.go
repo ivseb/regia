@@ -102,11 +102,11 @@ func eqFold(a string) func(string) bool {
 // Più passaggi possono avere la stessa etichetta («Ritira» da Bozza e «Ritira» da Triage): si preferisce
 // quello che parte da «from»; se nessuno parte di lì, il primo con quel nome.
 func (s *Service) starterTransition(process, label, from string) (Transition, bool) {
-	s.editor.mu.RLock()
-	defer s.editor.mu.RUnlock()
+	s.Editor.Mu.RLock()
+	defer s.Editor.Mu.RUnlock()
 	var found Transition
 	ok := false
-	for _, b := range s.editor.starters {
+	for _, b := range s.Editor.Starters {
 		if b.Key != process || b.Definition == nil {
 			continue
 		}
@@ -130,13 +130,13 @@ func (s *Service) starterTransition(process, label, from string) (Transition, bo
 
 // starterGate è il controllo del pacchetto di partenza (per chiave), come lo conosce il motore.
 func (s *Service) starterGate(process, key string) (Gate, bool) {
-	s.editor.mu.RLock()
-	defer s.editor.mu.RUnlock()
-	for _, b := range s.editor.starters {
+	s.Editor.Mu.RLock()
+	defer s.Editor.Mu.RUnlock()
+	for _, b := range s.Editor.Starters {
 		if b.Key != process || b.Definition == nil {
 			continue
 		}
-		if g, ok := b.Definition.gate(key); ok {
+		if g, ok := b.Definition.Gate(key); ok {
 			return g, true
 		}
 	}
@@ -157,21 +157,21 @@ func resumeFrom(w *Workflow, from string) int {
 		if t.System || !slices.ContainsFunc(t.From, eqFold(from)) {
 			return false
 		}
-		ph, ok := findPhase(w, t.To)
+		ph, ok := FindPhase(w, t.To)
 		return ok && !ph.OffPath && ph.Category != "done" && ph.Category != "cancelled"
 	})
 }
 
 // needed dice se la definizione non ha ancora il miglioramento (e le fasi che servono ci sono).
 func (s *Service) patchNeeded(w *Workflow, p processPatch) bool {
-	if _, ok := findPhase(w, p.from); !ok {
+	if _, ok := FindPhase(w, p.from); !ok {
 		return false
 	}
 	st, ok := s.starterTransition(p.process, p.label, p.from)
 	if !ok {
 		return false
 	}
-	if _, ok := findPhase(w, st.To); !ok {
+	if _, ok := FindPhase(w, st.To); !ok {
 		return false
 	}
 	switch p.kind {
@@ -187,7 +187,7 @@ func (s *Service) patchNeeded(w *Workflow, p processPatch) bool {
 		return exitFrom(w, p.from, st.To) < 0
 	case "gate":
 		i := exitFrom(w, p.from, st.To)
-		g, ok := w.gate(p.gate)
+		g, ok := w.Gate(p.gate)
 		sg, ok2 := s.starterGate(p.process, p.gate)
 		return i >= 0 && ok && ok2 && slices.Contains(w.Transitions[i].Gates, p.gate) &&
 			strings.TrimSpace(g.Condition) == p.oldCond && strings.TrimSpace(sg.Condition) != p.oldCond
@@ -200,8 +200,8 @@ func (s *Service) patchApply(w *Workflow, p processPatch) Transition {
 	st, _ := s.starterTransition(p.process, p.label, p.from)
 	// Il passaggio del pacchetto, adattato al processo del tenant: solo fasi e gate che esistono.
 	fit := func(t Transition) Transition {
-		t.From = slices.DeleteFunc(t.From, func(f string) bool { _, ok := findPhase(w, f); return f != "*" && !ok })
-		t.Gates = slices.DeleteFunc(t.Gates, func(g string) bool { _, ok := w.gate(g); return !ok })
+		t.From = slices.DeleteFunc(t.From, func(f string) bool { _, ok := FindPhase(w, f); return f != "*" && !ok })
+		t.Gates = slices.DeleteFunc(t.Gates, func(g string) bool { _, ok := w.Gate(g); return !ok })
 		return t
 	}
 	switch p.kind {
@@ -210,7 +210,7 @@ func (s *Service) patchApply(w *Workflow, p processPatch) Transition {
 		w.Transitions = append(w.Transitions, t)
 		return t
 	case "back":
-		roles := resumeRoles(w, p.from)
+		roles := ResumeRoles(w, p.from)
 		if i := resumeFrom(w, p.from); i >= 0 {
 			t := &w.Transitions[i]
 			t.Back = true
@@ -273,13 +273,13 @@ type proposalContext struct {
 func loadProposalContext(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, key, curID string) (*proposalContext, error) {
 	var err error
 	pc := &proposalContext{}
-	if pc.mine, err = loadVersion(ctx, tx, *el.ProcessVersionID); err != nil {
+	if pc.mine, err = LoadVersion(ctx, tx, *el.ProcessVersionID); err != nil {
 		return nil, err
 	}
-	if pc.cur, err = loadVersion(ctx, tx, curID); err != nil {
+	if pc.cur, err = LoadVersion(ctx, tx, curID); err != nil {
 		return nil, err
 	}
-	if pc.canEnable, err = canProcessKey(ctx, tx, actor, key); err != nil {
+	if pc.canEnable, err = CanProcessKey(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
 	if pc.owners, err = ConfigOwnerNames(ctx, tx, AreaProcesses, KindProcess, key); err != nil {
@@ -340,7 +340,7 @@ func (s *Service) ProposalsOf(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 		}
 		ready := !s.patchNeeded(cur, p)
 		if !ready {
-			if _, ok := findPhase(cur, el.State); !ok {
+			if _, ok := FindPhase(cur, el.State); !ok {
 				continue // la versione in vigore non ha più questa fase: si decide dal processo
 			}
 		}
@@ -387,11 +387,11 @@ func (s *Service) applyReadyProposal(ctx context.Context, tx pgx.Tx, actor Actor
 		return err
 	}
 	res.Version = int(published.Number)
-	_, typeID, err := resolveProcess(ctx, tx, pi.ID)
+	_, typeID, err := ResolveProcess(ctx, tx, pi.ID)
 	if err != nil {
 		return err
 	}
-	_, err = s.applyTransition(ctx, tx, actor, pi.ID, typeID, published.ID, res.Version, rule)
+	_, err = s.ApplyTransition(ctx, tx, actor, pi.ID, typeID, published.ID, res.Version, rule)
 	return err
 }
 
@@ -399,7 +399,7 @@ func (s *Service) applyReadyProposal(ctx context.Context, tx pgx.Tx, actor Actor
 // vigore non ce l'ha già) e gli elementi della fase passano sulla versione in vigore. Solo per chi può
 // configurare il processo; non tocca un processo con una bozza aperta, per non pubblicare il lavoro di altri.
 func (s *Service) ApplyProposal(ctx context.Context, tx pgx.Tx, actor Actor, ref, key string) (*ProposalResult, error) {
-	if err := requireProcessAny(ctx, tx, actor); err != nil {
+	if err := RequireProcessAny(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 	el, err := s.Get(ctx, tx, actor, ref)
@@ -412,7 +412,7 @@ func (s *Service) ApplyProposal(ctx context.Context, tx pgx.Tx, actor Actor, ref
 	}
 	i := slices.IndexFunc(list, func(p ProcessProposal) bool { return p.Key == key })
 	if i < 0 {
-		return nil, invalidCode("validation.process.proposal_not_needed", "key", "la proposta non serve a questo elemento")
+		return nil, InvalidCode("validation.process.proposal_not_needed", "key", "la proposta non serve a questo elemento")
 	}
 	o := list[i]
 	if !o.CanEnable {
@@ -423,7 +423,7 @@ func (s *Service) ApplyProposal(ctx context.Context, tx pgx.Tx, actor Actor, ref
 		return nil, err
 	}
 	if pi.Draft != nil {
-		return nil, invalidCode("validation.process.resume_draft_open", "process", "il processo ha una bozza aperta: pubblicala o scartala, poi riprova")
+		return nil, InvalidCode("validation.process.resume_draft_open", "process", "il processo ha una bozza aperta: pubblicala o scartala, poi riprova")
 	}
 	var patch processPatch
 	for _, p := range processPatches {
@@ -450,7 +450,7 @@ func (s *Service) ApplyProposal(ctx context.Context, tx pgx.Tx, actor Actor, ref
 		return nil, err
 	}
 	res.Moved = int(moved)
-	err = auditProcess(ctx, tx, actor, "process.proposal.apply", pi.ID, map[string]any{
+	err = AuditProcess(ctx, tx, actor, "process.proposal.apply", pi.ID, map[string]any{
 		"proposal": key, "phase": o.Phase, "label": o.Label, "to": o.To, "version": res.Version, "element": el.Key})
 	return res, err
 }

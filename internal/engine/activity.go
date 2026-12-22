@@ -30,21 +30,17 @@ type Activity struct {
 	Other         string `json:"other,omitempty"`
 }
 
-func addActivity(ctx context.Context, tx pgx.Tx, elementID, actorID, kind, field string, added, removed any) error {
+// AddActivity scrive una voce nella storia dell'elemento (es. decisioni di approvazione).
+func AddActivity(ctx context.Context, tx pgx.Tx, elementID, actorID, kind, field string, added, removed any) error {
 	return elementsql.New(tx).InsertActivity(ctx, elementsql.InsertActivityParams{
 		ElementID: elementID, ActorID: sqlval.OptionalString(actorID), Kind: kind, FieldKey: sqlval.OptionalString(field),
-		Added: jsonBytes(added), Removed: jsonBytes(removed)})
+		Added: JsonBytes(added), Removed: JsonBytes(removed)})
 }
 
-// AddActivity è la versione per i moduli (es. decisioni di approvazione nella storia).
-func AddActivity(ctx context.Context, tx pgx.Tx, elementID, actorID, kind, field string, added, removed any) error {
-	return addActivity(ctx, tx, elementID, actorID, kind, field, added, removed)
-}
-
-// jsonBytes prepara un valore per le colonne jsonb della storia. I valori semplici (testi,
+// JsonBytes prepara un valore per le colonne jsonb della storia. I valori semplici (testi,
 // numeri, elenchi dei campi personalizzati) si codificano qui: pgx passerebbe un testo Go
 // così com'è, come JSON già scritto.
-func jsonBytes(v any) []byte {
+func JsonBytes(v any) []byte {
 	switch x := v.(type) {
 	case nil:
 		return nil
@@ -140,7 +136,7 @@ type relationDescriber struct {
 
 // byKey riporta una chiave o un identificativo all'identificativo; vuoto se l'elemento non esiste.
 func (d *relationDescriber) byKey(id string) (string, error) {
-	if uuidRe.MatchString(id) {
+	if UuidRe.MatchString(id) {
 		return id, nil
 	}
 	found, err := d.q.ElementRefID(d.ctx, id)

@@ -87,9 +87,9 @@ func applyRefPrefix(ctx context.Context, tx pgx.Tx, typeID, prefix string) error
 // resta unico nello spazio ma non tocca il contatore delle chiavi dello spazio (migrazione 0290).
 const AuxNumberBase int64 = 1_000_000_000
 
-// ensureTypeRefPrefix: alla creazione, un tipo standard senza prefisso lo riceve (tenant
+// EnsureTypeRefPrefix: alla creazione, un tipo standard senza prefisso lo riceve (tenant
 // preparato con una parte dei moduli, tipo aggiunto da un aggiornamento).
-func ensureTypeRefPrefix(ctx context.Context, tx pgx.Tx, t *TypeInfo) error {
+func EnsureTypeRefPrefix(ctx context.Context, tx pgx.Tx, t *TypeInfo) error {
 	if t.RefPrefix != "" {
 		return nil
 	}

@@ -88,7 +88,7 @@ func fieldDefOf(r fieldsql.TypeFieldDefsRow) FieldDef {
 	return d
 }
 
-func loadTypeFields(ctx context.Context, tx pgx.Tx, typeID string) ([]FieldDef, error) {
+func LoadTypeFields(ctx context.Context, tx pgx.Tx, typeID string) ([]FieldDef, error) {
 	rows, err := fieldsql.New(tx).TypeFieldDefs(ctx, typeID)
 	if err != nil {
 		return nil, err
@@ -100,8 +100,8 @@ func loadTypeFields(ctx context.Context, tx pgx.Tx, typeID string) ([]FieldDef, 
 	return out, nil
 }
 
-// valueRow è una riga dell'indice tipizzato element_values.
-type valueRow struct {
+// ValueRow è una riga dell'indice tipizzato element_values.
+type ValueRow struct {
 	fieldID string
 	ord     int
 	text    *string
@@ -110,8 +110,8 @@ type valueRow struct {
 	ref     *string
 }
 
-// isEmptyValue: nil, testo vuoto o elenco vuoto valgono "nessun valore".
-func isEmptyValue(v any) bool {
+// IsEmptyValue: nil, testo vuoto o elenco vuoto valgono "nessun valore".
+func IsEmptyValue(v any) bool {
 	switch x := v.(type) {
 	case nil:
 		return true
@@ -126,10 +126,10 @@ func isEmptyValue(v any) bool {
 // I valori dei campi personalizzati sono mappe (chiave del campo → valore) perché i campi li definisce
 // l'utente: la forma di ogni valore cambia con il tipo di dato.
 
-// normalize valida i valori in ingresso e restituisce la forma salvata in fields
+// Normalize valida i valori in ingresso e restituisce la forma salvata in fields
 // (opzioni e membri per id) più le righe dell'indice tipizzato.
 // partial = true: aggiornamento, i campi assenti non si toccano e i required non si verificano.
-func normalize(ctx context.Context, tx pgx.Tx, defs []FieldDef, current, in map[string]any, partial bool) (map[string]any, []valueRow, error) {
+func Normalize(ctx context.Context, tx pgx.Tx, defs []FieldDef, current, in map[string]any, partial bool) (map[string]any, []ValueRow, error) {
 	byKey := make(map[string]FieldDef, len(defs))
 	for _, d := range defs {
 		byKey[d.Key] = d
@@ -161,12 +161,12 @@ func normalize(ctx context.Context, tx pgx.Tx, defs []FieldDef, current, in map[
 // applyInput normalizza il valore di un solo campo e lo scrive (o lo toglie) in out.
 func (nc *normCtx) applyInput(ctx context.Context, tx pgx.Tx, d FieldDef, k string, v any, out map[string]any) error {
 	if d.Archived {
-		return invalid(k, "il campo «%s» è archiviato: non si modifica più", d.Name)
+		return Invalid(k, "il campo «%s» è archiviato: non si modifica più", d.Name)
 	}
 	if d.DataType == "computed" {
 		return computedInput(d, out, v)
 	}
-	if isEmptyValue(v) {
+	if IsEmptyValue(v) {
 		delete(out, k)
 		return nil
 	}
@@ -177,7 +177,7 @@ func (nc *normCtx) applyInput(ctx context.Context, tx pgx.Tx, d FieldDef, k stri
 	stored := make([]any, 0, len(vals))
 	seen := map[string]bool{}
 	for _, one := range vals {
-		if isEmptyValue(one) {
+		if IsEmptyValue(one) {
 			continue
 		}
 		sv, err := nc.normalizeOne(ctx, tx, d, one)
@@ -204,7 +204,7 @@ func (nc *normCtx) applyInput(ctx context.Context, tx pgx.Tx, d FieldDef, k stri
 func inputValues(d FieldDef, k string, v any) ([]any, error) {
 	if !d.Multi {
 		if _, isList := v.([]any); isList {
-			return nil, invalid(k, "il campo «%s» accetta un solo valore", d.Name)
+			return nil, Invalid(k, "il campo «%s» accetta un solo valore", d.Name)
 		}
 		return []any{v}, nil
 	}
@@ -213,7 +213,7 @@ func inputValues(d FieldDef, k string, v any) ([]any, error) {
 		arr = []any{v} // un solo valore per un campo multiplo
 	}
 	if len(arr) > 200 {
-		return nil, invalid(k, "troppi valori (massimo 200)")
+		return nil, Invalid(k, "troppi valori (massimo 200)")
 	}
 	return arr, nil
 }
@@ -222,7 +222,7 @@ func inputValues(d FieldDef, k string, v any) ([]any, error) {
 func fillDefaultsAndRequired(defs []FieldDef, in, out map[string]any) error {
 	// Valori predefiniti per i campi non compilati.
 	for _, d := range defs {
-		if _, ok := out[d.Key]; ok || d.Archived || isEmptyValue(d.Default) {
+		if _, ok := out[d.Key]; ok || d.Archived || IsEmptyValue(d.Default) {
 			continue
 		}
 		if _, given := in[d.Key]; given {
@@ -276,15 +276,15 @@ func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v an
 	case "element":
 		return normElement(ctx, tx, d, v)
 	default:
-		return nil, invalid(d.Key, "tipo di campo %q non supportato per i valori degli elementi", d.DataType)
+		return nil, Invalid(d.Key, "tipo di campo %q non supportato per i valori degli elementi", d.DataType)
 	}
 }
 
 // ---------------------------------------------------------------------
 // Obbligatorietà per fase e visibilità condizionale
 
-// mainPathIndex è la posizione della fase nel percorso principale (-1 = fuori percorso o inesistente).
-func mainPathIndex(states []State, name string) int {
+// MainPathIndex è la posizione della fase nel percorso principale (-1 = fuori percorso o inesistente).
+func MainPathIndex(states []State, name string) int {
 	i := 0
 	for _, s := range states {
 		if s.OffPath {
@@ -298,16 +298,16 @@ func mainPathIndex(states []State, name string) int {
 	return -1
 }
 
-// requiredIn dice se il campo è obbligatorio quando l'elemento sta nella fase indicata.
+// RequiredIn dice se il campo è obbligatorio quando l'elemento sta nella fase indicata.
 // Le fasi fuori percorso (sospensioni, esiti negativi) non chiedono dati.
-func (d FieldDef) requiredIn(states []State, phase string) bool {
+func (d FieldDef) RequiredIn(states []State, phase string) bool {
 	if d.Archived {
 		return false
 	}
 	if len(states) == 0 {
 		return d.Required
 	}
-	idx := mainPathIndex(states, phase)
+	idx := MainPathIndex(states, phase)
 	if idx < 0 {
 		return false
 	}
@@ -317,13 +317,13 @@ func (d FieldDef) requiredIn(states []State, phase string) bool {
 	if d.RequiredFrom == "" {
 		return false
 	}
-	from := mainPathIndex(states, d.RequiredFrom)
+	from := MainPathIndex(states, d.RequiredFrom)
 	return from >= 0 && idx >= from
 }
 
-// visibleWith valuta la condizione di visibilità (vuota = sempre visibile). Una condizione
+// VisibleWith valuta la condizione di visibilità (vuota = sempre visibile). Una condizione
 // illeggibile (non dovrebbe accadere: si valida al salvataggio) lascia il campo visibile.
-func (d FieldDef) visibleWith(f Facts) bool {
+func (d FieldDef) VisibleWith(f Facts) bool {
 	if d.VisibleWhen == "" {
 		return true
 	}
@@ -334,8 +334,8 @@ func (d FieldDef) visibleWith(f Facts) bool {
 	return c.Eval(f)
 }
 
-// factsInPhase copia i fatti con la fase sostituita (per valutare la visibilità nella fase di arrivo).
-func factsInPhase(f Facts, phase State) Facts {
+// FactsInPhase copia i fatti con la fase sostituita (per valutare la visibilità nella fase di arrivo).
+func FactsInPhase(f Facts, phase State) Facts {
 	out := make(Facts, len(f)+3)
 	for k, v := range f {
 		out[k] = v
@@ -346,9 +346,9 @@ func factsInPhase(f Facts, phase State) Facts {
 	return out
 }
 
-// missingForPhase elenca i nomi dei campi obbligatori (e visibili) ancora vuoti per entrare
+// MissingForPhase elenca i nomi dei campi obbligatori (e visibili) ancora vuoti per entrare
 // nella fase indicata: è il gate implicito dei campi personalizzati.
-func (s *Service) missingForPhase(ctx context.Context, tx pgx.Tx, el *Element, states []State, target State, lf *lazyFacts) ([]string, error) {
+func (s *Service) MissingForPhase(ctx context.Context, tx pgx.Tx, el *Element, states []State, target State, lf *LazyFacts) ([]string, error) {
 	defs, err := lf.fieldDefs(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -356,18 +356,18 @@ func (s *Service) missingForPhase(ctx context.Context, tx pgx.Tx, el *Element, s
 	var out []string
 	var facts Facts
 	for _, d := range defs {
-		if !d.requiredIn(states, target.Name) || !isEmptyValue(el.Fields[d.Key]) {
+		if !d.RequiredIn(states, target.Name) || !IsEmptyValue(el.Fields[d.Key]) {
 			continue
 		}
 		if d.VisibleWhen != "" {
 			if facts == nil {
-				f, err := lf.get(ctx, tx)
+				f, err := lf.Get(ctx, tx)
 				if err != nil {
 					return nil, err
 				}
-				facts = factsInPhase(f, target)
+				facts = FactsInPhase(f, target)
 			}
-			if !d.visibleWith(facts) {
+			if !d.VisibleWith(facts) {
 				continue
 			}
 		}
@@ -376,14 +376,14 @@ func (s *Service) missingForPhase(ctx context.Context, tx pgx.Tx, el *Element, s
 	return out, nil
 }
 
-// requiredMessage è il motivo del blocco per i campi mancanti.
-func requiredMessage(phase string, names []string) string {
+// RequiredMessage è il motivo del blocco per i campi mancanti.
+func RequiredMessage(phase string, names []string) string {
 	return fmt.Sprintf("per passare a «%s» compila: %s", phase, strings.Join(names, ", "))
 }
 
 // indexRows calcola le righe dell'indice per i campi associati al tipo.
-func indexRows(defs []FieldDef, fields map[string]any) []valueRow {
-	var rows []valueRow
+func indexRows(defs []FieldDef, fields map[string]any) []ValueRow {
+	var rows []ValueRow
 	for _, d := range defs {
 		v, ok := fields[d.Key]
 		if !ok || v == nil {
@@ -403,9 +403,9 @@ func indexRows(defs []FieldDef, fields map[string]any) []valueRow {
 }
 
 // indexComputed indicizza un campo calcolato: numero per le percentuali, testo per le tabelle.
-func indexComputed(r *valueRow, v any) {
+func indexComputed(r *ValueRow, v any) {
 	// Percentuale: numero; tabella: il nome dell'opzione.
-	if f, err := number(v); err == nil {
+	if f, err := Number(v); err == nil {
 		if _, isText := v.(string); !isText {
 			r.num = &f
 			return
@@ -416,7 +416,7 @@ func indexComputed(r *valueRow, v any) {
 }
 
 // indexPlainText indicizza i valori di testo tagliando quelli molto lunghi.
-func indexPlainText(r *valueRow, d FieldDef, v any) {
+func indexPlainText(r *ValueRow, d FieldDef, v any) {
 	s := fmt.Sprint(v)
 	if d.DataType == "text" && utf8.RuneCountInString(s) > 500 {
 		// L'indice serve a filtrare e ordinare: per i testi lunghi basta l'inizio.
@@ -425,11 +425,11 @@ func indexPlainText(r *valueRow, d FieldDef, v any) {
 	r.text = &s
 }
 
-func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
-	r := valueRow{fieldID: d.ID, ord: ord}
+func indexRow(d FieldDef, ord int, v any) (ValueRow, bool) {
+	r := ValueRow{fieldID: d.ID, ord: ord}
 	switch d.DataType {
 	case "integer", "duration", "decimal":
-		f, err := number(v)
+		f, err := Number(v)
 		if err != nil {
 			return r, false
 		}
@@ -439,7 +439,7 @@ func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
 		if !ok {
 			return r, false
 		}
-		f, err := number(m["amount"])
+		f, err := Number(m["amount"])
 		if err != nil {
 			return r, false
 		}
@@ -470,7 +470,7 @@ func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
 		r.ts = &t
 	case "enum", "version", "state", "member", "group", "element":
 		s, ok := v.(string)
-		if !ok || !uuidRe.MatchString(s) {
+		if !ok || !UuidRe.MatchString(s) {
 			return r, false
 		}
 		r.ref = &s
@@ -482,9 +482,9 @@ func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
 	return r, true
 }
 
-// syncValues riscrive l'indice tipizzato dell'elemento per i campi del tipo (stessa
+// SyncValues riscrive l'indice tipizzato dell'elemento per i campi del tipo (stessa
 // transazione di fields). I valori dei campi tolti dal tipo restano, come in fields.
-func syncValues(ctx context.Context, tx pgx.Tx, elementID string, defs []FieldDef, rows []valueRow) error {
+func SyncValues(ctx context.Context, tx pgx.Tx, elementID string, defs []FieldDef, rows []ValueRow) error {
 	ids := make([]string, len(defs))
 	for i, d := range defs {
 		ids[i] = d.ID

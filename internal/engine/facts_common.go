@@ -11,7 +11,7 @@ import (
 // libera si scrive con i dati che ogni elemento coinvolto ha, qualunque sia il suo tipo. Il nome e i valori
 // d'esempio sono quelli del primo tipo; senza tipi esistenti l'elenco è vuoto.
 func (s *Service) CommonFacts(ctx context.Context, tx pgx.Tx, actor Actor, typeKeys []string) ([]FactInfo, error) {
-	roles, err := objectRoles(ctx, tx)
+	roles, err := ObjectRoles(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -25,7 +25,7 @@ func (s *Service) CommonFacts(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 			}
 			return nil, err
 		}
-		facts, _, err := s.availableFacts(ctx, tx, actor, t, roles)
+		facts, _, err := s.AvailableFacts(ctx, tx, actor, t, roles)
 		if err != nil {
 			return nil, err
 		}

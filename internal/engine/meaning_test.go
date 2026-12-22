@@ -50,7 +50,7 @@ func TestMeaningStateByMeaningSkipsOffPath(t *testing.T) {
 func TestMeaningResolvedStatuses(t *testing.T) {
 	w := &Workflow{Phases: []Phase{{Name: "Bozza", Category: "todo"}, {Name: "Da valutare", Category: "todo", Meaning: MeaningAssessment}}}
 	opts := []State{{ID: "a", Name: "Bozza"}, {ID: "b", Name: "Da valutare"}}
-	got := phaseStates(w, opts)
+	got := PhaseStates(w, opts)
 	if got[0].Meaning != MeaningDraft || got[1].Meaning != MeaningAssessment {
 		t.Fatalf("significati risolti: %+v", got)
 	}
@@ -101,7 +101,7 @@ func TestDeclaredMeaningRemovesFallback(t *testing.T) {
 		{Name: "In esecuzione", Category: "in_progress"},
 	}}
 	options := []State{{ID: "1", Name: "In portafoglio"}, {ID: "2", Name: "Pianificazione"}, {ID: "3", Name: "In esecuzione"}}
-	states := phaseStates(w, options)
+	states := PhaseStates(w, options)
 	if st, ok := StateByMeaning(states, MeaningApproved); !ok || st.ID != "1" {
 		t.Fatalf("approvata: %v %v", st, ok)
 	}

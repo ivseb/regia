@@ -60,14 +60,14 @@ func linkedOfRelation(r elementsql.ListLinkedRelationsRow) LinkedElement {
 
 // linkVisibility dà il filtro che toglie dai collegati quelli che chi agisce non può leggere
 // e segna come «senza accesso» quelli di tipi con lettura propria.
-func (s *Service) linkVisibility(ctx context.Context, tx pgx.Tx, actor Actor, sc spaceScope) func([]LinkedElement) ([]LinkedElement, error) {
+func (s *Service) linkVisibility(ctx context.Context, tx pgx.Tx, actor Actor, sc SpaceScope) func([]LinkedElement) ([]LinkedElement, error) {
 	// I collegati di un tipo con lettura propria (rischi, incidenti, fornitori) restano in breve: chiave,
 	// titolo e stato si vedono, NoAccess dice che la scheda non si apre.
 	hiddenTypes := HiddenTypes(actor)
 	brief := func(list []LinkedElement) ([]LinkedElement, error) {
 		for i := range list {
 			if slices.Contains(hiddenTypes, list[i].Type) {
-				ok, err := s.typeReadOK(ctx, tx, actor, list[i].ID)
+				ok, err := s.TypeReadOK(ctx, tx, actor, list[i].ID)
 				if err != nil {
 					return nil, err
 				}
@@ -77,7 +77,7 @@ func (s *Service) linkVisibility(ctx context.Context, tx pgx.Tx, actor Actor, sc
 		return list, nil
 	}
 	visible := func(list []LinkedElement) ([]LinkedElement, error) {
-		if actor.Has("element.read") && len(sc.hidden) == 0 && len(sc.confHidden) == 0 {
+		if actor.Has("element.read") && len(sc.Hidden) == 0 && len(sc.ConfHidden) == 0 {
 			return brief(list)
 		}
 		keep := list[:0]
@@ -100,7 +100,7 @@ func (s *Service) linkVisibility(ctx context.Context, tx pgx.Tx, actor Actor, sc
 func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (*Links, error) {
 	out := &Links{Children: []LinkedElement{}, Relations: []LinkedElement{}, AddTypes: []AddType{}}
 	// Con spazi riservati o ruoli sugli spazi si controlla ogni collegamento (space_access.go).
-	sc, err := s.scopeOf(ctx, tx, actor)
+	sc, err := s.ScopeOf(ctx, tx, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +151,7 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	out.Hidden = int(hidden)
 	out.Hidden += listed - len(out.Relations)
 	// Chi può scrivere l'elemento aggiunge e toglie collegamenti, anche se l'elemento è chiuso.
-	canWrite, err := s.writeBySpace(ctx, tx, actor, el)
+	canWrite, err := s.WriteBySpace(ctx, tx, actor, el)
 	if err != nil {
 		return nil, err
 	}

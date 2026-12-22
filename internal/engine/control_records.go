@@ -63,8 +63,8 @@ func configOwnerFromRow(r controlsql.ListConfigOwnersRow) ConfigOwner {
 	}
 }
 
-// configOwnerAudit è il contenuto del registro per l'assegnazione e la revoca di un incarico di gestore.
-type configOwnerAudit struct {
+// ConfigOwnerAudit è il contenuto del registro per l'assegnazione e la revoca di un incarico di gestore.
+type ConfigOwnerAudit struct {
 	Area          string  `json:"area"`
 	Assignment    string  `json:"assignment"`
 	ByAdminReason string  `json:"by_admin_reason,omitempty"`
@@ -78,23 +78,23 @@ type configOwnerAudit struct {
 // Contenuti della storia, del registro e delle notifiche delle correzioni, dei quattro occhi e della
 // riservatezza: stesse chiavi di prima, tipi fissi.
 
-type phaseCorrectedAdded struct {
+type PhaseCorrectedAdded struct {
 	Comment   string `json:"comment"`
 	Corrected bool   `json:"corrected"`
 	Name      string `json:"name"`
 }
 
-type phaseCorrectedRemoved struct {
+type PhaseCorrectedRemoved struct {
 	Name string `json:"name"`
 }
 
-type phaseCorrectedNotice struct {
+type PhaseCorrectedNotice struct {
 	Corrected bool   `json:"corrected"`
 	From      string `json:"from"`
 	To        string `json:"to"`
 }
 
-type phaseCorrectedAudit struct {
+type PhaseCorrectedAudit struct {
 	ApprovalsClosed int    `json:"approvals_closed"`
 	From            string `json:"from"`
 	Key             string `json:"key"`
@@ -106,7 +106,7 @@ type sensitiveKindsAudit struct {
 	Kinds []string `json:"kinds"`
 }
 
-type fourEyesSkippedAudit struct {
+type FourEyesSkippedAudit struct {
 	Area          string `json:"area"`
 	FourEyes      string `json:"four_eyes"`
 	Key           string `json:"key"`
@@ -115,7 +115,7 @@ type fourEyesSkippedAudit struct {
 	SensitiveKind string `json:"sensitive_kind"`
 }
 
-type proposalCreatedAudit struct {
+type ProposalCreatedAudit struct {
 	Area          string   `json:"area"`
 	Key           string   `json:"key"`
 	Kind          string   `json:"kind"`
@@ -132,7 +132,7 @@ type proposalProposedNotice struct {
 	Title         string `json:"title"`
 }
 
-type proposalDecidedNotice struct {
+type ProposalDecidedNotice struct {
 	By            string `json:"by"`
 	Event         string `json:"event"`
 	Note          string `json:"note"`
@@ -141,18 +141,18 @@ type proposalDecidedNotice struct {
 	Title         string `json:"title"`
 }
 
-type confidentialAdded struct {
+type ConfidentialAdded struct {
 	Change  string   `json:"change"`
 	Groups  []string `json:"groups"`
 	Members []string `json:"members"`
 }
 
-type confidentialRemoved struct {
+type ConfidentialRemoved struct {
 	Groups  []string `json:"groups"`
 	Members []string `json:"members"`
 }
 
-type confidentialAudit struct {
+type ConfidentialAudit struct {
 	Change  string `json:"change"`
 	Groups  int    `json:"groups"`
 	Key     string `json:"key"`
@@ -169,8 +169,8 @@ type byAdminNotice struct {
 	Reason    string `json:"reason"`
 }
 
-// ruleRunRecord è la parte comune delle voci della storia e del registro di un'esecuzione di regola.
-type ruleRunRecord struct {
+// RuleRunRecord è la parte comune delle voci della storia e del registro di un'esecuzione di regola.
+type RuleRunRecord struct {
 	Event      string `json:"event"`
 	Key        string `json:"key"`
 	Occurrence string `json:"occurrence,omitempty"`
@@ -180,73 +180,73 @@ type ruleRunRecord struct {
 	Version    int    `json:"version"`
 }
 
-// record è la versione tipizzata di payload per le scritture che non aggiungono chiavi dinamiche.
-func (r *RuleRun) record() ruleRunRecord {
-	return ruleRunRecord{Rule: r.Rule.Name, Key: r.Rule.Key, Event: r.Event, Version: r.Version,
+// Record è la versione tipizzata di payload per le scritture che non aggiungono chiavi dinamiche.
+func (r *RuleRun) Record() RuleRunRecord {
+	return RuleRunRecord{Rule: r.Rule.Name, Key: r.Rule.Key, Event: r.Event, Version: r.Version,
 		ProcessID: r.ProcessID, Occurrence: r.Occurrence, System: r.System}
 }
 
-// ruleActionRecord è la voce di storia di un'azione di regola eseguita.
-type ruleActionRecord struct {
-	ruleRunRecord
+// RuleActionRecord è la voce di storia di un'azione di regola eseguita.
+type RuleActionRecord struct {
+	RuleRunRecord
 	Action string `json:"action"`
 	Note   string `json:"note"`
 }
 
-// ruleRunAudit è la voce del registro di un'esecuzione automatica (la nota c'è solo se non è vuota).
-type ruleRunAudit struct {
-	ruleRunRecord
+// RuleRunAudit è la voce del registro di un'esecuzione automatica (la nota c'è solo se non è vuota).
+type RuleRunAudit struct {
+	RuleRunRecord
 	Note   string `json:"note,omitempty"`
 	Status string `json:"status"`
 }
 
-// ruleCommentAudit è la voce del registro di un commento scritto da una regola.
-type ruleCommentAudit struct {
-	ruleRunRecord
+// RuleCommentAudit è la voce del registro di un commento scritto da una regola.
+type RuleCommentAudit struct {
+	RuleRunRecord
 	ElementID string `json:"element_id"`
 }
 
-// ruleWebhookEnvelope è il messaggio che una regola mette nella coda dei webhook.
-type ruleWebhookEnvelope struct {
+// RuleWebhookEnvelope è il messaggio che una regola mette nella coda dei webhook.
+type RuleWebhookEnvelope struct {
 	ActivityID int           `json:"activity_id"`
 	ActorID    string        `json:"actor_id,omitempty"`
-	Added      ruleRunRecord `json:"added"`
+	Added      RuleRunRecord `json:"added"`
 	At         time.Time     `json:"at"`
 	ElementID  string        `json:"element_id"`
 	Event      string        `json:"event"`
 	WebhookID  string        `json:"webhook_id"`
 }
 
-// ruleCommentBody è il corpo strutturato del commento scritto da una regola.
-type ruleCommentBody struct {
+// RuleCommentBody è il corpo strutturato del commento scritto da una regola.
+type RuleCommentBody struct {
 	Format   string   `json:"format"`
 	Mentions []string `json:"mentions"`
 	Rule     string   `json:"rule"`
 }
 
-type ruleCommentAdded struct {
+type RuleCommentAdded struct {
 	CommentID string `json:"comment_id"`
 }
 
-type ruleCommentNotice struct {
+type RuleCommentNotice struct {
 	CommentID string `json:"comment_id"`
 	Excerpt   string `json:"excerpt"`
 }
 
-type ruleNotifyNotice struct {
+type RuleNotifyNotice struct {
 	Message string `json:"message"`
 	Rule    string `json:"rule"`
 }
 
-type relationTargetAdded struct {
+type RelationTargetAdded struct {
 	Target string `json:"target"`
 }
 
-type relationSourceAdded struct {
+type RelationSourceAdded struct {
 	Source string `json:"source"`
 }
 
-type automationSettingsAudit struct {
+type AutomationSettingsAudit struct {
 	Enabled   bool `json:"enabled"`
 	MaxPerRun int  `json:"max_per_run"`
 	RunHour   int  `json:"run_hour"`

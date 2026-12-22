@@ -47,8 +47,8 @@ type CorrectPhaseInput struct {
 	Reason string `json:"reason"`
 }
 
-// correctionRoles: i ruoli sull'elemento di chi ne è responsabile e può correggerne la fase.
-var correctionRoles = map[string][]string{
+// CorrectionRoles: i ruoli sull'elemento di chi ne è responsabile e può correggerne la fase.
+var CorrectionRoles = map[string][]string{
 	"business_request": {"demand_manager", "pmo"},
 	"impact":           {"demand_manager", "pmo"},
 	"project":          {"project_manager", "pmo"},
@@ -71,10 +71,10 @@ func mayCorrectPhase(ctx context.Context, tx pgx.Tx, a Actor, el *Element) (bool
 	if a.Has(PermProcessAdmin) || a.Has("tenant.admin") {
 		return true, nil
 	}
-	if a.Has(permPortfolioKey) && slices.Contains(portfolioTypes, el.TypeKey) {
+	if a.Has(PermPortfolioKey) && slices.Contains(portfolioTypes, el.TypeKey) {
 		return true, nil
 	}
-	if roles := correctionRoles[el.TypeKey]; len(roles) > 0 && a.MemberID != "" {
+	if roles := CorrectionRoles[el.TypeKey]; len(roles) > 0 && a.MemberID != "" {
 		ok, err := HasRole(ctx, tx, el.ID, a.MemberID, roles)
 		if err != nil || ok {
 			return ok, err
@@ -90,7 +90,7 @@ func mayCorrectPhase(ctx context.Context, tx pgx.Tx, a Actor, el *Element) (bool
 		}
 		return false, err
 	}
-	return canProcessKey(ctx, tx, a, key)
+	return CanProcessKey(ctx, tx, a, key)
 }
 
 // PhaseCorrectionOf dice se l'elemento si può correggere e verso quali fasi; nil se chi guarda non può
@@ -102,22 +102,22 @@ func (s *Service) PhaseCorrectionOf(ctx context.Context, tx pgx.Tx, actor Actor,
 	if ok, err := mayCorrectPhase(ctx, tx, actor, el); err != nil || !ok {
 		return nil, err
 	}
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
-	cur, ok := findStateByID(fl.states, *el.StateID)
+	cur, ok := FindStateByID(fl.States, *el.StateID)
 	if !ok {
 		return nil, nil
 	}
 	closed := cur.Category == "done" || cur.Category == "cancelled" || cur.OffPath
-	curAt := slices.IndexFunc(fl.states, func(x State) bool { return x.ID == cur.ID })
+	curAt := slices.IndexFunc(fl.States, func(x State) bool { return x.ID == cur.ID })
 	q := controlsql.New(tx)
 	seen, err := q.StatesVisited(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	c := &PhaseCorrection{Phase: cur.Name, Closed: closed, Targets: correctionTargets(fl.states, cur, closed, curAt, seen)}
+	c := &PhaseCorrection{Phase: cur.Name, Closed: closed, Targets: correctionTargets(fl.States, cur, closed, curAt, seen)}
 	if len(c.Targets) == 0 {
 		return nil, nil
 	}
@@ -163,7 +163,7 @@ func (s *Service) CorrectPhase(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 		return nil, err
 	}
 	// selectElement è il frammento di lettura condiviso con il resto del nucleo: resta testuale qui.
-	el, err = scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, el.ID))
+	el, err = ScanElement(tx.QueryRow(ctx, SelectElement+` where e.id = $1 and e.deleted_at is null for update of e`, el.ID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -184,7 +184,7 @@ func (s *Service) CorrectPhase(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 		return nil, err
 	}
 	if c == nil {
-		return nil, invalidCode("validation.element.correct_phase_not_needed", "ref", "l'elemento non ha fasi già attraversate a cui tornare")
+		return nil, InvalidCode("validation.element.correct_phase_not_needed", "ref", "l'elemento non ha fasi già attraversate a cui tornare")
 	}
 	to := ""
 	for _, t := range c.Targets {
@@ -193,14 +193,14 @@ func (s *Service) CorrectPhase(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 		}
 	}
 	if to == "" {
-		return nil, invalidCode("validation.element.correct_phase_target", "to", "si torna solo in una fase che l'elemento ha già attraversato")
+		return nil, InvalidCode("validation.element.correct_phase_target", "to", "si torna solo in una fase che l'elemento ha già attraversato")
 	}
-	fl, err := s.flowOf(ctx, tx, el)
+	fl, err := s.FlowOf(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
-	target, _ := findState(fl.states, to)
-	if err := writeState(ctx, tx, el.ID, target, actor.MemberID); err != nil {
+	target, _ := FindState(fl.States, to)
+	if err := WriteState(ctx, tx, el.ID, target, actor.MemberID); err != nil {
 		return nil, err
 	}
 	closedRows, err := controlsql.New(tx).CancelPendingApprovals(ctx, el.ID)
@@ -208,17 +208,17 @@ func (s *Service) CorrectPhase(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 		return nil, err
 	}
 	closed := int(closedRows)
-	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "state", "state",
-		phaseCorrectedAdded{Name: target.Name, Comment: reason, Corrected: true}, phaseCorrectedRemoved{Name: c.Phase}); err != nil {
+	if err := AddActivity(ctx, tx, el.ID, actor.MemberID, "state", "state",
+		PhaseCorrectedAdded{Name: target.Name, Comment: reason, Corrected: true}, PhaseCorrectedRemoved{Name: c.Phase}); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "element.correct_phase", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		phaseCorrectedAudit{Key: el.Key, From: c.Phase, To: target.Name, Reason: reason, ApprovalsClosed: closed}); err != nil {
+		PhaseCorrectedAudit{Key: el.Key, From: c.Phase, To: target.Name, Reason: reason, ApprovalsClosed: closed}); err != nil {
 		return nil, err
 	}
 	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: el.ID, ActorID: actor.MemberID,
-		Followers: true}, phaseCorrectedNotice{From: c.Phase, To: target.Name, Corrected: true}); err != nil {
+		Followers: true}, PhaseCorrectedNotice{From: c.Phase, To: target.Name, Corrected: true}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, tx, SystemReader, el.ID)

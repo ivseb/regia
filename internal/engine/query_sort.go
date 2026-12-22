@@ -37,14 +37,14 @@ func (b *binder) bindSort(pl *plan) error {
 	} else {
 		col := "sv." + cf.col()
 		cast := map[string]string{"v_num": "::numeric", "v_ts": "::timestamptz", "v_text": "::text"}[cf.col()]
-		pl.buckets = append(pl.buckets, bucket{expr: col, cast: cast, asc: asc, join: func(sb *sqlb) string {
-			return " join element_values sv on sv.tenant_id = e.tenant_id and sv.element_id = e.id and sv.field_id = " + sb.arg(fieldID) +
+		pl.buckets = append(pl.buckets, bucket{expr: col, cast: cast, asc: asc, join: func(sb *Sqlb) string {
+			return " join element_values sv on sv.tenant_id = e.tenant_id and sv.element_id = e.id and sv.field_id = " + sb.Arg(fieldID) +
 				"::uuid and sv.ord = 0 and " + col + " is not null"
 		}})
 	}
 	// Senza valore, in fondo.
-	pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(sb *sqlb) string {
-		return "not exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " + sb.arg(fieldID) + "::uuid and v.ord = 0 offset 0)"
+	pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(sb *Sqlb) string {
+		return "not exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " + sb.Arg(fieldID) + "::uuid and v.ord = 0 offset 0)"
 	}}})
 	return nil
 }
@@ -75,8 +75,8 @@ func (b *binder) sysSortBuckets(pl *plan, sf *sysField, asc bool) error {
 	case "resolved", "start", "end":
 		col := sf.col
 		pl.buckets = []bucket{
-			{expr: col, cast: "::timestamptz", asc: asc, extra: &cond{pred: func(*sqlb) string { return col + " is not null" }}},
-			{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(*sqlb) string { return col + " is null" }}},
+			{expr: col, cast: "::timestamptz", asc: asc, extra: &cond{pred: func(*Sqlb) string { return col + " is not null" }}},
+			{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(*Sqlb) string { return col + " is null" }}},
 		}
 	case "state":
 		return b.stateBuckets(pl, asc)
@@ -101,12 +101,12 @@ func (b *binder) enumSortBuckets(pl *plan, cf *customField, asc bool) error {
 	for _, o := range opts {
 		o := o
 		pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{
-			pred: func(sb *sqlb) string {
+			pred: func(sb *Sqlb) string {
 				return "exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " +
-					sb.arg(fieldID) + "::uuid and v.ord = 0 and v.v_ref = " + sb.arg(o) + "::uuid offset 0)"
+					sb.Arg(fieldID) + "::uuid and v.ord = 0 and v.v_ref = " + sb.Arg(o) + "::uuid offset 0)"
 			},
-			res: func(sb *sqlb) string {
-				return "select v.element_id from element_values v where v.field_id = " + sb.arg(fieldID) + "::uuid and v.ord = 0 and v.v_ref = " + sb.arg(o) + "::uuid"
+			res: func(sb *Sqlb) string {
+				return "select v.element_id from element_values v where v.field_id = " + sb.Arg(fieldID) + "::uuid and v.ord = 0 and v.v_ref = " + sb.Arg(o) + "::uuid"
 			},
 		}})
 	}
@@ -141,12 +141,12 @@ func (b *binder) stateBuckets(pl *plan, asc bool) error {
 	}
 	for _, id := range states {
 		id := id
-		pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(sb *sqlb) string {
-			return "e.state_id = " + sb.arg(id) + "::uuid"
+		pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(sb *Sqlb) string {
+			return "e.state_id = " + sb.Arg(id) + "::uuid"
 		}}})
 	}
 	if pl.ftsStates == nil {
-		pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(*sqlb) string { return "e.state_id is null" }}})
+		pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(*Sqlb) string { return "e.state_id is null" }}})
 	}
 	return nil
 }
@@ -177,9 +177,9 @@ func resolveIDs(ctx context.Context, tx pgx.Tx, c *cond) ([]string, bool, error)
 	if c.res == nil || QueryMaxIDs <= 0 {
 		return nil, true, nil
 	}
-	sb := &sqlb{set: true}
-	sql := "select r.id::text from (" + c.res(sb) + ") r(id) limit " + sb.arg(QueryMaxIDs+1)
-	rows, err := tx.Query(ctx, sql, sb.execArgs()...)
+	sb := &Sqlb{Set: true}
+	sql := "select r.id::text from (" + c.res(sb) + ") r(id) limit " + sb.Arg(QueryMaxIDs+1)
+	rows, err := tx.Query(ctx, sql, sb.ExecArgs()...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -236,7 +236,7 @@ func (pl *plan) resolve(ctx context.Context, tx pgx.Tx) ([]string, error) {
 
 // buildBucket compone la query di un gruppo dell'ordinamento.
 func buildBucket(pl *plan, bk *bucket, actor Actor, ids []string, mode textMode, cur *cursor, n int) (string, []any) {
-	sb := &sqlb{}
+	sb := &Sqlb{}
 	where := planWhere(sb, pl, actor, ids, mode)
 	join := ""
 	if bk.join != nil {
@@ -250,57 +250,57 @@ func buildBucket(pl *plan, bk *bucket, actor Actor, ids []string, mode textMode,
 		dir, cmp = "asc", ">"
 	}
 	if cur != nil {
-		where = append(where, fmt.Sprintf("(%s, e.id) %s (%s%s, %s::uuid)", bk.expr, cmp, sb.arg(cur.V), bk.cast, sb.arg(cur.ID)))
+		where = append(where, fmt.Sprintf("(%s, e.id) %s (%s%s, %s::uuid)", bk.expr, cmp, sb.Arg(cur.V), bk.cast, sb.Arg(cur.ID)))
 	}
-	sql := "select" + elementColumns + ", (" + bk.expr + ")::text" + elementFrom + join +
+	sql := "select" + ElementColumns + ", (" + bk.expr + ")::text" + ElementFrom + join +
 		" where " + strings.Join(where, " and ") +
-		fmt.Sprintf(" order by %s %s, e.id %s limit %s", bk.expr, dir, dir, sb.arg(n))
-	return sql, sb.execArgs()
+		fmt.Sprintf(" order by %s %s, e.id %s limit %s", bk.expr, dir, dir, sb.Arg(n))
+	return sql, sb.ExecArgs()
 }
 
-// visibleWhere sono le condizioni di visibilità di un elemento con alias a (le stesse di
+// VisibleWhere sono le condizioni di visibilità di un elemento con alias a (le stesse di
 // CanRead, in SQL): non cancellato né bozza, spazi riservati esclusi e, per chi non ha
 // element.read sull'organizzazione, solo ciò che ha aperto, a cui è assegnato, che deve firmare, ciò in cui ha un ruolo, gli spazi in
 // cui ha un ruolo che concede la lettura, il perimetro dei suoi incarichi su unità e, se interno, le
 // unità aperte.
-func visibleWhere(sb *sqlb, a string, actor Actor, sc spaceScope) []string {
+func VisibleWhere(sb *Sqlb, a string, actor Actor, sc SpaceScope) []string {
 	where := []string{a + ".deleted_at is null", "not " + a + ".is_draft"}
 	if !actor.Has("element.read") {
-		me := sb.arg(actor.MemberID)
+		me := sb.Arg(actor.MemberID)
 		own := a + ".reporter_id = " + me + "::uuid or " + a + ".assignee_id = " + me + "::uuid or " + stakeholderOf(a+".id", me+"::uuid") +
 			" or " + a + ".id = any((select signer_elements(" + me + "::uuid))::uuid[])"
-		if len(sc.granted) > 0 {
-			own += " or " + a + ".space_id = any(" + sb.arg(sc.granted) + "::uuid[])"
+		if len(sc.Granted) > 0 {
+			own += " or " + a + ".space_id = any(" + sb.Arg(sc.Granted) + "::uuid[])"
 		}
 		// Il perimetro degli incarichi su unità; le unità aperte per i soli interni.
 		if units := actor.Units["element.read"]; len(units) > 0 {
-			own += " or " + a + ".unit_id = any(" + sb.arg(units) + "::uuid[])"
-			own += " or " + a + ".shared_read && " + sb.arg(actor.Reach["element.read"]) + "::uuid[]"
+			own += " or " + a + ".unit_id = any(" + sb.Arg(units) + "::uuid[])"
+			own += " or " + a + ".shared_read && " + sb.Arg(actor.Reach["element.read"]) + "::uuid[]"
 		}
 		own += " or (" + a + ".unit_id in (select id from org_units where visibility = 'open') and member_internal(" + me + "::uuid))"
 		where = append(where, "("+own+")")
 	}
-	if len(sc.hidden) > 0 {
-		where = append(where, "not ("+a+".space_id = any("+sb.arg(sc.hidden)+"::uuid[]))")
+	if len(sc.Hidden) > 0 {
+		where = append(where, "not ("+a+".space_id = any("+sb.Arg(sc.Hidden)+"::uuid[]))")
 	}
-	if len(sc.confHidden) > 0 {
-		where = append(where, ConfHiddenSQL(a, sb.arg(sc.confHidden)))
+	if len(sc.ConfHidden) > 0 {
+		where = append(where, ConfHiddenSQL(a, sb.Arg(sc.ConfHidden)))
 	}
-	if len(sc.typeHidden) > 0 {
-		where = append(where, "("+a+".type_id <> all("+sb.arg(sc.typeHidden)+"::uuid[]) or "+InvolvedSQL(a+".id", sb.arg(actor.MemberID)+"::uuid")+")")
+	if len(sc.TypeHidden) > 0 {
+		where = append(where, "("+a+".type_id <> all("+sb.Arg(sc.TypeHidden)+"::uuid[]) or "+InvolvedSQL(a+".id", sb.Arg(actor.MemberID)+"::uuid")+")")
 	}
 	return where
 }
 
 // textPred: ricerca full-text valutata riga per riga (scorrimento dell'indice ordinato).
-func textPred(sb *sqlb, text, prefix string) string {
+func textPred(sb *Sqlb, text, prefix string) string {
 	var parts []string
 	if text != "" {
-		p := sb.arg(text)
+		p := sb.Arg(text)
 		parts = append(parts, "(websearch_to_tsquery('simple', unaccent("+p+")) || websearch_to_tsquery('italian', unaccent("+p+")))")
 	}
 	if prefix != "" {
-		parts = append(parts, "to_tsquery('simple', unaccent("+sb.arg(prefix)+"))")
+		parts = append(parts, "to_tsquery('simple', unaccent("+sb.Arg(prefix)+"))")
 	}
 	return "e.search @@ (" + strings.Join(parts, " && ") + ")"
 }
