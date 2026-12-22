@@ -23,6 +23,8 @@ import (
 	"regia/internal/platform/i18n"
 )
 
+// search cerca elementi con il linguaggio di query `q`, a pagine (`limit`, `cursor`), anche limitandosi a un programma (`program`).
+// Una query di una sola parola che è un codice di catalogo mette l'elemento in testa alla prima pagina.
 func (s *Server) search(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -116,6 +118,7 @@ type elementDetail struct {
 	PreviousKeys []string `json:"previous_keys,omitempty"`
 }
 
+// getType restituisce la definizione di un tipo di elemento.
 func (s *Server) getType(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var t *engine.TypeInfo
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -130,6 +133,7 @@ func (s *Server) getType(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusOK, t)
 }
 
+// getElement restituisce un elemento con i coinvolti e i passaggi di fase disponibili.
 func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out elementDetail
 	actor := shared.ActorOf(r, p)
@@ -245,6 +249,8 @@ func (s *Server) loadElementDemand(ctx context.Context, tx pgx.Tx, actor engine.
 	return nil
 }
 
+// updateElement modifica titolo, testo e campi di un elemento; i campi non indicati restano come sono.
+// `version` deve essere quella corrente. Con `ask=true` una modifica che cambia processo o fase, o chiude valutazioni e documenti, non viene salvata e risponde 409 `element.confirm_change` con gli effetti; chi conferma rimanda la stessa modifica senza `ask`.
 func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// Il corpo resta dichiarato qui: i campi personalizzati dipendono dal tipo (li definisce l'organizzazione),
 	// quindi chiavi e tipi non sono noti.
@@ -286,6 +292,8 @@ func (s *Server) updateElement(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, el)
 }
 
+// transition porta un elemento in un'altra fase, con un commento facoltativo.
+// Con `override=true` chi amministra l'organizzazione scavalca d'ufficio i controlli non superati; la motivazione va in `comment`.
 func (s *Server) transition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in transitionRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -304,6 +312,7 @@ func (s *Server) transition(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, el)
 }
 
+// activity restituisce la storia di un elemento (al massimo 200 voci) a partire dall'ultima già letta (`after`).
 func (s *Server) activity(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
 	var items []engine.Activity

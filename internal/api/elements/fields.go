@@ -34,6 +34,7 @@ func (s *Server) fieldsRoutes(mux *http.ServeMux) {
 	s.linksRoutes(mux)  // collegamenti dalla scheda (item_links.go)
 }
 
+// listFields elenca i campi personalizzati.
 func (s *Server) listFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (fieldListResponse, error) {
 		items, err := s.Engine.ListFields(r.Context(), tx, shared.ActorOf(r, p))
@@ -41,18 +42,22 @@ func (s *Server) listFields(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// fieldsCatalog restituisce i riferimenti per l'editor dei campi.
+// Serve il permesso di amministrare i campi.
 func (s *Server) fieldsCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.FieldCatalog, error) {
 		return s.Engine.FieldsCatalog(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// getField restituisce la configurazione di un campo personalizzato.
 func (s *Server) getField(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.FieldConfig, error) {
 		return s.Engine.GetField(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// createField crea un campo personalizzato.
 func (s *Server) createField(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.FieldInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -63,6 +68,7 @@ func (s *Server) createField(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// updateField modifica un campo personalizzato.
 func (s *Server) updateField(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.FieldInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -73,12 +79,15 @@ func (s *Server) updateField(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// deleteField elimina un campo personalizzato.
 func (s *Server) deleteField(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Engine.DeleteField(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// saveFieldOptions salva l'elenco delle opzioni di un campo, nell'ordine dato.
+// Le opzioni tolte si eliminano se nessun elemento le usa, altrimenti si archiviano e i valori restano leggibili.
 func (s *Server) saveFieldOptions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in saveOptionsRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -89,6 +98,7 @@ func (s *Server) saveFieldOptions(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// associateField associa un campo a un tipo di elemento.
 func (s *Server) associateField(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.AssocInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -99,12 +109,14 @@ func (s *Server) associateField(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// dissociateField toglie l'associazione di un campo a un tipo di elemento.
 func (s *Server) dissociateField(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.FieldConfig, error) {
 		return s.Engine.DissociateField(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("type"))
 	})
 }
 
+// reorderTypeFields imposta l'ordine dei campi di un tipo di elemento.
 func (s *Server) reorderTypeFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in reorderFieldsRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -115,6 +127,7 @@ func (s *Server) reorderTypeFields(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// exportFields scarica i campi personalizzati come pacchetto JSON (`fields.json`).
 func (s *Server) exportFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *engine.FieldsBundle
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -136,6 +149,8 @@ func (s *Server) exportFields(w http.ResponseWriter, r *http.Request, p *auth.Pr
 // errFieldsDryRun annulla la transazione dell'import di prova dopo aver calcolato l'esito.
 var errFieldsDryRun = errors.New("import di prova")
 
+// importFields importa un pacchetto di campi personalizzati.
+// Con `dry_run=true` restituisce il rapporto senza salvare nulla.
 func (s *Server) importFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var raw json.RawMessage
 	if !shared.DecodeJSON(w, r, &raw) {
@@ -165,6 +180,7 @@ func (s *Server) importFields(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	shared.WriteJSON(w, http.StatusOK, importFieldsResponse{Report: rep, DryRun: dry})
 }
 
+// typeFields elenca i campi di un tipo per i moduli di creazione, senza quelli archiviati.
 func (s *Server) typeFields(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (typeFieldsResponse, error) {
 		items, err := s.Engine.TypeFields(r.Context(), tx, r.PathValue("key"))
@@ -172,6 +188,8 @@ func (s *Server) typeFields(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// elementLinks restituisce genitore, figli (al massimo 200) e relazioni di un elemento nei due versi.
+// Chi non può leggere gli elementi (richiedente del portale) vede solo ciò che potrebbe aprire.
 func (s *Server) elementLinks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.Links, error) {
 		actor := shared.ActorOf(r, p)
@@ -183,6 +201,8 @@ func (s *Server) elementLinks(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// listGroups elenca i gruppi, con ricerca testuale.
+// Con `ids` restringe l'elenco alle voci indicate; il portale restituisce un elenco vuoto senza ricerca.
 func (s *Server) listGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (groupListResponse, error) {
 		q, limit, ids := shared.SearchParams(r)

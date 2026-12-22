@@ -70,6 +70,8 @@ func (s *Server) checkDeletion(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return c, nil
 }
 
+// elementDeletion dice se l'elemento si può eliminare.
+// La risposta elenca gli ostacoli (`blockers`), per esempio un elemento già fuori dalla fase iniziale.
 func (s *Server) elementDeletion(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*DeletionCheck, error) {
 		actor := shared.ActorOf(r, p)
@@ -81,6 +83,8 @@ func (s *Server) elementDeletion(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// deleteElement elimina un elemento.
+// Risponde 403 se la persona non può farlo e 422 se il tipo non si elimina da qui; gli ostacoli sono gli stessi che elenca `GET /elements/{ref}/deletion`.
 func (s *Server) deleteElement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		ctx, actor := r.Context(), shared.ActorOf(r, p)

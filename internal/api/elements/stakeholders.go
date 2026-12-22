@@ -285,6 +285,7 @@ func dedupeRoleNames(slots []RoleSlot) []RoleSlot {
 	return out
 }
 
+// elementRoles restituisce i ruoli di coinvolgimento dell'elemento e chi li ricopre.
 func (s *Server) elementRoles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*ElementRoles, error) {
 		actor := shared.ActorOf(r, p)
@@ -296,6 +297,8 @@ func (s *Server) elementRoles(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// setElementStakeholder assegna un ruolo dell'elemento a una persona (`member_id`) o a un gruppo (`group_id`).
+// Con `replace=true` sostituisce chi lo ricopre (per i ruoli a titolare unico vale sempre); se qualcuno perde il ruolo serve la motivazione in `reason`. Il responsabile deve essere una persona.
 func (s *Server) setElementStakeholder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in setStakeholderRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -398,6 +401,8 @@ func (s *Server) applyStakeholder(ctx context.Context, tx pgx.Tx, actor engine.A
 	return false, s.docRolesChanged(ctx, tx, actor, el)
 }
 
+// removeElementStakeholder toglie un ruolo dell'elemento alla persona (`member_id`) o al gruppo (`group_id`) indicati.
+// La motivazione arriva nel corpo (`reason`) o nel parametro `reason`.
 func (s *Server) removeElementStakeholder(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// La motivazione arriva nel corpo ({"reason": "…"}) o, per i client semplici, nel parametro reason.
 	var in removeStakeholderRequest
