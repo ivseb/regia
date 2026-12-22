@@ -37,35 +37,14 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if strings.TrimSpace(in.Application) != "" && appID == "" {
 		return nil, engine.NotFound("application", "application", "applicazione inesistente: %s", in.Application)
 	}
-	var spaceID string
 	q := plansql.New(tx)
-	if ref := strings.TrimSpace(in.Space); ref != "" {
-		var err error
-		spaceID, err = q.SpaceByRef(ctx, ref)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.NotFound("space", "space", "spazio inesistente: %s", ref)
-		}
-		if err != nil {
-			return nil, err
-		}
+	spaceID, err := planSpaceID(ctx, q, in.Space)
+	if err != nil {
+		return nil, err
 	}
-	var svcID string
-	if name := strings.TrimSpace(in.Service); name != "" {
-		svc, err := q.ServiceByName(ctx, name)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidParams("validation.devsecops.service_unknown", "service", map[string]any{"service": name}, "servizio sconosciuto: %s", name)
-		}
-		if err != nil {
-			return nil, err
-		}
-		svcID = svc.ID
-		svcApp := svc.ApplicationElementID
-		switch {
-		case svcApp != nil && appID != "" && *svcApp != appID:
-			return nil, engine.InvalidParams("validation.devsecops.service_other_app", "service", map[string]any{"service": name}, "il servizio %s è associato a un'altra applicazione", name)
-		case svcApp != nil && appID == "":
-			appID = *svcApp
-		}
+	svcID, appID, err := planServiceID(ctx, q, in.Service, appID)
+	if err != nil {
+		return nil, err
 	}
 	if appID == "" && spaceID == "" {
 		return nil, engine.Required("application", "indica l'applicazione o lo spazio del rilascio")
@@ -95,6 +74,45 @@ func (s *Service) PlanRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, id)
+}
+
+// planSpaceID risolve lo spazio indicato per riferimento (vuoto se non è indicato).
+func planSpaceID(ctx context.Context, q *plansql.Queries, space string) (string, error) {
+	var spaceID string
+	if ref := strings.TrimSpace(space); ref != "" {
+		var err error
+		spaceID, err = q.SpaceByRef(ctx, ref)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", engine.NotFound("space", "space", "spazio inesistente: %s", ref)
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return spaceID, nil
+}
+
+// planServiceID risolve il servizio indicato per nome e, se l'applicazione non c'è, la ricava da lui.
+func planServiceID(ctx context.Context, q *plansql.Queries, service, appID string) (string, string, error) {
+	var svcID string
+	if name := strings.TrimSpace(service); name != "" {
+		svc, err := q.ServiceByName(ctx, name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", appID, engine.InvalidParams("validation.devsecops.service_unknown", "service", map[string]any{"service": name}, "servizio sconosciuto: %s", name)
+		}
+		if err != nil {
+			return "", appID, err
+		}
+		svcID = svc.ID
+		svcApp := svc.ApplicationElementID
+		switch {
+		case svcApp != nil && appID != "" && *svcApp != appID:
+			return "", appID, engine.InvalidParams("validation.devsecops.service_other_app", "service", map[string]any{"service": name}, "il servizio %s è associato a un'altra applicazione", name)
+		case svcApp != nil && appID == "":
+			appID = *svcApp
+		}
+	}
+	return svcID, appID, nil
 }
 
 // CancelPlan annulla un rilascio pianificato non ancora agganciato, con il motivo.
