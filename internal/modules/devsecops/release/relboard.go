@@ -387,25 +387,35 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	for _, b := range board {
 		svc[b.Name] = true
 	}
-	out.Plans = slices.DeleteFunc(out.Plans, func(p plan.PlanView) bool {
-		if p.Asset != nil {
-			return true
-		}
-		if fl.Application != "" && sqlval.Deref(p.ApplicationKey) != fl.Application && sqlval.Deref(p.ApplicationID) != fl.Application {
-			return true
-		}
-		return slices.ContainsFunc(out.Groups, func(g RelGroup) bool {
-			return p.Change != nil && g.ChangeID == p.Change.ID || slices.ContainsFunc(g.Components, func(c RelComponent) bool {
-				return strings.EqualFold(c.To, p.Version) && sqlval.Deref(c.AppRef) == sqlval.Deref(p.ApplicationKey) && p.ApplicationKey != nil
-			})
-		})
-	})
-	for _, b := range board {
-		if r := b.LastRelease(); r != nil && b.Unreleased > 0 {
-			out.Unreleased = append(out.Unreleased, RelUnreleased{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Version: r.Version, Commits: b.Unreleased, Since: r.At.UTC()})
-		}
-	}
+	out.Plans = slices.DeleteFunc(out.Plans, func(p plan.PlanView) bool { return planNotPending(p, fl, out.Groups) })
+	out.Unreleased = appendUnreleased(out.Unreleased, board)
 	slices.SortStableFunc(out.Unreleased, func(a, c RelUnreleased) int { return c.Commits - a.Commits })
 	out.Certs, err = s.recentCerts(ctx, tx, svc, fl.Application != "" || fl.Team != "" || fl.Mine)
 	return out, err
+}
+
+// planNotPending dice se un piano non va tra quelli in attesa: fa parte di un asset, è fuori dal filtro
+// oppure è già tra i rilasci.
+func planNotPending(p plan.PlanView, fl devboard.MatrixFilter, groups []RelGroup) bool {
+	if p.Asset != nil {
+		return true
+	}
+	if fl.Application != "" && sqlval.Deref(p.ApplicationKey) != fl.Application && sqlval.Deref(p.ApplicationID) != fl.Application {
+		return true
+	}
+	return slices.ContainsFunc(groups, func(g RelGroup) bool {
+		return p.Change != nil && g.ChangeID == p.Change.ID || slices.ContainsFunc(g.Components, func(c RelComponent) bool {
+			return strings.EqualFold(c.To, p.Version) && sqlval.Deref(c.AppRef) == sqlval.Deref(p.ApplicationKey) && p.ApplicationKey != nil
+		})
+	})
+}
+
+// appendUnreleased aggiunge i servizi con modifiche arrivate dopo l'ultimo rilascio.
+func appendUnreleased(out []RelUnreleased, board []*devboard.BoardService) []RelUnreleased {
+	for _, b := range board {
+		if r := b.LastRelease(); r != nil && b.Unreleased > 0 {
+			out = append(out, RelUnreleased{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, Version: r.Version, Commits: b.Unreleased, Since: r.At.UTC()})
+		}
+	}
+	return out
 }
