@@ -47,6 +47,8 @@ func (s *Server) defectRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET "+base+"/evidence/{id}", s.SessionOnly(s.getEvidence))
 }
 
+// uploadEvidence allega una prova a un difetto, caricando un file (campo file, multipart) con una motivazione facoltativa (reason).
+// Serve poter allegare al difetto; se l'archivio dei file non è attivo risponde «non trovato».
 func (s *Server) uploadEvidence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	id := r.PathValue("id")
 	ctx := r.Context()
@@ -77,6 +79,7 @@ func (s *Server) uploadEvidence(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) { return nil, programs.ChangeDefect(ctx, tx, a, id, in) })
 }
 
+// getEvidence scarica una prova allegata a un difetto, come file da salvare; serve poter vedere il difetto.
 func (s *Server) getEvidence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if s.Collab.Files == nil {
 		s.EngineError(w, r, engine.ErrNotFound)
