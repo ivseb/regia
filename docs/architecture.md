@@ -52,7 +52,7 @@ Il [comando di misura](../scripts/structure) analizza la sintassi dei file Go in
 
 | Misura | Criterio e limite |
 |---|---|
-| Dimensione | Righe fisiche e file per pacchetto. I due massimi fra tutti i pacchetti possono solo diminuire. Ogni file oltre 600 righe ha anche un limite proprio. |
+| Dimensione | Righe fisiche e file per pacchetto. I due massimi fra tutti i pacchetti possono solo diminuire; ne è escluso il catalogo delle tabelle, generato e verificato in CI con `make schema-check`. Ogni file oltre 600 righe ha anche un limite proprio. |
 | Funzioni e metodi | Il resoconto conta le dichiarazioni con corpo oltre 80 e 200 righe fisiche, poi applica il criterio di `funlen`. Esclude la prima e l’ultima riga e sottrae i commenti interni, uno per commento anche se è su più righe. Sopra 80 il limite è per singola funzione o metodo. |
 | Mappe | Ogni occorrenza sintattica di `map[string]any` nel pacchetto, anche in un tipo o in un valore letterale. |
 | SQL testuale | Ogni chiamata che passa il testo al driver, anche se la query arriva da una variabile. Per i lotti conta `Queue`, una volta per chiamata. Il [riconoscimento](../scripts/structure/sql.go) usa il nome del metodo, gli argomenti e, per i casi ambigui, le dichiarazioni locali. Può non riconoscere chiamate indirette o tipi dichiarati altrove. I pacchetti [generati da sqlc](schema.md#query-tipizzate) sono verificati in CI e contati separatamente. Per il codice manuale il confronto con Git rileva anche una sostituzione a totale invariato, confrontando nel pacchetto il metodo e l’espressione passata al driver. Se si passa una variabile vede il nome e non il testo calcolato. Il [controllo specifico HTTP](../scripts/check-api-sql.mjs) copre anche operazioni senza testo SQL. |

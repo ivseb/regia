@@ -111,3 +111,29 @@ func TestRatchet(t *testing.T) {
 		t.Fatal("un aumento ha modificato i massimi")
 	}
 }
+
+// Il catalogo generato delle tabelle si misura ma non decide il massimo dei pacchetti.
+func TestTableCatalogueDoesNotSetPackageSize(t *testing.T) {
+	root := t.TempDir()
+	for path, lines := range map[string]int{tableCatalogue + "/tables_gen.go": 50, "internal/modules/a/a.go": 10} {
+		name := filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte("package a\n"+strings.Repeat("\n", lines-2)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{"cmd", "migrations"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := measure(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Limits["packageSize"]; got["lines"] >= 50 || got["lines"] == 0 || r.Packages[tableCatalogue].Files != 1 {
+		t.Fatalf("massimi inattesi: %v", r.Limits)
+	}
+}

@@ -67,7 +67,10 @@ func measure(root string) (*report, error) {
 			return nil, err
 		}
 	}
-	for _, s := range r.Packages {
+	for pkg, s := range r.Packages {
+		if pkg == tableCatalogue {
+			continue
+		}
 		r.Limits.recordMax("packageSize", "files", s.Files)
 		r.Limits.recordMax("packageSize", "lines", s.Lines)
 	}
@@ -356,6 +359,11 @@ func layer(pkg string) int {
 	}
 	return 0
 }
+
+// tableCatalogue contiene solo il catalogo delle tabelle generato dalle migrazioni: cresce con ogni
+// tabella e la CI lo confronta con la rigenerazione integrale. Resta nel resoconto, ma non decide la
+// dimensione massima dei pacchetti, che riguarda il codice scritto a mano.
+const tableCatalogue = "internal/platform/db/schema"
 
 // queryPackages elenca i pacchetti che contengono solo il codice generato dalle query.
 var queryPackages = map[string]bool{
