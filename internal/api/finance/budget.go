@@ -72,6 +72,7 @@ func (s *Server) budgetRoutes(mux *http.ServeMux) {
 	s.approvedAmountRoutes(mux) // importo approvato diverso dal presentato (budget_amount.go)
 }
 
+// orgUnits elenca le unità organizzative, filtrabili per testo e per archiviate. A un richiedente del portale restituisce solo id, codice e nome.
 func (s *Server) orgUnits(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -89,6 +90,7 @@ func (s *Server) orgUnits(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// createOrgNode crea un'unità organizzativa.
 func (s *Server) createOrgNode(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.OrgUnitInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -99,6 +101,7 @@ func (s *Server) createOrgNode(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// updateOrgUnit modifica i dati di un'unità organizzativa.
 func (s *Server) updateOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.OrgUnitInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -109,6 +112,7 @@ func (s *Server) updateOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// moveOrgUnit sposta un'unità organizzativa sotto un nuovo padre.
 func (s *Server) moveOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		ParentID string `json:"parent_id"`
@@ -121,6 +125,7 @@ func (s *Server) moveOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// orgUnitMembers elenca i membri di un'unità organizzativa con il loro ruolo.
 func (s *Server) orgUnitMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.OrgUnitMembers(r.Context(), tx, r.PathValue("id"))
@@ -128,6 +133,7 @@ func (s *Server) orgUnitMembers(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// setOrgMember assegna a una persona un ruolo in un'unità organizzativa e restituisce l'elenco aggiornato dei membri.
 func (s *Server) setOrgMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Role string `json:"role"`
@@ -144,12 +150,14 @@ func (s *Server) setOrgMember(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// removeOrgMember toglie una persona da un'unità organizzativa.
 func (s *Server) removeOrgMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Finance.RemoveOrgMember(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("member"))
 	})
 }
 
+// orgPeople cerca le persone da assegnare alle unità organizzative.
 func (s *Server) orgPeople(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -165,6 +173,7 @@ type orgImportBody struct {
 	SHA256    string `json:"sha256"`
 }
 
+// orgImportPreview mostra l'esito di un'importazione CSV dell'organizzazione senza salvare nulla.
 func (s *Server) orgImportPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in orgImportBody
 	if !decodeLargeJSON(w, r, &in) {
@@ -175,6 +184,7 @@ func (s *Server) orgImportPreview(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// orgImportConfirm importa da CSV l'organizzazione; serve l'impronta SHA-256 del file mostrato in anteprima.
 func (s *Server) orgImportConfirm(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in orgImportBody
 	if !decodeLargeJSON(w, r, &in) {
@@ -185,12 +195,14 @@ func (s *Server) orgImportConfirm(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// getBudgetSettings restituisce le impostazioni del budget gerarchico dell'organizzazione.
 func (s *Server) getBudgetSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (finance.BudgetSettings, error) {
 		return finance.GetBudgetSettings(r.Context(), tx)
 	})
 }
 
+// putBudgetSettings aggiorna le impostazioni del budget gerarchico.
 func (s *Server) putBudgetSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.BudgetSettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -201,6 +213,7 @@ func (s *Server) putBudgetSettings(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// listPeriods elenca i periodi di budget, anche di un solo anno fiscale.
 func (s *Server) listPeriods(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Periods(r.Context(), tx, r.URL.Query().Get("fiscal_year_id"))
@@ -208,6 +221,7 @@ func (s *Server) listPeriods(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// generatePeriods crea i periodi di un anno fiscale con la granularità indicata e restituisce l'elenco dei periodi.
 func (s *Server) generatePeriods(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Granularity string `json:"granularity"`
@@ -221,12 +235,14 @@ func (s *Server) generatePeriods(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// openPeriod apre un periodo di budget.
 func (s *Server) openPeriod(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.Period, error) {
 		return s.Finance.OpenPeriod(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// periodRoot crea o aggiorna l'allocazione radice di un periodo di budget.
 func (s *Server) periodRoot(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.RootInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -238,18 +254,21 @@ func (s *Server) periodRoot(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// closePreview mostra che cosa comporta la chiusura di un periodo, senza chiuderlo.
 func (s *Server) closePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.ClosurePreview, error) {
 		return s.Finance.ClosePreview(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// startClosing avvia la chiusura di un periodo di budget.
 func (s *Server) startClosing(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.Period, error) {
 		return s.Finance.StartClosing(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// closePeriod chiude un periodo di budget e ne registra la chiusura.
 func (s *Server) closePeriod(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.CloseInput
 	if r.ContentLength != 0 && !shared.DecodeJSON(w, r, &in) {
@@ -260,12 +279,14 @@ func (s *Server) closePeriod(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// undoClose riapre un periodo di budget chiuso.
 func (s *Server) undoClose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.Period, error) {
 		return s.Finance.UndoClose(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// listClosures elenca le chiusure registrate per un periodo di budget.
 func (s *Server) listClosures(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Closures(r.Context(), tx, r.PathValue("id"))
@@ -273,6 +294,7 @@ func (s *Server) listClosures(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// budgetTree restituisce l'albero delle allocazioni di un periodo, con l'elenco dei periodi. Senza periodo indicato restituisce solo i periodi.
 func (s *Server) budgetTree(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx := shared.LangCtx(r.Context(), tx, p)
@@ -296,6 +318,7 @@ func (s *Server) budgetTree(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// createAllocation crea un'allocazione di budget.
 func (s *Server) createAllocation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.NodeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -306,12 +329,14 @@ func (s *Server) createAllocation(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// getAllocation restituisce un'allocazione di budget.
 func (s *Server) getAllocation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.Node, error) {
 		return s.Finance.Node(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// patchAllocation modifica i dati di un'allocazione di budget.
 func (s *Server) patchAllocation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.NodePatch
 	if !shared.DecodeJSON(w, r, &in) {
@@ -322,6 +347,7 @@ func (s *Server) patchAllocation(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// setAllocationAmount imposta l'importo di un'allocazione con una motivazione e restituisce anche l'allocazione padre aggiornata, se visibile a chi chiama.
 func (s *Server) setAllocationAmount(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		AmountCents int64  `json:"amount_cents"`
@@ -347,6 +373,7 @@ func (s *Server) setAllocationAmount(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// allocationMovements elenca i movimenti di un'allocazione di budget.
 func (s *Server) allocationMovements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Movements(shared.LangCtx(r.Context(), tx, p), tx, r.PathValue("id"))
@@ -354,6 +381,7 @@ func (s *Server) allocationMovements(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// distributePreview mostra come verrebbe distribuito l'importo di un'allocazione tra le figlie, senza applicarlo.
 func (s *Server) distributePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.DistInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -364,6 +392,7 @@ func (s *Server) distributePreview(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// distribute distribuisce l'importo di un'allocazione tra le figlie e restituisce la distribuzione applicata.
 func (s *Server) distribute(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.DistInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -374,6 +403,7 @@ func (s *Server) distribute(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// listAllocTransfers elenca i trasferimenti tra allocazioni, filtrabili per periodo.
 func (s *Server) listAllocTransfers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.AllocTransfers(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.URL.Query().Get("period_id"))
@@ -381,6 +411,7 @@ func (s *Server) listAllocTransfers(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// createAllocTransfer trasferisce un importo da un'allocazione a un'altra.
 func (s *Server) createAllocTransfer(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.AllocTransferInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -391,6 +422,7 @@ func (s *Server) createAllocTransfer(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// elementAllocations elenca le allocazioni collegate a un elemento, filtrabili per anno fiscale e budget.
 func (s *Server) elementAllocations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	BudgetJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q := r.URL.Query()
@@ -398,6 +430,7 @@ func (s *Server) elementAllocations(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// linkBudgetAllocation collega un budget a un'allocazione, o lo scollega se l'allocazione non è indicata, e restituisce il budget aggiornato.
 func (s *Server) linkBudgetAllocation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		AllocationID *string `json:"allocation_id"`

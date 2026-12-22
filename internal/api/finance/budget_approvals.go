@@ -24,6 +24,7 @@ func (s *Server) ApprovalBudgetRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/approvals/steps/{id}/budget", shared.InTenant(s.approvalStepBudget))
 }
 
+// approvalStepBudget restituisce le righe del budget di un passo di approvazione e il confronto con la versione precedente. Risponde 403 se chi chiama non può decidere il passo, non l'ha deciso e non ha chiesto l'approvazione, né ha il permesso della finanza; 404 se il passo non riguarda un budget.
 func (s *Server) approvalStepBudget(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *finance.BudgetReview
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {

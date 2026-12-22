@@ -100,18 +100,21 @@ func decodeLargeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return shared.DecodeJSONLimit(w, r, dst, maxImportBody)
 }
 
+// requestFinance restituisce i totali economici di una richiesta.
 func (s *Server) requestFinance(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.Totals, error) {
 		return s.Finance.RequestTotals(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// getProjectEV restituisce i dati di valore guadagnato (EV) del progetto di una richiesta.
 func (s *Server) getProjectEV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.Project, error) {
 		return s.Finance.Project(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// saveProjectEV salva i dati di valore guadagnato (EV) del progetto di una richiesta.
 func (s *Server) saveProjectEV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.ProjectInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -122,6 +125,7 @@ func (s *Server) saveProjectEV(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// takeEVSnapshot registra un'istantanea del valore guadagnato (EV) del progetto di una richiesta.
 func (s *Server) takeEVSnapshot(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.SnapshotInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -144,6 +148,7 @@ type financeOverview struct {
 	Periods        []finance.Period       `json:"periods"`
 }
 
+// financeOverview restituisce il quadro della finanza: impostazioni, anni fiscali, categorie, fonti di finanziamento, campi di importazione, periodi di budget e se chi chiama può scrivere.
 func (s *Server) financeOverview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*financeOverview, error) {
 		ctx := r.Context()
@@ -169,6 +174,7 @@ func (s *Server) financeOverview(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// financeSettings aggiorna le impostazioni della finanza.
 func (s *Server) financeSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.SettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -179,6 +185,7 @@ func (s *Server) financeSettings(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// saveFiscalYear crea un anno fiscale (senza id nel percorso) o ne modifica uno esistente.
 func (s *Server) saveFiscalYear(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.FiscalYearInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -193,6 +200,7 @@ func (s *Server) saveFiscalYear(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// saveCategory crea una categoria di costo (senza id nel percorso) o ne modifica una esistente.
 func (s *Server) saveCategory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.CategoryInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -207,6 +215,7 @@ func (s *Server) saveCategory(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// createFundingSource crea una fonte di finanziamento con nome e codice.
 func (s *Server) createFundingSource(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Name string `json:"name"`
@@ -231,6 +240,7 @@ func (s *Server) updateFundingSource(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// listExchangeRates elenca i tassi di cambio, filtrabili per valuta.
 func (s *Server) listExchangeRates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.ExchangeRates(r.Context(), tx, r.URL.Query().Get("currency"))
@@ -238,6 +248,7 @@ func (s *Server) listExchangeRates(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// setExchangeRate imposta un tasso di cambio.
 func (s *Server) setExchangeRate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.ExchangeRate
 	if !shared.DecodeJSON(w, r, &in) {
@@ -248,6 +259,7 @@ func (s *Server) setExchangeRate(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// listBudgets elenca i budget, filtrabili per anno fiscale ed elemento. Per impostazione predefinita restituisce solo le versioni correnti; con all=true anche le precedenti.
 func (s *Server) listBudgets(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -264,6 +276,7 @@ func (s *Server) listBudgets(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// createBudget crea un budget in bozza.
 func (s *Server) createBudget(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.BudgetInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -274,12 +287,14 @@ func (s *Server) createBudget(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// getBudget restituisce un budget con le sue righe.
 func (s *Server) getBudget(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.Budget, error) {
 		return s.Finance.Budget(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// saveBudgetLines sostituisce le righe di un budget, con una nota facoltativa, e restituisce il budget aggiornato.
 func (s *Server) saveBudgetLines(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note  *string             `json:"note"`
@@ -293,18 +308,21 @@ func (s *Server) saveBudgetLines(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// submitBudget presenta un budget per l'approvazione.
 func (s *Server) submitBudget(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.Budget, error) {
 		return s.Finance.Submit(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// deleteBudget elimina un budget ancora in bozza.
 func (s *Server) deleteBudget(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Finance.DeleteDraft(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// listTransfers elenca i trasferimenti di budget, filtrabili per anno fiscale.
 func (s *Server) listTransfers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Transfers(r.Context(), tx, r.URL.Query().Get("fiscal_year"))
@@ -312,6 +330,7 @@ func (s *Server) listTransfers(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// createTransfer registra un trasferimento di budget.
 func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.TransferInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -322,6 +341,7 @@ func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// listCosts elenca le voci di costo con filtri per elemento, categoria, tipo, origine, periodo e testo; i risultati sono a pagine con cursore.
 func (s *Server) listCosts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -332,6 +352,7 @@ func (s *Server) listCosts(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// createCost registra una voce di costo.
 func (s *Server) createCost(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.CostInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -342,12 +363,14 @@ func (s *Server) createCost(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// deleteCost elimina una voce di costo.
 func (s *Server) deleteCost(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Finance.DeleteCost(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// listWorkLogs elenca le ore registrate, filtrabili per elemento, persona e periodo.
 func (s *Server) listWorkLogs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := finance.WorkLogFilter{Element: q.Get("element"), MemberID: q.Get("member"), From: q.Get("from"), To: q.Get("to")}
@@ -357,6 +380,7 @@ func (s *Server) listWorkLogs(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// createWorkLog registra ore di lavoro.
 func (s *Server) createWorkLog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.WorkLogInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -367,18 +391,21 @@ func (s *Server) createWorkLog(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// deleteWorkLog elimina una registrazione di ore.
 func (s *Server) deleteWorkLog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Finance.DeleteWorkLog(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// recomputeWorkLogs ricalcola il costo delle ore registrate con le tariffe in vigore.
 func (s *Server) recomputeWorkLogs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (finance.RecomputeResult, error) {
 		return s.Finance.Recompute(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// listRates elenca le tariffe.
 func (s *Server) listRates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Rates(r.Context(), tx, shared.ActorOf(r, p))
@@ -386,6 +413,7 @@ func (s *Server) listRates(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// saveRate crea una tariffa (senza id nel percorso) o ne modifica una esistente.
 func (s *Server) saveRate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.RateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -400,12 +428,14 @@ func (s *Server) saveRate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// deleteRate elimina una tariffa.
 func (s *Server) deleteRate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Finance.DeleteRate(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// listImportProfiles elenca i profili di importazione per i costi o, con target=work_logs, per le ore, insieme ai campi importabili.
 func (s *Server) listImportProfiles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		target := r.URL.Query().Get("target") // vuoto = costi; work_logs = ore
@@ -417,6 +447,7 @@ func (s *Server) listImportProfiles(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// saveImportProfile crea un profilo di importazione (senza id nel percorso) o ne sostituisce uno esistente.
 func (s *Server) saveImportProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.ProfileInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -431,12 +462,14 @@ func (s *Server) saveImportProfile(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// deleteImportProfile elimina un profilo di importazione.
 func (s *Server) deleteImportProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Finance.DeleteProfile(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// listImports elenca le importazioni eseguite, filtrabili per destinazione.
 func (s *Server) listImports(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Runs(r.Context(), tx, r.URL.Query().Get("target"))
@@ -444,12 +477,14 @@ func (s *Server) listImports(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// getImport restituisce il dettaglio di un'importazione.
 func (s *Server) getImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*finance.Run, error) {
 		return s.Finance.RunDetail(r.Context(), tx, r.PathValue("id"))
 	})
 }
 
+// previewImport carica un file da importare e ne restituisce l'anteprima; nulla viene scritto finché non si conferma.
 func (s *Server) previewImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.ImportInput
 	if !decodeLargeJSON(w, r, &in) {
@@ -460,6 +495,7 @@ func (s *Server) previewImport(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// confirmImport conferma un'importazione dopo l'anteprima.
 func (s *Server) confirmImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.ConfirmInput
 	if !decodeLargeJSON(w, r, &in) {
@@ -470,12 +506,14 @@ func (s *Server) confirmImport(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// rollbackImport annulla un'importazione già confermata.
 func (s *Server) rollbackImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*finance.Run, error) {
 		return s.Finance.Rollback(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// listEVProjects elenca i progetti con i dati di valore guadagnato (EV).
 func (s *Server) listEVProjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financeJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Finance.Projects(r.Context(), tx, shared.ActorOf(r, p))
@@ -483,6 +521,7 @@ func (s *Server) listEVProjects(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// previewTransfer mostra l'effetto di un trasferimento di budget senza registrarlo.
 func (s *Server) previewTransfer(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in finance.TransferInput
 	if !shared.DecodeJSON(w, r, &in) {

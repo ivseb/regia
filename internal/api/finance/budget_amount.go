@@ -20,6 +20,7 @@ func (s *Server) approvedAmountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/approvals/steps/{id}/approved-amount", shared.InTenant(s.setApprovedAmount))
 }
 
+// setApprovedAmount indica l'importo approvato, diverso dal presentato, prima della decisione dell'ultimo passo. Un importo nullo o uguale al presentato toglie l'indicazione; uno più alto è rifiutato.
 func (s *Server) setApprovedAmount(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		ApprovedCents *int64 `json:"approved_cents"`
