@@ -14,27 +14,8 @@ import (
 )
 
 func (s *Server) releaseRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/devsecops/scope", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-			if s.DevSecOps == nil {
-				return nil, engine.ErrNotFound
-			}
-			return s.DevSecOps.ScopeBoard(r.Context(), tx, shared.ActorOf(r, p))
-		})
-	}))
-	mux.HandleFunc("POST /api/v1/devsecops/scope", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		var in devsecops.ScopeInput
-		if !shared.DecodeJSON(w, r, &in) {
-			return
-		}
-		shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
-			if s.DevSecOps == nil {
-				return nil, engine.ErrNotFound
-			}
-			err := s.DevSecOps.SetScope(r.Context(), tx, shared.ActorOf(r, p), in)
-			return map[string]bool{"ok": err == nil}, err
-		})
-	}))
+	mux.HandleFunc("GET /api/v1/devsecops/scope", shared.InTenant(s.scopeBoard))
+	mux.HandleFunc("POST /api/v1/devsecops/scope", shared.InTenant(s.setScope))
 	mux.HandleFunc("GET /api/v1/devsecops/releases/{id}", shared.InTenant(s.dsoRelease))
 	mux.HandleFunc("GET /api/v1/elements/{ref}/production", shared.InTenant(s.dsoElementProduction))
 	mux.HandleFunc("GET /api/v1/devsecops/release-settings", shared.InTenant(s.dsoReleaseSettings))
@@ -345,5 +326,30 @@ func (s *Server) dsoCancelAssetRelease(w http.ResponseWriter, r *http.Request, p
 			return nil, engine.ErrNotFound
 		}
 		return okOut{OK: true}, s.DevSecOps.CancelAssetRelease(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Reason)
+	})
+}
+
+// scopeBoard elenca i piani di rilascio aperti con il loro perimetro, escludendo gli spazi nascosti a chi legge.
+func (s *Server) scopeBoard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.DevSecOps == nil {
+			return nil, engine.ErrNotFound
+		}
+		return s.DevSecOps.ScopeBoard(r.Context(), tx, shared.ActorOf(r, p))
+	})
+}
+
+// setScope applica un'azione sul perimetro o sulle nomine di un piano di rilascio e risponde `{"ok": true}`. Su un piano consolidato la variazione è del responsabile e richiede una motivazione.
+func (s *Server) setScope(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.ScopeInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if s.DevSecOps == nil {
+			return nil, engine.ErrNotFound
+		}
+		err := s.DevSecOps.SetScope(r.Context(), tx, shared.ActorOf(r, p), in)
+		return map[string]bool{"ok": err == nil}, err
 	})
 }

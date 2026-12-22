@@ -27,8 +27,11 @@ func (s *Server) devsecopsOpsRoutes(mux *http.ServeMux) {
 		return
 	}
 	ops := s.newOps()
+	bind := func(fn func(*devsecops.Ops, http.ResponseWriter, *http.Request, *auth.Principal)) func(http.ResponseWriter, *http.Request, *auth.Principal) {
+		return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) { fn(ops, w, r, p) }
+	}
 	h := func(fn func(*devsecops.Ops, http.ResponseWriter, *http.Request, *auth.Principal)) http.HandlerFunc {
-		return shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) { fn(ops, w, r, p) })
+		return shared.InTenant(bind(fn))
 	}
 	// Catalogo, approvazione degli SHA e limiti (la sicurezza; tutti leggono).
 	mux.HandleFunc("GET /api/v1/devsecops/ops/catalog", h(s.opsCatalog))
@@ -45,9 +48,7 @@ func (s *Server) devsecopsOpsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/ops/requests", h(s.opsRequest))
 	mux.HandleFunc("GET /api/v1/devsecops/ops/requests/{id}", h(s.opsGet))
 	// Il CI dice a che punto è l'esecuzione (token con devsecops.write).
-	mux.HandleFunc("POST /api/v1/devsecops/ops/requests/{id}/status", shared.Can(rbac.DevsecopsWrite, func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		s.opsStatus(ops, w, r, p)
-	}))
+	mux.HandleFunc("POST /api/v1/devsecops/ops/requests/{id}/status", shared.Can(rbac.DevsecopsWrite, bind(s.opsStatus)))
 	// Portale del fornitore: solo le applicazioni affidate (suppliers.go, supplierExact).
 	mux.HandleFunc("GET /api/v1/supplier-portal/ops/availability", h(s.supplierOpsAvailability))
 	mux.HandleFunc("GET /api/v1/supplier-portal/ops/requests", h(s.supplierOpsList))
@@ -284,6 +285,7 @@ func (s *Server) opsRequest(o *devsecops.Ops, w http.ResponseWriter, r *http.Req
 	s.opsDo(o, w, r, p, shared.ActorOf(r, p), devsecops.OpsScope{})
 }
 
+// opsStatus registra lo stato di avanzamento di una richiesta di azione operativa; lo chiama il CI con un token che ha `devsecops.write`.
 func (s *Server) opsStatus(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.OpsStatusInput
 	if !shared.DecodeJSON(w, r, &in) {

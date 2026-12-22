@@ -21,58 +21,94 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 		}
 	}
 	read := func(f board) http.HandlerFunc { return shared.InTenant(serve(f)) }
-	mux.HandleFunc("GET /api/v1/devsecops/delivery-summary", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		return s.DevSecOps.DeliveryDesk(r.Context(), tx, a, fl)
-	}))
-	mux.HandleFunc("GET /api/v1/devsecops/pipelines", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		q := r.URL.Query()
-		offset, _ := strconv.Atoi(q.Get("offset"))
-		return s.DevSecOps.PipelineDesk(r.Context(), tx, a, fl, q.Get("status"), q.Get("service"), offset)
-	}))
-	mux.HandleFunc("GET /api/v1/devsecops/vuln/exposure", shared.Reads(rbac.VulnRead, serve(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		q := r.URL.Query()
-		offset, _ := strconv.Atoi(q.Get("offset"))
-		return s.DevSecOps.ExposureDesk(r.Context(), tx, a, fl, q.Get("status"), offset)
-	})))
-	mux.HandleFunc("GET /api/v1/devsecops/dashboard", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		days := 0
-		if v := r.URL.Query().Get("days"); v != "" {
-			var err error
-			if days, err = strconv.Atoi(v); err != nil || days <= 0 {
-				return nil, engine.InvalidValue("days", "il periodo è un numero di giorni")
-			}
-		}
-		return s.DevSecOps.ServiceDashboardOf(r.Context(), tx, a, fl, days)
-	}))
-	mux.HandleFunc("GET /api/v1/devsecops/decisions", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		return s.DevSecOps.DecisionsOf(r.Context(), tx, a, fl)
-	}))
-	mux.HandleFunc("GET /api/v1/devsecops/development", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		return s.DevSecOps.DevelopmentOf(r.Context(), tx, a, fl)
-	}))
-	mux.HandleFunc("GET /api/v1/devsecops/development/updates", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		return s.DevSecOps.UpdatesOf(r.Context(), tx, a, fl)
-	}))
-	mux.HandleFunc("GET /api/v1/devsecops/release-board", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		return s.DevSecOps.ReleaseBoardOf(r.Context(), tx, a, fl)
-	}))
+	mux.HandleFunc("GET /api/v1/devsecops/delivery-summary", read(s.deliveryDesk))
+	mux.HandleFunc("GET /api/v1/devsecops/pipelines", read(s.pipelineDesk))
+	mux.HandleFunc("GET /api/v1/devsecops/vuln/exposure", shared.Reads(rbac.VulnRead, serve(s.exposureDesk)))
+	mux.HandleFunc("GET /api/v1/devsecops/dashboard", read(s.serviceDashboard))
+	mux.HandleFunc("GET /api/v1/devsecops/decisions", read(s.decisionsDesk))
+	mux.HandleFunc("GET /api/v1/devsecops/development", read(s.developmentDesk))
+	mux.HandleFunc("GET /api/v1/devsecops/development/updates", read(s.developmentUpdates))
+	mux.HandleFunc("GET /api/v1/devsecops/release-board", read(s.releaseBoard))
 	// Gli interventi sono le vulnerabilità viste per rimedio (pacchetto, CVE, scadenza): di chi le legge.
-	mux.HandleFunc("GET /api/v1/devsecops/interventions", shared.Reads(rbac.VulnRead, serve(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		return s.DevSecOps.InterventionsOf(r.Context(), tx, a, devsecops.InterventionFilter{MatrixFilter: fl, Severity: r.URL.Query().Get("severity")})
-	})))
-	mux.HandleFunc("GET /api/v1/devsecops/journeys", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		items, err := s.DevSecOps.JourneysOf(r.Context(), tx, a, fl.Application)
-		return itemsOut{Items: items}, err
-	}))
-	mux.HandleFunc("GET /api/v1/devsecops/signals", read(func(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
-		items, err := s.DevSecOps.SignalsOf(r.Context(), tx, a, fl)
-		return itemsOut{Items: items}, err
-	}))
-	mux.HandleFunc("POST /api/v1/devsecops/releases/{id}/certify", shared.InTenant(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-		shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
-			return s.DevSecOps.CertifyRelease(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		})
-	}))
+	mux.HandleFunc("GET /api/v1/devsecops/interventions", shared.Reads(rbac.VulnRead, serve(s.interventionsDesk)))
+	mux.HandleFunc("GET /api/v1/devsecops/journeys", read(s.journeysDesk))
+	mux.HandleFunc("GET /api/v1/devsecops/signals", read(s.signalsDesk))
+	mux.HandleFunc("POST /api/v1/devsecops/releases/{id}/certify", shared.InTenant(s.certifyRelease))
+}
+
+// deliveryDesk restituisce il riepilogo della consegna: lo stato delle applicazioni nel perimetro filtrato.
+func (s *Server) deliveryDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	return s.DevSecOps.DeliveryDesk(r.Context(), tx, a, fl)
+}
+
+// pipelineDesk elenca le pipeline, filtrabili per stato e servizio, con paginazione per `offset`.
+func (s *Server) pipelineDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	q := r.URL.Query()
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	return s.DevSecOps.PipelineDesk(r.Context(), tx, a, fl, q.Get("status"), q.Get("service"), offset)
+}
+
+// exposureDesk restituisce l'esposizione alle vulnerabilità, filtrabile per stato, con paginazione per `offset`. Richiede il permesso di lettura delle vulnerabilità.
+func (s *Server) exposureDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	q := r.URL.Query()
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	return s.DevSecOps.ExposureDesk(r.Context(), tx, a, fl, q.Get("status"), offset)
+}
+
+// serviceDashboard restituisce il cruscotto dei servizi sul periodo di `days` giorni. Senza `days` usa il periodo predefinito, un valore non numerico o non positivo è rifiutato.
+func (s *Server) serviceDashboard(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	days := 0
+	if v := r.URL.Query().Get("days"); v != "" {
+		var err error
+		if days, err = strconv.Atoi(v); err != nil || days <= 0 {
+			return nil, engine.InvalidValue("days", "il periodo è un numero di giorni")
+		}
+	}
+	return s.DevSecOps.ServiceDashboardOf(r.Context(), tx, a, fl, days)
+}
+
+// decisionsDesk elenca le decisioni in attesa nel perimetro filtrato.
+func (s *Server) decisionsDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	return s.DevSecOps.DecisionsOf(r.Context(), tx, a, fl)
+}
+
+// developmentDesk restituisce lo stato dello sviluppo nel perimetro filtrato.
+func (s *Server) developmentDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	return s.DevSecOps.DevelopmentOf(r.Context(), tx, a, fl)
+}
+
+// developmentUpdates restituisce gli aggiornamenti dello sviluppo nel perimetro filtrato.
+func (s *Server) developmentUpdates(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	return s.DevSecOps.UpdatesOf(r.Context(), tx, a, fl)
+}
+
+// releaseBoard restituisce la bacheca dei rilasci nel perimetro filtrato.
+func (s *Server) releaseBoard(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	return s.DevSecOps.ReleaseBoardOf(r.Context(), tx, a, fl)
+}
+
+// interventionsDesk elenca gli interventi, cioè le vulnerabilità viste per rimedio (pacchetto, CVE, scadenza). Filtrabili per gravità; richiede il permesso di lettura delle vulnerabilità.
+func (s *Server) interventionsDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	return s.DevSecOps.InterventionsOf(r.Context(), tx, a, devsecops.InterventionFilter{MatrixFilter: fl, Severity: r.URL.Query().Get("severity")})
+}
+
+// journeysDesk elenca i percorsi di consegna, filtrabili per applicazione.
+func (s *Server) journeysDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	items, err := s.DevSecOps.JourneysOf(r.Context(), tx, a, fl.Application)
+	return itemsOut{Items: items}, err
+}
+
+// signalsDesk elenca i segnali nel perimetro filtrato.
+func (s *Server) signalsDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl devsecops.MatrixFilter) (any, error) {
+	items, err := s.DevSecOps.SignalsOf(r.Context(), tx, a, fl)
+	return itemsOut{Items: items}, err
+}
+
+// certifyRelease certifica un rilascio e restituisce la certificazione creata.
+func (s *Server) certifyRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		return s.DevSecOps.CertifyRelease(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
+	})
 }
 
 func boardFilter(r *http.Request) devsecops.MatrixFilter {
