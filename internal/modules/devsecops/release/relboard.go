@@ -313,21 +313,7 @@ func comingVersions(b *devboard.BoardService, now time.Time) []devboard.BoardVer
 func ComponentOf(b *devboard.BoardService, v devboard.BoardVersion, tests bool) RelComponent {
 	c := RelComponent{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, App: b.App, ReleaseID: v.ID, To: v.Version, State: v.State,
 		Installed: []string{}, Waiting: []string{}, Elsewhere: []string{}}
-	for _, r := range b.Running {
-		switch {
-		case r.Version != v.Version || changedArtifact(r.Digest, v.Digest, r.Commit, v.Commit):
-			if r.Production && slices.Contains(v.RecordedEnvs, r.Env) {
-				c.Replaced = append(c.Replaced, Replacement{Environment: r.Env, Version: r.Version, Since: r.Since, ReleaseID: r.ReleaseID})
-			}
-			if r.Production && c.From == "" {
-				c.From = r.Version
-			}
-		case r.Production:
-			c.Installed = append(c.Installed, r.Env)
-		default:
-			c.Elsewhere = append(c.Elsewhere, r.Env)
-		}
-	}
+	placeRunning(&c, b, v)
 	for _, w := range b.Waiting {
 		if w.Production && w.Version == v.Version {
 			c.Waiting = append(c.Waiting, w.Env)
@@ -351,6 +337,25 @@ func ComponentOf(b *devboard.BoardService, v devboard.BoardVersion, tests bool) 
 	}
 	c.Proofs = proofsOf(v, c.After != nil, tests)
 	return c
+}
+
+// placeRunning mette ogni installazione del servizio dove va: sostituita da questa versione, installata o altrove.
+func placeRunning(c *RelComponent, b *devboard.BoardService, v devboard.BoardVersion) {
+	for _, r := range b.Running {
+		switch {
+		case r.Version != v.Version || changedArtifact(r.Digest, v.Digest, r.Commit, v.Commit):
+			if r.Production && slices.Contains(v.RecordedEnvs, r.Env) {
+				c.Replaced = append(c.Replaced, Replacement{Environment: r.Env, Version: r.Version, Since: r.Since, ReleaseID: r.ReleaseID})
+			}
+			if r.Production && c.From == "" {
+				c.From = r.Version
+			}
+		case r.Production:
+			c.Installed = append(c.Installed, r.Env)
+		default:
+			c.Elsewhere = append(c.Elsewhere, r.Env)
+		}
+	}
 }
 
 // ReleaseBoardOf compone il pannello.
