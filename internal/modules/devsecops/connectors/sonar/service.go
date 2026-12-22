@@ -40,6 +40,7 @@ import (
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/outbound"
+	"regia/internal/modules/devsecops/connectors/sonar/internal/sonarsql"
 	"regia/internal/modules/devsecops/connectors/sonar/sonarapi"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/clip"
@@ -287,67 +288,27 @@ type SyncState struct {
 	LastError      *string    `json:"last_error"`
 }
 
-func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id, Payload: payload,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP})
-}
-
-const selectIntegration = `
-	select i.id, i.name, i.active, i.config, i.secret_enc, i.created_at, i.updated_at,
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'confirmed'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'suggested'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'ignored'),
-	  (select count(*) from code_quality q where q.integration_id = i.id),
-	  (select count(*) from code_quality q where q.integration_id = i.id and q.gate_status = 'error'),
-	  st.next_run_at, coalesce(st.lease_until > now(), false), st.last_started_at, st.last_finished_at, st.last_status, st.last_error
-	from integrations i
-	left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-	where i.kind = 'sonar'`
-
-func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
-	var it Integration
-	var cfg, sealed []byte
-	err := row.Scan(&it.ID, &it.Name, &it.Active, &cfg, &sealed, &it.CreatedAt, &it.UpdatedAt,
-		&it.Projects.Total, &it.Projects.Confirmed, &it.Projects.Suggested, &it.Projects.Ignored,
-		&it.Records.Read, &it.Records.Failing,
-		&it.Sync.NextRunAt, &it.Sync.Running, &it.Sync.LastStartedAt, &it.Sync.LastFinishedAt, &it.Sync.LastStatus, &it.Sync.LastError)
-	if err != nil {
-		return nil, secrets{}, err
-	}
-	_ = json.Unmarshal(cfg, &it.Config)
-	if it.Config.ProjectKeys == nil {
-		it.Config.ProjectKeys = []string{}
-	}
-	var sec secrets
-	if len(sealed) > 0 {
-		plain, err := s.o.Box.Open(sealed, secretContext(it.ID))
-		if err != nil {
-			return nil, secrets{}, fmt.Errorf("segreti dell'integrazione %s: %w", it.ID, err)
-		}
-		_ = json.Unmarshal(plain, &sec)
-	}
-	it.HasToken = sec.Token != ""
-	return &it, sec, nil
+func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
 // List elenca le integrazioni Sonar del tenant.
 func (s *Service) List(ctx context.Context, tenantID string) ([]Integration, error) {
 	out := []Integration{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectIntegration+" order by lower(i.name), i.created_at")
+		rows, err := sonarsql.New(tx).Integrations(ctx, nil)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			it, _, err := s.scanIntegration(rows)
+		for _, r := range rows {
+			it, _, err := s.integrationFromRow(r)
 			if err != nil {
 				return err
 			}
 			out = append(out, *it)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -367,11 +328,14 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, id string) (*Integration,
 	if !validID(id) {
 		return nil, secrets{}, ErrNotFound
 	}
-	it, sec, err := s.scanIntegration(tx.QueryRow(ctx, selectIntegration+" and i.id = $1", id))
-	if errors.Is(err, pgx.ErrNoRows) {
+	rows, err := sonarsql.New(tx).Integrations(ctx, &id)
+	if err != nil {
+		return nil, secrets{}, err
+	}
+	if len(rows) == 0 {
 		return nil, secrets{}, ErrNotFound
 	}
-	return it, sec, err
+	return s.integrationFromRow(rows[0])
 }
 
 func (s *Service) seal(id string, sec secrets) ([]byte, error) {
@@ -393,18 +357,18 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 	active := in.Active == nil || *in.Active
 	cfg, _ := json.Marshal(c)
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from integrations where kind = 'sonar'").Scan(&n); err != nil {
+		q := sonarsql.New(tx)
+		n, err := q.CountIntegrations(ctx)
+		if err != nil {
 			return err
 		}
 		if n >= 5 {
 			return invalid("name", "al massimo 5 integrazioni Sonar per organizzazione")
 		}
-		if _, err := tx.Exec(ctx, `insert into integrations (tenant_id, id, kind, name, config, secret_enc, active)
-			values (app_tenant(), $1, 'sonar', $2, $3, $4, $5)`, id, in.Name, cfg, sealed, active); err != nil {
+		if err := q.InsertIntegration(ctx, sonarsql.InsertIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id) values (app_tenant(), $1)`, id); err != nil {
+		if err := q.InsertSyncState(ctx, id); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.sonar.create", "integration", id, auditConfig(c))
@@ -413,12 +377,6 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 		return "", err
 	}
 	return id, nil
-}
-
-func auditConfig(c Config) map[string]any {
-	return map[string]any{"base_url": c.BaseURL, "cloud": c.Cloud, "organization": c.Organization, "project_keys": len(c.ProjectKeys),
-		"branch": c.Branch, "interval_minutes": c.IntervalMinutes, "private_network": c.PrivateNetwork, "use_proxy": c.UseProxy,
-		"ca": c.CACertificate != ""}
 }
 
 // Update modifica un'integrazione; il token non indicato resta. Se cambia il ramo, le letture
@@ -442,25 +400,22 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, in Input) erro
 			active = *in.Active
 		}
 		cfg, _ := json.Marshal(c)
-		if _, err := tx.Exec(ctx, `update integrations set name = $2, config = $3, secret_enc = $4, active = $5, updated_at = now() where id = $1`,
-			id, in.Name, cfg, sealed, active); err != nil {
+		q := sonarsql.New(tx)
+		if err := q.UpdateIntegration(ctx, sonarsql.UpdateIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_state set next_run_at = least(next_run_at, now() + make_interval(mins => $2)) where integration_id = $1`,
-			id, c.IntervalMinutes); err != nil {
+		// L'intervallo è validato fra 10 e 1440 minuti da clean.
+		if err := q.BringSyncForward(ctx, sonarsql.BringSyncForwardParams{IntegrationID: id, Minutes: int32(c.IntervalMinutes)}); err != nil {
 			return err
 		}
 		reset := cur.Config.Branch != c.Branch || cur.Config.BaseURL != c.BaseURL || cur.Config.Organization != c.Organization
 		if reset {
-			if _, err := tx.Exec(ctx, "delete from code_quality where integration_id = $1", id); err != nil {
+			if err := q.DeleteQualities(ctx, id); err != nil {
 				return err
 			}
 		}
-		p := auditConfig(c)
-		p["active"] = active
-		p["token_changed"] = strings.TrimSpace(in.Token) != ""
-		p["readings_reset"] = reset
-		return audited(ctx, tx, a, "devsecops.sonar.update", "integration", id, p)
+		return audited(ctx, tx, a, "devsecops.sonar.update", "integration", id, auditUpdatePayload{auditConfig(c), active,
+			strings.TrimSpace(in.Token) != "", reset})
 	})
 }
 
@@ -470,11 +425,11 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from integrations where id = $1 and kind = 'sonar'", id)
+		n, err := sonarsql.New(tx).DeleteIntegration(ctx, id)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return audited(ctx, tx, a, "devsecops.sonar.delete", "integration", id, nil)
@@ -645,7 +600,10 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 
 func (s *Service) recordTest(ctx context.Context, a Actor, id string, r *TestResult) (*TestResult, error) {
 	err := s.o.DB.InTenant(context.WithoutCancel(ctx), a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.sonar.test", "integration", id, map[string]any{"ok": r.OK, "visible": r.Visible})
+		return audited(ctx, tx, a, "devsecops.sonar.test", "integration", id, struct {
+			OK      bool `json:"ok"`
+			Visible int  `json:"visible"`
+		}{r.OK, r.Visible})
 	})
 	return r, err
 }

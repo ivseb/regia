@@ -41,6 +41,7 @@ import (
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/gitlab/glapi"
+	"regia/internal/modules/devsecops/connectors/gitlab/internal/gitlabsql"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/audit"
@@ -312,70 +313,27 @@ type SyncState struct {
 	RateLimit      *ghapi.RateLimit `json:"rate_limit"`
 }
 
-func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id, Payload: payload,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP})
-}
-
-const selectIntegration = `
-	select i.id, i.name, i.active, i.config, i.secret_enc, i.created_at, i.updated_at,
-	  p.name, p.current_version,
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'confirmed'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'suggested'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'ignored'),
-	  st.next_run_at, coalesce(st.lease_until > now(), false), st.last_started_at, st.last_finished_at, st.last_status, st.last_error, st.rate_limit
-	from integrations i
-	left join pipeline_profiles p on p.tenant_id = i.tenant_id and p.id = nullif(i.config->>'profile_id', '')::uuid
-	left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-	where i.kind = 'gitlab'`
-
-func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
-	var it Integration
-	var cfg, sealed, rate []byte
-	err := row.Scan(&it.ID, &it.Name, &it.Active, &cfg, &sealed, &it.CreatedAt, &it.UpdatedAt, &it.ProfileName, &it.ProfileVersion,
-		&it.Projects.Total, &it.Projects.Confirmed, &it.Projects.Suggested, &it.Projects.Ignored,
-		&it.Sync.NextRunAt, &it.Sync.Running, &it.Sync.LastStartedAt, &it.Sync.LastFinishedAt, &it.Sync.LastStatus, &it.Sync.LastError, &rate)
-	if err != nil {
-		return nil, secrets{}, err
-	}
-	_ = json.Unmarshal(cfg, &it.Config)
-	if len(rate) > 0 {
-		var r ghapi.RateLimit
-		if json.Unmarshal(rate, &r) == nil {
-			it.Sync.RateLimit = &r
-		}
-	}
-	var sec secrets
-	if len(sealed) > 0 {
-		plain, err := s.o.Box.Open(sealed, secretContext(it.ID))
-		if err != nil {
-			return nil, secrets{}, fmt.Errorf("segreti dell'integrazione %s: %w", it.ID, err)
-		}
-		_ = json.Unmarshal(plain, &sec)
-	}
-	it.HasToken, it.HasWebhookSecret = sec.Token != "", sec.WebhookSecret != ""
-	it.WebhookPath = "/api/v1/devsecops/gitlab/webhook/" + it.ID
-	return &it, sec, nil
+func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
 // List elenca le integrazioni GitLab del tenant.
 func (s *Service) List(ctx context.Context, tenantID string) ([]Integration, error) {
 	out := []Integration{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectIntegration+" order by lower(i.name), i.created_at")
+		rows, err := gitlabsql.New(tx).Integrations(ctx, nil)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			it, _, err := s.scanIntegration(rows)
+		for _, r := range rows {
+			it, _, err := s.integrationFromRow(r)
 			if err != nil {
 				return err
 			}
 			out = append(out, *it)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -395,19 +353,22 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, id string) (*Integration,
 	if !validID(id) {
 		return nil, secrets{}, ErrNotFound
 	}
-	it, sec, err := s.scanIntegration(tx.QueryRow(ctx, selectIntegration+" and i.id = $1", id))
-	if errors.Is(err, pgx.ErrNoRows) {
+	rows, err := gitlabsql.New(tx).Integrations(ctx, &id)
+	if err != nil {
+		return nil, secrets{}, err
+	}
+	if len(rows) == 0 {
 		return nil, secrets{}, ErrNotFound
 	}
-	return it, sec, err
+	return s.integrationFromRow(rows[0])
 }
 
 func (s *Service) checkProfile(ctx context.Context, tx pgx.Tx, id string) error {
 	if id == "" {
 		return nil
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from pipeline_profiles where id = $1)", id).Scan(&ok); err != nil {
+	ok, err := gitlabsql.New(tx).ProfileExists(ctx, id)
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -435,8 +396,9 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 	active := in.Active == nil || *in.Active
 	cfg, _ := json.Marshal(c)
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from integrations where kind = 'gitlab'").Scan(&n); err != nil {
+		q := gitlabsql.New(tx)
+		n, err := q.CountIntegrations(ctx)
+		if err != nil {
 			return err
 		}
 		if n >= 20 {
@@ -445,11 +407,10 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 		if err := s.checkProfile(ctx, tx, c.ProfileID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into integrations (tenant_id, id, kind, name, config, secret_enc, active)
-			values (app_tenant(), $1, 'gitlab', $2, $3, $4, $5)`, id, in.Name, cfg, sealed, active); err != nil {
+		if err := q.InsertIntegration(ctx, gitlabsql.InsertIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id) values (app_tenant(), $1)`, id); err != nil {
+		if err := q.InsertSyncState(ctx, id); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.gitlab.create", "integration", id, auditConfig(c, sec))
@@ -458,11 +419,6 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 		return "", err
 	}
 	return id, nil
-}
-
-func auditConfig(c Config, sec secrets) map[string]any {
-	return map[string]any{"base_url": c.BaseURL, "groups": c.Groups, "projects": c.Projects, "interval_minutes": c.IntervalMinutes,
-		"profile_id": c.ProfileID, "private_network": c.PrivateNetwork, "webhook": sec.WebhookSecret != "", "ca": c.CACertificate != ""}
 }
 
 // Update modifica un'integrazione; i segreti non indicati restano.
@@ -488,18 +444,16 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, in Input) erro
 			active = *in.Active
 		}
 		cfg, _ := json.Marshal(c)
-		if _, err := tx.Exec(ctx, `update integrations set name = $2, config = $3, secret_enc = $4, active = $5, updated_at = now() where id = $1`,
-			id, in.Name, cfg, sealed, active); err != nil {
+		q := gitlabsql.New(tx)
+		if err := q.UpdateIntegration(ctx, gitlabsql.UpdateIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_state set next_run_at = least(next_run_at, now() + make_interval(mins => $2))
-			where integration_id = $1`, id, c.IntervalMinutes); err != nil {
+		// L'intervallo è validato da clean entro i limiti consentiti.
+		if err := q.BringSyncForward(ctx, gitlabsql.BringSyncForwardParams{IntegrationID: id, Minutes: int32(c.IntervalMinutes)}); err != nil {
 			return err
 		}
-		p := auditConfig(c, sec)
-		p["active"] = active
-		p["secrets_changed"] = in.Token != "" || in.WebhookSecret != "" || in.RemoveWebhook
-		return audited(ctx, tx, a, "devsecops.gitlab.update", "integration", id, p)
+		return audited(ctx, tx, a, "devsecops.gitlab.update", "integration", id, auditUpdatePayload{auditConfig(c, sec), active,
+			in.Token != "" || in.WebhookSecret != "" || in.RemoveWebhook})
 	})
 }
 
@@ -510,11 +464,11 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from integrations where id = $1 and kind = 'gitlab'", id)
+		n, err := gitlabsql.New(tx).DeleteIntegration(ctx, id)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return audited(ctx, tx, a, "devsecops.gitlab.delete", "integration", id, nil)
@@ -536,7 +490,7 @@ func (s *Service) GenerateWebhookSecret(ctx context.Context, a Actor, id string)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update integrations set secret_enc = $2, updated_at = now() where id = $1", id, sealed); err != nil {
+		if err := gitlabsql.New(tx).SetIntegrationSecret(ctx, gitlabsql.SetIntegrationSecretParams{ID: id, SecretEnc: sealed}); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.gitlab.webhook_secret", "integration", id, nil)
@@ -708,7 +662,9 @@ func pluralize(n int, one, many string) string {
 
 func (s *Service) recordTest(ctx context.Context, a Actor, id string, r *TestResult) (*TestResult, error) {
 	err := s.o.DB.InTenant(context.WithoutCancel(ctx), a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.gitlab.test", "integration", id, map[string]any{"ok": r.OK})
+		return audited(ctx, tx, a, "devsecops.gitlab.test", "integration", id, struct {
+			OK bool `json:"ok"`
+		}{r.OK})
 	})
 	return r, err
 }
@@ -743,20 +699,16 @@ func definitionFor(ctx context.Context, tx pgx.Tx, profileID string) (*profile.D
 	if profileID == "" {
 		return nil, 0, nil
 	}
-	var raw []byte
-	var version int
-	err := tx.QueryRow(ctx, `select v.definition, v.version from pipeline_profiles p
-		join pipeline_profile_versions v on v.tenant_id = p.tenant_id and v.profile_id = p.id and v.version = p.current_version
-		where p.id = $1`, profileID).Scan(&raw, &version)
+	row, err := gitlabsql.New(tx).ProfileDefinition(ctx, profileID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, 0, nil
 	}
 	if err != nil {
 		return nil, 0, err
 	}
-	def, err := profile.Parse(raw)
+	def, err := profile.Parse(row.Definition)
 	if err != nil {
 		return nil, 0, err
 	}
-	return def, version, nil
+	return def, int(row.Version), nil
 }

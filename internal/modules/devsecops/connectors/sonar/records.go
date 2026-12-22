@@ -8,7 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	ghconn "regia/internal/modules/devsecops/connectors/github"
+	"regia/internal/modules/devsecops/connectors/sonar/internal/sonarsql"
 	"regia/internal/modules/devsecops/connectors/sonar/sonarapi"
+	"regia/internal/platform/sqlval"
 )
 
 // Quality è l'ultima lettura di un progetto Sonar associato a un'applicazione: il riquadro
@@ -58,39 +60,28 @@ func Qualities(ctx context.Context, tx pgx.Tx, f QualityFilter) ([]Quality, erro
 	if (f.ApplicationID != "" && !validID(f.ApplicationID)) || (f.IntegrationID != "" && !validID(f.IntegrationID)) {
 		return []Quality{}, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select r.id, q.project_key, r.name, q.branch, q.gate_status, q.conditions, q.bugs, q.vulnerabilities, q.hotspots, q.code_smells,
-		  q.coverage::float8, q.duplications::float8, coalesce(q.reliability_rating, ''), coalesce(q.security_rating, ''),
-		  coalesce(q.maintainability_rating, ''), coalesce(q.security_review_rating, ''), q.lines_of_code, q.analysis_at, q.read_at, q.url,
-		  i.name, a.id, a.ref, a.title, coalesce(xa.code, '')
-		from code_quality q
-		join connector_repositories r on r.tenant_id = q.tenant_id and r.id = q.repository_id and r.mapping_status = 'confirmed'
-		join integrations i on i.tenant_id = q.tenant_id and i.id = q.integration_id and i.active
-		join elements a on a.tenant_id = r.tenant_id and a.id = r.application_element_id and a.deleted_at is null
-		join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-		left join ext_application xa on xa.tenant_id = a.tenant_id and xa.element_id = a.id
-		where ($1 = '' or r.application_element_id::text = $1) and ($2 = '' or q.integration_id::text = $2)
-		order by case q.gate_status when 'error' then 0 when 'none' then 1 when 'warn' then 2 else 3 end, lower(r.name)
-		limit $3`, f.ApplicationID, f.IntegrationID, f.Limit)
+	rows, err := sonarsql.New(tx).Qualities(ctx, sonarsql.QualitiesParams{ApplicationID: f.ApplicationID, IntegrationID: f.IntegrationID, RowLimit: int32(f.Limit)})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Quality, error) {
-		var q Quality
-		var conds []byte
-		var app ghconn.AppRef
-		err := row.Scan(&q.ProjectID, &q.Key, &q.Name, &q.Branch, &q.Gate, &conds, &q.Bugs, &q.Vulns, &q.Hotspots, &q.CodeSmells,
-			&q.Coverage, &q.Duplication, &q.Ratings.Reliability, &q.Ratings.Security, &q.Ratings.Maintainability, &q.Ratings.SecurityReview,
-			&q.Lines, &q.AnalysisAt, &q.ReadAt, &q.URL, &q.Integration, &app.ID, &app.Key, &app.Name, &app.Code)
-		_ = json.Unmarshal(conds, &q.Conditions)
-		if q.Conditions == nil {
-			q.Conditions = []sonarapi.Condition{}
-		}
-		q.Application = &app
-		return q, err
-	})
-	if out == nil {
-		out = []Quality{}
+	out := make([]Quality, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, qualityFromRow(r))
 	}
-	return out, err
+	return out, nil
+}
+
+// qualityFromRow compone la lettura dalla riga; le condizioni illeggibili restano una lista vuota.
+func qualityFromRow(r sonarsql.QualitiesRow) Quality {
+	q := Quality{ProjectID: r.ProjectID, Key: r.ProjectKey, Name: r.Name, Branch: r.Branch, Gate: r.GateStatus,
+		Bugs: r.Bugs, Vulns: r.Vulnerabilities, Hotspots: r.Hotspots, CodeSmells: r.CodeSmells,
+		Coverage: r.Coverage, Duplication: r.Duplications,
+		Ratings: Ratings{Reliability: r.ReliabilityRating, Security: r.SecurityRating, Maintainability: r.MaintainabilityRating, SecurityReview: r.SecurityReviewRating},
+		Lines:   r.LinesOfCode, AnalysisAt: r.AnalysisAt, ReadAt: r.ReadAt, URL: r.Url, Integration: r.IntegrationName,
+		Application: &ghconn.AppRef{ID: r.AppID, Key: sqlval.Deref(r.AppKey), Name: r.AppName, Code: r.AppCode}}
+	_ = json.Unmarshal(r.Conditions, &q.Conditions)
+	if q.Conditions == nil {
+		q.Conditions = []sonarapi.Condition{}
+	}
+	return q
 }

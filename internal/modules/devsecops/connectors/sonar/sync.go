@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/devsecops/connectors/sonar/internal/sonarsql"
 	"regia/internal/modules/devsecops/connectors/sonar/sonarapi"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -77,8 +78,8 @@ const leaseMinutes = 15
 func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger string) (*claim, error) {
 	c := &claim{runID: db.NewID(), tenantID: tenantID, integrationID: integrationID, trigger: trigger}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var active bool
-		err := tx.QueryRow(ctx, "select active from integrations where id = $1 and kind = 'sonar'", integrationID).Scan(&active)
+		q := sonarsql.New(tx)
+		active, err := q.IntegrationActive(ctx, integrationID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -88,19 +89,14 @@ func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger st
 		if !active {
 			return &Error{Status: 409, Code: "integration.inactive", Msg: "integrazione disattivata: riattivala per sincronizzare"}
 		}
-		tag, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id, lease_until, last_started_at, last_status)
-			values (app_tenant(), $1, now() + make_interval(mins => $2), now(), 'running')
-			on conflict (tenant_id, integration_id) do update set lease_until = excluded.lease_until, last_started_at = now(), last_status = 'running'
-			where connector_sync_state.lease_until is null or connector_sync_state.lease_until < now()`, integrationID, leaseMinutes)
+		claimed, err := q.ClaimSync(ctx, sonarsql.ClaimSyncParams{IntegrationID: integrationID, Minutes: leaseMinutes})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if claimed == 0 {
 			return ErrBusy
 		}
-		_, err = tx.Exec(ctx, `insert into connector_sync_runs (tenant_id, id, integration_id, trigger, scope, status)
-			values (app_tenant(), $1, $2, $3, 'progetti associati', 'running')`, c.runID, integrationID, trigger)
-		return err
+		return q.InsertSyncRun(ctx, sonarsql.InsertSyncRunParams{ID: c.runID, IntegrationID: integrationID, Trigger: trigger})
 	})
 	if err != nil {
 		return nil, err
@@ -118,7 +114,9 @@ func (s *Service) SyncNow(ctx context.Context, a Actor, integrationID string) (s
 		return "", err
 	}
 	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.sonar.sync", "integration", integrationID, map[string]any{"run": c.runID})
+		return audited(ctx, tx, a, "devsecops.sonar.sync", "integration", integrationID, struct {
+			Run string `json:"run"`
+		}{c.runID})
 	}); err != nil {
 		return "", err
 	}
@@ -167,22 +165,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 
 // RunDue esegue, una dopo l'altra, le sincronizzazioni dovute di tutti i tenant.
 func (s *Service) RunDue(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `
-		select i.tenant_id::text, i.id::text from integrations i
-		left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-		where i.kind = 'sonar' and i.active
-		  and (st.next_run_at is null or st.next_run_at <= now())
-		  and (st.lease_until is null or st.lease_until < now())
-		order by st.next_run_at nulls first limit 20`)
-	if err != nil {
-		return 0, err
-	}
-	type due struct{ tenant, id string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
-		var d due
-		err := r.Scan(&d.tenant, &d.id)
-		return d, err
-	})
+	list, err := sonarsql.New(s.o.DB.Owner).DueIntegrations(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -192,7 +175,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		c, err := s.claim(ctx, d.tenant, d.id, "schedule")
+		c, err := s.claim(ctx, d.TenantID, d.ID, "schedule")
 		if errors.Is(err, ErrBusy) {
 			continue
 		}
@@ -257,17 +240,14 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 		st.Visible, st.NewUnits = res.Found, res.New
 		var targets []target
 		if err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			rows, err := tx.Query(ctx, `select id::text, external_id from connector_repositories
-				where integration_id = $1 and mapping_status = 'confirmed' and missing_since is null order by external_id`, c.integrationID)
+			rows, err := sonarsql.New(tx).ConfirmedTargets(ctx, c.integrationID)
 			if err != nil {
 				return err
 			}
-			targets, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (target, error) {
-				var t target
-				err := r.Scan(&t.id, &t.key)
-				return t, err
-			})
-			return err
+			for _, r := range rows {
+				targets = append(targets, target{id: r.ID, key: r.ExternalID})
+			}
+			return nil
 		}); err != nil {
 			status, errMsg = "error", err.Error()
 			return
@@ -284,8 +264,8 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 			q, err := s.readProject(ctx, cl, it.Config, t.key)
 			if err != nil {
 				_ = s.o.DB.InTenant(context.WithoutCancel(ctx), c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-					_, err2 := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", t.id, clip.Runes(err.Error(), 1000))
-					return err2
+					msg := clip.Runes(err.Error(), 1000)
+					return sonarsql.New(tx).RecordProjectError(ctx, sonarsql.RecordProjectErrorParams{ID: t.id, LastError: &msg})
 				})
 				if stop(err) {
 					return
@@ -392,34 +372,24 @@ func pctOf(m map[string]string, k string) *float64 {
 	return &f
 }
 
-func ratingOf(m map[string]string, k string) any {
-	return sqlval.Nullable(sonarapi.Rating(m[k]))
+func ratingOf(m map[string]string, k string) *string {
+	return sqlval.OptionalString(sonarapi.Rating(m[k]))
 }
 
 func saveQuality(ctx context.Context, tx pgx.Tx, integrationID, repoID string, q *reading) error {
 	conds, _ := json.Marshal(q.conditions)
 	m := q.measures
-	if _, err := tx.Exec(ctx, `
-		insert into code_quality (tenant_id, repository_id, integration_id, project_key, branch, gate_status, conditions,
-		  bugs, vulnerabilities, hotspots, code_smells, coverage, duplications,
-		  reliability_rating, security_rating, maintainability_rating, security_review_rating, lines_of_code, analysis_at, url, read_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, now())
-		on conflict (tenant_id, repository_id) do update set integration_id = excluded.integration_id, project_key = excluded.project_key,
-		  branch = excluded.branch, gate_status = excluded.gate_status, conditions = excluded.conditions, bugs = excluded.bugs,
-		  vulnerabilities = excluded.vulnerabilities, hotspots = excluded.hotspots, code_smells = excluded.code_smells,
-		  coverage = excluded.coverage, duplications = excluded.duplications, reliability_rating = excluded.reliability_rating,
-		  security_rating = excluded.security_rating, maintainability_rating = excluded.maintainability_rating,
-		  security_review_rating = excluded.security_review_rating, lines_of_code = excluded.lines_of_code,
-		  analysis_at = excluded.analysis_at, url = excluded.url, read_at = now()`,
-		repoID, integrationID, clip.Runes(q.key, 400), clip.Runes(q.branch, 255), q.gate, conds,
-		intOf(m, "bugs"), intOf(m, "vulnerabilities"), intOf(m, "security_hotspots"), intOf(m, "code_smells"),
-		pctOf(m, "coverage"), pctOf(m, "duplicated_lines_density"),
-		ratingOf(m, "reliability_rating"), ratingOf(m, "security_rating"), ratingOf(m, "sqale_rating"), ratingOf(m, "security_review_rating"),
-		intOf(m, "ncloc"), q.analysis, clip.Runes(q.url, 1000)); err != nil {
+	queries := sonarsql.New(tx)
+	if err := queries.UpsertQuality(ctx, sonarsql.UpsertQualityParams{RepositoryID: repoID, IntegrationID: integrationID,
+		ProjectKey: clip.Runes(q.key, 400), Branch: clip.Runes(q.branch, 255), GateStatus: q.gate, Conditions: conds,
+		Bugs: intOf(m, "bugs"), Vulnerabilities: intOf(m, "vulnerabilities"), Hotspots: intOf(m, "security_hotspots"),
+		CodeSmells: intOf(m, "code_smells"), Coverage: pctOf(m, "coverage"), Duplications: pctOf(m, "duplicated_lines_density"),
+		ReliabilityRating: ratingOf(m, "reliability_rating"), SecurityRating: ratingOf(m, "security_rating"),
+		MaintainabilityRating: ratingOf(m, "sqale_rating"), SecurityReviewRating: ratingOf(m, "security_review_rating"),
+		LinesOfCode: intOf(m, "ncloc"), AnalysisAt: q.analysis, Url: clip.Runes(q.url, 1000)}); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, "update connector_repositories set last_synced_at = now(), last_error = null, updated_at = now() where id = $1", repoID)
-	return err
+	return queries.MarkProjectSynced(ctx, repoID)
 }
 
 func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg string, reset time.Time) {
@@ -430,8 +400,9 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var interval int
-		if err := tx.QueryRow(ctx, "select coalesce((config->>'interval_minutes')::int, 60) from integrations where id = $1", c.integrationID).Scan(&interval); err != nil {
+		q := sonarsql.New(tx)
+		interval, err := q.SyncInterval(ctx, c.integrationID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil // integrazione cancellata durante la sincronizzazione
 			}
@@ -441,17 +412,13 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		if !reset.IsZero() && reset.Add(time.Minute).After(next) {
 			next = reset.Add(time.Minute)
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_state set lease_until = null, last_finished_at = now(), last_status = $2, last_error = $3,
-			next_run_at = $4 where integration_id = $1`, c.integrationID, status, errp, next); err != nil {
+		if err := q.FinishSyncState(ctx, sonarsql.FinishSyncStateParams{IntegrationID: c.integrationID, Status: &status, LastError: errp, NextRunAt: &next}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_runs set status = $2, stats = $3, error = $4, finished_at = now() where id = $1`,
-			c.runID, status, statsJSON, errp); err != nil {
+		if err := q.FinishSyncRun(ctx, sonarsql.FinishSyncRunParams{ID: c.runID, Status: status, Stats: statsJSON, Error: errp}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `delete from connector_sync_runs where integration_id = $1 and id not in (
-			select id from connector_sync_runs where integration_id = $1 order by started_at desc limit 50)`, c.integrationID)
-		return err
+		return q.PruneSyncRuns(ctx, &c.integrationID)
 	})
 	if err != nil {
 		s.o.Log.Warn("connettore Sonar: esito della sincronizzazione non salvato", "integration", c.integrationID, "error", err)
@@ -465,19 +432,16 @@ func (s *Service) Runs(ctx context.Context, tenantID, integrationID string) ([]R
 		if _, _, err := s.load(ctx, tx, integrationID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select id, trigger, scope, status, stats, error, started_at, finished_at from connector_sync_runs
-			where integration_id = $1 order by started_at desc limit 30`, integrationID)
+		rows, err := sonarsql.New(tx).SyncRuns(ctx, integrationID)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) {
-			var run Run
-			var stats []byte
-			err := r.Scan(&run.ID, &run.Trigger, &run.Scope, &run.Status, &stats, &run.Error, &run.StartedAt, &run.FinishedAt)
-			_ = json.Unmarshal(stats, &run.Stats)
-			return run, err
-		})
-		return err
+		for _, r := range rows {
+			run := Run{ID: r.ID, Trigger: r.Trigger, Scope: r.Scope, Status: r.Status, Error: r.Error, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
+			_ = json.Unmarshal(r.Stats, &run.Stats)
+			out = append(out, run)
+		}
+		return nil
 	})
 	if out == nil {
 		out = []Run{}

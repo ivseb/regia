@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/devsecops/connectors/servicenow/internal/servicenowsql"
 	"regia/internal/platform/db"
 )
 
@@ -75,10 +76,8 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	if !validID(integrationID) {
 		return notFound
 	}
-	var tenantID *string
-	if err := s.o.DB.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select connector_integration_tenant($1, 'servicenow')::text", integrationID).Scan(&tenantID)
-	}); err != nil {
+	tenantID, err := s.integrationTenant(ctx, integrationID)
+	if err != nil {
 		s.o.Log.Warn("webhook ServiceNow", "error", err)
 		return WebhookResult{Status: http.StatusServiceUnavailable, Message: "servizio temporaneamente non disponibile"}
 	}
@@ -95,7 +94,7 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	}
 	var res WebhookResult
 	var scope *Scope
-	err := s.o.DB.InTenant(ctx, *tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+	err = s.o.DB.InTenant(ctx, *tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		_, sec, err := s.load(ctx, tx, integrationID)
 		if err != nil {
 			return err
@@ -129,12 +128,11 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 			res = WebhookResult{Status: http.StatusOK, Message: "tabella ignorata: Regia legge solo incident e change_request"}
 			return nil
 		}
-		tag, err := tx.Exec(ctx, `insert into inbound_deliveries (tenant_id, integration_id, delivery_id) values (app_tenant(), $1, $2)
-			on conflict do nothing`, integrationID, delivery)
+		fresh, err := servicenowsql.New(tx).InsertDelivery(ctx, servicenowsql.InsertDeliveryParams{IntegrationID: integrationID, DeliveryID: delivery})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if fresh == 0 {
 			res = WebhookResult{Status: http.StatusOK, Message: "consegna già ricevuta: ignorata"}
 			return nil
 		}

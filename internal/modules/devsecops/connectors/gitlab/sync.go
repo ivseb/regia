@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/gitlab/glapi"
+	"regia/internal/modules/devsecops/connectors/gitlab/internal/gitlabsql"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/clip"
@@ -132,8 +134,8 @@ const leaseMinutes = 15
 func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger string, sc Scope, a Actor) (*claim, error) {
 	c := &claim{runID: db.NewID(), tenantID: tenantID, integrationID: integrationID, trigger: trigger, scope: sc, actor: a}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var active bool
-		err := tx.QueryRow(ctx, "select active from integrations where id = $1 and kind = 'gitlab'", integrationID).Scan(&active)
+		q := gitlabsql.New(tx)
+		active, err := q.IntegrationActive(ctx, integrationID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -143,19 +145,14 @@ func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger st
 		if !active {
 			return &Error{Status: 409, Code: "integration.inactive", Msg: "integrazione disattivata: riattivala per sincronizzare"}
 		}
-		tag, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id, lease_until, last_started_at, last_status)
-			values (app_tenant(), $1, now() + make_interval(mins => $2), now(), 'running')
-			on conflict (tenant_id, integration_id) do update set lease_until = excluded.lease_until, last_started_at = now(), last_status = 'running'
-			where connector_sync_state.lease_until is null or connector_sync_state.lease_until < now()`, integrationID, leaseMinutes)
+		claimed, err := q.ClaimSync(ctx, gitlabsql.ClaimSyncParams{IntegrationID: integrationID, Minutes: leaseMinutes})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if claimed == 0 {
 			return ErrBusy
 		}
-		_, err = tx.Exec(ctx, `insert into connector_sync_runs (tenant_id, id, integration_id, trigger, scope, status)
-			values (app_tenant(), $1, $2, $3, $4, 'running')`, c.runID, integrationID, trigger, sc.label())
-		return err
+		return q.InsertSyncRun(ctx, gitlabsql.InsertSyncRunParams{ID: c.runID, IntegrationID: integrationID, Trigger: trigger, Scope: sc.label()})
 	})
 	if err != nil {
 		return nil, err
@@ -173,7 +170,10 @@ func (s *Service) SyncNow(ctx context.Context, a Actor, integrationID string, fu
 		return "", err
 	}
 	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.gitlab.sync", "integration", integrationID, map[string]any{"full": full, "run": c.runID})
+		return audited(ctx, tx, a, "devsecops.gitlab.sync", "integration", integrationID, struct {
+			Full bool   `json:"full"`
+			Run  string `json:"run"`
+		}{full, c.runID})
 	}); err != nil {
 		return "", err
 	}
@@ -212,22 +212,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 
 // RunDue esegue, una dopo l'altra, le sincronizzazioni dovute di tutti i tenant.
 func (s *Service) RunDue(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `
-		select i.tenant_id::text, i.id::text from integrations i
-		left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-		where i.kind = 'gitlab' and i.active
-		  and (st.next_run_at is null or st.next_run_at <= now())
-		  and (st.lease_until is null or st.lease_until < now())
-		order by st.next_run_at nulls first limit 20`)
-	if err != nil {
-		return 0, err
-	}
-	type due struct{ tenant, id string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
-		var d due
-		err := r.Scan(&d.tenant, &d.id)
-		return d, err
-	})
+	list, err := gitlabsql.New(s.o.DB.Owner).DueIntegrations(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -237,7 +222,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		c, err := s.claim(ctx, d.tenant, d.id, "schedule", Scope{}, Actor{TenantID: d.tenant})
+		c, err := s.claim(ctx, d.TenantID, d.ID, "schedule", Scope{}, Actor{TenantID: d.TenantID})
 		if errors.Is(err, ErrBusy) {
 			continue
 		}
@@ -257,8 +242,7 @@ func (s *Service) SyncScoped(ctx context.Context, tenantID, integrationID string
 	c, err := s.claim(ctx, tenantID, integrationID, "webhook", sc, Actor{TenantID: tenantID})
 	if errors.Is(err, ErrBusy) {
 		return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "update connector_sync_state set next_run_at = now() where integration_id = $1", integrationID)
-			return err
+			return gitlabsql.New(tx).BringSyncNow(ctx, integrationID)
 		})
 	}
 	if err != nil {
@@ -293,18 +277,13 @@ func (s *Service) loadInput(ctx context.Context, tenantID, integrationID string,
 		if in.def, in.version, err = definitionFor(ctx, tx, in.it.Config.ProfileID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectProject+` and r.integration_id = $1 and r.mapping_status = 'confirmed' and r.missing_since is null
-			order by lower(r.full_name)`, integrationID)
-		if err != nil {
-			return err
-		}
-		all, err := scanProjects(rows)
+		all, err := gitlabsql.New(tx).ConfirmedProjects(ctx, integrationID)
 		if err != nil {
 			return err
 		}
 		for _, r := range all {
 			if len(ids) == 0 || slices.Contains(ids, r.ID) {
-				in.projects = append(in.projects, r)
+				in.projects = append(in.projects, projectFromRow(gitlabsql.ProjectsRow(r)))
 			}
 		}
 		return nil
@@ -421,8 +400,8 @@ func (s *Service) execute(ctx context.Context, c *claim) {
 
 func (s *Service) projectError(ctx context.Context, tenantID, id string, err error) {
 	_ = s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, e := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", id, clip.Runes(err.Error(), 1000))
-		return e
+		msg := clip.Runes(err.Error(), 1000)
+		return gitlabsql.New(tx).RecordProjectError(ctx, gitlabsql.RecordProjectErrorParams{ID: id, LastError: &msg})
 	})
 }
 
@@ -438,8 +417,9 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var interval int
-		if err := tx.QueryRow(ctx, "select coalesce((config->>'interval_minutes')::int, 30) from integrations where id = $1", c.integrationID).Scan(&interval); err != nil {
+		q := gitlabsql.New(tx)
+		interval, err := q.SyncInterval(ctx, c.integrationID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil // integrazione cancellata durante la sincronizzazione
 			}
@@ -451,18 +431,14 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		}
 		// Una sincronizzazione mirata (webhook) non sposta quella pianificata.
 		keepNext := c.trigger == "webhook" && reset.IsZero()
-		if _, err := tx.Exec(ctx, `update connector_sync_state set lease_until = null, last_finished_at = now(), last_status = $2, last_error = $3,
-			rate_limit = coalesce($4::jsonb, rate_limit), next_run_at = case when $6 then next_run_at else $5 end
-			where integration_id = $1`, c.integrationID, status, errp, rateJSON, next, keepNext); err != nil {
+		if err := q.FinishSyncState(ctx, gitlabsql.FinishSyncStateParams{IntegrationID: c.integrationID, Status: &status, LastError: errp,
+			RateLimit: rateJSON, NextRunAt: pgtype.Timestamptz{Time: next, Valid: true}, KeepNext: keepNext}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_runs set status = $2, stats = $3, error = $4, finished_at = now() where id = $1`,
-			c.runID, status, statsJSON, errp); err != nil {
+		if err := q.FinishSyncRun(ctx, gitlabsql.FinishSyncRunParams{ID: c.runID, Status: status, Stats: statsJSON, Error: errp}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `delete from connector_sync_runs where integration_id = $1 and id not in (
-			select id from connector_sync_runs where integration_id = $1 order by started_at desc limit 50)`, c.integrationID)
-		return err
+		return q.PruneSyncRuns(ctx, &c.integrationID)
 	})
 	if err != nil {
 		s.o.Log.Warn("connettore GitLab: esito della sincronizzazione non salvato", "integration", c.integrationID, "error", err)
@@ -476,19 +452,16 @@ func (s *Service) Runs(ctx context.Context, tenantID, integrationID string) ([]R
 		if _, _, err := s.load(ctx, tx, integrationID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select id, trigger, scope, status, stats, error, started_at, finished_at from connector_sync_runs
-			where integration_id = $1 order by started_at desc limit 30`, integrationID)
+		rows, err := gitlabsql.New(tx).SyncRuns(ctx, integrationID)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) {
-			var run Run
-			var stats []byte
-			err := r.Scan(&run.ID, &run.Trigger, &run.Scope, &run.Status, &stats, &run.Error, &run.StartedAt, &run.FinishedAt)
-			_ = json.Unmarshal(stats, &run.Stats)
-			return run, err
-		})
-		return err
+		for _, r := range rows {
+			run := Run{ID: r.ID, Trigger: r.Trigger, Scope: r.Scope, Status: r.Status, Error: r.Error, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
+			_ = json.Unmarshal(r.Stats, &run.Stats)
+			out = append(out, run)
+		}
+		return nil
 	})
 	if out == nil {
 		out = []Run{}
@@ -796,12 +769,10 @@ func (s *Service) ingestProject(ctx context.Context, c *claim, r projectRow, obj
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `update connector_repositories set cursors = $2, last_synced_at = now(), last_error = null, updated_at = now()
-			where id = $1`, r.ID, curJSON); err != nil {
+		q := gitlabsql.New(tx)
+		if err := q.SaveProjectCursors(ctx, gitlabsql.SaveProjectCursorsParams{ID: r.ID, Cursors: curJSON}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, "update connector_sync_state set lease_until = now() + make_interval(mins => $2) where integration_id = $1",
-			c.integrationID, leaseMinutes)
-		return err
+		return q.ExtendLease(ctx, gitlabsql.ExtendLeaseParams{IntegrationID: c.integrationID, Minutes: leaseMinutes})
 	})
 }

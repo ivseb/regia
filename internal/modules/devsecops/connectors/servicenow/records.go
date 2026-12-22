@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/connectors/servicenow/internal/servicenowsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/sqlval"
@@ -139,110 +140,89 @@ type IncidentFilter struct {
 	Limit    int
 }
 
-const selectIncident = `
-	select x.id, x.integration_id, x.sys_id, x.number, x.priority, x.state, x.opened_at, x.resolved_at, x.short_description, x.url,
-	  coalesce(r.name, ''), a.id, a.ref, a.title, x.dora_status, coalesce(i.config->>'dora_mode', 'confirm'),
-	  ri.id, ri.ref, ri.title, x.updated_at
-	from servicenow_incidents x
-	join integrations i on i.tenant_id = x.tenant_id and i.id = x.integration_id
-	left join connector_repositories r on r.tenant_id = x.tenant_id and r.id = x.repository_id
-	left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_element_id and a.deleted_at is null
-	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-	left join elements ri on ri.tenant_id = x.tenant_id and ri.id = x.regia_incident_element_id and ri.deleted_at is null
-	left join spaces sri on sri.tenant_id = ri.tenant_id and sri.id = ri.space_id
-	where true`
+// La condizione delle proposte («proposable» in servicenowsql/records.sql e nel conteggio delle integrazioni): l'incidente
+// letto può diventare una proposta in «Rischi e incidenti» se non è già un incidente di Regia, non è annullato in
+// ServiceNow e il suo servizio è associato a un'applicazione. Le proposte chiedono in più che l'integrazione sia attiva.
 
-// proposable: l'incidente letto può diventare una proposta in «Rischi e incidenti»: non è già un incidente di
-// Regia, non è annullato in ServiceNow e il suo servizio è associato a un'applicazione. Le proposte chiedono in
-// più che l'integrazione sia attiva. Il conteggio «da decidere» dell'integrazione usa la stessa condizione
-// (service.go): prima contava ogni incidente in attesa e annunciava decisioni che in Rischi non c'erano.
-const proposable = `x.regia_incident_element_id is null and x.state <> '8' and x.application_element_id is not null`
-
-func scanIncidents(rows pgx.Rows) ([]Incident, error) {
-	defer rows.Close()
-	out := []Incident{}
-	for rows.Next() {
-		var x Incident
-		var aID, aKey, aTitle, rID, rKey, rTitle *string
-		if err := rows.Scan(&x.ID, &x.IntegrationID, &x.SysID, &x.Number, &x.Priority, &x.State, &x.OpenedAt, &x.ResolvedAt, &x.ShortDescription, &x.URL,
-			&x.Service, &aID, &aKey, &aTitle, &x.DoraStatus, &x.DoraMode, &rID, &rKey, &rTitle, &x.UpdatedAt); err != nil {
-			return nil, err
-		}
-		x.StateLabel = IncidentStateLabel(x.State)
-		if aID != nil {
-			x.Application = &Ref{ID: *aID, Key: sqlval.Deref(aKey), Title: sqlval.Deref(aTitle)}
-		}
-		if rID != nil {
-			x.RegiaIncident = &Ref{ID: *rID, Key: sqlval.Deref(rKey), Title: sqlval.Deref(rTitle)}
-		}
-		x.Counts = x.RegiaIncident == nil && x.Application != nil && x.State != "8" &&
-			(x.DoraStatus == "counted" || (x.DoraStatus == "pending" && x.DoraMode == DoraAuto))
-		out = append(out, x)
+// incidentFromRow compone l'incidente dalla riga; ByID e ForUpdate si convertono in IncidentsRow.
+func incidentFromRow(r servicenowsql.IncidentsRow) Incident {
+	x := Incident{ID: r.ID, IntegrationID: r.IntegrationID, SysID: r.SysID, Number: r.Number, Priority: int(r.Priority), State: r.State,
+		StateLabel: IncidentStateLabel(r.State), OpenedAt: r.OpenedAt, ResolvedAt: r.ResolvedAt, ShortDescription: r.ShortDescription, URL: r.Url,
+		Service: r.Service, DoraStatus: r.DoraStatus, DoraMode: r.DoraMode, UpdatedAt: r.UpdatedAt}
+	if r.AppID != nil {
+		x.Application = &Ref{ID: *r.AppID, Key: sqlval.Deref(r.AppKey), Title: sqlval.Deref(r.AppTitle)}
 	}
-	return out, rows.Err()
+	if r.RegiaID != nil {
+		x.RegiaIncident = &Ref{ID: *r.RegiaID, Key: sqlval.Deref(r.RegiaKey), Title: sqlval.Deref(r.RegiaTitle)}
+	}
+	x.Counts = x.RegiaIncident == nil && x.Application != nil && x.State != "8" &&
+		(x.DoraStatus == "counted" || (x.DoraStatus == "pending" && x.DoraMode == DoraAuto))
+	return x
 }
 
 // Incidents elenca gli incidenti, dal più recente.
 func Incidents(ctx context.Context, tx pgx.Tx, f IncidentFilter) ([]Incident, error) {
-	q, args := selectIncident, []any{}
-	add := func(cond string, v any) {
-		args = append(args, v)
-		q += fmt.Sprintf(" and "+cond, len(args))
-	}
+	p := servicenowsql.IncidentsParams{Proposals: f.Proposals, Excluded: f.Excluded}
 	if f.IntegrationID != "" {
 		if !validID(f.IntegrationID) {
 			return []Incident{}, nil
 		}
-		add("x.integration_id = $%d", f.IntegrationID)
+		p.IntegrationID = &f.IntegrationID
 	}
 	if f.ApplicationID != "" {
 		if !validID(f.ApplicationID) {
 			return []Incident{}, nil
 		}
-		add("x.application_element_id = $%d", f.ApplicationID)
-	}
-	if f.Proposals {
-		q += " and " + proposable + " and x.dora_status <> 'excluded' and i.active"
-	}
-	if f.Excluded {
-		q += " and " + proposable + " and x.dora_status = 'excluded' and i.active"
+		p.ApplicationID = &f.ApplicationID
 	}
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 100
 	}
-	args = append(args, f.Limit)
-	rows, err := tx.Query(ctx, q+fmt.Sprintf(" order by x.opened_at desc, x.number limit $%d", len(args)), args...)
+	p.RowLimit = int32(f.Limit)
+	rows, err := servicenowsql.New(tx).Incidents(ctx, p)
 	if err != nil {
 		return nil, err
 	}
-	return scanIncidents(rows)
+	out := make([]Incident, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, incidentFromRow(r))
+	}
+	return out, nil
 }
 
 func loadIncident(ctx context.Context, tx pgx.Tx, id string, lock bool) (*Incident, error) {
 	if !validID(id) {
 		return nil, ErrRecordNotFound
 	}
-	q := selectIncident + " and x.id = $1"
+	q := servicenowsql.New(tx)
+	var row []servicenowsql.IncidentsRow
 	if lock {
-		q += " for update of x"
+		locked, err := q.IncidentForUpdate(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range locked {
+			row = append(row, servicenowsql.IncidentsRow(r))
+		}
+	} else {
+		found, err := q.IncidentByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range found {
+			row = append(row, servicenowsql.IncidentsRow(r))
+		}
 	}
-	rows, err := tx.Query(ctx, q, id)
-	if err != nil {
-		return nil, err
-	}
-	list, err := scanIncidents(rows)
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 {
+	if len(row) == 0 {
 		return nil, ErrRecordNotFound
 	}
-	return &list[0], nil
+	x := incidentFromRow(row[0])
+	return &x, nil
 }
 
-func auditActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "servicenow_incident", EntityID: id, Payload: payload,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
+func auditActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "servicenow_incident", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // DecideIncident registra se un incidente conta nelle metriche DORA: counted (conta),
@@ -257,11 +237,14 @@ func DecideIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, stat
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update servicenow_incidents set dora_status = $2, decided_by = $3, decided_at = case when $2 = 'pending' then null else now() end,
-		updated_at = now() where id = $1`, id, status, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := servicenowsql.New(tx).DecideIncident(ctx, servicenowsql.DecideIncidentParams{ID: id, Status: status, DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := auditActor(ctx, tx, actor, "devsecops.servicenow.incident_decide", id, map[string]any{"number": cur.Number, "status": status, "previous": cur.DoraStatus}); err != nil {
+	if err := auditActor(ctx, tx, actor, "devsecops.servicenow.incident_decide", id, struct {
+		Number   string `json:"number"`
+		Status   string `json:"status"`
+		Previous string `json:"previous"`
+	}{cur.Number, status, cur.DoraStatus}); err != nil {
 		return nil, err
 	}
 	return loadIncident(ctx, tx, id, false)
@@ -319,19 +302,21 @@ func LinkRegiaIncident(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, r
 	if cur.RegiaIncident != nil && cur.RegiaIncident.ID != regiaIncidentID {
 		return nil, &Error{Status: 409, Code: "servicenow.incident_linked", Msg: "questo incidente di ServiceNow è già collegato all'incidente " + cur.RegiaIncident.Key}
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from ext_incident i join elements e on e.tenant_id = i.tenant_id and e.id = i.element_id
-		where i.element_id::text = $1 and e.deleted_at is null)`, regiaIncidentID).Scan(&ok); err != nil {
+	q := servicenowsql.New(tx)
+	ok, err := q.RegiaIncidentExists(ctx, regiaIncidentID)
+	if err != nil {
 		return nil, err
 	}
 	if !ok {
 		return nil, invalid("incident", "incidente di Regia inesistente")
 	}
-	if _, err := tx.Exec(ctx, `update servicenow_incidents set regia_incident_element_id = $2, dora_status = 'counted', decided_by = $3,
-		decided_at = now(), updated_at = now() where id = $1`, id, regiaIncidentID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.LinkIncident(ctx, servicenowsql.LinkIncidentParams{ID: id, RegiaIncidentID: &regiaIncidentID, DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := auditActor(ctx, tx, actor, "devsecops.servicenow.incident_link", id, map[string]any{"number": cur.Number, "incident": regiaIncidentID}); err != nil {
+	if err := auditActor(ctx, tx, actor, "devsecops.servicenow.incident_link", id, struct {
+		Number   string `json:"number"`
+		Incident string `json:"incident"`
+	}{cur.Number, regiaIncidentID}); err != nil {
 		return nil, err
 	}
 	return loadIncident(ctx, tx, id, false)
@@ -344,70 +329,49 @@ type ChangeFilter struct {
 	Limit         int
 }
 
-const selectChange = `
-	select x.id, x.integration_id, x.sys_id, x.number, x.state, x.approval, x.type, x.planned_start, x.planned_end, x.actual_start, x.actual_end,
-	  x.short_description, x.url, coalesce(r.name, ''), a.id, a.ref, a.title,
-	  c.number, re.id, re.ref, re.title, x.updated_at
-	from servicenow_changes x
-	left join connector_repositories r on r.tenant_id = x.tenant_id and r.id = x.repository_id
-	left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_element_id and a.deleted_at is null
-	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-	left join lateral (select c.number, c.request_element_id from changes c
-	  where c.tenant_id = x.tenant_id and (c.number = upper(x.number) or upper(x.number) = any(c.aliases)) limit 1) c on true
-	left join elements re on re.tenant_id = x.tenant_id and re.id = c.request_element_id and re.deleted_at is null
-	left join spaces sre on sre.tenant_id = re.tenant_id and sre.id = re.space_id
-	where true`
-
-func scanChanges(rows pgx.Rows) ([]Change, error) {
-	defer rows.Close()
-	out := []Change{}
-	for rows.Next() {
-		var x Change
-		var aID, aKey, aTitle, rID, rKey, rTitle *string
-		if err := rows.Scan(&x.ID, &x.IntegrationID, &x.SysID, &x.Number, &x.State, &x.Approval, &x.Type, &x.PlannedStart, &x.PlannedEnd,
-			&x.ActualStart, &x.ActualEnd, &x.ShortDescription, &x.URL, &x.Service, &aID, &aKey, &aTitle, &x.RegiaChange, &rID, &rKey, &rTitle, &x.UpdatedAt); err != nil {
-			return nil, err
-		}
-		x.StateLabel, x.ApprovalLabel = ChangeStateLabel(x.State), ApprovalLabel(x.Approval)
-		if aID != nil {
-			x.Application = &Ref{ID: *aID, Key: sqlval.Deref(aKey), Title: sqlval.Deref(aTitle)}
-		}
-		if rID != nil {
-			x.Request = &Ref{ID: *rID, Key: sqlval.Deref(rKey), Title: sqlval.Deref(rTitle)}
-		}
-		out = append(out, x)
+// changeFromRow compone la change dalla riga; ChangesByNumber si converte in ChangesRow.
+func changeFromRow(r servicenowsql.ChangesRow) Change {
+	x := Change{ID: r.ID, IntegrationID: r.IntegrationID, SysID: r.SysID, Number: r.Number, State: r.State, Approval: r.Approval, Type: r.Type,
+		PlannedStart: r.PlannedStart, PlannedEnd: r.PlannedEnd, ActualStart: r.ActualStart, ActualEnd: r.ActualEnd,
+		ShortDescription: r.ShortDescription, URL: r.Url, Service: r.Service, RegiaChange: r.RegiaChange, UpdatedAt: r.UpdatedAt}
+	x.StateLabel, x.ApprovalLabel = ChangeStateLabel(x.State), ApprovalLabel(x.Approval)
+	if r.AppID != nil {
+		x.Application = &Ref{ID: *r.AppID, Key: sqlval.Deref(r.AppKey), Title: sqlval.Deref(r.AppTitle)}
 	}
-	return out, rows.Err()
+	if r.ReqID != nil {
+		x.Request = &Ref{ID: *r.ReqID, Key: sqlval.Deref(r.ReqKey), Title: sqlval.Deref(r.ReqTitle)}
+	}
+	return x
 }
 
 // Changes elenca le change, dalla più recente.
 func Changes(ctx context.Context, tx pgx.Tx, f ChangeFilter) ([]Change, error) {
-	q, args := selectChange, []any{}
-	add := func(cond string, v any) {
-		args = append(args, v)
-		q += fmt.Sprintf(" and "+cond, len(args))
-	}
+	p := servicenowsql.ChangesParams{}
 	if f.IntegrationID != "" {
 		if !validID(f.IntegrationID) {
 			return []Change{}, nil
 		}
-		add("x.integration_id = $%d", f.IntegrationID)
+		p.IntegrationID = &f.IntegrationID
 	}
 	if f.ApplicationID != "" {
 		if !validID(f.ApplicationID) {
 			return []Change{}, nil
 		}
-		add("x.application_element_id = $%d", f.ApplicationID)
+		p.ApplicationID = &f.ApplicationID
 	}
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 100
 	}
-	args = append(args, f.Limit)
-	rows, err := tx.Query(ctx, q+fmt.Sprintf(" order by coalesce(x.planned_start, x.sys_updated_on) desc, x.number limit $%d", len(args)), args...)
+	p.RowLimit = int32(f.Limit)
+	rows, err := servicenowsql.New(tx).Changes(ctx, p)
 	if err != nil {
 		return nil, err
 	}
-	return scanChanges(rows)
+	out := make([]Change, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, changeFromRow(r))
+	}
+	return out, nil
 }
 
 // ChangeByNumber trova la change di ServiceNow di un numero (o di un alias del change di
@@ -422,13 +386,10 @@ func ChangeByNumber(ctx context.Context, tx pgx.Tx, numbers []string) (*Change, 
 	if len(up) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, selectChange+` and upper(x.number) = any($1) order by x.sys_updated_on desc limit 1`, up)
-	if err != nil {
-		return nil, err
-	}
-	list, err := scanChanges(rows)
+	list, err := servicenowsql.New(tx).ChangesByNumber(ctx, up)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
-	return &list[0], nil
+	x := changeFromRow(servicenowsql.ChangesRow(list[0]))
+	return &x, nil
 }
