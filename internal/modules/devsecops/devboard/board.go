@@ -403,7 +403,6 @@ const scanJoin = ` from rep left join vuln_report_findings l on l.report_id = re
 // boardScans legge le vulnerabilità delle versioni che contano (quelle che girano, che aspettano e le ultime
 // pubblicate) e dei rami aperti.
 func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids []string) error {
-	var svcs, vers, bsvcs, refs []string
 	// Molte pipeline analizzano la versione e non dicono il ramo: serve per il ramo principale.
 	lastCommit := map[string]string{}
 	scanned, err := devboardsql.New(tx).BoardLastScanned(ctx, ids)
@@ -413,6 +412,26 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids
 	for _, r := range scanned {
 		by[r.ServiceID].lastScanned, lastCommit[r.ServiceID] = r.Version, r.Commit
 	}
+	svcs, vers, bsvcs, refs := boardScanWants(by)
+	if err := boardScanRead(ctx, tx, `with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
+		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id, r.scanned_at from want w join vuln_reports r on r.service_id = w.sid and lower(r.version) = w.v
+			order by w.sid, w.v, r.scanner, r.scanned_at desc)
+		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, svcs, vers, func(sid, v string, sc *BoardScan) { by[sid].scans[v] = sc }); err != nil {
+		return err
+	}
+	if err := boardScanRead(ctx, tx, `with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
+		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id, r.scanned_at from want w
+			join vuln_reports r on r.service_id = w.sid and regexp_replace(r.branch, '^refs/heads/', '') = w.v
+			order by w.sid, w.v, r.scanner, r.scanned_at desc)
+		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, bsvcs, refs, func(sid, v string, sc *BoardScan) { by[sid].branchScans[v] = sc }); err != nil {
+		return err
+	}
+	boardDefaultBranchScans(by, lastCommit)
+	return nil
+}
+
+// boardScanWants elenca le coppie (servizio, versione) e (servizio, ramo) di cui leggere le analisi.
+func boardScanWants(by map[string]*BoardService) (svcs, vers, bsvcs, refs []string) {
 	for id, b := range by {
 		seen := map[string]bool{}
 		add := func(v string) {
@@ -441,40 +460,33 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids
 			}
 		}
 	}
-	// Testuale: le colonne di conteggio (scanAgg, scanJoin) usano countSev, countVulns e envOpenCond, composti a runtime.
-	read := func(q string, a, b []string, put func(sid, key string, sc *BoardScan)) error {
-		rows, err := tx.Query(ctx, q, a, b)
-		if err != nil {
-			return err
+	return svcs, vers, bsvcs, refs
+}
+
+// boardScanRead esegue una query di analisi e consegna a put una copia del risultato per ogni riga.
+// Testuale: le colonne di conteggio (scanAgg, scanJoin) usano countSev, countVulns e envOpenCond, composti a runtime.
+func boardScanRead(ctx context.Context, tx pgx.Tx, q string, a, b []string, put func(sid, key string, sc *BoardScan)) error {
+	rows, err := tx.Query(ctx, q, a, b)
+	if err != nil {
+		return err
+	}
+	var sid, key string
+	var sc BoardScan
+	var keys []int64
+	_, err = pgx.ForEachRow(rows, []any{&sid, &key, &sc.At, &sc.Critical, &sc.High, &sc.KEV, &keys}, func() error {
+		x := sc
+		x.keys = make(map[int64]bool, len(keys))
+		for _, k := range keys {
+			x.keys[k] = true
 		}
-		var sid, key string
-		var sc BoardScan
-		var keys []int64
-		_, err = pgx.ForEachRow(rows, []any{&sid, &key, &sc.At, &sc.Critical, &sc.High, &sc.KEV, &keys}, func() error {
-			x := sc
-			x.keys = make(map[int64]bool, len(keys))
-			for _, k := range keys {
-				x.keys[k] = true
-			}
-			put(sid, key, &x)
-			return nil
-		})
-		return err
-	}
-	if err := read(`with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
-		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id, r.scanned_at from want w join vuln_reports r on r.service_id = w.sid and lower(r.version) = w.v
-			order by w.sid, w.v, r.scanner, r.scanned_at desc)
-		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, svcs, vers, func(sid, v string, sc *BoardScan) { by[sid].scans[v] = sc }); err != nil {
-		return err
-	}
-	if err := read(`with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
-		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id, r.scanned_at from want w
-			join vuln_reports r on r.service_id = w.sid and regexp_replace(r.branch, '^refs/heads/', '') = w.v
-			order by w.sid, w.v, r.scanner, r.scanned_at desc)
-		select rep.sid::text, rep.v, `+scanAgg+scanJoin+` group by 1, 2`, bsvcs, refs, func(sid, v string, sc *BoardScan) { by[sid].branchScans[v] = sc }); err != nil {
-		return err
-	}
-	// Se l'ultima versione analizzata è proprio il commit del ramo principale, è l'analisi del ramo.
+		put(sid, key, &x)
+		return nil
+	})
+	return err
+}
+
+// boardDefaultBranchScans: se l'ultima versione analizzata è proprio il commit del ramo principale, è l'analisi del ramo.
+func boardDefaultBranchScans(by map[string]*BoardService, lastCommit map[string]string) {
 	for id, b := range by {
 		d, sc := b.defaultBranch(), b.Scan(b.lastScanned)
 		if d == nil || sc == nil || !sameCommit(d.Commit, b.commitOf(b.lastScanned, lastCommit[id])) {
@@ -484,7 +496,6 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*BoardService, ids
 			b.branchScans[d.Ref] = sc
 		}
 	}
-	return nil
 }
 
 // versionCommit è il commit scritto nel nome della versione: git-1a2b3c4, 1.4.0-12-g1a2b3c4.
