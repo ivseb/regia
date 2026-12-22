@@ -333,21 +333,12 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.InvalidCode("validation.devsecops.fix_not_pending", "decision", "questa correzione non aspetta una firma")
 	}
 	if !d.CanDecide {
-		code, msg := "validation.devsecops.fix_cannot_decide", "non puoi firmare questa correzione"
-		if d.Verdict == "red" {
-			code, msg = "validation.devsecops.fix_red_security", "una correzione rossa la firma chi fa sicurezza"
-		}
-		if already, _ := q.HasSigned(ctx, remedysql.HasSignedParams{AttemptID: d.ID, MemberID: actor.MemberID, Level: d.Verdict, AskedAt: d.AskedAt}); already {
-			code, msg = "validation.devsecops.fix_same_person", "hai già firmato: serve la firma di un'altra persona"
-		}
-		return nil, engine.InvalidCode(code, "decision", "%s", msg)
+		return nil, fixDecisionDenied(ctx, q, actor, d)
 	}
 	// Firma d'ufficio: con la motivazione, e chiude le firme che mancano (la seconda persona è chi amministra).
 	complete := false
 	if d.ByAdmin {
-		// Extra è una mappa per contratto del nucleo: ogni chiamante porta chiavi sue.
-		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "devsecops.fix_decision", InPlaceOf: "chi fa sicurezza",
-			Reason: note, NeedReason: true, Extra: map[string]any{"fix": d.Code, "number": d.Number, "decision": decision}}); err != nil {
+		if err := recordFixAdminDecision(ctx, tx, actor, d, decision, note); err != nil {
 			return nil, err
 		}
 		complete = true
@@ -360,18 +351,9 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	eventNote := ""
-	switch {
-	case decision == "rejected":
-		if err := q.RejectFix(ctx, remedysql.RejectFixParams{ID: d.ID, At: &now}); err != nil {
-			return nil, err
-		}
-		eventNote = fmt.Sprintf("%s: correzione respinta (%s)", d.Code, note)
-	case complete || d.Approvals+1 >= neededApprovals(d.Verdict, pol):
-		if err := q.ApproveFixLevel(ctx, remedysql.ApproveFixLevelParams{ID: d.ID, At: &now}); err != nil {
-			return nil, err
-		}
-		eventNote = fmt.Sprintf("%s: correzione %s firmata", d.Code, metrics.VerdictName[d.Verdict])
+	eventNote, err := applyFixDecision(ctx, q, d, decision, note, now, complete, pol)
+	if err != nil {
+		return nil, err
 	}
 	if eventNote != "" {
 		if err := q.InsertFixEvents(ctx, remedysql.InsertFixEventsParams{AttemptID: d.ID, At: now, ActorID: sqlval.OptionalString(actor.MemberID), Kind: "fix_decision", Note: eventNote}); err != nil {
@@ -383,6 +365,41 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	return s.FixDetail(ctx, tx, actor, d.ID)
+}
+
+// fixDecisionDenied costruisce l'errore di chi non può firmare, con il motivo che gli serve.
+func fixDecisionDenied(ctx context.Context, q *remedysql.Queries, actor engine.Actor, d *FixDetail) error {
+	code, msg := "validation.devsecops.fix_cannot_decide", "non puoi firmare questa correzione"
+	if d.Verdict == "red" {
+		code, msg = "validation.devsecops.fix_red_security", "una correzione rossa la firma chi fa sicurezza"
+	}
+	if already, _ := q.HasSigned(ctx, remedysql.HasSignedParams{AttemptID: d.ID, MemberID: actor.MemberID, Level: d.Verdict, AskedAt: d.AskedAt}); already {
+		code, msg = "validation.devsecops.fix_same_person", "hai già firmato: serve la firma di un'altra persona"
+	}
+	return engine.InvalidCode(code, "decision", "%s", msg)
+}
+
+func recordFixAdminDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *FixDetail, decision, note string) error {
+	// Extra è una mappa per contratto del nucleo: ogni chiamante porta chiavi sue.
+	return engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "devsecops.fix_decision", InPlaceOf: "chi fa sicurezza",
+		Reason: note, NeedReason: true, Extra: map[string]any{"fix": d.Code, "number": d.Number, "decision": decision}})
+}
+
+// applyFixDecision porta la correzione allo stato che la firma comporta e restituisce la nota dell'evento (vuota se lo stato non cambia).
+func applyFixDecision(ctx context.Context, q *remedysql.Queries, d *FixDetail, decision, note string, now time.Time, complete bool, pol metrics.FixPolicy) (string, error) {
+	switch {
+	case decision == "rejected":
+		if err := q.RejectFix(ctx, remedysql.RejectFixParams{ID: d.ID, At: &now}); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s: correzione respinta (%s)", d.Code, note), nil
+	case complete || d.Approvals+1 >= neededApprovals(d.Verdict, pol):
+		if err := q.ApproveFixLevel(ctx, remedysql.ApproveFixLevelParams{ID: d.ID, At: &now}); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s: correzione %s firmata", d.Code, metrics.VerdictName[d.Verdict]), nil
+	}
+	return "", nil
 }
 
 // WithdrawFix ritira una correzione che ha rotto qualcosa (o che non va più rilasciata). Conta
