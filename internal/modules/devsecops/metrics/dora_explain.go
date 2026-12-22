@@ -165,6 +165,12 @@ func explainValues(ev *events, start, end time.Time, hasProdEnv bool) []MetricEx
 	lead.Sources, lead.Services = lSrc.list(0), lSvc.list(maxExplainServices)
 	fail.Sources, fail.Services = xSrc.list(0), xSvc.list(maxExplainServices)
 	rest.Sources, rest.Services = rSrc.list(0), rApp.list(maxExplainServices)
+	explainMissing(&freq, &lead, &fail, &rest, hasProdEnv)
+	return []MetricExplain{freq, lead, fail, rest}
+}
+
+// explainMissing indica perché una metrica non ha valore: il motivo sta nel campo Missing.
+func explainMissing(freq, lead, fail, rest *MetricExplain, hasProdEnv bool) {
 	switch {
 	case !hasProdEnv:
 		freq.Missing, lead.Missing, fail.Missing = "no_production_env", "no_production_env", "no_production_env"
@@ -187,7 +193,6 @@ func explainValues(ev *events, start, end time.Time, hasProdEnv bool) []MetricEx
 	case rest.Counted == 0:
 		rest.Missing = "open_incidents"
 	}
-	return []MetricExplain{freq, lead, fail, rest}
 }
 
 // DoraExplainOf spiega i numeri del periodo concluso più recente di un soggetto (lo stesso del
