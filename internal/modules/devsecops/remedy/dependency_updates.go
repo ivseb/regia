@@ -73,75 +73,14 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 		return nil, engine.InvalidParam("validation.devsecops.updates_too_many", "updates", "max", maxDependencyUpdates,
 			"al massimo %d aggiornamenti per invio", maxDependencyUpdates)
 	}
-	type upd struct {
-		ref, title, url, kind, state string
-		impact                       []byte
-		opened                       time.Time
-		automerge, override          bool
-		pkgs                         []devboard.DepPackage
-	}
 	at := in.At
 	if at.IsZero() {
 		at = s.NowUTC()
 	}
 	at = at.UTC().Truncate(time.Microsecond)
-	var ups []upd
-	seen := map[string]bool{}
-	for i, u := range in.Updates {
-		ref := core.Clip(u.Ref, 300)
-		if ref == "" {
-			return nil, engine.InvalidParam("validation.devsecops.update_ref", "updates", "item", i+1,
-				"aggiornamento %d: serve il riferimento (il ramo o il numero della pull request)", i+1)
-		}
-		if seen[ref] {
-			continue
-		}
-		seen[ref] = true
-		kind := strings.ToLower(strings.TrimSpace(u.UpdateType))
-		if !slices.Contains(updateTypes, kind) {
-			kind = "other"
-		}
-		state := strings.ToLower(strings.TrimSpace(u.State))
-		if state == "" {
-			state = UpdateOpen
-		}
-		if !slices.Contains(updateStates, state) {
-			return nil, engine.InvalidParamPair("validation.devsecops.update_state", "updates", "item", i+1, "state", core.Clip(u.State, 40),
-				"aggiornamento %d: lo stato %q non è valido (open o pending_approval)", i+1, core.Clip(u.State, 40))
-		}
-		x := upd{ref: ref, title: core.Clip(u.Title, 500), url: vulns.CleanURL(u.URL), kind: kind, state: state, opened: u.OpenedAt, automerge: u.Automerge, override: u.Override}
-		if x.opened.IsZero() {
-			x.opened = at
-		}
-		x.opened = x.opened.UTC().Truncate(time.Microsecond)
-		if im := u.Impact; im != nil {
-			if !im.Closes.Valid() || !im.Adds.Valid() || !im.Remains.Valid() {
-				return nil, engine.InvalidParamPair("validation.devsecops.update_impact", "updates", "item", i+1, "max", devboard.MaxImpactCount,
-					"aggiornamento %d: i numeri dell'impatto devono stare tra 0 e %d", i+1, devboard.MaxImpactCount)
-			}
-			c := *im
-			c.Target = core.Clip(c.Target, 300)
-			if c.AnalyzedAt.IsZero() {
-				c.AnalyzedAt = at
-			}
-			c.AnalyzedAt = c.AnalyzedAt.UTC().Truncate(time.Second)
-			x.impact, _ = json.Marshal(c)
-		}
-		for _, p := range u.Packages {
-			n := core.Clip(p.Name, 300)
-			if n == "" || len(x.pkgs) >= 100 {
-				continue
-			}
-			dt := core.Clip(p.DepType, 60)
-			if slices.Contains(overrideDepTypes, dt) || strings.EqualFold(dt, "override") {
-				x.override = true
-			}
-			x.pkgs = append(x.pkgs, devboard.DepPackage{Name: n, From: core.Clip(p.From, 120), To: core.Clip(p.To, 120), DepType: dt})
-		}
-		if x.pkgs == nil {
-			x.pkgs = []devboard.DepPackage{}
-		}
-		ups = append(ups, x)
+	ups, err := parseDependencyUpdates(in.Updates, at)
+	if err != nil {
+		return nil, err
 	}
 	ref, err := s.EnsureService(ctx, tx, actor, in.Service, "pipeline", true)
 	if err != nil {
@@ -154,17 +93,7 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 	if engineName == "" {
 		engineName = "renovate"
 	}
-	refs := []string{}
-	for _, u := range ups {
-		raw, _ := json.Marshal(u.pkgs)
-		if err := remedysql.New(tx).UpsertDependencyUpdate(ctx, remedysql.UpsertDependencyUpdateParams{ServiceID: ref.ID, Ref: u.ref, Engine: engineName, Title: u.title,
-			Url: sqlval.OptionalString(u.url), UpdateType: u.kind, State: u.state, Packages: raw, Override: u.override, Automerge: u.automerge, OpenedAt: u.opened, SeenAt: at,
-			Impact: u.impact}); err != nil {
-			return nil, err
-		}
-		refs = append(refs, u.ref)
-	}
-	if err := remedysql.New(tx).CloseMissingUpdates(ctx, remedysql.CloseMissingUpdatesParams{ServiceID: ref.ID, Refs: refs, At: &at, SameEngine: sameEngine, Engine: engineName}); err != nil {
+	if err := storeDependencyUpdates(ctx, tx, ref.ID, ups, engineName, at, sameEngine); err != nil {
 		return nil, err
 	}
 	if in.Config != nil {
@@ -192,6 +121,106 @@ func (s *Service) pushDependencyUpdates(ctx context.Context, tx pgx.Tx, actor en
 	rc := &vulns.Receipt{Kind: "dependency_updates", ID: ref.ID, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Changed: true}
 	rc.Summary = fmt.Sprintf("%d aggiornamenti in attesa per %s (%d da approvare), %d da guardare (toccano un pacchetto in correzione o introducono un override)", len(open), ref.Name, pending, risky)
 	return rc, nil
+}
+
+// pendingUpdate è un aggiornamento ricevuto, già ripulito e pronto da salvare.
+type pendingUpdate struct {
+	ref, title, url, kind, state string
+	impact                       []byte
+	opened                       time.Time
+	automerge, override          bool
+	pkgs                         []devboard.DepPackage
+}
+
+// parseDependencyUpdates ripulisce l'elenco ricevuto; i riferimenti ripetuti contano una volta.
+func parseDependencyUpdates(updates []DependencyUpdateInput, at time.Time) ([]pendingUpdate, error) {
+	var ups []pendingUpdate
+	seen := map[string]bool{}
+	for i, u := range updates {
+		ref := core.Clip(u.Ref, 300)
+		if ref == "" {
+			return nil, engine.InvalidParam("validation.devsecops.update_ref", "updates", "item", i+1,
+				"aggiornamento %d: serve il riferimento (il ramo o il numero della pull request)", i+1)
+		}
+		if seen[ref] {
+			continue
+		}
+		seen[ref] = true
+		x, err := buildPendingUpdate(i, u, ref, at)
+		if err != nil {
+			return nil, err
+		}
+		ups = append(ups, x)
+	}
+	return ups, nil
+}
+
+func buildPendingUpdate(i int, u DependencyUpdateInput, ref string, at time.Time) (pendingUpdate, error) {
+	kind := strings.ToLower(strings.TrimSpace(u.UpdateType))
+	if !slices.Contains(updateTypes, kind) {
+		kind = "other"
+	}
+	state := strings.ToLower(strings.TrimSpace(u.State))
+	if state == "" {
+		state = UpdateOpen
+	}
+	if !slices.Contains(updateStates, state) {
+		return pendingUpdate{}, engine.InvalidParamPair("validation.devsecops.update_state", "updates", "item", i+1, "state", core.Clip(u.State, 40),
+			"aggiornamento %d: lo stato %q non è valido (open o pending_approval)", i+1, core.Clip(u.State, 40))
+	}
+	x := pendingUpdate{ref: ref, title: core.Clip(u.Title, 500), url: vulns.CleanURL(u.URL), kind: kind, state: state, opened: u.OpenedAt, automerge: u.Automerge, override: u.Override}
+	if x.opened.IsZero() {
+		x.opened = at
+	}
+	x.opened = x.opened.UTC().Truncate(time.Microsecond)
+	if im := u.Impact; im != nil {
+		if !im.Closes.Valid() || !im.Adds.Valid() || !im.Remains.Valid() {
+			return pendingUpdate{}, engine.InvalidParamPair("validation.devsecops.update_impact", "updates", "item", i+1, "max", devboard.MaxImpactCount,
+				"aggiornamento %d: i numeri dell'impatto devono stare tra 0 e %d", i+1, devboard.MaxImpactCount)
+		}
+		c := *im
+		c.Target = core.Clip(c.Target, 300)
+		if c.AnalyzedAt.IsZero() {
+			c.AnalyzedAt = at
+		}
+		c.AnalyzedAt = c.AnalyzedAt.UTC().Truncate(time.Second)
+		x.impact, _ = json.Marshal(c)
+	}
+	collectUpdatePackages(&x, u.Packages)
+	return x, nil
+}
+
+// collectUpdatePackages tiene al più 100 pacchetti con nome; un pacchetto di tipo override
+// segna l'intero aggiornamento come override.
+func collectUpdatePackages(x *pendingUpdate, packages []devboard.DepPackage) {
+	for _, p := range packages {
+		n := core.Clip(p.Name, 300)
+		if n == "" || len(x.pkgs) >= 100 {
+			continue
+		}
+		dt := core.Clip(p.DepType, 60)
+		if slices.Contains(overrideDepTypes, dt) || strings.EqualFold(dt, "override") {
+			x.override = true
+		}
+		x.pkgs = append(x.pkgs, devboard.DepPackage{Name: n, From: core.Clip(p.From, 120), To: core.Clip(p.To, 120), DepType: dt})
+	}
+	if x.pkgs == nil {
+		x.pkgs = []devboard.DepPackage{}
+	}
+}
+
+func storeDependencyUpdates(ctx context.Context, tx pgx.Tx, serviceID string, ups []pendingUpdate, engineName string, at time.Time, sameEngine bool) error {
+	refs := []string{}
+	for _, u := range ups {
+		raw, _ := json.Marshal(u.pkgs)
+		if err := remedysql.New(tx).UpsertDependencyUpdate(ctx, remedysql.UpsertDependencyUpdateParams{ServiceID: serviceID, Ref: u.ref, Engine: engineName, Title: u.title,
+			Url: sqlval.OptionalString(u.url), UpdateType: u.kind, State: u.state, Packages: raw, Override: u.override, Automerge: u.automerge, OpenedAt: u.opened, SeenAt: at,
+			Impact: u.impact}); err != nil {
+			return err
+		}
+		refs = append(refs, u.ref)
+	}
+	return remedysql.New(tx).CloseMissingUpdates(ctx, remedysql.CloseMissingUpdatesParams{ServiceID: serviceID, Refs: refs, At: &at, SameEngine: sameEngine, Engine: engineName})
 }
 
 // DependencyUpdates elenca gli aggiornamenti aperti di un'applicazione o di un servizio
