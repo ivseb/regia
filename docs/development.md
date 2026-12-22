@@ -1,6 +1,6 @@
 # Sviluppo
 
-Per orientarsi nel codice parti da [Architettura del codice](architecture.md) e dalle regole in [AGENTS.md](../AGENTS.md).
+Per orientarsi nel codice parti da [Architettura del codice](architecture.md) e dalle regole in [AGENTS.md](../AGENTS.md). Chi arriva per la prima volta trova in [Primo giorno](onboarding.md) due richieste seguite dal browser al database e i passi per aggiungere un campo; ogni modulo ha un `README.md` nella sua cartella.
 
 ## Requisiti
 - Go (la versione è in `go.mod`; il toolchain si scarica da solo)
