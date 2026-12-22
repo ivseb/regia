@@ -254,9 +254,9 @@ type relPart struct {
 	v boardVersion
 }
 
-// coming sono le versioni di un servizio che interessano al pannello: candidate, in attesa di
+// comingVersions sono le versioni di un servizio che interessano al pannello: candidate, in attesa di
 // installazione, l'ultima pubblicata non ancora in produzione, e quella arrivata da poco.
-func (b *boardService) coming(now time.Time) []boardVersion {
+func comingVersions(b *boardService, now time.Time) []boardVersion {
 	var out []boardVersion
 	add := func(v boardVersion) {
 		if !slices.ContainsFunc(out, func(x boardVersion) bool { return strings.EqualFold(x.Version, v.Version) }) {
@@ -305,7 +305,7 @@ func (b *boardService) coming(now time.Time) []boardVersion {
 	return out
 }
 
-func (b *boardService) component(v boardVersion, tests bool) RelComponent {
+func componentOf(b *boardService, v boardVersion, tests bool) RelComponent {
 	c := RelComponent{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, App: b.App, ReleaseID: v.ID, To: v.Version, State: v.State,
 		Installed: []string{}, Waiting: []string{}, Elsewhere: []string{}}
 	for _, r := range b.Running {
@@ -356,7 +356,7 @@ func buildGroups(board []*boardService, changes map[string]*relChange, tests map
 		if b.Origin == "third_party" {
 			continue
 		}
-		for _, v := range b.coming(now) {
+		for _, v := range comingVersions(b, now) {
 			if v.ChangeID == "" {
 				v.ChangeID = plans.changeOf(b, v.Version)
 			}
@@ -460,7 +460,7 @@ func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[
 		}
 	}
 	for _, p := range ps {
-		c := p.b.component(p.v, tests[key+"|"+sqlval.Deref(p.b.AppID)+"|"+p.v.Version])
+		c := componentOf(p.b, p.v, tests[key+"|"+sqlval.Deref(p.b.AppID)+"|"+p.v.Version])
 		c.Planned = planned[c.ServiceID]
 		g.Components = append(g.Components, c)
 		if c.After == nil || c.Before == nil {

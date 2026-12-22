@@ -87,9 +87,9 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				case "branch":
 					j.Stages = append(j.Stages, branchStage(st.Name, ref, rows))
 				case "environment":
-					j.Stages = append(j.Stages, b.envStage(st.Name, ref, cells[b.ID]))
+					j.Stages = append(j.Stages, envStageOf(b, st.Name, ref, cells[b.ID]))
 				default:
-					j.Stages = append(j.Stages, b.gateStage(st.Kind, st.Name))
+					j.Stages = append(j.Stages, gateStageOf(b, st.Kind, st.Name))
 				}
 			}
 		} else {
@@ -109,12 +109,12 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			})
 			if len(b.Running) == 0 && len(b.Waiting) == 0 {
 				if len(b.Releases)+len(b.Candidates) > 0 {
-					j.Stages = append(j.Stages, b.gateStage("release", ""))
+					j.Stages = append(j.Stages, gateStageOf(b, "release", ""))
 				}
 			}
 			for _, e := range m.Envs {
 				if cells[b.ID][e.Name] != nil {
-					j.Stages = append(j.Stages, b.envStage(e.Name, e.Name, cells[b.ID]))
+					j.Stages = append(j.Stages, envStageOf(b, e.Name, e.Name, cells[b.ID]))
 				}
 			}
 		}
@@ -140,7 +140,7 @@ func branchStage(name, ref string, rows []DevBranch) JourneyStage {
 	return st
 }
 
-func (b *boardService) envStage(name, env string, cells map[string]*MatrixCell) JourneyStage {
+func envStageOf(b *boardService, name, env string, cells map[string]*MatrixCell) JourneyStage {
 	st := JourneyStage{Kind: "environment", Name: name}
 	for k, c := range cells {
 		if !strings.EqualFold(k, env) {
@@ -172,8 +172,8 @@ func (b *boardService) envStage(name, env string, cells map[string]*MatrixCell) 
 	return st
 }
 
-// gateStage è un passaggio che non è un ramo né un ambiente: aspetta se c'è una versione pronta e non uscita.
-func (b *boardService) gateStage(kind, name string) JourneyStage {
+// gateStageOf è un passaggio che non è un ramo né un ambiente: aspetta se c'è una versione pronta e non uscita.
+func gateStageOf(b *boardService, kind, name string) JourneyStage {
 	st := JourneyStage{Kind: kind, Name: name}
 	if kind == "approval" {
 		for _, w := range b.Waiting {

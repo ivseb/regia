@@ -120,8 +120,8 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	products := map[string]bool{}
 	for _, b := range board {
-		products[b.product()] = true
-		ds := b.decisions(now, days, by[b.ID], groups)
+		products[productOf(b)] = true
+		ds := decisionsOf(b, now, days, by[b.ID], groups)
 		for _, r := range b.Running {
 			if health[b.ID+"|"+r.EnvID] == "degraded" {
 				ds = append(ds, Decision{Code: "degraded", Env: r.Env, Version: r.Version, Urgent: r.Production, Panel: "environments"})
@@ -186,10 +186,10 @@ func productKey(ref *string, service string) string {
 	return service
 }
 
-func (b *boardService) product() string { return productKey(b.AppRef, b.ID) }
+func productOf(b *boardService) string { return productKey(b.AppRef, b.ID) }
 
-// decisions sono le cose da decidere di un servizio.
-func (b *boardService) decisions(now time.Time, staleDays int, ivs []Intervention, groups []RelGroup) []Decision {
+// decisionsOf sono le cose da decidere di un servizio.
+func decisionsOf(b *boardService, now time.Time, staleDays int, ivs []Intervention, groups []RelGroup) []Decision {
 	out := []Decision{}
 	soon := now.AddDate(0, 0, decisionSoonDays)
 	isSoon := func(t *time.Time) bool { return t != nil && t.Before(soon) }

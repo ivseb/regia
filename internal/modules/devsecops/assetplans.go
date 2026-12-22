@@ -117,8 +117,8 @@ func (r AssetReleaseRow) unit() string {
 	return r.ApplicationID
 }
 
-// proposed è la versione più recente del servizio che non gira nell'ambiente, e quella che ci gira.
-func (b *boardService) proposed(env string) (running, next string, at time.Time) {
+// proposedVersion è la versione più recente del servizio che non gira nell'ambiente, e quella che ci gira.
+func proposedVersion(b *boardService, env string) (running, next string, at time.Time) {
 	var since time.Time
 	for _, r := range b.Running {
 		if strings.EqualFold(r.Env, env) {
@@ -191,7 +191,7 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 		r := &out.Rows[i]
 		for _, b := range board {
 			if b.ID == r.ServiceID || r.ServiceID == "" && sqlval.Deref(b.AppID) == r.ApplicationID {
-				r.Running, r.Proposed, _ = b.proposed(out.Environment)
+				r.Running, r.Proposed, _ = proposedVersion(b, out.Environment)
 			}
 		}
 		if p, ok := open[r.unit()]; ok {
@@ -569,15 +569,15 @@ func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error
 // changeOf è il change previsto per la versione di un servizio che non ne ha dichiarato uno.
 func (p *relPlans) changeOf(b *boardService, version string) string {
 	for _, x := range p.open {
-		if x.Status == "planned" && x.changeID != nil && strings.EqualFold(x.Version, version) && x.covers(b) {
+		if x.Status == "planned" && x.changeID != nil && strings.EqualFold(x.Version, version) && planCovers(x, b) {
 			return *x.changeID
 		}
 	}
 	return ""
 }
 
-// covers: il piano riguarda questo servizio.
-func (p PlanView) covers(b *boardService) bool {
+// planCovers: il piano riguarda questo servizio.
+func planCovers(p PlanView, b *boardService) bool {
 	if p.serviceID != nil {
 		return *p.serviceID == b.ID
 	}
@@ -594,7 +594,7 @@ func (p *relPlans) expected(change string, ps []relPart) (out []RelExpected, pla
 		}
 		arrived := false
 		for _, part := range ps {
-			if x.covers(part.b) {
+			if planCovers(x, part.b) {
 				arrived = true
 				if !strings.EqualFold(part.v.Version, x.Version) {
 					planned[part.b.ID] = x.Version

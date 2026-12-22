@@ -174,7 +174,7 @@ func (s *Service) ServiceDashboardOf(ctx context.Context, tx pgx.Tx, actor engin
 				ordinal[r.Env] = r.Ordinal
 				out.Envs = append(out.Envs, EnvColumn{Name: r.Env, Production: r.Production})
 			}
-			out.Installs = append(out.Installs, b.dashInstall(r))
+			out.Installs = append(out.Installs, dashInstallOf(b, r))
 		}
 	}
 	slices.SortStableFunc(out.Envs, func(a, b EnvColumn) int {
@@ -200,7 +200,7 @@ func (s *Service) ServiceDashboardOf(ctx context.Context, tx pgx.Tx, actor engin
 	return out, nil
 }
 
-func (b *boardService) dashInstall(r boardRun) *DashInstall {
+func dashInstallOf(b *boardService, r boardRun) *DashInstall {
 	x := &DashInstall{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, App: b.App, Origin: b.Origin, TeamID: b.TeamID, Team: b.Team, Assets: []string{},
 		EnvID: r.EnvID, Environment: r.Env, Production: r.Production, Version: r.Version, Commit: r.Commit, Since: r.Since.UTC(), Checks: "none", Runtimes: []RuntimeView{}}
 	for _, w := range b.Waiting {

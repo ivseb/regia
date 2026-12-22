@@ -120,9 +120,9 @@ const (
 	InterventionDecided = "decided"
 )
 
-// aheadVersions sono le versioni analizzate più avanti di quella in produzione, dalla più vicina a uscire:
+// aheadVersionsOf sono le versioni analizzate più avanti di quella in produzione, dalla più vicina a uscire:
 // attesa, approvata, candidata, pubblicata, già in un altro ambiente. Senza produzione non c'è «più avanti».
-func (b *boardService) aheadVersions() []string {
+func aheadVersionsOf(b *boardService) []string {
 	p := b.prod()
 	if p == nil {
 		// Niente in produzione: il riferimento è la versione pubblicata; più avanti ci sono solo le candidate.
@@ -204,7 +204,7 @@ func fixedVersionLookup(ctx context.Context, tx pgx.Tx, by map[string]*boardServ
 		if b.Origin == "third_party" {
 			continue
 		}
-		ahead[id] = b.aheadVersions()
+		ahead[id] = aheadVersionsOf(b)
 		for _, v := range ahead[id] {
 			svcs, vers = append(svcs, id), append(vers, strings.ToLower(v))
 		}
@@ -366,7 +366,7 @@ func (s *Service) interventions(ctx context.Context, tx pgx.Tx, actor engine.Act
 		sum(&it, rs)
 		it.ID, it.Package, it.Current, it.Target, it.Path, it.Jump, it.Notes = r.ID, r.Package, r.Current, r.Target, r.Path, r.Jump, r.Release
 		if r.Kind == RemedyLibrary {
-			it.Update = b.updateFor(r.Package)
+			it.Update = updateOf(b, r.Package)
 		}
 		out.Items = append(out.Items, it)
 	}
@@ -528,8 +528,8 @@ func (l *InterventionList) countOnce() {
 	}
 }
 
-// updateFor è la proposta che aggiorna il pacchetto; quella con la pull request aperta viene prima.
-func (b *boardService) updateFor(pkg string) *InterventionUpdate {
+// updateOf è la proposta che aggiorna il pacchetto; quella con la pull request aperta viene prima.
+func updateOf(b *boardService, pkg string) *InterventionUpdate {
 	var best *InterventionUpdate
 	for i := range b.Updates {
 		u := &b.Updates[i]
