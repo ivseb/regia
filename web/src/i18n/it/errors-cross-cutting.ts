@@ -4,7 +4,7 @@ export default {
   // Errore dell'aggiornamento di un elemento chiuso.
   "errors.validation.element.closed": "{key} è chiuso: per modificarlo riaprilo.",
 
-  // Errori del modo di consegna dei work package: internal/modules/projects/items.go.
+  // Errori del modo di consegna dei work package: internal/modules/projects/plan/items.go.
   "errors.validation.projects.mode_locked_epic":
     "Il work package ha già un'epic sulla board: il modo di consegna non si cambia.",
   "errors.validation.projects.mode_locked_activities":

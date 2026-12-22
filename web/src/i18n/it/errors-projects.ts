@@ -32,7 +32,7 @@ export default {
     "Le pagine per colonna valgono solo quando la board mostra tutto lo spazio, senza sprint.",
   "errors.validation.board.cursor": "La card da cui si riparte non è più in questa colonna: ricarica la board.",
 
-  // Budget a tranche (internal/modules/projects/tranche.go): la quota oltre lo sbloccato e lo sblocco di una tranche.
+  // Budget a tranche (internal/modules/projects/numbers/tranche.go): la quota oltre lo sbloccato e lo sblocco di una tranche.
   "errors.validation.projects.part_over_unlocked":
     "Con questa quota le parti arrivano a {total}, ma del budget approvato ({approved}) sono sbloccati {unlocked}: questa parte può avere al massimo {room}. Per andare oltre chiedi a chi governa il budget di sbloccare un'altra tranche.",
   "errors.validation.projects.tranche_amount": "L'importo della tranche deve essere maggiore di zero.",

@@ -10,7 +10,9 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/internal/changesql"
+	"regia/internal/modules/projects/plan"
 	"regia/internal/modules/work"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -19,14 +21,14 @@ import (
 // types sono i tipi del modulo, tutti nello spazio PRJ. «Work package» e «SAL» sono i nomi di
 // partenza (lessico del 2026-11-26), rinominabili in Configurazione → Tipi come gli altri.
 var types = []struct{ key, name, plural string }{
-	{TypeProgram, "Programma", "Programmi"},
-	{TypeProject, "Progetto", "Progetti"},
-	{TypeWorkPackage, "Work package", "Work package"},
-	{TypeActivity, "Attività di piano", "Attività di piano"},
-	{TypeMilestone, "Milestone", "Milestone"},
-	{TypeDeliverable, "Deliverable", "Deliverable"},
-	{TypeChangeRequest, "Change request", "Change request"},
-	{TypeProgressClaim, "SAL", "SAL"},
+	{core.TypeProgram, "Programma", "Programmi"},
+	{core.TypeProject, "Progetto", "Progetti"},
+	{core.TypeWorkPackage, "Work package", "Work package"},
+	{core.TypeActivity, "Attività di piano", "Attività di piano"},
+	{core.TypeMilestone, "Milestone", "Milestone"},
+	{core.TypeDeliverable, "Deliverable", "Deliverable"},
+	{core.TypeChangeRequest, "Change request", "Change request"},
+	{core.TypeProgressClaim, "SAL", "SAL"},
 }
 
 // roles sono i ruoli per oggetto che il progetto usa; quelli che esistono già (demand,
@@ -38,11 +40,11 @@ var roles = []struct{ key, name string }{
 	{"pmo", "PMO"},
 	{"operations_manager", "Responsabile operations"},
 	{"team_lead", "Referente del team"},
-	{RoleSupplierContact, "Contatto del fornitore"},
-	{RoleProgramManager, "Program manager"},
+	{core.RoleSupplierContact, "Contatto del fornitore"},
+	{core.RoleProgramManager, "Program manager"},
 	// Più PM d'area sullo stesso progetto, ciascuno sul suo work package: lo nomina il referente del team
 	// (capacità appointed_by in engine.DefaultRoleCaps).
-	{RoleAreaPM, "PM d'area"},
+	{core.RoleAreaPM, "PM d'area"},
 }
 
 // defaultProjectRoles: business owner, PM e sponsor obbligatori ed ereditati dalla richiesta;
@@ -77,10 +79,10 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 }
 
 func provisionTypes(ctx context.Context, q *changesql.Queries, adminMemberID string) error {
-	spaceID, err := q.SpaceID(ctx, SpaceKey)
+	spaceID, err := q.SpaceID(ctx, core.SpaceKey)
 	if errors.Is(err, pgx.ErrNoRows) {
 		spaceID = db.NewID()
-		err = q.CreateSpace(ctx, changesql.CreateSpaceParams{ID: spaceID, Key: SpaceKey, LeadID: sqlval.OptionalString(adminMemberID)})
+		err = q.CreateSpace(ctx, changesql.CreateSpaceParams{ID: spaceID, Key: core.SpaceKey, LeadID: sqlval.OptionalString(adminMemberID)})
 	}
 	if err != nil {
 		return err
@@ -130,10 +132,10 @@ func provisionPolicies(ctx context.Context, q *changesql.Queries) error {
 	// Cancelli di fase e change request: decide lo sponsor del progetto (modificabile nelle
 	// politiche di approvazione).
 	for _, pol := range []struct{ stage, name string }{
-		{GatePolicyStage, "Cancello di fase del progetto"},
-		{CRPolicyStage, "Change request del progetto"},
+		{core.GatePolicyStage, "Cancello di fase del progetto"},
+		{core.CRPolicyStage, "Change request del progetto"},
 	} {
-		hasPolicy, err := q.HasPolicy(ctx, changesql.HasPolicyParams{Key: TypeProject, Stage: pol.stage})
+		hasPolicy, err := q.HasPolicy(ctx, changesql.HasPolicyParams{Key: core.TypeProject, Stage: pol.stage})
 		if err != nil {
 			return err
 		}
@@ -149,7 +151,7 @@ func provisionPolicies(ctx context.Context, q *changesql.Queries) error {
 		if err != nil {
 			return err
 		}
-		if err := q.AddPolicy(ctx, changesql.AddPolicyParams{ID: db.NewID(), Name: pol.name, Stage: pol.stage, Rules: rules, TypeKey: TypeProject}); err != nil {
+		if err := q.AddPolicy(ctx, changesql.AddPolicyParams{ID: db.NewID(), Name: pol.name, Stage: pol.stage, Rules: rules, TypeKey: core.TypeProject}); err != nil {
 			return err
 		}
 	}
@@ -210,7 +212,7 @@ func provisionFields(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor 
 
 // migrateRequests porta nei progetti le richieste approvate che non ne hanno ancora uno.
 func (s *Service) migrateRequests(ctx context.Context, tx pgx.Tx, actor engine.Actor) error {
-	ids, err := changesql.New(tx).UnassignedRequests(ctx, RequestType)
+	ids, err := changesql.New(tx).UnassignedRequests(ctx, core.RequestType)
 	if err != nil {
 		return err
 	}
@@ -219,7 +221,7 @@ func (s *Service) migrateRequests(ctx context.Context, tx pgx.Tx, actor engine.A
 		if err != nil {
 			return err
 		}
-		ok, err := RequestApproved(ctx, tx, req)
+		ok, err := plan.RequestApproved(ctx, tx, req)
 		if err != nil {
 			return err
 		}

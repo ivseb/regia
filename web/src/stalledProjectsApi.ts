@@ -1,4 +1,4 @@
-// Parti del progetto ferme a un cancello di fase (internal/modules/projects/parts_stalled.go, internal/api/projects_stalled.go).
+// Parti del progetto ferme a un cancello di fase (internal/modules/projects/gates/parts_stalled.go, internal/api/projects_stalled.go).
 import { call } from "./api";
 import { projectKeys } from "./projectsApi";
 

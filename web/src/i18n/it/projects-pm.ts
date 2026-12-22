@@ -156,7 +156,7 @@ export default {
   "projects.new.name": "Titolo",
   "projects.new.description": "Descrizione",
   "projects.new.template": "Modello",
-  // I modelli creano solo le fasi (internal/modules/projects/create.go, templatePhases): i testi le elencano tutte.
+  // I modelli creano solo le fasi (internal/modules/projects/plan/create.go, templatePhases): i testi le elencano tutte.
   "projects.new.templateHint":
     "Il modello crea le fasi del piano. I work package e le attività li aggiungi tu, nel piano.",
   "projects.new.start": "Inizio (facoltativo)",

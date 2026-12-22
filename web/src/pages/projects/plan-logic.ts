@@ -175,7 +175,7 @@ export function envelope(items: PlanItem[], spans: Map<string, Span>): Span | nu
 
 /**
  * Perché il modo di consegna di un work package non si può cambiare: l'epic è già sulla board (agile) o ci
- * sono già attività (a cascata). Rispecchia modeChangeAllowed in internal/modules/projects/items.go.
+ * sono già attività (a cascata). Rispecchia modeChangeAllowed in internal/modules/projects/plan/items.go.
  */
 export function modeLock(
   it: Pick<PlanItem, "id" | "delivery_mode" | "epics">,

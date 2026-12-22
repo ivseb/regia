@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Budget a tranche (modules/projects/tranche.go): con la scelta dell'organizzazione accesa (impostazioni dei
+// Budget a tranche (modules/projects/numbers/tranche.go): con la scelta dell'organizzazione accesa (impostazioni dei
 // progetti, budget_tranches) il budget disponibile di un progetto è ciò che chi governa il budget ha sbloccato.
 //
 //	GET  /api/v1/projects/{ref}/tranches   budget approvato, sbloccato, quote assegnate e l'elenco delle tranche

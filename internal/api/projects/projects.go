@@ -178,7 +178,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+it+"/{id}", shared.InTenant(s.deletePlanItem))
 	mux.HandleFunc("PUT "+it+"/{id}/schedule", shared.InTenant(s.schedulePlanItem))
 	mux.HandleFunc("PUT "+it+"/{id}/dependencies", shared.InTenant(s.planItemDeps))
-	// La parte del progetto: chi la segue, stima di costo, quota di budget e consumato (modules/projects/part.go).
+	// La parte del progetto: chi la segue, stima di costo, quota di budget e consumato (modules/projects/plan/part.go).
 	mux.HandleFunc("GET "+b+"/{ref}/impact-links", shared.InTenant(s.projectTrace))
 	mux.HandleFunc("PUT "+b+"/{ref}/impact-links", shared.InTenant(s.projectTrace))
 	mux.HandleFunc("GET "+b+"/{ref}/parts", shared.InTenant(s.projectParts))

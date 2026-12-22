@@ -253,7 +253,7 @@ export default {
   "settings.audit.action.process.version_restore": "Versione del processo riportata in bozza",
 
   // Registro di audit: disaccordo sull'esito di una valutazione (internal/modules/reviews/disagreement.go) e tranche
-  // del budget di un progetto (internal/modules/projects/tranche.go).
+  // del budget di un progetto (internal/modules/projects/numbers/tranche.go).
   "settings.audit.action.review.dispute": "Disaccordo aperto sull'esito di una valutazione",
   "settings.audit.action.review.dispute_decide": "Disaccordo sull'esito deciso dal livello sopra",
   "settings.audit.action.projects.tranche": "Tranche di budget sbloccata",

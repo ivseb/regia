@@ -60,7 +60,7 @@ export default {
     "Un blocco ha date non valide: servono AAAA-MM-GG e la data di inizio non dopo quella di fine.",
   "errors.validation.devsecops.blackout_envs": "Al massimo 20 ambienti per blocco.",
 
-  // Errori del piano documentale e dei modelli di piano (internal/modules/docplan, internal/modules/projects/plan_models.go).
+  // Errori del piano documentale e dei modelli di piano (internal/modules/docplan, internal/modules/projects/plan/plan_models.go).
   "errors.validation.docplan.format": "Il file non è un piano documentale di Regia.",
   "errors.validation.docplan.too_many": "Troppi documenti nel piano.",
   "errors.validation.docplan.space": "Lo spazio dei documenti non esiste.",

@@ -1,4 +1,4 @@
-// Budget a tranche (internal/modules/projects/tranche.go). Nella scheda dei work package del progetto, accanto ai
+// Budget a tranche (internal/modules/projects/numbers/tranche.go). Nella scheda dei work package del progetto, accanto ai
 // conti delle parti: quanto del budget approvato è sbloccato, l'elenco delle tranche e, per chi governa il budget,
 // il modulo «Sblocca una tranche». Il blocco c'è solo se l'organizzazione ha scelto il budget a tranche, se chi
 // guarda vede gli importi del progetto e se il progetto ha un budget approvato. Chi può cosa lo dice il server.

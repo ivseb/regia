@@ -1,4 +1,4 @@
-// Budget a tranche (internal/modules/projects/tranche.go): con la scelta dell'organizzazione accesa il budget
+// Budget a tranche (internal/modules/projects/numbers/tranche.go): con la scelta dell'organizzazione accesa il budget
 // disponibile di un progetto è ciò che chi governa il budget ha sbloccato. Client di /projects/{ref}/tranches.
 import { call, q } from "./api";
 import type { Ref } from "./projectsApi";

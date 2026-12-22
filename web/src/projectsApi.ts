@@ -409,7 +409,7 @@ export type Change = { id: string; key: string; start: string; end: string; caus
 
 /** Un ruolo che segue la parte del progetto, con chi lo ha. */
 export type PartRole = { key: string; name: string; holders: string[] };
-/** La parte del progetto (work package) vista da chi ne tiene i conti (modules/projects/part.go). */
+/** La parte del progetto (work package) vista da chi ne tiene i conti (modules/projects/plan/part.go). */
 export type Part = {
   id: string;
   key: string;

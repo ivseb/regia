@@ -1,6 +1,6 @@
 package i18n
 
-// Nomi di sistema delle regole tra richiesta e progetto (engine/linked.go, modules/projects/linked_rules.go): in un file
+// Nomi di sistema delle regole tra richiesta e progetto (engine/linked.go, modules/projects/change/linked_rules.go): in un file
 // a parte, così chi lavora su altri moduli non tocca le stesse righe di names_en.go.
 func init() {
 	for it, en := range map[string]string{

@@ -10,7 +10,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
-// Parti del progetto ferme a un cancello di fase (modules/projects/parts_stalled.go):
+// Parti del progetto ferme a un cancello di fase (modules/projects/gates/parts_stalled.go):
 //
 //	GET /api/v1/projects/{ref}/held-parts   quante parti non avviate aspettano un cancello, e di quale fase
 func (s *Server) projectHeldRoutes(mux *http.ServeMux) {

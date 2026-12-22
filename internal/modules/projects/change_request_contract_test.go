@@ -3,6 +3,7 @@ package projects
 import (
 	"testing"
 
+	"regia/internal/modules/projects/change"
 	"regia/internal/modules/projects/internal/changesql"
 )
 
@@ -16,7 +17,7 @@ func contractChangeRow() changesql.ListChangesRow {
 // Il JSON di una change request è quello che il vecchio codice componeva scorrendo le colonne:
 // elenchi mai nulli quando la colonna è `[]`, «blocked» solo con un codice, facoltativi a null.
 func TestChangeFromRowMinimal(t *testing.T) {
-	c, err := ChangeFromRow(contractChangeRow())
+	c, err := change.ChangeFromRow(contractChangeRow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestChangeFromRowFull(t *testing.T) {
 	pct, amount := 12.5, int64(100)
 	row.BudgetPct, row.ProposedBudgetCents, row.CurrentBudgetCents = &pct, &amount, &amount
 	row.ProposedEnd, row.CurrentTarget, row.DecidedAt, row.DisplayName = contractStr("2026-06-30"), contractStr("2026-05-31"), contractStr("2026-01-03T00:00:00Z"), contractStr("Ada")
-	c, err := ChangeFromRow(row)
+	c, err := change.ChangeFromRow(row)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestChangeFromRowBlockedWithoutParams(t *testing.T) {
 	row := contractChangeRow()
 	code := "approval.missing"
 	row.BlockedCode = &code
-	c, err := ChangeFromRow(row)
+	c, err := change.ChangeFromRow(row)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestChangeFromRowBlockedWithoutParams(t *testing.T) {
 func TestChangeFromRowBadDeviations(t *testing.T) {
 	row := contractChangeRow()
 	row.Deviations = nil
-	if _, err := ChangeFromRow(row); err == nil {
+	if _, err := change.ChangeFromRow(row); err == nil {
 		t.Fatal("attesa un errore con deviazioni assenti")
 	}
 }

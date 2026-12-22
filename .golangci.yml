@@ -83,7 +83,7 @@ linters:
             - "!${base-path}/internal/modules/problems/*.go"
             - "!${base-path}/internal/modules/processmap/*.go"
             - "!${base-path}/internal/modules/programs/*.go"
-            - "!${base-path}/internal/modules/projects/*.go"
+            - "!${base-path}/internal/modules/projects/**"
             - "!${base-path}/internal/modules/regulated/*.go"
             - "!${base-path}/internal/modules/reorg/*.go"
             - "!${base-path}/internal/modules/report/**"
@@ -378,19 +378,77 @@ linters:
           allow:
             - regia/internal/modules/work$ # Le azioni correttive hanno bisogno dello spazio di lavoro della squadra.
             - regia/internal/modules/problems/internal/problemsql$ # Problemi, collegamenti e lavoro creato a partire da essi.
+        # Il pacchetto radice dei progetti è la facciata: costruisce il servizio e
+        # riesporta i sottopacchetti, che non importano la radice e dichiarano
+        # ciascuno le aree esterne che usano.
         projects:
           list-mode: lax
           files: ["${base-path}/internal/modules/projects/*.go"]
           deny: *moduleImports
           allow:
-            - regia/internal/modules/projects/internal/projectsql$ # Letture del progetto, riepiloghi e controlli.
-            - regia/internal/modules/projects/internal/itemssql$ # Attività, fasi e dipendenze del piano.
-            - regia/internal/modules/projects/internal/suppliersql$ # Fornitori, parti di progetto e tranche.
-            - regia/internal/modules/projects/internal/changesql$ # Apertura del progetto e revisioni del piano.
+            - regia/internal/modules/projects$
+            - regia/internal/modules/projects/
+            - regia/internal/modules/work$ # Il provisioning crea gli spazi di lavoro dei progetti.
+        projects-core:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/core/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
+            - regia/internal/modules/planning$ # Il piano caricato espone le attività come compiti del pianificatore.
+            - regia/internal/modules/work$ # Le voci del piano portano l’avanzamento degli epic.
+        projects-gates:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/gates/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
+        projects-plan:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/plan/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
+            - regia/internal/modules/finance$ # Costi e tranche usano i permessi finanziari e la valuta dell’organizzazione.
+            - regia/internal/modules/planning$ # Il piano e le simulazioni calcolano date e dipendenze fra attività.
+            - regia/internal/modules/work$ # Il progetto registra gli spazi e ricava l’avanzamento dai pacchetti di lavoro.
+        projects-numbers:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/numbers/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
             - regia/internal/modules/devsecops$ # Il quadro della qualità riporta le vulnerabilità ancora aperte.
             - regia/internal/modules/finance$ # Costi e tranche usano i permessi finanziari e la valuta dell’organizzazione.
             - regia/internal/modules/planning$ # Il piano e le simulazioni calcolano date e dipendenze fra attività.
             - regia/internal/modules/work$ # Il progetto registra gli spazi e ricava l’avanzamento dai pacchetti di lavoro.
+        projects-supplier:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/supplier/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
+        projects-part:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/part/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
+            - regia/internal/modules/finance$ # Le parti mostrano importi e valuta secondo i permessi finanziari.
+            - regia/internal/modules/work$ # Il progetto registra gli spazi e ricava l’avanzamento dai pacchetti di lavoro.
+        projects-change:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/change/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
+            - regia/internal/modules/finance$ # Costi e tranche usano i permessi finanziari e la valuta dell’organizzazione.
+        projects-program:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/projects/program/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/projects/
         regulated:
           list-mode: lax
           files: ["${base-path}/internal/modules/regulated/*.go"]
