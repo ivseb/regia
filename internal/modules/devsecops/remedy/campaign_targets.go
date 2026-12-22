@@ -43,6 +43,58 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, nil, err
 	}
+	bySvc, svcIDs, findIDs := groupCampaignFindings(c, finds)
+	svcs, err := loadCampaignServices(ctx, tx, svcIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+	fixRows, err := loadCampaignFixes(ctx, tx, svcIDs, findIDs, c.CVE)
+	if err != nil {
+		return nil, nil, err
+	}
+	fixes := latestFixPerService(fixRows, recipe)
+	up, uses, err := loadCampaignUpstream(ctx, tx, c, svcIDs, fixes)
+	if err != nil {
+		return nil, nil, err
+	}
+	led, err := vulns.LedApps(ctx, tx, actor)
+	if err != nil {
+		return nil, nil, err
+	}
+	targets := []CampaignTarget{}
+	for _, id := range svcIDs {
+		fs := bySvc[id]
+		isUp := c.UpstreamID != nil && *c.UpstreamID == id
+		if len(fs) == 0 && !isUp {
+			continue
+		}
+		sv := svcs[id]
+		t := CampaignTarget{ServiceID: id, Service: sv.name, AppID: sv.appID, AppKey: sv.appKey, App: sv.app, AppOrigin: sv.origin, Team: sv.team, Findings: len(fs),
+			Upstream: isUp, UsesUpstream: uses[id]}
+		t.CanAct = vulns.CanSecure(actor) || (vulns.CanAct(actor) && sv.appID != nil && slices.Contains(led, *sv.appID))
+		counts := tallyTargetFindings(&t, fs)
+		t.Open = counts.active
+		if f, ok := fixes[id]; ok {
+			x := f.TargetFix
+			t.Fix = &x
+		}
+		t.Phase = targetPhase(&t, counts, len(fs), isUp, up)
+		t.State = t.Phase
+		switch t.Phase {
+		case TargetTodo, TargetInProgress, TargetReady, TargetUpstream:
+			if now.After(c.DueAt) || (t.DueAt != nil && now.After(*t.DueAt)) {
+				t.State = TargetLate
+			}
+		}
+		targets = append(targets, t)
+	}
+	sortCampaignTargets(targets)
+	return targets, up, nil
+}
+
+// groupCampaignFindings raggruppa i finding per servizio e fissa la gravità della campagna
+// alla più alta trovata; il servizio a monte entra nell'elenco anche senza finding.
+func groupCampaignFindings(c *CampaignItem, finds []campaignFinding) (map[string][]campaignFinding, []string, []string) {
 	bySvc := map[string][]campaignFinding{}
 	var svcIDs, findIDs []string
 	c.Severity = ""
@@ -65,14 +117,12 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if findIDs == nil {
 		findIDs = []string{}
 	}
-	svcs, err := loadCampaignServices(ctx, tx, svcIDs)
-	if err != nil {
-		return nil, nil, err
-	}
-	fixRows, err := loadCampaignFixes(ctx, tx, svcIDs, findIDs, c.CVE)
-	if err != nil {
-		return nil, nil, err
-	}
+	return bySvc, svcIDs, findIDs
+}
+
+// latestFixPerService tiene per ogni servizio la correzione più avanti, con la strategia più
+// invasiva tra quelle proposte e il segno di «peggiore» rispetto alla ricetta.
+func latestFixPerService(fixRows []campaignFixRow, recipe *Recipe) map[string]campaignFixRow {
 	fixes := map[string]campaignFixRow{}
 	for _, x := range fixRows {
 		for _, st := range x.strategies {
@@ -88,78 +138,62 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			fixes[x.service] = x
 		}
 	}
-	up, uses, err := loadCampaignUpstream(ctx, tx, c, svcIDs, fixes)
-	if err != nil {
-		return nil, nil, err
-	}
-	led, err := vulns.LedApps(ctx, tx, actor)
-	if err != nil {
-		return nil, nil, err
-	}
-	targets := []CampaignTarget{}
-	for _, id := range svcIDs {
-		fs := bySvc[id]
-		isUp := c.UpstreamID != nil && *c.UpstreamID == id
-		if len(fs) == 0 && !isUp {
-			continue
-		}
-		sv := svcs[id]
-		t := CampaignTarget{ServiceID: id, Service: sv.name, AppID: sv.appID, AppKey: sv.appKey, App: sv.app, AppOrigin: sv.origin, Team: sv.team, Findings: len(fs),
-			Upstream: isUp, UsesUpstream: uses[id]}
-		t.CanAct = vulns.CanSecure(actor) || (vulns.CanAct(actor) && sv.appID != nil && slices.Contains(led, *sv.appID))
-		var active, closed, notAffected, exception int
-		for _, f := range fs {
-			switch f.stage {
-			case "open", "taken", "in_progress", "resolved":
-				active++
-				if t.FindingID == "" {
-					t.FindingID = f.id
-				}
-				if f.due != nil && (t.DueAt == nil || f.due.Before(*t.DueAt)) {
-					d := *f.due
-					t.DueAt = &d
-					t.FindingID = f.id
-				}
-			case "closed":
-				closed++
-			case "exception":
-				exception++
-			default: // not_affected, false_positive
-				notAffected++
+	return fixes
+}
+
+type targetFindingCounts struct {
+	active, closed, notAffected, exception int
+}
+
+// tallyTargetFindings conta i finding del servizio per stadio e fissa su t il finding da mostrare
+// e la scadenza più vicina.
+func tallyTargetFindings(t *CampaignTarget, fs []campaignFinding) targetFindingCounts {
+	var n targetFindingCounts
+	for _, f := range fs {
+		switch f.stage {
+		case "open", "taken", "in_progress", "resolved":
+			n.active++
+			if t.FindingID == "" {
+				t.FindingID = f.id
 			}
-		}
-		t.Open = active
-		if f, ok := fixes[id]; ok {
-			x := f.TargetFix
-			t.Fix = &x
-		}
-		switch {
-		case active == 0 && closed > 0:
-			t.Phase = TargetReleased
-		case active == 0 && exception > 0 && notAffected == 0:
-			t.Phase = TargetException
-		case active == 0 && len(fs) > 0:
-			t.Phase = TargetNotAffected
-		case t.Fix != nil && t.Fix.Status != "proposed":
-			t.Phase = TargetReady
-		case t.Fix != nil:
-			t.Phase = TargetInProgress
-		case up != nil && t.UsesUpstream && !up.Released:
-			t.Phase = TargetUpstream
-		case isUp && len(fs) == 0 && up != nil && up.Released:
-			t.Phase = TargetReleased
-		default:
-			t.Phase = TargetTodo
-		}
-		t.State = t.Phase
-		switch t.Phase {
-		case TargetTodo, TargetInProgress, TargetReady, TargetUpstream:
-			if now.After(c.DueAt) || (t.DueAt != nil && now.After(*t.DueAt)) {
-				t.State = TargetLate
+			if f.due != nil && (t.DueAt == nil || f.due.Before(*t.DueAt)) {
+				d := *f.due
+				t.DueAt = &d
+				t.FindingID = f.id
 			}
+		case "closed":
+			n.closed++
+		case "exception":
+			n.exception++
+		default: // not_affected, false_positive
+			n.notAffected++
 		}
-		targets = append(targets, t)
 	}
+	return n
+}
+
+func targetPhase(t *CampaignTarget, n targetFindingCounts, findings int, isUp bool, up *UpstreamView) string {
+	switch {
+	case n.active == 0 && n.closed > 0:
+		return TargetReleased
+	case n.active == 0 && n.exception > 0 && n.notAffected == 0:
+		return TargetException
+	case n.active == 0 && findings > 0:
+		return TargetNotAffected
+	case t.Fix != nil && t.Fix.Status != "proposed":
+		return TargetReady
+	case t.Fix != nil:
+		return TargetInProgress
+	case up != nil && t.UsesUpstream && !up.Released:
+		return TargetUpstream
+	case isUp && findings == 0 && up != nil && up.Released:
+		return TargetReleased
+	default:
+		return TargetTodo
+	}
+}
+
+func sortCampaignTargets(targets []CampaignTarget) {
 	sort.SliceStable(targets, func(i, j int) bool {
 		a, b := slices.Index(CampaignStates, targets[i].State), slices.Index(CampaignStates, targets[j].State)
 		if a != b {
@@ -167,7 +201,6 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		return strings.ToLower(targets[i].Service) < strings.ToLower(targets[j].Service)
 	})
-	return targets, up, nil
 }
 
 func summarizeTargets(targets []CampaignTarget) CampaignSummary {
