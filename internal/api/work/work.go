@@ -44,6 +44,7 @@ func (s *Server) workRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/work/me", shared.InTenant(s.workMine))
 }
 
+// workSpaces elenca gli spazi di lavoro dei team e i team ancora senza spazio. Non è disponibile ai richiedenti del portale.
 func (s *Server) workSpaces(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (spacesResponse, error) {
 		spaces, without, err := s.Work.Spaces(r.Context(), tx, shared.ActorOf(r, p))
@@ -51,6 +52,7 @@ func (s *Server) workSpaces(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// createWorkSpace crea lo spazio di lavoro di un team, con il modello di board indicato. Serve poter gestire i team o amministrare.
 func (s *Server) createWorkSpace(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.SpaceInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -61,6 +63,7 @@ func (s *Server) createWorkSpace(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// workBoard restituisce la board di uno spazio, con filtri per testo, sprint, corsia e colonna.
 func (s *Server) workBoard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	var out *work.Board
@@ -85,6 +88,7 @@ func (s *Server) workBoard(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSONCompressed(w, r, out)
 }
 
+// workBoardSettings salva la configurazione della board di uno spazio.
 func (s *Server) workBoardSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.BoardSettings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -95,6 +99,7 @@ func (s *Server) workBoardSettings(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// workMove sposta una card sulla board. Se il passaggio di fase è bloccato (cancello, ruoli, motivazione mancante, passaggio non previsto) non cambia nulla e l'errore ne dice il motivo.
 func (s *Server) workMove(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.MoveInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -105,6 +110,7 @@ func (s *Server) workMove(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// workCreateItem crea un elemento di lavoro in uno spazio; con release_plan lo assegna anche a un piano di rilascio.
 func (s *Server) workCreateItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		work.ItemInput
@@ -125,6 +131,7 @@ func (s *Server) workCreateItem(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// workBacklog restituisce il backlog di uno spazio, filtrabile per testo e a pagine (limit e offset), con gli sprint sempre interi.
 func (s *Server) workBacklog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var out *work.Backlog
 	// limit e offset (facoltativi) paginano il solo backlog; gli sprint arrivano sempre interi.
@@ -141,6 +148,7 @@ func (s *Server) workBacklog(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSONCompressed(w, r, out)
 }
 
+// workCreateSprint crea uno sprint in uno spazio.
 func (s *Server) workCreateSprint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.SprintInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -151,6 +159,7 @@ func (s *Server) workCreateSprint(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// workUpdateSprint modifica i dati di uno sprint.
 func (s *Server) workUpdateSprint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.SprintInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -161,12 +170,14 @@ func (s *Server) workUpdateSprint(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// workStartSprint avvia uno sprint pianificato.
 func (s *Server) workStartSprint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.Element, error) {
 		return s.Work.StartSprint(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// workCloseSprint chiude uno sprint e sposta gli elementi incompiuti nello sprint successivo, nel backlog o in uno sprint indicato (move_to).
 func (s *Server) workCloseSprint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		MoveTo string `json:"move_to"` // next | backlog | chiave di uno sprint
@@ -179,6 +190,7 @@ func (s *Server) workCloseSprint(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// workReopenSprint riporta attivo uno sprint chiuso, con il motivo. L'impegno fotografato all'avvio resta quello.
 func (s *Server) workReopenSprint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Comment string `json:"comment"`
@@ -191,6 +203,7 @@ func (s *Server) workReopenSprint(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// workCancelSprint annulla uno sprint pianificato o attivo, con il motivo; gli elementi non chiusi tornano nel backlog.
 func (s *Server) workCancelSprint(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Comment string `json:"comment"`
@@ -203,12 +216,14 @@ func (s *Server) workCancelSprint(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// workBurndown restituisce il burndown di uno sprint.
 func (s *Server) workBurndown(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*work.Burndown, error) {
 		return s.Work.SprintBurndown(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// workRank mette un elemento tra due altri (after e before) nell'ordinamento del backlog e restituisce il nuovo rango.
 func (s *Server) workRank(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		After  string `json:"after"`
@@ -223,6 +238,7 @@ func (s *Server) workRank(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// workAssign cambia l'assegnatario di un elemento, o lo toglie se member_id è vuoto, e restituisce l'elemento aggiornato. Con la versione indicata rifiuta la modifica se l'elemento nel frattempo è cambiato.
 func (s *Server) workAssign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		MemberID string `json:"member_id"` // vuoto = nessuno
@@ -253,6 +269,7 @@ func (s *Server) workSetParent(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// workPlan pianifica un elemento in uno sprint dello stesso spazio, o lo riporta nel backlog se lo sprint è vuoto, e può posizionarlo tra due altri elementi.
 func (s *Server) workPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Sprint string `json:"sprint"` // chiave o id; vuoto = backlog
@@ -267,6 +284,7 @@ func (s *Server) workPlan(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// workTime restituisce le ore registrate su un elemento (le ultime 200) e i totali.
 func (s *Server) workTime(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*work.TimeSummary, error) {
 		return s.Work.TimeOf(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -305,24 +323,28 @@ func (s *Server) workLogTime(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// workDeleteTime elimina una propria registrazione di ore, con le voci di costo collegate.
 func (s *Server) workDeleteTime(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Work.DeleteTime(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// workDelivery restituisce l'avanzamento di consegna di un elemento: epic, avanzamento e sprint.
 func (s *Server) workDelivery(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*work.Delivery, error) {
 		return s.Work.DeliveryOf(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// workCreateEpic crea l'epic di un impatto se manca. Serve il referente del team sull'impatto, un ruolo di analisi o il permesso di scrittura sull'elemento.
 func (s *Server) workCreateEpic(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*engine.Element, error) {
 		return s.Work.CreateEpicFor(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// workMine elenca il lavoro assegnato a chi chiama in tutti gli spazi (aperto e chiuso da meno di 7 giorni) e le voci di piano dei progetti in cui lavora.
 func (s *Server) workMine(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*myWorkResponse, error) {
 		items, err := s.Work.MyWork(r.Context(), tx, shared.ActorOf(r, p))

@@ -47,6 +47,7 @@ func (s *Server) tempoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/work/absences/{id}", shared.InTenant(s.deleteAbsence))
 }
 
+// tsGet restituisce il timesheet di una settimana, proprio o di un'altra persona (parametro member) se chi chiama può vederlo.
 func (s *Server) tsGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*work.Timesheet, error) {
@@ -68,6 +69,7 @@ func (s *Server) costLogs(r *http.Request, p *auth.Principal, ids []string) {
 	}
 }
 
+// tsCells imposta le ore di una o più celle del proprio timesheet e restituisce il timesheet della settimana.
 func (s *Server) tsCells(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in timesheetCellsRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -89,6 +91,7 @@ func (s *Server) tsCells(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// tsCopy copia le ore della settimana precedente nelle celle vuote della settimana indicata e restituisce il timesheet con il numero di celle copiate.
 func (s *Server) tsCopy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in timesheetWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -112,6 +115,7 @@ func (s *Server) tsCopy(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// tsSubmit invia la settimana del timesheet al responsabile; se l'organizzazione non richiede approvazione non c'è nulla da inviare.
 func (s *Server) tsSubmit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in timesheetWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -122,6 +126,7 @@ func (s *Server) tsSubmit(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// tsWithdraw richiama una settimana inviata e non ancora decisa.
 func (s *Server) tsWithdraw(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in timesheetWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -132,6 +137,7 @@ func (s *Server) tsWithdraw(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// tsDecide approva o respinge una settimana inviata. Chi ha inviato non decide la propria, salvo chi amministra l'organizzazione.
 func (s *Server) tsDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.DecideInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -142,6 +148,7 @@ func (s *Server) tsDecide(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// tsReopen riapre una settimana approvata, che torna in bozza; il motivo va nel registro.
 func (s *Server) tsReopen(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in timesheetMemberWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -163,6 +170,7 @@ func (s *Server) tsCorrection(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// tsDeclineCorrection lascia chiusa una settimana approvata e chiude con un motivo la richiesta di correzione.
 func (s *Server) tsDeclineCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in timesheetMemberWeekRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -173,6 +181,7 @@ func (s *Server) tsDeclineCorrection(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// tsPending elenca le settimane inviate che chi chiama può decidere.
 func (s *Server) tsPending(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (pendingWeeksResponse, error) {
 		items, err := s.Work.PendingWeeks(r.Context(), tx, shared.ActorOf(r, p))
@@ -180,12 +189,14 @@ func (s *Server) tsPending(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// timeSettings restituisce le regole del tempo dell'organizzazione.
 func (s *Server) timeSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*work.TimeSettings, error) {
 		return s.Work.TimeSettings(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// saveTimeSettings aggiorna le regole del tempo dell'organizzazione.
 func (s *Server) saveTimeSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.TimeSettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -210,6 +221,7 @@ func timeFilter(r *http.Request) work.TimeFilter {
 		Epic: q.Get("epic"), Request: q.Get("request"), Element: q.Get("element"), Week: q.Get("week"), Month: q.Get("month")}
 }
 
+// timeReport restituisce il report delle ore raggruppato per una o due dimensioni (parametro group), anche in CSV con format=csv. I costi compaiono solo a chi può leggere la finanza.
 func (s *Server) timeReport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := timeFilter(r)
@@ -302,6 +314,7 @@ func writeReportCSV(w http.ResponseWriter, rep *work.TimeReport) {
 	grchttp.Download(w, "text/csv; charset=utf-8", "tempo-"+rep.From+"-"+rep.To+".csv", b.Bytes())
 }
 
+// timeRecords elenca le registrazioni di ore che corrispondono al filtro (al massimo 500), o le scarica in CSV con format=csv (fino a 20.000).
 func (s *Server) timeRecords(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	f := timeFilter(r)
 	csvOut := r.URL.Query().Get("format") == "csv"
@@ -342,12 +355,14 @@ func (s *Server) timeRecords(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	grchttp.Download(w, "text/csv; charset=utf-8", "registrazioni-"+f.From+"-"+f.To+".csv", b.Bytes())
 }
 
+// bulkContext restituisce i valori ammessi per i comandi multipli su uno spazio, o per le richieste con type=request.
 func (s *Server) bulkContext(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*work.BulkContext, error) {
 		return s.Work.BulkContext(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("space"), r.URL.Query().Get("type") == work.RequestType)
 	})
 }
 
+// bulkRun esegue un comando su più elementi insieme; con dry_run mostra solo l'esito.
 func (s *Server) bulkRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.BulkInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -362,6 +377,7 @@ func (s *Server) bulkRun(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// bulkLast restituisce l'ultimo comando multiplo annullabile di chi chiama, se ce n'è uno di meno di un giorno.
 func (s *Server) bulkLast(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (lastBulkResponse, error) {
 		l, err := s.Work.LastBulk(r.Context(), tx, shared.ActorOf(r, p))
@@ -369,12 +385,14 @@ func (s *Server) bulkLast(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// bulkUndo annulla l'ultimo comando multiplo di chi chiama; ciò che nel frattempo è cambiato non si tocca e si elenca tra i saltati.
 func (s *Server) bulkUndo(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*work.UndoResult, error) {
 		return s.Work.UndoBulk(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// workTeams elenca i team di lavoro.
 func (s *Server) workTeams(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (teamsResponse, error) {
 		items, err := s.Work.Teams(r.Context(), tx, shared.ActorOf(r, p))
@@ -382,6 +400,7 @@ func (s *Server) workTeams(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// saveTeamMember aggiunge una persona a un team o ne cambia funzione e allocazione, e restituisce i team aggiornati.
 func (s *Server) saveTeamMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.TeamMemberInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -396,6 +415,7 @@ func (s *Server) saveTeamMember(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// removeTeamMember toglie una persona da un team e restituisce i team aggiornati.
 func (s *Server) removeTeamMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*teamsResponse, error) {
 		if err := s.Work.RemoveTeamMember(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("member")); err != nil {
@@ -406,6 +426,7 @@ func (s *Server) removeTeamMember(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// listAbsences elenca le assenze di una persona, o di tutte per chi gestisce i team, nel periodo indicato.
 func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (absencesResponse, error) {
@@ -414,6 +435,7 @@ func (s *Server) listAbsences(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// createAbsence registra un'assenza.
 func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in work.AbsenceInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -424,6 +446,7 @@ func (s *Server) createAbsence(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// deleteAbsence elimina un'assenza.
 func (s *Server) deleteAbsence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Work.DeleteAbsence(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
