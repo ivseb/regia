@@ -1,13 +1,32 @@
 name: e2e
 
-# Test end-to-end con Playwright (web/e2e), a ogni push su main e su ogni pull request,
-# in parallelo a ci.yml. Nessun segreto. Sei shard funzionali e due controlli di leggibilità e volume.
-# Ogni job ha un server con dati demo propri. Il deploy richiede il successo di tutti.
+# Test end-to-end completi con Playwright (web/e2e), a ogni push su main e su ogni pull request,
+# in parallelo a ci.yml. Nessun segreto. Un job prepara una sola volta binario, dati demo e cache
+# del browser; otto shard funzionali più leggibilità e volumi riusano lo snapshot su database isolati.
+# Il deploy della demo pubblica richiede il successo di tutti gli shard.
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "site/**"
+      - "docs/guide/**"
+      - "README.md"
+      - "README.it.md"
+      - "NOTICE"
+      - "LICENSE"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
   pull_request:
+    paths-ignore:
+      - "site/**"
+      - "docs/guide/**"
+      - "README.md"
+      - "README.it.md"
+      - "NOTICE"
+      - "LICENSE"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
   workflow_dispatch:
 
 concurrency:
@@ -18,14 +37,12 @@ permissions:
   contents: read
 
 jobs:
-  e2e:
-    name: ${{ matrix.shard == 'readability' && 'Leggibilità · tutti i moduli' || matrix.shard == 'volumes' && 'Volumi · percorsi critici' || format('e2e ({0}/6)', matrix.shard) }}
+  # Compila una sola volta il frontend e il binario di sviluppo, popola una sola volta il cluster
+  # demo e riscalda la cache di Chromium, evitando che ogni shard ripeta la preparazione.
+  prepare:
+    name: Preparazione binario e dati demo
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, readability, volumes]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -40,42 +57,130 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache-dependency-path: go.sum
 
       - name: Postgres 18
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-common
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y postgresql-18 postgresql-18-pgvector
+          sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
           echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
 
       - name: Binario di sviluppo con il frontend
         run: make web build-dev
 
+      - name: Versione Playwright
+        id: pw
+        working-directory: web
+        run: echo "version=$(node -p 'require("./node_modules/@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Cache browser Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Scarica Chromium se assente in cache
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: web
+        run: pnpm exec playwright install chromium
+
+      - name: Snapshot del database demo
+        run: bash scripts/e2e-prepare-seed.sh e2e-seed.tar.zst
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-bundle
+          path: |
+            bin/regia-dev
+            e2e-seed.tar.zst
+          retention-days: 1
+          if-no-files-found: error
+
+  e2e:
+    name: ${{ matrix.shard == 'readability' && 'Leggibilità · tutti i moduli' || matrix.shard == 'volumes' && 'Volumi · percorsi critici' || format('e2e ({0}/8)', matrix.shard) }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, readability, volumes]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-bundle
+          path: .
+      - run: chmod +x bin/regia-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Dipendenze del web
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Postgres 18
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
+          echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
+
+      - name: Versione Playwright
+        id: pw
+        working-directory: web
+        run: echo "version=$(node -p 'require("./node_modules/@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Cache browser Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: Browser
-        run: cd web && pnpm exec playwright install --with-deps chromium
+        working-directory: web
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            pnpm exec playwright install-deps chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
 
       - name: Test end-to-end
         if: matrix.shard != 'readability' && matrix.shard != 'volumes'
-        run: cd web && pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=${{ matrix.shard }}/6
+        working-directory: web
+        run: pnpm e2e --grep-invert '@readability|volumes[.]spec[.]ts' --shard=${{ matrix.shard }}/8
         env:
           E2E_BIN: bin/regia-dev
           E2E_CHANNEL: chromium
+          E2E_SEED_ARCHIVE: ${{ github.workspace }}/e2e-seed.tar.zst
 
       - name: Volumi sintetici su database temporaneo dedicato
         if: matrix.shard == 'volumes'
-        run: cd web && pnpm e2e e2e/volumes.spec.ts --workers=1 --retries=0
+        working-directory: web
+        run: pnpm e2e e2e/volumes.spec.ts --workers=1 --retries=0
         env:
           E2E_BIN: bin/regia-dev
           E2E_CHANNEL: chromium
           E2E_VOLUME: "1"
+          E2E_SEED_ARCHIVE: ${{ github.workspace }}/e2e-seed.tar.zst
 
       - name: Leggibilità su desktop, tablet e telefono
         if: matrix.shard == 'readability'
-        run: cd web && pnpm e2e:readability
+        working-directory: web
+        run: pnpm e2e:readability
         env:
           E2E_BIN: bin/regia-dev
           E2E_CHANNEL: chromium
+          E2E_SEED_ARCHIVE: ${{ github.workspace }}/e2e-seed.tar.zst
 
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -1,7 +1,8 @@
 // Avvia un server Regia per gli e2e su una cartella dati temporanea:
 // seed (scripts/dev-seed.sh), server su e2e.localhost:<E2E_PORT>, dati demo
-// (scripts/dev-demo-data.sh). Alla fine ferma il server (e il suo Postgres) e cancella
-// la cartella. Con E2E_URL usa un server già pronto e non avvia niente.
+// (scripts/dev-demo-data.sh). Con E2E_SEED_ARCHIVE estrae uno snapshot già popolato
+// e salta seed e dati demo (usato dagli shard in CI). Alla fine ferma il server
+// (e il suo Postgres) e cancella la cartella. Con E2E_URL usa un server già pronto.
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, openSync, rmSync } from "node:fs";
 import { createConnection } from "node:net";
@@ -11,6 +12,13 @@ import { join, resolve } from "node:path";
 import { testEnvironment } from "./testEnvironment.ts";
 
 const root = resolve(import.meta.dirname, "..", "..");
+
+function extractSeedArchive(archivePath: string, destDir: string) {
+  const args = archivePath.endsWith(".tar.zst")
+    ? ["--zstd", "-xf", archivePath, "-C", destDir]
+    : ["-xzf", archivePath, "-C", destDir];
+  execFileSync("tar", args, { cwd: root, stdio: "inherit" });
+}
 
 function portBusy(port: number): Promise<boolean> {
   return new Promise((ok) => {
@@ -59,11 +67,21 @@ export default async function globalSetup() {
   const log = join(dir, "server.log");
   const env = { ...testEnvironment(), DATA: data, M: bin, REGIA_LOG_FORMAT: "text" };
   const t0 = Date.now();
-  const seedLog = openSync(join(dir, "seed.log"), "a");
-  try {
-    execFileSync("bash", [join(root, "scripts/dev-seed.sh")], { cwd: root, env, stdio: ["ignore", seedLog, seedLog] });
-  } catch (e) {
-    throw new Error(`seed fallito: vedi ${join(dir, "seed.log")} (${(e as Error).message})`);
+  const seedArchive = process.env.E2E_SEED_ARCHIVE ? resolve(root, process.env.E2E_SEED_ARCHIVE) : "";
+  if (seedArchive) {
+    if (!existsSync(seedArchive)) throw new Error(`manca l'archivio dati demo: ${seedArchive}`);
+    extractSeedArchive(seedArchive, dir);
+  } else {
+    const seedLog = openSync(join(dir, "seed.log"), "a");
+    try {
+      execFileSync("bash", [join(root, "scripts/dev-seed.sh")], {
+        cwd: root,
+        env,
+        stdio: ["ignore", seedLog, seedLog],
+      });
+    } catch (e) {
+      throw new Error(`seed fallito: vedi ${join(dir, "seed.log")} (${(e as Error).message})`);
+    }
   }
 
   const out = openSync(log, "a");
@@ -91,11 +109,13 @@ export default async function globalSetup() {
   try {
     await waitHealthy(url, server, log);
     const demoLog = openSync(join(dir, "demo.log"), "a");
-    execFileSync("bash", [join(root, "scripts/dev-demo-data.sh"), url], {
-      cwd: root,
-      env,
-      stdio: ["ignore", demoLog, demoLog],
-    });
+    if (!seedArchive) {
+      execFileSync("bash", [join(root, "scripts/dev-demo-data.sh"), url], {
+        cwd: root,
+        env,
+        stdio: ["ignore", demoLog, demoLog],
+      });
+    }
     if (volume) {
       const psql = process.env.REGIA_PG_BIN ? join(process.env.REGIA_PG_BIN, "psql") : "psql";
       execFileSync(

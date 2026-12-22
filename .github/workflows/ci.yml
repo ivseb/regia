@@ -1,12 +1,31 @@
 name: ci
 
-# Gli stessi controlli che si usano in locale (Makefile, docs/development/test.md). Nessun segreto:
-# l'immagine Docker si costruisce e si prova, ma non si pubblica.
+# Gli stessi controlli che si usano in locale (Makefile, docs/development/test.md), più uno smoke
+# E2E rapido per dare il via libera all'istanza di prova senza aspettare l'intera suite Playwright.
+# Nessun segreto: l'immagine Docker si costruisce e si prova, ma non si pubblica.
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "site/**"
+      - "docs/guide/**"
+      - "README.md"
+      - "README.it.md"
+      - "NOTICE"
+      - "LICENSE"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
   pull_request:
+    paths-ignore:
+      - "site/**"
+      - "docs/guide/**"
+      - "README.md"
+      - "README.it.md"
+      - "NOTICE"
+      - "LICENSE"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
   # Di notte le prove d'integrazione girano anche con il race detector (a ogni push no: sono lente).
   schedule:
     - cron: "41 1 * * *"
@@ -20,6 +39,7 @@ concurrency:
 
 env:
   GO_LICENSES_VERSION: v2.0.1
+  SQLC_VERSION: "1.30.0"
 
 jobs:
   web:
@@ -154,73 +174,168 @@ jobs:
           CGO_ENABLED=0 go build -buildvcs=false -o bin/regia ./cmd/regia
           bash scripts/test-postgres-external.sh
 
-  go:
-    name: Backend
-    needs: web
+  # I test unitari non usano il frontend compilato (internal/webui ha il segnaposto README.txt)
+  # né Postgres: partono subito in parallelo a Frontend, divisi in due parti.
+  go-unit:
+    name: Test unitari Go (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      # I test di integrazione falliscono invece di saltare se non trovano Postgres 18.
-      REGIA_ITEST_REQUIRE_PG: "18"
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
-        with:
-          # La prova di aggiornamento legge tag e migrazioni prima degli accorpamenti.
-          fetch-depth: 0
-
-      # Il binario include il frontend (go:embed): serve quello appena compilato.
-      - uses: actions/download-artifact@v4
-        with:
-          name: webui
-          path: internal/webui/dist/app
-
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Postgres 16 per il catalogo e 18 per i test di integrazione
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq postgresql-common
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -yq --no-install-recommends postgresql-16 postgresql-18 postgresql-18-pgvector
-          echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
-          /usr/lib/postgresql/18/bin/postgres --version
-          /usr/lib/postgresql/18/bin/pg_dump --version
-
-      - name: Catalogo aggiornato rispetto alle migrazioni
-        run: make schema-check REGIA_PG_BIN=/usr/lib/postgresql/16/bin
-
       - name: Vet (con e senza gli strumenti di sviluppo)
+        if: matrix.shard == 1
         run: |
           go vet ./...
           go vet -tags devtools ./...
-      # Le prove d'integrazione girano a parte, divise in quattro (lavoro «Integrazione»).
+
+      # Le prove d'integrazione girano nel lavoro «Integrazione»; scripts/openapi e scripts/structure in «lint».
       - name: Test unitari (con race detector; le prove usano i finti connettori, tag devtools)
-        run: go test -tags devtools -race -count=1 -timeout 30m $(go list -tags devtools ./... | grep -v '/internal/itest$')
-      - name: Build
-        run: make build
+        run: |
+          set -euo pipefail
+          pkgs=$(go list -tags devtools ./... | grep -Ev '/(internal/itest|scripts/openapi|scripts/structure)$' | sort | awk -v i="${{ matrix.shard }}" -v n=2 'NR % n == i % n')
+          go test -tags devtools -race -count=1 -timeout 20m $pkgs
+
+      - name: Cache di go-licenses
+        if: matrix.shard == 1
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/go-licenses
+          # Il programma riconosce la libreria standard dal Go con cui è compilato: la chiave segue go.mod.
+          key: go-licenses-${{ env.GO_LICENSES_VERSION }}-${{ runner.os }}-${{ hashFiles('go.mod') }}
+      - name: Licenze Go (solo permissive)
+        if: matrix.shard == 1
+        run: |
+          test -x ~/go/bin/go-licenses || go install github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}
+          ~/go/bin/go-licenses check ./... --ignore regia --disallowed_types=forbidden,restricted,unknown
+
+  # Compila una sola volta sia il binario di produzione sia quello di sviluppo con versione e commit
+  # definitivi: li riusano i controlli a valle e il workflow di deploy.
+  go-build:
+    name: Build binari
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Serve la storia dei tag per git describe, identico al pacchetto di deploy.
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: webui
+          path: internal/webui/dist/app
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
       - name: Il binario di produzione non contiene gli strumenti di sviluppo
         run: |
           if go list -deps ./cmd/regia | grep -E 'regia/internal/(devtools|bench)'; then
             echo "il binario di produzione importa internal/devtools o internal/bench" >&2
             exit 1
           fi
-      - name: Build di sviluppo
-        run: make build-dev
 
+      - name: Build di produzione e sviluppo (linux/amd64)
+        run: |
+          set -euo pipefail
+          versione=$(git describe --tags --always); versione=${versione#v}
+          commit=$(git rev-parse --short HEAD)
+          mkdir -p bin
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia ./cmd/regia &
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags devtools -trimpath \
+            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o bin/regia-dev ./cmd/regia &
+          wait -n && wait -n
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binari-linux-amd64
+          path: |
+            bin/regia
+            bin/regia-dev
+          retention-days: 1
+          if-no-files-found: error
+
+  schema-demandpilot:
+    name: Schema e query Demand
+    needs: go-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: binari-linux-amd64
+          path: bin
+      - run: chmod +x bin/regia-dev
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Postgres 16 per catalogo e query Demand
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq --no-install-recommends postgresql-16
+
+      - name: Catalogo aggiornato rispetto alle migrazioni
+        run: make schema-check REGIA_PG_BIN=/usr/lib/postgresql/16/bin
+
+      - name: Cache di sqlc
+        id: sqlc-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/sqlc
+          key: sqlc-${{ env.SQLC_VERSION }}-${{ runner.os }}
       - name: Generatore delle query PostgreSQL
         run: |
-          cd "$RUNNER_TEMP"
-          curl --fail --location --retry 3 -o sqlc.tar.gz https://github.com/sqlc-dev/sqlc/releases/download/v1.30.0/sqlc_1.30.0_linux_amd64.tar.gz
-          echo "468aecee071bfe55e97fcbcac52ea0208eeca444f67736f3b8f0f3d6a106132e  sqlc.tar.gz" | sha256sum --check
-          mkdir -p query-tools
-          tar -xzf sqlc.tar.gz -C query-tools sqlc
-          echo "$RUNNER_TEMP/query-tools" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.local/bin"
+          if [ ! -x "$HOME/.local/bin/sqlc" ]; then
+            cd "$RUNNER_TEMP"
+            curl --fail --location --retry 3 -o sqlc.tar.gz "https://github.com/sqlc-dev/sqlc/releases/download/v${SQLC_VERSION}/sqlc_${SQLC_VERSION}_linux_amd64.tar.gz"
+            echo "468aecee071bfe55e97fcbcac52ea0208eeca444f67736f3b8f0f3d6a106132e  sqlc.tar.gz" | sha256sum --check
+            tar -xzf sqlc.tar.gz -C "$HOME/.local/bin" sqlc
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Generazione, verifica e parità delle query Demand su dati sintetici
         run: REGIA_PG_BIN=/usr/lib/postgresql/16/bin scripts/demandpilot/check.sh
+
+  upgrade:
+    name: Aggiornamento e pacchetto firmato
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REGIA_ITEST_REQUIRE_PG: "18"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # La prova di aggiornamento legge tag e migrazioni prima degli accorpamenti.
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Postgres 18
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
+          echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
 
       - name: Ultima versione rilasciata
         id: release
@@ -236,36 +351,89 @@ jobs:
       - name: Pacchetto firmato e ritorno al binario precedente
         run: scripts/test-install-signed.sh
 
-      - name: Cache di go-licenses
+  # Smoke E2E rapido sui percorsi principali: gira in CI usando il binario già compilato così
+  # l'istanza di prova può andare live senza aspettare l'intera suite Playwright.
+  e2e-smoke:
+    name: E2E smoke
+    needs: go-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: binari-linux-amd64
+          path: bin
+      - run: chmod +x bin/regia-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Dipendenze del web
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Postgres 18
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
+          echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
+
+      - name: Versione Playwright
+        id: pw
+        working-directory: web
+        run: echo "version=$(node -p 'require("./node_modules/@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Cache browser Chromium
+        id: pw-cache
         uses: actions/cache@v4
         with:
-          path: ~/go/bin/go-licenses
-          # Il programma riconosce la libreria standard dal Go con cui è compilato: la chiave segue go.mod.
-          key: go-licenses-${{ env.GO_LICENSES_VERSION }}-${{ runner.os }}-${{ hashFiles('go.mod') }}
-      - name: Licenze Go (solo permissive)
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Browser
+        working-directory: web
         run: |
-          test -x ~/go/bin/go-licenses || go install github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}
-          ~/go/bin/go-licenses check ./... --ignore regia --disallowed_types=forbidden,restricted,unknown
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            pnpm exec playwright install-deps chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
 
+      - name: Smoke end-to-end
+        working-directory: web
+        run: pnpm e2e:smoke
+        env:
+          E2E_BIN: bin/regia-dev
+          E2E_CHANNEL: chromium
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-smoke
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7
+
+  # Le prove d'integrazione non usano il frontend compilato: partono subito in parallelo al resto.
   itest:
-    name: Integrazione (${{ matrix.shard }}/4)
-    needs: web
+    name: Integrazione (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       REGIA_ITEST_REQUIRE_PG: "18"
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: webui
-          path: internal/webui/dist/app
-
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -280,7 +448,7 @@ jobs:
           echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
 
       - name: Prove d'integrazione (con il race detector solo di notte)
-        run: scripts/itest-shard.sh ${{ matrix.shard }} 4 ${{ github.event_name == 'schedule' && '-race' || '' }}
+        run: scripts/itest-shard.sh ${{ matrix.shard }} 6 ${{ github.event_name == 'schedule' && '-race' || '' }}
 
   docker:
     name: Immagine Docker

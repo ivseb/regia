@@ -1,16 +1,17 @@
 name: deploy
 
-# Consegna continua dell'istanza di prova e della demo pubblica: quando su main sono verdi sia ci
-# sia e2e, il commit si compila una volta sola, il pacchetto si firma, si analizza (SBOM e
-# vulnerabilità, inviati a Regia) e si installa sui due ambienti; a ogni installazione riuscita
-# Regia riceve la dichiarazione del deploy con la stessa versione dell'analisi.
+# Consegna continua in due tempi:
+# - appena ci (che include unit, integrazione, upgrade, Docker e E2E smoke) è verde su main, il
+#   pacchetto firmato si installa sull'istanza di prova riusando i binari già compilati da ci;
+# - appena anche la suite e2e completa è verde sullo stesso commit, si aggiorna la demo pubblica.
 #
 # L'installazione gira su un runner di casa (etichetta regia-casa) che può lanciare un solo comando
 # da root, e quel comando installa soltanto pacchetti firmati da questo workflow (segreto
 # DEPLOY_FIRMA). Il workflow parte da workflow_run, quindi il suo testo è sempre quello di main:
 # una pull request non può cambiarlo né usarlo.
 #
-# «Run workflow» (workflow_dispatch) rifà il giro sull'ultimo commit di main, se è verde.
+# «Run workflow» (workflow_dispatch) rifà il giro sull'ultimo commit di main: installa prova se ci
+# è verde e anche demo se e2e è verde.
 
 on:
   workflow_run:
@@ -41,18 +42,20 @@ jobs:
     timeout-minutes: 5
     outputs:
       vai: ${{ steps.verde.outputs.vai }}
+      prova: ${{ steps.verde.outputs.prova }}
+      demo: ${{ steps.verde.outputs.demo }}
       sha: ${{ steps.verde.outputs.sha }}
       giro_ci: ${{ steps.verde.outputs.giro_ci }}
     steps:
-      - name: ci ed e2e verdi sull'ultimo commit di main
+      - name: Stato di ci ed e2e sull'ultimo commit di main
         id: verde
         env:
           GH_TOKEN: ${{ github.token }}
           SHA_EVENTO: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_EVENTO: ${{ github.event.workflow_run.name }}
         run: |
           set -euo pipefail
-          # Riprova solo gli errori di comunicazione con GitHub. I due esiti
-          # devono comunque essere verdi sullo stesso commit di main.
+          # Riprova solo gli errori di comunicazione con GitHub.
           leggi_github() {
             local attesa risultato
             for attesa in 0 5 15; do
@@ -69,19 +72,66 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           if [ "$sha" != "$cima" ]; then
             echo "Su main c'è già un commit più recente (${cima:0:8}): lo installerà il suo giro."
-            echo "vai=no" >> "$GITHUB_OUTPUT"; exit 0
+            echo "vai=no" >> "$GITHUB_OUTPUT"
+            echo "prova=no" >> "$GITHUB_OUTPUT"
+            echo "demo=no" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          for wf in ci.yml e2e.yml; do
-            esito=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/runs?head_sha=$sha&event=push&per_page=1" \
-              --jq '.workflow_runs[0].conclusion // "in corso"')
-            echo "$wf su ${sha:0:8}: $esito"
-            if [ "$esito" != success ]; then echo "vai=no" >> "$GITHUB_OUTPUT"; exit 0; fi
-          done
-          # Il giro di ci.yml su questo commit ha già compilato l'interfaccia: il pacchetto la riusa.
+
+          esito_ci=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&per_page=1" \
+            --jq '.workflow_runs[0].conclusion // "in corso"')
+          esito_e2e=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/e2e.yml/runs?head_sha=$sha&event=push&per_page=1" \
+            --jq '.workflow_runs[0].conclusion // "in corso"')
+          echo "ci.yml su ${sha:0:8}: $esito_ci"
+          echo "e2e.yml su ${sha:0:8}: $esito_e2e"
+
+          # Nessun ambiente si aggiorna finché ci (che include lo smoke E2E) non è verde.
+          if [ "$esito_ci" != success ]; then
+            echo "vai=no" >> "$GITHUB_OUTPUT"
+            echo "prova=no" >> "$GITHUB_OUTPUT"
+            echo "demo=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           giro_ci=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&per_page=1" \
             --jq '.workflow_runs[0].id')
           echo "giro_ci=$giro_ci" >> "$GITHUB_OUTPUT"
-          echo "vai=si" >> "$GITHUB_OUTPUT"
+
+          prova=no
+          demo=no
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            prova=si
+            if [ "$esito_e2e" = success ]; then demo=si; fi
+          elif [ "$WORKFLOW_EVENTO" = "ci" ]; then
+            prova=si
+            # Caso raro: e2e ha già finito prima di ci sullo stesso commit.
+            if [ "$esito_e2e" = success ]; then demo=si; fi
+          elif [ "$WORKFLOW_EVENTO" = "e2e" ] && [ "$esito_e2e" = success ]; then
+            demo=si
+            # La demo segue sempre un'istanza di prova già installata bene su questo commit.
+            prova_gia_installata=0
+            for rid in $(leggi_github "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?head_sha=$sha&status=completed&per_page=10" \
+              --jq '.workflow_runs[] | select(.conclusion == "success" and .id != '"$GITHUB_RUN_ID"') | .id'); do
+              esito_job=$(leggi_github "repos/$GITHUB_REPOSITORY/actions/runs/$rid/jobs" \
+                --jq '[.jobs[] | select((.name == "Istanza di prova e demo" or .name == "Istanza di prova e demo (dopo il gate)") and .conclusion == "success")] | length')
+              if [ "$esito_job" -gt 0 ]; then
+                prova_gia_installata=1
+                break
+              fi
+            done
+            if [ "$prova_gia_installata" -eq 0 ]; then
+              prova=si
+            fi
+          fi
+
+          echo "Piano su ${sha:0:8}: prova=$prova, demo=$demo"
+          if [ "$prova" = si ] || [ "$demo" = si ]; then
+            echo "vai=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "vai=no" >> "$GITHUB_OUTPUT"
+          fi
+          echo "prova=$prova" >> "$GITHUB_OUTPUT"
+          echo "demo=$demo" >> "$GITHUB_OUTPUT"
 
   pacchetto:
     name: Pacchetto firmato
@@ -98,13 +148,27 @@ jobs:
           ref: ${{ needs.cancello.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@v5
+
+      # Riusa i binari linux/amd64 già compilati dal giro push di ci.yml sullo stesso commit;
+      # se l'artefatto è scaduto (dura un giorno) li ricompila qui.
+      - name: Binari dal giro del CI
+        id: binari
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: binari-linux-amd64
+          path: bin
+          run-id: ${{ needs.cancello.outputs.giro_ci }}
+          github-token: ${{ github.token }}
+
+      - if: steps.binari.outcome != 'success'
+        uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      # L'interfaccia compilata dal giro di ci.yml sullo stesso commit; se l'artefatto non c'è più
-      # (dura un giorno) si ricompila qui.
+          cache-dependency-path: go.sum
       - name: Interfaccia dal giro del CI
         id: webui
+        if: steps.binari.outcome != 'success'
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -112,34 +176,43 @@ jobs:
           path: internal/webui/dist/app
           run-id: ${{ needs.cancello.outputs.giro_ci }}
           github-token: ${{ github.token }}
-      - if: steps.webui.outcome != 'success'
+      - if: steps.binari.outcome != 'success' && steps.webui.outcome != 'success'
         uses: pnpm/action-setup@v4
         with:
           package_json_file: web/package.json
-      - if: steps.webui.outcome != 'success'
+      - if: steps.binari.outcome != 'success' && steps.webui.outcome != 'success'
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - name: Interfaccia compilata qui
-        if: steps.webui.outcome != 'success'
+        if: steps.binari.outcome != 'success' && steps.webui.outcome != 'success'
         run: make web
+
       - name: Binario e script
         id: build
+        env:
+          BINARI_PRONTI: ${{ steps.binari.outcome }}
         run: |
           set -euo pipefail
           # La versione è quella di git describe senza la v: la stessa per binario, analisi e deploy.
           versione=$(git describe --tags --always); versione=${versione#v}
           commit=$(git rev-parse --short HEAD)
           mkdir pacchetto
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia ./cmd/regia &
-          # Il binario di sviluppo (tag devtools: finti connettori, AI finta, «regia dev») è per la
-          # demo; quello di produzione, senza, è per l'istanza di prova.
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags devtools -trimpath \
-            -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia-dev ./cmd/regia &
-          wait -n && wait -n
+          if [ "$BINARI_PRONTI" = "success" ] && [ -f bin/regia ] && [ -f bin/regia-dev ]; then
+            chmod +x bin/regia bin/regia-dev
+            mv bin/regia pacchetto/regia
+            mv bin/regia-dev pacchetto/regia-dev
+          else
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
+              -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia ./cmd/regia &
+            # Il binario di sviluppo (tag devtools: finti connettori, AI finta, «regia dev») è per la
+            # demo; quello di produzione, senza, è per l'istanza di prova.
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags devtools -trimpath \
+              -ldflags "-s -w -X main.version=$versione -X main.commit=$commit" -o pacchetto/regia-dev ./cmd/regia &
+            wait -n && wait -n
+          fi
           tar -czf pacchetto/scripts.tgz scripts
           {
             echo "versione=$versione"
@@ -151,6 +224,7 @@ jobs:
           cat pacchetto/MANIFEST
           echo "versione=$versione" >> "$GITHUB_OUTPUT"
           echo "digest=sha256:$(sha256sum pacchetto/regia | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
       - name: Firma
         env:
           DEPLOY_FIRMA: ${{ secrets.DEPLOY_FIRMA }}
@@ -159,6 +233,7 @@ jobs:
           chiave=$(mktemp); trap 'rm -f "$chiave"' EXIT
           printf '%s\n' "$DEPLOY_FIRMA" > "$chiave"
           openssl pkeyutl -sign -inkey "$chiave" -rawin -in pacchetto/MANIFEST -out pacchetto/MANIFEST.sig
+
       - uses: actions/upload-artifact@v4
         with:
           name: pacchetto
@@ -166,9 +241,12 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # Nel giro della sola demo (senza politica bloccante) lo SBOM per questo digest è già stato inviato
+  # al deploy dell'istanza di prova. Con «enforce» il gate si controlla comunque.
   analisi:
     name: SBOM e vulnerabilità
-    needs: pacchetto
+    needs: [cancello, pacchetto]
+    if: needs.cancello.outputs.prova == 'si' || vars.REGIA_DEPLOY_POLICY == 'enforce'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -202,11 +280,9 @@ jobs:
 
   # Con la politica «observe» (o senza) l'installazione non aspetta l'analisi, che gira accanto;
   # con «enforce» installa «installa-gate», solo dopo il gate passato. Uno dei due salta sempre.
-  # Istanza di prova e demo stanno nello stesso lavoro: un lavoro che dipendesse da entrambi
-  # aspetterebbe comunque la fine dell'analisi.
   installa:
     name: Istanza di prova e demo
-    needs: pacchetto
+    needs: [cancello, pacchetto]
     if: vars.REGIA_DEPLOY_POLICY != 'enforce'
     runs-on: regia-casa
     timeout-minutes: 30
@@ -220,16 +296,18 @@ jobs:
           path: pacchetto
       - name: Istanza di prova
         id: prova
+        if: needs.cancello.outputs.prova == 'si'
         run: sudo /usr/local/sbin/regia-installa prova "$PWD/pacchetto"
       # La demo segue solo un'istanza di prova installata bene; se la migrazione dei dati puliti
       # fallisce, l'installatore rimette il binario di prima.
       - name: Demo pubblica
         id: demo
+        if: needs.cancello.outputs.demo == 'si'
         run: sudo /usr/local/sbin/regia-installa demo "$PWD/pacchetto"
 
   installa-gate:
     name: Istanza di prova e demo (dopo il gate)
-    needs: [pacchetto, analisi]
+    needs: [cancello, pacchetto, analisi]
     if: vars.REGIA_DEPLOY_POLICY == 'enforce' && needs.analisi.result == 'success'
     runs-on: regia-casa
     timeout-minutes: 30
@@ -243,11 +321,13 @@ jobs:
           path: pacchetto
       - name: Istanza di prova
         id: prova
+        if: needs.cancello.outputs.prova == 'si'
         run: sudo /usr/local/sbin/regia-installa prova "$PWD/pacchetto"
       # La demo segue solo un'istanza di prova installata bene; se la migrazione dei dati puliti
       # fallisce, l'installatore rimette il binario di prima.
       - name: Demo pubblica
         id: demo
+        if: needs.cancello.outputs.demo == 'si'
         run: sudo /usr/local/sbin/regia-installa demo "$PWD/pacchetto"
 
   # Un lavoro saltato a monte fa saltare i successivi: le condizioni guardano gli esiti dei passi.
@@ -255,12 +335,17 @@ jobs:
     name: Regia, deploy dichiarati
     needs: [pacchetto, installa, installa-gate]
     if: >-
-      !cancelled() && needs.pacchetto.result == 'success' &&
-      (needs.installa.outputs.prova == 'success' || needs.installa-gate.outputs.prova == 'success')
+      !cancelled() && needs.pacchetto.result == 'success' && (
+        needs.installa.outputs.prova == 'success' ||
+        needs.installa-gate.outputs.prova == 'success' ||
+        needs.installa.outputs.demo == 'success' ||
+        needs.installa-gate.outputs.demo == 'success'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Istanza di prova
+        if: needs.installa.outputs.prova == 'success' || needs.installa-gate.outputs.prova == 'success'
         uses: ivseb/regia/ci/github@main
         env:
           REGIA_DIGEST: ${{ needs.pacchetto.outputs.digest }}
