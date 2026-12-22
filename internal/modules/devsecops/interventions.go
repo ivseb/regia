@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/remedysql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -174,29 +175,22 @@ type versionCoverage struct {
 // versionSets controlla sia la presenza della CVE sia la copertura della
 // fonte originaria. Un report vuoto di un altro scanner non basta.
 func versionSets(ctx context.Context, tx pgx.Tx, svcs, vers []string) (map[string]versionCoverage, error) {
-	rows, err := tx.Query(ctx, `with want as (select * from unnest($1::uuid[], $2::text[]) as w(sid, v)),
-		rep as (select distinct on (w.sid, w.v, r.scanner) w.sid, w.v, r.id,r.scanner from want w join vuln_reports r on r.service_id = w.sid and lower(r.version) = w.v
-			order by w.sid, w.v, r.scanner, r.scanned_at desc,r.received_at desc,r.id desc)
-		select rep.sid::text || '|' || rep.v, array_agg(distinct f.cve || '|' || lower(coalesce(f.package, ''))) filter (where f.cve is not null),array_agg(distinct rep.scanner)
-		from rep left join vuln_report_findings l on l.report_id = rep.id left join findings f on f.id = l.finding_id group by 1`, svcs, vers)
+	rows, err := remedysql.New(tx).VersionCoverage(ctx, remedysql.VersionCoverageParams{ServiceIds: svcs, Versions: vers})
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]versionCoverage{}
-	var key string
-	var keys, scanners []string
-	_, err = pgx.ForEachRow(rows, []any{&key, &keys, &scanners}, func() error {
+	out := make(map[string]versionCoverage, len(rows))
+	for _, r := range rows {
 		info := versionCoverage{findings: map[string]bool{}, scanners: map[string]bool{}}
-		for _, k := range keys {
+		for _, k := range r.Findings {
 			info.findings[k] = true
 		}
-		for _, scanner := range scanners {
+		for _, scanner := range r.Scanners {
 			info.scanners[scanner] = true
 		}
-		out[key] = info
-		return nil
-	})
-	return out, err
+		out[r.Key] = info
+	}
+	return out, nil
 }
 
 // InterventionFilter restringe il pannello per applicazione, origine e gravità.
@@ -655,14 +649,13 @@ func (s *Service) decidedInterventions(ctx context.Context, tx pgx.Tx, actor eng
 		}
 	}
 	// La scadenza di un «non ci riguarda» sta nella dichiarazione.
-	rows, err := tx.Query(ctx, "select 'VEX-' || number, to_char(until, 'YYYY-MM-DD') from vuln_statements where revoked_at is null")
+	days, err := remedysql.New(tx).ActiveStatementDays(ctx)
 	if err != nil {
 		return err
 	}
-	until := map[string]string{}
-	var code, day string
-	if _, err := pgx.ForEachRow(rows, []any{&code, &day}, func() error { until[code] = day; return nil }); err != nil {
-		return err
+	until := make(map[string]string, len(days))
+	for _, r := range days {
+		until[r.Code] = r.Day
 	}
 	for _, i := range pos {
 		if d, ok := until[out.Items[i].Decision]; ok && out.Items[i].Until == nil {

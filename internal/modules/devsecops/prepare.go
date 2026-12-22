@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/remedysql"
 	"regia/internal/platform/rbac"
 )
 
@@ -165,6 +166,29 @@ type prepAction struct {
 	approved         []string
 }
 
+// prepSvcRow è un servizio con la sua applicazione, il team e il repository visto dai connettori.
+type prepSvcRow struct {
+	appID, appKey, app string
+	teamID, team, crit *string
+	svc                PrepareService
+	provider           string
+	integID            *string
+	mapping            string
+}
+
+// scanFacts sono i rilasci, l'SBOM e le scansioni di un servizio.
+type scanFacts struct {
+	lastRelease, lastScan, lastPeriodic *time.Time
+	sbom, report                        bool
+}
+
+// prepRepoRead è l'ultima lettura del file di Renovate di un repository.
+type prepRepoRead struct {
+	content string
+	found   bool
+	at      time.Time
+}
+
 type prepIntegration struct {
 	PrepareIntegration
 	profile          string
@@ -183,64 +207,29 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 	// Integrazioni attive con il profilo e cosa legge.
 	integ := map[string]prepIntegration{}
-	rows, err := tx.Query(ctx, `select i.id::text, i.kind, i.name, coalesce(p.name, ''),
-		  coalesce(pv.definition->'release'->'sbom'->>'asset', '') <> '',
-		  coalesce(pv.definition->'release'->'vulnerabilities'->>'asset', '') <> ''
-		from integrations i
-		left join pipeline_profiles p on p.tenant_id = i.tenant_id and p.id::text = nullif(i.config->>'profile_id', '')
-		left join pipeline_profile_versions pv on pv.tenant_id = p.tenant_id and pv.profile_id = p.id and pv.version = p.current_version
-		where i.active and i.kind in ('github', 'gitea', 'gitlab') order by i.kind, lower(i.name)`)
+	q := remedysql.New(tx)
+	ints, err := q.PrepareIntegrations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var pi prepIntegration
-	if _, err := pgx.ForEachRow(rows, []any{&pi.ID, &pi.Kind, &pi.Name, &pi.profile, &pi.readsSBOM, &pi.reads}, func() error {
+	for _, r := range ints {
+		pi := prepIntegration{PrepareIntegration: PrepareIntegration{ID: r.ID, Kind: r.Kind, Name: r.Name}, profile: r.ProfileName, readsSBOM: r.ReadsSbom, reads: r.ReadsVulnerabilities}
 		integ[pi.ID] = pi
 		v.Integrations = append(v.Integrations, pi.PrepareIntegration)
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 
 	// Le applicazioni con servizi e i loro servizi, con il repository
 	// visto dai connettori (prima quello confermato).
-	rows, err = tx.Query(ctx, `with apps as (
-		  select ae.id, ae.ref, ae.title, a.owner_team_id, a.criticality from elements ae
-		  join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
-		  left join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
-		  where ae.deleted_at is null and (ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id)) and exists (select 1 from services s where s.tenant_id = ae.tenant_id and s.application_element_id = ae.id and s.archived_at is null)
-		    and ($1 = '' or ($1 = 'none' and a.owner_team_id is null) or a.owner_team_id::text = $1)
-		  order by lower(ae.title), ae.id)
-		select ap.id::text, ap.ref, ap.title, t.id::text, t.name, ap.criticality,
-		  sv.id::text, sv.name, coalesce(sv.repository, ''), coalesce(sv.provider, ''),
-		  cr.integration_id::text, coalesce(cr.full_name, ''), coalesce(cr.mapping_status, '')
-		from apps ap
-		join services sv on sv.application_element_id = ap.id and sv.archived_at is null
-		left join org_units t on t.id = ap.owner_team_id
-		left join lateral (select r.integration_id, r.full_name, r.mapping_status from connector_repositories r
-		  join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind in ('github', 'gitea', 'gitlab')
-		  where r.missing_since is null and (lower(r.full_name) = lower(coalesce(sv.repository, '')) or lower(r.service_name) = lower(sv.name))
-		  order by (r.mapping_status = 'confirmed') desc, r.last_synced_at desc nulls last limit 1) cr on true
-		order by lower(ap.title), ap.id, lower(sv.name)`, strings.TrimSpace(fl.Team))
+	svcRows, err := q.PrepareServices(ctx, strings.TrimSpace(fl.Team))
 	if err != nil {
 		return nil, err
 	}
-	type svcRow struct {
-		appID, appKey, app string
-		teamID, team, crit *string
-		svc                PrepareService
-		provider           string
-		integID            *string
-		mapping            string
-	}
-	var all []svcRow
-	var r svcRow
-	if _, err := pgx.ForEachRow(rows, []any{&r.appID, &r.appKey, &r.app, &r.teamID, &r.team, &r.crit, &r.svc.ID, &r.svc.Name, &r.svc.Repository, &r.provider,
-		&r.integID, &r.svc.Facts.ConnectorRepo, &r.mapping}, func() error {
-		all = append(all, r)
-		return nil
-	}); err != nil {
-		return nil, err
+	all := make([]prepSvcRow, 0, len(svcRows))
+	for _, r := range svcRows {
+		x := prepSvcRow{appID: r.AppID, appKey: r.AppRef, app: r.AppTitle, teamID: r.TeamID, team: r.TeamName, crit: r.Criticality, provider: r.Provider,
+			integID: r.IntegrationID, mapping: r.MappingStatus}
+		x.svc.ID, x.svc.Name, x.svc.Repository, x.svc.Facts.ConnectorRepo = r.ServiceID, r.ServiceName, r.Repository, r.ConnectorRepo
+		all = append(all, x)
 	}
 	ids := make([]string, len(all))
 	for i, x := range all {
@@ -248,61 +237,31 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 
 	// Rilasci, SBOM e scansioni per servizio, in una query.
-	type scanFacts struct {
-		lastRelease, lastScan, lastPeriodic *time.Time
-		sbom, report                        bool
-	}
 	scans := map[string]scanFacts{}
-	rows, err = tx.Query(ctx, `select sv.id::text,
-		  (select max(r.released_at) from releases r where r.tenant_id = sv.tenant_id and r.service_id = sv.id),
-		  exists (select 1 from releases r join sboms b on b.tenant_id = r.tenant_id and b.service_id = r.service_id and lower(b.version) = lower(r.version)
-		          where r.tenant_id = sv.tenant_id and r.service_id = sv.id),
-		  exists (select 1 from releases r join vuln_reports vr on vr.tenant_id = r.tenant_id and vr.service_id = r.service_id and lower(vr.version) = lower(r.version)
-		          where r.tenant_id = sv.tenant_id and r.service_id = sv.id),
-		  (select max(vr.scanned_at) from vuln_reports vr where vr.tenant_id = sv.tenant_id and vr.service_id = sv.id),
-		  (select max(vr.scanned_at) from vuln_reports vr where vr.tenant_id = sv.tenant_id and vr.service_id = sv.id
-		     and not exists (select 1 from releases r where r.tenant_id = vr.tenant_id and r.service_id = vr.service_id and lower(r.version) = lower(vr.version)
-		                     and vr.scanned_at < r.released_at + make_interval(hours => $2::int)))
-		from services sv where sv.id = any($1::uuid[])`, ids, int(prepareRescanGap/time.Hour))
+	facts, err := q.PrepareScanFacts(ctx, remedysql.PrepareScanFactsParams{ServiceIds: ids, GapHours: int32(prepareRescanGap / time.Hour)})
 	if err != nil {
 		return nil, err
 	}
-	var sid string
-	var sf scanFacts
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &sf.lastRelease, &sf.sbom, &sf.report, &sf.lastScan, &sf.lastPeriodic}, func() error {
-		scans[sid] = sf
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range facts {
+		scans[r.ID] = scanFacts{lastRelease: r.LastRelease, lastScan: r.LastScan, lastPeriodic: r.LastPeriodic, sbom: r.HasSbom, report: r.HasReport}
 	}
 
 	// Azioni consentite accese, con i contenuti approvati, e l'ultimo SHA visto per servizio.
 	var actions []prepAction
-	rows, err = tx.Query(ctx, `select a.id::text, a.kind, a.engine, a.trigger_secret_enc is not null or coalesce(`+integrationTriggerSQL+`, false),
-		  coalesce((select array_agg(s.sha) from ops_action_shas s where s.tenant_id = a.tenant_id and s.action_id = a.id), '{}')
-		from ops_actions a left join integrations i on i.tenant_id = a.tenant_id and i.id = a.integration_id
-		where a.enabled order by a.created_at`)
+	acts, err := q.PrepareActions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var pa prepAction
-	if _, err := pgx.ForEachRow(rows, []any{&pa.id, &pa.kind, &pa.engine, &pa.trigger, &pa.approved}, func() error {
-		actions = append(actions, pa)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range acts {
+		actions = append(actions, prepAction{id: r.ID, kind: r.Kind, engine: r.Engine, trigger: r.HasTrigger, approved: r.Approved})
 	}
 	fileSHA := map[[2]string]string{}
-	rows, err = tx.Query(ctx, "select action_id::text, service_id::text, sha from ops_file_states where service_id = any($1::uuid[])", ids)
+	states, err := q.PrepareFileStates(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var aid, sha string
-	if _, err := pgx.ForEachRow(rows, []any{&aid, &sid, &sha}, func() error {
-		fileSHA[[2]string{aid, sid}] = sha
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range states {
+		fileSHA[[2]string{r.ActionID, r.ServiceID}] = r.Sha
 	}
 
 	// Renovate: la politica, i pacchetti bloccati dalle correzioni e il file dei repository.
@@ -311,48 +270,30 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	locks := map[string][]string{}
-	rows, err = tx.Query(ctx, `select distinct fa.service_id::text, c.package
-		from fix_attempts fa join fix_attempt_changes c on c.tenant_id = fa.tenant_id and c.attempt_id = fa.id and c.strategy <> 'undeclared' and c.layer = 'app'
-		where fa.status in ('proposed','ready','merged') and fa.service_id = any($1::uuid[])`, ids)
+	lockRows, err := q.PrepareLocks(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var pkg string
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &pkg}, func() error {
-		locks[sid] = append(locks[sid], pkg)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range lockRows {
+		locks[r.ServiceID] = append(locks[r.ServiceID], r.Package)
 	}
 	// L'ultima lettura del file: found = false se il repository non lo ha.
-	type repoRead struct {
-		content string
-		found   bool
-		at      time.Time
-	}
-	current := map[string]repoRead{}
-	rows, err = tx.Query(ctx, "select service_id::text, content, found, read_at from renovate_repo_configs where service_id = any($1::uuid[])", ids)
+	current := map[string]prepRepoRead{}
+	reads, err := q.PrepareRepoConfigs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var rr repoRead
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &rr.content, &rr.found, &rr.at}, func() error {
-		current[sid] = rr
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range reads {
+		current[r.ServiceID] = prepRepoRead{content: r.Content, found: r.Found, at: r.ReadAt}
 	}
 	// I servizi da cui sono arrivate pull request di Dependabot.
 	dependabot := map[string]bool{}
-	rows, err = tx.Query(ctx, "select distinct service_id::text from dependency_updates where engine = $2 and service_id = any($1::uuid[])", ids, contract.EngineDependabot)
+	depIDs, err := q.PrepareDependabot(ctx, remedysql.PrepareDependabotParams{ServiceIds: ids, Engine: contract.EngineDependabot})
 	if err != nil {
 		return nil, err
 	}
-	if _, err := pgx.ForEachRow(rows, []any{&sid}, func() error {
-		dependabot[sid] = true
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, id := range depIDs {
+		dependabot[id] = true
 	}
 
 	// I passi di ogni servizio, poi il riepilogo per applicazione.
@@ -515,13 +456,12 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	// Voci del filtro: i team attivi.
-	rows, err = tx.Query(ctx, "select id::text, name from org_units where kind = 'team' and not archived order by lower(name)")
+	teams, err := q.PrepareTeams(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var tm IDName
-	if _, err := pgx.ForEachRow(rows, []any{&tm.ID, &tm.Name}, func() error { v.Teams = append(v.Teams, tm); return nil }); err != nil {
-		return nil, err
+	for _, t := range teams {
+		v.Teams = append(v.Teams, IDName{ID: t.ID, Name: t.Name})
 	}
 	return v, nil
 }

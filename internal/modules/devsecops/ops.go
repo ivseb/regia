@@ -457,10 +457,6 @@ type opsAction struct {
 // canTrigger dice se l'azione ha una credenziale per avviare: il suo token o quella dell'integrazione.
 func (a *opsAction) canTrigger() bool { return len(a.Sealed) > 0 || a.AppTrigger }
 
-// integrationTriggerSQL dice se l'integrazione i ha una credenziale di avvio sua (la GitHub App
-// «azioni», nella configurazione del connettore: internal/modules/devsecops/connectors/github).
-const integrationTriggerSQL = `coalesce(i.config->>'actions_installation_id', '') <> ''`
-
 func (o *Ops) loadAction(ctx context.Context, tx pgx.Tx, id string) (*opsAction, error) {
 	r, err := opssql.New(tx).LoadOpsAction(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {

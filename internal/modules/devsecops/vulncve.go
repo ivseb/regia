@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/remedysql"
 )
 
 // Vista per CVE e orologio per fase (DevSecOps).
@@ -119,6 +120,7 @@ func (s *Service) ListCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	common := append([]any{now, s.today()}, args...)
 	base := " " + vulnFrom + " where $1::timestamptz is not null and $2::date is not null and " + where + " and f.cve is not null group by f.cve having " + having
 	var total int
+	// Testuale: il perimetro (base) e il suo ordinamento sono composti a runtime da VulnFilter, con i frammenti condivisi della vista delle vulnerabilità.
 	if err := tx.QueryRow(ctx, "select count(*) from (select f.cve"+base+") q", common...).Scan(&total); err != nil {
 		return nil, err
 	}
@@ -135,6 +137,7 @@ func (s *Service) ListCVEs(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	case "epss":
 		order = "q.epss desc nulls last, q.cve"
 	}
+	// Testuale: stesso perimetro composto a runtime (base) e ordinamento scelto dal chiamante.
 	rows, err := tx.Query(ctx, "select * from (select "+cveAgg+base+") q order by "+order+
 		" limit "+strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), common...)
 	if err != nil {
@@ -253,17 +256,11 @@ func (s *Service) closedBy(ctx context.Context, tx pgx.Tx, items []VulnItem) err
 		k := chiave{*v.ServiceID, *v.ClosedAt}
 		r, ok := visti[k]
 		if !ok {
-			var ver, chg string
-			err := tx.QueryRow(ctx, `select d.version, coalesce(ce.ref, c.number, '')
-				from deployments_live d
-				join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-				left join changes c on c.tenant_id = d.tenant_id and c.id = d.change_id
-				left join elements ce on ce.tenant_id = c.tenant_id and ce.id = c.element_id
-				where d.service_id = $1 and e.is_production and d.status='succeeded' and d.started_at <= $2
-				order by d.started_at desc limit 1`, k.svc, k.at).Scan(&ver, &chg)
+			dep, err := remedysql.New(tx).ClosingDeployment(ctx, remedysql.ClosingDeploymentParams{ServiceID: k.svc, At: k.at})
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
+			ver, chg := dep.Version, dep.ChangeRef
 			if ver == "" {
 				if ver, err = trackedVersion(ctx, tx, k.svc, k.at); err != nil {
 					return err
@@ -283,26 +280,20 @@ func (s *Service) fixesOfCVE(ctx context.Context, tx pgx.Tx, cve string) ([]FixI
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "select "+fixCols+fixFrom+` where fa.id in (select ff.attempt_id from fix_attempt_findings ff
-		join findings f on f.tenant_id = ff.tenant_id and f.id = ff.finding_id where f.cve = $1) order by fa.first_at desc limit 20`, cve)
+	rows, err := remedysql.New(tx).FixesOfCVE(ctx, cve)
 	if err != nil {
 		return nil, err
 	}
-	out := []FixItem{}
-	for rows.Next() {
-		f, err := scanFix(rows, pol)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out = append(out, f)
+	out := make([]FixItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fixItemFromRow(remedysql.FixByRefRow(r), pol))
 	}
-	rows.Close()
-	return out, rows.Err()
+	return out, nil
 }
 
 // opsOfCVE: le ultime richieste «Prepara la correzione» per la CVE.
 func (s *Service) opsOfCVE(ctx context.Context, tx pgx.Tx, cve string) ([]OpItem, error) {
+	// Testuale: colonne e join delle richieste operative sono i frammenti opCols e opFrom di ops.go.
 	rows, err := tx.Query(ctx, "select "+opCols+opFrom+" where r.kind = 'prepare_fix' and r.cve = $1 order by r.created_at desc limit 5", cve)
 	if err != nil {
 		return nil, err
@@ -334,6 +325,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// Il limite dei cinque pacchetti serve soltanto nell'elenco. Triage e
 	// campagne hanno bisogno di tutti i pacchetti, anche oltre la pagina.
 	detailAgg := strings.Replace(cveAgg, "[1:5] as packages", " as packages", 1)
+	// Testuale: perimetro composto a runtime da VulnFilter (where) sui frammenti condivisi.
 	row, err := scanCVE(tx.QueryRow(ctx, "select "+detailAgg+" "+vulnFrom+" where "+where+" and f.cve = $3 group by f.cve", common...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -361,6 +353,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	const order = ` order by case when f.stage in ` + openStages + ` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
   f.due_at nulls last, ae.title nulls last,f.id`
+	// Testuale: tabella e ordine dipendono dal filtro e dalla pagina scelti dal chiamante.
 	rows, err := tx.Query(ctx, "select "+vulnCols+table+order+page.window(""), params...)
 	if err != nil {
 		return nil, err
@@ -390,6 +383,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if rowsOnly {
 		return d, nil
 	}
+	// Testuale: scoped riusa il perimetro composto a runtime (scope e order).
 	if err = tx.QueryRow(ctx, `with scoped as (
    select f.aliases,f.summary,f.url,sv.name `+scope+order+`)
    select array(select distinct a from scoped,unnest(aliases) a where a is not null order by a),
@@ -434,6 +428,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if err != nil {
 			return nil, err
 		}
+		// Testuale: usa il perimetro composto a runtime (scope).
 		apps, err := tx.Query(ctx, `select distinct f.application_element_id::text, coalesce(ae.ref,''),coalesce(ae.title,'') `+scope+` and f.application_element_id is not null`, common...)
 		if err != nil {
 			return nil, err
@@ -582,10 +577,12 @@ func (p phaseRaw) compute(now time.Time) Phases {
 // findingPhases calcola le fasi di un finding.
 func (s *Service) findingPhases(ctx context.Context, tx pgx.Tx, id string) (Phases, error) {
 	now := s.now()
-	var p phaseRaw
-	if err := tx.QueryRow(ctx, "select "+phaseCols+" from findings f where f.id::text = $2", now, id).Scan(p.dest()...); err != nil {
+	r, err := remedysql.New(tx).FindingPhaseInstants(ctx, remedysql.FindingPhaseInstantsParams{Now: now, ID: id})
+	if err != nil {
 		return Phases{}, err
 	}
+	p := phaseRaw{firstSeen: r.FirstSeen, stage: r.Stage, taken: r.TakenAt, closed: r.ClosedAt, human: r.HumanAt, resolved: r.ResolvedAt, closedAuto: r.ClosedAutoAt,
+		approvalSecs: r.ApprovalSecs, pending: r.Pending}
 	return p.compute(now), nil
 }
 
@@ -624,6 +621,7 @@ func medianHours(v []float64) *float64 {
 func (s *Service) phaseStats(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl VulnFilter) (PhaseStats, []PhaseStats, error) {
 	now := s.now()
 	where, args := fl.where(2, actor.MemberID, true, now, 0)
+	// Testuale: i filtri del cruscotto sono composti a runtime da VulnFilter.where.
 	rows, err := tx.Query(ctx, "select "+phaseCols+`, f.team_id::text, coalesce(t.name, ''), f.severity `+vulnFrom+` where `+where+`
 		and f.stage in ('resolved','closed') and f.closed_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days'
 		order by f.closed_at desc,f.id`, append([]any{now}, args...)...)

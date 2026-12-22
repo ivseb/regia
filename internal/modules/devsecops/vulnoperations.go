@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/remedysql"
 )
 
 // CVEOperations rende esplicite tre unità diverse. Il pannello raggruppa il
@@ -75,75 +77,39 @@ func (s *Service) cveOperations(ctx context.Context, tx pgx.Tx, board []*boardSe
 	}
 	// Una riga per installazione e fonte. Una scansione nuova su un altro
 	// ambiente o di un altro scanner non rinnova la prova.
-	rows, err := tx.Query(ctx, `with installed as (`+envRunningSQL("d.service_id = any($1::uuid[]) and d.status='succeeded'")+`)
-  select i.service_id::text, i.name, i.is_production, i.version, i.started_at,
-   exists(select 1 from vuln_reports v where v.service_id=i.service_id),
-   r.scanner,r.scanned_at,r.received_at,r.total
-  from installed i left join lateral (
-   select distinct on (v.scanner) v.scanner,v.scanned_at,v.received_at,v.total from vuln_reports v
-   where v.service_id=i.service_id and lower(v.version)=lower(i.version)
-   order by v.scanner,v.scanned_at desc,v.received_at desc,v.id desc
-  ) r on true order by i.is_production desc,i.ordinal,i.name,i.service_id,r.scanner`, ids)
+	q := remedysql.New(tx)
+	installs, err := q.CveInstallations(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var install CVEInstall
-	var scanner *string
-	var at, received *time.Time
-	var count *int
-	_, err = pgx.ForEachRow(rows, []any{&install.ServiceID, &install.Environment, &install.Production, &install.Version, &install.Since, &install.HasSource, &scanner, &at, &received, &count}, func() error {
+	for _, r := range installs {
 		n := len(result.Installs)
-		if n == 0 || result.Installs[n-1].ServiceID != install.ServiceID || result.Installs[n-1].Environment != install.Environment {
-			b := by[install.ServiceID]
-			install.Service, install.Application, install.AppRef = b.Name, b.App, b.AppRef
-			install.Reports = []CVEReport{}
-			result.Installs = append(result.Installs, install)
+		if n == 0 || result.Installs[n-1].ServiceID != r.ServiceID || result.Installs[n-1].Environment != r.Name {
+			b := by[r.ServiceID]
+			result.Installs = append(result.Installs, CVEInstall{ServiceID: r.ServiceID, Environment: r.Name, Production: r.IsProduction, Version: r.Version, Since: r.StartedAt,
+				HasSource: r.HasSource, Service: b.Name, Application: b.App, AppRef: b.AppRef, Reports: []CVEReport{}})
 			n++
 		}
-		if scanner != nil {
+		if r.Scanner != nil {
 			i := &result.Installs[n-1]
-			i.Reports = append(i.Reports, CVEReport{Scanner: *scanner, At: *at, Received: *received, Findings: *count})
+			i.Reports = append(i.Reports, CVEReport{Scanner: *r.Scanner, At: *r.ScannedAt, Received: *r.ReceivedAt, Findings: int(*r.Total)})
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 
 	// Le prove sono correnti. Una chiusura storica è misurata sul suo timestamp
 	// esatto e rimane distinta dalla copertura e dalla presenza odierne.
-	rows, err = tx.Query(ctx, `with prod as (`+envRunningSQL("d.service_id=any($1::uuid[]) and e.is_production and d.status='succeeded'")+`),
- rep as (select distinct on (p.service_id,p.environment_id,r.scanner)
-    p.service_id,p.environment_id,r.scanner,r.id,r.scanned_at
-    from prod p left join vuln_reports r on r.service_id=p.service_id and lower(r.version)=lower(p.version)
-    order by p.service_id,p.environment_id,r.scanner,r.scanned_at desc,r.received_at desc,r.id desc),
- selected as (select f.tenant_id,f.id,f.service_id,f.source,f.cve,coalesce(f.package,'') as pkg,f.stage,f.first_seen,f.due_at,f.closed_at,
-    f.assignee_id,f.team_id,f.exception_id
-    from findings f where f.service_id=any($1::uuid[]) and f.category='vulnerability' and f.severity='critical'
-    and (f.stage in ('open','taken','in_progress','exception') or (f.stage in ('resolved','closed') and f.closed_at between $2 and $3))
-    order by (f.stage in ('closed','resolved')),f.first_seen,f.id)
- select f.id::text,f.service_id::text,f.cve,f.pkg,f.stage,f.first_seen,f.due_at,f.closed_at,
-    m.display_name,t.name,to_char(x.until,'YYYY-MM-DD'),
-    count(distinct r.environment_id),count(distinct r.environment_id) filter (where r.scanner=f.source and r.scanned_at between $4 and $3),
-    count(distinct r.environment_id) filter (where l.finding_id is not null)
- from selected f left join rep r on r.service_id=f.service_id
- left join vuln_report_findings l on l.report_id=r.id and l.finding_id=f.id
- left join members m on m.tenant_id=f.tenant_id and m.id=f.assignee_id left join org_units t on t.tenant_id=f.tenant_id and t.id=f.team_id
- left join vuln_exceptions x on x.tenant_id=f.tenant_id and x.id=f.exception_id
- group by f.id,f.service_id,f.cve,f.pkg,f.stage,f.first_seen,f.due_at,f.closed_at,m.display_name,t.name,x.until
- order by (f.stage in ('closed','resolved')),f.first_seen,f.id`, ids, now.Add(-PhaseDays*24*time.Hour), now, now.Add(-scanFreshDays*24*time.Hour))
+	cases, err := q.CriticalCases(ctx, remedysql.CriticalCasesParams{ServiceIds: ids, ClosedFrom: now.Add(-PhaseDays * 24 * time.Hour), ClosedTo: now,
+		FreshFrom: now.Add(-scanFreshDays * 24 * time.Hour)})
 	if err != nil {
 		return nil, err
 	}
-	var c CriticalCase
-	var id string
-	_, err = pgx.ForEachRow(rows, []any{&c.ID, &id, &c.CVE, &c.Package, &c.Stage, &c.First, &c.Due, &c.Closed, &c.Assignee, &c.Team, &c.Until, &c.Production, &c.Evidence, &c.Exposed}, func() error {
-		b := by[id]
-		c.Service, c.Application, c.AppRef = b.Name, b.App, b.AppRef
-		result.Cases = append(result.Cases, c)
-		return nil
-	})
-	return result, err
+	for _, r := range cases {
+		b := by[r.ServiceID]
+		result.Cases = append(result.Cases, CriticalCase{ID: r.ID, Service: b.Name, Application: b.App, AppRef: b.AppRef, CVE: r.Cve, Package: r.Package, Stage: r.Stage,
+			First: r.FirstSeen, Due: r.DueAt, Closed: r.ClosedAt, Assignee: r.Assignee, Team: r.Team, Until: r.Until, Production: int(r.Production),
+			Evidence: int(r.Evidence), Exposed: int(r.Exposed)})
+	}
+	return result, nil
 }
 
 type CVEReleaseOwner struct {
@@ -167,24 +133,16 @@ func attachReleaseOwners(ctx context.Context, tx pgx.Tx, items []Intervention) e
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `select k.ord,coalesce(p.environment,''),m.display_name,coalesce(b.display_name,'')
- from unnest($1::uuid[],$2::text[]) with ordinality as k(sid,version,ord)
- join release_plans p on p.service_id=k.sid and lower(p.version)=lower(k.version) and p.status='planned'
- join release_duties d on d.plan_id=p.id and d.tenant_id=p.tenant_id and d.duty='executor'
- join members m on m.id=d.member_id and m.tenant_id=d.tenant_id
- left join members b on b.id=d.substitute_id and b.tenant_id=d.tenant_id
- order by k.ord,p.planned_for,p.id`, ids, versions)
+	rows, err := remedysql.New(tx).ReleaseExecutors(ctx, remedysql.ReleaseExecutorsParams{ServiceIds: ids, Versions: versions})
 	if err != nil {
 		return err
 	}
-	var n int
-	var owner CVEReleaseOwner
-	_, err = pgx.ForEachRow(rows, []any{&n, &owner.Environment, &owner.Executor, &owner.Substitute}, func() error {
-		it := &items[idx[n-1]]
+	for _, r := range rows {
+		owner := CVEReleaseOwner{Environment: r.Environment, Executor: r.Executor, Substitute: r.Substitute}
+		it := &items[idx[*r.Ord-1]]
 		if !slices.Contains(it.ReleaseOwners, owner) {
 			it.ReleaseOwners = append(it.ReleaseOwners, owner)
 		}
-		return nil
-	})
-	return err
+	}
+	return nil
 }
