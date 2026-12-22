@@ -300,6 +300,9 @@ var VulnPolicy = struct {
 	Escalation          Column
 	UpdatedBy           Column
 	UpdatedAt           Column
+	SecondPerson        Column
+	SecondPersonSince   Column
+	ExploitedDays       Column
 }{
 	TableName:           "vuln_policy",
 	TenantID:            Column{"tenant_id", "uuid", false},
@@ -315,6 +318,9 @@ var VulnPolicy = struct {
 	Escalation:          Column{"escalation", "jsonb", false},
 	UpdatedBy:           Column{"updated_by", "uuid", true},
 	UpdatedAt:           Column{"updated_at", "timestamp with time zone", false},
+	SecondPerson:        Column{"second_person", "text", false},
+	SecondPersonSince:   Column{"second_person_since", "timestamp with time zone", true},
+	ExploitedDays:       Column{"exploited_days", "integer", true},
 }
 
 // VulnRecipes descrive public.vuln_recipes.
@@ -445,6 +451,8 @@ var VulnStatements = struct {
 	RevokedAt     Column
 	RevokedBy     Column
 	RevokeNote    Column
+	ConfirmedBy   Column
+	ConfirmedAt   Column
 }{
 	TableName:     "vuln_statements",
 	TenantID:      Column{"tenant_id", "uuid", false},
@@ -462,4 +470,6 @@ var VulnStatements = struct {
 	RevokedAt:     Column{"revoked_at", "timestamp with time zone", true},
 	RevokedBy:     Column{"revoked_by", "uuid", true},
 	RevokeNote:    Column{"revoke_note", "text", false},
+	ConfirmedBy:   Column{"confirmed_by", "uuid", true},
+	ConfirmedAt:   Column{"confirmed_at", "timestamp with time zone", true},
 }

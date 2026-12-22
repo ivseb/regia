@@ -105,6 +105,8 @@ type BulkResult struct {
 	// Reserved: quante, tra le saltate, chiude solo chi fa sicurezza o il referente del team
 	// owner dell'applicazione (critiche per «risolta», tutte per «falso positivo»).
 	Reserved int `json:"reserved"`
+	// Waiting: quante, tra le saltate, restano aperte finché una seconda persona non conferma il falso positivo.
+	Waiting int `json:"waiting"`
 }
 
 const maxBulk = 1000
@@ -147,6 +149,14 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if len(locked) > 0 {
 		ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(locked, id) })
 		res.Notes = append(res.Notes, i18n.Tc(ctx, "devsecops.vuln.take_no_write", i18n.P{"count": len(locked)}))
+	}
+	ids, waiting, err := s.holdForSecondPerson(ctx, tx, actor, ids, in.Action, note)
+	if err != nil {
+		return nil, err
+	}
+	if waiting > 0 {
+		res.Waiting = waiting
+		res.Notes = append(res.Notes, i18n.Tc(ctx, "devsecops.vuln.second_person", i18n.P{"count": waiting}))
 	}
 	n, err := s.runBulk(ctx, tx, actor, ids, in, note)
 	if err != nil {

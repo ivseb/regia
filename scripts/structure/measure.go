@@ -384,6 +384,7 @@ var queryPackages = map[string]bool{
 	"internal/modules/devsecops/internal/devboardsql":                         true,
 	"internal/modules/devsecops/internal/metricssql":                          true,
 	"internal/modules/devsecops/internal/remedysql":                           true,
+	"internal/modules/devsecops/internal/posturesql":                          true,
 	"internal/modules/devsecops/internal/vulnsql":                             true,
 	"internal/modules/devsecops/internal/deploysql":                           true,
 	"internal/modules/devsecops/internal/coresql":                             true,

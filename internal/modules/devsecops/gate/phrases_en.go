@@ -11,6 +11,7 @@ func init() {
 	var pairs [][2]string
 	pairs = append(pairs, phrasesGateBase()...)
 	pairs = append(pairs, phrasesGateRequirements()...)
+	pairs = append(pairs, phrasesGateCodeFindings()...)
 	pairs = append(pairs, phrasesGateChange()...)
 	pairs = append(pairs, phrasesGateChecks()...)
 	pairs = append(pairs, phrasesPipelineMetrics()...)
@@ -30,6 +31,7 @@ func phrasesGateBase() [][2]string {
 		{"Controlli della pipeline", "Pipeline checks"},
 		{"Test del change", "Tests of the change"},
 		{"Qualità del codice", "Code quality"},
+		{"Rilievi del codice", "Code findings"},
 		{"Condizione", "Condition"},
 		{"Regole dell'ambiente", "Environment rules"},
 
@@ -306,4 +308,24 @@ func (o *GateOutcome) In(lang string) *GateOutcome {
 		o.Summary = i18n.Phrase(lang, o.Summary)
 	}
 	return o
+}
+
+// Frasi della regola sui rilievi del codice.
+func phrasesGateCodeFindings() [][2]string {
+	return [][2]string{
+		{"Nessun servizio sulla pipeline: non c'è un'analisi del codice.", "No service on the pipeline: there is no code analysis."},
+		{"Nessun rilievo del codice oltre la soglia.", "No code findings above the threshold."},
+		{"{x}: 1 segreto nel codice da togliere.", "{x}: 1 secret in the code to remove."},
+		{"{x}: {n} segreti nel codice da togliere.", "{x}: {n} secrets in the code to remove."},
+		{"{x}: su questa versione non è stata fatta la ricerca di segreti nel codice.", "{x}: this version was not checked for secrets in the code."},
+		{"{x}: 1 difetto di sicurezza nel codice da correggere.", "{x}: 1 security flaw in the code to fix."},
+		{"{x}: {n} difetti di sicurezza nel codice da correggere.", "{x}: {n} security flaws in the code to fix."},
+		{"{x}: su questa versione non è stata fatta l'analisi del codice.", "{x}: the code of this version was not analysed."},
+		{"{x}: 1 configurazione insicura da correggere.", "{x}: 1 insecure configuration to fix."},
+		{"{x}: {n} configurazioni insicure da correggere.", "{x}: {n} insecure configurations to fix."},
+		{"{x}: su questa versione non è stato fatto il controllo delle configurazioni.", "{x}: the configurations of this version were not checked."},
+		{"{x}: 1 licenza non ammessa da sistemare.", "{x}: 1 licence not allowed to sort out."},
+		{"{x}: {n} licenze non ammesse da sistemare.", "{x}: {n} licences not allowed to sort out."},
+		{"{x}: su questa versione non è stato fatto il controllo delle licenze.", "{x}: the licences of this version were not checked."},
+	}
 }

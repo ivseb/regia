@@ -94,6 +94,8 @@ type StatementResult struct {
 	Statement Statement `json:"statement"`
 	Applied   int       `json:"applied"` // passati a «non ci riguarda»
 	Ended     int       `json:"ended"`   // tornati da correggere
+	// Waiting: quanti restano da correggere finché una seconda persona non conferma.
+	Waiting int `json:"waiting"`
 }
 
 const statementCols = `st.id::text, st.number, st.cve, st.package, st.application_id::text, ae.ref, ae.title, st.status, st.justification, st.note,
@@ -247,7 +249,28 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := vulnAudit(ctx, tx, actor, "devsecops.vex_create", "vuln_statement", id, payload); err != nil {
 		return nil, err
 	}
-	return s.statementResult(ctx, tx, actor, id, applied, ended)
+	res, err := s.statementResult(ctx, tx, actor, id, applied, ended)
+	if err != nil || d.status != "not_affected" {
+		return res, err
+	}
+	if res.Waiting, err = s.statementWaits(ctx, tx, actor, id); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+// statementWaits conta i problemi che la dichiarazione toglierà solo dopo la conferma di una seconda persona, e
+// avvisa chi può darla.
+func (s *Service) statementWaits(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (int, error) {
+	apps, err := vulnsql.New(tx).StatementWaiting(ctx, id)
+	if err != nil || len(apps) == 0 {
+		return 0, err
+	}
+	n := 0
+	for _, a := range apps {
+		n += int(a.Findings)
+	}
+	return n, s.tellSecurity(ctx, tx, actor, apps[0].ApplicationID)
 }
 
 // statementDraft sono i campi di una dichiarazione già normalizzati e controllati.

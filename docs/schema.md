@@ -128,6 +128,7 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Ruoli, campi, politica del budget e modello di pagina del modello di avvio | [demandprojectsql](../internal/modules/demandproject/internal/demandprojectsql) |
 | Modello di avvio SDLC regolato | [regulatedsql](../internal/modules/regulated/internal/regulatedsql) |
 | DevSecOps: bonifica delle vulnerabilità (ricette, campagne, decisioni sulle correzioni, Renovate, interventi) | [remedysql](../internal/modules/devsecops/internal/remedysql) |
+| DevSecOps: sintesi della sicurezza, domande a chi risponde delle applicazioni, risposta alle deroghe | [posturesql](../internal/modules/devsecops/internal/posturesql) |
 | DevSecOps: piani di rilascio, finestre e autorizzazione del cambio | [plansql](../internal/modules/devsecops/internal/plansql) |
 | DevSecOps: operazioni sulle pipeline, impostazioni e limiti orari | [opssql](../internal/modules/devsecops/internal/opssql) |
 | DevSecOps: dati dimostrativi degli scenari | [scenariosql](../internal/modules/devsecops/scenarios/internal/scenariosql) |

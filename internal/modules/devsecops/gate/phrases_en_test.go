@@ -22,7 +22,7 @@ func TestFrasiInglesi(t *testing.T) {
 		"%s: il gate è in modalità avviso e non blocca.": true, ": nessun requisito da verificare.": true, "%s: nessuna CVE %s oltre la soglia.": true,
 	}
 	n := 0
-	for _, file := range []string{"gate_eval.go", "gate_rules.go", "gate_rule_change.go", "gate_rule_window.go", "gate_decide.go", "gate_quality.go", "../release/gate_tests.go", "../pipeline/pipeline_view.go"} {
+	for _, file := range []string{"gate_eval.go", "gate_rules.go", "gate_rule_change.go", "gate_rule_window.go", "gate_decide.go", "gate_quality.go", "gate_code_findings.go", "../release/gate_tests.go", "../pipeline/pipeline_view.go"} {
 		f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
 		if err != nil {
 			t.Fatal(err)

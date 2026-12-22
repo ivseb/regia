@@ -9,6 +9,7 @@ import (
 	"regia/internal/modules/devsecops/ops"
 	"regia/internal/modules/devsecops/pipeline"
 	"regia/internal/modules/devsecops/plan"
+	"regia/internal/modules/devsecops/posture"
 	"regia/internal/modules/devsecops/release"
 	"regia/internal/modules/devsecops/remedy"
 	"regia/internal/modules/devsecops/vulns"
@@ -312,4 +313,14 @@ const (
 // Funzioni del pacchetto remedy che il resto di Regia usa attraverso il modulo.
 var (
 	RecipeStrategies = remedy.RecipeStrategies
+)
+
+// Tipi del pacchetto posture che il resto di Regia usa attraverso il modulo.
+type (
+	PostureFilter      = posture.Filter
+	SecurityAskInput   = posture.AskInput
+	WaiverAnswerInput  = posture.DecideInput
+	WaiverAnswerResult = posture.DecideResult
+	// MonthlySubscription dice se il report della sicurezza arriva ogni mese, e con quali filtri.
+	MonthlySubscription = posture.Subscription
 )

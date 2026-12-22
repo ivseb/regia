@@ -2,6 +2,56 @@
 
 package schema
 
+// SetupAppliedModels descrive public.setup_applied_models.
+var SetupAppliedModels = struct {
+	TableName  string
+	TenantID   Column
+	ID         Column
+	Model      Column
+	Kind       Column
+	Key        Column
+	AppliedBy  Column
+	AppliedAt  Column
+	Unverified Column
+	VerifiedBy Column
+	VerifiedAt Column
+	RestoredBy Column
+	RestoredAt Column
+}{
+	TableName:  "setup_applied_models",
+	TenantID:   Column{"tenant_id", "uuid", false},
+	ID:         Column{"id", "uuid", false},
+	Model:      Column{"model", "text", false},
+	Kind:       Column{"kind", "text", false},
+	Key:        Column{"key", "text", false},
+	AppliedBy:  Column{"applied_by", "uuid", true},
+	AppliedAt:  Column{"applied_at", "timestamp with time zone", false},
+	Unverified: Column{"unverified", "boolean", false},
+	VerifiedBy: Column{"verified_by", "uuid", true},
+	VerifiedAt: Column{"verified_at", "timestamp with time zone", true},
+	RestoredBy: Column{"restored_by", "uuid", true},
+	RestoredAt: Column{"restored_at", "timestamp with time zone", true},
+}
+
+// SetupAssignments descrive public.setup_assignments.
+var SetupAssignments = struct {
+	TableName string
+	TenantID  Column
+	OwnerID   Column
+	Revision  Column
+	State     Column
+	ChangedBy Column
+	ChangedAt Column
+}{
+	TableName: "setup_assignments",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	OwnerID:   Column{"owner_id", "uuid", false},
+	Revision:  Column{"revision", "integer", false},
+	State:     Column{"state", "text", false},
+	ChangedBy: Column{"changed_by", "uuid", true},
+	ChangedAt: Column{"changed_at", "timestamp with time zone", false},
+}
+
 // SetupGuide descrive public.setup_guide.
 var SetupGuide = struct {
 	TableName string

@@ -2,6 +2,33 @@
 
 package schema
 
+// FalsePositiveRequests descrive public.false_positive_requests.
+var FalsePositiveRequests = struct {
+	TableName    string
+	TenantID     Column
+	ID           Column
+	FindingID    Column
+	Note         Column
+	RequestedBy  Column
+	RequestedAt  Column
+	DecidedBy    Column
+	DecidedAt    Column
+	Accepted     Column
+	DecisionNote Column
+}{
+	TableName:    "false_positive_requests",
+	TenantID:     Column{"tenant_id", "uuid", false},
+	ID:           Column{"id", "uuid", false},
+	FindingID:    Column{"finding_id", "uuid", false},
+	Note:         Column{"note", "text", false},
+	RequestedBy:  Column{"requested_by", "uuid", true},
+	RequestedAt:  Column{"requested_at", "timestamp with time zone", false},
+	DecidedBy:    Column{"decided_by", "uuid", true},
+	DecidedAt:    Column{"decided_at", "timestamp with time zone", true},
+	Accepted:     Column{"accepted", "boolean", true},
+	DecisionNote: Column{"decision_note", "text", false},
+}
+
 // FieldDefs descrive public.field_defs.
 var FieldDefs = struct {
 	TableName    string
@@ -116,6 +143,7 @@ var Findings = struct {
 	Category               Column
 	SecurityTestElementID  Column
 	RequirementIds         Column
+	KevSince               Column
 }{
 	TableName:              "findings",
 	TenantID:               Column{"tenant_id", "uuid", false},
@@ -157,6 +185,7 @@ var Findings = struct {
 	Category:               Column{"category", "text", false},
 	SecurityTestElementID:  Column{"security_test_element_id", "uuid", true},
 	RequirementIds:         Column{"requirement_ids", "uuid[]", false},
+	KevSince:               Column{"kev_since", "timestamp with time zone", true},
 }
 
 // FiscalYears descrive public.fiscal_years.

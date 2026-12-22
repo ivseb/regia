@@ -311,7 +311,7 @@
     "internal/modules/devsecops/release": 4,
     "internal/modules/devsecops/remedy": 13,
     "internal/modules/devsecops/scenarios": 1,
-    "internal/modules/devsecops/vulns": 31,
+    "internal/modules/devsecops/vulns": 28,
     "internal/modules/importer": 7,
     "internal/modules/programs": 1,
     "internal/modules/reorg": 2,

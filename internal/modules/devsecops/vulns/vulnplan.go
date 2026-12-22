@@ -320,7 +320,7 @@ func (r *renewal) checkEligible(ctx context.Context) (int, error) {
 			"questa classe ammette %d rinnovi: %d già usati", *maxR, r.count)
 	}
 	r.today = r.s.Today()
-	if !deadlines.CanRenew(int(r.old.Until.Sub(r.today).Hours()/24), notice, r.count, maxR) {
+	if !CanRenew(int(r.old.Until.Sub(r.today).Hours()/24), notice, r.count, maxR) {
 		return 0, engine.InvalidParams("validation.waivers.renew_window", "status", map[string]any{"notice": notice, "grace": deadlines.RenewGrace},
 			"si rinnova negli ultimi %d giorni di validità o fino a %d giorni dopo la scadenza", notice, deadlines.RenewGrace)
 	}
@@ -471,4 +471,10 @@ func classKeyOf(c *deadlines.Class) string {
 		return ""
 	}
 	return c.Key
+}
+
+// CanRenew dice se una deroga con daysLeft giorni davanti si può già rinnovare: dentro il preavviso e senza aver
+// esaurito i rinnovi ammessi.
+func CanRenew(daysLeft, notice, renewals int, max *int) bool {
+	return deadlines.CanRenew(daysLeft, notice, renewals, max)
 }

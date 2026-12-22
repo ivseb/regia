@@ -15,6 +15,7 @@ with old as (
   select f.id, f.stage, b.id as sid, b.number, b.justification, b.created_by from findings f
   join lateral vuln_best_statement(f.cve, f.aliases, f.package, f.application_element_id, $4::date) b on true
   where f.stage = any($5::text[]) and f.exception_id is null and b.status = 'not_affected'
+    and (b.confirmed_at is not null or not second_person_needed(f.severity, f.kev, b.created_at))
   for update of f),
 upd as (update findings f set stage = 'not_affected', statement_id = old.sid, closed_at = $1::pg_catalog.timestamptz, closed_reason = 'not_affected'
   from old where f.id = old.id returning f.id, old.stage as from_stage, old.number, old.justification, old.created_by)
@@ -44,6 +45,103 @@ func (q *Queries) CloseFindingsNotAffected(ctx context.Context, arg CloseFinding
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const confirmStatement = `-- name: ConfirmStatement :exec
+update vuln_statements set confirmed_by = $1::uuid, confirmed_at = $2::pg_catalog.timestamptz where id::text = $3::text
+`
+
+type ConfirmStatementParams struct {
+	MemberID *string
+	Now      time.Time
+	ID       string
+}
+
+func (q *Queries) ConfirmStatement(ctx context.Context, arg ConfirmStatementParams) error {
+	_, err := q.db.Exec(ctx, confirmStatement, arg.MemberID, arg.Now, arg.ID)
+	return err
+}
+
+const decideFalsePositive = `-- name: DecideFalsePositive :exec
+update false_positive_requests set decided_by = $1::uuid, decided_at = $2::pg_catalog.timestamptz, accepted = $3::boolean, decision_note = $4
+where id::text = $5::text
+`
+
+type DecideFalsePositiveParams struct {
+	MemberID *string
+	Now      time.Time
+	Accepted bool
+	Note     string
+	ID       string
+}
+
+func (q *Queries) DecideFalsePositive(ctx context.Context, arg DecideFalsePositiveParams) error {
+	_, err := q.db.Exec(ctx, decideFalsePositive,
+		arg.MemberID,
+		arg.Now,
+		arg.Accepted,
+		arg.Note,
+		arg.ID,
+	)
+	return err
+}
+
+const falsePositiveRequest = `-- name: FalsePositiveRequest :one
+select r.finding_id::text as finding_id, r.note, coalesce(r.requested_by::text, '')::text as requested_by, (r.decided_at is not null)::boolean as decided,
+  coalesce(f.application_element_id::text, '')::text as application_id
+from false_positive_requests r join findings f on f.tenant_id = r.tenant_id and f.id = r.finding_id where r.id::text = $1::text for update of r
+`
+
+type FalsePositiveRequestRow struct {
+	FindingID     string
+	Note          string
+	RequestedBy   string
+	Decided       bool
+	ApplicationID string
+}
+
+func (q *Queries) FalsePositiveRequest(ctx context.Context, id string) (FalsePositiveRequestRow, error) {
+	row := q.db.QueryRow(ctx, falsePositiveRequest, id)
+	var i FalsePositiveRequestRow
+	err := row.Scan(
+		&i.FindingID,
+		&i.Note,
+		&i.RequestedBy,
+		&i.Decided,
+		&i.ApplicationID,
+	)
+	return i, err
+}
+
+const findingsNeedingSecondPerson = `-- name: FindingsNeedingSecondPerson :many
+select id::text from findings where id = any($1::uuid[]) and stage in ('open', 'taken', 'in_progress', 'resolved') and exception_id is null
+  and second_person_needed(severity, kev, $2::pg_catalog.timestamptz) for update
+`
+
+type FindingsNeedingSecondPersonParams struct {
+	Ids []string
+	Now time.Time
+}
+
+// Fra i problemi indicati, quelli che per diventare falsi positivi aspettano una seconda persona.
+func (q *Queries) FindingsNeedingSecondPerson(ctx context.Context, arg FindingsNeedingSecondPersonParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, findingsNeedingSecondPerson, arg.Ids, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const insertStatement = `-- name: InsertStatement :exec
@@ -121,7 +219,8 @@ func (q *Queries) NextStatementNumber(ctx context.Context) (int32, error) {
 
 const rememberOpenStatements = `-- name: RememberOpenStatements :exec
 update findings f set statement_id = b.sid
-from (select f2.id, (select x.id from vuln_best_statement(f2.cve, f2.aliases, f2.package, f2.application_element_id, $1::date) x) as sid
+from (select f2.id, (select x.id from vuln_best_statement(f2.cve, f2.aliases, f2.package, f2.application_element_id, $1::date) x
+        where x.status <> 'not_affected' or x.confirmed_at is not null or not second_person_needed(f2.severity, f2.kev, x.created_at)) as sid
       from findings f2 where f2.stage = any($2::text[])) b
 where f.id = b.id and f.statement_id is distinct from b.sid
 `
@@ -140,7 +239,8 @@ const reopenEndedStatementFindings = `-- name: ReopenEndedStatementFindings :exe
 with old as (
   select f.id from findings f
   left join lateral vuln_best_statement(f.cve, f.aliases, f.package, f.application_element_id, $2::date) b on true
-  where f.stage = 'not_affected' and (b.id is null or b.status <> 'not_affected')
+  where f.stage = 'not_affected' and (b.id is null or b.status <> 'not_affected'
+    or (b.confirmed_at is null and second_person_needed(f.severity, f.kev, b.created_at)))
   for update of f),
 upd as (update findings f set
     stage = case when f.status = 'fixed' then 'closed' else 'open' end,
@@ -165,6 +265,29 @@ func (q *Queries) ReopenEndedStatementFindings(ctx context.Context, arg ReopenEn
 	return result.RowsAffected(), nil
 }
 
+const requestFalsePositive = `-- name: RequestFalsePositive :exec
+insert into false_positive_requests (finding_id, note, requested_by, requested_at)
+select unnest($1::uuid[]), $2, $3::uuid, $4::pg_catalog.timestamptz
+on conflict (tenant_id, finding_id) where decided_at is null do nothing
+`
+
+type RequestFalsePositiveParams struct {
+	Ids      []string
+	Note     string
+	MemberID *string
+	Now      time.Time
+}
+
+func (q *Queries) RequestFalsePositive(ctx context.Context, arg RequestFalsePositiveParams) error {
+	_, err := q.db.Exec(ctx, requestFalsePositive,
+		arg.Ids,
+		arg.Note,
+		arg.MemberID,
+		arg.Now,
+	)
+	return err
+}
+
 const revokeStatement = `-- name: RevokeStatement :exec
 update vuln_statements set revoked_at = $1, revoked_by = $2, revoke_note = $3 where id::text = $4::text
 `
@@ -186,6 +309,33 @@ func (q *Queries) RevokeStatement(ctx context.Context, arg RevokeStatementParams
 	return err
 }
 
+const securityPeople = `-- name: SecurityPeople :many
+select m.id::text from members m where m.status = 'active' and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+  where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and 'devsecops.vuln' = any(r.permissions)
+    and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
+`
+
+// Chi fa sicurezza in tutta l'organizzazione (devsecops.vuln).
+func (q *Queries) SecurityPeople(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, securityPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var m_id string
+		if err := rows.Scan(&m_id); err != nil {
+			return nil, err
+		}
+		items = append(items, m_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const statementApplicationByRef = `-- name: StatementApplicationByRef :one
 select ae.id::text from elements ae join ext_application x on x.tenant_id = ae.tenant_id and x.element_id = ae.id
 where (ae.id::text = $1::text or ae.id = element_ref_id($1::text))
@@ -197,6 +347,24 @@ func (q *Queries) StatementApplicationByRef(ctx context.Context, ref string) (st
 	var ae_id string
 	err := row.Scan(&ae_id)
 	return ae_id, err
+}
+
+const statementForConfirm = `-- name: StatementForConfirm :one
+select coalesce(application_id::text, '')::text as application_id, coalesce(created_by::text, '')::text as created_by, (revoked_at is not null or confirmed_at is not null)::boolean as decided
+from vuln_statements where id::text = $1::text and status = 'not_affected' for update
+`
+
+type StatementForConfirmRow struct {
+	ApplicationID string
+	CreatedBy     string
+	Decided       bool
+}
+
+func (q *Queries) StatementForConfirm(ctx context.Context, id string) (StatementForConfirmRow, error) {
+	row := q.db.QueryRow(ctx, statementForConfirm, id)
+	var i StatementForConfirmRow
+	err := row.Scan(&i.ApplicationID, &i.CreatedBy, &i.Decided)
+	return i, err
 }
 
 const statementForRevoke = `-- name: StatementForRevoke :one
@@ -214,4 +382,38 @@ func (q *Queries) StatementForRevoke(ctx context.Context, id string) (StatementF
 	var i StatementForRevokeRow
 	err := row.Scan(&i.ApplicationID, &i.RevokedAt)
 	return i, err
+}
+
+const statementWaiting = `-- name: StatementWaiting :many
+select f.application_element_id::text as application_id, count(*)::int as findings from vuln_statements st
+join findings f on f.tenant_id = st.tenant_id and (st.cve = f.cve or st.cve = any(f.aliases)) and (st.package is null or lower(st.package) = lower(coalesce(f.package, '')))
+  and (st.application_id is null or st.application_id = f.application_element_id) and f.stage in ('open', 'taken', 'in_progress')
+where st.id::text = $1::text and st.confirmed_at is null and f.application_element_id is not null and second_person_needed(f.severity, f.kev, st.created_at)
+group by f.application_element_id order by count(*) desc
+`
+
+type StatementWaitingRow struct {
+	ApplicationID string
+	Findings      int32
+}
+
+// I problemi aperti che la dichiarazione toglierà solo dopo la conferma, per applicazione.
+func (q *Queries) StatementWaiting(ctx context.Context, id string) ([]StatementWaitingRow, error) {
+	rows, err := q.db.Query(ctx, statementWaiting, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StatementWaitingRow{}
+	for rows.Next() {
+		var i StatementWaitingRow
+		if err := rows.Scan(&i.ApplicationID, &i.Findings); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

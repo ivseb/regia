@@ -32,13 +32,16 @@ func (q *Queries) ResetFindingNoticeLevels(ctx context.Context) error {
 
 const saveVulnPolicyRow = `-- name: SaveVulnPolicyRow :exec
 insert into vuln_policy (tenant_id, matrix, dora_percent, exposed_percent, exposure_field, exposure_values, soon_days,
-		auto_assign, exception_notice_days, max_exception_days, escalation, updated_by, updated_at)
+		auto_assign, exception_notice_days, max_exception_days, escalation, updated_by, updated_at, second_person, second_person_since, exploited_days)
 values (app_tenant(), $1, $2, $3, $4, $5, $6,
-		$7, $8, $9, $10, $11, now())
+		$7, $8, $9, $10, $11, now(), $12, $13::pg_catalog.timestamptz, $14)
 on conflict (tenant_id) do update set matrix = excluded.matrix, dora_percent = excluded.dora_percent, exposed_percent = excluded.exposed_percent,
 	  exposure_field = excluded.exposure_field, exposure_values = excluded.exposure_values, soon_days = excluded.soon_days,
 	  auto_assign = excluded.auto_assign, exception_notice_days = excluded.exception_notice_days, max_exception_days = excluded.max_exception_days,
-	  escalation = excluded.escalation, updated_by = excluded.updated_by, updated_at = now()
+	  escalation = excluded.escalation, updated_by = excluded.updated_by, updated_at = now(),
+	  -- Accesa o resa più severa: vale per ciò che si dichiara da adesso.
+	  second_person_since = case when vuln_policy.second_person = excluded.second_person then vuln_policy.second_person_since else excluded.second_person_since end,
+	  second_person = excluded.second_person, exploited_days = excluded.exploited_days
 `
 
 type SaveVulnPolicyRowParams struct {
@@ -53,6 +56,9 @@ type SaveVulnPolicyRowParams struct {
 	MaxExceptionDays    int32
 	Escalation          []byte
 	UpdatedBy           *string
+	SecondPerson        string
+	Now                 time.Time
+	ExploitedDays       *int32
 }
 
 func (q *Queries) SaveVulnPolicyRow(ctx context.Context, arg SaveVulnPolicyRowParams) error {
@@ -68,13 +74,16 @@ func (q *Queries) SaveVulnPolicyRow(ctx context.Context, arg SaveVulnPolicyRowPa
 		arg.MaxExceptionDays,
 		arg.Escalation,
 		arg.UpdatedBy,
+		arg.SecondPerson,
+		arg.Now,
+		arg.ExploitedDays,
 	)
 	return err
 }
 
 const vulnPolicyRow = `-- name: VulnPolicyRow :one
 select matrix, dora_percent, exposed_percent, exposure_field, exposure_values, soon_days, auto_assign,
-		exception_notice_days, max_exception_days, escalation, updated_at from vuln_policy
+		exception_notice_days, max_exception_days, escalation, updated_at, second_person, exploited_days from vuln_policy
 `
 
 type VulnPolicyRowRow struct {
@@ -89,6 +98,8 @@ type VulnPolicyRowRow struct {
 	MaxExceptionDays    int32
 	Escalation          []byte
 	UpdatedAt           time.Time
+	SecondPerson        string
+	ExploitedDays       *int32
 }
 
 func (q *Queries) VulnPolicyRow(ctx context.Context) (VulnPolicyRowRow, error) {
@@ -106,6 +117,8 @@ func (q *Queries) VulnPolicyRow(ctx context.Context) (VulnPolicyRowRow, error) {
 		&i.MaxExceptionDays,
 		&i.Escalation,
 		&i.UpdatedAt,
+		&i.SecondPerson,
+		&i.ExploitedDays,
 	)
 	return i, err
 }

@@ -128,13 +128,18 @@
           "skipped": {
             "format": "int64",
             "type": "integer"
+          },
+          "waiting": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "changed",
           "notes",
           "reserved",
-          "skipped"
+          "skipped",
+          "waiting"
         ],
         "type": "object"
       },

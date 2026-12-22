@@ -260,6 +260,8 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 // itemLink è il collegamento da mettere sotto una voce dell'email, o vuoto se non c'è un indirizzo di base o una pagina adatta.
 func (m *Mailer) itemLink(it Item) string {
 	switch {
+	case m.baseURL != "" && it.Kind == KindVulnerability && SecurityLink(it.Payload) != "":
+		return m.baseURL + SecurityLink(it.Payload)
 	case m.baseURL != "" && it.ElementKey != "":
 		return m.baseURL + "/requests?sel=" + it.ElementKey
 	case m.baseURL != "" && it.Kind == KindTimesheet:

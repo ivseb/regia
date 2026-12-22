@@ -43,7 +43,7 @@ const (
 	maxGateRules        = 30
 )
 
-var ruleKinds = []string{RuleRequirements, RuleVulnerabilities, RuleChangeApproved, RuleWindow, RuleChecks, RuleTests, RuleCodeQuality, RuleAcceptance, RuleSectest, RuleCondition}
+var ruleKinds = []string{RuleRequirements, RuleVulnerabilities, RuleChangeApproved, RuleWindow, RuleChecks, RuleTests, RuleCodeQuality, RuleAcceptance, RuleSectest, RuleCodeFindings, RuleCondition}
 
 // GateRule è una regola di un ambiente.
 type GateRule struct {
@@ -216,6 +216,8 @@ func normRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
 		return normAcceptanceRuleParams(r, bad)
 	case RuleCodeQuality:
 		return normQualityRuleParams(r, bad)
+	case RuleCodeFindings:
+		return normCodeFindingsParams(r, bad)
 	case RuleSectest:
 		p, msg := normSectestParams(r.Params)
 		if msg != "" {

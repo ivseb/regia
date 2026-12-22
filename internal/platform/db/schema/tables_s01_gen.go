@@ -245,6 +245,62 @@ var SectestSettings = struct {
 	UpdatedAt:         Column{"updated_at", "timestamp with time zone", false},
 }
 
+// SecurityAsks descrive public.security_asks.
+var SecurityAsks = struct {
+	TableName     string
+	TenantID      Column
+	ID            Column
+	Kind          Column
+	ApplicationID Column
+	DeploymentID  Column
+	ExceptionID   Column
+	Message       Column
+	AskedBy       Column
+	AskedAt       Column
+	RemindedAt    Column
+	Answer        Column
+	AnsweredBy    Column
+	AnsweredAt    Column
+	ClosedBy      Column
+	ClosedAt      Column
+	CloseNote     Column
+}{
+	TableName:     "security_asks",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	ID:            Column{"id", "uuid", false},
+	Kind:          Column{"kind", "text", false},
+	ApplicationID: Column{"application_id", "uuid", false},
+	DeploymentID:  Column{"deployment_id", "uuid", true},
+	ExceptionID:   Column{"exception_id", "uuid", true},
+	Message:       Column{"message", "text", false},
+	AskedBy:       Column{"asked_by", "uuid", true},
+	AskedAt:       Column{"asked_at", "timestamp with time zone", true},
+	RemindedAt:    Column{"reminded_at", "timestamp with time zone", true},
+	Answer:        Column{"answer", "text", false},
+	AnsweredBy:    Column{"answered_by", "uuid", true},
+	AnsweredAt:    Column{"answered_at", "timestamp with time zone", true},
+	ClosedBy:      Column{"closed_by", "uuid", true},
+	ClosedAt:      Column{"closed_at", "timestamp with time zone", true},
+	CloseNote:     Column{"close_note", "text", false},
+}
+
+// SecurityReportSubscriptions descrive public.security_report_subscriptions.
+var SecurityReportSubscriptions = struct {
+	TableName string
+	TenantID  Column
+	MemberID  Column
+	Query     Column
+	SentFor   Column
+	CreatedAt Column
+}{
+	TableName: "security_report_subscriptions",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	MemberID:  Column{"member_id", "uuid", false},
+	Query:     Column{"query", "text", false},
+	SentFor:   Column{"sent_for", "date", false},
+	CreatedAt: Column{"created_at", "timestamp with time zone", false},
+}
+
 // SecurityTestChecklist descrive public.security_test_checklist.
 var SecurityTestChecklist = struct {
 	TableName     string
@@ -534,54 +590,4 @@ var Sessions = struct {
 	Mfa:                   Column{"mfa", "boolean", false},
 	ImpersonatedAccountID: Column{"impersonated_account_id", "uuid", true},
 	ImpersonationReadOnly: Column{"impersonation_read_only", "boolean", false},
-}
-
-// SetupAppliedModels descrive public.setup_applied_models.
-var SetupAppliedModels = struct {
-	TableName  string
-	TenantID   Column
-	ID         Column
-	Model      Column
-	Kind       Column
-	Key        Column
-	AppliedBy  Column
-	AppliedAt  Column
-	Unverified Column
-	VerifiedBy Column
-	VerifiedAt Column
-	RestoredBy Column
-	RestoredAt Column
-}{
-	TableName:  "setup_applied_models",
-	TenantID:   Column{"tenant_id", "uuid", false},
-	ID:         Column{"id", "uuid", false},
-	Model:      Column{"model", "text", false},
-	Kind:       Column{"kind", "text", false},
-	Key:        Column{"key", "text", false},
-	AppliedBy:  Column{"applied_by", "uuid", true},
-	AppliedAt:  Column{"applied_at", "timestamp with time zone", false},
-	Unverified: Column{"unverified", "boolean", false},
-	VerifiedBy: Column{"verified_by", "uuid", true},
-	VerifiedAt: Column{"verified_at", "timestamp with time zone", true},
-	RestoredBy: Column{"restored_by", "uuid", true},
-	RestoredAt: Column{"restored_at", "timestamp with time zone", true},
-}
-
-// SetupAssignments descrive public.setup_assignments.
-var SetupAssignments = struct {
-	TableName string
-	TenantID  Column
-	OwnerID   Column
-	Revision  Column
-	State     Column
-	ChangedBy Column
-	ChangedAt Column
-}{
-	TableName: "setup_assignments",
-	TenantID:  Column{"tenant_id", "uuid", false},
-	OwnerID:   Column{"owner_id", "uuid", false},
-	Revision:  Column{"revision", "integer", false},
-	State:     Column{"state", "text", false},
-	ChangedBy: Column{"changed_by", "uuid", true},
-	ChangedAt: Column{"changed_at", "timestamp with time zone", false},
 }

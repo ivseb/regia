@@ -4,7 +4,7 @@ L'area raccoglie ciò che le pipeline e gli strumenti di sviluppo producono (ser
 
 ## Struttura
 
-Il pacchetto radice è la facciata: `Register` (`devsecops.go`) crea il servizio e registra i fatti, `service.go` lo compone e `exports.go` riesporta tipi, costanti e funzioni dei sottopacchetti, così il resto di Regia importa solo `internal/modules/devsecops`. Il codice sta in undici sottopacchetti, in quest'ordine: ognuno può importare solo quelli che lo precedono.
+Il pacchetto radice è la facciata: `Register` (`devsecops.go`) crea il servizio e registra i fatti, `service.go` lo compone e `exports.go` riesporta tipi, costanti e funzioni dei sottopacchetti, così il resto di Regia importa solo `internal/modules/devsecops`. Il codice sta in dodici sottopacchetti, in quest'ordine: ognuno può importare solo quelli che lo precedono.
 
 | Sottopacchetto | Cosa contiene |
 |---|---|
@@ -19,17 +19,18 @@ Il pacchetto radice è la facciata: `Register` (`devsecops.go`) crea il servizio
 | `gate` | cancelli di rilascio: politica, regole, evidenze, deroghe |
 | `release` | catalogo dei rilasci, lavagna, certificazione, fascicolo per il CAB, calendario dei cambi |
 | `remedy` | bonifica: campagne, interventi, aggiornamenti delle dipendenze, terze parti |
+| `posture` | sintesi della sicurezza per chi decide, risposta alle deroghe, domande a chi risponde delle applicazioni |
 
 Ogni sottopacchetto ha il suo `Service`, che incorpora quelli su cui si appoggia. Ciò che un sottopacchetto chiama in uno che lo segue passa dall'interfaccia `Upstream` del suo `service.go`, che il servizio della radice soddisfa: ogni voce è una dipendenza all'indietro, da togliere quando si può. Un simbolo nuovo usato da fuori va aggiunto a `exports.go`.
 
 ## Entità e tabelle
 
-Lo schema è in `migrations/0000_baseline.sql`. Le query stanno in file `.sql` da cui si genera il codice, un pacchetto per area sotto `internal/`: `coresql` (servizi e dati comuni), `deploysql`, `gatesql`, `plansql`, `releasesql`, `vulnsql`, `remedysql`, `pipelinesql`, `metricssql`, `opssql`, `devboardsql`. Ogni connettore ha il suo (`connectors/<nome>/internal/<nome>sql`). Restano scritte nel codice solo le query che si compongono secondo i filtri.
+Lo schema è in `migrations/0000_baseline.sql`. Le query stanno in file `.sql` da cui si genera il codice, un pacchetto per area sotto `internal/`: `coresql` (servizi e dati comuni), `deploysql`, `gatesql`, `plansql`, `releasesql`, `vulnsql`, `remedysql`, `pipelinesql`, `metricssql`, `opssql`, `devboardsql`, `posturesql`. Ogni connettore ha il suo (`connectors/<nome>/internal/<nome>sql`). Restano scritte nel codice solo le query che si compongono secondo i filtri.
 
 - Servizi, ambienti, installazioni → `services`, `environments`, `installations`, `deployments`, `deployments_live`, `deployments_waiting`, `branches` e la vista `application_release_services`.
 - Rilasci → `releases`, `release_plans`, `release_manual_items`, `asset_releases`, `release_certifications`, `release_attestations`, `release_candidates`, `release_duties`; la vista `release_changes`, il change in `changes`, i blocchi in `change_blackouts`.
 - Controlli, SBOM, prove → `check_runs`, `pipeline_checks`, `code_scans`, `sboms`, `sbom_components`, `sbom_edges`, `components`, `artifact_proofs`, `artifact_api_exceptions`.
-- Vulnerabilità → `findings`, `vuln_reports`, `vuln_report_findings`, `vuln_events`, `vuln_policy`, `vuln_exceptions`, `vuln_exception_findings`, `vuln_remediation_steps`, `vuln_campaigns`, `vuln_recipes`, `vuln_statements`, `fix_attempts` (con `fix_attempt_*`, `fix_policy`, `fix_overrides`), `dependency_updates`, `renovate_policy`, `renovate_proposals`, `renovate_repo_configs`.
+- Vulnerabilità → `findings`, `vuln_reports`, `vuln_report_findings`, `vuln_events`, `vuln_policy`, `vuln_exceptions`, `vuln_exception_findings`, `vuln_remediation_steps`, `vuln_campaigns`, `vuln_recipes`, `vuln_statements`, `security_asks` (domande della sicurezza e risposte), `fix_attempts` (con `fix_attempt_*`, `fix_policy`, `fix_overrides`), `dependency_updates`, `renovate_policy`, `renovate_proposals`, `renovate_repo_configs`.
 - Gate → `gate_policies`, `gate_policy_versions`, `gate_decisions`, `gate_overrides`, `gate_evidence_map`.
 - Pipeline e adozione → `pipeline_profiles`, `pipeline_profile_versions`, `pipeline_policy`, `pipeline_policy_versions`, `pipeline_adoptions`.
 - Metriche e operazioni → `metric_points`, `dora_settings`, `ops_actions`, `ops_requests`, `ops_settings`, `ops_file_states`.
@@ -53,6 +54,7 @@ Rotte in `internal/api/devsecops/` (quasi tutte sotto `/api/v1/devsecops`), per 
 - `devsecops_gate.go`: `gate`, `gate/preview`, `gate/release`, `gate/policies/{env}`, `gate/overrides`, `gate/decisions`.
 - `devsecops_vuln.go`, `devsecops_fix.go`, `devsecops_campaign.go`, `devsecops_proofs.go`, `devsecops_remedies.go`: `vuln/{dashboard,items,bulk,manual,exceptions,cves,statements,config…,fixes,campaigns,recipes,remedies}`, `dependency-updates`, `renovate/…`, `artifact-evidence`.
 - `devsecops_board.go`, `devsecops_dora.go`, `devsecops_env.go`, `devsecops_policy.go`: cruscotti (`dashboard`, `release-board`, `journeys`, `signals`), `dora`, `envs`, `env-matrix`, `promotion`, `policy`, `adherence`, `adoption/…`.
+- `devsecops_posture.go`: `posture`, `posture/library`, `posture/asks`, `posture/installs/{id}/seen`, `vuln/exceptions/{id}/decision`.
 - `devsecops_ops.go`: `ops/catalog`, `ops/requests`, `ops/settings` e le rotte del portale fornitori `/api/v1/supplier-portal/ops/…`.
 - `change_calendar.go`: `GET /api/v1/changes/calendar`, `/api/v1/change-blackouts`.
 - File per connettore (`devsecops_github.go`, `devsecops_github_app.go`, `devsecops_gitlab.go`, `devsecops_gitea.go`, `devsecops_servicenow.go`, `devsecops_sonar.go`, `devsecops_alm.go`): `…/{connettore}/integrations[/{id}…]`, `webhook/{integration}`.

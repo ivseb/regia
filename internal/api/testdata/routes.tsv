@@ -345,6 +345,9 @@ GET /api/v1/devsecops/policy	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/policy/diff	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/policy/versions	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/policy/versions/{n}	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/posture	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/posture/library	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/posture/monthly	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/promotion	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/release-board	devsecops	read	tenant-actor
 GET /api/v1/devsecops/release-settings	devsecops	inTenant	tenant-actor
@@ -1093,6 +1096,9 @@ POST /api/v1/devsecops/pipeline-profiles	devsecops	adminSession	tenant-admin
 POST /api/v1/devsecops/pipeline-profiles/import	devsecops	adminSession	tenant-admin
 POST /api/v1/devsecops/pipeline-profiles/validate	devsecops	adminOnly	tenant-admin
 POST /api/v1/devsecops/policy/impact	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/posture/asks	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/posture/asks/{id}/answer	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/posture/installs/{id}/seen	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/release-items/{id}/remove	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/release-plans	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/release-plans/{id}/cancel	devsecops	inTenant	tenant-actor
@@ -1126,8 +1132,10 @@ POST /api/v1/devsecops/vuln-reports	devsecops	push	tenant-actor
 POST /api/v1/devsecops/vuln/bulk	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/campaigns	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/campaigns/{id}/close	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/vuln/closures/{kind}/{id}/decision	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/config/policy/preview	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/exceptions	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/vuln/exceptions/{id}/decision	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/exceptions/{id}/renew	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/exceptions/{id}/revoke	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/vuln/fixes/{id}/decision	devsecops	inTenant	tenant-actor
@@ -1560,6 +1568,7 @@ PUT /api/v1/devsecops/gitlab/integrations/{id}/projects/{project}	devsecops	admi
 PUT /api/v1/devsecops/ops/settings	devsecops	h	tenant-actor
 PUT /api/v1/devsecops/pipeline-profiles/{id}	devsecops	adminSession	tenant-admin
 PUT /api/v1/devsecops/policy	devsecops	inTenant	tenant-actor
+PUT /api/v1/devsecops/posture/monthly	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/release-plans/{id}	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/release-settings	devsecops	inTenant	tenant-actor
 PUT /api/v1/devsecops/releases/{id}/change	devsecops	inTenant	tenant-actor

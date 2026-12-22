@@ -360,6 +360,8 @@ func RuleLabel(kind string) string {
 		return "Qualità del codice"
 	case RuleAcceptance:
 		return "UAT firmato"
+	case RuleCodeFindings:
+		return "Rilievi del codice"
 	case RuleSectest:
 		return "Test di sicurezza fatto"
 	case RuleCondition:
@@ -453,6 +455,8 @@ func (s *Service) runRule(ctx context.Context, tx pgx.Tx, sys engine.Actor, g *G
 		return s.ruleQuality(ctx, tx, g, r)
 	case RuleAcceptance:
 		return s.ruleAcceptance(ctx, tx, g, r)
+	case RuleCodeFindings:
+		return s.ruleCodeFindings(ctx, tx, g, r)
 	case RuleSectest:
 		return s.ruleSectest(ctx, tx, g, r)
 	case RuleCondition:

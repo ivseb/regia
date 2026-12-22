@@ -333,6 +333,8 @@ func (st *serveState) startPeriodicJobs(apiSrv *api.Server) {
 	jobs.withDB(intervals.Automation, eng.RunAutomations)
 	// Vulnerabilità governate: scadenze, eccezioni scadute ed escalation.
 	jobs.withDB(intervals.Vulnerability, mods.dso.RunVulnerabilities)
+	// Il report della sicurezza per chi lo vuole ogni mese.
+	jobs.withDB(intervals.Vulnerability, mods.dso.RunMonthlyReports)
 	// Anche una replica solo HTTP accoda le notifiche per la replica che invia.
 	if st.inviteMail != nil {
 		cfg, log, rt, inviteMail := st.cfg, st.log, st.rt, st.inviteMail

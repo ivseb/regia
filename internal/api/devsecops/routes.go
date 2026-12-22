@@ -27,4 +27,5 @@ func Register(mux *http.ServeMux, state *shared.State) {
 	s.devsecopsOpsRoutes(mux)
 	s.devsecopsCampaignRoutes(mux)
 	s.policyRoutes(mux)
+	s.postureRoutes(mux)
 }
