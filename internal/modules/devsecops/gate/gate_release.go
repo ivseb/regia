@@ -88,22 +88,8 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !actor.Has(core.PermRead) {
 		return nil, false, engine.ErrForbidden
 	}
-	const maxChecks = 60
-	if len(items) > maxChecks {
-		return nil, false, engine.OutOfRange("items", 0, maxChecks, "massimo %d verifiche per richiesta", maxChecks)
-	}
-	seen := make(map[string]bool, len(items))
-	for _, it := range items {
-		if it.CheckID == "" {
-			continue
-		}
-		if len(it.CheckID) > 128 || strings.TrimSpace(it.CheckID) != it.CheckID {
-			return nil, false, engine.InvalidValue("check_id", "identificativo di verifica non valido")
-		}
-		if seen[it.CheckID] {
-			return nil, false, engine.Duplicate("check_id", "identificativo di verifica ripetuto")
-		}
-		seen[it.CheckID] = true
+	if err := validateReleaseItems(items); err != nil {
+		return nil, false, err
 	}
 	policies, err := LoadPolicies(ctx, tx)
 	if err != nil {
@@ -113,97 +99,152 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, false, err
 	}
-	// Come nella configurazione del gate, il prefisso vale solo per un
-	// ambiente ancora assente dal catalogo.
-	production := func(name string) bool {
-		for _, e := range environments {
-			if strings.EqualFold(name, e.Name) {
-				return e.IsProduction
-			}
-		}
-		return strings.HasPrefix(strings.ToLower(name), "prod")
-	}
-	active := func(p *GatePolicy) bool {
-		return p != nil && p.Mode != "off" && slices.ContainsFunc(p.Rules, func(r GateRule) bool { return r.Enabled })
-	}
-	pickEnv := func(want string) string {
-		if want != "" {
-			return want
-		}
-		for _, e := range environments {
-			if e.IsProduction && active(policyFor(policies, e.Name)) {
-				return e.Name
-			}
-		}
-		return ""
-	}
+	rc := releaseContext{policies: policies, environments: environments}
 	out := []ReleaseGate{}
 	for _, it := range items {
-		env := pickEnv(strings.TrimSpace(it.Environment))
-		skip := func(status string) {
-			if it.CheckID != "" {
-				out = append(out, ReleaseGate{CheckID: it.CheckID, CheckStatus: status, Version: it.Version, Environment: env, Installed: it.Installed})
-			}
-		}
-		if strings.TrimSpace(it.Application) == "" || strings.TrimSpace(it.Version) == "" {
-			skip("unavailable")
-			continue
-		}
-		policy := policyFor(policies, env)
-		// Una decisione storica resta consultabile anche se le regole
-		// dell'ambiente sono state disattivate in seguito.
-		noPolicy := policy == nil || (it.CheckID != "" && !active(policy))
-		if env == "" || (noPolicy && (!it.Installed || it.CheckID == "")) {
-			skip("no_policy")
-			continue
-		}
-		// Stessa simulazione di Evaluate, con le regole lette una volta per il lotto.
-		input := GateInput{Application: it.Application, Service: it.Service, Environment: env, Version: it.Version, Change: it.Change, Prova: true}
-		gate, err := s.resolve(ctx, tx, actor, input, policies)
-		var o *GateOutcome
-		if err == nil {
-			o, err = s.evaluate(ctx, tx, actor, gate)
-		}
+		env := rc.pickEnv(strings.TrimSpace(it.Environment))
+		g, skipStatus, err := s.releaseItemGate(ctx, tx, actor, it, env, rc)
 		if err != nil {
-			var ve *engine.ValidationError
-			if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
-				skip("unavailable")
-				continue
-			}
 			return nil, false, err
 		}
-		g := ReleaseGate{CheckID: it.CheckID, CheckStatus: "evaluated", Installed: it.Installed, Production: production(env), Application: o.Application, Version: it.Version, Environment: o.Environment, Result: o.Result, Mode: o.Mode,
-			Blocked: o.Result == "fail" && !o.Overridden, Summary: o.Summary, Reasons: []GateReason{}}
-		for _, r := range o.Reasons {
-			if r.Status != "pass" {
-				g.Reasons = append(g.Reasons, r)
+		if skipStatus != "" {
+			if it.CheckID != "" {
+				out = append(out, ReleaseGate{CheckID: it.CheckID, CheckStatus: skipStatus, Version: it.Version, Environment: env, Installed: it.Installed})
 			}
-		}
-		if it.Installed {
-			// Già in produzione: non si valuta «adesso» (la finestra di oggi non dice nulla su ciò che è già uscito).
-			// Vale la decisione registrata quando è stata installata; se non c'è, lo dice «accepted».
-			g.Blocked, g.Reasons = false, []GateReason{}
-			if g.Recorded, err = s.recordedReleaseDecision(ctx, tx, o.Application.ID, o.Environment, it); err != nil {
-				return nil, false, err
-			}
-			if g.Recorded != nil {
-				g.Result = g.Recorded.Outcome
-			} else if noPolicy {
-				skip("no_policy")
-				continue
-			}
-		}
-		g.Accepted = AcceptedBy(o, it.Installed, g.Recorded)
-		if g.Blocked && !it.Installed {
-			ab, err := s.abilityOf(ctx, tx, actor, policies, o.Application.ID, o)
-			if err != nil {
-				return nil, false, err
-			}
-			g.CanOverride = ab.can
+			continue
 		}
 		out = append(out, *g.localized(ctx))
 	}
 	return out, core.CanConfigure(actor), nil
+}
+
+// validateReleaseItems controlla il numero di verifiche e gli identificativi.
+func validateReleaseItems(items []ReleaseGateItem) error {
+	const maxChecks = 60
+	if len(items) > maxChecks {
+		return engine.OutOfRange("items", 0, maxChecks, "massimo %d verifiche per richiesta", maxChecks)
+	}
+	seen := make(map[string]bool, len(items))
+	for _, it := range items {
+		if it.CheckID == "" {
+			continue
+		}
+		if len(it.CheckID) > 128 || strings.TrimSpace(it.CheckID) != it.CheckID {
+			return engine.InvalidValue("check_id", "identificativo di verifica non valido")
+		}
+		if seen[it.CheckID] {
+			return engine.Duplicate("check_id", "identificativo di verifica ripetuto")
+		}
+		seen[it.CheckID] = true
+	}
+	return nil
+}
+
+// releaseContext tiene le politiche e gli ambienti letti una volta per il lotto.
+type releaseContext struct {
+	policies     []GatePolicy
+	environments []gatesql.ActiveEnvironmentsRow
+}
+
+// production dice se l'ambiente è di produzione. Come nella configurazione del
+// gate, il prefisso vale solo per un ambiente ancora assente dal catalogo.
+func (rc releaseContext) production(name string) bool {
+	for _, e := range rc.environments {
+		if strings.EqualFold(name, e.Name) {
+			return e.IsProduction
+		}
+	}
+	return strings.HasPrefix(strings.ToLower(name), "prod")
+}
+
+func activePolicy(p *GatePolicy) bool {
+	return p != nil && p.Mode != "off" && slices.ContainsFunc(p.Rules, func(r GateRule) bool { return r.Enabled })
+}
+
+func (rc releaseContext) pickEnv(want string) string {
+	if want != "" {
+		return want
+	}
+	for _, e := range rc.environments {
+		if e.IsProduction && activePolicy(policyFor(rc.policies, e.Name)) {
+			return e.Name
+		}
+	}
+	return ""
+}
+
+// releaseItemGate valuta una verifica. skipStatus non vuoto indica che la
+// verifica si salta con quello stato (e il cancello restituito non si usa).
+func (s *Service) releaseItemGate(ctx context.Context, tx pgx.Tx, actor engine.Actor, it ReleaseGateItem, env string, rc releaseContext) (g *ReleaseGate, skipStatus string, err error) {
+	if strings.TrimSpace(it.Application) == "" || strings.TrimSpace(it.Version) == "" {
+		return nil, "unavailable", nil
+	}
+	policy := policyFor(rc.policies, env)
+	// Una decisione storica resta consultabile anche se le regole
+	// dell'ambiente sono state disattivate in seguito.
+	noPolicy := policy == nil || (it.CheckID != "" && !activePolicy(policy))
+	if env == "" || (noPolicy && (!it.Installed || it.CheckID == "")) {
+		return nil, "no_policy", nil
+	}
+	o, skipStatus, err := s.evaluateReleaseItem(ctx, tx, actor, it, env, rc)
+	if err != nil || skipStatus != "" {
+		return nil, skipStatus, err
+	}
+	g = newReleaseGate(o, it, rc.production(env))
+	if it.Installed {
+		// Già in produzione: non si valuta «adesso» (la finestra di oggi non dice nulla su ciò che è già uscito).
+		// Vale la decisione registrata quando è stata installata; se non c'è, lo dice «accepted».
+		g.Blocked, g.Reasons = false, []GateReason{}
+		if g.Recorded, err = s.recordedReleaseDecision(ctx, tx, o.Application.ID, o.Environment, it); err != nil {
+			return nil, "", err
+		}
+		if g.Recorded != nil {
+			g.Result = g.Recorded.Outcome
+		} else if noPolicy {
+			return nil, "no_policy", nil
+		}
+	}
+	g.Accepted = AcceptedBy(o, it.Installed, g.Recorded)
+	if g.Blocked && !it.Installed {
+		ab, err := s.abilityOf(ctx, tx, actor, rc.policies, o.Application.ID, o)
+		if err != nil {
+			return nil, "", err
+		}
+		g.CanOverride = ab.can
+	}
+	return g, "", nil
+}
+
+// evaluateReleaseItem simula il cancello per una verifica; una domanda che non
+// si può risolvere o valutare (parametri non validi, elemento mancante) diventa
+// lo stato "unavailable".
+func (s *Service) evaluateReleaseItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, it ReleaseGateItem, env string, rc releaseContext) (o *GateOutcome, skipStatus string, err error) {
+	// Stessa simulazione di Evaluate, con le regole lette una volta per il lotto.
+	input := GateInput{Application: it.Application, Service: it.Service, Environment: env, Version: it.Version, Change: it.Change, Prova: true}
+	gate, err := s.resolve(ctx, tx, actor, input, rc.policies)
+	if err == nil {
+		o, err = s.evaluate(ctx, tx, actor, gate)
+	}
+	if err != nil {
+		var ve *engine.ValidationError
+		if errors.As(err, &ve) || errors.Is(err, engine.ErrNotFound) {
+			return nil, "unavailable", nil
+		}
+		return nil, "", err
+	}
+	return o, "", nil
+}
+
+// newReleaseGate costruisce l'esito di una verifica valutata, con i soli motivi non superati.
+func newReleaseGate(o *GateOutcome, it ReleaseGateItem, production bool) *ReleaseGate {
+	g := &ReleaseGate{CheckID: it.CheckID, CheckStatus: "evaluated", Installed: it.Installed, Production: production, Application: o.Application, Version: it.Version, Environment: o.Environment, Result: o.Result, Mode: o.Mode,
+		Blocked: o.Result == "fail" && !o.Overridden, Summary: o.Summary, Reasons: []GateReason{}}
+	for _, r := range o.Reasons {
+		if r.Status != "pass" {
+			g.Reasons = append(g.Reasons, r)
+		}
+	}
+	return g
 }
 
 // localized traduce motivi e riepilogo nella lingua di chi legge (la stessa del pannello del gate).
