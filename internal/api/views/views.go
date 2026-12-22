@@ -39,6 +39,7 @@ type itemsOut[T any] struct {
 	Items []T `json:"items"`
 }
 
+// listViews elenca le viste salvate visibili a chi chiede, di una pagina (parametro page) o di tutte.
 func (s *Server) listViews(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[views.View], error) {
 		items, err := views.List(r.Context(), tx, viewerOf(p), r.URL.Query().Get("page"))
@@ -46,12 +47,15 @@ func (s *Server) listViews(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// getView restituisce una vista salvata visibile a chi chiede.
 func (s *Server) getView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*views.View, error) {
 		return views.Get(r.Context(), tx, viewerOf(p), r.PathValue("id"))
 	})
 }
 
+// createView salva una nuova vista di una pagina.
+// Controlla nome, tipo, query e impostazioni, che la condivisione richiesta sia permessa a chi crea e che non abbia già 200 viste.
 func (s *Server) createView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in views.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -66,6 +70,7 @@ func (s *Server) createView(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// updateView modifica una vista che chi chiede può cambiare (la propria, o una condivisa se amministra); i campi non indicati restano come sono.
 func (s *Server) updateView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in views.Patch
 	if !shared.DecodeJSON(w, r, &in) {
@@ -80,6 +85,7 @@ func (s *Server) updateView(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// deleteView elimina una vista che chi chiede può cambiare; se la vede ma non può modificarla la richiesta è vietata.
 func (s *Server) deleteView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		id := r.PathValue("id")
@@ -90,6 +96,7 @@ func (s *Server) deleteView(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// duplicateView crea una copia personale di una vista visibile, con il nome indicato.
 func (s *Server) duplicateView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Name string `json:"name"`
@@ -106,6 +113,7 @@ func (s *Server) duplicateView(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// favoriteView mette o toglie una vista dai preferiti di chi chiede, che deve poterla vedere.
 func (s *Server) favoriteView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Favorite bool `json:"favorite"`
@@ -118,7 +126,8 @@ func (s *Server) favoriteView(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
-// defaultView: PUT /views/default {page, view_id (vuoto = nessuna), for: "me" | "tenant"}.
+// defaultView imposta, o toglie con view_id vuoto, la vista predefinita di una pagina per chi chiede o, con for = "tenant", per tutta l'organizzazione.
+// Per tutta l'organizzazione serve essere amministratore e la vista deve essere condivisa con tutti.
 func (s *Server) defaultView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Page   string `json:"page"`
@@ -136,6 +145,7 @@ func (s *Server) defaultView(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// viewGroups elenca i gruppi con cui chi chiede può condividere una vista: quelli di cui fa parte, tutti per chi amministra.
 func (s *Server) viewGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[views.Group], error) {
 		items, err := views.ShareGroups(r.Context(), tx, viewerOf(p))
@@ -143,6 +153,7 @@ func (s *Server) viewGroups(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// favoriteViews elenca i preferiti di chi chiede, nell'ordine scelto, con il contatore di ciascuno.
 func (s *Server) favoriteViews(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[views.Favorite], error) {
 		items, err := views.Favorites(r.Context(), tx, s.Engine, shared.ActorOf(r, p), viewerOf(p))
