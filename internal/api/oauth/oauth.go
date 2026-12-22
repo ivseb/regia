@@ -61,6 +61,7 @@ func corsOpen(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Expose-Headers", "WWW-Authenticate")
 }
 
+// oauthPreflight risponde alle richieste CORS preliminari degli endpoint OAuth e dei metadati, per i client che girano nel browser.
 func oauthPreflight(w http.ResponseWriter, r *http.Request) {
 	corsOpen(w)
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -162,6 +163,8 @@ func (s *Server) oauthServerMeta(w http.ResponseWriter, r *http.Request) {
 	oauthJSON(w, http.StatusOK, out)
 }
 
+// oauthRegister registra un client OAuth con la registrazione dinamica (RFC 7591) e ne restituisce l'identificativo.
+// Serve `Content-Type: application/json`; i client sono pubblici, senza segreto, con codice di autorizzazione e PKCE. Le registrazioni sono limitate per indirizzo.
 func (s *Server) oauthRegister(w http.ResponseWriter, r *http.Request) {
 	ip := shared.ClientIP(r)
 	if !s.OauthRate.Allow("register|"+ip.String(), 10, time.Hour) {
@@ -233,6 +236,8 @@ func oauthRedirectURL(redirect string, params map[string]string) string {
 	return u.String()
 }
 
+// oauthAuthorize avvia l'autorizzazione OAuth (codice con PKCE S256) di un client verso il server MCP e manda la persona alla pagina del consenso.
+// Una richiesta non valida non torna al client: la pagina del consenso dice il motivo.
 func (s *Server) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	ip := shared.ClientIP(r)
 	if !s.OauthRate.Allow("authorize|"+ip.String(), 60, 10*time.Minute) {
@@ -339,6 +344,8 @@ func (s *Server) oauthRequestError(w http.ResponseWriter, r *http.Request, err e
 	}
 }
 
+// oauthRequestView restituisce a chi ha una sessione i dati della richiesta di collegamento da approvare: il client, dove tornerà, i permessi chiesti, le organizzazioni da scegliere e il valore anti-CSRF.
+// Se la richiesta non esiste o è scaduta risponde 404.
 func (s *Server) oauthRequestView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	req, err := s.Auth.OAuthRequest(r.Context(), r.PathValue("id"), p.AccountID)
 	if err != nil {
@@ -369,6 +376,8 @@ func (s *Server) oauthRequestView(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// oauthDecide registra la scelta della persona sulla richiesta di collegamento: consenso o rifiuto, con l'organizzazione e l'eventuale sola lettura.
+// Serve il valore anti-CSRF letto con la richiesta; risponde con l'indirizzo a cui rimandare la persona, con il codice o l'errore.
 func (s *Server) oauthDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		CSRF     string `json:"csrf"`
@@ -430,6 +439,8 @@ func oauthForm(w http.ResponseWriter, r *http.Request) (url.Values, string, bool
 	return f, clientID, true
 }
 
+// oauthToken scambia un codice di autorizzazione (`authorization_code`, con il verificatore PKCE) o un token di rinnovo (`refresh_token`) con un access token per il server MCP.
+// Il corpo è `application/x-www-form-urlencoded`; le richieste sono limitate per indirizzo.
 func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) {
 	if !s.OauthRate.Allow("token|"+shared.ClientIP(r).String(), 60, time.Minute) {
 		w.Header().Set("Retry-After", "60")
@@ -482,6 +493,7 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) {
 		RefreshToken: toks.RefreshToken, Scope: toks.Scope})
 }
 
+// oauthRevoke revoca un token OAuth (RFC 7009). Il corpo è `application/x-www-form-urlencoded` con `token`.
 func (s *Server) oauthRevoke(w http.ResponseWriter, r *http.Request) {
 	if !s.OauthRate.Allow("revoke|"+shared.ClientIP(r).String(), 60, time.Minute) {
 		w.Header().Set("Retry-After", "60")
