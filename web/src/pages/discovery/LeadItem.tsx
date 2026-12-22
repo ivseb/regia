@@ -80,7 +80,13 @@ export function LeadItem({ d, lead }: { d: Desk; lead: Lead }) {
           <span
             className={"ds-pill " + (lead.state === "done" ? "ds-ok" : lead.state === "dead" ? "dn-dead" : "ds-warn")}
           >
-            {t(idea && lead.state === "done" ? "lead.state.confirmed" : `lead.state.${lead.state}`)}
+            {t(
+              idea && lead.state === "done"
+                ? "lead.state.confirmed"
+                : idea && lead.state === "dead"
+                  ? "lead.state.rejected"
+                  : `lead.state.${lead.state}`,
+            )}
           </span>
         </div>
         <small>

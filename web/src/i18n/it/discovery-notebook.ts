@@ -88,6 +88,7 @@ export default {
   "discovery.notebook.lead.state.dead": "Non porta a niente",
   "discovery.notebook.lead.state.unconfirmed": "Da confermare",
   "discovery.notebook.lead.state.confirmed": "Confermata",
+  "discovery.notebook.lead.state.rejected": "Non regge",
   "discovery.notebook.lead.by": "suggerita da {name}",
   "discovery.notebook.lead.suggestedBy": "Chi l’ha suggerita",
   "discovery.notebook.lead.waitingSince": "dal {date}",

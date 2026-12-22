@@ -178,3 +178,60 @@ test("Discovery · due persone insieme, note personali e sola lettura @readabili
   await reader.context().close();
   await other.context().close();
 });
+
+test("Discovery · ordine, ipotesi, eliminazione, archivio e accesso d’ufficio", async ({ page, browser }) => {
+  const { path, id, slug, send } = await newNotebook(page);
+  const topic = await send("topic", { rev: 1, notebook: { topic: { title: "Prima cosa" } } });
+  await send("topic", { rev: 1, notebook: { topic: { title: "Seconda cosa" } } });
+  await send("lead", {
+    rev: 1,
+    notebook: { lead: { topic_id: topic.id, kind: "idea", title: "Bastano due urgenze", state: "unconfirmed" } },
+  });
+  await send("source", { kind: "note", title: "Nota da buttare", text: "Nota da buttare", consent: true });
+  await page.goto(path);
+  await button(page, "Cambia l’ordine").click();
+  await button(page, "Sposta su: Seconda cosa").click();
+  await expect(button(page, "Sposta su: Seconda cosa")).toBeDisabled();
+  await button(page, "Fine").click();
+  await expect(desk(page).getByTestId("discovery-topics").getByRole("button", { name: /cosa/ }).first()).toContainText(
+    "Seconda cosa",
+  );
+
+  await page.goto(path + "&view=home&item=" + topic.id);
+  const lead = desk(page).getByTestId("discovery-lead");
+  await button(page, /^Non regge/).click();
+  await expect(button(page, /^Riapri/)).toBeVisible();
+  await expect(lead).toContainText("Non regge");
+  await expect(lead).not.toContainText("Non porta a niente");
+
+  await page.goto(path + "&view=sources");
+  await button(page, /^Nota da buttare/).click();
+  await button(page, "Elimina").click();
+  await expect(desk(page)).toContainText("Non si può annullare");
+  await button(page, "Elimina").click();
+  await expect(button(page, /Torna all’elenco/)).toHaveCount(0);
+  await expect(desk(page).getByText("Nota da buttare")).toHaveCount(0);
+
+  // Archiviata si legge tutto e non si cambia niente, finché non si riapre.
+  await button(page, "Partecipanti").click();
+  await button(page, "Archivia").click();
+  await expect(button(page, "Riapri")).toBeVisible();
+  for (const view of ["", "&view=home&item=" + topic.id, "&view=sources", "&view=document"]) {
+    await page.goto(path + view);
+    await expect(desk(page)).toContainText("Archiviata");
+    for (const name of ["Aggiungi", "Scrivi una nota", "Salva la nota", "Elimina", /^Modifica/, /^Riapri/])
+      await expect(button(page, name)).toHaveCount(0);
+  }
+
+  // Chi amministra non la trova fra le sue: ci entra con un motivo e per poco tempo.
+  const admin = await openAs(browser, "admin", slug, "/discovery");
+  await expect(admin.getByText("Come deve evolvere Regia")).toHaveCount(0);
+  await admin.getByText("Accesso amministrativo motivato").click();
+  await admin.getByLabel("Identificativo Discovery").fill(id);
+  await admin.getByLabel("Motivazione per il registro di audit").fill("Verifica richiesta dal titolare");
+  await admin.getByRole("button", { name: "Accedi per 15 minuti" }).click();
+  await expect(desk(admin)).toContainText("accesso registrato");
+  await admin.getByRole("button", { name: "Termina accesso" }).click();
+  await expect(admin.getByText("Come deve evolvere Regia")).toHaveCount(0);
+  await admin.context().close();
+});
