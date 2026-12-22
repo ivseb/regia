@@ -16,34 +16,8 @@ import (
 
 // buildGroups compone i rilasci dalla fotografia.
 func buildGroups(board []*devboard.BoardService, changes map[string]*relChange, tests map[string]bool, plans *relPlans, now time.Time) []RelGroup {
-	parts := map[string][]relPart{}
-	var order []string
-	for _, b := range board {
-		if b.Origin == "third_party" {
-			continue
-		}
-		for _, v := range comingVersions(b, now) {
-			if v.ChangeID == "" {
-				v.ChangeID = plans.changeOf(b, v.Version)
-			}
-			key := b.ID + "|" + strings.ToLower(v.Version)
-			if c := changes[v.ChangeID]; c != nil && !c.own {
-				key = c.id
-			}
-			if _, ok := parts[key]; !ok {
-				order = append(order, key)
-			}
-			parts[key] = append(parts[key], relPart{b, v})
-		}
-	}
-	// Il rilascio di un asset è in vista da quando è pianificato, anche se non è ancora arrivato niente.
-	for _, a := range plans.assets {
-		_, ok := parts[a.change]
-		if !ok && changes[a.change] != nil && slices.ContainsFunc(plans.open, func(p plan.PlanView) bool { return p.Status == "planned" && p.Asset != nil && p.Asset.ID == a.ID }) {
-			parts[a.change] = nil
-			order = append(order, a.change)
-		}
-	}
+	parts, order := collectParts(board, changes, plans, now)
+	order = addPlannedAssetGroups(parts, order, changes, plans)
 	// I componenti dello stesso change già usciti da più di due settimane completano il rilascio.
 	for _, b := range board {
 		for _, v := range b.Releases {
@@ -69,6 +43,45 @@ func buildGroups(board []*devboard.BoardService, changes map[string]*relChange, 
 		return c.At.Compare(a.At)
 	})
 	return out
+}
+
+// collectParts raggruppa le versioni in arrivo per rilascio: per change, o per servizio e versione quando il
+// change è proprio di quella versione. L'ordine delle chiavi è quello di scoperta.
+func collectParts(board []*devboard.BoardService, changes map[string]*relChange, plans *relPlans, now time.Time) (map[string][]relPart, []string) {
+	parts := map[string][]relPart{}
+	var order []string
+	for _, b := range board {
+		if b.Origin == "third_party" {
+			continue
+		}
+		for _, v := range comingVersions(b, now) {
+			if v.ChangeID == "" {
+				v.ChangeID = plans.changeOf(b, v.Version)
+			}
+			key := b.ID + "|" + strings.ToLower(v.Version)
+			if c := changes[v.ChangeID]; c != nil && !c.own {
+				key = c.id
+			}
+			if _, ok := parts[key]; !ok {
+				order = append(order, key)
+			}
+			parts[key] = append(parts[key], relPart{b, v})
+		}
+	}
+	return parts, order
+}
+
+// addPlannedAssetGroups aggiunge i rilasci di asset pianificati: sono in vista da quando sono pianificati,
+// anche se non è ancora arrivato niente.
+func addPlannedAssetGroups(parts map[string][]relPart, order []string, changes map[string]*relChange, plans *relPlans) []string {
+	for _, a := range plans.assets {
+		_, ok := parts[a.change]
+		if !ok && changes[a.change] != nil && slices.ContainsFunc(plans.open, func(p plan.PlanView) bool { return p.Status == "planned" && p.Asset != nil && p.Asset.ID == a.ID }) {
+			parts[a.change] = nil
+			order = append(order, a.change)
+		}
+	}
+	return order
 }
 
 func groupOf(key string, ps []relPart, changes map[string]*relChange, tests map[string]bool, plans *relPlans) RelGroup {
