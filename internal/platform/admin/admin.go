@@ -46,6 +46,7 @@ type Error struct {
 	Params map[string]any
 }
 
+// Error restituisce il messaggio da mostrare così com'è; stato, codice e campo servono all'API per la risposta.
 func (e *Error) Error() string { return e.Msg }
 
 func invalid(field, msg string) error {
@@ -61,11 +62,15 @@ func supplierNoRoles() error {
 }
 
 var (
-	ErrNotFound  = &Error{Status: 404, Code: "admin.not_found", Msg: "elemento inesistente"}
+	// ErrNotFound: la persona o l'oggetto non esiste nell'organizzazione (404).
+	ErrNotFound = &Error{Status: 404, Code: "admin.not_found", Msg: "elemento inesistente"}
+	// ErrLastAdmin: la modifica lascerebbe l'organizzazione senza amministratori attivi con un account. Si controlla prima del commit di ogni cambio che può ridurli (409).
 	ErrLastAdmin = &Error{Status: 409, Code: "admin.last_admin",
 		Msg: "operazione non consentita: l'organizzazione resterebbe senza amministratori attivi"}
+	// ErrSharedAccount: l'account vale anche in altre organizzazioni o è di piattaforma, quindi password e MFA li reimposta solo un amministratore di piattaforma (409).
 	ErrSharedAccount = &Error{Status: 409, Code: "admin.shared_account",
 		Msg: "l'account vale anche in altre organizzazioni (o è un amministratore di piattaforma): password e MFA li può reimpostare solo un amministratore di piattaforma"}
+	// ErrSelf: l'amministratore non può sospendere né revocare l'accesso a se stesso (409).
 	ErrSelf = &Error{Status: 409, Code: "admin.self", Msg: "non puoi sospendere te stesso"}
 )
 
@@ -83,6 +88,7 @@ type Service struct {
 	opts Options
 }
 
+// New crea il servizio sul database d. Senza valori in o, gli inviti durano 7 giorni, i link di ripristino 24 ore e l'accesso con password resta attivo.
 func New(d *db.DB, o Options) *Service {
 	if o.InviteTTL == 0 {
 		o.InviteTTL = 7 * 24 * time.Hour

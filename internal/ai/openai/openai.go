@@ -255,6 +255,7 @@ func convert(req ai.Request, r response) (*ai.Response, error) {
 	return out, nil
 }
 
+// Chat chiama l'API Responses di OpenAI e traduce la risposta.
 func (p *provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
 	var r response
 	if err := p.c.JSON(ctx, http.MethodPost, "/responses", build(req), &r); err != nil {

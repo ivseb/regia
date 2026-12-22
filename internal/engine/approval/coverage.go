@@ -19,6 +19,8 @@ type Route struct {
 	Entries []Destination `json:"entries"`
 	Gap     bool          `json:"gap"`
 }
+
+// Destination è una riga del percorso di approvazione mostrato in anteprima: il passo (da 1), chi decide (Names, più i Substitutes in servizio) e se la riga è scoperta (Gap: nessuno può firmare, anche per la separazione dei compiti).
 type Destination struct {
 	Independent  bool     `json:"independent,omitempty"`
 	Contributors int      `json:"contributors,omitempty"`
@@ -54,6 +56,7 @@ func (s *Service) selectSubject(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	return id, r, ok, err
 }
 
+// Preview dà il percorso che seguirebbe l'approvazione di el verso la fase stage con l'importo amount (centesimi), dove actor è chi chiede (conta per la separazione dei compiti). Restituisce nil, senza errore, se nessuna regola corrisponde.
 func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, stage string, amount int64) (*Route, error) {
 	_, r, ok, err := s.selectSubject(ctx, tx, el, stage, amount)
 	if err != nil || !ok {
@@ -345,6 +348,7 @@ func publicationCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, p P
 	return nil
 }
 
+// PreviewRisk è Preview per le deroghe, dove la regola dipende dal punteggio di rischio score invece che dall'importo. Restituisce nil se manca la policy o nessuna regola corrisponde.
 func (s *Service) PreviewRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, stage string, score int) (*Route, error) {
 	_, p, err := policyFor(ctx, tx, stage, el.TypeID)
 	if err != nil || p == nil {

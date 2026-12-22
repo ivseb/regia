@@ -156,6 +156,7 @@ type Security struct {
 	PendingMFA int `json:"pending_mfa"`
 }
 
+// GetSecurity legge la politica MFA dell'organizzazione (off, admins o all; «off» se mai impostata) e quante persone con password, tra quelle a cui si applica, non hanno ancora attivato l'MFA.
 func (s *Service) GetSecurity(ctx context.Context, tenantID string) (*Security, error) {
 	out := &Security{MFAPolicy: "off"}
 	err := s.read(ctx, tenantID, func(tx pgx.Tx) error {

@@ -17,7 +17,9 @@ const version = 1
 const KeySize = 32
 
 var (
-	ErrKey     = errors.New("chiave applicativa non valida: servono 32 byte")
+	// ErrKey: la chiave applicativa non è di 32 byte.
+	ErrKey = errors.New("chiave applicativa non valida: servono 32 byte")
+	// ErrDecrypt: il segreto non si decifra, perché la chiave applicativa è diversa o il dato è stato alterato.
 	ErrDecrypt = errors.New("impossibile decifrare il segreto: chiave applicativa diversa o dato alterato")
 )
 

@@ -95,6 +95,7 @@ func openArchive(file, passphrase string) (*archive, error) {
 	return a, nil
 }
 
+// Close chiude il file dell'archivio di backup letto da un ripristino.
 func (a *archive) Close() error { return a.f.Close() }
 
 // copy copia la voce corrente in w calcolandone lo sha256.

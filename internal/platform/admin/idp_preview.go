@@ -20,12 +20,16 @@ type GroupPreviewInput struct {
 	From   string `json:"from"`
 	To     string `json:"to"`
 }
+
+// GroupState è ciò che una persona ha per effetto dei gruppi: appartenenze, permessi, da dove derivano e ruoli sugli oggetti.
 type GroupState struct {
 	Memberships []string `json:"memberships"`
 	Permissions []string `json:"permissions"`
 	Sources     []string `json:"sources"`
 	ObjectRoles []string `json:"object_roles"`
 }
+
+// GroupPreview è l'esito della prova di un cambio di gruppo aziendale: com'era la persona prima e com'è dopo; NoAdmin dice che il cambio lascerebbe l'organizzazione senza amministratori. Non scrive nulla.
 type GroupPreview struct {
 	Before  GroupState `json:"before"`
 	After   GroupState `json:"after"`

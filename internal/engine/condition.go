@@ -91,6 +91,7 @@ type matcher struct {
 	b     bool
 }
 
+// String restituisce il testo originale della condizione, senza spazi ai bordi.
 func (c Condition) String() string { return c.src }
 
 // Empty dice se la condizione è vuota (sempre vera).

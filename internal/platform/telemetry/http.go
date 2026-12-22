@@ -79,6 +79,7 @@ func Instrument(client *http.Client, name string) {
 	client.Transport = transport{name, base}
 }
 
+// RoundTrip esegue la richiesta tracciandola come chiamata a un fornitore esterno; segna errore se la chiamata fallisce o la risposta ha stato 400 o più. Senza tracce attive passa dritto al trasporto.
 func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if r := current(req.Context()); r == nil || r.tracer == nil {
 		return t.base.RoundTrip(req)
@@ -89,6 +90,7 @@ func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
+// CloseIdleConnections inoltra la richiesta al trasporto sottostante, se la supporta.
 func (t transport) CloseIdleConnections() {
 	if c, ok := t.base.(interface{ CloseIdleConnections() }); ok {
 		c.CloseIdleConnections()

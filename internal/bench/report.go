@@ -25,6 +25,7 @@ type Result struct {
 	FirstErr string
 }
 
+// OK dice se lo scenario passa: nessun errore e 95° percentile entro il budget dello scenario.
 func (r Result) OK() bool { return r.Errors == 0 && r.P95 <= r.Budget }
 
 // Report è l'esito della misura.

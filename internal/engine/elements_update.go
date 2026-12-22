@@ -94,6 +94,7 @@ func (s *Service) checkEditableFor(ctx context.Context, tx pgx.Tx, actor Actor, 
 		Extra: map[string]any{"why": ve.Code}})
 }
 
+// Update modifica un elemento con i controlli di lettura, scrittura e versione: chi chiama deve essere già dentro la transazione. Un elemento chiuso o in approvazione si rifiuta con ValidationError, salvo per chi amministra l'organizzazione.
 func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, in UpdateInput) (*Element, error) {
 	return s.update(ctx, tx, actor, elementID, in, false)
 }

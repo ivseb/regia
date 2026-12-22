@@ -248,6 +248,7 @@ func statusError(status int, body []byte) error {
 	return pe
 }
 
+// Chat chiama /chat/completions di un servizio compatibile OpenAI; se manca la scelta nella risposta restituisce bad_response.
 func (p *provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
 	var w wireResponse
 	if err := p.do(ctx, http.MethodPost, "/chat/completions", toWire(req), &w); err != nil {

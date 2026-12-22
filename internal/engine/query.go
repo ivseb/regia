@@ -36,6 +36,7 @@ func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor Actor, q string, 
 	return s.SearchInProgram(ctx, tx, actor, q, limit, after, "")
 }
 
+// SearchInProgram cerca elementi con il linguaggio di query, limitandosi agli elementi del programma o dell'area indicati (tutti se area è vuota). Una query di una sola parola che è un codice di catalogo (APP-MOB) mette l'elemento in testa alla prima pagina.
 func (s *Service) SearchInProgram(ctx context.Context, tx pgx.Tx, actor Actor, q string, limit int, after, area string) (Page, error) {
 	scope, err := ProgramItems(ctx, tx, actor, area)
 	if err != nil {

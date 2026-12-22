@@ -21,6 +21,7 @@ type Rules struct {
 	ConfigReason       bool `json:"config_reason"`
 }
 
+// Governance legge le regole di governo dell'organizzazione corrente nella transazione tx.
 func Governance(ctx context.Context, tx pgx.Tx) (Rules, error) {
 	var r Rules
 	raw, err := rbacsql.New(tx).GovernanceRules(ctx)
@@ -31,6 +32,7 @@ func Governance(ctx context.Context, tx pgx.Tx) (Rules, error) {
 	return r, err
 }
 
+// Permissions espande perms nei permessi effettivi. Con gli incarichi attivi (Mandates), projects.plan, devsecops.admin e requirements.admin si ottengono solo se concessi espressamente, non da un permesso più ampio; chi ha il permesso totale o tenant.admin li riceve comunque.
 func (r Rules) Permissions(perms []string) []string {
 	if !r.Mandates || slices.Contains(perms, All) || slices.Contains(perms, "tenant.admin") {
 		return Expand(perms)

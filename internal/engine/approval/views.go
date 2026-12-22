@@ -58,6 +58,7 @@ type StepView struct {
 // l'approvazione pur essendo tra chi decide; non lo è il passo di altri, che può decidere ma non gli tocca.
 func (v StepView) Yours() bool { return v.CanDecide && (!v.ByAdmin || v.NotYou != "") }
 
+// RequestView è una richiesta di approvazione come la vede chi guarda la scheda: stato, passi con chi può decidere, scadenza e azioni consentite a chi guarda. Importi in centesimi.
 type RequestView struct {
 	ID          string     `json:"id"`
 	Stage       string     `json:"stage"`

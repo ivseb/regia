@@ -13,8 +13,11 @@ import (
 )
 
 const (
-	It      = "it"
-	En      = "en"
+	// It è il codice dell'italiano.
+	It = "it"
+	// En è il codice dell'inglese.
+	En = "en"
+	// Default è la lingua usata quando non se ne conosce un'altra (italiano).
 	Default = It
 )
 

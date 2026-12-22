@@ -11,6 +11,7 @@ import (
 // ErrTrailing distingue un secondo valore dai problemi di sintassi del primo.
 var ErrTrailing = errors.New("JSON: trailing data")
 
+// Decode legge da r un solo valore JSON in dst. Rifiuta campi sconosciuti e dati dopo il valore (ErrTrailing); accetta invece i duplicati, che si controllano con DecodePatch.
 func Decode(r io.Reader, dst any) error {
 	dec := json.NewDecoder(r)
 	dec.DisallowUnknownFields()
@@ -27,6 +28,7 @@ func Decode(r io.Reader, dst any) error {
 	return ErrTrailing
 }
 
+// Unmarshal è Decode su byte già letti: stesse regole su campi sconosciuti e dati in coda.
 func Unmarshal(raw []byte, dst any) error {
 	return Decode(bytes.NewReader(raw), dst)
 }

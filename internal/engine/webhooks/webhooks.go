@@ -60,12 +60,14 @@ type Error struct {
 	Msg    string
 }
 
+// Error restituisce il messaggio da mostrare così com'è; stato e codice servono all'API.
 func (e *Error) Error() string { return e.Msg }
 
 func invalid(field, msg string) error {
 	return &Error{Status: 422, Code: "validation", Field: field, Msg: msg}
 }
 
+// ErrNotFound: identificatore non valido o webhook inesistente nell'organizzazione (404).
 var ErrNotFound = &Error{Status: 404, Code: "webhook.not_found", Msg: "webhook inesistente"}
 
 // Actor è l'amministratore che configura.
@@ -98,6 +100,7 @@ type Service struct {
 	client *http.Client
 }
 
+// New crea il servizio dei webhook. I valori mancanti hanno un default: timeout di 10 secondi, cassaforte dei segreti con chiave casuale in memoria (i segreti cifrati non sopravvivono al riavvio), registro predefinito e client HTTP che rifiuta gli indirizzi privati salvo AllowPrivate.
 func New(o Options) *Service {
 	if o.Timeout == 0 {
 		o.Timeout = 10 * time.Second

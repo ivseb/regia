@@ -200,6 +200,7 @@ func chatError(msg string) error {
 	return &ai.ProviderError{Code: "provider_error", Msg: "Ollama non ha completato la risposta"}
 }
 
+// Chat chiama Ollama e attende la risposta intera (è ChatStream senza callback).
 func (p *provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
 	return p.ChatStream(ctx, req, nil)
 }

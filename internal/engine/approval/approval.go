@@ -25,6 +25,7 @@ type Policy struct {
 	DueDays int `json:"due_days,omitempty"`
 }
 
+// Rule è una regola dell'iter: se When è vero per i fatti dell'elemento, si seguono i Steps in sequenza. Tra le regole di una policy vale la prima che corrisponde.
 type Rule struct {
 	When  When   `json:"when"`
 	Steps []Step `json:"steps"`
@@ -55,7 +56,9 @@ type Step struct {
 }
 
 const (
+	// ModeAll: il passo si chiude quando firmano tutti i titolari (ogni persona del ruolo o del gruppo).
 	ModeAll = "all"
+	// ModeAny: al passo basta una firma, e la prima lo chiude.
 	ModeAny = "any"
 )
 
@@ -67,6 +70,7 @@ func stepMode(st Step) string {
 	return ModeAll
 }
 
+// Approver indica chi firma un passo, con uno solo dei criteri: ruolo sull'elemento, organo di governo, persona precisa o gruppo dell'organizzazione.
 type Approver struct {
 	Role   string `json:"role,omitempty"`   // ruolo stakeholder sull'elemento
 	Body   string `json:"body,omitempty"`   // id dell'organo di governance o, come prima, il suo tipo (bodies.go)
@@ -87,8 +91,10 @@ type Facts struct {
 	Extra map[string]any
 }
 
+// FactsFunc calcola i fatti di un elemento (importo, motivazione, rischio) che le regole di approvazione confrontano con le soglie. Ogni modulo ne registra una per il suo tipo con Service.Facts.
 type FactsFunc func(ctx context.Context, tx pgx.Tx, el *engine.Element) (Facts, error)
 
+// Service gestisce le richieste di approvazione: le apre quando una transizione lo chiede, raccoglie le decisioni passo per passo, solleciti e ritiri, e alla chiusura cambia lo stato dell'elemento oppure avvisa il modulo che ha registrato il soggetto (budget, trasferimenti). Guard, se presente, controlla il perimetro del soggetto prima di ogni firma favorevole.
 type Service struct {
 	// Guard verifica il perimetro del soggetto prima di ogni firma favorevole.
 	Guard func(context.Context, pgx.Tx, string, string) error
@@ -139,7 +145,9 @@ func (s *Service) OnClose(subject string, fn CloseFunc) { s.closers[subject] = f
 func (s *Service) SeparateRequester(subject string) { s.separate[subject] = true }
 
 var (
-	ErrNotPending  = errors.New("la decisione è già stata presa")
+	// ErrNotPending: la richiesta o il passo sono già stati decisi, ritirati o chiusi.
+	ErrNotPending = errors.New("la decisione è già stata presa")
+	// ErrNotYourTurn: si decide un passo non ancora attivo, perché il precedente non è chiuso.
 	ErrNotYourTurn = errors.New("questo passo non è ancora attivo: si attende il passo precedente")
 	// ErrSelfApproval: separazione dei compiti, chi ha chiesto non decide.
 	ErrSelfApproval = fmt.Errorf("%w: chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)", engine.ErrForbidden)

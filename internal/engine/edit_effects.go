@@ -35,6 +35,7 @@ func (e ChangeEffects) Empty() bool {
 // ErrConfirmChange: la modifica ha effetti da confermare. Chi la riceve annulla la transazione.
 type ErrConfirmChange struct{ Effects ChangeEffects }
 
+// Error dice che la scelta ha effetti collaterali da confermare; gli effetti sono in Effects.
 func (e *ErrConfirmChange) Error() string {
 	return "questa scelta cambia anche altro: va confermata"
 }

@@ -90,6 +90,7 @@ type Problem struct {
 	Msg   string
 }
 
+// Error restituisce il messaggio, già in italiano; campo e codice servono all'API per tradurlo.
 func (p *Problem) Error() string { return p.Msg }
 
 func bad(field, code, format string, a ...any) error {

@@ -45,6 +45,7 @@ func HashPassword(pw string) (string, error) {
 		argon2.Version, argonMemoryKiB, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
 
+// ValidatePassword controlla solo la lunghezza (da MinPasswordLen a MaxPasswordLen caratteri), senza regole di composizione.
 func ValidatePassword(pw string) error {
 	if n := len([]rune(pw)); n < MinPasswordLen || len(pw) > MaxPasswordLen {
 		return fmt.Errorf("la password deve avere almeno %d caratteri", MinPasswordLen)

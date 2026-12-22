@@ -36,14 +36,20 @@ import (
 
 const (
 	// Prefissi dei segreti: il middleware riconosce l'access token OAuth dal prefisso.
-	OAuthAccessPrefix  = "myo_"
+	OAuthAccessPrefix = "myo_"
+	// OAuthRefreshPrefix distingue i refresh token OAuth dagli altri segreti.
 	OAuthRefreshPrefix = "myr_"
 	oauthCodePrefix    = "myc_"
 
-	OAuthAccessTTL  = time.Hour
+	// OAuthAccessTTL è la validità di un access token OAuth.
+	OAuthAccessTTL = time.Hour
+	// OAuthRefreshTTL è la validità di un refresh token OAuth.
 	OAuthRefreshTTL = 30 * 24 * time.Hour
-	OAuthGrantTTL   = 365 * 24 * time.Hour
-	OAuthCodeTTL    = 2 * time.Minute
+	// OAuthGrantTTL è la durata del consenso dato a un'app collegata: dopo un anno va riconfermato.
+	OAuthGrantTTL = 365 * 24 * time.Hour
+	// OAuthCodeTTL è la validità del codice di autorizzazione, da scambiare subito con i token.
+	OAuthCodeTTL = 2 * time.Minute
+	// OAuthRequestTTL è il tempo che la persona ha, dopo aver aperto la richiesta di autorizzazione, per approvarla.
 	OAuthRequestTTL = 10 * time.Minute
 
 	// MaxOAuthClients è il numero massimo di client registrati e non revocati nell'istanza.
@@ -51,7 +57,9 @@ const (
 	// maxOAuthGrants: app collegate attive per membro.
 	maxOAuthGrants = 50
 
-	ScopeRead  = "mcp:read"
+	// ScopeRead è lo scope che consente la sola lettura alla risorsa MCP.
+	ScopeRead = "mcp:read"
+	// ScopeWrite è lo scope che consente anche la scrittura alla risorsa MCP.
 	ScopeWrite = "mcp:write"
 )
 
@@ -65,6 +73,7 @@ type OAuthError struct {
 	Desc   string
 }
 
+// Error rende l'errore nella forma «codice: descrizione» del protocollo; stato HTTP e campi servono alla risposta.
 func (e *OAuthError) Error() string { return e.Code + ": " + e.Desc }
 
 func oauthErr(status int, code, desc string) *OAuthError {

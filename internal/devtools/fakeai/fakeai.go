@@ -95,6 +95,7 @@ func New(ai.ProviderConfig) (ai.Provider, error) { return provider{}, nil }
 // la prova di connessione lo segna fra quelli che fanno solo riassunti e bozze.
 const ModelNoTools = "fake-no-tools"
 
+// Models elenca i tre modelli finti: rapido, approfondito e uno senza strumenti.
 func (provider) Models(context.Context) ([]ai.ModelInfo, error) {
 	no := false
 	return []ai.ModelInfo{{ID: ModelFast, Name: "Finto rapido", Tier: ai.TierFast}, {ID: ModelDeep, Name: "Finto approfondito", Tier: ai.TierDeep},
@@ -129,6 +130,7 @@ func (provider) CountTokens(ctx context.Context, req ai.Request) (int64, error) 
 	return approxTokens(req), ctx.Err()
 }
 
+// Chat risponde seguendo lo scenario scelto dal nome del modello («scenario:<nome>») e registra la richiesta per le prove; senza scenario risponde con testi finti. Finito lo scenario restituisce scenario_empty.
 func (provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

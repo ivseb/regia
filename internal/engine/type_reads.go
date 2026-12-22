@@ -88,6 +88,7 @@ type TypeReadError struct {
 	Perm    string
 }
 
+// Error spiega all'utente che il tipo si vede solo in breve e quale permesso serve per aprirlo.
 func (e *TypeReadError) Error() string {
 	name := rbac.ReadName(e.Perm)
 	if name == "" {

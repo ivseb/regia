@@ -24,10 +24,14 @@ type BriefInput struct {
 	Sources []BriefSource `json:"sources"`
 	Apps    []BriefApp    `json:"apps"`
 }
+
+// BriefSource è un estratto di testo numerato che il chiamante dà alla proposta; il modello cita gli estratti per ID, mai per contenuto.
 type BriefSource struct {
 	ID   int    `json:"id"`
 	Text string `json:"text"`
 }
+
+// BriefApp è un applicativo del catalogo passato alla proposta d'impatto: il modello decide se le fonti ne chiedono la modifica, la verifica o l'esclusione e cita il passaggio tra gli estratti indicati in Refs (BriefSource.ID).
 type BriefApp struct {
 	Key   string `json:"key"`
 	Code  string `json:"code"`
@@ -75,6 +79,7 @@ func (a BriefApp) valid(ids map[int]bool, keys map[string]bool) bool {
 	return true
 }
 
+// Brief propone titolo, requisiti, domande aperte e impatti sugli applicativi a partire dagli estratti ricevuti. Serve portal.submit o element.write, e anche element.read con element.write se ci sono applicativi; l'organizzazione deve essere quella dell'input. Restituisce la risposta del modello e l'uso (token, ms, dollari); ErrForbidden se manca un permesso.
 func (s *Service) Brief(ctx context.Context, tenant string, actor engine.Actor, in BriefInput) (any, error) {
 	return s.BriefProgress(ctx, tenant, actor, in, nil)
 }

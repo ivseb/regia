@@ -48,6 +48,7 @@ type statusWriter struct {
 	bytes  int
 }
 
+// WriteHeader ricorda il primo stato inviato, quello che finisce nel log della richiesta.
 func (w *statusWriter) WriteHeader(code int) {
 	if w.status == 0 {
 		w.status = code
@@ -55,6 +56,7 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
+// Write conta i byte inviati e, se non c'è stata una intestazione, registra lo stato 200 come fa net/http.
 func (w *statusWriter) Write(b []byte) (int, error) {
 	if w.status == 0 {
 		w.status = http.StatusOK
@@ -64,6 +66,7 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
+// Unwrap espone la risposta sottostante, perché http.ResponseController raggiunga flush e scadenze.
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 type requestActor struct{ tenant, member string }

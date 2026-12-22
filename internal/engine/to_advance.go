@@ -21,9 +21,13 @@ import (
 // work/take_ownership.go.
 
 const (
-	AdvanceTake     = "take"
+	// AdvanceTake: la richiesta è stata inviata e aspetta chi la prenda in carico.
+	AdvanceTake = "take"
+	// AdvanceApproval: il passo successivo apre l'approvazione, da chiedere quando i controlli sono superati.
 	AdvanceApproval = "approval"
-	AdvanceStart    = "start"
+	// AdvanceStart: l'approvazione è arrivata e si può avviare l'esecuzione.
+	AdvanceStart = "start"
+	// AdvanceResubmit: la richiesta è tornata alla fase iniziale e chi l'ha aperta deve correggerla e rinviarla.
 	AdvanceResubmit = "resubmit"
 )
 

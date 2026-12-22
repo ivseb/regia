@@ -27,8 +27,11 @@ import (
 // Le azioni restano sulla scheda dell'elemento (riassegna, sollecita, decidi d'ufficio).
 
 const (
-	StuckNobody  = "nobody"
+	// StuckNobody: la richiesta non ha nessuno che possa decidere (persona sospesa o assente, ruolo vuoto, unico candidato chi l'ha chiesta); resta ferma finché non interviene chi amministra.
+	StuckNobody = "nobody"
+	// StuckOverdue: la scadenza dell'iter è passata.
 	StuckOverdue = "overdue"
+	// StuckWaiting: aspetta una decisione e i tempi sono rispettati.
 	StuckWaiting = "waiting"
 )
 

@@ -45,9 +45,11 @@ type SCIMError struct {
 	Detail   string
 }
 
+// Error restituisce il dettaglio dell'errore SCIM; stato e tipo servono alla risposta nel formato del protocollo.
 func (e *SCIMError) Error() string { return e.Detail }
 
 var (
+	// ErrSCIMNotFound: la risorsa SCIM richiesta non esiste nell'organizzazione (404).
 	ErrSCIMNotFound = &SCIMError{Status: 404, Detail: "risorsa inesistente"}
 )
 

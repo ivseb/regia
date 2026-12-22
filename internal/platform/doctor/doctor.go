@@ -25,12 +25,17 @@ import (
 type Level int
 
 const (
+	// OK: il controllo è superato.
 	OK Level = iota
+	// Info: informazione utile, nessun problema.
 	Info
+	// Warn: qualcosa da sistemare, ma non blocca.
 	Warn
+	// Fail: il controllo è fallito e blocca (Report.Failed).
 	Fail
 )
 
+// String dà il nome mostrato nel rapporto («ok», «info», «attenzione», «ERRORE»).
 func (l Level) String() string {
 	return [...]string{"ok", "info", "attenzione", "ERRORE"}[l]
 }

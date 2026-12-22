@@ -110,6 +110,7 @@ type Error struct {
 	Params map[string]any
 }
 
+// Error restituisce il messaggio già pronto per l'utente; il codice e il campo viaggiano a parte, per la traduzione lato API.
 func (e *Error) Error() string { return e.Msg }
 
 func invalid(field, code, msg string) error {

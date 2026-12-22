@@ -12,6 +12,7 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
+// Event è una riga del registro di controllo: chi (account e membro, con IP), che cosa (Action, come «element.update») e su quale entità. Nel payload solo identificativi, mai dati personali in chiaro.
 type Event struct {
 	Action     string // es. "tenant.create", "element.update"
 	EntityType string

@@ -101,6 +101,7 @@ type Tool struct {
 // InputError è un input dello strumento non valido: il modello lo legge e può correggersi.
 type InputError struct{ Msg string }
 
+// Error restituisce il testo dell'errore così come lo legge il modello, che può correggere la chiamata.
 func (e *InputError) Error() string { return e.Msg }
 
 func bad(format string, a ...any) error { return &InputError{Msg: fmt.Sprintf(format, a...)} }

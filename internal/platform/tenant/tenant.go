@@ -22,6 +22,7 @@ import (
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 
+// CreateInput descrive una nuova organizzazione: identificativo (Slug), nome, amministratore iniziale, valuta, lingua e configurazioni iniziali dei moduli (Provision).
 type CreateInput struct {
 	// FirstInstance è riservato al setup con codice locale. Il controllo e la
 	// promozione del primo account sono atomici anche rispetto alla CLI.
@@ -49,6 +50,7 @@ type CreateInput struct {
 // Provisioner configura un modulo in un tenant appena creato; tx è già legata al tenant.
 type Provisioner func(ctx context.Context, tx pgx.Tx, adminMemberID string) error
 
+// Created riporta gli identificativi creati; NewAccount è vero se l'account dell'amministratore non esisteva.
 type Created struct {
 	TenantID       string
 	AdminAccountID string
@@ -60,10 +62,13 @@ func init() {
 	i18n.Register(map[string]i18n.Msg{"tenant.all_members": {It: "Tutti i membri", En: "All members"}})
 }
 
+// ErrInitialized: il setup iniziale è già stato fatto, l'istanza non è vuota.
 var ErrInitialized = errors.New("istanza già configurata")
 
+// ErrSlugTaken: esiste già un'organizzazione con quell'identificativo.
 var ErrSlugTaken = errors.New("esiste già un tenant con questo identificativo")
 
+// Create crea l'organizzazione con i dati di base, l'amministratore e le configurazioni iniziali dei moduli, tutto in una sola transazione con la traccia nel registro. Con FirstInstance fallisce con ErrInitialized se l'istanza non è vuota; con uno Slug già usato, ErrSlugTaken.
 func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 	in, err := normalizeCreateInput(in)
 	if err != nil {
@@ -304,6 +309,7 @@ type MemberInput struct {
 	Units      []string // codici o nomi delle unità dell'albero di cui è membro, es. il team valutatore "security"
 }
 
+// AddMember aggiunge una persona a un'organizzazione identificata da TenantSlug, creando l'account con la password se non esiste. Valori mancanti: nome = email, tipo «standard». Restituisce l'identificativo del membro; errore se è già membro.
 func AddMember(ctx context.Context, d *db.DB, in MemberInput) (memberID string, err error) {
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	if in.Name == "" {

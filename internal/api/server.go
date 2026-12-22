@@ -77,6 +77,7 @@ import (
 	"regia/internal/modules/work"
 )
 
+// New costruisce il server HTTP dalle opzioni: crea lo stato condiviso e i moduli che il server possiede (finanza, valutazioni, lavoro, pianificazione, …), usando quelli già passati in o.
 func New(o shared.Options) *Server {
 	shared.TrustedProxies = o.TrustedProxies
 	cs := collabhttp.NewCollab(o)
@@ -185,6 +186,7 @@ func New(o shared.Options) *Server {
 	return s
 }
 
+// Handler restituisce il gestore di tutto il sito: rotte delle aree, governo e SCIM. Le rotte SCIM (prefisso scimhttp.ScimPrefix) hanno il loro token e non passano da sessione e permessi; il resto passa da sessione, perimetro e moduli attivi.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 

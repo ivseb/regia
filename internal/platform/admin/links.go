@@ -21,6 +21,7 @@ import (
 // Il token (32 byte casuali) si mostra una volta, all'amministratore che lo consegna
 // (o parte per email se c'è un server SMTP); nel database c'è solo lo sha256.
 
+// ErrLinkInvalid: il link di invito o di ripristino è sbagliato, scaduto o già usato; non distingue i casi per non dare indizi (404).
 var ErrLinkInvalid = &Error{Status: 404, Code: "link.invalid", Msg: "il link non è valido, è scaduto o è già stato usato"}
 
 func newLinkToken() (string, []byte, error) {

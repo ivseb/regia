@@ -64,6 +64,7 @@ type MemberUnit struct {
 	Primary bool   `json:"primary"`
 }
 
+// Member è una persona dell'organizzazione come la vede chi amministra: stato, metodo di accesso (password, SSO, MFA), ruoli, gruppi e unità, e chi l'ha creata (Origin).
 type Member struct {
 	ID          string      `json:"id"`
 	DisplayName string      `json:"display_name"`

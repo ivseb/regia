@@ -21,6 +21,7 @@ import (
 
 type contextKey struct{}
 
+// Runtime è la telemetria di un processo: metriche Prometheus, tracce OTLP e il server che le espone. Viaggia nel contesto, non in variabili globali.
 type Runtime struct {
 	metrics  *metrics
 	listener net.Listener

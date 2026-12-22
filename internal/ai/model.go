@@ -273,6 +273,7 @@ type ProviderError struct {
 	Msg    string
 }
 
+// Error unisce il messaggio e, se c'è, lo stato HTTP del fornitore; non contiene mai segreti.
 func (e *ProviderError) Error() string {
 	if e.Status != 0 {
 		return fmt.Sprintf("fornitore del modello: %s (HTTP %d)", e.Msg, e.Status)

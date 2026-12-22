@@ -200,11 +200,13 @@ type recorder struct {
 	status int
 }
 
+// WriteHeader ricorda lo stato: solo le risposte riuscite (sotto 300) avvisano le pagine aperte che i dati sono cambiati.
 func (r *recorder) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
 }
 
+// Unwrap espone la risposta sottostante, perché http.ResponseController raggiunga flush e scadenze.
 func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 type quietKey struct{}

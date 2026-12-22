@@ -456,6 +456,7 @@ type ConditionCheck struct {
 	Facts  Facts    `json:"facts,omitempty"`
 }
 
+// CheckCondition analizza una condizione. Con elementRef la valuta anche sui fatti di quell'elemento (letto con i permessi dell'attore); un errore di sintassi non è un errore Go ma va in ConditionCheck.Error.
 func (s *Service) CheckCondition(ctx context.Context, tx pgx.Tx, actor Actor, src, elementRef string) (*ConditionCheck, error) {
 	out := &ConditionCheck{Keys: []string{}}
 	c, err := ParseCondition(src)

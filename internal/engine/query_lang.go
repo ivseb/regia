@@ -43,6 +43,7 @@ type QueryError struct {
 	End int    `json:"end"`
 }
 
+// Error restituisce il messaggio, che include la posizione (da 1) del frammento sbagliato.
 func (e *QueryError) Error() string { return e.Msg }
 
 // qerr crea un errore per il frammento src[pos:end] (indici in byte).

@@ -99,6 +99,7 @@ type TagRef struct {
 	Name, SHA string
 }
 
+// Release è una release del finto GitHub, con il tag, il commit di destinazione (Target), l'autore, gli asset e i flag Draft e Prerelease.
 type Release struct {
 	ID          int64
 	Tag         string
@@ -111,6 +112,7 @@ type Release struct {
 	Assets      []*Asset
 }
 
+// Asset è un file allegato a una release del finto GitHub.
 type Asset struct {
 	ID        int64
 	Name      string
@@ -118,6 +120,7 @@ type Asset struct {
 	UpdatedAt time.Time
 }
 
+// Deployment è un deployment registrato dal finto GitHub, con gli stati che gli sono stati aggiunti in ordine di arrivo.
 type Deployment struct {
 	ID          int64
 	SHA, Ref    string
@@ -127,12 +130,14 @@ type Deployment struct {
 	Statuses    []*DeploymentStatus
 }
 
+// DeploymentStatus è uno stato di un deployment (per esempio «success» o «failure»).
 type DeploymentStatus struct {
 	ID        int64
 	State     string
 	CreatedAt time.Time
 }
 
+// CheckRun è un controllo di un commit (stato e conclusione come li dà GitHub) registrato dal finto servizio per le prove.
 type CheckRun struct {
 	ID          int64
 	Name        string

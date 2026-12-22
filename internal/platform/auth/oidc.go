@@ -39,11 +39,16 @@ import (
 // riallinea i gruppi governati dall'IdP dal claim dei gruppi (internal/platform/admin/idp.go).
 
 var (
-	ErrOIDCUnknownAccount   = errors.New("nessun account Regia corrisponde a questa identità")
+	// ErrOIDCUnknownAccount: nessun account di Regia corrisponde all'identità.
+	ErrOIDCUnknownAccount = errors.New("nessun account Regia corrisponde a questa identità")
+	// ErrOIDCEmailNotVerified: il provider non attesta l'email, quindi non si collega l'identità a un account esistente.
 	ErrOIDCEmailNotVerified = errors.New("l'identità non ha un'email verificata")
-	ErrOIDCAlreadyLinked    = errors.New("l'account è già collegato a un'altra identità di questo provider")
-	ErrOIDCInvalidToken     = errors.New("risposta del provider non valida")
-	ErrOIDCUnavailable      = errors.New("provider di identità non raggiungibile")
+	// ErrOIDCAlreadyLinked: l'account è già collegato a un'altra identità dello stesso provider.
+	ErrOIDCAlreadyLinked = errors.New("l'account è già collegato a un'altra identità di questo provider")
+	// ErrOIDCInvalidToken: la risposta del provider (token o identità) non è valida.
+	ErrOIDCInvalidToken = errors.New("risposta del provider non valida")
+	// ErrOIDCUnavailable: il provider di identità non risponde; la scoperta dei suoi parametri si ripete alla richiesta successiva.
+	ErrOIDCUnavailable = errors.New("provider di identità non raggiungibile")
 )
 
 // OIDC è il client verso l'IdP. La discovery avviene al primo uso e resta in memoria;
@@ -66,6 +71,7 @@ func NewOIDC(cfg config.OIDC, client *http.Client) *OIDC {
 	return &OIDC{cfg: cfg, client: client}
 }
 
+// Name restituisce il nome del provider come configurato, quello che si legge sul pulsante di accesso.
 func (o *OIDC) Name() string { return o.cfg.Name }
 
 func (o *OIDC) ctx(ctx context.Context) context.Context { return oidc.ClientContext(ctx, o.client) }
@@ -313,6 +319,7 @@ type AccountInfo struct {
 	LastLoginAt *time.Time       `json:"last_login_at"`
 }
 
+// AccountInfo riassume come un account accede: se ha una password, le identità esterne collegate e l'ultimo accesso. Non dipende dall'organizzazione.
 func (s *Service) AccountInfo(ctx context.Context, accountID string) (*AccountInfo, error) {
 	out := &AccountInfo{Identities: []LinkedIdentity{}}
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {

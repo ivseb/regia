@@ -32,20 +32,26 @@ import (
 //   - Scadenza obbligatoria: 90 giorni di default, al massimo un anno.
 
 const (
-	TokenPrefix     = "myt_"
+	// TokenPrefix apre ogni token API personale, così si riconosce e i controlli dei segreti lo trovano.
+	TokenPrefix = "myt_"
+	// DefaultTokenTTL è la durata, in giorni, di un token API se chi lo crea non ne indica una.
 	DefaultTokenTTL = 90
-	MaxTokenTTL     = 365
-	maxTokens       = 50 // per membro
+	// MaxTokenTTL è la durata massima, in giorni, di un token API: la scadenza è obbligatoria e non supera un anno.
+	MaxTokenTTL = 365
+	maxTokens   = 50 // per membro
 )
 
 var (
-	ErrTokenInvalid  = errors.New("token API non valido, scaduto o revocato")
+	// ErrTokenInvalid: il token API non esiste, è scaduto o è stato revocato; il messaggio non dice quale caso.
+	ErrTokenInvalid = errors.New("token API non valido, scaduto o revocato")
+	// ErrTokenNotFound: il token da revocare o leggere non esiste tra quelli della persona.
 	ErrTokenNotFound = errors.New("token inesistente")
 )
 
 // TokenInputError è un dato non valido nella creazione di un token.
 type TokenInputError struct{ Field, Msg string }
 
+// Error restituisce il messaggio per il campo sbagliato.
 func (e *TokenInputError) Error() string { return e.Msg }
 
 // APIToken è un token come appare nell'elenco (mai il segreto).

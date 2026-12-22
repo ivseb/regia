@@ -1,5 +1,6 @@
 package config
 
+// Connectors raccoglie le opzioni di rete dei connettori e degli strumenti che escono dall'istanza: proxy, accesso alla rete interna per integrazioni, webhook e importazioni, indice locale della discovery.
 type Connectors struct {
 	AllowPrivate        bool   `env:"REGIA_CONNECTOR_ALLOW_PRIVATE" area:"Connettori" desc:"Consente di abilitare la rete interna sulle singole integrazioni DevSecOps."`
 	Proxy               string `env:"REGIA_CONNECTOR_PROXY" area:"Connettori" secret:"true" desc:"Proxy HTTP o HTTPS in uscita, eventualmente con credenziali."`

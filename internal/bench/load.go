@@ -23,6 +23,7 @@ func profileRole(i int) string {
 	return []string{"editor", "viewer", "portfolio_manager", "architect"}[i%4]
 }
 
+// LoadOptions descrive una misura di carico: server e credenziali, durata, concorrenza e numero di profili che lavorano insieme; Only restringe la prova agli scenari con quei nomi.
 type LoadOptions struct {
 	Profiles    int
 	Pause       time.Duration

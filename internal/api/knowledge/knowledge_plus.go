@@ -48,6 +48,7 @@ func (s *Server) knowledgePlusRoutes(mux *http.ServeMux) {
 // kbFiles collega gli allegati di collaborazione al modulo Knowledge (export e import).
 type kbFiles struct{ s *Server }
 
+// Open apre l'allegato con i permessi di chi esporta (Collab.Download) e ne legge il contenuto dal deposito per impronta; restituisce il nome del file.
 func (f kbFiles) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (string, io.ReadCloser, error) {
 	a, err := f.s.Collab.Download(ctx, tx, actor, id)
 	if err != nil {
@@ -60,6 +61,7 @@ func (f kbFiles) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	return a.Name, file, nil
 }
 
+// Store salva un file importato come allegato della pagina. Serve il permesso di caricare sull'organizzazione (le pagine dei documenti non hanno un'unità responsabile), altrimenti ErrForbidden; rispetta il limite di dimensione dei caricamenti.
 func (f kbFiles) Store(ctx context.Context, tx pgx.Tx, actor engine.Actor, pageID, name string, r io.Reader) (string, error) {
 	// Le pagine dei documenti non hanno un'unità responsabile: vale il permesso sull'organizzazione.
 	if !collab.CanUpload(actor, nil) {

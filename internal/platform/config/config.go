@@ -57,7 +57,10 @@ type OIDC struct {
 	TrustEmail   bool     `env:"REGIA_OIDC_TRUST_EMAIL" area:"OIDC" desc:"Accetta un indirizzo email se manca email_verified. Un valore esplicitamente falso resta rifiutato."`
 }
 
-func (o OIDC) Enabled() bool    { return o.Issuer != "" }
+// Enabled dice se l'accesso OIDC è configurato: basta che sia indicato l'emittente (Issuer).
+func (o OIDC) Enabled() bool { return o.Issuer != "" }
+
+// Embedded dice se si usa il PostgreSQL incluso: succede quando DATABASE_URL non è impostato.
 func (c Config) Embedded() bool { return c.DatabaseURL == "" }
 
 // TraceEndpoint conserva la precedenza OTLP anche se il valore proviene dal TOML.

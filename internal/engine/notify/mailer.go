@@ -289,6 +289,7 @@ type SMTPSender struct {
 	Cfg SMTPConfig
 }
 
+// Send spedisce un messaggio di testo a un solo destinatario. Mittente e destinatario sono validati come indirizzi; l'autenticazione avviene solo su connessione cifrata o verso localhost. La chiamata è registrata nella telemetria come fornitore «smtp».
 func (s SMTPSender) Send(ctx context.Context, to, subject, body string) (err error) {
 	ctx, done := telemetry.Provider(ctx, "smtp")
 	defer func() { done(err != nil) }()

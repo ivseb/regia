@@ -30,14 +30,17 @@ const (
 	Superuser = "mytrack_owner"
 	// AppRole è il ruolo usato dalle richieste: non è proprietario delle tabelle
 	// e non ha BYPASSRLS, quindi la Row Level Security vale sempre.
-	AppRole  = "mytrack_app"
+	AppRole = "mytrack_app"
+	// Database è il nome del database dell'istanza; è un nome storico che resta tale nelle installazioni esistenti.
 	Database = "mytrack"
 	port     = 5432
 	// MinMajor è la versione minima accettata; quella del pacchetto è 18.
-	MinMajor         = 16
+	MinMajor = 16
+	// RecommendedMajor è la versione principale di PostgreSQL inclusa nel pacchetto; con una inferiore, ma sopra MinMajor, si avvia con un avviso.
 	RecommendedMajor = 18
 )
 
+// Server è il PostgreSQL incluso: vive nella cartella dati dell'istanza e parla su un socket locale. Se un altro processo regia l'ha già avviato sulla stessa cartella lo si riusa e non lo si ferma alla chiusura.
 type Server struct {
 	pgData  string
 	binDir  string

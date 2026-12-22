@@ -22,15 +22,21 @@ import (
 )
 
 var (
+	// ErrInvalidCredentials: email o password sbagliate; il messaggio è lo stesso per un account inesistente.
 	ErrInvalidCredentials = errors.New("email o password non validi")
-	ErrNoSession          = errors.New("sessione assente o scaduta")
-	ErrNotMember          = errors.New("non sei membro di questo tenant")
-	ErrRateLimited        = errors.New("troppi tentativi: riprova tra qualche minuto")
-	ErrPasswordDisabled   = errors.New("l'accesso con password è disattivato: usa l'accesso unico (SSO)")
+	// ErrNoSession: la sessione manca o è scaduta.
+	ErrNoSession = errors.New("sessione assente o scaduta")
+	// ErrNotMember: l'account non è membro dell'organizzazione richiesta (per esempio in ForTenant).
+	ErrNotMember = errors.New("non sei membro di questo tenant")
+	// ErrRateLimited: troppi tentativi di accesso o di codice MFA in 15 minuti.
+	ErrRateLimited = errors.New("troppi tentativi: riprova tra qualche minuto")
+	// ErrPasswordDisabled: l'organizzazione consente solo l'accesso unico (SSO); la password resta per gli amministratori di piattaforma.
+	ErrPasswordDisabled = errors.New("l'accesso con password è disattivato: usa l'accesso unico (SSO)")
 	// ErrTenantSuspended: l'organizzazione è sospesa dal superamministratore; i dati restano, l'accesso no.
 	ErrTenantSuspended = errors.New("l'organizzazione è sospesa")
 )
 
+// Service autentica: password e OIDC, sessioni, token API personali, secondo fattore e consenso OAuth per le app collegate. Non decide che cosa si può fare: consegna un Principal con i permessi calcolati.
 type Service struct {
 	db      *db.DB
 	ttl     time.Duration
@@ -52,6 +58,7 @@ func (s *Service) DisablePasswordLogin(off bool) { s.passwordOff = off }
 // PasswordLoginDisabled dice se è attiva la modalità "solo SSO".
 func (s *Service) PasswordLoginDisabled() bool { return s.passwordOff }
 
+// NewService crea il servizio di autenticazione con sessioni di durata ttl e un limite di 10 tentativi ogni 15 minuti. La chiave dei segreti MFA è casuale in memoria finché non si chiama SetSecretBox: chi avvia il server deve impostare quella stabile, altrimenti i segreti non sopravvivono al riavvio.
 func NewService(d *db.DB, ttl time.Duration) *Service {
 	// Senza SetSecretBox la chiave è casuale in memoria: i segreti MFA non sopravvivono al
 	// riavvio. serve.go imposta sempre quella della cartella dati.
@@ -112,6 +119,7 @@ type Principal struct {
 	Preview bool
 }
 
+// Can dice se il permesso perm è tra quelli del principal. Senza organizzazione (TenantID vuoto) è sempre falso, anche per un account con permessi.
 func (p *Principal) Can(perm string) bool { return p.TenantID != "" && rbac.Has(p.Permissions, perm) }
 
 // Login verifica le credenziali e crea una sessione. Restituisce il token da mettere nel cookie.
@@ -472,6 +480,7 @@ func (s *Service) SwitchTenant(ctx context.Context, p *Principal, tenantID strin
 	return s.loadTenant(ctx, p, *target)
 }
 
+// Logout cancella la sessione di p e lascia una riga nel registro. Durante una simulazione l'evento è dell'amministratore che simulava, non della persona simulata.
 func (s *Service) Logout(ctx context.Context, p *Principal) error {
 	return s.db.Global(ctx, func(tx pgx.Tx) error {
 		if err := authsql.New(tx).DeleteSession(ctx, p.SessionID); err != nil {

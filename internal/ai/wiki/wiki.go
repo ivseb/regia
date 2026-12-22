@@ -60,6 +60,7 @@ type Error struct {
 	Msg    string
 }
 
+// Error restituisce il messaggio da mostrare così com'è.
 func (e *Error) Error() string { return e.Msg }
 
 var (

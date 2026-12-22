@@ -313,6 +313,7 @@ func (r response) first() (content, string, string) {
 	return r.Candidates[0].Content, r.Candidates[0].FinishReason, block
 }
 
+// Chat chiama generateContent di Gemini e traduce la risposta; senza candidati né motivo di blocco è bad_response.
 func (p *provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
 	path, err := modelPath(req.Model)
 	if err != nil {

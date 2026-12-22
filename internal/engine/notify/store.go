@@ -115,6 +115,7 @@ type Prefs struct {
 	EmailAvailable bool       `json:"email_available"` // il server ha un SMTP configurato
 }
 
+// KindPref è la scelta di una persona per un tipo di notifica: in app e per email. Se Mandatory, in app arriva sempre perché lo decide l'organizzazione e si sceglie solo l'email.
 type KindPref struct {
 	Kind  string `json:"kind"`
 	InApp bool   `json:"in_app"`

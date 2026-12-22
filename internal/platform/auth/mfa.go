@@ -41,13 +41,20 @@ const (
 )
 
 var (
-	ErrMFAChallenge   = errors.New("la verifica è scaduta o non è valida: accedi di nuovo")
-	ErrMFACode        = errors.New("codice non valido")
+	// ErrMFAChallenge: la sfida emessa dopo la password è scaduta, non è valida o è già stata usata; si riparte dall'accesso.
+	ErrMFAChallenge = errors.New("la verifica è scaduta o non è valida: accedi di nuovo")
+	// ErrMFACode: il codice TOTP o di recupero non è valido.
+	ErrMFACode = errors.New("codice non valido")
+	// ErrMFAUnavailable: l'MFA locale esiste solo per gli account con password; con l'accesso unico il secondo fattore lo chiede il provider di identità.
 	ErrMFAUnavailable = errors.New("l'autenticazione a due fattori locale vale solo per gli account con password: con l'accesso unico il secondo fattore lo chiede il provider di identità")
-	ErrMFAPolicy      = errors.New("l'autenticazione a due fattori è obbligatoria per la politica della tua organizzazione")
-	ErrMFANotPending  = errors.New("nessuna attivazione in corso: ricomincia")
-	ErrMFAAlready     = errors.New("l'autenticazione a due fattori è già attiva")
-	ErrMFANotEnabled  = errors.New("l'autenticazione a due fattori non è attiva")
+	// ErrMFAPolicy: l'MFA non si può disattivare perché la politica dell'organizzazione la impone a questo account.
+	ErrMFAPolicy = errors.New("l'autenticazione a due fattori è obbligatoria per la politica della tua organizzazione")
+	// ErrMFANotPending: si conferma un'attivazione dell'MFA mai iniziata o già scaduta.
+	ErrMFANotPending = errors.New("nessuna attivazione in corso: ricomincia")
+	// ErrMFAAlready: si chiede di attivare un secondo fattore già attivo.
+	ErrMFAAlready = errors.New("l'autenticazione a due fattori è già attiva")
+	// ErrMFANotEnabled: si chiede di disattivare o verificare un secondo fattore che non è attivo.
+	ErrMFANotEnabled = errors.New("l'autenticazione a due fattori non è attiva")
 )
 
 // MFARequiredError: password corretta, manca il secondo fattore. Challenge va nel cookie
@@ -57,6 +64,7 @@ type MFARequiredError struct {
 	Setup     bool
 }
 
+// Error segnala che la password è giusta ma serve il secondo fattore: i dettagli (sfida da mettere nel cookie, o attivazione obbligatoria) sono nei campi.
 func (e *MFARequiredError) Error() string { return "serve il secondo fattore" }
 
 // SetSecretBox imposta la chiave applicativa che cifra i segreti TOTP.

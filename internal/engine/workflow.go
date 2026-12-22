@@ -46,6 +46,7 @@ type Phase struct {
 	Labels map[string]string `json:"labels,omitempty"`
 }
 
+// Transition è un passaggio di stato del flusso di un tipo: da quali stati, verso quale, chi può farlo e che cosa deve valere (condizione When, cancelli, controlli, approvazione).
 type Transition struct {
 	From  []string `json:"from"` // "*" = qualunque stato non terminale
 	To    string   `json:"to"`

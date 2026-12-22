@@ -365,6 +365,7 @@ func (s *Service) probeSettings(ctx context.Context, tenantID, id string, choose
 	return p, model, err
 }
 
+// ProviderModels elenca i modelli del fornitore configurato con quell'id, nell'organizzazione. Interroga il servizio con le impostazioni salvate, senza cambiarle.
 func (s *Service) ProviderModels(ctx context.Context, tenantID, id string) ([]ModelInfo, error) {
 	p, _, err := s.probeSettings(ctx, tenantID, id, false)
 	if err != nil {

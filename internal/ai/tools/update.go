@@ -41,6 +41,7 @@ type updateIn struct {
 // passano così gli oggetti annidati).
 type fieldsIn map[string]any
 
+// UnmarshalJSON accetta un oggetto o una stringa che lo contiene; una stringa vuota dà nessun campo e un valore che non è un oggetto è un errore leggibile dal modello.
 func (f *fieldsIn) UnmarshalJSON(b []byte) error {
 	var s string
 	if json.Unmarshal(b, &s) == nil {
