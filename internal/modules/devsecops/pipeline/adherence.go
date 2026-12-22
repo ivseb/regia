@@ -553,6 +553,8 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // ---------------------------------------------------------------------------
 // Fatti per le condizioni dei processi
 
+// RegisterPolicyFacts registra sul motore i fatti dell'aderenza alla politica della pipeline
+// (stato, controlli mancanti e loro chiavi) per le condizioni dei processi sulle applicazioni.
 func (s *Service) RegisterPolicyFacts(eng *engine.Service) {
 	eng.Facts(architecture.AppType, s.policyFacts)
 	eng.DescribeFacts(architecture.AppType,
