@@ -21,6 +21,7 @@ import (
 	"regia/internal/api"
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	enginesearch "regia/internal/engine/search"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
 	"regia/internal/platform/auth"
@@ -227,14 +228,14 @@ func TestQueryLanguage(t *testing.T) {
 		{"porta* importo: >100", set(k2)},
 	}
 	for _, strat := range []int{2000, 0} { // 2000: filtri risolti in id; 0: sempre predicati
-		old := engine.QueryMaxIDs
-		engine.QueryMaxIDs = strat
+		old := enginesearch.QueryMaxIDs
+		enginesearch.QueryMaxIDs = strat
 		for _, c := range cases {
 			if got := set(search(admin, c.q)...); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("[id max %d] %q: %v, attesi %v", strat, c.q, got, c.want)
 			}
 		}
-		engine.QueryMaxIDs = old
+		enginesearch.QueryMaxIDs = old
 	}
 
 	// Osservati: chi segue esplicitamente, e chi ha smesso di seguire.
@@ -285,8 +286,8 @@ func TestQueryLanguage(t *testing.T) {
 		{br + "ordina per: fine", []string{k1, k3, k2}}, // tutte senza fine: per aggiornamento
 	}
 	for _, strat := range []int{2000, 0} {
-		old := engine.QueryMaxIDs
-		engine.QueryMaxIDs = strat
+		old := enginesearch.QueryMaxIDs
+		enginesearch.QueryMaxIDs = strat
 		for _, c := range sorts {
 			for _, limit := range []int{1, 2, 50} {
 				if got := ordered(admin, c.q, limit); !reflect.DeepEqual(got, c.want) {
@@ -294,7 +295,7 @@ func TestQueryLanguage(t *testing.T) {
 				}
 			}
 		}
-		engine.QueryMaxIDs = old
+		enginesearch.QueryMaxIDs = old
 	}
 	// "ordina per: fase" mette le fasi nell'ordine del processo: Bozza prima di Triage.
 	if got := ordered(admin, br+"ordina per: fase", 50); got[len(got)-1] != k1 {

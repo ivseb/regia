@@ -2,7 +2,7 @@
 from core import Stop, quote
 
 
-# Nomi di fase dei processi di partenza e significato che il motore ne ricava (internal/engine/meaning.go).
+# Nomi di fase dei processi di partenza e significato che il motore ne ricava (internal/engine/core/meaning.go).
 # Un processo personalizzato rinomina le fasi ma ne dichiara il significato: lo script scrive i nomi di
 # partenza e li traduce, fase per fase, nel processo dell'elemento.
 MEANING_OF = {

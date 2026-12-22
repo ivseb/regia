@@ -10,7 +10,7 @@ Chi configura non è tecnico e sbaglia: deve poter tornare indietro senza chiede
 
 `POST /api/v1/processes/{ref}/versions/{n}/restore` con `{replace: bool}` (`internal/api/processes/processes_restore.go`).
 
-`engine.RestoreVersionToDraft` (`internal/engine/process_admin.go`):
+`engine.RestoreVersionToDraft` (`internal/engine/process/process_admin.go`):
 
 1. `requireProcess` (stesso permesso di modificare il processo);
 2. legge la definizione della versione N (`VersionDefinition`; la bozza stessa non si può riportare);

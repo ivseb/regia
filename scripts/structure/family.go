@@ -7,7 +7,16 @@ import (
 	"strings"
 )
 
-const modulesRoot = "internal/modules"
+// Le radici che si dividono in sottopacchetti: i moduli di dominio e il nucleo.
+const (
+	modulesRoot = "internal/modules"
+	engineRoot  = "internal/engine"
+)
+
+// splitCandidate dice se un pacchetto sta sotto una radice che si divide.
+func splitCandidate(pkg string) bool {
+	return strings.HasPrefix(pkg, modulesRoot+"/") || strings.HasPrefix(pkg, engineRoot+"/")
+}
 
 // Una famiglia associa ogni pacchetto nato dalla divisione di un modulo al
 // pacchetto da cui è uscito: il più vicino che lo contiene e che c'era già.
@@ -18,10 +27,10 @@ type family map[string]string
 func splitFamily(old, current *report) family {
 	f := family{}
 	for pkg := range current.Packages {
-		if _, known := old.Packages[pkg]; known || !strings.HasPrefix(pkg, modulesRoot+"/") {
+		if _, known := old.Packages[pkg]; known || !splitCandidate(pkg) {
 			continue
 		}
-		for dir := path.Dir(pkg); dir != modulesRoot && dir != "."; dir = path.Dir(dir) {
+		for dir := path.Dir(pkg); dir != "internal" && dir != "."; dir = path.Dir(dir) {
 			if _, known := old.Packages[dir]; known {
 				f[pkg] = dir
 				break

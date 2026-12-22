@@ -19,6 +19,7 @@ import (
 	"regia/internal/api"
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	enginesearch "regia/internal/engine/search"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/demand"
 	"regia/internal/platform/auth"
@@ -221,12 +222,12 @@ func TestDemandVerticalSlice(t *testing.T) {
 	}
 	// Ricerca full-text con entrambe le strategie: scorrimento ordinato e indice GIN.
 	for _, dense := range []float64{0, 2} { // 0: sempre scorrimento; 2: sempre indice GIN
-		old := engine.FTSDenseFrequency
-		engine.FTSDenseFrequency = dense
+		old := enginesearch.FTSDenseFrequency
+		enginesearch.FTSDenseFrequency = dense
 		items := admin.do("GET", "/api/v1/elements?q="+urlq("registro informazioni"), nil, http.StatusOK)["items"].([]any)
 		inState := admin.do("GET", "/api/v1/elements?q="+urlq("registro informazioni stato: Pianificazione"), nil, http.StatusOK)["items"].([]any)
 		none := admin.do("GET", "/api/v1/elements?q="+urlq("registro stato: Triage"), nil, http.StatusOK)["items"].([]any)
-		engine.FTSDenseFrequency = old
+		enginesearch.FTSDenseFrequency = old
 		if len(items) != 1 || len(inState) != 1 || len(none) != 0 {
 			t.Fatalf("ricerca full-text (soglia %v): %d, %d con stato, %d con stato sbagliato", dense, len(items), len(inState), len(none))
 		}

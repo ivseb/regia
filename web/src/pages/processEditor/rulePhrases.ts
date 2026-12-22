@@ -1,6 +1,6 @@
 // Frasi delle regole «Quando… allora…» (docs/development/sentence-rules.md): funzioni pure, senza
 // React, provate con `pnpm test`. L'editor (RuleSentence.tsx) le usa per l'elenco e per i menu.
-// Gli eventi sono quelli del motore (internal/engine/automation.go): create, enter:<fase>,
+// Gli eventi sono quelli del motore (internal/engine/automation/automation.go): create, enter:<fase>,
 // exit:<fase>, change:<campo>, review:<tipo di valutazione>, at:<data>:<±giorni>, every:day, every:week:<1-7>,
 // linked:enter:<fase | meaning:<key> | category:<category>> (un elemento collegato entra in una fase).
 import type { ActionSchema, FactInfo, NamedKey, Rule, RuleAction } from "../../api";

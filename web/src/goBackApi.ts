@@ -1,6 +1,6 @@
 // Tornare indietro ovunque: «Correggi la fase» per ogni tipo
 // con processo, i passaggi importanti che chiedono conferma e le proposte di aggiornamento dei processi
-// di partenza (internal/engine/fix.go, go_back.go, proposals.go).
+// di partenza (internal/engine/lifecycle/fix.go, go_back.go, proposals.go).
 import { call, type TransitionView, q } from "./api";
 
 /** «Correggi la fase»: chi può correggere riporta l'elemento in una fase già attraversata. */

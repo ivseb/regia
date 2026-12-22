@@ -1,0 +1,60 @@
+package core
+
+import (
+	"sync"
+)
+
+// Editor visuale dei processi.
+// Qui ci sono i metadati che servono all'editor (ruoli, gruppi, controlli, politiche
+// di approvazione, fatti disponibili, tipi di azione delle regole), il catalogo per
+// creare un processo (tipi e pacchetti di partenza) e la validazione senza salvataggio.
+// I moduli descrivono i loro fatti, le loro azioni e i loro pacchetti con
+// DescribeFacts, DescribeAction e Starter, alla registrazione.
+
+// FactInfo descrive un fatto usabile nelle condizioni.
+type FactInfo struct {
+	Key     string   `json:"key"`
+	Name    string   `json:"name"`
+	Kind    string   `json:"kind"`              // text | number | bool | date | presence
+	Example string   `json:"example,omitempty"` // valore di esempio (da un elemento del tipo, se c'è)
+	Values  []string `json:"values,omitempty"`  // valori suggeriti
+	// ValueNames: il nome leggibile dei valori che sono codici (valore → nome), scritto in italiano
+	// come Name e portato nella lingua di chi chiama. Le condizioni salvate tengono il codice: il
+	// nome serve solo a mostrarle a parole e a proporre i valori nell'editor.
+	ValueNames map[string]string `json:"value_names,omitempty"`
+	Source     string            `json:"source"` // base | modulo | campo | ruolo | elemento
+	// Advanced: dato fuori contesto (es. un ruolo che nessun elemento del tipo usa). L'editor lo
+	// mostra solo in modalità «avanzato».
+	Advanced bool `json:"advanced,omitempty"`
+}
+
+// ActionField è un parametro di un tipo di azione delle regole.
+type ActionField struct {
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"` // role | group | member | phase | bool | text
+	Required bool   `json:"required,omitempty"`
+	Help     string `json:"help,omitempty"`
+}
+
+// ActionSchema descrive un tipo di azione delle regole per l'editor. Un tipo che
+// l'editor non conosce si modifica con un modulo generico chiave/valore.
+type ActionSchema struct {
+	Kind        string        `json:"kind"`
+	Name        string        `json:"name"`
+	Description string        `json:"description,omitempty"`
+	Fields      []ActionField `json:"fields"`
+	// OneOf: parametri alternativi, ne va indicato esattamente uno (es. gruppo oppure membro).
+	OneOf []string `json:"one_of,omitempty"`
+}
+
+// editorRegistry raccoglie le descrizioni registrate dai moduli all'avvio.
+type editorRegistry struct {
+	Mu       sync.RWMutex
+	Facts    map[string][]FactInfo // per chiave del tipo
+	ModFacts map[string][]FactInfo // per modulo, per i tipi senza fatti propri
+	Actions  []ActionSchema
+	Starters []Bundle
+	Dates    map[string][]DateSource  // date dei moduli per gli eventi «at:», per chiave del tipo
+	Parents  map[string][]ParentFacts // campi di un altro elemento offerti come fatti con prefisso (parent_facts.go)
+}

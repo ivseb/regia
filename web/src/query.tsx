@@ -5,7 +5,7 @@ import { tr } from "./i18n/core";
 import { ApiError, queryApi, type QueryErrorInfo, type Suggestion, type Suggestions } from "./api";
 
 // ---------------------------------------------------------------------
-// Evidenziazione: un lexer che rispecchia la grammatica di internal/engine/query_lang.go.
+// Evidenziazione: un lexer che rispecchia la grammatica di internal/engine/search/query_lang.go.
 // ---------------------------------------------------------------------
 
 type Tok = { kind: "colon" | "comma" | "quoted" | "word" | "open" | "close"; text: string; from: number; to: number };

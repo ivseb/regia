@@ -12,7 +12,7 @@ export type SummaryAction = {
   who?: string;
   tab?: string;
   mine?: boolean;
-  /** Il passaggio che il blocco ferma e dove si rimedia (internal/engine/remedy.go). */
+  /** Il passaggio che il blocco ferma e dove si rimedia (internal/engine/core/remedy.go). */
   step?: string;
   remedy?: { kind: string; target?: string; label?: string } | null;
 };

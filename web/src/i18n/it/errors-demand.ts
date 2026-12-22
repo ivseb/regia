@@ -11,7 +11,7 @@ export default {
     "Per creare un team nuovo serve il permesso di modificare l'architettura: scegli un team che c'è già.",
   "errors.validation.involve.phase_unknown": "La fase «{phase}» non esiste nel processo.",
 
-  // Errori delle letture per modulo (internal/engine/type_reads.go, internal/api/portal_reads.go).
+  // Errori delle letture per modulo (internal/engine/visibility/type_reads.go, internal/api/portal_reads.go).
   "errors.element.read_denied.risk":
     "Questo rischio lo vedi solo in breve: per aprirlo serve il permesso «Vedere i rischi». Chiedilo a chi amministra l'organizzazione.",
   "errors.element.read_denied.incident":
@@ -122,7 +122,7 @@ export default {
   "errors.validation.devsecops.join_third_party": "Si riuniscono solo applicazioni di terze parti.",
   "errors.validation.devsecops.join_confidential": "Le applicazioni da riunire devono avere la stessa riservatezza.",
 
-  // Errori delle azioni d'ufficio dell'amministratore (internal/engine/by_admin.go).
+  // Errori delle azioni d'ufficio dell'amministratore (internal/engine/config/by_admin.go).
   "errors.validation.by_admin_reason":
     "Stai agendo d'ufficio, da amministratore: scrivi perché. Resta nella storia e lo legge chi doveva agire.",
 

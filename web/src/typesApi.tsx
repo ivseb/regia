@@ -1,5 +1,5 @@
 // Tipi di elemento configurabili (Configurazione → Tipi): API, nomi per i menu, icone e colori.
-// Rispecchia internal/engine/types_admin.go. Il nome di un tipo si legge sempre da qui: non va
+// Rispecchia internal/engine/process/types_admin.go. Il nome di un tipo si legge sempre da qui: non va
 // scritto a mano nei componenti, perché ogni organizzazione può rinominarlo.
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";

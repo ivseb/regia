@@ -10,11 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/engine"
+	enginesearch "regia/internal/engine/search"
 	"regia/internal/platform/db"
 )
 
-// Sottoquery che trovano più di engine.SubqueryMaxIDs elementi (2000): non si fermano più con
+// Sottoquery che trovano più di SubqueryMaxIDs elementi (2000): non si fermano più con
 // un errore ma entrano nella query come SQL annidato. I risultati sono gli stessi con gli id
 // (tetto alto), con la scelta automatica (2000) e con la sottoquery sempre annidata (0), anche
 // negati, annidati e sul genitore; un richiedente del portale (senza element.read) non scopre,
@@ -114,10 +114,10 @@ func TestQueryLargeSubquery(t *testing.T) {
 		{u: e.cur, chi: "richiedente", q: `collegata: (genitore: ` + pKey + `, ` + hKey + `)`, want: set(pKey)},
 		{u: e.cur, chi: "richiedente", q: `collegata: (collegata: (massa))`, count: visibleOnes},
 	}
-	old := engine.SubqueryMaxIDs
-	defer func() { engine.SubqueryMaxIDs = old }()
+	old := enginesearch.SubqueryMaxIDs
+	defer func() { enginesearch.SubqueryMaxIDs = old }()
 	for _, strat := range []int{1 << 30, 2000, 0} { // tutti id; scelta automatica; sempre annidata
-		engine.SubqueryMaxIDs = strat
+		enginesearch.SubqueryMaxIDs = strat
 		for _, c := range cases {
 			got := all(c.u, c.q)
 			if got == nil {

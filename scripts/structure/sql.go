@@ -182,7 +182,7 @@ func moduleImports(file *ast.File) map[string]string {
 	for _, imp := range file.Imports {
 		literal, err := strconv.Unquote(imp.Path.Value)
 		dir, local := strings.CutPrefix(literal, "regia/")
-		if err != nil || !local || !strings.HasPrefix(dir, modulesRoot+"/") {
+		if err != nil || !local || !splitCandidate(dir) {
 			continue
 		}
 		name := path.Base(dir)

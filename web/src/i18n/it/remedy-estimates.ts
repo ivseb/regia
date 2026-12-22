@@ -2,7 +2,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Il rimedio di un controllo del ciclo del rischio (internal/engine/remedy.go, risk_assessment).
+  // Il rimedio di un controllo del ciclo del rischio (internal/engine/core/remedy.go, risk_assessment).
   "remedy.page.riskAssessment": "Apri «Valuta e tratta»",
 
   // Passaggio fermo per le stime: chi deve stimare, e il sollecito.

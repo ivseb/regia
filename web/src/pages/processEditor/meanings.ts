@@ -1,4 +1,4 @@
-// Testi dei significati di fase (internal/engine/meaning.go): nome e spiegazione, per chiave.
+// Testi dei significati di fase (internal/engine/core/meaning.go): nome e spiegazione, per chiave.
 import type { Key } from "../../i18n/core";
 
 export const MEANING_NAME: Record<string, Key> = {

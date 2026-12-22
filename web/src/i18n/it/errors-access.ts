@@ -177,20 +177,20 @@ export default {
   "errors.validation.docplan.author_inactive": "Questa persona non è attiva: scegline un'altra.",
   "errors.validation.docplan.author_group": "Il gruppo indicato non esiste.",
 
-  // Errori dei «quattro occhi» (internal/engine/four_eyes.go, internal/api/four_eyes.go).
+  // Errori dei «quattro occhi» (internal/engine/config/four_eyes.go, internal/api/four_eyes.go).
   "errors.four_eyes.closed": "La modifica è già stata decisa o ritirata.",
   "errors.four_eyes.stale":
     "L'oggetto è cambiato dopo che la modifica era stata preparata, quindi non vale più. Va preparata di nuovo.",
   "errors.validation.four_eyes.kind": "Questa modifica sensibile non esiste.",
   "errors.validation.four_eyes.payload": "La proposta non si riesce a leggere. Preparala di nuovo.",
 
-  // Messaggi di validazione dei responsabili della configurazione (internal/engine/config_owner.go).
+  // Messaggi di validazione dei responsabili della configurazione (internal/engine/config/config_owner.go).
   "errors.validation.config_owners.area": "Scegli un'area valida.",
   "errors.validation.config_owners.kind": "Questa area non ha quel tipo di oggetto.",
   "errors.validation.config_owners.key": "Scegli un oggetto, oppure lascia tutta l'area.",
   "errors.validation.config_owners.owner": "Scegli un gruppo, una persona o un'unità, uno solo.",
 
-  // Messaggi di validazione della riservatezza (internal/engine/confidentiality.go).
+  // Messaggi di validazione della riservatezza (internal/engine/visibility/confidentiality.go).
   "errors.validation.confidential_inherited": "La riservatezza viene dalla richiesta madre: si cambia da lì.",
   "errors.validation.group_not_found": "Il gruppo indicato non esiste.",
 

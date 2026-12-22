@@ -5,7 +5,7 @@ export default {
   "errors.alm.unit_not_found": "Unità di ALM inesistente.",
   "errors.alm.error": "ALM ha risposto con un errore.",
 
-  // Messaggi dei campi bloccati per fase (internal/engine/fields_blocks.go).
+  // Messaggi dei campi bloccati per fase (internal/engine/fields/fields_blocks.go).
   "errors.validation.field_locked":
     "«{field}» è bloccato: {key} è in «{phase}» e il dato si modifica fino a «{until}». Per cambiarlo riporta {key} in «{until}» con «Correggi la fase».",
   "errors.validation.field_locked_requester":

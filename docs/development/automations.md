@@ -121,7 +121,7 @@ Nelle condizioni (`when` dei passaggi, gate, regole) il termine di confronto pu�
 
 ## Registro delle esecuzioni
 
-Tabella `automation_log` (migrazione `0153_registro_automazioni.sql`, codice `internal/engine/automation_log.go`): una riga ogni volta che una regola scatta su un elemento e lascia almeno una voce nella storia, sugli eventi (`runRulesWith`) e nei giri (`execute`).
+Tabella `automation_log` (migrazione `0153_registro_automazioni.sql`, codice `internal/engine/automation/automation_log.go`): una riga ogni volta che una regola scatta su un elemento e lascia almeno una voce nella storia, sugli eventi (`runRulesWith`) e nei giri (`execute`).
 - `status`: `applied`; `not_applied` se almeno una nota d'azione inizia con «non applicata: » (`runOutcome`); `error` per un giro a tempo fallito, con gli effetti annullati.
 - `note`: le note delle azioni unite da «; », come nella storia.
 - `process_id`, `version`, `rule_key`, `rule_name`, `event`, `occurrence`, `system`, `actor_id` (chi ha causato l'evento; nullo nei giri).

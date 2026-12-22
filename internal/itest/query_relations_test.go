@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	enginesearch "regia/internal/engine/search"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/db"
@@ -67,9 +68,9 @@ func TestQueryRelations(t *testing.T) {
 
 	// Ogni caso con le sottoquery risolte in id (2000, il valore normale), sempre annidate nella
 	// query (0) e annidate appena trovano più di un elemento (1): stessi risultati.
-	old := engine.SubqueryMaxIDs
+	old := enginesearch.SubqueryMaxIDs
 	for _, strat := range []int{2000, 0, 1} {
-		engine.SubqueryMaxIDs = strat
+		enginesearch.SubqueryMaxIDs = strat
 		// Chi vede tutto (editor).
 		want(e.ed, `collegata: (tipo: business_request Alfa)`, c1, r2)
 		want(e.ed, `"dipende da": (Alfa)`, c1, r2)
@@ -95,7 +96,7 @@ func TestQueryRelations(t *testing.T) {
 		want(e.cur, `collegata: (tipo: business_request)`, c1, c2)
 		want(e.cur, `-collegata: (tipo: business_request)`, c3)
 	}
-	engine.SubqueryMaxIDs = old
+	enginesearch.SubqueryMaxIDs = old
 	r := e.cur.do("GET", "/api/v1/elements?q="+url.QueryEscape("collegata: "+r1), nil, http.StatusUnprocessableEntity)
 	if !strings.Contains(r["detail"].(string), "inesistente") {
 		t.Fatalf("chiave non visibile: %v", r)

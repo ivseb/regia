@@ -20,7 +20,7 @@ I ruoli di sistema sono in `rbac.ConfigManagerRoles` e si creano con ogni organi
 
 Chiavi degli oggetti: la chiave del processo, del modello, del tipo, del catalogo e della voce del portale; l'`id` della politica di approvazione e dell'organo. Un titolare compare una volta per area e oggetto (indice unico parziale sugli incarichi non revocati).
 
-## Motore: `internal/engine/config_owner.go`
+## Motore: `internal/engine/config/config_owner.go`
 
 `CanConfigure(ctx, tx, actor, area, kind, key)` è l'unico punto di decisione. Vale, nell'ordine:
 

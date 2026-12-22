@@ -3,7 +3,7 @@
 Parte della configurazione delegata (terza ondata). Una richiesta, e ciò che ne discende (impatti, lavoro), si può marcare **riservata**, con un elenco di persone e gruppi che la vedono. Non è RLS: la RLS resta l'isolamento tra organizzazioni.
 
 - **Migrazione:** `0167_riservatezza.sql`.
-- **Motore:** `internal/engine/confidentiality.go` (stato, marcatura, filtri), `elements.go` (`CanRead`), `space_access.go` (`spaceScope.confHidden`), `query_plan.go` (`visibleWhere`), `links.go`.
+- **Motore:** `internal/engine/visibility/confidentiality.go` (stato, marcatura, filtri), `elements.go` (`CanRead`), `space_access.go` (`SpaceScope.ConfHidden`), `internal/engine/element/query_sort.go` (`VisibleWhere`), `internal/engine/element/links.go`.
 - **Contesto della persona:** `internal/platform/db/db.go` (`WithViewer`, `ViewerOf`, `app.viewer`), `internal/api/shared/middleware.go` (lo imposta per sessione e token), `internal/api/shared/swr.go` (`confClass`, chiave delle cache).
 - **HTTP:** `PUT /api/v1/elements/{id}/confidential` (`internal/api/elements/elements.go`); il dettaglio dell'elemento porta `confidential`.
 - **Interfaccia:** `web/src/pages/Confidentiality.tsx` (sezione «Riservatezza»), `web/src/confidentiality.tsx` (etichetta e segno), `web/src/confidentialityApi.ts`; aree i18n `riservatezza` e `errors-riservatezza`.
@@ -39,7 +39,7 @@ Non si marca un elemento già riservato da un genitore (errore `validation.confi
 ## Come arriva il filtro nel posto più basso
 
 1. **Un elemento solo** (`Service.CanRead`, quindi `Get`, `lockForWrite`, commenti, allegati, storia, transizioni): `confVisible` prima di ogni altro permesso. 404, non 403: non si rivela l'esistenza.
-2. **Ricerche e linguaggio di query**: `scopeOf` calcola una volta per query le radici nascoste (`ConfHidden`) e `visibleWhere` aggiunge `(e.confidential_root_id is null or e.confidential_root_id <> all($nascoste))`. Vale per `Search`, per le sottoquery sulle relazioni (`query_rel.go`) e per ogni modulo che passa dal piano.
+2. **Ricerche e linguaggio di query**: `ScopeOf` calcola una volta per query le radici nascoste (`ConfHidden`) e `visibleWhere` aggiunge `(e.confidential_root_id is null or e.confidential_root_id <> all($nascoste))`. Vale per `Search`, per le sottoquery sulle relazioni (`query_rel.go`) e per ogni modulo che passa dal piano.
 3. **SQL scritto a mano dai moduli**: la persona viaggia nella transazione. `db.InTenant` imposta `app.viewer` dal contesto della richiesta (`db.WithViewer`, messo dal middleware per sessione, token API e OAuth/MCP) o, per il lavoro in background fatto per conto di una persona, da `TenantOpts.Member`. Le query dei moduli aggiungono `(x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id))` (in Go: `engine.ConfOK("x")`). Senza persona (job di sistema, scadenze, importazioni) non filtra nulla.
 4. **Notifiche**: `notify.Emit` esclude i destinatari che non la vedono (`canReadSQL`), `notify.List`/`Count` e l'invio delle email escludono le notifiche su richieste che la persona non vede (anche quelle già scritte prima della marcatura).
 5. **Cache in memoria** (`internal/api/shared/swr.go`: cruscotto di portafoglio): la chiave contiene la «classe di visibilità» della persona (`confClass`, un hash delle radici nascoste); il rinnovo in background porta il visualizzatore.

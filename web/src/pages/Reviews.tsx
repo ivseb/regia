@@ -1361,7 +1361,7 @@ function Transitions({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
         {v.transitions.map((x) => {
-          // D'ufficio (internal/engine/by_admin.go): un passaggio di un altro ruolo (override) o con controlli non
+          // D'ufficio (internal/engine/config/by_admin.go): un passaggio di un altro ruolo (override) o con controlli non
           // superati (can_override) lo fa chi amministra, sempre con la motivazione.
           const force = x.blocked.length > 0 && !!x.can_override;
           const ufficio = force || !!x.override;

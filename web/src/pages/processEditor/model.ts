@@ -6,7 +6,7 @@ import type { Definition, Phase, ProcessTransition } from "../../api";
 import { tr, type Key } from "../../i18n/core.ts";
 
 // ---------------------------------------------------------------------------
-// Linguaggio di condizioni (lo stesso di internal/engine/condition.go)
+// Linguaggio di condizioni (lo stesso di internal/engine/core/condition.go)
 
 type Matcher = {
   op: "eq" | "present" | "absent" | "bool" | "gt" | "ge" | "lt" | "le";

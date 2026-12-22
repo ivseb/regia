@@ -56,8 +56,8 @@ La tabella completa, con ciò che ogni strato non contiene, è in `AGENTS.md`.
 | una query è lenta | le metriche `regia_http_request_duration_seconds` e `regia_pool_*`, le tracce ([observability.md](observability.md)) |
 | un lavoro periodico non gira | `cmd/regia/serve.go` (chi lo avvia), `REGIA_WORKERS` e la serie `regia_job_runs_total` |
 | un testo sbagliato in interfaccia | `web/src/i18n/{it,en}/`, con il glossario `web/src/i18n/GLOSSARIO.md` |
-| una condizione di un processo non scatta | `internal/engine/condition.go` e i fatti in `internal/engine/process.go` (`ElementFacts`) |
-| un passaggio di fase è bloccato | `internal/engine/process.go` (`checkGates`) e `internal/engine/transitions.go` |
+| una condizione di un processo non scatta | `internal/engine/core/condition.go` e i fatti in `internal/engine/facts/process.go` (`ElementFacts`) |
+| un passaggio di fase è bloccato | `internal/engine/facts/process.go` (`CheckGates`) e `internal/engine/lifecycle/transitions.go` |
 | una firma o un'approvazione | `internal/engine/approval/approval.go` (`Decide`) |
 | una variabile d'ambiente | `internal/platform/config/config.go` e [configuration.md](configuration.md) |
 | l'avvio si ferma | `regia doctor`, `cmd/regia/bootstrap.go` (`start`), [operations.md](operations.md) |
@@ -121,7 +121,7 @@ Esempio: `POST /api/v1/demand/requests`, la creazione di una richiesta Demand.
 
    Nessuna query concatena testo dell'utente: i parametri sono `$1`, `$2`, … (vedi [schema.md](schema.md#query-tipizzate)).
 
-8. **Registro.** Nella stessa transazione `engine.Service.Create` (`internal/engine/elements.go`) scrive l'evento con `audit.Append` (`internal/platform/audit/audit.go`):
+8. **Registro.** Nella stessa transazione `engine.Service.Create` (`internal/engine/lifecycle/elements.go`) scrive l'evento con `audit.Append` (`internal/platform/audit/audit.go`):
 
    ```go
    audit.Append(ctx, tx, audit.Event{
@@ -149,7 +149,7 @@ Prima di scrivere codice, scegli il caso.
 | **Colonna nuova** | il campo fa parte del modello di un modulo (come `desired_date` della richiesta) e il codice lo usa | migrazione, query, DTO, pagina, prove: i passi che seguono |
 | **Campo personalizzato** | lo vuole una singola organizzazione e non serve al codice | nessun codice: lo crea chi amministra da Configurazione → Campi |
 
-I campi personalizzati sono gestiti dal nucleo (`internal/engine/fields.go`, `fields_admin.go`, `fields_computed.go`, `fields_view.go`): `CreateField` e `UpdateField` li salvano, `ElementFacts` li offre alle condizioni dei processi, la ricerca li filtra. Le regole d'uso sono in [fields.md](fields.md). Per un campo che deve valere per tutti ci vuole la colonna.
+I campi personalizzati sono gestiti dal nucleo (`internal/engine/fields/fields.go`, `fields_admin.go`, `fields_computed.go`, `fields_view.go`): `CreateField` e `UpdateField` li salvano, `ElementFacts` li offre alle condizioni dei processi, la ricerca li filtra. Le regole d'uso sono in [fields.md](fields.md). Per un campo che deve valere per tutti ci vuole la colonna.
 
 Per la colonna, i passi sono questi. L'esempio è `ext_demand.desired_date`, che puoi seguire in ogni file.
 
@@ -201,12 +201,12 @@ La specifica OpenAPI generata è in arrivo: oggi il contratto delle rotte è `in
 
 ### Come sono fatti i processi
 
-Un processo è un `Workflow` (`internal/engine/workflow.go`): fasi, `Transition` fra le fasi, `Gate` (cancelli) che devono passare, `Rule` che reagiscono a eventi (`create`, `enter:<fase>`, `exit:<fase>`) con `Action`. Il nucleo lo gestisce in:
+Un processo è un `Workflow` (`internal/engine/core/workflow.go`): fasi, `Transition` fra le fasi, `Gate` (cancelli) che devono passare, `Rule` che reagiscono a eventi (`create`, `enter:<fase>`, `exit:<fase>`) con `Action`. Il nucleo lo gestisce in:
 
-- `internal/engine/process.go`: fatti (`ElementFacts`), valutazione dei cancelli (`checkGates`);
-- `internal/engine/transitions.go`: i passaggi di fase;
-- `internal/engine/condition.go`: le condizioni (`Facts` è una mappa `chiave → valori`);
-- `internal/engine/process_editor.go`, `process_validate.go`, `versions.go`: editor, controlli alla pubblicazione, bozza e versioni;
+- `internal/engine/facts/process.go`: fatti (`ElementFacts`), valutazione dei cancelli (`CheckGates`);
+- `internal/engine/lifecycle/transitions.go`: i passaggi di fase;
+- `internal/engine/core/condition.go`: le condizioni (`Facts` è una mappa `chiave → valori`);
+- `internal/engine/process/process_editor.go`, `process_validate.go`, `versions.go`: editor, controlli alla pubblicazione, bozza e versioni;
 - `internal/engine/approval/`: politiche di approvazione, passi, firme, deleghe (`approval.go`, `policies.go`, `signatures.go`).
 
 Le versioni pubblicate non cambiano: le richieste già avviate restano sulla versione con cui sono partite, finché non si migrano (`/api/v1/processes/{ref}/migration`). Le rotte dell'editor sono in `internal/api/processes/routes.go`; l'editor web è in `web/src/pages/Processes.tsx` e `web/src/pages/processEditor/`.
@@ -237,7 +237,7 @@ Tutto si registra nella funzione `Register` del modulo, che riceve `*engine.Serv
    })
    ```
 
-   Un processo che nomina un `Check` non registrato non si pubblica (`process_validate.go`), e a runtime il cancello risulta «non disponibile» (`checkGates`). Il controllo gira nella transazione del passaggio: usa solo `tx`, niente chiamate di rete.
+   Un processo che nomina un `Check` non registrato non si pubblica (`process_validate.go`), e a runtime il cancello risulta «non disponibile» (`CheckGates`). Il controllo gira nella transazione del passaggio: usa solo `tx`, niente chiamate di rete.
 
 2. **Un fatto.** Un fatto è una chiave che le condizioni leggono. Lo aggiungi con `eng.Facts(<tipo>, fn)`, dove `fn` ha la firma `FactsFunc` e scrive con `f.Set("chiave", valori…)`. Si descrive anche per l'editor con `eng.DescribeFacts`, altrimenti le persone non lo vedono nel costruttore delle condizioni. Esempio vero, `registerBudgetFacts` in `internal/modules/demand/budget_facts.go`:
 
@@ -257,7 +257,7 @@ Tutto si registra nella funzione `Register` del modulo, che riceve `*engine.Serv
 
    Se l'azione non ha niente da fare restituisci `engine.ErrNoEffect`: la regola prosegue senza scrivere nella storia. Le azioni girano nella transazione dell'evento: gli effetti verso l'esterno (posta, webhook) passano dalle code, non da chiamate dirette.
 
-4. **Altri punti di estensione.** `engine.Hooks` (`internal/engine/engine.go`) elenca anche `GateItems` (chi sblocca un cancello), `OnFieldsChanged`, `OnVariantChanged`, `AfterTransition`.
+4. **Altri punti di estensione.** `engine.Hooks` (`internal/engine/core/engine.go`) elenca anche `GateItems` (chi sblocca un cancello), `OnFieldsChanged`, `OnVariantChanged`, `AfterTransition`.
 
 5. **Nomi.** I nomi che l'editor mostra (`Name` dei fatti, `Name` e `Description` degli schemi) sono scritti in italiano nel modulo; `i18n.Name` (`internal/platform/i18n/i18n.go`) li traduce con la tabella `namesEn` (`names_en.go`) e, senza voce, restano in italiano: aggiungi la traduzione inglese insieme al nome.
 

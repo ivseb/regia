@@ -30,7 +30,7 @@ Senza `PILOT_URL` le prove dirette su database vengono saltate. Il [catalogo com
 
 - Stima in [demand.go](../../internal/modules/demand/demand.go), registrazione delle condizioni di approvazione. La prova ripete la singola lettura interna prima che il chiamante gestisca l'assenza della riga. sqlc genera una riga tipizzata con due campi nullable. Jet controlla i riferimenti alle colonne e lascia al chiamante le destinazioni posizionali di Scan.
 - Ricerca in [SearchOrgUnits](../../internal/modules/demand/demand.go). sqlc conserva l'SQL parametrico, con filtri e limite facoltativi. Jet compone solo le condizioni attive. ILIKE richiede un operatore esplicito, FETCH FIRST lascia a PostgreSQL il controllo dei limiti negativi.
-- Visibilità in [ElementRefVisible](../../internal/engine/confidential_queries.go). Entrambe le varianti conservano il controllo di bozza, cancellazione e riservatezza. sqlc mostra la chiamata a conf_viewer_ok direttamente in SQL. Jet usa il nome della funzione come stringa.
+- Visibilità in [ElementRefVisible](../../internal/engine/visibility/confidential_queries.go). Entrambe le varianti conservano il controllo di bozza, cancellazione e riservatezza. sqlc mostra la chiamata a conf_viewer_ok direttamente in SQL. Jet usa il nome della funzione come stringa.
 
 Per confrontare i tre casi apri [le query sqlc](sqlc/queries.sql), [l'adattatore](sqlc/pilot.go), [le espressioni Jet](jet/queries.go) e [le prove](comparison_test.go). I descrittori Jet riguardano soltanto le tre tabelle impiegate.
 

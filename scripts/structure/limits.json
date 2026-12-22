@@ -95,9 +95,17 @@
     "internal/devtools/fakegitlab": 38,
     "internal/devtools/fakeservicenow": 3,
     "internal/devtools/fakesonar": 11,
-    "internal/engine": 110,
     "internal/engine/approval": 55,
+    "internal/engine/automation": 6,
+    "internal/engine/config": 17,
+    "internal/engine/core": 7,
+    "internal/engine/element": 12,
+    "internal/engine/facts": 4,
+    "internal/engine/fields": 18,
+    "internal/engine/lifecycle": 23,
     "internal/engine/notify": 7,
+    "internal/engine/process": 20,
+    "internal/engine/visibility": 3,
     "internal/engine/webhooks": 4,
     "internal/modules/access": 6,
     "internal/modules/architecture": 37,
@@ -281,8 +289,8 @@
     "internal/platform/db/migrate.go:errcheck": 2
   },
   "packageSize": {
-    "files": 121,
-    "lines": 26895
+    "files": 45,
+    "lines": 12986
   },
   "reverseImports": {
     "internal/platform/admin/security.go -> internal/engine": 1,
@@ -292,8 +300,12 @@
     "cmd/regia": 5,
     "internal/ai": 1,
     "internal/bench": 32,
-    "internal/engine": 30,
     "internal/engine/approval": 13,
+    "internal/engine/automation": 2,
+    "internal/engine/element": 1,
+    "internal/engine/lifecycle": 5,
+    "internal/engine/search": 18,
+    "internal/engine/visibility": 4,
     "internal/modules/deadlines": 2,
     "internal/modules/devsecops/core": 1,
     "internal/modules/devsecops/deploy": 5,

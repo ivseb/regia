@@ -7,12 +7,12 @@ condizioni e i processi li citano per **nome**: il nome è canonico e non cambia
 ## Dove vive
 
 - `options.labels jsonb` (migrazione `0057_etichette_lingua.sql`), p. es. `{"en": "Open"}`.
-- `Phase.Labels` dentro la definizione del processo (`internal/engine/workflow.go`); alla pubblicazione le
+- `Phase.Labels` dentro la definizione del processo (`internal/engine/core/workflow.go`); alla pubblicazione le
   etichette delle fasi passano a `options.labels` (`process_admin.go`). Se una fase non ha etichette vale
   quella dell'opzione (`phaseStates`).
 - `OptionView`, `OptionInput`, `State`, `BundleOption` portano `labels`; l'export/import dei campi le include
   (all'import si aggiungono a quelle già presenti).
-- Validazione in `internal/engine/labels.go`: solo `LabelLangs` (`it`, `en`), testo al più lungo del nome
+- Validazione in `internal/engine/core/labels.go`: solo `LabelLangs` (`it`, `en`), testo al più lungo del nome
   (100 per le opzioni, 80 per le fasi), spazi normalizzati, voci vuote tolte (= segue il nome).
 - `GET /api/v1/state-labels`: nome della fase → lingua → etichetta, per le liste dove lo stato arriva
   come semplice nome.

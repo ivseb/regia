@@ -1,7 +1,7 @@
 import type { Source } from "../types";
 
 export default {
-  // Etichette del registro per i blocchi per fase dei campi (internal/engine/fields_blocks_settings.go).
+  // Etichette del registro per i blocchi per fase dei campi (internal/engine/fields/fields_blocks_settings.go).
   "settings.audit.action.field.lock": "«Modificabile fino a» di un campo cambiato",
   "settings.audit.action.field.lock_proposal": "Proposta dei blocchi per fase decisa",
 

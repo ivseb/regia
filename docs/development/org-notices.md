@@ -25,7 +25,7 @@ I destinatari stanno in un JSON per leggerli con la stessa query della regola. L
 
 ## Eventi e dove sono agganciati
 
-`engine.NotifyOrgRules(ctx, tx, actor, el, event, stage)` in `internal/engine/org_notices.go`. Esce subito se l'elemento non ha un processo (`ProcessVersionID` nullo). Altrimenti **una query sola** (`process_versions` → `org_notification_rules`, per evento e fase) e niente altro se non ci sono regole.
+`engine.NotifyOrgRules(ctx, tx, actor, el, event, stage)` in `internal/engine/automation/org_notices.go`. Esce subito se l'elemento non ha un processo (`ProcessVersionID` nullo). Altrimenti **una query sola** (`process_versions` → `org_notification_rules`, per evento e fase) e niente altro se non ci sono regole.
 
 | Evento | Aggancio |
 |---|---|
