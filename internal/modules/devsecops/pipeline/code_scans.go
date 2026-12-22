@@ -61,51 +61,57 @@ func codeSeverity(category, given string) string {
 	return "medium"
 }
 
+type sarifText struct {
+	Text string `json:"text"`
+}
+
+type sarifRule struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+	Short   sarifText `json:"shortDescription"`
+	Full    sarifText `json:"fullDescription"`
+	HelpURI string    `json:"helpUri"`
+	Default struct {
+		Level string `json:"level"`
+	} `json:"defaultConfiguration"`
+	Properties map[string]any `json:"properties"`
+}
+
+type sarifResult struct {
+	RuleID    string    `json:"ruleId"`
+	RuleIndex *int      `json:"ruleIndex"`
+	Level     string    `json:"level"`
+	Kind      string    `json:"kind"`
+	Message   sarifText `json:"message"`
+	Locations []struct {
+		Physical struct {
+			Artifact struct {
+				URI string `json:"uri"`
+			} `json:"artifactLocation"`
+			Region struct {
+				StartLine int `json:"startLine"`
+			} `json:"region"`
+		} `json:"physicalLocation"`
+	} `json:"locations"`
+	Fingerprints map[string]string `json:"fingerprints"`
+	Partial      map[string]string `json:"partialFingerprints"`
+	Suppressions []json.RawMessage `json:"suppressions"`
+}
+
+type sarifRun struct {
+	Tool struct {
+		Driver struct {
+			Name  string      `json:"name"`
+			Rules []sarifRule `json:"rules"`
+		} `json:"driver"`
+	} `json:"tool"`
+	Results []sarifResult `json:"results"`
+}
+
 // parseSARIF legge i risultati di un file SARIF 2.1.0: regola, gravità, file, riga, testo della regola.
 func parseSARIF(category string, raw []byte) (tool string, out []contract.CodeFinding, prints []string, err error) {
-	type text struct {
-		Text string `json:"text"`
-	}
-	type rule struct {
-		ID      string `json:"id"`
-		Name    string `json:"name"`
-		Short   text   `json:"shortDescription"`
-		Full    text   `json:"fullDescription"`
-		HelpURI string `json:"helpUri"`
-		Default struct {
-			Level string `json:"level"`
-		} `json:"defaultConfiguration"`
-		Properties map[string]any `json:"properties"`
-	}
 	var doc struct {
-		Runs []struct {
-			Tool struct {
-				Driver struct {
-					Name  string `json:"name"`
-					Rules []rule `json:"rules"`
-				} `json:"driver"`
-			} `json:"tool"`
-			Results []struct {
-				RuleID    string `json:"ruleId"`
-				RuleIndex *int   `json:"ruleIndex"`
-				Level     string `json:"level"`
-				Kind      string `json:"kind"`
-				Message   text   `json:"message"`
-				Locations []struct {
-					Physical struct {
-						Artifact struct {
-							URI string `json:"uri"`
-						} `json:"artifactLocation"`
-						Region struct {
-							StartLine int `json:"startLine"`
-						} `json:"region"`
-					} `json:"physicalLocation"`
-				} `json:"locations"`
-				Fingerprints map[string]string `json:"fingerprints"`
-				Partial      map[string]string `json:"partialFingerprints"`
-				Suppressions []json.RawMessage `json:"suppressions"`
-			} `json:"results"`
-		} `json:"runs"`
+		Runs []sarifRun `json:"runs"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return "", nil, nil, fmt.Errorf("il report non è un file SARIF: %w", err)
@@ -117,7 +123,7 @@ func parseSARIF(category string, raw []byte) (tool string, out []contract.CodeFi
 		if tool == "" {
 			tool = r.Tool.Driver.Name
 		}
-		rules := map[string]rule{}
+		rules := map[string]sarifRule{}
 		for _, x := range r.Tool.Driver.Rules {
 			rules[x.ID] = x
 		}
@@ -129,47 +135,7 @@ func parseSARIF(category string, raw []byte) (tool string, out []contract.CodeFi
 			if !ok && x.RuleIndex != nil && *x.RuleIndex >= 0 && *x.RuleIndex < len(r.Tool.Driver.Rules) {
 				ru = r.Tool.Driver.Rules[*x.RuleIndex]
 			}
-			f := contract.CodeFinding{Rule: x.RuleID, URL: ru.HelpURI}
-			if f.Rule == "" {
-				f.Rule = ru.ID
-			}
-			// Per un segreto il messaggio dello strumento può contenere il valore: vale solo il testo della regola.
-			for _, t := range []string{ru.Short.Text, ru.Full.Text, ru.Name} {
-				if f.Summary == "" {
-					f.Summary = strings.TrimSpace(t)
-				}
-			}
-			if f.Summary == "" && category != "secret" {
-				f.Summary = strings.TrimSpace(x.Message.Text)
-			}
-			if f.Severity = x.Level; f.Severity == "" {
-				f.Severity = ru.Default.Level
-			}
-			if v, ok := ru.Properties["security-severity"]; ok {
-				if n, err := strconv.ParseFloat(strings.TrimSpace(fmt.Sprint(v)), 64); err == nil {
-					switch {
-					case n >= 9:
-						f.Severity = "critical"
-					case n >= 7:
-						f.Severity = "high"
-					case n >= 4:
-						f.Severity = "medium"
-					default:
-						f.Severity = "low"
-					}
-				}
-			} else if category == "secret" {
-				f.Severity = "" // error e warning qui non dicono quanto è grave
-			}
-			if len(x.Locations) > 0 {
-				f.File, f.Line = x.Locations[0].Physical.Artifact.URI, x.Locations[0].Physical.Region.StartLine
-			}
-			print := x.Partial["primaryLocationLineHash"]
-			for _, k := range sortedKeys(x.Fingerprints) {
-				if print == "" {
-					print = x.Fingerprints[k]
-				}
-			}
+			f, print := sarifFinding(category, x, ru)
 			out, prints = append(out, f), append(prints, print)
 			if len(out) > maxCodeFindings {
 				return tool, out, prints, nil
@@ -177,6 +143,60 @@ func parseSARIF(category string, raw []byte) (tool string, out []contract.CodeFi
 		}
 	}
 	return tool, out, prints, nil
+}
+
+// sarifFinding costruisce il rilievo di un risultato SARIF con la sua impronta.
+func sarifFinding(category string, x sarifResult, ru sarifRule) (contract.CodeFinding, string) {
+	f := contract.CodeFinding{Rule: x.RuleID, URL: ru.HelpURI}
+	if f.Rule == "" {
+		f.Rule = ru.ID
+	}
+	// Per un segreto il messaggio dello strumento può contenere il valore: vale solo il testo della regola.
+	for _, t := range []string{ru.Short.Text, ru.Full.Text, ru.Name} {
+		if f.Summary == "" {
+			f.Summary = strings.TrimSpace(t)
+		}
+	}
+	if f.Summary == "" && category != "secret" {
+		f.Summary = strings.TrimSpace(x.Message.Text)
+	}
+	f.Severity = sarifSeverity(category, x.Level, ru)
+	if len(x.Locations) > 0 {
+		f.File, f.Line = x.Locations[0].Physical.Artifact.URI, x.Locations[0].Physical.Region.StartLine
+	}
+	print := x.Partial["primaryLocationLineHash"]
+	for _, k := range sortedKeys(x.Fingerprints) {
+		if print == "" {
+			print = x.Fingerprints[k]
+		}
+	}
+	return f, print
+}
+
+// sarifSeverity ricava la gravità dal livello del risultato, da quello predefinito della regola
+// o dalla sua security-severity.
+func sarifSeverity(category, level string, ru sarifRule) string {
+	severity := level
+	if severity == "" {
+		severity = ru.Default.Level
+	}
+	if v, ok := ru.Properties["security-severity"]; ok {
+		if n, err := strconv.ParseFloat(strings.TrimSpace(fmt.Sprint(v)), 64); err == nil {
+			switch {
+			case n >= 9:
+				severity = "critical"
+			case n >= 7:
+				severity = "high"
+			case n >= 4:
+				severity = "medium"
+			default:
+				severity = "low"
+			}
+		}
+	} else if category == "secret" {
+		severity = "" // error e warning qui non dicono quanto è grave
+	}
+	return severity
 }
 
 func sortedKeys(m map[string]string) []string {
