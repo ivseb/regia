@@ -247,6 +247,209 @@ func overriddenChecks(ctx context.Context, actor Actor, o TransitionOpts, failed
 	return failed, comment, nil
 }
 
+// writeState scrive la fase dell'elemento: la data di chiusura si fissa entrando in una fase finale
+// (se non c'è già) e si azzera uscendone. È l'unica scrittura dello stato, per i passaggi e per le correzioni.
+func writeState(ctx context.Context, tx pgx.Tx, elementID string, target State, memberID string) error {
+	resolved := target.Category == "done" || target.Category == "cancelled"
+	return processsql.New(tx).WriteElementState(ctx, processsql.WriteElementStateParams{
+		ID: elementID, StateID: target.ID, UpdatedBy: sqlval.OptionalString(memberID), Resolved: resolved})
+}
+
+// mayRun dice se l'attore può eseguire la transizione. Con ruoli indicati serve uno
+// di quei ruoli stakeholder sull'elemento; l'amministratore ("*") può forzare, e la
+// forzatura resta nell'audit. Senza ruoli serve element.write.
+func (s *Service) mayRun(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, tr Transition) (allowed, override bool, err error) {
+	if len(tr.Roles) == 0 {
+		ok, err := s.writeBySpace(ctx, tx, actor, el)
+		return ok, false, err
+	}
+	ok, err := HasRole(ctx, tx, el.ID, actor.MemberID, tr.Roles)
+	if err != nil || ok {
+		return ok, false, err
+	}
+	if actor.Has(permTenantAdminKey) {
+		return true, true, nil
+	}
+	return false, false, nil
+}
+
+// Phases restituisce le fasi del processo dell'elemento e il riferimento alla versione.
+func (s *Service) Phases(ctx context.Context, tx pgx.Tx, el *Element) ([]State, *ProcessRef, error) {
+	fl, err := s.flowOf(ctx, tx, el)
+	if err != nil {
+		return nil, nil, err
+	}
+	if el.ProcessVersionID == nil {
+		return fl.states, nil, nil
+	}
+	ref := &ProcessRef{VersionID: *el.ProcessVersionID}
+	row, err := processsql.New(tx).ProcessRefOfVersion(ctx, *el.ProcessVersionID)
+	ref.ID, ref.Key, ref.Name, ref.Version = row.ID, row.Key, row.Name, int(row.Number)
+	return fl.states, ref, err
+}
+
+// approvalExitMissing: chi chiede un'approvazione deve aver già compilato i campi
+// obbligatori della fase in cui porta l'esito positivo (la fase successiva del percorso).
+// Senza questo controllo l'approvatore riceve un errore su dati che non può compilare e
+// la decisione si perde (bug trovato dagli e2e: sponsor bloccato da "Data go-live").
+func (s *Service) approvalExitMissing(ctx context.Context, tx pgx.Tx, el *Element, fl *flow, tr Transition, target State, lf *lazyFacts) (string, error) {
+	if tr.Approval == "" {
+		return "", nil
+	}
+	idx := mainPathIndex(fl.states, target.Name)
+	if idx < 0 {
+		return "", nil
+	}
+	for _, st := range fl.states {
+		if st.OffPath || mainPathIndex(fl.states, st.Name) != idx+1 {
+			continue
+		}
+		missing, err := s.missingForPhase(ctx, tx, el, fl.states, st, lf)
+		if err != nil || len(missing) == 0 {
+			return "", err
+		}
+		return fmt.Sprintf("l'approvazione porta a «%s»: prima compila %s", st.Name, strings.Join(missing, ", ")), nil
+	}
+	return "", nil
+}
+
+// approvalPhase: nella fase si entra chiedendo un'approvazione (un passaggio verso di lei ne apre una):
+// uscirne in avanti per mano del motore vuol dire che l'approvazione è arrivata.
+func approvalPhase(w *Workflow, phase string) bool {
+	for _, t := range w.Transitions {
+		if t.Approval != "" && strings.EqualFold(t.To, phase) {
+			return true
+		}
+	}
+	return false
+}
+
+// movesForward: la fase to viene dopo from nell'ordine del percorso e non è fuori percorso.
+func movesForward(states []State, from State, to string) bool {
+	fi, ti := -1, -1
+	for i, st := range states {
+		if st.ID == from.ID {
+			fi = i
+		}
+		if strings.EqualFold(st.Name, to) {
+			ti = i
+			if st.OffPath {
+				return false
+			}
+		}
+	}
+	return fi >= 0 && ti > fi
+}
+
+// Stakeholder è un ruolo su un elemento.
+type Stakeholder struct {
+	Role     string  `json:"role"`
+	RoleName string  `json:"role_name"`
+	MemberID *string `json:"member_id"`
+	GroupID  *string `json:"group_id"`
+	Name     string  `json:"name"`
+}
+
+// SetStakeholder assegna un ruolo a un membro o a un gruppo (sostituisce i titolari del ruolo
+// se replace = true, utile per ruoli unici come lo sponsor).
+func SetStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, roleKey, memberID, groupID string, replace bool) error {
+	q := processsql.New(tx)
+	role, err := q.ObjectRoleByKey(ctx, roleKey)
+	if err != nil {
+		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
+	}
+	roleID, roleName := role.ID, role.Name
+	// Chi aveva già il ruolo non riceve di nuovo la notifica (replace cancella e reinserisce).
+	had, err := q.HasRoleAssignment(ctx, processsql.HasRoleAssignmentParams{
+		ElementID: elementID, RoleID: roleID, MemberID: memberID, GroupID: groupID})
+	if err != nil {
+		return err
+	}
+	if replace {
+		if err := q.DeleteRoleAssignments(ctx, processsql.DeleteRoleAssignmentsParams{ElementID: elementID, RoleID: roleID}); err != nil {
+			return err
+		}
+	}
+	if memberID != "" {
+		ok, err := q.ActiveMemberExists(ctx, memberID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return invalidCode("validation.member_not_found", roleKey, "membro inesistente")
+		}
+	}
+	err = q.InsertManualRoleAssignment(ctx, processsql.InsertManualRoleAssignmentParams{ElementID: elementID, RoleID: roleID,
+		MemberID: sqlval.OptionalString(memberID), GroupID: sqlval.OptionalString(groupID), GrantedBy: sqlval.OptionalString(actor.MemberID)})
+	if err != nil {
+		return err
+	}
+	if !had {
+		kind := notify.KindRole
+		if roleKey == "team_lead" {
+			kind = notify.KindReferent // nomina a referente del team su un impatto
+		}
+		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: kind, ElementID: elementID, ActorID: actor.MemberID,
+			Members: []string{memberID}, Groups: []string{groupID},
+			Payload: map[string]any{"role": roleKey, "role_name": roleName, "group": groupID != ""}}); err != nil {
+			return err
+		}
+	}
+	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", roleKey, withReason(ctx, map[string]any{"member_id": memberID, "group_id": groupID}), nil)
+}
+
+// RemoveStakeholder toglie un titolare (persona o gruppo) da un ruolo dell'elemento. I permessi
+// li controlla chi chiama (l'editor dei ruoli, internal/api/stakeholders.go). Nella storia resta
+// una riga «stakeholder_removed» con il ruolo e chi lo aveva.
+func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, roleKey, memberID, groupID string) error {
+	if (memberID == "") == (groupID == "") {
+		return invalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
+	}
+	q := processsql.New(tx)
+	roleID, err := q.ObjectRoleIDByKey(ctx, roleKey)
+	if err != nil {
+		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
+	}
+	removed, err := q.DeleteRoleHolder(ctx, processsql.DeleteRoleHolderParams{
+		ElementID: elementID, RoleID: roleID, MemberID: memberID, GroupID: groupID})
+	if err != nil {
+		return err
+	}
+	if removed == 0 {
+		return ErrNotFound
+	}
+	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder_removed", roleKey, withReason(ctx, nil), map[string]any{"member_id": memberID, "group_id": groupID})
+}
+
+// Stakeholders elenca i ruoli dell'elemento con il nome del titolare.
+func Stakeholders(ctx context.Context, tx pgx.Tx, elementID string) ([]Stakeholder, error) {
+	rows, err := processsql.New(tx).ListElementStakeholders(ctx, elementID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Stakeholder, len(rows))
+	for i, r := range rows {
+		out[i] = Stakeholder{Role: sqlval.Deref(r.Key), RoleName: r.Name, MemberID: r.MemberID, GroupID: r.GroupID, Name: r.Holder}
+	}
+	return out, nil
+}
+
+// stakeholderOf è la condizione SQL "il membro ha un ruolo stakeholder sull'elemento"
+// (direttamente o tramite un gruppo).
+func stakeholderOf(elementParam, memberParam string) string {
+	return `element_assigned(` + elementParam + `, ` + memberParam + `)`
+}
+
+// HasRole dice se il membro ha uno dei ruoli stakeholder indicati sull'elemento.
+func HasRole(ctx context.Context, tx pgx.Tx, elementID, memberID string, roles []string) (bool, error) {
+	if memberID == "" {
+		return false, nil
+	}
+	return visibilitysql.New(tx).HasRole(ctx, visibilitysql.HasRoleParams{
+		ElementID: elementID, MemberID: memberID, Roles: roles,
+	})
+}
+
 // transitionDone raccoglie ciò che il passaggio ha deciso, per scriverlo nella storia e nel registro.
 type transitionDone struct {
 	from, target State
@@ -345,403 +548,4 @@ func (s *Service) reactToTransition(ctx context.Context, tx pgx.Tx, actor Actor,
 	}
 	// Avvisi dell'organizzazione: le regole «quando entra in <fase>, avvisa…» (una query sola).
 	return s.NotifyOrgRules(ctx, tx, actor, el, OrgPhaseEnter, target.Name)
-}
-
-// writeState scrive la fase dell'elemento: la data di chiusura si fissa entrando in una fase finale
-// (se non c'è già) e si azzera uscendone. È l'unica scrittura dello stato, per i passaggi e per le correzioni.
-func writeState(ctx context.Context, tx pgx.Tx, elementID string, target State, memberID string) error {
-	resolved := target.Category == "done" || target.Category == "cancelled"
-	return processsql.New(tx).WriteElementState(ctx, processsql.WriteElementStateParams{
-		ID: elementID, StateID: target.ID, UpdatedBy: sqlval.OptionalString(memberID), Resolved: resolved})
-}
-
-// mayRun dice se l'attore può eseguire la transizione. Con ruoli indicati serve uno
-// di quei ruoli stakeholder sull'elemento; l'amministratore ("*") può forzare, e la
-// forzatura resta nell'audit. Senza ruoli serve element.write.
-func (s *Service) mayRun(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, tr Transition) (allowed, override bool, err error) {
-	if len(tr.Roles) == 0 {
-		ok, err := s.writeBySpace(ctx, tx, actor, el)
-		return ok, false, err
-	}
-	ok, err := HasRole(ctx, tx, el.ID, actor.MemberID, tr.Roles)
-	if err != nil || ok {
-		return ok, false, err
-	}
-	if actor.Has(permTenantAdminKey) {
-		return true, true, nil
-	}
-	return false, false, nil
-}
-
-// TransitionView è un passaggio disponibile per l'attore, da mostrare come pulsante.
-// Blocked elenca i gate non superati: il pulsante si mostra disabilitato con il motivo.
-type TransitionView struct {
-	To              string       `json:"to"`
-	Label           string       `json:"label"`
-	CommentRequired bool         `json:"comment_required"`
-	Gates           []GateResult `json:"gates"`
-	Blocked         []string     `json:"blocked"`
-	// Missing: i nomi dei campi obbligatori che mancano per arrivare alla fase (il portale li elenca sotto il pulsante).
-	Missing []string `json:"missing,omitempty"`
-	// Forward: il passaggio porta avanti nel percorso (la fase di arrivo viene dopo quella attuale e
-	// non è fuori percorso). È quello che l'interfaccia mette in primo piano, non «Rimanda» o «Respingi».
-	Forward bool `json:"forward"`
-	// Confirm: il passaggio è importante e l'interfaccia chiede conferma (start, close, cancel, reject;
-	// vuoto = no). Vedi go_back.go.
-	Confirm string `json:"confirm,omitempty"`
-	// Back: torna alla fase da cui l'elemento era arrivato (To è già quella fase).
-	Back bool `json:"back,omitempty"`
-	// Override e Roles: passaggio riservato a un ruolo che l'attore non ha (Reserved, reserved.go).
-	// Override: chi amministra lo forza, con motivazione. Roles: a chi spetta, da leggere.
-	Override bool   `json:"override,omitempty"`
-	Roles    string `json:"roles,omitempty"`
-	// CanOverride: il passaggio è bloccato (Blocked) ma chi guarda amministra l'organizzazione e può
-	// scavalcare i controlli d'ufficio, con la motivazione (TransitionOpts.Override, ufficio.go).
-	CanOverride bool `json:"can_override,omitempty"`
-}
-
-// Available elenca i passaggi che l'attore può avviare dallo stato attuale, con l'esito dei gate.
-func (s *Service) Available(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) ([]TransitionView, error) {
-	out, _, err := s.available(ctx, tx, actor, el, false)
-	return out, err
-}
-
-// Reserved elenca i passaggi riservati a un ruolo che l'attore non ha sull'elemento (reserved.go):
-// quelli che chi amministra può forzare (Override) e quelli che spettano ad altri.
-func (s *Service) Reserved(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) ([]TransitionView, error) {
-	_, held, err := s.available(ctx, tx, actor, el, true)
-	return held, err
-}
-
-// available calcola i passaggi disponibili e, se withReserved, quelli riservati a un ruolo che l'attore non ha.
-func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, withReserved bool) (out, reserved []TransitionView, err error) {
-	fl, err := s.flowOf(ctx, tx, el)
-	if err != nil {
-		return nil, nil, err
-	}
-	out, reserved = []TransitionView{}, []TransitionView{}
-	from, ok := findStateByID(fl.states, sqlval.Deref(el.StateID))
-	if !ok {
-		return out, reserved, nil
-	}
-	lf := &lazyFacts{s: s, el: el}
-	seen := map[string]bool{}
-	list, err := resolveBack(ctx, tx, el, fl, from)
-	if err != nil {
-		return nil, nil, err
-	}
-	b := viewBuilder{s: s, ctx: ctx, tx: tx, actor: actor, el: el, fl: fl, from: from, lf: lf}
-	var held []heldTransition
-	for _, tr := range list {
-		if tr.System || !tr.startsFrom(from) || seen[strings.ToLower(tr.To)] {
-			continue
-		}
-		if tr.When != "" {
-			f, err := lf.get(ctx, tx)
-			if err != nil {
-				return nil, nil, err
-			}
-			if !fl.w.cond(tr.When).Eval(f) {
-				continue
-			}
-		}
-		allowed, override, err := s.mayRun(ctx, tx, actor, el, tr)
-		if err != nil {
-			return nil, nil, err
-		}
-		if !allowed || override {
-			if withReserved && len(tr.Roles) > 0 {
-				held = append(held, heldTransition{tr, override})
-			}
-			continue
-		}
-		v, err := b.build(tr)
-		if err != nil {
-			return nil, nil, err
-		}
-		seen[strings.ToLower(tr.To)] = true
-		out = append(out, v)
-	}
-	// I riservati: solo verso fasi che l'attore non raggiunge già con un passaggio suo.
-	for _, h := range held {
-		if seen[strings.ToLower(h.tr.To)] {
-			continue
-		}
-		seen[strings.ToLower(h.tr.To)] = true
-		v, err := b.reservedView(h)
-		if err != nil {
-			return nil, nil, err
-		}
-		reserved = append(reserved, v)
-	}
-	return out, reserved, nil
-}
-
-// heldTransition è un passaggio riservato a un ruolo che l'attore non ha; override dice se chi amministra può forzarlo.
-type heldTransition struct {
-	tr       Transition
-	override bool
-}
-
-// viewBuilder tiene il contesto con cui si preparano i pulsanti dei passaggi disponibili.
-type viewBuilder struct {
-	s     *Service
-	ctx   context.Context
-	tx    pgx.Tx
-	actor Actor
-	el    *Element
-	fl    *flow
-	from  State
-	lf    *lazyFacts
-}
-
-// reservedView prepara la voce di un passaggio riservato: se chi amministra può forzarlo ha anche gate e blocchi, e sempre i ruoli a cui spetta.
-func (b viewBuilder) reservedView(h heldTransition) (TransitionView, error) {
-	v := TransitionView{To: h.tr.To, Label: h.tr.Label, Gates: []GateResult{}, Blocked: []string{}}
-	var err error
-	if h.override {
-		if v, err = b.build(h.tr); err != nil {
-			return v, err
-		}
-		v.Override, v.CommentRequired = true, true
-	}
-	if v.Roles, err = reservedFor(b.ctx, b.tx, b.el.ID, h.tr.Roles); err != nil {
-		return v, err
-	}
-	return v, nil
-}
-
-// build prepara il pulsante di un passaggio: gate, avvisi, campi che mancano.
-func (b viewBuilder) build(tr Transition) (v TransitionView, err error) {
-	s, ctx, tx, el, fl := b.s, b.ctx, b.tx, b.el, b.fl
-	gates, err := s.checkGates(ctx, tx, el, fl.w, tr, b.lf)
-	if err != nil {
-		return v, err
-	}
-	v = TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
-		Forward: movesForward(fl.states, b.from, tr.To), Confirm: confirmOf(fl.w, fl.states, tr), Back: tr.Back}
-	if target, ok := findState(fl.states, tr.To); ok {
-		ws, err := s.transitionWarnings(ctx, tx, el, TransitionStep{From: b.from, To: target, Label: tr.Label, Confirm: v.Confirm})
-		if err != nil {
-			return v, err
-		}
-		v.Gates = append(v.Gates, warningGates(ws)...)
-		warns, blocks := splitBlocks(ws)
-		for _, bl := range blocks {
-			v.Blocked = append(v.Blocked, bl.Message)
-		}
-		v.CommentRequired = v.CommentRequired || warningsNeedReason(warns)
-	}
-	for _, g := range gates {
-		if !g.Passed {
-			v.Blocked = append(v.Blocked, g.Message)
-		}
-	}
-	if target, ok := findState(fl.states, tr.To); ok {
-		if err := b.phaseGates(&v, tr, target); err != nil {
-			return v, err
-		}
-	}
-	v.CanOverride = len(v.Blocked) > 0 && ActsAsAdmin(b.actor)
-	return v, nil
-}
-
-// phaseGates aggiunge al pulsante i campi obbligatori della fase di arrivo e quelli dell'esito dell'approvazione.
-func (b viewBuilder) phaseGates(v *TransitionView, tr Transition, target State) error {
-	missing, err := b.s.missingForPhase(b.ctx, b.tx, b.el, b.fl.states, target, b.lf)
-	if err != nil {
-		return err
-	}
-	if len(missing) > 0 {
-		msg := requiredMessage(target.Name, missing)
-		v.Gates = append(v.Gates, GateResult{Key: "required_fields", Name: "Campi obbligatori", Message: msg})
-		v.Blocked = append(v.Blocked, msg)
-		v.Missing = missing
-	}
-	msg, err := b.s.approvalExitMissing(b.ctx, b.tx, b.el, b.fl, tr, target, b.lf)
-	if err != nil {
-		return err
-	}
-	if msg != "" {
-		v.Gates = append(v.Gates, GateResult{Key: "outcome_fields", Name: "Campi della fase dopo l'approvazione", Message: msg})
-		v.Blocked = append(v.Blocked, msg)
-	}
-	return nil
-}
-
-// Phases restituisce le fasi del processo dell'elemento e il riferimento alla versione.
-func (s *Service) Phases(ctx context.Context, tx pgx.Tx, el *Element) ([]State, *ProcessRef, error) {
-	fl, err := s.flowOf(ctx, tx, el)
-	if err != nil {
-		return nil, nil, err
-	}
-	if el.ProcessVersionID == nil {
-		return fl.states, nil, nil
-	}
-	ref := &ProcessRef{VersionID: *el.ProcessVersionID}
-	row, err := processsql.New(tx).ProcessRefOfVersion(ctx, *el.ProcessVersionID)
-	ref.ID, ref.Key, ref.Name, ref.Version = row.ID, row.Key, row.Name, int(row.Number)
-	return fl.states, ref, err
-}
-
-// stakeholderOf è la condizione SQL "il membro ha un ruolo stakeholder sull'elemento"
-// (direttamente o tramite un gruppo).
-func stakeholderOf(elementParam, memberParam string) string {
-	return `element_assigned(` + elementParam + `, ` + memberParam + `)`
-}
-
-// HasRole dice se il membro ha uno dei ruoli stakeholder indicati sull'elemento.
-func HasRole(ctx context.Context, tx pgx.Tx, elementID, memberID string, roles []string) (bool, error) {
-	if memberID == "" {
-		return false, nil
-	}
-	return visibilitysql.New(tx).HasRole(ctx, visibilitysql.HasRoleParams{
-		ElementID: elementID, MemberID: memberID, Roles: roles,
-	})
-}
-
-// Stakeholder è un ruolo su un elemento.
-type Stakeholder struct {
-	Role     string  `json:"role"`
-	RoleName string  `json:"role_name"`
-	MemberID *string `json:"member_id"`
-	GroupID  *string `json:"group_id"`
-	Name     string  `json:"name"`
-}
-
-// SetStakeholder assegna un ruolo a un membro o a un gruppo (sostituisce i titolari del ruolo
-// se replace = true, utile per ruoli unici come lo sponsor).
-func SetStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, roleKey, memberID, groupID string, replace bool) error {
-	q := processsql.New(tx)
-	role, err := q.ObjectRoleByKey(ctx, roleKey)
-	if err != nil {
-		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
-	}
-	roleID, roleName := role.ID, role.Name
-	// Chi aveva già il ruolo non riceve di nuovo la notifica (replace cancella e reinserisce).
-	had, err := q.HasRoleAssignment(ctx, processsql.HasRoleAssignmentParams{
-		ElementID: elementID, RoleID: roleID, MemberID: memberID, GroupID: groupID})
-	if err != nil {
-		return err
-	}
-	if replace {
-		if err := q.DeleteRoleAssignments(ctx, processsql.DeleteRoleAssignmentsParams{ElementID: elementID, RoleID: roleID}); err != nil {
-			return err
-		}
-	}
-	if memberID != "" {
-		ok, err := q.ActiveMemberExists(ctx, memberID)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return invalidCode("validation.member_not_found", roleKey, "membro inesistente")
-		}
-	}
-	err = q.InsertManualRoleAssignment(ctx, processsql.InsertManualRoleAssignmentParams{ElementID: elementID, RoleID: roleID,
-		MemberID: sqlval.OptionalString(memberID), GroupID: sqlval.OptionalString(groupID), GrantedBy: sqlval.OptionalString(actor.MemberID)})
-	if err != nil {
-		return err
-	}
-	if !had {
-		kind := notify.KindRole
-		if roleKey == "team_lead" {
-			kind = notify.KindReferent // nomina a referente del team su un impatto
-		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: kind, ElementID: elementID, ActorID: actor.MemberID,
-			Members: []string{memberID}, Groups: []string{groupID},
-			Payload: map[string]any{"role": roleKey, "role_name": roleName, "group": groupID != ""}}); err != nil {
-			return err
-		}
-	}
-	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", roleKey, withReason(ctx, map[string]any{"member_id": memberID, "group_id": groupID}), nil)
-}
-
-// RemoveStakeholder toglie un titolare (persona o gruppo) da un ruolo dell'elemento. I permessi
-// li controlla chi chiama (l'editor dei ruoli, internal/api/stakeholders.go). Nella storia resta
-// una riga «stakeholder_removed» con il ruolo e chi lo aveva.
-func RemoveStakeholder(ctx context.Context, tx pgx.Tx, actor Actor, elementID, roleKey, memberID, groupID string) error {
-	if (memberID == "") == (groupID == "") {
-		return invalidCode("validation.stakeholder_holder", "member_id", "indica una persona o un gruppo")
-	}
-	q := processsql.New(tx)
-	roleID, err := q.ObjectRoleIDByKey(ctx, roleKey)
-	if err != nil {
-		return invalidCode("validation.role_not_found", roleKey, "ruolo inesistente")
-	}
-	removed, err := q.DeleteRoleHolder(ctx, processsql.DeleteRoleHolderParams{
-		ElementID: elementID, RoleID: roleID, MemberID: memberID, GroupID: groupID})
-	if err != nil {
-		return err
-	}
-	if removed == 0 {
-		return ErrNotFound
-	}
-	return addActivity(ctx, tx, elementID, actor.MemberID, "stakeholder_removed", roleKey, withReason(ctx, nil), map[string]any{"member_id": memberID, "group_id": groupID})
-}
-
-// Stakeholders elenca i ruoli dell'elemento con il nome del titolare.
-func Stakeholders(ctx context.Context, tx pgx.Tx, elementID string) ([]Stakeholder, error) {
-	rows, err := processsql.New(tx).ListElementStakeholders(ctx, elementID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Stakeholder, len(rows))
-	for i, r := range rows {
-		out[i] = Stakeholder{Role: sqlval.Deref(r.Key), RoleName: r.Name, MemberID: r.MemberID, GroupID: r.GroupID, Name: r.Holder}
-	}
-	return out, nil
-}
-
-// approvalExitMissing: chi chiede un'approvazione deve aver già compilato i campi
-// obbligatori della fase in cui porta l'esito positivo (la fase successiva del percorso).
-// Senza questo controllo l'approvatore riceve un errore su dati che non può compilare e
-// la decisione si perde (bug trovato dagli e2e: sponsor bloccato da "Data go-live").
-func (s *Service) approvalExitMissing(ctx context.Context, tx pgx.Tx, el *Element, fl *flow, tr Transition, target State, lf *lazyFacts) (string, error) {
-	if tr.Approval == "" {
-		return "", nil
-	}
-	idx := mainPathIndex(fl.states, target.Name)
-	if idx < 0 {
-		return "", nil
-	}
-	for _, st := range fl.states {
-		if st.OffPath || mainPathIndex(fl.states, st.Name) != idx+1 {
-			continue
-		}
-		missing, err := s.missingForPhase(ctx, tx, el, fl.states, st, lf)
-		if err != nil || len(missing) == 0 {
-			return "", err
-		}
-		return fmt.Sprintf("l'approvazione porta a «%s»: prima compila %s", st.Name, strings.Join(missing, ", ")), nil
-	}
-	return "", nil
-}
-
-// approvalPhase: nella fase si entra chiedendo un'approvazione (un passaggio verso di lei ne apre una):
-// uscirne in avanti per mano del motore vuol dire che l'approvazione è arrivata.
-func approvalPhase(w *Workflow, phase string) bool {
-	for _, t := range w.Transitions {
-		if t.Approval != "" && strings.EqualFold(t.To, phase) {
-			return true
-		}
-	}
-	return false
-}
-
-// movesForward: la fase to viene dopo from nell'ordine del percorso e non è fuori percorso.
-func movesForward(states []State, from State, to string) bool {
-	fi, ti := -1, -1
-	for i, st := range states {
-		if st.ID == from.ID {
-			fi = i
-		}
-		if strings.EqualFold(st.Name, to) {
-			ti = i
-			if st.OffPath {
-				return false
-			}
-		}
-	}
-	return fi >= 0 && ti > fi
 }
