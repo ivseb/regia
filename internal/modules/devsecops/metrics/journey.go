@@ -80,49 +80,63 @@ func (s *Service) JourneysOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		j := Journey{ServiceID: b.ID, Service: b.Name, App: b.App, Provider: b.Provider, Repository: b.Repository, Team: b.Team, Supplier: b.Supplier, Origin: b.Origin,
 			Declared: len(b.Stages) > 0, Stages: []JourneyStage{}, Branches: rows}
 		if j.Declared {
-			for _, st := range b.Stages {
-				ref := st.Ref
-				if ref == "" {
-					ref = st.Name
-				}
-				switch st.Kind {
-				case "branch":
-					j.Stages = append(j.Stages, branchStage(st.Name, ref, rows))
-				case "environment":
-					j.Stages = append(j.Stages, envStageOf(b, st.Name, ref, cells[b.ID]))
-				default:
-					j.Stages = append(j.Stages, gateStageOf(b, st.Kind, st.Name))
-				}
-			}
+			j.Stages = declaredStages(b, rows, cells[b.ID])
 		} else {
-			for _, r := range rows {
-				if r.Lasting && r.Environment == "" {
-					j.Stages = append(j.Stages, branchStage(r.Ref, r.Ref, rows))
-				}
-			}
-			slices.SortStableFunc(j.Stages, func(a, c JourneyStage) int { // dall'integrazione al principale
-				d := func(x JourneyStage) int {
-					if x.Branch != nil && x.Branch.Default {
-						return 1
-					}
-					return 0
-				}
-				return d(a) - d(c)
-			})
-			if len(b.Running) == 0 && len(b.Waiting) == 0 {
-				if len(b.Releases)+len(b.Candidates) > 0 {
-					j.Stages = append(j.Stages, gateStageOf(b, "release", ""))
-				}
-			}
-			for _, e := range m.Envs {
-				if cells[b.ID][e.Name] != nil {
-					j.Stages = append(j.Stages, envStageOf(b, e.Name, e.Name, cells[b.ID]))
-				}
-			}
+			j.Stages = derivedStages(b, rows, m.Envs, cells[b.ID])
 		}
 		out = append(out, j)
 	}
 	return out, nil
+}
+
+// declaredStages segue le tappe dichiarate dalla pipeline.
+func declaredStages(b *devboard.BoardService, rows []devboard.DevBranch, cells map[string]*devboard.MatrixCell) []JourneyStage {
+	stages := []JourneyStage{}
+	for _, st := range b.Stages {
+		ref := st.Ref
+		if ref == "" {
+			ref = st.Name
+		}
+		switch st.Kind {
+		case "branch":
+			stages = append(stages, branchStage(st.Name, ref, rows))
+		case "environment":
+			stages = append(stages, envStageOf(b, st.Name, ref, cells))
+		default:
+			stages = append(stages, gateStageOf(b, st.Kind, st.Name))
+		}
+	}
+	return stages
+}
+
+// derivedStages ricava le tappe da rami duraturi, rilasci e ambienti dove il servizio gira.
+func derivedStages(b *devboard.BoardService, rows []devboard.DevBranch, envs []devboard.EnvColumn, cells map[string]*devboard.MatrixCell) []JourneyStage {
+	stages := []JourneyStage{}
+	for _, r := range rows {
+		if r.Lasting && r.Environment == "" {
+			stages = append(stages, branchStage(r.Ref, r.Ref, rows))
+		}
+	}
+	slices.SortStableFunc(stages, func(a, c JourneyStage) int { // dall'integrazione al principale
+		d := func(x JourneyStage) int {
+			if x.Branch != nil && x.Branch.Default {
+				return 1
+			}
+			return 0
+		}
+		return d(a) - d(c)
+	})
+	if len(b.Running) == 0 && len(b.Waiting) == 0 {
+		if len(b.Releases)+len(b.Candidates) > 0 {
+			stages = append(stages, gateStageOf(b, "release", ""))
+		}
+	}
+	for _, e := range envs {
+		if cells[e.Name] != nil {
+			stages = append(stages, envStageOf(b, e.Name, e.Name, cells))
+		}
+	}
+	return stages
 }
 
 func branchStage(name, ref string, rows []devboard.DevBranch) JourneyStage {
