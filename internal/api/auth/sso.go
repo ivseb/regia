@@ -23,6 +23,8 @@ const (
 	oidcFlowTTL    = 10 * time.Minute
 )
 
+// oidcConfig dice se l'accesso unico (OIDC) è configurato, con che nome e se l'accesso con password è ancora ammesso.
+// Non richiede di essere autenticati.
 func (s *Server) oidcConfig(w http.ResponseWriter, r *http.Request) {
 	out := oidcConfigBody{Enabled: s.OIDC != nil, PasswordLogin: !s.Auth.PasswordLoginDisabled()}
 	if s.OIDC != nil {
@@ -94,6 +96,8 @@ func safeNext(n string) string {
 	return n
 }
 
+// oidcStart avvia l'accesso unico e reindirizza (302) al provider di identità.
+// Il parametro `next` indica dove tornare dopo l'accesso; risponde 404 se l'accesso unico non è configurato.
 func (s *Server) oidcStart(w http.ResponseWriter, r *http.Request) {
 	if s.OIDC == nil {
 		shared.WriteProblem(w, r, http.StatusNotFound, "auth.oidc_disabled", "accesso unico non configurato")
@@ -118,6 +122,8 @@ func (s *Server) oidcStart(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
+// oidcCallback completa l'accesso unico: verifica la risposta del provider, apre la sessione e reindirizza alla pagina richiesta.
+// Non richiede di essere autenticati; in caso di errore reindirizza a `/?sso_error=` con il motivo.
 func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 	if s.OIDC == nil {
 		shared.WriteProblem(w, r, http.StatusNotFound, "auth.oidc_disabled", "accesso unico non configurato")
@@ -184,6 +190,7 @@ func (s *Server) oidcFail(w http.ResponseWriter, r *http.Request, code string) {
 	http.Redirect(w, r, "/?sso_error="+code, http.StatusSeeOther)
 }
 
+// account restituisce l'account della persona che chiama: dati personali, metodo di accesso, identità collegate e ultimo accesso.
 func (s *Server) account(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	info, err := s.Auth.AccountInfo(r.Context(), p.AccountID)
 	if err != nil {
@@ -207,6 +214,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// listTokens elenca i token di accesso personali della persona che chiama, con gli ambiti disponibili e la durata predefinita e massima in giorni.
 func (s *Server) listTokens(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Auth.ListTokens(r.Context(), p)
 	if err != nil {
@@ -217,6 +225,8 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		DefaultDays: auth.DefaultTokenTTL, MaxDays: auth.MaxTokenTTL})
 }
 
+// createToken crea un token di accesso personale con nome, durata (`expires_in_days`) e ambiti.
+// Il token in chiaro è restituito una sola volta; dati non validi danno 422.
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Name          string   `json:"name"`
@@ -242,6 +252,8 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
+// revokeToken revoca un token di accesso personale.
+// Risponde 404 se il token non esiste.
 func (s *Server) revokeToken(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	id := r.PathValue("id")
 	if !uuidRe.MatchString(id) {

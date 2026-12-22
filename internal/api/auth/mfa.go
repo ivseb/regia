@@ -91,6 +91,8 @@ type codeInput struct {
 	Code string `json:"code"`
 }
 
+// mfaVerify completa l'accesso con il codice del secondo fattore (dell'app o di recupero) e apre la sessione.
+// Usa la sfida emessa da `POST /auth/login` (cookie temporaneo); risponde con i dati della persona e imposta il cookie di sessione.
 func (s *Server) mfaVerify(w http.ResponseWriter, r *http.Request) {
 	var in codeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -113,6 +115,8 @@ func (s *Server) mfaVerify(w http.ResponseWriter, r *http.Request) {
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// mfaChallengeSetup avvia la configurazione del secondo fattore quando l'organizzazione lo impone e la persona non l'ha ancora attivato.
+// Usa la sfida emessa dal login; la risposta contiene i dati per registrare l'app e non viene memorizzata (`no-store`).
 func (s *Server) mfaChallengeSetup(w http.ResponseWriter, r *http.Request) {
 	setup, err := s.Auth.BeginMFAChallengeSetup(r.Context(), s.challengeCookie(r))
 	if err != nil {
@@ -123,6 +127,7 @@ func (s *Server) mfaChallengeSetup(w http.ResponseWriter, r *http.Request) {
 	shared.WriteJSON(w, http.StatusOK, setup)
 }
 
+// mfaChallengeConfirm conferma la configurazione del secondo fattore imposta dal login con un primo codice, apre la sessione e restituisce i codici di recupero.
 func (s *Server) mfaChallengeConfirm(w http.ResponseWriter, r *http.Request) {
 	var in codeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -146,6 +151,7 @@ func (s *Server) mfaChallengeConfirm(w http.ResponseWriter, r *http.Request) {
 	shared.WriteJSON(w, http.StatusOK, mfaConfirmedBody{Me: out, RecoveryCodes: codes})
 }
 
+// mfaStatus restituisce lo stato del secondo fattore della persona che chiama.
 func (s *Server) mfaStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	st, err := s.Auth.MFAStatus(r.Context(), p)
 	if err != nil {
@@ -155,6 +161,7 @@ func (s *Server) mfaStatus(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, st)
 }
 
+// mfaBegin avvia l'attivazione del secondo fattore per la persona che chiama e restituisce i dati per registrare l'app.
 func (s *Server) mfaBegin(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	setup, err := s.Auth.BeginMFASetup(r.Context(), p)
 	if err != nil {
@@ -165,6 +172,7 @@ func (s *Server) mfaBegin(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, setup)
 }
 
+// mfaEnable attiva il secondo fattore con un primo codice dell'app e restituisce i codici di recupero, mostrati una sola volta.
 func (s *Server) mfaEnable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in codeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -179,6 +187,7 @@ func (s *Server) mfaEnable(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, recoveryCodesBody{RecoveryCodes: codes})
 }
 
+// mfaDisable disattiva il secondo fattore con un codice valido (dell'app o di recupero), se la politica dell'organizzazione lo consente.
 func (s *Server) mfaDisable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in codeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -191,6 +200,8 @@ func (s *Server) mfaDisable(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// mfaRecoveryCodes sostituisce i codici di recupero del secondo fattore; serve un codice dell'app.
+// I codici precedenti non valgono più e quelli nuovi sono mostrati una sola volta.
 func (s *Server) mfaRecoveryCodes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in codeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -205,6 +216,8 @@ func (s *Server) mfaRecoveryCodes(w http.ResponseWriter, r *http.Request, p *aut
 	shared.WriteJSON(w, http.StatusOK, recoveryCodesBody{RecoveryCodes: codes})
 }
 
+// invitationInfo restituisce le informazioni di un invito (a chi è destinato e fino a quando vale) a partire dal token ricevuto.
+// Non richiede di essere autenticati.
 func (s *Server) invitationInfo(w http.ResponseWriter, r *http.Request) {
 	info, err := s.Administration.Admin.Invitation(r.Context(), r.PathValue("token"))
 	if err != nil {
@@ -215,6 +228,8 @@ func (s *Server) invitationInfo(w http.ResponseWriter, r *http.Request) {
 	shared.WriteJSON(w, http.StatusOK, info)
 }
 
+// acceptInvitation accetta un invito scegliendo nome visualizzato e password.
+// Non richiede di essere autenticati; il token dell'invito si usa una volta.
 func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		DisplayName string `json:"display_name"`
@@ -230,6 +245,8 @@ func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// resetInfo restituisce l'indirizzo e la scadenza di un link per reimpostare la password.
+// Non richiede di essere autenticati.
 func (s *Server) resetInfo(w http.ResponseWriter, r *http.Request) {
 	email, expires, err := s.Administration.Admin.ResetInfo(r.Context(), r.PathValue("token"))
 	if err != nil {
@@ -240,6 +257,8 @@ func (s *Server) resetInfo(w http.ResponseWriter, r *http.Request) {
 	shared.WriteJSON(w, http.StatusOK, resetInfoBody{Email: email, ExpiresAt: expires})
 }
 
+// resetPassword imposta una nuova password con il token di un link di reimpostazione.
+// Non richiede di essere autenticati.
 func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Password string `json:"password"`

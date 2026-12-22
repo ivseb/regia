@@ -19,6 +19,8 @@ type loginRequest struct {
 	Password string `json:"password"`
 }
 
+// login accede con email e password.
+// Se serve il secondo fattore non apre la sessione: risponde 200 con `mfa_required` e una sfida da completare con `POST /auth/mfa/verify` (o con la configurazione). Altrimenti imposta il cookie di sessione e restituisce i dati della persona; le credenziali sbagliate danno 401 e troppi tentativi 429.
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var in loginRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -60,6 +62,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// logout chiude la sessione della persona che chiama e cancella il cookie.
 func (s *Server) logout(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Auth.Logout(r.Context(), p); err != nil {
 		s.Internal(w, r, err)
@@ -135,6 +138,7 @@ func meView(p *auth.Principal) me {
 	return out
 }
 
+// me restituisce i dati della persona che chiama e della sua sessione, con aspetto e lingua.
 func (s *Server) me(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	out := meView(p)
 	if a, err := (&profilehttp.Server{State: s.State}).AppearanceFor(r.Context(), p); err != nil {
@@ -156,6 +160,8 @@ func (s *Server) decorateLanguage(r *http.Request, p *auth.Principal, out *me) {
 	}
 }
 
+// switchTenant passa a un'altra organizzazione della persona e restituisce i suoi dati aggiornati.
+// Risponde 403 se non ne fa parte o è sospesa; l'amministratore dell'istanza entra d'ufficio in qualunque organizzazione, con una voce nel registro dell'organizzazione.
 func (s *Server) switchTenant(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		TenantID string `json:"tenant_id"`

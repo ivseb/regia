@@ -124,6 +124,7 @@ func loadMemberResponsibilities(ctx context.Context, tx pgx.Tx, p *auth.Principa
 	return err
 }
 
+// getModules elenca i moduli dell'organizzazione e se sono attivi.
 func (s *Server) getModules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := shared.ReadModules(r.Context(), tx)
@@ -131,6 +132,8 @@ func (s *Server) getModules(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// setModules attiva o disattiva moduli dell'organizzazione (mappa `modules` da chiave a vero/falso).
+// Serve essere amministratore dell'organizzazione; un modulo sconosciuto dà 422. Accendere certi moduli (continuità, gestione dei test) ne prepara anche la configurazione.
 func (s *Server) setModules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Modules map[string]bool `json:"modules"`
