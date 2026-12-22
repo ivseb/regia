@@ -3,11 +3,11 @@ package finance
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/allocsql"
 )
 
 // Totals sono i numeri di "Budget e costi" di una richiesta: li vede chiunque veda la
@@ -43,6 +43,7 @@ type Totals struct {
 	CanEdit       bool `json:"can_edit"`
 }
 
+// CatTotal è il budget, il consuntivo e l'impegnato di una categoria di costo, in centesimi.
 type CatTotal struct {
 	CategoryID     string `json:"cost_category_id"`
 	Category       string `json:"category"`
@@ -52,6 +53,7 @@ type CatTotal struct {
 	CommittedCents int64  `json:"committed_cents"`
 }
 
+// MonthTotal è il consuntivo e l'impegnato di un mese (AAAA-MM), in centesimi.
 type MonthTotal struct {
 	Month          string `json:"month"` // AAAA-MM
 	ActualCents    int64  `json:"actual_cents"`
@@ -72,6 +74,8 @@ type BudgetRef struct {
 	TotalCents int64  `json:"total_cents"`
 }
 
+// RequestTotals dà i totali di una richiesta o di un progetto (stima del demand, budget approvato e in lavorazione, consuntivo, impegnato, previsione).
+// Sono sempre aggregati: mai voci singole, persone o tariffe.
 func (s *Service) RequestTotals(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*Totals, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -85,10 +89,12 @@ func (s *Service) RequestTotals(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	err = tx.QueryRow(ctx, "select estimate_low_cents, estimate_high_cents, currency from ext_demand where element_id = $1", el.ID).
-		Scan(&t.EstimateLowCents, &t.EstimateHighCents, &t.EstimateCurrency)
+	est, err := allocsql.New(tx).DemandEstimate(ctx, el.ID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
+	}
+	if err == nil {
+		t.EstimateLowCents, t.EstimateHighCents, t.EstimateCurrency = est.EstimateLowCents, est.EstimateHighCents, est.Currency
 	}
 	if t.EstimateCurrency == "" {
 		t.EstimateCurrency = st.BaseCurrency
@@ -113,31 +119,8 @@ func (s *Service) ProjectTotals(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return t, nil
 }
 
-// totalsOf calcola i totali di un insieme di elementi: il primo dà l'earned value (la richiesta o il
-// progetto), i budget sono quelli di tutti, i costi quelli dell'unione delle loro famiglie.
-func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, st Settings, ids []string) (*Totals, error) {
-	t := &Totals{Currency: st.BaseCurrency, AlertThresholds: st.AlertThresholds, CanSeeDetails: CanRead(actor), CanEdit: actor.Has("finance.write")}
-	first := ids[0]
-	// Versioni non sostituite: approvate (correnti), in lavorazione, previsione.
-	rows, err := tx.Query(ctx, `
-		select b.id, `+engine.ConfText("e", "e.ref")+`, not `+engine.ConfOK("e")+`, f.name, b.kind, b.version, b.status,
-		       coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
-		         + coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.to_line_id
-		                     where l.budget_id = b.id and t.status = 'approved'), 0)
-		         - coalesce((select sum(t.amount_cents) from budget_transfers t join budget_lines l on l.tenant_id = t.tenant_id and l.id = t.from_line_id
-		                     where l.budget_id = b.id and t.status = 'approved'), 0)
-		from budgets b join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id
-		join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where b.element_id = any($1::uuid[]) and b.status <> 'superseded'
-		order by f.start_date, b.element_id = $2::uuid desc, e.number, b.kind = 'forecast', b.version`, ids, first)
-	if err != nil {
-		return nil, err
-	}
-	t.Budgets, err = pgx.CollectRows(rows, pgx.RowToStructByPos[BudgetRef])
-	if err != nil {
-		return nil, err
-	}
+// sumBudgetKinds somma i budget per genere: approvati, in approvazione e previsione pubblicata.
+func (t *Totals) sumBudgetKinds() {
 	var approved, pending, forecast int64
 	var hasApproved, hasPending, hasForecast bool
 	for _, b := range t.Budgets {
@@ -161,55 +144,10 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		src := "forecast"
 		t.ForecastCents, t.ForecastSource = &forecast, &src
 	}
-	// Consuntivo e impegnato dagli aggregati (elemento, impatti e figli).
-	rows, err = tx.Query(ctx, `
-		with cats as (
-			select r.cost_category_id, sum(r.amount_base_cents) filter (where r.kind = 'actual') as actual,
-			       sum(r.amount_base_cents) filter (where r.kind = 'committed') as committed, 0::bigint as budget
-			from cost_rollups r where r.element_id in (select f.id from unnest($1::uuid[]) h, finance_family(h) f)
-			group by 1
-			union all
-			select l.cost_category_id, 0, 0, sum(l.amount_cents)
-			from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-			where b.element_id = any($1::uuid[]) and b.status = 'approved' and b.kind <> 'forecast'
-			group by 1
-		)
-		select c.id, c.name, c.nature, coalesce(sum(x.budget), 0)::bigint, coalesce(sum(x.actual), 0)::bigint, coalesce(sum(x.committed), 0)::bigint
-		from cats x join cost_categories c on c.tenant_id = app_tenant() and c.id = x.cost_category_id
-		group by c.id, c.name, c.nature
-		having coalesce(sum(x.budget), 0) <> 0 or coalesce(sum(x.actual), 0) <> 0 or coalesce(sum(x.committed), 0) <> 0
-		order by c.nature, c.name`, ids)
-	if err != nil {
-		return nil, err
-	}
-	t.ByCategory, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CatTotal])
-	if err != nil {
-		return nil, err
-	}
-	for _, c := range t.ByCategory {
-		t.ActualCents += c.ActualCents
-		t.CommittedCents += c.CommittedCents
-	}
-	if err := tx.QueryRow(ctx, `select coalesce(sum(capitalizable_base_cents), 0) from cost_rollups
-		where element_id in (select f.id from unnest($1::uuid[]) h, finance_family(h) f) and kind = 'actual'`, ids).Scan(&t.CapexCents); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select period, coalesce(sum(amount_base_cents) filter (where kind = 'actual'), 0)::bigint,
-		coalesce(sum(amount_base_cents) filter (where kind = 'committed'), 0)::bigint
-		from cost_rollups where element_id in (select f.id from unnest($1::uuid[]) h, finance_family(h) f) group by period order by period`, ids)
-	if err != nil {
-		return nil, err
-	}
-	t.ByMonth, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (MonthTotal, error) {
-		var m MonthTotal
-		var p time.Time
-		err := r.Scan(&p, &m.ActualCents, &m.CommittedCents)
-		m.Month = p.Format("2006-01")
-		return m, err
-	})
-	if err != nil {
-		return nil, err
-	}
+}
+
+// setConsumption calcola consumo, esposizione e sforamento rispetto al budget approvato (se c'è e non è zero).
+func (t *Totals) setConsumption() {
 	if t.ApprovedCents != nil && *t.ApprovedCents > 0 {
 		v := float64(t.ActualCents) * 100 / float64(*t.ApprovedCents)
 		t.ConsumptionPct = &v
@@ -221,18 +159,54 @@ func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 			t.OverrunCents = &over
 		}
 	}
+}
+
+// totalsOf calcola i totali di un insieme di elementi: il primo dà l'earned value (la richiesta o il
+// progetto), i budget sono quelli di tutti, i costi quelli dell'unione delle loro famiglie.
+func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, st Settings, ids []string) (*Totals, error) {
+	t := &Totals{Currency: st.BaseCurrency, AlertThresholds: st.AlertThresholds, CanSeeDetails: CanRead(actor), CanEdit: actor.Has("finance.write")}
+	first := ids[0]
+	q := allocsql.New(tx)
+	// Versioni non sostituite: approvate (correnti), in lavorazione, previsione.
+	budgets, err := q.TotalsBudgets(ctx, allocsql.TotalsBudgetsParams{Ids: ids, First: first})
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range budgets {
+		t.Budgets = append(t.Budgets, BudgetRef{ID: b.ID, ElementKey: b.ElementKey, Restricted: b.Restricted, FiscalYear: b.FiscalYear,
+			Kind: b.Kind, Version: int(b.Version), Status: b.Status, TotalCents: b.TotalCents})
+	}
+	t.sumBudgetKinds()
+	// Consuntivo e impegnato dagli aggregati (elemento, impatti e figli).
+	cats, err := q.TotalsByCategory(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cats {
+		t.ByCategory = append(t.ByCategory, CatTotal{CategoryID: c.CostCategoryID, Category: c.Category, Nature: c.Nature,
+			BudgetCents: c.BudgetCents, ActualCents: c.ActualCents, CommittedCents: c.CommittedCents})
+		t.ActualCents += c.ActualCents
+		t.CommittedCents += c.CommittedCents
+	}
+	if t.CapexCents, err = q.TotalsCapex(ctx, ids); err != nil {
+		return nil, err
+	}
+	months, err := q.TotalsByMonth(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range months {
+		t.ByMonth = append(t.ByMonth, MonthTotal{Month: m.Period.Format("2006-01"), ActualCents: m.ActualCents, CommittedCents: m.CommittedCents})
+	}
+	t.setConsumption()
 	// Earned value: se attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata).
-	var evOn bool
-	var bac, ev, ac *int64
-	err = tx.QueryRow(ctx, `select p.ev_enabled, s.bac_cents, s.ev_cents, s.ac_cents from ext_project p
-		left join lateral (select * from ev_snapshots e where e.element_id = p.element_id order by e.period_end desc limit 1) s on true
-		where p.element_id = $1`, first).Scan(&evOn, &bac, &ev, &ac)
+	ev, err := q.ProjectEarnedValue(ctx, first)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	t.EVEnabled = evOn
-	if evOn && t.ForecastCents == nil && bac != nil && ev != nil && ac != nil && *ev > 0 && *ac > 0 {
-		eac := int64(float64(*bac) * float64(*ac) / float64(*ev)) // BAC / CPI
+	t.EVEnabled = ev.EvEnabled
+	if ev.EvEnabled && t.ForecastCents == nil && ev.BacCents != nil && ev.EvCents != nil && ev.AcCents != nil && *ev.EvCents > 0 && *ev.AcCents > 0 {
+		eac := int64(float64(*ev.BacCents) * float64(*ev.AcCents) / float64(*ev.EvCents)) // BAC / CPI
 		src := "eac"
 		t.ForecastCents, t.ForecastSource = &eac, &src
 	}

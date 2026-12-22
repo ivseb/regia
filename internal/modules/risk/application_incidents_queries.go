@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/risk/internal/incidentsql"
 )
 
 // ApplicationIncident è un incidente che tocca un'applicazione, com'è mostrato nella sua scheda.
@@ -27,27 +29,14 @@ type ApplicationIncidentRow struct {
 
 // IncidentsOnApplication elenca gli incidenti legati all'applicazione, i più recenti per primi, non oltre 40.
 func IncidentsOnApplication(ctx context.Context, tx pgx.Tx, applicationID string) ([]ApplicationIncidentRow, error) {
-	irows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), x.detected_at, x.is_major
-				from relations r
-				join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-				join ext_incident x on x.tenant_id = r.tenant_id and x.element_id = r.source_id
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-				join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-				where r.target_id = $1 order by x.detected_at desc limit 40`, applicationID, RelImpacts)
+	rows, err := incidentsql.New(tx).IncidentsOnApplication(ctx, incidentsql.IncidentsOnApplicationParams{Impacts: RelImpacts, ApplicationID: applicationID})
 	if err != nil {
 		return nil, err
 	}
 	var incs []ApplicationIncidentRow
-	for irows.Next() {
-		var ir ApplicationIncidentRow
-		x := &ir.Incident
-		if err := irows.Scan(&ir.ID, &x.Key, &x.Title, &x.State, &x.StateCategory, &x.DetectedAt, &x.Major); err != nil {
-			irows.Close()
-			return nil, err
-		}
-		incs = append(incs, ir)
+	for _, r := range rows {
+		incs = append(incs, ApplicationIncidentRow{ID: r.ID, Incident: ApplicationIncident{Key: r.Key, Title: r.Title, State: r.State,
+			StateCategory: r.StateCategory, DetectedAt: r.DetectedAt, Major: r.Major}})
 	}
-	irows.Close()
-	return incs, irows.Err()
+	return incs, nil
 }

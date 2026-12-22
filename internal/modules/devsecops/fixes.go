@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/metricssql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -113,8 +114,7 @@ func (p *FixPolicy) normalize() {
 }
 
 func loadFixPolicy(ctx context.Context, tx pgx.Tx) (FixPolicy, bool, error) {
-	var raw []byte
-	err := tx.QueryRow(ctx, "select policy from fix_policy").Scan(&raw)
+	raw, err := metricssql.New(tx).FixPolicyGet(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultFixPolicy(), true, nil
 	}
@@ -174,16 +174,10 @@ func (s *Service) SaveFixPolicy(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	in.normalize()
 	raw, _ := json.Marshal(in)
-	if _, err := tx.Exec(ctx, `insert into fix_policy (tenant_id, policy, updated_by, updated_at) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id) do update set policy = excluded.policy, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		raw, sqlval.NullableTrim(actor.MemberID), s.now()); err != nil {
+	if err := metricssql.New(tx).FixPolicySave(ctx, metricssql.FixPolicySaveParams{Policy: raw, UpdatedBy: sqlval.OptionalString(actor.MemberID), UpdatedAt: s.now()}); err != nil {
 		return nil, 0, err
 	}
-	rows, err := tx.Query(ctx, "select id::text from fix_attempts where status in ('proposed','ready','merged','released')")
-	if err != nil {
-		return nil, 0, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := metricssql.New(tx).FixAttemptsOpen(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -290,19 +284,17 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	tb, ta := measure(in.Tests)
 	cb, ca := measure(in.Coverage)
-	var tbi, tai *int
-	if tb != nil {
-		x := int(*tb)
-		tbi = &x
+	tbi, err := fixMeasureCount(tb)
+	if err != nil {
+		return nil, err
 	}
-	if ta != nil {
-		x := int(*ta)
-		tai = &x
+	tai, err := fixMeasureCount(ta)
+	if err != nil {
+		return nil, err
 	}
-	var codeFiles, codeLines *int
-	if in.CodeChanged != nil {
-		f, l := max(in.CodeChanged.Files, 0), max(in.CodeChanged.Lines, 0)
-		codeFiles, codeLines = &f, &l
+	codeFiles, codeLines, err := fixCodeCounts(in.CodeChanged)
+	if err != nil {
+		return nil, err
 	}
 	var overrides []string
 	if in.Overrides != nil {
@@ -329,13 +321,13 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	checksRaw, _ := json.Marshal(checks)
-	var id, oldStatus string
-	var number int
-	err = tx.QueryRow(ctx, "select id::text, number, status from fix_attempts where service_id = $1 and ref = $2 for update", ref2.ID, ref).Scan(&id, &number, &oldStatus)
+	q := metricssql.New(tx)
+	cur, err := q.FixAttemptLock(ctx, metricssql.FixAttemptLockParams{ServiceID: ref2.ID, Ref: ref})
 	created := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !created {
 		return nil, err
 	}
+	id, number, oldStatus := cur.ID, int(cur.Number), cur.Status
 	if oldStatus == "withdrawn" {
 		// Ritirata da una persona: il CI non la rimette in gioco.
 		status = "withdrawn"
@@ -344,45 +336,40 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if err := lock(ctx, tx, "dso/fix-number"); err != nil {
 			return nil, err
 		}
-		if err := tx.QueryRow(ctx, "select coalesce(max(number), 0) + 1 from fix_attempts").Scan(&number); err != nil {
+		n, err := q.FixAttemptNextNumber(ctx)
+		if err != nil {
 			return nil, err
 		}
+		number = int(n)
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into fix_attempts (tenant_id, id, number, service_id, application_element_id, ref, status, first_at, updated_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $7)`, id, number, ref2.ID, sqlval.NullableTrim(ref2.AppID), ref, status, at); err != nil {
+		if err := q.FixAttemptCreate(ctx, metricssql.FixAttemptCreateParams{ID: id, Number: n, ServiceID: ref2.ID,
+			ApplicationElementID: sqlval.OptionalString(ref2.AppID), Ref: ref, Status: status, At: at}); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update fix_attempts set application_element_id = coalesce($2::uuid, application_element_id),
-		base_version = coalesce(nullif($3, ''), base_version), version = coalesce(nullif($4, ''), version), status = $5, engine = $6, url = $7, branch = $8,
-		summary = $9, strategy = $10, checks = $11, tests_before = $12, tests_after = $13, coverage_before = $14, coverage_after = $15,
-		code_files = $16, code_lines = $17, fixed = $18, remaining = $19, overrides = coalesce($20::text[], overrides),
-		updated_at = greatest(updated_at, $21), released_at = case when $5 = 'released' then coalesce(released_at, $21) else released_at end
-		where id = $1`,
-		id, sqlval.NullableTrim(ref2.AppID), clip(in.BaseVersion, 200), clip(in.Version, 200), status, clip(in.Engine, 120), sqlval.NullableTrim(cleanURL(in.URL)), clip(in.Branch, 300),
-		clip(in.Summary, 4000), strategy, checksRaw, tbi, tai, cb, ca, codeFiles, codeLines, fixed, remaining, overrides, at); err != nil {
+	if err := q.FixAttemptUpdate(ctx, metricssql.FixAttemptUpdateParams{ID: id, ApplicationElementID: sqlval.OptionalString(ref2.AppID),
+		BaseVersion: clip(in.BaseVersion, 200), Version: clip(in.Version, 200), Status: status, Engine: clip(in.Engine, 120),
+		Url: sqlval.OptionalString(cleanURL(in.URL)), Branch: clip(in.Branch, 300), Summary: clip(in.Summary, 4000), Strategy: strategy,
+		Checks: checksRaw, TestsBefore: tbi, TestsAfter: tai, CoverageBefore: cb, CoverageAfter: ca, CodeFiles: codeFiles, CodeLines: codeLines,
+		Fixed: fixed, Remaining: remaining, Overrides: overrides, At: at}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "delete from fix_attempt_changes where attempt_id = $1", id); err != nil {
+	if err := q.FixAttemptChangesClear(ctx, id); err != nil {
 		return nil, err
 	}
 	for i, c := range changes {
-		if _, err := tx.Exec(ctx, `insert into fix_attempt_changes (tenant_id, attempt_id, position, package, from_version, to_version, strategy, parent, layer)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, i, c.pkg, c.from, c.to, c.strategy, c.parent, c.layer); err != nil {
+		if err := q.FixAttemptChangeAdd(ctx, metricssql.FixAttemptChangeAddParams{AttemptID: id, Position: int32(i), Package: c.pkg,
+			FromVersion: c.from, ToVersion: c.to, Strategy: c.strategy, Parent: c.parent, Layer: c.layer}); err != nil {
 			return nil, err
 		}
 	}
 	// Le vulnerabilità del servizio che dichiara di correggere.
-	if _, err := tx.Exec(ctx, `insert into fix_attempt_findings (tenant_id, attempt_id, finding_id)
-		select app_tenant(), $1, f.id from findings f where f.service_id = $2 and (f.cve = any($3::text[]) or f.aliases && $3::text[])
-		on conflict do nothing`, id, ref2.ID, fixed); err != nil {
+	if err := q.FixAttemptFindingsLink(ctx, metricssql.FixAttemptFindingsLinkParams{AttemptID: id, ServiceID: &ref2.ID, Fixed: fixed}); err != nil {
 		return nil, err
 	}
 	if created || oldStatus != status {
 		note := fmt.Sprintf("FX-%d: correzione %s", number, fixStatusName[status])
-		if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, kind, from_stage, to_stage, note)
-			select app_tenant(), f.id, $2, 'fix_attempt', f.stage, f.stage, $3 from findings f
-			where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1)`, id, at, note); err != nil {
+		if err := q.FixAttemptEventsAdd(ctx, metricssql.FixAttemptEventsAddParams{AttemptID: id, At: at, Note: note}); err != nil {
 			return nil, err
 		}
 	}
@@ -393,8 +380,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			if c.strategy != "override" {
 				continue
 			}
-			if _, err := tx.Exec(ctx, `insert into fix_overrides (tenant_id, service_id, package, opened_by, opened_at)
-				values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, ref2.ID, c.pkg, id, at); err != nil {
+			if err := q.FixOverrideOpen(ctx, metricssql.FixOverrideOpenParams{ServiceID: ref2.ID, Package: c.pkg, OpenedBy: &id, OpenedAt: at}); err != nil {
 				return nil, err
 			}
 		}
@@ -404,9 +390,7 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		for i, o := range overrides {
 			lower[i] = strings.ToLower(o)
 		}
-		if _, err := tx.Exec(ctx, `update fix_overrides set closed_at = $3, closed_by = $4
-			where service_id = $1 and closed_at is null and not (lower(package) = any($2::text[])) and opened_by is distinct from $4::uuid`,
-			ref2.ID, lower, at, id); err != nil {
+		if err := q.FixOverridesClose(ctx, metricssql.FixOverridesCloseParams{ServiceID: ref2.ID, Kept: lower, ClosedAt: &at, ClosedBy: id}); err != nil {
 			return nil, err
 		}
 	}
@@ -417,8 +401,8 @@ func (s *Service) PushFixAttempt(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := s.evaluateFix(ctx, tx, id); err != nil {
 		return nil, err
 	}
-	var verdict string
-	if err := tx.QueryRow(ctx, "select verdict from fix_attempts where id = $1", id).Scan(&verdict); err != nil {
+	verdict, err := q.FixAttemptVerdict(ctx, id)
+	if err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.fix_attempt", "fix_attempt", id, map[string]any{"number": number, "service": ref2.ID,
@@ -452,18 +436,13 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 	if err != nil {
 		return err
 	}
-	var svcID, base, version, strategy, status string
-	var crit *string
-	var checksRaw []byte
-	var tb, ta, lines *int
-	var cb, ca *float64
-	var fixed []string
-	if err := tx.QueryRow(ctx, `select fa.service_id::text, fa.base_version, fa.version, fa.strategy, fa.status, a.criticality, fa.checks,
-		fa.tests_before, fa.tests_after, fa.coverage_before::float8, fa.coverage_after::float8, fa.code_lines, fa.fixed
-		from fix_attempts fa left join ext_application a on a.tenant_id = fa.tenant_id and a.element_id = fa.application_element_id
-		where fa.id = $1`, id).Scan(&svcID, &base, &version, &strategy, &status, &crit, &checksRaw, &tb, &ta, &cb, &ca, &lines, &fixed); err != nil {
+	q := metricssql.New(tx)
+	fa, err := q.FixAttemptForEvaluation(ctx, id)
+	if err != nil {
 		return err
 	}
+	svcID, base, version, strategy, status, crit, checksRaw, fixed := fa.ServiceID, fa.BaseVersion, fa.Version, fa.Strategy, fa.Status, fa.Criticality, fa.Checks, fa.Fixed
+	tb, ta, lines, cb, ca := fa.TestsBefore, fa.TestsAfter, fa.CodeLines, fa.CoverageBefore, fa.CoverageAfter
 	level := "green"
 	reasons := []FixReason{}
 	add := func(l, code, text string) {
@@ -503,7 +482,7 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 	if cb != nil && ca != nil && *cb-*ca > pol.MaxCoverageDrop {
 		add("red", "coverage", fmt.Sprintf("La copertura scende da %.1f%% a %.1f%% (si tollerano %.1f punti).", *cb, *ca, pol.MaxCoverageDrop))
 	}
-	if lines != nil && *lines > pol.MaxCodeLinesGreen {
+	if lines != nil && int(*lines) > pol.MaxCodeLinesGreen {
 		add("yellow", "code", fmt.Sprintf("Cambia %d righe di codice dell'applicazione (verde fino a %d).", *lines, pol.MaxCodeLinesGreen))
 	}
 
@@ -511,9 +490,7 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 	recheck := "na"
 	if version != "" {
 		recheck = "pending"
-		var reportID string
-		err := tx.QueryRow(ctx, `select id::text from vuln_reports where service_id = $1 and lower(version) = lower($2) order by scanned_at desc limit 1`,
-			svcID, version).Scan(&reportID)
+		reportID, err := q.FixReportLatest(ctx, metricssql.FixReportLatestParams{ServiceID: svcID, Version: version})
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			add("green", "recheck_pending", fmt.Sprintf("Ricontrollo in attesa della scansione di %s.", version))
@@ -521,12 +498,7 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 			return err
 		default:
 			recheck = "ok"
-			rows, err := tx.Query(ctx, `select distinct f.cve from vuln_report_findings l join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id
-				where l.report_id = $1 and (f.cve = any($2::text[]) or f.aliases && $2::text[]) order by 1`, reportID, fixed)
-			if err != nil {
-				return err
-			}
-			still, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			still, err := q.FixReportStillPresent(ctx, metricssql.FixReportStillPresentParams{ReportID: reportID, Fixed: fixed})
 			if err != nil {
 				return err
 			}
@@ -535,17 +507,7 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 				add("red", "claim_mismatch", fmt.Sprintf("Dichiarate corrette ma ancora presenti nella scansione di %s: %s.", version, joinFew(still)))
 			}
 			if base != "" {
-				rows, err := tx.Query(ctx, `
-					with nr as (select f.cve, f.package from vuln_report_findings l join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id
-					            where l.report_id = $1 and f.severity in ('critical','high')),
-					     br as (select id from vuln_reports where service_id = $2 and lower(version) = lower($3) order by scanned_at desc limit 1),
-					     bf as (select f.cve from br join vuln_report_findings l on l.tenant_id = app_tenant() and l.report_id = br.id
-					            join findings f on f.tenant_id = l.tenant_id and f.id = l.finding_id)
-					select distinct nr.cve from nr where exists (select 1 from br) and nr.cve not in (select cve from bf) order by 1`, reportID, svcID, base)
-				if err != nil {
-					return err
-				}
-				intro, err := pgx.CollectRows(rows, pgx.RowTo[string])
+				intro, err := q.FixReportIntroduced(ctx, metricssql.FixReportIntroducedParams{ReportID: &reportID, ServiceID: &svcID, BaseVersion: &base})
 				if err != nil {
 					return err
 				}
@@ -564,12 +526,8 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 				return err
 			}
 			if moved != nil {
-				var declared []string
-				rows, err := tx.Query(ctx, "select lower(package) from fix_attempt_changes where attempt_id = $1", id)
+				declared, err := q.FixAttemptDeclaredPackages(ctx, id)
 				if err != nil {
-					return err
-				}
-				if declared, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 					return err
 				}
 				var undeclared []string
@@ -587,15 +545,9 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 	reasonsRaw, _ := json.Marshal(reasons)
 	// Serve una firma se il verdetto supera quello già firmato (e non è stata respinta): la
 	// richiesta parte adesso, anche se ne era già stata firmata una a un livello più basso.
-	_, err = tx.Exec(ctx, `update fix_attempts set verdict = $2, reasons = $3, recheck = $4,
-		approval_asked_at = case when $5 and not rejected
-		      and array_position(array['green','yellow','red'], $2) > array_position(array['green','yellow','red'], approved_level)
-		      and (approval_asked_at is null or approval_decided_at is not null) then $6 else approval_asked_at end,
-		approval_decided_at = case when $5 and not rejected
-		      and array_position(array['green','yellow','red'], $2) > array_position(array['green','yellow','red'], approved_level)
-		      then null else approval_decided_at end
-		where id = $1`, id, level, reasonsRaw, recheck, status != "failed" && status != "abandoned" && status != "withdrawn", s.now())
-	return err
+	now := s.now()
+	return q.FixAttemptVerdictSave(ctx, metricssql.FixAttemptVerdictSaveParams{ID: id, Verdict: level, Reasons: reasonsRaw, Recheck: recheck,
+		Active: status != "failed" && status != "abandoned" && status != "withdrawn", Now: &now})
 }
 
 func joinFew(xs []string) string {
@@ -608,30 +560,27 @@ func joinFew(xs []string) string {
 // sbomMoves: le librerie con una versione diversa (o aggiunte, o tolte) tra gli SBOM delle due
 // versioni del servizio. nil se manca uno dei due SBOM.
 func sbomMoves(ctx context.Context, tx pgx.Tx, svcID, base, version string) ([]string, error) {
+	q := metricssql.New(tx)
 	load := func(v string) (map[string]string, error) {
-		var sid string
-		err := tx.QueryRow(ctx, `select id::text from sboms where service_id = $1 and lower(version) = lower($2) order by received_at desc limit 1`, svcID, v).Scan(&sid)
+		sid, err := q.FixSbomLatest(ctx, metricssql.FixSbomLatestParams{ServiceID: svcID, Version: v})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		if err != nil {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `select c.name, coalesce(c.version, '') from sbom_components sc join components c on c.tenant_id = sc.tenant_id and c.id = sc.component_id
-			where sc.sbom_id = $1`, sid)
+		rows, err := q.FixSbomComponents(ctx, sid)
 		if err != nil {
 			return nil, err
 		}
 		out := map[string]string{}
-		var n, ver string
-		_, err = pgx.ForEachRow(rows, []any{&n, &ver}, func() error {
-			k := strings.ToLower(n)
-			if out[k] == "" || ver > out[k] {
-				out[k] = ver
+		for _, r := range rows {
+			k := strings.ToLower(r.Name)
+			if out[k] == "" || r.Version > out[k] {
+				out[k] = r.Version
 			}
-			return nil
-		})
-		return out, err
+		}
+		return out, nil
 	}
 	a, err := load(base)
 	if err != nil || a == nil {
@@ -658,12 +607,7 @@ func sbomMoves(ctx context.Context, tx pgx.Tx, svcID, base, version string) ([]s
 
 // recheckFixes rivaluta i tentativi di un servizio quando arriva una scansione o uno SBOM.
 func (s *Service) recheckFixes(ctx context.Context, tx pgx.Tx, serviceID, version string) error {
-	rows, err := tx.Query(ctx, `select id::text from fix_attempts where service_id = $1 and status not in ('failed','abandoned')
-		and (lower(version) = lower($2) or lower(base_version) = lower($2))`, serviceID, version)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := metricssql.New(tx).FixAttemptsToRecheck(ctx, metricssql.FixAttemptsToRecheckParams{ServiceID: serviceID, Version: version})
 	if err != nil {
 		return err
 	}
@@ -673,4 +617,33 @@ func (s *Service) recheckFixes(ctx context.Context, tx pgx.Tx, serviceID, versio
 		}
 	}
 	return nil
+}
+
+// fixMeasureCount porta un conteggio di prove, arrivato dal correttore come numero decimale,
+// in una colonna a 32 bit: un valore fuori intervallo è un errore, come quando lo rifiutava il database.
+func fixMeasureCount(v *float64) (*int32, error) {
+	if v == nil {
+		return nil, nil
+	}
+	n, err := sqlval.Int32(int(*v))
+	if err != nil {
+		return nil, err
+	}
+	return &n, nil
+}
+
+// fixCodeCounts porta file e righe di codice cambiate (mai negativi) nelle colonne a 32 bit.
+func fixCodeCounts(c *contract.FixCode) (files, lines *int32, err error) {
+	if c == nil {
+		return nil, nil, nil
+	}
+	f, err := sqlval.Int32(max(c.Files, 0))
+	if err != nil {
+		return nil, nil, err
+	}
+	l, err := sqlval.Int32(max(c.Lines, 0))
+	if err != nil {
+		return nil, nil, err
+	}
+	return &f, &l, nil
 }

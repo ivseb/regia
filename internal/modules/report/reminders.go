@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine/notify"
+	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
@@ -51,11 +52,7 @@ func (s *Service) RunReminders(ctx context.Context, d *db.DB, interval time.Dura
 
 // CheckReminders controlla tutti i tenant. Solo l'elenco passa dal ruolo di piattaforma.
 func (s *Service) CheckReminders(ctx context.Context, d *db.DB) (int, error) {
-	rows, err := d.Owner.Query(ctx, `select id::text from tenants`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := reportsql.New(d.Owner).TenantIDs(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -86,72 +83,40 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 	}
 	// Richieste nelle fasi attese: chi non ha ancora la periodicità la riceve (se il
 	// tenant non ha disattivato i report).
+	q := reportsql.New(tx)
 	if st.Frequency != "off" {
-		first := day(addPeriod(c.today, st.Frequency))
-		if _, err := tx.Exec(ctx, `
-			insert into status_report_schedules (tenant_id, element_id, next_due)
-			select app_tenant(), e.id, $2::date
-			from elements e
-			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $3
-			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and e.resolved_at is null and o.name = any($1)
-			  and not exists (select 1 from project_requests pr where pr.request_id = e.id)
-			on conflict (tenant_id, element_id) do nothing`, st.Phases, first, requestType); err != nil {
+		first := addPeriod(c.today, st.Frequency)
+		if err := q.ScheduleRequests(ctx, reportsql.ScheduleRequestsParams{First: first, RequestType: requestType, Phases: st.Phases}); err != nil {
 			return 0, err
 		}
 		// Progetti in corso: il report si fa sul progetto.
-		if _, err := tx.Exec(ctx, `
-			insert into status_report_schedules (tenant_id, element_id, next_due)
-			select app_tenant(), e.id, $1::date
-			from elements e
-			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $2
-			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft and e.resolved_at is null and o.category = 'in_progress'
-			on conflict (tenant_id, element_id) do nothing`, first, projectType); err != nil {
+		if err := q.ScheduleProjects(ctx, reportsql.ScheduleProjectsParams{First: first, ProjectType: projectType}); err != nil {
 			return 0, err
 		}
 	}
-	rows, err := tx.Query(ctx, `
-		select sc.element_id, sc.next_due
-		from status_report_schedules sc
-		join elements e on e.tenant_id = sc.tenant_id and e.id = sc.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.resolved_at is null
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where ((t.key = $5 and o.name = any($1) and not exists (select 1 from project_requests pr where pr.request_id = e.id))
-		       or (t.key = $6 and o.category = 'in_progress'))
-		  and sc.next_due is not null and coalesce(sc.frequency, $2) <> 'off'
-		  and sc.next_due - $3::int <= $4::date and sc.reminded_for is distinct from sc.next_due
-		for update of sc skip locked`, st.Phases, st.Frequency, st.ReminderDays, c.today, requestType, projectType)
+	list, err := q.DueSchedules(ctx, reportsql.DueSchedulesParams{RequestType: requestType, Phases: st.Phases, ProjectType: projectType,
+		Frequency: st.Frequency, ReminderDays: int32(st.ReminderDays), Today: c.today})
 	if err != nil {
-		return 0, err
-	}
-	type due struct {
-		id  string
-		due time.Time
-	}
-	var list []due
-	var x due
-	if _, err := pgx.ForEachRow(rows, []any{&x.id, &x.due}, func() error { list = append(list, x); return nil }); err != nil {
 		return 0, err
 	}
 	sent := 0
 	for _, it := range list {
-		members, groups, err := projectManagers(ctx, tx, it.id)
+		members, groups, err := projectManagers(ctx, tx, it.ElementID)
 		if err != nil {
 			return sent, err
 		}
 		event := "due"
-		if it.due.Before(c.today) {
+		if it.NextDue.Before(c.today) {
 			event = "overdue"
 		}
 		if len(members)+len(groups) > 0 {
-			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: it.id, Members: members, Groups: groups,
-				Payload: map[string]any{"event": event, "due": day(it.due)}}); err != nil {
+			if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: it.ElementID, Members: members, Groups: groups},
+				reminderPayload{Event: event, Due: day(*it.NextDue)}); err != nil {
 				return sent, err
 			}
 			sent++
 		}
-		if _, err := tx.Exec(ctx, `update status_report_schedules set reminded_for = next_due where element_id = $1`, it.id); err != nil {
+		if err := q.MarkReminded(ctx, it.ElementID); err != nil {
 			return sent, err
 		}
 	}
@@ -160,24 +125,19 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 
 // projectManagers: i project manager della richiesta; se mancano, i demand manager.
 func projectManagers(ctx context.Context, tx pgx.Tx, elementID string) (members, groups []string, err error) {
+	q := reportsql.New(tx)
 	for _, role := range []string{"project_manager", "demand_manager"} {
-		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-			where sh.element_id = $1 and r.key = $2`, elementID, role)
+		rows, err := q.RoleHolders(ctx, reportsql.RoleHoldersParams{ElementID: elementID, RoleKey: role})
 		if err != nil {
 			return nil, nil, err
 		}
-		var m, g *string
-		if _, err := pgx.ForEachRow(rows, []any{&m, &g}, func() error {
-			if m != nil {
-				members = append(members, *m)
+		for _, r := range rows {
+			if r.MemberID != nil {
+				members = append(members, *r.MemberID)
 			}
-			if g != nil {
-				groups = append(groups, *g)
+			if r.GroupID != nil {
+				groups = append(groups, *r.GroupID)
 			}
-			return nil
-		}); err != nil {
-			return nil, nil, err
 		}
 		if len(members)+len(groups) > 0 {
 			return members, groups, nil

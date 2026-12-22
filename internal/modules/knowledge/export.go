@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 )
 
@@ -148,30 +149,18 @@ func (s *Service) PlanExport(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 func (p *ExportPlan) load(ctx context.Context, tx pgx.Tx, nodes map[string]*exportNode, ids []string) error {
-	rows, err := tx.Query(ctx, `select e.id::text, e.title, e.body, k.version, k.approved_version from elements e
-		join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id where e.id = any($1::uuid[])`, ids)
+	q := knowledgesql.New(tx)
+	rows, err := q.ExportPages(ctx, ids)
 	if err != nil {
 		return err
 	}
 	approved := map[string]int{}
-	for rows.Next() {
-		var id, title string
-		var raw []byte
-		var version int
-		var av *int
-		if err := rows.Scan(&id, &title, &raw, &version, &av); err != nil {
-			rows.Close()
-			return err
+	for _, r := range rows {
+		n := nodes[r.ID]
+		n.title, n.body, n.version = r.Title, readBody(r.Body), int(r.Version)
+		if r.ApprovedVersion != nil && p.opt.Approved && n.Controlled {
+			approved[r.ID] = int(*r.ApprovedVersion)
 		}
-		n := nodes[id]
-		n.title, n.body, n.version = title, readBody(raw), version
-		if av != nil && p.opt.Approved && n.Controlled {
-			approved[id] = *av
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
 	}
 	if !p.opt.Approved {
 		return nil
@@ -182,13 +171,12 @@ func (p *ExportPlan) load(ctx context.Context, tx pgx.Tx, nodes map[string]*expo
 		}
 	}
 	for id, v := range approved {
-		var title string
-		var raw []byte
-		if err := tx.QueryRow(ctx, `select title, body from page_versions where element_id = $1 and version = $2`, id, v).Scan(&title, &raw); err != nil {
+		row, err := q.VersionTitleBody(ctx, knowledgesql.VersionTitleBodyParams{PageID: id, Version: int32(v)})
+		if err != nil {
 			return err
 		}
 		n := nodes[id]
-		n.title, n.body, n.version = title, readBody(raw), v
+		n.title, n.body, n.version = row.Title, readBody(row.Body), v
 	}
 	return nil
 }
@@ -300,14 +288,6 @@ func frontMatter(n *exportNode) string {
 // Write scrive lo zip. Gli allegati citati nel testo vengono copiati se il deposito c'è.
 func (p *ExportPlan) Write(ctx context.Context, tx pgx.Tx, actor engine.Actor, w io.Writer) error {
 	zw := zip.NewWriter(w)
-	type manifestPage struct {
-		Path    string `json:"path"`
-		Key     string `json:"key"`
-		Title   string `json:"title"`
-		Parent  string `json:"parent,omitempty"`
-		Version int    `json:"version"`
-		State   string `json:"state,omitempty"`
-	}
 	var manifest []manifestPage
 	files, attachments := 0, 0
 	var write func(n *exportNode, parent string) error
@@ -352,16 +332,41 @@ func (p *ExportPlan) Write(ctx context.Context, tx pgx.Tx, actor engine.Actor, w
 	}
 	enc := json.NewEncoder(mf)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(map[string]any{"format": "regia-markdown/1", "space": p.space.Key, "exported": time.Now().UTC().Format(time.RFC3339),
-		"approved_only": p.opt.Approved, "pages": manifest}); err != nil {
+	if err := enc.Encode(exportManifest{Format: "regia-markdown/1", Space: p.space.Key, Exported: time.Now().UTC().Format(time.RFC3339),
+		ApprovedOnly: p.opt.Approved, Pages: manifest}); err != nil {
 		return err
 	}
 	if err := zw.Close(); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "space.export", EntityType: "space", EntityID: p.space.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"pages": files, "attachments": attachments, "root": p.opt.Root, "approved": p.opt.Approved}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "space.export", EntityType: "space", EntityID: p.space.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			Pages       int    `json:"pages"`
+			Attachments int    `json:"attachments"`
+			Root        string `json:"root"`
+			Approved    bool   `json:"approved"`
+		}{files, attachments, p.opt.Root, p.opt.Approved})
+}
+
+// manifestPage è una pagina nell'elenco del file di descrizione dello zip.
+type manifestPage struct {
+	Path    string `json:"path"`
+	Key     string `json:"key"`
+	Title   string `json:"title"`
+	Parent  string `json:"parent,omitempty"`
+	Version int    `json:"version"`
+	State   string `json:"state,omitempty"`
+}
+
+// exportManifest è il file di descrizione dello zip. I campi seguono l'ordine alfabetico delle chiavi,
+// come il file scritto finora.
+type exportManifest struct {
+	ApprovedOnly bool           `json:"approved_only"`
+	Exported     string         `json:"exported"`
+	Format       string         `json:"format"`
+	Pages        []manifestPage `json:"pages"`
+	Space        string         `json:"space"`
 }
 
 type exportAttachment struct {

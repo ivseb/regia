@@ -32,6 +32,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/metricssql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -138,18 +139,17 @@ func defaultDoraSettings() DoraSettings {
 
 func loadDoraSettings(ctx context.Context, tx pgx.Tx) (DoraSettings, error) {
 	st := defaultDoraSettings()
-	var raw []byte
-	err := tx.QueryRow(ctx, `select failure_window_hours, hotfix_words, lead_time_start, thresholds, fact_days, updated_at from dora_settings`).
-		Scan(&st.FailureWindowHours, &st.HotfixWords, &st.LeadTimeStart, &raw, &st.FactDays, &st.UpdatedAt)
+	row, err := metricssql.New(tx).DoraSettingsGet(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
 	if err != nil {
 		return st, err
 	}
+	st.FailureWindowHours, st.HotfixWords, st.LeadTimeStart, st.FactDays, st.UpdatedAt = int(row.FailureWindowHours), row.HotfixWords, row.LeadTimeStart, int(row.FactDays), &row.UpdatedAt
 	st.Default = false
 	custom := map[string]Ladder{}
-	if err := json.Unmarshal(raw, &custom); err != nil {
+	if err := json.Unmarshal(row.Thresholds, &custom); err != nil {
 		return st, err
 	}
 	for k, v := range custom {
@@ -232,12 +232,8 @@ func (s *Service) SaveDoraSettings(ctx context.Context, tx pgx.Tx, actor engine.
 		return DoraSettings{}, err
 	}
 	raw, _ := json.Marshal(in.Thresholds)
-	if _, err := tx.Exec(ctx, `insert into dora_settings (tenant_id, failure_window_hours, hotfix_words, lead_time_start, thresholds, fact_days, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, now())
-		on conflict (tenant_id) do update set failure_window_hours = excluded.failure_window_hours, hotfix_words = excluded.hotfix_words,
-		lead_time_start = excluded.lead_time_start, thresholds = excluded.thresholds, fact_days = excluded.fact_days,
-		updated_by = excluded.updated_by, updated_at = now()`,
-		in.FailureWindowHours, in.HotfixWords, in.LeadTimeStart, raw, in.FactDays, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := metricssql.New(tx).DoraSettingsSave(ctx, metricssql.DoraSettingsSaveParams{FailureWindowHours: int32(in.FailureWindowHours),
+		HotfixWords: in.HotfixWords, LeadTimeStart: in.LeadTimeStart, Thresholds: raw, FactDays: int32(in.FactDays), UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return DoraSettings{}, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.dora_settings", "dora_settings", "", map[string]any{
@@ -249,4 +245,17 @@ func (s *Service) SaveDoraSettings(ctx context.Context, tx pgx.Tx, actor engine.
 		return DoraSettings{}, err
 	}
 	return loadDoraSettings(ctx, tx)
+}
+
+// doraDeployRow porta una riga letta dal database nel deploy delle metriche: il candidato di inizio del lead
+// time resta nell'ordine controlli, change, richiesta, primo commit.
+func doraDeployRow(r metricssql.DoraDeploysRow, apps map[string]*appInfo) *DeployRow {
+	y := &DeployRow{ID: r.ID, ServiceID: sqlval.Deref(r.ServiceID), Service: r.Name, AppID: r.ApplicationID, Version: r.Version, At: r.StartedAt.UTC(),
+		Status: r.Status, ReleaseID: r.ReleaseID, Commit: r.Commit, Change: r.ChangeNumber, ReleaseURL: r.ReleaseUrl, Reasons: []FailReason{},
+		title: r.ChangeTitle, pr: r.PullRequest, source: r.Source, linkedIncID: sqlval.Deref(r.CausedIncidentElementID),
+		cand: [4]*time.Time{r.CheckAt, r.ChangeAt, r.RequestAt, r.CommitAt}}
+	if y.AppID != nil {
+		y.app = apps[*y.AppID]
+	}
+	return y
 }

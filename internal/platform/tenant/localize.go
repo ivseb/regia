@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/tenant/internal/tenantsql"
 )
 
 // Provisioning nella lingua scelta. I moduli scrivono i dati di
@@ -62,24 +63,24 @@ func Localize(ctx context.Context, tx pgx.Tx, lang string) error {
 
 	// Tipi di sistema: l'inglese diventa il nome, l'italiano passa in labels.it, così chi usa
 	// l'interfaccia in italiano continua a vedere i nomi italiani (/type-names?lang=it).
-	if _, err := tx.Exec(ctx, `update element_types
-		set labels = labels || jsonb_build_object('it', jsonb_build_object('name', name, 'plural', coalesce(plural_name, name)))
-		where is_system and not labels ? 'it' and name = any($1)`, its); err != nil {
+	q := tenantsql.New(tx)
+	if err := q.KeepItalianTypeLabels(ctx, its); err != nil {
 		return fmt.Errorf("tipi: %w", err)
 	}
-	for _, col := range []string{"name", "plural_name"} {
-		if _, err := tx.Exec(ctx, fmt.Sprintf(`update element_types t set %[1]s = d.en
-			from unnest($1::text[], $2::text[]) d(it, en) where t.is_system and t.%[1]s = d.it`, col), its, ens); err != nil {
-			return fmt.Errorf("tipi: %w", err)
-		}
+	pairs := tenantsql.TranslateTypeNamesParams{Italian: its, English: ens}
+	if err := q.TranslateTypeNames(ctx, pairs); err != nil {
+		return fmt.Errorf("tipi: %w", err)
+	}
+	if err := q.TranslateTypePluralNames(ctx, tenantsql.TranslateTypePluralNamesParams(pairs)); err != nil {
+		return fmt.Errorf("tipi: %w", err)
 	}
 	// Fasi e opzioni dei campi: il nome resta italiano (lo citano codice, condizioni e processi), l'inglese
 	// va nell'etichetta della lingua, che l'interfaccia mostra al posto del nome.
-	if _, err := tx.Exec(ctx, `update options o set labels = o.labels || jsonb_build_object('en', d.en)
-		from unnest($1::text[], $2::text[]) d(it, en)
-		where o.name = d.it and d.en <> d.it and not o.labels ? 'en'`, its, ens); err != nil {
+	if err := q.LabelOptionsInEnglish(ctx, tenantsql.LabelOptionsInEnglishParams(pairs)); err != nil {
 		return fmt.Errorf("opzioni: %w", err)
 	}
+	// Tabella e colonna cambiano a ogni giro (localizedColumns): lo SQL resta testuale, i nomi
+	// vengono solo dall'elenco fisso del pacchetto, mai dall'utente.
 	for _, t := range localizedColumns {
 		for _, col := range t.cols {
 			if _, err := tx.Exec(ctx, fmt.Sprintf(`update %[1]s t set %[2]s = d.en

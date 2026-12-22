@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/processsql"
 )
 
 // Proposte di aggiornamento dei processi di partenza.
@@ -256,11 +258,60 @@ func (s *Service) patchApply(w *Workflow, p processPatch) Transition {
 
 // processOfVersion: id, chiave, nome del processo della versione e id della versione in vigore.
 func processOfVersion(ctx context.Context, tx pgx.Tx, versionID string) (id, key, name, curID string, err error) {
-	err = tx.QueryRow(ctx, `select p.id, p.key, p.name, coalesce(c.id::text, '')
-		from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		left join process_versions c on c.process_id = p.id and c.status = 'published'
-		where v.id = $1`, versionID).Scan(&id, &key, &name, &curID)
-	return
+	row, err := processsql.New(tx).ProcessOfVersion(ctx, versionID)
+	return row.ID, row.Key, row.Name, row.CurrentVersionID, err
+}
+
+// proposalContext raccoglie, una volta per elemento, ciò che serve a valutare tutte le proposte.
+type proposalContext struct {
+	mine, cur *Workflow
+	canEnable bool
+	owners    []string
+}
+
+// loadProposalContext legge la versione dell'elemento, quella in vigore, il permesso di attivare e i responsabili.
+func loadProposalContext(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, key, curID string) (*proposalContext, error) {
+	var err error
+	pc := &proposalContext{}
+	if pc.mine, err = loadVersion(ctx, tx, *el.ProcessVersionID); err != nil {
+		return nil, err
+	}
+	if pc.cur, err = loadVersion(ctx, tx, curID); err != nil {
+		return nil, err
+	}
+	if pc.canEnable, err = canProcessKey(ctx, tx, actor, key); err != nil {
+		return nil, err
+	}
+	if pc.owners, err = ConfigOwnerNames(ctx, tx, AreaProcesses, KindProcess, key); err != nil {
+		return nil, err
+	}
+	if pc.owners == nil {
+		pc.owners = []string{}
+	}
+	return pc, nil
+}
+
+// proposalTransition dà il passaggio che la proposta aggiunge o, se è già pronto, quello che si userebbe.
+func (s *Service) proposalTransition(cur *Workflow, p processPatch, ready bool) (Transition, error) {
+	var t Transition
+	if ready {
+		i := resumeFrom(cur, p.from)
+		if p.kind != "back" {
+			if st, ok := s.starterTransition(p.process, p.label, p.from); ok {
+				i = exitFrom(cur, p.from, st.To)
+			}
+		}
+		if i >= 0 {
+			t = cur.Transitions[i]
+		}
+		return t, nil
+	}
+	raw, _ := json.Marshal(cur)
+	w, err := DecodeDefinition(raw)
+	if err != nil {
+		return t, err
+	}
+	return s.patchApply(w, p), nil
 }
 
 // ProposalsOf elenca le proposte che servono all'elemento nella fase in cui si trova (vuoto se nessuna).
@@ -273,30 +324,17 @@ func (s *Service) ProposalsOf(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 	if err != nil || curID == "" {
 		return out, err
 	}
-	var mine, cur *Workflow
-	var canEnable bool
-	var owners []string
+	var pc *proposalContext
 	for _, p := range processPatches {
 		if p.process != key || !slices.ContainsFunc(p.phases, eqFold(el.State)) {
 			continue
 		}
-		if mine == nil {
-			if mine, err = loadVersion(ctx, tx, *el.ProcessVersionID); err != nil {
+		if pc == nil {
+			if pc, err = loadProposalContext(ctx, tx, actor, el, key, curID); err != nil {
 				return nil, err
-			}
-			if cur, err = loadVersion(ctx, tx, curID); err != nil {
-				return nil, err
-			}
-			if canEnable, err = canProcessKey(ctx, tx, actor, key); err != nil {
-				return nil, err
-			}
-			if owners, err = ConfigOwnerNames(ctx, tx, AreaProcesses, KindProcess, key); err != nil {
-				return nil, err
-			}
-			if owners == nil {
-				owners = []string{}
 			}
 		}
+		mine, cur, canEnable, owners := pc.mine, pc.cur, pc.canEnable, pc.owners
 		if !s.patchNeeded(mine, p) || (p.adminOnly && !canEnable) {
 			continue
 		}
@@ -307,29 +345,54 @@ func (s *Service) ProposalsOf(ctx context.Context, tx pgx.Tx, actor Actor, el *E
 			}
 		}
 		pr := ProcessProposal{Key: p.key, ProcessKey: key, ProcessName: name, Phase: el.State, Ready: ready, CanEnable: canEnable, Owners: owners}
-		var t Transition
-		if ready {
-			i := resumeFrom(cur, p.from)
-			if p.kind != "back" {
-				if st, ok := s.starterTransition(p.process, p.label, p.from); ok {
-					i = exitFrom(cur, p.from, st.To)
-				}
-			}
-			if i >= 0 {
-				t = cur.Transitions[i]
-			}
-		} else {
-			raw, _ := json.Marshal(cur)
-			w, err := DecodeDefinition(raw)
-			if err != nil {
-				return nil, err
-			}
-			t = s.patchApply(w, p)
+		t, err := s.proposalTransition(cur, p, ready)
+		if err != nil {
+			return nil, err
 		}
 		pr.Label, pr.To, pr.Roles = t.Label, t.To, append([]string{}, t.Roles...)
 		out = append(out, pr)
 	}
 	return out, nil
+}
+
+// publishPatchedProcess aggiunge il passaggio della proposta in una nuova versione e la pubblica spostando gli elementi.
+func (s *Service) publishPatchedProcess(ctx context.Context, tx pgx.Tx, actor Actor, pi *ProcessInfo, patch processPatch, o ProcessProposal, rule TransitionRule, res *ProposalResult) error {
+	raw, _ := json.Marshal(pi.Current)
+	w, err := DecodeDefinition(raw)
+	if err != nil {
+		return err
+	}
+	s.patchApply(w, patch)
+	def, _ := json.Marshal(w)
+	notes := "Aggiornamento del pacchetto di partenza: «" + o.Label + "» (" + o.Phase + " → " + o.To + ")"
+	if _, err := s.SaveDraft(ctx, tx, actor, pi.ID, def, notes); err != nil {
+		return err
+	}
+	pub, _, err := s.PublishWith(ctx, tx, actor, pi.ID, PublishInput{Notes: notes, Transition: &rule})
+	if err != nil {
+		return err
+	}
+	for _, v := range pub.Versions {
+		if v.Status == "published" {
+			res.Version = v.Number
+		}
+	}
+	return nil
+}
+
+// applyReadyProposal sposta gli elementi sulla versione già in vigore, che ha già il passaggio.
+func (s *Service) applyReadyProposal(ctx context.Context, tx pgx.Tx, actor Actor, pi *ProcessInfo, rule TransitionRule, res *ProposalResult) error {
+	published, err := processsql.New(tx).PublishedVersionOfProcess(ctx, pi.ID)
+	if err != nil {
+		return err
+	}
+	res.Version = int(published.Number)
+	_, typeID, err := resolveProcess(ctx, tx, pi.ID)
+	if err != nil {
+		return err
+	}
+	_, err = s.applyTransition(ctx, tx, actor, pi.ID, typeID, published.ID, res.Version, rule)
+	return err
 }
 
 // ApplyProposal applica la proposta al processo dell'elemento: una versione nuova (se la versione in
@@ -374,45 +437,19 @@ func (s *Service) ApplyProposal(ctx context.Context, tx pgx.Tx, actor Actor, ref
 		rule.Phases[ph] = ModeAuto
 	}
 	if !o.Ready {
-		raw, _ := json.Marshal(pi.Current)
-		w, err := DecodeDefinition(raw)
-		if err != nil {
+		if err := s.publishPatchedProcess(ctx, tx, actor, pi, patch, o, rule, res); err != nil {
 			return nil, err
-		}
-		s.patchApply(w, patch)
-		def, _ := json.Marshal(w)
-		notes := "Aggiornamento del pacchetto di partenza: «" + o.Label + "» (" + o.Phase + " → " + o.To + ")"
-		if _, err := s.SaveDraft(ctx, tx, actor, pi.ID, def, notes); err != nil {
-			return nil, err
-		}
-		pub, _, err := s.PublishWith(ctx, tx, actor, pi.ID, PublishInput{Notes: notes, Transition: &rule})
-		if err != nil {
-			return nil, err
-		}
-		for _, v := range pub.Versions {
-			if v.Status == "published" {
-				res.Version = v.Number
-			}
 		}
 	} else {
-		var curID string
-		if err := tx.QueryRow(ctx, "select id, number from process_versions where process_id = $1 and status = 'published'", pi.ID).Scan(&curID, &res.Version); err != nil {
-			return nil, err
-		}
-		_, typeID, err := resolveProcess(ctx, tx, pi.ID)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := s.applyTransition(ctx, tx, actor, pi.ID, typeID, curID, res.Version, rule); err != nil {
+		if err := s.applyReadyProposal(ctx, tx, actor, pi, rule, res); err != nil {
 			return nil, err
 		}
 	}
-	if err := tx.QueryRow(ctx, `select count(*) from elements e join process_versions v on v.id = e.process_version_id
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where v.process_id = $1 and v.status = 'published' and lower(o.name) = any($2)`,
-		pi.ID, lowerNames(patch.phases)).Scan(&res.Moved); err != nil {
+	moved, err := processsql.New(tx).CountPublishedElementsInPhases(ctx, processsql.CountPublishedElementsInPhasesParams{ProcessID: pi.ID, Phases: lowerNames(patch.phases)})
+	if err != nil {
 		return nil, err
 	}
+	res.Moved = int(moved)
 	err = auditProcess(ctx, tx, actor, "process.proposal.apply", pi.ID, map[string]any{
 		"proposal": key, "phase": o.Phase, "label": o.Label, "to": o.To, "version": res.Version, "element": el.Key})
 	return res, err

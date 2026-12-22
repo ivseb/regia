@@ -2,13 +2,13 @@ package projects
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"math"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/changesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -40,6 +40,7 @@ type Role struct {
 	InheritFromRequest bool   `json:"inherit_from_request"`
 }
 
+// RoleRef è un ruolo per oggetto del catalogo che si può aggiungere al progetto.
 type RoleRef struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
@@ -48,19 +49,23 @@ type RoleRef struct {
 // GetSettings legge le impostazioni (i predefiniti se il tenant non le ha ancora salvate).
 func GetSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 	st := &Settings{DefaultTemplate: "mixed", AutoFromRequest: true, ProgressMethod: "weighted_estimate", ToleranceDays: 10, ToleranceBudgetPct: 5}
-	err := tx.QueryRow(ctx, `select default_template, auto_from_request, programs_enabled, progress_method, tolerance_days, tolerance_budget_pct::float8,
-		coalesce(budget_tranches, false) from project_settings`).
-		Scan(&st.DefaultTemplate, &st.AutoFromRequest, &st.ProgramsEnabled, &st.ProgressMethod, &st.ToleranceDays, &st.ToleranceBudgetPct, &st.BudgetTranches)
+	q := changesql.New(tx)
+	row, err := q.GetSettings(ctx)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select r.key, r.name, pr.required, pr.inherit_from_request from project_roles pr
-		join roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id order by pr.ordinal, r.name`)
+	if err == nil {
+		st.DefaultTemplate, st.AutoFromRequest, st.ProgramsEnabled = row.DefaultTemplate, row.AutoFromRequest, row.ProgramsEnabled
+		st.ProgressMethod, st.BudgetTranches = row.ProgressMethod, row.BudgetTranches
+		st.ToleranceDays, st.ToleranceBudgetPct = int(row.ToleranceDays), row.ToleranceBudgetPct
+	}
+	roles, err := q.ProjectRoles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if st.Roles, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Role]); err != nil {
-		return nil, err
+	st.Roles = make([]Role, len(roles))
+	for i, r := range roles {
+		st.Roles[i] = Role(r)
 	}
 	return st, nil
 }
@@ -76,12 +81,15 @@ func (s *Service) SettingsFor(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	st.CanEdit = actor.Has("tenant.admin")
-	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) and key is not null order by name`)
+	roles, err := changesql.New(tx).AvailableRoles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	st.AvailableRoles, err = pgx.CollectRows(rows, pgx.RowToStructByPos[RoleRef])
-	return st, err
+	st.AvailableRoles = make([]RoleRef, len(roles))
+	for i, r := range roles {
+		st.AvailableRoles[i] = RoleRef(r)
+	}
+	return st, nil
 }
 
 // SettingsInput sostituisce le impostazioni; Roles, se indicato, sostituisce i ruoli del progetto.
@@ -96,79 +104,75 @@ type SettingsInput struct {
 	Roles              []Role   `json:"roles"`
 }
 
-func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SettingsInput) (*Settings, error) {
-	if !actor.Has("tenant.admin") {
-		return nil, engine.ErrForbidden
-	}
+// validateSettingsInput controlla i valori presenti nella richiesta (modello, metodo, tolleranze) e toglie il budget a tranche se non cambia.
+func validateSettingsInput(ctx context.Context, tx pgx.Tx, in *SettingsInput) error {
 	if in.DefaultTemplate != nil {
 		if ok, err := ValidTemplate(ctx, tx, *in.DefaultTemplate); err != nil {
-			return nil, err
+			return err
 		} else if !ok {
-			return nil, engine.InvalidCode("validation.projects.template", "default_template", "modello non ammesso (agile, waterfall, mixed, contract o un modello dell'organizzazione)")
+			return engine.InvalidCode("validation.projects.template", "default_template", "modello non ammesso (agile, waterfall, mixed, contract o un modello dell'organizzazione)")
 		}
 	}
 	if in.ProgressMethod != nil && *in.ProgressMethod != "weighted_estimate" && *in.ProgressMethod != "equal" {
-		return nil, engine.InvalidValue("progress_method", "metodo di avanzamento non ammesso (weighted_estimate, equal)")
+		return engine.InvalidValue("progress_method", "metodo di avanzamento non ammesso (weighted_estimate, equal)")
 	}
 	if in.ToleranceDays != nil && (*in.ToleranceDays < 0 || *in.ToleranceDays > 365) {
-		return nil, engine.InvalidCode("validation.projects.tolerance_days", "tolerance_days", "la tolleranza va da 0 a 365 giorni lavorativi")
+		return engine.InvalidCode("validation.projects.tolerance_days", "tolerance_days", "la tolleranza va da 0 a 365 giorni lavorativi")
 	}
 	if in.ToleranceBudgetPct != nil && (math.IsNaN(*in.ToleranceBudgetPct) || *in.ToleranceBudgetPct < 0 || *in.ToleranceBudgetPct > 100) {
-		return nil, engine.InvalidCode("validation.projects.tolerance_budget", "tolerance_budget_pct", "la tolleranza sul budget va da 0 a 100%%")
+		return engine.InvalidCode("validation.projects.tolerance_budget", "tolerance_budget_pct", "la tolleranza sul budget va da 0 a 100%%")
 	}
 	// Il budget a tranche si scrive solo se cambia: salvare le altre impostazioni non lo segna come «già scelto»
 	// (finché nessuno sceglie, un modello di avvio può accenderlo: EnsureTranches).
 	if in.BudgetTranches != nil {
 		if on, _, err := TrancheSetting(ctx, tx); err != nil {
-			return nil, err
+			return err
 		} else if on == *in.BudgetTranches {
 			in.BudgetTranches = nil
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into project_settings (tenant_id, default_template, auto_from_request, programs_enabled, progress_method,
-		tolerance_days, tolerance_budget_pct, updated_by, budget_tranches)
-		values (app_tenant(), coalesce($1, 'mixed'), coalesce($2, true), coalesce($3, false), coalesce($4, 'weighted_estimate'),
-		  coalesce($6, 10), coalesce($7, 5), $5, $8)
-		on conflict (tenant_id) do update set
-		  default_template = coalesce($1, project_settings.default_template),
-		  auto_from_request = coalesce($2, project_settings.auto_from_request),
-		  programs_enabled = coalesce($3, project_settings.programs_enabled),
-		  progress_method = coalesce($4, project_settings.progress_method),
-		  tolerance_days = coalesce($6, project_settings.tolerance_days),
-		  tolerance_budget_pct = coalesce($7, project_settings.tolerance_budget_pct),
-		  budget_tranches = coalesce($8, project_settings.budget_tranches),
-		  updated_by = $5, updated_at = now()`,
-		in.DefaultTemplate, in.AutoFromRequest, in.ProgramsEnabled, in.ProgressMethod, sqlval.Nullable(actor.MemberID),
-		in.ToleranceDays, in.ToleranceBudgetPct, in.BudgetTranches); err != nil {
+	return nil
+}
+
+// SaveSettings salva le impostazioni dei progetti dell'organizzazione. Solo per chi amministra (tenant.admin);
+// i valori sono validati prima della scrittura.
+func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SettingsInput) (*Settings, error) {
+	if !actor.Has("tenant.admin") {
+		return nil, engine.ErrForbidden
+	}
+	if err := validateSettingsInput(ctx, tx, &in); err != nil {
+		return nil, err
+	}
+	q := changesql.New(tx)
+	params := changesql.SaveSettingsParams{
+		DefaultTemplate: in.DefaultTemplate, AutoFromRequest: in.AutoFromRequest, ProgramsEnabled: in.ProgramsEnabled,
+		ProgressMethod: in.ProgressMethod, ToleranceBudgetPct: in.ToleranceBudgetPct, BudgetTranches: in.BudgetTranches,
+		UpdatedBy: sqlval.OptionalString(actor.MemberID),
+	}
+	if in.ToleranceDays != nil {
+		days := int32(*in.ToleranceDays)
+		params.ToleranceDays = &days
+	}
+	if err := q.SaveSettings(ctx, params); err != nil {
 		return nil, err
 	}
 	if in.Roles != nil {
-		if _, err := tx.Exec(ctx, "delete from project_roles"); err != nil {
+		if err := q.ClearRoles(ctx); err != nil {
 			return nil, err
 		}
 		for i, r := range in.Roles {
-			tag, err := tx.Exec(ctx, `insert into project_roles (tenant_id, role_id, required, inherit_from_request, ordinal)
-				select app_tenant(), id, $2, $3, $4 from roles where key = $1 on conflict do nothing`,
-				r.Key, r.Required, r.InheritFromRequest, i)
+			count, err := q.AddRole(ctx, changesql.AddRoleParams{RoleKey: r.Key, Required: r.Required, InheritFromRequest: r.InheritFromRequest, Ordinal: int32(i)})
 			if err != nil {
 				return nil, err
 			}
-			if tag.RowsAffected() == 0 {
-				return nil, engine.InvalidParams("validation.role_not_found", "roles", map[string]any{"role": r.Key}, "ruolo %q inesistente", r.Key)
+			if count == 0 {
+				return nil, engine.InvalidParam("validation.role_not_found", "roles", "role", r.Key, "ruolo %q inesistente", r.Key)
 			}
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "projects.settings", EntityType: "project_settings",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: toMap(in)}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "projects.settings", EntityType: "project_settings",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, in); err != nil {
 		return nil, err
 	}
 	return s.SettingsFor(ctx, tx, actor)
-}
-
-// toMap trasforma un input nel contenuto dell'evento di audit.
-func toMap(v any) map[string]any {
-	raw, _ := json.Marshal(v)
-	out := map[string]any{}
-	_ = json.Unmarshal(raw, &out)
-	return out
 }

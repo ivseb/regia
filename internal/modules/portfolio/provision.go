@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/portfolio/internal/portfoliosql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -40,24 +41,22 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if ps := b.Definition.validate(); len(ps) > 0 {
 		return fmt.Errorf("scorecard di partenza non valida: %v", ps)
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from scorecards where key = $1)", b.Key).Scan(&exists); err != nil {
+	q := portfoliosql.New(tx)
+	exists, err := q.ScorecardExists(ctx, b.Key)
+	if err != nil {
 		return err
 	}
 	if !exists {
-		var typeID string
-		if err := tx.QueryRow(ctx, "select id from element_types where key = $1", b.Type).Scan(&typeID); err != nil {
+		typeID, err := q.ElementTypeID(ctx, b.Type)
+		if err != nil {
 			return fmt.Errorf("scorecard di partenza: manca il tipo %q (provisioning del demand)", b.Type)
 		}
 		criteria, _ := json.Marshal(b.Definition.Criteria)
-		if _, err := tx.Exec(ctx, `insert into scorecards (tenant_id, id, key, version, status, type_id, name, description, method,
-			scorer_roles, criteria, notes, created_by, published_by, published_at)
-			values (app_tenant(), $1, $2, 1, 'published', $3, $4, $5, $6, $7, $8, $9, $10, $10, now())`,
-			db.NewID(), b.Key, typeID, b.Definition.Name, b.Definition.Description, b.Definition.Method,
-			b.Definition.ScorerRoles, criteria, b.Notes, sqlval.Nullable(adminMemberID)); err != nil {
+		if err := q.InsertStarterScorecard(ctx, portfoliosql.InsertStarterScorecardParams{ID: db.NewID(), Key: b.Key, TypeID: typeID,
+			Name: b.Definition.Name, Description: b.Definition.Description, Method: b.Definition.Method, ScorerRoles: b.Definition.ScorerRoles,
+			Criteria: criteria, Notes: b.Notes, CreatedBy: sqlval.OptionalString(adminMemberID)}); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `insert into portfolio_settings (tenant_id) values (app_tenant()) on conflict do nothing`)
-	return err
+	return q.InsertPortfolioSettings(ctx)
 }

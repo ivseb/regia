@@ -18,6 +18,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Pacchetto per l'audit: uno zip con
@@ -82,6 +84,7 @@ func (s *Service) WriteAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return s.writeAuditPack(ctx, tx, actor, w, framework, files, nil)
 }
 
+// writeAuditPack compone lo zip passo per passo: copertura, mappature, evidenze, file dell'incarico, allegati, LEGGIMI.
 func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Actor, w io.Writer, framework string, files FileSource, flt *packFilter) error {
 	if err := requireRead(actor); err != nil {
 		return err
@@ -94,17 +97,9 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return engine.InvalidParams("validation.grc.framework_disabled", "framework", map[string]any{"framework": framework}, "normativa %q non abilitata", framework)
 	}
 	d := m.dashboardFor(framework)
-	covs := []*FrameworkCoverage{}
-	for _, f := range m.fws {
-		if framework != "" && f.Key != framework {
-			continue
-		}
-		fc, err := s.FrameworkCoverage(ctx, tx, actor, f.Key)
-		if err != nil {
-			return err
-		}
-		fc.Dashboard = nil
-		covs = append(covs, fc)
+	covs, err := s.packCoverages(ctx, tx, actor, m, framework)
+	if err != nil {
+		return err
 	}
 	hz := &hashedZip{z: zip.NewWriter(w), stamp: m.now}
 	body, err := json.MarshalIndent(map[string]any{"generated_at": m.now, "framework": framework, "dashboard": d, "coverage": covs}, "", "  ")
@@ -114,13 +109,54 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := hz.file("copertura.json", body); err != nil {
 		return err
 	}
+	evidence, evControls, err := writePackMappings(hz, m, framework, flt)
+	if err != nil {
+		return err
+	}
+	ids, manual, err := writePackEvidence(hz, m, evidence, evControls)
+	if err != nil {
+		return err
+	}
+	if err := writePackExtra(hz, flt); err != nil {
+		return err
+	}
+	skipped, err := writePackAttachments(ctx, tx, hz, files, manual)
+	if err != nil {
+		return err
+	}
+	if err := hz.file("LEGGIMI.txt", []byte(packReadme(m, d, framework, flt, hz.sums, skipped))); err != nil {
+		return err
+	}
+	if err := hz.z.Close(); err != nil {
+		return err
+	}
+	return audited(ctx, tx, actor, "grc.audit_pack.export", "grc", "", map[string]any{"framework": framework, "evidence": len(ids)})
+}
 
-	// mappature.csv
+// packCoverages raccoglie la copertura voce per voce delle normative richieste, senza il cruscotto.
+func (s *Service) packCoverages(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *model, framework string) ([]*FrameworkCoverage, error) {
+	covs := []*FrameworkCoverage{}
+	for _, f := range m.fws {
+		if framework != "" && f.Key != framework {
+			continue
+		}
+		fc, err := s.FrameworkCoverage(ctx, tx, actor, f.Key)
+		if err != nil {
+			return nil, err
+		}
+		fc.Dashboard = nil
+		covs = append(covs, fc)
+	}
+	return covs, nil
+}
+
+// writePackMappings scrive mappature.csv e restituisce le evidenze incontrate con i controlli che le citano.
+func writePackMappings(hz *hashedZip, m *model, framework string, flt *packFilter) (map[string]*evModel, map[string][]string, error) {
 	evidence := map[string]*evModel{}
 	evControls := map[string][]string{}
 	mw, done, err := hz.create("mappature.csv")
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	_, _ = io.WriteString(mw, bom)
 	cw := csv.NewWriter(mw)
@@ -133,53 +169,61 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		for _, r := range f.reqs {
 			for _, p := range m.pairs(r) {
-				sc := m.scopes[p.scope]
-				scope := sc.Name
-				if sc.Key != "" {
-					scope = sc.Key + " " + sc.Name
-				}
-				base := []string{f.Key, r.Ref, r.Title, scope, StatusNames[p.status]}
-				if flt != nil && len(p.controls) == 0 {
-					continue
-				}
-				if len(p.controls) == 0 {
-					_ = cw.Write(append(base, "", "", "", "", "", "", "", "", "", ""))
-					continue
-				}
-				for _, pc := range p.controls {
-					if flt != nil && !flt.Controls[pc.c.ID] {
-						continue
-					}
-					cb := append(append([]string{}, base...), pc.c.Key, pc.c.Title, pc.c.Owner, pc.coverage, effectivenessNames[pc.c.Effectiveness])
-					if len(pc.evidence) == 0 {
-						_ = cw.Write(append(cb, "", "", "", "", ""))
-						continue
-					}
-					for _, ev := range pc.evidence {
-						if !flt.keepEvidence(ev) {
-							continue
-						}
-						evidence[ev.ID] = ev
-						if !containsStr(evControls[ev.ID], pc.c.Key) {
-							evControls[ev.ID] = append(evControls[ev.ID], pc.c.Key)
-						}
-						until := ""
-						if ev.ValidUntil != nil {
-							until = ev.ValidUntil.Format(time.DateOnly)
-						}
-						_ = cw.Write(append(cb, ev.Key, KindNamesEvidence[ev.Kind], until, ev.ValidatedBy, ev.Signature))
-					}
-				}
+				writePackPairRows(cw, m, f, r, p, flt, evidence, evControls)
 			}
 		}
 	}
 	cw.Flush()
 	if err := cw.Error(); err != nil {
-		return err
+		return nil, nil, err
 	}
 	done()
+	return evidence, evControls, nil
+}
 
-	// evidenze.csv
+// writePackPairRows scrive le righe di un legame requisito-perimetro e annota le evidenze che passano il filtro.
+func writePackPairRows(cw *csv.Writer, m *model, f *fwModel, r *reqModel, p *pair, flt *packFilter, evidence map[string]*evModel, evControls map[string][]string) {
+	sc := m.scopes[p.scope]
+	scope := sc.Name
+	if sc.Key != "" {
+		scope = sc.Key + " " + sc.Name
+	}
+	base := []string{f.Key, r.Ref, r.Title, scope, StatusNames[p.status]}
+	if flt != nil && len(p.controls) == 0 {
+		return
+	}
+	if len(p.controls) == 0 {
+		_ = cw.Write(append(base, "", "", "", "", "", "", "", "", "", ""))
+		return
+	}
+	for _, pc := range p.controls {
+		if flt != nil && !flt.Controls[pc.c.ID] {
+			continue
+		}
+		cb := append(append([]string{}, base...), pc.c.Key, pc.c.Title, pc.c.Owner, pc.coverage, effectivenessNames[pc.c.Effectiveness])
+		if len(pc.evidence) == 0 {
+			_ = cw.Write(append(cb, "", "", "", "", ""))
+			continue
+		}
+		for _, ev := range pc.evidence {
+			if !flt.keepEvidence(ev) {
+				continue
+			}
+			evidence[ev.ID] = ev
+			if !containsStr(evControls[ev.ID], pc.c.Key) {
+				evControls[ev.ID] = append(evControls[ev.ID], pc.c.Key)
+			}
+			until := ""
+			if ev.ValidUntil != nil {
+				until = ev.ValidUntil.Format(time.DateOnly)
+			}
+			_ = cw.Write(append(cb, ev.Key, KindNamesEvidence[ev.Kind], until, ev.ValidatedBy, ev.Signature))
+		}
+	}
+}
+
+// writePackEvidence scrive evidenze.csv e restituisce gli id in ordine di chiave e quelli delle evidenze manuali.
+func writePackEvidence(hz *hashedZip, m *model, evidence map[string]*evModel, evControls map[string][]string) ([]string, []string, error) {
 	ids := make([]string, 0, len(evidence))
 	for id := range evidence {
 		ids = append(ids, id)
@@ -187,10 +231,10 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	sort.Slice(ids, func(i, j int) bool { return evidence[ids[i]].Key < evidence[ids[j]].Key })
 	ew, done, err := hz.create("evidenze.csv")
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	_, _ = io.WriteString(ew, bom)
-	cw = csv.NewWriter(ew)
+	cw := csv.NewWriter(ew)
 	cw.Comma = ';'
 	_ = cw.Write([]string{"evidenza", "titolo", "tipo", "perimetro", "stato", "valida dal", "valida fino al", "validata da", "validata il", "firma", "controlli"})
 	manual := []string{}
@@ -216,74 +260,83 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	cw.Flush()
 	if err := cw.Error(); err != nil {
-		return err
+		return nil, nil, err
 	}
 	done()
+	return ids, manual, nil
+}
 
-	if flt != nil {
-		names := make([]string, 0, len(flt.Extra))
-		for n := range flt.Extra {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		for _, n := range names {
-			if err := hz.file(n, flt.Extra[n]); err != nil {
-				return err
-			}
+// writePackExtra aggiunge allo zip i file propri dell'incarico, in ordine di nome.
+func writePackExtra(hz *hashedZip, flt *packFilter) error {
+	if flt == nil {
+		return nil
+	}
+	names := make([]string, 0, len(flt.Extra))
+	for n := range flt.Extra {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if err := hz.file(n, flt.Extra[n]); err != nil {
+			return err
 		}
 	}
+	return nil
+}
 
-	// Allegati delle evidenze.
+// writePackAttachments copia gli allegati delle evidenze manuali e conta quelli saltati (troppo grandi o non disponibili).
+func writePackAttachments(ctx context.Context, tx pgx.Tx, hz *hashedZip, files FileSource, manual []string) (int, error) {
 	skipped := 0
-	if files != nil && len(manual) > 0 {
-		rows, err := tx.Query(ctx, `select e.ref, a.name, encode(a.sha256, 'hex'), a.size_bytes
-			from attachments a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where a.element_id = any($1) and a.removed_at is null order by e.number, a.created_at`, manual)
-		if err != nil {
-			return err
-		}
-		type att struct {
-			key, name, sha string
-			size           int64
-		}
-		var list []att
-		var a att
-		if _, err := pgx.ForEachRow(rows, []any{&a.key, &a.name, &a.sha, &a.size}, func() error { list = append(list, a); return nil }); err != nil {
-			return err
-		}
-		var total int64
-		used := map[string]bool{}
-		for _, a := range list {
-			if total+a.size > maxPackFiles {
-				skipped++
-				continue
-			}
-			f, err := files.Open(a.sha)
-			if err != nil {
-				skipped++
-				continue
-			}
-			name := path.Join("evidenze", a.key, safeName(a.name))
-			for i := 2; used[name]; i++ {
-				name = path.Join("evidenze", a.key, fmt.Sprintf("%d-%s", i, safeName(a.name)))
-			}
-			used[name] = true
-			fw, done, err := hz.create(name)
-			if err != nil {
-				f.Close()
-				return err
-			}
-			_, err = io.Copy(fw, f)
-			f.Close()
-			if err != nil {
-				return err
-			}
-			done()
-			total += a.size
-		}
+	if files == nil || len(manual) == 0 {
+		return skipped, nil
 	}
+	rows, err := grcsql.New(tx).PackAttachments(ctx, manual)
+	if err != nil {
+		return skipped, err
+	}
+	type att struct {
+		key, name, sha string
+		size           int64
+	}
+	list := make([]att, len(rows))
+	for i, r := range rows {
+		list[i] = att{key: sqlval.Deref(r.Ref), name: r.Name, sha: r.Sha, size: r.SizeBytes}
+	}
+	var total int64
+	used := map[string]bool{}
+	for _, a := range list {
+		if total+a.size > maxPackFiles {
+			skipped++
+			continue
+		}
+		f, err := files.Open(a.sha)
+		if err != nil {
+			skipped++
+			continue
+		}
+		name := path.Join("evidenze", a.key, safeName(a.name))
+		for i := 2; used[name]; i++ {
+			name = path.Join("evidenze", a.key, fmt.Sprintf("%d-%s", i, safeName(a.name)))
+		}
+		used[name] = true
+		fw, done, err := hz.create(name)
+		if err != nil {
+			f.Close()
+			return skipped, err
+		}
+		_, err = io.Copy(fw, f)
+		f.Close()
+		if err != nil {
+			return skipped, err
+		}
+		done()
+		total += a.size
+	}
+	return skipped, nil
+}
 
+// packReadme compone il LEGGIMI con il contenuto del pacchetto e gli SHA-256 dei file già scritti.
+func packReadme(m *model, d *Dashboard, framework string, flt *packFilter, sums []string, skipped int) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Pacchetto per l'audit della conformità (Regia)\n\nProdotto il: %s\n", m.now.UTC().Format(time.RFC3339))
 	if framework != "" {
@@ -309,16 +362,10 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		fmt.Fprintf(&b, "\nAllegati non inclusi (oltre 200 MB o non disponibili): %d\n", skipped)
 	}
 	b.WriteString("\nSHA-256 dei file:\n")
-	for _, s := range hz.sums {
+	for _, s := range sums {
 		b.WriteString(s + "\n")
 	}
-	if err := hz.file("LEGGIMI.txt", []byte(b.String())); err != nil {
-		return err
-	}
-	if err := hz.z.Close(); err != nil {
-		return err
-	}
-	return audited(ctx, tx, actor, "grc.audit_pack.export", "grc", "", map[string]any{"framework": framework, "evidence": len(ids)})
+	return b.String()
 }
 
 func containsFw(fws []*fwModel, key string) bool {

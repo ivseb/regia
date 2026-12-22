@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -40,18 +41,14 @@ type signerLevel struct {
 // findSignerLevel dice a quale livello si trova chi ha il ruolo per l'oggetto; found è falso se nessuno
 // lo ha.
 func findSignerLevel(ctx context.Context, tx pgx.Tx, elementID, roleKey string) (signerLevel, bool, error) {
-	var lv signerLevel
-	var unit *string
-	err := tx.QueryRow(ctx, `select level, unit_id::text from role_signer_level($1::uuid, $2)`,
-		sqlval.Nullable(elementID), roleKey).Scan(&lv.Level, &unit)
+	row, err := approvalsql.New(tx).RoleSignerLevel(ctx, approvalsql.RoleSignerLevelParams{ElementID: sqlval.OptionalString(elementID), RoleKey: roleKey})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return lv, false, nil
+		return signerLevel{}, false, nil
 	}
 	if err != nil {
-		return lv, false, err
+		return signerLevel{}, false, err
 	}
-	lv.UnitID = sqlval.Deref(unit)
-	return lv, true, nil
+	return signerLevel{Level: sqlval.Deref(row.Level), UnitID: sqlval.Deref(row.UnitID)}, true, nil
 }
 
 // RecomputeSigners ricalcola il livello di un passo di ruolo ancora aperto, dopo una riorganizzazione:
@@ -79,13 +76,12 @@ func (s *Service) RecomputeSigners(ctx context.Context, tx pgx.Tx, actor engine.
 	if st.reqStatus != "pending" || st.decision != "pending" || st.roleKey == nil {
 		return engine.InvalidCode("validation.approval.recompute_closed", "id", "il passo è già deciso o non chiede un ruolo: non c'è nulla da ricalcolare")
 	}
-	var before signerLevel
-	var beforeUnit *string
-	if err := tx.QueryRow(ctx, `select coalesce(approver_level, 'element'), approver_level_unit_id::text from approval_steps where id = $1`,
-		stepID).Scan(&before.Level, &beforeUnit); err != nil {
+	q := approvalsql.New(tx)
+	beforeRow, err := q.StepLevel(ctx, stepID)
+	if err != nil {
 		return err
 	}
-	before.UnitID = sqlval.Deref(beforeUnit)
+	before := signerLevel{Level: beforeRow.Level, UnitID: sqlval.Deref(beforeRow.UnitID)}
 	after, found, err := findSignerLevel(ctx, tx, st.elementID, *st.roleKey)
 	if err != nil {
 		return err
@@ -93,20 +89,16 @@ func (s *Service) RecomputeSigners(ctx context.Context, tx pgx.Tx, actor engine.
 	if !found {
 		return engine.InvalidCode("validation.approval.recompute_nobody", "id", "nessuno ha più il ruolo: assegnalo prima di ricalcolare")
 	}
-	if _, err := tx.Exec(ctx, `update approval_steps set approver_level = $2, approver_level_unit_id = $3,
-		approver_level_from = null, approver_level_from_unit_id = null where id = $1`,
-		stepID, after.Level, sqlval.Nullable(after.UnitID)); err != nil {
+	if err := q.ResetStepLevel(ctx, approvalsql.ResetStepLevelParams{StepID: stepID, Level: after.Level, UnitID: sqlval.OptionalString(after.UnitID)}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", st.requestID); err != nil {
+	if err := q.RefreshAssignees(ctx, st.requestID); err != nil {
 		return err
 	}
 	if err := climbBlockedSteps(ctx, tx, actor, st.requestID); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "approval.step.recompute_signers", EntityType: "approval_step", EntityID: stepID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"request_id": st.requestID, "element_id": sqlval.Nullable(st.elementID), "reason": reason,
-			"before": map[string]any{"level": before.Level, "unit_id": sqlval.Nullable(before.UnitID)},
-			"after":  map[string]any{"level": after.Level, "unit_id": sqlval.Nullable(after.UnitID)}}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.step.recompute_signers", EntityType: "approval_step", EntityID: stepID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		recomputePayload{RequestID: st.requestID, ElementID: sqlval.OptionalString(st.elementID), Reason: reason, Before: levelRef(before), After: levelRef(after)})
 }

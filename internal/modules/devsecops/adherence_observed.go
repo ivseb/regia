@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -133,6 +134,38 @@ func observedPipelines(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *
 	return observedPipelinesOf(ctx, tx, actor, def, nil)
 }
 
+// observedArtifacts legge l'ultima analisi delle vulnerabilità (con gli scanner degli ultimi giorni), l'ultima SBOM
+// e l'ultimo rilascio di ogni servizio e li mette nel servizio.
+func observedArtifacts(ctx context.Context, q *pipelinesql.Queries, ids []string, svc func(string) *ObservedService) error {
+	vulns, err := q.ObservedVulnReports(ctx, pipelinesql.ObservedVulnReportsParams{Days: observedDays, Services: ids})
+	if err != nil {
+		return err
+	}
+	for _, r := range vulns {
+		a := ObservedArtifact{Detail: sqlval.Deref(r.Scanners)}
+		if r.ScannedAt != nil {
+			a.At = *r.ScannedAt
+		}
+		a.Version = sqlval.Deref(r.Version)
+		svc(r.ServiceID).Vuln = &a
+	}
+	sboms, err := q.ObservedSboms(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range sboms {
+		svc(r.ServiceID).SBOM = &ObservedArtifact{At: r.ReceivedAt, Version: r.Version, Detail: r.Format}
+	}
+	releases, err := q.ObservedReleases(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range releases {
+		svc(r.ServiceID).Release = &ObservedArtifact{At: r.ReleasedAt, Version: r.Version, Detail: r.Environment}
+	}
+	return nil
+}
+
 // observedPipelinesOf è observedPipelines ristretta ai servizi delle applicazioni indicate
 // (appIDs nil: tutti).
 func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def *PolicyDef, appIDs []string) (*ObservedPipelines, error) {
@@ -150,37 +183,25 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 
 	// I servizi con almeno un dato dalla pipeline; quelli di un'applicazione che chi guarda non
 	// vede restano fuori.
-	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, ae.ref, ae.title,
-			exists (select 1 from check_runs c where c.service_id = s.id) or exists (select 1 from vuln_reports r where r.service_id = s.id)
-			or exists (select 1 from sboms b where b.service_id = s.id) or exists (select 1 from releases rl where rl.service_id = s.id)
-		from services s
-		left join (select e.id, e.ref, e.title from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))) ae on ae.id = s.application_element_id
-		where s.archived_at is null and (s.application_element_id is null or ae.id is not null) and ($1::uuid[] is null or s.application_element_id = any($1::uuid[]))
-		order by ae.title nulls last, s.name`, appIDs)
+	q := pipelinesql.New(tx)
+	services, err := q.ObservedServices(ctx, appIDs)
 	if err != nil {
 		return nil, err
 	}
 	at := map[string]int{}
 	var ids []string
-	var sv ObservedService
-	var active bool
-	if _, err := pgx.ForEachRow(rows, []any{&sv.ID, &sv.Name, &sv.Repository, &sv.ApplicationKey, &sv.Application, &active}, func() error {
-		if !active {
+	for _, r := range services {
+		if !r.Active {
 			out.Silent++
 			if len(out.SilentNames) < maxSilentNames {
-				out.SilentNames = append(out.SilentNames, sv.Name)
+				out.SilentNames = append(out.SilentNames, r.Name)
 			}
-			return nil
+			continue
 		}
-		x := sv
-		x.Checks = []ObservedCheck{}
+		x := ObservedService{ID: r.ID, Name: r.Name, Repository: r.Repository, ApplicationKey: r.Ref, Application: r.Title, Checks: []ObservedCheck{}}
 		at[x.ID] = len(out.Services)
 		ids = append(ids, x.ID)
 		out.Services = append(out.Services, x)
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	out.Draft = observedDraft(def, catalog, nil)
 	if len(ids) == 0 {
@@ -189,102 +210,36 @@ func observedPipelinesOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, def
 	svc := func(id string) *ObservedService { return &out.Services[at[id]] }
 
 	// Ultima esecuzione e numero di esecuzioni recenti.
-	rows, err = tx.Query(ctx, `select distinct on (c.service_id) c.service_id::text, c.at, c.commit, coalesce(c.ref, ''), c.run_id, coalesce(c.url, ''), c.verdict,
-			count(*) filter (where c.at > now() - $2::int * interval '1 day') over (partition by c.service_id)
-		from check_runs c where c.service_id = any($1::uuid[])
-		order by c.service_id, (c.pull_request is null) desc, c.at desc`, ids, observedDays)
+	lastRuns, err := q.ObservedLastRuns(ctx, pipelinesql.ObservedLastRunsParams{Days: observedDays, Services: ids})
 	if err != nil {
 		return nil, err
 	}
-	var id string
-	var run ObservedRun
-	var runs int
-	if _, err := pgx.ForEachRow(rows, []any{&id, &run.At, &run.Commit, &run.Ref, &run.RunID, &run.URL, &run.Verdict, &runs}, func() error {
-		r := run
-		s := svc(id)
-		s.LastRun, s.Runs = &r, runs
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range lastRuns {
+		s := svc(r.ServiceID)
+		s.LastRun, s.Runs = &ObservedRun{At: r.At, Commit: r.Commit, Ref: r.Ref, RunID: r.RunID, URL: r.Url, Verdict: r.Verdict}, int(r.Runs)
 	}
 
 	// I controlli: per nome, l'ultima volta che una pipeline l'ha riportato (fra le 50
 	// esecuzioni più recenti degli ultimi 90 giorni), con l'esecuzione.
-	rows, err = tx.Query(ctx, `
-		with recent as (
-			select c.service_id, c.at, coalesce(c.ref, '') as ref, c.run_id, coalesce(c.url, '') as url, c.checks,
-				row_number() over (partition by c.service_id order by c.at desc) as rn
-			from check_runs c where c.service_id = any($1::uuid[]) and c.at > now() - $2::int * interval '1 day'
-		), seen as (
-			select r.service_id, r.at, r.ref, r.run_id, r.url, x, lower(btrim(x ->> 'name')) as k
-			from recent r, jsonb_array_elements(r.checks) x
-			where r.rn <= 50 and coalesce(btrim(x ->> 'name'), '') <> ''
-		)
-		select distinct on (service_id, k) service_id::text, btrim(x ->> 'name'), coalesce(x ->> 'mode', ''), coalesce(x ->> 'outcome', ''),
-			coalesce(x ->> 'summary', ''), coalesce(x ->> 'url', ''), at, ref, run_id, url,
-			count(*) over (partition by service_id, k)
-		from seen
-		order by service_id, k, at desc`, ids, observedDays)
+	checks, err := q.ObservedChecks(ctx, pipelinesql.ObservedChecksParams{Services: ids, Days: observedDays})
 	if err != nil {
 		return nil, err
 	}
-	var c ObservedCheck
-	if _, err := pgx.ForEachRow(rows, []any{&id, &c.Name, &c.Mode, &c.Outcome, &c.Summary, &c.URL, &c.At, &c.Ref, &c.RunID, &c.RunURL, &c.Runs}, func() error {
-		x := c
+	for _, r := range checks {
+		x := ObservedCheck{Name: r.Name, Mode: r.Mode, Outcome: r.Outcome, Summary: r.Summary, URL: r.CheckUrl, At: r.At, Ref: r.Ref, RunID: r.RunID, RunURL: r.RunUrl, Runs: int(r.Runs)}
 		if templateName(x.Name) {
-			return nil // la definizione del job con la matrice non risolta, non un'esecuzione
+			continue // la definizione del job con la matrice non risolta, non un'esecuzione
 		}
 		if k, ok := idx[strings.ToLower(x.Name)]; ok {
 			x.Control, x.ControlName = k, names[k]
 		}
 		x.Family, x.Group = checkFamily(x.Name, x.Control), checkGroup(x.Name)
-		s := svc(id)
+		s := svc(r.ServiceID)
 		s.Checks = append(s.Checks, x)
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 
 	// Ultima analisi delle vulnerabilità (con gli scanner degli ultimi 90 giorni), SBOM e rilascio.
-	rows, err = tx.Query(ctx, `select r.service_id::text, max(r.scanned_at), (array_agg(r.version order by r.scanned_at desc))[1],
-			array_to_string(array_agg(distinct r.scanner) filter (where r.scanned_at > now() - $2::int * interval '1 day'), ', ')
-		from vuln_reports r where r.service_id = any($1::uuid[]) group by 1`, ids, observedDays)
-	if err != nil {
-		return nil, err
-	}
-	var a ObservedArtifact
-	var detail *string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &a.At, &a.Version, &detail}, func() error {
-		x := a
-		x.Detail = sqlval.Deref(detail)
-		svc(id).Vuln = &x
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select distinct on (b.service_id) b.service_id::text, b.received_at, b.version, b.format
-		from sboms b where b.service_id = any($1::uuid[]) order by b.service_id, b.received_at desc`, ids)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := pgx.ForEachRow(rows, []any{&id, &a.At, &a.Version, &a.Detail}, func() error {
-		x := a
-		svc(id).SBOM = &x
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select distinct on (r.service_id) r.service_id::text, r.released_at, r.version, coalesce(en.name, '')
-		from releases r left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-		where r.service_id = any($1::uuid[]) order by r.service_id, r.released_at desc`, ids)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := pgx.ForEachRow(rows, []any{&id, &a.At, &a.Version, &a.Detail}, func() error {
-		x := a
-		svc(id).Release = &x
-		return nil
-	}); err != nil {
+	if err := observedArtifacts(ctx, q, ids, svc); err != nil {
 		return nil, err
 	}
 

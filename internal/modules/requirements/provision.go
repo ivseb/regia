@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/requirements/internal/reqsql"
 	"regia/internal/modules/reviews"
 	"regia/internal/platform/db"
 	"regia/internal/platform/strictjson"
@@ -153,8 +154,8 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 			res.Skipped = append(res.Skipped, pp.Process)
 		}
 	}
-	return res, audited(ctx, tx, actor, "requirement_config.import", "requirement_config", "", map[string]any{
-		"catalogs": res.Catalogs, "processes": res.Processes, "settings": res.Settings, "policy": res.Policy})
+	return res, audited(ctx, tx, actor, "requirement_config.import", "requirement_config", "",
+		configImportAudit{Catalogs: res.Catalogs, Processes: res.Processes, Settings: res.Settings, Policy: res.Policy})
 }
 
 // Export restituisce la configurazione corrente come pacchetto (senza le modifiche ai
@@ -173,17 +174,12 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 	}
 	p := &Package{Format: PackageFormat, ExportedAt: time.Now().UTC().Format(time.RFC3339), Settings: st, ExceptionPolicy: pol.Rules,
 		Catalogs: []PackageCatalog{}}
-	rows, err := tx.Query(ctx, `select key, definition, notes from requirement_catalogs where status = 'published' order by key`)
+	catalogs, err := reqsql.New(tx).PublishedCatalogs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var key, notes string
-	var def []byte
-	if _, err := pgx.ForEachRow(rows, []any{&key, &def, &notes}, func() error {
-		p.Catalogs = append(p.Catalogs, PackageCatalog{Key: key, Notes: notes, Definition: slices.Clone(def)})
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, c := range catalogs {
+		p.Catalogs = append(p.Catalogs, PackageCatalog{Key: c.Key, Notes: c.Notes, Definition: slices.Clone(c.Definition)})
 	}
 	return p, nil
 }
@@ -254,35 +250,30 @@ func (s *Service) applyPatch(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // le baseline, regola delle baseline sulla domanda e gate di rilascio sull'impatto). È
 // idempotente e va eseguito dopo demand, architecture e reviews.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
+	q := reqsql.New(tx)
 	for _, t := range types {
-		var typeID string
-		err := tx.QueryRow(ctx, "select id from element_types where key = $1", t.key).Scan(&typeID)
+		typeID, err := q.ElementTypeID(ctx, t.key)
 		if errors.Is(err, pgx.ErrNoRows) {
 			typeID = db.NewID()
-			err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, $3, 'strategy', $4, true)`,
-				typeID, t.key, t.name, t.ext)
+			err = q.InsertElementType(ctx, reqsql.InsertElementTypeParams{ID: typeID, Key: t.key, Name: t.name, Extension: t.ext})
 		}
 		if err != nil {
 			return err
 		}
-		if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-			select app_tenant(), s.id, $2 from spaces s where s.key = $1 on conflict do nothing`, SpaceKey, typeID); err != nil {
+		if err := q.AddSpaceType(ctx, reqsql.AddSpaceTypeParams{SpaceKey: SpaceKey, TypeID: typeID}); err != nil {
 			return err
 		}
 	}
 	for _, r := range roles {
-		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, '{}', '{object}') on conflict do nothing`,
-			db.NewID(), r.key, r.name); err != nil {
+		if err := q.InsertObjectRole(ctx, reqsql.InsertObjectRoleParams{ID: db.NewID(), Key: r.key, Name: r.name}); err != nil {
 			return err
 		}
 		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
-		if err := exec(`update roles set scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`, r.key); err != nil {
+		if err := q.AddObjectScope(ctx, r.key); err != nil {
 			return err
 		}
 	}
-	if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
-		values (app_tenant(), $1, $2, 'nasce da', 'ha generato', true) on conflict do nothing`, db.NewID(), RelOrigin); err != nil {
+	if err := q.InsertOriginRelationType(ctx, reqsql.InsertOriginRelationTypeParams{ID: db.NewID(), Key: RelOrigin}); err != nil {
 		return err
 	}
 	// Un motore con tutti i moduli che le versioni dei processi citano (azioni e controlli),
@@ -301,9 +292,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", f, err)
 		}
-		var has bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-			where t.key = $1)`, b.Type).Scan(&has); err != nil {
+		has, err := q.ProcessExistsForType(ctx, b.Type)
+		if err != nil {
 			return err
 		}
 		if has {
@@ -313,8 +303,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return fmt.Errorf("processo %s: %w %v", f, err, problems)
 		}
 	}
-	var configured bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from requirement_catalogs) or exists (select 1 from requirement_settings)").Scan(&configured); err != nil {
+	configured, err := q.RequirementsConfigured(ctx)
+	if err != nil {
 		return err
 	}
 	if configured {

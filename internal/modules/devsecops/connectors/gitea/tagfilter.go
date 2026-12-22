@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
+	"regia/internal/modules/devsecops/connectors/gitea/internal/giteasql"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/platform/db"
@@ -61,18 +62,14 @@ func (s *Service) SetTagFilter(ctx context.Context, a Actor, integrationID, repo
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2", integrationID, repoID)
-		if err != nil {
-			return err
-		}
-		list, err := scanRepos(rows)
+		list, err := giteasql.New(tx).RepoByID(ctx, giteasql.RepoByIDParams{ID: repoID, IntegrationID: &integrationID})
 		if err != nil {
 			return err
 		}
 		if len(list) == 0 {
 			return ErrRepoNotFound
 		}
-		r := list[0].Repo
+		r := repoRowOf(giteasql.ReposRow(list[0])).Repo
 		out, err = ghconn.SaveTagFilter(ctx, tx, a, s.o.Ingestor, ghconn.TagFilterTarget{
 			IntegrationID: it.ID, IntegrationName: it.Name, ProfileID: it.Config.ProfileID, Kind: "gitea",
 			FullName: r.FullName, Service: serviceOf(r), Confirmed: r.Status == "confirmed",

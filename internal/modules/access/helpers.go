@@ -9,8 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/access/internal/accesssql"
 	"regia/internal/platform/admin"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 func jsonUnmarshal(b []byte, v any) error {
@@ -20,9 +22,9 @@ func jsonUnmarshal(b []byte, v any) error {
 	return json.Unmarshal(b, v)
 }
 
-func auditAppend(ctx context.Context, tx pgx.Tx, a engine.Actor, action, entityType, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id, Payload: payload,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP})
+func auditAppend(ctx context.Context, tx pgx.Tx, a engine.Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
 func adminActor(a engine.Actor) admin.Actor {
@@ -43,29 +45,28 @@ func resolveApp(ctx context.Context, tx pgx.Tx, ref string) (*App, error) {
 	if ref == "" {
 		return nil, invalid("validation.access.application", "application", "applicazione inesistente")
 	}
-	q := `select e.id, e.ref, e.title, coalesce(a.code, '')
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'application'
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and `
-	var row pgx.Row
+	q := accesssql.New(tx)
+	var row accesssql.AppByIDRow
+	var err error
 	switch k, n, ok := strings.Cut(strings.ToUpper(ref), "-"); {
 	case validID(ref):
-		row = tx.QueryRow(ctx, q+`e.id = $1::uuid`, ref)
+		row, err = q.AppByID(ctx, ref)
 	case ok && isDigits(n) && k != "":
-		row = tx.QueryRow(ctx, q+`e.id = element_ref_id($1)`, k+"-"+n)
+		var r accesssql.AppByKeyRow
+		r, err = q.AppByKey(ctx, k+"-"+n)
+		row = accesssql.AppByIDRow(r)
 	default:
-		row = tx.QueryRow(ctx, q+`lower(a.code) = lower($1) limit 1`, ref)
+		var r accesssql.AppByCodeRow
+		r, err = q.AppByCode(ctx, ref)
+		row = accesssql.AppByIDRow(r)
 	}
-	var app App
-	if err := row.Scan(&app.ID, &app.Key, &app.Title, &app.Code); err != nil {
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, invalid("validation.access.application", "application", "applicazione inesistente")
 		}
 		return nil, err
 	}
-	return &app, nil
+	return &App{ID: row.ID, Key: sqlval.Deref(row.Ref), Title: row.Title, Code: row.Code}, nil
 }
 
 func isDigits(s string) bool {

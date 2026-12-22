@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/risk/internal/incidentsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/telemetry"
@@ -74,12 +75,7 @@ func (s *Service) RunDeadlines(ctx context.Context, d *db.DB, interval time.Dura
 // CheckDeadlines controlla le scadenze di tutti i tenant (l'elenco dei tenant passa dal ruolo
 // di piattaforma, il resto gira sotto RLS).
 func (s *Service) CheckDeadlines(ctx context.Context, d *db.DB) (DeadlineReport, error) {
-	rows, err := d.Owner.Query(ctx, `select tenant_id::text from ext_risk union select tenant_id::text from ict_contracts
-		union select tenant_id::text from regulatory_notifications where status in ('pending', 'draft')`)
-	if err != nil {
-		return DeadlineReport{}, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := incidentsql.New(d.Owner).DeadlineTenants(ctx)
 	if err != nil {
 		return DeadlineReport{}, err
 	}
@@ -110,139 +106,137 @@ func (s *Service) CheckDeadlinesTenant(ctx context.Context, tx pgx.Tx) (Deadline
 	}
 	today := s.today()
 	sys := engine.Actor{Permissions: []string{rbac.ElementRead}}
+	if rep.Contracts, err = s.contractDeadlines(ctx, tx, st, today); err != nil {
+		return rep, err
+	}
+	if rep.Reviews, rep.Treatments, err = s.riskDeadlines(ctx, tx, sys, st, today); err != nil {
+		return rep, err
+	}
+	if rep.Expired, err = s.expiredAcceptances(ctx, tx, sys, today); err != nil {
+		return rep, err
+	}
+	rep.Notifications, rep.Overdue, err = s.notificationDeadlines(ctx, tx, sys, st)
+	return rep, err
+}
 
-	// Contratti in scadenza.
+// contractDeadlines avvisa dei contratti in scadenza e ne conta gli avvisi.
+func (s *Service) contractDeadlines(ctx context.Context, tx pgx.Tx, st *Settings, today time.Time) (sent int, err error) {
+	// selectContract è il testo condiviso con l'elenco dei contratti (providers.go): per questo resta testuale.
 	rows, err := tx.Query(ctx, selectContract+` where c.end_date is not null and c.end_date >= $1 and c.expiry_notice_sent_at is null
 		and c.end_date <= $1 + (coalesce(c.notice_days, 0) + $2) * interval '1 day' for update of c skip locked`, today, st.ContractNoticeDays)
 	if err != nil {
-		return rep, err
+		return 0, err
 	}
 	contracts, err := s.scanContracts(ctx, tx, rows, st.ContractNoticeDays)
 	if err != nil {
-		return rep, err
+		return 0, err
 	}
 	for _, c := range contracts {
-		if _, err := tx.Exec(ctx, "update ict_contracts set expiry_notice_sent_at = now() where id = $1", c.ID); err != nil {
-			return rep, err
+		if err := incidentsql.New(tx).MarkContractNoticed(ctx, c.ID); err != nil {
+			return sent, err
 		}
 		if err := s.notifyContract(ctx, tx, c); err != nil {
-			return rep, err
+			return sent, err
 		}
-		rep.Contracts++
+		sent++
 	}
+	return sent, nil
+}
 
-	// Revisioni e trattamenti dei rischi aperti.
-	type due struct {
-		id, kind string
-		at       time.Time
-	}
-	var dues []due
-	drows, err := tx.Query(ctx, `select x.element_id::text, 'review', x.review_due from ext_risk x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.review_due is not null and x.review_notice_sent_at is null and x.review_due <= $1::date + $2 * interval '1 day'
-		  and not (x.acceptance_stage = 'accepted' and x.accepted_until < $1)
-		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		union all
-		select x.element_id::text, 'treatment', x.treatment_due from ext_risk x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.treatment_due is not null and x.treatment_notice_sent_at is null and x.treatment is distinct from 'accept'
-		  and x.treatment_due <= $1::date + $2 * interval '1 day' and coalesce(o.category, '') = 'in_progress'`, today, st.ReviewNoticeDays)
+// riskDeadlines avvisa delle revisioni e dei trattamenti dei rischi aperti in scadenza.
+func (s *Service) riskDeadlines(ctx context.Context, tx pgx.Tx, sys engine.Actor, st *Settings, today time.Time) (reviews, treatments int, err error) {
+	q := incidentsql.New(tx)
+	dues, err := q.RiskDues(ctx, incidentsql.RiskDuesParams{Today: today, Days: int32(st.ReviewNoticeDays)})
 	if err != nil {
-		return rep, err
-	}
-	var id, kind string
-	var at time.Time
-	if _, err := pgx.ForEachRow(drows, []any{&id, &kind, &at}, func() error {
-		dues = append(dues, due{id, kind, at})
-		return nil
-	}); err != nil {
-		return rep, err
+		return reviews, treatments, err
 	}
 	for _, d := range dues {
-		col, event := "review_notice_sent_at", "risk_review_due"
-		if d.kind == "treatment" {
-			col, event = "treatment_notice_sent_at", "risk_treatment_due"
+		treatment := d.Kind == "treatment"
+		event := "risk_review_due"
+		mark := q.MarkReviewNoticed
+		if treatment {
+			event, mark = "risk_treatment_due", q.MarkTreatmentNoticed
 		}
-		if _, err := tx.Exec(ctx, "update ext_risk set "+col+" = now() where element_id = $1", d.id); err != nil {
-			return rep, err
+		if err := mark(ctx, d.ID); err != nil {
+			return reviews, treatments, err
 		}
-		if err := s.notifyRisk(ctx, tx, sys, d.id, map[string]any{"event": event, "due": d.at.Format(time.DateOnly)}); err != nil {
-			return rep, err
+		// Il payload passa al servizio degli avvisi del rischio, che lo riceve come mappa.
+		if err := s.notifyRisk(ctx, tx, sys, d.ID, map[string]any{"event": event, "due": d.At.Format(time.DateOnly)}); err != nil {
+			return reviews, treatments, err
 		}
-		if d.kind == "treatment" {
-			rep.Treatments++
+		if treatment {
+			treatments++
 		} else {
-			rep.Reviews++
+			reviews++
 		}
 	}
+	return reviews, treatments, nil
+}
 
-	// Accettazioni scadute: il rischio torna da valutare.
-	arows, err := tx.Query(ctx, `select element_id::text from ext_risk where acceptance_stage = 'accepted' and accepted_until < $1`, today)
+// expiredAcceptances riporta da valutare i rischi la cui accettazione è scaduta.
+func (s *Service) expiredAcceptances(ctx context.Context, tx pgx.Tx, sys engine.Actor, today time.Time) (done int, err error) {
+	q := incidentsql.New(tx)
+	expired, err := q.ExpiredAcceptances(ctx, today)
 	if err != nil {
-		return rep, err
-	}
-	expired, err := pgx.CollectRows(arows, pgx.RowTo[string])
-	if err != nil {
-		return rep, err
+		return done, err
 	}
 	for _, id := range expired {
 		el, err := s.eng.Get(ctx, tx, reader(""), id)
 		if err != nil {
-			return rep, err
+			return done, err
 		}
 		phase, err := s.phaseFor(ctx, tx, el, ActionAcceptance, "reopened")
 		if err != nil {
-			return rep, err
+			return done, err
 		}
 		if phase == "" {
-			if _, err := tx.Exec(ctx, "update ext_risk set acceptance_stage = 'expired' where element_id = $1", id); err != nil {
-				return rep, err
+			if err := q.ExpireAcceptance(ctx, id); err != nil {
+				return done, err
 			}
 		} else if _, err := s.eng.Transition(ctx, tx, sys, id, phase, "Accettazione scaduta: il rischio va rivalutato", engine.TransitionOpts{System: true}); err != nil {
-			return rep, err
+			return done, err
 		}
 		if err := s.notifyRisk(ctx, tx, sys, id, map[string]any{"event": "risk_acceptance_expired", "due": today.Format(time.DateOnly)}); err != nil {
-			return rep, err
+			return done, err
 		}
-		rep.Expired++
+		done++
 	}
+	return done, nil
+}
 
-	// Notifiche normative: preavviso e scadenza passata.
+// notificationDeadlines avvisa delle notifiche normative vicine alla scadenza e di quelle scadute.
+func (s *Service) notificationDeadlines(ctx context.Context, tx pgx.Tx, sys engine.Actor, st *Settings) (soon, overdue int, err error) {
 	now := s.now()
-	nrows, err := tx.Query(ctx, selectNotification+` where n.status in ('pending', 'draft') and n.due_at is not null
-		and ((n.reminder_sent_at is null and n.due_at <= $1) or (n.overdue_sent_at is null and n.due_at < $2)) for update of n skip locked`,
-		now.Add(time.Duration(st.NotificationWarningHours)*time.Hour), now)
+	warn := now.Add(time.Duration(st.NotificationWarningHours) * time.Hour)
+	rows, err := incidentsql.New(tx).DueNotifications(ctx, incidentsql.DueNotificationsParams{WarnBefore: &warn, Now: &now})
 	if err != nil {
-		return rep, err
+		return soon, overdue, err
 	}
-	notices, err := scanNotifications(nrows, now)
+	notices, err := notificationsFrom(rows, now)
 	if err != nil {
-		return rep, err
+		return soon, overdue, err
 	}
 	for _, n := range notices {
-		overdue := n.DueAt.Before(now)
+		late := n.DueAt.Before(now)
 		event := "notification_due"
-		if overdue {
+		if late {
 			event = "notification_overdue"
 		}
 		// Una notifica già scaduta non riceve anche il preavviso.
-		if _, err := tx.Exec(ctx, `update regulatory_notifications set reminder_sent_at = coalesce(reminder_sent_at, now()),
-			overdue_sent_at = case when $2 then now() else overdue_sent_at end where id = $1`, n.ID, overdue); err != nil {
-			return rep, err
+		if err := incidentsql.New(tx).MarkNotificationReminded(ctx, incidentsql.MarkNotificationRemindedParams{ID: n.ID, Overdue: late}); err != nil {
+			return soon, overdue, err
 		}
-		if err := s.notifyIncident(ctx, tx, sys, n.IncidentID, map[string]any{"event": event, "scheme": n.SchemeName, "stage": n.StageName,
-			"due": n.DueAt.In(rome).Format("02/01/2006 15:04")}); err != nil {
-			return rep, err
+		if err := s.notifyIncident(ctx, tx, sys, n.IncidentID, dueNotice{Event: event, Scheme: n.SchemeName, Stage: n.StageName,
+			Due: n.DueAt.In(rome).Format("02/01/2006 15:04")}); err != nil {
+			return soon, overdue, err
 		}
-		if overdue {
-			rep.Overdue++
+		if late {
+			overdue++
 		} else {
-			rep.Notifications++
+			soon++
 		}
 	}
-	return rep, nil
+	return soon, overdue, nil
 }
 
 // rome è il fuso degli orari nei testi delle notifiche (UTC se il sistema non lo conosce).

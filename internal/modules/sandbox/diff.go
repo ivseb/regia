@@ -20,6 +20,9 @@ type Change struct {
 	After   any    `json:"after"`
 }
 
+// Item è un oggetto di configurazione nel confronto tra principale e prova: tipo, chiave, tipo di cambiamento
+// (added, modified, removed), se è in conflitto e l'elenco delle differenze; per i processi anche le
+// definizioni prima e dopo.
 type Item struct {
 	Kind      string           `json:"kind"`
 	Key       string           `json:"key"`

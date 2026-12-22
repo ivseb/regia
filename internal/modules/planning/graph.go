@@ -192,6 +192,7 @@ func (g *graph) topo() ([]string, error) {
 	visit = func(id string) error {
 		switch state[id] {
 		case 1:
+			// I parametri dell'errore sono liberi: li legge il catalogo di traduzione.
 			return engine.InvalidParams("validation.planning.dependency_cycle", "depends_on", map[string]any{"key": g.nodes[id].t.Key}, "le dipendenze tra gli impatti formano un ciclo (%s)", g.nodes[id].t.Key)
 		case 2:
 			return nil

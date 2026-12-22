@@ -9,7 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reorg/internal/reorgsql"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Reason è un motivo per cui una persona poteva vedere l'oggetto.
@@ -51,19 +53,14 @@ func WhoCouldSee(ctx context.Context, tx pgx.Tx, a engine.Actor, ref, day string
 		return nil, engine.InvalidCode("validation.reorg.date", "at", "indica la data")
 	}
 	at := d.Add(24*time.Hour - time.Second)
-	var id string
-	var unit *string
-	var conf bool
-	err = tx.QueryRow(ctx, `select e.id::text, case when exists (select from element_unit_history h where h.element_id = e.id and h.valid_to > $2)
-		  then (select h.unit_id::text from element_unit_history h where h.element_id = e.id and h.valid_to > $2 order by h.valid_to limit 1)
-		  else e.unit_id::text end, e.confidential_root_id is not null
-		from elements e where (e.id::text = $1 or e.id = element_ref_id($1)) and e.deleted_at is null and e.created_at <= $2`, ref, at).Scan(&id, &unit, &conf)
+	target, err := reorgsql.New(tx).HistoryTarget(ctx, reorgsql.HistoryTargetParams{Ref: ref, At: at})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	id, unit, conf := target.ID, target.UnitID, target.Confidential
 	h := &History{At: day, Confidential: conf, Viewers: []Viewer{}}
 	byMember := map[string]*Viewer{}
 	add := func(member string, r Reason) {
@@ -95,59 +92,66 @@ type addFunc func(member string, r Reason)
 
 // orgReaders: chi aveva un ruolo d'organizzazione che legge tutto.
 func orgReaders(ctx context.Context, tx pgx.Tx, at time.Time, add addFunc) error {
-	return collect(ctx, tx, func(m, unit, role string) { add(m, Reason{Kind: "org_role", Role: role}) }, `
-		select h.m::text, '', r.name from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		cross join lateral (select ra.member_id where ra.member_id is not null
-		  union select g.m from group_effective_members(ra.group_id) g(m) where ra.group_id is not null) h(m)
-		where ra.unit_id is null and ra.element_id is null and ra.space_id is null and ra.discovery_id is null and ra.config_kind is null
-		  and ra.valid_from <= $1 and coalesce(ra.expires_at, 'infinity') > $1
-		  and r.permissions && array['*', 'tenant.admin', 'element.read']`, at)
+	rows, err := reorgsql.New(tx).OrgReaders(ctx, at)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		add(sqlval.Deref(r.Member), Reason{Kind: "org_role", Role: r.Role})
+	}
+	return nil
 }
 
 // elementReaders: incarichi sull'oggetto, chi l'ha segnalato e chi lo ha in carico.
 func elementReaders(ctx context.Context, tx pgx.Tx, id string, at time.Time, add addFunc) error {
-	if err := collect(ctx, tx, func(m, unit, role string) { add(m, Reason{Kind: "element", Role: role}) }, `
-		select h.m::text, '', r.name from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		cross join lateral (select ra.member_id where ra.member_id is not null
-		  union select g.m from group_effective_members(ra.group_id) g(m) where ra.group_id is not null) h(m)
-		where ra.element_id = $2 and ra.valid_from <= $1 and coalesce(ra.expires_at, 'infinity') > $1`, at, id); err != nil {
+	q := reorgsql.New(tx)
+	roles, err := q.ElementRoleReaders(ctx, reorgsql.ElementRoleReadersParams{ElementID: id, At: at})
+	if err != nil {
 		return err
 	}
-	return collect(ctx, tx, func(m, kind, _ string) { add(m, Reason{Kind: kind}) }, `
-		select reporter_id::text, 'reporter', '' from elements where id = $1 and reporter_id is not null
-		union all select assignee_id::text, 'assignee', '' from elements where id = $1 and assignee_id is not null`, id)
+	for _, r := range roles {
+		add(sqlval.Deref(r.Member), Reason{Kind: "element", Role: r.Role})
+	}
+	people, err := q.ElementPeopleReaders(ctx, id)
+	if err != nil {
+		return err
+	}
+	for _, p := range people {
+		add(p.Member, Reason{Kind: p.Kind})
+	}
+	return nil
 }
 
 // unitReaders: chi copriva l'unità responsabile di allora, direttamente o da un'unità sopra con le
 // sotto-unità; e se una di quelle unità era aperta.
 func unitReaders(ctx context.Context, tx pgx.Tx, unit string, at time.Time, h *History, add addFunc) error {
-	if err := tx.QueryRow(ctx, `select coalesce((select name from org_units where id = $1), ''),
-		exists (select from unit_chain_at($1, $2) c join org_units_at($2) t on t.id = c.unit_id where t.visibility = 'open')`,
-		unit, at).Scan(&h.Unit, &h.OpenToInternal); err != nil {
+	q := reorgsql.New(tx)
+	open, err := q.UnitOpenness(ctx, reorgsql.UnitOpennessParams{Unit: unit, At: at})
+	if err != nil {
 		return err
 	}
-	return collect(ctx, tx, func(m, unitName, kindRole string) { add(m, unitReason(unitName, kindRole)) }, `
-		select r.member_id::text, u.name, r.kind || '|' || coalesce(r.role_name, '') from unit_readers_at(
-		  array[$1::uuid], array(select unit_id from unit_chain_at($1, $2) where depth > 0), $2) r
-		join org_units u on u.id = r.unit_id`, unit, at)
+	h.Unit, h.OpenToInternal = open.UnitName, open.OpenToInternal
+	rows, err := q.UnitReaders(ctx, reorgsql.UnitReadersParams{Unit: unit, At: at})
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		add(r.Member, unitReason(r.UnitName, sqlval.Deref(r.KindRole)))
+	}
+	return nil
 }
 
 // shareReaders: chi copriva un'unità con cui l'oggetto (o un suo contenitore) era condiviso: l'unità stessa,
 // una sotto di lei, o una sopra con le sotto-unità.
 func shareReaders(ctx context.Context, tx pgx.Tx, id string, at time.Time, add addFunc) error {
-	return collect(ctx, tx, func(m, unitName, _ string) { add(m, Reason{Kind: "share", Unit: unitName}) }, `
-		with recursive up(id, parent_id) as (
-		  select id, parent_id from elements where id = $1
-		  union select e.id, e.parent_id from elements e join up on e.id = up.parent_id
-		), shared as (
-		  select distinct s.unit_id from element_shares s where s.element_id in (select id from up) and s.created_at <= $2
-		)
-		select distinct r.member_id::text, u.name, '' from shared s
-		join org_units u on u.id = s.unit_id
-		cross join lateral unit_readers_at(array(select unit_subtree_at(s.unit_id, $2)),
-		  array(select unit_id from unit_chain_at(s.unit_id, $2) where depth > 0), $2) r`, id, at)
+	rows, err := reorgsql.New(tx).ShareReaders(ctx, reorgsql.ShareReadersParams{ID: id, At: at})
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		add(r.Member, Reason{Kind: "share", Unit: r.UnitName})
+	}
+	return nil
 }
 
 func unitReason(unitName, kindRole string) Reason {
@@ -167,34 +171,15 @@ func finish(ctx context.Context, tx pgx.Tx, id string, conf bool, byMember map[s
 	for m := range byMember {
 		ids = append(ids, m)
 	}
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
-		join elements e on e.id = $2
-		where m.id = any($1::uuid[]) and (not $3 or conf_can_see(e.confidential_root_id, m.id))`, ids, id, conf)
+	rows, err := reorgsql.New(tx).ViewerNames(ctx, reorgsql.ViewerNamesParams{Ids: ids, ElementID: id, Confidential: conf})
 	if err != nil {
 		return err
 	}
-	var mid, name string
-	if _, err := pgx.ForEachRow(rows, []any{&mid, &name}, func() error {
-		v := byMember[mid]
-		v.Name = name
+	for _, r := range rows {
+		v := byMember[r.ID]
+		v.Name = r.DisplayName
 		h.Viewers = append(h.Viewers, *v)
-		return nil
-	}); err != nil {
-		return err
 	}
 	sort.Slice(h.Viewers, func(i, j int) bool { return h.Viewers[i].Name < h.Viewers[j].Name })
 	return nil
-}
-
-func collect(ctx context.Context, tx pgx.Tx, fn func(a, b, c string), sql string, args ...any) error {
-	rows, err := tx.Query(ctx, sql, args...)
-	if err != nil {
-		return err
-	}
-	var a, b, c string
-	_, err = pgx.ForEachRow(rows, []any{&a, &b, &c}, func() error {
-		fn(a, b, c)
-		return nil
-	})
-	return err
 }

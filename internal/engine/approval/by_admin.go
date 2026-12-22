@@ -19,6 +19,7 @@ func notifyByAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID, r
 	if err := engine.QueueAdminReview(ctx, tx, actor, "approval.decision · "+stage, elementID, reason); err != nil {
 		return err
 	}
+	// SQL testuale: compone candidatesSQL, condiviso con altri file e non esprimibile come query sqlc.
 	rows, err := tx.Query(ctx, `
 		with who as (select c.member_id from (`+candidatesSQL+`) c(member_id) where c.member_id is not null)
 		select member_id::text from who
@@ -40,7 +41,7 @@ func notifyByAdmin(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID, r
 	case "deferred":
 		event = "by_admin_deferred"
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: elementID, ActorID: actor.MemberID, Members: members,
-		Payload: map[string]any{"event": event, "request_id": requestID, "stage": stage, "reason": reason}})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: elementID, ActorID: actor.MemberID, Members: members},
+		byAdminNotice{Event: event, RequestID: requestID, Stage: stage, Reason: reason})
 	return err
 }

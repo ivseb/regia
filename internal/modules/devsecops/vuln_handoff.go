@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -38,20 +40,16 @@ func handoffs(ctx context.Context, tx pgx.Tx, items []VulnItem) (map[string]Hand
 	for _, v := range items {
 		ids = append(ids, v.ID)
 	}
-	rows, err := tx.Query(ctx, `select distinct on (h.finding_id) h.finding_id::text,h.revision,coalesce(h.owner_id::text,''),coalesce(h.backup_id::text,''),h.ticket,h.change_ref,h.next_action,
- coalesce(a.display_name,''),coalesce(b.display_name,''),coalesce(a.status='active',false),coalesce(b.status='active',false),h.decided_at,coalesce(m.display_name,'')
- from cve_handoffs h left join members a on h.tenant_id=a.tenant_id and h.owner_id=a.id
- left join members b on h.tenant_id=b.tenant_id and h.backup_id=b.id
- left join members m on h.tenant_id=m.tenant_id and h.decided_by=m.id
- where h.finding_id=any($1::uuid[]) order by h.finding_id,h.revision desc`, ids)
+	rows, err := vulnsql.New(tx).HandoffsOfFindings(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]Handoff{}
-	var id string
-	var h Handoff
-	_, err = pgx.ForEachRow(rows, []any{&id, &h.Revision, &h.Owner, &h.Backup, &h.Ticket, &h.Change, &h.Next, &h.OwnerName, &h.BackupName, &h.OwnerActive, &h.BackupActive, &h.At, &h.By}, func() error { out[id] = h; return nil })
-	return out, err
+	out := make(map[string]Handoff, len(rows))
+	for _, r := range rows {
+		out[r.FindingID] = Handoff{HandoffInput: HandoffInput{Revision: int(r.Revision), Owner: r.Owner, Backup: r.Backup, Ticket: r.Ticket, Change: r.ChangeRef, Next: r.NextAction},
+			OwnerName: r.OwnerName, BackupName: r.BackupName, OwnerActive: r.OwnerActive, BackupActive: r.BackupActive, At: r.DecidedAt, By: r.DecidedBy}
+	}
+	return out, nil
 }
 
 func validExternalRef(ref string) bool {
@@ -73,27 +71,27 @@ func (s *Service) SetHandoff(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 	if !validExternalRef(in.Ticket) || !validExternalRef(in.Change) || len(in.Next) < 5 || len(in.Next) > 500 {
 		return engine.InvalidValue("next", "indica una prossima azione e riferimenti esterni senza parametri o credenziali")
 	}
-	var previous string
-	err := tx.QueryRow(ctx, `select coalesce(assignee_id::text,'') from findings where id::text=$1 and stage in `+openStages+` and category='vulnerability' for update`, id).Scan(&previous)
+	q := vulnsql.New(tx)
+	previous, err := q.OpenFindingAssignee(ctx, vulnsql.OpenFindingAssigneeParams{ID: id, OpenStages: vulnOpenStageList})
 	if err == pgx.ErrNoRows {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	var rev, n int
-	if err := tx.QueryRow(ctx, `select coalesce((select max(revision) from cve_handoffs where finding_id=$1),0),
- (select count(*) from members where id::text in ($2,$3) and status='active')`, id, in.Owner, in.Backup).Scan(&rev, &n); err != nil {
+	state, err := q.HandoffState(ctx, vulnsql.HandoffStateParams{FindingID: id, Owner: in.Owner, Backup: in.Backup})
+	if err != nil {
 		return err
 	}
-	if n != 2 {
+	rev := int(state.Revision)
+	if state.ActiveMembers != 2 {
 		return engine.InvalidValue("owner", "scegli un titolare e un sostituto diversi e attivi")
 	}
 	if rev != in.Revision || previous != in.Previous {
 		return engine.InvalidValue("revision", "l'incarico è cambiato, ricarica la scheda prima di confermare")
 	}
-	_, err = tx.Exec(ctx, `insert into cve_handoffs(tenant_id,finding_id,revision,owner_id,backup_id,ticket,change_ref,next_action,decided_by,decided_at)
- values(app_tenant(),$1,$2,$3,$4,$5,$6,$7,$8,$9)`, id, rev+1, in.Owner, in.Backup, in.Ticket, in.Change, in.Next, sqlval.NullableTrim(a.MemberID), s.now())
+	err = q.InsertHandoff(ctx, vulnsql.InsertHandoffParams{FindingID: id, Revision: state.Revision + 1, OwnerID: in.Owner, BackupID: in.Backup,
+		Ticket: in.Ticket, ChangeRef: in.Change, NextAction: in.Next, DecidedBy: sqlval.OptionalString(a.MemberID), DecidedAt: s.now()})
 	if err != nil {
 		return err
 	}
@@ -101,5 +99,9 @@ func (s *Service) SetHandoff(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 	if _, err := s.assign(ctx, tx, a, []string{id}, BulkInput{Assignee: in.Owner}, note); err != nil {
 		return err
 	}
-	return auditEvent(ctx, tx, a, "devsecops.cve_handoff", "finding", id, map[string]any{"revision": rev + 1, "owner": in.Owner, "backup": in.Backup})
+	return vulnAudit(ctx, tx, a, "devsecops.cve_handoff", "finding", id, struct {
+		Revision int    `json:"revision"`
+		Owner    string `json:"owner"`
+		Backup   string `json:"backup"`
+	}{rev + 1, in.Owner, in.Backup})
 }

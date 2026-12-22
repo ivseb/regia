@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/remedysql"
 )
 
 // Da decidere: l'ingresso del DevSecOps. Raccoglie da Sviluppo, Rilasci, Ambienti e Vulnerabilità solo ciò
@@ -396,14 +397,15 @@ func (b *boardService) decisions(now time.Time, staleDays int, ivs []Interventio
 
 // loadHealth è la salute delle installazioni attive, per servizio e ambiente.
 func loadHealth(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
-	rows, err := tx.Query(ctx, "select service_id::text || '|' || environment_id::text, health from installations where retired_at is null and health <> ''")
+	rows, err := remedysql.New(tx).InstallationHealth(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
-	var k, v string
-	_, err = pgx.ForEachRow(rows, []any{&k, &v}, func() error { out[k] = v; return nil })
-	return out, err
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.Key] = r.Health
+	}
+	return out, nil
 }
 
 // TemporaryEnv è un ambiente temporaneo: nasce da un ramo e si spegne. Non conta nei numeri degli ambienti.
@@ -429,21 +431,16 @@ func (s *Service) temporaryEnvs(ctx context.Context, tx pgx.Tx, board []*boardSe
 		by[b.ID] = b
 		ids = append(ids, b.ID)
 	}
-	rows, err := tx.Query(ctx, `select distinct on (e.id, d.service_id) e.id::text, e.name, d.service_id::text, d.version, e.branch, d.started_at, e.expires_at,
-			coalesce((select b.state from branches b where b.service_id = d.service_id and b.ref = e.branch), '')
-		from environments e join deployments_live d on d.tenant_id = e.tenant_id and d.environment_id = e.id
-		where e.temporary and d.service_id = any($1::uuid[]) and d.status in ('succeeded', 'running')
-		order by e.id, d.service_id, d.started_at desc`, ids)
+	rows, err := remedysql.New(tx).TemporaryEnvironments(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := []TemporaryEnv{}
+	out := make([]TemporaryEnv, 0, len(rows))
 	now := s.now()
-	var t TemporaryEnv
-	_, err = pgx.ForEachRow(rows, []any{&t.ID, &t.Name, &t.ServiceID, &t.Version, &t.Branch, &t.LastAt, &t.ExpiresAt, &t.BranchEnd}, func() error {
-		x := t
-		b := by[x.ServiceID]
-		x.Service, x.AppRef, x.Forgotten = b.Name, b.AppRef, ""
+	for _, r := range rows {
+		b := by[r.ServiceID]
+		x := TemporaryEnv{ID: r.ID, Name: r.Name, ServiceID: r.ServiceID, Service: b.Name, AppRef: b.AppRef, Version: r.Version, Branch: r.Branch, BranchEnd: r.BranchState,
+			LastAt: r.StartedAt, ExpiresAt: r.ExpiresAt}
 		switch {
 		case x.BranchEnd == "merged" || x.BranchEnd == "closed" || x.BranchEnd == "deleted":
 			x.Forgotten = "branch"
@@ -451,8 +448,7 @@ func (s *Service) temporaryEnvs(ctx context.Context, tx pgx.Tx, board []*boardSe
 			x.Forgotten = "expired"
 		}
 		out = append(out, x)
-		return nil
-	})
+	}
 	slices.SortStableFunc(out, func(a, c TemporaryEnv) int { return c.LastAt.Compare(a.LastAt) })
-	return out, err
+	return out, nil
 }

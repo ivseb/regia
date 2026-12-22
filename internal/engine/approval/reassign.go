@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/policysql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
@@ -24,6 +25,9 @@ import (
 // registrano da chi a chi e perché. Le decisioni già prese (in seduta, per delega) non cambiano:
 // si riassegnano solo i passi in attesa. Valgono le deleghe della persona nuova, come per ogni passo.
 
+// approverLabelSQL resta testuale: stalled.go lo incolla dentro una query più grande sostituendo il
+// parametro del passo (inner), cosa che sqlc non esprime.
+//
 // approverLabelSQL descrive chi decide il passo ($1), come lo si leggeva prima della riassegnazione:
 // la persona, l'organo, il ruolo con chi lo ricopre oggi sulla richiesta, o le persone dell'insieme.
 const approverLabelSQL = `
@@ -58,22 +62,16 @@ type stepAdmin struct {
 }
 
 func loadStepAdmin(ctx context.Context, tx pgx.Tx, stepID string) (stepAdmin, error) {
-	var s stepAdmin
-	err := tx.QueryRow(ctx, `select st.request_id, coalesce(rq.element_id::text, ''), rq.status, st.decision,
-		coalesce(p.stage, ''), rq.subject, coalesce(et.key, ''), coalesce(rq.requested_by::text, ''), coalesce(rq.policy_id::text, ''), st.ordinal,
-		st.approver_member_id::text, st.approver_body_id::text, st.approver_role_key, st.approver_pool
-		from approval_steps st
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		left join approval_policies p on p.tenant_id = rq.tenant_id and p.id = rq.policy_id
-		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id
-		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
-		where st.id = $1
-		for update of st, rq`, stepID).Scan(&s.requestID, &s.elementID, &s.reqStatus, &s.decision,
-		&s.stage, &s.subject, &s.typeKey, &s.requestedBy, &s.policyID, &s.ordinal, &s.memberID, &s.bodyID, &s.roleKey, &s.pool)
+	r, err := policysql.New(tx).StepAdminForUpdate(ctx, stepID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return s, engine.ErrNotFound
+		return stepAdmin{}, engine.ErrNotFound
 	}
-	return s, err
+	if err != nil {
+		return stepAdmin{}, err
+	}
+	return stepAdmin{requestID: r.RequestID, elementID: r.ElementID, reqStatus: r.Status, decision: r.Decision,
+		stage: r.Stage, subject: r.Subject, typeKey: r.TypeKey, requestedBy: r.RequestedBy, policyID: r.PolicyID, ordinal: int(r.Ordinal),
+		memberID: r.MemberID, bodyID: r.BodyID, roleKey: r.RoleKey, pool: r.Pool}, nil
 }
 
 // Reassign sposta un passo aperto su una persona precisa (vedi sopra).
@@ -100,95 +98,110 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		return engine.InvalidCode("validation.approval.reassign_closed", "id", "il passo è già deciso o la richiesta è chiusa: non si riassegna")
 	}
 	memberID = strings.ToLower(strings.TrimSpace(memberID))
-	var name string
-	if engine.IsUUID(memberID) {
-		err = tx.QueryRow(ctx, `select display_name from members where id = $1 and status = 'active'
-			and member_type not in ('requester', 'service') and (access_until is null or access_until > now())`, memberID).Scan(&name)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-	}
-	if name == "" {
-		return engine.InvalidCode("validation.approval.reassign_member", "member_id", "scegli una persona attiva dell'organizzazione")
-	}
-	// Chi amministra può prendere il passo su di sé anche se ha chiesto lui l'approvazione: lo decide d'ufficio.
-	toSelf := AdminDecides(actor) && memberID == actor.MemberID
-	if s.separate[st.subject] && st.requestedBy == memberID && !toSelf {
-		return engine.InvalidCode("validation.approval.reassign_requester", "member_id", "chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)")
-	}
-	// Separazione dei passi: chi ha chiesto l'approvazione o ne ha deciso un altro passo non decide questo.
-	if why, err := excludedWhy(ctx, tx, stepID, memberID); err != nil {
-		return err
-	} else if why != "" && !toSelf {
-		return engine.InvalidCode("validation.approval.reassign_excluded", "member_id",
-			"questa persona ha chiesto l'approvazione o ne ha già deciso un altro passo: scegli un'altra persona")
-	}
-	var only []string
-	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct c.member_id::text), '{}') from (`+candidatesSQL+`) c(member_id)
-		where c.member_id is not null`, stepID).Scan(&only); err != nil {
+	q := policysql.New(tx)
+	name, err := s.checkReassignTarget(ctx, tx, q, actor, st, stepID, memberID)
+	if err != nil {
 		return err
 	}
-	if len(only) == 1 && only[0] == memberID {
-		return engine.InvalidCode("validation.approval.reassign_same", "member_id", "il passo è già di questa persona")
-	}
-	var from string
+	var from string // testuale per lo stesso motivo
 	if err := tx.QueryRow(ctx, approverLabelSQL, stepID).Scan(&from); err != nil {
 		return err
 	}
 
-	if _, err := tx.Exec(ctx, `delete from approval_step_members where step_id = $1`, stepID); err != nil {
+	if err := q.ClearStepMembers(ctx, stepID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from approval_step_signatures where step_id = $1`, stepID); err != nil {
+	if err := q.ClearStepSignatures(ctx, stepID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update approval_steps set approver_member_id = $2, approver_body_id = null, approver_role_key = null, approver_group_id = null,
-		approver_pool = false, reassigned_from = $3, reassigned_by = $4, reassigned_at = now(), reassign_reason = $5
-		where id = $1`, stepID, memberID, from, sqlval.Nullable(actor.MemberID), reason); err != nil {
+	if err := q.ReassignStepTo(ctx, policysql.ReassignStepToParams{ID: stepID, MemberID: &memberID, FromLabel: &from,
+		By: sqlval.OptionalString(actor.MemberID), Reason: &reason}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", st.requestID); err != nil {
+	if err := q.RefreshAssignees(ctx, st.requestID); err != nil {
 		return err
 	}
 
 	// Avviso alla persona nuova (e ai suoi delegati) se tocca a lei adesso; per un passo futuro
 	// l'avviso arriva quando il passo si attiva, come per gli altri.
-	var active int
-	if err := tx.QueryRow(ctx, `select min(ordinal) from approval_steps where request_id = $1 and decision = 'pending'`, st.requestID).Scan(&active); err != nil {
+	isActive, err := notifyReassigned(ctx, tx, q, actor, st, memberID)
+	if err != nil {
 		return err
-	}
-	isActive := st.ordinal == active
-	if isActive && st.elementID != "" {
-		rows, err := tx.Query(ctx, `select $1::uuid::text union select d.to_member_id::text from delegations d
-			where d.from_member_id = $1 and d.scope in ('approvals', 'all') and now() between d.valid_from and d.valid_to`, memberID)
-		if err != nil {
-			return err
-		}
-		who, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		var stage string
-		if err := tx.QueryRow(ctx, `select stage from approval_requests where id = $1`, st.requestID).Scan(&stage); err != nil {
-			return err
-		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: st.elementID, ActorID: actor.MemberID,
-			Members: who, Payload: map[string]any{"request_id": st.requestID, "stage": stage, "reassigned": true}}); err != nil {
-			return err
-		}
 	}
 
 	if st.elementID != "" {
 		if err := engine.AddActivity(ctx, tx, st.elementID, actor.MemberID, "approval", "reassigned",
-			map[string]any{"step_id": stepID, "from": from, "to": name, "reason": reason}, nil); err != nil {
+			reassignActivity{StepID: stepID, From: from, To: name, Reason: reason}, nil); err != nil {
 			return err
 		}
 	}
-	before := map[string]any{"approver": from, "member_id": st.memberID, "body_id": st.bodyID, "role_key": st.roleKey, "pool": st.pool}
-	return audit.Append(ctx, tx, audit.Event{Action: "approval.step.reassign", EntityType: "approval_step", EntityID: stepID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"request_id": st.requestID, "element_id": sqlval.Nullable(st.elementID), "reason": reason, "active": isActive,
-			"before": before, "after": map[string]any{"approver": name, "member_id": memberID}}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.step.reassign", EntityType: "approval_step", EntityID: stepID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		reassignAudit{RequestID: st.requestID, ElementID: sqlval.OptionalString(st.elementID), Reason: reason, Active: isActive,
+			Before: reassignBefore{Approver: from, MemberID: st.memberID, BodyID: st.bodyID, RoleKey: st.roleKey, Pool: st.pool},
+			After:  reassignAfter{Approver: name, MemberID: memberID}})
+}
+
+// checkReassignTarget verifica che la persona scelta possa ricevere il passo (esiste, separazione dei compiti, non è già
+// l'unica assegnataria) e ne restituisce il nome.
+func (s *Service) checkReassignTarget(ctx context.Context, tx pgx.Tx, q *policysql.Queries, actor engine.Actor, st stepAdmin, stepID, memberID string) (string, error) {
+	var name string
+	if engine.IsUUID(memberID) {
+		var err error
+		name, err = q.ReassignTargetName(ctx, memberID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return "", err
+		}
+	}
+	if name == "" {
+		return "", engine.InvalidCode("validation.approval.reassign_member", "member_id", "scegli una persona attiva dell'organizzazione")
+	}
+	// Chi amministra può prendere il passo su di sé anche se ha chiesto lui l'approvazione: lo decide d'ufficio.
+	toSelf := AdminDecides(actor) && memberID == actor.MemberID
+	if s.separate[st.subject] && st.requestedBy == memberID && !toSelf {
+		return "", engine.InvalidCode("validation.approval.reassign_requester", "member_id", "chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)")
+	}
+	// Separazione dei passi: chi ha chiesto l'approvazione o ne ha deciso un altro passo non decide questo.
+	if why, err := excludedWhy(ctx, tx, stepID, memberID); err != nil {
+		return "", err
+	} else if why != "" && !toSelf {
+		return "", engine.InvalidCode("validation.approval.reassign_excluded", "member_id",
+			"questa persona ha chiesto l'approvazione o ne ha già deciso un altro passo: scegli un'altra persona")
+	}
+	// SQL testuale: incolla il frammento condiviso candidatesSQL (vedi il commento di approverLabelSQL).
+	var only []string
+	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct c.member_id::text), '{}') from (`+candidatesSQL+`) c(member_id)
+		where c.member_id is not null`, stepID).Scan(&only); err != nil {
+		return "", err
+	}
+	if len(only) == 1 && only[0] == memberID {
+		return "", engine.InvalidCode("validation.approval.reassign_same", "member_id", "il passo è già di questa persona")
+	}
+	return name, nil
+}
+
+// notifyReassigned avvisa la persona nuova (e i suoi delegati) se il passo è quello attivo; restituisce se lo è.
+func notifyReassigned(ctx context.Context, tx pgx.Tx, q *policysql.Queries, actor engine.Actor, st stepAdmin, memberID string) (bool, error) {
+	active, err := q.ActiveStepOrdinal(ctx, st.requestID)
+	if err != nil {
+		return false, err
+	}
+	isActive := st.ordinal == int(active)
+	if isActive && st.elementID != "" {
+		who, err := q.ReassignRecipients(ctx, memberID)
+		if err != nil {
+			return false, err
+		}
+		stage, err := q.RequestStage(ctx, st.requestID)
+		if err != nil {
+			return false, err
+		}
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: st.elementID, ActorID: actor.MemberID,
+			Members: who}, reassignNotice{RequestID: st.requestID, Stage: stage, Reassigned: true}); err != nil {
+			return false, err
+		}
+	}
+	return isActive, nil
 }
 
 // fillReassign completa i passi di ForElement con la riassegnazione: chi guarda può riassegnare
@@ -205,16 +218,7 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	for i, r := range reqs {
 		ids[i] = r.ID
 	}
-	rows, err := tx.Query(ctx, `select st.id::text, st.decision = 'pending' and rq.status = 'pending',
-		coalesce(p.stage, ''), rq.subject, coalesce(et.key, ''), coalesce(rq.policy_id::text, ''),
-		st.reassigned_from, rb.display_name, st.reassigned_at, st.reassign_reason, st.approver_role_key is not null
-		from approval_steps st
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		left join approval_policies p on p.tenant_id = rq.tenant_id and p.id = rq.policy_id
-		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id
-		left join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
-		left join members rb on rb.tenant_id = st.tenant_id and rb.id = st.reassigned_by
-		where st.request_id = any($1::uuid[])`, ids)
+	rows, err := policysql.New(tx).ReassignStepViews(ctx, ids)
 	if err != nil {
 		return err
 	}
@@ -224,19 +228,11 @@ func (s *Service) fillReassign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		policyID               string
 		v                      StepView
 	}
-	byID := map[string]info{}
-	for rows.Next() {
-		var id string
-		var x info
-		if err := rows.Scan(&id, &x.open, &x.stage, &x.subject, &x.typeOf, &x.policyID,
-			&x.v.ReassignedFrom, &x.v.ReassignedBy, &x.v.ReassignedAt, &x.v.ReassignReason, &x.byRole); err != nil {
-			rows.Close()
-			return err
-		}
-		byID[id] = x
-	}
-	if err := rows.Err(); err != nil {
-		return err
+	byID := make(map[string]info, len(rows))
+	for _, r := range rows {
+		x := info{open: r.Open, byRole: r.ByRole, stage: r.Stage, subject: r.Subject, typeOf: r.TypeKey, policyID: r.PolicyID}
+		x.v.ReassignedFrom, x.v.ReassignedBy, x.v.ReassignedAt, x.v.ReassignReason = r.ReassignedFrom, r.ReassignedBy, r.ReassignedAt, r.ReassignReason
+		byID[r.ID] = x
 	}
 	for i := range reqs {
 		for j := range reqs[i].Steps {

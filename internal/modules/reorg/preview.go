@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reorg/internal/reorgsql"
 )
 
 // PersonChange dice, per una persona, le unità del cui lavoro guadagna o perde la lettura o la scrittura.
@@ -42,8 +43,8 @@ func Preview(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (*Previe
 	for _, m := range r.Moves {
 		units = append(units, m.UnitID)
 	}
-	var touched []string
-	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct s)::text[], '{}') from unnest($1::uuid[]) u, org_subtree(u) s`, units).Scan(&touched); err != nil {
+	touched, err := reorgsql.New(tx).TouchedUnits(ctx, units)
+	if err != nil {
 		return nil, err
 	}
 	before, err := perimeter(ctx, tx, touched)
@@ -69,30 +70,25 @@ func Preview(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (*Previe
 	if out.People, err = diff(ctx, tx, before, after); err != nil {
 		return nil, err
 	}
-	err = tx.QueryRow(ctx, `select count(*), (select count(*) from approval_steps st
-		  join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		  join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id
-		  where st.decision = 'pending' and rq.status = 'pending' and e.unit_id = any($1::uuid[]))
-		from elements where unit_id = any($1::uuid[]) and deleted_at is null`, touched).Scan(&out.Elements, &out.OpenSteps)
-	return out, err
+	counts, err := reorgsql.New(tx).PreviewCounts(ctx, touched)
+	if err != nil {
+		return nil, err
+	}
+	out.Elements, out.OpenSteps = int(counts.Elements), int(counts.OpenSteps)
+	return out, nil
 }
 
 // perimeter: per le persone attive, le unità toccate che stanno nel loro perimetro di lettura e scrittura.
 func perimeter(ctx context.Context, tx pgx.Tx, touched []string) (map[grant]bool, error) {
-	rows, err := tx.Query(ctx, `select m.id::text, p.perm, u::text from members m
-		cross join (values ('element.read'), ('element.write')) p(perm)
-		cross join lateral unnest(perimeter_units(m.id, p.perm)) u
-		where m.status = 'active' and u = any($1::uuid[])`, touched)
+	rows, err := reorgsql.New(tx).Perimeter(ctx, touched)
 	if err != nil {
 		return nil, err
 	}
 	out := map[grant]bool{}
-	var g grant
-	_, err = pgx.ForEachRow(rows, []any{&g.member, &g.perm, &g.unit}, func() error {
-		out[g] = true
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out[grant{member: r.Member, perm: r.Perm, unit: r.Unit}] = true
+	}
+	return out, nil
 }
 
 func diff(ctx context.Context, tx pgx.Tx, before, after map[grant]bool) ([]PersonChange, error) {
@@ -152,16 +148,13 @@ func nameMap(ctx context.Context, tx pgx.Tx, people map[string]*PersonChange) (m
 			ids = append(ids, list...)
 		}
 	}
-	rows, err := tx.Query(ctx, `select id::text, display_name from members where id = any($1::uuid[])
-		union all select id::text, name from org_units where id = any($1::uuid[])`, ids)
+	rows, err := reorgsql.New(tx).PreviewNames(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]string{}
-	var id, name string
-	_, err = pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-		out[id] = name
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out[r.ID] = r.Name
+	}
+	return out, nil
 }

@@ -9,11 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/problems/internal/problemsql"
 	"regia/internal/platform/audit"
-	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
 )
 
 // Collegare un lavoro che c'è e togliere un collegamento. Stesso permesso di CreateWork.
@@ -51,9 +50,8 @@ func (s *Service) LinkWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if !slices.Contains(workTypes, task.TypeKey) {
 		return nil, engine.InvalidCode("validation.problems.not_work", "work", "si collega un lavoro del team (task, storia, bug o epic)")
 	}
-	var already bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from problem_links where source_kind = $1 and source_ref = $2 and action = 'work_item' and target_element_id = $3)`,
-		in.Kind, strings.TrimSpace(in.Ref), task.ID).Scan(&already); err != nil {
+	already, err := problemsql.New(tx).WorkAlreadyLinked(ctx, problemsql.WorkAlreadyLinkedParams{SourceKind: in.Kind, SourceRef: strings.TrimSpace(in.Ref), TargetElementID: &task.ID})
+	if err != nil {
 		return nil, err
 	}
 	if already {
@@ -71,13 +69,11 @@ func (s *Service) LinkWork(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 		}
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into problem_links (tenant_id, id, source_kind, source_ref, source_label, application_id, action, target_element_id, target_ref, target_label, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'work_item', $6, $7, $8, $9)`,
-		id, in.Kind, strings.TrimSpace(in.Ref), clip.TrimmedRunes(sub.label, 300), sqlval.NullableTrim(sub.app), task.ID, task.Key, clip.TrimmedRunes(task.Title, 500), sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := insertWorkLink(ctx, tx, actor, id, in.Kind, in.Ref, sub, task); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "problem.work_link", EntityType: "element", EntityID: task.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"kind": in.Kind, "ref": in.Ref}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "problem.work_link", EntityType: "element", EntityID: task.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, problemAudit{Kind: in.Kind, Ref: in.Ref}); err != nil {
 		return nil, err
 	}
 	now := s.Now()
@@ -92,10 +88,8 @@ func (s *Service) UnlinkWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !actor.Has(rbac.ElementWrite) {
 		return engine.ErrForbidden
 	}
-	var kind, ref, action string
-	var app, target *string
-	err := tx.QueryRow(ctx, `select source_kind, source_ref, action, application_id::text, target_element_id::text from problem_links where id::text = $1`,
-		strings.TrimSpace(linkID)).Scan(&kind, &ref, &action, &app, &target)
+	link, err := problemsql.New(tx).LinkToUnlink(ctx, strings.TrimSpace(linkID))
+	kind, ref, action, app, target := link.SourceKind, link.SourceRef, link.Action, link.ApplicationID, link.TargetElementID
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
@@ -105,7 +99,7 @@ func (s *Service) UnlinkWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if action != "work_item" || target == nil {
 		return engine.InvalidCode("validation.problems.unlink_not_work", "id", "si toglie solo il collegamento a un lavoro")
 	}
-	if _, err := tx.Exec(ctx, `delete from problem_links where id::text = $1`, strings.TrimSpace(linkID)); err != nil {
+	if err := problemsql.New(tx).DeleteLink(ctx, strings.TrimSpace(linkID)); err != nil {
 		return err
 	}
 	// Relazioni «nasce da»: restano solo se un altro collegamento le tiene in piedi.
@@ -121,24 +115,22 @@ func (s *Service) UnlinkWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		targets = append(targets, sub.element)
 	}
 	for _, t := range targets {
-		var keep bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from problem_links where target_element_id::text = $1 and (application_id::text = $2
-			or (source_kind = $3 and source_ref = $4 and $2 = $5)))`, *target, t, kind, ref, elementOf(sub)).Scan(&keep); err != nil {
+		keep, err := problemsql.New(tx).LinkStillHeld(ctx, problemsql.LinkStillHeldParams{Target: *target, App: t, Kind: kind, Ref: ref, Element: elementOf(sub)})
+		if err != nil {
 			return err
 		}
 		if keep {
 			continue
 		}
-		if _, err := tx.Exec(ctx, `delete from relations where source_id::text = $1 and target_id::text = $2
-			and type_id in (select id from relation_types where key = $3)`, *target, t, RelRaisedFrom); err != nil {
+		if err := problemsql.New(tx).DeleteRaisedFrom(ctx, problemsql.DeleteRaisedFromParams{Source: *target, Target: t, Key: RelRaisedFrom}); err != nil {
 			return err
 		}
-		if err := engine.AddActivity(ctx, tx, *target, actor.MemberID, "relation", "removed", nil, map[string]any{"target": t}); err != nil {
+		if err := engine.AddActivity(ctx, tx, *target, actor.MemberID, "relation", "removed", nil, relationTarget{Target: t}); err != nil {
 			return err
 		}
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "problem.work_unlink", EntityType: "element", EntityID: *target,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"kind": kind, "ref": ref}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "problem.work_unlink", EntityType: "element", EntityID: *target,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, problemAudit{Kind: kind, Ref: ref})
 }
 
 func elementOf(sub *subject) string {

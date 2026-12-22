@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/releasesql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -316,44 +317,33 @@ func (s *Service) hideUnreadable(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // di questa versione nell'ambiente (o la data del rilascio, se precede); From è l'ultimo
 // deploy riuscito, o rilascio, di un'altra versione prima di To.
 func releaseWindow(ctx context.Context, tx pgx.Tx, releaseID string) (svcID string, w ReleaseWindow, err error) {
-	var envID *string // nullo: versione pubblicata, la finestra si misura tra le versioni del servizio
-	var version string
-	var at time.Time
-	if err = tx.QueryRow(ctx, `select service_id::text, environment_id::text, version, released_at from releases where id = $1`, releaseID).
-		Scan(&svcID, &envID, &version, &at); err != nil {
+	q := releasesql.New(tx)
+	origin, err := q.ReleaseOrigin(ctx, releaseID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = engine.ErrNotFound
 		}
 		return
 	}
-	var first *time.Time
-	if err = tx.QueryRow(ctx, `select min(started_at) from deployments where service_id = $1 and environment_id = $2
-		and lower(version) = lower($3) and status = 'succeeded'`, svcID, envID, version).Scan(&first); err != nil {
+	// environment_id nullo: versione pubblicata, la finestra si misura tra le versioni del servizio.
+	svcID, version := origin.ServiceID, origin.Version
+	first, err := q.FirstSuccessfulDeploy(ctx, releasesql.FirstSuccessfulDeployParams{ServiceID: svcID, EnvironmentID: origin.EnvironmentID, Version: version})
+	if err != nil {
 		return
 	}
-	w.To = at.UTC()
+	w.To = origin.ReleasedAt.UTC()
 	if first != nil && first.Before(w.To) {
 		w.To = first.UTC()
 	}
-	var prevAt *time.Time
-	var prevVer *string
-	err = tx.QueryRow(ctx, `select x.at, x.version from (
-			select d.started_at as at, d.version from deployments d
-			where d.service_id = $1 and d.environment_id = $2 and d.status = 'succeeded' and d.started_at < $3 and lower(d.version) <> lower($4)
-			union all
-			select r.released_at, r.version from releases r
-			where r.service_id = $1 and ($2::uuid is null or r.environment_id = $2) and r.released_at < $3 and lower(r.version) <> lower($4)
-		) x order by x.at desc limit 1`, svcID, envID, w.To, version).Scan(&prevAt, &prevVer)
+	prev, err := q.PreviousRelease(ctx, releasesql.PreviousReleaseParams{ServiceID: svcID, EnvironmentID: origin.EnvironmentID, Before: w.To, Version: version})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return svcID, w, nil
 	}
 	if err != nil {
 		return
 	}
-	if prevAt != nil {
-		t := prevAt.UTC()
-		w.From, w.PreviousVersion = &t, prevVer
-	}
+	from := prev.At.UTC()
+	w.From, w.PreviousVersion = &from, &prev.Version
 	return svcID, w, nil
 }
 
@@ -364,31 +354,14 @@ func (s *Service) releaseItems(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, w, 0, err
 	}
-	var from any
-	if w.From != nil {
-		from = *w.From
-	}
-	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
-			x.n, exists (select 1 from element_commits l where l.element_id = x.element_id and l.service_id = $1 and l.committed_at > $3)
-		from (select c.element_id, count(*)::int as n, max(c.committed_at) as last_at from element_commits c
-			where c.service_id = $1 and ($2::timestamptz is null or c.committed_at > $2) and c.committed_at <= $3
-			group by c.element_id) x
-		join elements e on e.tenant_id = app_tenant() and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		order by x.last_at desc, e.id limit $4`, svcID, from, w.To, maxReleaseItems)
+	rows, err := releasesql.New(tx).WindowCommitItems(ctx, releasesql.WindowCommitItemsParams{ServiceID: svcID, FromAt: w.From, ToAt: w.To, MaxRows: maxReleaseItems})
 	if err != nil {
 		return nil, w, 0, err
 	}
-	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseItem, error) {
-		var it ReleaseItem
-		err := r.Scan(&it.ID, &it.Key, &it.Title, &it.Type, &it.TypeName, &it.State, &it.StateCategory, &it.Commits, &it.Continues)
-		it.Group = noteGroup(it.Type)
-		return it, err
-	})
-	if err != nil {
-		return nil, w, 0, err
+	items := make([]ReleaseItem, len(rows))
+	for i, r := range rows {
+		items[i] = ReleaseItem{ID: r.EID, Key: r.Ref, Title: r.Title, Type: r.Key, TypeName: r.Name, State: r.State, StateCategory: r.StateCategory,
+			Commits: int(r.N), Continues: r.Continues, Group: noteGroup(r.Key)}
 	}
 	total := 0
 	for i := range items {
@@ -443,40 +416,16 @@ func productionOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*Ele
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select l.element_id::text, sv.name, l.first_at, l.last_at, p.version, p.at, p.release_id
-		from (select element_id, service_id, min(committed_at) as first_at, max(committed_at) as last_at from element_commits
-			where element_id = any($1::uuid[]) group by element_id, service_id) l
-		join application_release_services sv on sv.tenant_id = app_tenant() and sv.id = l.service_id
-		left join lateral (
-			select x.version, x.at, x.release_id from (
-				select d.version, d.started_at as at, coalesce(d.release_id, (select r.id from releases r where r.service_id = d.service_id
-					and r.environment_id is null and lower(r.version) = lower(d.version)))::text as release_id, 0 as pri from deployments d
-				join environments en on en.tenant_id = d.tenant_id and en.id = d.environment_id and en.is_production
-				where d.service_id = l.service_id and d.status = 'succeeded' and d.started_at >= l.last_at
-				union all
-				select r.version, r.released_at, r.id::text, 1 from releases r
-				join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id and en.is_production
-				where r.service_id = l.service_id and r.released_at >= l.last_at
-			) x
-			-- Un gemello (la stessa versione già in produzione prima del commit) non contiene il commit.
-			where not exists (select 1 from deployments d0
-				join environments e0 on e0.tenant_id = d0.tenant_id and e0.id = d0.environment_id and e0.is_production
-				where d0.service_id = l.service_id and d0.status = 'succeeded' and lower(d0.version) = lower(x.version) and d0.started_at < l.last_at)
-			order by x.at, x.pri limit 1
-		) p on true
-		order by 1, 2`, ids)
+	rows, err := releasesql.New(tx).ElementProductionRows(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var elID, svc string
-	var first, last time.Time
-	var version, relID *string
-	var at *time.Time
-	_, err = pgx.ForEachRow(rows, []any{&elID, &svc, &first, &last, &version, &at, &relID}, func() error {
-		p := out[elID]
+	for _, r := range rows {
+		first, last, at := r.FirstAt, r.LastAt, r.At
+		p := out[r.ElementID]
 		if p == nil {
 			p = &ElementProduction{InProduction: true, FirstAt: first.UTC(), LastAt: last.UTC(), Pending: []string{}}
-			out[elID] = p
+			out[r.ElementID] = p
 		}
 		if first.Before(p.FirstAt) {
 			p.FirstAt = first.UTC()
@@ -485,21 +434,14 @@ func productionOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*Ele
 			p.LastAt = last.UTC()
 		}
 		if at == nil {
-			p.Pending = append(p.Pending, svc)
-			return nil
+			p.Pending = append(p.Pending, r.Name)
+			continue
 		}
 		if p.At == nil || at.After(*p.At) {
 			t := at.UTC()
-			p.At, p.Service, p.ReleaseID = &t, svc, relID
-			p.Version = ""
-			if version != nil {
-				p.Version = *version
-			}
+			p.At, p.Service, p.ReleaseID = &t, r.Name, r.ReleaseID
+			p.Version = sqlval.Deref(r.Version)
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 	for _, p := range out {
 		if len(p.Pending) > 0 {
@@ -537,20 +479,7 @@ const maxProductionItems = 300
 // visibile) e dei suoi discendenti con codice: richiesta → impatti → epic → story.
 func (s *Service) ProductionOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) (*Production, error) {
 	out := &Production{Items: []ProductionItem{}}
-	rows, err := tx.Query(ctx, `with recursive d(id, depth) as (
-			select e.id, 0 from elements e where e.id = $1
-			union all
-			select c.id, d.depth + 1 from elements c join d on c.parent_id = d.id
-			where c.tenant_id = app_tenant() and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and d.depth < 5
-		)
-		select e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')
-		from d join elements e on e.tenant_id = app_tenant() and e.id = d.id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where d.depth > 0 and coalesce(o.category, '') <> 'cancelled'
-		  and exists (select 1 from element_commits c where c.element_id = e.id)
-		order by sp.key, e.number limit $2`, elementID, maxProductionItems)
+	rows, err := releasesql.New(tx).ProductionDescendants(ctx, releasesql.ProductionDescendantsParams{ElementID: elementID, MaxRows: maxProductionItems})
 	if err != nil {
 		return nil, err
 	}
@@ -558,13 +487,9 @@ func (s *Service) ProductionOf(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		id string
 		ProductionItem
 	}
-	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (desc, error) {
-		var d desc
-		err := r.Scan(&d.id, &d.Key, &d.Title, &d.Type, &d.TypeName, &d.State, &d.StateCategory)
-		return d, err
-	})
-	if err != nil {
-		return nil, err
+	all := make([]desc, len(rows))
+	for i, r := range rows {
+		all[i] = desc{id: r.EID, ProductionItem: ProductionItem{Key: r.Ref, Title: r.Title, Type: r.Key, TypeName: r.Name, State: r.State, StateCategory: r.StateCategory}}
 	}
 	ids := []string{elementID}
 	var visible []desc

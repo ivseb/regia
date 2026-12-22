@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/projects/internal/suppliersql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -42,8 +43,8 @@ const trancheNoteMax = 500
 
 // TrancheSetting legge la scelta dell'organizzazione: on = accesa; set = qualcuno l'ha già impostata.
 func TrancheSetting(ctx context.Context, tx pgx.Tx) (on, set bool, err error) {
-	var v *bool
-	if err := tx.QueryRow(ctx, "select budget_tranches from project_settings").Scan(&v); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	v, err := suppliersql.New(tx).TrancheSetting(ctx)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, false, err
 	}
 	if v == nil {
@@ -53,10 +54,7 @@ func TrancheSetting(ctx context.Context, tx pgx.Tx) (on, set bool, err error) {
 }
 
 func writeTrancheSetting(ctx context.Context, tx pgx.Tx, memberID string, on bool) error {
-	_, err := tx.Exec(ctx, `insert into project_settings (tenant_id, budget_tranches, updated_by) values (app_tenant(), $1, $2)
-		on conflict (tenant_id) do update set budget_tranches = excluded.budget_tranches, updated_by = excluded.updated_by, updated_at = now()`,
-		on, sqlval.Nullable(memberID))
-	return err
+	return suppliersql.New(tx).SetTrancheSetting(ctx, suppliersql.SetTrancheSettingParams{BudgetTranches: &on, UpdatedBy: sqlval.OptionalString(memberID)})
 }
 
 // EnsureTranches accende la scelta se nessuno l'ha mai impostata (un modello di avvio che la porta con sé): chi
@@ -75,8 +73,7 @@ func unlockedOfProject(ctx context.Context, tx pgx.Tx, projectID string, approve
 	if on, _, err = TrancheSetting(ctx, tx); err != nil || !on || approved == nil {
 		return on, 0, err
 	}
-	if err := tx.QueryRow(ctx, `select coalesce(sum(amount_cents), 0)::bigint from project_budget_tranches where project_id = $1`,
-		projectID).Scan(&unlocked); err != nil {
+	if unlocked, err = suppliersql.New(tx).Unlocked(ctx, projectID); err != nil {
 		return on, 0, err
 	}
 	return on, min(unlocked, *approved), nil
@@ -99,13 +96,14 @@ func checkPartInUnlocked(ctx context.Context, tx pgx.Tx, projectID, wpID string,
 	if err != nil || !on || approved == nil || others+quota <= unlocked {
 		return err
 	}
-	var current *int64
-	if err := tx.QueryRow(ctx, `select budget_cents from ext_work_package where element_id = $1`, wpID).Scan(&current); err != nil {
+	current, err := suppliersql.New(tx).CurrentBudget(ctx, wpID)
+	if err != nil {
 		return err
 	}
 	if current != nil && quota <= *current {
 		return nil
 	}
+	// Le chiavi dei parametri di traduzione dipendono dal messaggio del catalogo.
 	m := finance.MoneyText
 	return engine.InvalidParams(CodePartOverUnlocked, "budget_cents", map[string]any{
 		"total": m(others + quota), "unlocked": m(unlocked), "approved": m(*approved), "room": m(max(unlocked-others, 0))},
@@ -168,22 +166,18 @@ func (s *Service) tranches(ctx context.Context, tx pgx.Tx, actor engine.Actor, p
 	if _, out.UnlockedCents, err = unlockedOfProject(ctx, tx, proj.ID, out.ApprovedCents); err != nil {
 		return nil, err
 	}
-	if err := tx.QueryRow(ctx, `select coalesce(sum(w.budget_cents), 0)::bigint from ext_work_package w
-		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled'`, proj.ID).Scan(&out.AssignedCents); err != nil {
+	if out.AssignedCents, err = suppliersql.New(tx).Assigned(ctx, proj.ID); err != nil {
 		return nil, err
 	}
 	out.CanUnlock = governs && !projectClosed(proj)
-	rows, err := tx.Query(ctx, `select t.id::text, t.amount_cents, t.note, m.display_name, t.created_at
-		from project_budget_tranches t
-		left join members m on m.tenant_id = t.tenant_id and m.id = t.created_by
-		where t.project_id = $1 order by t.created_at desc, t.id`, proj.ID)
+	rows, err := suppliersql.New(tx).Tranches(ctx, proj.ID)
 	if err != nil {
 		return nil, err
 	}
-	out.Tranches, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Tranche])
-	return out, err
+	for _, r := range rows {
+		out.Tranches = append(out.Tranches, Tranche{ID: r.TID, AmountCents: r.AmountCents, Note: r.Note, By: r.DisplayName, At: r.CreatedAt})
+	}
+	return out, nil
 }
 
 // projectClosed: un progetto chiuso o annullato non chiede più niente, nemmeno altre tranche.
@@ -221,10 +215,10 @@ func (s *Service) UnlockTranche(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.InvalidCode(CodeTrancheAmount, "amount_cents", "l'importo della tranche deve essere maggiore di zero")
 	}
 	if utf8.RuneCountInString(note) > trancheNoteMax {
-		return nil, engine.InvalidParams(CodeTrancheNote, "note", map[string]any{"max": trancheNoteMax}, "la nota è troppo lunga (al massimo %d caratteri)", trancheNoteMax)
+		return nil, engine.InvalidParam(CodeTrancheNote, "note", "max", trancheNoteMax, "la nota è troppo lunga (al massimo %d caratteri)", trancheNoteMax)
 	}
 	// Due sblocchi insieme sullo stesso progetto non devono superare, sommati, il budget approvato.
-	if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended($1, 31))", "tranche/"+proj.ID); err != nil {
+	if err := suppliersql.New(tx).LockTranches(ctx, "tranche/"+proj.ID); err != nil {
 		return nil, err
 	}
 	approved, err := approvedOfProject(ctx, tx, proj.ID)
@@ -239,20 +233,24 @@ func (s *Service) UnlockTranche(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if unlocked+in.AmountCents > *approved {
+		// Le chiavi dei parametri di traduzione dipendono dal messaggio del catalogo.
 		m := finance.MoneyText
 		return nil, engine.InvalidParams(CodeTrancheOverApproved, "amount_cents", map[string]any{
 			"approved": m(*approved), "unlocked": m(unlocked), "room": m(*approved - unlocked)},
 			"le tranche non superano il budget approvato (%s): già sbloccati %s, restano da sbloccare %s",
 			m(*approved), m(unlocked), m(*approved-unlocked))
 	}
-	var id string
-	if err := tx.QueryRow(ctx, `insert into project_budget_tranches (tenant_id, project_id, amount_cents, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4) returning id::text`, proj.ID, in.AmountCents, note, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
+	id, err := suppliersql.New(tx).UnlockTranche(ctx, suppliersql.UnlockTrancheParams{ProjectID: proj.ID, AmountCents: in.AmountCents, Note: note, CreatedBy: sqlval.OptionalString(actor.MemberID)})
+	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "projects.tranche", EntityType: "project", EntityID: proj.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"tranche_id": id, "amount_cents": in.AmountCents, "note": note, "project": proj.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "projects.tranche", EntityType: "project", EntityID: proj.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		TrancheID   string `json:"tranche_id"`
+		AmountCents int64  `json:"amount_cents"`
+		Note        string `json:"note"`
+		Project     string `json:"project"`
+	}{id, in.AmountCents, note, proj.Key}); err != nil {
 		return nil, err
 	}
 	return s.tranches(ctx, tx, actor, proj)

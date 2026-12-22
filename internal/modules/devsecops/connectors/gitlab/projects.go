@@ -10,6 +10,7 @@ import (
 
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/gitlab/glapi"
+	"regia/internal/modules/devsecops/connectors/gitlab/internal/gitlabsql"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -23,21 +24,6 @@ import (
 // Project è un progetto scoperto.
 type Project = ghconn.Repository
 
-const selectProject = `
-	select r.id, r.external_id, r.full_name, r.name, r.default_branch, r.html_url, r.description, r.archived, r.private,
-	  r.missing_since is not null, r.mapping_status,
-	  a.id, a.ref, a.title, coalesce(xa.code, ''),
-	  g.id, g.ref, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
-	  r.service_name, r.last_synced_at, r.last_error, r.confirmed_at, r.cursors
-	from connector_repositories r
-	left join elements a on a.tenant_id = r.tenant_id and a.id = r.application_element_id and a.deleted_at is null
-	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-	left join ext_application xa on xa.tenant_id = a.tenant_id and xa.element_id = a.id
-	left join elements g on g.tenant_id = r.tenant_id and g.id = r.suggested_element_id and g.deleted_at is null
-	left join spaces sg on sg.tenant_id = g.tenant_id and sg.id = g.space_id
-	left join ext_application xg on xg.tenant_id = g.tenant_id and xg.element_id = g.id
-	where true`
-
 // projectRow è un progetto con i cursori (uso interno).
 type projectRow struct {
 	Project
@@ -49,30 +35,24 @@ func (p projectRow) pid() int64 {
 	return n
 }
 
-func scanProjects(rows pgx.Rows) ([]projectRow, error) {
-	defer rows.Close()
-	var out []projectRow
-	for rows.Next() {
-		var r projectRow
-		var aID, aKey, aName, aCode, gID, gKey, gName, gCode, reason *string
-		var score *float32
-		if err := rows.Scan(&r.ID, &r.ExternalID, &r.FullName, &r.Name, &r.DefaultBranch, &r.HTMLURL, &r.Description, &r.Archived, &r.Private,
-			&r.Missing, &r.Status, &aID, &aKey, &aName, &aCode, &gID, &gKey, &gName, &gCode, &score, &reason,
-			&r.ServiceName, &r.LastSyncedAt, &r.LastError, &r.ConfirmedAt, &r.cursors); err != nil {
-			return nil, err
-		}
-		if aID != nil {
-			r.Application = &ghconn.AppRef{ID: *aID, Key: sqlval.Deref(aKey), Name: sqlval.Deref(aName), Code: sqlval.Deref(aCode)}
-		}
-		if gID != nil && r.Status == "suggested" {
-			r.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *gID, Key: sqlval.Deref(gKey), Name: sqlval.Deref(gName), Code: sqlval.Deref(gCode)}, Reason: sqlval.Deref(reason)}
-			if score != nil {
-				r.Suggestion.Score = float64(*score)
-			}
-		}
-		out = append(out, r)
+// projectFromRow compone un progetto dalla riga letta; le altre query con le stesse colonne
+// (PresentProjects, ProjectForUpdate, ProjectByID, ConfirmedProjects) si convertono in ProjectsRow.
+func projectFromRow(r gitlabsql.ProjectsRow) projectRow {
+	p := projectRow{cursors: r.Cursors}
+	p.ID, p.ExternalID, p.FullName, p.Name, p.DefaultBranch, p.HTMLURL, p.Description = r.ID, r.ExternalID, r.FullName, r.Name, r.DefaultBranch, r.HtmlUrl, r.Description
+	p.Archived, p.Private, p.Missing, p.Status, p.ServiceName = r.Archived, r.Private, r.Missing, r.MappingStatus, r.ServiceName
+	p.LastSyncedAt, p.LastError, p.ConfirmedAt = r.LastSyncedAt, r.LastError, r.ConfirmedAt
+	if r.AppID != nil {
+		p.Application = &ghconn.AppRef{ID: *r.AppID, Key: sqlval.Deref(r.AppKey), Name: sqlval.Deref(r.AppName), Code: r.AppCode}
 	}
-	return out, rows.Err()
+	if r.SugID != nil && p.Status == "suggested" {
+		p.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *r.SugID, Key: sqlval.Deref(r.SugKey), Name: sqlval.Deref(r.SugName), Code: r.SugCode},
+			Reason: sqlval.Deref(r.SuggestionReason)}
+		if r.SuggestionScore != nil {
+			p.Suggestion.Score = float64(*r.SuggestionScore)
+		}
+	}
+	return p
 }
 
 // serviceOf è il servizio del contratto per un progetto associato.
@@ -91,14 +71,9 @@ func (s *Service) Projects(ctx context.Context, tenantID, integrationID string) 
 		if _, _, err := s.load(ctx, tx, integrationID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectProject+` and r.integration_id = $1
-			order by r.missing_since is not null, case r.mapping_status when 'suggested' then 0 when 'none' then 1 when 'confirmed' then 2 else 3 end, lower(r.full_name)`, integrationID)
-		if err != nil {
-			return err
-		}
-		list, err := scanProjects(rows)
-		for _, r := range list {
-			out = append(out, r.Project)
+		rows, err := gitlabsql.New(tx).Projects(ctx, integrationID)
+		for _, r := range rows {
+			out = append(out, projectFromRow(r).Project)
 		}
 		return err
 	})
@@ -106,20 +81,15 @@ func (s *Service) Projects(ctx context.Context, tenantID, integrationID string) 
 }
 
 func loadApps(ctx context.Context, tx pgx.Tx) ([]ghconn.App, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id, e.ref, e.title, coalesce(a.code, '')
-		from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.deleted_at is null`)
+	rows, err := gitlabsql.New(tx).CatalogApplications(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ghconn.App, error) {
-		var a ghconn.App
-		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Code)
-		return a, err
-	})
+	out := make([]ghconn.App, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ghconn.App{ID: r.ID, Key: sqlval.Deref(r.Ref), Name: r.Title, Code: r.Code})
+	}
+	return out, nil
 }
 
 // DiscoverResult riassume una scoperta dei progetti.
@@ -145,7 +115,11 @@ func (s *Service) Discover(ctx context.Context, a Actor, integrationID string) (
 		return nil, err
 	}
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.gitlab.discover", "integration", integrationID, map[string]any{"found": res.Found, "new": res.New, "missing": res.Missing})
+		return audited(ctx, tx, a, "devsecops.gitlab.discover", "integration", integrationID, struct {
+			Found   int `json:"found"`
+			New     int `json:"new"`
+			Missing int `json:"missing"`
+		}{res.Found, res.New, res.Missing})
 	})
 	return res, err
 }
@@ -175,6 +149,7 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 	}
 	res := &DiscoverResult{Found: len(found)}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		q := gitlabsql.New(tx)
 		ids := make([]string, 0, len(found))
 		for _, r := range found {
 			ext := strconv.FormatInt(r.ID, 10)
@@ -187,29 +162,21 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 			if name == "" {
 				name = r.Name
 			}
-			var inserted bool
-			if err := tx.QueryRow(ctx, `
-				insert into connector_repositories (tenant_id, id, integration_id, external_id, full_name, name, default_branch, html_url,
-				  description, archived, private, service_name)
-				values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-				on conflict (tenant_id, integration_id, external_id) do update set full_name = excluded.full_name, name = excluded.name,
-				  default_branch = excluded.default_branch, html_url = excluded.html_url, description = excluded.description,
-				  archived = excluded.archived, private = excluded.private, missing_since = null, updated_at = now()
-				returning (xmax = 0)`,
-				db.NewID(), it.ID, ext, r.PathWithNamespace, name, branch, r.WebURL, clip.Runes(r.Description, 500), r.Archived,
-				r.Visibility != "public", strings.ToLower(name)).Scan(&inserted); err != nil {
+			inserted, err := q.UpsertProject(ctx, gitlabsql.UpsertProjectParams{ID: db.NewID(), IntegrationID: it.ID, ExternalID: ext,
+				FullName: r.PathWithNamespace, Name: name, DefaultBranch: branch, HtmlUrl: r.WebURL, Description: clip.Runes(r.Description, 500),
+				Archived: r.Archived, Private: r.Visibility != "public", ServiceName: strings.ToLower(name)})
+			if err != nil {
 				return err
 			}
 			if inserted {
 				res.New++
 			}
 		}
-		tag, err := tx.Exec(ctx, `update connector_repositories set missing_since = now(), updated_at = now()
-			where integration_id = $1 and missing_since is null and not (external_id = any($2))`, it.ID, ids)
+		missing, err := q.MarkProjectsMissing(ctx, gitlabsql.MarkProjectsMissingParams{IntegrationID: it.ID, Ids: ids})
 		if err != nil {
 			return err
 		}
-		res.Missing = int(tag.RowsAffected())
+		res.Missing = int(missing)
 		n, err := s.suggest(ctx, tx, it.ID)
 		res.Suggested = n
 		return err
@@ -223,35 +190,23 @@ func (s *Service) suggest(ctx context.Context, tx pgx.Tx, integrationID string) 
 	if err != nil {
 		return 0, err
 	}
-	rows, err := tx.Query(ctx, `select id, name from connector_repositories
-		where integration_id = $1 and mapping_status in ('none', 'suggested') and missing_since is null`, integrationID)
+	q := gitlabsql.New(tx)
+	list, err := q.PendingProjects(ctx, integrationID)
 	if err != nil {
 		return 0, err
 	}
-	type pending struct{ id, name string }
-	var list []pending
-	for rows.Next() {
-		var p pending
-		if err := rows.Scan(&p.id, &p.name); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		list = append(list, p)
-	}
-	rows.Close()
 	n := 0
 	for _, p := range list {
-		sg := ghconn.Suggest(p.name, apps)
+		sg := ghconn.Suggest(p.Name, apps)
 		if sg == nil {
-			if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'none', suggested_element_id = null,
-				suggestion_score = null, suggestion_reason = null where id = $1`, p.id); err != nil {
+			if err := q.ClearSuggestion(ctx, p.ID); err != nil {
 				return n, err
 			}
 			continue
 		}
 		n++
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'suggested', suggested_element_id = $2,
-			suggestion_score = $3, suggestion_reason = $4 where id = $1`, p.id, sg.App.ID, sg.Score, sg.Reason); err != nil {
+		score := float32(sg.Score)
+		if err := q.SetSuggestion(ctx, gitlabsql.SetSuggestionParams{ID: p.ID, ElementID: &sg.App.ID, Score: &score, Reason: &sg.Reason}); err != nil {
 			return n, err
 		}
 	}
@@ -279,67 +234,30 @@ func (s *Service) MapProject(ctx context.Context, a Actor, integrationID, projec
 }
 
 func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID, projectID string, in MapInput) (*Project, error) {
-	rows, err := tx.Query(ctx, selectProject+" and r.integration_id = $1 and r.id = $2 for update of r", integrationID, projectID)
+	q := gitlabsql.New(tx)
+	locked, err := q.ProjectForUpdate(ctx, gitlabsql.ProjectForUpdateParams{IntegrationID: integrationID, ID: projectID})
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanProjects(rows)
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 {
+	if len(locked) == 0 {
 		return nil, ErrProjectNotFound
 	}
-	cur := list[0]
-	svcName := cur.ServiceName
-	if in.ServiceName != nil {
-		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
-		if svcName == "" || len(svcName) > 100 || strings.ContainsAny(svcName, " /\\") {
-			return nil, invalid("service_name", "nome del servizio non valido (minuscole, senza spazi né barre, al massimo 100 caratteri)")
-		}
+	cur := projectFromRow(gitlabsql.ProjectsRow(locked[0]))
+	svcName, err := mapServiceName(in, cur.ServiceName)
+	if err != nil {
+		return nil, err
 	}
 	switch in.Status {
 	case "confirmed":
-		appID := ""
-		if in.ApplicationID != nil {
-			appID = strings.TrimSpace(*in.ApplicationID)
-		} else if cur.Application != nil {
-			appID = cur.Application.ID
-		} else if cur.Suggestion != nil {
-			appID = cur.Suggestion.App.ID
-		}
-		if !validID(appID) {
-			return nil, invalid("application_id", "scegli l'applicazione del catalogo")
-		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-			where a.element_id = $1 and e.deleted_at is null)`, appID).Scan(&exists); err != nil {
-			return nil, err
-		}
-		if !exists {
-			return nil, invalid("application_id", "applicazione inesistente")
-		}
-		var dup string
-		err := tx.QueryRow(ctx, `select full_name from connector_repositories where mapping_status = 'confirmed' and lower(service_name) = $1 and id <> $2 limit 1`,
-			svcName, projectID).Scan(&dup)
-		if err == nil {
-			return nil, invalid("service_name", "il nome del servizio «"+svcName+"» è già usato da "+dup+": scegline un altro")
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'confirmed', application_element_id = $2, service_name = $3,
-			confirmed_by = $4, confirmed_at = now(), updated_at = now() where id = $1`, projectID, appID, svcName, sqlval.Nullable(a.MemberID)); err != nil {
+		if err := confirmProject(ctx, q, a, projectID, svcName, in, cur); err != nil {
 			return nil, err
 		}
 	case "ignored":
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'ignored', application_element_id = null,
-			updated_at = now() where id = $1`, projectID); err != nil {
+		if err := q.IgnoreProject(ctx, projectID); err != nil {
 			return nil, err
 		}
 	case "none":
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'none', application_element_id = null, service_name = $2,
-			confirmed_by = null, confirmed_at = null, updated_at = now() where id = $1`, projectID, svcName); err != nil {
+		if err := q.UnmapProject(ctx, gitlabsql.UnmapProjectParams{ID: projectID, ServiceName: svcName}); err != nil {
 			return nil, err
 		}
 		if _, err := s.suggest(ctx, tx, integrationID); err != nil {
@@ -349,18 +267,14 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		return nil, invalid("status", "ammessi confirmed, ignored e none")
 	}
 	if err := audited(ctx, tx, a, "devsecops.gitlab.project_map", "integration", integrationID,
-		map[string]any{"project": cur.FullName, "status": in.Status, "service": svcName, "application": in.ApplicationID}); err != nil {
+		projectMapPayload{Project: cur.FullName, Status: in.Status, Service: svcName, Application: in.ApplicationID}); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, selectProject+" and r.id = $1", projectID)
-	if err != nil {
-		return nil, err
-	}
-	list, err = scanProjects(rows)
+	list, err := q.ProjectByID(ctx, projectID)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
-	out := list[0].Project
+	out := projectFromRow(gitlabsql.ProjectsRow(list[0])).Project
 	if out.Status == "confirmed" {
 		if si, ok := s.o.Ingestor.(contract.ServiceIngestor); ok {
 			if err := si.IngestService(ctx, tx, systemActor(a), serviceOf(out)); err != nil {
@@ -369,6 +283,60 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		}
 	}
 	return &out, nil
+}
+
+// mapServiceName restituisce il nome del servizio: quello indicato, se valido, oppure l'attuale.
+func mapServiceName(in MapInput, current string) (string, error) {
+	svcName := current
+	if in.ServiceName != nil {
+		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
+		if svcName == "" || len(svcName) > 100 || strings.ContainsAny(svcName, " /\\") {
+			return "", invalid("service_name", "nome del servizio non valido (minuscole, senza spazi né barre, al massimo 100 caratteri)")
+		}
+	}
+	return svcName, nil
+}
+
+// confirmProject associa il progetto a un'applicazione, controllando che esista e che il nome del servizio sia libero.
+func confirmProject(ctx context.Context, q *gitlabsql.Queries, a Actor, projectID, svcName string, in MapInput, cur projectRow) error {
+	appID := ""
+	if in.ApplicationID != nil {
+		appID = strings.TrimSpace(*in.ApplicationID)
+	} else if cur.Application != nil {
+		appID = cur.Application.ID
+	} else if cur.Suggestion != nil {
+		appID = cur.Suggestion.App.ID
+	}
+	if !validID(appID) {
+		return invalid("application_id", "scegli l'applicazione del catalogo")
+	}
+	exists, err := q.ApplicationExists(ctx, appID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return invalid("application_id", "applicazione inesistente")
+	}
+	dup, err := q.DuplicateServiceOwner(ctx, gitlabsql.DuplicateServiceOwnerParams{ServiceName: svcName, ID: projectID})
+	if err == nil {
+		return invalid("service_name", "il nome del servizio «"+svcName+"» è già usato da "+dup+": scegline un altro")
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if err := q.ConfirmProject(ctx, gitlabsql.ConfirmProjectParams{ID: projectID, ApplicationID: &appID, ServiceName: svcName,
+		ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return err
+	}
+	return nil
+}
+
+// projectMapPayload è la decisione sull'associazione come finisce nel registro.
+type projectMapPayload struct {
+	Project     string  `json:"project"`
+	Status      string  `json:"status"`
+	Service     string  `json:"service"`
+	Application *string `json:"application"`
 }
 
 // AcceptSuggestions conferma in blocco le proposte dei progetti indicati.
@@ -385,9 +353,8 @@ func (s *Service) AcceptSuggestions(ctx context.Context, a Actor, integrationID 
 			if !validID(id) {
 				return ErrProjectNotFound
 			}
-			var suggested *string
-			if err := tx.QueryRow(ctx, "select suggested_element_id from connector_repositories where id = $1 and integration_id = $2 and mapping_status = 'suggested'",
-				id, integrationID).Scan(&suggested); err != nil {
+			suggested, err := gitlabsql.New(tx).SuggestedElement(ctx, gitlabsql.SuggestedElementParams{ID: id, IntegrationID: integrationID})
+			if err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					continue
 				}

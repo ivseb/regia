@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/strictjson"
 )
@@ -57,12 +58,17 @@ type PackageTeam struct {
 	EscalationDays int    `json:"escalation_days,omitempty"`
 }
 
+// PackageTemplate è un modello di questionario del pacchetto di partenza: chiave, note e definizione in JSON,
+// che si valida come Definition.
 type PackageTemplate struct {
 	Key        string          `json:"key"`
 	Notes      string          `json:"notes,omitempty"`
 	Definition json.RawMessage `json:"definition"`
 }
 
+// PackageType è un tipo di valutazione del pacchetto di partenza: team che valuta (per codice), ambito,
+// modello di questionario, obbligatorietà e, in giorni lavorativi, scadenza, sollecito ed escalation (0 =
+// quelli dell'unità o di default).
 type PackageType struct {
 	Key         string    `json:"key"`
 	Name        string    `json:"name"`
@@ -129,7 +135,7 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 	}
 	res := &ImportResult{Teams: []string{}, Templates: []string{}, Types: []string{}, Processes: []string{}, Skipped: []string{}}
 	for _, g := range p.Groups {
-		if _, err := tx.Exec(ctx, `insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2) on conflict do nothing`, db.NewID(), strings.TrimSpace(g)); err != nil {
+		if err := reviewsql.New(tx).InsertGroup(ctx, reviewsql.InsertGroupParams{ID: db.NewID(), Name: strings.TrimSpace(g)}); err != nil {
 			return nil, err
 		}
 	}
@@ -141,46 +147,11 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 		teamSLA[t.Key] = t
 		res.Teams = append(res.Teams, t.Key)
 	}
-	for _, t := range p.Templates {
-		d, err := DecodeDefinition(t.Definition)
-		if err != nil {
-			return nil, fmt.Errorf("modello %s: %w", t.Key, err)
-		}
-		if !keyRe.MatchString(t.Key) {
-			return nil, engine.InvalidValue("templates", "chiave del modello %q non valida", t.Key)
-		}
-		notes := t.Notes
-		if notes == "" {
-			notes = "Importato"
-		}
-		if err := saveTemplateDraft(ctx, tx, actor, t.Key, d, notes); err != nil {
-			return nil, err
-		}
-		if publish {
-			if _, err := s.PublishTemplate(ctx, tx, actor, t.Key, ""); err != nil {
-				return nil, fmt.Errorf("modello %s: %w", t.Key, err)
-			}
-		}
-		res.Templates = append(res.Templates, t.Key)
+	if err := s.importTemplates(ctx, tx, actor, p, publish, res); err != nil {
+		return nil, err
 	}
-	for _, t := range p.Types {
-		name, desc, team, scope, tk, mand := t.Name, t.Description, t.Team, t.Scope, t.TemplateKey, t.Mandatory
-		in := TypeInput{Key: t.Key, Name: &name, Description: &desc, Team: &team, Scope: &scope, TemplateKey: &tk, Mandatory: &mand,
-			Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles, OutputFields: t.OutputFields}
-		if t.Deciders != "" {
-			in.Deciders = &t.Deciders
-		}
-		in.SLADays, in.ReminderDays, in.EscalationDays = packageTimes(t, teamSLA[t.Team])
-		if _, err := s.reviewType(ctx, tx, t.Key); errors.Is(err, engine.ErrNotFound) {
-			if _, err := s.createType(ctx, tx, actor, in); err != nil {
-				return nil, fmt.Errorf("tipo %s: %w", t.Key, err)
-			}
-		} else if err != nil {
-			return nil, err
-		} else if _, err := s.UpdateType(ctx, tx, actor, t.Key, in); err != nil {
-			return nil, fmt.Errorf("tipo %s: %w", t.Key, err)
-		}
-		res.Types = append(res.Types, t.Key)
+	if err := s.importTypes(ctx, tx, actor, p, teamSLA, res); err != nil {
+		return nil, err
 	}
 	for _, pp := range p.ProcessPatches {
 		applied, err := s.applyPatch(ctx, tx, actor, pp)
@@ -193,8 +164,63 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *
 			res.Skipped = append(res.Skipped, pp.Process)
 		}
 	}
-	return res, auditCfg(ctx, tx, actor, "review_config.import", "review_config", "", map[string]any{
-		"teams": len(res.Teams), "templates": len(res.Templates), "types": len(res.Types), "processes": res.Processes})
+	return res, auditCfg(ctx, tx, actor, "review_config.import", "review_config", "", struct {
+		Teams     int      `json:"teams"`
+		Templates int      `json:"templates"`
+		Types     int      `json:"types"`
+		Processes []string `json:"processes"`
+	}{len(res.Teams), len(res.Templates), len(res.Types), res.Processes})
+}
+
+// importTemplates salva ogni modello del pacchetto come bozza e, con publish, lo pubblica.
+func (s *Service) importTemplates(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, publish bool, res *ImportResult) error {
+	for _, t := range p.Templates {
+		d, err := DecodeDefinition(t.Definition)
+		if err != nil {
+			return fmt.Errorf("modello %s: %w", t.Key, err)
+		}
+		if !keyRe.MatchString(t.Key) {
+			return engine.InvalidValue("templates", "chiave del modello %q non valida", t.Key)
+		}
+		notes := t.Notes
+		if notes == "" {
+			notes = "Importato"
+		}
+		if err := saveTemplateDraft(ctx, tx, actor, t.Key, d, notes); err != nil {
+			return err
+		}
+		if publish {
+			if _, err := s.PublishTemplate(ctx, tx, actor, t.Key, ""); err != nil {
+				return fmt.Errorf("modello %s: %w", t.Key, err)
+			}
+		}
+		res.Templates = append(res.Templates, t.Key)
+	}
+	return nil
+}
+
+// importTypes crea i tipi di valutazione mancanti e aggiorna quelli esistenti, con i tempi del tipo o dell'unità.
+func (s *Service) importTypes(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, teamSLA map[string]PackageTeam, res *ImportResult) error {
+	for _, t := range p.Types {
+		name, desc, team, scope, tk, mand := t.Name, t.Description, t.Team, t.Scope, t.TemplateKey, t.Mandatory
+		in := TypeInput{Key: t.Key, Name: &name, Description: &desc, Team: &team, Scope: &scope, TemplateKey: &tk, Mandatory: &mand,
+			Outcomes: t.Outcomes, OwnerRoles: t.OwnerRoles, OutputFields: t.OutputFields}
+		if t.Deciders != "" {
+			in.Deciders = &t.Deciders
+		}
+		in.SLADays, in.ReminderDays, in.EscalationDays = packageTimes(t, teamSLA[t.Team])
+		if _, err := s.reviewType(ctx, tx, t.Key); errors.Is(err, engine.ErrNotFound) {
+			if _, err := s.createType(ctx, tx, actor, in); err != nil {
+				return fmt.Errorf("tipo %s: %w", t.Key, err)
+			}
+		} else if err != nil {
+			return err
+		} else if _, err := s.UpdateType(ctx, tx, actor, t.Key, in); err != nil {
+			return fmt.Errorf("tipo %s: %w", t.Key, err)
+		}
+		res.Types = append(res.Types, t.Key)
+	}
+	return nil
 }
 
 func derefInt(p *int) int {
@@ -227,8 +253,8 @@ func ensureTeamUnit(ctx context.Context, tx pgx.Tx, t PackageTeam) error {
 	if n := strings.TrimSpace(t.Name); n == "" || len(n) > 120 {
 		return engine.TooLong("name", 120, "nome del team obbligatorio (massimo 120 caratteri)")
 	}
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from org_units where code = $1 and kind <> 'supplier'`, t.Key).Scan(&id)
+	q := reviewsql.New(tx)
+	_, err := q.UnitIDByCode(ctx, t.Key)
 	if err == nil {
 		return nil
 	}
@@ -236,27 +262,21 @@ func ensureTeamUnit(ctx context.Context, tx pgx.Tx, t PackageTeam) error {
 		return err
 	}
 	// Un'unità con lo stesso nome c'è già: prende il codice, senza duplicati.
-	err = tx.QueryRow(ctx, `update org_units set code = $1 where id = (select id from org_units where kind in ('team', 'department')
-		and lower(name) = lower($2) and code is null order by (kind = 'team') desc, archived, created_at limit 1) returning id::text`, t.Key, strings.TrimSpace(t.Name)).Scan(&id)
+	_, err = q.AdoptUnitByName(ctx, reviewsql.AdoptUnitByNameParams{Code: t.Key, Name: strings.TrimSpace(t.Name)})
 	if err == nil {
 		return nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	id = db.NewID()
-	if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, kind, code) values (app_tenant(), $1, $2, 'department', $3)`,
-		id, strings.TrimSpace(t.Name), t.Key); err != nil {
+	id := db.NewID()
+	if err := q.InsertDepartment(ctx, reviewsql.InsertDepartmentParams{ID: id, Name: strings.TrimSpace(t.Name), Code: t.Key}); err != nil {
 		return dbErr(err)
 	}
 	if t.Group == "" {
 		return nil
 	}
-	_, err = tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id)
-		select app_tenant(), $1, g.member_id from groups gr, group_effective_members(gr.id) g(member_id)
-		join members m on m.id = g.member_id and m.member_type <> 'supplier'
-		where lower(gr.name) = lower($2) on conflict do nothing`, id, t.Group)
-	return err
+	return q.AddUnitMembersFromGroup(ctx, reviewsql.AddUnitMembersFromGroupParams{UnitID: id, GroupName: t.Group})
 }
 
 // applyPatch aggiunge al processo ciò che manca e pubblica una nuova versione. Non fa nulla
@@ -336,17 +356,12 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 		}
 		p.Teams = append(p.Teams, PackageTeam{Key: t.Key, Name: t.Name})
 	}
-	rows, err := tx.Query(ctx, `select key, definition, notes from questionnaire_templates where status = 'published' order by key`)
+	templates, err := reviewsql.New(tx).PublishedTemplates(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var key, notes string
-	var def []byte
-	if _, err := pgx.ForEachRow(rows, []any{&key, &def, &notes}, func() error {
-		p.Templates = append(p.Templates, PackageTemplate{Key: key, Notes: notes, Definition: slices.Clone(def)})
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, t := range templates {
+		p.Templates = append(p.Templates, PackageTemplate{Key: t.Key, Notes: t.Notes, Definition: slices.Clone(t.Definition)})
 	}
 	types, err := s.Types(ctx, tx, actor)
 	if err != nil {
@@ -375,57 +390,38 @@ func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 // e va eseguito dopo demand e architecture. Il responsabile dei team è l'amministratore,
 // finché non se ne indica un altro.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-	var typeID string
-	err := tx.QueryRow(ctx, "select id from element_types where key = $1", TypeKey).Scan(&typeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		typeID = db.NewID()
-		err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, 'Valutazione', 'strategy', 'review', true)`,
-			typeID, TypeKey)
-	}
+	q := reviewsql.New(tx)
+	typeID, err := ensureElementType(ctx, q)
 	if err != nil {
 		return err
 	}
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), s.id, $2 from spaces s where s.key = $1 on conflict do nothing`, SpaceKey, typeID); err != nil {
+	if err := q.InsertSpaceType(ctx, reviewsql.InsertSpaceTypeParams{TypeID: typeID, SpaceKey: SpaceKey}); err != nil {
 		return err
 	}
 	for _, r := range roles {
-		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, '{}', '{object}') on conflict do nothing`,
-			db.NewID(), r.key, r.name); err != nil {
+		if err := q.InsertObjectRole(ctx, reviewsql.InsertObjectRoleParams{ID: db.NewID(), Key: r.key, Name: r.name}); err != nil {
 			return err
 		}
 		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
-		if err := exec(`update roles set scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`, r.key); err != nil {
+		if err := q.AllowRoleOnObjects(ctx, r.key); err != nil {
 			return err
 		}
 	}
 	eng := engine.New()
 	s := Register(eng)
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
-	var hasProcess bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions where type_id = $1)`, typeID).Scan(&hasProcess); err != nil {
+	hasProcess, err := q.TypeHasProcess(ctx, typeID)
+	if err != nil {
 		return err
 	}
 	if !hasProcess {
-		raw, err := starters.ReadFile("starter/review_standard.json")
-		if err != nil {
+		if err := importStarterProcess(ctx, tx, eng, actor); err != nil {
 			return err
-		}
-		b, err := engine.ParseBundle(raw)
-		if err != nil {
-			return err
-		}
-		if _, problems, err := eng.Import(ctx, tx, actor, b, true); err != nil {
-			return fmt.Errorf("processo della valutazione: %w %v", err, problems)
 		}
 	}
-	var configured bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from review_types)").Scan(&configured); err != nil {
+	configured, err := q.AnyReviewType(ctx)
+	if err != nil || configured {
 		return err
-	}
-	if configured {
-		return nil
 	}
 	raw, err := starters.ReadFile("starter/assessments_standard.json")
 	if err != nil {
@@ -439,6 +435,31 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		return fmt.Errorf("pacchetto delle valutazioni: %w", err)
 	}
 	// Il responsabile delle unità che valutano è l'amministratore, finché non se ne indica un altro.
-	return exec(`update org_units u set manager_id = $1 where u.manager_id is null and u.kind in ('team', 'department')
-		and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)`, adminMemberID)
+	return q.SetTeamManagers(ctx, adminMemberID)
+}
+
+// ensureElementType trova il tipo di elemento «valutazione» o lo crea.
+func ensureElementType(ctx context.Context, q *reviewsql.Queries) (string, error) {
+	typeID, err := q.ReviewElementTypeID(ctx, TypeKey)
+	if errors.Is(err, pgx.ErrNoRows) {
+		typeID = db.NewID()
+		err = q.InsertReviewElementType(ctx, reviewsql.InsertReviewElementTypeParams{ID: typeID, Key: TypeKey})
+	}
+	return typeID, err
+}
+
+// importStarterProcess porta nel tenant il processo di partenza della valutazione.
+func importStarterProcess(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor) error {
+	raw, err := starters.ReadFile("starter/review_standard.json")
+	if err != nil {
+		return err
+	}
+	b, err := engine.ParseBundle(raw)
+	if err != nil {
+		return err
+	}
+	if _, problems, err := eng.Import(ctx, tx, actor, b, true); err != nil {
+		return fmt.Errorf("processo della valutazione: %w %v", err, problems)
+	}
+	return nil
 }

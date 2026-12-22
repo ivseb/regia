@@ -29,11 +29,13 @@ type trackingKey struct{}
 
 var errAcquireTimeout = errors.New("tempo di acquisizione della connessione esaurito")
 
+// TraceAcquireStart fissa il tempo massimo di attesa di una connessione libera: scaduto, l'acquisizione fallisce con errAcquireTimeout.
 func (a acquireLimit) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpool.TraceAcquireStartData) context.Context {
 	wait, cancel := context.WithTimeoutCause(ctx, time.Duration(a), errAcquireTimeout)
 	return context.WithValue(wait, cancelKey{}, cancel)
 }
 
+// TraceAcquireEnd libera il timer dell'attesa e, se la connessione non è arrivata entro il limite, segna la richiesta come scaduta per attesa e non per altre cause.
 func (acquireLimit) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data pgxpool.TraceAcquireEndData) {
 	cancel := ctx.Value(cancelKey{}).(context.CancelFunc)
 	cancel()

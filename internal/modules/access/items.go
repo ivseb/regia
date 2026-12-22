@@ -2,41 +2,42 @@ package access
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/access/internal/accesssql"
 	"regia/internal/platform/admin"
 	"regia/internal/platform/sqlval"
 )
 
 // Item è una voce di una campagna.
 type Item struct {
-	ID            string         `json:"id"`
-	Kind          string         `json:"kind"`
-	MemberID      *string        `json:"member_id"`
-	GroupID       *string        `json:"group_id"`
-	RoleID        *string        `json:"role_id"`
-	ApplicationID *string        `json:"application_id"`
-	AccountID     *string        `json:"account_id"`
-	AppRole       string         `json:"app_role"`
-	Subject       string         `json:"subject"`
-	Target        string         `json:"target"`
-	Snapshot      map[string]any `json:"snapshot"`
-	Reviewer      *Person        `json:"reviewer"`
-	Decision      string         `json:"decision"`
-	DecidedBy     *Person        `json:"decided_by"`
-	DecidedAt     *time.Time     `json:"decided_at"`
-	AutoDecided   bool           `json:"auto_decided"`
-	Note          string         `json:"note"`
-	Outcome       string         `json:"outcome"`
-	OutcomeCode   string         `json:"outcome_code"`
-	OutcomeNote   string         `json:"outcome_note"`
-	OutcomeBy     *Person        `json:"outcome_by"`
-	OutcomeAt     *time.Time     `json:"outcome_at"`
+	ID            string  `json:"id"`
+	Kind          string  `json:"kind"`
+	MemberID      *string `json:"member_id"`
+	GroupID       *string `json:"group_id"`
+	RoleID        *string `json:"role_id"`
+	ApplicationID *string `json:"application_id"`
+	AccountID     *string `json:"account_id"`
+	AppRole       string  `json:"app_role"`
+	Subject       string  `json:"subject"`
+	Target        string  `json:"target"`
+	// Snapshot è la fotografia della voce al lancio: le chiavi dipendono dal tipo di voce (roleSnapshot, appRoleSnapshot…), quindi si legge come mappa.
+	Snapshot    map[string]any `json:"snapshot"`
+	Reviewer    *Person        `json:"reviewer"`
+	Decision    string         `json:"decision"`
+	DecidedBy   *Person        `json:"decided_by"`
+	DecidedAt   *time.Time     `json:"decided_at"`
+	AutoDecided bool           `json:"auto_decided"`
+	Note        string         `json:"note"`
+	Outcome     string         `json:"outcome"`
+	OutcomeCode string         `json:"outcome_code"`
+	OutcomeNote string         `json:"outcome_note"`
+	OutcomeBy   *Person        `json:"outcome_by"`
+	OutcomeAt   *time.Time     `json:"outcome_at"`
 	// Campagna (per «Le mie revisioni», che mescola più campagne).
 	CampaignNumber int    `json:"campaign_number"`
 	CampaignTitle  string `json:"campaign_title"`
@@ -45,38 +46,36 @@ type Item struct {
 	CanDecide bool `json:"can_decide"`
 }
 
-const itemSelect = `
-	select i.id, i.kind, i.member_id::text, i.group_id::text, i.role_id::text, i.application_id::text, i.account_id::text, i.app_role,
-	       i.subject_label, i.target_label, i.snapshot, i.reviewer_id::text, rv.display_name, i.decision, i.decided_by::text, db.display_name,
-	       i.decided_at, i.auto_decided, i.note, i.outcome, i.outcome_code, i.outcome_note, i.outcome_by::text, ob.display_name, i.outcome_at,
-	       c.number, c.title, c.status
-	from access_review_items i
-	join access_campaigns c on c.tenant_id = i.tenant_id and c.id = i.campaign_id
-	left join members rv on rv.tenant_id = i.tenant_id and rv.id = i.reviewer_id
-	left join members db on db.tenant_id = i.tenant_id and db.id = i.decided_by
-	left join members ob on ob.tenant_id = i.tenant_id and ob.id = i.outcome_by`
+// itemOf costruisce la voce da una riga di lettura (elenco o «le mie»: stesse colonne).
+func itemOf(r accesssql.ListItemsRow, a engine.Actor) (Item, error) {
+	it := Item{ID: r.ID, Kind: r.Kind, MemberID: r.MemberID, GroupID: r.GroupID, RoleID: r.RoleID, ApplicationID: r.ApplicationID,
+		AccountID: r.AccountID, AppRole: r.AppRole, Subject: r.SubjectLabel, Target: r.TargetLabel, Decision: r.Decision,
+		DecidedAt: r.DecidedAt, AutoDecided: r.AutoDecided, Note: r.Note, Outcome: r.Outcome, OutcomeCode: r.OutcomeCode,
+		OutcomeNote: r.OutcomeNote, OutcomeAt: r.OutcomeAt, CampaignNumber: int(r.CampaignNumber), CampaignTitle: r.CampaignTitle,
+		CampaignStatus: r.CampaignStatus, Reviewer: person(r.ReviewerID, r.ReviewerName), DecidedBy: person(r.DecidedBy, r.DecidedByName),
+		OutcomeBy: person(r.OutcomeBy, r.OutcomeByName)}
+	if err := jsonUnmarshal(r.Snapshot, &it.Snapshot); err != nil {
+		return Item{}, err
+	}
+	self := it.MemberID != nil && *it.MemberID == a.MemberID
+	mine := r.ReviewerID != nil && *r.ReviewerID == a.MemberID
+	it.CanDecide = it.CampaignStatus == "open" && (!self || engine.ActsAsAdmin(a)) && (mine || canManage(a)) && decisionOpen(it.Outcome)
+	if it.Snapshot == nil {
+		it.Snapshot = map[string]any{}
+	}
+	return it, nil
+}
 
-func scanItems(rows pgx.Rows, a engine.Actor) ([]Item, error) {
-	defer rows.Close()
+func itemsOf(rows []accesssql.ListItemsRow, a engine.Actor) ([]Item, error) {
 	out := []Item{}
-	for rows.Next() {
-		var it Item
-		var rvID, rvName, dbID, dbName, obID, obName *string
-		if err := rows.Scan(&it.ID, &it.Kind, &it.MemberID, &it.GroupID, &it.RoleID, &it.ApplicationID, &it.AccountID, &it.AppRole,
-			&it.Subject, &it.Target, &it.Snapshot, &rvID, &rvName, &it.Decision, &dbID, &dbName, &it.DecidedAt, &it.AutoDecided, &it.Note,
-			&it.Outcome, &it.OutcomeCode, &it.OutcomeNote, &obID, &obName, &it.OutcomeAt, &it.CampaignNumber, &it.CampaignTitle, &it.CampaignStatus); err != nil {
+	for _, r := range rows {
+		it, err := itemOf(r, a)
+		if err != nil {
 			return nil, err
-		}
-		it.Reviewer, it.DecidedBy, it.OutcomeBy = person(rvID, rvName), person(dbID, dbName), person(obID, obName)
-		self := it.MemberID != nil && *it.MemberID == a.MemberID
-		mine := rvID != nil && *rvID == a.MemberID
-		it.CanDecide = it.CampaignStatus == "open" && (!self || engine.ActsAsAdmin(a)) && (mine || canManage(a)) && decisionOpen(it.Outcome)
-		if it.Snapshot == nil {
-			it.Snapshot = map[string]any{}
 		}
 		out = append(out, it)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // decisionOpen: la decisione si cambia finché la revoca non ha avuto effetto.
@@ -99,47 +98,31 @@ func (s *Service) Items(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	if err != nil {
 		return nil, err
 	}
-	where := []string{"i.campaign_id = $1"}
-	args := []any{c.ID}
-	add := func(cond string, v any) {
-		args = append(args, v)
-		where = append(where, strings.ReplaceAll(cond, "?", "$"+itoa(len(args))))
-	}
-	if !CanSeeCampaigns(a) {
-		add("i.reviewer_id = ?::uuid", sqlval.Nullable(a.MemberID))
-	}
+	p := accesssql.ListItemsParams{CampaignID: c.ID, OwnOnly: !CanSeeCampaigns(a), Viewer: sqlval.OptionalString(a.MemberID),
+		Decision: sqlval.OptionalString(f.Decision), Kind: sqlval.OptionalString(f.Kind)}
 	switch {
 	case f.Reviewer == "none":
-		where = append(where, "i.reviewer_id is null")
+		p.ReviewerNone = true
 	case validID(f.Reviewer):
-		add("i.reviewer_id = ?::uuid", f.Reviewer)
-	}
-	if f.Decision != "" {
-		add("i.decision = ?", f.Decision)
+		p.ReviewerID = &f.Reviewer
 	}
 	switch f.Outcome {
 	case "":
 	case "open":
-		where = append(where, "i.outcome in ('to_apply', 'idp_todo', 'app_requested', 'failed')")
+		p.OpenOutcomes = true
 	default:
-		add("i.outcome = ?", f.Outcome)
-	}
-	if f.Kind != "" {
-		add("i.kind = ?", f.Kind)
+		p.Outcome = &f.Outcome
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
-		add("(i.subject_label ilike ? or i.target_label ilike ? or i.snapshot->>'email' ilike ? or i.snapshot->>'account_key' ilike ?)",
-			"%"+likeEscape(q)+"%")
+		pattern := "%" + likeEscape(q) + "%"
+		p.Pattern = &pattern
 	}
-	rows, err := tx.Query(ctx, itemSelect+" where "+strings.Join(where, " and ")+
-		" order by (i.decision <> 'pending'), lower(i.subject_label), lower(i.target_label) limit 5000", args...)
+	rows, err := accesssql.New(tx).ListItems(ctx, p)
 	if err != nil {
 		return nil, err
 	}
-	return scanItems(rows, a)
+	return itemsOf(rows, a)
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }
 
 func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s)
@@ -147,24 +130,19 @@ func likeEscape(s string) string {
 
 // Mine sono le voci da decidere di chi legge, nelle campagne aperte.
 func (s *Service) Mine(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Item, error) {
-	rows, err := tx.Query(ctx, itemSelect+` where i.reviewer_id = $1::uuid and c.status = 'open'
-		and (i.decision = 'pending' or i.outcome in ('to_apply', 'failed'))
-		order by c.due_on nulls last, c.number, lower(i.subject_label), lower(i.target_label) limit 5000`, sqlval.Nullable(a.MemberID))
+	rows, err := accesssql.New(tx).MineItems(ctx, sqlval.OptionalString(a.MemberID))
 	if err != nil {
 		return nil, err
 	}
-	return scanItems(rows, a)
+	list := make([]accesssql.ListItemsRow, len(rows))
+	for i, r := range rows {
+		list[i] = accesssql.ListItemsRow(r)
+	}
+	return itemsOf(list, a)
 }
 
 // itemRow è una voce letta per modificarla.
-type itemRow struct {
-	ID, Kind                                string
-	MemberID, GroupID, RoleID, AssignmentID *string
-	ApplicationID, AccountID                *string
-	AppRole                                 string
-	ReviewerID                              *string
-	Decision, Outcome                       string
-}
+type itemRow = accesssql.LockItemsRow
 
 func lockItems(ctx context.Context, tx pgx.Tx, campaignID string, ids []string) ([]itemRow, error) {
 	clean := []string{}
@@ -176,16 +154,7 @@ func lockItems(ctx context.Context, tx pgx.Tx, campaignID string, ids []string) 
 	if len(clean) == 0 || len(clean) > 5000 {
 		return nil, invalid("validation.access.items", "ids", "scegli fra 1 e 5000 voci")
 	}
-	rows, err := tx.Query(ctx, `select id::text, kind, member_id::text, group_id::text, role_id::text, assignment_id::text, application_id::text,
-		account_id::text, app_role, reviewer_id::text, decision, outcome
-		from access_review_items where campaign_id = $1 and id = any($2::uuid[]) order by id for update`, campaignID, dedupe(clean))
-	if err != nil {
-		return nil, err
-	}
-	out := []itemRow{}
-	var r itemRow
-	_, err = pgx.ForEachRow(rows, []any{&r.ID, &r.Kind, &r.MemberID, &r.GroupID, &r.RoleID, &r.AssignmentID, &r.ApplicationID,
-		&r.AccountID, &r.AppRole, &r.ReviewerID, &r.Decision, &r.Outcome}, func() error { out = append(out, r); return nil })
+	out, err := accesssql.New(tx).LockItems(ctx, accesssql.LockItemsParams{CampaignID: campaignID, Ids: dedupe(clean)})
 	if err != nil {
 		return nil, err
 	}
@@ -234,37 +203,14 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	}
 	res := &Result{Outcomes: map[string]int{}}
 	for _, it := range rows {
-		if it.MemberID != nil && *it.MemberID == a.MemberID {
-			if !engine.ActsAsAdmin(a) {
-				return nil, invalid("access.self_review", "ids", "non puoi rivedere i tuoi accessi")
-			}
-			// Chi amministra l'organizzazione rivede d'ufficio anche i propri accessi, con la motivazione
-			// (engine/by_admin.go): l'audit lo segna per chi controlla la campagna.
-			if err := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "access.self_review", InPlaceOf: "un altro revisore",
-				Reason: note, NeedReason: true, Extra: map[string]any{"campaign": c.ID, "item": it.ID, "decision": in.Decision}}); err != nil {
-				return nil, err
-			}
-		}
-		if !canManage(a) && (it.ReviewerID == nil || *it.ReviewerID != a.MemberID) {
-			return nil, engine.ErrForbidden
-		}
-		if !decisionOpen(it.Outcome) {
-			return nil, invalid("access.already_applied", "ids", "la revoca ha già avuto effetto: la decisione non si cambia")
-		}
-		if _, err := tx.Exec(ctx, `update access_review_items set decision = $2, note = $3, decided_by = $4, decided_at = now(), auto_decided = false,
-			outcome = 'none', outcome_code = '' where id = $1`, it.ID, in.Decision, note, sqlval.Nullable(a.MemberID)); err != nil {
+		outcome, err := s.decideItem(ctx, tx, a, c, it, in.Decision, note)
+		if err != nil {
 			return nil, err
-		}
-		outcome := "none"
-		if in.Decision == "revoke" {
-			if outcome, err = s.applyRevoke(ctx, tx, a, c, it); err != nil {
-				return nil, err
-			}
 		}
 		res.Updated++
 		res.Outcomes[outcome]++
 	}
-	if err := audited(ctx, tx, a, "access.item.decide", c.ID, map[string]any{"decision": in.Decision, "items": res.Updated, "outcomes": res.Outcomes}); err != nil {
+	if err := audited(ctx, tx, a, "access.item.decide", c.ID, itemsDecidedPayload{Decision: in.Decision, Items: res.Updated, Outcomes: res.Outcomes}); err != nil {
 		return nil, err
 	}
 	if n := res.Outcomes["to_apply"]; n > 0 && c.LaunchedBy != nil && c.LaunchedBy.ID != a.MemberID {
@@ -275,17 +221,39 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	return res, nil
 }
 
-// applyRevoke applica la revoca di una voce, con i permessi di a, e ne registra l'esito.
-func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c *Campaign, it itemRow) (string, error) {
-	via := map[string]any{"via": "access_review", "campaign": c.ID, "item": it.ID}
-	aa := adminActor(a)
-	outcome, code := "applied", ""
-	var err error
-	kind := it.Kind
-	if it.MemberID != nil && *it.MemberID == a.MemberID && it.Kind != "app_role" && !engine.ActsAsAdmin(a) {
-		// Nessuno toglie a sé stesso un accesso dentro una revisione: lo applica un altro gestore.
-		outcome, code, kind = "to_apply", "access.self_review", ""
+// decideItem registra la decisione su una voce, con i controlli sul revisore, e per una revoca la applica; restituisce l'esito.
+func (s *Service) decideItem(ctx context.Context, tx pgx.Tx, a engine.Actor, c *Campaign, it itemRow, decision, note string) (string, error) {
+	if it.MemberID != nil && *it.MemberID == a.MemberID {
+		if !engine.ActsAsAdmin(a) {
+			return "", invalid("access.self_review", "ids", "non puoi rivedere i tuoi accessi")
+		}
+		// Chi amministra l'organizzazione rivede d'ufficio anche i propri accessi, con la motivazione
+		// (engine/by_admin.go): l'audit lo segna per chi controlla la campagna. Extra è la mappa libera dell'API del nucleo.
+		if err := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{Action: "access.self_review", InPlaceOf: "un altro revisore",
+			Reason: note, NeedReason: true, Extra: map[string]any{"campaign": c.ID, "item": it.ID, "decision": decision}}); err != nil {
+			return "", err
+		}
 	}
+	if !canManage(a) && (it.ReviewerID == nil || *it.ReviewerID != a.MemberID) {
+		return "", engine.ErrForbidden
+	}
+	if !decisionOpen(it.Outcome) {
+		return "", invalid("access.already_applied", "ids", "la revoca ha già avuto effetto: la decisione non si cambia")
+	}
+	if err := accesssql.New(tx).SetItemDecision(ctx, accesssql.SetItemDecisionParams{ID: it.ID, Decision: decision, Note: note,
+		DecidedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return "", err
+	}
+	if decision == "revoke" {
+		return s.applyRevoke(ctx, tx, a, c, it)
+	}
+	return "none", nil
+}
+
+// revokeByKind esegue la revoca secondo il tipo di voce. Restituisce l'esito previsto e l'errore dell'operazione, che
+// revokeFailure traduce in esito; l'ultimo errore è quello che interrompe la revoca senza registrarne l'esito.
+func (s *Service) revokeByKind(ctx context.Context, tx pgx.Tx, a engine.Actor, aa admin.Actor, it itemRow, kind, outcome string, via map[string]any) (string, error, error) {
+	var err error
 	switch kind {
 	case "role", "group_role":
 		err = admin.RevokeAssignment(ctx, tx, aa, sqlval.Deref(it.AssignmentID), via)
@@ -295,7 +263,7 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 		var managed bool
 		if it.GroupID != nil {
 			if managed, err = admin.GroupIdPManaged(ctx, tx, *it.GroupID); err != nil {
-				return "", err
+				return "", nil, err
 			}
 		}
 		if managed {
@@ -308,39 +276,69 @@ func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c 
 	case "app_role":
 		outcome = "app_requested"
 		if it.ApplicationID != nil {
-			key := ""
-			_ = tx.QueryRow(ctx, "select account_key from app_accounts where id = $1", it.AccountID).Scan(&key)
-			if _, err := tx.Exec(ctx, `insert into app_account_events (tenant_id, application_id, account_id, account_key, item_id, event, roles, actor_member_id)
-				values (app_tenant(), $1, $2, $3, $4, 'revoke_requested', $5, $6)`, *it.ApplicationID, it.AccountID, key, it.ID,
-				rolesOf(it.AppRole), sqlval.Nullable(a.MemberID)); err != nil {
-				return "", err
+			// La chiave del conto è solo un'etichetta dello storico: se la lettura fallisce resta vuota.
+			key, _ := accesssql.New(tx).AppAccountKey(ctx, it.AccountID)
+			if err := insertAccountEvents(ctx, tx, []accesssql.InsertAccountEventParams{{ApplicationID: *it.ApplicationID, AccountID: it.AccountID,
+				AccountKey: key, ItemID: &it.ID, Event: "revoke_requested", Roles: rolesOf(it.AppRole), ActorMemberID: sqlval.OptionalString(a.MemberID)}}); err != nil {
+				return "", nil, err
 			}
 		}
 	}
+	return outcome, err, nil
+}
+
+// revokeFailure traduce l'errore di amministrazione di una revoca nell'esito e nel codice da registrare.
+func revokeFailure(ae *admin.Error) (string, string) {
+	code, outcome := ae.Code, ""
+	switch ae.Code {
+	case admin.ErrGone.Code:
+		outcome = "gone"
+	case "admin.escalation", "admin.self":
+		outcome = "to_apply"
+	case "group.idp_managed":
+		outcome, code = "idp_todo", ""
+	default:
+		outcome = "failed"
+	}
+	return outcome, code
+}
+
+// applyRevoke applica la revoca di una voce, con i permessi di a, e ne registra l'esito.
+func (s *Service) applyRevoke(ctx context.Context, tx pgx.Tx, a engine.Actor, c *Campaign, it itemRow) (string, error) {
+	// L'API di amministrazione riceve il contesto della revoca come mappa e lo scrive nel proprio registro.
+	via := map[string]any{"via": "access_review", "campaign": c.ID, "item": it.ID}
+	aa := adminActor(a)
+	outcome, code := "applied", ""
+	kind := it.Kind
+	if it.MemberID != nil && *it.MemberID == a.MemberID && it.Kind != "app_role" && !engine.ActsAsAdmin(a) {
+		// Nessuno toglie a sé stesso un accesso dentro una revisione: lo applica un altro gestore.
+		outcome, code, kind = "to_apply", "access.self_review", ""
+	}
+	outcome, opErr, err := s.revokeByKind(ctx, tx, a, aa, it, kind, outcome, via)
 	if err != nil {
-		ae, ok := admin.IsAdminError(err)
+		return "", err
+	}
+	if opErr != nil {
+		ae, ok := admin.IsAdminError(opErr)
 		if !ok {
-			return "", err
+			return "", opErr
 		}
-		code = ae.Code
-		switch ae.Code {
-		case admin.ErrGone.Code:
-			outcome = "gone"
-		case "admin.escalation", "admin.self":
-			outcome = "to_apply"
-		case "group.idp_managed":
-			outcome, code = "idp_todo", ""
-		default:
-			outcome = "failed"
-		}
+		outcome, code = revokeFailure(ae)
 	}
 	byActor := outcome == "applied" || outcome == "gone"
-	if _, err := tx.Exec(ctx, `update access_review_items set outcome = $2, outcome_code = $3,
-		outcome_by = case when $5 then $4::uuid end, outcome_at = case when $5 then now() end where id = $1`,
-		it.ID, outcome, code, sqlval.Nullable(a.MemberID), byActor); err != nil {
+	if err := accesssql.New(tx).SetItemOutcome(ctx, accesssql.SetItemOutcomeParams{ID: it.ID, Outcome: outcome, OutcomeCode: code,
+		OutcomeBy: sqlval.OptionalString(a.MemberID), ByActor: byActor}); err != nil {
 		return "", err
 	}
 	return outcome, nil
+}
+
+// insertAccountEvents scrive in un solo invio gli eventi dello storico dei conti.
+func insertAccountEvents(ctx context.Context, tx pgx.Tx, events []accesssql.InsertAccountEventParams) error {
+	if len(events) == 0 {
+		return nil
+	}
+	return accesssql.New(tx).InsertAccountEvent(ctx, events).Close()
 }
 
 func rolesOf(r string) []string {
@@ -389,7 +387,7 @@ func (s *Service) Apply(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		res.Updated++
 		res.Outcomes[outcome]++
 	}
-	return res, audited(ctx, tx, a, "access.item.apply", c.ID, map[string]any{"items": res.Updated, "outcomes": res.Outcomes})
+	return res, audited(ctx, tx, a, "access.item.apply", c.ID, itemsOutcomePayload{Items: res.Updated, Outcomes: res.Outcomes})
 }
 
 // Resolve segna eseguite, con una nota, le revoche fuori da Regia: nell'IdP (idp_todo) o
@@ -424,21 +422,21 @@ func (s *Service) Resolve(ctx context.Context, tx pgx.Tx, a engine.Actor, ref st
 		default:
 			continue
 		}
-		if _, err := tx.Exec(ctx, `update access_review_items set outcome = $2, outcome_code = 'manual', outcome_note = $3, outcome_by = $4, outcome_at = now()
-			where id = $1`, it.ID, to, note, sqlval.Nullable(a.MemberID)); err != nil {
+		q := accesssql.New(tx)
+		if err := q.ResolveItem(ctx, accesssql.ResolveItemParams{ID: it.ID, Outcome: to, OutcomeNote: note,
+			OutcomeBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 			return nil, err
 		}
 		if to == "manual_done" && it.ApplicationID != nil {
-			if _, err := tx.Exec(ctx, `insert into app_account_events (tenant_id, application_id, account_id, account_key, item_id, event, roles, actor_member_id, note)
-				select app_tenant(), $1, $2, coalesce((select account_key from app_accounts where id = $2), ''), $3, 'revoke_done', $4, $5, $6`,
-				*it.ApplicationID, it.AccountID, it.ID, rolesOf(it.AppRole), sqlval.Nullable(a.MemberID), note); err != nil {
+			if err := q.InsertRevokeDoneEvent(ctx, accesssql.InsertRevokeDoneEventParams{ApplicationID: *it.ApplicationID, AccountID: it.AccountID,
+				ItemID: it.ID, Roles: rolesOf(it.AppRole), ActorMemberID: sqlval.OptionalString(a.MemberID), Note: note}); err != nil {
 				return nil, err
 			}
 		}
 		res.Updated++
 		res.Outcomes[to]++
 	}
-	return res, audited(ctx, tx, a, "access.item.resolve", c.ID, map[string]any{"items": res.Updated, "outcomes": res.Outcomes})
+	return res, audited(ctx, tx, a, "access.item.resolve", c.ID, itemsOutcomePayload{Items: res.Updated, Outcomes: res.Outcomes})
 }
 
 // Reassign cambia il revisore delle voci ancora da decidere (chi gestisce la campagna).
@@ -469,7 +467,7 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, a engine.Actor, ref s
 		if it.Decision != "pending" {
 			continue
 		}
-		if _, err := tx.Exec(ctx, `update access_review_items set reviewer_id = $2, reminded_at = now() where id = $1`, it.ID, in.ReviewerID); err != nil {
+		if err := accesssql.New(tx).ReassignItem(ctx, accesssql.ReassignItemParams{ID: it.ID, ReviewerID: &in.ReviewerID}); err != nil {
 			return nil, err
 		}
 		res.Updated++
@@ -479,5 +477,5 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, a engine.Actor, ref s
 			return nil, err
 		}
 	}
-	return res, audited(ctx, tx, a, "access.item.reassign", c.ID, map[string]any{"items": res.Updated, "reviewer": in.ReviewerID})
+	return res, audited(ctx, tx, a, "access.item.reassign", c.ID, itemsReassignedPayload{Items: res.Updated, Reviewer: in.ReviewerID})
 }

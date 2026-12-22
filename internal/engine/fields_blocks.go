@@ -8,6 +8,8 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/fieldsql"
 )
 
 // Blocchi per fase dei campi (migrazione 0181).
@@ -103,8 +105,7 @@ const (
 
 // lockMode legge come valgono i predefiniti per il tipo ("" = nessuna riga: valgono quelli del modulo).
 func lockMode(ctx context.Context, tx pgx.Tx, typeID string) (string, error) {
-	var mode string
-	err := tx.QueryRow(ctx, `select mode from type_lock_settings where type_id = $1`, typeID).Scan(&mode)
+	mode, err := fieldsql.New(tx).TypeLockMode(ctx, typeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return LockModeDefault, nil
 	}
@@ -134,16 +135,14 @@ func dataLocks(ctx context.Context, tx pgx.Tx, typeID, typeKey string) (map[stri
 		}
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select data_key, editable_until from type_data_locks where type_id = $1`, typeID)
+	rows, err := fieldsql.New(tx).TypeDataLocks(ctx, typeID)
 	if err != nil {
 		return nil, err
 	}
-	var k, u string
-	_, err = pgx.ForEachRow(rows, []any{&k, &u}, func() error {
-		out[k] = u
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out[r.DataKey] = r.EditableUntil
+	}
+	return out, nil
 }
 
 // FieldLock è un blocco in vigore su un campo dell'elemento.
@@ -185,12 +184,7 @@ func (s *Service) lockPosition(ctx context.Context, tx pgx.Tx, el *Element) (*lo
 		p.pos = i
 		return p, nil
 	}
-	rows, err := tx.Query(ctx, `select added->>'name' from activities
-		where element_id = $1 and kind = 'state' and added->>'name' is not null order by created_at desc, id desc limit 200`, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	names, err := fieldsql.New(tx).StatePhaseNamesOfElement(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +249,8 @@ func (s *Service) ElementLocks(ctx context.Context, tx pgx.Tx, el *Element) (map
 	return out, nil
 }
 
-// LockError è l'errore di un campo bloccato: dice perché e che cosa fare.
+// LockError è l'errore di un campo bloccato: dice perché e che cosa fare. I parametri sono mappe perché
+// servono solo a comporre il testo tradotto del messaggio.
 func LockError(el *Element, l FieldLock) error {
 	if l.Requester {
 		return InvalidParams("validation.field_locked_requester", l.Key, map[string]any{"phase": l.Phase, "until": l.Until, "key": el.Key},

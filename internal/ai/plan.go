@@ -12,9 +12,13 @@ import (
 	"regia/internal/platform/db"
 )
 
+// FeaturePlan è la funzione AI del suggerimento di piano di progetto: serve a scegliere il livello del modello e a leggere i permessi della funzione.
 const FeaturePlan = "plan"
+
+// PlanMarker apre il prompt del piano; i modelli finti usati nelle prove lo riconoscono per rispondere con un piano.
 const PlanMarker = "REGIA_PLAN_V1"
 
+// PlanSuggestion è la proposta del modello per un piano: voci nuove (giorni persona) e indicazioni. Resta una bozza, nulla viene approvato né scritto.
 type PlanSuggestion struct {
 	Steps  []projects.DraftStep `json:"steps"`
 	Advice string               `json:"advice"`

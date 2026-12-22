@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/docplan/internal/docplansql"
 	"regia/internal/modules/projects"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
@@ -29,48 +30,24 @@ type DocInfo struct {
 // missingDocs elenca i documenti richiesti non approvati. Con phaseID, solo quelli che servono entro quella fase
 // (la sua e le precedenti): i documenti senza fase non fermano nessun cancello.
 func (s *Service) missingDocs(ctx context.Context, tx pgx.Tx, projectID, phaseID string) ([]DocInfo, error) {
-	rows, err := tx.Query(ctx, `select e.title, coalesce(pe.ref, ''), coalesce(am.display_name, ag.name, ''), coalesce(d.author_member_id::text, ''),
-			coalesce(ph.name, ''), coalesce(ap.names, '')
-		from ext_deliverable d
-		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
-		left join elements pe on pe.tenant_id = d.tenant_id and pe.id = d.kb_page_id
-		left join members am on am.tenant_id = d.tenant_id and am.id = d.author_member_id
-		left join groups ag on ag.tenant_id = d.tenant_id and ag.id = d.author_group_id
-		left join plan_phases ph on ph.tenant_id = d.tenant_id and ph.id = d.plan_phase_id
-		left join lateral (select string_agg(coalesce(m.display_name, g.name), ', ' order by coalesce(m.display_name, g.name)) names
-			from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'doc_approver'
-			left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-			left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-			where sh.element_id = d.kb_page_id) ap on true
-		where d.internal and d.project_id = $1 and d.status not in ('cancelled', 'accepted')
-		  and ($2 = '' or (ph.id is not null and ph.ordinal <= (select ordinal from plan_phases where id::text = $2)))
-		order by ph.ordinal nulls last, e.number`, projectID, phaseID)
+	list, err := docplansql.New(tx).MissingDocs(ctx, docplansql.MissingDocsParams{ProjectID: projectID, PhaseID: phaseID})
 	if err != nil {
 		return nil, err
 	}
 	lang := i18n.Lang(ctx)
-	type rec struct{ name, page, author, authorID, phase, approvers string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (rec, error) {
-		var x rec
-		err := r.Scan(&x.name, &x.page, &x.author, &x.authorID, &x.phase, &x.approvers)
-		return x, err
-	})
-	if err != nil {
-		return nil, err
-	}
 	out := make([]DocInfo, 0, len(list))
 	for _, x := range list {
-		author := x.author
+		author := x.Author
 		if author == "" {
 			author = i18n.T(lang, "docplan.nobody")
 		}
 		who := i18n.T(lang, "docplan.who.noApprover", i18n.P{"author": author})
-		if x.approvers != "" {
-			who = i18n.T(lang, "docplan.who", i18n.P{"author": author, "approvers": x.approvers})
+		if x.Approvers != "" {
+			who = i18n.T(lang, "docplan.who", i18n.P{"author": author, "approvers": x.Approvers})
 		}
-		d := DocInfo{Name: x.name, PageKey: x.page, Author: x.author, WhoLine: who, Phase: x.phase}
-		if x.authorID != "" {
-			d.AuthorMembers = []string{x.authorID}
+		d := DocInfo{Name: x.Title, PageKey: x.PageKey, Author: x.Author, WhoLine: who, Phase: x.Phase}
+		if x.AuthorID != "" {
+			d.AuthorMembers = []string{x.AuthorID}
 		}
 		out = append(out, d)
 	}
@@ -198,68 +175,63 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 			v.NoSpace = true
 		}
 	}
-	qr, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, d.plan_row_key, d.status, coalesce(o.name, ''), d.no_longer_required,
-			coalesce(ph.name, ''), coalesce(ph.id::text, ''), coalesce(pe.ref, ''), coalesce(pe.title, ''), coalesce(po.name, ''), coalesce(k.version, 0),
-			k.approved_version, coalesce(am.display_name, ag.name, ''), coalesce(k.controlled, false), coalesce(r.source, ''), d.decision_note,
-			d.author_member_id::text, d.author_group_id::text,
-			coalesce((select array_agg(coalesce(m.display_name, g.name) order by coalesce(m.display_name, g.name))
-				from role_assignments sh join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
-				left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-				left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-				where sh.element_id = d.kb_page_id), '{}')
-		from ext_deliverable d
-		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join plan_phases ph on ph.tenant_id = d.tenant_id and ph.id = d.plan_phase_id
-		left join elements pe on pe.tenant_id = d.tenant_id and pe.id = d.kb_page_id and pe.deleted_at is null
-		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
-		left join kb_pages k on k.tenant_id = d.tenant_id and k.element_id = d.kb_page_id
-		left join members am on am.tenant_id = d.tenant_id and am.id = d.author_member_id
-		left join groups ag on ag.tenant_id = d.tenant_id and ag.id = d.author_group_id
-		left join document_plan_rows r on r.tenant_id = d.tenant_id and r.key = d.plan_row_key
-		where d.internal and d.project_id = $1
-		order by ph.ordinal nulls last, e.number`, proj.ID)
-	if err != nil {
+	if err := s.fillItems(ctx, tx, actor, proj.ID, planner, v); err != nil {
 		return nil, err
 	}
-	defer qr.Close()
+	if err := fillPhases(ctx, tx, proj.ID, v); err != nil {
+		return nil, err
+	}
+	if v.Notice, err = s.eng.VariantNoticeOf(ctx, tx, proj); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+// docItem converte la riga di un documento nella voce della scheda, con le azioni che chi guarda può fare. Se l'autore
+// è un gruppo, l'appartenenza di chi guarda si controlla dopo.
+func docItem(r docplansql.ProjectDocsRow, actor engine.Actor, planner bool) Item {
+	it := Item{ID: r.ID, Key: r.Ref, Name: r.Title, RowKey: r.RowKey, Status: r.Status, State: r.State, NoLongerRequired: r.NoLongerRequired,
+		Phase: r.Phase, PhaseID: r.PhaseID, PageKey: r.PageKey, PageTitle: r.PageTitle, PageState: r.PageState, PageVersion: int(r.PageVersion),
+		ApprovedVersion: intPtr(r.ApprovedVersion), Author: r.Author, HasApprover: r.HasApprover, Source: r.Source, DecisionNote: r.DecisionNote,
+		Approvers: r.Approvers}
+	authorMember, authorGroup := r.AuthorMemberID, r.AuthorGroupID
+	it.Required = it.Status != "cancelled"
+	it.Approved = it.Status == "accepted"
+	open := it.Status == "pending" || it.Status == "delivered"
+	it.CanChangeAuthor = planner && it.Required && open
+	it.CanRemind = planner && it.Required && !it.Approved && it.PageKey != "" && open &&
+		(authorGroup != nil || (authorMember != nil && *authorMember != actor.MemberID))
+	if it.Required && !it.Approved && !it.HasApprover {
+		it.CanComplete = planner || (authorMember != nil && *authorMember == actor.MemberID)
+	}
+	return it
+}
+
+// fillItems legge i documenti richiesti al progetto e dice, per ognuno, cosa può fare chi guarda.
+func (s *Service) fillItems(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, planner bool, v *View) error {
+	q := docplansql.New(tx)
+	docs, err := q.ProjectDocs(ctx, projectID)
+	if err != nil {
+		return err
+	}
 	byGroup := map[int]string{} // indice del documento → gruppo autore da controllare
-	for qr.Next() {
-		var it Item
-		var authorMember, authorGroup *string
-		if err := qr.Scan(&it.ID, &it.Key, &it.Name, &it.RowKey, &it.Status, &it.State, &it.NoLongerRequired, &it.Phase, &it.PhaseID,
-			&it.PageKey, &it.PageTitle, &it.PageState, &it.PageVersion, &it.ApprovedVersion, &it.Author, &it.HasApprover, &it.Source, &it.DecisionNote,
-			&authorMember, &authorGroup, &it.Approvers); err != nil {
-			return nil, err
-		}
-		it.Required = it.Status != "cancelled"
-		it.Approved = it.Status == "accepted"
+	for _, r := range docs {
+		it := docItem(r, actor, planner)
 		if it.Required {
 			v.Required++
 			if !it.Approved {
 				v.Missing++
 			}
 		}
-		it.CanChangeAuthor = planner && it.Required && (it.Status == "pending" || it.Status == "delivered")
-		it.CanRemind = planner && it.Required && !it.Approved && it.PageKey != "" && (it.Status == "pending" || it.Status == "delivered") &&
-			(authorGroup != nil || (authorMember != nil && *authorMember != actor.MemberID))
-		if it.Required && !it.Approved && !it.HasApprover {
-			it.CanComplete = planner || (authorMember != nil && *authorMember == actor.MemberID)
-			if !it.CanComplete && authorGroup != nil && engine.IsUUID(actor.MemberID) {
-				byGroup[len(v.Items)] = *authorGroup
-			}
+		if it.Required && !it.Approved && !it.HasApprover && !it.CanComplete && r.AuthorGroupID != nil && engine.IsUUID(actor.MemberID) {
+			byGroup[len(v.Items)] = *r.AuthorGroupID
 		}
 		v.Items = append(v.Items, it)
 	}
-	if err := qr.Err(); err != nil {
-		return nil, err
-	}
-	qr.Close()
-	// Il gruppo autore si controlla a righe chiuse: una query dentro il ciclo darebbe «conn busy».
 	for i, g := range byGroup {
-		var mine bool
-		if err := tx.QueryRow(ctx, `select $1::uuid in (select member_groups($2::uuid))`, g, actor.MemberID).Scan(&mine); err != nil {
-			return nil, err
+		mine, err := q.MemberInGroup(ctx, docplansql.MemberInGroupParams{GroupID: g, MemberID: actor.MemberID})
+		if err != nil {
+			return err
 		}
 		v.Items[i].CanComplete = mine
 	}
@@ -267,24 +239,23 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 		if !v.Items[i].CanRemind {
 			continue
 		}
-		if err := tx.QueryRow(ctx, `select coalesce(reminded_at > now() - make_interval(secs => $2), false) from ext_deliverable where element_id::text = $1`,
-			v.Items[i].ID, docNudgeSecs).Scan(&v.Items[i].Reminded); err != nil {
-			return nil, err
+		reminded, err := q.RecentlyReminded(ctx, docplansql.RecentlyRemindedParams{ElementID: v.Items[i].ID, Secs: docNudgeSecs})
+		if err != nil {
+			return err
 		}
+		v.Items[i].Reminded = reminded
 	}
-	pr, err := tx.Query(ctx, `select id::text, name, gate_enabled from plan_phases where project_id = $1 order by ordinal`, proj.ID)
+	return nil
+}
+
+// fillPhases conta, per ogni fase del progetto con documenti, quanti servono e quanti mancano.
+func fillPhases(ctx context.Context, tx pgx.Tx, projectID string, v *View) error {
+	phs, err := docplansql.New(tx).ProjectPhases(ctx, projectID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	phs, err := pgx.CollectRows(pr, func(r pgx.CollectableRow) (PhaseDocs, error) {
-		var p PhaseDocs
-		err := r.Scan(&p.ID, &p.Name, &p.Gate)
-		return p, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range phs {
+	for _, ph := range phs {
+		p := PhaseDocs{ID: ph.ID, Name: ph.Name, Gate: ph.GateEnabled}
 		for _, it := range v.Items {
 			if it.PhaseID == p.ID && it.Required {
 				p.Required++
@@ -297,10 +268,23 @@ func (s *Service) view(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj 
 			v.Phases = append(v.Phases, p)
 		}
 	}
-	if v.Notice, err = s.eng.VariantNoticeOf(ctx, tx, proj); err != nil {
-		return nil, err
-	}
-	return v, nil
+	return nil
+}
+
+// recalcAudit, completeActivity e completeAudit sono i dati registrati dal ricalcolo e dal completamento di un documento.
+type recalcAudit struct {
+	Created     int `json:"created"`
+	Cancelled   int `json:"cancelled"`
+	Reactivated int `json:"reactivated"`
+}
+
+type completeActivity struct {
+	Document string `json:"document"`
+	Version  int    `json:"version"`
+}
+
+type completeAudit struct {
+	Version int `json:"version"`
 }
 
 // Recalc ricalcola a mano i documenti richiesti al progetto (chi pianifica il progetto).
@@ -322,12 +306,35 @@ func (s *Service) Recalc(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.recalc", EntityType: projects.TypeProject, EntityID: proj.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"created": res.Created, "cancelled": res.Cancelled, "reactivated": res.Reactivated}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "docplan.recalc", EntityType: projects.TypeProject, EntityID: proj.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		recalcAudit{Created: res.Created, Cancelled: res.Cancelled, Reactivated: res.Reactivated}); err != nil {
 		return nil, err
 	}
 	return s.view(ctx, tx, actor, proj, res)
+}
+
+// checkCompletable controlla che chi chiede sia l'autore (o chi pianifica) e che il documento sia completabile.
+func checkCompletable(ctx context.Context, q *docplansql.Queries, actor engine.Actor, planner bool, d docplansql.DeliverableForCompleteRow) error {
+	authorMember, authorGroup := d.AuthorMemberID, d.AuthorGroupID
+	mine := authorMember != nil && *authorMember == actor.MemberID
+	if !mine && authorGroup != nil && engine.IsUUID(actor.MemberID) {
+		// Se il controllo del gruppo fallisce la persona non risulta autrice (come prima: l'errore non si propaga).
+		mine, _ = q.MemberInGroup(ctx, docplansql.MemberInGroupParams{GroupID: *authorGroup, MemberID: actor.MemberID})
+	}
+	if !mine && !planner {
+		return engine.ErrForbidden
+	}
+	if d.Controlled {
+		return engine.InvalidCode("validation.docplan.complete_controlled", "ref", "il documento ha approvatori: si completa con l'approvazione della pagina")
+	}
+	if d.Status != "pending" && d.Status != "delivered" {
+		return engine.InvalidCode("validation.docplan.complete_status", "ref", "si completa solo un documento ancora da scrivere")
+	}
+	if int(d.Version) < 2 {
+		return engine.InvalidCode("validation.docplan.complete_no_version", "ref", "scrivi e salva almeno una versione del testo prima di segnarlo completato")
+	}
+	return nil
 }
 
 // Complete: l'autore di un documento senza approvatore lo segna completato (la pagina ha almeno una versione scritta
@@ -340,54 +347,37 @@ func (s *Service) Complete(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if del.TypeKey != projects.TypeDeliverable {
 		return nil, engine.ErrNotFound
 	}
-	var projectID, status string
-	var pageID *string
-	var authorMember, authorGroup *string
-	var controlled bool
-	var version int
-	err = tx.QueryRow(ctx, `select d.project_id::text, d.status, d.kb_page_id::text, d.author_member_id::text, d.author_group_id::text,
-			coalesce(k.controlled, false), coalesce(k.version, 0)
-		from ext_deliverable d left join kb_pages k on k.tenant_id = d.tenant_id and k.element_id = d.kb_page_id
-		where d.element_id = $1 and d.internal`, del.ID).Scan(&projectID, &status, &pageID, &authorMember, &authorGroup, &controlled, &version)
+	q := docplansql.New(tx)
+	d, err := q.DeliverableForComplete(ctx, del.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	projectID, version := d.ProjectID, int(d.Version)
 	planner, err := s.canPlan(ctx, tx, actor, projectID)
 	if err != nil {
 		return nil, err
 	}
-	mine := authorMember != nil && *authorMember == actor.MemberID
-	if !mine && authorGroup != nil && engine.IsUUID(actor.MemberID) {
-		_ = tx.QueryRow(ctx, `select $1::uuid in (select member_groups($2::uuid))`, *authorGroup, actor.MemberID).Scan(&mine)
-	}
-	if !mine && !planner {
-		return nil, engine.ErrForbidden
-	}
-	if controlled {
-		return nil, engine.InvalidCode("validation.docplan.complete_controlled", "ref", "il documento ha approvatori: si completa con l'approvazione della pagina")
-	}
-	if status != "pending" && status != "delivered" {
-		return nil, engine.InvalidCode("validation.docplan.complete_status", "ref", "si completa solo un documento ancora da scrivere")
-	}
-	if version < 2 {
-		return nil, engine.InvalidCode("validation.docplan.complete_no_version", "ref", "scrivi e salva almeno una versione del testo prima di segnarlo completato")
+	if err := checkCompletable(ctx, q, actor, planner, d); err != nil {
+		return nil, err
 	}
 	act := sysActor(actor)
 	act.MemberID = actor.MemberID
 	if err := s.setStatus(ctx, tx, act, del.ID, "accepted", "Completato dall'autore", false); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update ext_deliverable set completed_version = $2 where element_id = $1`, del.ID, version); err != nil {
+	// La versione viene dalla pagina (colonna a 32 bit).
+	cv := d.Version
+	if err := q.SetCompletedVersion(ctx, docplansql.SetCompletedVersionParams{ElementID: del.ID, Version: &cv}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "docplan", "completed", map[string]any{"document": del.Title, "version": version}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "docplan", "completed", completeActivity{Document: del.Title, Version: version}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.complete", EntityType: projects.TypeDeliverable, EntityID: del.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"version": version}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "docplan.complete", EntityType: projects.TypeDeliverable, EntityID: del.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, completeAudit{Version: version}); err != nil {
 		return nil, err
 	}
 	proj, err := s.eng.Get(ctx, tx, engine.SystemReader, projectID)
@@ -460,37 +450,90 @@ func (s *Service) PagePrint(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.ErrNotFound
 	}
 	it := Item{PageKey: pg.Key, PageTitle: pg.Title, Name: pg.Title, PageState: pg.State, Required: true}
-	var controlled bool
-	if err := tx.QueryRow(ctx, `select controlled, version, approved_version from kb_pages where element_id = $1`, pg.ID).
-		Scan(&controlled, &it.PageVersion, &it.ApprovedVersion); err != nil {
+	q := docplansql.New(tx)
+	c, err := q.PageControl(ctx, pg.ID)
+	if err != nil {
 		return nil, err
 	}
-	it.HasApprover = controlled
+	it.PageVersion, it.ApprovedVersion = int(c.Version), intPtr(c.ApprovedVersion)
+	it.HasApprover = c.Controlled
 	it.Approvers = []string{}
 	it.Approved = it.ApprovedVersion != nil
-	var pk, pt, name *string
-	// Lo stato del documento nel piano: la pagina lo dice con le stesse parole del piano.
-	_ = tx.QueryRow(ctx, `select status from ext_deliverable where internal and kb_page_id = $1 limit 1`, pg.ID).Scan(&it.Status)
-	_ = tx.QueryRow(ctx, `select pr.ref, pr.title, e.title from ext_deliverable d
-		join elements pr on pr.tenant_id = d.tenant_id and pr.id = d.project_id
-		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id
-		where d.internal and d.kb_page_id = $1 limit 1`, pg.ID).Scan(&pk, &pt, &name)
+	// Lo stato del documento nel piano: la pagina lo dice con le stesse parole del piano. Una pagina fuori dal piano
+	// non ha né stato né progetto, e un errore di lettura lascia i campi vuoti (come prima).
+	it.Status, _ = q.StatusOfPage(ctx, pg.ID)
+	owner, _ := q.ProjectOfPage(ctx, pg.ID)
 	d, err := s.docOf(ctx, tx, actor, it)
 	if err != nil {
 		return nil, err
 	}
-	if pk != nil && pt != nil {
-		d.Project = &Ref{Key: *pk, Title: *pt}
+	if owner.ProjectKey != nil {
+		d.Project = &Ref{Key: *owner.ProjectKey, Title: owner.ProjectTitle}
 	}
-	if name != nil {
-		d.Name = *name
+	if owner.Name != "" {
+		d.Name = owner.Name
 	}
 	return d, nil
+}
+
+// docVersion sceglie la versione del testo che vale per il fascicolo; 0 se nessuna (testo non approvato).
+func (s *Service) docVersion(ctx context.Context, q *docplansql.Queries, it Item, pageID string) (int, error) {
+	version := 0
+	switch {
+	case it.HasApprover && it.ApprovedVersion != nil:
+		version = *it.ApprovedVersion
+	case !it.HasApprover && it.Status == "accepted":
+		// Per pagina e non per elemento: alla stampa di una pagina sola l'elemento del piano non si sa (it.ID vuoto).
+		cv, err := q.CompletedVersionOfPage(ctx, pageID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return 0, err
+		}
+		switch {
+		case cv != nil:
+			version = int(*cv)
+		default:
+			version = it.PageVersion
+		}
+	case !it.HasApprover && it.ID == "":
+		// Pagina fuori dal piano, non controllata: vale l'ultima versione.
+		version = it.PageVersion
+	}
+	return version, nil
+}
+
+// approvalOf riempie in chi ha approvato il testo: gli approvatori della pagina o, senza approvatori, chi ha completato il documento.
+func approvalOf(ctx context.Context, q *docplansql.Queries, it Item, pageID string, byName *string, d *Doc) error {
+	if it.HasApprover {
+		names, err := q.ApprovedByNames(ctx, pageID)
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			if strings.TrimSpace(n) != "" {
+				d.ApprovedBy = append(d.ApprovedBy, n)
+			}
+		}
+		if len(d.ApprovedBy) == 0 && byName != nil {
+			d.ApprovedBy = append(d.ApprovedBy, *byName)
+		}
+	} else if it.ID != "" {
+		// Se la lettura fallisce il documento resta senza chi l'ha deciso, come prima.
+		dec, _ := q.DecidedBy(ctx, it.ID)
+		if dec.DisplayName != nil {
+			d.ApprovedBy = append(d.ApprovedBy, *dec.DisplayName)
+		}
+		if dec.DecidedAt != nil {
+			s := dec.DecidedAt.UTC().Format(time.RFC3339)
+			d.ApprovedAt = &s
+		}
+	}
+	return nil
 }
 
 // docOf aggiunge all'elemento il testo che vale: la versione approvata se il documento ha approvatori, altrimenti
 // quella con cui l'autore l'ha completato (se completato). Il testo non approvato non esce nel fascicolo.
 func (s *Service) docOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, it Item) (*Doc, error) {
+	q := docplansql.New(tx)
 	d := &Doc{Item: it}
 	if d.Approvers == nil {
 		d.Approvers = []string{}
@@ -507,38 +550,19 @@ func (s *Service) docOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, it I
 	if err != nil {
 		return nil, err
 	}
-	version := 0
-	switch {
-	case it.HasApprover && it.ApprovedVersion != nil:
-		version = *it.ApprovedVersion
-	case !it.HasApprover && it.Status == "accepted":
-		var cv *int
-		// Per pagina e non per elemento: alla stampa di una pagina sola l'elemento del piano non si sa (it.ID vuoto).
-		if err := tx.QueryRow(ctx, `select completed_version from ext_deliverable where internal and kb_page_id = $1 limit 1`, pg.ID).Scan(&cv); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		switch {
-		case cv != nil:
-			version = *cv
-		default:
-			version = it.PageVersion
-		}
-	case !it.HasApprover && it.ID == "":
-		// Pagina fuori dal piano, non controllata: vale l'ultima versione.
-		version = it.PageVersion
+	version, err := s.docVersion(ctx, q, it, pg.ID)
+	if err != nil {
+		return nil, err
 	}
 	if version == 0 {
 		return d, nil
 	}
-	var at *time.Time
-	var byName *string
-	var text string
-	err = tx.QueryRow(ctx, `select coalesce(v.body->>'md', ''), v.approved_at, m.display_name
-		from page_versions v left join members m on m.tenant_id = v.tenant_id and m.id = v.approved_by
-		where v.element_id = $1 and v.version = $2`, pg.ID, version).Scan(&text, &at, &byName)
+	// Il numero di versione sta nella colonna a 32 bit della pagina.
+	pv, err := q.PageVersionText(ctx, docplansql.PageVersionTextParams{PageID: pg.ID, Version: int32(version)})
 	if err != nil {
 		return nil, err
 	}
+	at, byName, text := pv.ApprovedAt, pv.ApprovedBy, pv.Text
 	d.Version, d.Text = version, text
 	sum := sha256.Sum256([]byte(text))
 	d.Sha256 = hex.EncodeToString(sum[:])
@@ -546,41 +570,8 @@ func (s *Service) docOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, it I
 		s := at.UTC().Format(time.RFC3339)
 		d.ApprovedAt = &s
 	}
-	if it.HasApprover {
-		rows, err := tx.Query(ctx, `select distinct coalesce(m.display_name, '') from approval_steps st
-			join approval_requests r on r.tenant_id = st.tenant_id and r.id = st.request_id
-			left join members m on m.tenant_id = st.tenant_id and m.id = st.decided_by
-			where r.element_id = $1 and r.subject = 'kb_document' and r.status in ('approved', 'approved_with_conditions')
-			  and st.decision in ('approved', 'approved_with_conditions') and r.id = (select r2.id from approval_requests r2 where r2.element_id = $1
-			    and r2.subject = 'kb_document' and r2.status in ('approved', 'approved_with_conditions') order by r2.closed_at desc nulls last limit 1)
-			order by 1`, pg.ID)
-		if err != nil {
-			return nil, err
-		}
-		names, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return nil, err
-		}
-		for _, n := range names {
-			if strings.TrimSpace(n) != "" {
-				d.ApprovedBy = append(d.ApprovedBy, n)
-			}
-		}
-		if len(d.ApprovedBy) == 0 && byName != nil {
-			d.ApprovedBy = append(d.ApprovedBy, *byName)
-		}
-	} else if it.ID != "" {
-		var who *string
-		var when *time.Time
-		_ = tx.QueryRow(ctx, `select m.display_name, d.decided_at from ext_deliverable d left join members m on m.tenant_id = d.tenant_id and m.id = d.decided_by
-			where d.element_id = $1`, it.ID).Scan(&who, &when)
-		if who != nil {
-			d.ApprovedBy = append(d.ApprovedBy, *who)
-		}
-		if when != nil {
-			s := when.UTC().Format(time.RFC3339)
-			d.ApprovedAt = &s
-		}
+	if err := approvalOf(ctx, q, it, pg.ID, byName, d); err != nil {
+		return nil, err
 	}
 	return d, nil
 }

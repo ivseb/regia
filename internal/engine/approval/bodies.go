@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 )
 
 // bodyByID: Body è l'id di un organo, non un tipo.
@@ -20,12 +21,12 @@ func bodyByID(body string) bool { return engine.IsUUID(body) }
 
 // resolveBody trova l'organo attivo indicato da Body (id o tipo); "" se non c'è.
 func resolveBody(ctx context.Context, tx pgx.Tx, body string) (string, error) {
-	q := `select id::text from governance_bodies where kind = $1 and not archived order by lower(name), id limit 1`
+	q := approvalsql.New(tx)
+	find := q.ResolveBodyByKind
 	if bodyByID(body) {
-		q = `select id::text from governance_bodies where id::text = $1 and not archived`
+		find = q.ResolveBodyByID
 	}
-	var id string
-	err := tx.QueryRow(ctx, q, body).Scan(&id)
+	id, err := find(ctx, body)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -34,13 +35,13 @@ func resolveBody(ctx context.Context, tx pgx.Tx, body string) (string, error) {
 
 // bodiesOf conta gli organi attivi indicati da Body: per un id 0 o 1, per un tipo quanti ce ne sono.
 func bodiesOf(ctx context.Context, tx pgx.Tx, body string) (int, error) {
-	q := `select count(*) from governance_bodies where kind = $1 and not archived`
+	q := approvalsql.New(tx)
+	count := q.CountBodiesByKind
 	if bodyByID(body) {
-		q = `select count(*) from governance_bodies where id::text = $1 and not archived`
+		count = q.CountBodiesByID
 	}
-	var n int
-	err := tx.QueryRow(ctx, q, body).Scan(&n)
-	return n, err
+	n, err := count(ctx, body)
+	return int(n), err
 }
 
 // ambiguousBodies: per ogni tipo di organo citato dalle regole con più organi attivi, quali sono
@@ -62,19 +63,14 @@ func ambiguousBodies(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[strin
 	if len(kinds) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select kind, id::text, name from governance_bodies b
-		where kind = any($1) and not archived
-		  and (select count(*) from governance_bodies o where o.kind = b.kind and not o.archived) > 1
-		order by kind, lower(name), id`, kinds)
+	rows, err := approvalsql.New(tx).AmbiguousBodies(ctx, kinds)
 	if err != nil {
 		return nil, err
 	}
-	var kind, id, name string
-	_, err = pgx.ForEachRow(rows, []any{&kind, &id, &name}, func() error {
-		out["body:"+kind] = append(out["body:"+kind], Choice{Key: id, Name: name})
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out["body:"+r.Kind] = append(out["body:"+r.Kind], Choice{Key: r.ID, Name: r.Name})
+	}
+	return out, nil
 }
 
 // FirstBody dice quale organo deciderebbe per primo se si aprisse ora la richiesta della politica dello stage
@@ -97,7 +93,7 @@ func (s *Service) FirstBody(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 		if id, err = resolveBody(ctx, tx, a.Body); err != nil || id == "" {
 			return "", "", err
 		}
-		err = tx.QueryRow(ctx, "select name from governance_bodies where id::text = $1", id).Scan(&name)
+		name, err = approvalsql.New(tx).BodyName(ctx, id)
 		return id, name, err
 	}
 	return "", "", nil

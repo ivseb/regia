@@ -8,8 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/campaignsql"
 	"regia/internal/modules/governance"
-	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Candidate è una richiesta viva che si può portare nella campagna.
@@ -31,43 +32,20 @@ func (c *Campaigns) Candidates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	gf := ""
-	if x.GroupField != nil {
-		gf = *x.GroupField
-	}
-	rows, err := tx.Query(ctx, `
-		select e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), oc.title, `+groupExpr("$3::text")+`
-		from ext_demand d
-		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and not e.is_draft
-		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join demand_campaigns oc on oc.tenant_id = d.tenant_id and oc.id = d.campaign_id
-		left join budget_periods bp on bp.tenant_id = d.tenant_id and bp.id = d.budget_period_id
-		where d.campaign_id is distinct from $1::uuid and d.merged_into_element_id is null
-		  and coalesce(o.category, 'todo') in ('todo', 'in_progress')
-		  and (d.campaign_id is null or oc.status <> 'closed')
-		  and (bp.fiscal_year_id is null or bp.fiscal_year_id = $2::uuid)
-		order by e.created_at desc, e.id limit 500`, id, x.FiscalYearID, gf)
+	rows, err := campaignsql.New(tx).ListCandidates(ctx, campaignsql.ListCandidatesParams{
+		CampaignID: id, FiscalYearID: x.FiscalYearID, GroupField: sqlval.Deref(x.GroupField),
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []Candidate{}
+	out := make([]Candidate, len(rows))
 	var vals []string
-	for rows.Next() {
-		var k Candidate
-		if err := rows.Scan(&k.ID, &k.Key, &k.Title, &k.State, &k.Campaign, &k.Group); err != nil {
-			return nil, err
+	for i, r := range rows {
+		out[i] = Candidate{ID: r.ID, Key: r.Ref, Title: r.Title, State: r.State, Campaign: r.Campaign, Group: r.GroupValue}
+		if r.GroupValue != nil {
+			vals = append(vals, *r.GroupValue)
 		}
-		if k.Group != nil {
-			vals = append(vals, *k.Group)
-		}
-		out = append(out, k)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
 	lab, err := labelsOf(ctx, tx, vals)
 	if err != nil {
 		return nil, err
@@ -111,17 +89,17 @@ func (c *Campaigns) AddRequests(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return 0, err
 		}
 		if el.TypeKey != TypeKey {
-			return 0, engine.InvalidParams("validation.campagna.not_a_request", "refs", map[string]any{"key": el.Key}, "%s non è una richiesta", el.Key)
+			return 0, engine.InvalidParam("validation.campagna.not_a_request", "refs", "key", el.Key, "%s non è una richiesta", el.Key)
 		}
 		ids = append(ids, el.ID)
 	}
-	tag, err := tx.Exec(ctx, `update ext_demand set campaign_id = $1 where element_id = any($2::uuid[]) and campaign_id is distinct from $1::uuid`, id, ids)
+	count, err := campaignsql.New(tx).AddRequests(ctx, campaignsql.AddRequestsParams{CampaignID: id, ElementIds: ids})
 	if err != nil {
 		return 0, err
 	}
-	n := int(tag.RowsAffected())
+	n := int(count)
 	if n > 0 {
-		if err := audited(ctx, tx, actor, "demand.campaign.update", id, map[string]any{"requests_added": n}); err != nil {
+		if err := audited(ctx, tx, actor, "demand.campaign.update", id, campaignRequestsAdded{RequestsAdded: n}); err != nil {
 			return 0, err
 		}
 	}
@@ -144,30 +122,28 @@ func (c *Campaigns) RemoveRequest(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `update ext_demand set campaign_id = null where element_id = $1 and campaign_id = $2`, el.ID, id)
+	count, err := campaignsql.New(tx).RemoveRequest(ctx, campaignsql.RemoveRequestParams{ElementID: el.ID, CampaignID: id})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if count == 0 {
 		return engine.ErrNotFound
 	}
-	return audited(ctx, tx, actor, "demand.campaign.update", id, map[string]any{"request_removed": el.Key})
+	return audited(ctx, tx, actor, "demand.campaign.update", id, campaignRequestRemoved{RequestRemoved: el.Key})
 }
 
 // openCampaignFor: la campagna aperta in cui entra una richiesta nuova del portale, con il campo di raggruppamento.
 func openCampaignFor(ctx context.Context, tx pgx.Tx) (id string, groupField *string, err error) {
-	err = tx.QueryRow(ctx, `select c.id::text, c.group_field from demand_campaigns c
-		join fiscal_years f on f.tenant_id = c.tenant_id and f.id = c.fiscal_year_id
-		where c.status = 'open' order by f.start_date desc limit 1`).Scan(&id, &groupField)
+	row, err := campaignsql.New(tx).LatestOpenCampaign(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, nil
 	}
-	return id, groupField, err
+	return row.ID, row.GroupField, err
 }
 
 // CampaignPrefill precompila il campo del gruppo di una richiesta che sta nascendo dal portale: se c'è una campagna
 // aperta e la persona è stata invitata per un gruppo, il valore entra nei campi (se la persona non ne ha già scelto uno).
-// fields è la mappa dei campi che il portale sta per scrivere; si chiama prima di creare la richiesta e restituisce la mappa da usare.
+// I campi personalizzati del portale hanno chiavi e tipi definiti da ciascuna organizzazione.
 func CampaignPrefill(ctx context.Context, tx pgx.Tx, memberID string, fields map[string]any) (map[string]any, error) {
 	if memberID == "" {
 		return fields, nil
@@ -179,19 +155,16 @@ func CampaignPrefill(ctx context.Context, tx pgx.Tx, memberID string, fields map
 	if v, ok := fields[*gf]; ok && v != nil && v != "" {
 		return fields, nil
 	}
-	var g *string
-	if err := tx.QueryRow(ctx, `select i.group_value from demand_campaign_invites i
-		where i.campaign_id = $1 and i.member_id = $2 and i.group_value is not null`, id, memberID).Scan(&g); err != nil {
+	q := campaignsql.New(tx)
+	g, err := q.InvitedGroup(ctx, campaignsql.InvitedGroupParams{CampaignID: id, MemberID: memberID})
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fields, nil
 		}
 		return fields, err
 	}
-	var applies bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from type_fields tf
-			join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-			join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id
-			where t.key = $1 and f.key = $2 and not f.is_multi)`, TypeKey, *gf).Scan(&applies); err != nil {
+	applies, err := q.AppliesToType(ctx, campaignsql.AppliesToTypeParams{TypeKey: TypeKey, FieldKey: *gf})
+	if err != nil {
 		return fields, err
 	}
 	if applies && g != nil {
@@ -209,8 +182,7 @@ func AttachToOpenCampaign(ctx context.Context, tx pgx.Tx, elementID string) erro
 	if err != nil || id == "" {
 		return err
 	}
-	_, err = tx.Exec(ctx, `update ext_demand set campaign_id = $2 where element_id = $1 and campaign_id is null`, elementID, id)
-	return err
+	return campaignsql.New(tx).AttachRequest(ctx, campaignsql.AttachRequestParams{ElementID: elementID, CampaignID: id})
 }
 
 // WorkshopInput: a quale seduta e quali richieste portare all'ordine del giorno.
@@ -256,8 +228,8 @@ func (c *Campaigns) Workshop(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if (g != nil && !sameVal(g, r.Group)) || (s != nil && !sameVal(s, r.Subgroup)) {
 			continue
 		}
-		var present bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from meeting_items where meeting_id = $1 and element_id = $2)`, in.MeetingID, r.ID).Scan(&present); err != nil {
+		present, err := campaignsql.New(tx).MeetingHasRequest(ctx, campaignsql.MeetingHasRequestParams{MeetingID: in.MeetingID, ElementID: r.ID})
+		if err != nil {
 			return nil, err
 		}
 		if present {
@@ -270,9 +242,8 @@ func (c *Campaigns) Workshop(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		out.Added = append(out.Added, r.Key)
 	}
 	if len(out.Added) > 0 {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "demand.campaign.update", EntityType: "demand_campaign", EntityID: id,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"workshop_meeting": in.MeetingID, "requests": len(out.Added)}}); err != nil {
+		payload := campaignWorkshop{WorkshopMeeting: in.MeetingID, Requests: len(out.Added)}
+		if err := audited(ctx, tx, actor, "demand.campaign.update", id, payload); err != nil {
 			return nil, err
 		}
 	}

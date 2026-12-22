@@ -17,7 +17,7 @@ Migrazione `0024_devsecops.sql`; test in `internal/itest/devsecops_test.go`.
 
 ## DevSecOps, fase 2: vulnerabilità governate (piano, passo 21)
 
-Migrazione `0033_vulnerabilita.sql`; codice in `internal/modules/devsecops` (`vuln*.go`), API in `internal/api/devsecops_vuln.go`, interfaccia in `web/src/pages/Vulnerabilities.tsx` e `VulnerabilityConfig.tsx`; test `internal/itest/devsecops_vuln_test.go`.
+Migrazione `0033_vulnerabilita.sql`; codice in `internal/modules/devsecops` (`vuln*.go`), API in `internal/api/devsecops/devsecops_vuln.go`, interfaccia in `web/src/pages/Vulnerabilities.tsx` e `VulnerabilityConfig.tsx`; test `internal/itest/devsecops_vuln_test.go`.
 
 - **API** (`/api/v1/devsecops/vuln/...`, lettura con `element.read`, azioni con `element.write` o chi configura il catalogo):
   - `GET dashboard` (filtri `team`, `application`, `severity`, `q`, `mine`), `GET items` (più `stage` = open, un singolo stadio, closed, all; `due` = overdue, soon, nosla; `sort`, `limit`, `offset`), `GET items/{id}` con storia ed eccezioni;
@@ -50,7 +50,7 @@ Guida per chi configura in [devsecops-github.md](../devsecops-github.md); migraz
 ## DevSecOps, gate di rilascio (piano, passo 21, fase 4)
 
 - **Migrazione:** `0035_gate_rilascio.sql` (`gate_policies`, `gate_decisions`, `gate_overrides`, `gate_evidence_map`; aggiunge `devsecops.gate` al ruolo «Pipeline» dei tenant esistenti e il soggetto `gate_override` alle approvazioni).
-- **Modulo:** `internal/modules/devsecops`, file `gate_policy.go` (regole, validazione, approvatori), `gate_eval.go` (valutazione e registrazione), `gate_override.go`, `gate_evidence.go` (evidenze GRC e mappatura), `gate_views.go` (configurazione, pannello, decisioni). Rotte in `internal/api/devsecops_gate.go`. `devsecops.Service.SetGate(grc, approvals)` collega conformità e approvazioni (`gateInit`); `PublicURL` rende assoluti i link.
+- **Modulo:** `internal/modules/devsecops`, file `gate_policy.go` (regole, validazione, approvatori), `gate_eval.go` (valutazione e registrazione), `gate_override.go`, `gate_evidence.go` (evidenze GRC e mappatura), `gate_views.go` (configurazione, pannello, decisioni). Rotte in `internal/api/devsecops/devsecops_gate.go`. `devsecops.Service.SetGate(grc, approvals)` collega conformità e approvazioni (`GateInit`); `PublicURL` rende assoluti i link.
 - **Permesso:** `devsecops.gate` (ruolo «Pipeline»); non è di sola lettura perché ogni chiamata registra una decisione. Le letture usano `element.read`, la configurazione `devsecops.admin` o `tenant.admin`, chiedere un override `element.write`.
 - **Regole:** per ambiente (`*` = tutti gli altri) con modalità `off`, `warn`, `block` e un elenco di regole (`requirements`, `vulnerabilities`, `change_approved`, `window`, `checks`, `condition`), ciascuna con livello `block` o `warn`. `requirements` riusa `requirements.GateCheck` (il gate dei requisiti senza audit, estratto da `ReleaseGate`); `condition` valuta il linguaggio dei processi su `engine.ElementFacts` (elenco dei fatti per l'editor: `engine.TypeFacts`).
 - **Decisioni:** una riga per chiamata (le identiche entro cinque minuti valgono una), con esito, esito grezzo, modalità, motivi, audit `devsecops.gate` e voce `gate` nella storia dell'applicazione e della richiesta.
@@ -62,7 +62,7 @@ Guida per chi configura in [devsecops-github.md](../devsecops-github.md); migraz
 
 ## DevSecOps, metriche DORA delle quattro chiavi (piano, passo 21, fase 5a)
 
-Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops_dora.go`, interfaccia in `web/src/pages/Dora.tsx` e `web/src/doraApi.ts`.
+Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops/devsecops_dora.go`, interfaccia in `web/src/pages/Dora.tsx` e `web/src/doraApi.ts`.
 
 - **Punti:** in `metric_points` (chiavi `dora.deploy_frequency`, `dora.lead_time_days`, `dora.change_failure_rate`, `dora.mttr_hours`, `dora.level`), con ambito (`tenant`, `team`, `application`, `asset`, `service`), soggetto e periodo (`week`, `month`, `quarter`, di calendario in UTC). La chiave primaria si allarga con `scope`, `subject_id` e `period`.
 - **Ricalcolo:** job `RunDora` ogni ora (periodo in corso e precedente, tutta la finestra una volta al giorno e all'avvio) e `POST /devsecops/dora/recompute` (catalogo o amministratore) per tutta la finestra: 26 settimane, 12 mesi, 8 trimestri.
@@ -128,7 +128,7 @@ Guida per chi configura in [devsecops-servicenow.md](../devsecops-servicenow.md)
   - `serve.go` crea il servizio con `devsecopsServiceNow`, dove si legge il proxy, e avvia `snSvc.Run(ctx, time.Minute)`;
   - `Options.Dora` è il modulo devsecops, per il primo ricalcolo delle metriche;
   - in `api.New` senza `Options.ServiceNow` il servizio si crea senza job.
-- **API** (`internal/api/devsecops_servicenow.go`):
+- **API** (`internal/api/devsecops/devsecops_servicenow.go`):
   - `/api/v1/devsecops/servicenow/integrations[/{id}]` con `test`, `webhook-secret`, `services`, `services/{id}` (PUT `{"status","application_id"}`), `services/accept`, `discover`, `sync[?full=true]` e `runs`; richiede `tenant.admin`, e le modifiche della configurazione solo una sessione;
   - `GET /incidents?application=&integration=&proposals=true` e `GET /changes?application=` con `element.read`; le proposte richiedono anche il permesso di segnalare un incidente;
   - `GET /incidents/{id}/proposal`, `POST /incidents/{id}/promote` (`risk.CreateIncident` e collegamento nella stessa transazione), `POST /incidents/{id}/link`, `POST /incidents/{id}/decision` (`counted`, `excluded`, `pending`), con `element.write` o `incident.manage`;
@@ -167,7 +167,7 @@ Guida per chi configura in [devsecops-alm.md](../devsecops-alm.md). È il primo 
   - `certification_tests.go`: `certTests` aggiunge a `CertData.Tests` una riga per test set del change (`TestRun` con `planned`, `blocked`, `not_run`, `detail`); `certDefects` riempie `CertData.Defects`; `TestTotals` ha `planned`, `blocked`, `not_run`; evidenza GRC sulla sorgente `tests` (collettore `devsecops.tests`) alla generazione.
   - `gate_tests.go`: regola `tests` (`testsParams` in `gate_policy.go`) sui test set del change dell'applicazione, o senza applicazione. `changeNumbers` (`gate_eval.go`) è in comune con la regola ServiceNow.
 - **Collegamento:** `serve.go` crea il servizio con `devsecopsALM` e avvia `almSvc.Run(ctx, time.Minute)`; in `api.New` senza `Options.ALM` il servizio si crea senza job.
-- **API** (`internal/api/devsecops_alm.go`):
+- **API** (`internal/api/devsecops/devsecops_alm.go`):
   - `/api/v1/devsecops/alm/integrations[/{id}]` con `test`, `units`, `units/{id}` (PUT `{"status","application_id"}`), `units/accept`, `discover`, `sync[?full=true]` e `runs`: richiede `tenant.admin`, e le modifiche della configurazione solo una sessione;
   - `GET /api/v1/devsecops/alm/test-sets?integration=&change=&limit=` con `element.read`.
 - **Interfaccia:** `/settings/integrations/alm`, sezione Test della certificazione del rilascio, regola «Test del change» e sorgente di evidenza in Gate di rilascio.
@@ -199,7 +199,7 @@ Guida per chi configura in [devsecops-sonar.md](../devsecops-sonar.md). Legge il
   - `sonarfacts.go`: fatti `sonar_*` sull'applicazione (`registerSonarFacts` in `Register`), solo progetti confermati, non scomparsi, di integrazioni attive;
   - `gate_quality.go`: regola `code_quality` (`qualityParams` in `gate_policy.go`: `require_analysis`, `max_age_days`).
 - **Collegamento:** `serve.go` crea il servizio con `devsecopsSonar` e avvia `sonarSvc.Run(ctx, time.Minute)`; in `api.New` senza `Options.Sonar` il servizio si crea senza job.
-- **API** (`internal/api/devsecops_sonar.go`):
+- **API** (`internal/api/devsecops/devsecops_sonar.go`):
   - `/api/v1/devsecops/sonar/integrations[/{id}]` con `test`, `projects`, `projects/{id}` (PUT `{"status","application_id"}`), `projects/accept`, `discover`, `sync` e `runs`: richiede `tenant.admin`, e le modifiche della configurazione solo una sessione;
   - `GET /api/v1/devsecops/sonar/quality?application=&integration=&limit=` con `element.read`.
 - **Interfaccia:** `/settings/integrations/sonar` (`Sonar.tsx`), riquadro «Qualità del codice» nella scheda «Servizi e rilasci» dell'applicazione (`SonarQuality.tsx`), regola «Qualità del codice» in Gate di rilascio.

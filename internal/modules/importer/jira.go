@@ -151,48 +151,60 @@ func fetchJira(ctx context.Context, a *api, progress func(int)) (*Dataset, error
 	return ds, nil
 }
 
-func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]string, sprints map[string]SprintInfo, users map[string]UserRef) (Issue, error) {
-	f := ji.Fields
-	is := Issue{Key: ji.Key, ID: ji.ID, Custom: map[string][]string{}}
-	str := func(k string) string {
-		var s string
-		if raw, ok := f[k]; ok {
-			_ = json.Unmarshal(raw, &s)
-		}
-		return s
+// jiraFields legge i campi grezzi di una issue Jira con piccoli accessori per tipo.
+type jiraFields struct {
+	f     map[string]json.RawMessage
+	users map[string]UserRef
+}
+
+// str legge un campo di testo semplice.
+func (jf jiraFields) str(k string) string {
+	var s string
+	if raw, ok := jf.f[k]; ok {
+		_ = json.Unmarshal(raw, &s)
 	}
-	named := func(k string) string {
-		var v struct {
-			Name string `json:"name"`
-			Key  string `json:"key"`
-		}
-		if raw, ok := f[k]; ok {
-			_ = json.Unmarshal(raw, &v)
-		}
-		if v.Name == "" {
-			return v.Key
-		}
-		return v.Name
+	return s
+}
+
+// named legge un campo oggetto con nome (o chiave se il nome manca).
+func (jf jiraFields) named(k string) string {
+	var v struct {
+		Name string `json:"name"`
+		Key  string `json:"key"`
 	}
-	user := func(k string) *UserRef {
-		var u *jiraUser
-		if raw, ok := f[k]; ok {
-			_ = json.Unmarshal(raw, &u)
-		}
-		r := u.ref()
-		if r != nil {
-			users[r.Ref] = *r
-		}
-		return r
+	if raw, ok := jf.f[k]; ok {
+		_ = json.Unmarshal(raw, &v)
 	}
-	is.Summary = str("summary")
+	if v.Name == "" {
+		return v.Key
+	}
+	return v.Name
+}
+
+// user legge un campo persona e la registra nell'elenco utenti dell'origine.
+func (jf jiraFields) user(k string) *UserRef {
+	var u *jiraUser
+	if raw, ok := jf.f[k]; ok {
+		_ = json.Unmarshal(raw, &u)
+	}
+	r := u.ref()
+	if r != nil {
+		jf.users[r.Ref] = *r
+	}
+	return r
+}
+
+// readJiraBasics copia i campi semplici: testi, stato, persone, date, etichette, padre, stima e componenti/versioni.
+func readJiraBasics(is *Issue, jf jiraFields) {
+	f := jf.f
+	is.Summary = jf.str("summary")
 	if raw, ok := f["description"]; ok {
 		is.Description = textOf(raw)
 	}
-	is.Type = named("issuetype")
-	is.Priority = named("priority")
-	is.Resolution = named("resolution")
-	is.Project = named("project")
+	is.Type = jf.named("issuetype")
+	is.Priority = jf.named("priority")
+	is.Resolution = jf.named("resolution")
+	is.Project = jf.named("project")
 	var proj struct {
 		Key string `json:"key"`
 	}
@@ -210,9 +222,9 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 	_ = json.Unmarshal(f["status"], &status)
 	is.Status = status.Name
 	is.StatusCat = map[string]string{"new": "To Do", "indeterminate": "In Progress", "done": "Done"}[status.Category.Key]
-	is.Assignee = user("assignee")
-	is.Reporter = user("reporter")
-	is.Created, is.Updated, is.Resolved, is.Due = str("created"), str("updated"), str("resolutiondate"), str("duedate")
+	is.Assignee = jf.user("assignee")
+	is.Reporter = jf.user("reporter")
+	is.Created, is.Updated, is.Resolved, is.Due = jf.str("created"), jf.str("updated"), jf.str("resolutiondate"), jf.str("duedate")
 	_ = json.Unmarshal(f["labels"], &is.Labels)
 	var parent struct {
 		Key string `json:"key"`
@@ -233,7 +245,10 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 			is.Custom[sys.name] = appendUnique(is.Custom[sys.name], x.Name)
 		}
 	}
-	// Collegamenti.
+}
+
+// readJiraLinksAndAttachments copia i collegamenti tra issue e gli allegati.
+func readJiraLinksAndAttachments(is *Issue, f map[string]json.RawMessage) {
 	var links []struct {
 		Type struct {
 			Name string `json:"name"`
@@ -254,7 +269,6 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 			is.Links = append(is.Links, Link{Type: l.Type.Name, Out: false, Target: l.Inward.Key})
 		}
 	}
-	// Allegati.
 	var atts []struct {
 		ID       string    `json:"id"`
 		Filename string    `json:"filename"`
@@ -267,7 +281,10 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 	for _, x := range atts {
 		is.Attachments = append(is.Attachments, Attachment{ID: x.ID, Name: x.Filename, URL: x.Content, Created: x.Created, Size: x.Size, Author: x.Author.ref()})
 	}
-	// Commenti e ore: l'elenco nella ricerca può essere troncato.
+}
+
+// readJiraComments copia i commenti; se l'elenco della ricerca è troncato li rilegge a pagine.
+func readJiraComments(ctx context.Context, a *api, is *Issue, f map[string]json.RawMessage, key string) error {
 	var cm struct {
 		Comments []jiraComment `json:"comments"`
 		Total    int           `json:"total"`
@@ -280,8 +297,8 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 				Comments []jiraComment `json:"comments"`
 				Total    int           `json:"total"`
 			}
-			if err := a.get(ctx, "/rest/api/2/issue/"+url.PathEscape(ji.Key)+"/comment", url.Values{"startAt": {strconv.Itoa(start)}, "maxResults": {"100"}}, &page); err != nil {
-				return is, err
+			if err := a.get(ctx, "/rest/api/2/issue/"+url.PathEscape(key)+"/comment", url.Values{"startAt": {strconv.Itoa(start)}, "maxResults": {"100"}}, &page); err != nil {
+				return err
 			}
 			cm.Comments = append(cm.Comments, page.Comments...)
 			start += len(page.Comments)
@@ -293,6 +310,11 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 	for _, c := range cm.Comments {
 		is.Comments = append(is.Comments, Comment{ID: c.ID, Author: c.Author.ref(), Created: c.Created, Body: anyText(c.Body)})
 	}
+	return nil
+}
+
+// readJiraWorklogs copia le ore registrate; se l'elenco della ricerca è troncato le rilegge a pagine.
+func readJiraWorklogs(ctx context.Context, a *api, is *Issue, f map[string]json.RawMessage, key string) error {
 	var wl struct {
 		Worklogs []jiraWorklog `json:"worklogs"`
 		Total    int           `json:"total"`
@@ -305,8 +327,8 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 				Worklogs []jiraWorklog `json:"worklogs"`
 				Total    int           `json:"total"`
 			}
-			if err := a.get(ctx, "/rest/api/2/issue/"+url.PathEscape(ji.Key)+"/worklog", url.Values{"startAt": {strconv.Itoa(start)}, "maxResults": {"1000"}}, &page); err != nil {
-				return is, err
+			if err := a.get(ctx, "/rest/api/2/issue/"+url.PathEscape(key)+"/worklog", url.Values{"startAt": {strconv.Itoa(start)}, "maxResults": {"1000"}}, &page); err != nil {
+				return err
 			}
 			wl.Worklogs = append(wl.Worklogs, page.Worklogs...)
 			start += len(page.Worklogs)
@@ -318,7 +340,45 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 	for _, w := range wl.Worklogs {
 		is.Worklogs = append(is.Worklogs, Worklog{ID: w.ID, Author: w.Author.ref(), Started: w.Started, Minutes: w.TimeSpentSeconds / 60, Comment: anyText(w.Comment)})
 	}
-	// Campi personalizzati.
+	return nil
+}
+
+// readJiraSpecialField applica un campo personalizzato noto (sprint, epic, inizio); dice se il campo era uno di questi o da scartare.
+func readJiraSpecialField(is *Issue, role string, raw json.RawMessage, sprints map[string]SprintInfo) bool {
+	switch role {
+	case "sprint":
+		for _, sp := range jiraSprints(raw) {
+			is.Sprints = appendUnique(is.Sprints, sp.Name)
+			if _, ok := sprints[sp.Name]; !ok {
+				sprints[sp.Name] = sp
+			}
+		}
+	case "epic":
+		if is.Parent == "" {
+			var s string
+			if json.Unmarshal(raw, &s) == nil {
+				is.Parent = s
+			} else {
+				var o struct {
+					Key string `json:"key"`
+				}
+				_ = json.Unmarshal(raw, &o)
+				is.Parent = o.Key
+			}
+		}
+	case "start":
+		var s string
+		_ = json.Unmarshal(raw, &s)
+		is.Start = s
+	case "":
+	default:
+		return false
+	}
+	return true
+}
+
+// readJiraCustomFields copia i campi personalizzati, dando ai noti il loro posto nella issue.
+func readJiraCustomFields(is *Issue, f map[string]json.RawMessage, names map[string]string, sprints map[string]SprintInfo) {
 	for k, raw := range f {
 		if !strings.HasPrefix(k, "customfield_") || string(raw) == "null" {
 			continue
@@ -327,42 +387,27 @@ func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]str
 		if name == "" {
 			name = k
 		}
-		role, special := jiraSpecial[strings.ToLower(name)]
-		switch {
-		case special && role == "sprint":
-			for _, sp := range jiraSprints(raw) {
-				is.Sprints = appendUnique(is.Sprints, sp.Name)
-				if _, ok := sprints[sp.Name]; !ok {
-					sprints[sp.Name] = sp
-				}
-			}
-			continue
-		case special && role == "epic":
-			if is.Parent == "" {
-				var s string
-				if json.Unmarshal(raw, &s) == nil {
-					is.Parent = s
-				} else {
-					var o struct {
-						Key string `json:"key"`
-					}
-					_ = json.Unmarshal(raw, &o)
-					is.Parent = o.Key
-				}
-			}
-			continue
-		case special && role == "start":
-			var s string
-			_ = json.Unmarshal(raw, &s)
-			is.Start = s
-			continue
-		case special && role == "":
+		if role, special := jiraSpecial[strings.ToLower(name)]; special && readJiraSpecialField(is, role, raw, sprints) {
 			continue
 		}
 		if vals := customValues(raw); len(vals) > 0 {
 			is.Custom[name] = appendUnique(is.Custom[name], vals...)
 		}
 	}
+}
+
+// jiraToIssue converte una issue dell'API Jira, rileggendo a pagine commenti e ore se la ricerca li ha troncati.
+func jiraToIssue(ctx context.Context, a *api, ji jiraIssue, names map[string]string, sprints map[string]SprintInfo, users map[string]UserRef) (Issue, error) {
+	is := Issue{Key: ji.Key, ID: ji.ID, Custom: map[string][]string{}}
+	readJiraBasics(&is, jiraFields{f: ji.Fields, users: users})
+	readJiraLinksAndAttachments(&is, ji.Fields)
+	if err := readJiraComments(ctx, a, &is, ji.Fields, ji.Key); err != nil {
+		return is, err
+	}
+	if err := readJiraWorklogs(ctx, a, &is, ji.Fields, ji.Key); err != nil {
+		return is, err
+	}
+	readJiraCustomFields(&is, ji.Fields, names, sprints)
 	if len(is.Custom) == 0 {
 		is.Custom = nil
 	}

@@ -60,6 +60,7 @@ type Error struct {
 	Reset       time.Time
 }
 
+// Error restituisce il messaggio già pronto da mostrare, in italiano e senza credenziali.
 func (e *Error) Error() string { return e.Msg }
 
 // IsNotFound dice se l'errore è un 404.
@@ -134,52 +135,85 @@ func NormalizeBaseURL(raw string, p ghapi.Policy) (string, error) {
 	if raw == "" {
 		return "", errors.New("serve l'indirizzo di Gitea")
 	}
-	if len(raw) > 500 {
-		return "", errors.New("URL troppo lungo")
+	u, err := parseBaseURL(raw)
+	if err != nil {
+		return "", err
 	}
-	if !strings.Contains(raw, "://") {
-		raw = "https://" + raw
+	if err := checkBaseScheme(u, p); err != nil {
+		return "", err
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.Opaque != "" {
-		return "", errors.New("URL non valido")
-	}
-	switch u.Scheme {
-	case "https":
-	case "http":
-		// http si accetta solo per le reti interne (Gitea in casa o in azienda) e in sviluppo.
-		if p != ghapi.Any && p != ghapi.Private {
-			return "", errors.New("serve https: il token viaggerebbe in chiaro. Per un Gitea nella rete interna attiva «Rete interna»")
-		}
-	default:
-		return "", errors.New("sono ammessi solo URL http o https")
-	}
-	if u.User != nil {
-		return "", errors.New("niente credenziali nell'URL: si configurano a parte")
-	}
-	if u.RawQuery != "" || u.Fragment != "" {
-		return "", errors.New("l'URL non deve avere parametri né frammenti")
+	if err := checkBaseParts(u); err != nil {
+		return "", err
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-	switch p {
-	case ghapi.Public:
-		if ip, err := netip.ParseAddr(host); err == nil {
-			if !p.Allowed(ip) {
-				return "", fmt.Errorf("%w: indirizzo interno. Per un Gitea nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
-			}
-		} else if localName(host) {
-			return "", fmt.Errorf("%w: nome di rete locale. Per un Gitea nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
-		}
-	case ghapi.Private:
-		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
-			return "", fmt.Errorf("%w: indirizzo link-local o riservato", ghapi.ErrBlocked)
-		}
+	if err := checkBaseHost(host, p); err != nil {
+		return "", err
 	}
 	path := strings.TrimRight(u.Path, "/")
 	if !strings.HasSuffix(path, "/api/v1") {
 		path += "/api/v1"
 	}
 	return u.Scheme + "://" + u.Host + path, nil
+}
+
+// parseBaseURL controlla la lunghezza e legge l'indirizzo, aggiungendo https se manca lo schema.
+func parseBaseURL(raw string) (*url.URL, error) {
+	if len(raw) > 500 {
+		return nil, errors.New("URL troppo lungo")
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.Opaque != "" {
+		return nil, errors.New("URL non valido")
+	}
+	return u, nil
+}
+
+// checkBaseScheme ammette https e, secondo la politica, http.
+func checkBaseScheme(u *url.URL, p ghapi.Policy) error {
+	switch u.Scheme {
+	case "https":
+	case "http":
+		// http si accetta solo per le reti interne (Gitea in casa o in azienda) e in sviluppo.
+		if p != ghapi.Any && p != ghapi.Private {
+			return errors.New("serve https: il token viaggerebbe in chiaro. Per un Gitea nella rete interna attiva «Rete interna»")
+		}
+	default:
+		return errors.New("sono ammessi solo URL http o https")
+	}
+	return nil
+}
+
+// checkBaseParts rifiuta credenziali, parametri e frammenti nell'indirizzo.
+func checkBaseParts(u *url.URL) error {
+	if u.User != nil {
+		return errors.New("niente credenziali nell'URL: si configurano a parte")
+	}
+	if u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("l'URL non deve avere parametri né frammenti")
+	}
+	return nil
+}
+
+// checkBaseHost applica la politica di rete all'indirizzo o al nome dell'host.
+func checkBaseHost(host string, p ghapi.Policy) error {
+	switch p {
+	case ghapi.Public:
+		if ip, err := netip.ParseAddr(host); err == nil {
+			if !p.Allowed(ip) {
+				return fmt.Errorf("%w: indirizzo interno. Per un Gitea nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
+			}
+		} else if localName(host) {
+			return fmt.Errorf("%w: nome di rete locale. Per un Gitea nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
+		}
+	case ghapi.Private:
+		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
+			return fmt.Errorf("%w: indirizzo link-local o riservato", ghapi.ErrBlocked)
+		}
+	}
+	return nil
 }
 
 func localName(host string) bool {

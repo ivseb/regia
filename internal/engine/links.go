@@ -2,9 +2,12 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 )
 
 // LinkedElement è un elemento collegato (genitore, figlio o relazione) da mostrare nel dettaglio.
@@ -40,39 +43,24 @@ type Links struct {
 	Hidden int `json:"hidden"`
 }
 
-const linkedColumns = `e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')`
-const linkedFrom = `
-	from elements e
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id`
-
-func scanLinked(r pgx.CollectableRow) (LinkedElement, error) {
-	var l LinkedElement
-	err := r.Scan(&l.ID, &l.Key, &l.Title, &l.Type, &l.TypeName, &l.State, &l.StateCategory, &l.Relation)
-	return l, err
+func linkedOfParent(r elementsql.GetLinkedParentRow) LinkedElement {
+	return LinkedElement{ID: r.ID, Key: r.Ref, Title: r.Title, Type: r.TypeKey, TypeName: r.TypeName, State: r.State, StateCategory: r.StateCategory}
 }
 
-// scanRelated legge una relazione: l'elemento collegato più il collegamento che lo lega.
-func scanRelated(r pgx.CollectableRow) (LinkedElement, error) {
-	var l LinkedElement
-	var system bool
-	err := r.Scan(&l.ID, &l.Key, &l.Title, &l.Type, &l.TypeName, &l.State, &l.StateCategory, &l.Relation,
-		&l.RelationID, &l.RelationKey, &system)
-	l.CanRemove = removableRelation(l.RelationKey, system)
-	l.Manage = manageOf(l.RelationKey)
-	return l, err
+func linkedOfChild(r elementsql.ListLinkedChildrenRow) LinkedElement {
+	return LinkedElement{ID: r.ID, Key: r.Ref, Title: r.Title, Type: r.TypeKey, TypeName: r.TypeName, State: r.State, StateCategory: r.StateCategory}
 }
 
-// ElementLinks restituisce genitore, figli (al massimo 200) e relazioni nei due versi.
-// Chi non ha element.read (richiedente del portale) vede solo ciò che potrebbe aprire.
-func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (*Links, error) {
-	out := &Links{Children: []LinkedElement{}, Relations: []LinkedElement{}, AddTypes: []AddType{}}
-	// Con spazi riservati o ruoli sugli spazi si controlla ogni collegamento (space_access.go).
-	sc, err := s.scopeOf(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
+// linkedOfRelation legge una relazione: l'elemento collegato più il collegamento che lo lega.
+func linkedOfRelation(r elementsql.ListLinkedRelationsRow) LinkedElement {
+	return LinkedElement{ID: r.ID, Key: r.Ref, Title: r.Title, Type: r.TypeKey, TypeName: r.TypeName, State: r.State, StateCategory: r.StateCategory,
+		Relation: r.Relation, RelationID: r.RelationID, RelationKey: r.RelationKey,
+		CanRemove: removableRelation(r.RelationKey, r.IsSystem), Manage: manageOf(r.RelationKey)}
+}
+
+// linkVisibility dà il filtro che toglie dai collegati quelli che chi agisce non può leggere
+// e segna come «senza accesso» quelli di tipi con lettura propria.
+func (s *Service) linkVisibility(ctx context.Context, tx pgx.Tx, actor Actor, sc spaceScope) func([]LinkedElement) ([]LinkedElement, error) {
 	// I collegati di un tipo con lettura propria (rischi, incidenti, fornitori) restano in breve: chiave,
 	// titolo e stato si vedono, NoAccess dice che la scheda non si apre.
 	hiddenTypes := HiddenTypes(actor)
@@ -104,13 +92,27 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		}
 		return brief(keep)
 	}
+	return visible
+}
+
+// ElementLinks restituisce genitore, figli (al massimo 200) e relazioni nei due versi.
+// Chi non ha element.read (richiedente del portale) vede solo ciò che potrebbe aprire.
+func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (*Links, error) {
+	out := &Links{Children: []LinkedElement{}, Relations: []LinkedElement{}, AddTypes: []AddType{}}
+	// Con spazi riservati o ruoli sugli spazi si controlla ogni collegamento (space_access.go).
+	sc, err := s.scopeOf(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	visible := s.linkVisibility(ctx, tx, actor, sc)
+	q := elementsql.New(tx)
 	if el.ParentID != nil {
-		rows, err := tx.Query(ctx, `select `+linkedColumns+`, ''`+linkedFrom+` where e.id = $1 and e.deleted_at is null`, *el.ParentID)
-		if err != nil {
-			return nil, err
-		}
-		parents, err := pgx.CollectRows(rows, scanLinked)
-		if err != nil {
+		var parents []LinkedElement
+		// Un genitore eliminato non si trova: la lista resta vuota, senza errore.
+		row, err := q.GetLinkedParent(ctx, *el.ParentID)
+		if err == nil {
+			parents = []LinkedElement{linkedOfParent(row)}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 		if parents, err = visible(parents); err != nil {
@@ -120,44 +122,33 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 			out.Parent = &parents[0]
 		}
 	}
-	rows, err := tx.Query(ctx, `select `+linkedColumns+`, ''`+linkedFrom+`
-		where e.parent_id = $1 and e.deleted_at is null and not e.is_draft order by t.name, e.number limit 200`, el.ID)
+	children, err := q.ListLinkedChildren(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if out.Children, err = pgx.CollectRows(rows, scanLinked); err != nil {
-		return nil, err
+	for _, c := range children {
+		out.Children = append(out.Children, linkedOfChild(c))
 	}
 	if out.Children, err = visible(out.Children); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `
-		select `+linkedColumns+`, rt.outward_name, r.id::text, rt.key, rt.is_system`+linkedFrom+`
-		join relations r on r.tenant_id = e.tenant_id and r.target_id = e.id
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		where r.source_id = $1 and e.deleted_at is null
-		union all
-		select `+linkedColumns+`, rt.inward_name, r.id::text, rt.key, rt.is_system`+linkedFrom+`
-		join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		where r.target_id = $1 and e.deleted_at is null
-		limit 200`, el.ID)
+	relations, err := q.ListLinkedRelations(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if out.Relations, err = pgx.CollectRows(rows, scanRelated); err != nil {
-		return nil, err
+	for _, r := range relations {
+		out.Relations = append(out.Relations, linkedOfRelation(r))
 	}
 	listed := len(out.Relations)
 	if out.Relations, err = visible(out.Relations); err != nil {
 		return nil, err
 	}
 	// La RLS toglie dalla query sopra i collegati che non si vedono; la tabella dei collegamenti no.
-	if err := tx.QueryRow(ctx, `select count(*) from relations r
-		where (r.source_id = $1 and not exists (select from elements e where e.id = r.target_id))
-		   or (r.target_id = $1 and not exists (select from elements e where e.id = r.source_id))`, el.ID).Scan(&out.Hidden); err != nil {
+	hidden, err := q.CountHiddenRelations(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
+	out.Hidden = int(hidden)
 	out.Hidden += listed - len(out.Relations)
 	// Chi può scrivere l'elemento aggiunge e toglie collegamenti, anche se l'elemento è chiuso.
 	canWrite, err := s.writeBySpace(ctx, tx, actor, el)

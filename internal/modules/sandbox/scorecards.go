@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/sandbox/internal/sandboxsql"
 )
 
 // Le schede hanno lo stesso id nelle due organizzazioni. Una pubblicazione
@@ -19,34 +21,24 @@ func preserveScorecards(ctx context.Context, tx pgx.Tx, mainID, sbxID string) er
 	if err := BindTo(ctx, tx, sbxID); err != nil {
 		return err
 	}
-	var conflict bool
-	err = tx.QueryRow(ctx, `with local_cards as (select * from scorecards for update)
-		select exists (
-			select from local_cards s where s.status <> 'draft' and not exists (
-				select from jsonb_populate_recordset(null::scorecards, $1::jsonb) m
-				where m.id = s.id and (m.status = s.status or m.status = 'superseded')
-				and (m.key,m.version,m.name,m.method,m.criteria,m.scorer_roles,m.description,m.type_id)
-				is not distinct from (s.key,s.version,s.name,s.method,s.criteria,s.scorer_roles,s.description,s.type_id)
-			)
-		)`, main).Scan(&conflict)
+	q := sandboxsql.New(tx)
+	conflict, err := q.HasScorecardConflict(ctx, []byte(main))
 	if err != nil {
 		return err
 	}
 	if conflict {
 		return ErrPublishedScorecard
 	}
-	if _, err := tx.Exec(ctx, `update scorecards s set status = 'superseded'
-		from jsonb_populate_recordset(null::scorecards, $1::jsonb) m
-		where s.id = m.id and s.status = 'published' and m.status = 'superseded'`, main); err != nil {
+	if err := q.SupersedeScorecards(ctx, []byte(main)); err != nil {
 		return err
 	}
 	// Il tipo è il padre della scheda e la cancellerebbe in cascata.
 	// Scolleghiamo solo gli stati che saranno ricopiati prima dei tipi.
-	_, err = tx.Exec(ctx, `update element_types set state_set_id = null
-		where id in (select type_id from scorecards where status <> 'draft')`)
-	return err
+	return q.ClearScorecardTypeStates(ctx)
 }
 
+// copyTypes riscrive i tipi dalle righe JSON: l'INSERT … SELECT * da jsonb_populate_recordset legge
+// la riga intera del tipo, forma che sqlc non sa tipizzare, e resta testuale.
 func copyTypes(ctx context.Context, tx pgx.Tx, rows string) error {
 	_, err := tx.Exec(ctx, `insert into element_types
 		select * from jsonb_populate_recordset(null::element_types, $1::jsonb)

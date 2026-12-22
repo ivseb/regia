@@ -15,6 +15,8 @@ func deskScope(fl MatrixFilter, a engine.Actor, args *[]any) string {
  a.criticality,sv.application_element_id app ` + envServiceFrom + ` where (sv.application_element_id is null or ae.id is not null) and ` +
 		envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, a.MemberID, fl.Q, args)
 }
+
+// readDesk esegue una query testuale: il perimetro (deskScope) si compone a runtime con envServiceScope.
 func readDesk(ctx context.Context, tx pgx.Tx, q string, args []any) (json.RawMessage, error) {
 	var raw []byte
 	if err := tx.QueryRow(ctx, q, args...).Scan(&raw); err != nil {

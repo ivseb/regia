@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/budgetsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -80,32 +81,18 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 	if len(elementIDs) == 0 {
 		return pv, periods, nil
 	}
-	rows, err := tx.Query(ctx, `select a.id::text, a.period_id::text from budget_allocations a
-		join budget_periods p on p.tenant_id = a.tenant_id and p.id = a.period_id
-		where a.kind = 'element' and not a.archived and a.element_id::text = any($1)
-		order by p.start_date, a.id`, elementIDs)
+	q := budgetsql.New(tx)
+	all, err := q.ElementNodes(ctx, elementIDs)
 	if err != nil {
 		return nil, nil, err
 	}
-	type mine struct{ alloc, period string }
-	var all []mine
 	var seenPeriod []string
 	byPeriod := map[string][]string{}
-	for rows.Next() {
-		var m mine
-		if err := rows.Scan(&m.alloc, &m.period); err != nil {
-			rows.Close()
-			return nil, nil, err
+	for _, m := range all {
+		if _, ok := byPeriod[m.PeriodID]; !ok {
+			seenPeriod = append(seenPeriod, m.PeriodID)
 		}
-		all = append(all, m)
-		if _, ok := byPeriod[m.period]; !ok {
-			seenPeriod = append(seenPeriod, m.period)
-		}
-		byPeriod[m.period] = append(byPeriod[m.period], m.alloc)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
+		byPeriod[m.PeriodID] = append(byPeriod[m.PeriodID], m.ID)
 	}
 	sort.Strings(seenPeriod)
 	for _, pid := range seenPeriod {
@@ -122,48 +109,31 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 			pv.Warnings = append(pv.Warnings, fmt.Sprintf("il periodo %s è %s: lì non si restituisce niente", p.Name, map[string]string{"closed": "chiuso", "closing": "in chiusura"}[p.Status]))
 			continue
 		}
-		nodes, err := s.loadNodes(ctx, tx, pid)
+		if err := s.returnLinesOf(ctx, tx, q, p, byPeriod[pid], pv, periods); err != nil {
+			return nil, nil, err
+		}
+	}
+	pv.ByTarget = returnTargets(pv.Lines)
+	var linked []string
+	for _, m := range all {
+		linked = append(linked, m.ID)
+	}
+	if len(linked) > 0 {
+		n, err := q.CountLinkedBudgets(ctx, linked)
 		if err != nil {
 			return nil, nil, err
 		}
-		if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
-			return nil, nil, err
-		}
-		byID := map[string]*Node{}
-		for _, n := range nodes {
-			byID[n.ID] = n
-		}
-		for _, id := range byPeriod[pid] {
-			n := byID[id]
-			if n == nil || n.ParentID == nil {
-				continue
-			}
-			used := max(n.OrdersCents, n.SpentCents)
-			rem := n.AllocatedCents - n.DistributedCents - used
-			l := ReturnLine{AllocationID: n.ID, Label: n.Label, PeriodID: pid, Period: p.Name, FiscalYear: p.FiscalYear, ParentID: *n.ParentID,
-				AllocatedCents: n.AllocatedCents, DistributedCents: n.DistributedCents, UsedCents: used, Warnings: []string{}}
-			if n.ElementID != nil {
-				_ = tx.QueryRow(ctx, "select "+engine.ConfText("e", "coalesce(e.ref, '')")+" from elements e where e.id = $1", *n.ElementID).Scan(&l.ElementKey)
-			}
-			if path, err := s.nodePath(ctx, tx, n.ID); err == nil && len(path) > 0 {
-				l.ParentLabel = path[len(path)-1]
-			}
-			switch {
-			case rem > 0:
-				l.ReturnCents = rem
-			case rem < 0:
-				l.Warnings = append(l.Warnings, fmt.Sprintf("impegnato oltre lo stanziamento di %s", money(-rem)))
-			}
-			if l.ReturnCents > 0 {
-				periods[n.ID] = pid
-			}
-			pv.Lines = append(pv.Lines, l)
-			pv.TotalCents += l.ReturnCents
-		}
+		pv.UnlinkedBudgets = int(n)
 	}
+	return pv, periods, nil
+}
+
+// returnTargets raggruppa per padre ciò che torna, nell'ordine in cui compaiono i padri.
+func returnTargets(lines []ReturnLine) []ReturnTarget {
+	out := []ReturnTarget{}
 	targets := map[string]*ReturnTarget{}
 	var order []string
-	for _, l := range pv.Lines {
+	for _, l := range lines {
 		if l.ReturnCents == 0 {
 			continue
 		}
@@ -176,18 +146,54 @@ func (s *Service) planReturn(ctx context.Context, tx pgx.Tx, elementIDs []string
 		t.Cents += l.ReturnCents
 	}
 	for _, id := range order {
-		pv.ByTarget = append(pv.ByTarget, *targets[id])
+		out = append(out, *targets[id])
 	}
-	var linked []string
-	for _, m := range all {
-		linked = append(linked, m.alloc)
+	return out
+}
+
+// returnLinesOf calcola le righe di restituzione dei nodi indicati di un periodo (non chiuso) e le aggiunge all'anteprima.
+func (s *Service) returnLinesOf(ctx context.Context, tx pgx.Tx, q *budgetsql.Queries, p *Period, ids []string, pv *ReturnPreview, periods map[string]string) error {
+	nodes, err := s.loadNodes(ctx, tx, p.ID)
+	if err != nil {
+		return err
 	}
-	if len(linked) > 0 {
-		if err := tx.QueryRow(ctx, `select count(*)::int from budgets where allocation_id::text = any($1) and status <> 'superseded'`, linked).Scan(&pv.UnlinkedBudgets); err != nil {
-			return nil, nil, err
+	if _, err := s.computeNumbers(ctx, tx, p, nodes); err != nil {
+		return err
+	}
+	byID := map[string]*Node{}
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	for _, id := range ids {
+		n := byID[id]
+		if n == nil || n.ParentID == nil {
+			continue
 		}
+		used := max(n.OrdersCents, n.SpentCents)
+		rem := n.AllocatedCents - n.DistributedCents - used
+		l := ReturnLine{AllocationID: n.ID, Label: n.Label, PeriodID: p.ID, Period: p.Name, FiscalYear: p.FiscalYear, ParentID: *n.ParentID,
+			AllocatedCents: n.AllocatedCents, DistributedCents: n.DistributedCents, UsedCents: used, Warnings: []string{}}
+		if n.ElementID != nil {
+			if key, err := q.ElementKeyIfVisible(ctx, *n.ElementID); err == nil {
+				l.ElementKey = key
+			}
+		}
+		if path, err := s.nodePath(ctx, tx, n.ID); err == nil && len(path) > 0 {
+			l.ParentLabel = path[len(path)-1]
+		}
+		switch {
+		case rem > 0:
+			l.ReturnCents = rem
+		case rem < 0:
+			l.Warnings = append(l.Warnings, fmt.Sprintf("impegnato oltre lo stanziamento di %s", money(-rem)))
+		}
+		if l.ReturnCents > 0 {
+			periods[n.ID] = p.ID
+		}
+		pv.Lines = append(pv.Lines, l)
+		pv.TotalCents += l.ReturnCents
 	}
-	return pv, periods, nil
+	return nil
 }
 
 // ElementReturnPreview: cosa tornerebbe chiudendo gli elementi indicati (il progetto e le sue richieste).
@@ -228,8 +234,7 @@ func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 			return err
 		}
 		if len(elementIDs) > 0 {
-			if _, err := tx.Exec(ctx, `update budgets set allocation_id = null, allocation_auto = false, allocation_declined = true
-				where status <> 'superseded' and allocation_id in (select id from budget_allocations where kind = 'element' and element_id::text = any($1))`, elementIDs); err != nil {
+			if err := budgetsql.New(tx).UnlinkElementBudgets(ctx, elementIDs); err != nil {
 				return err
 			}
 		}
@@ -237,8 +242,12 @@ func (s *Service) ReturnUnused(ctx context.Context, tx pgx.Tx, a engine.Actor, e
 		if len(elementIDs) > 0 {
 			first = elementIDs[0]
 		}
-		return s.aud(ctx, tx, a, "budget.return_unused", "budget_allocation", first, map[string]any{"batch_id": res.BatchID,
-			"return_cents": pv.TotalCents, "elements": elementIDs, "unlinked_budgets": pv.UnlinkedBudgets})
+		return audTyped(ctx, tx, a, "budget.return_unused", "budget_allocation", first, struct {
+			BatchID         string   `json:"batch_id"`
+			ReturnCents     int64    `json:"return_cents"`
+			Elements        []string `json:"elements"`
+			UnlinkedBudgets int      `json:"unlinked_budgets"`
+		}{res.BatchID, pv.TotalCents, elementIDs, pv.UnlinkedBudgets})
 	})
 	return res, err
 }
@@ -261,10 +270,8 @@ func (s *Service) SaveProjectReturn(ctx context.Context, tx pgx.Tx, a engine.Act
 		return err
 	}
 	return withFinance(ctx, tx, func() error {
-		_, err := tx.Exec(ctx, `insert into project_budget_returns (tenant_id, id, project_id, return_id, batch_id, reason, total_cents, lines, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`,
-			db.NewID(), projectID, returnID, res.BatchID, reason, res.TotalCents, lines, sqlval.Nullable(a.MemberID))
-		return err
+		return budgetsql.New(tx).InsertProjectReturn(ctx, budgetsql.InsertProjectReturnParams{ID: db.NewID(), ProjectID: projectID, ReturnID: returnID,
+			BatchID: res.BatchID, Reason: reason, TotalCents: res.TotalCents, Lines: lines, CreatedBy: sqlval.OptionalString(a.MemberID)})
 	})
 }
 
@@ -272,19 +279,13 @@ func (s *Service) SaveProjectReturn(ctx context.Context, tx pgx.Tx, a engine.Act
 func (s *Service) ProjectReturns(ctx context.Context, tx pgx.Tx, projectID string) ([]ProjectReturnRecord, error) {
 	out := []ProjectReturnRecord{}
 	err := withFinance(ctx, tx, func() error {
-		rows, err := tx.Query(ctx, `select id::text, return_id::text, batch_id::text, reason, total_cents, lines, created_at
-			from project_budget_returns where project_id::text = $1 order by created_at desc`, projectID)
+		rows, err := budgetsql.New(tx).ProjectReturns(ctx, projectID)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var r ProjectReturnRecord
-			var raw []byte
-			if err := rows.Scan(&r.ID, &r.ReturnID, &r.BatchID, &r.Reason, &r.TotalCents, &raw, &r.CreatedAt); err != nil {
-				return err
-			}
-			if err := json.Unmarshal(raw, &r.Lines); err != nil {
+		for _, row := range rows {
+			r := ProjectReturnRecord{ID: row.ID, ReturnID: row.ReturnID, BatchID: row.BatchID, Reason: row.Reason, TotalCents: row.TotalCents, CreatedAt: row.CreatedAt}
+			if err := json.Unmarshal(row.Lines, &r.Lines); err != nil {
 				return err
 			}
 			if r.Lines == nil {
@@ -292,7 +293,7 @@ func (s *Service) ProjectReturns(ctx context.Context, tx pgx.Tx, projectID strin
 			}
 			out = append(out, r)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }

@@ -236,6 +236,10 @@ func TestAutomations(t *testing.T) {
 	if p := admin.do("POST", "/api/v1/rules/preview", map[string]any{"type": "business_request", "on": "every:week:1", "condition": "nota_auto: presente"}, http.StatusOK); p["matched"].(float64) != 2 || p["from"] == "" {
 		t.Fatalf("anteprima periodica: %v", p)
 	}
+	// Senza condizione l'anteprima periodica conta ogni elemento aperto del tipo.
+	if p := admin.do("POST", "/api/v1/rules/preview", map[string]any{"type": "business_request", "on": "every:week:1", "condition": "", "days": 30}, http.StatusOK); p["ok"] != true || p["matched"].(float64) < 2 || p["from"] == "" {
+		t.Fatalf("anteprima periodica senza condizione: %v", p)
+	}
 
 	// Prima dell'ora del tenant (8:00) non scatta nulla.
 	if n, err := eng.CheckAutomationsTenant(ctx, d, ten.TenantID, at(6)); err != nil || n != 0 {

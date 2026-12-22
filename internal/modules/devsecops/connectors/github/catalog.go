@@ -8,10 +8,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/i18n"
 )
 
+// CatalogSource è un repository nel catalogo delle sorgenti di un'applicazione: il ramo scelto, se il codice può essere usato (Enabled), il ruolo e il consenso a leggere la documentazione.
 type CatalogSource struct {
 	Repository          string                  `json:"repository"`
 	Name                string                  `json:"name"`
@@ -24,6 +26,7 @@ type CatalogSource struct {
 	DocumentationChecks bool                    `json:"documentation_checks"`
 }
 
+// SourceCatalog è l'elenco delle sorgenti di un'applicazione con i diritti di chi lo chiede: Configure per l'amministratore, Edit per chi può cambiare il ramo.
 type SourceCatalog struct {
 	Readers   map[string][]SourceReader `json:"readers,omitempty"`
 	Items     []CatalogSource           `json:"items"`
@@ -31,6 +34,7 @@ type SourceCatalog struct {
 	Edit      bool                      `json:"edit"`
 }
 
+// SourceChange è la modifica di una sorgente: Revision è quella letta (se è cambiata la modifica è rifiutata) e Reason, da 10 a 500 caratteri, finisce nel registro.
 type SourceChange struct {
 	PreserveAccess      bool                    `json:"-"`
 	Role                contract.RepositoryRole `json:"role,omitempty"`
@@ -57,11 +61,7 @@ func sourceRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, app string
 	if !rights.Configure && !actor.Has("element.read") {
 		return rights, engine.ErrForbidden
 	}
-	var lead bool
-	err := tx.QueryRow(ctx, `select coalesce(t.manager_id=$2 and not t.archived,false)
- from ext_application a join elements e on (e.tenant_id,e.id)=(a.tenant_id,a.element_id)
- left join org_units t on (t.tenant_id,t.id)=(a.tenant_id,a.owner_team_id)
- where a.element_id=$1 and e.deleted_at is null and a.joined_into is null`, app, actor.MemberID).Scan(&lead)
+	lead, err := githubsql.New(tx).SourceLead(ctx, githubsql.SourceLeadParams{MemberID: actor.MemberID, ApplicationID: app})
 	if err == pgx.ErrNoRows {
 		return rights, engine.ErrNotFound
 	}
@@ -69,23 +69,22 @@ func sourceRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, app string
 	return rights, err
 }
 
+// ApplicationSources elenca le sorgenti di un'applicazione. Serve tenant.admin o element.read; ErrNotFound se l'identificativo non è valido o l'applicazione non c'è. I lettori delegati compaiono solo per l'amministratore.
 func ApplicationSources(ctx context.Context, tx pgx.Tx, actor engine.Actor, app string) (SourceCatalog, error) {
 	result, err := sourceRights(ctx, tx, actor, app)
 	if err != nil {
 		return result, err
 	}
-	rows, err := tx.Query(ctx, `select r.id::text, r.full_name, r.default_branch,coalesce(a.branch,''),
- coalesce(a.enabled,false),coalesce(a.revision::text,''),i.active and not r.archived and r.missing_since is null,r.repository_role,r.documentation_checks
- from connector_repositories r join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)
- left join application_sources a on (a.tenant_id,a.repository_id,a.application_id)=(r.tenant_id,r.id,r.application_element_id)
- where i.kind='github' and r.mapping_status='confirmed' and r.application_element_id=$1
- union all select '',source,'HEAD',branch,enabled,revision::text,true,'',false from application_sources
- where application_id=$1 and repository_id is null order by 2`, app)
+	rows, err := githubsql.New(tx).ApplicationSources(ctx, app)
 	if err != nil {
 		return result, err
 	}
-	result.Items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogSource])
-	if err == nil && result.Configure {
+	result.Items = make([]CatalogSource, 0, len(rows))
+	for _, r := range rows {
+		result.Items = append(result.Items, CatalogSource{Repository: r.Repository, Name: r.Name, Default: r.Default, Branch: r.Branch, Enabled: r.Enabled,
+			Revision: r.Revision, Active: r.Active, Role: contract.RepositoryRole(r.Role), DocumentationChecks: r.DocumentationChecks})
+	}
+	if result.Configure {
 		result.Readers = make(map[string][]SourceReader)
 		err = loadReaders(ctx, tx, app, result.Readers)
 	}
@@ -94,16 +93,19 @@ func ApplicationSources(ctx context.Context, tx pgx.Tx, actor engine.Actor, app 
 
 // Selezione limitata ai repository scoperti e ancora disponibili per l'associazione.
 func SourceCandidates(ctx context.Context, tx pgx.Tx, q string) ([]CatalogSource, error) {
-	rows, err := tx.Query(ctx, `select r.id::text,r.full_name,r.default_branch,'',false,'',true,r.repository_role,r.documentation_checks
- from connector_repositories r join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)
- where i.kind='github' and i.active and r.mapping_status in ('none','suggested') and not r.archived and r.missing_since is null
- and strpos(lower(r.full_name),lower($1))>0 order by lower(r.full_name),r.id limit 31`, strings.TrimSpace(q))
+	rows, err := githubsql.New(tx).SourceCandidates(ctx, strings.TrimSpace(q))
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[CatalogSource])
+	out := make([]CatalogSource, len(rows))
+	for i, r := range rows {
+		out[i] = CatalogSource{Repository: r.Repository, Name: r.Name, Default: r.Default, Branch: r.Branch, Enabled: r.Enabled,
+			Revision: r.Revision, Active: r.Active, Role: contract.RepositoryRole(r.Role), DocumentationChecks: r.DocumentationChecks}
+	}
+	return out, nil
 }
 
+// ValidSourceBranch dice se il nome del ramo è accettabile; il nome vuoto vale (ramo predefinito). Rifiuta ciò che git non ammette, i prefissi refs/ e - e i nomi oltre 180 caratteri.
 func ValidSourceBranch(branch string) bool {
 	if branch == "" {
 		return true
@@ -137,17 +139,14 @@ func (s *Service) sourceBinding(ctx context.Context, tx pgx.Tx, a Actor, app str
 	if !validID(in.Repository) || in.PublicURL != "" {
 		return "", invalidSource(ctx, "repository", "validation.devsecops.source_repository")
 	}
-	var name, integration, status, mapped string
-	var active bool
-	err := tx.QueryRow(ctx, `select r.full_name,i.id::text,r.mapping_status,coalesce(r.application_element_id::text,''),i.active and not r.archived and r.missing_since is null
- from connector_repositories r join integrations i on (i.tenant_id,i.id)=(r.tenant_id,r.integration_id)
- where r.id=$1 and i.kind='github' for update of r`, in.Repository).Scan(&name, &integration, &status, &mapped, &active)
+	repo, err := githubsql.New(tx).LockSourceRepository(ctx, in.Repository)
 	if err == pgx.ErrNoRows {
 		return "", engine.ErrNotFound
 	}
 	if err != nil {
 		return "", err
 	}
+	name, integration, status, mapped, active := repo.FullName, repo.IntegrationID, repo.MappingStatus, repo.MappedTo, repo.Active
 	if !active && (in.Link || in.Enabled) {
 		return "", engine.ErrConflict
 	}
@@ -164,6 +163,7 @@ func (s *Service) sourceBinding(ctx context.Context, tx pgx.Tx, a Actor, app str
 	return name, err
 }
 
+// ChangeSource applica la modifica di una sorgente nella transazione data e la scrive nel registro. Modificare il ramo spetta a chi ha Edit; collegare, rimuovere e delegare lettori solo all'amministratore. ErrConflict se la revisione non è più quella letta.
 func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Actor, a Actor, app string, in SourceChange) error {
 	rights, err := sourceRights(ctx, tx, actor, app)
 	if err != nil {
@@ -184,7 +184,7 @@ func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return err
 	}
 	if in.PreserveAccess {
-		err = tx.QueryRow(ctx, `select exists(select from application_sources where application_id=$1 and source=$2 and enabled)`, app, name).Scan(&in.Enabled)
+		in.Enabled, err = githubsql.New(tx).SourceEnabled(ctx, githubsql.SourceEnabledParams{ApplicationID: app, Source: name})
 		if err != nil {
 			return err
 		}
@@ -200,18 +200,19 @@ func (s *Service) ChangeSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return err
 		}
 	}
-	return audited(ctx, tx, a, "architecture.source.updated", "application", app, map[string]any{
-		"role": in.Role, "documentation_checks": in.DocumentationChecks, "source": name, "branch": in.Branch, "enabled": in.Enabled, "remove": in.Remove, "reason": reason, "readers_changed": in.Readers != nil || !in.Enabled, "reader_count": len(in.Readers),
+	return audited(ctx, tx, a, "architecture.source.updated", "application", app, sourceChangeAudit{
+		Role: in.Role, DocumentationChecks: in.DocumentationChecks, Source: name, Branch: in.Branch, Enabled: in.Enabled, Remove: in.Remove, Reason: reason,
+		ReadersChanged: in.Readers != nil || !in.Enabled, ReaderCount: len(in.Readers),
 	})
 }
 
 func saveSource(ctx context.Context, tx pgx.Tx, app, name string, admin bool, in SourceChange) error {
-	var rev, owner string
-	var enabled bool
-	err := tx.QueryRow(ctx, `select revision::text,application_id::text,enabled from application_sources where source=$1 for update`, name).Scan(&rev, &owner, &enabled)
+	q := githubsql.New(tx)
+	cur, err := q.LockSource(ctx, name)
 	if err != nil && err != pgx.ErrNoRows {
 		return err
 	}
+	rev, owner, enabled := cur.Revision, cur.Owner, cur.Enabled
 	if rev != in.Revision || (owner != "" && owner != app) {
 		return engine.ErrConflict
 	}
@@ -222,29 +223,22 @@ func saveSource(ctx context.Context, tx pgx.Tx, app, name string, admin bool, in
 		if rev == "" || in.Repository != "" {
 			return engine.ErrConflict
 		}
-		_, err = tx.Exec(ctx, `delete from application_sources where source=$1`, name)
-		return err
+		return q.DeleteSource(ctx, name)
 	}
 	if rev == "" {
-		tag, x := tx.Exec(ctx, `insert into application_sources (application_id,source,repository_id,branch,enabled)
-  values($1,$2,nullif($3,'')::uuid,$4,$5) on conflict do nothing`, app, name, in.Repository, in.Branch, in.Enabled)
+		n, x := q.InsertSource(ctx, githubsql.InsertSourceParams{ApplicationID: app, Source: name, RepositoryID: in.Repository, Branch: in.Branch, Enabled: in.Enabled})
 		if x != nil {
 			return x
 		}
-		if tag.RowsAffected() != 1 {
+		if n != 1 {
 			return engine.ErrConflict
 		}
-	} else {
-		if _, err = tx.Exec(ctx, `update application_sources set enabled=$2,branch=$3,revision=gen_random_uuid()
-  where source=$1`, name, in.Enabled, in.Branch); err != nil {
-			return err
-		}
+	} else if err = q.UpdateSource(ctx, githubsql.UpdateSourceParams{Source: name, Enabled: in.Enabled, Branch: in.Branch}); err != nil {
+		return err
 	}
 	// Trasferire un consenso esplicito evita che una vecchia eccezione riabiliti un repository scollegato.
 	if admin {
-		_, err = tx.Exec(ctx, `update discovery_config set repositories=array(select x from unnest(repositories) x where lower(x)<>lower($1))
-    where exists(select from unnest(repositories) x where lower(x)=lower($1))`, name)
-		return err
+		return q.DropDiscoveryConsent(ctx, name)
 	}
 	return nil
 }

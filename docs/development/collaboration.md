@@ -7,11 +7,11 @@ Commenti con menzioni, allegati e osservatori di un elemento, con le notifiche c
   - `collab.go`: commenti (`Comments`, `AddComment`, `EditComment`, `DeleteComment`), menzioni (`ResolveMentions`), estratto per le notifiche (`Excerpt`);
   - `attachments.go`: elenco, `PrepareUpload`, `SaveAttachment`, `Download`, `RemoveAttachment`;
   - `files.go`: `FileStore`, deposito dei file su disco per sha256, rilevazione del tipo (`DetectMime`), tipo servito (`ServedType`), nomi (`CleanName`).
-- Rotte in `internal/api/collaboration.go` e `server.go`:
+- Rotte in `internal/api/collab/collaboration.go` e `internal/api/collab/routes.go`:
   - `GET|POST /api/v1/elements/{id}/comments`, `PATCH|DELETE /api/v1/comments/{id}`;
   - `GET|POST /api/v1/elements/{id}/attachments`, `GET /api/v1/attachments/{id}/content`, `DELETE /api/v1/attachments/{id}`;
   - osservatore di sé: `GET|PUT|DELETE /api/v1/elements/{id}/watch`;
-  - osservatori scelti da altri (`work_manageable.go`): `GET|POST /api/v1/elements/{id}/watchers`, `DELETE /elements/{id}/watchers/{member}`;
+  - osservatori scelti da altri (`internal/api/work/work_manageable.go`): `GET|POST /api/v1/elements/{id}/watchers`, `DELETE /elements/{id}/watchers/{member}`;
   - notifiche: `GET /api/v1/notifications`, `/notifications/count`, `POST /notifications/{id}/read`, `/notifications/read-all`.
 - Migrazione: tabelle `comments`, `attachments`, `watchers`, `notifications` in `0001_schema.sql`.
 - Web: `web/src/pages/Collaboration.tsx` (`CommentComposer`, `CommentItem`, `Attachments`, `FollowButton`), usato da `ElementPage.tsx` e da altre pagine; client in `web/src/api.ts` (`comments`, `addComment`, `editComment`, `deleteComment`, `attachments`, caricamento con `XMLHttpRequest` per mostrare l'avanzamento).

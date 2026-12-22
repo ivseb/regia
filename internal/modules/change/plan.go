@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 )
 
@@ -43,16 +44,8 @@ func (s *Service) canEditPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // planWho: chi compila il piano, per nome: change manager, poi i responsabili; senza nessuno, vuoto.
 func (s *Service) planWho(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select distinct coalesce(m.display_name, g.name) from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($2)
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and coalesce(m.display_name, g.name) is not null order by 1 limit 6`,
-		elementID, []string{RoleChangeManager, RoleApplicationOwn, RoleOperationsOwn})
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	out, err := changemgmtsql.New(tx).PlanWho(ctx, changemgmtsql.PlanWhoParams{ElementID: &elementID,
+		RoleKeys: []string{RoleChangeManager, RoleApplicationOwn, RoleOperationsOwn}})
 	if out == nil {
 		out = []string{}
 	}
@@ -76,6 +69,7 @@ func (s *Service) SetPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		}
 		return nil, engine.ErrForbidden
 	}
+	// Campi personalizzati da aggiornare, per chiave: è la forma che il nucleo accetta.
 	fields := map[string]any{}
 	times := map[string]time.Time{}
 	for k, v := range map[string]*string{FieldWindowStart: in.WindowStart, FieldWindowEnd: in.WindowEnd} {

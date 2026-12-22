@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
@@ -53,7 +54,7 @@ type ByAdmin struct {
 	// Once: storia e avviso solo la prima volta che l'attore agisce d'ufficio con questa azione su
 	// questo elemento (i salvataggi automatici di un questionario non riempiono la storia).
 	Once bool
-	// Extra: dettagli dell'azione, nella storia e nell'audit.
+	// Extra: dettagli dell'azione, nella storia e nell'audit; è una mappa perché ogni chiamante porta chiavi sue.
 	Extra map[string]any
 }
 
@@ -99,27 +100,16 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 		return errByAdminReasonFor(b.Action, b.InPlaceOf)
 	}
 	if b.Once && b.ElementID != "" {
-		var seen bool
-		if err := tx.QueryRow(ctx, `select exists(select 1 from activities where element_id = $1 and kind = 'by_admin'
-			and field_key = $2 and actor_id = $3)`, b.ElementID, b.Action, sqlval.Nullable(actor.MemberID)).Scan(&seen); err != nil {
+		seen, err := controlsql.New(tx).ByAdminSeen(ctx, controlsql.ByAdminSeenParams{
+			ElementID: b.ElementID, Action: b.Action, ActorID: sqlval.OptionalString(actor.MemberID)})
+		if err != nil {
 			return err
 		}
 		if seen {
 			return nil
 		}
 	}
-	payload := map[string]any{"by_admin": true, "action": b.Action}
-	if b.InPlaceOf != "" {
-		payload["in_place_of"] = b.InPlaceOf
-	}
-	if reason != "" {
-		payload["reason"] = reason
-	}
-	for k, v := range b.Extra {
-		if _, taken := payload[k]; !taken {
-			payload[k] = v
-		}
-	}
+	payload := byAdminPayload(b, reason)
 	if b.ElementID != "" {
 		if err := addActivity(ctx, tx, b.ElementID, actor.MemberID, "by_admin", b.Action, payload, nil); err != nil {
 			return err
@@ -136,19 +126,42 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 	if b.ElementID == "" || len(b.Members) == 0 {
 		return nil
 	}
+	members := byAdminRecipients(b, actor)
+	if len(members) == 0 {
+		return nil
+	}
+	np := byAdminNotice{Event: strings.ReplaceAll(b.Action, ".", "_"), InPlaceOf: b.InPlaceOf, Reason: reason}
+	_, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindByAdmin, ElementID: b.ElementID, ActorID: actor.MemberID,
+		Members: members}, np)
+	return err
+}
+
+// byAdminPayload compone il contenuto di storia e registro di un'azione d'ufficio; i dati extra non sostituiscono quelli fissi.
+func byAdminPayload(b ByAdmin, reason string) map[string]any {
+	payload := map[string]any{"by_admin": true, "action": b.Action}
+	if b.InPlaceOf != "" {
+		payload["in_place_of"] = b.InPlaceOf
+	}
+	if reason != "" {
+		payload["reason"] = reason
+	}
+	for k, v := range b.Extra {
+		if _, taken := payload[k]; !taken {
+			payload[k] = v
+		}
+	}
+	return payload
+}
+
+// byAdminRecipients tiene i membri da avvisare: validi e diversi da chi agisce.
+func byAdminRecipients(b ByAdmin, actor Actor) []string {
 	members := make([]string, 0, len(b.Members))
 	for _, m := range b.Members {
 		if m != "" && m != actor.MemberID && IsUUID(m) {
 			members = append(members, m)
 		}
 	}
-	if len(members) == 0 {
-		return nil
-	}
-	np := map[string]any{"event": strings.ReplaceAll(b.Action, ".", "_"), "in_place_of": b.InPlaceOf, "reason": reason}
-	_, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindByAdmin, ElementID: b.ElementID, ActorID: actor.MemberID,
-		Members: members, Payload: np})
-	return err
+	return members
 }
 
 // GroupMembers sono le persone attive di un gruppo (con l'ereditarietà), per avvisare un team scavalcato.
@@ -156,12 +169,7 @@ func GroupMembers(ctx context.Context, tx pgx.Tx, groupID string) ([]string, err
 	if groupID == "" {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select gm.member_id::text from group_effective_members($1::uuid) gm(member_id)
-		join members m on m.id = gm.member_id and m.status = 'active'`, groupID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return controlsql.New(tx).GroupActiveMembers(ctx, groupID)
 }
 
 // GroupWho descrive un gruppo con le sue persone, per le frasi «la compila il team Sicurezza: Giulia
@@ -170,13 +178,11 @@ func GroupWho(ctx context.Context, tx pgx.Tx, groupID string) (name string, peop
 	if groupID == "" {
 		return "", nil, nil
 	}
-	err = tx.QueryRow(ctx, `select g.name, coalesce((select array_agg(m.display_name order by m.display_name)
-		from group_effective_members(g.id) gm(member_id) join members m on m.id = gm.member_id and m.status = 'active'), '{}')
-		from groups g where g.id = $1::uuid`, groupID).Scan(&name, &people)
+	row, err := controlsql.New(tx).GroupWho(ctx, groupID)
 	if err == pgx.ErrNoRows {
 		return "", nil, nil
 	}
-	return name, people, err
+	return row.Name, row.People, err
 }
 
 // NamesShort unisce i nomi per una frase: al massimo quattro, poi «e altri N».
@@ -224,20 +230,10 @@ func readBack(actor Actor) Actor {
 // responsabile e sopra di essa, poi sull'organizzazione; anche tramite gruppo), con i nomi:
 // chi avrebbe dovuto agire, per «al posto di …» e per l'avviso.
 func RoleHolders(ctx context.Context, tx pgx.Tx, elementID string, roles []string) (ids, names []string, err error) {
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from unnest($2::text[]) k(key)
-		join roles ro on ro.key = k.key
-		cross join lateral role_signer_level($1::uuid, ro.key) lv
-		cross join lateral signer_holders($1::uuid, ro.id, lv.level, lv.unit_id) h(member_id)
-		join members m on m.id = h.member_id
-		group by m.id, m.display_name order by m.display_name`, elementID, roles)
-	if err != nil {
-		return nil, nil, err
+	rows, err := controlsql.New(tx).RoleHolders(ctx, controlsql.RoleHoldersParams{ElementID: elementID, Roles: roles})
+	for _, r := range rows {
+		ids, names = append(ids, r.ID), append(names, r.Name)
 	}
-	var id, name string
-	_, err = pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-		ids, names = append(ids, id), append(names, name)
-		return nil
-	})
 	return ids, names, err
 }
 
@@ -254,22 +250,15 @@ func QueueAdminReview(ctx context.Context, tx pgx.Tx, a Actor, action, elementID
 	if !ActsAsAdmin(a) {
 		return nil
 	}
-	if _, err := tx.Exec(ctx, `insert into admin_reviews(tenant_id,actor,action,element_id,reason)
- values(app_tenant(),$1,$2,$3,$4)`, a.MemberID, action, sqlval.Nullable(elementID), reason); err != nil {
+	q := controlsql.New(tx)
+	if err := q.InsertAdminReview(ctx, controlsql.InsertAdminReviewParams{
+		Actor: a.MemberID, Action: action, ElementID: sqlval.OptionalString(elementID), Reason: reason}); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `select distinct m.id::text from members m join role_assignments ra on ra.tenant_id=m.tenant_id
- and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
- and assignment_active(ra.valid_from, ra.expires_at) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
- join roles r on r.tenant_id=ra.tenant_id and r.id=ra.role_id
- where m.status='active' and m.id<>$1 and r.permissions && array['*','tenant.admin']`, a.MemberID)
-	if err != nil {
-		return err
-	}
-	to, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	to, err := q.AdminReviewers(ctx, a.MemberID)
 	if err != nil || len(to) == 0 {
 		return err
 	}
-	_, err = notify.EmitDirect(ctx, tx, notify.KindByAdmin, to, map[string]any{"event": "review_needed"})
+	_, err = notify.EmitDirectPayload(ctx, tx, notify.KindByAdmin, to, reviewNeededNotice{Event: "review_needed"})
 	return err
 }

@@ -12,17 +12,23 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/changemodel/internal/changemodelsql"
 	"regia/internal/modules/governance"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 //go:embed starter/*.json
 var starters embed.FS
 
 const (
-	TypeKey   = "change_model"
-	TypeName  = "Modello di change standard"
-	SpaceKey  = "CAB"
+	// TypeKey è la chiave del tipo di elemento «modello di change standard».
+	TypeKey = "change_model"
+	// TypeName è il nome mostrato del tipo di elemento dei modelli.
+	TypeName = "Modello di change standard"
+	// SpaceKey è la chiave dello spazio dei modelli di change e delle sedute del CAB.
+	SpaceKey = "CAB"
+	// SpaceName è il nome mostrato dello spazio «Change e CAB».
 	SpaceName = "Change e CAB"
 	// Prefisso delle chiavi: MCS-1, MCS-2…
 	RefPrefix = "MCS"
@@ -69,9 +75,7 @@ func Register(eng *engine.Service, ap *approval.Service, gov *governance.Service
 		if ev.Element == nil || ev.Element.TypeKey != TypeKey || ev.To != "Bozza" {
 			return nil
 		}
-		_, err := tx.Exec(ctx, `update ext_change_model set revoke_proposed_at = null, revoke_reason = null, revoke_incident_id = null, revoke_proposed_by = null
-			where element_id::text = $1`, ev.Element.ID)
-		return err
+		return changemodelsql.New(tx).ClearRevokeProposal(ctx, ev.Element.ID)
 	})
 	raw, err := starters.ReadFile("starter/change_model_standard.json")
 	if err != nil {
@@ -111,50 +115,30 @@ func (s *Service) modelFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 // Provision prepara il modulo in un tenant: spazio, tipo, relazione con gli incidenti, politica di
 // approvazione del CAB e processo. Idempotente. Chi non ha ancora il tipo lo ottiene al primo uso (Ensure).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-	var lead any
-	if adminMemberID != "" {
-		lead = adminMemberID
-	}
-	if err := exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, $3, 'service', $4)
-		on conflict (tenant_id, key) do nothing`, db.NewID(), SpaceKey, SpaceName, lead); err != nil {
-		return err
-	}
-	var typeID string
-	err := tx.QueryRow(ctx, "select id from element_types where key = $1", TypeKey).Scan(&typeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		typeID = db.NewID()
-		err = exec(`insert into element_types (tenant_id, id, key, name, plural_name, module, extension, is_system)
-			values (app_tenant(), $1, $2, $3, 'Modelli di change standard', 'grc', 'change_model', true)`, typeID, TypeKey, TypeName)
-	}
+	typeID, err := provisionType(ctx, tx, adminMemberID)
 	if err != nil {
 		return err
 	}
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id) select app_tenant(), s.id, $2 from spaces s where s.key = $1
-		on conflict do nothing`, SpaceKey, typeID); err != nil {
-		return err
-	}
-	if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
-		values (app_tenant(), $1, $2, 'causato dal change', 'ha causato l''incidente', true) on conflict do nothing`, db.NewID(), RelCausedByChange); err != nil {
+	q := changemodelsql.New(tx)
+	if err := q.InsertCausedByRelation(ctx, changemodelsql.InsertCausedByRelationParams{ID: db.NewID(), Key: RelCausedByChange}); err != nil {
 		return err
 	}
 	if err := engine.EnsureRefPrefixes(ctx, tx, adminMemberID); err != nil {
 		return err
 	}
-	var hasPolicy bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_policies where type_id = $1 and lower(stage) = lower($2))`, typeID, ApprovalPhase).Scan(&hasPolicy); err != nil {
+	hasPolicy, err := q.HasApprovalPolicy(ctx, changemodelsql.HasApprovalPolicyParams{TypeID: &typeID, Stage: ApprovalPhase})
+	if err != nil {
 		return err
 	}
 	if !hasPolicy {
 		raw := `{"outcomes": {"approve": "Approvato", "reject": "Bozza", "defer": "Bozza"},
 			"rules": [{"when": {}, "steps": [{"approvers": [{"body": "cab"}]}]}]}`
-		if err := exec(`insert into approval_policies (tenant_id, id, name, type_id, stage, rules) values (app_tenant(), $1, $2, $3, $4, $5::jsonb)`,
-			db.NewID(), PolicyName, typeID, ApprovalPhase, raw); err != nil {
+		if err := q.InsertApprovalPolicy(ctx, changemodelsql.InsertApprovalPolicyParams{ID: db.NewID(), Name: PolicyName, TypeID: &typeID, Stage: ApprovalPhase, Rules: []byte(raw)}); err != nil {
 			return err
 		}
 	}
-	var hasProcess bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions where type_id = $1)`, typeID).Scan(&hasProcess); err != nil {
+	hasProcess, err := q.HasProcessDefinition(ctx, typeID)
+	if err != nil {
 		return err
 	}
 	if hasProcess {
@@ -177,11 +161,27 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	return nil
 }
 
+// provisionType crea lo spazio, il tipo e il loro collegamento se mancano e restituisce l'id del tipo.
+func provisionType(ctx context.Context, tx pgx.Tx, adminMemberID string) (string, error) {
+	q := changemodelsql.New(tx)
+	if err := q.InsertSpace(ctx, changemodelsql.InsertSpaceParams{ID: db.NewID(), Key: SpaceKey, Name: SpaceName, LeadID: sqlval.OptionalString(adminMemberID)}); err != nil {
+		return "", err
+	}
+	typeID, err := q.TypeID(ctx, TypeKey)
+	if errors.Is(err, pgx.ErrNoRows) {
+		typeID = db.NewID()
+		err = q.InsertType(ctx, changemodelsql.InsertTypeParams{ID: typeID, Key: TypeKey, Name: TypeName})
+	}
+	if err != nil {
+		return "", err
+	}
+	return typeID, q.LinkSpaceType(ctx, changemodelsql.LinkSpaceTypeParams{SpaceKey: SpaceKey, TypeID: typeID})
+}
+
 // ensure prepara il tipo se manca (organizzazioni nate prima di questo modulo): lazy, al primo uso.
 func (s *Service) ensure(ctx context.Context, tx pgx.Tx, actor engine.Actor) error {
-	var has bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where t.key = $1)`, TypeKey).Scan(&has); err != nil || has {
+	has, err := changemodelsql.New(tx).HasProcessForType(ctx, TypeKey)
+	if err != nil || has {
 		return err
 	}
 	return Provision(ctx, tx, actor.MemberID)
@@ -190,11 +190,7 @@ func (s *Service) ensure(ctx context.Context, tx pgx.Tx, actor engine.Actor) err
 // ResolveModel trova l'id di un modello dalla chiave (MCS-3, anche in minuscolo) o dall'id.
 func ResolveModel(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	ref = strings.TrimSpace(ref)
-	var id string
-	err := tx.QueryRow(ctx, `select e.id::text from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where t.key = $2 and e.deleted_at is null and (upper(e.ref) = upper($1) or e.id::text = $1
-		   or exists (select 1 from element_key_aliases a where a.element_id = e.id and upper(a.alias) = upper($1)))
-		limit 1`, ref, TypeKey).Scan(&id)
+	id, err := changemodelsql.New(tx).ResolveModel(ctx, changemodelsql.ResolveModelParams{TypeKey: TypeKey, Ref: ref})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.NotFound("model", "element", "modello %q inesistente", ref)
 	}

@@ -12,6 +12,21 @@ func InvalidParams(code, field string, params map[string]any, format string, arg
 	return &ValidationError{Field: field, Msg: fmt.Sprintf(format, args...), Code: code, Params: params}
 }
 
+type validationValue interface {
+	~string | ~int | ~int64 | ~float64
+}
+
+// InvalidParam inserisce il valore scalare nel dizionario di traduzione.
+// Il nome del parametro dipende dalla voce del catalogo selezionata.
+func InvalidParam[T validationValue](code, field, name string, value T, format string, args ...any) error {
+	return InvalidParams(code, field, map[string]any{name: value}, format, args...)
+}
+
+// InvalidParamPair conserva il tipo dei due valori anche quando sono diversi.
+func InvalidParamPair[A, B validationValue](code, field, key1 string, val1 A, key2 string, val2 B, format string, args ...any) error {
+	return InvalidParams(code, field, map[string]any{key1: val1, key2: val2}, format, args...)
+}
+
 // Required: un valore obbligatorio manca (validation.required).
 func Required(field, format string, args ...any) error {
 	return InvalidParams("validation.required", field, nil, format, args...)
@@ -19,12 +34,12 @@ func Required(field, format string, args ...any) error {
 
 // TooLong: il testo supera max caratteri (validation.too_long, parametro max).
 func TooLong(field string, max int, format string, args ...any) error {
-	return InvalidParams("validation.too_long", field, map[string]any{"max": max}, format, args...)
+	return InvalidParam("validation.too_long", field, "max", max, format, args...)
 }
 
 // OutOfRange: il valore non sta tra min e max (validation.out_of_range, parametri min e max).
 func OutOfRange(field string, min, max int, format string, args ...any) error {
-	return InvalidParams("validation.out_of_range", field, map[string]any{"min": min, "max": max}, format, args...)
+	return InvalidParamPair("validation.out_of_range", field, "min", min, "max", max, format, args...)
 }
 
 // DateInvalid: la data non è nel formato AAAA-MM-GG (validation.date_invalid).

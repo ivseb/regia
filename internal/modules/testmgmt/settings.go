@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -58,9 +59,12 @@ func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.ErrForbidden
 	}
 	st := &Settings{Source: SourceBoth, Applications: []AppSource{}, Can: can(actor), ExitDefaults: map[string]ExitCriteria{}}
-	err := tx.QueryRow(ctx, `select t.source, sp.key, t.updated_at from testing_settings t left join spaces sp on sp.tenant_id = t.tenant_id and sp.id = t.junit_space_id`).
-		Scan(&st.Source, &st.JUnitSpace, &st.UpdatedAt)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	q := testsql.New(tx)
+	cur, err := q.GetTestingSettings(ctx)
+	switch {
+	case err == nil:
+		st.Source, st.JUnitSpace, st.UpdatedAt = cur.Source, cur.JunitSpace, &cur.UpdatedAt
+	case !errors.Is(err, pgx.ErrNoRows):
 		return nil, err
 	}
 	for _, k := range CycleKinds {
@@ -70,25 +74,20 @@ func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		st.ExitDefaults[k] = c
 	}
-	rows, err := tx.Query(ctx, `select a.application_id, coalesce(e.ref, ''), e.title, a.source, a.updated_at
-		from testing_app_source a join elements e on e.tenant_id = a.tenant_id and e.id = a.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sa on sa.tenant_id = e.tenant_id and sa.id = e.space_id order by e.title`)
+	apps, err := q.ListAppSources(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if st.Applications, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (AppSource, error) {
-		var x AppSource
-		err := r.Scan(&x.Application.ID, &x.Application.Key, &x.Application.Title, &x.Source, &x.UpdatedAt)
-		return x, err
-	}); err != nil {
+	st.Applications = make([]AppSource, len(apps))
+	for i, a := range apps {
+		st.Applications[i] = AppSource{Application: Ref{ID: a.ApplicationID, Key: a.Ref, Title: a.Title}, Source: a.Source, UpdatedAt: a.UpdatedAt}
+	}
+	counts, err := q.SourceCounts(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if err := tx.QueryRow(ctx, `select (select count(*) from integrations where kind = 'alm'), (select count(*) from test_sets where origin = 'alm'),
-			(select count(*) from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))),
-			(select count(*) from test_sets where origin <> 'alm')`).
-		Scan(&st.ALM.Integrations, &st.ALM.TestSets, &st.Native.Cases, &st.Native.Cycles); err != nil {
-		return nil, err
-	}
+	st.ALM.Integrations, st.ALM.TestSets = int(counts.Integrations), int(counts.TestSets)
+	st.Native.Cases, st.Native.Cycles = int(counts.Cases), int(counts.Cycles)
 	return st, nil
 }
 
@@ -112,21 +111,23 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !can(actor).Admin {
 		return nil, engine.ErrForbidden
 	}
-	if _, err := tx.Exec(ctx, `insert into testing_settings (tenant_id) values (app_tenant()) on conflict do nothing`); err != nil {
+	q := testsql.New(tx)
+	if err := q.EnsureSettingsRow(ctx); err != nil {
 		return nil, err
 	}
+	// Le chiavi cambiano con i tipi di ciclo configurati (exit_defaults_<tipo>), quindi la traccia resta una mappa.
 	payload := map[string]any{}
 	if in.Source != nil {
 		if err := checkSource(*in.Source); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `update testing_settings set source = $1`, *in.Source); err != nil {
+		if err := q.SetSettingsSource(ctx, *in.Source); err != nil {
 			return nil, err
 		}
 		payload["source"] = *in.Source
 	}
 	if in.JUnitSpace != nil {
-		var sp any
+		var sp *string
 		if strings.TrimSpace(*in.JUnitSpace) != "" {
 			x, _, err := s.spaceOf(ctx, tx, actor, *in.JUnitSpace)
 			if err != nil {
@@ -135,9 +136,9 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			if err := ensureCaseType(ctx, tx, x.ID); err != nil {
 				return nil, err
 			}
-			sp = x.ID
+			sp = &x.ID
 		}
-		if _, err := tx.Exec(ctx, `update testing_settings set junit_space_id = $1`, sp); err != nil {
+		if err := q.SetSettingsJunitSpace(ctx, sp); err != nil {
 			return nil, err
 		}
 		payload["junit_space"] = *in.JUnitSpace
@@ -151,18 +152,17 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		raw, _ := json.Marshal(c)
 		if string(raw) == "{}" {
-			_, err := tx.Exec(ctx, `update testing_settings set exit_defaults = exit_defaults - $1::text`, kind)
-			if err != nil {
+			if err := q.ClearExitDefault(ctx, kind); err != nil {
 				return nil, err
 			}
 			continue
 		}
-		if _, err := tx.Exec(ctx, `update testing_settings set exit_defaults = jsonb_set(exit_defaults, array[$1::text], $2::jsonb)`, kind, string(raw)); err != nil {
+		if err := q.SetExitDefault(ctx, testsql.SetExitDefaultParams{Kind: kind, Criteria: raw}); err != nil {
 			return nil, err
 		}
 		payload["exit_defaults_"+kind] = true
 	}
-	if _, err := tx.Exec(ctx, `update testing_settings set updated_by = $1, updated_at = now()`, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.TouchSettings(ctx, sqlval.OptionalString(actor.MemberID)); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.settings.update", EntityType: "testing_settings",
@@ -182,21 +182,22 @@ func (s *Service) SetAppSource(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	if src == "" {
-		if _, err := tx.Exec(ctx, `delete from testing_app_source where application_id = $1`, app.ID); err != nil {
+		if err := testsql.New(tx).ClearAppSource(ctx, app.ID); err != nil {
 			return nil, err
 		}
 	} else {
 		if err := checkSource(src); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `insert into testing_app_source (tenant_id, application_id, source, updated_by) values (app_tenant(), $1, $2, $3)
-			on conflict (tenant_id, application_id) do update set source = excluded.source, updated_by = excluded.updated_by, updated_at = now()`,
-			app.ID, src, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := testsql.New(tx).SetAppSource(ctx, testsql.SetAppSourceParams{ApplicationID: app.ID, Source: src, MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.settings.application", EntityType: "testing_settings", EntityID: app.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"application": app.Key, "source": src}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.settings.application", EntityType: "testing_settings", EntityID: app.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Application string `json:"application"`
+		Source      string `json:"source"`
+	}{app.Key, src}); err != nil {
 		return nil, err
 	}
 	return s.GetSettings(ctx, tx, actor)

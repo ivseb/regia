@@ -95,6 +95,7 @@ func New(ai.ProviderConfig) (ai.Provider, error) { return provider{}, nil }
 // la prova di connessione lo segna fra quelli che fanno solo riassunti e bozze.
 const ModelNoTools = "fake-no-tools"
 
+// Models elenca i tre modelli finti: rapido, approfondito e uno senza strumenti.
 func (provider) Models(context.Context) ([]ai.ModelInfo, error) {
 	no := false
 	return []ai.ModelInfo{{ID: ModelFast, Name: "Finto rapido", Tier: ai.TierFast}, {ID: ModelDeep, Name: "Finto approfondito", Tier: ai.TierDeep},
@@ -129,6 +130,7 @@ func (provider) CountTokens(ctx context.Context, req ai.Request) (int64, error) 
 	return approxTokens(req), ctx.Err()
 }
 
+// Chat risponde seguendo lo scenario scelto dal nome del modello («scenario:<nome>») e registra la richiesta per le prove; senza scenario risponde con testi finti. Finito lo scenario restituisce scenario_empty.
 func (provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -317,70 +319,89 @@ func cardRules(req ai.Request) Step {
 	}
 	switch {
 	case strings.Contains(req.System, CardSummaryMarker):
-		text := fmt.Sprintf("%s «%s» è in fase %s.", f["chiave"], f["titolo"], f["fase"])
-		if m := linkedRe.FindStringSubmatch(el); m != nil {
-			text += " È collegata a " + m[1] + "."
-		}
-		return Step{Text: text}
+		return cardSummary(f, el)
 	case strings.Contains(req.System, CardGapsMarker):
-		var items []map[string]string
-		for _, m := range commentQRe.FindAllStringSubmatch(el, -1) {
-			items = append(items, map[string]string{"kind": "question", "text": "Nessuno ha risposto alla domanda di " + strings.TrimSpace(m[2]) + ".", "comment": m[1]})
-		}
-		if strings.Contains(el, "inventa") {
-			items = append(items, map[string]string{"kind": "relation", "text": "Manca il collegamento a un elemento inventato.", "element": "ZZZ-999"})
-		}
-		b, _ := json.Marshal(map[string]any{"gaps": items})
-		return Step{Text: string(b)}
+		return cardGaps(el)
 	case strings.Contains(req.System, CardTriageMarker):
-		nuovo := strings.ToLower(bl["nuovo elemento"])
-		words := fwordRe.FindAllString(nuovo, -1)
-		out := map[string]any{"duplicates": []any{}, "fields": []any{}, "links": []any{}}
-		var dups, fields, links []any
-		for _, m := range itemRe.FindAllStringSubmatch(bl["similar"], -1) {
-			common := 0
-			for _, w := range fwordRe.FindAllString(strings.ToLower(m[3]), -1) {
-				if slices.Contains(words, w) {
-					common++
-				}
-			}
-			if common >= 2 {
-				dups = append(dups, map[string]string{"element": m[1], "reason": "Stesse parole nel titolo."})
-			}
-		}
-		for _, m := range fieldLnRe.FindAllStringSubmatch(bl["fields"], -1) {
-			for _, o := range strings.Split(m[2], ",") {
-				o = strings.TrimSpace(o)
-				// Il valore si propone se il testo lo nomina: una parola, un nome di più parole
-				// (un'applicazione), o il nome dopo il numero di una scala («3 · Probabile»).
-				name := strings.ToLower(o)
-				if i := strings.LastIndex(name, "· "); i >= 0 {
-					name = strings.TrimSpace(name[i+len("· "):])
-				}
-				if o != "" && (slices.Contains(words, name) || (strings.Contains(name, " ") && strings.Contains(nuovo, name))) {
-					fields = append(fields, map[string]string{"field": m[1], "value": o, "reason": "Il testo dice «" + name + "»."})
-					break
-				}
-			}
-		}
-		for _, m := range itemRe.FindAllStringSubmatch(bl["collegamenti possibili"], -1) {
-			if t := strings.ToLower(strings.TrimSpace(m[3])); t != "" && strings.Contains(nuovo, t) {
-				links = append(links, map[string]string{"element": m[1], "reason": "Il testo la nomina."})
-			}
-		}
-		if dups != nil {
-			out["duplicates"] = dups
-		}
-		if fields != nil {
-			out["fields"] = fields
-		}
-		if links != nil {
-			out["links"] = links
-		}
-		b, _ := json.Marshal(out)
-		return Step{Text: string(b)}
+		return cardTriage(bl)
 	}
-	// Bozze.
+	return cardDraft(req, bl, f)
+}
+
+// cardSummary risponde al riassunto della scheda con fase ed eventuale collegamento.
+func cardSummary(f map[string]string, el string) Step {
+	text := fmt.Sprintf("%s «%s» è in fase %s.", f["chiave"], f["titolo"], f["fase"])
+	if m := linkedRe.FindStringSubmatch(el); m != nil {
+		text += " È collegata a " + m[1] + "."
+	}
+	return Step{Text: text}
+}
+
+// cardGaps risponde alle mancanze: domande senza risposta e un collegamento inventato.
+func cardGaps(el string) Step {
+	var items []map[string]string
+	for _, m := range commentQRe.FindAllStringSubmatch(el, -1) {
+		items = append(items, map[string]string{"kind": "question", "text": "Nessuno ha risposto alla domanda di " + strings.TrimSpace(m[2]) + ".", "comment": m[1]})
+	}
+	if strings.Contains(el, "inventa") {
+		items = append(items, map[string]string{"kind": "relation", "text": "Manca il collegamento a un elemento inventato.", "element": "ZZZ-999"})
+	}
+	b, _ := json.Marshal(map[string]any{"gaps": items})
+	return Step{Text: string(b)}
+}
+
+// cardTriage risponde all'analisi alla creazione: duplicati, campi e collegamenti dedotti dalle parole del testo.
+func cardTriage(bl map[string]string) Step {
+	nuovo := strings.ToLower(bl["nuovo elemento"])
+	words := fwordRe.FindAllString(nuovo, -1)
+	out := map[string]any{"duplicates": []any{}, "fields": []any{}, "links": []any{}}
+	var dups, fields, links []any
+	for _, m := range itemRe.FindAllStringSubmatch(bl["similar"], -1) {
+		common := 0
+		for _, w := range fwordRe.FindAllString(strings.ToLower(m[3]), -1) {
+			if slices.Contains(words, w) {
+				common++
+			}
+		}
+		if common >= 2 {
+			dups = append(dups, map[string]string{"element": m[1], "reason": "Stesse parole nel titolo."})
+		}
+	}
+	for _, m := range fieldLnRe.FindAllStringSubmatch(bl["fields"], -1) {
+		for _, o := range strings.Split(m[2], ",") {
+			o = strings.TrimSpace(o)
+			// Il valore si propone se il testo lo nomina: una parola, un nome di più parole
+			// (un'applicazione), o il nome dopo il numero di una scala («3 · Probabile»).
+			name := strings.ToLower(o)
+			if i := strings.LastIndex(name, "· "); i >= 0 {
+				name = strings.TrimSpace(name[i+len("· "):])
+			}
+			if o != "" && (slices.Contains(words, name) || (strings.Contains(name, " ") && strings.Contains(nuovo, name))) {
+				fields = append(fields, map[string]string{"field": m[1], "value": o, "reason": "Il testo dice «" + name + "»."})
+				break
+			}
+		}
+	}
+	for _, m := range itemRe.FindAllStringSubmatch(bl["collegamenti possibili"], -1) {
+		if t := strings.ToLower(strings.TrimSpace(m[3])); t != "" && strings.Contains(nuovo, t) {
+			links = append(links, map[string]string{"element": m[1], "reason": "Il testo la nomina."})
+		}
+	}
+	if dups != nil {
+		out["duplicates"] = dups
+	}
+	if fields != nil {
+		out["fields"] = fields
+	}
+	if links != nil {
+		out["links"] = links
+	}
+	b, _ := json.Marshal(out)
+	return Step{Text: string(b)}
+}
+
+// cardDraft risponde alle bozze (descrizione, risposta a chi ha aperto, aggiornamento) con le indicazioni della persona.
+func cardDraft(req ai.Request, bl, f map[string]string) Step {
 	hint := strings.TrimSpace(bl["indicazioni della persona"])
 	var text string
 	switch {
@@ -517,34 +538,14 @@ func rules(req ai.Request) Step {
 	if strings.Contains(req.System, "Lavori sulla scheda di un elemento") {
 		return cardRules(req)
 	}
+	return toolRules(req)
+}
+
+// toolRules risponde ai messaggi che usano gli strumenti: riassume i risultati arrivati, oppure sceglie lo strumento dal testo.
+func toolRules(req ai.Request) Step {
 	last := req.Messages[len(req.Messages)-1]
 	if len(last.ToolResults) > 0 {
-		var found, errs, props []string
-		for _, r := range last.ToolResults {
-			switch {
-			case r.IsError:
-				errs = append(errs, r.Content)
-			case strings.HasPrefix(r.Content, "Proposta preparata"):
-				props = append(props, r.Content)
-			default:
-				for _, m := range listRe.FindAllStringSubmatch(r.Content, -1) {
-					found = append(found, m[1]+" «"+strings.TrimSpace(m[2])+"»")
-				}
-				for _, m := range readRe.FindAllStringSubmatch(r.Content, -1) {
-					found = append(found, m[1]+" «"+strings.TrimSpace(m[2])+"»")
-				}
-			}
-		}
-		switch {
-		case len(props) > 0:
-			return Step{Text: "Ho preparato la proposta: confermala o rifiutala qui sotto."}
-		case len(found) > 0:
-			// In Markdown, come i modelli veri: il pannello lo rende (grassetto, elenco).
-			return Step{Text: "Ho **trovato**:\n\n- " + strings.Join(found, "\n- ")}
-		case len(errs) > 0:
-			return Step{Text: "Non ci sono riuscito: " + strings.Join(errs, "; ")}
-		}
-		return Step{Text: "Non ho trovato elementi che corrispondono."}
+		return toolResultsReply(last.ToolResults)
 	}
 	q := strings.TrimSpace(last.Text)
 	if len(req.Tools) == 0 {
@@ -558,4 +559,34 @@ func rules(req ai.Request) Step {
 	}
 	words := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(q, "cerca "), "Cerca "))
 	return Step{Calls: []Call{{Name: "search", Input: map[string]any{"text": words}}}}
+}
+
+// toolResultsReply riassume i risultati degli strumenti: proposta preparata, elementi trovati o errori.
+func toolResultsReply(results []ai.ToolResult) Step {
+	var found, errs, props []string
+	for _, r := range results {
+		switch {
+		case r.IsError:
+			errs = append(errs, r.Content)
+		case strings.HasPrefix(r.Content, "Proposta preparata"):
+			props = append(props, r.Content)
+		default:
+			for _, m := range listRe.FindAllStringSubmatch(r.Content, -1) {
+				found = append(found, m[1]+" «"+strings.TrimSpace(m[2])+"»")
+			}
+			for _, m := range readRe.FindAllStringSubmatch(r.Content, -1) {
+				found = append(found, m[1]+" «"+strings.TrimSpace(m[2])+"»")
+			}
+		}
+	}
+	switch {
+	case len(props) > 0:
+		return Step{Text: "Ho preparato la proposta: confermala o rifiutala qui sotto."}
+	case len(found) > 0:
+		// In Markdown, come i modelli veri: il pannello lo rende (grassetto, elenco).
+		return Step{Text: "Ho **trovato**:\n\n- " + strings.Join(found, "\n- ")}
+	case len(errs) > 0:
+		return Step{Text: "Non ci sono riuscito: " + strings.Join(errs, "; ")}
+	}
+	return Step{Text: "Non ho trovato elementi che corrispondono."}
 }

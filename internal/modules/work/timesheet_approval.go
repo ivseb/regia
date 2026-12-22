@@ -9,6 +9,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -43,21 +44,7 @@ func (s *Service) UseApprovals(ap *approval.Service) {
 
 // approverPool: chi può decidere la settimana della persona, secondo le regole del tempo.
 func approverPool(ctx context.Context, tx pgx.Tx, st TimeSettings, memberID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `
-		select m.id::text from members m
-		where m.status = 'active' and m.id <> $1::uuid and (
-		  ($2::text = 'member' and m.id = $3::uuid)
-		  or ($2::text = 'team_lead' and m.id in (select t.manager_id from unit_members tm
-		        join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
-		        where tm.member_id = $1::uuid and not t.archived and t.manager_id is not null))
-		  or exists (select 1 from role_assignments ra join roles ro on ro.tenant_id = ra.tenant_id and ro.id = ra.role_id
-		        where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ro.permissions && array['*', 'tenant.admin', 'finance.write']
-		          and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)))
-		order by m.display_name`, memberID, st.ApproverMode, st.ApproverID)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return timesql.New(tx).ApproverPool(ctx, timesql.ApproverPoolParams{MemberID: memberID, Mode: st.ApproverMode, ApproverID: st.ApproverID})
 }
 
 // openRequest apre la richiesta di approvazione della settimana inviata e avvisa chi approva.
@@ -70,15 +57,16 @@ func (s *Service) openRequest(ctx context.Context, tx pgx.Tx, memberID, week str
 	if err != nil {
 		return "", err
 	}
-	var reqID string
-	if err := tx.QueryRow(ctx, "select timesheet_open_request(app_tenant(), $1::uuid, $2::date, $3::uuid[])", memberID, week, pool).Scan(&reqID); err != nil {
+	q := timesql.New(tx)
+	reqID, err := q.OpenTimesheetRequest(ctx, timesql.OpenTimesheetRequestParams{MemberID: memberID, Week: week, Approvers: pool})
+	if err != nil {
 		return "", err
 	}
 	if !notifyApprovers {
 		return reqID, nil
 	}
-	var name string
-	if err := tx.QueryRow(ctx, "select display_name from members where id = $1", memberID).Scan(&name); err != nil {
+	name, err := q.MemberNameByID(ctx, memberID)
+	if err != nil {
 		return "", err
 	}
 	return reqID, notify.TimesheetSubmitted(ctx, tx, memberID, name, week, reqID, pool)
@@ -87,20 +75,16 @@ func (s *Service) openRequest(ctx context.Context, tx pgx.Tx, memberID, week str
 // closeRequests chiude la richiesta aperta della settimana (status: cancelled, approved, rejected)
 // e toglie gli assegnatari dall'inbox.
 func closeRequests(ctx context.Context, tx pgx.Tx, memberID, week, status string) error {
-	rows, err := tx.Query(ctx, `update approval_requests set status = $3, closed_at = now()
-		where subject = 'timesheet' and status = 'pending' and timesheet_member_id = $1::uuid and timesheet_week = $2::date returning id::text`, memberID, week, status)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := timesql.New(tx)
+	ids, err := q.CloseTimesheetRequests(ctx, timesql.CloseTimesheetRequestsParams{Status: status, MemberID: memberID, Week: week})
 	if err != nil {
 		return err
 	}
 	for _, id := range ids {
-		if _, err := tx.Exec(ctx, "update approval_steps set decision = 'skipped' where request_id = $1 and decision = 'pending'", id); err != nil {
+		if err := q.SkipPendingSteps(ctx, id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", id); err != nil {
+		if err := q.RefreshAssignees(ctx, id); err != nil {
 			return err
 		}
 	}
@@ -109,33 +93,17 @@ func closeRequests(ctx context.Context, tx pgx.Tx, memberID, week, status string
 
 // pendingStep: il passo da decidere della richiesta aperta della settimana ("" se non c'è).
 func pendingStep(ctx context.Context, tx pgx.Tx, memberID, week string) (reqID, stepID string, err error) {
-	err = tx.QueryRow(ctx, `select rq.id::text, st.id::text from approval_requests rq
-		join approval_steps st on st.tenant_id = rq.tenant_id and st.request_id = rq.id and st.decision = 'pending'
-		where rq.subject = 'timesheet' and rq.status = 'pending' and rq.timesheet_member_id = $1::uuid and rq.timesheet_week = $2::date`, memberID, week).Scan(&reqID, &stepID)
+	r, err := timesql.New(tx).PendingStep(ctx, timesql.PendingStepParams{MemberID: memberID, Week: week})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", nil
 	}
-	return reqID, stepID, err
+	return r.RequestID, r.StepID, err
 }
 
 // isRequestApprover: l'attore è tra gli approvatori della richiesta aperta della settimana (week
 // vuota: di una qualsiasi settimana della persona, anche già decisa), direttamente o per delega.
 func isRequestApprover(ctx context.Context, tx pgx.Tx, actor, memberID, week string) (bool, error) {
-	var ok bool
-	var w any
-	if week != "" {
-		w = week
-	}
-	err := tx.QueryRow(ctx, `select exists (
-		select 1 from approval_requests rq
-		join approval_steps st on st.tenant_id = rq.tenant_id and st.request_id = rq.id
-		join approval_step_members pm on pm.tenant_id = st.tenant_id and pm.step_id = st.id
-		where rq.subject = 'timesheet' and rq.timesheet_member_id = $2::uuid
-		  and ($3::date is null or (rq.timesheet_week = $3::date and rq.status = 'pending'))
-		  and pm.member_id in (select $1::uuid union
-		        select d.from_member_id from delegations d where d.to_member_id = $1::uuid and d.scope in ('approvals', 'all')
-		          and now() between d.valid_from and d.valid_to))`, actor, memberID, w).Scan(&ok)
-	return ok, err
+	return timesql.New(tx).IsRequestApprover(ctx, timesql.IsRequestApproverParams{Actor: actor, MemberID: memberID, Week: sqlval.OptionalString(week)})
 }
 
 // mayDecideWeek: chi può approvare o respingere la settimana inviata.
@@ -152,10 +120,11 @@ func mayDecideWeek(ctx context.Context, tx pgx.Tx, actor engine.Actor, memberID,
 // closeTimesheet applica l'esito della richiesta alla settimana: è la reazione del motore, anche
 // quando si decide dall'inbox. Il rinvio non esiste per il timesheet.
 func (s *Service) closeTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
-	var member, week string
-	if err := tx.QueryRow(ctx, "select timesheet_member_id::text, to_char(timesheet_week, 'YYYY-MM-DD') from approval_requests where id = $1", requestID).Scan(&member, &week); err != nil {
+	ts, err := timesql.New(tx).TimesheetOfRequest(ctx, requestID)
+	if err != nil {
 		return err
 	}
+	member, week := ts.MemberID, ts.Week
 	status := "approved"
 	switch outcome {
 	case "rejected":
@@ -168,17 +137,16 @@ func (s *Service) closeTimesheet(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // applyDecision scrive l'esito sulla settimana inviata, lo registra e avvisa la persona.
 func (s *Service) applyDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, member, week, status, comment string) error {
-	tag, err := tx.Exec(ctx, `update timesheets set status = $4, decided_by = $3, decided_at = now(), comment = $5
-		where member_id::text = $1 and week_start = $2::date and status = 'submitted'`, member, week, actor.MemberID, status, sqlval.Nullable(comment))
+	changed, err := timesql.New(tx).ApplyDecision(ctx, timesql.ApplyDecisionParams{Status: status, DecidedBy: actor.MemberID,
+		Comment: sqlval.OptionalString(comment), MemberID: member, Week: week})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if changed == 0 {
 		return engine.InvalidCode("validation.work.week_not_pending", "week", "la settimana non è in attesa di approvazione")
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "timesheet." + status, EntityType: "member", EntityID: member,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"week": week, "comment": comment}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "timesheet." + status, EntityType: "member", EntityID: member,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, decisionAudit{Week: week, Comment: comment}); err != nil {
 		return err
 	}
 	return notify.TimesheetOutcome(ctx, tx, actor.MemberID, member, status, week, comment)

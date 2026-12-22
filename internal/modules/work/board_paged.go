@@ -36,6 +36,8 @@ func attachCardTags(ctx context.Context, tx pgx.Tx, memberID string, cards []Car
 	return nil
 }
 
+// pagedCards legge le card per pagina. L'SQL resta testuale: «from» e «where» arrivano da GetBoard con il predicato
+// del filtro dell'utente (parametri posizionali del motore di ricerca) e cambiano a ogni chiamata.
 func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, st *BoardSettings, out *Board, bq BoardQuery, from, where string, args []any,
 	counts []int, cats []string, cardSelect string, scan func(pgx.Rows) error) error {
 	limit := bq.Limit
@@ -45,17 +47,43 @@ func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, st *BoardSettings, 
 	limit = min(limit, BoardMaxPage)
 	out.PageSize = limit
 
-	// 1. Conteggi per (tipo, fase) → per colonna.
+	tks, sts, cols, err := s.pagedColumnCounts(ctx, tx, st, out, bq, from, where, args, counts, cats)
+	if err != nil {
+		return err
+	}
+	if len(tks) == 0 {
+		return nil
+	}
+	ids, err := s.pagedRanking(ctx, tx, st, bq, from, where, args, limit, tks, sts, cols)
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	// 3. Dettagli delle sole card della pagina, nell'ordine della classifica.
+	dr, err := tx.Query(ctx, fmt.Sprintf(cardSelect, "elements e", "e.id = any($1::uuid[])", "array_position($1::uuid[], e.id)", 2), ids, len(ids))
+	if err != nil {
+		return err
+	}
+	if err := scan(dr); err != nil {
+		return err
+	}
+	return nil
+}
+
+// pagedColumnCounts conta le card per (tipo, fase) e le attribuisce alle colonne; restituisce le coppie da leggere.
+func (s *Service) pagedColumnCounts(ctx context.Context, tx pgx.Tx, st *BoardSettings, out *Board, bq BoardQuery, from, where string, args []any,
+	counts []int, cats []string) (tks, sts []string, cols []int32, err error) {
 	rows, err := tx.Query(ctx, `select t.key, coalesce(o.name, ''), coalesce(o.category, ''), count(*)::int
 		from `+from+`
 		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
 		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 		where `+where+` group by 1, 2, 3`, args...)
 	if err != nil {
-		return err
+		return nil, nil, nil, err
 	}
-	var tks, sts []string
-	var cols []int32
 	var tk, name, cat string
 	var n int
 	if _, err := pgx.ForEachRow(rows, []any{&tk, &name, &cat, &n}, func() error {
@@ -73,13 +101,14 @@ func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, st *BoardSettings, 
 		}
 		return nil
 	}); err != nil {
-		return err
+		return nil, nil, nil, err
 	}
-	if len(tks) == 0 {
-		return nil
-	}
+	return tks, sts, cols, nil
+}
 
-	// 2. Classifica: (id, colonna, posizione) nell'ordine della board.
+// pagedRanking classifica le card nell'ordine della board e restituisce gli id della pagina richiesta.
+func (s *Service) pagedRanking(ctx context.Context, tx pgx.Tx, st *BoardSettings, bq BoardQuery, from, where string, args []any, limit int,
+	tks, sts []string, cols []int32) ([]string, error) {
 	base := len(args)
 	a := append(append([]any{}, args...), tks, sts, cols)
 	rank := fmt.Sprintf(`cm as (select * from unnest($%d::text[], $%d::text[], $%d::int[]) as x(tk, st, col)),
@@ -110,7 +139,7 @@ func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, st *BoardSettings, 
 	}
 	rr, err := tx.Query(ctx, sql, a...)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var ids []string
 	found := true
@@ -131,22 +160,10 @@ func (s *Service) pagedCards(ctx context.Context, tx pgx.Tx, st *BoardSettings, 
 		})
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !found {
-		return engine.InvalidCode("validation.board.cursor", "after", "la card di partenza non è più in questa colonna: ricarica la board")
+		return nil, engine.InvalidCode("validation.board.cursor", "after", "la card di partenza non è più in questa colonna: ricarica la board")
 	}
-	if len(ids) == 0 {
-		return nil
-	}
-
-	// 3. Dettagli delle sole card della pagina, nell'ordine della classifica.
-	dr, err := tx.Query(ctx, fmt.Sprintf(cardSelect, "elements e", "e.id = any($1::uuid[])", "array_position($1::uuid[], e.id)", 2), ids, len(ids))
-	if err != nil {
-		return err
-	}
-	if err := scan(dr); err != nil {
-		return err
-	}
-	return nil
+	return ids, nil
 }

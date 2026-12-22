@@ -34,6 +34,7 @@ func OpenVulnerabilityStatsOf(ctx context.Context, tx pgx.Tx, severities, apps [
 func openVulnStats(ctx context.Context, tx pgx.Tx, fl VulnFilter, now time.Time) (OpenVulnStats, error) {
 	where, args := fl.where(2, "", true, now, 0)
 	var out OpenVulnStats
+	// SQL testuale: filtro e condizione di «da correggere» sono costruiti da VulnFilter, come nel cruscotto.
 	err := tx.QueryRow(ctx, `select count(*)::int,
 			avg(extract(epoch from ($1::timestamptz - f.first_seen)) / 86400)::float8,
 			max(extract(epoch from ($1::timestamptz - f.first_seen)) / 86400)::float8

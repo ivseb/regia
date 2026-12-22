@@ -3,18 +3,14 @@ package engine
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"math"
-	"net/url"
-	"regexp"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/fieldsql"
 )
 
 // Campi personalizzati.
@@ -79,36 +75,29 @@ type FieldDef struct {
 	Ordinal       int
 }
 
-const fieldDefColumns = `f.id, f.key, f.name, f.data_type, f.is_multi, f.option_set_id, tf.required,
-	f.settings, f.default_value, f.help, f.archived, tf.section, tf.visible_when, tf.required_from, tf.editable_until, tf.ordinal`
-
-func scanFieldDef(row pgx.CollectableRow) (FieldDef, error) {
-	var d FieldDef
-	var settings, def []byte
-	err := row.Scan(&d.ID, &d.Key, &d.Name, &d.DataType, &d.Multi, &d.OptionSetID, &d.Required,
-		&settings, &def, &d.Help, &d.Archived, &d.Section, &d.VisibleWhen, &d.RequiredFrom, &d.EditableUntil, &d.Ordinal)
-	if err != nil {
-		return d, err
+func fieldDefOf(r fieldsql.TypeFieldDefsRow) FieldDef {
+	d := FieldDef{ID: r.ID, Key: r.Key, Name: r.Name, DataType: r.DataType, Multi: r.IsMulti, OptionSetID: r.OptionSetID,
+		Required: r.Required, Help: r.Help, Archived: r.Archived, Section: r.Section, VisibleWhen: r.VisibleWhen,
+		RequiredFrom: r.RequiredFrom, EditableUntil: r.EditableUntil, Ordinal: int(r.Ordinal)}
+	if len(r.Settings) > 0 {
+		_ = json.Unmarshal(r.Settings, &d.Settings)
 	}
-	if len(settings) > 0 {
-		_ = json.Unmarshal(settings, &d.Settings)
+	if len(r.DefaultValue) > 0 {
+		_ = json.Unmarshal(r.DefaultValue, &d.Default)
 	}
-	if len(def) > 0 {
-		_ = json.Unmarshal(def, &d.Default)
-	}
-	return d, nil
+	return d
 }
 
 func loadTypeFields(ctx context.Context, tx pgx.Tx, typeID string) ([]FieldDef, error) {
-	rows, err := tx.Query(ctx, `
-		select `+fieldDefColumns+`
-		from type_fields tf join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-		where tf.type_id = $1 and tf.space_id is null
-		order by tf.ordinal, f.name`, typeID)
+	rows, err := fieldsql.New(tx).TypeFieldDefs(ctx, typeID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, scanFieldDef)
+	out := make([]FieldDef, len(rows))
+	for i, r := range rows {
+		out[i] = fieldDefOf(r)
+	}
+	return out, nil
 }
 
 // valueRow è una riga dell'indice tipizzato element_values.
@@ -134,6 +123,9 @@ func isEmptyValue(v any) bool {
 	return false
 }
 
+// I valori dei campi personalizzati sono mappe (chiave del campo → valore) perché i campi li definisce
+// l'utente: la forma di ogni valore cambia con il tipo di dato.
+
 // normalize valida i valori in ingresso e restituisce la forma salvata in fields
 // (opzioni e membri per id) più le righe dell'indice tipizzato.
 // partial = true: aggiornamento, i campi assenti non si toccano e i required non si verificano.
@@ -152,98 +144,99 @@ func normalize(ctx context.Context, tx pgx.Tx, defs []FieldDef, current, in map[
 		if !ok {
 			return nil, nil, NotFound(k, "field", "campo inesistente per questo tipo")
 		}
-		if d.Archived {
-			return nil, nil, invalid(k, "il campo «%s» è archiviato: non si modifica più", d.Name)
-		}
-		if d.DataType == "computed" {
-			if err := computedInput(d, out, v); err != nil {
-				return nil, nil, err
-			}
-			continue
-		}
-		if isEmptyValue(v) {
-			delete(out, k)
-			continue
-		}
-		vals := []any{v}
-		if d.Multi {
-			arr, ok := v.([]any)
-			if !ok {
-				arr = []any{v} // un solo valore per un campo multiplo
-			}
-			vals = arr
-			if len(vals) > 200 {
-				return nil, nil, invalid(k, "troppi valori (massimo 200)")
-			}
-		} else if _, isList := v.([]any); isList {
-			return nil, nil, invalid(k, "il campo «%s» accetta un solo valore", d.Name)
-		}
-		stored := make([]any, 0, len(vals))
-		seen := map[string]bool{}
-		for _, one := range vals {
-			if isEmptyValue(one) {
-				continue
-			}
-			sv, err := nc.normalizeOne(ctx, tx, d, one)
-			if err != nil {
-				return nil, nil, err
-			}
-			if sig := fmt.Sprint(sv); !seen[sig] {
-				seen[sig] = true
-				stored = append(stored, sv)
-			}
-		}
-		switch {
-		case len(stored) == 0:
-			delete(out, k)
-		case d.Multi:
-			out[k] = stored
-		default:
-			out[k] = stored[0]
+		if err := nc.applyInput(ctx, tx, d, k, v, out); err != nil {
+			return nil, nil, err
 		}
 	}
 	// Campi calcolati: dopo i valori scritti, prima dei predefiniti e dell'indice.
 	computeAll(defs, out)
 	if !partial {
-		// Valori predefiniti per i campi non compilati.
-		for _, d := range defs {
-			if _, ok := out[d.Key]; ok || d.Archived || isEmptyValue(d.Default) {
-				continue
-			}
-			if _, given := in[d.Key]; given {
-				continue // svuotato di proposito
-			}
-			out[d.Key] = d.Default
-		}
-		// Gli obbligatori con visibilità condizionale si verificano sui passaggi di fase.
-		for _, d := range defs {
-			if _, ok := out[d.Key]; d.Required && !ok && !d.Archived && d.VisibleWhen == "" {
-				return nil, nil, Required(d.Key, "campo obbligatorio: %s", d.Name)
-			}
+		if err := fillDefaultsAndRequired(defs, in, out); err != nil {
+			return nil, nil, err
 		}
 	}
 	return out, indexRows(defs, out), nil
 }
 
-// indexRows calcola le righe dell'indice per i campi associati al tipo.
-func indexRows(defs []FieldDef, fields map[string]any) []valueRow {
-	var rows []valueRow
-	for _, d := range defs {
-		v, ok := fields[d.Key]
-		if !ok || v == nil {
+// applyInput normalizza il valore di un solo campo e lo scrive (o lo toglie) in out.
+func (nc *normCtx) applyInput(ctx context.Context, tx pgx.Tx, d FieldDef, k string, v any, out map[string]any) error {
+	if d.Archived {
+		return invalid(k, "il campo «%s» è archiviato: non si modifica più", d.Name)
+	}
+	if d.DataType == "computed" {
+		return computedInput(d, out, v)
+	}
+	if isEmptyValue(v) {
+		delete(out, k)
+		return nil
+	}
+	vals, err := inputValues(d, k, v)
+	if err != nil {
+		return err
+	}
+	stored := make([]any, 0, len(vals))
+	seen := map[string]bool{}
+	for _, one := range vals {
+		if isEmptyValue(one) {
 			continue
 		}
-		vals, isList := v.([]any)
-		if !isList {
-			vals = []any{v}
+		sv, err := nc.normalizeOne(ctx, tx, d, one)
+		if err != nil {
+			return err
 		}
-		for i, one := range vals {
-			if r, ok := indexRow(d, i, one); ok {
-				rows = append(rows, r)
-			}
+		if sig := fmt.Sprint(sv); !seen[sig] {
+			seen[sig] = true
+			stored = append(stored, sv)
 		}
 	}
-	return rows
+	switch {
+	case len(stored) == 0:
+		delete(out, k)
+	case d.Multi:
+		out[k] = stored
+	default:
+		out[k] = stored[0]
+	}
+	return nil
+}
+
+// inputValues riduce l'ingresso a un elenco di valori, rifiutando elenchi su campi singoli.
+func inputValues(d FieldDef, k string, v any) ([]any, error) {
+	if !d.Multi {
+		if _, isList := v.([]any); isList {
+			return nil, invalid(k, "il campo «%s» accetta un solo valore", d.Name)
+		}
+		return []any{v}, nil
+	}
+	arr, ok := v.([]any)
+	if !ok {
+		arr = []any{v} // un solo valore per un campo multiplo
+	}
+	if len(arr) > 200 {
+		return nil, invalid(k, "troppi valori (massimo 200)")
+	}
+	return arr, nil
+}
+
+// fillDefaultsAndRequired completa i predefiniti e verifica gli obbligatori negli inserimenti completi.
+func fillDefaultsAndRequired(defs []FieldDef, in, out map[string]any) error {
+	// Valori predefiniti per i campi non compilati.
+	for _, d := range defs {
+		if _, ok := out[d.Key]; ok || d.Archived || isEmptyValue(d.Default) {
+			continue
+		}
+		if _, given := in[d.Key]; given {
+			continue // svuotato di proposito
+		}
+		out[d.Key] = d.Default
+	}
+	// Gli obbligatori con visibilità condizionale si verificano sui passaggi di fase.
+	for _, d := range defs {
+		if _, ok := out[d.Key]; d.Required && !ok && !d.Archived && d.VisibleWhen == "" {
+			return Required(d.Key, "campo obbligatorio: %s", d.Name)
+		}
+	}
+	return nil
 }
 
 // normCtx tiene i dati letti una volta per richiesta (valuta base del tenant).
@@ -251,114 +244,19 @@ type normCtx struct {
 	baseCurrency string
 }
 
-var currencyRe = regexp.MustCompile(`^[A-Z]{3}$`)
-
+// normalizeOne smista il valore al controllo del suo tipo di dato.
 func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) {
 	switch d.DataType {
 	case "string", "text":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve un testo")
-		}
-		max := 1000
-		if d.DataType == "text" {
-			max = 100_000
-		}
-		if utf8.RuneCountInString(s) > max {
-			return nil, invalid(d.Key, "testo troppo lungo (massimo %d caratteri)", max)
-		}
-		return strings.TrimSpace(s), nil
+		return normText(d, v)
 	case "url":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve un indirizzo web")
-		}
-		s = strings.TrimSpace(s)
-		if len(s) > 2000 {
-			return nil, TooLong(d.Key, 2000, "indirizzo troppo lungo (massimo 2000 caratteri)")
-		}
-		u, err := url.Parse(s)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.ContainsAny(s, " \t\n") {
-			return nil, InvalidValue(d.Key, "indirizzo web non valido: scrivilo per intero, con http:// o https://")
-		}
-		return s, nil
+		return normURL(d, v)
 	case "integer", "decimal":
-		f, err := number(v)
-		if err != nil {
-			return nil, Required(d.Key, "serve un numero")
-		}
-		if d.DataType == "integer" && f != math.Trunc(f) {
-			return nil, Required(d.Key, "serve un numero intero")
-		}
-		if err := d.inRange(f); err != nil {
-			return nil, err
-		}
-		return f, nil
+		return normNumber(d, v)
 	case "duration":
-		var mins float64
-		switch x := v.(type) {
-		case string:
-			m, err := ParseDuration(x, d.Settings.hoursPerDay())
-			if err != nil {
-				return nil, invalid(d.Key, "%v", err)
-			}
-			mins = m
-		default:
-			f, err := number(v)
-			if err != nil || f != math.Trunc(f) {
-				return nil, Required(d.Key, "serve una durata in minuti o come «2g 3h 30m»")
-			}
-			mins = f
-		}
-		if mins < 0 {
-			return nil, InvalidCode("validation.not_negative", d.Key, "la durata non può essere negativa")
-		}
-		if err := d.inRange(mins); err != nil {
-			return nil, err
-		}
-		return mins, nil
+		return normDuration(d, v)
 	case "money":
-		var amount float64
-		currency := ""
-		switch x := v.(type) {
-		case map[string]any:
-			f, err := number(x["amount"])
-			if err != nil {
-				return nil, Required(d.Key, "serve un importo")
-			}
-			amount = f
-			if c, ok := x["currency"].(string); ok {
-				currency = strings.ToUpper(strings.TrimSpace(c))
-			}
-		default:
-			f, err := number(v)
-			if err != nil {
-				return nil, Required(d.Key, "serve un importo")
-			}
-			amount = f
-		}
-		if currency == "" {
-			currency = d.Settings.Currency
-		}
-		if currency == "" {
-			if nc.baseCurrency == "" {
-				if err := tx.QueryRow(ctx, "select base_currency from tenants where id = app_tenant()").Scan(&nc.baseCurrency); err != nil {
-					return nil, err
-				}
-			}
-			currency = nc.baseCurrency
-		}
-		if !currencyRe.MatchString(currency) {
-			return nil, InvalidValue(d.Key, "valuta non valida: codice ISO 4217 di tre lettere (es. EUR)")
-		}
-		amount = math.Round(amount*100) / 100
-		if math.Abs(amount) >= 1e13 {
-			return nil, invalid(d.Key, "importo fuori scala")
-		}
-		if err := d.inRange(amount); err != nil {
-			return nil, err
-		}
-		return map[string]any{"amount": amount, "currency": currency}, nil
+		return nc.normMoney(ctx, tx, d, v)
 	case "boolean":
 		b, ok := v.(bool)
 		if !ok {
@@ -366,279 +264,20 @@ func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v an
 		}
 		return b, nil
 	case "date":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve una data AAAA-MM-GG")
-		}
-		if _, err := time.Parse(time.DateOnly, s); err != nil {
-			return nil, DateInvalid(d.Key, "data non valida, formato AAAA-MM-GG")
-		}
-		return s, nil
+		return normDate(d, v)
 	case "datetime":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve una data e ora")
-		}
-		t, err := time.Parse(time.RFC3339, strings.TrimSpace(s))
-		if err != nil {
-			return nil, invalid(d.Key, "data e ora non valide: formato RFC 3339, es. 2026-11-24T10:30:00+01:00")
-		}
-		return t.UTC().Format(time.RFC3339), nil
+		return normDateTime(d, v)
 	case "enum", "version":
-		s, ok := v.(string)
-		if !ok || d.OptionSetID == nil {
-			return nil, Required(d.Key, "serve il nome di un'opzione")
-		}
-		var id string
-		err := tx.QueryRow(ctx, `select id from options where option_set_id = $1 and not archived
-			and (id::text = $2 or lower(name) = lower($2))`, *d.OptionSetID, strings.TrimSpace(s)).Scan(&id)
-		if err != nil {
-			return nil, NotFound(d.Key, "", "opzione %q inesistente", s)
-		}
-		return id, nil
+		return normOption(ctx, tx, d, v)
 	case "member":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve l'id di un membro")
-		}
-		var exists, inGroup bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active'),
-			$2 = '' or exists (select 1 from groups g, lateral group_effective_members(g.id) gm(member_id)
-				where gm.member_id::text = $1 and lower(g.name) = lower($2))`, s, d.Settings.Group).Scan(&exists, &inGroup); err != nil {
-			return nil, err
-		}
-		if !exists {
-			return nil, invalidCode("validation.member_not_found", d.Key, "membro inesistente")
-		}
-		if !inGroup {
-			return nil, Required(d.Key, "per «%s» serve un membro del gruppo %s", d.Name, d.Settings.Group)
-		}
-		return s, nil
+		return normMember(ctx, tx, d, v)
 	case "group":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve un gruppo")
-		}
-		var id, name string
-		err := tx.QueryRow(ctx, `select id::text, name from groups where id::text = $1 or lower(name) = lower($1)
-			order by (id::text = $1) desc limit 1`, strings.TrimSpace(s)).Scan(&id, &name)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, NotFound(d.Key, "group", "gruppo %q inesistente", s)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if len(d.Settings.Groups) > 0 && !slices.ContainsFunc(d.Settings.Groups, func(g string) bool { return strings.EqualFold(g, name) }) {
-			return nil, invalid(d.Key, "per «%s» sono ammessi solo i gruppi %s", d.Name, strings.Join(d.Settings.Groups, ", "))
-		}
-		return id, nil
+		return normGroup(ctx, tx, d, v)
 	case "element":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve la chiave di un elemento, es. DEM-12")
-		}
-		s = strings.TrimSpace(s)
-		var id, typeKey string
-		var err error
-		if keyRe.MatchString(strings.ToUpper(s)) {
-			err = tx.QueryRow(ctx, `select e.id::text, t.key from elements e
-				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-				where e.id = element_ref_id($1) and e.deleted_at is null and not e.is_draft`, s).Scan(&id, &typeKey)
-		} else if uuidRe.MatchString(strings.ToLower(s)) {
-			err = tx.QueryRow(ctx, `select e.id::text, t.key from elements e
-				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-				where e.id = $1 and e.deleted_at is null and not e.is_draft`, strings.ToLower(s)).Scan(&id, &typeKey)
-		} else {
-			return nil, invalid(d.Key, "«%s» non è una chiave: scrivi ad esempio DEM-12", s)
-		}
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, NotFound(d.Key, "element", "elemento %s inesistente", s)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if len(d.Settings.Types) > 0 && !slices.Contains(d.Settings.Types, typeKey) {
-			return nil, invalid(d.Key, "per «%s» sono ammessi solo elementi di tipo %s", d.Name, strings.Join(d.Settings.Types, ", "))
-		}
-		return id, nil
+		return normElement(ctx, tx, d, v)
 	default:
 		return nil, invalid(d.Key, "tipo di campo %q non supportato per i valori degli elementi", d.DataType)
 	}
-}
-
-func (d FieldDef) inRange(f float64) error {
-	if d.Settings.Min != nil && f < *d.Settings.Min {
-		return invalid(d.Key, "il valore minimo è %s", fmtNum(*d.Settings.Min))
-	}
-	if d.Settings.Max != nil && f > *d.Settings.Max {
-		return invalid(d.Key, "il valore massimo è %s", fmtNum(*d.Settings.Max))
-	}
-	return nil
-}
-
-func fmtNum(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
-
-func (s FieldSettings) hoursPerDay() float64 {
-	if s.HoursPerDay > 0 && s.HoursPerDay <= 24 {
-		return s.HoursPerDay
-	}
-	return 8
-}
-
-// number accetta un numero JSON o un testo numerico (con la virgola decimale italiana).
-func number(v any) (float64, error) {
-	switch x := v.(type) {
-	case float64:
-		if math.IsNaN(x) || math.IsInf(x, 0) {
-			return 0, errors.New("numero non valido")
-		}
-		return x, nil
-	case int:
-		return float64(x), nil
-	case int64:
-		return float64(x), nil
-	case json.Number:
-		return x.Float64()
-	case string:
-		s := strings.TrimSpace(x)
-		if strings.Contains(s, ",") && !strings.Contains(s, ".") {
-			s = strings.ReplaceAll(s, ",", ".")
-		}
-		f, err := strconv.ParseFloat(s, 64)
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, errors.New("numero non valido")
-		}
-		return f, nil
-	}
-	return 0, errors.New("numero non valido")
-}
-
-var durSplitRe = regexp.MustCompile(`([a-z])\s*(\d)`)
-
-var durPartRe = regexp.MustCompile(`(?i)^(\d+(?:[.,]\d+)?)\s*(settimane|settimana|sett|w|giorni|giorno|gg|g|d|ore|ora|h|minuti|minuto|min|m)$`)
-
-// ParseDuration legge una durata come «1s 2g 3h 30m» (settimane di 5 giorni, giorni di
-// hoursPerDay ore) o un numero di minuti. Restituisce i minuti.
-func ParseDuration(s string, hoursPerDay float64) (float64, error) {
-	s = strings.TrimSpace(strings.ToLower(s))
-	if s == "" {
-		return 0, errors.New("durata vuota")
-	}
-	if f, err := number(s); err == nil {
-		return math.Round(f), nil
-	}
-	// "2g3h" senza spazi: si separano le parti.
-	s = durSplitRe.ReplaceAllString(s, "$1 $2")
-	total := 0.0
-	for _, p := range strings.Fields(s) {
-		m := durPartRe.FindStringSubmatch(p)
-		if m == nil {
-			return 0, fmt.Errorf("durata non valida: «%s» (usa ad esempio 2g 3h 30m)", p)
-		}
-		n, _ := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", "."), 64)
-		switch u := m[2]; {
-		case strings.HasPrefix(u, "sett") || u == "w":
-			total += n * 5 * hoursPerDay * 60
-		case strings.HasPrefix(u, "g") || u == "d":
-			total += n * hoursPerDay * 60
-		case strings.HasPrefix(u, "or") || u == "h":
-			total += n * 60
-		default:
-			total += n
-		}
-	}
-	return math.Round(total), nil
-}
-
-func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
-	r := valueRow{fieldID: d.ID, ord: ord}
-	switch d.DataType {
-	case "integer", "duration", "decimal":
-		f, err := number(v)
-		if err != nil {
-			return r, false
-		}
-		r.num = &f
-	case "money":
-		m, ok := v.(map[string]any)
-		if !ok {
-			return r, false
-		}
-		f, err := number(m["amount"])
-		if err != nil {
-			return r, false
-		}
-		r.num = &f
-	case "boolean":
-		b, ok := v.(bool)
-		if !ok {
-			return r, false
-		}
-		f := 0.0
-		if b {
-			f = 1
-		}
-		r.num = &f
-	case "date":
-		s, _ := v.(string)
-		t, err := time.Parse(time.DateOnly, s)
-		if err != nil {
-			return r, false
-		}
-		r.ts = &t
-	case "datetime":
-		s, _ := v.(string)
-		t, err := time.Parse(time.RFC3339, s)
-		if err != nil {
-			return r, false
-		}
-		r.ts = &t
-	case "enum", "version", "state", "member", "group", "element":
-		s, ok := v.(string)
-		if !ok || !uuidRe.MatchString(s) {
-			return r, false
-		}
-		r.ref = &s
-	case "computed":
-		// Percentuale: numero; tabella: il nome dell'opzione.
-		if f, err := number(v); err == nil {
-			if _, isText := v.(string); !isText {
-				r.num = &f
-				break
-			}
-		}
-		s := fmt.Sprint(v)
-		r.text = &s
-	default:
-		s := fmt.Sprint(v)
-		if d.DataType == "text" && utf8.RuneCountInString(s) > 500 {
-			// L'indice serve a filtrare e ordinare: per i testi lunghi basta l'inizio.
-			s = string([]rune(s)[:500])
-		}
-		r.text = &s
-	}
-	return r, true
-}
-
-// syncValues riscrive l'indice tipizzato dell'elemento per i campi del tipo (stessa
-// transazione di fields). I valori dei campi tolti dal tipo restano, come in fields.
-func syncValues(ctx context.Context, tx pgx.Tx, elementID string, defs []FieldDef, rows []valueRow) error {
-	ids := make([]string, len(defs))
-	for i, d := range defs {
-		ids[i] = d.ID
-	}
-	if _, err := tx.Exec(ctx, "delete from element_values where element_id = $1 and field_id = any($2::uuid[])", elementID, ids); err != nil {
-		return err
-	}
-	if len(rows) == 0 {
-		return nil
-	}
-	b := &pgx.Batch{}
-	for _, r := range rows {
-		b.Queue(`insert into element_values (tenant_id, element_id, field_id, ord, v_text, v_num, v_ts, v_ref)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, elementID, r.fieldID, r.ord, r.text, r.num, r.ts, r.ref)
-	}
-	return tx.SendBatch(ctx, b).Close()
 }
 
 // ---------------------------------------------------------------------
@@ -740,4 +379,126 @@ func (s *Service) missingForPhase(ctx context.Context, tx pgx.Tx, el *Element, s
 // requiredMessage è il motivo del blocco per i campi mancanti.
 func requiredMessage(phase string, names []string) string {
 	return fmt.Sprintf("per passare a «%s» compila: %s", phase, strings.Join(names, ", "))
+}
+
+// indexRows calcola le righe dell'indice per i campi associati al tipo.
+func indexRows(defs []FieldDef, fields map[string]any) []valueRow {
+	var rows []valueRow
+	for _, d := range defs {
+		v, ok := fields[d.Key]
+		if !ok || v == nil {
+			continue
+		}
+		vals, isList := v.([]any)
+		if !isList {
+			vals = []any{v}
+		}
+		for i, one := range vals {
+			if r, ok := indexRow(d, i, one); ok {
+				rows = append(rows, r)
+			}
+		}
+	}
+	return rows
+}
+
+// indexComputed indicizza un campo calcolato: numero per le percentuali, testo per le tabelle.
+func indexComputed(r *valueRow, v any) {
+	// Percentuale: numero; tabella: il nome dell'opzione.
+	if f, err := number(v); err == nil {
+		if _, isText := v.(string); !isText {
+			r.num = &f
+			return
+		}
+	}
+	s := fmt.Sprint(v)
+	r.text = &s
+}
+
+// indexPlainText indicizza i valori di testo tagliando quelli molto lunghi.
+func indexPlainText(r *valueRow, d FieldDef, v any) {
+	s := fmt.Sprint(v)
+	if d.DataType == "text" && utf8.RuneCountInString(s) > 500 {
+		// L'indice serve a filtrare e ordinare: per i testi lunghi basta l'inizio.
+		s = string([]rune(s)[:500])
+	}
+	r.text = &s
+}
+
+func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
+	r := valueRow{fieldID: d.ID, ord: ord}
+	switch d.DataType {
+	case "integer", "duration", "decimal":
+		f, err := number(v)
+		if err != nil {
+			return r, false
+		}
+		r.num = &f
+	case "money":
+		m, ok := v.(map[string]any)
+		if !ok {
+			return r, false
+		}
+		f, err := number(m["amount"])
+		if err != nil {
+			return r, false
+		}
+		r.num = &f
+	case "boolean":
+		b, ok := v.(bool)
+		if !ok {
+			return r, false
+		}
+		f := 0.0
+		if b {
+			f = 1
+		}
+		r.num = &f
+	case "date":
+		s, _ := v.(string)
+		t, err := time.Parse(time.DateOnly, s)
+		if err != nil {
+			return r, false
+		}
+		r.ts = &t
+	case "datetime":
+		s, _ := v.(string)
+		t, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			return r, false
+		}
+		r.ts = &t
+	case "enum", "version", "state", "member", "group", "element":
+		s, ok := v.(string)
+		if !ok || !uuidRe.MatchString(s) {
+			return r, false
+		}
+		r.ref = &s
+	case "computed":
+		indexComputed(&r, v)
+	default:
+		indexPlainText(&r, d, v)
+	}
+	return r, true
+}
+
+// syncValues riscrive l'indice tipizzato dell'elemento per i campi del tipo (stessa
+// transazione di fields). I valori dei campi tolti dal tipo restano, come in fields.
+func syncValues(ctx context.Context, tx pgx.Tx, elementID string, defs []FieldDef, rows []valueRow) error {
+	ids := make([]string, len(defs))
+	for i, d := range defs {
+		ids[i] = d.ID
+	}
+	q := fieldsql.New(tx)
+	if err := q.DeleteElementValues(ctx, fieldsql.DeleteElementValuesParams{ElementID: elementID, FieldIds: ids}); err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	params, err := valueParams(elementID, rows)
+	if err != nil {
+		return err
+	}
+	return q.InsertElementValue(ctx, params).Close()
 }

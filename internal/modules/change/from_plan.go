@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 )
 
@@ -24,16 +25,15 @@ func (s *Service) onPlanned(ctx context.Context, tx pgx.Tx, changeID string) err
 	if !ok {
 		return nil
 	}
-	var kind string
-	var element *string
-	err := tx.QueryRow(ctx, `select kind, element_id::text from changes where id = $1`, changeID).Scan(&kind, &element)
+	row, err := changemgmtsql.New(tx).ChangeKindElement(ctx, changeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if kind != "change" || element == nil {
+	element := row.ElementID
+	if row.Kind != "change" || element == nil {
 		return nil
 	}
 	if err := savepoint(ctx, tx, func(sp pgx.Tx) error {
@@ -46,13 +46,13 @@ func (s *Service) onPlanned(ctx context.Context, tx pgx.Tx, changeID string) err
 			return nil
 		}
 		// Chi pianifica è il richiedente del change: finché è «Registrato» lo compila come chi l'ha creato da Regia.
-		if _, err := sp.Exec(ctx, `update elements set reporter_id = $2 where id = $1 and reporter_id is null`, *element, by.Actor.MemberID); err != nil {
+		q := changemgmtsql.New(sp)
+		if err := q.SetReporter(ctx, changemgmtsql.SetReporterParams{ID: *element, ReporterID: &by.Actor.MemberID}); err != nil {
 			return err
 		}
-		var has bool
-		if err := sp.QueryRow(ctx, `select exists (select 1 from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-			where sh.element_id = $1)`, *element, RoleChangeManager).Scan(&has); err != nil || has {
+		manager := RoleChangeManager
+		has, err := q.HasRoleHolder(ctx, changemgmtsql.HasRoleHolderParams{ElementID: element, RoleKey: &manager})
+		if err != nil || has {
 			return err
 		}
 		return engine.SetStakeholder(ctx, sp, by.Actor, *element, RoleChangeManager, by.Actor.MemberID, "", false)

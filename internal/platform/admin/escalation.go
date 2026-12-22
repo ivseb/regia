@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/admin/internal/membersql"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
@@ -67,23 +68,13 @@ func (a Actor) canGrant(ctx context.Context, tx pgx.Tx, want []string) error {
 
 // rolePerms: unione dei permessi dei ruoli indicati.
 func rolePerms(ctx context.Context, tx pgx.Tx, roleIDs []string) ([]string, error) {
-	var out []string
-	err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct p), '{}') from (
-		select unnest(permissions) p from roles where id = any($1::uuid[])) x`, roleIDs).Scan(&out)
-	return out, err
+	return membersql.New(tx).RolePermissions(ctx, roleIDs)
 }
 
-// groupGrantSQL: permessi di tenant che porta l'appartenenza ai gruppi $1: i ruoli dati
+// groupPerms: permessi di tenant che porta l'appartenenza ai gruppi: i ruoli dati
 // direttamente a quei gruppi.
-const groupGrantSQL = `select coalesce(array_agg(distinct p), '{}') from (
-		select unnest(r.permissions) p from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and ra.group_id = any($1::uuid[])) x`
-
 func groupPerms(ctx context.Context, tx pgx.Tx, groupIDs []string) ([]string, error) {
-	var out []string
-	err := tx.QueryRow(ctx, groupGrantSQL, groupIDs).Scan(&out)
-	return out, err
+	return membersql.New(tx).GroupPermissions(ctx, groupIDs)
 }
 
 // canGrantGroups: chi agisce può mettere (o togliere) una persona in questi gruppi.

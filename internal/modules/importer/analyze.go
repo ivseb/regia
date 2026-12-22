@@ -12,11 +12,13 @@ import (
 // Analisi: cosa c'è nell'origine (tipi, stati, persone, campi, sprint) con i conteggi.
 // È la base della mappatura e si ricalcola quando cambiano i ruoli delle colonne.
 
+// NameCount è un valore d'origine (progetto, tipo, priorità, etichetta) con il numero di elementi in cui compare.
 type NameCount struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
 }
 
+// StateInfo è uno stato dell'origine con i conteggi e i tipi in cui compare, base della mappatura sulle fasi di Regia.
 type StateInfo struct {
 	Name     string   `json:"name"`
 	Count    int      `json:"count"`
@@ -24,6 +26,7 @@ type StateInfo struct {
 	Types    []string `json:"types"`              // tipi d'origine in cui compare
 }
 
+// UserInfo è una persona citata nell'origine, da abbinare a un membro di Regia; Count somma elementi, commenti e ore.
 type UserInfo struct {
 	Ref   string `json:"ref"`
 	Name  string `json:"name"`
@@ -31,6 +34,7 @@ type UserInfo struct {
 	Count int    `json:"count"` // elementi, commenti e ore in cui compare
 }
 
+// FieldInfo è un campo dell'origine con i valori d'esempio e il tipo di dato dedotto da quelli.
 type FieldInfo struct {
 	Name     string   `json:"name"`
 	Count    int      `json:"count"`    // elementi con un valore
@@ -40,6 +44,7 @@ type FieldInfo struct {
 	Multi    bool     `json:"multi"`
 }
 
+// SprintRow è uno sprint dell'origine con gli elementi che contiene e quanti sono ancora aperti.
 type SprintRow struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
@@ -49,6 +54,8 @@ type SprintRow struct {
 	End   string `json:"end,omitempty"`
 }
 
+// Analysis è la fotografia dell'origine (tipi, stati, persone, campi, sprint, collegamenti) con i conteggi.
+// Serve a proporre la mappatura e si ricalcola quando cambiano i ruoli delle colonne.
 type Analysis struct {
 	System      string      `json:"system"`
 	Format      string      `json:"format"`
@@ -91,171 +98,195 @@ func issuesOf(ds *Dataset, columns []string) ([]Issue, []string, []string) {
 	return issues, columns, warnings
 }
 
-func analyze(ds *Dataset, issues []Issue, columns []string, warnings []string) *Analysis {
-	a := &Analysis{System: ds.System, Format: ds.Format, Instance: ds.Instance, Issues: len(issues), Header: ds.Header, Columns: columns,
-		Warnings: append([]string{}, warnings...)}
-	projects, types, prios, labels, links := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
-	states := map[string]*StateInfo{}
-	users := map[string]*UserInfo{}
-	fields := map[string]*fieldStats{}
-	sprints := map[string]*SprintRow{}
-	var dates []string
-	keys := map[string]bool{}
-	dup := 0
-	addUser := func(u *UserRef) {
-		if u == nil || u.Ref == "" {
-			return
-		}
-		x := users[u.Ref]
-		if x == nil {
-			x = &UserInfo{Ref: u.Ref, Name: u.Name, Email: u.Email}
-			if ds.Users != nil {
-				if k, ok := ds.Users[u.Ref]; ok {
-					if x.Name == "" || x.Name == x.Ref {
-						x.Name = k.Name
-					}
-					if x.Email == "" {
-						x.Email = k.Email
-					}
+// analyzer raccoglie i conteggi mentre si scorrono le issue; serve a tenere
+// l'analisi divisa in passi senza passare decine di mappe da una funzione all'altra.
+type analyzer struct {
+	a        *Analysis
+	ds       *Dataset
+	projects map[string]int
+	types    map[string]int
+	prios    map[string]int
+	labels   map[string]int
+	links    map[string]int
+	states   map[string]*StateInfo
+	users    map[string]*UserInfo
+	fields   map[string]*fieldStats
+	sprints  map[string]*SprintRow
+	dates    []string
+}
+
+// addUser conta una persona una volta per ogni apparizione, completando nome ed email dall'elenco utenti dell'origine.
+func (z *analyzer) addUser(u *UserRef) {
+	if u == nil || u.Ref == "" {
+		return
+	}
+	x := z.users[u.Ref]
+	if x == nil {
+		x = &UserInfo{Ref: u.Ref, Name: u.Name, Email: u.Email}
+		if z.ds.Users != nil {
+			if k, ok := z.ds.Users[u.Ref]; ok {
+				if x.Name == "" || x.Name == x.Ref {
+					x.Name = k.Name
+				}
+				if x.Email == "" {
+					x.Email = k.Email
 				}
 			}
-			users[u.Ref] = x
 		}
-		if (x.Name == "" || x.Name == x.Ref) && u.Name != "" {
-			x.Name = u.Name
-		}
-		if x.Email == "" && u.Email != "" {
-			x.Email = u.Email
-		}
-		x.Count++
+		z.users[u.Ref] = x
 	}
-	for _, is := range issues {
-		if keys[strings.ToUpper(is.Key)] {
-			dup++
-		}
-		keys[strings.ToUpper(is.Key)] = true
-		if is.Project != "" {
-			projects[is.Project]++
-		}
-		t := is.Type
-		if t == "" {
-			t = "(senza tipo)"
-		}
-		types[t]++
-		st := is.Status
-		if st == "" {
-			st = "(senza stato)"
-		}
-		s := states[st]
-		if s == nil {
-			s = &StateInfo{Name: st}
-			states[st] = s
-		}
-		s.Count++
-		if s.Category == "" && is.StatusCat != "" {
-			s.Category = is.StatusCat
-		}
-		if !containsFold(s.Types, t) {
-			s.Types = append(s.Types, t)
-		}
-		if is.Priority != "" {
-			prios[is.Priority]++
-		}
-		for _, l := range is.Labels {
-			labels[l]++
-		}
-		addUser(is.Assignee)
-		addUser(is.Reporter)
-		for _, c := range is.Comments {
-			a.Comments++
-			addUser(c.Author)
-			dates = append(dates, c.Created)
-		}
-		for _, w := range is.Worklogs {
-			a.Worklogs++
-			addUser(w.Author)
-			dates = append(dates, w.Started)
-		}
-		a.Attachments += len(is.Attachments)
-		for _, l := range is.Links {
-			a.Links++
-			links[l.Type]++
-		}
-		if is.Parent != "" {
-			a.WithParent++
-		}
-		for _, sp := range is.Sprints {
-			r := sprints[sp]
-			if r == nil {
-				r = &SprintRow{Name: sp}
-				sprints[sp] = r
-			}
-			r.Count++
-			if is.Resolved == "" && !doneLike(is.Status, is.StatusCat) {
-				r.Open++
-			}
-		}
-		for name, vals := range is.Custom {
-			f := fields[name]
-			if f == nil {
-				f = &fieldStats{distinct: map[string]bool{}}
-				fields[name] = f
-			}
-			f.count++
-			if len(vals) > 1 {
-				f.multi = true
-			}
-			for _, v := range vals {
-				f.add(v)
-			}
-		}
-		dates = append(dates, is.Created, is.Updated, is.Resolved, is.Due, is.Start)
+	if (x.Name == "" || x.Name == x.Ref) && u.Name != "" {
+		x.Name = u.Name
 	}
-	if dup > 0 {
-		a.Warnings = append(a.Warnings, strconv.Itoa(dup)+" righe hanno una chiave già vista: si importa l'ultima")
+	if x.Email == "" && u.Email != "" {
+		x.Email = u.Email
 	}
-	for _, sp := range ds.Sprints {
-		r := sprints[sp.Name]
+	x.Count++
+}
+
+// addState conta lo stato della issue e i tipi in cui compare.
+func (z *analyzer) addState(is Issue, t string) {
+	st := is.Status
+	if st == "" {
+		st = "(senza stato)"
+	}
+	s := z.states[st]
+	if s == nil {
+		s = &StateInfo{Name: st}
+		z.states[st] = s
+	}
+	s.Count++
+	if s.Category == "" && is.StatusCat != "" {
+		s.Category = is.StatusCat
+	}
+	if !containsFold(s.Types, t) {
+		s.Types = append(s.Types, t)
+	}
+}
+
+// addActivity conta commenti, ore registrate, allegati, legami e padre, raccogliendo le date.
+func (z *analyzer) addActivity(is Issue) {
+	a := z.a
+	for _, c := range is.Comments {
+		a.Comments++
+		z.addUser(c.Author)
+		z.dates = append(z.dates, c.Created)
+	}
+	for _, w := range is.Worklogs {
+		a.Worklogs++
+		z.addUser(w.Author)
+		z.dates = append(z.dates, w.Started)
+	}
+	a.Attachments += len(is.Attachments)
+	for _, l := range is.Links {
+		a.Links++
+		z.links[l.Type]++
+	}
+	if is.Parent != "" {
+		a.WithParent++
+	}
+}
+
+// addSprintsAndFields conta le sprint della issue (aperte se non risolta) e le statistiche dei campi personalizzati.
+func (z *analyzer) addSprintsAndFields(is Issue) {
+	for _, sp := range is.Sprints {
+		r := z.sprints[sp]
+		if r == nil {
+			r = &SprintRow{Name: sp}
+			z.sprints[sp] = r
+		}
+		r.Count++
+		if is.Resolved == "" && !doneLike(is.Status, is.StatusCat) {
+			r.Open++
+		}
+	}
+	for name, vals := range is.Custom {
+		f := z.fields[name]
+		if f == nil {
+			f = &fieldStats{distinct: map[string]bool{}}
+			z.fields[name] = f
+		}
+		f.count++
+		if len(vals) > 1 {
+			f.multi = true
+		}
+		for _, v := range vals {
+			f.add(v)
+		}
+	}
+}
+
+// addIssue accumula una issue in tutti i conteggi.
+func (z *analyzer) addIssue(is Issue) {
+	if is.Project != "" {
+		z.projects[is.Project]++
+	}
+	t := is.Type
+	if t == "" {
+		t = "(senza tipo)"
+	}
+	z.types[t]++
+	z.addState(is, t)
+	if is.Priority != "" {
+		z.prios[is.Priority]++
+	}
+	for _, l := range is.Labels {
+		z.labels[l]++
+	}
+	z.addUser(is.Assignee)
+	z.addUser(is.Reporter)
+	z.addActivity(is)
+	z.addSprintsAndFields(is)
+	z.dates = append(z.dates, is.Created, is.Updated, is.Resolved, is.Due, is.Start)
+}
+
+// mergeDatasetSprints completa le sprint viste nelle issue con stato e date dell'origine.
+func (z *analyzer) mergeDatasetSprints() {
+	for _, sp := range z.ds.Sprints {
+		r := z.sprints[sp.Name]
 		if r == nil {
 			r = &SprintRow{Name: sp.Name}
-			sprints[sp.Name] = r
+			z.sprints[sp.Name] = r
 		}
 		r.State, r.Start, r.End = sp.State, sp.Start, sp.End
 	}
-	var nonEmpty []string
-	for _, d := range dates {
-		if strings.TrimSpace(d) != "" {
-			nonEmpty = append(nonEmpty, d)
-		}
-	}
-	a.DateFormat = detectDateFormat(nonEmpty)
-	a.Projects = sortedCounts(projects)
-	a.Types = sortedCounts(types)
-	a.Priorities = sortedCounts(prios)
-	a.LinkTypes = sortedCounts(links)
-	a.LabelsTotal = len(labels)
-	a.Labels = sortedCounts(labels)
+}
+
+// finishCounts ordina i conteggi nel risultato.
+func (z *analyzer) finishCounts() {
+	a := z.a
+	a.Projects = sortedCounts(z.projects)
+	a.Types = sortedCounts(z.types)
+	a.Priorities = sortedCounts(z.prios)
+	a.LinkTypes = sortedCounts(z.links)
+	a.LabelsTotal = len(z.labels)
+	a.Labels = sortedCounts(z.labels)
 	if len(a.Labels) > 300 {
 		a.Labels = a.Labels[:300]
 	}
-	for _, s := range states {
+	for _, s := range z.states {
 		a.States = append(a.States, *s)
 	}
 	sort.Slice(a.States, func(i, j int) bool {
 		return a.States[i].Count > a.States[j].Count || (a.States[i].Count == a.States[j].Count && a.States[i].Name < a.States[j].Name)
 	})
-	for _, u := range users {
+	for _, u := range z.users {
 		a.Users = append(a.Users, *u)
 	}
 	sort.Slice(a.Users, func(i, j int) bool { return strings.ToLower(a.Users[i].Name) < strings.ToLower(a.Users[j].Name) })
-	for name, f := range fields {
+	for name, f := range z.fields {
 		a.Fields = append(a.Fields, f.info(name))
 	}
 	sort.Slice(a.Fields, func(i, j int) bool { return a.Fields[i].Name < a.Fields[j].Name })
-	for _, r := range sprints {
+	for _, r := range z.sprints {
 		a.Sprints = append(a.Sprints, *r)
 	}
 	sort.Slice(a.Sprints, func(i, j int) bool { return naturalLess(a.Sprints[i].Name, a.Sprints[j].Name) })
+}
+
+// finishDefaults deriva il prefisso delle chiavi e sostituisce gli elenchi nulli con elenchi vuoti (JSON).
+func (z *analyzer) finishDefaults() {
+	a := z.a
 	if len(a.Projects) == 1 {
 		a.KeyPrefix = strings.ToUpper(a.Projects[0].Name)
 		if !spaceKeyRe.MatchString(a.KeyPrefix) {
@@ -279,6 +310,37 @@ func analyze(ds *Dataset, issues []Issue, columns []string, warnings []string) *
 	if a.Sprints == nil {
 		a.Sprints = []SprintRow{}
 	}
+}
+
+// analyze riassume l'origine (conteggi, utenti, stati, campi, sprint) per proporre la mappatura.
+func analyze(ds *Dataset, issues []Issue, columns []string, warnings []string) *Analysis {
+	a := &Analysis{System: ds.System, Format: ds.Format, Instance: ds.Instance, Issues: len(issues), Header: ds.Header, Columns: columns,
+		Warnings: append([]string{}, warnings...)}
+	z := &analyzer{a: a, ds: ds,
+		projects: map[string]int{}, types: map[string]int{}, prios: map[string]int{}, labels: map[string]int{}, links: map[string]int{},
+		states: map[string]*StateInfo{}, users: map[string]*UserInfo{}, fields: map[string]*fieldStats{}, sprints: map[string]*SprintRow{}}
+	keys := map[string]bool{}
+	dup := 0
+	for _, is := range issues {
+		if keys[strings.ToUpper(is.Key)] {
+			dup++
+		}
+		keys[strings.ToUpper(is.Key)] = true
+		z.addIssue(is)
+	}
+	if dup > 0 {
+		a.Warnings = append(a.Warnings, strconv.Itoa(dup)+" righe hanno una chiave già vista: si importa l'ultima")
+	}
+	z.mergeDatasetSprints()
+	var nonEmpty []string
+	for _, d := range z.dates {
+		if strings.TrimSpace(d) != "" {
+			nonEmpty = append(nonEmpty, d)
+		}
+	}
+	a.DateFormat = detectDateFormat(nonEmpty)
+	z.finishCounts()
+	z.finishDefaults()
 	return a
 }
 

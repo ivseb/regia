@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/platform/audit"
 )
 
@@ -47,21 +48,25 @@ func (s *Service) SetTolerance(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if in.BudgetPct != nil && (math.IsNaN(*in.BudgetPct) || *in.BudgetPct < 0 || *in.BudgetPct > 100) {
 		return nil, engine.InvalidCode("validation.projects.tolerance_budget", "budget_pct", "la tolleranza sul budget va da 0 a 100%%")
 	}
-	tag, err := tx.Exec(ctx, "update ext_project set tolerance_days = $2, tolerance_budget_pct = $3 where element_id = $1", proj.ID, in.Days, in.BudgetPct)
+	q := projectsql.New(tx)
+	params := projectsql.SetToleranceParams{ElementID: proj.ID, ToleranceBudgetPct: in.BudgetPct}
+	if in.Days != nil {
+		params.ToleranceDays = new(int32(*in.Days))
+	}
+	count, err := q.SetTolerance(ctx, params)
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
-		if _, err := tx.Exec(ctx, `insert into ext_project (tenant_id, element_id, tolerance_days, tolerance_budget_pct)
-			values (app_tenant(), $1, $2, $3)`, proj.ID, in.Days, in.BudgetPct); err != nil {
+	if count == 0 {
+		if err := q.InitTolerance(ctx, projectsql.InitToleranceParams(params)); err != nil {
 			return nil, err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "plan", "tolerance", toMap(in), nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "plan", "tolerance", in, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.tolerance", EntityType: TypeProject, EntityID: proj.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: toMap(in)}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.tolerance", EntityType: TypeProject, EntityID: proj.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, in); err != nil {
 		return nil, err
 	}
 	if err := s.checkTolerances(ctx, tx, actor, proj.ID); err != nil {

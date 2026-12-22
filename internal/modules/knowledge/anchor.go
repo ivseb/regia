@@ -3,6 +3,8 @@ package knowledge
 import (
 	"strings"
 	"unicode/utf8"
+
+	"regia/internal/platform/clip"
 )
 
 // Ancore dei commenti in linea. Un'ancora è una frase (quote) con il contesto che la
@@ -90,7 +92,7 @@ func Locate(text string, a Anchor) (Located, bool) {
 		Pos:    utf8.RuneCountInString(text[:b]),
 		Nth:    best,
 		Prefix: lastRunes(text[:b], contextRunes),
-		Suffix: firstRunes(text[b+len(a.Quote):], contextRunes),
+		Suffix: clip.Runes(text[b+len(a.Quote):], contextRunes),
 	}, true
 }
 
@@ -126,14 +128,6 @@ func lastRunes(s string, n int) string {
 	r := []rune(s)
 	if len(r) > n {
 		r = r[len(r)-n:]
-	}
-	return string(r)
-}
-
-func firstRunes(s string, n int) string {
-	r := []rune(s)
-	if len(r) > n {
-		r = r[:n]
 	}
 	return string(r)
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 )
 
 // Le regole di derivazione di tipo «catalog» accendono voci di un catalogo di requisiti per
@@ -37,8 +38,7 @@ func (s *Service) catalogProblems(ctx context.Context, tx pgx.Tx, d *Definition)
 		path := fmt.Sprintf("derivations[%d]", i)
 		sh, ok := shapes[r.Catalog]
 		if !ok {
-			var raw []byte
-			err := tx.QueryRow(ctx, `select definition from requirement_catalogs where key = $1 and status = 'published'`, r.Catalog).Scan(&raw)
+			raw, err := reviewsql.New(tx).PublishedCatalog(ctx, r.Catalog)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return nil, err
 			}

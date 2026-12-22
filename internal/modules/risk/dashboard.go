@@ -28,6 +28,40 @@ type Dashboard struct {
 	Sees map[string]bool `json:"sees"`
 }
 
+// dashboardProviders riempie i riquadri dei fornitori solo per chi li legge.
+func (s *Service) dashboardProviders(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *Dashboard) error {
+	if d.Sees["providers"] {
+		provs, err := s.Providers(ctx, tx, actor, "", false)
+		if err != nil {
+			return err
+		}
+		d.Providers = len(provs)
+		for _, p := range provs {
+			if p.Critical {
+				d.Critical = append(d.Critical, p)
+			}
+		}
+		if d.Expiring, err = s.Contracts(ctx, tx, actor, "", true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dashboardIncidents riempie i riquadri degli incidenti solo per chi li legge.
+func (s *Service) dashboardIncidents(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *Dashboard) error {
+	var err error
+	if d.Sees["incidents"] {
+		if d.Incidents, err = s.Incidents(ctx, tx, actor, "", true, false); err != nil {
+			return err
+		}
+		if d.Notifications, err = s.OpenNotifications(ctx, tx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // DashboardView calcola il cruscotto (element.read): ogni riquadro con la lettura del suo modulo.
 func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Dashboard, error) {
 	if err := requireRead(actor); err != nil {
@@ -67,28 +101,11 @@ func (s *Service) DashboardView(ctx context.Context, tx pgx.Tx, actor engine.Act
 			d.Overdue = append(d.Overdue, it)
 		}
 	}
-	if d.Sees["providers"] {
-		provs, err := s.Providers(ctx, tx, actor, "", false)
-		if err != nil {
-			return nil, err
-		}
-		d.Providers = len(provs)
-		for _, p := range provs {
-			if p.Critical {
-				d.Critical = append(d.Critical, p)
-			}
-		}
-		if d.Expiring, err = s.Contracts(ctx, tx, actor, "", true); err != nil {
-			return nil, err
-		}
+	if err := s.dashboardProviders(ctx, tx, actor, d); err != nil {
+		return nil, err
 	}
-	if d.Sees["incidents"] {
-		if d.Incidents, err = s.Incidents(ctx, tx, actor, "", true, false); err != nil {
-			return nil, err
-		}
-		if d.Notifications, err = s.OpenNotifications(ctx, tx); err != nil {
-			return nil, err
-		}
+	if err := s.dashboardIncidents(ctx, tx, actor, d); err != nil {
+		return nil, err
 	}
 	return d, nil
 }

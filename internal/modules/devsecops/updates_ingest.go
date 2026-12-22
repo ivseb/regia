@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/remedysql"
 )
 
 // Aggiornamenti delle dipendenze letti dai connettori (GitHub, Gitea): le pull request aperte
@@ -31,9 +32,8 @@ func (s *Service) IngestDependencyUpdates(ctx context.Context, tx pgx.Tx, actor 
 		if name == "" {
 			name = clip(in.Service.Repository, 200)
 		}
-		var open bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from dependency_updates u join services sv on sv.tenant_id = u.tenant_id and sv.id = u.service_id
-			where lower(sv.name) = lower($1) and u.engine = $2 and u.closed_at is null)`, name, eng).Scan(&open); err != nil {
+		open, err := remedysql.New(tx).HasOpenEngineUpdates(ctx, remedysql.HasOpenEngineUpdatesParams{Name: name, Engine: eng})
+		if err != nil {
 			return err
 		}
 		if !open {

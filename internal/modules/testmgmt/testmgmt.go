@@ -17,6 +17,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/rbac"
 )
 
@@ -25,11 +26,15 @@ const (
 	CaseType = "test_case"
 	// RelVerifies: caso di test → elemento che verifica (story, epic, bug, requisito…).
 	RelVerifies = "verifies"
-	AppType     = "application"
+	// AppType è il tipo di elemento «applicazione» che i test verificano.
+	AppType = "application"
 
-	PermWrite   = rbac.TestingWrite
+	// PermWrite è il permesso di scrivere il piano dei test.
+	PermWrite = rbac.TestingWrite
+	// PermExecute è il permesso di eseguire i test.
 	PermExecute = rbac.TestingExecute
-	PermAdmin   = rbac.TestingAdmin
+	// PermAdmin è il permesso di amministrare la gestione dei test.
+	PermAdmin = rbac.TestingAdmin
 
 	// Limiti del piano dei test.
 	maxSteps     = 200
@@ -87,9 +92,7 @@ func canRead(a engine.Actor) bool { return a.Has(rbac.ElementRead) }
 
 // isReady dice se il modulo è stato preparato nel tenant.
 func isReady(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from element_types where key = $1)`, CaseType).Scan(&ok)
-	return ok, err
+	return testsql.New(tx).ModuleReady(ctx, CaseType)
 }
 
 func requireReady(ctx context.Context, tx pgx.Tx) error {

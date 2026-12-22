@@ -8,7 +8,7 @@ Chi configura non è tecnico e sbaglia: deve poter tornare indietro senza chiede
 
 ## 1. Processi: «Riporta la vN in bozza»
 
-`POST /api/v1/processes/{ref}/versions/{n}/restore` con `{replace: bool}` (`internal/api/processes_restore.go`).
+`POST /api/v1/processes/{ref}/versions/{n}/restore` con `{replace: bool}` (`internal/api/processes/processes_restore.go`).
 
 `engine.RestoreVersionToDraft` (`internal/engine/process_admin.go`):
 
@@ -33,7 +33,7 @@ POST /api/v1/config-audit/{seq}/restore?dry=1   anteprima, non scrive
 POST /api/v1/config-audit/{seq}/restore         riscrive i valori di prima
 ```
 
-`internal/api/config_restore.go`. Il registro `restoreKinds()` è una mappa **azione dell'audit → famiglia** (`restoreKind`):
+`internal/api/configuration/config_restore.go`. Il registro `restoreKinds()` è una mappa **azione dell'audit → famiglia** (`restoreKind`):
 
 - `can`: chi può farlo (la stessa regola della funzione di salvataggio);
 - `prepare`: legge `payload.before` (il «prima» completo, nella forma dell'input del salvataggio), legge i valori in vigore e dà l'operazione `{current, target, apply}`; `apply` chiama la funzione di salvataggio di sempre. `kindOf[T]` costruisce la famiglia da un tipo, la lettura dei valori in vigore e la funzione di salvataggio.

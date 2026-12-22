@@ -7,24 +7,23 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/sectest/internal/sectestsql"
 	"regia/internal/platform/i18n"
 )
 
 // Fatti per le condizioni di processi, regole e gate. Senza test di sicurezza non aggiungono niente.
 
 func (s *Service) testFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var kind, stage string
-	var outcome *string
-	err := tx.QueryRow(ctx, `select kind, stage, outcome from ext_security_test where element_id = $1`, el.ID).Scan(&kind, &stage, &outcome)
+	test, err := sectestsql.New(tx).TestFacts(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	f.Set("test_type", kind)
-	f.Set("outcome", outcome)
-	f.Set("stage", stage)
+	f.Set("test_type", test.Kind)
+	f.Set("outcome", test.Outcome)
+	f.Set("stage", test.Stage)
 	c, err := s.counts(ctx, tx, el.ID)
 	if err != nil {
 		return err
@@ -51,8 +50,8 @@ func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 
 // projectFacts: un pentest è già prenotato per il progetto.
 func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from ext_security_test where project_element_id = $1 and stage <> 'cancelled' and kind = 'pentest'`, el.ID).Scan(&n); err != nil {
+	n, err := sectestsql.New(tx).CountProjectPentests(ctx, el.ID)
+	if err != nil {
 		return err
 	}
 	f.Set("pentest_booked", n > 0)

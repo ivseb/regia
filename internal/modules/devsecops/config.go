@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/deploysql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -72,10 +73,11 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor, sum
 	if c.Environments, err = envConfigs(ctx, tx); err != nil {
 		return nil, err
 	}
-	if err = tx.QueryRow(ctx, `select count(*) filter(where archived_at is null and application_element_id is null),
- count(*) filter(where archived_at is not null) from services`).Scan(&c.Unmapped, &c.Archived); err != nil {
+	counts, err := deploysql.New(tx).ConfigServiceCounts(ctx)
+	if err != nil {
 		return nil, err
 	}
+	c.Unmapped, c.Archived = int(counts.Unmapped), int(counts.Archived)
 	c.Services = []ConfigService{}
 	c.Changes = []ChangeRef{}
 	if !summary {
@@ -83,25 +85,21 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor, sum
 			return nil, err
 		}
 	}
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, a.code from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.title limit 2000`)
+	apps, err := deploysql.New(tx).ConfigApplications(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if c.Applications, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ConfigApp]); err != nil {
-		return nil, err
+	c.Applications = make([]ConfigApp, len(apps))
+	for i, a := range apps {
+		c.Applications[i] = ConfigApp(a)
 	}
-	rows, err = tx.Query(ctx, `select f.key, f.name from field_defs f
-		join type_fields tf on tf.tenant_id = f.tenant_id and tf.field_id = f.id
-		join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id and t.key = 'business_request'
-		where not f.archived and f.data_type in ('text', 'string') group by f.key, f.name order by f.name`)
+	fields, err := deploysql.New(tx).ConfigRequestFields(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if c.Fields, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FieldOption]); err != nil {
-		return nil, err
+	c.Fields = make([]FieldOption, len(fields))
+	for i, f := range fields {
+		c.Fields[i] = FieldOption(f)
 	}
 	if summary {
 		return c, nil
@@ -138,27 +136,28 @@ func (s *Service) ConfigHistory(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 func (s *Service) configServices(ctx context.Context, tx pgx.Tx, section string, page *HistoryPage) ([]ConfigService, error) {
-	from := ` from services s left join elements e on e.tenant_id=s.tenant_id and e.id=s.application_element_id
- left join ext_application a on a.tenant_id=e.tenant_id and a.element_id=e.id where true`
-	if section == "services" {
-		from += " and s.archived_at is null"
-	} else if section == "archived" {
-		from += " and s.archived_at is not null"
-	}
-	args := []any{}
+	q := deploysql.New(tx)
+	var search *string
 	if page != nil && page.Search != "" {
-		from += ` and strpos(lower(concat_ws(' ',s.name,s.repository,s.declared_application,e.ref,a.code,e.title)),lower($1::text))>0`
-		args = append(args, page.Search)
+		search = &page.Search
 	}
-	if err := page.count(ctx, tx, from, args...); err != nil {
-		return nil, err
+	if page != nil {
+		total, err := q.ConfigServicesCount(ctx, deploysql.ConfigServicesCountParams{Section: section, Search: search})
+		if err != nil {
+			return nil, err
+		}
+		page.Total = int(total)
 	}
-	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.declared_application, s.application_element_id::text,
-		e.ref, e.title, s.mapping_source, s.first_seen_at, s.last_seen_at, s.archived_at, s.archived_note`+from+" order by (s.archived_at is not null),(s.application_element_id is not null),s.name,s.id"+page.window(" limit 2000"), args...)
+	limit, offset := page.limitOffset(2000)
+	rows, err := q.ConfigServices(ctx, deploysql.ConfigServicesParams{Section: section, Search: search, RowLimit: limit, RowOffset: offset})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[ConfigService])
+	out := make([]ConfigService, len(rows))
+	for i, r := range rows {
+		out[i] = ConfigService(r)
+	}
+	return out, nil
 }
 
 const configChangeFrom = ` from changes c
@@ -167,6 +166,7 @@ const configChangeFrom = ` from changes c
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id where `
 
+// changes resta testuale: il filtro lo compone chi chiama (elenco paginato, ricerca, id multipli del piano).
 func (s *Service) changes(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ChangeRef, error) {
 	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.aliases, c.title, c.request_element_id::text, re.ref, re.title, ro.name, c.request_source, ce.ref, ce.id::text
 		`+configChangeFrom+where, args...)
@@ -208,8 +208,8 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 		}
 	}
 	if in.Production != nil && in.Kind == nil {
-		var cur string
-		if err := tx.QueryRow(ctx, "select kind from environments where id::text = $1", id).Scan(&cur); err != nil {
+		cur, err := deploysql.New(tx).EnvironmentKind(ctx, id)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return engine.ErrNotFound
 			}
@@ -239,9 +239,7 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 		if len(aliases) > 20 {
 			return engine.OutOfRange("aliases", 0, 20, "al massimo 20 alias")
 		}
-		var clash string
-		err := tx.QueryRow(ctx, `select coalesce(string_agg(x, ', '), '') from unnest($2::text[]) x
-			where exists (select 1 from environments e where e.id::text <> $1 and (lower(e.name) = x or x = any(e.aliases)))`, id, aliases).Scan(&clash)
+		clash, err := deploysql.New(tx).EnvironmentAliasClash(ctx, deploysql.EnvironmentAliasClashParams{ID: id, Aliases: aliases})
 		if err != nil {
 			return err
 		}
@@ -249,21 +247,20 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 			return engine.InvalidValue("aliases", "già usato da un altro ambiente: %s", clash)
 		}
 	}
-	tag, err := tx.Exec(ctx, `update environments set is_production = coalesce($2, is_production), ordinal = coalesce($3, ordinal),
-		kind = coalesce($4, kind), ignored = coalesce($5, ignored), aliases = coalesce($6, aliases) where id::text = $1`,
-		id, in.Production, in.Ordinal, in.Kind, in.Ignored, aliases)
+	update := deploysql.UpdateEnvironmentParams{ID: id, Production: in.Production, Kind: in.Kind, Ignored: in.Ignored, Aliases: aliases}
+	if in.Ordinal != nil {
+		ordinal := int32(*in.Ordinal) // già limitato a 0-1000 sopra
+		update.Ordinal = &ordinal
+	}
+	updated, err := deploysql.New(tx).UpdateEnvironment(ctx, update)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if updated == 0 {
 		return engine.ErrNotFound
 	}
 	// Cambia cosa è "in produzione": si riallinea lo stato delle vulnerabilità.
-	rows, err := tx.Query(ctx, "select distinct service_id::text from deployments where environment_id::text = $1 and service_id is not null", id)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := deploysql.New(tx).EnvironmentServiceIDs(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -272,8 +269,8 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 			return err
 		}
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.environment.update", "environment", id, map[string]any{"production": in.Production, "ordinal": in.Ordinal,
-		"kind": in.Kind, "ignored": in.Ignored, "aliases": aliases})
+	return auditDeployPayload(ctx, tx, actor, "devsecops.environment.update", "environment", id,
+		environmentUpdateAudit{Production: in.Production, Ordinal: in.Ordinal, Kind: in.Kind, Ignored: in.Ignored, Aliases: aliases})
 }
 
 // ServiceInput associa un servizio a un'applicazione (vuoto = nessuna) e lo archivia o lo ripristina.
@@ -288,33 +285,32 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
-	var cur *string
-	var archivedAt *time.Time
-	if err := tx.QueryRow(ctx, "select application_element_id::text, archived_at from services where id::text = $1 for update", id).Scan(&cur, &archivedAt); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.ErrNotFound
-		}
+	locked, err := deploysql.New(tx).LockServiceForConfig(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
 		return nil, err
 	}
+	cur, archivedAt := locked.ApplicationElementID, locked.ArchivedAt
 	if in.IntakeOwner != nil {
 		if cur != nil || archivedAt != nil {
 			return nil, engine.InvalidValue("service", "il servizio non è più in attesa di associazione")
 		}
 		owner := strings.TrimSpace(*in.IntakeOwner)
-		var ok bool
 		if owner != "" {
-			if err := tx.QueryRow(ctx, `select exists(select 1 from members where id::text=$1 and status='active'
-       and member_type='standard' and (access_until is null or access_until>now()))`, owner).Scan(&ok); err != nil {
+			ok, err := deploysql.New(tx).ActiveInternalMember(ctx, owner)
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
 				return nil, engine.InvalidValue("intake_owner_id", "scegli un referente interno attivo")
 			}
 		}
-		if _, err := tx.Exec(ctx, "update services set intake_owner_id=$2 where id::text=$1", id, sqlval.NullableTrim(owner)); err != nil {
+		if err := deploysql.New(tx).SetServiceIntakeOwner(ctx, deploysql.SetServiceIntakeOwnerParams{ID: id, Owner: sqlval.OptionalString(owner)}); err != nil {
 			return nil, err
 		}
-		if err := auditEvent(ctx, tx, actor, "devsecops.service.intake_owner", "service", id, map[string]any{"owner": owner}); err != nil {
+		if err := auditDeployPayload(ctx, tx, actor, "devsecops.service.intake_owner", "service", id, serviceOwnerAudit{Owner: owner}); err != nil {
 			return nil, err
 		}
 	}
@@ -326,14 +322,14 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		action := "devsecops.service.restore"
 		if *in.Archived {
 			action = "devsecops.service.archive"
-			_, err := tx.Exec(ctx, "update services set archived_at = now(), archived_note = $2, archived_by_inventory = false where id::text = $1", id, sqlval.NullableTrim(note))
+			err := deploysql.New(tx).ArchiveService(ctx, deploysql.ArchiveServiceParams{ID: id, ArchivedNote: sqlval.OptionalString(note)})
 			if err != nil {
 				return nil, err
 			}
-		} else if _, err := tx.Exec(ctx, "update services set archived_at = null, archived_note = null, archived_by_inventory = false where id::text = $1", id); err != nil {
+		} else if err := deploysql.New(tx).RestoreService(ctx, id); err != nil {
 			return nil, err
 		}
-		if err := auditEvent(ctx, tx, actor, action, "service", id, map[string]any{"note": note}); err != nil {
+		if err := auditDeployPayload(ctx, tx, actor, action, "service", id, serviceNoteAudit{Note: note}); err != nil {
 			return nil, err
 		}
 	}
@@ -349,11 +345,11 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 			}
 		}
 		if app != sqlval.Deref(cur) {
-			var src any = "manual"
+			src := sqlval.OptionalString("manual")
 			if app == "" {
 				src = nil
 			}
-			if _, err := tx.Exec(ctx, "update services set application_element_id = $2, mapping_source = $3 where id::text = $1", id, sqlval.NullableTrim(app), src); err != nil {
+			if err := deploysql.New(tx).MapServiceApplication(ctx, deploysql.MapServiceApplicationParams{ID: id, ApplicationID: sqlval.OptionalString(app), Source: src}); err != nil {
 				return nil, err
 			}
 			if err := s.remap(ctx, tx, actor, id, sqlval.Deref(cur), app, "manual"); err != nil {
@@ -388,38 +384,39 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	id = found
-	var number string
-	var aliases []string
-	if err := tx.QueryRow(ctx, "select number, aliases from changes where id::text = $1 for update", id).Scan(&number, &aliases); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.ErrNotFound
-		}
+	locked, err := deploysql.New(tx).LockChange(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
 		return nil, err
 	}
+	number, aliases := locked.Number, locked.Aliases
 	if in.Number != nil {
 		n := normChange(*in.Number)
 		if n == "" {
 			return nil, engine.Required("number", "serve il numero del change")
 		}
 		if n != number {
-			var clash bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from changes where id::text <> $1 and (number = $2 or $2 = any(aliases)))", id, n).Scan(&clash); err != nil {
+			clash, err := deploysql.New(tx).ChangeNumberTaken(ctx, deploysql.ChangeNumberTakenParams{ID: id, Number: n})
+			if err != nil {
 				return nil, err
 			}
 			if clash {
+				// I parametri di traduzione sono una mappa per costruzione di engine.InvalidParams.
 				return nil, engine.InvalidParams("validation.devsecops.change_number_taken", "number", map[string]any{"number": n}, "il numero %s è già di un altro change", n)
 			}
 			aliases = slices.DeleteFunc(append(aliases, number), func(a string) bool { return a == n })
-			if _, err := tx.Exec(ctx, "update changes set number = $2, aliases = $3, updated_at = now() where id::text = $1", id, n, aliases); err != nil {
+			if err := deploysql.New(tx).RenumberChange(ctx, deploysql.RenumberChangeParams{ID: id, Number: n, Aliases: aliases}); err != nil {
 				return nil, err
 			}
-			if err := auditEvent(ctx, tx, actor, "devsecops.change.renumber", "change", id, map[string]any{"number": n, "previous": number}); err != nil {
+			if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.renumber", "change", id, changeRenumberAudit{Number: n, Previous: number}); err != nil {
 				return nil, err
 			}
 		}
 	}
 	if in.Title != nil {
-		if _, err := tx.Exec(ctx, "update changes set title = $2, updated_at = now() where id::text = $1", id, clip(*in.Title, 300)); err != nil {
+		if err := deploysql.New(tx).RetitleChange(ctx, deploysql.RetitleChangeParams{ID: id, Title: clip(*in.Title, 300)}); err != nil {
 			return nil, err
 		}
 	}
@@ -451,14 +448,14 @@ func (s *Service) UpdateChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 				}
 			}
 		}
-		var src any = "manual"
+		src := sqlval.OptionalString("manual")
 		if req == "" {
 			src = nil
 		}
-		if _, err := tx.Exec(ctx, "update changes set request_element_id = $2, request_source = $3, updated_at = now() where id::text = $1", id, sqlval.NullableTrim(req), src); err != nil {
+		if err := deploysql.New(tx).LinkChangeRequest(ctx, deploysql.LinkChangeRequestParams{ID: id, RequestID: sqlval.OptionalString(req), Source: src}); err != nil {
 			return nil, err
 		}
-		if err := auditEvent(ctx, tx, actor, "devsecops.change.link", "change", id, map[string]any{"request": req, "by": "manual"}); err != nil {
+		if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkAudit{Request: req, By: "manual"}); err != nil {
 			return nil, err
 		}
 	}

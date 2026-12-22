@@ -12,11 +12,15 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/demand/internal/requestsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
+// Service è il modulo del demand: collega la richiesta di business al motore con i
+// controlli del processo (stima, approvazione) e ne compone la scheda con View.
 type Service struct {
 	eng       *engine.Service
 	approvals *approval.Service
@@ -26,8 +30,8 @@ type Service struct {
 func Register(eng *engine.Service, ap *approval.Service) *Service {
 	s := &Service{eng: eng, approvals: ap}
 	eng.Guard("estimate", func(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
-		var high *int64
-		if err := tx.QueryRow(ctx, "select estimate_high_cents from ext_demand where element_id = $1", el.ID).Scan(&high); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		high, err := requestsql.New(tx).EstimateHigh(ctx, el.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		if high == nil {
@@ -36,9 +40,8 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		return nil
 	})
 	eng.Guard("sponsor", func(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-			where sh.element_id = $1 and r.key = 'sponsor'`, el.ID).Scan(&n); err != nil {
+		n, err := requestsql.New(tx).CountSponsors(ctx, &el.ID)
+		if err != nil {
 			return err
 		}
 		if n == 0 {
@@ -55,7 +58,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 	// La data desiderata di go-live per le automazioni a tempo (at:desired_date:-30), al posto del
 	// campo personalizzato che la ripeteva.
 	eng.DescribeDate(TypeKey, "desired_date", "Data desiderata di go-live",
-		`select element_id, desired_date::timestamptz as at from ext_demand where desired_date is not null`)
+		requestsql.AutomationDates)
 	eng.DescribeFacts(TypeKey,
 		engine.FactInfo{Key: "estimate_min", Name: "Stima minima (euro)", Kind: "number", Example: "40000"},
 		engine.FactInfo{Key: "estimate_max", Name: "Stima massima (euro)", Kind: "number", Example: "120000"},
@@ -90,16 +93,11 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.LockableData{Key: "currency", Name: "Valuta"},
 	)
 	ap.Facts(TypeKey, func(ctx context.Context, tx pgx.Tx, el *engine.Element) (approval.Facts, error) {
-		var f approval.Facts
-		var driver *string
-		err := tx.QueryRow(ctx, "select estimate_high_cents, driver from ext_demand where element_id = $1", el.ID).Scan(&f.AmountCents, &driver)
+		row, err := requestsql.New(tx).ApprovalFacts(ctx, el.ID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return f, err
+			return approval.Facts{}, err
 		}
-		if driver != nil {
-			f.Driver = *driver
-		}
-		return f, nil
+		return approval.Facts{AmountCents: row.EstimateHighCents, Driver: sqlval.Deref(row.Driver)}, nil
 	})
 	return s
 }
@@ -127,29 +125,16 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	return loadDemandFacts(ctx, tx, []string{el.ID}, map[string]engine.Facts{el.ID: f})
 }
 func loadDemandFacts(ctx context.Context, tx pgx.Tx, ids []string, byID map[string]engine.Facts) error {
-	rows, err := tx.Query(ctx, `select e.id::text,e.body_text,e.start_at,e.due_at,d.estimate_low_cents,d.estimate_high_cents,d.estimate_effort_days,d.driver,u.name,
- d.is_mandatory,d.regulatory_deadline,d.desired_date,d.currency,d.score from elements e
- left join ext_demand d on d.tenant_id=e.tenant_id and d.element_id=e.id
- left join org_units u on u.tenant_id=d.tenant_id and u.id=d.requesting_unit_id where e.id=any($1::uuid[])`, ids)
+	rows, err := requestsql.New(tx).ListFacts(ctx, ids)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, body string
-		var start, end, deadline, desired *time.Time
-		var low, high *int64
-		var days, score *float64
-		var driver, unit, currency *string
-		var mandatory *bool
-		if err := rows.Scan(&id, &body, &start, &end, &low, &high, &days, &driver, &unit, &mandatory, &deadline, &desired, &currency, &score); err != nil {
-			return err
-		}
-		f := byID[id]
-		if d := strings.TrimSpace(body); d != "" {
+	for _, row := range rows {
+		f := byID[row.ID]
+		if d := strings.TrimSpace(row.BodyText); d != "" {
 			f.Set("description", d)
 		}
-		if mandatory == nil {
+		if row.IsMandatory == nil {
 			continue
 		}
 		euros := func(c *int64) any {
@@ -158,24 +143,23 @@ func loadDemandFacts(ctx context.Context, tx pgx.Tx, ids []string, byID map[stri
 			}
 			return float64(*c) / 100
 		}
-		f.Set("estimate_min", euros(low))
-		f.Set("estimate_max", euros(high))
-		f.Set("amount", euros(high))
-		f.Set("person_days", days)
-		if driver != nil {
-			f.Set("driver", *driver, driverNames[*driver])
+		f.Set("estimate_min", euros(row.EstimateLowCents))
+		f.Set("estimate_max", euros(row.EstimateHighCents))
+		f.Set("amount", euros(row.EstimateHighCents))
+		f.Set("person_days", row.EstimateEffortDays)
+		if row.Driver != nil {
+			f.Set("driver", *row.Driver, driverNames[*row.Driver])
 		}
-		f.Set("unit", unit)
-		f.Set("mandatory", *mandatory)
-		f.Set("regulatory_deadline", deadline)
-		f.Set("desired_date", desired)
-		f.Set(FactPeriodStart, start)
-		f.Set(FactPeriodEnd, end)
-		f.Set("currency", currency)
-		f.Set("score", score)
-
+		f.Set("unit", row.RequestingUnit)
+		f.Set("mandatory", *row.IsMandatory)
+		f.Set("regulatory_deadline", row.RegulatoryDeadline)
+		f.Set("desired_date", row.DesiredDate)
+		f.Set(FactPeriodStart, row.StartAt)
+		f.Set(FactPeriodEnd, row.DueAt)
+		f.Set("currency", row.Currency)
+		f.Set("score", row.Score)
 	}
-	return rows.Err()
+	return nil
 }
 
 // Data sono i dati della domanda (ext_demand) modificabili.
@@ -221,11 +205,12 @@ func (d Data) clears(name string) bool { return slices.Contains(d.Clear, name) }
 
 // NewRequest è una nuova business request.
 type NewRequest struct {
-	Title           string         `json:"title"`
-	Description     string         `json:"description"`
-	SponsorID       string         `json:"sponsor_id"`
-	BusinessOwnerID string         `json:"business_owner_id"`
-	Fields          map[string]any `json:"fields"`
+	Title           string `json:"title"`
+	Description     string `json:"description"`
+	SponsorID       string `json:"sponsor_id"`
+	BusinessOwnerID string `json:"business_owner_id"`
+	// I campi personalizzati e i loro tipi sono definiti dall’organizzazione.
+	Fields map[string]any `json:"fields"`
 	// UnitID: l'unità responsabile della richiesta. Chi modifica solo per incarico su unità la sceglie tra
 	// quelle che RequestUnits gli dà; chi modifica sull'organizzazione può lasciarla vuota.
 	UnitID string `json:"unit_id"`
@@ -307,7 +292,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	}
 	if in.UnitID != "" {
 		// Prima dei dati e del processo, così le regole del processo vedono l'unità responsabile.
-		if _, err := tx.Exec(ctx, `update elements set unit_id = $2 where id = $1`, el.ID, in.UnitID); err != nil {
+		if err := requestsql.New(tx).AssignUnit(ctx, requestsql.AssignUnitParams{ID: el.ID, UnitID: &in.UnitID}); err != nil {
 			return nil, err
 		}
 		el.UnitID = &in.UnitID
@@ -315,7 +300,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 			in.Data.RequestingUnitID = &in.UnitID
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_demand (tenant_id, element_id) values (app_tenant(), $1)`, el.ID); err != nil {
+	if err := requestsql.New(tx).CreateData(ctx, el.ID); err != nil {
 		return nil, err
 	}
 	if err := s.writeData(ctx, tx, el.ID, in.Data); err != nil {
@@ -405,20 +390,13 @@ func clearList(c []string) []string {
 }
 
 func (s *Service) writeData(ctx context.Context, tx pgx.Tx, elementID string, d Data) error {
-	_, err := tx.Exec(ctx, `update ext_demand set
-		requesting_unit_id   = case when $2::text = '' then null else coalesce($2::text::uuid, requesting_unit_id) end,
-		driver               = case when $3::text = '' then null else coalesce($3::text, driver) end,
-		is_mandatory         = coalesce($4, is_mandatory),
-		regulatory_deadline  = case when $5::text = '' then null else coalesce($5::text::date, regulatory_deadline) end,
-		desired_date         = case when $6::text = '' then null else coalesce($6::text::date, desired_date) end,
-		estimate_low_cents   = case when 'estimate_low_cents' = any($12::text[]) then null else coalesce($7, estimate_low_cents) end,
-		estimate_high_cents  = case when 'estimate_high_cents' = any($12::text[]) then null else coalesce($8, estimate_high_cents) end,
-		estimate_effort_days = case when 'estimate_effort_days' = any($12::text[]) then null else coalesce($9, estimate_effort_days) end,
-		currency             = coalesce($10, currency),
-		budget_period_id     = case when $11::text = '' then null else coalesce($11::text::uuid, budget_period_id) end
-		where element_id = $1`,
-		elementID, d.RequestingUnitID, d.Driver, d.IsMandatory, d.RegulatoryDeadline, d.DesiredDate,
-		d.EstimateLowCents, d.EstimateHighCents, d.EstimateEffortDays, d.Currency, d.BudgetPeriodID, clearList(d.Clear))
+	err := requestsql.New(tx).UpdateData(ctx, requestsql.UpdateDataParams{
+		ElementID: elementID, RequestingUnitID: d.RequestingUnitID, Driver: d.Driver, IsMandatory: d.IsMandatory,
+		RegulatoryDeadline: d.RegulatoryDeadline, DesiredDate: d.DesiredDate,
+		EstimateLowCents: d.EstimateLowCents, EstimateHighCents: d.EstimateHighCents,
+		EstimateEffortDays: d.EstimateEffortDays, Currency: d.Currency,
+		BudgetPeriodID: d.BudgetPeriodID, ClearFields: clearList(d.Clear),
+	})
 	if err != nil && strings.Contains(err.Error(), "ext_demand_budget_period_fk") {
 		return engine.NotFound("budget_period_id", "period", "periodo di budget inesistente")
 	}
@@ -456,24 +434,26 @@ type View struct {
 	Needed map[string]engine.ClearNeed `json:"needed"`
 }
 
+// View legge i dati propri della richiesta (unità richiedente, stime in centesimi,
+// punteggio, periodo di budget) con i blocchi di fase. Restituisce nil, senza errore,
+// se l'elemento non ha dati di richiesta; per una bozza personale non ancora
+// nel motore i blocchi restano vuoti.
 func (s *Service) View(ctx context.Context, tx pgx.Tx, elementID string) (*View, error) {
-	v := &View{}
-	err := tx.QueryRow(ctx, `select d.requesting_unit_id, u.name, d.driver, d.is_mandatory, d.regulatory_deadline, d.desired_date,
-		d.estimate_low_cents, d.estimate_high_cents, d.estimate_effort_days, d.currency, d.score,
-		d.budget_period_id, bp.name
-		from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
-		left join budget_periods bp on bp.tenant_id = d.tenant_id and bp.id = d.budget_period_id
-		where d.element_id = $1`, elementID).Scan(&v.RequestingUnitID, &v.RequestingUnit, &v.Driver, &v.IsMandatory,
-		&v.RegulatoryDeadline, &v.DesiredDate, &v.EstimateLowCents, &v.EstimateHighCents, &v.EstimateEffortDays, &v.Currency, &v.Score,
-		&v.BudgetPeriodID, &v.BudgetPeriod)
+	row, err := requestsql.New(tx).ViewData(ctx, elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	v.Locks = map[string]engine.FieldLock{}
-	v.Needed = map[string]engine.ClearNeed{}
+	v := &View{
+		RequestingUnitID: row.RequestingUnitID, RequestingUnit: row.RequestingUnit, Driver: row.Driver,
+		IsMandatory: row.IsMandatory, RegulatoryDeadline: row.RegulatoryDeadline, DesiredDate: row.DesiredDate,
+		EstimateLowCents: row.EstimateLowCents, EstimateHighCents: row.EstimateHighCents,
+		EstimateEffortDays: row.EstimateEffortDays, Currency: row.Currency, Score: row.Score,
+		BudgetPeriodID: row.BudgetPeriodID, BudgetPeriod: row.BudgetPeriod,
+		Locks: map[string]engine.FieldLock{}, Needed: map[string]engine.ClearNeed{},
+	}
 	el, err := s.eng.Get(ctx, tx, engine.SystemReader, elementID)
 	if errors.Is(err, engine.ErrNotFound) {
 		return v, nil // bozza personale: nessun blocco
@@ -519,6 +499,9 @@ type OrgUnit struct {
 	ParentID *string `json:"parent_id"`
 }
 
+// CreateOrgUnit crea un'unità dell'albero gestionale; solo chi amministra l'organizzazione
+// (tenant.admin). Il tipo manca = reparto; i tipi ammessi sono società, divisione, reparto
+// e programma. Scrive il registro d'audit.
 func CreateOrgUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, u OrgUnit) (OrgUnit, error) {
 	if !actor.Has("tenant.admin") {
 		return u, engine.ErrForbidden
@@ -536,16 +519,11 @@ func CreateOrgUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor, u OrgUnit
 		return u, engine.InvalidValue("kind", "tipo non ammesso")
 	}
 	u.ID = db.NewID()
-	if _, err := tx.Exec(ctx, `insert into org_units (tenant_id, id, name, kind, code, parent_id) values (app_tenant(), $1, $2, $3, $4, $5)`,
-		u.ID, u.Name, u.Kind, u.Code, u.ParentID); err != nil {
+	if err := requestsql.New(tx).CreateOrgUnit(ctx, requestsql.CreateOrgUnitParams(u)); err != nil {
 		return u, err
 	}
 	return u, audit.Append(ctx, tx, audit.Event{Action: "org_unit.create", EntityType: "org_unit", EntityID: u.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
-}
-
-func ListOrgUnits(ctx context.Context, tx pgx.Tx) ([]OrgUnit, error) {
-	return SearchOrgUnits(ctx, tx, "", 0, []string{})
 }
 
 // SearchOrgUnits: come ListOrgUnits, con ricerca nel nome o nel codice (q già resa letterale per
@@ -554,14 +532,17 @@ func SearchOrgUnits(ctx context.Context, tx pgx.Tx, q string, limit int, ids []s
 	if ids == nil {
 		ids = []string{} // NULL escluderebbe ogni riga
 	}
-	rows, err := tx.Query(ctx, `select id, name, kind, code, parent_id from org_units
-		where not archived and kind <> 'team' and ($1 = '' or name ilike '%' || $1 || '%' or code ilike '%' || $1 || '%')
-		  and (cardinality($2::text[]) = 0 or id::text = any($2))
-		order by name, id limit nullif($3, 0)`, q, ids, limit)
+	rows, err := requestsql.New(tx).SearchOrgUnits(ctx, requestsql.SearchOrgUnitsParams{
+		Search: q, Ids: ids, MaxRows: int64(limit),
+	})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[OrgUnit])
+	units := make([]OrgUnit, len(rows))
+	for i, row := range rows {
+		units[i] = OrgUnit(row)
+	}
+	return units, nil
 }
 
 // driverValues sono i nomi dei driver, per i valori suggeriti nell'editor dei processi.

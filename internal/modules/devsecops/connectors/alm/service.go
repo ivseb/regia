@@ -31,14 +31,13 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/alm/almapi"
+	"regia/internal/modules/devsecops/connectors/alm/internal/almsql"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/outbound"
@@ -61,9 +60,12 @@ func invalid(field, msg string) error {
 }
 
 var (
-	ErrNotFound     = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrNotFound: l'integrazione ALM non esiste nell'organizzazione (404).
+	ErrNotFound = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrUnitNotFound: l'unità ALM (dominio e progetto) non esiste per questa integrazione (404).
 	ErrUnitNotFound = &Error{Status: 404, Code: "alm.unit_not_found", Msg: "unità ALM inesistente"}
-	ErrBusy         = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
+	// ErrBusy: per questa integrazione c'è già una sincronizzazione in corso (409): non se ne avvia una seconda.
+	ErrBusy = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
 )
 
 // Options configura il servizio.
@@ -95,6 +97,7 @@ type Service struct {
 	wg      sync.WaitGroup
 }
 
+// New crea il servizio. Senza indicazioni usa una chiave dei segreti casuale (valida solo per il processo), il log predefinito e 60 s di attesa per risposta di ALM.
 func New(o Options) *Service {
 	if o.Box == nil {
 		o.Box = secretbox.Random()
@@ -229,165 +232,6 @@ func (s *Service) policy(c Config) ghapi.Policy {
 	return ghapi.Public
 }
 
-func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
-	in.Name = strings.Join(strings.Fields(in.Name), " ")
-	if in.Name == "" || utf8.RuneCountInString(in.Name) > 80 {
-		return Config{}, prev, invalid("name", "serve un nome (al massimo 80 caratteri)")
-	}
-	c := Config{Auth: strings.TrimSpace(in.Auth), Username: strings.TrimSpace(in.Username), ClientID: strings.TrimSpace(in.ClientID),
-		ChangeSource: strings.TrimSpace(in.ChangeSource), ChangeField: strings.TrimSpace(in.ChangeField), ChangePattern: strings.TrimSpace(in.ChangePattern),
-		AppSource: strings.TrimSpace(in.AppSource), AppField: strings.TrimSpace(in.AppField), KeepTester: in.KeepTester,
-		Timezone: strings.TrimSpace(in.Timezone), LookbackDays: in.LookbackDays, IntervalMinutes: in.IntervalMinutes,
-		PrivateNetwork: in.PrivateNetwork, UseProxy: in.UseProxy, CACertificate: strings.TrimSpace(in.CACertificate)}
-	if c.PrivateNetwork && !s.AllowPrivate() {
-		return c, prev, invalid("private_network", "l'operatore non ha consentito le reti interne ai connettori (REGIA_CONNECTOR_ALLOW_PRIVATE)")
-	}
-	if c.UseProxy && s.o.Proxy == nil {
-		return c, prev, invalid("use_proxy", "l'operatore non ha configurato il proxy in uscita (REGIA_CONNECTOR_PROXY)")
-	}
-	base, err := almapi.NormalizeBaseURL(in.BaseURL, s.policy(c))
-	if err != nil {
-		return c, prev, invalid("base_url", err.Error())
-	}
-	c.BaseURL = base
-	c.Projects = []Project{}
-	seen := map[string]bool{}
-	for _, p := range in.Projects {
-		p.Domain, p.Project = strings.TrimSpace(p.Domain), strings.TrimSpace(p.Project)
-		if p.Domain == "" && p.Project == "" {
-			continue
-		}
-		if !nameRe.MatchString(p.Domain) || !nameRe.MatchString(p.Project) {
-			return c, prev, invalid("projects", "dominio e progetto vanno scritti come in ALM (lettere, cifre, _ - . e spazi)")
-		}
-		if k := strings.ToLower(p.key()); !seen[k] {
-			seen[k] = true
-			c.Projects = append(c.Projects, p)
-		}
-	}
-	if len(c.Projects) == 0 {
-		return c, prev, invalid("projects", "indica almeno un progetto ALM (dominio e progetto)")
-	}
-	if len(c.Projects) > 50 {
-		return c, prev, invalid("projects", "al massimo 50 progetti per integrazione")
-	}
-	switch c.ChangeSource {
-	case "":
-		c.ChangeSource = ChangeTestSetField
-	case ChangeTestSetField, ChangeTestSetName, ChangeCycleField, ChangeReleaseField:
-	default:
-		return c, prev, invalid("change_source", "il numero di change sta in un campo del test set, nel nome del test set, in un campo del ciclo o della release")
-	}
-	if c.ChangeSource == ChangeTestSetName {
-		c.ChangeField = ""
-	} else {
-		if c.ChangeField == "" && c.ChangeSource == ChangeTestSetField {
-			c.ChangeField = DefaultChangeField
-		}
-		if !fieldRe.MatchString(c.ChangeField) {
-			return c, prev, invalid("change_field", "serve il nome del campo di ALM, per esempio user-01 (si vede in Customization → Project Entities)")
-		}
-	}
-	if c.ChangePattern == "" {
-		c.ChangePattern = DefaultChangePattern
-	}
-	if len(c.ChangePattern) > 200 {
-		return c, prev, invalid("change_pattern", "espressione troppo lunga")
-	}
-	if _, err := regexp.Compile(c.ChangePattern); err != nil {
-		return c, prev, invalid("change_pattern", "espressione regolare non valida: "+err.Error())
-	}
-	switch c.AppSource {
-	case "":
-		c.AppSource = AppProject
-	case AppProject, AppFolder, AppTestSetField:
-	default:
-		return c, prev, invalid("app_source", "l'applicazione si riconosce dal progetto, dalla cartella del Test Lab o da un campo del test set")
-	}
-	if c.AppSource == AppTestSetField {
-		if !fieldRe.MatchString(c.AppField) {
-			return c, prev, invalid("app_field", "serve il nome del campo del test set con l'applicazione, per esempio user-02")
-		}
-	} else {
-		c.AppField = ""
-	}
-	c.DefectClosed = []string{}
-	for _, st := range in.DefectClosed {
-		if st = strings.TrimSpace(st); st != "" && utf8.RuneCountInString(st) <= 60 && !slices.ContainsFunc(c.DefectClosed, func(x string) bool { return strings.EqualFold(x, st) }) {
-			c.DefectClosed = append(c.DefectClosed, st)
-		}
-	}
-	if in.DefectClosed == nil {
-		c.DefectClosed = []string{"Closed", "Rejected"}
-	}
-	if len(c.DefectClosed) > 20 {
-		return c, prev, invalid("defect_closed", "al massimo 20 stati chiusi")
-	}
-	if c.Timezone == "" {
-		c.Timezone = "Europe/Rome"
-	}
-	if _, err := time.LoadLocation(c.Timezone); err != nil {
-		return c, prev, invalid("timezone", "fuso orario sconosciuto: "+c.Timezone)
-	}
-	if c.LookbackDays == 0 {
-		c.LookbackDays = 90
-	}
-	if c.LookbackDays < 1 || c.LookbackDays > 1095 {
-		return c, prev, invalid("lookback_days", "la prima lettura va da 1 a 1095 giorni indietro")
-	}
-	if c.IntervalMinutes == 0 {
-		c.IntervalMinutes = 60
-	}
-	if c.IntervalMinutes < 10 || c.IntervalMinutes > 1440 {
-		return c, prev, invalid("interval_minutes", "intervallo tra 10 minuti e 24 ore (ogni lettura occupa una licenza di ALM per qualche secondo)")
-	}
-	if c.CACertificate != "" {
-		if len(c.CACertificate) > 20000 {
-			return c, prev, invalid("ca_certificate", "certificato troppo lungo")
-		}
-		if _, err := ghapi.NewHTTPClient(ghapi.Public, c.CACertificate, time.Second); err != nil {
-			return c, prev, invalid("ca_certificate", err.Error())
-		}
-	}
-	sec := prev
-	switch c.Auth {
-	case "", string(almapi.AuthAPIKey):
-		c.Auth = string(almapi.AuthAPIKey)
-		c.Username = ""
-		sec.Password = ""
-		if c.ClientID == "" || len(c.ClientID) > 200 || strings.ContainsAny(c.ClientID, " \n\t<>&") {
-			return c, prev, invalid("client_id", "serve il client id dell'API key (Site Administration → API Key Management)")
-		}
-		if p := strings.TrimSpace(in.ClientSecret); p != "" {
-			if len(p) > 500 || strings.ContainsAny(p, "\n\r") {
-				return c, prev, invalid("client_secret", "segreto non valido")
-			}
-			sec.ClientSecret = p
-		}
-		if sec.ClientSecret == "" {
-			return c, prev, invalid("client_secret", "serve il segreto dell'API key")
-		}
-	case string(almapi.AuthUser):
-		c.ClientID = ""
-		sec.ClientSecret = ""
-		if !userRe.MatchString(c.Username) {
-			return c, prev, invalid("username", "serve l'utente di servizio di ALM (senza spazi)")
-		}
-		if p := in.Password; p != "" {
-			if len(p) > 500 || strings.ContainsAny(p, "\n\r") {
-				return c, prev, invalid("password", "password non valida")
-			}
-			sec.Password = p
-		}
-		if sec.Password == "" {
-			return c, prev, invalid("password", "serve la password dell'utente di servizio")
-		}
-	default:
-		return c, prev, invalid("auth", "ammessi apikey (API key) e user (utente di servizio)")
-	}
-	return c, sec, nil
-}
-
 // Integration è un'integrazione come appare nella configurazione (mai i segreti).
 type Integration struct {
 	ID              string            `json:"id"`
@@ -421,37 +265,19 @@ type SyncState struct {
 	LastError      *string    `json:"last_error"`
 }
 
-func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id, Payload: payload,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP})
+func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
-const selectIntegration = `
-	select i.id, i.name, i.active, i.config, i.secret_enc, i.created_at, i.updated_at,
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'confirmed'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'suggested'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'ignored'),
-	  (select count(*) from test_sets x where x.integration_id = i.id),
-	  (select count(*) from test_sets x where x.integration_id = i.id and x.change_number <> ''),
-	  (select count(*) from test_runs x where x.integration_id = i.id),
-	  (select count(*) from test_defects x where x.integration_id = i.id),
-	  st.next_run_at, coalesce(st.lease_until > now(), false), st.last_started_at, st.last_finished_at, st.last_status, st.last_error
-	from integrations i
-	left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-	where i.kind = 'alm'`
-
-func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
-	var it Integration
-	var cfg, sealed []byte
-	err := row.Scan(&it.ID, &it.Name, &it.Active, &cfg, &sealed, &it.CreatedAt, &it.UpdatedAt,
-		&it.Units.Total, &it.Units.Confirmed, &it.Units.Suggested, &it.Units.Ignored,
-		&it.Records.TestSets, &it.Records.Linked, &it.Records.Runs, &it.Records.Defects,
-		&it.Sync.NextRunAt, &it.Sync.Running, &it.Sync.LastStartedAt, &it.Sync.LastFinishedAt, &it.Sync.LastStatus, &it.Sync.LastError)
-	if err != nil {
-		return nil, secrets{}, err
-	}
-	_ = json.Unmarshal(cfg, &it.Config)
+func (s *Service) integrationOf(r almsql.IntegrationsRow) (*Integration, secrets, error) {
+	it := Integration{ID: r.ID, Name: r.Name, Active: r.Active, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Units:   ghconn.RepoCounts{Total: int(r.UnitsTotal), Confirmed: int(r.UnitsConfirmed), Suggested: int(r.UnitsSuggested), Ignored: int(r.UnitsIgnored)},
+		Records: RecordCounts{TestSets: int(r.TestSets), Linked: int(r.TestSetsLinked), Runs: int(r.Runs), Defects: int(r.Defects)},
+		Sync: SyncState{NextRunAt: r.NextRunAt, Running: r.Running, LastStartedAt: r.LastStartedAt, LastFinishedAt: r.LastFinishedAt,
+			LastStatus: r.LastStatus, LastError: r.LastError}}
+	sealed := r.SecretEnc
+	_ = json.Unmarshal(r.Config, &it.Config)
 	if it.Config.Projects == nil {
 		it.Config.Projects = []Project{}
 	}
@@ -474,19 +300,18 @@ func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
 func (s *Service) List(ctx context.Context, tenantID string) ([]Integration, error) {
 	out := []Integration{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectIntegration+" order by lower(i.name), i.created_at")
+		rows, err := almsql.New(tx).Integrations(ctx, nil)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			it, _, err := s.scanIntegration(rows)
+		for _, r := range rows {
+			it, _, err := s.integrationOf(r)
 			if err != nil {
 				return err
 			}
 			out = append(out, *it)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -506,11 +331,14 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, id string) (*Integration,
 	if !validID(id) {
 		return nil, secrets{}, ErrNotFound
 	}
-	it, sec, err := s.scanIntegration(tx.QueryRow(ctx, selectIntegration+" and i.id = $1", id))
-	if errors.Is(err, pgx.ErrNoRows) {
+	rows, err := almsql.New(tx).Integrations(ctx, &id)
+	if err != nil {
+		return nil, secrets{}, err
+	}
+	if len(rows) == 0 {
 		return nil, secrets{}, ErrNotFound
 	}
-	return it, sec, err
+	return s.integrationOf(rows[0])
 }
 
 func (s *Service) seal(id string, sec secrets) ([]byte, error) {
@@ -532,18 +360,18 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 	active := in.Active == nil || *in.Active
 	cfg, _ := json.Marshal(c)
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from integrations where kind = 'alm'").Scan(&n); err != nil {
+		q := almsql.New(tx)
+		n, err := q.CountIntegrations(ctx)
+		if err != nil {
 			return err
 		}
 		if n >= 5 {
 			return invalid("name", "al massimo 5 integrazioni ALM per organizzazione")
 		}
-		if _, err := tx.Exec(ctx, `insert into integrations (tenant_id, id, kind, name, config, secret_enc, active)
-			values (app_tenant(), $1, 'alm', $2, $3, $4, $5)`, id, in.Name, cfg, sealed, active); err != nil {
+		if err := q.InsertIntegration(ctx, almsql.InsertIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id) values (app_tenant(), $1)`, id); err != nil {
+		if err := q.InsertSyncState(ctx, id); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.alm.create", "integration", id, auditConfig(c))
@@ -554,16 +382,16 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 	return id, nil
 }
 
-func auditConfig(c Config) map[string]any {
+func auditConfig(c Config) configAudit {
 	projects := make([]string, len(c.Projects))
 	for i, p := range c.Projects {
 		projects[i] = p.key()
 	}
-	return map[string]any{"base_url": c.BaseURL, "auth": c.Auth, "username": c.Username, "client_id": c.ClientID, "projects": projects,
-		"change_source": c.ChangeSource, "change_field": c.ChangeField, "change_pattern": c.ChangePattern, "app_source": c.AppSource,
-		"app_field": c.AppField, "defect_closed": c.DefectClosed, "keep_tester": c.KeepTester, "timezone": c.Timezone,
-		"lookback_days": c.LookbackDays, "interval_minutes": c.IntervalMinutes, "private_network": c.PrivateNetwork,
-		"use_proxy": c.UseProxy, "ca": c.CACertificate != ""}
+	return configAudit{BaseURL: c.BaseURL, Auth: c.Auth, Username: c.Username, ClientID: c.ClientID, Projects: projects,
+		ChangeSource: c.ChangeSource, ChangeField: c.ChangeField, ChangePattern: c.ChangePattern, AppSource: c.AppSource,
+		AppField: c.AppField, DefectClosed: c.DefectClosed, KeepTester: c.KeepTester, Timezone: c.Timezone,
+		LookbackDays: c.LookbackDays, IntervalMinutes: c.IntervalMinutes, PrivateNetwork: c.PrivateNetwork,
+		UseProxy: c.UseProxy, CA: c.CACertificate != ""}
 }
 
 // Update modifica un'integrazione; i segreti non indicati restano. Se cambia dove sta il
@@ -588,34 +416,29 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, in Input) erro
 			active = *in.Active
 		}
 		cfg, _ := json.Marshal(c)
-		if _, err := tx.Exec(ctx, `update integrations set name = $2, config = $3, secret_enc = $4, active = $5, updated_at = now() where id = $1`,
-			id, in.Name, cfg, sealed, active); err != nil {
+		q := almsql.New(tx)
+		if err := q.UpdateIntegration(ctx, almsql.UpdateIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
 		o := cur.Config
 		reset := o.ChangeSource != c.ChangeSource || o.ChangeField != c.ChangeField || o.ChangePattern != c.ChangePattern ||
 			o.AppSource != c.AppSource || o.AppField != c.AppField || o.KeepTester != c.KeepTester || o.Timezone != c.Timezone
-		if _, err := tx.Exec(ctx, `update connector_sync_state set next_run_at = least(next_run_at, now() + make_interval(mins => $2)),
-			cursors = case when $3 then '{}'::jsonb else cursors end where integration_id = $1`, id, c.IntervalMinutes, reset); err != nil {
+		if err := q.RescheduleSync(ctx, almsql.RescheduleSyncParams{IntegrationID: id, IntervalMinutes: int32(c.IntervalMinutes), ResetCursors: reset}); err != nil {
 			return err
 		}
 		if !slices.Equal(o.DefectClosed, c.DefectClosed) {
 			// Gli stati chiusi valgono subito anche per i difetti già letti.
-			if _, err := tx.Exec(ctx, `update test_defects set open = not (lower(status) = any($2::text[])), updated_at = now()
-				where integration_id = $1`, id, lowerAll(c.DefectClosed)); err != nil {
+			if err := q.ReopenDefects(ctx, almsql.ReopenDefectsParams{IntegrationID: id, Closed: lowerAll(c.DefectClosed)}); err != nil {
 				return err
 			}
 		}
 		if !c.KeepTester {
-			if _, err := tx.Exec(ctx, "update test_runs set tester = null where integration_id = $1 and tester is not null", id); err != nil {
+			if err := q.ClearTesters(ctx, id); err != nil {
 				return err
 			}
 		}
-		p := auditConfig(c)
-		p["active"] = active
-		p["secrets_changed"] = in.Password != "" || in.ClientSecret != ""
-		p["cursors_reset"] = reset
-		return audited(ctx, tx, a, "devsecops.alm.update", "integration", id, p)
+		return audited(ctx, tx, a, "devsecops.alm.update", "integration", id, updateAudit{configAudit: auditConfig(c), Active: active,
+			SecretsChanged: in.Password != "" || in.ClientSecret != "", CursorsReset: reset})
 	})
 }
 
@@ -625,11 +448,11 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from integrations where id = $1 and kind = 'alm'", id)
+		n, err := almsql.New(tx).DeleteIntegration(ctx, id)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return audited(ctx, tx, a, "devsecops.alm.delete", "integration", id, nil)
@@ -698,189 +521,6 @@ func (s *Service) Session(ctx context.Context, tenantID, id string) (*almapi.Cli
 		return nil, it.Config, err
 	}
 	return cl, it.Config, nil
-}
-
-// TestResult è l'esito della prova di connessione.
-type TestResult struct {
-	OK       bool          `json:"ok"`
-	Message  string        `json:"message"`
-	Method   string        `json:"method,omitempty"` // metodo di accesso riuscito
-	Details  []string      `json:"details"`
-	Warnings []string      `json:"warnings"`
-	Projects []ProjectTest `json:"projects"`
-}
-
-// ProjectTest è l'esito della lettura di un progetto.
-type ProjectTest struct {
-	Project     string           `json:"project"` // dominio/progetto
-	Readable    bool             `json:"readable"`
-	Collections []CollectionTest `json:"collections"`
-	Error       string           `json:"error,omitempty"`
-}
-
-// CollectionTest è l'esito della lettura di una collezione.
-type CollectionTest struct {
-	Collection string `json:"collection"`
-	Label      string `json:"label"`
-	Readable   bool   `json:"readable"`
-	Sample     int    `json:"sample"` // entità viste (al massimo 5)
-	Error      string `json:"error,omitempty"`
-}
-
-// Test prova la connessione con la configurazione salvata: accesso e sessione, poi, per ogni
-// progetto, la lettura di test set (con il campo del numero di change), istanze, esecuzioni e
-// difetti. Alla fine chiude la sessione, che occupa una licenza.
-func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, error) {
-	var it *Integration
-	var sec secrets
-	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var err error
-		it, sec, err = s.load(ctx, tx, id)
-		return err
-	}); err != nil {
-		return nil, err
-	}
-	res := &TestResult{Details: []string{}, Warnings: []string{}, Projects: []ProjectTest{}}
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	defer cancel()
-	cl, err := s.client(it.Config, sec)
-	if err != nil {
-		res.Message = "Connessione non riuscita: " + err.Error()
-		return s.recordTest(ctx, a, id, res)
-	}
-	defer cl.Logout(ctx)
-	if err := cl.Login(ctx); err != nil {
-		res.Message = "Connessione non riuscita: " + err.Error()
-		return s.recordTest(ctx, a, id, res)
-	}
-	res.Method = cl.Method()
-	who := fmt.Sprintf("con l'utente di servizio «%s»", it.Config.Username)
-	if it.Config.Auth == string(almapi.AuthAPIKey) {
-		who = fmt.Sprintf("con l'API key «%s»", it.Config.ClientID)
-	}
-	if it.Config.UseProxy {
-		who += " tramite il proxy " + s.Proxy()
-	}
-	switch res.Method {
-	case almapi.MethodOAuth2Login:
-		res.Details = append(res.Details, "Accesso con rest/oauth2/login: è il metodo delle versioni da 12.60 a 14.x. Funziona, ma OpenText lo indica come superato dalle versioni 15.00 in poi.")
-	case almapi.MethodALMAuthenticate:
-		res.Details = append(res.Details, "Accesso con authentication-point/alm-authenticate, il metodo consigliato da OpenText.")
-	}
-	visible := map[string]bool{}
-	if doms, err := cl.Projects(ctx); err == nil {
-		for _, d := range doms {
-			for _, p := range d.Projects {
-				visible[strings.ToLower(d.Name+"/"+p)] = true
-			}
-		}
-	}
-	changeLabel := ""
-	allOK := true
-	for _, p := range it.Config.Projects {
-		pt := ProjectTest{Project: p.key(), Collections: []CollectionTest{}}
-		if len(visible) > 0 && !visible[strings.ToLower(p.key())] {
-			pt.Error = "il progetto non è tra quelli visibili all'utente: controlla dominio e progetto, o assegna l'utente al progetto"
-			res.Projects = append(res.Projects, pt)
-			allOK = false
-			continue
-		}
-		setFields := []string{"id", "name"}
-		if it.Config.ChangeSource == ChangeTestSetField {
-			setFields = append(setFields, it.Config.ChangeField)
-		}
-		if it.Config.AppSource == AppTestSetField {
-			setFields = append(setFields, it.Config.AppField)
-		}
-		colls := []struct {
-			coll, label string
-			fields      []string
-		}{
-			{"test-sets", "Test set", setFields},
-			{"test-instances", "Istanze di test", []string{"id", "status"}},
-			{"runs", "Esecuzioni", []string{"id", "status"}},
-			{"defects", "Difetti", []string{"id", "status", "severity"}},
-		}
-		switch it.Config.ChangeSource {
-		case ChangeCycleField:
-			colls = append(colls, struct {
-				coll, label string
-				fields      []string
-			}{"release-cycles", "Cicli", []string{"id", "name", it.Config.ChangeField}})
-		case ChangeReleaseField:
-			colls = append(colls, struct {
-				coll, label string
-				fields      []string
-			}{"releases", "Release", []string{"id", "name", it.Config.ChangeField}})
-		}
-		pt.Readable = true
-		for _, c := range colls {
-			ct := CollectionTest{Collection: c.coll, Label: c.label}
-			withChange := 0
-			err := cl.Entities(ctx, almapi.Query{Domain: p.Domain, Project: p.Project, Collection: c.coll, Fields: c.fields,
-				OrderBy: "last-modified[DESC]", Limit: 5}, func(e almapi.Entity) (bool, error) {
-				ct.Sample++
-				if it.Config.ChangeField != "" && e[it.Config.ChangeField] != "" {
-					withChange++
-				}
-				return false, nil
-			})
-			if err != nil {
-				ct.Error = err.Error()
-				pt.Readable = false
-				pt.Collections = append(pt.Collections, ct)
-				if almapi.StatusOf(err) == 0 {
-					res.Message = "Connessione non riuscita: " + err.Error()
-					res.Projects = append(res.Projects, pt)
-					return s.recordTest(ctx, a, id, res)
-				}
-				continue
-			}
-			ct.Readable = true
-			if ct.Sample == 0 && c.coll != "defects" {
-				res.Warnings = append(res.Warnings, fmt.Sprintf("%s: «%s» risponde ma è vuota.", p.key(), c.coll))
-			}
-			isChangeColl := (c.coll == "test-sets" && it.Config.ChangeSource == ChangeTestSetField) ||
-				(c.coll == "release-cycles" && it.Config.ChangeSource == ChangeCycleField) || (c.coll == "releases" && it.Config.ChangeSource == ChangeReleaseField)
-			if isChangeColl && ct.Sample > 0 {
-				changeLabel = c.label
-				if withChange == 0 {
-					res.Warnings = append(res.Warnings, fmt.Sprintf("%s: il campo %s esiste ma è vuoto negli ultimi %d %s modificati. Controlla che sia il campo giusto.",
-						p.key(), it.Config.ChangeField, ct.Sample, strings.ToLower(c.label)))
-				}
-			}
-			pt.Collections = append(pt.Collections, ct)
-		}
-		if !pt.Readable {
-			allOK = false
-		}
-		res.Projects = append(res.Projects, pt)
-	}
-	res.Details = append(res.Details,
-		"Regia legge soltanto e non può verificare che l'utente non abbia permessi di scrittura: dagli in ALM un gruppo di sola lettura (Viewer) sui progetti.",
-		"Ogni lettura apre una sessione REST, che occupa una licenza di ALM per qualche secondo, e la chiude alla fine.")
-	switch it.Config.ChangeSource {
-	case ChangeTestSetName:
-		res.Details = append(res.Details, "Il numero di change si cerca nel nome del test set con l'espressione «"+it.Config.ChangePattern+"».")
-	default:
-		if changeLabel != "" {
-			res.Details = append(res.Details, fmt.Sprintf("Il numero di change si legge dal campo %s (%s).", it.Config.ChangeField, strings.ToLower(changeLabel)))
-		}
-	}
-	if !allOK {
-		res.Message = fmt.Sprintf("Accesso riuscito a %s %s, ma alcuni progetti non si leggono.", it.Config.BaseURL, who)
-		return s.recordTest(ctx, a, id, res)
-	}
-	res.OK = true
-	res.Message = fmt.Sprintf("Connessione riuscita con %s %s. Progetti leggibili: %d.", it.Config.BaseURL, who, len(res.Projects))
-	return s.recordTest(ctx, a, id, res)
-}
-
-func (s *Service) recordTest(ctx context.Context, a Actor, id string, r *TestResult) (*TestResult, error) {
-	err := s.o.DB.InTenant(context.WithoutCancel(ctx), a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.alm.test", "integration", id, map[string]any{"ok": r.OK, "method": r.Method})
-	})
-	return r, err
 }
 
 func validID(s string) bool {

@@ -57,6 +57,7 @@ func safeDiscoveryPath(file string) bool {
 	return false
 }
 
+// Evidence è un passaggio di codice trovato in un repository (percorso, commit e riga) che la Discovery cita come prova.
 type Evidence struct {
 	Ref    string `json:"ref,omitempty"`
 	Repo   string `json:"repo"`

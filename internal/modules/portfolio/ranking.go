@@ -14,115 +14,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/portfolio/internal/portfoliosql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
-
-// Settings sono le impostazioni della graduatoria del tenant.
-type Settings struct {
-	MandatoryFirst bool       `json:"mandatory_first"` // obblighi normativi in testa
-	BudgetCents    *int64     `json:"budget_cents"`    // budget disponibile: traccia la linea di taglio
-	EstimateBasis  string     `json:"estimate_basis"`  // low | mid | high: quale stima si somma
-	ExcludedPhases []string   `json:"excluded_phases"` // fasi aperte che non entrano in graduatoria
-	RankRoles      []string   `json:"rank_roles"`      // ruoli sulla richiesta che possono forzare l'ordine
-	UpdatedAt      *time.Time `json:"updated_at"`
-	UpdatedBy      *string    `json:"updated_by"`
-}
-
-// defaultSettings: la graduatoria esclude per impostazione predefinita la fase con significato «bozza».
-func defaultSettings(ctx context.Context, tx pgx.Tx) Settings {
-	return Settings{MandatoryFirst: true, EstimateBasis: "high", RankRoles: []string{"pmo"},
-		ExcludedPhases: []string{engine.PhaseNameByMeaning(ctx, tx, "business_request", engine.MeaningDraft, "Bozza")}}
-}
-
-// GetSettings legge le impostazioni (i default se il tenant non le ha ancora salvate).
-func GetSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
-	st := defaultSettings(ctx, tx)
-	err := tx.QueryRow(ctx, `select p.mandatory_first, p.budget_cents, p.estimate_basis, p.excluded_phases, p.rank_roles, p.updated_at, m.display_name
-		from portfolio_settings p left join members m on m.tenant_id = p.tenant_id and m.id = p.updated_by`).
-		Scan(&st.MandatoryFirst, &st.BudgetCents, &st.EstimateBasis, &st.ExcludedPhases, &st.RankRoles, &st.UpdatedAt, &st.UpdatedBy)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return defaultSettings(ctx, tx), nil
-	}
-	return st, err
-}
-
-// SettingsInput modifica le impostazioni; i campi assenti restano come sono.
-type SettingsInput struct {
-	MandatoryFirst *bool     `json:"mandatory_first"`
-	BudgetCents    *int64    `json:"budget_cents"`
-	ClearBudget    bool      `json:"clear_budget"`
-	EstimateBasis  *string   `json:"estimate_basis"`
-	ExcludedPhases *[]string `json:"excluded_phases"`
-	RankRoles      *[]string `json:"rank_roles"`
-}
-
-// UpdateSettings salva le impostazioni della graduatoria (permesso portfolio.admin).
-func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SettingsInput) (Settings, error) {
-	if err := requireAdmin(actor); err != nil {
-		return Settings{}, err
-	}
-	st, err := GetSettings(ctx, tx)
-	if err != nil {
-		return st, err
-	}
-	if in.MandatoryFirst != nil {
-		st.MandatoryFirst = *in.MandatoryFirst
-	}
-	if in.BudgetCents != nil {
-		if *in.BudgetCents < 0 {
-			return st, engine.InvalidCode("validation.not_negative", "budget_cents", "il budget non può essere negativo")
-		}
-		st.BudgetCents = in.BudgetCents
-	}
-	if in.ClearBudget {
-		st.BudgetCents = nil
-	}
-	if in.EstimateBasis != nil {
-		switch *in.EstimateBasis {
-		case "low", "mid", "high":
-			st.EstimateBasis = *in.EstimateBasis
-		default:
-			return st, engine.InvalidValue("estimate_basis", "valore non ammesso (low, mid, high)")
-		}
-	}
-	if in.ExcludedPhases != nil {
-		st.ExcludedPhases = *in.ExcludedPhases
-	}
-	if in.RankRoles != nil {
-		for _, r := range *in.RankRoles {
-			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", r).Scan(&ok); err != nil {
-				return st, err
-			}
-			if !ok {
-				return st, engine.NotFound("rank_roles", "role", "ruolo %q inesistente", r)
-			}
-		}
-		st.RankRoles = *in.RankRoles
-	}
-	if st.ExcludedPhases == nil {
-		st.ExcludedPhases = []string{}
-	}
-	if st.RankRoles == nil {
-		st.RankRoles = []string{}
-	}
-	if _, err := tx.Exec(ctx, `insert into portfolio_settings (tenant_id, mandatory_first, budget_cents, estimate_basis, excluded_phases, rank_roles, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, now())
-		on conflict (tenant_id) do update set mandatory_first = excluded.mandatory_first, budget_cents = excluded.budget_cents,
-			estimate_basis = excluded.estimate_basis, excluded_phases = excluded.excluded_phases, rank_roles = excluded.rank_roles,
-			updated_by = excluded.updated_by, updated_at = now()`,
-		st.MandatoryFirst, st.BudgetCents, st.EstimateBasis, st.ExcludedPhases, st.RankRoles, sqlval.Nullable(actor.MemberID)); err != nil {
-		return st, err
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "portfolio.settings", EntityType: "portfolio_settings", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"mandatory_first": st.MandatoryFirst, "budget_cents": st.BudgetCents,
-			"estimate_basis": st.EstimateBasis, "excluded_phases": st.ExcludedPhases, "rank_roles": st.RankRoles}}); err != nil {
-		return st, err
-	}
-	return GetSettings(ctx, tx)
-}
 
 // Item è una riga della graduatoria.
 type Item struct {
@@ -212,6 +108,8 @@ type BudgetSource struct {
 	Suggested  *SuggestedYear `json:"suggested"`
 }
 
+// SuggestedYear è l'esercizio fiscale che la graduatoria propone come fonte del budget quando non ce n'è uno
+// collegato; EnvelopeCents è il plafond in centesimi.
 type SuggestedYear struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
@@ -224,22 +122,18 @@ func budgetSource(ctx context.Context, tx pgx.Tx, budget *int64) (BudgetSource, 
 	if budget != nil {
 		src.Kind = "manual"
 	}
-	var name, basis *string
-	err := tx.QueryRow(ctx, `select f.name, s.portfolio_basis from finance_settings s
-		join fiscal_years f on f.tenant_id = s.tenant_id and f.id = s.portfolio_fiscal_year_id`).Scan(&name, &basis)
+	q := portfoliosql.New(tx)
+	fin, err := q.FinanceBudgetSource(ctx)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return src, err
 	}
-	if err == nil && name != nil {
-		src.Kind, src.FiscalYear, src.Basis = "fiscal_year", *name, *basis
+	if err == nil {
+		src.Kind, src.FiscalYear, src.Basis = "fiscal_year", fin.Name, fin.PortfolioBasis
 		return src, nil
 	}
-	var s SuggestedYear
-	err = tx.QueryRow(ctx, `select id, name, envelope_cents from fiscal_years
-		where start_date <= current_date and end_date >= current_date and envelope_cents is not null and status <> 'closed'
-		order by start_date desc limit 1`).Scan(&s.ID, &s.Name, &s.EnvelopeCents)
+	y, err := q.SuggestedFiscalYear(ctx)
 	if err == nil {
-		src.Suggested = &s
+		src.Suggested = &SuggestedYear{ID: y.ID, Name: y.Name, EnvelopeCents: y.EnvelopeCents}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return src, err
 	}
@@ -262,73 +156,35 @@ func (s *Service) Ranking(ctx context.Context, tx pgx.Tx, actor engine.Actor, bu
 	return s.RankingFor(ctx, tx, actor, budget, RankFilter{})
 }
 
-// RankingFor è la graduatoria ristretta a un'area e a un periodo (filtro vuoto = tutto il portafoglio).
-func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, budget *int64, f RankFilter) (*Ranking, error) {
-	if !actor.Has(rbac.ElementRead) {
-		return nil, engine.ErrForbidden
-	}
-	st, err := GetSettings(ctx, tx)
+// rankingItems legge le richieste candidate alla graduatoria, già nell'ordine di punteggio (al massimo rankLimit).
+func rankingItems(ctx context.Context, tx pgx.Tx, st Settings, f RankFilter) ([]*Item, error) {
+	rows, err := portfoliosql.New(tx).RankingItems(ctx, portfoliosql.RankingItemsParams{ExcludedPhases: st.ExcludedPhases,
+		MandatoryFirst: st.MandatoryFirst, RowLimit: rankLimit, UnitID: f.UnitID, PeriodID: f.PeriodID})
 	if err != nil {
 		return nil, err
 	}
-	out := &Ranking{Settings: st, BudgetCents: st.BudgetCents, Items: []*Item{}, CanAdmin: actor.Has(rbac.PortfolioAdmin)}
-	if budget != nil {
-		out.BudgetCents = budget
-	}
-	if out.BudgetSource, err = budgetSource(ctx, tx, st.BudgetCents); err != nil {
-		return nil, err
-	}
-	var sc Ref
-	err = tx.QueryRow(ctx, `select s.key, s.name, s.version from scorecards s join element_types t on t.tenant_id = s.tenant_id and t.id = s.type_id
-		where s.status = 'published' and t.key = 'business_request' order by s.key limit 1`).Scan(&sc.Key, &sc.Name, &sc.Version)
-	if err == nil {
-		out.Scorecard = &sc
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `
-		select e.id, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
-		       d.is_mandatory, d.driver, d.regulatory_deadline, d.desired_date, d.estimate_low_cents, d.estimate_high_cents,
-		       d.score, sc.version, coalesce(sc.status <> 'published', false),
-		       coalesce(d.rank, 0), d.rank_reason, rm.display_name, d.rank_set_at, e.created_at
-		from ext_demand d
-		join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join scorecards sc on sc.tenant_id = d.tenant_id and sc.id = d.score_scorecard_id
-		left join members rm on rm.tenant_id = d.tenant_id and rm.id = d.rank_set_by
-		where d.merged_into_element_id is null
-		  and coalesce(o.category, 'todo') in ('todo', 'in_progress')
-		  and not (coalesce(o.name, '') = any($1))
-		  and ($4::text = '' or d.requesting_unit_id in (select org_subtree($4::text::uuid)))
-		  and ($5::text = '' or d.budget_period_id is null or d.budget_period_id = $5::text::uuid)
-		order by (case when $2 then not d.is_mandatory else false end), d.score desc nulls last,
-		         d.regulatory_deadline nulls last, e.created_at, e.id
-		limit $3`, st.ExcludedPhases, st.MandatoryFirst, rankLimit, f.UnitID, f.PeriodID)
-	if err != nil {
-		return nil, err
-	}
-	var all []*Item
-	for rows.Next() {
-		it := &Item{}
-		if err := rows.Scan(&it.ID, &it.Key, &it.Title, &it.State, &it.StateCategory, &it.IsMandatory, &it.Driver, &it.RegulatoryDeadline,
-			&it.DesiredDate, &it.EstimateLowCents, &it.EstimateHighCents, &it.Score, &it.ScoreVersion, &it.ScoreStale,
-			&it.pin, &it.PinReason, &it.PinnedBy, &it.PinnedAt, &it.createdAt); err != nil {
-			rows.Close()
-			return nil, err
+	all := make([]*Item, 0, len(rows))
+	for _, r := range rows {
+		it := &Item{ID: r.ID, Key: r.Ref, Title: r.Title, State: r.State, StateCategory: r.StateCategory, IsMandatory: r.IsMandatory,
+			Driver: r.Driver, RegulatoryDeadline: r.RegulatoryDeadline, DesiredDate: r.DesiredDate, EstimateLowCents: r.EstimateLowCents,
+			EstimateHighCents: r.EstimateHighCents, Score: r.Score, ScoreStale: r.ScoreStale, pin: int(r.Pin), createdAt: r.CreatedAt}
+		if r.ScoreVersion != nil {
+			v := int(*r.ScoreVersion)
+			it.ScoreVersion = &v
 		}
 		it.Pinned = it.pin > 0
-		if !it.Pinned {
-			it.PinReason, it.PinnedBy, it.PinnedAt = nil, nil, nil
+		if it.Pinned {
+			it.PinReason, it.PinnedBy, it.PinnedAt = r.RankReason, r.PinnedBy, r.RankSetAt
 		}
 		all = append(all, it)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+	return all, nil
+}
 
-	// Gruppi: obblighi normativi e altre richieste (oppure un gruppo solo).
+// orderGroups mette in graduatoria prima gli obblighi normativi (se previsto) e poi le altre richieste, rispettando i
+// blocchi fissati; restituisce l'elenco ordinato e il numero di obblighi.
+func orderGroups(st Settings, all []*Item) ([]*Item, int) {
+	out := &Ranking{Items: []*Item{}}
 	var groups [][]*Item
 	if st.MandatoryFirst {
 		var m, o []*Item
@@ -352,14 +208,11 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	for _, g := range groups {
 		out.Items = append(out.Items, placePins(g)...)
 	}
+	return out.Items, out.Mandatory
+}
 
-	// Con il budget «residuo» gli approvati sono già stati tolti dal budget: non si contano due volte nel cumulato e
-	// non possono mai stare sotto la linea di taglio.
-	approved, err := s.approvedBudgetOf(ctx, tx, out, budget, f)
-	if err != nil {
-		return nil, err
-	}
-
+// markPositionsAndCut assegna posizione, stima, valore per costo e cumulato a ogni richiesta e calcola la linea di taglio rispetto al budget.
+func markPositionsAndCut(out *Ranking, st Settings, approved map[string]bool) {
 	// Posizioni, stime cumulate e linea di taglio.
 	var cum int64
 	// cumFunded: il cumulato delle richieste non approvate che stanno nel budget (si ferma alla linea di taglio). Una
@@ -404,6 +257,45 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		c := out.FundedCount
 		out.Cut = &c
 	}
+}
+
+// RankingFor è la graduatoria ristretta a un'area e a un periodo (filtro vuoto = tutto il portafoglio).
+func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, budget *int64, f RankFilter) (*Ranking, error) {
+	if !actor.Has(rbac.ElementRead) {
+		return nil, engine.ErrForbidden
+	}
+	st, err := GetSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := &Ranking{Settings: st, BudgetCents: st.BudgetCents, Items: []*Item{}, CanAdmin: actor.Has(rbac.PortfolioAdmin)}
+	if budget != nil {
+		out.BudgetCents = budget
+	}
+	if out.BudgetSource, err = budgetSource(ctx, tx, st.BudgetCents); err != nil {
+		return nil, err
+	}
+	sc, err := portfoliosql.New(tx).CurrentRequestScorecard(ctx)
+	if err == nil {
+		out.Scorecard = &Ref{Key: sc.Key, Name: sc.Name, Version: int(sc.Version)}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	all, err := rankingItems(ctx, tx, st, f)
+	if err != nil {
+		return nil, err
+	}
+
+	out.Items, out.Mandatory = orderGroups(st, all)
+
+	// Con il budget «residuo» gli approvati sono già stati tolti dal budget: non si contano due volte nel cumulato e
+	// non possono mai stare sotto la linea di taglio.
+	approved, err := s.approvedBudgetOf(ctx, tx, out, budget, f)
+	if err != nil {
+		return nil, err
+	}
+
+	markPositionsAndCut(out, st, approved)
 	if err := s.markMovable(ctx, tx, actor, st, out.Items); err != nil {
 		return nil, err
 	}
@@ -418,25 +310,19 @@ func (s *Service) approvedBudgetOf(ctx context.Context, tx pgx.Tx, rk *Ranking, 
 	if rk.BudgetCents == nil || len(rk.Items) == 0 {
 		return out, nil
 	}
-	var rows pgx.Rows
+	q := portfoliosql.New(tx)
+	var ids []string
 	var err error
 	switch {
 	case f.ResidualAllocationID != "":
-		rows, err = tx.Query(ctx, `select distinct b.element_id::text from budgets b
-			where b.allocation_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast'`, f.ResidualAllocationID)
+		ids, err = q.ApprovedBudgetElementsByAllocation(ctx, f.ResidualAllocationID)
 	case f.ResidualFiscalYearID != "" && f.UnitID == "":
-		rows, err = tx.Query(ctx, `select distinct b.element_id::text from budgets b
-			where b.fiscal_year_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast'`, f.ResidualFiscalYearID)
+		ids, err = q.ApprovedBudgetElementsByFiscalYear(ctx, f.ResidualFiscalYearID)
 	case simulated == nil && f.UnitID == "" && rk.BudgetSource.Kind == "fiscal_year" && rk.BudgetSource.Basis == "residual":
-		rows, err = tx.Query(ctx, `select distinct b.element_id::text from budgets b
-			where b.fiscal_year_id = (select portfolio_fiscal_year_id from finance_settings) and b.status = 'approved' and b.kind <> 'forecast'`)
+		ids, err = q.ApprovedBudgetElementsByPortfolioYear(ctx)
 	default:
 		return out, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return nil, err
 	}
@@ -506,15 +392,7 @@ func (s *Service) markMovable(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for i, it := range items {
 		ids[i] = it.ID
 	}
-	rows, err := tx.Query(ctx, `select distinct sh.element_id::text from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = any($1::uuid[]) and r.key = any($2)
-		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $3)`,
-		ids, st.RankRoles, actor.MemberID)
-	if err != nil {
-		return err
-	}
-	ok, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ok, err := portfoliosql.New(tx).MovableElements(ctx, portfoliosql.MovableElementsParams{ElementIds: ids, RoleKeys: st.RankRoles, Viewer: actor.MemberID})
 	if err != nil {
 		return err
 	}
@@ -564,32 +442,26 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	}
 	idx := slices.IndexFunc(before.Items, func(it *Item) bool { return it.ID == el.ID })
 	if idx < 0 {
+		// I parametri del messaggio sono la mappa che chiede engine.InvalidParams: le chiavi servono ai cataloghi i18n.
 		return nil, engine.InvalidParams("validation.portfolio.not_ranked", "position", map[string]any{"stage": el.State}, "la richiesta non è in graduatoria (fase %s)", el.State)
 	}
 	cur := before.Items[idx]
-	var stored *int
-	if in.Position != nil {
-		p := *in.Position
-		if p < 1 || p > len(before.Items) {
-			return nil, engine.OutOfRange("position", 1, len(before.Items), "posizione fuori dalla graduatoria (1-%d)", len(before.Items))
-		}
-		if st.MandatoryFirst {
-			m := before.Mandatory
-			switch {
-			case cur.IsMandatory && p > m:
-				return nil, engine.InvalidParams("validation.portfolio.position_mandatory_top", "position", map[string]any{"max": m}, "gli obblighi normativi restano in testa: posizione tra 1 e %d", m)
-			case !cur.IsMandatory && p <= m:
-				return nil, engine.InvalidParams("validation.portfolio.position_first_available", "position", map[string]any{"first": m + 1}, "gli obblighi normativi restano in testa: la prima posizione disponibile è %d", m+1)
-			case !cur.IsMandatory:
-				p -= m
-			}
-		}
-		stored = &p
-	} else if !cur.Pinned {
+	stored, err := storedRank(in.Position, st, before, cur)
+	if err != nil {
+		return nil, err
+	}
+	if stored == nil && !cur.Pinned {
 		return before, nil
 	}
-	if _, err := tx.Exec(ctx, `update ext_demand set rank = $2, rank_reason = $3, rank_set_by = $4, rank_set_at = clock_timestamp() where element_id = $1`,
-		el.ID, stored, in.Reason, sqlval.Nullable(actor.MemberID)); err != nil {
+	// stored è già compreso tra 1 e il numero di richieste in graduatoria (al massimo rankLimit): la
+	// conversione a 32 bit non può girare.
+	var rank *int32
+	if stored != nil {
+		r := int32(*stored)
+		rank = &r
+	}
+	if err := portfoliosql.New(tx).SetRank(ctx, portfoliosql.SetRankParams{ElementID: el.ID, Rank: rank, Reason: in.Reason,
+		SetBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	after, err := s.Ranking(ctx, tx, actor, nil)
@@ -602,20 +474,48 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 			to = it.Position
 		}
 	}
-	field := "pinned"
-	if stored == nil {
-		field = "automatic"
-	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "rank", field,
-		map[string]any{"position": to, "reason": in.Reason}, map[string]any{"position": cur.Position}); err != nil {
-		return nil, err
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "portfolio.rank", EntityType: "business_request", EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"from": cur.Position, "to": to, "manual": stored != nil, "reason_length": len(in.Reason)}}); err != nil {
+	if err := recordRank(ctx, tx, actor, el.ID, cur.Position, to, stored != nil, in.Reason); err != nil {
 		return nil, err
 	}
 	return after, nil
+}
+
+// storedRank traduce la posizione chiesta in quella da salvare: nil riporta all'ordine automatico. Con gli obblighi
+// normativi in testa la posizione si conta dentro il gruppo della richiesta.
+func storedRank(position *int, st Settings, before *Ranking, cur *Item) (*int, error) {
+	if position == nil {
+		return nil, nil
+	}
+	p := *position
+	if p < 1 || p > len(before.Items) {
+		return nil, engine.OutOfRange("position", 1, len(before.Items), "posizione fuori dalla graduatoria (1-%d)", len(before.Items))
+	}
+	if st.MandatoryFirst {
+		m := before.Mandatory
+		switch {
+		case cur.IsMandatory && p > m:
+			return nil, engine.InvalidParams("validation.portfolio.position_mandatory_top", "position", map[string]any{"max": m}, "gli obblighi normativi restano in testa: posizione tra 1 e %d", m)
+		case !cur.IsMandatory && p <= m:
+			return nil, engine.InvalidParams("validation.portfolio.position_first_available", "position", map[string]any{"first": m + 1}, "gli obblighi normativi restano in testa: la prima posizione disponibile è %d", m+1)
+		case !cur.IsMandatory:
+			p -= m
+		}
+	}
+	return &p, nil
+}
+
+// recordRank scrive la voce nella storia della richiesta e quella nel registro.
+func recordRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, from, to int, manual bool, reason string) error {
+	field := "pinned"
+	if !manual {
+		field = "automatic"
+	}
+	if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "rank", field, rankAdded{Position: to, Reason: reason}, rankRemoved{Position: from}); err != nil {
+		return err
+	}
+	ev := audit.Event{Action: "portfolio.rank", EntityType: "business_request", EntityID: elementID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}
+	return audit.AppendPayload(ctx, tx, ev, rankPayload{From: from, To: to, Manual: manual, ReasonLength: len(reason)})
 }
 
 // WriteCSV esporta la graduatoria (separatore ";" per Excel in italiano, importi in euro).

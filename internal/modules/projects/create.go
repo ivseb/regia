@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/modules/planning"
+	"regia/internal/modules/projects/internal/changesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/sqlval"
@@ -89,6 +90,41 @@ func (s *Service) CreateProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return el, nil
 }
 
+// projectDates legge le date di inizio, fine e scadenza del progetto e le controlla (fine non prima dell'inizio).
+func projectDates(in ProjectInput) (start, end, deadline *time.Time, err error) {
+	if in.Start != "" || in.End != "" {
+		a, err1 := calendar.Parse(in.Start)
+		b, err2 := calendar.Parse(in.End)
+		if err1 != nil || err2 != nil || b.Before(a) {
+			return nil, nil, nil, engine.DateInvalid("start", "date non valide (AAAA-MM-GG, fine dopo l'inizio)")
+		}
+		start, end = &a, &b
+	}
+	if in.Deadline != "" {
+		d, err := calendar.Parse(in.Deadline)
+		if err != nil {
+			return nil, nil, nil, engine.DateInvalid("deadline", "data non valida, formato AAAA-MM-GG")
+		}
+		deadline = &d
+	}
+	return start, end, deadline, nil
+}
+
+// addTemplatePhases crea le fasi del progetto dal modello indicato, nell'ordine del modello.
+func addTemplatePhases(ctx context.Context, tx pgx.Tx, q *changesql.Queries, projectID, template string) error {
+	phs, err := phasesFor(ctx, tx, template)
+	if err != nil {
+		return err
+	}
+	for i, ph := range phs {
+		if err := q.AddPhase(ctx, changesql.AddPhaseParams{ProjectID: projectID, Name: ph.name,
+			Ordinal: int32(i), GateEnabled: ph.gate}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ProjectInput) (*engine.Element, error) {
 	st, err := GetSettings(ctx, tx)
 	if err != nil {
@@ -102,27 +138,14 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	} else if !ok {
 		return nil, engine.InvalidCode("validation.projects.template", "template", "modello non ammesso (agile, waterfall, mixed, contract o un modello dell'organizzazione)")
 	}
-	var start, end *time.Time
-	if in.Start != "" || in.End != "" {
-		a, err1 := calendar.Parse(in.Start)
-		b, err2 := calendar.Parse(in.End)
-		if err1 != nil || err2 != nil || b.Before(a) {
-			return nil, engine.DateInvalid("start", "date non valide (AAAA-MM-GG, fine dopo l'inizio)")
-		}
-		start, end = &a, &b
+	start, end, deadline, err := projectDates(in)
+	if err != nil {
+		return nil, err
 	}
-	var deadline *time.Time
-	if in.Deadline != "" {
-		d, err := calendar.Parse(in.Deadline)
-		if err != nil {
-			return nil, engine.DateInvalid("deadline", "data non valida, formato AAAA-MM-GG")
-		}
-		deadline = &d
-	}
+	q := changesql.New(tx)
 	if in.ProgramID != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-			where e.id::text = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))`, in.ProgramID, TypeProgram).Scan(&ok); err != nil {
+		ok, err := q.HasProgram(ctx, changesql.HasProgramParams{ProgramID: in.ProgramID, TypeKey: TypeProgram})
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
@@ -134,30 +157,26 @@ func (s *Service) createProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_project (tenant_id, element_id, template, program_id, deadline) values (app_tenant(), $1, $2, $3, $4)`,
-		el.ID, in.Template, sqlval.Nullable(in.ProgramID), deadline); err != nil {
+	if err := q.AddProject(ctx, changesql.AddProjectParams{ElementID: el.ID, Template: in.Template,
+		ProgramID: sqlval.OptionalString(in.ProgramID), Deadline: deadline}); err != nil {
 		return nil, err
 	}
 	if start != nil {
-		if _, err := tx.Exec(ctx, "update elements set start_at = $2, due_at = $3 where id = $1", el.ID, *start, *end); err != nil {
+		if err := q.SetDates(ctx, changesql.SetDatesParams{ID: el.ID, StartAt: start, DueAt: end}); err != nil {
 			return nil, err
 		}
 	}
 	if !in.NoPhases {
-		phs, err := phasesFor(ctx, tx, in.Template)
-		if err != nil {
+		if err := addTemplatePhases(ctx, tx, q, el.ID, in.Template); err != nil {
 			return nil, err
 		}
-		for i, ph := range phs {
-			if _, err := tx.Exec(ctx, `insert into plan_phases (tenant_id, project_id, name, ordinal, gate_enabled, gate_from_model) values (app_tenant(), $1, $2, $3, $4, $4)`,
-				el.ID, ph.name, i, ph.gate); err != nil {
-				return nil, err
-			}
-		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "project.create", EntityType: TypeProject, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"template": in.Template, "deadline": in.Deadline}}); err != nil {
+	payload := struct {
+		Template string `json:"template"`
+		Deadline string `json:"deadline"`
+	}{Template: in.Template, Deadline: in.Deadline}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "project.create", EntityType: TypeProject, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
 	return el, nil
@@ -169,15 +188,11 @@ func requestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool,
 	if req.StateCategory == "cancelled" {
 		return false, nil
 	}
-	var ok bool
-	var approveStates []string
-	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_requests where element_id = $1 and subject = 'stage_gate'
-			and status in ('approved', 'approved_with_conditions')),
-		coalesce((select array_agg(p.rules->'outcomes'->>'approve' order by p.stage) from approval_policies p where p.type_id = $2 and p.active
-		   and p.rules->'outcomes'->>'approve' is not null), '{}')`, req.ID, req.TypeID).Scan(&ok, &approveStates); err != nil {
+	state, err := changesql.New(tx).ApprovalState(ctx, changesql.ApprovalStateParams{ElementID: &req.ID, TypeID: &req.TypeID})
+	if err != nil {
 		return false, err
 	}
-	if ok {
+	if state.Approved {
 		return true, nil
 	}
 	t, err := engine.LoadType(ctx, tx, req.TypeKey)
@@ -191,7 +206,7 @@ func requestApproved(ctx context.Context, tx pgx.Tx, req *engine.Element) (bool,
 	if st, found := engine.StateByMeaning(t.States, engine.MeaningApproved); found {
 		target = st.Name
 	}
-	for _, a := range approveStates {
+	for _, a := range state.ApproveStates {
 		if a != "" && slices.ContainsFunc(t.States, func(st engine.State) bool { return strings.EqualFold(st.Name, a) }) {
 			target = a
 			break
@@ -303,11 +318,7 @@ func (s *Service) FromRequestWithRoles(ctx context.Context, tx pgx.Tx, actor eng
 // incarichi in un progetto con altri lettori. Anche due radici riservate
 // distinte possono avere lettori diversi oggi o dopo una revoca.
 func CheckTransferScope(ctx context.Context, tx pgx.Tx, requestID, projectID string) error {
-	var compatible bool
-	err := tx.QueryRow(ctx, `select r.confidential_root_id is null or
-     r.confidential_root_id is not distinct from p.confidential_root_id
-     from elements r join elements p on p.tenant_id=r.tenant_id
-     where r.id=$1 and p.id=$2`, requestID, projectID).Scan(&compatible)
+	compatible, err := changesql.New(tx).TransferAllowed(ctx, changesql.TransferAllowedParams{RequestID: requestID, ProjectID: projectID})
 	if err != nil {
 		return err
 	}
@@ -319,40 +330,31 @@ func CheckTransferScope(ctx context.Context, tx pgx.Tx, requestID, projectID str
 
 // hasAnyHolder dice se qualcuno (persona o gruppo) ha il ruolo sull'elemento.
 func hasAnyHolder(ctx context.Context, tx pgx.Tx, elementID, roleKey string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		where sh.element_id = $1 and r.key = $2)`, elementID, roleKey).Scan(&ok)
-	return ok, err
+	return changesql.New(tx).HasHolder(ctx, changesql.HasHolderParams{ElementID: &elementID, RoleKey: roleKey})
 }
 
-func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, targetID string) (*engine.Element, bool, error) {
-	sys := engine.Actor{MemberID: actor.MemberID, AccountID: actor.AccountID, IP: actor.IP, Permissions: []string{"element.read"}}
-	var existing *string
-	if err := tx.QueryRow(ctx, "select project_id::text from project_requests where request_id = $1", req.ID).Scan(&existing); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+// restartFromCancelled gestisce la richiesta che aveva già un progetto: stop dice che non si crea né si collega nulla
+// (progetto non annullato o destinazione indicata); altrimenti scollega il progetto annullato e lo lascia tra i collegamenti.
+func (s *Service) restartFromCancelled(ctx context.Context, tx pgx.Tx, q *changesql.Queries, actor, sys engine.Actor, req *engine.Element, existing, targetID string) (*engine.Element, bool, error) {
+	el, err := s.eng.Get(ctx, tx, sys, existing)
+	if err != nil || el.StateCategory != "cancelled" || targetID != "" {
+		return el, true, err
+	}
+	// Il progetto di prima è stato annullato e la richiesta è tornata in portafoglio: ne nasce uno nuovo. La
+	// richiesta ha un progetto solo: il legame passa al nuovo e quello annullato resta tra i suoi collegamenti.
+	if err := q.UnlinkRequest(ctx, changesql.UnlinkRequestParams{RequestID: req.ID, ProjectID: el.ID}); err != nil {
 		return nil, false, err
 	}
-	if existing != nil {
-		el, err := s.eng.Get(ctx, tx, sys, *existing)
-		if err != nil || el.StateCategory != "cancelled" || targetID != "" {
-			return el, false, err
-		}
-		// Il progetto di prima è stato annullato e la richiesta è tornata in portafoglio: ne nasce uno nuovo. La
-		// richiesta ha un progetto solo: il legame passa al nuovo e quello annullato resta tra i suoi collegamenti.
-		if _, err := tx.Exec(ctx, "delete from project_requests where request_id = $1 and project_id = $2", req.ID, el.ID); err != nil {
-			return nil, false, err
-		}
-		if _, err := s.eng.AddLink(ctx, tx, sysActor(actor), req.ID, "relates", "", el.ID); err != nil {
-			return nil, false, err
-		}
-	}
-	ok, err := requestApproved(ctx, tx, req)
-	if err != nil {
+	if _, err := s.eng.AddLink(ctx, tx, sysActor(actor), req.ID, "relates", "", el.ID); err != nil {
 		return nil, false, err
 	}
-	if !ok {
-		return nil, false, engine.InvalidCode("validation.projects.request_not_approved", "request", "la richiesta non è ancora approvata: diventa un progetto dopo l'approvazione")
-	}
+	return el, false, nil
+}
+
+// projectForRequest dà il progetto a cui collegare la richiesta: quello indicato o uno nuovo con titolo e testo della richiesta.
+func (s *Service) projectForRequest(ctx context.Context, tx pgx.Tx, q *changesql.Queries, actor, sys engine.Actor, req *engine.Element, targetID string) (*engine.Element, error) {
 	var proj *engine.Element
+	var err error
 	created := targetID == ""
 	if created {
 		in := ProjectInput{Title: req.Title, BodyText: req.BodyText}
@@ -362,60 +364,52 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			in.confidentialParent = req.ID
 		}
 		if proj, err = s.createProject(ctx, tx, actor, in); err != nil {
-			return nil, false, err
+			return nil, err
 		}
 		if req.StartAt != nil && req.DueAt != nil {
-			if _, err := tx.Exec(ctx, "update elements set start_at = $2, due_at = $3 where id = $1", proj.ID, *req.StartAt, *req.DueAt); err != nil {
-				return nil, false, err
+			if err := q.SetDates(ctx, changesql.SetDatesParams{ID: proj.ID, StartAt: req.StartAt, DueAt: req.DueAt}); err != nil {
+				return nil, err
 			}
 		}
 	} else if proj, err = s.eng.Get(ctx, tx, sys, targetID); err != nil {
+		return nil, err
+	}
+	return proj, nil
+}
+
+func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, targetID string) (*engine.Element, bool, error) {
+	sys := engine.Actor{MemberID: actor.MemberID, AccountID: actor.AccountID, IP: actor.IP, Permissions: []string{"element.read"}}
+	q := changesql.New(tx)
+	existing, err := q.RequestProject(ctx, req.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, err
 	}
-	if _, err := tx.Exec(ctx, `insert into project_requests (tenant_id, project_id, request_id) values (app_tenant(), $1, $2)`, proj.ID, req.ID); err != nil {
-		return nil, false, err
+	restart := err == nil
+	if restart {
+		el, stop, err := s.restartFromCancelled(ctx, tx, q, actor, sys, req, existing, targetID)
+		if stop || err != nil {
+			return el, false, err
+		}
 	}
-	// Ruoli ereditati dalla richiesta (impostazioni dei progetti).
-	// Chi riceve un ruolo così lo deve sapere come chi lo riceve dall'editor dei ruoli: per
-	// ogni titolare nuovo parte la notifica di ruolo, come in engine.SetStakeholder.
-	inh, err := tx.Query(ctx, `with ins as (
-			insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id)
-			select sh.tenant_id, $2, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id from role_assignments sh
-			join project_roles pr on pr.tenant_id = sh.tenant_id and pr.role_id = sh.role_id and pr.inherit_from_request
-			where sh.element_id = $1 on conflict do nothing
-			returning role_id, member_id, group_id)
-		select r.key, r.name, coalesce(ins.member_id::text, ''), coalesce(ins.group_id::text, '')
-		from ins join roles r on r.id = ins.role_id`, req.ID, proj.ID)
+	ok, err := requestApproved(ctx, tx, req)
 	if err != nil {
 		return nil, false, err
 	}
-	type inherited struct{ key, name, member, group string }
-	given, err := pgx.CollectRows(inh, func(r pgx.CollectableRow) (inherited, error) {
-		var h inherited
-		err := r.Scan(&h.key, &h.name, &h.member, &h.group)
-		return h, err
-	})
+	if !ok {
+		return nil, false, engine.InvalidCode("validation.projects.request_not_approved", "request", "la richiesta non è ancora approvata: diventa un progetto dopo l'approvazione")
+	}
+	created := targetID == ""
+	proj, err := s.projectForRequest(ctx, tx, q, actor, sys, req, targetID)
 	if err != nil {
 		return nil, false, err
 	}
-	for _, h := range given {
-		if h.member == "" && h.group == "" {
-			continue
-		}
-		var members, groups []string
-		if h.member != "" {
-			members = []string{h.member}
-		}
-		if h.group != "" {
-			groups = []string{h.group}
-		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRole, ElementID: proj.ID, ActorID: actor.MemberID,
-			Members: members, Groups: groups,
-			Payload: map[string]any{"role": h.key, "role_name": h.name, "group": h.group != ""}}); err != nil {
-			return nil, false, err
-		}
+	if err := q.LinkRequest(ctx, changesql.LinkRequestParams{ProjectID: proj.ID, RequestID: req.ID}); err != nil {
+		return nil, false, err
 	}
-	if err := s.impactsToWorkPackages(ctx, tx, actor, proj.ID, req.ID, existing != nil); err != nil {
+	if err := inheritProjectRoles(ctx, tx, actor, req.ID, proj.ID); err != nil {
+		return nil, false, err
+	}
+	if err := s.impactsToWorkPackages(ctx, tx, actor, proj.ID, req.ID, restart); err != nil {
 		return nil, false, err
 	}
 	if created {
@@ -428,18 +422,60 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			}
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "project", "created", map[string]any{"project": proj.Key}, nil); err != nil {
-		return nil, false, err
-	}
-	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "project", "request", map[string]any{"request": req.Key}, nil); err != nil {
-		return nil, false, err
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "project.from_request", EntityType: TypeProject, EntityID: proj.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"request": req.Key, "new_project": created}}); err != nil {
+	if err := recordProjectTransfer(ctx, tx, actor, req, proj, created); err != nil {
 		return nil, false, err
 	}
 	return proj, created, nil
+}
+
+func recordProjectTransfer(ctx context.Context, tx pgx.Tx, actor engine.Actor, req, proj *engine.Element, created bool) error {
+	project := struct {
+		Project string `json:"project"`
+	}{Project: proj.Key}
+	if err := engine.AddActivity(ctx, tx, req.ID, actor.MemberID, "project", "created", project, nil); err != nil {
+		return err
+	}
+	request := struct {
+		Request string `json:"request"`
+	}{Request: req.Key}
+	if err := engine.AddActivity(ctx, tx, proj.ID, actor.MemberID, "project", "request", request, nil); err != nil {
+		return err
+	}
+	payload := struct {
+		Request    string `json:"request"`
+		NewProject bool   `json:"new_project"`
+	}{Request: req.Key, NewProject: created}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "project.from_request", EntityType: TypeProject, EntityID: proj.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
+}
+
+// Chi eredita il ruolo riceve lo stesso avviso di chi lo ottiene dall'editor dei ruoli.
+func inheritProjectRoles(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, projectID string) error {
+	given, err := changesql.New(tx).InheritRoles(ctx, changesql.InheritRolesParams{RequestID: &requestID, ProjectID: projectID})
+	if err != nil {
+		return err
+	}
+	for _, h := range given {
+		if h.MemberID == nil && h.GroupID == nil {
+			continue
+		}
+		notice := notify.Notice{Kind: notify.KindRole, ElementID: projectID, ActorID: actor.MemberID}
+		if h.MemberID != nil {
+			notice.Members = []string{*h.MemberID}
+		}
+		if h.GroupID != nil {
+			notice.Groups = []string{*h.GroupID}
+		}
+		payload := struct {
+			Role     string `json:"role"`
+			RoleName string `json:"role_name"`
+			Group    bool   `json:"group"`
+		}{Role: h.Key, RoleName: h.Name, Group: h.GroupID != nil}
+		if _, err := notify.EmitPayload(ctx, tx, notice, payload); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // impactsToWorkPackages: ogni intervento operativo della richiesta diventa un work package agile del
@@ -448,72 +484,43 @@ func (s *Service) fromRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // Le parti nascono nell'ordine di priorità delle aree (architecture/impacts_order.go): prima quelle che hanno
 // un posto, poi le altre. La priorità non si copia: la parte la legge dall'area (part.go).
 func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, requestID string, restart bool) error {
-	var phaseID *string
+	q := changesql.New(tx)
 	buildNames, err := buildPhaseNamesOf(ctx, tx, projectID)
 	if err != nil {
 		return err
 	}
-	if err := tx.QueryRow(ctx, `select id::text from plan_phases where project_id = $1
-		order by (name = any($2)) desc, ordinal limit 1`, projectID, buildNames).Scan(&phaseID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	phaseID, err := q.BuildPhase(ctx, changesql.BuildPhaseParams{ProjectID: projectID, Names: buildNames})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	rows, err := tx.Query(ctx, `select x.element_id::text, e.title, ap.title, x.application_id::text, x.team_id::text,
-		x.estimate_effort_days::float8, e.start_at, e.due_at, coalesce(o.category, ''),
-		exists (select 1 from elements c join element_types ct on ct.tenant_id = c.tenant_id and ct.id = c.type_id and ct.key = 'epic'
-		         where c.tenant_id = e.tenant_id and c.parent_id = e.id and c.deleted_at is null)
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.request_id = $1
-		  and (not $2 or coalesce(o.category, '') <> 'cancelled')
-		  and not exists (select 1 from ext_work_package w
-		    where (w.impact_id = x.element_id and (not $2 or w.project_id = $3))
-		       or (w.restart_impact_id = x.element_id and w.project_id = $3))
-		order by impact_priority(x.element_id) nulls last, e.number`, requestID, restart, projectID)
-	if err != nil {
-		return err
-	}
-	type imp struct {
-		id, title, app, appID string
-		team                  *string
-		effort                *float64
-		start, end            *time.Time
-		cat                   string
-		hasWork               bool
-	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (imp, error) {
-		var i imp
-		err := r.Scan(&i.id, &i.title, &i.app, &i.appID, &i.team, &i.effort, &i.start, &i.end, &i.cat, &i.hasWork)
-		return i, err
-	})
+	list, err := q.PendingImpacts(ctx, changesql.PendingImpactsParams{RequestID: requestID, Restart: restart, ProjectID: projectID})
 	if err != nil {
 		return err
 	}
 	wpOf := map[string]string{}
 	for _, i := range list {
 		mode := ModeAgile
-		in := ItemInput{Kind: TypeWorkPackage, Title: i.app, PhaseID: sqlval.Deref(phaseID),
-			Mode: &mode, ApplicationID: &i.appID, TeamID: i.team, EffortDays: i.effort, impactID: i.id}
+		in := ItemInput{Kind: TypeWorkPackage, Title: i.Application, PhaseID: phaseID,
+			Mode: &mode, ApplicationID: &i.ApplicationID, TeamID: i.TeamID, EffortDays: i.EstimateEffortDays, impactID: i.ElementID}
 		if restart {
 			// Il vecchio piano mantiene l'epic originale. Accettando la nuova parte
 			// il team ne crea una nuova, figlia del WP, come per una parte autonoma.
-			in.impactID, in.restartImpactID = "", i.id
+			in.impactID, in.restartImpactID = "", i.ElementID
 		}
 		wp, err := s.createItem(ctx, tx, actor, projectID, in)
 		if err != nil {
-			return fmt.Errorf("work package dall'impatto %s: %w", i.title, err)
+			return fmt.Errorf("work package dall'impatto %s: %w", i.Title, err)
 		}
-		wpOf[i.id] = wp.ID
-		if i.start != nil && i.end != nil {
-			if _, err := tx.Exec(ctx, "update elements set start_at = $2, due_at = $3 where id = $1", wp.ID, *i.start, *i.end); err != nil {
+		wpOf[i.ElementID] = wp.ID
+		if i.StartAt != nil && i.DueAt != nil {
+			if err := q.SetDates(ctx, changesql.SetDatesParams{ID: wp.ID, StartAt: i.StartAt, DueAt: i.DueAt}); err != nil {
 				return err
 			}
 		}
 		// Lo stato segue quello dell'impatto: avviato, chiuso o annullato. Un impatto in analisi o stimato non è
 		// lavoro avviato: finché sotto non c'è un'epic del team, la parte nasce da pianificare e l'area la accetta.
-		target := map[string]string{"in_progress": "In corso", "done": "Completato", "cancelled": "Annullato"}[i.cat]
-		if i.cat == "in_progress" && !i.hasWork {
+		target := map[string]string{"in_progress": "In corso", "done": "Completato", "cancelled": "Annullato"}[i.Category]
+		if i.Category == "in_progress" && !i.HasWork {
 			target = ""
 		}
 		if target != "" && !restart {
@@ -523,13 +530,8 @@ func (s *Service) impactsToWorkPackages(ctx context.Context, tx pgx.Tx, actor en
 		}
 	}
 	// Dipendenze tra impatti → dipendenze fine→inizio tra work package.
-	_, err = tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, attrs, created_by)
-		select r.tenant_id, r.type_id, s.wp, t.wp, '{"kind": "fs", "lag": 0}'::jsonb, $3
-		from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'depends_on'
-		join unnest($1::uuid[], $2::uuid[]) s(imp, wp) on s.imp = r.source_id
-		join unnest($1::uuid[], $2::uuid[]) t(imp, wp) on t.imp = r.target_id
-		on conflict do nothing`, keysOf(wpOf), valuesOf(wpOf), sqlval.Nullable(actor.MemberID))
+	err = q.CopyDependencies(ctx, changesql.CopyDependenciesParams{ImpactIds: keysOf(wpOf), PackageIds: valuesOf(wpOf),
+		CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	if err != nil || len(wpOf) < 2 {
 		return err
 	}
@@ -577,11 +579,7 @@ func valuesOf(m map[string]string) []string {
 
 // forceState porta una voce in una fase senza passaggio (migrazione dagli impatti).
 func forceState(ctx context.Context, tx pgx.Tx, id, typeKey, state string) error {
-	_, err := tx.Exec(ctx, `update elements e set state_id = o.id,
-		resolved_at = case when o.category in ('done', 'cancelled') then now() end
-		from element_types t join options o on o.tenant_id = t.tenant_id and o.option_set_id = t.state_set_id and o.name = $3
-		where e.id = $1 and t.tenant_id = e.tenant_id and t.key = $2`, id, typeKey, state)
-	return err
+	return changesql.New(tx).SetState(ctx, changesql.SetStateParams{ID: id, Key: typeKey, Name: state})
 }
 
 func firstErr(err, fallback error) error {

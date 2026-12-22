@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/privacy/internal/privacysql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -86,128 +87,105 @@ func (s *Service) Breaches(ctx context.Context, tx pgx.Tx, actor engine.Actor, a
 }
 
 func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string) ([]Breach, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
-		x.is_major, x.detected_at, x.resolved_at, mk.personal, coalesce(mk.note, ''), mk.notified_at, coalesce(mk.not_required, false),
-		coalesce(mk.not_required_reason, '')
-		from ext_incident x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join privacy_incident_marks mk on mk.tenant_id = x.tenant_id and mk.incident_id = x.element_id
-		where ($1 = '' or e.id::text = $1)
-		order by x.detected_at desc limit 500`, only)
+	q := privacysql.New(tx)
+	rows, err := q.IncidentRows(ctx, only)
 	if err != nil {
 		return nil, err
 	}
-	var list []Breach
-	var marks []*bool
-	for rows.Next() {
-		var b Breach
-		var mark *bool
-		if err := rows.Scan(&b.ID, &b.Key, &b.Title, &b.Phase, &b.PhaseCategory, &b.Major, &b.DetectedAt, &b.ResolvedAt, &mark, &b.Note,
-			&b.NotifiedAt, &b.NotRequired, &b.Reason); err != nil {
-			rows.Close()
-			return nil, err
-		}
+	list := make([]Breach, 0, len(rows))
+	marks := make([]*bool, 0, len(rows))
+	for _, r := range rows {
+		b := Breach{ID: r.ID, Key: r.Ref, Title: r.Title, Phase: r.Phase, PhaseCategory: r.PhaseCategory, Major: r.IsMajor,
+			DetectedAt: r.DetectedAt, ResolvedAt: r.ResolvedAt, Note: r.Note, NotifiedAt: r.NotifiedAt, NotRequired: r.NotRequired, Reason: r.NotRequiredReason}
 		b.Closed = b.PhaseCategory == "done" || b.PhaseCategory == "cancelled"
 		b.Application, b.Treatments = []AppRef{}, []TreatmentRef{}
-		list, marks = append(list, b), append(marks, mark)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+		list, marks = append(list, b), append(marks, r.Personal)
 	}
 	if len(list) == 0 {
 		return []Breach{}, nil
 	}
-	idx := map[string]int{}
-	ids := make([]string, len(list))
-	for i, b := range list {
-		idx[b.ID], ids[i] = i, b.ID
-	}
-	// Applicazioni colpite.
-	ar, err := tx.Query(ctx, `select r.source_id::text, e.id::text, coalesce(e.ref, ''), e.title, coalesce(a.data_classification, '')
-		from relations r
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where r.source_id = any($1::uuid[]) and r.type_id = (select id from relation_types where key = 'incident_impacts')
-		order by e.title`, ids)
-	if err != nil {
-		return nil, err
-	}
-	for ar.Next() {
-		var iid string
-		var a AppRef
-		if err := ar.Scan(&iid, &a.ID, &a.Key, &a.Name, &a.Classification); err != nil {
-			ar.Close()
-			return nil, err
-		}
-		a.Personal, a.Credentials, a.Financial = dataKinds(a.Classification)
-		list[idx[iid]].Application = append(list[idx[iid]].Application, a)
-	}
-	ar.Close()
-	if err := ar.Err(); err != nil {
-		return nil, err
-	}
-	// Trattamenti coinvolti.
-	tr, err := tx.Query(ctx, `select l.incident_id::text, t.id::text, t.name from privacy_incident_treatments l
-		join privacy_treatments t on t.tenant_id = l.tenant_id and t.id = l.treatment_id
-		where l.incident_id = any($1::uuid[]) order by lower(t.name)`, ids)
-	if err != nil {
-		return nil, err
-	}
-	for tr.Next() {
-		var iid string
-		var t TreatmentRef
-		if err := tr.Scan(&iid, &t.ID, &t.Name); err != nil {
-			tr.Close()
-			return nil, err
-		}
-		list[idx[iid]].Treatments = append(list[idx[iid]].Treatments, t)
-	}
-	tr.Close()
-	if err := tr.Err(); err != nil {
+	if err := attachBreachLinks(ctx, q, list); err != nil {
 		return nil, err
 	}
 	now := s.now()
 	out := []Breach{}
 	for i := range list {
 		b := list[i]
-		appPersonal := slices.ContainsFunc(b.Application, func(a AppRef) bool { return a.Personal })
-		switch {
-		case marks[i] != nil:
-			b.Personal, b.Source = *marks[i], "manual"
-		case len(b.Treatments) > 0:
-			b.ToAssess, b.Source = true, "treatment"
-		case appPersonal:
-			b.ToAssess, b.Source = true, "application"
-		default:
-			b.Source = "none"
-		}
+		classifyBreach(&b, marks[i])
 		if !b.Personal && !b.ToAssess && !all && only == "" {
 			continue
 		}
 		b.DeadlineAt = b.DetectedAt.Add(BreachHours * time.Hour)
 		b.HoursLeft = b.DeadlineAt.Sub(now).Hours()
-		switch {
-		case b.ToAssess:
-			b.Status = "to_assess"
-		case !b.Personal:
-			b.Status = "none"
-		case b.NotRequired:
-			b.Status = "not_required"
-		case b.NotifiedAt != nil && b.NotifiedAt.After(b.DeadlineAt):
-			b.Status = "notified_late"
-		case b.NotifiedAt != nil:
-			b.Status = "notified"
-		case b.HoursLeft < 0:
-			b.Status = "overdue"
-		default:
-			b.Status = "open"
-		}
+		b.Status = breachStatus(b)
 		out = append(out, b)
 	}
+	sortBreaches(out)
+	return out, nil
+}
+
+// attachBreachLinks aggiunge a ogni violazione le applicazioni e i trattamenti collegati all'incidente.
+func attachBreachLinks(ctx context.Context, q *privacysql.Queries, list []Breach) error {
+	idx := map[string]int{}
+	ids := make([]string, len(list))
+	for i, b := range list {
+		idx[b.ID], ids[i] = i, b.ID
+	}
+	apps, err := q.IncidentApplications(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range apps {
+		a := AppRef{ID: r.ID, Key: r.Ref, Name: r.Title, Classification: r.Classification}
+		a.Personal, a.Credentials, a.Financial = dataKinds(a.Classification)
+		list[idx[r.IncidentID]].Application = append(list[idx[r.IncidentID]].Application, a)
+	}
+	treatments, err := q.IncidentTreatments(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range treatments {
+		list[idx[r.IncidentID]].Treatments = append(list[idx[r.IncidentID]].Treatments, TreatmentRef{ID: r.ID, Name: r.Name})
+	}
+	return nil
+}
+
+// classifyBreach decide se l'incidente riguarda dati personali: la scelta manuale vince, poi i trattamenti, poi le applicazioni.
+func classifyBreach(b *Breach, mark *bool) {
+	appPersonal := slices.ContainsFunc(b.Application, func(a AppRef) bool { return a.Personal })
+	switch {
+	case mark != nil:
+		b.Personal, b.Source = *mark, "manual"
+	case len(b.Treatments) > 0:
+		b.ToAssess, b.Source = true, "treatment"
+	case appPersonal:
+		b.ToAssess, b.Source = true, "application"
+	default:
+		b.Source = "none"
+	}
+}
+
+// breachStatus è lo stato della notifica al Garante, dalla scadenza (già calcolata in b) e dall'esito.
+func breachStatus(b Breach) string {
+	switch {
+	case b.ToAssess:
+		return "to_assess"
+	case !b.Personal:
+		return "none"
+	case b.NotRequired:
+		return "not_required"
+	case b.NotifiedAt != nil && b.NotifiedAt.After(b.DeadlineAt):
+		return "notified_late"
+	case b.NotifiedAt != nil:
+		return "notified"
+	case b.HoursLeft < 0:
+		return "overdue"
+	}
+	return "open"
+}
+
+// sortBreaches mette prima le violazioni personali, poi per stato, poi per scadenza o per data di rilevazione.
+func sortBreaches(out []Breach) {
 	rank := map[string]int{"overdue": 0, "open": 1, "notified_late": 2, "notified": 3, "not_required": 4, "to_assess": 5, "none": 6}
 	slices.SortStableFunc(out, func(a, b Breach) int {
 		if a.Personal != b.Personal {
@@ -224,7 +202,6 @@ func (s *Service) breaches(ctx context.Context, tx pgx.Tx, all bool, only string
 		}
 		return b.DetectedAt.Compare(a.DetectedAt)
 	})
-	return out, nil
 }
 
 // Breach legge una violazione (privacy.read), anche se non è ancora segnata come personale.
@@ -267,31 +244,28 @@ func (s *Service) SetBreach(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, engine.NotFound("treatment_ids", "", "trattamento non trovato")
 		}
 	}
+	q := privacysql.New(tx)
 	if len(ids) > 0 {
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from privacy_treatments where id = any($1::uuid[])`, ids).Scan(&n); err != nil {
+		n, err := q.CountTreatments(ctx, ids)
+		if err != nil {
 			return nil, err
 		}
-		if n != len(ids) {
+		if n != int64(len(ids)) {
 			return nil, engine.NotFound("treatment_ids", "", "trattamento non trovato")
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into privacy_incident_marks (tenant_id, incident_id, personal, note, marked_by)
-		values (app_tenant(), $1, $2, $3, $4)
-		on conflict (tenant_id, incident_id) do update set personal = excluded.personal, note = excluded.note, marked_by = excluded.marked_by, marked_at = now()`,
-		id, in.Personal, in.Note, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.MarkIncident(ctx, privacysql.MarkIncidentParams{IncidentID: id, Personal: in.Personal, Note: in.Note, MarkedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `delete from privacy_incident_treatments where incident_id = $1`, id); err != nil {
+	if err := q.ClearIncidentTreatments(ctx, id); err != nil {
 		return nil, err
 	}
 	if len(ids) > 0 {
-		if _, err := tx.Exec(ctx, `insert into privacy_incident_treatments (tenant_id, incident_id, treatment_id)
-			select app_tenant(), $1, t from unnest($2::uuid[]) t`, id, ids); err != nil {
+		if err := q.LinkIncidentTreatments(ctx, privacysql.LinkIncidentTreatmentsParams{IncidentID: id, TreatmentIds: ids}); err != nil {
 			return nil, err
 		}
 	}
-	if err := auditEv(ctx, tx, actor, "privacy.breach.mark", "incident", id, map[string]any{"personal": in.Personal, "treatments": len(ids)}); err != nil {
+	if err := auditEv(ctx, tx, actor, "privacy.breach.mark", "incident", id, breachMarkAudit{Personal: in.Personal, Treatments: len(ids)}); err != nil {
 		return nil, err
 	}
 	return s.Breach(ctx, tx, actor, id)
@@ -338,14 +312,11 @@ func (s *Service) NotifyBreach(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !in.NotRequired {
 		reason = ""
 	}
-	if _, err := tx.Exec(ctx, `insert into privacy_incident_marks (tenant_id, incident_id, personal, notified_at, notified_by, not_required, not_required_reason, marked_by)
-		values (app_tenant(), $1, true, $2, $3, $4, $5, $3)
-		on conflict (tenant_id, incident_id) do update set notified_at = excluded.notified_at, notified_by = excluded.notified_by,
-			not_required = excluded.not_required, not_required_reason = excluded.not_required_reason`,
-		id, at, sqlval.Nullable(actor.MemberID), in.NotRequired && !in.Clear, reason); err != nil {
+	if err := privacysql.New(tx).NotifyIncident(ctx, privacysql.NotifyIncidentParams{IncidentID: id, NotifiedAt: at,
+		MemberID: sqlval.OptionalString(actor.MemberID), NotRequired: in.NotRequired && !in.Clear, Reason: reason}); err != nil {
 		return nil, err
 	}
-	if err := auditEv(ctx, tx, actor, "privacy.breach.notify", "incident", id, map[string]any{"not_required": in.NotRequired && !in.Clear, "cleared": in.Clear}); err != nil {
+	if err := auditEv(ctx, tx, actor, "privacy.breach.notify", "incident", id, breachNotifyAudit{NotRequired: in.NotRequired && !in.Clear, Cleared: in.Clear}); err != nil {
 		return nil, err
 	}
 	return s.Breach(ctx, tx, actor, id)
@@ -395,8 +366,9 @@ func IncidentPrivacy(ctx context.Context, tx pgx.Tx, incidentID string) (*Incide
 		return nil, err
 	}
 	n.DPOs = names
-	if err := tx.QueryRow(ctx, `select min(created_at) from notifications where element_id = $1 and kind = $2 and payload ->> 'event' in ($3, $4)`,
-		incidentID, notify.KindRisk, EventBreachPossible, EventBreachToAssess).Scan(&n.AlertedAt); err != nil {
+	n.AlertedAt, err = privacysql.New(tx).FirstBreachAlert(ctx, privacysql.FirstBreachAlertParams{ElementID: &incidentID, Kind: notify.KindRisk,
+		EventPossible: EventBreachPossible, EventToAssess: EventBreachToAssess})
+	if err != nil {
 		return nil, err
 	}
 	return n, nil
@@ -419,25 +391,15 @@ func IncidentManagers(ctx context.Context, tx pgx.Tx) ([]string, error) {
 // membersWith: i membri attivi con un ruolo d'organizzazione che dà il permesso (non chi ha tutto
 // per amministrazione).
 func membersWith(ctx context.Context, tx pgx.Tx, perm string) (ids, names []string, err error) {
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from members m
-		where m.status = 'active' and exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and $1 = any(r.permissions) and (ra.member_id = m.id or ra.group_id in (select member_groups(m.id))))
-		order by lower(m.display_name)`, perm)
+	rows, err := privacysql.New(tx).MembersWithPermission(ctx, perm)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, nil, err
-		}
-		ids, names = append(ids, id), append(names, name)
+	names = []string{}
+	for _, r := range rows {
+		ids, names = append(ids, r.ID), append(names, r.DisplayName)
 	}
-	if names == nil {
-		names = []string{}
-	}
-	return ids, names, rows.Err()
+	return ids, names, nil
 }
 
 // AlertDPO avvisa il DPO, una volta sola, quando un incidente risulta toccare dati personali e la
@@ -452,12 +414,30 @@ func AlertDPO(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID str
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	payload := map[string]any{"event": EventBreachPossible, "due": n.DeadlineAt.In(rome()).Format("02/01/2006 15:04")}
+	notice := notify.Notice{Kind: notify.KindRisk, ElementID: incidentID, ActorID: actor.MemberID, Members: ids}
 	if n.Status == "to_assess" {
-		payload = map[string]any{"event": EventBreachToAssess}
+		_, err = notify.EmitPayload(ctx, tx, notice, breachAlertPayload{Event: EventBreachToAssess})
+		return err
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRisk, ElementID: incidentID, ActorID: actor.MemberID, Members: ids, Payload: payload})
+	_, err = notify.EmitPayload(ctx, tx, notice, breachAlertPayload{Event: EventBreachPossible, Due: n.DeadlineAt.In(rome()).Format("02/01/2006 15:04")})
 	return err
+}
+
+// breachAlertPayload è il contenuto dell'avviso al DPO; «due» manca quando l'incidente è solo da valutare.
+type breachAlertPayload struct {
+	Event string `json:"event"`
+	Due   string `json:"due,omitempty"`
+}
+
+// breachMarkAudit e breachNotifyAudit sono i dati registrati nel registro degli eventi.
+type breachMarkAudit struct {
+	Personal   bool `json:"personal"`
+	Treatments int  `json:"treatments"`
+}
+
+type breachNotifyAudit struct {
+	NotRequired bool `json:"not_required"`
+	Cleared     bool `json:"cleared"`
 }
 
 // rome: il fuso delle scadenze nelle notifiche, come per le notifiche normative degli incidenti.

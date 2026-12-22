@@ -7,6 +7,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Rischio ↔ controlli: nella scheda del rischio i controlli di trattamento (relazione
@@ -61,14 +63,9 @@ func (s *Service) RiskControls(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, engine.ErrNotFound
 	}
 	out := &RiskControlsView{Controls: []RiskControl{}, Incidents: []RiskIncident{}, CVEs: []RiskCVE{}}
-	rows, err := tx.Query(ctx, `select e.id::text from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'mitigates'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.type_id = (select id from element_types where key = $2)
-		where r.target_id = $1 order by e.number`, el.ID, ControlType)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := grcsql.New(tx)
+	controlType := ControlType
+	ids, err := q.RiskControlIDs(ctx, grcsql.RiskControlIDsParams{ControlType: &controlType, RiskID: &el.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -99,36 +96,20 @@ func (s *Service) RiskControls(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			out.Controls = append(out.Controls, rc)
 		}
 	}
-	rows, err = tx.Query(ctx, `select e.ref, e.title from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'materializes'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where r.target_id = $1 order by e.number`, el.ID)
+	incidents, err := q.RiskIncidents(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	var inc RiskIncident
-	if _, err := pgx.ForEachRow(rows, []any{&inc.Key, &inc.Title}, func() error {
-		out.Incidents = append(out.Incidents, inc)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range incidents {
+		out.Incidents = append(out.Incidents, RiskIncident{Key: sqlval.Deref(r.Ref), Title: r.Title})
 	}
-	rows, err = tx.Query(ctx, `select distinct f.cve, f.severity, ae.ref, x.number, x.status
-		from vuln_exceptions x join vuln_exception_findings vf on vf.tenant_id = x.tenant_id and vf.exception_id = x.id
-		join findings f on f.tenant_id = vf.tenant_id and f.id = vf.finding_id
-		join elements ae on ae.tenant_id = x.tenant_id and ae.id = x.application_id
-		join spaces sp on sp.tenant_id = ae.tenant_id and sp.id = ae.space_id
-		where x.risk_element_id = $1 and f.cve is not null order by x.number, f.cve limit 30`, el.ID)
+	cves, err := q.RiskCVEs(ctx, &el.ID)
 	if err != nil {
 		return nil, err
 	}
-	var cv RiskCVE
-	if _, err := pgx.ForEachRow(rows, []any{&cv.CVE, &cv.Severity, &cv.Application, &cv.Exception, &cv.Status}, func() error {
-		out.CVEs = append(out.CVEs, cv)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range cves {
+		out.CVEs = append(out.CVEs, RiskCVE{CVE: sqlval.Deref(r.Cve), Severity: r.Severity, Application: sqlval.Deref(r.Ref),
+			Exception: int(r.Number), Status: r.Status})
 	}
 	return out, nil
 }

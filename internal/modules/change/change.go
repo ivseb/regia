@@ -8,17 +8,22 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 )
 
 const (
-	TypeKey  = "change"
+	// TypeKey è la chiave del tipo di elemento «change».
+	TypeKey = "change"
+	// SpaceKey è la chiave dello spazio che contiene i change.
 	SpaceKey = "CHG"
 
 	// Ruoli sull'elemento.
-	RoleChangeManager  = "change_manager"
+	RoleChangeManager = "change_manager"
+	// RoleApplicationOwn è il ruolo sull'elemento del responsabile dell'applicazione toccata, copiato dall'anagrafica.
 	RoleApplicationOwn = "application_owner"
-	RoleOperationsOwn  = "operations_owner"
+	// RoleOperationsOwn è il ruolo sull'elemento del responsabile in esercizio.
+	RoleOperationsOwn = "operations_owner"
 
 	// RelConcerns: change → applicazione.
 	RelConcerns = "change_concerns"
@@ -27,41 +32,66 @@ const (
 	ActionRegister = "change_register"
 
 	// Politica di approvazione dell'autorizzazione: stage = nome della fase d'arrivo.
-	PolicyName  = "Autorizzazione del change"
+	PolicyName = "Autorizzazione del change"
+	// PolicyStage è la fase che la politica di approvazione presidia: le firme sono quelle di «In autorizzazione».
 	PolicyStage = PhaseInAuthorization
 
 	// Chiavi dei campi (le usano anche gli altri moduli e il seed: non si rinominano).
-	FieldClass         = "classe_change"
-	FieldImpact        = "impatto_change"
-	FieldExposure      = "esposizione_change"
-	FieldRisk          = "rischio_change"
-	FieldModel         = "modello_standard"
-	FieldWindowStart   = "finestra_inizio"
-	FieldWindowEnd     = "finestra_fine"
-	FieldInstructions  = "istruzioni_deploy"
-	FieldRollback      = "strategia_rollback"
+	FieldClass = "classe_change"
+	// FieldImpact è la chiave del campo con l'impatto atteso del change.
+	FieldImpact = "impatto_change"
+	// FieldExposure è la chiave del campo con l'esposizione del change.
+	FieldExposure = "esposizione_change"
+	// FieldRisk è la chiave del campo con il rischio valutato del change.
+	FieldRisk = "rischio_change"
+	// FieldModel è la chiave del campo che indica il modello di change standard applicato.
+	FieldModel = "modello_standard"
+	// FieldWindowStart è la chiave del campo con l'inizio della finestra di intervento.
+	FieldWindowStart = "finestra_inizio"
+	// FieldWindowEnd è la chiave del campo con la fine della finestra di intervento.
+	FieldWindowEnd = "finestra_fine"
+	// FieldInstructions è la chiave del campo con le istruzioni di rilascio.
+	FieldInstructions = "istruzioni_deploy"
+	// FieldRollback è la chiave del campo con la strategia di rollback.
+	FieldRollback = "strategia_rollback"
+	// FieldConfiguration è la chiave del campo con il file di configurazione allegato al piano.
 	FieldConfiguration = "file_configurazione"
-	FieldObserveDays   = "giorni_osservazione"
-	FieldOutcome       = "esito_change"
+	// FieldObserveDays è la chiave del campo con i giorni di osservazione dopo il rilascio.
+	FieldObserveDays = "giorni_osservazione"
+	// FieldOutcome è la chiave del campo con l'esito finale del change.
+	FieldOutcome = "esito_change"
 
 	// Fasi del processo.
-	PhaseRegistered      = "Registrato"
+	PhaseRegistered = "Registrato"
+	// PhaseInAuthorization è la fase in cui il change aspetta le firme della politica di approvazione.
 	PhaseInAuthorization = "In autorizzazione"
-	PhaseAuthorized      = "Autorizzato"
-	PhaseInExecution     = "In attuazione"
-	PhaseObserving       = "In osservazione"
-	PhaseHandedOver      = "Consegnato all'esercizio"
-	PhaseClosed          = "Chiuso"
-	PhaseRejected        = "Respinto"
-	PhaseCancelled       = "Annullato"
-	PhaseRolledBack      = "Rollback eseguito"
+	// PhaseAuthorized è la fase con l'autorizzazione concessa: il gate di rilascio la legge dall'anagrafica.
+	PhaseAuthorized = "Autorizzato"
+	// PhaseInExecution è la fase dell'intervento in corso.
+	PhaseInExecution = "In attuazione"
+	// PhaseObserving è la fase di osservazione dopo il rilascio: entrandovi si preparano le verifiche da spuntare.
+	PhaseObserving = "In osservazione"
+	// PhaseHandedOver è la fase in cui il change è stato consegnato al responsabile dell'esercizio.
+	PhaseHandedOver = "Consegnato all'esercizio"
+	// PhaseClosed è la fase finale di un change concluso.
+	PhaseClosed = "Chiuso"
+	// PhaseRejected è la fase di un change respinto; l'autorizzazione eventuale è tolta dall'anagrafica dei rilasci.
+	PhaseRejected = "Respinto"
+	// PhaseCancelled è la fase di un change annullato; l'autorizzazione eventuale è tolta dall'anagrafica dei rilasci.
+	PhaseCancelled = "Annullato"
+	// PhaseRolledBack è la fase di un change ripristinato; entrandovi si scrive OutcomeRolledBack nell'esito.
+	PhaseRolledBack = "Rollback eseguito"
 
 	// Transizioni con un nome nel contratto con gli altri moduli.
-	TransitionRequest  = "Chiedi l'autorizzazione"
+	TransitionRequest = "Chiedi l'autorizzazione"
+	// TransitionStandard è la transizione che autorizza il change con un modello standard, senza passare dalle firme.
 	TransitionStandard = "Autorizza con il modello standard"
+	// TransitionRollback è la transizione verso PhaseRolledBack.
 	TransitionRollback = "Esegui il rollback"
+	// TransitionHandover è la transizione verso PhaseHandedOver.
 	TransitionHandover = "Consegna all'esercizio"
 
+	// OutcomeRolledBack è il valore di FieldOutcome scritto quando il change viene ripristinato.
 	OutcomeRolledBack = "Rollback eseguito"
 
 	defaultObserveDays = 3
@@ -151,10 +181,11 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	}
 	var open, ko int
 	if ca != nil {
-		if err := tx.QueryRow(ctx, `select count(*) filter (where outcome = 'todo'), count(*) filter (where outcome = 'ko')
-			from change_verifications where change_id = $1`, ca.ID).Scan(&open, &ko); err != nil {
+		counts, err := changemgmtsql.New(tx).VerificationCounts(ctx, ca.ID)
+		if err != nil {
 			return err
 		}
+		open, ko = int(counts.Open), int(counts.Failed)
 	}
 	f.Set("open_verifications", open)
 	f.Set("failed_verifications", ko)
@@ -176,11 +207,7 @@ func (s *Service) productionAt(ctx context.Context, tx pgx.Tx, ca *devsecops.Cha
 	if ca == nil {
 		return nil, nil
 	}
-	var at *time.Time
-	err := tx.QueryRow(ctx, `select max(d.started_at) from deployments_live d
-		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		where d.change_id = $1 and e.is_production and d.status = 'succeeded'`, ca.ID).Scan(&at)
-	return at, err
+	return changemgmtsql.New(tx).ProductionAt(ctx, &ca.ID)
 }
 
 // observeDays: i giorni di osservazione del change (3 se il campo non c'è).

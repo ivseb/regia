@@ -13,21 +13,19 @@ package architecture
 //   ("chiama le API di"). Una dipendenza già presente si aggiorna negli attributi.
 
 import (
-	"bytes"
 	"context"
 	"encoding/csv"
-	"encoding/json"
 	"errors"
 	"io"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/platform/sqlval"
+	"regia/internal/modules/architecture/internal/archsql"
 )
 
+// EAFormat è l'identificativo di versione del file di scambio del catalogo.
 const EAFormat = "regia.ea/v1"
 
 var capHeaders = map[string]string{
@@ -115,6 +113,7 @@ func (c *csvRows) getter(i int) func(string) string {
 	}
 }
 
+// EAImportRow è l'esito di una riga di importazione: Kind dice che cosa era e Line la riga del CSV; Outcome è created, updated o error.
 type EAImportRow struct {
 	Kind    string `json:"kind"` // capability | dependency | technology | relation_type
 	Line    int    `json:"line"`
@@ -123,6 +122,7 @@ type EAImportRow struct {
 	Message string `json:"message,omitempty"`
 }
 
+// EAImportReport è l'esito di un'importazione del catalogo, con i totali e una riga per voce; in prova (DryRun) non si salva nulla.
 type EAImportReport struct {
 	DryRun  bool          `json:"dry_run"`
 	Created int           `json:"created"`
@@ -164,6 +164,7 @@ func inSavepoint(ctx context.Context, tx pgx.Tx, fn func(pgx.Tx) (string, error)
 	return outcome, "", sp.Commit(ctx)
 }
 
+// EAImportInput è il contenuto da importare: un CSV (Kind capabilities o dependencies) oppure un catalogo JSON.
 type EAImportInput struct {
 	Kind string    `json:"kind"` // capabilities | dependencies (per il CSV)
 	CSV  string    `json:"csv"`
@@ -197,8 +198,10 @@ func (s *Service) ImportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if err := s.auditEA(ctx, tx, actor, "architecture.import", "catalog", "", map[string]any{"kind": in.Kind, "created": rep.Created,
-		"updated": rep.Updated, "errors": rep.Errors, "dry_run": dryRun}); err != nil {
+	if err := s.auditEA(ctx, tx, actor, "architecture.import", "catalog", "", struct {
+		importAudit
+		Kind string `json:"kind"`
+	}{importAudit{Created: rep.Created, Updated: rep.Updated, Errors: rep.Errors, DryRun: dryRun}, in.Kind}); err != nil {
 		return nil, err
 	}
 	if dryRun {
@@ -252,90 +255,115 @@ func (s *Service) importCapabilities(ctx context.Context, tx pgx.Tx, actor engin
 	return nil
 }
 
+// importCapRow importa una riga di capability in un savepoint e ne riporta l'esito.
 func (s *Service) importCapRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, r capRow, rep *EAImportReport) error {
-	get := r.get
 	outcome, msg, err := inSavepoint(ctx, tx, func(tx pgx.Tx) (string, error) {
-		name := get("name")
-		if name == "" {
-			return "", engine.Required("nome", "manca il nome")
-		}
-		in := CapabilityInput{Name: &name}
-		set := func(k string, dst **string) {
-			if v := get(k); v != "" {
-				*dst = &v
-			}
-		}
-		set("description", &in.Description)
-		set("code", &in.Code)
-		set("criticality", &in.Criticality)
-		parent := ""
-		if p := get("parent"); p != "" {
-			id, err := capabilityByCodeOrName(ctx, tx, p)
-			if err != nil {
-				return "", err
-			}
-			if id == "" {
-				return "", engine.NotFound("padre", "", "capability %q inesistente", p)
-			}
-			parent = id
-		}
-		in.ParentID = &parent
-		if v := get("position"); v != "" {
-			n, err := atoiField("posizione", v)
-			if err != nil {
-				return "", err
-			}
-			in.Position = &n
-		}
-		ref := get("code")
-		if ref == "" {
-			ref = name
-		}
-		existing, err := resolveNode(ctx, tx, ref, []string{CapabilityType})
-		if err != nil {
-			return "", err
-		}
-		outcome := "updated"
-		var id string
-		if existing == nil {
-			outcome = "created"
-			if id, err = s.createCapability(ctx, tx, actor, in); err != nil {
-				return "", err
-			}
-		} else {
-			id = existing.ID
-			if _, err := s.UpdateCapability(ctx, tx, actor, id, in); err != nil {
-				return "", err
-			}
-		}
-		for _, list := range [][2]string{{"apps", AppType}, {"assets", AssetType}} {
-			for _, ref := range strings.Split(get(list[0]), "|") {
-				ref = strings.TrimSpace(ref)
-				if ref == "" {
-					continue
-				}
-				n, err := resolveNode(ctx, tx, ref, []string{list[1]})
-				if err != nil {
-					return "", err
-				}
-				if n == nil {
-					what := "applicazione"
-					if list[1] == AssetType {
-						what = "asset logico"
-					}
-					return "", engine.NotFound(list[0], "", "%s %q inesistente", what, ref)
-				}
-				if err := s.LinkCapability(ctx, tx, actor, id, n.ID); err != nil {
-					return "", err
-				}
-			}
-		}
-		return outcome, nil
+		return s.saveCapRow(ctx, tx, actor, r)
 	})
 	if err != nil {
 		return err
 	}
-	rep.add(EAImportRow{Kind: "capability", Line: r.line, Name: get("name"), Outcome: outcome, Message: msg})
+	rep.add(EAImportRow{Kind: "capability", Line: r.line, Name: r.get("name"), Outcome: outcome, Message: msg})
+	return nil
+}
+
+// capRowInput legge la riga in un CapabilityInput, risolvendo il padre e la posizione.
+func capRowInput(ctx context.Context, tx pgx.Tx, r capRow) (CapabilityInput, error) {
+	get := r.get
+	name := get("name")
+	if name == "" {
+		return CapabilityInput{}, engine.Required("nome", "manca il nome")
+	}
+	in := CapabilityInput{Name: &name}
+	set := func(k string, dst **string) {
+		if v := get(k); v != "" {
+			*dst = &v
+		}
+	}
+	set("description", &in.Description)
+	set("code", &in.Code)
+	set("criticality", &in.Criticality)
+	parent := ""
+	if p := get("parent"); p != "" {
+		id, err := capabilityByCodeOrName(ctx, tx, p)
+		if err != nil {
+			return in, err
+		}
+		if id == "" {
+			return in, engine.NotFound("padre", "", "capability %q inesistente", p)
+		}
+		parent = id
+	}
+	in.ParentID = &parent
+	if v := get("position"); v != "" {
+		n, err := atoiField("posizione", v)
+		if err != nil {
+			return in, err
+		}
+		in.Position = &n
+	}
+	return in, nil
+}
+
+// saveCapRow crea o aggiorna la capability della riga e ne collega applicazioni e asset.
+func (s *Service) saveCapRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, r capRow) (string, error) {
+	get := r.get
+	in, err := capRowInput(ctx, tx, r)
+	if err != nil {
+		return "", err
+	}
+	name := get("name")
+	ref := get("code")
+	if ref == "" {
+		ref = name
+	}
+	existing, err := resolveNode(ctx, tx, ref, []string{CapabilityType})
+	if err != nil {
+		return "", err
+	}
+	outcome := "updated"
+	var id string
+	if existing == nil {
+		outcome = "created"
+		if id, err = s.createCapability(ctx, tx, actor, in); err != nil {
+			return "", err
+		}
+	} else {
+		id = existing.ID
+		if _, err := s.UpdateCapability(ctx, tx, actor, id, in); err != nil {
+			return "", err
+		}
+	}
+	if err := s.linkCapRowTargets(ctx, tx, actor, id, get); err != nil {
+		return "", err
+	}
+	return outcome, nil
+}
+
+// linkCapRowTargets collega la capability alle applicazioni e agli asset elencati nella riga.
+func (s *Service) linkCapRowTargets(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, get func(string) string) error {
+	for _, list := range [][2]string{{"apps", AppType}, {"assets", AssetType}} {
+		for _, ref := range strings.Split(get(list[0]), "|") {
+			ref = strings.TrimSpace(ref)
+			if ref == "" {
+				continue
+			}
+			n, err := resolveNode(ctx, tx, ref, []string{list[1]})
+			if err != nil {
+				return err
+			}
+			if n == nil {
+				what := "applicazione"
+				if list[1] == AssetType {
+					what = "asset logico"
+				}
+				return engine.NotFound(list[0], "", "%s %q inesistente", what, ref)
+			}
+			if err := s.LinkCapability(ctx, tx, actor, id, n.ID); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -384,8 +412,7 @@ func (s *Service) importDependency(ctx context.Context, tx pgx.Tx, actor engine.
 			return "", err
 		}
 		if src != nil && tgt != nil {
-			var id string
-			err := tx.QueryRow(ctx, `select id from relations where type_id = $1 and source_id = $2 and target_id = $3`, rt.ID, src.ID, tgt.ID).Scan(&id)
+			id, err := archsql.New(tx).RelationBetween(ctx, archsql.RelationBetweenParams{TypeID: rt.ID, SourceID: src.ID, TargetID: tgt.ID})
 			if err == nil {
 				if _, err := s.UpdateRelation(ctx, tx, actor, id, attrs); err != nil {
 					return "", err
@@ -410,295 +437,3 @@ func (s *Service) importDependency(ctx context.Context, tx pgx.Tx, actor engine.
 
 // ---------------------------------------------------------------------------
 // Export
-
-type EACapability struct {
-	Code         string   `json:"code,omitempty"`
-	Name         string   `json:"name"`
-	Parent       string   `json:"parent,omitempty"`
-	Criticality  string   `json:"criticality,omitempty"`
-	Description  string   `json:"description,omitempty"`
-	Position     int      `json:"position"`
-	Applications []string `json:"applications,omitempty"`
-	Assets       []string `json:"assets,omitempty"`
-}
-
-type EADependency struct {
-	Source string         `json:"source"`
-	Target string         `json:"target"`
-	Type   string         `json:"type"`
-	Attrs  map[string]any `json:"attrs,omitempty"`
-}
-
-type EATechnology struct {
-	Name         string   `json:"name"`
-	Version      string   `json:"version,omitempty"`
-	Vendor       string   `json:"vendor,omitempty"`
-	Category     string   `json:"category,omitempty"`
-	EndOfSupport string   `json:"end_of_support,omitempty"`
-	EndOfLife    string   `json:"end_of_life,omitempty"`
-	Applications []string `json:"applications,omitempty"`
-}
-
-type EATime struct {
-	Application string `json:"application"`
-	Rating      string `json:"time_rating"`
-	Note        string `json:"note,omitempty"`
-}
-
-type EABundle struct {
-	Format        string              `json:"format"`
-	ExportedAt    string              `json:"exported_at,omitempty"`
-	RelationTypes []RelationTypeInput `json:"relation_types,omitempty"`
-	Capabilities  []EACapability      `json:"capabilities"`
-	Dependencies  []EADependency      `json:"dependencies"`
-	Technologies  []EATechnology      `json:"technologies,omitempty"`
-	Time          []EATime            `json:"time,omitempty"`
-}
-
-// appRef: il codice dell'applicazione se c'è, altrimenti la chiave.
-func appRef(code *string, key string) string {
-	if code != nil && *code != "" {
-		return *code
-	}
-	return key
-}
-
-func (s *Service) ExportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*EABundle, error) {
-	if !canRead(actor) {
-		return nil, engine.ErrForbidden
-	}
-	b := &EABundle{Format: EAFormat, ExportedAt: time.Now().UTC().Format(time.RFC3339), Capabilities: []EACapability{}, Dependencies: []EADependency{}}
-	caps, err := capabilities(ctx, tx, "")
-	if err != nil {
-		return nil, err
-	}
-	refOf := map[string]string{}
-	for _, c := range caps {
-		refOf[c.ID] = appRef(c.Code, c.Name)
-	}
-	for _, c := range caps {
-		ec := EACapability{Code: sqlval.Deref(c.Code), Name: c.Name, Criticality: sqlval.Deref(c.Criticality), Description: c.Description, Position: c.Position}
-		if c.ParentID != nil {
-			ec.Parent = refOf[*c.ParentID]
-		}
-		for _, a := range c.Apps {
-			ec.Applications = append(ec.Applications, appRef(a.Code, a.Key))
-		}
-		for _, a := range c.Assets {
-			ec.Assets = append(ec.Assets, a.Name)
-		}
-		b.Capabilities = append(b.Capabilities, ec)
-	}
-	// La pagina Dipendenze mostra anche i vincoli del lavoro, in una sezione
-	// separata. Il file di scambio contiene solo le dipendenze del catalogo.
-	// Filtra prima del limite, altrimenti i vincoli del piano occupano righe utili.
-	st, err := settings(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	depRows, err := tx.Query(ctx, selectRelation+`
-		where rt.ea_category = $1
-		  and (rt.key <> 'depends_on' or (st.key = any($2::text[]) and tt.key = any($2::text[])))
-		order by se.title, rt.outward_name, te.title limit 5000`, catDependency, st.NodeTypes)
-	if err != nil {
-		return nil, err
-	}
-	rels, err := scanRelations(depRows)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range rels {
-		d := EADependency{Source: appRef(r.SourceCode, r.SourceKey), Target: appRef(r.TargetCode, r.TargetKey), Type: r.Type}
-		if len(r.Attrs) > 0 {
-			d.Attrs = r.Attrs
-		}
-		b.Dependencies = append(b.Dependencies, d)
-	}
-	types, err := s.RelationTypes(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
-	for _, t := range types {
-		if t.System {
-			continue
-		}
-		t := t
-		b.RelationTypes = append(b.RelationTypes, RelationTypeInput{Key: t.Key, OutwardName: &t.OutwardName, InwardName: &t.InwardName,
-			Category: &t.Category, ImpactDirection: &t.ImpactDirection, SourceTypes: &t.SourceTypes, TargetTypes: &t.TargetTypes, Schema: t.Schema})
-	}
-	rows, err := tx.Query(ctx, `select t.name, t.version, t.vendor, t.category, coalesce(to_char(t.end_of_support, 'YYYY-MM-DD'), ''),
-		coalesce(to_char(t.end_of_life, 'YYYY-MM-DD'), ''),
-		coalesce((select array_agg(coalesce(a.code, e.ref) order by e.title) from application_technologies at
-		  join elements e on e.tenant_id = at.tenant_id and e.id = at.application_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		  join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		  join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		  where at.technology_id = t.id), '{}')
-		from technologies t order by lower(t.name), t.version`)
-	if err != nil {
-		return nil, err
-	}
-	if b.Technologies, err = pgx.CollectRows(rows, pgx.RowToStructByPos[EATechnology]); err != nil {
-		return nil, err
-	}
-	trows, err := tx.Query(ctx, `select coalesce(a.code, e.ref), a.time_rating, a.time_note from ext_application a
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where a.time_rating is not null order by e.title`)
-	if err != nil {
-		return nil, err
-	}
-	b.Time, err = pgx.CollectRows(trows, pgx.RowToStructByPos[EATime])
-	return b, err
-}
-
-// ExportCSV restituisce capability o dipendenze nel formato dell'import.
-func (s *Service) ExportCSV(ctx context.Context, tx pgx.Tx, actor engine.Actor, what string) ([]byte, error) {
-	b, err := s.ExportCatalog(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
-	var buf bytes.Buffer
-	buf.WriteString(bom)
-	w := csv.NewWriter(&buf)
-	w.Comma = ';'
-	switch what {
-	case "capabilities":
-		_ = w.Write([]string{"codice", "nome", "padre", "criticita", "descrizione", "applicazioni", "asset"})
-		for _, c := range b.Capabilities {
-			crit := c.Criticality
-			if n, ok := critNames[crit]; ok {
-				crit = n
-			}
-			_ = w.Write([]string{c.Code, c.Name, c.Parent, crit, c.Description, strings.Join(c.Applications, "|"), strings.Join(c.Assets, "|")})
-		}
-	case "dependencies":
-		_ = w.Write([]string{"origine", "destinazione", "tipo", "protocollo", "criticita", "dati", "classificazione"})
-		for _, d := range b.Dependencies {
-			str := func(k string) string {
-				if v, ok := d.Attrs[k]; ok {
-					if k == "criticality" {
-						if n, ok := critNames[v.(string)]; ok {
-							return n
-						}
-					}
-					if sv, ok := v.(string); ok {
-						return sv
-					}
-					j, _ := json.Marshal(v)
-					return string(j)
-				}
-				return ""
-			}
-			_ = w.Write([]string{d.Source, d.Target, d.Type, str("protocol"), str("criticality"), str("data"), str("classification")})
-		}
-	default:
-		return nil, engine.Required("what", "indica capabilities o dependencies")
-	}
-	w.Flush()
-	return buf.Bytes(), nil
-}
-
-// importBundle importa un catalogo JSON: tipi di relazione, capability, dipendenze,
-// tecnologie e valutazioni TIME, in quest'ordine.
-func (s *Service) importBundle(ctx context.Context, tx pgx.Tx, actor engine.Actor, b *EABundle, rep *EAImportReport) error {
-	if b.Format != EAFormat {
-		return engine.InvalidValue("format", "formato %q non riconosciuto (atteso %s)", b.Format, EAFormat)
-	}
-	if n := len(b.Capabilities) + len(b.Dependencies) + len(b.Technologies) + len(b.Time); n > maxImportRows*4 {
-		return engine.InvalidCode("validation.architecture.catalog_too_big", "json", "catalogo troppo grande")
-	}
-	for i, t := range b.RelationTypes {
-		outcome, msg, err := inSavepoint(ctx, tx, func(tx pgx.Tx) (string, error) {
-			if existing, err := relationType(ctx, tx, t.Key); err != nil {
-				return "", err
-			} else if existing != nil {
-				t.Key = existing.Key
-				if _, err := s.UpdateRelationType(ctx, tx, actor, existing.Key, t); err != nil {
-					return "", err
-				}
-				return "updated", nil
-			}
-			if _, err := s.CreateRelationType(ctx, tx, actor, t); err != nil {
-				return "", err
-			}
-			return "created", nil
-		})
-		if err != nil {
-			return err
-		}
-		rep.add(EAImportRow{Kind: "relation_type", Line: i + 1, Name: t.Key, Outcome: outcome, Message: msg})
-	}
-	// Le capability passano dallo stesso percorso del CSV.
-	rows := &csvRows{cols: map[string]int{"code": 0, "name": 1, "parent": 2, "criticality": 3, "description": 4, "apps": 5, "assets": 6, "position": 7}}
-	for i, c := range b.Capabilities {
-		rows.recs = append(rows.recs, []string{c.Code, c.Name, c.Parent, c.Criticality, c.Description,
-			strings.Join(c.Applications, "|"), strings.Join(c.Assets, "|"), itoaPos(c.Position)})
-		rows.line = append(rows.line, i+1)
-	}
-	if err := s.importCapabilities(ctx, tx, actor, rows, rep); err != nil {
-		return err
-	}
-	for i, d := range b.Dependencies {
-		if err := s.importDependency(ctx, tx, actor, i+1, d.Source, d.Target, d.Type, d.Attrs, rep); err != nil {
-			return err
-		}
-	}
-	for i, t := range b.Technologies {
-		outcome, msg, err := inSavepoint(ctx, tx, func(tx pgx.Tx) (string, error) {
-			var id string
-			err := tx.QueryRow(ctx, `select id from technologies where lower(name) = lower($1) and lower(version) = lower($2)`, t.Name, t.Version).Scan(&id)
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return "", err
-			}
-			outcome := "updated"
-			if id == "" {
-				outcome = "created"
-			}
-			tech, err := s.SaveTechnology(ctx, tx, actor, id, TechnologyInput{Name: &t.Name, Version: &t.Version, Vendor: &t.Vendor, Category: &t.Category,
-				EndOfSupport: &t.EndOfSupport, EndOfLife: &t.EndOfLife})
-			if err != nil {
-				return "", err
-			}
-			for _, a := range t.Applications {
-				n, err := resolveNode(ctx, tx, a, []string{AppType})
-				if err != nil {
-					return "", err
-				}
-				if n == nil {
-					return "", engine.NotFound("applications", "application", "applicazione %q inesistente", a)
-				}
-				if _, err := tx.Exec(ctx, `insert into application_technologies (tenant_id, application_id, technology_id)
-					values (app_tenant(), $1, $2) on conflict do nothing`, n.ID, tech.ID); err != nil {
-					return "", err
-				}
-			}
-			return outcome, nil
-		})
-		if err != nil {
-			return err
-		}
-		rep.add(EAImportRow{Kind: "technology", Line: i + 1, Name: strings.TrimSpace(t.Name + " " + t.Version), Outcome: outcome, Message: msg})
-	}
-	for i, t := range b.Time {
-		outcome, msg, err := inSavepoint(ctx, tx, func(tx pgx.Tx) (string, error) {
-			return "updated", s.SetTime(ctx, tx, actor, t.Application, TimeInput{Rating: t.Rating, Note: t.Note})
-		})
-		if err != nil {
-			return err
-		}
-		rep.add(EAImportRow{Kind: "time", Line: i + 1, Name: t.Application, Outcome: outcome, Message: msg})
-	}
-	return nil
-}
-
-func itoaPos(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	var d []byte
-	for n > 0 {
-		d = append([]byte{byte('0' + n%10)}, d...)
-		n /= 10
-	}
-	return string(d)
-}

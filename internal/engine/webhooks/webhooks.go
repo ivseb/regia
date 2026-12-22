@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/webhooks/internal/webhooksql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/secretbox"
@@ -59,12 +60,14 @@ type Error struct {
 	Msg    string
 }
 
+// Error restituisce il messaggio da mostrare così com'è; stato e codice servono all'API.
 func (e *Error) Error() string { return e.Msg }
 
 func invalid(field, msg string) error {
 	return &Error{Status: 422, Code: "validation", Field: field, Msg: msg}
 }
 
+// ErrNotFound: identificatore non valido o webhook inesistente nell'organizzazione (404).
 var ErrNotFound = &Error{Status: 404, Code: "webhook.not_found", Msg: "webhook inesistente"}
 
 // Actor è l'amministratore che configura.
@@ -97,6 +100,7 @@ type Service struct {
 	client *http.Client
 }
 
+// New crea il servizio dei webhook. I valori mancanti hanno un default: timeout di 10 secondi, cassaforte dei segreti con chiave casuale in memoria (i segreti cifrati non sopravvivono al riavvio), registro predefinito e client HTTP che rifiuta gli indirizzi privati salvo AllowPrivate.
 func New(o Options) *Service {
 	if o.Timeout == 0 {
 		o.Timeout = 10 * time.Second
@@ -187,37 +191,27 @@ func newSecret() string {
 
 func secretContext(id string) string { return "webhook:" + id }
 
-func audited(ctx context.Context, tx pgx.Tx, a Actor, action, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "webhook", EntityID: id, Payload: payload,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP})
+func audited(ctx context.Context, tx pgx.Tx, a Actor, action, id string, payload any) error {
+	e := audit.Event{Action: action, EntityType: "webhook", EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}
+	if payload == nil {
+		return audit.Append(ctx, tx, e)
+	}
+	return audit.AppendPayload(ctx, tx, e, payload)
 }
 
 // List elenca i webhook del tenant con lo stato delle ultime consegne.
 func (s *Service) List(ctx context.Context, tenantID string) ([]Webhook, error) {
 	out := []Webhook{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			select w.id, w.name, w.url, w.events, w.filter, w.active, w.secret_hint, w.created_at, w.updated_at,
-			  l.status, l.at,
-			  (select count(*) from webhook_deliveries d where d.webhook_id = w.id and d.status = 'failed' and d.created_at > now() - interval '24 hours'),
-			  (select count(*) from webhook_deliveries d where d.webhook_id = w.id and d.status = 'pending')
-			from webhooks w
-			left join lateral (select d.status, coalesce(d.last_attempt_at, d.created_at) as at from webhook_deliveries d
-			                   where d.webhook_id = w.id order by d.created_at desc limit 1) l on true
-			order by lower(w.name), w.created_at`)
+		rows, err := webhooksql.New(tx).ListWebhooks(ctx)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var w Webhook
-			if err := rows.Scan(&w.ID, &w.Name, &w.URL, &w.Events, &w.Filter, &w.Active, &w.SecretHint, &w.CreatedAt, &w.UpdatedAt,
-				&w.LastStatus, &w.LastAt, &w.Failing, &w.Pending); err != nil {
-				return err
-			}
-			out = append(out, w)
+		for _, r := range rows {
+			out = append(out, webhookOf(r))
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -235,19 +229,19 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, string
 	}
 	active := in.Active == nil || *in.Active
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from webhooks").Scan(&n); err != nil {
+		q := webhooksql.New(tx)
+		n, err := q.CountWebhooks(ctx)
+		if err != nil {
 			return err
 		}
 		if n >= 50 {
 			return invalid("name", "al massimo 50 webhook per organizzazione")
 		}
-		if _, err := tx.Exec(ctx, `insert into webhooks (tenant_id, id, name, url, secret_enc, secret_hint, events, filter, active, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			id, in.Name, in.URL, sealed, secret[:10], in.Events, in.Filter, active, sqlval.Nullable(a.MemberID)); err != nil {
+		if err := q.InsertWebhook(ctx, webhooksql.InsertWebhookParams{ID: id, Name: in.Name, Url: in.URL, SecretEnc: sealed,
+			SecretHint: secret[:10], Events: in.Events, Filter: in.Filter, Active: active, CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 			return err
 		}
-		return audited(ctx, tx, a, "webhook.create", id, map[string]any{"events": in.Events, "active": active, "filter": in.Filter != ""})
+		return audited(ctx, tx, a, "webhook.create", id, createAudit{Active: active, Events: in.Events, Filter: in.Filter != ""})
 	})
 	if err != nil {
 		return "", "", err
@@ -264,20 +258,15 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, in Input) erro
 		return err
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		q := `update webhooks set name = $2, url = $3, events = $4, filter = $5, updated_at = now()`
-		args := []any{id, in.Name, in.URL, in.Events, in.Filter}
-		if in.Active != nil {
-			q += ", active = $6"
-			args = append(args, *in.Active)
-		}
-		tag, err := tx.Exec(ctx, q+" where id = $1", args...)
+		n, err := webhooksql.New(tx).UpdateWebhook(ctx, webhooksql.UpdateWebhookParams{ID: id, Name: in.Name, Url: in.URL,
+			Events: in.Events, Filter: in.Filter, Active: in.Active})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
-		return audited(ctx, tx, a, "webhook.update", id, map[string]any{"events": in.Events, "active": in.Active, "filter": in.Filter != ""})
+		return audited(ctx, tx, a, "webhook.update", id, updateAudit{Active: in.Active, Events: in.Events, Filter: in.Filter != ""})
 	})
 }
 
@@ -287,11 +276,11 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from webhooks where id = $1", id)
+		n, err := webhooksql.New(tx).DeleteWebhook(ctx, id)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return audited(ctx, tx, a, "webhook.delete", id, nil)
@@ -309,11 +298,11 @@ func (s *Service) RotateSecret(ctx context.Context, a Actor, id string) (string,
 		return "", err
 	}
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "update webhooks set secret_enc = $2, secret_hint = $3, updated_at = now() where id = $1", id, sealed, secret[:10])
+		n, err := webhooksql.New(tx).RotateWebhookSecret(ctx, webhooksql.RotateWebhookSecretParams{ID: id, SecretEnc: sealed, SecretHint: secret[:10]})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return audited(ctx, tx, a, "webhook.secret_rotate", id, nil)
@@ -345,25 +334,23 @@ func (s *Service) Deliveries(ctx context.Context, tenantID, id string) ([]Delive
 	}
 	out := []Delivery{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var exists bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from webhooks where id = $1)", id).Scan(&exists); err != nil {
+		q := webhooksql.New(tx)
+		exists, err := q.WebhookExists(ctx, id)
+		if err != nil {
 			return err
 		}
 		if !exists {
 			return ErrNotFound
 		}
-		rows, err := tx.Query(ctx, `select id, event_id, event, status, attempts, response_status, last_error, duration_ms,
-			case when status = 'pending' then next_attempt_at end, last_attempt_at, created_at, redelivery_of, body
-			from webhook_deliveries where webhook_id = $1 order by created_at desc limit 100`, id)
+		rows, err := q.ListDeliveries(ctx, id)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Delivery])
-		return err
+		for _, r := range rows {
+			out = append(out, deliveryOf(r))
+		}
+		return nil
 	})
-	if out == nil {
-		out = []Delivery{}
-	}
 	return out, err
 }
 
@@ -374,17 +361,14 @@ func (s *Service) Redeliver(ctx context.Context, a Actor, deliveryID string) (st
 	}
 	id := db.NewID()
 	err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var webhookID string
-		err := tx.QueryRow(ctx, `insert into webhook_deliveries (tenant_id, id, webhook_id, event_id, event, body, redelivery_of)
-			select tenant_id, $1, webhook_id, event_id, event, body, id from webhook_deliveries where id = $2
-			returning webhook_id`, id, deliveryID).Scan(&webhookID)
+		webhookID, err := webhooksql.New(tx).RedeliverDelivery(ctx, webhooksql.RedeliverDeliveryParams{ID: id, SourceID: deliveryID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return &Error{Status: 404, Code: "webhook.delivery_not_found", Msg: "consegna inesistente"}
 		}
 		if err != nil {
 			return err
 		}
-		return audited(ctx, tx, a, "webhook.redeliver", webhookID, map[string]any{"delivery": deliveryID, "new_delivery": id})
+		return audited(ctx, tx, a, "webhook.redeliver", webhookID, redeliverAudit{Delivery: deliveryID, NewDelivery: id})
 	})
 	return id, err
 }
@@ -396,20 +380,20 @@ func (s *Service) Ping(ctx context.Context, a Actor, id string) (string, error) 
 	}
 	deliveryID := db.NewID()
 	err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var exists bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from webhooks where id = $1)", id).Scan(&exists); err != nil {
+		q := webhooksql.New(tx)
+		exists, err := q.WebhookExists(ctx, id)
+		if err != nil {
 			return err
 		}
 		if !exists {
 			return ErrNotFound
 		}
-		ev := s.envelope(ctx, tx, PingEvent, time.Now(), nil, nil, map[string]any{"webhook_id": id, "message": "Evento di prova da Regia"})
+		ev := s.envelope(ctx, tx, PingEvent, time.Now(), nil, nil, pingData{Message: "Evento di prova da Regia", WebhookID: id})
 		body, err := ev.marshal()
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into webhook_deliveries (tenant_id, id, webhook_id, event_id, event, body)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, deliveryID, id, ev.ID, PingEvent, body); err != nil {
+		if err := q.InsertDelivery(ctx, webhooksql.InsertDeliveryParams{ID: deliveryID, WebhookID: id, EventID: ev.ID, Event: PingEvent, Body: body}); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "webhook.ping", id, nil)

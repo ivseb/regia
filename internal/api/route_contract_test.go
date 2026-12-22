@@ -6,11 +6,17 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"io/fs"
+	"maps"
 	"os"
-	"path/filepath"
+	"path"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
+
+	scimhttp "regia/internal/api/scim"
+	"regia/internal/api/shared"
 )
 
 type routePolicy struct{ module, guard, perimeter string }
@@ -36,7 +42,7 @@ func TestRouteContract(t *testing.T) {
 		}
 		want[fields[0]] = routePolicy{fields[1], fields[2], fields[3]}
 	}
-	for _, mismatch := range policyDifferences(want, registeredRoutes(t)) {
+	for _, mismatch := range policyDifferences(want, registeredRoutes(t, os.DirFS("."))) {
 		t.Errorf("testdata/routes.tsv: %s", mismatch)
 	}
 }
@@ -68,36 +74,126 @@ func TestRouteWithoutDeclaration(t *testing.T) {
 	}
 }
 
-func apiFiles(t *testing.T, visit func(string, *ast.File)) {
+const apiRoot = "regia/internal/api"
+
+// Il percorso relativo completo distingue i gestori che hanno lo stesso nome
+// in aree diverse. Anche le prove su JSON ed errori usano questo inventario.
+type apiSource struct {
+	path    string
+	file    *ast.File
+	imports apiImports
+}
+
+type apiImports map[string]string
+
+func apiFiles(t *testing.T, root fs.FS) []apiSource {
 	t.Helper()
-	files, err := filepath.Glob("*.go")
+	var sources []apiSource
+	err := fs.WalkDir(root, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			return nil
+		}
+		src, err := fs.ReadFile(root, name)
+		if err != nil {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		imports := apiImports{}
+		for _, spec := range file.Imports {
+			pkg, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			alias := path.Base(pkg)
+			if spec.Name != nil {
+				alias = spec.Name.Name
+			}
+			if alias == "." {
+				t.Fatalf("%s: use an explicit import for %s", name, pkg)
+			}
+			imports[alias] = pkg
+		}
+		sources = append(sources, apiSource{name, file, imports})
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range files {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
-		if err != nil {
-			t.Fatal(err)
-		}
-		visit(path, f)
+	return sources
+}
+
+// Il nome locale di un import può cambiare senza cambiare il controllo di accesso.
+func (imports apiImports) name(expr ast.Expr) string {
+	sel, ok := expr.(*ast.SelectorExpr)
+	if !ok {
+		return types.ExprString(expr)
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok || imports[id.Name] == "" {
+		return types.ExprString(expr)
+	}
+	pkg := imports[id.Name]
+	switch pkg {
+	case "encoding/json", "net/http", "regia/internal/platform/rbac", "regia/internal/ai/mcpserver", apiRoot + "/shared":
+		return path.Base(pkg) + "." + sel.Sel.Name
+	default:
+		return pkg + "." + sel.Sel.Name
 	}
 }
 
-func registeredRoutes(t *testing.T) map[string]routePolicy {
+// Ogni pacchetto può usare costanti diverse con lo stesso nome. Quelle
+// importate sono accessibili soltanto attraverso l'alias effettivo del file.
+func routeConstants(files []apiSource) map[string]routeValues {
+	packages := map[string]routeValues{}
+	for _, src := range files {
+		pkg := path.Join(apiRoot, path.Dir(src.path))
+		if packages[pkg] == nil {
+			packages[pkg] = routeValues{}
+		}
+		for _, decl := range src.file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.CONST {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				packages[pkg].collect(spec)
+			}
+		}
+	}
+	return packages
+}
+
+func (src apiSource) routeValues(packages map[string]routeValues) routeValues {
+	values := maps.Clone(packages[path.Join(apiRoot, path.Dir(src.path))])
+	for alias, pkg := range src.imports {
+		for name, val := range packages[pkg] {
+			if ast.IsExported(name) {
+				values[alias+"."+name] = val
+			}
+		}
+	}
+	return values
+}
+
+func registeredRoutes(t *testing.T, root fs.FS) map[string]routePolicy {
 	routes := map[string]routePolicy{}
-	apiFiles(t, func(path string, file *ast.File) {
+	files := apiFiles(t, root)
+	packages := routeConstants(files)
+	for _, src := range files {
+		path, file := src.path, src.file
+		valuesByFile := src.routeValues(packages)
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil {
 				continue
 			}
-			values := routeValues{"MCPPath": {MCPPath}, "scimPrefix": {scimPrefix},
-				"oauthWellKnownResource": {oauthWellKnownResource}, "oauthWellKnownServer": {oauthWellKnownServer},
-				"oauthTokenPath": {oauthTokenPath}, "oauthAuthorizePath": {oauthAuthorizePath},
-				"oauthRegisterPath": {oauthRegisterPath}, "oauthRevokePath": {oauthRevokePath}}
+			values := maps.Clone(valuesByFile)
 			direct := map[*ast.SelectorExpr]bool{}
 			for n := range ast.Preorder(fn.Body) {
 				if sel, ok := n.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Handle" || sel.Sel.Name == "HandleFunc") && !direct[sel] {
@@ -125,23 +221,23 @@ func registeredRoutes(t *testing.T) map[string]routePolicy {
 					if !ok {
 						verb, uri = "*", pattern
 					}
-					guard := routeGuard(call.Args[1])
+					guard := src.routeGuard(call.Args[1])
 					if guard == "anonymous" {
 						switch pattern {
 						case "GET /healthz":
 							guard = "public"
-						case "/api/", scimPrefix + "/":
+						case "/api/", scimhttp.ScimPrefix + "/":
 							guard = "not-found"
 						default:
 							t.Fatalf("%s: declare an explicit access guard for %s", path, pattern)
 						}
 					}
-					module := cmp.Or(moduleForRequest(verb, uri), "core")
+					module := cmp.Or(shared.ModuleForRequest(verb, uri), "core")
 					routes[pattern] = routePolicy{module, guard, routePerimeter(uri, guard)}
 				}
 			}
 		}
-	})
+	}
 	return routes
 }
 
@@ -173,6 +269,8 @@ func (v routeValues) expand(expr ast.Expr) []string {
 	switch e := expr.(type) {
 	case *ast.Ident:
 		return v[e.Name]
+	case *ast.SelectorExpr:
+		return v[types.ExprString(e)]
 	case *ast.BasicLit:
 		if e.Kind == token.STRING {
 			if val, err := strconv.Unquote(e.Value); err == nil {
@@ -201,23 +299,49 @@ func (v routeValues) expand(expr ast.Expr) []string {
 	return values
 }
 
-func routeGuard(expr ast.Expr) string {
+func (src apiSource) guardName(expr ast.Expr) string {
+	name := src.imports.name(expr)
+	switch name {
+	case "s.SessionOnly":
+		return "s.sessionOnly"
+	case "s.PlatformAdmin":
+		return "s.platformAdmin"
+	}
+	if sel, ok := expr.(*ast.SelectorExpr); ok && sel.Sel.Name == "Spa" {
+		if p, ok := ast.Unparen(sel.X).(*ast.UnaryExpr); ok && p.Op == token.AND {
+			if lit, ok := p.X.(*ast.CompositeLit); ok && src.imports.name(lit.Type) == apiRoot+"/spa.Server" {
+				return "s.spa"
+			}
+		}
+	}
+	local, shared := strings.CutPrefix(name, "shared.")
+	if shared || path.Dir(src.path) == "shared" {
+		switch local {
+		case "InTenant", "SessionTenant", "Authed", "InternalOnly", "Reads", "Can",
+			"Personal", "PersonalTenant", "Session", "AdminSession", "AdminOnly", "CanSimulate", "CanInvolve":
+			return strings.ToLower(local[:1]) + local[1:]
+		}
+	}
+	return name
+}
+
+func (src apiSource) routeGuard(expr ast.Expr) string {
 	switch h := expr.(type) {
 	case *ast.FuncLit:
 		return "anonymous"
 	case *ast.CallExpr:
-		name := types.ExprString(h.Fun)
+		name := src.guardName(h.Fun)
 		switch name {
 		case "reads", "can":
-			return name + "(" + types.ExprString(h.Args[0]) + ")"
+			return name + "(" + src.imports.name(h.Args[0]) + ")"
 		case "sessionTenant", "inTenant", "authed":
-			if inner, ok := h.Args[0].(*ast.CallExpr); ok && types.ExprString(inner.Fun) == "internalOnly" {
-				return name + "+" + types.ExprString(inner.Fun)
+			if inner, ok := h.Args[0].(*ast.CallExpr); ok && src.guardName(inner.Fun) == "internalOnly" {
+				return name + "+" + src.guardName(inner.Fun)
 			}
 		}
 		return name
 	default:
-		return types.ExprString(expr)
+		return src.guardName(expr)
 	}
 }
 
@@ -228,9 +352,9 @@ func routePerimeter(path, guard string) string {
 		return "none"
 	case strings.HasSuffix(guard, "+internalOnly"):
 		return "tenant-internal"
-	case group(scimPrefix):
+	case group(scimhttp.ScimPrefix):
 		return "scim"
-	case path == MCPPath:
+	case path == shared.MCPPath:
 		return "mcp"
 	case group("/api/v1/supplier-portal"):
 		return "supplier"
@@ -278,5 +402,34 @@ func TestRoutePerimeters(t *testing.T) {
 		if got := routePerimeter(test.path, test.guard); got != test.scope {
 			t.Errorf("%s: got %s, want %s", test.path, got, test.scope)
 		}
+	}
+}
+
+func TestNestedRouteContract(t *testing.T) {
+	files := fstest.MapFS{
+		"shared/paths.go": {Data: []byte(`package shared
+			const Base = "/api/v1/"`)},
+		"sample/area/routes.go": {Data: []byte(`package area
+			import (
+				access "regia/internal/api/shared"
+				perm "regia/internal/platform/rbac"
+			)
+			func register() {
+				mux.HandleFunc("POST "+access.Base+"example", access.Can(perm.TenantAdmin, create))
+				mux.HandleFunc("GET "+access.Base+"example", access.InTenant(access.InternalOnly(read)))
+			}`)},
+		"sample/area/routes_test.go": {Data: []byte("ignored")},
+	}
+	got := registeredRoutes(t, files)
+	want := map[string]routePolicy{
+		"POST /api/v1/example": {"core", "can(rbac.TenantAdmin)", "tenant-admin"},
+		"GET /api/v1/example":  {"core", "inTenant+internalOnly", "tenant-internal"},
+	}
+	if diff := policyDifferences(want, got); len(diff) != 0 {
+		t.Fatal(diff)
+	}
+	delete(want, "POST /api/v1/example")
+	if diff := policyDifferences(want, got); len(diff) != 1 || !strings.HasPrefix(diff[0], "POST /api/v1/example\t") {
+		t.Fatalf("unlisted route accepted: %v", diff)
 	}
 }

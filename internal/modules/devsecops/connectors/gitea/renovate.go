@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
+	"regia/internal/modules/devsecops/connectors/gitea/internal/giteasql"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
@@ -23,7 +24,9 @@ import (
 // token dell'integrazione abbia il permesso di scrittura sul repository: senza, si copia il file.
 
 var (
+	// ErrRenovateAligned: il repository ha già la configurazione di Renovate generata da Regia (409): non c'è niente da proporre.
 	ErrRenovateAligned = &Error{Status: 409, Code: "renovate.aligned", Msg: "il repository ha già questa configurazione: non c'è niente da proporre"}
+	// ErrRenovateNoWrite: il token dell'integrazione non può scrivere sul repository (403): il file si copia e la pull request si apre a mano.
 	ErrRenovateNoWrite = &Error{Status: 403, Code: "renovate.no_write", Msg: giteaapi.ErrNoWrite.Error() + ". Copia il file e apri la pull request a mano"}
 )
 
@@ -42,15 +45,14 @@ func (s *Service) renovateRepo(ctx context.Context, tenantID, repository string)
 	var it *Integration
 	var sec secrets
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `select r.integration_id::text, r.full_name, coalesce(nullif(r.default_branch, ''), 'main') from connector_repositories r
-			join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind = 'gitea'
-			where lower(r.full_name) = lower($1) and r.missing_since is null and not r.archived limit 1`, repository).Scan(&r.integrationID, &r.fullName, &r.branch)
+		target, err := giteasql.New(tx).RenovateTarget(ctx, repository)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrRepoNotFound
 		}
 		if err != nil {
 			return err
 		}
+		r = renovateRepo{integrationID: target.IntegrationID, fullName: target.FullName, branch: target.Branch}
 		it, sec, err = s.load(ctx, tx, r.integrationID)
 		return err
 	})

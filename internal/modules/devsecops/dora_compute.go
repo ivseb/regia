@@ -327,7 +327,18 @@ type Point struct {
 	At      time.Time
 	Key     string
 	Value   float64
-	Dims    map[string]any
+	Dims    doraPointDims
+}
+
+// doraPointDims è il contorno salvato con ogni punto (colonna dims): i conteggi dietro al valore, il livello e se il
+// periodo è ancora in corso. Le chiavi assenti restano assenti nel JSON, perché chi legge le distingue dallo zero.
+type doraPointDims struct {
+	Deploys  *int   `json:"deploys,omitempty"`
+	Attempts *int   `json:"attempts,omitempty"`
+	Failed   *int   `json:"failed,omitempty"`
+	N        *int   `json:"n,omitempty"`
+	Level    string `json:"level,omitempty"`
+	Partial  bool   `json:"partial,omitempty"`
 }
 
 func buckets(period string, now time.Time, full bool) []time.Time {
@@ -374,30 +385,25 @@ func (d *doraData) computePoints(tenant string, st DoraSettings, now time.Time, 
 // valuePoints: le righe di metric_points di un soggetto e un periodo.
 func valuePoints(sub Subject, period string, at time.Time, v Values, th map[string]Ladder) []Point {
 	levels, overall := v.Levels(th)
-	mk := func(key string, val float64, dims map[string]any) Point {
+	mk := func(key string, val float64, dims doraPointDims) Point {
 		if l, ok := levels[key]; ok {
-			dims["level"] = Levels[l]
+			dims.Level = Levels[l]
 		}
-		if v.Partial {
-			dims["partial"] = true
-		}
+		dims.Partial = v.Partial
 		return Point{Subject: sub, Period: period, At: at, Key: pointPrefix + key, Value: val, Dims: dims}
 	}
-	pts := []Point{mk(MetricFrequency, v.Freq, map[string]any{"deploys": v.Deploys, "attempts": v.Attempts, "failed": v.Failed})}
+	pts := []Point{mk(MetricFrequency, v.Freq, doraPointDims{Deploys: &v.Deploys, Attempts: &v.Attempts, Failed: &v.Failed})}
 	if v.Lead != nil {
-		pts = append(pts, mk(MetricLeadTime, *v.Lead, map[string]any{"n": v.LeadN}))
+		pts = append(pts, mk(MetricLeadTime, *v.Lead, doraPointDims{N: &v.LeadN}))
 	}
 	if v.CFR != nil {
-		pts = append(pts, mk(MetricFailure, *v.CFR, map[string]any{"attempts": v.Attempts, "failed": v.Failed}))
+		pts = append(pts, mk(MetricFailure, *v.CFR, doraPointDims{Attempts: &v.Attempts, Failed: &v.Failed}))
 	}
 	if v.MTTR != nil {
-		pts = append(pts, mk(MetricRestore, *v.MTTR, map[string]any{"n": v.MTTRN}))
+		pts = append(pts, mk(MetricRestore, *v.MTTR, doraPointDims{N: &v.MTTRN}))
 	}
 	if overall >= 0 {
-		dims := map[string]any{"level": Levels[overall]}
-		if v.Partial {
-			dims["partial"] = true
-		}
+		dims := doraPointDims{Level: Levels[overall], Partial: v.Partial}
 		pts = append(pts, Point{Subject: sub, Period: period, At: at, Key: pointPrefix + metricLevel, Value: float64(overall), Dims: dims})
 	}
 	return pts

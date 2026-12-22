@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/releasesql"
+	"regia/internal/platform/sqlval"
 )
 
 // «Cosa porta la promozione»: per ogni servizio di un'applicazione, tra un ambiente e il
@@ -64,6 +66,7 @@ func (s *Service) Promotions(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	var args []any
 	scope := envServiceScope("", application, "", false, "", "", &args)
+	// Testuale: il perimetro dei servizi (envServiceScope) e la vista delle versioni in esercizio (envRunningSQL) sono frammenti composti a runtime.
 	rows, err := tx.Query(ctx, `with run as (`+envRunningSQL("d.service_id in (select sv.id"+envServiceFrom+" where "+scope+")")+`)
 		select run.service_id::text, sv.name, run.name, run.is_production, run.version
 		from run join services sv on sv.id = run.service_id
@@ -134,26 +137,22 @@ func (s *Service) Promotions(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // versionCVEs sono le vulnerabilità ancora da decidere nell'ultima analisi per scanner della
 // versione, per CVE e pacchetto. ok falso: la versione non è mai stata analizzata.
 func versionCVEs(ctx context.Context, tx pgx.Tx, serviceID, version string) (map[string]PromoCVE, bool, error) {
-	var n int
-	if err := tx.QueryRow(ctx, "select count(*) from vuln_reports where service_id = $1 and lower(version) = lower($2)", serviceID, version).Scan(&n); err != nil || n == 0 {
+	q := releasesql.New(tx)
+	n, err := q.VulnReportCount(ctx, releasesql.VulnReportCountParams{ServiceID: serviceID, Version: version})
+	if err != nil || n == 0 {
 		return nil, false, err
 	}
-	rows, err := tx.Query(ctx, `with rep as (
-			select distinct on (scanner) id from vuln_reports where service_id = $1 and lower(version) = lower($2) order by scanner, scanned_at desc
-		)
-		select distinct f.cve, f.severity, coalesce(f.package, ''), coalesce(f.fixed_in, ''), f.kev
-		from rep join vuln_report_findings l on l.report_id = rep.id join findings f on f.id = l.finding_id
-		where f.severity <> 'info' and `+envOpenCond, serviceID, version)
+	// Le CVE ancora aperte: stessa condizione di envOpenCond (vulnview.go).
+	rows, err := q.VersionPromotionFindings(ctx, releasesql.VersionPromotionFindingsParams{ServiceID: serviceID, Version: version})
 	if err != nil {
 		return nil, false, err
 	}
 	out := map[string]PromoCVE{}
-	var c PromoCVE
-	_, err = pgx.ForEachRow(rows, []any{&c.CVE, &c.Severity, &c.Package, &c.FixedIn, &c.KEV}, func() error {
+	for _, r := range rows {
+		c := PromoCVE{CVE: sqlval.Deref(r.Cve), Severity: r.Severity, Package: r.Package, FixedIn: r.FixedIn, KEV: r.Kev}
 		out[c.CVE+"|"+strings.ToLower(c.Package)] = c
-		return nil
-	})
-	return out, true, err
+	}
+	return out, true, nil
 }
 
 // cveDiff: le vulnerabilità di a che non sono in b, dalla più grave.
@@ -178,26 +177,23 @@ func cveDiff(a, b map[string]PromoCVE) []PromoCVE {
 
 // versionComponents sono i componenti dell'SBOM più recente della versione, per nome.
 func versionComponents(ctx context.Context, tx pgx.Tx, serviceID, version string) (map[string]string, bool, error) {
-	var id string
-	err := tx.QueryRow(ctx, "select id::text from sboms where service_id = $1 and lower(version) = lower($2) order by received_at desc limit 1", serviceID, version).Scan(&id)
+	q := releasesql.New(tx)
+	id, err := q.LatestSbomID(ctx, releasesql.LatestSbomIDParams{ServiceID: serviceID, Version: version})
 	if err == pgx.ErrNoRows {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, err
 	}
-	rows, err := tx.Query(ctx, `select c.name, coalesce(c.version, '') from sbom_components sc join components c on c.id = sc.component_id
-		where sc.sbom_id = $1`, id)
+	rows, err := q.SbomComponentVersions(ctx, id)
 	if err != nil {
 		return nil, false, err
 	}
 	out := map[string]string{}
-	var name, v string
-	_, err = pgx.ForEachRow(rows, []any{&name, &v}, func() error {
-		out[name] = v
-		return nil
-	})
-	return out, true, err
+	for _, r := range rows {
+		out[r.Name] = r.Version
+	}
+	return out, true, nil
 }
 
 // componentDiff confronta i componenti di arrivo (to) con quelli che salgono (up).

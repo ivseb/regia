@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/planning/internal/planboardsql"
 	"regia/internal/platform/calendar"
 )
 
@@ -45,17 +46,9 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.ErrForbidden
 	}
 	from := monday(time.Now())
-	to := from.AddDate(0, 0, 26*7-1)
-	var last *time.Time
-	if err := tx.QueryRow(ctx, `select max(e.due_at) from delivery_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.due_at is not null and x.team_id is not null`).Scan(&last); err != nil {
+	to, err := portfolioEnd(ctx, tx, from)
+	if err != nil {
 		return nil, err
-	}
-	if last != nil && last.After(to) {
-		to = *last
-	}
-	if limit := from.AddDate(3, 0, 0); to.After(limit) {
-		to = limit
 	}
 	teams, err := s.Load(ctx, tx, actor, from.Format(time.DateOnly), to.Format(time.DateOnly))
 	if err != nil {
@@ -73,34 +66,59 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 	for i, t := range teams {
 		idx[t.ID] = i
 	}
-	rows, err := tx.Query(ctx, `
-		select x.request_id::text, x.team_id::text, e.start_at, e.due_at, x.estimate_effort_days::float8
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.team_id is not null and e.start_at is not null and e.due_at is not null and x.estimate_effort_days > 0
-		  and x.request_id = any($3::uuid[]) and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and e.start_at <= $2 and e.due_at >= $1`, from, to, requestIDs)
+	rows, err := planboardsql.New(tx).RequestTeamEfforts(ctx, planboardsql.RequestTeamEffortsParams{RequestIds: requestIDs, FromAt: from, ToAt: to})
 	if err != nil {
 		return nil, err
 	}
+	mine, used := spreadEfforts(rows, teams, idx, from, to, n)
+	r1 := func(v float64) float64 { return math.Round(v*10) / 10 }
+	for rid, byTeam := range mine {
+		for _, te := range byTeam {
+			for j := range te.Weeks {
+				te.Weeks[j] = r1(te.Weeks[j])
+			}
+			te.Days = r1(te.Days)
+			out.Requests[rid] = append(out.Requests[rid], *te)
+		}
+	}
+	out.Teams = involvedTeams(teams, used, n, r1)
+	return out, nil
+}
+
+// portfolioEnd è la fine dell'orizzonte: almeno 26 settimane da from, fino all'ultimo impatto pianificato, al massimo 3 anni.
+func portfolioEnd(ctx context.Context, tx pgx.Tx, from time.Time) (time.Time, error) {
+	to := from.AddDate(0, 0, 26*7-1)
+	last, err := planboardsql.New(tx).LastPlannedDue(ctx)
+	if err != nil {
+		return to, err
+	}
+	if last != nil && last.After(to) {
+		to = *last
+	}
+	if limit := from.AddDate(3, 0, 0); to.After(limit) {
+		to = limit
+	}
+	return to, nil
+}
+
+// spreadEfforts distribuisce lo sforzo di ogni impatto sui giorni lavorativi del team, settimana per settimana:
+// restituisce lo sforzo per richiesta e team e quello usato da ciascun team.
+func spreadEfforts(rows []planboardsql.RequestTeamEffortsRow, teams []TeamLoad, idx map[string]int, from, to time.Time, n int) (map[string]map[string]*TeamEffort, [][]float64) {
 	mine := map[string]map[string]*TeamEffort{} // richiesta -> team
 	used := make([][]float64, len(teams))
 	for i := range used {
 		used[i] = make([]float64, n)
 	}
-	var reqID, teamID string
-	var st, en time.Time
-	var effort float64
-	if _, err := pgx.ForEachRow(rows, []any{&reqID, &teamID, &st, &en, &effort}, func() error {
+	for _, row := range rows {
+		reqID, teamID, st, en, effort := row.RequestID, row.TeamID, row.StartAt, row.DueAt, row.EffortDays
 		i, ok := idx[teamID]
 		if !ok {
-			return nil
+			continue
 		}
 		cal := teams[i].cal
 		days := cal.Workdays(st, en)
 		if days == 0 {
-			return nil
+			continue
 		}
 		per := effort / float64(days)
 		te := mine[reqID][teamID]
@@ -123,21 +141,13 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 			te.Days += per
 			used[i][j] += per
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
-	r1 := func(v float64) float64 { return math.Round(v*10) / 10 }
-	for rid, byTeam := range mine {
-		for _, te := range byTeam {
-			for j := range te.Weeks {
-				te.Weeks[j] = r1(te.Weeks[j])
-			}
-			te.Days = r1(te.Days)
-			out.Requests[rid] = append(out.Requests[rid], *te)
-		}
-	}
-	// Solo i team che le richieste chiamano in causa.
+	return mine, used
+}
+
+// involvedTeams tiene solo i team che le richieste chiamano in causa, con capacità e carico di base per settimana.
+func involvedTeams(teams []TeamLoad, used [][]float64, n int, r1 func(float64) float64) []TeamCapacity {
+	out := []TeamCapacity{}
 	for i, t := range teams {
 		involved := false
 		for _, v := range used[i] {
@@ -154,7 +164,7 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 			tc.Capacity[j] = w.Capacity
 			tc.Base[j] = r1(math.Max(w.Load-used[i][j], 0))
 		}
-		out.Teams = append(out.Teams, tc)
+		out = append(out, tc)
 	}
-	return out, nil
+	return out
 }

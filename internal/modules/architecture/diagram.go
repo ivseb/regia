@@ -14,10 +14,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
 
+// DiagramNode è un elemento del catalogo posizionato in un diagramma libero (x, y); Title, Shape e Group sono scelte di disegno.
 type DiagramNode struct {
 	Title string  `json:"title,omitempty"`
 	Shape string  `json:"shape,omitempty"`
@@ -27,6 +29,7 @@ type DiagramNode struct {
 	Y     float64 `json:"y"`
 }
 
+// DiagramNote è una nota di testo libera posizionata nel diagramma, senza legame con il catalogo.
 type DiagramNote struct {
 	ID   string  `json:"id"`
 	X    float64 `json:"x"`
@@ -35,6 +38,8 @@ type DiagramNote struct {
 	Text string  `json:"text"`
 }
 
+// DiagramLayout è il contenuto disegnato di un diagramma: nodi, note, tipi di relazione da mostrare (vuoto = tutti) e,
+// per i diagrammi C4, la specifica da cui il modello genera i nodi e le posizioni scelte dalla persona.
 type DiagramLayout struct {
 	Proposals []DraftEdge   `json:"proposals,omitempty"`
 	Nodes     []DiagramNode `json:"nodes"`
@@ -47,11 +52,14 @@ type DiagramLayout struct {
 	Pos map[string]DiagramPos `json:"pos,omitempty"`
 }
 
+// DiagramPos è la posizione scelta dalla persona per un riquadro di un diagramma C4.
 type DiagramPos struct {
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
 }
 
+// Diagram è un diagramma di architettura salvato, libero o C4. Version cresce a ogni modifica e serve a non
+// sovrascrivere il lavoro di un'altra persona; NodeCount è il numero di nodi disegnati.
 type Diagram struct {
 	ID          string        `json:"id"`
 	Name        string        `json:"name"`
@@ -81,41 +89,51 @@ type DiagramView struct {
 
 var diagramKinds = map[string]bool{"c4_context": true, "c4_container": true, "c4_component": true, "capability_map": true, "dependency": true, "archimate": true, "free": true}
 
-const selectDiagram = `select d.id, d.name, d.kind, d.description, d.version, d.layout, jsonb_array_length(coalesce(d.layout->'nodes', '[]')),
-	cm.display_name, um.display_name, d.updated_at
-	from diagrams d
-	left join members cm on cm.tenant_id = d.tenant_id and cm.id = d.created_by
-	left join members um on um.tenant_id = d.tenant_id and um.id = d.updated_by`
+// diagramRow è la riga di un diagramma, uguale per l'elenco, la lettura per identificativo e la ricerca per elemento.
+type diagramRow = archsql.ListDiagramsRow
 
-func scanDiagrams(rows pgx.Rows) ([]Diagram, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Diagram, error) {
-		var d Diagram
-		var raw []byte
-		err := r.Scan(&d.ID, &d.Name, &d.Kind, &d.Description, &d.Version, &raw, &d.NodeCount, &d.CreatedBy, &d.UpdatedBy, &d.UpdatedAt)
-		if err == nil {
-			err = json.Unmarshal(raw, &d.Layout)
-		}
+// asDiagramRows porta le righe delle altre due letture allo stesso tipo.
+func asDiagramRows[R archsql.DiagramByIDRow | archsql.DiagramsReferencingRow](rows []R) []diagramRow {
+	out := make([]diagramRow, len(rows))
+	for i, r := range rows {
+		out[i] = diagramRow(r)
+	}
+	return out
+}
+
+func diagramsFromRows(rows []diagramRow) ([]Diagram, error) {
+	out := make([]Diagram, 0, len(rows))
+	for _, r := range rows {
+		d := Diagram{ID: r.ID, Name: r.Name, Kind: r.Kind, Description: r.Description, Version: int(r.Version),
+			NodeCount: int(r.NodeCount), CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, UpdatedAt: r.UpdatedAt}
+		err := json.Unmarshal(r.Layout, &d.Layout)
 		if d.Layout.Nodes == nil {
 			d.Layout.Nodes = []DiagramNode{}
 		}
 		if d.Layout.Notes == nil {
 			d.Layout.Notes = []DiagramNote{}
 		}
-		return d, err
-	})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
 }
 
+// Diagrams elenca i diagrammi salvati; serve il permesso di lettura del catalogo.
 func (s *Service) Diagrams(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Diagram, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, selectDiagram+` order by lower(d.name)`)
+	rows, err := archsql.New(tx).ListDiagrams(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return scanDiagrams(rows)
+	return diagramsFromRows(rows)
 }
 
+// DiagramView restituisce un diagramma con i dati attuali dei nodi e gli archi tra di loro; ErrNotFound se l'id non è valido o non esiste.
 func (s *Service) DiagramView(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*DiagramView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
@@ -123,11 +141,11 @@ func (s *Service) DiagramView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !uuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, selectDiagram+` where d.id = $1`, id)
+	rows, err := archsql.New(tx).DiagramByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanDiagrams(rows)
+	list, err := diagramsFromRows(asDiagramRows(rows))
 	if err != nil {
 		return nil, err
 	}
@@ -174,6 +192,8 @@ func errC4Generate() error {
 	return engine.InvalidCode("validation.architecture.c4_generate", "kind", "i diagrammi C4 si generano da un'applicazione o da un asset logico (POST /api/v1/architecture/diagrams/c4 con root_id e level)")
 }
 
+// DiagramInput è la creazione o la modifica di un diagramma. In modifica un campo nil resta invariato e Version deve
+// essere quella corrente; Ref, solo alla creazione, collega il diagramma a un elemento nella stessa transazione.
 type DiagramInput struct {
 	Ref         string         `json:"ref"` // solo alla creazione, per collegare il lavoro nella stessa transazione
 	Name        *string        `json:"name"`
@@ -203,71 +223,104 @@ func (in *DiagramInput) validate() error {
 		return engine.TooLong("description", 4000, "descrizione troppo lunga (massimo 4000 caratteri)")
 	}
 	if l := in.Layout; l != nil {
-		if len(l.Nodes) > maxDiagramNodes {
-			return engine.InvalidParams("validation.architecture.diagram_nodes_max", "layout", map[string]any{"max": maxDiagramNodes}, "al massimo %d nodi per diagramma", maxDiagramNodes)
-		}
-		if len(l.Notes) > maxDiagramNotes {
-			return engine.InvalidParams("validation.architecture.diagram_notes_max", "layout", map[string]any{"max": maxDiagramNotes}, "al massimo %d annotazioni per diagramma", maxDiagramNotes)
-		}
-		seen := map[string]bool{}
-		nodes := l.Nodes[:0]
-		for _, n := range l.Nodes {
-			n.ID = strings.ToLower(n.ID)
-			n.Title = strings.TrimSpace(n.Title)
-			if len(n.Group) > 80 {
-				return engine.InvalidValue("group", "gruppo troppo lungo")
-			}
-			if strings.HasPrefix(n.ID, "p-") {
-				if !uuidRe.MatchString(n.ID[2:]) || n.Title == "" || len(n.Title) > 180 || (n.Shape != "application" && n.Shape != "database" && n.Shape != "service" && n.Shape != "actor" && n.Shape != "process") {
-					return engine.InvalidValue("layout", "controlla la forma proposta")
-				}
-			} else if !uuidRe.MatchString(n.ID) || n.Shape != "" || n.Title != "" {
-				return engine.InvalidValue("layout", "nodo %q non valido", n.ID)
-			}
-			if seen[n.ID] {
-				continue
-			}
-			seen[n.ID] = true
-			if !finite(n.X) || !finite(n.Y) {
-				return engine.InvalidCode("validation.architecture.diagram_node_position", "layout", "posizione del nodo fuori scala")
-			}
-			nodes = append(nodes, n)
-		}
-		l.Nodes = nodes
-		if err := l.validateProposals(seen); err != nil {
+		if err := l.validate(); err != nil {
 			return err
 		}
-		for i := range l.Notes {
-			nt := &l.Notes[i]
-			nt.Text = strings.TrimSpace(nt.Text)
-			if len(nt.Text) > 2000 {
-				return engine.TooLong("layout", 2000, "annotazione troppo lunga (massimo 2000 caratteri)")
-			}
-			if !finite(nt.X) || !finite(nt.Y) || nt.W < 0 || nt.W > 2000 {
-				return engine.InvalidCode("validation.architecture.diagram_note_position", "layout", "posizione dell'annotazione fuori scala")
-			}
-			if nt.ID == "" || len(nt.ID) > 40 {
-				nt.ID = db.NewID()
-			}
+	}
+	return nil
+}
+
+// validate controlla il layout e ne normalizza nodi, annotazioni e posizioni.
+func (l *DiagramLayout) validate() error {
+	if len(l.Nodes) > maxDiagramNodes {
+		return engine.InvalidParams("validation.architecture.diagram_nodes_max", "layout", map[string]any{"max": maxDiagramNodes}, "al massimo %d nodi per diagramma", maxDiagramNodes)
+	}
+	if len(l.Notes) > maxDiagramNotes {
+		return engine.InvalidParams("validation.architecture.diagram_notes_max", "layout", map[string]any{"max": maxDiagramNotes}, "al massimo %d annotazioni per diagramma", maxDiagramNotes)
+	}
+	seen, err := l.normalizeNodes()
+	if err != nil {
+		return err
+	}
+	if err := l.validateProposals(seen); err != nil {
+		return err
+	}
+	if err := l.normalizeNotes(); err != nil {
+		return err
+	}
+	if l.C4 != nil {
+		if err := validateC4(l.C4); err != nil {
+			return err
 		}
-		if l.C4 != nil {
-			if err := validateC4(l.C4); err != nil {
-				return err
-			}
+	}
+	if len(l.Pos) > maxDiagramNodes {
+		return engine.InvalidCode("validation.architecture.diagram_positions_too_many", "layout", "troppe posizioni")
+	}
+	for k, p := range l.Pos {
+		if len(k) > 80 || !finite(p.X) || !finite(p.Y) {
+			return engine.InvalidCode("validation.architecture.diagram_box_position", "layout", "posizione del riquadro fuori scala")
 		}
-		if len(l.Pos) > maxDiagramNodes {
-			return engine.InvalidCode("validation.architecture.diagram_positions_too_many", "layout", "troppe posizioni")
+	}
+	if len(l.EdgeTypes) > 50 {
+		return engine.InvalidCode("validation.architecture.diagram_relation_types_too_many", "layout", "troppi tipi di relazione")
+	}
+	if l.Notes == nil {
+		l.Notes = []DiagramNote{}
+	}
+	return nil
+}
+
+// validNode controlla un nodo del layout: un elemento del catalogo o una forma proposta.
+func validNode(n DiagramNode) error {
+	if len(n.Group) > 80 {
+		return engine.InvalidValue("group", "gruppo troppo lungo")
+	}
+	if strings.HasPrefix(n.ID, "p-") {
+		if !uuidRe.MatchString(n.ID[2:]) || n.Title == "" || len(n.Title) > 180 || (n.Shape != "application" && n.Shape != "database" && n.Shape != "service" && n.Shape != "actor" && n.Shape != "process") {
+			return engine.InvalidValue("layout", "controlla la forma proposta")
 		}
-		for k, p := range l.Pos {
-			if len(k) > 80 || !finite(p.X) || !finite(p.Y) {
-				return engine.InvalidCode("validation.architecture.diagram_box_position", "layout", "posizione del riquadro fuori scala")
-			}
+	} else if !uuidRe.MatchString(n.ID) || n.Shape != "" || n.Title != "" {
+		return engine.InvalidValue("layout", "nodo %q non valido", n.ID)
+	}
+	return nil
+}
+
+// normalizeNodes pulisce i nodi, toglie i doppioni e restituisce gli id visti.
+func (l *DiagramLayout) normalizeNodes() (map[string]bool, error) {
+	seen := map[string]bool{}
+	nodes := l.Nodes[:0]
+	for _, n := range l.Nodes {
+		n.ID = strings.ToLower(n.ID)
+		n.Title = strings.TrimSpace(n.Title)
+		if err := validNode(n); err != nil {
+			return nil, err
 		}
-		if len(l.EdgeTypes) > 50 {
-			return engine.InvalidCode("validation.architecture.diagram_relation_types_too_many", "layout", "troppi tipi di relazione")
+		if seen[n.ID] {
+			continue
 		}
-		if l.Notes == nil {
-			l.Notes = []DiagramNote{}
+		seen[n.ID] = true
+		if !finite(n.X) || !finite(n.Y) {
+			return nil, engine.InvalidCode("validation.architecture.diagram_node_position", "layout", "posizione del nodo fuori scala")
+		}
+		nodes = append(nodes, n)
+	}
+	l.Nodes = nodes
+	return seen, nil
+}
+
+// normalizeNotes pulisce le annotazioni e assegna un id a quelle che ne sono prive.
+func (l *DiagramLayout) normalizeNotes() error {
+	for i := range l.Notes {
+		nt := &l.Notes[i]
+		nt.Text = strings.TrimSpace(nt.Text)
+		if len(nt.Text) > 2000 {
+			return engine.TooLong("layout", 2000, "annotazione troppo lunga (massimo 2000 caratteri)")
+		}
+		if !finite(nt.X) || !finite(nt.Y) || nt.W < 0 || nt.W > 2000 {
+			return engine.InvalidCode("validation.architecture.diagram_note_position", "layout", "posizione dell'annotazione fuori scala")
+		}
+		if nt.ID == "" || len(nt.ID) > 40 {
+			nt.ID = db.NewID()
 		}
 	}
 	return nil
@@ -285,16 +338,18 @@ func checkNodes(ctx context.Context, tx pgx.Tx, l *DiagramLayout) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	var found int
-	if err := tx.QueryRow(ctx, `select count(*) from elements where id = any($1::uuid[]) and deleted_at is null`, ids).Scan(&found); err != nil {
+	found, err := archsql.New(tx).CountLiveElements(ctx, ids)
+	if err != nil {
 		return err
 	}
-	if found != len(ids) {
-		return engine.NotFound("layout", "", "%d nodi del diagramma non esistono", len(ids)-found)
+	if int(found) != len(ids) {
+		return engine.NotFound("layout", "", "%d nodi del diagramma non esistono", len(ids)-int(found))
 	}
 	return nil
 }
 
+// CreateDiagram salva un diagramma libero (tipo «dependency» se non indicato); serve PermWrite e il nome. I diagrammi C4 non si
+// disegnano a mano: si generano dal modello.
 func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Actor, in DiagramInput) (*DiagramView, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -320,12 +375,13 @@ func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	layout, _ := json.Marshal(in.Layout)
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into diagrams (tenant_id, id, space_id, name, kind, description, layout, created_by, updated_by)
-		select app_tenant(), $1, s.id, $2, $3, $4, $5, $6, $6 from spaces s where s.key = $7`,
-		id, *in.Name, *in.Kind, sqlval.Deref(in.Description), layout, sqlval.NullableTrim(actor.MemberID), SpaceKey); err != nil {
+	if err := archsql.New(tx).InsertDiagram(ctx, archsql.InsertDiagramParams{ID: id, Name: *in.Name, Kind: *in.Kind,
+		Description: sqlval.Deref(in.Description), Layout: layout, MemberID: optionalNonBlank(actor.MemberID), SpaceKey: SpaceKey}); err != nil {
 		return nil, err
 	}
-	if err := s.auditEA(ctx, tx, actor, "diagram.create", "diagram", id, map[string]any{"nodes": len(in.Layout.Nodes)}); err != nil {
+	if err := s.auditEA(ctx, tx, actor, "diagram.create", "diagram", id, struct {
+		Nodes int `json:"nodes"`
+	}{len(in.Layout.Nodes)}); err != nil {
 		return nil, err
 	}
 	if in.Ref != "" {
@@ -334,6 +390,8 @@ func (s *Service) CreateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return s.DiagramView(ctx, tx, actor, id)
 }
 
+// UpdateDiagram modifica un diagramma e archivia la revisione precedente; serve PermWrite. ErrConflict se Version non è quella
+// corrente. Un diagramma libero non diventa C4 e viceversa.
 func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in DiagramInput) (*DiagramView, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -347,9 +405,9 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := checkNodes(ctx, tx, in.Layout); err != nil {
 		return nil, err
 	}
-	var version int
-	var kind string
-	err := tx.QueryRow(ctx, `select version, kind from diagrams where id = $1 for update`, id).Scan(&version, &kind)
+	q := archsql.New(tx)
+	cur, err := q.LockDiagramVersionKind(ctx, id)
+	version, kind := int(cur.Version), cur.Kind
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -363,18 +421,15 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if (in.Kind != nil && *in.Kind != kind && (isC4Kind(*in.Kind) || isC4Kind(kind))) || (in.Layout != nil && (in.Layout.C4 != nil) != isC4Kind(kind)) {
 		return nil, errC4Generate()
 	}
-	if _, err = tx.Exec(ctx, `insert into diagram_revisions (tenant_id,diagram_id,version,name,kind,description,layout,updated_at,updated_by)
- select tenant_id,id,version,name,kind,coalesce(description,''),layout,updated_at,updated_by from diagrams where id=$1`, id); err != nil {
+	if err = q.ArchiveDiagramRevision(ctx, id); err != nil {
 		return nil, err
 	}
-	var layout any
+	var layout []byte
 	if in.Layout != nil {
-		b, _ := json.Marshal(in.Layout)
-		layout = b
+		layout, _ = json.Marshal(in.Layout)
 	}
-	if _, err := tx.Exec(ctx, `update diagrams set name = coalesce($2, name), kind = coalesce($3, kind), description = coalesce($4, description),
-		layout = coalesce($5::jsonb, layout), version = version + 1, updated_by = $6, updated_at = now() where id = $1`,
-		id, in.Name, in.Kind, in.Description, layout, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := q.UpdateDiagram(ctx, archsql.UpdateDiagramParams{ID: id, Name: in.Name, Kind: in.Kind, Description: in.Description,
+		Layout: layout, MemberID: optionalNonBlank(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := s.auditEA(ctx, tx, actor, "diagram.update", "diagram", id, nil); err != nil {
@@ -383,6 +438,7 @@ func (s *Service) UpdateDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return s.DiagramView(ctx, tx, actor, id)
 }
 
+// DeleteDiagram elimina un diagramma; serve PermWrite, ErrNotFound se non esiste.
 func (s *Service) DeleteDiagram(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) error {
 	if !actor.Has(PermWrite) {
 		return engine.ErrForbidden
@@ -390,11 +446,11 @@ func (s *Service) DeleteDiagram(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !uuidRe.MatchString(id) {
 		return engine.ErrNotFound
 	}
-	tag, err := tx.Exec(ctx, `delete from diagrams where id = $1`, id)
+	deleted, err := archsql.New(tx).DeleteDiagram(ctx, id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if deleted == 0 {
 		return engine.ErrNotFound
 	}
 	return s.auditEA(ctx, tx, actor, "diagram.delete", "diagram", id, nil)

@@ -1,6 +1,8 @@
 package devsecops
 
 import (
+	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 
@@ -67,5 +69,42 @@ func TestChangeFileVerdict(t *testing.T) {
 	}
 	if v := certVerdict(&CertData{ChangeFile: &ChangeFile{}}); len(v.Findings) != 0 {
 		t.Fatalf("fascicolo senza rilievi: %+v", v)
+	}
+}
+
+// Le chiavi dei dati scritti nel registro sono lette altrove: il JSON dei tipi deve restare quello delle vecchie mappe.
+func TestAuditPayloadsKeepKeys(t *testing.T) {
+	sha, rev, on := "", 3, true
+	for name, c := range map[string]struct {
+		in   any
+		want string
+	}{
+		"azione senza credenziale": {opsActionPayload{Kind: "rescan", Name: "n", Engine: "github", Workflow: "w.yml", Ref: "main", Created: true},
+			`{"kind":"rescan","name":"n","engine":"github","workflow":"w.yml","ref":"main","created":true}`},
+		"azione con revisione e credenziale": {opsActionPayload{Kind: "k", Created: false, Revision: &rev, Enabled: &on, TriggerToken: "set"},
+			`{"kind":"k","name":"","engine":"","workflow":"","ref":"","created":false,"revision":3,"enabled":true,"trigger_token":"set"}`},
+		"richiesta respinta senza sha": {opsRequestPayload{Number: 4, Kind: "rescan", Params: map[string]string{}, Status: "rejected", Reason: "production", Via: "team"},
+			`{"number":4,"kind":"rescan","action":"","service":"","params":{},"status":"rejected","reason":"production","via":"team"}`},
+		"richiesta avviata con sha vuoto": {opsRequestPayload{Number: 5, Params: map[string]string{"service": "s"}, Status: "failed", SHA: &sha},
+			`{"number":5,"kind":"","action":"","service":"","params":{"service":"s"},"status":"failed","reason":"","sha":"","via":""}`},
+		"piano senza data": {releasePlanCreatedPayload{Version: "1.0", Environment: "prod"},
+			`{"version":"1.0","application":"","space":"","service":"","environment":"prod","change":"","asset_release":"","planned_for":null}`},
+		"blocco": {blackoutPayload{From: "2026-12-01", To: "2026-12-02", Label: "l", Environments: []string{}},
+			`{"from":"2026-12-01","to":"2026-12-02","label":"l","environments":[]}`},
+	} {
+		raw, err := json.Marshal(c.in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got, want map[string]any
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal([]byte(c.want), &want); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %s, atteso %s", name, raw, c.want)
+		}
 	}
 }

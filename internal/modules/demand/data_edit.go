@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/demand/internal/requestsql"
 	"regia/internal/platform/audit"
 )
 
@@ -31,18 +32,7 @@ import (
 // checkLocks rifiuta i dati che cambiano davvero e sono bloccati nella fase della richiesta. La chiave del
 // blocco è quella del fatto (estimate_max, driver, unita…).
 func (s *Service) checkLocks(ctx context.Context, tx pgx.Tx, el *engine.Element, d Data) error {
-	var cur struct {
-		unit, driver      *string
-		mandatory         bool
-		deadline, desired *string
-		low, high         *int64
-		days              *float64
-		currency          string
-	}
-	err := tx.QueryRow(ctx, `select requesting_unit_id::text, driver, is_mandatory, to_char(regulatory_deadline, 'YYYY-MM-DD'),
-		to_char(desired_date, 'YYYY-MM-DD'), estimate_low_cents, estimate_high_cents, estimate_effort_days::float8, currency
-		from ext_demand where element_id = $1`, el.ID).Scan(&cur.unit, &cur.driver, &cur.mandatory, &cur.deadline, &cur.desired,
-		&cur.low, &cur.high, &cur.days, &cur.currency)
+	cur, err := requestsql.New(tx).DataForLocks(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -64,20 +54,20 @@ func (s *Service) checkLocks(ctx context.Context, tx pgx.Tx, el *engine.Element,
 			keys = append(keys, key)
 		}
 	}
-	add(d.EstimateLowCents != nil && (cur.low == nil || *d.EstimateLowCents != *cur.low), "estimate_min")
-	add(d.EstimateHighCents != nil && (cur.high == nil || *d.EstimateHighCents != *cur.high), "estimate_max")
+	add(d.EstimateLowCents != nil && (cur.EstimateLowCents == nil || *d.EstimateLowCents != *cur.EstimateLowCents), "estimate_min")
+	add(d.EstimateHighCents != nil && (cur.EstimateHighCents == nil || *d.EstimateHighCents != *cur.EstimateHighCents), "estimate_max")
 	// Svuotare una stima è cambiarla: vale lo stesso blocco.
-	add(d.clears("estimate_low_cents") && cur.low != nil, "estimate_min")
-	add(d.clears("estimate_high_cents") && cur.high != nil, "estimate_max")
-	add(d.clears("estimate_effort_days") && cur.days != nil, "person_days")
-	add(d.IsMandatory != nil && *d.IsMandatory != cur.mandatory, "mandatory")
-	add(str(d.RegulatoryDeadline, cur.deadline), "regulatory_deadline")
-	add(str(d.Driver, cur.driver), "driver")
-	add(str(d.RequestingUnitID, cur.unit), "unit")
-	add(d.EstimateEffortDays != nil && (cur.days == nil || *d.EstimateEffortDays != *cur.days), "person_days")
-	add(str(d.DesiredDate, cur.desired), "desired_date")
+	add(d.clears("estimate_low_cents") && cur.EstimateLowCents != nil, "estimate_min")
+	add(d.clears("estimate_high_cents") && cur.EstimateHighCents != nil, "estimate_max")
+	add(d.clears("estimate_effort_days") && cur.EstimateEffortDays != nil, "person_days")
+	add(d.IsMandatory != nil && *d.IsMandatory != cur.IsMandatory, "mandatory")
+	add(str(d.RegulatoryDeadline, optionalDay(cur.RegulatoryDeadline)), "regulatory_deadline")
+	add(str(d.Driver, cur.Driver), "driver")
+	add(str(d.RequestingUnitID, cur.RequestingUnitID), "unit")
+	add(d.EstimateEffortDays != nil && (cur.EstimateEffortDays == nil || *d.EstimateEffortDays != *cur.EstimateEffortDays), "person_days")
+	add(str(d.DesiredDate, optionalDay(cur.DesiredDate)), "desired_date")
 	add(d.periodChanges(el), lockPeriod)
-	add(d.Currency != nil && *d.Currency != cur.currency, "currency")
+	add(d.Currency != nil && *d.Currency != cur.Currency, "currency")
 	return s.eng.CheckDataLocks(ctx, tx, el, keys...)
 }
 
@@ -93,10 +83,7 @@ type changeCheck struct {
 
 // ApprovedAmount è l'importo dell'ultima approvazione di fase della richiesta (nil se mai approvata).
 func ApprovedAmount(ctx context.Context, tx pgx.Tx, elementID string) (*int64, error) {
-	var amount *int64
-	err := tx.QueryRow(ctx, `select amount_cents from approval_requests
-		where element_id = $1 and subject = 'stage_gate' and status in ('approved', 'approved_with_conditions')
-		order by closed_at desc nulls last limit 1`, elementID).Scan(&amount)
+	amount, err := requestsql.New(tx).ApprovedAmount(ctx, &elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -105,24 +92,22 @@ func ApprovedAmount(ctx context.Context, tx pgx.Tx, elementID string) (*int64, e
 
 func (s *Service) checkChange(ctx context.Context, tx pgx.Tx, elementID string, d *Data) (changeCheck, error) {
 	var c changeCheck
-	var low *int64
-	var days *float64
-	var mandatory bool
 	// Un altro aggiornamento parziale non deve cambiare il limite che abbiamo
 	// letto fra il controllo dell'intervallo e il salvataggio.
-	if err := tx.QueryRow(ctx, `select estimate_low_cents, estimate_high_cents, estimate_effort_days::float8, is_mandatory from ext_demand where element_id = $1 for update`, elementID).
-		Scan(&low, &c.high, &days, &mandatory); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	cur, err := requestsql.New(tx).LockEstimates(ctx, elementID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
+	low := cur.EstimateLowCents
+	c.high = cur.EstimateHighCents
 	if err := d.validateRange(ctx, low, c.high); err != nil {
 		return c, err
 	}
-	c.had = map[string]bool{"estimate_low_cents": low != nil, "estimate_high_cents": c.high != nil, "estimate_effort_days": days != nil}
+	c.had = map[string]bool{"estimate_low_cents": low != nil, "estimate_high_cents": c.high != nil, "estimate_effort_days": cur.EstimateEffortDays != nil}
 	differs := func(next *int64, cur *int64) bool { return next != nil && (cur == nil || *next != *cur) }
 	c.estimate = differs(d.EstimateHighCents, c.high) || differs(d.EstimateLowCents, low) ||
 		(d.clears("estimate_high_cents") && c.high != nil) || (d.clears("estimate_low_cents") && low != nil)
-	c.mandatory = d.IsMandatory != nil && *d.IsMandatory != mandatory
-	var err error
+	c.mandatory = d.IsMandatory != nil && *d.IsMandatory != cur.IsMandatory
 	if c.approved, err = ApprovedAmount(ctx, tx, elementID); err != nil {
 		return c, err
 	}
@@ -138,11 +123,18 @@ func (s *Service) checkChange(ctx context.Context, tx pgx.Tx, elementID string, 
 				"scrivi perché cambia l'obbligo normativo: sposta la richiesta in graduatoria e resta nella storia")
 		}
 		if c.estimate && c.approved != nil {
-			return c, engine.InvalidParams("validation.demand.reason_after_approval", "reason", map[string]any{"approved_cents": *c.approved},
+			return c, engine.InvalidParam("validation.demand.reason_after_approval", "reason", "approved_cents", *c.approved,
 				"la richiesta è già approvata per %s: scrivi perché cambia la stima", euros(*c.approved))
 		}
 	}
 	return c, nil
+}
+
+type estimateExceeded struct {
+	ApprovedCents int64  `json:"approved_cents"`
+	EstimateCents int64  `json:"estimate_cents"`
+	ExcessCents   int64  `json:"excess_cents"`
+	Reason        string `json:"reason"`
 }
 
 // recordOver scrive nella storia e nel registro che la stima supera l'importo approvato.
@@ -158,12 +150,12 @@ func (s *Service) recordOver(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if d.Reason != nil {
 		reason = *d.Reason
 	}
-	payload := map[string]any{"approved_cents": *c.approved, "estimate_cents": *d.EstimateHighCents, "excess_cents": excess, "reason": reason}
+	payload := estimateExceeded{ApprovedCents: *c.approved, EstimateCents: *d.EstimateHighCents, ExcessCents: excess, Reason: reason}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "estimate_over", payload, nil); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "demand.estimate_over_approved", EntityType: TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.estimate_over_approved", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // euros formatta centesimi come importo in euro per i messaggi (120.000 €).

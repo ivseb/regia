@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 )
@@ -41,16 +42,20 @@ func loadWithdraw(ctx context.Context, tx pgx.Tx, requestID string, lock bool) (
 	if !engine.IsUUID(requestID) {
 		return w, engine.ErrNotFound
 	}
-	q := `select id::text, coalesce(element_id::text, ''), status, subject, stage, coalesce(requested_by::text, '')
-		from approval_requests where id = $1`
+	q := approvalsql.New(tx)
+	var row approvalsql.WithdrawRequestRow
+	var err error
 	if lock {
-		q += ` for update`
+		var locked approvalsql.WithdrawRequestLockedRow
+		locked, err = q.WithdrawRequestLocked(ctx, requestID)
+		row = approvalsql.WithdrawRequestRow(locked)
+	} else {
+		row, err = q.WithdrawRequest(ctx, requestID)
 	}
-	err := tx.QueryRow(ctx, q, requestID).Scan(&w.id, &w.elementID, &w.status, &w.subject, &w.stage, &w.requestedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return w, engine.ErrNotFound
 	}
-	return w, err
+	return withdrawInfo{id: row.ID, elementID: row.ElementID, status: row.Status, subject: row.Subject, stage: row.Stage, requestedBy: row.RequestedBy}, err
 }
 
 // mayWithdraw: chi l'ha chiesta, il demand manager e il PMO della richiesta, l'amministratore; per
@@ -78,13 +83,8 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return err
 	}
-	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede
-		if ok, err := s.eng.CanRead(ctx, tx, actor, w.elementID); err != nil || !ok {
-			if err != nil {
-				return err
-			}
-			return engine.ErrNotFound
-		}
+	if err := s.checkRequestVisible(ctx, tx, actor, w); err != nil {
+		return err
 	}
 	if w.status != "pending" {
 		return ErrNotPending
@@ -103,61 +103,63 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return engine.Required("reason", "scrivi perché ritiri la richiesta di approvazione: resta nella storia")
 	}
 	// Chi doveva decidere adesso: riceve l'avviso del ritiro (lo si legge prima di chiudere i passi).
-	var members, groups, bodies []string
-	if err := tx.QueryRow(ctx, `select
-		coalesce(array_agg(distinct a.member_id::text) filter (where a.member_id is not null), '{}'),
-		coalesce(array_agg(distinct a.group_id::text) filter (where a.group_id is not null), '{}'),
-		coalesce(array_agg(distinct a.body_id::text) filter (where a.body_id is not null), '{}')
-		from approval_step_assignees a
-		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id
-		where st.request_id = $1 and st.decision = 'pending'`, w.id).Scan(&members, &groups, &bodies); err != nil {
+	q := approvalsql.New(tx)
+	assignees, err := q.PendingAssignees(ctx, w.id)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update approval_requests set status = 'cancelled', closed_at = now() where id = $1`, w.id); err != nil {
+	members, groups, bodies := assignees.Members, assignees.Groups, assignees.Bodies
+	if err := q.CancelRequest(ctx, w.id); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update approval_steps set decision = 'skipped', comment = $2 where request_id = $1 and decision = 'pending'`, w.id, reason); err != nil {
+	if err := q.SkipPendingWithReason(ctx, approvalsql.SkipPendingWithReasonParams{RequestID: w.id, Reason: &reason}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", w.id); err != nil {
+	if err := q.RefreshAssignees(ctx, w.id); err != nil {
 		return err
 	}
-	back := ""
-	// Il documento in revisione (kb_document) torna alla fase da cui è partito, come il cancello di fase.
-	if w.subject == "stage_gate" && w.elementID != "" {
-		if back, err = s.eng.StepBack(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
-			return err
-		}
-	}
-	if w.subject == "kb_document" && w.elementID != "" {
-		if back, err = s.eng.StepBackNotify(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
-			return err
-		}
+	back, err := s.stepBackWithdrawn(ctx, tx, actor, w, reason)
+	if err != nil {
+		return err
 	}
 	if w.elementID != "" {
-		added := map[string]any{"request_id": w.id, "stage": w.stage, "reason": reason}
-		if back != "" {
-			added["to"] = back
-		}
+		added := withdrawnActivity{RequestID: w.id, Stage: w.stage, Reason: reason, To: back}
 		if err := engine.AddActivity(ctx, tx, w.elementID, actor.MemberID, "approval", "withdrawn", added, nil); err != nil {
 			return err
 		}
 	}
 	if len(members)+len(groups)+len(bodies) > 0 {
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
-			Members: members, Groups: groups, Bodies: bodies, Payload: map[string]any{"event": "withdrawn", "request_id": w.id, "stage": w.stage, "reason": reason}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: w.elementID, ActorID: actor.MemberID,
+			Members: members, Groups: groups, Bodies: bodies},
+			withdrawnNotice{Event: "withdrawn", RequestID: w.id, Stage: w.stage, Reason: reason}); err != nil {
 			return err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.withdraw", EntityType: "approval_request", EntityID: w.id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": w.elementID, "stage": w.stage, "subject": w.subject, "reason": reason, "back_to": back}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.withdraw", EntityType: "approval_request", EntityID: w.id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		withdrawPayload{ElementID: w.elementID, Stage: w.stage, Subject: w.subject, Reason: reason, BackTo: back}); err != nil {
 		return err
 	}
 	if fn, ok := s.closers[w.subject]; ok {
 		return fn(ctx, tx, actor, w.id, "cancelled", reason)
 	}
 	return nil
+}
+
+// stepBackWithdrawn riporta l'elemento alla fase da cui era partita la richiesta ritirata e restituisce la fase (vuota se non serve).
+func (s *Service) stepBackWithdrawn(ctx context.Context, tx pgx.Tx, actor engine.Actor, w withdrawInfo, reason string) (back string, err error) {
+	// Il documento in revisione (kb_document) torna alla fase da cui è partito, come il cancello di fase.
+	if w.subject == "stage_gate" && w.elementID != "" {
+		if back, err = s.eng.StepBack(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
+			return back, err
+		}
+	}
+	if w.subject == "kb_document" && w.elementID != "" {
+		if back, err = s.eng.StepBackNotify(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
+			return back, err
+		}
+	}
+	return back, nil
 }
 
 // fillWithdraw dice, per le richieste in attesa, se chi guarda può ritirarle.

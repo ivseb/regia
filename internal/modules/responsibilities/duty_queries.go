@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/responsibilities/internal/responsibilitiessql"
 	"regia/internal/platform/rbac"
 )
 
@@ -23,28 +24,14 @@ func LoadDutyHolders(ctx context.Context, tx pgx.Tx) ([]DutyHolder, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select m.id::text, m.display_name,
-		  coalesce((select array_agg(distinct p) from (
-		    select unnest(r.permissions) p from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		    where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and not (r.permissions && array['*']) and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id)
-		    union all
-		    select 'area:' || co.area from config_assignments co
-		    where co.kind = '' and assignment_held(co.member_id, co.group_id, co.holder_unit_id, m.id)) x), '{}'),
-		  exists (select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		    where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && array['*', 'tenant.admin'] and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, m.id))
-		from members m
-		where m.status = 'active' and m.member_type <> 'supplier'
-		order by lower(m.display_name)`)
+	rows, err := responsibilitiessql.New(tx).DutyHolders(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (DutyHolder, error) {
-		var h DutyHolder
-		var raw []string
-		err := r.Scan(&h.ID, &h.Name, &raw, &h.Admin)
-		perms := make([]string, 0, len(raw))
-		for _, p := range raw {
+	out := make([]DutyHolder, len(rows))
+	for i, r := range rows {
+		perms := make([]string, 0, len(r.Perms))
+		for _, p := range r.Perms {
 			if area, ok := strings.CutPrefix(p, "area:"); ok {
 				p = rbac.AreaPermission(area)
 			}
@@ -52,10 +39,9 @@ func LoadDutyHolders(ctx context.Context, tx pgx.Tx) ([]DutyHolder, error) {
 				perms = append(perms, p)
 			}
 		}
-		h.Perms = rules.Permissions(perms)
-		return h, err
-	})
-	return out, err
+		out[i] = DutyHolder{ID: r.ID, Name: r.DisplayName, Perms: rules.Permissions(perms), Admin: r.Admin}
+	}
+	return out, nil
 }
 
 // DutyRole è un ruolo dell'organizzazione che permette un'azione (mai quello con «*»).
@@ -65,27 +51,28 @@ type DutyRole struct {
 	Name string `json:"name"`
 }
 
+// RoleWithPerms è un ruolo dell'organizzazione con i permessi che dà.
 type RoleWithPerms struct {
 	DutyRole
 	Perms []string
 }
 
+// LoadRolesWithPerms elenca i ruoli dell'organizzazione con i loro permessi, tradotti secondo le regole di
+// governo in vigore.
 func LoadRolesWithPerms(ctx context.Context, tx pgx.Tx) ([]RoleWithPerms, error) {
 	rules, err := rbac.Governance(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select id::text, coalesce(key, ''), name, permissions from roles
-		where not (permissions && array['*']) and scopes && array['org', 'unit'] order by (key is null), name`)
+	rows, err := responsibilitiessql.New(tx).OrganizationRoles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (RoleWithPerms, error) {
-		var x RoleWithPerms
-		err := r.Scan(&x.ID, &x.Key, &x.Name, &x.Perms)
-		x.Perms = rules.Permissions(x.Perms)
-		return x, err
-	})
+	out := make([]RoleWithPerms, len(rows))
+	for i, r := range rows {
+		out[i] = RoleWithPerms{DutyRole: DutyRole{ID: r.ID, Key: r.Key, Name: r.Name}, Perms: rules.Permissions(r.Permissions)}
+	}
+	return out, nil
 }
 
 // ProjectManager è una persona attiva che guida almeno un progetto aperto.
@@ -99,24 +86,13 @@ type ProjectManager struct {
 // bozze), di persona o con un gruppo, con quanti progetti guida. Il ruolo si dà sul progetto, non
 // nell'organizzazione: per questo non sta in rbac.Duties.
 func ProjectManagers(ctx context.Context, tx pgx.Tx) ([]ProjectManager, error) {
-	rows, err := tx.Query(ctx, `
-		select m.id::text, m.display_name, count(distinct e.id)
-		from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
-		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and not e.is_draft
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		join members m on m.tenant_id = sh.tenant_id and m.status = 'active' and m.member_type <> 'supplier'
-		  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, m.id)
-		where coalesce(o.category, '') not in ('done', 'cancelled')
-		group by m.id, m.display_name
-		order by lower(m.display_name)`)
+	rows, err := responsibilitiessql.New(tx).ProjectManagers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProjectManager, error) {
-		var x ProjectManager
-		err := r.Scan(&x.ID, &x.Name, &x.Projects)
-		return x, err
-	})
+	out := make([]ProjectManager, len(rows))
+	for i, r := range rows {
+		out[i] = ProjectManager{ID: r.ID, Name: r.DisplayName, Projects: int(r.Projects)}
+	}
+	return out, nil
 }

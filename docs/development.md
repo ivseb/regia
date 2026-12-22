@@ -1,6 +1,6 @@
 # Sviluppo
 
-Per orientarsi nel codice parti da [Architettura del codice](architecture.md) e dalle regole in [AGENTS.md](../AGENTS.md).
+Per orientarsi nel codice parti da [Architettura del codice](architecture.md) e dalle regole in [AGENTS.md](../AGENTS.md). Chi arriva per la prima volta trova in [Primo giorno](onboarding.md) due richieste seguite dal browser al database e i passi per aggiungere un campo; ogni modulo ha un `README.md` nella sua cartella.
 
 ## Requisiti
 - Go (la versione è in `go.mod`; il toolchain si scarica da solo)
@@ -25,7 +25,7 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Esercizio e dati](development/fiscal-year.md): come gira il binario, variabili d'ambiente, regole sui dati, migrazioni, Docker, comandi di amministrazione.
 - [Test e benchmark](development/test.md): suite Go e frontend, e2e Playwright, benchmark.
 - [Demand e richieste](development/demand.md): API del demand, processi, impatti, questionari, campi personalizzati, status report.
-- [Discovery](development/discovery.md): interviste, Vision e candidati prima del demand, accesso per persona, fonti private, pubblicazione come richiesta o progetto, assistente AI; la logica sta in `internal/api/discovery*.go`.
+- [Discovery](development/discovery.md): interviste, Vision e candidati prima del demand, accesso per persona, fonti private, pubblicazione come richiesta o progetto, assistente AI; la logica sta in `internal/api/discovery/`.
 - [Valutazione, budget e governo](development/governance.md): graduatoria, governance, budget e costi, sintesi di scheda.
 - [Organi, sedute e agenda](development/governance-bodies.md): modulo `governance`, organi collegiali, quorum, sedute, decisioni, verbale, correzioni, ratifica fuori seduta, proposte al comitato, agenda prenotabile.
 - [Budget collegato all'albero](development/budget-link.md): «Attinge da» nel budget di un elemento, disponibile del nodo, budget di progetto nella scheda del nodo.
@@ -92,3 +92,15 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Continuità operativa](development/continuity.md): BIA delle capability, RTO e RPO richiesti e dichiarati, incoerenze sul grafo, piani e test di resilienza ([guida](continuity.md)).
 
 Una funzione nuova si documenta in un file nuovo sotto `docs/development/`; l'indice qui sopra lo aggiorna chi unisce.
+
+## Documentazione dei pacchetti Go
+
+`make docs` genera in `bin/docs/` la documentazione navigabile del codice: apri `bin/docs/index.html` in un browser. L'indice elenca i pacchetti di `cmd`, `internal` e `scripts` raggruppati per strato (comandi, HTTP, moduli, nucleo, piattaforma, strumenti) con la prima frase del commento di pacchetto; ogni pacchetto ha la sua pagina con costanti, variabili, funzioni e tipi (firma, commento e `file:riga`) e gli esempi `Example…` con il risultato atteso. I pacchetti generati da sqlc compaiono solo nell'indice. Lo produce `scripts/godocs` leggendo i sorgenti, senza compilare; in fondo stampa quanti simboli esportati e quanti pacchetti non hanno commento. Il sito la pubblica in `reference/go/`.
+
+## Descrizione OpenAPI (prova sull'area Demand)
+
+La descrizione OpenAPI 3.1 dell'area Demand sta in [`docs/openapi/demand.json`](openapi/demand.json). Non si scrive a mano: la genera `scripts/openapi` leggendo il codice dei gestori di `internal/api/demand` (rotte registrate sul mux, tipo del corpo letto con `DecodeJSON`, tipi scritti con `WriteJSON` e `TenantJSON`, parametri di percorso e di query). Il riassunto di ogni operazione è la prima frase del commento di documentazione del gestore, quindi ogni gestore dell'area ne ha uno.
+
+- `make openapi` rigenera il file; `make openapi-check` fallisce, elencando le differenze, se il file non corrisponde al codice. La CI esegue il controllo.
+- Alla fine della corsa il programma stampa l'elenco «Da tipizzare»: i punti in cui il codice non permette uno schema preciso (valori `any` o mappe, stati non costanti, scritture dirette sulla risposta).
+- Per ora copre solo Demand: `-area` accetta altre cartelle di `internal/api`, ma il risultato non è stato verificato sulle altre aree.

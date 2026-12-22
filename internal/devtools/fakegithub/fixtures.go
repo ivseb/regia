@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"regia/internal/platform/sqlval"
 )
 
 // Fixture inventate e anonime, nel formato che il preset "Template GitHub Actions + GitOps
@@ -41,21 +43,14 @@ func ReleaseRecord(r Record) []byte {
 	}
 	doc := map[string]any{
 		"service": r.Service, "version": r.Version, "environment": r.Environment, "image": r.Image, "digest": r.Digest,
-		"commit": r.Commit, "repository": "esempio/" + r.Service, "change": change, "change_title": nilIfEmpty(r.ChangeTitle),
-		"requested_by": nilIfEmpty(r.RequestedBy), "gitops_pull_request": pr,
+		"commit": r.Commit, "repository": "esempio/" + r.Service, "change": change, "change_title": sqlval.Nullable(r.ChangeTitle),
+		"requested_by": sqlval.Nullable(r.RequestedBy), "gitops_pull_request": pr,
 		"cves_at_release":  map[string]any{"critical_high_with_fix": r.CriticalHighWithFix, "findings": []any{}},
 		"finalized_at":     r.MergedAt.Add(20 * time.Minute).UTC().Format(time.RFC3339),
 		"finalized_by_run": "https://github.example.test/esempio/" + r.Service + "/actions/runs/1",
 	}
 	b, _ := json.MarshalIndent(doc, "", "  ")
 	return b
-}
-
-func nilIfEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // CIChecks produce ci-checks.json: il verdetto (nome → esito), i check run e Sonar.

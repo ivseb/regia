@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
@@ -226,8 +228,7 @@ func (s *Service) actNotify(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 		n.Members = append(n.Members, a.Member)
 	}
 	if a.Group != "" {
-		var id string
-		err := tx.QueryRow(ctx, "select id::text from groups where lower(name) = lower($1)", a.Group).Scan(&id)
+		id, err := controlsql.New(tx).GroupIDByName(ctx, a.Group)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "gruppo " + a.Group + " non trovato", nil
 		}
@@ -237,31 +238,24 @@ func (s *Service) actNotify(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 		n.Groups = append(n.Groups, id)
 	}
 	if a.Role != "" {
-		rows, err := tx.Query(ctx, `select sh.member_id::text, sh.group_id::text from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-			where sh.element_id = $1 and r.key = $2 and assignment_active(sh.valid_from, sh.expires_at)`, el.ID, a.Role)
+		holders, err := controlsql.New(tx).ElementRoleHolders(ctx, controlsql.ElementRoleHoldersParams{ElementID: el.ID, Role: a.Role})
 		if err != nil {
 			return "", err
 		}
-		var m, g *string
-		if _, err := pgx.ForEachRow(rows, []any{&m, &g}, func() error {
-			if m != nil {
-				n.Members = append(n.Members, *m)
+		for _, h := range holders {
+			if h.MemberID != nil {
+				n.Members = append(n.Members, *h.MemberID)
 			}
-			if g != nil {
-				n.Groups = append(n.Groups, *g)
+			if h.GroupID != nil {
+				n.Groups = append(n.Groups, *h.GroupID)
 			}
-			return nil
-		}); err != nil {
-			return "", err
 		}
 	}
 	msg := strings.TrimSpace(Render(a.Params["message"], el, f, run))
 	if r := []rune(msg); len(r) > 1000 {
 		msg = string(r[:1000])
 	}
-	n.Payload = map[string]any{"rule": run.Rule.Name, "message": msg}
-	to, err := notify.Emit(ctx, tx, n)
+	to, err := notify.EmitPayload(ctx, tx, n, ruleNotifyNotice{Rule: run.Rule.Name, Message: msg})
 	if err != nil {
 		return "", err
 	}
@@ -282,22 +276,24 @@ func (s *Service) actComment(ctx context.Context, tx pgx.Tx, actor Actor, el *El
 		body = string(r[:20000])
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into comments (tenant_id, id, element_id, author_id, body, body_text)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, id, el.ID, sqlval.Nullable(actor.MemberID),
-		map[string]any{"format": "markdown", "mentions": []any{}, "rule": run.Rule.Key}, body); err != nil {
+	commentBody, err := json.Marshal(ruleCommentBody{Format: "markdown", Mentions: []string{}, Rule: run.Rule.Key})
+	if err != nil {
 		return "", err
 	}
-	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "comment", "added", map[string]any{"comment_id": id}, nil); err != nil {
+	if err := controlsql.New(tx).InsertAutomationComment(ctx, controlsql.InsertAutomationCommentParams{
+		ID: id, ElementID: el.ID, AuthorID: sqlval.OptionalString(actor.MemberID), Body: commentBody, BodyText: body}); err != nil {
 		return "", err
 	}
-	p := run.payload()
-	p["element_id"] = el.ID
-	if err := audit.Append(ctx, tx, audit.Event{Action: "comment.create", EntityType: "comment", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: p}); err != nil {
+	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "comment", "added", ruleCommentAdded{CommentID: id}, nil); err != nil {
 		return "", err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
-		Followers: true, Payload: map[string]any{"comment_id": id, "excerpt": excerpt(body, 160)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "comment.create", EntityType: "comment", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		ruleCommentAudit{ruleRunRecord: run.record(), ElementID: el.ID}); err != nil {
+		return "", err
+	}
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
+		Followers: true}, ruleCommentNotice{CommentID: id, Excerpt: excerpt(body, 160)}); err != nil {
 		return "", err
 	}
 	return "commento aggiunto", nil
@@ -314,8 +310,8 @@ func excerpt(s string, n int) string {
 // --- Elemento collegato ---
 
 func (s *Service) actCreateLinked(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, a Action, f Facts, run *RuleRun) (string, error) {
-	var relID string
-	err := tx.QueryRow(ctx, "select id::text from relation_types where key = $1", a.Params["relation"]).Scan(&relID)
+	q := controlsql.New(tx)
+	relID, err := q.RelationTypeID(ctx, a.Params["relation"])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", invalid("relation", "relazione %q inesistente", a.Params["relation"])
 	}
@@ -324,8 +320,8 @@ func (s *Service) actCreateLinked(ctx context.Context, tx pgx.Tx, actor Actor, e
 	}
 	// Solo i tipi senza tabella di estensione: gli altri (richieste, rischi, incidenti…) hanno
 	// dati del modulo che nascono con la loro pagina, non da una regola.
-	var plain bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1 and extension is null)", a.Params["type"]).Scan(&plain); err != nil {
+	plain, err := q.PlainElementTypeExists(ctx, a.Params["type"])
+	if err != nil {
 		return "", err
 	}
 	if !plain {
@@ -344,15 +340,15 @@ func (s *Service) actCreateLinked(ctx context.Context, tx pgx.Tx, actor Actor, e
 	if a.Params["direction"] == "in" {
 		src, tgt = tgt, src
 	}
-	if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
-		values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, relID, src, tgt, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.InsertRelationIfMissing(ctx, controlsql.InsertRelationIfMissingParams{
+		TypeID: relID, SourceID: src, TargetID: tgt, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return "", err
 	}
 	key := a.Params["relation"]
-	if err := addActivity(ctx, tx, src, actor.MemberID, "relation", key, map[string]any{"target": tgt}, nil); err != nil {
+	if err := addActivity(ctx, tx, src, actor.MemberID, "relation", key, relationTargetAdded{Target: tgt}, nil); err != nil {
 		return "", err
 	}
-	if err := addActivity(ctx, tx, tgt, actor.MemberID, "relation", key+".inverse", map[string]any{"source": src}, nil); err != nil {
+	if err := addActivity(ctx, tx, tgt, actor.MemberID, "relation", key+".inverse", relationSourceAdded{Source: src}, nil); err != nil {
 		return "", err
 	}
 	return "creato " + created.Key, nil
@@ -365,24 +361,20 @@ func (s *Service) actCreateLinked(ctx context.Context, tx pgx.Tx, actor Actor, e
 const WebhookEvent = "automation.rule"
 
 func (s *Service) actWebhook(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, a Action, f Facts, run *RuleRun) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, "select id::text from webhooks where lower(name) = lower($1) and active", a.Params["webhook"]).Scan(&id)
+	q := controlsql.New(tx)
+	id, err := q.ActiveWebhookID(ctx, a.Params["webhook"])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "webhook " + a.Params["webhook"] + " non trovato o non attivo", nil
 	}
 	if err != nil {
 		return "", err
 	}
-	data := run.payload()
-	if run.Occurrence == "" {
-		delete(data, "occurrence")
+	payload, err := json.Marshal(ruleWebhookEnvelope{Event: WebhookEvent, ElementID: el.ID, WebhookID: id,
+		Added: run.record(), At: time.Now().UTC(), ActorID: actor.MemberID})
+	if err != nil {
+		return "", err
 	}
-	payload := map[string]any{"event": WebhookEvent, "element_id": el.ID, "activity_id": 0, "webhook_id": id,
-		"added": data, "at": time.Now().UTC()}
-	if actor.MemberID != "" {
-		payload["actor_id"] = actor.MemberID
-	}
-	if _, err := tx.Exec(ctx, `insert into outbox_events (tenant_id, kind, payload) values (app_tenant(), 'webhook', $1)`, payload); err != nil {
+	if err := q.InsertWebhookOutbox(ctx, payload); err != nil {
 		return "", err
 	}
 	return "webhook " + a.Params["webhook"], nil
@@ -399,9 +391,8 @@ func (s *Service) actWebhook(ctx context.Context, tx pgx.Tx, actor Actor, el *El
 // catena (automation.go): un solo passo, e mai la regola stessa.
 func (s *Service) actSetPhase(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, a Action, f Facts, run *RuleRun) (string, error) {
 	to := strings.TrimSpace(a.Params["phase"])
-	var current string
-	if err := tx.QueryRow(ctx, `select coalesce(o.name, '') from elements e
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id where e.id = $1`, el.ID).Scan(&current); err != nil {
+	current, err := controlsql.New(tx).ElementStateName(ctx, el.ID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", ErrNotFound
 		}
@@ -429,71 +420,83 @@ func (s *Service) checkAutomation(ctx context.Context, tx pgx.Tx, typeID string,
 	var out []string
 	switch a.Kind {
 	case ActionSetField:
-		key := a.Params["field"]
-		if key != "titolo" && typeID != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from type_fields tf join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-				where tf.type_id = $1 and tf.space_id is null and f.key = $2)`, typeID, key).Scan(&ok); err != nil {
-				return nil, err
-			}
-			if !ok {
-				out = append(out, fmt.Sprintf("il campo %q non è del tipo", key))
-			}
-		}
-		switch a.Params["mode"] {
-		case "", "value", "clear":
-		case "today":
-			if d := strings.TrimSpace(a.Params["days"]); d != "" {
-				if _, err := strconv.Atoi(d); err != nil {
-					out = append(out, "giorni non validi")
-				}
-			}
-		default:
-			out = append(out, fmt.Sprintf("modo %q non valido (value, today, clear)", a.Params["mode"]))
-		}
-		if (a.Params["mode"] == "" || a.Params["mode"] == "value") && strings.TrimSpace(a.Params["value"]) == "" {
-			out = append(out, "manca il valore (per svuotare il campo scegli «svuota»)")
-		}
+		return s.checkSetField(ctx, tx, typeID, a)
 	case ActionNotify:
 		if a.Member == "" && a.Group == "" && a.Role == "" && a.Params["followers"] != "true" {
 			out = append(out, "manca il destinatario")
 		}
 	case ActionCreateLinked:
-		var typeOK, plain, relOK bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from element_types where key = $1 and archived_at is null),
-			exists (select 1 from element_types where key = $1 and extension is null),
-			exists (select 1 from relation_types where key = $2)`, a.Params["type"], a.Params["relation"]).Scan(&typeOK, &plain, &relOK); err != nil {
-			return nil, err
-		}
-		if !typeOK {
-			out = append(out, fmt.Sprintf("tipo %q inesistente", a.Params["type"]))
-		} else if !plain {
-			out = append(out, fmt.Sprintf("il tipo %q ha dati propri del modulo: si crea solo dalla sua pagina", a.Params["type"]))
-		}
-		if !relOK {
-			out = append(out, fmt.Sprintf("relazione %q inesistente", a.Params["relation"]))
-		}
-		if d := a.Params["direction"]; d != "" && d != "out" && d != "in" {
-			out = append(out, "verso non valido (out, in)")
-		}
-		if sp := a.Params["space"]; sp != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where key = $1 and not archived)", sp).Scan(&ok); err != nil {
-				return nil, err
-			}
-			if !ok {
-				out = append(out, fmt.Sprintf("spazio %q inesistente", sp))
-			}
-		}
+		return checkCreateLinked(ctx, tx, a)
 	case ActionSetLinkedPhase:
 		out = append(out, checkLinkedPhase(a)...)
 	case ActionWebhook:
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from webhooks where lower(name) = lower($1))", a.Params["webhook"]).Scan(&ok); err != nil {
+		ok, err := controlsql.New(tx).WebhookNameExists(ctx, a.Params["webhook"])
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
 			out = append(out, fmt.Sprintf("webhook %q inesistente", a.Params["webhook"]))
+		}
+	}
+	return out, nil
+}
+
+// checkSetField controlla l'azione «imposta campo»: campo del tipo, modo, giorni e valore.
+func (s *Service) checkSetField(ctx context.Context, tx pgx.Tx, typeID string, a Action) ([]string, error) {
+	var out []string
+	key := a.Params["field"]
+	if key != "titolo" && typeID != "" {
+		ok, err := controlsql.New(tx).TypeHasField(ctx, controlsql.TypeHasFieldParams{TypeID: typeID, Key: key})
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out = append(out, fmt.Sprintf("il campo %q non è del tipo", key))
+		}
+	}
+	switch a.Params["mode"] {
+	case "", "value", "clear":
+	case "today":
+		if d := strings.TrimSpace(a.Params["days"]); d != "" {
+			if _, err := strconv.Atoi(d); err != nil {
+				out = append(out, "giorni non validi")
+			}
+		}
+	default:
+		out = append(out, fmt.Sprintf("modo %q non valido (value, today, clear)", a.Params["mode"]))
+	}
+	if (a.Params["mode"] == "" || a.Params["mode"] == "value") && strings.TrimSpace(a.Params["value"]) == "" {
+		out = append(out, "manca il valore (per svuotare il campo scegli «svuota»)")
+	}
+	return out, nil
+}
+
+// checkCreateLinked controlla l'azione «crea collegato»: tipo, relazione, verso e spazio.
+func checkCreateLinked(ctx context.Context, tx pgx.Tx, a Action) ([]string, error) {
+	var out []string
+	checks, err := controlsql.New(tx).LinkedTypeChecks(ctx, controlsql.LinkedTypeChecksParams{TypeKey: a.Params["type"], RelationKey: a.Params["relation"]})
+	if err != nil {
+		return nil, err
+	}
+	typeOK, plain, relOK := checks.TypeOk, checks.Plain, checks.RelationOk
+	if !typeOK {
+		out = append(out, fmt.Sprintf("tipo %q inesistente", a.Params["type"]))
+	} else if !plain {
+		out = append(out, fmt.Sprintf("il tipo %q ha dati propri del modulo: si crea solo dalla sua pagina", a.Params["type"]))
+	}
+	if !relOK {
+		out = append(out, fmt.Sprintf("relazione %q inesistente", a.Params["relation"]))
+	}
+	if d := a.Params["direction"]; d != "" && d != "out" && d != "in" {
+		out = append(out, "verso non valido (out, in)")
+	}
+	if sp := a.Params["space"]; sp != "" {
+		ok, err := controlsql.New(tx).ActiveSpaceExists(ctx, sp)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out = append(out, fmt.Sprintf("spazio %q inesistente", sp))
 		}
 	}
 	return out, nil
@@ -511,8 +514,7 @@ func defaultLocation() *time.Location {
 
 // TenantLocation è il fuso del tenant della transazione (tenants.default_timezone).
 func TenantLocation(ctx context.Context, tx pgx.Tx) *time.Location {
-	var tz string
-	if err := tx.QueryRow(ctx, `select coalesce((select default_timezone from tenants where id = app_tenant()), '')`).Scan(&tz); err == nil && tz != "" {
+	if tz, err := controlsql.New(tx).TenantTimezone(ctx); err == nil && tz != "" {
 		if l, err := time.LoadLocation(tz); err == nil {
 			return l
 		}

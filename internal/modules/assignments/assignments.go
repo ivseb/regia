@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/platform/audit"
+	"regia/internal/modules/assignments/internal/assignmentssql"
 	"regia/internal/platform/separation"
 	"regia/internal/platform/sqlval"
 )
@@ -55,28 +55,23 @@ type Assignment struct {
 	CanConfirm bool    `json:"can_confirm"`
 }
 
-const adminPermsSQL = `array['*', 'tenant.admin', 'access.review', 'access.import']`
-
 // authority dice se l'attore può assegnare o revocare un incarico con quel ruolo su quell'unità, e
 // con quale origine: «manual» per chi amministra, «manager» per il responsabile dell'unità.
 func authority(ctx context.Context, tx pgx.Tx, a engine.Actor, roleID, unitID string) (string, error) {
-	var delegable, adminRole, unitScope, managed bool
-	err := tx.QueryRow(ctx, `select r.delegable, r.permissions && `+adminPermsSQL+`, 'unit' = any(r.scopes),
-		$2::uuid in (select managed_org_units($3::uuid))
-		from roles r where r.id = $1`, roleID, unitID, sqlval.Nullable(a.MemberID)).Scan(&delegable, &adminRole, &unitScope, &managed)
+	auth, err := assignmentssql.New(tx).RoleAuthority(ctx, assignmentssql.RoleAuthorityParams{RoleID: roleID, UnitID: unitID, MemberID: sqlval.OptionalString(a.MemberID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.InvalidCode("validation.assignment.role", "role_id", "ruolo inesistente")
 	}
 	if err != nil {
 		return "", err
 	}
-	if adminRole || !unitScope {
+	if auth.AdminRole || !auth.UnitScope {
 		return "", engine.InvalidCode("validation.assignment.unit_scope", "role_id", "questo ruolo non si assegna su un'unità")
 	}
 	if engine.ActsAsAdmin(a) {
 		return "manual", nil
 	}
-	if managed && delegable {
+	if auth.Managed && auth.Delegable {
 		return "manager", nil
 	}
 	return "", engine.ErrForbidden
@@ -137,28 +132,19 @@ func Assign(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in In
 	if err != nil {
 		return "", nil, err
 	}
-	payload := map[string]any{"unit_id": unitID, "role_id": in.RoleID,
-		"member_id": in.MemberID, "group_id": in.GroupID, "holder_unit_id": in.HolderUnitID, "origin": origin, "reason": reason}
+	payload := &assignAudit{UnitID: unitID, RoleID: in.RoleID, MemberID: in.MemberID, GroupID: in.GroupID,
+		HolderUnitID: in.HolderUnitID, Origin: origin, Reason: reason, SeparationOverride: override}
 	if len(warnings) > 0 {
-		payload["separation_warnings"] = warnings
+		payload.SeparationWarnings = warnings
 	}
-	if override != "" {
-		payload["separation_override"] = override
-	}
-	return id, warnings, record(ctx, tx, a, "assignment.create", id, payload)
+	return id, warnings, record(ctx, tx, a, "assignment.create", "role_assignment", id, payload)
 }
 
 func insertAssignment(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in Input, origin, reason string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `insert into role_assignments (tenant_id, role_id, unit_id, include_sub, member_id, group_id,
-		holder_unit_id, holder_include_sub, valid_from, expires_at, origin, reason, granted_by)
-		select app_tenant(), $1, u.id, not $2, $3, $4, $5, $6, coalesce($7::text::date::timestamptz, now()),
-		($8::text::date + 1)::timestamptz, $9, $10, $11
-		from org_units u where u.id = $12 and not u.archived
-		and ($3::uuid is null or exists (select from members m where m.id = $3 and m.status = 'active' and m.member_type <> 'supplier'))
-		returning id::text`,
-		in.RoleID, in.OnlyThisUnit, sqlval.Nullable(in.MemberID), sqlval.Nullable(in.GroupID), sqlval.Nullable(in.HolderUnitID),
-		in.HolderIncludeSub, sqlval.Nullable(in.From), sqlval.Nullable(in.Until), origin, reason, sqlval.Nullable(a.MemberID), unitID).Scan(&id)
+	id, err := assignmentssql.New(tx).InsertAssignment(ctx, assignmentssql.InsertAssignmentParams{
+		RoleID: in.RoleID, OnlyThisUnit: in.OnlyThisUnit, MemberID: sqlval.OptionalString(in.MemberID), GroupID: sqlval.OptionalString(in.GroupID),
+		HolderUnitID: sqlval.OptionalString(in.HolderUnitID), HolderIncludeSub: in.HolderIncludeSub, ValidFrom: sqlval.OptionalString(in.From),
+		Until: sqlval.OptionalString(in.Until), Origin: origin, Reason: reason, GrantedBy: sqlval.OptionalString(a.MemberID), UnitID: unitID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.InvalidCode("validation.assignment.holder", "member_id", "unità o titolare non disponibili")
 	}
@@ -170,34 +156,23 @@ func Revoke(ctx context.Context, tx pgx.Tx, a engine.Actor, id, reason string) e
 	if !engine.IsUUID(id) {
 		return engine.ErrNotFound
 	}
-	var roleID, unitID, origin string
-	err := tx.QueryRow(ctx, `select role_id::text, unit_id::text, origin from role_assignments where id = $1 and unit_id is not null
-		and (expires_at is null or expires_at > now()) for update`, id).Scan(&roleID, &unitID, &origin)
+	q := assignmentssql.New(tx)
+	cur, err := q.RevocableAssignment(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if origin == "idp_rule" {
+	if cur.Origin == "idp_rule" {
 		return engine.InvalidCode("validation.assignment.idp_rule", "id", "un incarico dato da una regola dell'IdP non si revoca a mano")
 	}
-	if _, err := authority(ctx, tx, a, roleID, unitID); err != nil {
+	if _, err := authority(ctx, tx, a, cur.RoleID, cur.UnitID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
-		revoked_by = nullif($2, '')::uuid, revoke_reason = nullif($3, '') where id = $1`, id, a.MemberID, strings.TrimSpace(reason)); err != nil {
+	reason = strings.TrimSpace(reason)
+	if err := q.RevokeAssignment(ctx, assignmentssql.RevokeAssignmentParams{ID: id, MemberID: a.MemberID, Reason: reason}); err != nil {
 		return err
 	}
-	return record(ctx, tx, a, "assignment.revoke", id, map[string]any{"unit_id": unitID, "reason": strings.TrimSpace(reason)})
-}
-
-func record(ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload map[string]any) error {
-	if engine.ActsAsAdmin(a) {
-		if r := engine.ByAdminReasonOf(ctx); r != "" {
-			payload["by_admin_reason"] = r
-		}
-	}
-	return audit.Append(ctx, tx, audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP,
-		Action: action, EntityType: "role_assignment", EntityID: id, Payload: payload})
+	return record(ctx, tx, a, "assignment.revoke", "role_assignment", id, &revokeAudit{UnitID: cur.UnitID, Reason: reason})
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/docplan/internal/docplansql"
 	"regia/internal/modules/knowledge"
 	"regia/internal/platform/audit"
 )
@@ -64,27 +65,25 @@ type Package struct {
 
 // loadRows legge le righe nell'ordine del piano (le archiviate solo se all).
 func (s *Service) loadRows(ctx context.Context, tx pgx.Tx, all bool) ([]Row, error) {
-	rows, err := tx.Query(ctx, `select r.key, r.name, r.condition, r.phase_name, r.author_role, coalesce(ag.name, ''), r.reviewer_role,
-			r.approver_role, coalesce(pg.name, ''), r.template_key, r.source, r.archived
-		from document_plan_rows r
-		left join groups ag on ag.tenant_id = r.tenant_id and ag.id = r.author_group_id
-		left join groups pg on pg.tenant_id = r.tenant_id and pg.id = r.approver_group_id
-		where ($1 or not r.archived) order by r.ordinal, r.name, r.key`, all)
+	list, err := docplansql.New(tx).PlanRows(ctx, all)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Row])
-	if out == nil {
-		out = []Row{}
+	out := make([]Row, 0, len(list))
+	for _, r := range list {
+		out = append(out, Row(r))
 	}
-	return out, err
+	return out, nil
 }
 
 func (s *Service) loadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	st := Settings{GateMode: GateBlock}
-	err := tx.QueryRow(ctx, `select space_key, gate_mode from document_plan_settings`).Scan(&st.SpaceKey, &st.GateMode)
+	r, err := docplansql.New(tx).PlanSettings(ctx)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return st, err
+	}
+	if err == nil {
+		st.SpaceKey, st.GateMode = r.SpaceKey, r.GateMode
 	}
 	return st, nil
 }
@@ -122,65 +121,27 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 		return nil, engine.InvalidCode("validation.docplan.format", "format", "formato del pacchetto non riconosciuto (regia.document-plan/v1)")
 	}
 	if len(in.Rows) > maxRows {
+		// I parametri di traduzione degli errori sono dati liberi del motore (engine.InvalidParams): restano mappe.
 		return nil, engine.InvalidParams("validation.docplan.too_many", "rows", map[string]any{"max": maxRows}, "al massimo %d righe", maxRows)
 	}
-	seen := map[string]bool{}
-	for i := range in.Rows {
-		r := &in.Rows[i]
-		if err := s.validateRow(ctx, tx, r); err != nil {
-			return nil, err
-		}
-		if seen[r.Key] {
-			return nil, engine.Duplicate("rows", "la chiave «%s» c'è due volte", r.Key)
-		}
-		seen[r.Key] = true
+	if err := s.validateRows(ctx, tx, in.Rows); err != nil {
+		return nil, err
 	}
 	before, err := s.state(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	if in.Settings != nil {
-		if in.Settings.GateMode == "" {
-			in.Settings.GateMode = GateBlock
-		}
-		if in.Settings.GateMode != GateBlock && in.Settings.GateMode != GateWarn {
-			return nil, engine.InvalidValue("gate_mode", "modalità del cancello non ammessa (block, warn)")
-		}
-		in.Settings.SpaceKey = strings.ToUpper(strings.TrimSpace(in.Settings.SpaceKey))
-		if in.Settings.SpaceKey != "" {
-			ok, err := s.kb.SpaceExists(ctx, tx, in.Settings.SpaceKey)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.InvalidCode("validation.docplan.space", "space_key", "lo spazio di documentazione indicato non esiste")
-			}
-		}
-		if _, err := tx.Exec(ctx, `insert into document_plan_settings (tenant_id, space_key, gate_mode) values (app_tenant(), $1, $2)
-			on conflict (tenant_id) do update set space_key = excluded.space_key, gate_mode = excluded.gate_mode`,
-			in.Settings.SpaceKey, in.Settings.GateMode); err != nil {
+		if err := s.saveSettings(ctx, tx, in.Settings); err != nil {
 			return nil, err
 		}
 	}
-	for i, r := range in.Rows {
-		if _, err := tx.Exec(ctx, `insert into document_plan_rows (tenant_id, key, name, condition, phase_name, author_role, author_group_id,
-				reviewer_role, approver_role, approver_group_id, template_key, source, ordinal, archived)
-			values (app_tenant(), $1, $2, $3, $4, $5, (select id from groups where name = nullif($6, '')), $7, $8,
-				(select id from groups where name = nullif($9, '')), $10, $11, $12, $13)
-			on conflict (tenant_id, key) do update set name = excluded.name, condition = excluded.condition, phase_name = excluded.phase_name,
-				author_role = excluded.author_role, author_group_id = excluded.author_group_id, reviewer_role = excluded.reviewer_role,
-				approver_role = excluded.approver_role, approver_group_id = excluded.approver_group_id, template_key = excluded.template_key,
-				source = excluded.source, ordinal = excluded.ordinal, archived = excluded.archived`,
-			r.Key, r.Name, r.Condition, r.Phase, r.AuthorRole, r.AuthorGroup, r.ReviewerRole, r.ApproverRole, r.ApproverGroup,
-			r.Template, r.Source, i, r.Archived); err != nil {
-			return nil, err
-		}
+	q := docplansql.New(tx)
+	keys, err := saveRows(ctx, q, in.Rows)
+	if err != nil {
+		return nil, err
 	}
-	keys := make([]string, 0, len(in.Rows))
-	for _, r := range in.Rows {
-		keys = append(keys, r.Key)
-	}
-	tag, err := tx.Exec(ctx, `update document_plan_rows set archived = true where not archived and not (key = any($1))`, keys)
+	archived, err := q.ArchiveMissingRows(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -191,17 +152,75 @@ func (s *Service) Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Pa
 	if err := s.recordVersion(ctx, tx, actor, before, after, in.RestoredFrom); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"rows": len(in.Rows), "archived_missing": tag.RowsAffected()}
-	if in.RestoredFrom > 0 {
-		payload["restored_from_version"] = in.RestoredFrom
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "docplan.config", EntityType: "document_plan",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "docplan.config", EntityType: "document_plan",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		configAudit{Rows: len(in.Rows), ArchivedMissing: archived, RestoredFromVersion: max(in.RestoredFrom, 0)}); err != nil {
 		return nil, err
 	}
 	return s.Config(ctx, tx, actor)
 }
 
+// validateRows controlla ogni riga del pacchetto e che le chiavi non si ripetano.
+func (s *Service) validateRows(ctx context.Context, tx pgx.Tx, rows []Row) error {
+	seen := map[string]bool{}
+	for i := range rows {
+		r := &rows[i]
+		if err := s.validateRow(ctx, tx, r); err != nil {
+			return err
+		}
+		if seen[r.Key] {
+			return engine.Duplicate("rows", "la chiave «%s» c'è due volte", r.Key)
+		}
+		seen[r.Key] = true
+	}
+	return nil
+}
+
+// saveSettings normalizza e controlla le impostazioni del pacchetto prima di scriverle.
+func (s *Service) saveSettings(ctx context.Context, tx pgx.Tx, st *Settings) error {
+	if st.GateMode == "" {
+		st.GateMode = GateBlock
+	}
+	if st.GateMode != GateBlock && st.GateMode != GateWarn {
+		return engine.InvalidValue("gate_mode", "modalità del cancello non ammessa (block, warn)")
+	}
+	st.SpaceKey = strings.ToUpper(strings.TrimSpace(st.SpaceKey))
+	if st.SpaceKey != "" {
+		ok, err := s.kb.SpaceExists(ctx, tx, st.SpaceKey)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.InvalidCode("validation.docplan.space", "space_key", "lo spazio di documentazione indicato non esiste")
+		}
+	}
+	return docplansql.New(tx).SaveSettings(ctx, docplansql.SaveSettingsParams{SpaceKey: st.SpaceKey, GateMode: st.GateMode})
+}
+
+// saveRows scrive le righe nell'ordine dell'elenco e restituisce le loro chiavi.
+func saveRows(ctx context.Context, q *docplansql.Queries, rows []Row) ([]string, error) {
+	keys := make([]string, 0, len(rows))
+	for i, r := range rows {
+		// Le righe sono al più maxRows (200): l'ordinale sta in 32 bit.
+		if err := q.SaveRow(ctx, docplansql.SaveRowParams{Key: r.Key, Name: r.Name, Condition: r.Condition, PhaseName: r.Phase, AuthorRole: r.AuthorRole,
+			AuthorGroup: r.AuthorGroup, ReviewerRole: r.ReviewerRole, ApproverRole: r.ApproverRole, ApproverGroup: r.ApproverGroup, TemplateKey: r.Template,
+			Source: r.Source, Ordinal: int32(i), Archived: r.Archived}); err != nil {
+			return nil, err
+		}
+		keys = append(keys, r.Key)
+	}
+	return keys, nil
+}
+
+// configAudit è il dato registrato al salvataggio del piano.
+type configAudit struct {
+	Rows                int   `json:"rows"`
+	ArchivedMissing     int64 `json:"archived_missing"`
+	RestoredFromVersion int   `json:"restored_from_version,omitempty"`
+}
+
+// validateRow normalizza e controlla una riga. I parametri di traduzione degli errori sono dati liberi del motore
+// (engine.InvalidParams): restano mappe.
 func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 	r.Key = strings.TrimSpace(strings.ToLower(r.Key))
 	r.Name = strings.TrimSpace(r.Name)
@@ -228,8 +247,8 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 	for _, list := range []string{r.AuthorRole, r.ReviewerRole, r.ApproverRole} {
 		// Un elenco separato da virgola è un ripiego tra ruoli (roleHolders): ognuno deve esistere.
 		for _, role := range splitRoles(list) {
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from roles where key = $1 and 'object' = any(scopes))`, role).Scan(&ok); err != nil {
+			ok, err := docplansql.New(tx).RoleOnObjectsExists(ctx, role)
+			if err != nil {
 				return err
 			}
 			if !ok {
@@ -241,8 +260,8 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 		if g == "" {
 			continue
 		}
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from groups where name = $1)`, g).Scan(&ok); err != nil {
+		ok, err := docplansql.New(tx).GroupExists(ctx, g)
+		if err != nil {
 			return err
 		}
 		if !ok {
@@ -264,8 +283,8 @@ func (s *Service) validateRow(ctx context.Context, tx pgx.Tx, r *Row) error {
 // EnsureSpace crea uno spazio di documentazione se l'organizzazione non ne ha nessuno: le pagine dei documenti
 // nascono nel primo spazio di documentazione, e senza spazio il piano non crea documenti. Dice se l'ha creato.
 func (s *Service) EnsureSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, name string) (bool, error) {
-	var has bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from spaces where kind = 'knowledge' and not archived)`).Scan(&has); err != nil {
+	has, err := docplansql.New(tx).HasKnowledgeSpace(ctx)
+	if err != nil {
 		return false, err
 	}
 	if has {

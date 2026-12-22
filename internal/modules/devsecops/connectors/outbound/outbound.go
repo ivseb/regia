@@ -107,6 +107,7 @@ type guard struct {
 	proxy  string
 }
 
+// RoundTrip controlla la destinazione prima di passare dal proxy: ogni indirizzo dell'host deve essere ammesso dalla politica (ErrBlocked), mentre un nome che non si risolve in locale passa e lo filtra il proxy. Un 407 diventa un errore che rimanda a REGIA_CONNECTOR_PROXY.
 func (g *guard) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err := g.check(req.Context(), req.URL.Hostname()); err != nil {
 		if req.Body != nil {

@@ -15,13 +15,13 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
   - `scope.go`: perimetro dell'autorizzazione (`Scope`) e `Review`;
   - `models_check.go`: `ConnectModels` e fatti legati ai modelli standard;
   - `provision.go` e `starter/*.json`: preparazione del modulo in un'organizzazione (processo `change_standard`, campi).
-- Rotte in `internal/api/change.go` (`/api/v1/changes`):
+- Rotte in `internal/api/change/change.go` (`/api/v1/changes`):
   - `POST /changes` registra; `GET /changes/{ref}` scheda;
   - `GET|PUT /changes/{ref}/verifications`;
   - `PUT /changes/{ref}/plan` e `PUT /changes/{ref}/applications`;
   - `POST /changes/{ref}/review` riesame del perimetro;
   - `GET|PUT /changes/settings` elenco di partenza delle verifiche.
-- Calendario in `internal/api/change_calendar.go`: `GET /changes/calendar?from&to` e `/change-blackouts` (elenco, crea, modifica, elimina). La costruzione sta in `devsecops.ChangeCalendar`.
+- Calendario in `internal/api/devsecops/change_calendar.go`: `GET /changes/calendar?from&to` e `/change-blackouts` (elenco, crea, modifica, elimina). La costruzione sta in `devsecops.ChangeCalendar`.
 - Il resto (fasi, campi, ruoli, commenti, approvazioni) passa dalle rotte generiche degli elementi.
 - Migrazioni: `0320_change_autorizzato.sql` (autorizzazione sull'anagrafica `changes`), `0321_change_verifiche.sql`, `0322_change_impostazioni.sql`, `0327_change_blackouts.sql`, `0438_perimetro_change.sql` (perimetro), più `0324`/`0326` per i modelli. L'anagrafica `changes` nasce in `0024_devsecops.sql`.
 - Web: `web/src/pages/change/` (`ChangeSection`, `NuovoChange`, `FinestraEPiano`, `ElencoVerifiche`, `ApplicazioniDelChange`, `PianificaDalChange`, `ScopePanel`, `ChangeRegister`), `web/src/pages/ChangeCalendar.tsx`, `ChangeCertification.tsx`; client `web/src/changeApi.ts` e `changeCalendarApi.ts`.

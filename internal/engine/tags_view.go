@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/fieldsql"
 )
 
 // Tag è un'etichetta (tag) di un elemento, in forma compatta per le liste.
@@ -21,21 +23,14 @@ func TagsOf(ctx context.Context, tx pgx.Tx, memberID string, ids []string) (map[
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select et.element_id::text, t.id::text, t.name, coalesce(t.color, '')
-		from element_tags et
-		join tags t on t.tenant_id = et.tenant_id and t.id = et.tag_id
-		where et.element_id = any($1::uuid[]) and (t.owner_id is null or t.owner_id::text = $2)
-		order by lower(t.name), t.id`, ids, memberID)
+	rows, err := fieldsql.New(tx).ElementTagRows(ctx, fieldsql.ElementTagRowsParams{Ids: ids, MemberID: memberID})
 	if err != nil {
 		return nil, err
 	}
-	var el string
-	var tg Tag
-	_, err = pgx.ForEachRow(rows, []any{&el, &tg.ID, &tg.Name, &tg.Color}, func() error {
-		out[el] = append(out[el], tg)
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out[r.ElementID] = append(out[r.ElementID], Tag{ID: r.TagID, Name: r.Name, Color: r.Color})
+	}
+	return out, nil
 }
 
 // AttachTags completa le etichette degli elementi di una pagina di risultati.

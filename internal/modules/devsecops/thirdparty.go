@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/internal/remedysql"
 )
 
 // La scheda per il software di terze parti (Frigate, Gitea… installati da un repository
@@ -162,54 +163,34 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	out := &ThirdPartySheet{CanJoin: CanConfigure(actor), Services: []ThirdPartyService{}, Updates: []ThirdPartyUpdate{}, Groups: []ThirdPartyGroup{}, Highlights: []ThirdPartyHighlight{}}
 
 	// I servizi dell'applicazione e la versione che gira in ogni ambiente.
-	rows, err := tx.Query(ctx, `select id::text, name from services where application_element_id = $1 and archived_at is null order by lower(name)`, id)
+	q := remedysql.New(tx)
+	svcs, err := q.ApplicationServices(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	var svcIDs []string
 	at := map[string]int{}
-	for rows.Next() {
-		var sv ThirdPartyService
-		if err := rows.Scan(&sv.ID, &sv.Name); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		sv.Running = []ThirdPartyRunning{}
-		at[sv.ID] = len(out.Services)
-		svcIDs = append(svcIDs, sv.ID)
-		out.Services = append(out.Services, sv)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, r := range svcs {
+		at[r.ID] = len(out.Services)
+		svcIDs = append(svcIDs, r.ID)
+		out.Services = append(out.Services, ThirdPartyService{ID: r.ID, Name: r.Name, Running: []ThirdPartyRunning{}})
 	}
 	if len(svcIDs) > 0 {
-		only := "d.service_id = any($1::uuid[])"
-		rows, err = tx.Query(ctx, `select run.service_id::text, run.name, run.is_production, run.version, run.started_at
-			from (`+envRunningSQL(only)+`) run order by run.ordinal, run.name`, svcIDs)
+		running, err := q.ServicesRunning(ctx, svcIDs)
 		if err != nil {
 			return nil, err
 		}
-		var sid string
-		var r ThirdPartyRunning
-		if _, err = pgx.ForEachRow(rows, []any{&sid, &r.Environment, &r.Production, &r.Version, &r.Since}, func() error {
-			i := at[sid]
-			out.Services[i].Running = append(out.Services[i].Running, r)
-			return nil
-		}); err != nil {
-			return nil, err
+		for _, r := range running {
+			i := at[r.ServiceID]
+			out.Services[i].Running = append(out.Services[i].Running, ThirdPartyRunning{Environment: r.Name, Production: r.IsProduction, Version: r.Version, Since: r.StartedAt})
 		}
-		rows, err = tx.Query(ctx, `select service_id::text, max(scanned_at) from (`+envReportsSQL(only)+`) er group by 1`, svcIDs)
+		analyzed, err := q.ServicesLastAnalysis(ctx, svcIDs)
 		if err != nil {
 			return nil, err
 		}
-		var when time.Time
-		if _, err = pgx.ForEachRow(rows, []any{&sid, &when}, func() error {
-			w := when
-			out.Services[at[sid]].AnalyzedAt = &w
-			return nil
-		}); err != nil {
-			return nil, err
+		for _, r := range analyzed {
+			w := r.AnalyzedAt
+			out.Services[at[r.ServiceID]].AnalyzedAt = &w
 		}
 
 		ups, err := s.openUpdates(ctx, tx, svcIDs)
@@ -227,6 +208,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	where, args := fl.where(1, "", true, s.now(), 0)
 	where += " and " + fl.openCond()
 
+	// Testuale: la condizione viene da VulnFilter.where e le colonne dai frammenti countSev, countVulns e tp* condivisi.
 	if err := tx.QueryRow(ctx, `select
 		`+countSev("critical", "")+`, `+countSev("high", "")+`,
 		`+countSev("medium", "")+`, `+countSev("low", "")+`, `+countVulns("f.kev")+`,
@@ -242,7 +224,8 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 
 	// I gruppi «dove sta».
-	rows, err = tx.Query(ctx, `select `+tpKind+`, `+tpSub+`,
+	// Testuale: stessa condizione composta a runtime e frammenti tp*.
+	rows, err := tx.Query(ctx, `select `+tpKind+`, `+tpSub+`,
 		`+countSev("critical", "")+`, `+countSev("high", "")+`,
 		`+countSev("other", "")+`, `+countVulns("f.kev")+`, `+countVulns(tpFixed)+`
 		`+tpFrom+` where `+where+` group by 1, 2`, args...)
@@ -290,6 +273,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 
 	// I pacchetti di ogni gruppo, aggregati: i primi tpPackagesPerGroup per sfruttate, critiche, alte.
+	// Testuale: stessa condizione composta a runtime e frammenti tp*.
 	rows, err = tx.Query(ctx, `with base as (
 			select `+tpKind+` as kind, `+tpSub+` as sub, coalesce(nullif(f.package, ''), c.name, '') as pkg, f.installed_version as ver,
 				max(f.fixed_in) filter (where `+tpFixed+`) as fixed, count(*) as cnt,
@@ -317,6 +301,7 @@ func (s *Service) ThirdPartySheet(ctx context.Context, tx pgx.Tx, actor engine.A
 
 	// Da guardare per prime: tutte le sfruttate, poi critiche e alte del prodotto stesso.
 	const sev = "case f.severity when 'critical' then 4 when 'high' then 3 when 'medium' then 2 else 1 end"
+	// Testuale: stessa condizione composta a runtime e frammenti tp*.
 	rows, err = tx.Query(ctx, `select min(f.id::text), f.cve, (array_agg(f.severity order by `+sev+` desc))[1], f.package, f.installed_version,
 			max(f.fixed_in), bool_or(f.kev), coalesce(array_agg(distinct sv.name) filter (where sv.name is not null), '{}')
 		`+tpFrom+` where `+where+` and (f.kev or (f.severity in ('critical','high') and `+tpKind+` = 'product'))

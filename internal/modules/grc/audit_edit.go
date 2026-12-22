@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 )
 
 // Correggere un incarico di audit, una richiesta o un rilievo. Sempre con grc.audit e
@@ -36,124 +37,31 @@ func (s *Service) UpdateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	changed := []string{}
-	title, note := e.Title, e.Note
-	if in.Title != nil {
-		t := strings.TrimSpace(*in.Title)
-		if t == "" {
-			return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
-		}
-		if len(t) > 200 {
-			return nil, engine.InvalidCode("validation.too_long", "title", "testo troppo lungo")
-		}
-		if t != title {
-			title = t
-			changed = append(changed, "title")
-		}
+	title, note, err := engagementTexts(e, in, &changed)
+	if err != nil {
+		return nil, err
 	}
-	if in.Note != nil {
-		n := strings.TrimSpace(*in.Note)
-		if len(n) > 10000 {
-			return nil, engine.InvalidCode("validation.too_long", "note", "testo troppo lungo")
-		}
-		if n != note {
-			note = n
-			changed = append(changed, "note")
-		}
-	}
-	from, _ := time.Parse(time.DateOnly, e.PeriodFrom)
-	to, _ := time.Parse(time.DateOnly, e.PeriodTo)
-	if in.From != nil {
-		if from, err = auditDay("period_from", *in.From); err != nil {
-			return nil, err
-		}
-	}
-	if in.To != nil {
-		if to, err = auditDay("period_to", *in.To); err != nil {
-			return nil, err
-		}
-	}
-	if to.Before(from) {
-		return nil, engine.InvalidCode("validation.audit.period_invalid", "period_to", "la fine del periodo precede l'inizio")
-	}
-	if from.Format(time.DateOnly) != e.PeriodFrom || to.Format(time.DateOnly) != e.PeriodTo {
-		changed = append(changed, "period")
+	from, to, err := engagementPeriod(e, in, &changed)
+	if err != nil {
+		return nil, err
 	}
 	// Perimetro: prima com'è, poi com'è dopo; ciò che esce non deve avere lavoro registrato.
 	before, err := scopeControls(ctx, tx, id, e.Framework)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update grc_audit_engagements set title = $2, note = $3, period_from = $4, period_to = $5 where id = $1`, id, title, note, from, to); err != nil {
+	q := grcsql.New(tx)
+	if err := q.UpdateEngagementFields(ctx, grcsql.UpdateEngagementFieldsParams{ID: id, Title: title, Note: note, PeriodFrom: from, PeriodTo: to}); err != nil {
 		return nil, err
 	}
-	if in.Controls != nil {
-		ids := []string{}
-		for _, ref := range *in.Controls {
-			cid, err := s.controlRef(ctx, tx, ref)
-			if err != nil {
-				return nil, err
-			}
-			if !slices.Contains(ids, cid) {
-				ids = append(ids, cid)
-			}
-		}
-		if _, err := tx.Exec(ctx, `delete from grc_audit_scope where engagement_id = $1 and kind = 'control' and not (element_id::text = any($2))`, id, ids); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `insert into grc_audit_scope (tenant_id, engagement_id, element_id, kind)
-			select app_tenant(), $1, c, 'control' from unnest($2::uuid[]) c on conflict do nothing`, id, ids); err != nil {
-			return nil, err
-		}
-	}
-	if in.Apps != nil {
-		ids := []string{}
-		for _, ref := range *in.Apps {
-			el, err := s.eng.Get(ctx, tx, sysActor, ref)
-			if err != nil || el.TypeKey != AppType {
-				return nil, engine.ErrNotFound
-			}
-			if !slices.Contains(ids, el.ID) {
-				ids = append(ids, el.ID)
-			}
-		}
-		if _, err := tx.Exec(ctx, `delete from grc_audit_scope where engagement_id = $1 and kind = 'application' and not (element_id::text = any($2))`, id, ids); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `insert into grc_audit_scope (tenant_id, engagement_id, element_id, kind)
-			select app_tenant(), $1, c, 'application' from unnest($2::uuid[]) c on conflict do nothing`, id, ids); err != nil {
-			return nil, err
-		}
-	}
-	after, err := scopeControls(ctx, tx, id, e.Framework)
-	if err != nil {
+	if err := s.replaceEngagementControls(ctx, tx, q, id, in); err != nil {
 		return nil, err
 	}
-	removed := []string{}
-	for _, c := range before {
-		if !slices.Contains(after, c) {
-			removed = append(removed, c)
-		}
+	if err := s.replaceEngagementApps(ctx, tx, q, id, in); err != nil {
+		return nil, err
 	}
-	if len(removed) > 0 {
-		var withWork int
-		if err := tx.QueryRow(ctx, `select count(*) from unnest($2::uuid[]) c where
-			exists (select 1 from grc_audit_reviews where engagement_id = $1 and control_element_id = c)
-			or exists (select 1 from grc_audit_samples where engagement_id = $1 and control_element_id = c)
-			or exists (select 1 from grc_audit_requests where engagement_id = $1 and control_element_id = c)
-			or exists (select 1 from grc_audit_findings where engagement_id = $1 and control_element_id = c)`, id, removed).Scan(&withWork); err != nil {
-			return nil, err
-		}
-		if withWork > 0 {
-			// L'errore annulla l'intera modifica: niente cambia a metà.
-			return nil, engine.InvalidParams("validation.audit.control_has_work", "controls", map[string]any{"count": withWork},
-				"%d controlli hanno già campioni, esami, richieste o rilievi: non si tolgono dall'incarico", withWork)
-		}
-		changed = append(changed, "controls")
-	}
-	if len(after) != len(before) || len(removed) > 0 || (in.Controls != nil && !slices.Equal(sortedCopy(before), sortedCopy(after))) {
-		if !slices.Contains(changed, "controls") {
-			changed = append(changed, "controls")
-		}
+	if err := checkScopeChange(ctx, tx, q, id, e.Framework, in, before, &changed); err != nil {
+		return nil, err
 	}
 	if in.Apps != nil {
 		changed = append(changed, "apps")
@@ -165,6 +73,127 @@ func (s *Service) UpdateEngagement(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	return s.EngagementDetail(ctx, tx, actor, id)
+}
+
+// engagementTexts valida titolo e nota nuovi e annota in changed quelli che cambiano davvero.
+func engagementTexts(e *Engagement, in EngagementUpdate, changed *[]string) (string, string, error) {
+	title, note := e.Title, e.Note
+	if in.Title != nil {
+		t := strings.TrimSpace(*in.Title)
+		if t == "" {
+			return "", "", engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+		}
+		if len(t) > 200 {
+			return "", "", engine.InvalidCode("validation.too_long", "title", "testo troppo lungo")
+		}
+		if t != title {
+			title = t
+			*changed = append(*changed, "title")
+		}
+	}
+	if in.Note != nil {
+		n := strings.TrimSpace(*in.Note)
+		if len(n) > 10000 {
+			return "", "", engine.InvalidCode("validation.too_long", "note", "testo troppo lungo")
+		}
+		if n != note {
+			note = n
+			*changed = append(*changed, "note")
+		}
+	}
+	return title, note, nil
+}
+
+// engagementPeriod calcola il periodo nuovo, rifiuta una fine prima dell'inizio e annota se cambia.
+func engagementPeriod(e *Engagement, in EngagementUpdate, changed *[]string) (time.Time, time.Time, error) {
+	var err error
+	from, _ := time.Parse(time.DateOnly, e.PeriodFrom)
+	to, _ := time.Parse(time.DateOnly, e.PeriodTo)
+	if in.From != nil {
+		if from, err = auditDay("period_from", *in.From); err != nil {
+			return from, to, err
+		}
+	}
+	if in.To != nil {
+		if to, err = auditDay("period_to", *in.To); err != nil {
+			return from, to, err
+		}
+	}
+	if to.Before(from) {
+		return from, to, engine.InvalidCode("validation.audit.period_invalid", "period_to", "la fine del periodo precede l'inizio")
+	}
+	if from.Format(time.DateOnly) != e.PeriodFrom || to.Format(time.DateOnly) != e.PeriodTo {
+		*changed = append(*changed, "period")
+	}
+	return from, to, nil
+}
+
+// replaceEngagementControls sostituisce i controlli del perimetro, se la modifica li indica.
+func (s *Service) replaceEngagementControls(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, id string, in EngagementUpdate) error {
+	if in.Controls == nil {
+		return nil
+	}
+	ids := []string{}
+	for _, ref := range *in.Controls {
+		cid, err := s.controlRef(ctx, tx, ref)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(ids, cid) {
+			ids = append(ids, cid)
+		}
+	}
+	return replaceScope(ctx, q, id, "control", ids)
+}
+
+// replaceEngagementApps sostituisce le applicazioni del perimetro, se la modifica le indica.
+func (s *Service) replaceEngagementApps(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, id string, in EngagementUpdate) error {
+	if in.Apps == nil {
+		return nil
+	}
+	ids := []string{}
+	for _, ref := range *in.Apps {
+		el, err := s.eng.Get(ctx, tx, sysActor, ref)
+		if err != nil || el.TypeKey != AppType {
+			return engine.ErrNotFound
+		}
+		if !slices.Contains(ids, el.ID) {
+			ids = append(ids, el.ID)
+		}
+	}
+	return replaceScope(ctx, q, id, "application", ids)
+}
+
+// checkScopeChange rifiuta di togliere controlli con lavoro registrato e annota se il perimetro dei controlli cambia.
+func checkScopeChange(ctx context.Context, tx pgx.Tx, q *grcsql.Queries, id, framework string, in EngagementUpdate, before []string, changed *[]string) error {
+	after, err := scopeControls(ctx, tx, id, framework)
+	if err != nil {
+		return err
+	}
+	removed := []string{}
+	for _, c := range before {
+		if !slices.Contains(after, c) {
+			removed = append(removed, c)
+		}
+	}
+	if len(removed) > 0 {
+		withWork, err := q.CountControlsWithWork(ctx, grcsql.CountControlsWithWorkParams{EngagementID: &id, ControlIds: removed})
+		if err != nil {
+			return err
+		}
+		if withWork > 0 {
+			// L'errore annulla l'intera modifica: niente cambia a metà.
+			return engine.InvalidParams("validation.audit.control_has_work", "controls", map[string]any{"count": withWork},
+				"%d controlli hanno già campioni, esami, richieste o rilievi: non si tolgono dall'incarico", withWork)
+		}
+		*changed = append(*changed, "controls")
+	}
+	if len(after) != len(before) || len(removed) > 0 || (in.Controls != nil && !slices.Equal(sortedCopy(before), sortedCopy(after))) {
+		if !slices.Contains(*changed, "controls") {
+			*changed = append(*changed, "controls")
+		}
+	}
+	return nil
 }
 
 // RequestUpdate: titolo, testo e scadenza di una richiesta ancora aperta.
@@ -189,44 +218,64 @@ func (s *Service) UpdateRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if q.Status != "open" {
 		return nil, engine.InvalidCode("validation.audit.request_not_open", "request", "la richiesta ha già una risposta o è chiusa: non si modifica")
 	}
-	title, body := q.Title, q.Body
-	if in.Title != nil {
-		title = strings.TrimSpace(*in.Title)
-		if title == "" {
-			return nil, engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
-		}
+	title, body, err := requestTexts(q, in)
+	if err != nil {
+		return nil, err
 	}
-	if in.Body != nil {
-		body = strings.TrimSpace(*in.Body)
-	}
-	if len(title) > 200 || len(body) > 10000 {
-		return nil, engine.InvalidCode("validation.too_long", "title", "testo troppo lungo")
-	}
-	var due *time.Time
-	if q.Due != "" {
-		d, _ := time.Parse(time.DateOnly, q.Due)
-		due = &d
-	}
-	if in.Due != nil {
-		if due, err = parseDay("due", *in.Due); err != nil {
-			return nil, err
-		}
+	due, err := requestDue(q, in)
+	if err != nil {
+		return nil, err
 	}
 	if title == q.Title && body == q.Body && ((due == nil && q.Due == "") || (due != nil && due.Format(time.DateOnly) == q.Due)) {
 		return nil, engine.InvalidCode("validation.audit.nothing_changed", "title", "non è cambiato niente")
 	}
-	if _, err := tx.Exec(ctx, `update grc_audit_requests set title = $2, body = $3, due_date = $4 where id = $1`, id, title, body, due); err != nil {
+	if err := grcsql.New(tx).UpdateRequestFields(ctx, grcsql.UpdateRequestFieldsParams{ID: id, Title: title, Body: body, DueDate: due}); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.audit.request.update", "grc_audit_request", id, map[string]any{"control": q.Control.Key, "title": title, "due": due}); err != nil {
 		return nil, err
 	}
 	if q.AssigneeID != "" && due != nil && (q.Due == "" || due.Format(time.DateOnly) != q.Due) {
-		if err := s.notifyAudit(ctx, tx, actor, q.Control.ID, []string{q.AssigneeID}, map[string]any{"event": "request_opened", "title": title, "due": due.Format(time.DateOnly), "request": id}); err != nil {
+		dueText := due.Format(time.DateOnly)
+		if err := s.notifyAudit(ctx, tx, actor, q.Control.ID, []string{q.AssigneeID}, auditNotice{Event: "request_opened", Title: title, Due: &dueText, Request: id}); err != nil {
 			return nil, err
 		}
 	}
 	return s.oneRequest(ctx, tx, actor, id)
+}
+
+// requestTexts applica titolo e testo nuovi a quelli della richiesta, con gli stessi limiti di lunghezza.
+func requestTexts(q *Request, in RequestUpdate) (string, string, error) {
+	title, body := q.Title, q.Body
+	if in.Title != nil {
+		title = strings.TrimSpace(*in.Title)
+		if title == "" {
+			return "", "", engine.InvalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+		}
+	}
+	if in.Body != nil {
+		body = strings.TrimSpace(*in.Body)
+	}
+	if len(title) > 200 || len(body) > 10000 {
+		return "", "", engine.InvalidCode("validation.too_long", "title", "testo troppo lungo")
+	}
+	return title, body, nil
+}
+
+// requestDue parte dalla scadenza attuale della richiesta e vi applica quella nuova, se indicata.
+func requestDue(q *Request, in RequestUpdate) (*time.Time, error) {
+	var due *time.Time
+	if q.Due != "" {
+		d, _ := time.Parse(time.DateOnly, q.Due)
+		due = &d
+	}
+	if in.Due != nil {
+		var err error
+		if due, err = parseDay("due", *in.Due); err != nil {
+			return nil, err
+		}
+	}
+	return due, nil
 }
 
 // FindingUpdate: titolo, descrizione e gravità di un rilievo non ancora chiuso.
@@ -275,11 +324,19 @@ func (s *Service) UpdateFinding(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if title == f.Title && desc == f.Description && sev == f.Severity {
 		return nil, engine.InvalidCode("validation.audit.nothing_changed", "title", "non è cambiato niente")
 	}
-	if _, err := tx.Exec(ctx, `update grc_audit_findings set title = $2, description = $3, severity = $4 where id = $1`, id, title, desc, sev); err != nil {
+	if err := grcsql.New(tx).UpdateFindingFields(ctx, grcsql.UpdateFindingFieldsParams{ID: id, Title: title, Description: desc, Severity: sev}); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.audit.finding.update", "grc_audit_finding", id, map[string]any{"control": f.Control.Key, "severity": sev, "title": title}); err != nil {
 		return nil, err
 	}
 	return s.oneFinding(ctx, tx, actor, id)
+}
+
+// replaceScope sostituisce gli elementi del perimetro di un tipo con quelli indicati.
+func replaceScope(ctx context.Context, q *grcsql.Queries, engagementID, kind string, ids []string) error {
+	if err := q.DeleteScopeOutside(ctx, grcsql.DeleteScopeOutsideParams{EngagementID: engagementID, Kind: kind, Keep: ids}); err != nil {
+		return err
+	}
+	return q.InsertScopeList(ctx, grcsql.InsertScopeListParams{EngagementID: engagementID, Kind: kind, ElementIds: ids})
 }

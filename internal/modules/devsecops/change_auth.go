@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/plansql"
+	"regia/internal/platform/sqlval"
 )
 
 // Autorizzazione del change. Il gate «change approvato» accetta un change autorizzato in
@@ -41,19 +43,10 @@ type ChangeAuth struct {
 // Authorized dice se il change è autorizzato.
 func (c *ChangeAuth) Authorized() bool { return c != nil && c.AuthorizedAt != nil }
 
-const changeAuthCols = `scope_review,scope_revision,id::text, number, element_id::text, request_element_id::text, authorized_at, authorized_by::text,
-	coalesce(authorized_via, ''), coalesce(authorization_ref, '')`
-
-func scanChangeAuth(row pgx.Row) (*ChangeAuth, error) {
-	var c ChangeAuth
-	err := row.Scan(&c.Review, &c.Revision, &c.ID, &c.Number, &c.ElementID, &c.RequestID, &c.AuthorizedAt, &c.AuthorizedBy, &c.Via, &c.Ref)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &c, nil
+// changeAuthOf converte la riga letta in stato di autorizzazione.
+func changeAuthOf(r plansql.ChangeAuthByElementRow) *ChangeAuth {
+	return &ChangeAuth{Review: r.ScopeReview, Revision: int(r.ScopeRevision), ID: r.ID, Number: r.Number, ElementID: r.ElementID,
+		RequestID: r.RequestElementID, AuthorizedAt: r.AuthorizedAt, AuthorizedBy: r.AuthorizedBy, Via: r.AuthorizedVia, Ref: r.AuthorizationRef}
 }
 
 // ChangeAuthorization cerca un change per numero o alias (anche senza richiesta): nil se non c'è.
@@ -62,13 +55,26 @@ func ChangeAuthorization(ctx context.Context, tx pgx.Tx, number string) (*Change
 	if n == "" {
 		return nil, nil
 	}
-	return scanChangeAuth(tx.QueryRow(ctx, `select `+changeAuthCols+` from changes
-		where kind = 'change' and (number = $1 or $1 = any(aliases)) order by number = $1 desc limit 1`, n))
+	row, err := plansql.New(tx).ChangeAuthByNumber(ctx, n)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return changeAuthOf(plansql.ChangeAuthByElementRow(row)), nil
 }
 
 // ChangeAuthorizationByElement cerca il change di un elemento: nil se l'elemento non ne ha uno.
 func ChangeAuthorizationByElement(ctx context.Context, tx pgx.Tx, elementID string) (*ChangeAuth, error) {
-	return scanChangeAuth(tx.QueryRow(ctx, `select `+changeAuthCols+` from changes where element_id = $1`, elementID))
+	row, err := plansql.New(tx).ChangeAuthByElement(ctx, &elementID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return changeAuthOf(row), nil
 }
 
 // SetChangeAuthorized segna il change autorizzato (via, chi, riferimento: modello o decisione).
@@ -80,28 +86,21 @@ func SetChangeAuthorized(ctx context.Context, tx pgx.Tx, actor engine.Actor, cha
 		return engine.InvalidValue("authorized_via", "via di autorizzazione sconosciuta: %s", via)
 	}
 	ref = clip(ref, 200)
-	var by *string
-	if actor.MemberID != "" {
-		by = &actor.MemberID
-	}
-	tag, err := tx.Exec(ctx, `update changes set authorized_at = now(), authorized_by = $2, authorized_via = $3,
-		authorization_ref = nullif($4, ''), updated_at = now()
-		where id = $1 and (authorized_at is null or authorized_via is distinct from $3 or coalesce(authorization_ref, '') <> $4)`,
-		changeID, by, via, ref)
-	if err != nil || tag.RowsAffected() == 0 {
+	n, err := plansql.New(tx).SetChangeAuthorized(ctx, plansql.SetChangeAuthorizedParams{ID: changeID,
+		AuthorizedBy: sqlval.OptionalString(actor.MemberID), Via: via, Ref: ref})
+	if err != nil || n == 0 {
 		return err
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.change.authorized", "change", changeID, map[string]any{"via": via, "ref": ref})
+	return planOpsAudit(ctx, tx, actor, "devsecops.change.authorized", "change", changeID, changeAuthorizedPayload{Via: via, Ref: ref})
 }
 
 // ClearChangeAuthorized toglie l'autorizzazione (change respinto, annullato o revocato).
 func ClearChangeAuthorized(ctx context.Context, tx pgx.Tx, actor engine.Actor, changeID, reason string) error {
-	tag, err := tx.Exec(ctx, `update changes set authorized_at = null, authorized_by = null, authorized_via = null,
-		authorization_ref = null, updated_at = now() where id = $1 and authorized_at is not null`, changeID)
-	if err != nil || tag.RowsAffected() == 0 {
+	n, err := plansql.New(tx).ClearChangeAuthorized(ctx, changeID)
+	if err != nil || n == 0 {
 		return err
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.change.revoked", "change", changeID, map[string]any{"reason": clip(reason, 500)})
+	return planOpsAudit(ctx, tx, actor, "devsecops.change.revoked", "change", changeID, changeRevokedPayload{Reason: clip(reason, 500)})
 }
 
 // changeViaLabel è la via di autorizzazione in parole.

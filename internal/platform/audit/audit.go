@@ -2,16 +2,23 @@ package audit
 
 import (
 	"context"
+	"encoding/json"
+	"maps"
 	"net/netip"
+	"reflect"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/platform/audit/internal/auditsql"
 	"regia/internal/platform/sqlval"
 )
 
+// Event è una riga del registro di controllo: chi (account e membro, con IP), che cosa (Action, come «element.update») e su quale entità. Nel payload solo identificativi, mai dati personali in chiaro.
 type Event struct {
-	Action         string // es. "tenant.create", "element.update"
-	EntityType     string
-	EntityID       string // vuoto se non applicabile
+	Action     string // es. "tenant.create", "element.update"
+	EntityType string
+	EntityID   string // vuoto se non applicabile
+	// Payload è libero: ogni azione ha i suoi campi, quindi resta una mappa (AppendPayload accetta invece
+	// una struct tipizzata).
 	Payload        map[string]any
 	ActorAccountID string
 	ActorMemberID  string
@@ -22,56 +29,96 @@ type Event struct {
 // o a quella di piattaforma se la transazione non ha tenant.
 // Regola GDPR: nel payload solo identificativi, mai dati personali in chiaro.
 func Append(ctx context.Context, tx pgx.Tx, e Event) error {
-	var ip any
+	if e.Payload == nil {
+		return AppendPayload(ctx, tx, e, struct{}{})
+	}
+	return AppendPayload(ctx, tx, e, e.Payload)
+}
+
+// AppendPayload registra i dati tipizzati dell'azione insieme ai metadati
+// dell'evento. Il valore passato separatamente sostituisce Event.Payload.
+func AppendPayload(ctx context.Context, tx pgx.Tx, e Event, value any) error {
+	payload, err := eventPayload(ctx, value)
+	if err != nil {
+		return err
+	}
+	body, err := payloadJSON(payload)
+	if err != nil {
+		return err
+	}
+	arg := auditsql.AppendEventParams{Action: e.Action, EntityType: e.EntityType, EntityID: sqlval.OptionalString(e.EntityID),
+		Payload: body, ActorAccount: sqlval.OptionalString(e.ActorAccountID), ActorMember: sqlval.OptionalString(e.ActorMemberID)}
 	if e.IP.IsValid() {
-		ip = e.IP.String()
+		arg.Ip = &e.IP
 	}
-	payload := e.Payload
+	return auditsql.New(tx).AppendEvent(ctx, arg)
+}
+
+// payloadJSON prepara il payload come faceva il driver per una colonna jsonb, perché la catena di hash
+// firma ciò che arriva al database: un valore nullo (anche una mappa, una lista o un puntatore senza
+// contenuto) resta NULL e il registro scrive un oggetto vuoto; il testo e i byte già pronti passano
+// com'erano; tutto il resto con encoding/json.
+func payloadJSON(v any) ([]byte, error) {
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Invalid:
+		return nil, nil
+	case reflect.Map, reflect.Pointer, reflect.Slice, reflect.Interface:
+		if rv.IsNil() {
+			return nil, nil
+		}
+	}
+	switch {
+	case rv.Kind() == reflect.String:
+		return []byte(rv.String()), nil
+	case rv.Kind() == reflect.Slice && rv.Type().Elem().Kind() == reflect.Uint8:
+		return rv.Bytes(), nil
+	}
+	return json.Marshal(v)
+}
+
+// Le chiavi aggiunte dal contesto dipendono dalla richiesta. Solo in quel
+// caso serve un oggetto modificabile. I dati del chiamante restano intatti.
+func eventPayload(ctx context.Context, value any) (any, error) {
+	extra, token, grant, actor := Extra(ctx), APIToken(ctx), OAuthGrant(ctx), Impersonator(ctx)
+	if value == nil {
+		value = struct{}{}
+	}
+	if len(extra) == 0 && token == "" && grant == "" && actor == "" {
+		return value, nil
+	}
+	var payload map[string]any
+	if data, ok := value.(map[string]any); ok {
+		payload = maps.Clone(data)
+	} else {
+		// Conserva la precisione degli interi oltre i 53 bit durante l'unione.
+		b, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		var fields map[string]json.RawMessage
+		if err = json.Unmarshal(b, &fields); err != nil {
+			return nil, err
+		}
+		payload = make(map[string]any, len(fields)+len(extra))
+		for k, v := range fields {
+			payload[k] = v
+		}
+	}
 	if payload == nil {
-		payload = map[string]any{}
+		payload = make(map[string]any)
 	}
-	if extra := Extra(ctx); len(extra) > 0 {
-		// Ripristino: l'evento dice da quale evento (o versione) è partito.
-		p := make(map[string]any, len(payload)+len(extra))
-		for k, v := range payload {
-			p[k] = v
-		}
-		for k, v := range extra {
-			p[k] = v
-		}
-		payload = p
+	maps.Copy(payload, extra)
+	if token != "" {
+		payload["api_token"] = token
 	}
-	if id := APIToken(ctx); id != "" {
-		// Richiesta fatta con un token API: l'evento dice quale (copia, la mappa è del chiamante).
-		p := make(map[string]any, len(payload)+1)
-		for k, v := range payload {
-			p[k] = v
-		}
-		p["api_token"] = id
-		payload = p
+	if grant != "" {
+		payload["oauth_grant"] = grant
 	}
-	if id := OAuthGrant(ctx); id != "" {
-		// Richiesta fatta con un access token OAuth (server MCP): l'evento dice di quale consenso.
-		p := make(map[string]any, len(payload)+1)
-		for k, v := range payload {
-			p[k] = v
-		}
-		p["oauth_grant"] = id
-		payload = p
+	if actor != "" {
+		payload["impersonated_by"] = actor
 	}
-	if id := Impersonator(ctx); id != "" {
-		// Richiesta fatta da un amministratore che simula la persona (auth/impersonate.go): l'evento
-		// resta a nome della persona simulata e dice chi c'era davvero (l'id del membro).
-		p := make(map[string]any, len(payload)+1)
-		for k, v := range payload {
-			p[k] = v
-		}
-		p["impersonated_by"] = id
-		payload = p
-	}
-	_, err := tx.Exec(ctx, "select audit_append($1, $2, $3, $4, $5, $6, $7)",
-		e.Action, e.EntityType, sqlval.Nullable(e.EntityID), payload, sqlval.Nullable(e.ActorAccountID), sqlval.Nullable(e.ActorMemberID), ip)
-	return err
+	return payload, nil
 }
 
 // LockChain prende il lock della catena di audit del tenant (lo stesso di audit_append), fino alla
@@ -80,8 +127,7 @@ func Append(ctx context.Context, tx pgx.Tx, e Event) error {
 // evento e poi chiede quel lock di riga, contro una che lo tiene e aspetta l'audit, andrebbe in
 // deadlock. Con un solo ordine (audit, poi riga) l'attesa è sempre in una direzione sola.
 func LockChain(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended('mytrack.audit:' || coalesce(app_tenant()::text, 'platform'), 0))")
-	return err
+	return auditsql.New(tx).LockChain(ctx)
 }
 
 type ctxKey struct{}

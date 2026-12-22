@@ -4,31 +4,29 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/architecture/internal/archsql"
 )
 
 // CriticalityLabels legge le etichette scelte per i livelli di criticità (livello → etichetta).
 func CriticalityLabels(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
-	rows, err := tx.Query(ctx, `select system_value, label from criticality_labels`)
+	rows, err := archsql.New(tx).CriticalityLabels(ctx)
 	if err != nil {
 		return nil, err
 	}
-	set := map[string]string{}
-	var v, l string
-	if _, err := pgx.ForEachRow(rows, []any{&v, &l}, func() error { set[v] = l; return nil }); err != nil {
-		return nil, err
+	set := make(map[string]string, len(rows))
+	for _, r := range rows {
+		set[r.SystemValue] = r.Label
 	}
 	return set, nil
 }
 
 // DeleteCriticalityLabel toglie l'etichetta del livello.
 func DeleteCriticalityLabel(ctx context.Context, tx pgx.Tx, value string) error {
-	_, err := tx.Exec(ctx, `delete from criticality_labels where system_value = $1`, value)
-	return err
+	return archsql.New(tx).DeleteCriticalityLabel(ctx, value)
 }
 
 // SaveCriticalityLabel salva l'etichetta del livello con la sua posizione.
 func SaveCriticalityLabel(ctx context.Context, tx pgx.Tx, value, label string, ordinal int) error {
-	_, err := tx.Exec(ctx, `insert into criticality_labels (tenant_id, system_value, label, ordinal) values (app_tenant(), $1, $2, $3)
-				on conflict (tenant_id, system_value) do update set label = excluded.label, ordinal = excluded.ordinal`, value, label, ordinal)
-	return err
+	return archsql.New(tx).SaveCriticalityLabel(ctx, archsql.SaveCriticalityLabelParams{SystemValue: value, Label: label, Ordinal: int32(ordinal)})
 }

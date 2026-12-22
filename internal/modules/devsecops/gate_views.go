@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/gatesql"
 	"regia/internal/platform/i18n"
 )
 
@@ -74,58 +75,41 @@ func (s *Service) GateConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	if c.AppsByEnv, err = appsByEnvironment(ctx, tx); err != nil {
 		return nil, err
 	}
-	envs, err := tx.Query(ctx, "select id::text, name, is_production, ordinal from environments order by ordinal, name")
-	if err != nil {
-		return nil, err
-	}
-	c.Environments = []EnvView{}
-	for envs.Next() {
-		var e EnvView
-		if err := envs.Scan(&e.ID, &e.Name, &e.Production, &e.Ordinal); err != nil {
-			envs.Close()
-			return nil, err
-		}
-		c.Environments = append(c.Environments, e)
-	}
-	if err := envs.Err(); err != nil {
+	gq := gatesql.New(tx)
+	if c.Environments, err = environmentViews(ctx, gq); err != nil {
 		return nil, err
 	}
 	// Le fasi in cui si trovano le richieste (in ordine) e quelle degli stati del loro insieme di valori.
-	ph, err := tx.Query(ctx, `select o.name, coalesce(o.category, ''), min(o.ordinal) from options o
-		where o.category is not null and not o.archived and o.option_set_id in (
-			select o2.option_set_id from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-			join options o2 on o2.tenant_id = e.tenant_id and o2.id = e.state_id)
-		group by 1, 2 order by 3, 1`)
+	phases, err := gq.RequestPhases(ctx)
 	if err != nil {
 		return nil, err
 	}
 	c.Phases = []PhaseOption{}
-	for ph.Next() {
-		var p PhaseOption
-		var ord int
-		if err := ph.Scan(&p.Name, &p.Category, &ord); err != nil {
-			ph.Close()
-			return nil, err
-		}
-		c.Phases = append(c.Phases, p)
+	for _, p := range phases {
+		c.Phases = append(c.Phases, PhaseOption{Name: p.Name, Category: p.Category})
 	}
-	if err := ph.Err(); err != nil {
-		return nil, err
-	}
-	roles, err := tx.Query(ctx, "select key, name from roles where 'object' = any(scopes) order by name")
+	roles, err := gq.ObjectScopedRoles(ctx)
 	if err != nil {
 		return nil, err
 	}
 	c.Roles = []NamedKey{}
-	for roles.Next() {
-		var r NamedKey
-		if err := roles.Scan(&r.Key, &r.Name); err != nil {
-			roles.Close()
-			return nil, err
-		}
-		c.Roles = append(c.Roles, r)
+	for _, r := range roles {
+		c.Roles = append(c.Roles, NamedKey{Key: r.Key, Name: r.Name})
 	}
-	return c, roles.Err()
+	return c, nil
+}
+
+// environmentViews elenca gli ambienti nell'ordine del catalogo.
+func environmentViews(ctx context.Context, gq *gatesql.Queries) ([]EnvView, error) {
+	rows, err := gq.ListEnvironments(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []EnvView{}
+	for _, e := range rows {
+		out = append(out, EnvView{ID: e.ID, Name: e.Name, Production: e.IsProduction, Ordinal: e.Ordinal})
+	}
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +184,7 @@ func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if f.Limit <= 0 || f.Limit > 200 {
 		f.Limit = 20
 	}
+	// Testuale: i filtri facoltativi, l'ordine e il limite si compongono a runtime (vedi gatePage per la paginazione).
 	q := `select d.id::text, d.application_element_id::text, d.request_element_id::text, coalesce(sv.name, ''), d.environment, coalesce(d.version, ''),
 		coalesce(d.commit, ''), coalesce(d.change_number, ''), d.outcome, d.raw_outcome, d.mode, d.overridden, d.reasons, coalesce(m.display_name, 'Pipeline'), d.created_at,
 		coalesce((select r.release_id::text from release_arrivals r join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
@@ -306,8 +291,8 @@ and (d.request_element_id is null or exists(select 1 from elements a where a.id=
 		k := app + "|" + strings.ToLower(env) + "|" + service
 		v, ok := live[k]
 		if !ok {
-			err := tx.QueryRow(ctx, `select d.version from application_deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-				where d.application_element_id::text = $1 and lower(e.name) = lower($2) and ($3='' or d.service_id in (select id from services where name=$3)) and d.status = 'succeeded' order by d.started_at desc limit 1`, app, env, service).Scan(&v)
+			var err error
+			v, err = gatesql.New(tx).LiveVersion(ctx, gatesql.LiveVersionParams{AppID: app, Env: env, Service: service})
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return false, err
 			}
@@ -473,11 +458,7 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 		appIDs = []string{el.ID}
 		f.Application = el.ID
 	case "business_request":
-		rows, err := tx.Query(ctx, `select distinct application_id::text from scope_impacts where request_id = $1 and application_id is not null order by 1 limit 7`, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		if appIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		if appIDs, err = gatesql.New(tx).RequestImpactApplications(ctx, el.ID); err != nil {
 			return nil, err
 		}
 		f.Request = el.ID
@@ -486,12 +467,14 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 			appIDs = appIDs[:6]
 		}
 	case "change":
-		if err := tx.QueryRow(ctx, `select id::text, number from changes where element_id = $1`, el.ID).Scan(&changeID, &changeNumber); err != nil {
+		change, err := gatesql.New(tx).ChangeOfElement(ctx, el.ID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return p, nil
 			}
 			return nil, err
 		}
+		changeID, changeNumber = change.ID, change.Number
 		f.Change = changeNumber
 	default:
 		return nil, engine.InvalidCode("validation.devsecops.gate_ref_scope", "ref", "il gate vale per applicazioni, richieste e change")
@@ -502,20 +485,8 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	p.Configured = len(policies) > 0
 	// Ambienti da mostrare: quelli con regole proprie, e (se c'è "*") gli altri esistenti.
-	envs := []EnvView{}
-	erows, err := tx.Query(ctx, "select id::text, name, is_production, ordinal from environments order by ordinal, name")
+	envs, err := environmentViews(ctx, gatesql.New(tx))
 	if err != nil {
-		return nil, err
-	}
-	for erows.Next() {
-		var e EnvView
-		if err := erows.Scan(&e.ID, &e.Name, &e.Production, &e.Ordinal); err != nil {
-			erows.Close()
-			return nil, err
-		}
-		envs = append(envs, e)
-	}
-	if err := erows.Err(); err != nil {
 		return nil, err
 	}
 	show := []EnvView{}
@@ -551,9 +522,7 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	case "business_request":
 		for _, appID := range appIDs {
 			for _, e := range show {
-				var version string
-				err := tx.QueryRow(ctx, `select coalesce(d.version, '') from gate_decisions d where d.application_element_id::text = $1 and d.environment = $2
-					order by d.created_at desc limit 1`, appID, e.Name).Scan(&version)
+				version, err := gatesql.New(tx).LastDecisionVersion(ctx, gatesql.LastDecisionVersionParams{AppID: appID, Env: e.Name})
 				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return nil, err
 				}
@@ -643,23 +612,14 @@ func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // appsByEnvironment: le applicazioni con almeno un'installazione non dismessa, per nome dell'ambiente.
 func appsByEnvironment(ctx context.Context, tx pgx.Tx) (map[string][]string, error) {
-	rows, err := tx.Query(ctx, `select distinct en.name, s.application_element_id::text
-		from installations i
-		join environments en on en.tenant_id = i.tenant_id and en.id = i.environment_id
-		join services s on s.tenant_id = i.tenant_id and s.id = i.service_id
-		where i.retired_at is null and s.application_element_id is not null and s.archived_at is null`)
+	rows, err := gatesql.New(tx).ApplicationsByEnvironment(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := map[string][]string{}
-	for rows.Next() {
-		var env, app string
-		if err := rows.Scan(&env, &app); err != nil {
-			return nil, err
-		}
-		env = strings.ToLower(env)
-		out[env] = append(out[env], app)
+	for _, r := range rows {
+		env := strings.ToLower(r.Name)
+		out[env] = append(out[env], r.ApplicationID)
 	}
-	return out, rows.Err()
+	return out, nil
 }

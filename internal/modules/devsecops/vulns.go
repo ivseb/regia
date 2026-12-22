@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -129,9 +130,8 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	at = at.UTC().Truncate(time.Microsecond)
 	rc := &Receipt{Kind: "vuln_report", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID}
-	var existing string
-	err = tx.QueryRow(ctx, `select id::text from vuln_reports where service_id = $1 and lower(version) = lower($2) and digest = $3 and scanner = $4 and scanned_at = $5`,
-		ref.ID, version, digest, scanner, at).Scan(&existing)
+	q := vulnsql.New(tx)
+	existing, err := q.FindVulnReport(ctx, vulnsql.FindVulnReportParams{ServiceID: ref.ID, Version: version, Digest: digest, Scanner: scanner, ScannedAt: at})
 	if err == nil {
 		rc.ID, rc.Summary = existing, fmt.Sprintf("report %s di %s %s già ricevuto", scanner, ref.Name, version)
 		return rc, nil
@@ -203,6 +203,7 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 			aliases[i] = string(raw)
 			kevs[i], epss[i] = v.KEV, v.EPSS
 		}
+		// SQL testuale: epss è un array di reali con elementi nulli, che sqlc genererebbe non nulli (float32).
 		rows, err := tx.Query(ctx, `insert into findings (tenant_id, id, fingerprint, source, rule_ref, cve, severity, application_element_id, component_id,
 			status, first_seen, last_seen, service_id, package, installed_version, fixed_in, layer, aliases, url, kev, epss, summary)
 			select app_tenant(), t.id::uuid, t.fp, $1, t.cve, t.cve, t.sev, $2::uuid, nullif(t.comp, '')::uuid, 'open', $3, $3, $4::uuid, t.pkg,
@@ -234,14 +235,15 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 			layer[v.Layer][v.Severity]++
 		}
 	}
-	rawCounts, _ := json.Marshal(map[string]any{"critical": counts["critical"], "high": counts["high"], "medium": counts["medium"],
-		"low": counts["low"], "unknown": counts["unknown"], "fixable_critical": counts["fixable_critical"], "fixable_high": counts["fixable_high"],
-		"image": layer["image"], "app": layer["app"]})
+	rawCounts, _ := json.Marshal(vulnReportCounts{Critical: counts["critical"], High: counts["high"], Medium: counts["medium"],
+		Low: counts["low"], Unknown: counts["unknown"], FixableCritical: counts["fixable_critical"], FixableHigh: counts["fixable_high"],
+		Image: vulnLayerCounts{Critical: layer["image"]["critical"], High: layer["image"]["high"]}, App: vulnLayerCounts{Critical: layer["app"]["critical"], High: layer["app"]["high"]}})
 	id := db.NewID()
 	reportEnv := normEnv(strings.TrimSpace(in.Environment))
-	if _, err := tx.Exec(ctx, `insert into vuln_reports (tenant_id, id, service_id, version, digest, scanner, scanned_at, counts, total, branch, environment, commit, target)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, id, ref.ID, version, digest, scanner, at, rawCounts, len(vs),
-		clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200), reportEnv, clip(in.Commit, 80), cleanRef(in.Target)); err != nil {
+	// I vulnerabili di un report sono al più MaxVulnerabilities (controllato in testa): il totale sta in un int32.
+	if err := q.InsertVulnReport(ctx, vulnsql.InsertVulnReportParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Scanner: scanner,
+		ScannedAt: at, Counts: rawCounts, Total: int32(len(vs)), Branch: clip(strings.TrimPrefix(strings.TrimSpace(in.Branch), "refs/heads/"), 200),
+		Environment: reportEnv, Commit: clip(in.Commit, 80), Target: cleanRef(in.Target)}); err != nil {
 		return nil, err
 	}
 	if err := seeBranch(ctx, tx, ref.ID, in.Branch, in.Target, in.Commit, 0, at); err != nil {
@@ -252,8 +254,7 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into vuln_report_findings (tenant_id, report_id, finding_id)
-		select app_tenant(), $1, f from unnest($2::uuid[]) f on conflict do nothing`, id, findingIDs); err != nil {
+	if err := q.InsertReportFindings(ctx, vulnsql.InsertReportFindingsParams{ReportID: id, FindingIds: findingIDs}); err != nil {
 		return nil, err
 	}
 	if err := s.refreshFindings(ctx, tx, ref.ID); err != nil {
@@ -267,8 +268,8 @@ func (s *Service) ingestVulnReport(ctx context.Context, tx pgx.Tx, actor engine.
 	rc.Counts = map[string]int{"critical": counts["critical"], "high": counts["high"], "medium": counts["medium"], "low": counts["low"],
 		"fixable_critical": counts["fixable_critical"], "fixable_high": counts["fixable_high"], "total": len(vs)}
 	rc.Summary = fmt.Sprintf("report %s di %s %s: %d vulnerabilità (%d critiche, %d alte)", scanner, ref.Name, version, len(vs), counts["critical"], counts["high"])
-	return rc, auditEvent(ctx, tx, actor, "devsecops.vuln_report", "vuln_report", id, map[string]any{"service": ref.ID, "scanner": scanner,
-		"total": len(vs), "critical": counts["critical"], "high": counts["high"]})
+	return rc, vulnAudit(ctx, tx, actor, "devsecops.vuln_report", "vuln_report", id, vulnReportAudit{Service: ref.ID, Scanner: scanner,
+		Total: len(vs), Critical: counts["critical"], High: counts["high"]})
 }
 
 func sevKey(s string) string {

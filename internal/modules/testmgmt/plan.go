@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -51,82 +52,34 @@ func (s *Service) Plan(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Pla
 		return nil, err
 	}
 	// Casi dello spazio (per «Tutti i casi» e, tolti quelli nelle cartelle, «Senza cartella»).
-	if err := tx.QueryRow(ctx, `select count(*) from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where e.space_id = $1 and t.key = $2 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null`, sp.ID, CaseType).Scan(&p.Space.Cases); err != nil {
+	q := testsql.New(tx)
+	cases, err := q.CountSpaceCases(ctx, testsql.CountSpaceCasesParams{SpaceID: sp.ID, Key: CaseType})
+	if err != nil {
 		return nil, err
 	}
+	p.Space.Cases = int(cases)
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 200
 	}
 	if f.Offset < 0 {
 		f.Offset = 0
 	}
-	where := []string{"e.space_id = $1", "t.key = $2", "e.deleted_at is null", "e.number is not null"}
-	args := []any{sp.ID, CaseType}
-	add := func(cond string, v any) {
-		args = append(args, v)
-		where = append(where, strings.ReplaceAll(cond, "$?", "$"+itoa(len(args))))
-	}
-	switch {
-	case f.Folder == "none":
-		where = append(where, "x.folder_id is null")
-	case f.Folder != "" && f.Deep:
-		add(`x.folder_id in (with recursive down as (select id from test_folders where id::text = $?
-			union all select c.id from test_folders c join down on c.parent_id = down.id) select id from down)`, f.Folder)
-	case f.Folder != "":
-		add("x.folder_id::text = $?", f.Folder)
-	}
-	if q := strings.TrimSpace(f.Q); q != "" {
-		add("(e.title ilike '%' || $? || '%' or e.id = element_ref_id($?) or x.automation_key ilike '%' || $? || '%')", q)
-	}
-	if f.Kind != "" {
-		add("coalesce(x.kind, 'manual') = $?", f.Kind)
-	}
-	if f.State != "" {
-		add("coalesce(o.category, '') = $?", f.State)
-	} else {
-		where = append(where, "coalesce(o.category, '') <> 'cancelled'")
-	}
-	from := ` from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join ext_test_case x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
-		left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and ` + strings.Join(where, " and ")
-	if err := tx.QueryRow(ctx, "select count(*)"+from, args...).Scan(&p.Total); err != nil {
-		return nil, err
-	}
-	args = append(args, f.Limit, f.Offset)
-	rows, err := tx.Query(ctx, `select e.id, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
-			coalesce(x.kind, 'manual'), x.folder_id, coalesce(jsonb_array_length(x.steps), 0), e.visibility_limited,
-			a.id::text, a.ref, a.title,
-			(select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id where rt.key = 'verifies' and r.source_id = e.id)`+
-		from+` order by e.number limit $`+itoa(len(args)-1)+` offset $`+itoa(len(args)), args...)
+	total, err := q.CountPlanCases(ctx, testsql.CountPlanCasesParams{SpaceID: &sp.ID, CaseType: new(CaseType), Folder: &f.Folder, Deep: &f.Deep,
+		Q: new(strings.TrimSpace(f.Q)), Kind: &f.Kind, State: &f.State})
 	if err != nil {
 		return nil, err
 	}
-	type row struct {
-		c       CaseBrief
-		limited bool
-	}
-	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
-		var x row
-		var appID, appKey, appTitle *string
-		err := r.Scan(&x.c.ID, &x.c.Key, &x.c.Title, &x.c.State, &x.c.StateCategory, &x.c.Kind, &x.c.FolderID, &x.c.Steps, &x.limited,
-			&appID, &appKey, &appTitle, &x.c.Covers)
-		if appID != nil {
-			x.c.Application = &Ref{ID: *appID, Key: sqlval.Deref(appKey), Title: sqlval.Deref(appTitle)}
-		}
-		return x, err
-	})
+	p.Total = int(total)
+	all, err := q.ListPlanCases(ctx, testsql.ListPlanCasesParams{SpaceID: &sp.ID, CaseType: new(CaseType), Folder: &f.Folder, Deep: &f.Deep,
+		Q: new(strings.TrimSpace(f.Q)), Kind: &f.Kind, State: &f.State, RowLimit: new(int32(f.Limit)), RowOffset: new(int64(f.Offset))})
 	if err != nil {
 		return nil, err
 	}
 	ids := []string{}
-	for _, x := range all {
-		if x.limited {
-			ok, err := s.eng.CanRead(ctx, tx, actor, x.c.ID)
+	for _, r := range all {
+		x := planCase(r)
+		if r.VisibilityLimited {
+			ok, err := s.eng.CanRead(ctx, tx, actor, x.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -135,8 +88,8 @@ func (s *Service) Plan(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Pla
 				continue
 			}
 		}
-		p.Items = append(p.Items, x.c)
-		ids = append(ids, x.c.ID)
+		p.Items = append(p.Items, x)
+		ids = append(ids, x.ID)
 	}
 	last, err := lastOutcomes(ctx, tx, ids)
 	if err != nil {
@@ -152,6 +105,16 @@ func (s *Service) Plan(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Pla
 
 func itoa(n int) string { return strconv.Itoa(n) }
 
+// planCase è la riga del piano come scheda del caso.
+func planCase(r testsql.ListPlanCasesRow) CaseBrief {
+	c := CaseBrief{ID: r.ID, Key: sqlval.Deref(r.Ref), Title: r.Title, State: r.State, StateCategory: r.StateCategory,
+		Kind: r.Kind, FolderID: r.FolderID, Steps: int(r.Steps), Covers: int(r.Covers)}
+	if r.AppID != nil {
+		c.Application = &Ref{ID: *r.AppID, Key: sqlval.Deref(r.AppKey), Title: sqlval.Deref(r.AppTitle)}
+	}
+	return c
+}
+
 // outcome è l'ultimo esito di un caso.
 type outcome struct {
 	status string
@@ -164,21 +127,15 @@ func lastOutcomes(ctx context.Context, tx pgx.Tx, ids []string) (map[string]outc
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select distinct on (r.test_case_id) r.test_case_id::text, r.status, r.executed_at
-		from test_runs r where r.test_case_id = any($1::uuid[]) and r.executed_at is not null
-			and (r.origin <> 'native' or r.completed_at is not null)
-		order by r.test_case_id, r.executed_at desc`, ids)
+	rows, err := testsql.New(tx).LastOutcomes(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var id, status string
-	var at time.Time
-	_, err = pgx.ForEachRow(rows, []any{&id, &status, &at}, func() error {
-		x := at.Format(time.RFC3339)
-		out[id] = outcome{status: status, at: &x}
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		x := r.ExecutedAt.Format(time.RFC3339)
+		out[r.TestCaseID] = outcome{status: r.Status, at: &x}
+	}
+	return out, nil
 }
 
 // Coverage sono i casi che verificano un elemento (per un'epic anche quelli delle sue story).
@@ -215,32 +172,17 @@ func (s *Service) CoverageOf(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return cv, err
 	}
 	// Il caso è collegato all'elemento o a un suo figlio diretto (story di un'epic).
-	rows, err := tx.Query(ctx, `select c.id, c.ref, c.title, coalesce(o.name, ''), coalesce(o.category, ''),
-			coalesce(x.kind, 'manual'), x.folder_id, coalesce(jsonb_array_length(x.steps), 0),
-			case when t.id = $1 then null else t.id::text end, t.ref, t.title
-		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		join elements t on t.tenant_id = r.tenant_id and t.id = r.target_id and t.deleted_at is null and (t.confidential_root_id is null or conf_viewer_ok(t.confidential_root_id))
-		join spaces st on st.tenant_id = t.tenant_id and st.id = t.space_id
-		join elements c on c.tenant_id = r.tenant_id and c.id = r.source_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and c.number is not null
-		join spaces sc on sc.tenant_id = c.tenant_id and sc.id = c.space_id
-		left join options o on o.tenant_id = c.tenant_id and o.id = c.state_id
-		left join ext_test_case x on x.tenant_id = c.tenant_id and x.element_id = c.id
-		where (t.id = $1 or t.parent_id = $1) and coalesce(o.category, '') <> 'cancelled'
-		order by sc.key, c.number limit 500`, el.ID, RelVerifies)
+	rows, err := testsql.New(tx).ListCoveredCases(ctx, testsql.ListCoveredCasesParams{ElementID: el.ID, Relation: RelVerifies})
 	if err != nil {
 		return nil, err
 	}
-	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (CoveredCase, error) {
-		var x CoveredCase
-		var viaID, viaKey, viaTitle *string
-		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.State, &x.StateCategory, &x.Kind, &x.FolderID, &x.Steps, &viaID, &viaKey, &viaTitle)
-		if viaID != nil {
-			x.Via = &Cover{ID: *viaID, Key: sqlval.Deref(viaKey), Title: sqlval.Deref(viaTitle)}
+	all := make([]CoveredCase, len(rows))
+	for i, r := range rows {
+		all[i].CaseBrief = CaseBrief{ID: r.ID, Key: sqlval.Deref(r.Ref), Title: r.Title, State: r.State, StateCategory: r.StateCategory,
+			Kind: r.Kind, FolderID: r.FolderID, Steps: int(r.Steps)}
+		if r.ViaID != nil {
+			all[i].Via = &Cover{ID: *r.ViaID, Key: sqlval.Deref(r.ViaKey), Title: r.ViaTitle}
 		}
-		return x, err
-	})
-	if err != nil {
-		return nil, err
 	}
 	seen := map[string]bool{}
 	ids := []string{}

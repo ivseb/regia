@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 )
 
 // Trigger è una regola di processo che apre un tipo di valutazione: «Quando si apre».
@@ -28,36 +29,26 @@ func (s *Service) Triggers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select p.key, p.name, et.name, v.definition
-		from process_definitions p
-		join process_versions v on v.process_id = p.id and v.status = 'published'
-		join element_types et on et.id = p.type_id
-		where not p.archived order by p.name`)
+	processes, err := reviewsql.New(tx).PublishedProcessRules(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Trigger{}
-	for rows.Next() {
-		var pk, pn, tn string
-		var raw []byte
-		if err := rows.Scan(&pk, &pn, &tn, &raw); err != nil {
-			return nil, err
-		}
+	for _, p := range processes {
 		var def struct {
 			Rules []engine.Rule `json:"rules"`
 		}
-		if json.Unmarshal(raw, &def) != nil {
+		if json.Unmarshal(p.Definition, &def) != nil {
 			continue
 		}
 		for _, r := range def.Rules {
 			for _, a := range r.Actions {
 				if a.Kind == ActionOpen && a.Ref != "" {
-					out = append(out, Trigger{ReviewType: a.Ref, ProcessKey: pk, ProcessName: pn, ItemType: tn,
+					out = append(out, Trigger{ReviewType: a.Ref, ProcessKey: p.Key, ProcessName: p.Name, ItemType: p.ItemType,
 						RuleKey: r.Key, RuleName: r.Name, On: r.On, When: r.When, ActionWhen: a.When})
 				}
 			}
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }

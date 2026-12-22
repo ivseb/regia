@@ -21,6 +21,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/finance/internal/structuresql"
 	"regia/internal/platform/rbac"
 )
 
@@ -33,6 +34,8 @@ const (
 	requestType    = "business_request"
 )
 
+// Service gestisce il denaro: esercizi, categorie, budget e trasferimenti, budget gerarchico per periodi, costi, ore e tariffe, earned value.
+// Changed, se impostata, è chiamata quando cambia il budget in vigore di un elemento.
 type Service struct {
 	eng *engine.Service
 	ap  *approval.Service
@@ -69,14 +72,11 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 // facts espone alle condizioni (gate, regole) il budget approvato, il consuntivo e il
 // consumo in percentuale. Sono aggregati: nessun dato riservato.
 func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var budget, actual int64
-	if err := tx.QueryRow(ctx, `select
-		coalesce((select sum(l.amount_cents) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-		          where b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast'), 0),
-		coalesce((select sum(r.amount_base_cents) from cost_rollups r where r.element_id in (select id from finance_family($1)) and r.kind = 'actual'), 0)`,
-		el.ID).Scan(&budget, &actual); err != nil {
+	row, err := structuresql.New(tx).BudgetFacts(ctx, el.ID)
+	if err != nil {
 		return err
 	}
+	budget, actual := row.Budget, row.Actual
 	f.Set("approved_budget", float64(budget)/100)
 	f.Set("actual", float64(actual)/100)
 	if budget > 0 {
@@ -138,9 +138,7 @@ func monthEnd(t time.Time) time.Time { return monthStart(t).AddDate(0, 1, -1) }
 
 // BaseCurrency è la valuta base del tenant (tenants.base_currency, scelta alla creazione).
 func BaseCurrency(ctx context.Context, tx pgx.Tx) (string, error) {
-	var c string
-	err := tx.QueryRow(ctx, "select base_currency from tenants where id = app_tenant()").Scan(&c)
-	return c, err
+	return structuresql.New(tx).BaseCurrency(ctx)
 }
 
 func normCurrency(c, base string) (string, error) {
@@ -163,12 +161,9 @@ func convert(ctx context.Context, tx pgx.Tx, amount int64, currency, base string
 	if currency == base {
 		return amount, "1", nil
 	}
-	var out int64
-	var rate string
-	err := tx.QueryRow(ctx, `select round($1::numeric * rate_to_base)::bigint, rate_to_base::text from exchange_rates
-		where currency = $2 and valid_on <= $3 order by valid_on desc limit 1`, amount, currency, on).Scan(&out, &rate)
+	row, err := structuresql.New(tx).ConvertAmount(ctx, structuresql.ConvertAmountParams{Amount: amount, Currency: currency, OnDate: on})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, "", fmt.Errorf("%w: %s al %s", ErrNoRate, currency, on.Format("02/01/2006"))
 	}
-	return out, rate, err
+	return row.Converted, row.Rate, err
 }

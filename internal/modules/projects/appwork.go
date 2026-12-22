@@ -2,11 +2,12 @@ package projects
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Applicazione e progetti nel tempo: la
@@ -56,37 +57,17 @@ func (s *Service) ApplicationProjects(ctx context.Context, tx pgx.Tx, actor engi
 	if app.TypeKey != "application" {
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, `select w.element_id::text, we.ref, we.title, w.project_id::text, pe.ref, pe.title,
-		coalesce(wo.name, ''), coalesce(wo.category, ''), coalesce(po.category, ''), ph.name, w.delivery_mode, t.name, we.start_at, we.due_at
-		from ext_work_package w
-		join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null and (we.confidential_root_id is null or conf_viewer_ok(we.confidential_root_id))
-		join spaces ws on ws.tenant_id = we.tenant_id and ws.id = we.space_id
-		left join options wo on wo.tenant_id = we.tenant_id and wo.id = we.state_id
-		join elements pe on pe.tenant_id = w.tenant_id and pe.id = w.project_id and pe.deleted_at is null and (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id)) and not pe.is_draft
-		join spaces ps on ps.tenant_id = pe.tenant_id and ps.id = pe.space_id
-		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
-		left join plan_phases ph on ph.tenant_id = w.tenant_id and ph.id = w.phase_id
-		left join org_units t on t.tenant_id = w.tenant_id and t.id = w.team_id
-		where w.application_id = $1 and coalesce(wo.category, '') <> 'cancelled' and coalesce(po.category, '') <> 'cancelled'
-		order by we.start_at nulls last, pe.number, we.number limit 500`, app.ID)
+	rows, err := projectsql.New(tx).ApplicationWork(ctx, &app.ID)
 	if err != nil {
 		return nil, err
 	}
-	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (AppWork, error) {
-		var a AppWork
-		var wp, pj Ref
-		var pcat string
-		var start, end *time.Time
-		err := r.Scan(&a.ID, &wp.Key, &wp.Title, &a.projectID, &pj.Key, &pj.Title, &a.State, &a.StateCategory, &pcat,
-			&a.Phase, &a.Mode, &a.Team, &start, &end)
-		wp.ID, pj.ID = a.ID, a.projectID
-		a.WorkPackage, a.Project = &wp, &pj
-		a.Start, a.End = dateStr(start), dateStr(end)
-		a.Open = a.StateCategory != "done" && pcat != "done"
-		return a, err
-	})
-	if err != nil {
-		return nil, err
+	items := make([]AppWork, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, AppWork{ID: r.WElementID, projectID: r.WProjectID,
+			WorkPackage: &Ref{ID: r.WElementID, Key: sqlval.Deref(r.Ref), Title: r.Title},
+			Project:     &Ref{ID: r.WProjectID, Key: sqlval.Deref(r.ProjectRef), Title: r.ProjectTitle},
+			State:       r.State, StateCategory: r.Category, Phase: r.Phase, Mode: &r.DeliveryMode, Team: r.Team,
+			Start: dateStr(r.StartAt), End: dateStr(r.DueAt), Open: r.Category != "done" && r.ProjectCategory != "done"})
 	}
 	out := &AppProjects{Application: Ref{ID: app.ID, Key: app.Key, Title: app.Title}, Items: items, Conflicts: appConflicts(items)}
 	rd := s.reader(actor)

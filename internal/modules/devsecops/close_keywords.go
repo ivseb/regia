@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -40,22 +41,21 @@ var CertSections = []string{"change", "releases", "items", "tests", "sonar", "se
 
 func loadReleaseSettings(ctx context.Context, tx pgx.Tx) (ReleaseSettings, error) {
 	st := ReleaseSettings{CertSections: append([]string(nil), CertSections...), Spaces: []SpaceFlag{}}
-	err := tx.QueryRow(ctx, `select close_on_keywords, cert_sections, updated_at from devsecops_release_settings`).
-		Scan(&st.CloseOnKeywords, &st.CertSections, &st.UpdatedAt)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	q := vulnsql.New(tx)
+	row, err := q.ReleaseSettings(ctx)
+	if err == nil {
+		st.CloseOnKeywords, st.CertSections, st.UpdatedAt = row.CloseOnKeywords, row.CertSections, &row.UpdatedAt
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return st, err
 	}
-	rows, err := tx.Query(ctx, `select sp.key, sp.name, c.close_on_keywords from devsecops_space_close c
-		join spaces sp on sp.tenant_id = c.tenant_id and sp.id = c.space_id order by sp.key`)
+	flags, err := q.SpaceCloseFlags(ctx)
 	if err != nil {
 		return st, err
 	}
-	var f SpaceFlag
-	_, err = pgx.ForEachRow(rows, []any{&f.Key, &f.Name, &f.Close}, func() error {
-		st.Spaces = append(st.Spaces, f)
-		return nil
-	})
-	return st, err
+	for _, f := range flags {
+		st.Spaces = append(st.Spaces, SpaceFlag{Key: f.Key, Name: f.Name, Close: f.CloseOnKeywords})
+	}
+	return st, nil
 }
 
 // ReleaseSettingsOf restituisce le impostazioni (lettura: element.read).
@@ -107,34 +107,33 @@ func (s *Service) SaveReleaseSettings(ctx context.Context, tx pgx.Tx, actor engi
 	if in.CertSections == nil {
 		sections = append(sections, CertSections...)
 	}
-	if _, err := tx.Exec(ctx, `insert into devsecops_release_settings (tenant_id, close_on_keywords, cert_sections, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, now())
-		on conflict (tenant_id) do update set close_on_keywords = excluded.close_on_keywords, cert_sections = excluded.cert_sections,
-		updated_by = excluded.updated_by, updated_at = now()`, in.CloseOnKeywords, sections, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	q := vulnsql.New(tx)
+	if err := q.SaveReleaseSettings(ctx, vulnsql.SaveReleaseSettingsParams{CloseOnKeywords: in.CloseOnKeywords, CertSections: sections,
+		UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if in.Spaces != nil {
-		if _, err := tx.Exec(ctx, `delete from devsecops_space_close`); err != nil {
+		if err := q.ClearSpaceCloseFlags(ctx); err != nil {
 			return nil, err
 		}
 		for _, sp := range in.Spaces {
 			if sp.Close == nil {
 				continue
 			}
-			tag, err := tx.Exec(ctx, `insert into devsecops_space_close (tenant_id, space_id, close_on_keywords)
-				select app_tenant(), id, $2 from spaces where lower(key) = lower($1)
-				on conflict (tenant_id, space_id) do update set close_on_keywords = excluded.close_on_keywords, updated_at = now()`,
-				strings.TrimSpace(sp.Key), *sp.Close)
+			written, err := q.SetSpaceCloseFlag(ctx, vulnsql.SetSpaceCloseFlagParams{Key: strings.TrimSpace(sp.Key), CloseOnKeywords: *sp.Close})
 			if err != nil {
 				return nil, err
 			}
-			if tag.RowsAffected() == 0 {
+			if written == 0 {
 				return nil, engine.InvalidValue("spaces", "spazio sconosciuto: %s", sp.Key)
 			}
 		}
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release_settings", "devsecops_release_settings", "", map[string]any{
-		"close_on_keywords": in.CloseOnKeywords, "cert_sections": sections, "spaces": len(in.Spaces)}); err != nil {
+	if err := vulnAudit(ctx, tx, actor, "devsecops.release_settings", "devsecops_release_settings", "", struct {
+		CloseOnKeywords bool     `json:"close_on_keywords"`
+		CertSections    []string `json:"cert_sections"`
+		Spaces          int      `json:"spaces"`
+	}{in.CloseOnKeywords, sections, len(in.Spaces)}); err != nil {
 		return nil, err
 	}
 	return s.ReleaseSettingsOf(ctx, tx, actor)
@@ -142,10 +141,7 @@ func (s *Service) SaveReleaseSettings(ctx context.Context, tx pgx.Tx, actor engi
 
 // closeEnabled: la chiusura con le parole chiave vale per lo spazio indicato?
 func closeEnabled(ctx context.Context, tx pgx.Tx, spaceID string) (bool, error) {
-	var on bool
-	err := tx.QueryRow(ctx, `select coalesce((select close_on_keywords from devsecops_space_close where space_id = $1),
-		(select close_on_keywords from devsecops_release_settings), false)`, spaceID).Scan(&on)
-	return on, err
+	return vulnsql.New(tx).CloseOnKeywordsEnabled(ctx, spaceID)
 }
 
 // closeByCommit porta l'elemento nella fase finale per un commit con «fixes KEY». Non
@@ -166,9 +162,9 @@ func (s *Service) closeByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(short) > 7 {
 		short = short[:7]
 	}
-	note := map[string]any{"sha": sha, "url": cleanURL(c.URL), "keyword": ck.Keyword, "key": ck.Ref.String(), "source": c.Source}
+	note := &vulnCloseNote{SHA: sha, URL: cleanURL(c.URL), Keyword: ck.Keyword, Key: ck.Ref.String(), Source: c.Source}
 	if c.PRNumber > 0 {
-		note["pr_number"] = c.PRNumber
+		note.PRNumber = c.PRNumber
 	}
 	avail, err := s.eng.Available(ctx, tx, actor, el)
 	if err != nil {
@@ -179,9 +175,7 @@ func (s *Service) closeByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if len(tv.Blocked) > 0 {
 			continue
 		}
-		var cat string
-		err := tx.QueryRow(ctx, `select coalesce(o.category, '') from options o join options cur on cur.tenant_id = o.tenant_id and cur.option_set_id = o.option_set_id
-			where cur.id = $1 and lower(o.name) = lower($2) order by o.archived, o.ordinal limit 1`, el.StateID, tv.To).Scan(&cat)
+		cat, err := vulnsql.New(tx).DoneTransitionCategory(ctx, vulnsql.DoneTransitionCategoryParams{CurrentStateID: el.StateID, Name: tv.To})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -201,9 +195,9 @@ func (s *Service) closeByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 		to = forward[0]
 	}
 	if to == "" {
-		note["reason"] = "not_allowed"
+		note.Reason = "not_allowed"
 		if len(done) > 1 {
-			note["reason"] = "ambiguous"
+			note.Reason = "ambiguous"
 		}
 		return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "commit", "close_skipped", note, nil)
 	}
@@ -220,7 +214,7 @@ func (s *Service) closeByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 		var ve *engine.ValidationError
 		if errors.As(err, &ve) || errors.Is(err, engine.ErrForbidden) {
-			note["reason"] = "not_allowed"
+			note.Reason = "not_allowed"
 			return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "commit", "close_skipped", note, nil)
 		}
 		return err
@@ -228,6 +222,6 @@ func (s *Service) closeByCommit(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := sp.Commit(ctx); err != nil {
 		return err
 	}
-	note["to"] = to
+	note.To = to
 	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "commit", "closed", note, nil)
 }

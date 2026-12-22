@@ -7,6 +7,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/plansql"
+	"regia/internal/platform/sqlval"
 )
 
 // Collegare un change a una richiesta.
@@ -33,14 +35,7 @@ func managesAnyRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor) (bool
 	if actor.MemberID == "" {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		where r.key = any($2) and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))`,
-		actor.MemberID, changeLinkRoles).Scan(&ok)
-	return ok, err
+	return plansql.New(tx).ManagesAnyRequest(ctx, plansql.ManagesAnyRequestParams{MemberID: actor.MemberID, RoleKeys: changeLinkRoles})
 }
 
 // canLinkChange dice se l'attore può collegare il change a una richiesta (o cambiarla): serve il
@@ -62,24 +57,19 @@ func canLinkChange(ctx context.Context, tx pgx.Tx, actor engine.Actor, currentRe
 
 // changeRequestID restituisce la richiesta collegata al change (vuoto se non c'è).
 func changeRequestID(ctx context.Context, tx pgx.Tx, changeID string) (string, error) {
-	var req *string
-	if err := tx.QueryRow(ctx, "select request_element_id::text from changes where id::text = $1", changeID).Scan(&req); err != nil {
+	req, err := plansql.New(tx).ChangeRequestID(ctx, changeID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", engine.ErrNotFound
 		}
 		return "", err
 	}
-	if req == nil {
-		return "", nil
-	}
-	return *req, nil
+	return sqlval.Deref(req), nil
 }
 
 // findChangeID trova il change dall'id, dal numero o da un suo alias.
 func findChangeID(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from changes where id::text = $1 or number = $2 or $2 = any(aliases)
-		order by (id::text = $1) desc, (number = $2) desc limit 1`, ref, normChange(ref)).Scan(&id)
+	id, err := plansql.New(tx).FindChangeID(ctx, plansql.FindChangeIDParams{Ref: ref, Number: normChange(ref)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.ErrNotFound
 	}

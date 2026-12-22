@@ -18,6 +18,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/webhooks"
 	"regia/internal/modules/collab"
+	"regia/internal/modules/importer/internal/importsql"
 	"regia/internal/platform/db"
 )
 
@@ -174,7 +175,8 @@ func (s *Service) Connect(ctx context.Context, tenantID string, actor engine.Act
 	}
 	c.BaseURL = a.base.String()
 	// Prova delle credenziali, subito.
-	var me map[string]any
+	// Si legge solo l'esito della chiamata: il contenuto della risposta non serve.
+	var me struct{}
 	if c.Source == SourceJiraAPI {
 		err = a.get(ctx, "/rest/api/2/myself", nil, &me)
 	} else {
@@ -193,7 +195,7 @@ func (s *Service) Connect(ctx context.Context, tenantID string, actor engine.Act
 		}
 		saved := c
 		saved.Token = ""
-		if _, err := tx.Exec(ctx, `update import_runs set progress = $2, connection = $3 where id = $1`, id, jsonb(Progress{Phase: "reading"}), jsonb(saved)); err != nil {
+		if err := importsql.New(tx).SetRunReadingProgress(ctx, importsql.SetRunReadingProgressParams{ID: id, Progress: jsonb(Progress{Phase: "reading"}), Connection: jsonb(saved)}); err != nil {
 			return err
 		}
 		out, err = s.run(ctx, tx, id)
@@ -235,9 +237,7 @@ func (s *Service) fetch(tenantID, runID string, a *api) {
 			if errors.As(err, &ve) {
 				msg = ve.Msg
 			}
-			_, e := tx.Exec(ctx, `update import_runs set status = 'failed', finished_at = now(), progress = $2 where id = $1`,
-				runID, jsonb(Progress{Phase: "reading", Message: msg}))
-			return e
+			return importsql.New(tx).FailRunReading(ctx, importsql.FailRunReadingParams{ID: runID, Progress: jsonb(Progress{Phase: "reading", Message: msg})})
 		}
 		issues, cols, warns := issuesOf(ds, nil)
 		an := analyze(ds, issues, cols, warns)
@@ -248,9 +248,8 @@ func (s *Service) fetch(tenantID, runID string, a *api) {
 		if e := saveDataset(ctx, tx, runID, ds); e != nil {
 			return e
 		}
-		_, e = tx.Exec(ctx, `update import_runs set status = 'pending', analysis = $2, mapping = $3, rows_total = $4, progress = $5 where id = $1`,
-			runID, jsonb(an), jsonb(m), an.Issues, jsonb(Progress{Phase: "reading", Done: an.Issues, Total: an.Issues}))
-		return e
+		return importsql.New(tx).FinishRunReading(ctx, importsql.FinishRunReadingParams{ID: runID, Analysis: jsonb(an), Mapping: jsonb(m),
+			RowsTotal: int32(an.Issues), Progress: jsonb(Progress{Phase: "reading", Done: an.Issues, Total: an.Issues})})
 	})
 	if err != nil {
 		s.log.Error("lettura dell'API per l'import", "run", runID, "errore", err)
@@ -272,68 +271,22 @@ func (s *Service) downloadAttachments(ctx context.Context, tenantID, runID strin
 	if err != nil {
 		return 0, err
 	}
-	type job struct {
-		pi *pIssue
-		at Attachment
-	}
-	var jobs []job
+	var jobs []attachmentJob
 	for _, pi := range p.issues {
 		for _, at := range pi.atts {
-			jobs = append(jobs, job{pi, at})
+			jobs = append(jobs, attachmentJob{pi, at})
 		}
 	}
 	saved := 0
 	for i := 0; i < len(jobs); i += 20 {
 		chunk := jobs[i:min(i+20, len(jobs))]
-		type got struct {
-			pi   *pIssue
-			at   Attachment
-			blob collab.Blob
-		}
-		var ok []got
-		for _, j := range chunk {
-			u, same := a.sameHost(j.at.URL)
-			if !same {
-				p.warnings = append(p.warnings, fmt.Sprintf("%s: allegato %s su un altro host, non scaricato", j.pi.src.Key, j.at.Name))
-				continue
-			}
-			b, err := s.fetchFile(ctx, a, u.String(), j.at.Name)
-			if err != nil {
-				if ctx.Err() != nil {
-					return saved, ctx.Err()
-				}
-				p.warnings = append(p.warnings, fmt.Sprintf("%s: allegato %s non scaricato (%v)", j.pi.src.Key, j.at.Name, err))
-				continue
-			}
-			ok = append(ok, got{j.pi, j.at, b})
+		ok, err := s.fetchAttachmentChunk(ctx, a, p, chunk)
+		if err != nil {
+			return saved, err
 		}
 		if err := s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			for _, g := range ok {
-				var exists bool
-				if err := tx.QueryRow(ctx, `select exists (select 1 from attachments where element_id = $1 and name = $2 and size_bytes = $3 and removed_at is null)`,
-					g.pi.id, collab.CleanName(g.at.Name), g.blob.Size).Scan(&exists); err != nil {
-					return err
-				}
-				if exists {
-					continue
-				}
-				sum, _ := hexDecode(g.blob.SHA256)
-				id := db.NewID()
-				created := g.pi.created
-				if t, err := parseDate(g.at.Created, "auto", p.loc); err == nil {
-					created = t
-				}
-				var author *string
-				if g.at.Author != nil {
-					author = p.memberOnly(g.at.Author)
-				}
-				if _, err := tx.Exec(ctx, `insert into attachments (tenant_id, id, element_id, author_id, name, mime_type, size_bytes, sha256, storage_key, width, height, created_at)
-					values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, id, g.pi.id, author, collab.CleanName(g.at.Name), g.blob.Mime, g.blob.Size,
-					sum, "sha256/"+g.blob.SHA256, g.blob.Width, g.blob.Height, created); err != nil {
-					return err
-				}
-				rec.add("attachment", id)
-				saved++
+			if err := saveAttachments(ctx, tx, p, rec, ok, &saved); err != nil {
+				return err
 			}
 			if err := rec.flush(ctx, tx, runID); err != nil {
 				return err
@@ -344,6 +297,73 @@ func (s *Service) downloadAttachments(ctx context.Context, tenantID, runID strin
 		}
 	}
 	return saved, nil
+}
+
+// attachmentJob è un allegato da scaricare con l'elemento a cui appartiene.
+type attachmentJob struct {
+	pi *pIssue
+	at Attachment
+}
+
+// fetchedAttachment è un allegato scaricato, pronto da salvare.
+type fetchedAttachment struct {
+	pi   *pIssue
+	at   Attachment
+	blob collab.Blob
+}
+
+// fetchAttachmentChunk scarica un lotto di allegati; salta con un avviso quelli su altri host o non raggiungibili.
+func (s *Service) fetchAttachmentChunk(ctx context.Context, a *api, p *plan, chunk []attachmentJob) ([]fetchedAttachment, error) {
+	var ok []fetchedAttachment
+	for _, j := range chunk {
+		u, same := a.sameHost(j.at.URL)
+		if !same {
+			p.warnings = append(p.warnings, fmt.Sprintf("%s: allegato %s su un altro host, non scaricato", j.pi.src.Key, j.at.Name))
+			continue
+		}
+		b, err := s.fetchFile(ctx, a, u.String(), j.at.Name)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			p.warnings = append(p.warnings, fmt.Sprintf("%s: allegato %s non scaricato (%v)", j.pi.src.Key, j.at.Name, err))
+			continue
+		}
+		ok = append(ok, fetchedAttachment{j.pi, j.at, b})
+	}
+	return ok, nil
+}
+
+// saveAttachments registra nel database gli allegati scaricati che non ci sono già.
+func saveAttachments(ctx context.Context, tx pgx.Tx, p *plan, rec *recorder, ok []fetchedAttachment, saved *int) error {
+	q := importsql.New(tx)
+	for _, g := range ok {
+		exists, err := q.AttachmentExists(ctx, importsql.AttachmentExistsParams{ElementID: g.pi.id, Name: collab.CleanName(g.at.Name), SizeBytes: g.blob.Size})
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		sum, _ := hexDecode(g.blob.SHA256)
+		id := db.NewID()
+		created := g.pi.created
+		if t, err := parseDate(g.at.Created, "auto", p.loc); err == nil {
+			created = t
+		}
+		var author *string
+		if g.at.Author != nil {
+			author = p.memberOnly(g.at.Author)
+		}
+		if err := q.InsertAttachment(ctx, importsql.InsertAttachmentParams{ID: id, ElementID: g.pi.id, AuthorID: author, Name: collab.CleanName(g.at.Name),
+			MimeType: g.blob.Mime, SizeBytes: g.blob.Size, Sha256: sum, StorageKey: "sha256/" + g.blob.SHA256,
+			Width: g.blob.Width, Height: g.blob.Height, CreatedAt: created}); err != nil {
+			return err
+		}
+		rec.add("attachment", id)
+		*saved++
+	}
+	return nil
 }
 
 func (s *Service) fetchFile(ctx context.Context, a *api, raw, name string) (collab.Blob, error) {
@@ -374,8 +394,7 @@ func (s *Service) Reconnect(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	var raw []byte
-	err := tx.QueryRow(ctx, `select connection from import_runs where id::text = $1 and target = $2`, runID, Target).Scan(&raw)
+	raw, err := importsql.New(tx).GetRunConnection(ctx, importsql.GetRunConnectionParams{ID: runID, Target: Target})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}

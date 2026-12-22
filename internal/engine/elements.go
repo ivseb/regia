@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
+	"regia/internal/engine/internal/elementsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -99,6 +99,9 @@ var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 
 // Get trova un elemento per chiave leggibile (DEM-12) o per id. Le bozze sono
 // visibili solo al proprietario; gli elementi cancellati non si vedono.
+//
+// Le letture dell'elemento restano testuali: selectElement è un frammento condiviso, composto a runtime
+// con filtri diversi da più file (ricerca, liste, blocchi per scrittura), e sqlc non lo esprime.
 func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor Actor, ref string) (*Element, error) {
 	var row pgx.Row
 	if keyRe.MatchString(strings.ToUpper(ref)) {
@@ -143,10 +146,7 @@ func (s *Service) catalogCodeID(ctx context.Context, tx pgx.Tx, code string) str
 	if !catalogCodeRe.MatchString(code) {
 		return ""
 	}
-	var id string
-	err := tx.QueryRow(ctx, `select element_id::text from (
-		select a.element_id, a.code from ext_application a union all select c.element_id, c.code from ext_capability c) x
-		where lower(x.code) = lower($1) limit 1`, code).Scan(&id)
+	id, err := elementsql.New(tx).CatalogCodeElementID(ctx, code)
 	if err != nil {
 		return ""
 	}
@@ -176,10 +176,7 @@ func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor Actor, elementID
 	if ok, err := s.readByUnit(ctx, tx, actor, elementID); err != nil || ok {
 		return ok, err
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from elements where id = $1 and (reporter_id = $2 or assignee_id = $2))
-		or $1 = any(signer_elements($2)) or `+stakeholderOf("$1", "$2"), elementID, actor.MemberID).Scan(&ok)
-	return ok, err
+	return elementsql.New(tx).IsElementParticipant(ctx, elementsql.IsElementParticipantParams{ElementID: elementID, MemberID: actor.MemberID})
 }
 
 // CreateInput descrive un nuovo elemento.
@@ -198,19 +195,17 @@ type CreateInput struct {
 
 // Create crea un elemento pubblicato (con numero) nello stato iniziale del workflow.
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateInput) (*Element, error) {
-	in.Title = strings.TrimSpace(in.Title)
-	if in.Title == "" {
-		return nil, invalidCode("validation.title_required", "title", "il titolo è obbligatorio")
-	}
-	if len(in.Title) > 500 {
-		return nil, TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
+	var err error
+	if in.Title, err = checkNewTitle(in.Title); err != nil {
+		return nil, err
 	}
 	t, err := LoadType(ctx, tx, in.TypeKey)
 	if err != nil {
 		return nil, err
 	}
-	var archived bool
-	if err := tx.QueryRow(ctx, "select archived_at is not null from element_types where id = $1", t.ID).Scan(&archived); err != nil {
+	q := elementsql.New(tx)
+	archived, err := q.IsElementTypeArchived(ctx, t.ID)
+	if err != nil {
 		return nil, err
 	}
 	if archived {
@@ -227,32 +222,16 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	if err := ensureTypeRefPrefix(ctx, tx, t); err != nil {
 		return nil, err
 	}
-	var spaceID string
-	var number int64
-	// Un tipo con prefisso proprio (IMP-, WP-...) ha la chiave dal contatore del tipo: non consuma il numero dello
-	// spazio, che altrimenti salterebbe (DEM-12, poi DEM-231). Prende un numero dalla fascia riservata dello spazio.
-	counter, base := "next_number", int64(0)
-	if t.RefPrefix != "" {
-		counter, base = "next_aux_number", AuxNumberBase
-	}
-	err = tx.QueryRow(ctx, `
-		update spaces set `+counter+` = `+counter+` + 1
-		where key = $1 and not archived
-		  and exists (select 1 from space_types st where st.space_id = spaces.id and st.type_id = $2)
-		returning id, $3::bigint + `+counter+` - 1`, in.SpaceKey, t.ID, base).Scan(&spaceID, &number)
+	spaceID, number, err := nextElementNumber(ctx, q, in.SpaceKey, t)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound("space", "space", "spazio inesistente o tipo non ammesso nello spazio")
 	}
 	if err != nil {
 		return nil, err
 	}
-	var stateID *string
-	if t.Workflow.Initial != "" {
-		st, ok := t.state(t.Workflow.Initial)
-		if !ok {
-			return nil, fmt.Errorf("workflow del tipo %s: stato iniziale %q inesistente", t.Key, t.Workflow.Initial)
-		}
-		stateID = &st.ID
+	stateID, err := initialStateID(t)
+	if err != nil {
+		return nil, err
 	}
 	defs, err := loadTypeFields(ctx, tx, t.ID)
 	if err != nil {
@@ -263,12 +242,13 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 		return nil, err
 	}
 	id := db.NewID()
-	_, err = tx.Exec(ctx, `
-		insert into elements (tenant_id, id, space_id, type_id, number, title, body_text, state_id,
-		                      assignee_id, reporter_id, parent_id, fields, created_by, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $9, $9)`,
-		id, spaceID, t.ID, number, in.Title, in.BodyText, stateID,
-		sqlval.Nullable(in.AssigneeID), sqlval.Nullable(actor.MemberID), sqlval.Nullable(in.ParentID), fields)
+	fieldsJSON, err := jsonObject(fields)
+	if err != nil {
+		return nil, err
+	}
+	err = q.InsertElement(ctx, elementsql.InsertElementParams{ID: id, SpaceID: spaceID, TypeID: t.ID, Number: number, Title: in.Title,
+		BodyText: in.BodyText, StateID: stateID, AssigneeID: sqlval.OptionalString(in.AssigneeID), MemberID: sqlval.OptionalString(actor.MemberID),
+		ParentID: sqlval.OptionalString(in.ParentID), Fields: fieldsJSON})
 	if err != nil {
 		return nil, err
 	}
@@ -296,239 +276,28 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	return s.StartProcess(ctx, tx, actor, el)
 }
 
-// UpdateInput: solo i campi valorizzati cambiano. Version è obbligatoria (lock ottimistico).
-type UpdateInput struct {
-	Version  int
-	Title    *string
-	BodyText *string
-	Fields   map[string]any
-	// Manual: la modifica è fatta a mano (scheda, modifica in blocco, board): vale il controllo degli elementi
-	// chiusi e delle richieste in approvazione (CheckEditable). Import, regole e moduli non lo impostano.
-	Manual bool
+// checkNewTitle ripulisce il titolo di un elemento nuovo e ne controlla presenza e lunghezza.
+func checkNewTitle(raw string) (string, error) {
+	title := strings.TrimSpace(raw)
+	if title == "" {
+		return "", invalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+	}
+	if len(title) > 500 {
+		return "", TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
+	}
+	return title, nil
 }
 
-// CheckEditable dice se un elemento si può modificare a mano: non se è chiuso (fatto o annullato: prima lo si
-// riapre), per una richiesta di approvazione non finché c'è un'approvazione in attesa (prima la si ritira), e non
-// se il suo modulo ne ha fermato il contenuto (frozen_content.go).
-// Commenti, allegati, osservatori e ruoli non passano da qui.
-func (s *Service) CheckEditable(ctx context.Context, tx pgx.Tx, el *Element) error {
-	if err := s.checkOpen(ctx, tx, el); err != nil {
-		return err
+// initialStateID dà lo stato iniziale del workflow del tipo (nessuno se il tipo non ha un workflow).
+func initialStateID(t *TypeInfo) (*string, error) {
+	if t.Workflow.Initial == "" {
+		return nil, nil
 	}
-	return s.ContentLocked(ctx, tx, el)
-}
-
-// ManualEditAccess verifica i vincoli della modifica manuale sul titolo e sul testo di un
-// elemento letto con Get. In diagnosi non prende lock e non registra interventi d’ufficio.
-// Le regole sui singoli campi rimangono valutate sui valori proposti durante la modifica.
-func (s *Service) ManualEditAccess(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) error {
-	if ok, err := s.writeBySpace(ctx, tx, actor, el); err != nil {
-		return err
-	} else if !ok {
-		return ErrForbidden
+	st, ok := t.state(t.Workflow.Initial)
+	if !ok {
+		return nil, fmt.Errorf("workflow del tipo %s: stato iniziale %q inesistente", t.Key, t.Workflow.Initial)
 	}
-	if err := s.CheckEditable(ctx, tx, el); err != nil {
-		var ve *ValidationError
-		if !ActsAsAdmin(actor) || !errors.As(err, &ve) {
-			return err
-		}
-	}
-	return s.CheckRequesterLock(ctx, tx, actor, el)
-}
-
-// checkOpen: l'elemento non è chiuso né in approvazione.
-func (s *Service) checkOpen(ctx context.Context, tx pgx.Tx, el *Element) error {
-	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
-		return InvalidParams("validation.element.closed", "state", map[string]any{"key": el.Key},
-			"%s è chiuso: per modificarlo riaprilo", el.Key)
-	}
-	if el.TypeKey == "business_request" {
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from approval_requests where element_id = $1 and status = 'pending'`, el.ID).Scan(&n); err != nil {
-			return err
-		}
-		if n > 0 {
-			return InvalidParams("validation.element.in_approval", "state", map[string]any{"key": el.Key},
-				"%s è in approvazione: per modificarla ritira la richiesta di approvazione", el.Key)
-		}
-	}
-	return nil
-}
-
-// CheckEditableByID è CheckEditable partendo dall'identificatore o dalla chiave (con il controllo di lettura di Get).
-func (s *Service) CheckEditableByID(ctx context.Context, tx pgx.Tx, actor Actor, id string) error {
-	el, err := s.Get(ctx, tx, actor, id)
-	if err != nil {
-		return err
-	}
-	return s.checkEditableFor(ctx, tx, actor, el)
-}
-
-// checkEditableFor è CheckEditable per una persona: chi amministra l'organizzazione modifica d'ufficio anche
-// un elemento chiuso o una richiesta in approvazione (ufficio.go); la storia lo segna una volta.
-func (s *Service) checkEditableFor(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) error {
-	err := s.checkOpen(ctx, tx, el)
-	var ve *ValidationError
-	if err == nil {
-		// Aperto: resta il contenuto fermo dal suo modulo, che chi amministra cambia d'ufficio allo stesso modo.
-		return s.CheckContent(ctx, tx, actor, el)
-	}
-	if !ActsAsAdmin(actor) || !errors.As(err, &ve) {
-		return err
-	}
-	return RecordByAdmin(ctx, tx, actor, ByAdmin{Action: "element.edit_locked", ElementID: el.ID, Once: true,
-		Extra: map[string]any{"why": ve.Code}})
-}
-
-func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, in UpdateInput) (*Element, error) {
-	return s.update(ctx, tx, actor, elementID, in, false)
-}
-
-// update è Update; byRule = la modifica la fa un'azione di regola (set_field), con l'autorità
-// del processo pubblicato: senza i controlli di lettura e scrittura di chi ha causato l'evento
-// e senza il controllo della versione (la riga è bloccata qui).
-func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, in UpdateInput, byRule bool) (*Element, error) {
-	var el *Element
-	var err error
-	if byRule {
-		el, err = scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		if el, err = s.lockForWrite(ctx, tx, actor, elementID); err != nil {
-			return nil, err
-		}
-		if ok, err := s.writeBySpace(ctx, tx, actor, el); err != nil {
-			return nil, err
-		} else if !ok {
-			return nil, ErrForbidden
-		}
-		if el.Version != in.Version {
-			return nil, ErrConflict
-		}
-		if in.Manual {
-			if err := s.checkEditableFor(ctx, tx, actor, el); err != nil {
-				return nil, err
-			}
-		}
-		// Blocco per fase di chi ha aperto l'elemento (fields_blocks.go): dopo l'invio lo modifica solo
-		// quando gli torna indietro.
-		if err := s.CheckRequesterLock(ctx, tx, actor, el); err != nil {
-			return nil, err
-		}
-	}
-	changes := map[string]any{}
-	title, body := el.Title, el.BodyText
-	if in.Title != nil && strings.TrimSpace(*in.Title) != el.Title {
-		title = strings.TrimSpace(*in.Title)
-		if title == "" || len(title) > 500 {
-			return nil, TooLong("title", 500, "titolo obbligatorio, massimo 500 caratteri")
-		}
-		changes["title"] = [2]string{el.Title, title}
-	}
-	if in.BodyText != nil && *in.BodyText != el.BodyText {
-		body = *in.BodyText
-		changes["body"] = true
-	}
-	fields := el.Fields
-	var derived []string
-	var overrides []overrideChange
-	if len(in.Fields) > 0 {
-		defs, err := loadTypeFields(ctx, tx, el.TypeID)
-		if err != nil {
-			return nil, err
-		}
-		var rows []valueRow
-		fields, rows, err = normalize(ctx, tx, defs, el.Fields, in.Fields, true)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields); err != nil {
-			return nil, err
-		}
-		// Campi bloccati dopo la fase (fields_blocks.go): per tutti tranne chi amministra, che li modifica
-		// d'ufficio (LockedByAdmin); le regole del processo invece scrivono.
-		if !byRule {
-			err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields)))
-			if err := LockedByAdmin(ctx, tx, actor, el, err, false); err != nil {
-				return nil, err
-			}
-		}
-		if err := syncValues(ctx, tx, el.ID, defs, rows); err != nil {
-			return nil, err
-		}
-		for k := range in.Fields {
-			changes["fields."+k] = true
-		}
-		// I campi calcolati che cambiano da soli per il nuovo valore di un campo da cui dipendono.
-		for _, k := range derivedChanges(defs, el.Fields, fields, in.Fields) {
-			changes["fields."+k] = true
-			derived = append(derived, k)
-		}
-		overrides = overrideChanges(el.Fields, fields)
-	}
-	if len(changes) == 0 {
-		return el, nil
-	}
-	if _, err := tx.Exec(ctx, `update elements set title = $2, body_text = $3, fields = $4, version = version + 1, updated_by = $5
-		where id = $1`, el.ID, title, body, fields, sqlval.Nullable(actor.MemberID)); err != nil {
-		return nil, err
-	}
-	for k := range changes {
-		var added, removed any
-		if k == "title" {
-			removed, added = el.Title, title
-		} else if strings.HasPrefix(k, "fields.") {
-			f := strings.TrimPrefix(k, "fields.")
-			removed, added = el.Fields[f], fields[f]
-		}
-		if err := addActivity(ctx, tx, el.ID, actor.MemberID, "field", k, added, removed); err != nil {
-			return nil, err
-		}
-	}
-	payload := map[string]any{"changed": keys(changes)}
-	for _, o := range overrides {
-		if err := addOverrideActivity(ctx, tx, el.ID, actor.MemberID, o); err != nil {
-			return nil, err
-		}
-		if o.After != nil {
-			payload["override_"+o.Key] = o.After["reason"]
-		} else {
-			payload["override_removed_"+o.Key] = true
-		}
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "element.update", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: withRuleAudit(ctx, payload)}); err != nil {
-		return nil, err
-	}
-	reader := actor
-	if byRule {
-		reader = SystemReader
-	}
-	after, err := s.Get(ctx, tx, reader, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	// Regole «change:<campo>» dei campi che hanno davvero cambiato valore.
-	changed := append(changedFields(el.Fields, fields, keys(in.Fields)), derived...)
-	if title != el.Title {
-		changed = append(changed, "titolo")
-	}
-	if err := s.runChangeRules(ctx, tx, actor, el, after, changed); err != nil {
-		return nil, err
-	}
-	if err := s.fieldsChanged(ctx, tx, FieldsChangedEvent{Element: after, Before: el.Fields, Changed: changed, Actor: actor, ByRule: byRule}); err != nil {
-		return nil, err
-	}
-	if len(changed) == 0 {
-		return after, nil
-	}
-	return s.Get(ctx, tx, reader, el.ID)
+	return &st.ID, nil
 }
 
 // withRuleAudit aggiunge all'audit di una modifica la regola che l'ha fatta, se c'è.
@@ -546,83 +315,9 @@ func withRuleAudit(ctx context.Context, p map[string]any) map[string]any {
 	return p
 }
 
-// CheckUpdate controlla una modifica come Update, senza scriverla: permesso di scrittura,
-// campi del tipo e valori, obbligatori della fase. Fa solo letture (va bene in una transazione
-// di sola lettura): la usa chi prepara una proposta da confermare dopo, come l'assistente.
-func (s *Service) CheckUpdate(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, in UpdateInput) error {
-	if ok, err := s.writeBySpace(ctx, tx, actor, el); err != nil {
-		return err
-	} else if !ok {
-		return ErrForbidden
-	}
-	if err := s.CheckRequesterLock(ctx, tx, actor, el); err != nil {
-		return err
-	}
-	if len(in.Fields) == 0 {
-		return nil
-	}
-	defs, err := loadTypeFields(ctx, tx, el.TypeID)
-	if err != nil {
-		return err
-	}
-	fields, _, err := normalize(ctx, tx, defs, el.Fields, in.Fields, true)
-	if err != nil {
-		return err
-	}
-	err = s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields)))
-	if err := LockedByAdmin(ctx, tx, actor, el, err, true); err != nil {
-		return err
-	}
-	return s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields)
-}
-
-// checkRequiredKept rifiuta di svuotare un campo obbligatorio nella fase attuale
-// (sempre obbligatorio, oppure obbligatorio da una fase già raggiunta, e visibile).
-func (s *Service) checkRequiredKept(ctx context.Context, tx pgx.Tx, el *Element, defs []FieldDef, in, after map[string]any) error {
-	var states []State
-	var facts Facts
-	for _, d := range defs {
-		if _, touched := in[d.Key]; !touched || !isEmptyValue(after[d.Key]) || isEmptyValue(el.Fields[d.Key]) {
-			continue
-		}
-		if !d.Required && d.RequiredFrom == "" {
-			continue
-		}
-		if states == nil {
-			fl, err := s.flowOf(ctx, tx, el)
-			if err != nil {
-				return err
-			}
-			states = fl.states
-			if states == nil {
-				states = []State{}
-			}
-		}
-		if !d.requiredIn(states, el.State) {
-			continue
-		}
-		if d.VisibleWhen != "" {
-			if facts == nil {
-				f, err := s.ElementFacts(ctx, tx, el)
-				if err != nil {
-					return err
-				}
-				facts = f
-			}
-			if !d.visibleWith(facts) {
-				continue
-			}
-		}
-		if el.State != "" {
-			return Required(d.Key, "«%s» è obbligatorio nella fase «%s»: non si può svuotare", d.Name, el.State)
-		}
-		return Required(d.Key, "«%s» è obbligatorio: non si può svuotare", d.Name)
-	}
-	return nil
-}
-
 // lockForWrite carica e blocca la riga dell'elemento, verificando lettura e scrittura.
 func (s *Service) lockForWrite(ctx context.Context, tx pgx.Tx, actor Actor, elementID string) (*Element, error) {
+	// Testuale come in Get: selectElement è il frammento condiviso, con il lock di riga.
 	el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -665,13 +360,11 @@ func WritesElement(ctx context.Context, tx pgx.Tx, actor Actor, elementID string
 	if len(actor.Units["element.write"]) == 0 || !IsUUID(elementID) {
 		return false, nil
 	}
-	var unit *string
-	var shared []string
-	err := tx.QueryRow(ctx, `select unit_id::text, shared_write::text[] from elements where id = $1`, elementID).Scan(&unit, &shared)
+	row, err := elementsql.New(tx).ElementUnitAccess(ctx, elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
-	return err == nil && WritesOn(actor, unit, shared), err
+	return err == nil && WritesOn(actor, row.UnitID, row.SharedWrite), err
 }
 
 func keys(m map[string]any) []string {

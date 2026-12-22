@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/gatesql"
 	"regia/internal/platform/i18n"
 )
 
@@ -104,25 +105,22 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 			return []GateReason{g.reason(r, "pass", fmt.Sprintf("Il test di sicurezza non è richiesto: la condizione «%s» non è vera.", p.When), link)}, nil
 		}
 	}
-	var crit *string
-	if err := tx.QueryRow(ctx, `select criticality from ext_application where element_id = $1`, g.appID).Scan(&crit); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	q := gatesql.New(tx)
+	crit, err := q.ApplicationCriticality(ctx, g.appID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	var out []GateReason
 	for _, kind := range p.Kinds {
 		txt := sectestKindText[kind]
-		var key, outcome string
-		var testID string
-		var concluded time.Time
-		err := tx.QueryRow(ctx, `select t.id::text, t.ref, x.outcome, x.concluded_at from ext_security_test x
-			join elements t on t.tenant_id = x.tenant_id and t.id = x.element_id and t.deleted_at is null
-			where x.kind = $1 and $2::uuid = any(x.application_ids) and x.stage = 'concluded'
-			order by x.concluded_at desc limit 1`, kind, g.appID).Scan(&testID, &key, &outcome, &concluded)
+		test, testErr := q.LatestConcludedSecurityTest(ctx, gatesql.LatestConcludedSecurityTestParams{Kind: kind, AppID: g.appID})
 		months := 0
 		if crit != nil {
-			if err := tx.QueryRow(ctx, `select months from sectest_cadence where kind = $1 and criticality = $2`, kind, *crit).Scan(&months); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			m, err := q.SecurityTestCadenceMonths(ctx, gatesql.SecurityTestCadenceMonthsParams{Kind: kind, Criticality: *crit})
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return nil, err
 			}
+			months = int(m)
 		}
 		limit, unit, n := time.Time{}, "", 0
 		switch {
@@ -131,7 +129,7 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 		case months > 0:
 			limit, unit, n = g.now.AddDate(0, -months, 0), "mesi", months
 		}
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(testErr, pgx.ErrNoRows) {
 			m := fmt.Sprintf("%s per %s.", txt[0], g.app.Key)
 			if n > 0 {
 				m = fmt.Sprintf("%s per %s negli ultimi %d %s.", txt[0], g.app.Key, n, unit)
@@ -139,9 +137,13 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 			out = append(out, g.reason(r, "fail", m, link))
 			continue
 		}
-		if err != nil {
-			return nil, err
+		if testErr != nil {
+			return nil, testErr
 		}
+		if test.ConcludedAt == nil {
+			return nil, errors.New("test di sicurezza concluso senza data di conclusione")
+		}
+		key, outcome, concluded := test.Ref, test.Outcome, *test.ConcludedAt
 		testLink := s.elementLinkOf("security_test", key, "")
 		day := concluded.In(time.UTC).Format(time.DateOnly)
 		if outcome == "failed" {
@@ -152,15 +154,8 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 			out = append(out, g.reason(r, "fail", fmt.Sprintf("%s %s è scaduto: concluso il %s, più vecchio di %d %s.", txt[1], key, day, n, unit), testLink))
 			continue
 		}
-		rows, err := tx.Query(ctx, `select f.severity, count(*) from findings f where f.security_test_element_id = $1 and f.application_element_id = $2
-			and f.stage in `+openStages+` and f.severity = any($3) group by 1`, testID, g.appID, p.BlockOn)
+		counts, err := sectestOpenCounts(ctx, tx, test.ID, g.appID, p.BlockOn)
 		if err != nil {
-			return nil, err
-		}
-		counts := map[string]int{}
-		var sev string
-		var c int
-		if _, err := pgx.ForEachRow(rows, []any{&sev, &c}, func() error { counts[sev] = c; return nil }); err != nil {
 			return nil, err
 		}
 		if len(counts) > 0 {
@@ -178,6 +173,23 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *gateCtx, r Gate
 		out = append(out, g.reason(r, "pass", fmt.Sprintf("%s %s è in regola: concluso il %s, esito %s, nessun rilievo bloccante aperto.", txt[1], key, day, sectestOutcomeText[outcome]), testLink))
 	}
 	return out, nil
+}
+
+// sectestOpenCounts conta i rilievi aperti del test, per gravità fra quelle che bloccano. Testuale perché
+// openStages è una lista di fasi condivisa col resto del modulo, inserita come testo: sqlc non la può esprimere.
+func sectestOpenCounts(ctx context.Context, tx pgx.Tx, testID, appID string, blockOn []string) (map[string]int, error) {
+	rows, err := tx.Query(ctx, `select f.severity, count(*) from findings f where f.security_test_element_id = $1 and f.application_element_id = $2
+			and f.stage in `+openStages+` and f.severity = any($3) group by 1`, testID, appID, blockOn)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	var sev string
+	var c int
+	if _, err := pgx.ForEachRow(rows, []any{&sev, &c}, func() error { counts[sev] = c; return nil }); err != nil {
+		return nil, err
+	}
+	return counts, nil
 }
 
 var sectestOutcomeText = map[string]string{"passed": "passed", "passed_with_findings": "superato con rilievi"}
@@ -217,8 +229,7 @@ func (s *Service) sectestFacts(ctx context.Context, tx pgx.Tx, g *gateCtx) (engi
 		if err := merge(g.reqEl); err != nil {
 			return nil, err
 		}
-		var projectID string
-		err := tx.QueryRow(ctx, `select project_id::text from project_requests where request_id = $1`, g.reqEl.ID).Scan(&projectID)
+		projectID, err := gatesql.New(tx).RequestProject(ctx, g.reqEl.ID)
 		if err == nil {
 			if pe, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, projectID); err == nil {
 				if err := merge(pe); err != nil {

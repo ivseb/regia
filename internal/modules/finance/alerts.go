@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine/notify"
+	"regia/internal/modules/finance/internal/budgetsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
@@ -15,6 +16,17 @@ import (
 // Avvisi di fine periodo: a N giorni dalla chiusura (impostazione warn_days,
 // 30 di default) ogni responsabile di un'unità con residuo non impegnato riceve una notifica
 // per quel nodo. Una sola volta per periodo e nodo.
+
+// periodClosingNotice è il contenuto della notifica di fine periodo.
+type periodClosingNotice struct {
+	Event         string `json:"event"`
+	PeriodID      string `json:"period_id"`
+	Period        string `json:"period"`
+	NodeID        string `json:"node_id"`
+	Node          string `json:"node"`
+	ResidualCents int64  `json:"residual_cents"`
+	Days          int    `json:"days"`
+}
 
 // BudgetAlerts scrive gli avvisi del tenant della transazione (aperta con Finance: la lettura
 // dei nodi e dei numeri non dipende da chi la apre). Restituisce le notifiche create.
@@ -52,23 +64,15 @@ func (s *Service) BudgetAlerts(ctx context.Context, tx pgx.Tx, now time.Time) (i
 			if n.Kind != "unit" || n.OrgUnitID == nil || n.ResidualCents <= 0 || n.Archived {
 				continue
 			}
-			rows, err := tx.Query(ctx, `
-				select m.id::text from members m
-				where m.status = 'active' and m.id = (select manager_id from org_units where id = $1)
-				  and not exists (select 1 from notifications x where x.member_id = m.id and x.kind = 'budget'
-				                  and x.payload->>'event' = 'period_closing' and x.payload->>'node_id' = $2)`, *n.OrgUnitID, n.ID)
-			if err != nil {
-				return sent, err
-			}
-			who, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			who, err := budgetsql.New(tx).AlertRecipients(ctx, budgetsql.AlertRecipientsParams{OrgUnitID: *n.OrgUnitID, NodeID: n.ID})
 			if err != nil {
 				return sent, err
 			}
 			if len(who) == 0 {
 				continue
 			}
-			got, err := notify.EmitDirect(ctx, tx, notify.KindBudget, who, map[string]any{"event": "period_closing", "period_id": p.ID, "period": p.Name,
-				"node_id": n.ID, "node": n.Label, "residual_cents": n.ResidualCents, "days": days})
+			got, err := notify.EmitDirectPayload(ctx, tx, notify.KindBudget, who, periodClosingNotice{Event: "period_closing", PeriodID: p.ID, Period: p.Name,
+				NodeID: n.ID, Node: n.Label, ResidualCents: n.ResidualCents, Days: days})
 			if err != nil {
 				return sent, err
 			}
@@ -80,11 +84,7 @@ func (s *Service) BudgetAlerts(ctx context.Context, tx pgx.Tx, now time.Time) (i
 
 // RunBudgetAlerts scrive gli avvisi di tutti i tenant che hanno periodi aperti.
 func RunBudgetAlerts(ctx context.Context, d *db.DB, now time.Time) (int, error) {
-	rows, err := d.Owner.Query(ctx, "select distinct tenant_id::text from budget_periods where status in ('open','closing')")
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := budgetsql.New(d.Owner).TenantsWithOpenPeriods(ctx)
 	if err != nil {
 		return 0, err
 	}

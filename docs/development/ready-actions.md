@@ -10,11 +10,11 @@ Configurazione delegata: chi gestisce un'area (sicurezza, architetture, PMO, leg
 - **Oggetto sensibile = quattro occhi.** La scrittura finale passa da `s.fe.SubmitOrApply` sulla voce già registrata (`process_publish`, `requirement_applicability`). Chi non amministra l'organizzazione crea una proposta; le frasi lo dicono («Questa modifica richiede l'approvazione di un secondo responsabile…»); la risposta porta `proposal_id` e il link a `/settings/proposals/{id}`. L'amministratore applica subito (audit «senza seconda approvazione», come per le altre voci).
 - Una bozza aperta nel processo o nel questionario blocca l'azione (non si pubblica il lavoro di qualcun altro). Dopo una proposta la bozza resta: è ciò che il secondo responsabile approva.
 
-## Struttura (`internal/api/azioni_pronte*.go`)
+## Struttura (`internal/api/todo/ready_actions*.go`)
 
 | File | Contenuto |
 |---|---|
-| `ready_actions.go` | registro `azioniPronte()`, rotte, gestore comune (transazione, anteprima che si annulla, audit), `modificaProcesso`, azione 1 |
+| `ready_actions.go` | registro `readyActions()`, rotte, gestore comune (transazione, anteprima che si annulla, audit), `editProcess`, azione 1 |
 | `ready_actions_others.go` | azioni 2, 3, 4, 5 |
 | `ready_actions_texts.go` | testi lato server it/en (`azione.*`), nella lingua di chi conferma |
 
@@ -29,8 +29,8 @@ Audit: `azione_pronta.<nome>` con `input`, `result`, `needs_approval`, `proposal
 
 ### Come si aggiunge un'azione
 
-1. Backend: una funzione `func (e *azioneEnv) nome(raw json.RawMessage) (*azioneResult, error)` e una riga in `azioniPronte()`. `azioneInput[T]` legge il corpo (rifiuta i campi sconosciuti), `e.t(chiave, P{…})` traduce, `res.say(frase)` aggiunge una frase. Per i processi usa `e.modificaProcesso(ref, note, func(w *engine.Workflow) error)` e poi `e.frasiProcesso(res, pe)`: salva la bozza, calcola la regola di transizione, pubblica via `process_publish` e racconta lo spostamento. Per una voce sensibile diversa usa `e.s.fe.SubmitOrApply(…)` e `e.approvazione(res, sub)`.
-2. Se l'oggetto è nuovo, registrare la voce in `four_eyes_entries.go` (vedi [quattro occhi](four-eyes.md)).
+1. Backend: una funzione `func (e *azioneEnv) nome(raw json.RawMessage) (*azioneResult, error)` e una riga in `readyActions()`. `azioneInput[T]` legge il corpo (rifiuta i campi sconosciuti), `e.t(chiave, P{…})` traduce, `res.say(frase)` aggiunge una frase. Per i processi usa `e.modificaProcesso(ref, note, func(w *engine.Workflow) error)` e poi `e.frasiProcesso(res, pe)`: salva la bozza, calcola la regola di transizione, pubblica via `process_publish` e racconta lo spostamento. Per una voce sensibile diversa usa `e.s.fe.SubmitOrApply(…)` e `e.approvazione(res, sub)`.
+2. Se l'oggetto è nuovo, registrare la voce in `internal/api/configuration/four_eyes_entries.go` (vedi [quattro occhi](four-eyes.md)).
 3. Testi: `ready_actions_texts.go`; etichetta dell'audit (it/en); prefisso in `area.go`; errori `errors-azioni-pronte.ts`.
 4. Frontend: un modulo in `web/src/pages/ReadyActions.tsx` (`FORMS[nome]`, chiama `onBody(corpo | null)`), il nome in `readyActionsModel.ts`, i testi in `settings-ready-actions.ts`, la voce in `configHub/questions.ts` e `configHub/configIndex.ts` (permessi e `areas`), il percorso del modulo in `modules.ts`, e il link nella pagina dell'oggetto (`AzioneLink` / `AzioniOggetto`).
 

@@ -5,6 +5,7 @@ import (
 
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/scenarios/internal/scenariosql"
 )
 
 // Spedizioni online: tre componenti che escono insieme, con develop, integrazione, preproduzione e produzione
@@ -14,6 +15,19 @@ func (l *loader) spedizioni() {
 	const change, title = "TMP-318", "Tariffe di Natale"
 	full := []string{"Compilazione", "Prove", "Analisi", "Immagine", "Installata in integrazione"}
 
+	w := l.spedizioniWeb(change, title, full)
+	a := l.spedizioniAPI(change, title, full)
+	m := l.spedizioniMotore(change, title, full)
+
+	for _, s := range []string{w, a, m} {
+		for _, e := range []string{"integrazione", "preproduzione", "produzione"} {
+			l.alive(s, e, 3)
+		}
+	}
+}
+
+// spedizioniWeb carica i dati dimostrativi di web-spedizioni e ne restituisce il nome.
+func (l *loader) spedizioniWeb(change, title string, full []string) string {
 	// web-spedizioni
 	w := "web-spedizioni"
 	old := join(l.vs(1, "critical", "app", "axios", "1.6.0", "1.6.8"), l.vs(2, "high", "app", "nodemailer", "6.9.0", "6.9.9"), l.vs(2, "high", "image", "libssl3", "3.0.11", "3.0.15"))
@@ -52,7 +66,11 @@ func (l *loader) spedizioni() {
 	l.findings(w, "secret", "gitleaks", "develop", 0.2)
 	l.commits(w, 12, 6)
 	l.sbom(w, "3.4.1", "react@19.1.0", "axios@1.6.0", "nodemailer@6.9.0", "qs@6.5.3")
+	return w
+}
 
+// spedizioniAPI carica i dati dimostrativi di api-spedizioni e ne restituisce il nome.
+func (l *loader) spedizioniAPI(change, title string, full []string) string {
 	// api-spedizioni
 	a := "api-spedizioni"
 	token := l.vs(1, "high", "app", "libreria-token", "5.2.0", "5.3.0")
@@ -79,7 +97,11 @@ func (l *loader) spedizioni() {
 	l.findings(a, "code", "semgrep", "develop", 0.3)
 	l.findings(a, "secret", "gitleaks", "develop", 0.3)
 	l.commits(a, 5, 5)
+	return a
+}
 
+// spedizioniMotore carica i dati dimostrativi di motore-tariffe e ne restituisce il nome.
+func (l *loader) spedizioniMotore(change, title string, full []string) string {
 	// motore-tariffe
 	m := "motore-tariffe"
 	img := l.vs(3, "high", "image", "libc6", "2.36-9", "2.36-13")
@@ -103,12 +125,7 @@ func (l *loader) spedizioni() {
 	l.scan(m, "", "hotfix/arrotondamento", "main", 4, img)
 	l.updates(m, "renovate", small("renovate", "decimal")...)
 	l.commits(m, 3, 12)
-
-	for _, s := range []string{w, a, m} {
-		for _, e := range []string{"integrazione", "preproduzione", "produzione"} {
-			l.alive(s, e, 3)
-		}
-	}
+	return m
 }
 
 // Portale partner: due produzioni. La versione è approvata, in una è installata e nell'altra no. Ha anche un
@@ -175,8 +192,8 @@ func (l *loader) magazzino() {
 		contract.Stage{Name: "Finestra di rilascio", Kind: "release"}, contract.Stage{Name: "Produzione", Kind: "environment", Ref: "produzione"})
 	l.commits(g, 6, 10)
 	if l.err == nil {
-		var ref string
-		l.fail(l.tx.QueryRow(l.ctx, `select e.ref from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id where a.tenant_id = app_tenant() and a.code = 'MAG'`).Scan(&ref))
+		ref, err := l.q().ApplicationRefByCode(l.ctx, "MAG")
+		l.fail(err)
 		for _, v := range zip {
 			_, err := l.s.CreateStatement(l.ctx, l.tx, l.actor, devsecops.StatementInput{CVE: v.id, Package: v.pkg, Application: ref, Status: "not_affected",
 				Justification: "vulnerable_code_not_in_execute_path", Note: "La funzione colpita non si usa: gli archivi arrivano già aperti.", Until: l.in(75).Format("2006-01-02")})
@@ -258,9 +275,8 @@ func (l *loader) together() {
 }
 
 func (l *loader) asset(name string) string {
-	var id string
-	l.fail(l.tx.QueryRow(l.ctx, `select e.id::text from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		where e.tenant_id = app_tenant() and e.title = $1 and e.deleted_at is null limit 1`, name).Scan(&id))
+	id, err := l.q().AssetIDByTitle(l.ctx, name)
+	l.fail(err)
 	return id
 }
 
@@ -273,15 +289,14 @@ func (l *loader) certify() {
 		if l.err != nil {
 			return
 		}
-		var id string
-		l.fail(l.tx.QueryRow(l.ctx, `select r.id::text from releases r join services s on s.tenant_id = r.tenant_id and s.id = r.service_id
-			where r.tenant_id = app_tenant() and s.name = $1 and r.version = $2 order by r.released_at limit 1`, c.service, c.version).Scan(&id))
+		id, err := l.q().ReleaseIDByVersion(l.ctx, scenariosql.ReleaseIDByVersionParams{Service: c.service, Version: c.version})
+		l.fail(err)
 		if l.err != nil {
 			return
 		}
 		at := l.ago(c.days)
 		l.s.Now = func() time.Time { return at }
-		_, err := l.s.CertifyRelease(l.ctx, l.tx, l.actor, id)
+		_, err = l.s.CertifyRelease(l.ctx, l.tx, l.actor, id)
 		l.sent("certificazione", err)
 	}
 }

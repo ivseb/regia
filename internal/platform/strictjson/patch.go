@@ -13,7 +13,9 @@ import (
 type Patch map[string]bool
 
 var (
-	ErrObject    = errors.New("JSON: expected object")
+	// ErrObject: il JSON non è un oggetto, mentre una modifica parziale richiede un oggetto.
+	ErrObject = errors.New("JSON: expected object")
+	// ErrDuplicate: una chiave compare due volte nello stesso oggetto.
 	ErrDuplicate = errors.New("JSON: duplicate key")
 )
 

@@ -99,58 +99,62 @@ var dayRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 // creatable: tipi di dato dei campi creati dall'import.
 var creatable = []string{"string", "text", "integer", "decimal", "boolean", "date", "datetime", "duration", "url", "enum", "member"}
 
-// check controlla la forma della mappatura (i riferimenti ai dati del tenant li controlla
-// il piano). Non modifica nulla.
-func (m *Mapping) check(header []string) []Problem {
-	var out []Problem
-	add := func(section, item, format string, args ...any) {
-		out = append(out, Problem{Section: section, Item: item, Message: fmt.Sprintf(format, args...)})
+// problemList raccoglie i problemi della mappatura nell'ordine in cui si trovano.
+type problemList []Problem
+
+// add aggiunge un problema con messaggio formattato.
+func (p *problemList) add(section, item, format string, args ...any) {
+	*p = append(*p, Problem{Section: section, Item: item, Message: fmt.Sprintf(format, args...)})
+}
+
+// checkColumns controlla i ruoli delle colonne rispetto all'intestazione del file.
+func (m *Mapping) checkColumns(header []string, out *problemList) {
+	if header == nil || m.Columns == nil {
+		return
 	}
-	if header != nil && m.Columns != nil {
-		if len(m.Columns) != len(header) {
-			add("columns", "", "le colonne della mappatura (%d) non corrispondono al file (%d)", len(m.Columns), len(header))
-		}
-		summary := false
-		for i, r := range m.Columns {
-			if !ValidRole(r) {
-				name := ""
-				if i < len(header) {
-					name = header[i]
-				}
-				add("columns", name, "ruolo %q non valido", r)
+	if len(m.Columns) != len(header) {
+		out.add("columns", "", "le colonne della mappatura (%d) non corrispondono al file (%d)", len(m.Columns), len(header))
+	}
+	summary := false
+	for i, r := range m.Columns {
+		if !ValidRole(r) {
+			name := ""
+			if i < len(header) {
+				name = header[i]
 			}
-			summary = summary || r == RoleSummary
+			out.add("columns", name, "ruolo %q non valido", r)
 		}
-		if !summary {
-			add("columns", "", "serve la colonna del titolo")
-		}
+		summary = summary || r == RoleSummary
 	}
-	if m.DateFormat != "" && m.DateFormat != "auto" && !slices.ContainsFunc(DateFormats, func(f DateFormat) bool { return f.Key == m.DateFormat }) {
-		add("date_format", "", "formato di data %q sconosciuto", m.DateFormat)
+	if !summary {
+		out.add("columns", "", "serve la colonna del titolo")
 	}
-	if m.Timezone != "" {
-		if _, err := time.LoadLocation(m.Timezone); err != nil {
-			add("timezone", "", "fuso orario %q sconosciuto", m.Timezone)
-		}
-	}
+}
+
+// checkSpace controlla la scelta dello spazio di destinazione.
+func (m *Mapping) checkSpace(out *problemList) {
 	switch m.Space.Mode {
 	case "existing":
 		if strings.TrimSpace(m.Space.Key) == "" {
-			add("space", "", "scegli lo spazio di destinazione")
+			out.add("space", "", "scegli lo spazio di destinazione")
 		}
 		if m.Space.KeepNumbers {
-			add("space", "", "la numerazione d'origine si conserva solo in uno spazio nuovo")
+			out.add("space", "", "la numerazione d'origine si conserva solo in uno spazio nuovo")
 		}
 	case "new":
 		if !spaceKeyRe.MatchString(strings.ToUpper(strings.TrimSpace(m.Space.Key))) {
-			add("space", "", "chiave dello spazio non valida: lettere maiuscole e cifre, inizia con una lettera, al massimo 20 caratteri")
+			out.add("space", "", "chiave dello spazio non valida: lettere maiuscole e cifre, inizia con una lettera, al massimo 20 caratteri")
 		}
 		if n := strings.TrimSpace(m.Space.TeamName); n == "" || len(n) > 120 {
-			add("space", "", "serve il nome del team (al massimo 120 caratteri)")
+			out.add("space", "", "serve il nome del team (al massimo 120 caratteri)")
 		}
 	default:
-		add("space", "", "scegli uno spazio esistente o creane uno nuovo")
+		out.add("space", "", "scegli uno spazio esistente o creane uno nuovo")
 	}
+}
+
+// checkTypesStatesUsers controlla le corrispondenze di tipi, stati e persone.
+func (m *Mapping) checkTypesStatesUsers(out *problemList) {
 	imported := 0
 	for src, t := range m.Types {
 		if t == "" {
@@ -158,80 +162,104 @@ func (m *Mapping) check(header []string) []Problem {
 		}
 		imported++
 		if !slices.Contains(WorkTypes, t) {
-			add("types", src, "tipo di destinazione %q non ammesso (epic, story, task o bug)", t)
+			out.add("types", src, "tipo di destinazione %q non ammesso (epic, story, task o bug)", t)
 		}
 	}
 	if len(m.Types) > 0 && imported == 0 {
-		add("types", "", "nessun tipo da importare")
+		out.add("types", "", "nessun tipo da importare")
 	}
 	for t := range m.States {
 		if !slices.Contains(WorkTypes, t) {
-			add("states", t, "tipo %q sconosciuto", t)
+			out.add("states", t, "tipo %q sconosciuto", t)
 		}
 	}
 	for ref, u := range m.Users {
 		switch u.Mode {
 		case "member":
 			if !engine.IsUUID(u.MemberID) {
-				add("users", ref, "scegli il membro")
+				out.add("users", ref, "scegli il membro")
 			}
 		case "placeholder", "none":
 		default:
-			add("users", ref, "scelta %q non valida", u.Mode)
+			out.add("users", ref, "scelta %q non valida", u.Mode)
 		}
 	}
-	newKeys := map[string]string{}
-	checkField := func(section, src string, f FieldTarget) {
-		switch f.Mode {
-		case "ignore", "":
-		case "existing":
-			if f.Key == "" {
-				add(section, src, "scegli il campo")
-			}
-		case "new":
-			if !fieldKeyRe.MatchString(f.Key) {
-				add(section, src, "chiave %q non valida: minuscole senza accenti, cifre e _", f.Key)
-			}
-			if prev, ok := newKeys[f.Key]; ok {
-				add(section, src, "la chiave %q è già usata per %q", f.Key, prev)
-			}
-			newKeys[f.Key] = src
-			if strings.TrimSpace(f.Name) == "" || len(f.Name) > 200 {
-				add(section, src, "serve il nome del campo")
-			}
-			if !slices.Contains(creatable, f.DataType) {
-				add(section, src, "tipo di dato %q non ammesso", f.DataType)
-			}
-			if f.Multi && f.DataType != "enum" && f.DataType != "string" && f.DataType != "member" && f.DataType != "url" {
-				add(section, src, "il tipo %s non ammette più valori", f.DataType)
-			}
-		default:
-			add(section, src, "scelta %q non valida", f.Mode)
+}
+
+// checkFieldTarget controlla la destinazione di un campo; newKeys tiene le chiavi dei campi nuovi già viste.
+func checkFieldTarget(out *problemList, newKeys map[string]string, section, src string, f FieldTarget) {
+	switch f.Mode {
+	case "ignore", "":
+	case "existing":
+		if f.Key == "" {
+			out.add(section, src, "scegli il campo")
 		}
+	case "new":
+		if !fieldKeyRe.MatchString(f.Key) {
+			out.add(section, src, "chiave %q non valida: minuscole senza accenti, cifre e _", f.Key)
+		}
+		if prev, ok := newKeys[f.Key]; ok {
+			out.add(section, src, "la chiave %q è già usata per %q", f.Key, prev)
+		}
+		newKeys[f.Key] = src
+		if strings.TrimSpace(f.Name) == "" || len(f.Name) > 200 {
+			out.add(section, src, "serve il nome del campo")
+		}
+		if !slices.Contains(creatable, f.DataType) {
+			out.add(section, src, "tipo di dato %q non ammesso", f.DataType)
+		}
+		if f.Multi && f.DataType != "enum" && f.DataType != "string" && f.DataType != "member" && f.DataType != "url" {
+			out.add(section, src, "il tipo %s non ammette più valori", f.DataType)
+		}
+	default:
+		out.add(section, src, "scelta %q non valida", f.Mode)
 	}
-	for src, f := range m.Fields {
-		checkField("fields", src, f)
-	}
-	checkField("labels", "", m.Labels)
-	if m.Labels.Mode == "new" && m.Labels.DataType != "enum" {
-		add("labels", "", "le etichette vanno in un campo a scelta")
-	}
+}
+
+// checkSprints controlla stato e date delle sprint da importare.
+func (m *Mapping) checkSprints(out *problemList) {
 	for name, sp := range m.Sprints {
 		if sp.Skip {
 			continue
 		}
 		if sp.State != "planned" && sp.State != "active" && sp.State != "closed" {
-			add("sprints", name, "stato %q non valido (planned, active, closed)", sp.State)
+			out.add("sprints", name, "stato %q non valido (planned, active, closed)", sp.State)
 		}
 		for _, d := range []string{sp.Start, sp.End} {
 			if d != "" && !dayRe.MatchString(d) {
-				add("sprints", name, "data %q non valida (AAAA-MM-GG)", d)
+				out.add("sprints", name, "data %q non valida (AAAA-MM-GG)", d)
 			}
 		}
 		if sp.Start != "" && sp.End != "" && sp.End < sp.Start {
-			add("sprints", name, "la fine viene prima dell'inizio")
+			out.add("sprints", name, "la fine viene prima dell'inizio")
 		}
 	}
+}
+
+// check controlla la forma della mappatura (i riferimenti ai dati del tenant li controlla
+// il piano). Non modifica nulla.
+func (m *Mapping) check(header []string) []Problem {
+	var out problemList
+	m.checkColumns(header, &out)
+	if m.DateFormat != "" && m.DateFormat != "auto" && !slices.ContainsFunc(DateFormats, func(f DateFormat) bool { return f.Key == m.DateFormat }) {
+		out.add("date_format", "", "formato di data %q sconosciuto", m.DateFormat)
+	}
+	if m.Timezone != "" {
+		if _, err := time.LoadLocation(m.Timezone); err != nil {
+			out.add("timezone", "", "fuso orario %q sconosciuto", m.Timezone)
+		}
+	}
+	m.checkSpace(&out)
+	m.checkTypesStatesUsers(&out)
+	newKeys := map[string]string{}
+	for src, f := range m.Fields {
+		checkFieldTarget(&out, newKeys, "fields", src, f)
+	}
+	checkFieldTarget(&out, newKeys, "labels", "", m.Labels)
+	if m.Labels.Mode == "new" && m.Labels.DataType != "enum" {
+		out.add("labels", "", "le etichette vanno in un campo a scelta")
+	}
+	m.checkSprints(&out)
 	return out
 }
 

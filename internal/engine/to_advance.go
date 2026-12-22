@@ -21,9 +21,13 @@ import (
 // work/take_ownership.go.
 
 const (
-	AdvanceTake     = "take"
+	// AdvanceTake: la richiesta è stata inviata e aspetta chi la prenda in carico.
+	AdvanceTake = "take"
+	// AdvanceApproval: il passo successivo apre l'approvazione, da chiedere quando i controlli sono superati.
 	AdvanceApproval = "approval"
-	AdvanceStart    = "start"
+	// AdvanceStart: l'approvazione è arrivata e si può avviare l'esecuzione.
+	AdvanceStart = "start"
+	// AdvanceResubmit: la richiesta è tornata alla fase iniziale e chi l'ha aperta deve correggerla e rinviarla.
 	AdvanceResubmit = "resubmit"
 )
 
@@ -60,6 +64,29 @@ func IsTakeStep(from, to string, states []State) bool {
 	return mf == MeaningSent && mt == MeaningTakenInCharge
 }
 
+// markStartAfterApproval segna le fasi in cui il motore porta la richiesta approvata (passaggio di sistema
+// in avanti, verso una fase non conclusa): lì si aspetta che qualcuno avvii il lavoro.
+func markStartAfterApproval(w *Workflow, states []State, approvalPhases map[string]bool, set func(phase, kind string)) {
+	for _, t := range w.Transitions {
+		if !t.System {
+			continue
+		}
+		for _, f := range t.From {
+			if !approvalPhases[strings.ToLower(f)] {
+				continue
+			}
+			from, ok := findState(states, f)
+			to, ok2 := findState(states, t.To)
+			if !ok || !ok2 || to.Category == "done" || to.Category == "cancelled" || to.OffPath {
+				continue
+			}
+			if movesForward(states, from, t.To) {
+				set(t.To, AdvanceStart)
+			}
+		}
+	}
+}
+
 // advancePhases: fase (in minuscolo) → tipo di mossa.
 func advancePhases(w *Workflow, states []State) map[string]string {
 	out := map[string]string{}
@@ -91,26 +118,7 @@ func advancePhases(w *Workflow, states []State) map[string]string {
 			}
 		}
 	}
-	// Dopo l'approvazione: la fase in cui il motore porta la richiesta approvata (passaggio di sistema
-	// in avanti, verso una fase non conclusa) aspetta che qualcuno avvii il lavoro.
-	for _, t := range w.Transitions {
-		if !t.System {
-			continue
-		}
-		for _, f := range t.From {
-			if !approvalPhases[strings.ToLower(f)] {
-				continue
-			}
-			from, ok := findState(states, f)
-			to, ok2 := findState(states, t.To)
-			if !ok || !ok2 || to.Category == "done" || to.Category == "cancelled" || to.OffPath {
-				continue
-			}
-			if movesForward(states, from, t.To) {
-				set(t.To, AdvanceStart)
-			}
-		}
-	}
+	markStartAfterApproval(w, states, approvalPhases, set)
 	return out
 }
 

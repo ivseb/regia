@@ -1,0 +1,30 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "../../../migrations"
+    queries: "queries.sql"
+    database:
+      uri: "${PILOT_URL}"
+    rules:
+      - sqlc/db-prepare
+    gen:
+      go:
+        package: "sqlcpilot"
+        out: "."
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        omit_unused_structs: true
+        rename:
+          ids: "IDs"
+        overrides:
+          - db_type: "uuid"
+            go_type: "string"
+          - db_type: "uuid"
+            nullable: true
+            go_type:
+              type: "string"
+              pointer: true
+          - db_type: "integer"
+            nullable: true
+            go_type: "int"

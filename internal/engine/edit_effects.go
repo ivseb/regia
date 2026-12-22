@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 )
 
 // Effetti di una modifica dei campi che vanno detti prima di salvarla.
@@ -33,6 +35,7 @@ func (e ChangeEffects) Empty() bool {
 // ErrConfirmChange: la modifica ha effetti da confermare. Chi la riceve annulla la transazione.
 type ErrConfirmChange struct{ Effects ChangeEffects }
 
+// Error dice che la scelta ha effetti collaterali da confermare; gli effetti sono in Effects.
 func (e *ErrConfirmChange) Error() string {
 	return "questa scelta cambia anche altro: va confermata"
 }
@@ -44,8 +47,8 @@ func (s *Service) UpdateAsking(ctx context.Context, tx pgx.Tx, actor Actor, elem
 	if err != nil {
 		return nil, err
 	}
-	var last int64
-	if err := tx.QueryRow(ctx, "select coalesce(max(id), 0) from activities where element_id = $1", before.ID).Scan(&last); err != nil {
+	last, err := elementsql.New(tx).MaxActivityID(ctx, before.ID)
+	if err != nil {
 		return nil, err
 	}
 	after, err := s.Update(ctx, tx, actor, before.ID, in)
@@ -64,14 +67,15 @@ func (s *Service) UpdateAsking(ctx context.Context, tx pgx.Tx, actor Actor, elem
 
 func effectsOf(ctx context.Context, tx pgx.Tx, before, after *Element, last int64) (ChangeEffects, error) {
 	var eff ChangeEffects
+	q := elementsql.New(tx)
 	if before.ProcessVersionID != nil && after.ProcessVersionID != nil && *before.ProcessVersionID != *after.ProcessVersionID {
 		// Il confronto è sul processo, non sulla versione: un passaggio di versione non è un'altra strada.
-		if err := tx.QueryRow(ctx, `select a.name, b.name from process_versions va
-			join process_definitions a on a.tenant_id = va.tenant_id and a.id = va.process_id,
-			process_versions vb join process_definitions b on b.tenant_id = vb.tenant_id and b.id = vb.process_id
-			where va.id = $1 and vb.id = $2`, *before.ProcessVersionID, *after.ProcessVersionID).Scan(&eff.ProcessFrom, &eff.ProcessTo); err != nil {
+		names, err := q.ProcessNamesOfVersions(ctx, elementsql.ProcessNamesOfVersionsParams{
+			FromVersion: *before.ProcessVersionID, ToVersion: *after.ProcessVersionID})
+		if err != nil {
 			return eff, err
 		}
+		eff.ProcessFrom, eff.ProcessTo = names.FromName, names.ToName
 		if eff.ProcessFrom == eff.ProcessTo {
 			eff.ProcessFrom, eff.ProcessTo = "", ""
 		}
@@ -79,28 +83,19 @@ func effectsOf(ctx context.Context, tx pgx.Tx, before, after *Element, last int6
 	if before.State != after.State {
 		eff.PhaseFrom, eff.PhaseTo = before.State, after.State
 	}
-	rows, err := tx.Query(ctx, `select a.field_key, coalesce(a.added->>'type', d.title, a.added->>'document', '')
-		from activities a left join elements d on d.tenant_id = a.tenant_id and a.kind = 'docplan' and d.id::text = a.added->>'deliverable'
-		where a.element_id = $1 and a.id > $2
-		  and ((a.kind = 'review' and a.field_key = 'not_needed') or (a.kind = 'docplan' and a.field_key in ('not_required', 'phase_skipped')))
-		order by a.id`, after.ID, last)
+	rows, err := q.ListChangeEffectActivities(ctx, elementsql.ListChangeEffectActivitiesParams{ElementID: after.ID, After: last})
 	if err != nil {
 		return eff, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var what, name string
-		if err := rows.Scan(&what, &name); err != nil {
-			return eff, err
-		}
-		switch what {
+	for _, r := range rows {
+		switch r.What {
 		case "not_needed":
-			eff.Reviews = append(eff.Reviews, name)
+			eff.Reviews = append(eff.Reviews, r.Name)
 		case "phase_skipped":
-			eff.Phases = append(eff.Phases, name)
+			eff.Phases = append(eff.Phases, r.Name)
 		default:
-			eff.Documents = append(eff.Documents, name)
+			eff.Documents = append(eff.Documents, r.Name)
 		}
 	}
-	return eff, rows.Err()
+	return eff, nil
 }

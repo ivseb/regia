@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/sqlval"
 )
@@ -80,16 +81,8 @@ func (s *Service) viaOf(ctx context.Context, tx pgx.Tx, ev engine.TransitionEven
 		}
 		return devsecops.ChangeViaStandard, model, nil
 	}
-	var bodyKind *string
-	var requestID string
-	var meeting *string
-	err = tx.QueryRow(ctx, `select rq.id::text, st.meeting_id::text, b.kind
-		from approval_requests rq
-		join approval_steps st on st.tenant_id = rq.tenant_id and st.request_id = rq.id
-		left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-		where rq.element_id = $1 and rq.stage = $2 and rq.status in ('approved', 'approved_with_conditions')
-		  and st.decision in ('approved', 'approved_with_conditions')
-		order by rq.requested_at desc, st.decided_at desc nulls last limit 1`, ev.Element.ID, PolicyStage).Scan(&requestID, &meeting, &bodyKind)
+	appr, err := changemgmtsql.New(tx).ApprovalForStage(ctx, changemgmtsql.ApprovalForStageParams{ElementID: &ev.Element.ID, Stage: PolicyStage})
+	requestID, meeting, bodyKind := appr.RequestID, appr.MeetingID, appr.BodyKind
 	if errors.Is(err, pgx.ErrNoRows) {
 		return devsecops.ChangeViaOwner, "", nil
 	}
@@ -115,6 +108,7 @@ func (s *Service) setOutcome(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	if err != nil {
 		return err
 	}
+	// I campi personalizzati dell'elemento sono una mappa per chiave: lo vuole l'interfaccia del nucleo.
 	_, err = s.eng.Update(ctx, tx, sysActor, el.ID, engine.UpdateInput{Version: cur.Version, Fields: map[string]any{FieldOutcome: outcome}})
 	if err != nil {
 		return fmt.Errorf("esito del change %s: %w", el.Key, err)

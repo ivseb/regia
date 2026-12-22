@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/internal/metricssql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -218,24 +220,17 @@ func (b *boardService) dashInstall(r boardRun) *DashInstall {
 
 // dashAssets: gli asset logici che comprendono le applicazioni, tra quelli che chi guarda può vedere.
 func dashAssets(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, board []*boardService, apps []string) error {
-	rows, err := tx.Query(ctx, `select distinct r.target_id::text, e.ref, e.title from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('`+architecture.RelComposedOf+`', '`+architecture.RelUses+`')
-		join ext_logical_asset x on x.tenant_id = r.tenant_id and x.element_id = r.source_id
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where r.target_id = any($1::uuid[]) order by 3, 2`, apps)
+	links, err := metricssql.New(tx).DashAssets(ctx, metricssql.DashAssetsParams{ComposedOf: architecture.RelComposedOf, Uses: architecture.RelUses, Applications: apps})
 	if err != nil {
 		return err
 	}
 	of := map[string][]string{}
-	var app, ref, title string
-	if _, err := pgx.ForEachRow(rows, []any{&app, &ref, &title}, func() error {
-		of[app] = append(of[app], ref)
+	for _, l := range links {
+		ref, title := l.Ref, l.Title
+		of[l.ApplicationID] = append(of[l.ApplicationID], ref)
 		if !slices.ContainsFunc(out.Assets, func(a MatrixAppRef) bool { return a.Ref == ref }) {
 			out.Assets = append(out.Assets, MatrixAppRef{Ref: ref, Title: title})
 		}
-		return nil
-	}); err != nil {
-		return err
 	}
 	appOf := map[string]string{}
 	for _, b := range board {
@@ -261,28 +256,8 @@ func dashScans(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, now time.T
 	points := append(slices.Clone(out.Points), now.AddDate(0, 0, -7))
 	week := len(points) - 1
 	points[week-1] = now.Add(time.Minute) // l'ultimo punto è adesso, con ciò che è appena arrivato
-	rows, err := tx.Query(ctx, `
-		with inst as (select * from unnest($1::uuid[], $2::uuid[], $5::timestamptz[]) with ordinality as i(sid, eid, since, n)),
-		run as (
-			select i.n, i.sid, i.since, p.k, p.t, v.version from inst i cross join unnest($3::timestamptz[]) with ordinality as p(t, k)
-			cross join lateral (select d.version from deployments d where d.service_id = i.sid and d.environment_id = i.eid
-				and d.status in ('succeeded', 'running') and d.started_at <= p.t order by d.started_at desc limit 1) v
-		),
-		vers as (select distinct sid, lower(version) as v from run),
-		rep as (select vers.sid, vers.v, r.id, r.scanner, r.scanned_at from vers join vuln_reports r on r.service_id = vers.sid and lower(r.version) = vers.v),
-		valid as (
-			select distinct on (run.n, run.k, rep.scanner) run.n, run.k, rep.id, rep.scanned_at from run
-			join rep on rep.sid = run.sid and rep.v = lower(run.version) and rep.scanned_at <= run.t
-			order by run.n, run.k, rep.scanner, rep.scanned_at desc
-		)
-		select n::int - 1, k::int - 1, array_agg(id::text order by id), min(scanned_at) from valid group by 1, 2
-		union all
-		-- la versione che gira adesso com'era al suo arrivo: per ogni scanner l'ultima analisi di prima, o la prima di dopo
-		select n::int - 1, -1, array_agg(id::text order by id), max(scanned_at) from (
-			select distinct on (run.n, rep.scanner) run.n, rep.id, rep.scanned_at, rep.scanner from run
-			join rep on rep.sid = run.sid and rep.v = lower(run.version) where run.k = $4 + 1
-			order by run.n, rep.scanner, rep.scanned_at > run.since, abs(extract(epoch from rep.scanned_at - run.since))) x group by 1`,
-		svcs, envs, points, week-1, since)
+	scanSets, err := metricssql.New(tx).DashScanSets(ctx, metricssql.DashScanSetsParams{Services: svcs, Environments: envs, Since: dashPgTimes(since),
+		Points: dashPgTimes(points), LastPoint: int64(week - 1)})
 	if err != nil {
 		return err
 	}
@@ -290,10 +265,8 @@ func dashScans(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, now time.T
 	var uses []use
 	var setOf, reports []string // in parallelo: il gruppo (come testo) e una sua analisi
 	sets := map[string]int{}
-	var n, k int
-	var rids []string
-	var at time.Time
-	if _, err := pgx.ForEachRow(rows, []any{&n, &k, &rids, &at}, func() error {
+	for _, r := range scanSets {
+		n, k, rids, at := int(r.Installation), int(r.Point), r.Reports, r.ScannedAt
 		key := strings.Join(rids, ",")
 		i, ok := sets[key]
 		if !ok {
@@ -308,11 +281,9 @@ func dashScans(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, now time.T
 			t := at.UTC()
 			out.Installs[n].ScannedAt, out.Installs[n].OldScan = &t, now.Sub(t) > scanFreshDays*24*time.Hour
 		}
-		return nil
-	}); err != nil {
-		return err
 	}
-	rows, err = tx.Query(ctx, `
+	// Testuale: i conteggi usano countSev, countVulns e envOpenCond, composti a runtime.
+	rows, err := tx.Query(ctx, `
 		with s as (select * from unnest($1::text[], $2::uuid[]) as s(g, rid))
 		select s.g, `+countSev("critical", "")+`, `+countSev("high", "")+`, `+countSev("medium", "")+`, `+countSev("low", "")+`, `+countVulns("f.kev")+`,
 			`+countVulns("coalesce(f.fixed_in, '') <> '' and f.severity in ('critical', 'high')")+`,
@@ -443,28 +414,23 @@ func dashStates(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, ids []str
 
 // dashArrivals: quali versioni sono arrivate in quali ambienti nel periodo, dalla più recente.
 func dashArrivals(ctx context.Context, tx pgx.Tx, out *ServiceDashboard, ids []string, from time.Time) error {
-	// La stessa versione può avere un rilascio con l'ambiente e uno senza: è un arrivo solo.
-	rows, err := tx.Query(ctx, `select * from (select distinct on (a.service_id, a.environment_id, lower(a.version)) a.service_id::text, e.name, a.version, coalesce(a.release_id::text, ''), a.arrived_at as at, coalesce(c.number, r.change_number, ''), coalesce(c.title, '')
-		from (select tenant_id, release_id, service_id, version, environment_id, arrived_at from release_arrivals
-			union all
-			select d.tenant_id, null, d.service_id, min(d.version), d.environment_id, min(d.started_at) from deployments d
-			where d.service_id = any($1::uuid[]) and d.status = 'succeeded'
-			  and not exists (select 1 from releases r where r.tenant_id = d.tenant_id and r.service_id = d.service_id and lower(r.version) = lower(d.version) and r.withdrawn_at is null)
-			group by d.tenant_id, d.service_id, lower(d.version), d.environment_id) a join environments e on e.tenant_id = a.tenant_id and e.id = a.environment_id and not e.ignored and not e.temporary
-		left join releases r on r.tenant_id = a.tenant_id and r.id = a.release_id
-		left join changes c on c.tenant_id = r.tenant_id and c.kind <> 'version' and c.id = coalesce(r.change_id, (select rc.change_id from release_changes rc
-			join changes c2 on c2.tenant_id = rc.tenant_id and c2.id = rc.change_id and c2.kind <> 'version' where rc.release_id = r.id order by c2.created_at desc limit 1))
-		where a.service_id = any($1::uuid[]) and a.arrived_at >= $2 and r.withdrawn_at is null
-		order by a.service_id, a.environment_id, lower(a.version), a.arrived_at, c.id nulls last) x order by at desc, 4 limit $3`, ids, from, maxDashReleases)
+	maxReleases := int64(maxDashReleases)
+	rows, err := metricssql.New(tx).DashArrivals(ctx, metricssql.DashArrivalsParams{Services: ids, Since: &from, MaxReleases: &maxReleases})
 	if err != nil {
 		return err
 	}
-	var r DashRelease
-	_, err = pgx.ForEachRow(rows, []any{&r.ServiceID, &r.Environment, &r.Version, &r.ReleaseID, &r.At, &r.Change, &r.ChangeTitle}, func() error {
-		x := r
-		x.At = r.At.UTC()
-		out.Releases = append(out.Releases, x)
-		return nil
-	})
-	return err
+	for _, r := range rows {
+		out.Releases = append(out.Releases, DashRelease{ServiceID: r.ServiceID, Environment: r.Environment, Version: r.Version, ReleaseID: r.ReleaseID,
+			At: r.At.UTC(), Change: r.ChangeNumber, ChangeTitle: r.ChangeTitle})
+	}
+	return nil
+}
+
+// dashPgTimes prepara gli istanti del cruscotto come elenco di parametri timestamptz.
+func dashPgTimes(in []time.Time) []pgtype.Timestamptz {
+	out := make([]pgtype.Timestamptz, len(in))
+	for i, t := range in {
+		out[i] = pgtype.Timestamptz{Time: t, Valid: true}
+	}
+	return out
 }

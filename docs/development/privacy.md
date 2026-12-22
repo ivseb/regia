@@ -10,8 +10,8 @@ Il modulo serve a chi fa il DPO e a chi tiene la protezione dei dati personali: 
   - `breaches.go`: violazioni, segno del DPO, notifica al Garante;
   - `flows.go`: flussi di dati dal grafo dell'architettura;
   - `home.go`: numeri e liste della home.
-- Rotte `internal/api/privacy.go`, registrate in `server.go` sotto `/api/v1/privacy`: `GET home`; `GET|POST treatments`, `GET treatments.csv`, `GET|PUT|DELETE treatments/{id}`; `GET|PUT treatments/{id}/dpia`, `POST treatments/{id}/dpia/transition`; `GET dpias`; `GET|POST breaches`, `GET|PUT breaches/{id}`, `POST breaches/{id}/notification`; `GET flows`.
-- Il prefisso `privacy` è nel modulo «Conformità, rischi e incidenti» (`internal/api/modules.go`): con quel modulo spento le rotte rispondono 404.
+- Rotte `internal/api/privacy/privacy.go`, registrate in `internal/api/privacy/routes.go` sotto `/api/v1/privacy`: `GET home`; `GET|POST treatments`, `GET treatments.csv`, `GET|PUT|DELETE treatments/{id}`; `GET|PUT treatments/{id}/dpia`, `POST treatments/{id}/dpia/transition`; `GET dpias`; `GET|POST breaches`, `GET|PUT breaches/{id}`, `POST breaches/{id}/notification`; `GET flows`.
+- Il prefisso `privacy` è nel modulo «Conformità, rischi e incidenti» (`internal/api/shared/modules.go`): con quel modulo spento le rotte rispondono 404.
 - Migrazione: `0064_vista_dpo.sql` (tutte le tabelle, con la sicurezza a livello di riga).
 - Permessi e ruolo: `internal/platform/rbac/privacy.go`.
 - Web: `web/src/pages/Privacy.tsx`, `PrivacyRegister.tsx`, `privacy-ui.tsx`; client `web/src/privacyApi.ts`; testi `web/src/i18n/{it,en}/governance-privacy.ts`, `shell-privacy.ts` (e `errors-privacy.ts`).

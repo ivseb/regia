@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -244,12 +245,9 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			rows, fps = append(rows, codeRow{fp, f}), append(fps, fp)
 		}
 	}
-	var id string
-	err = tx.QueryRow(ctx, `insert into code_scans (tenant_id, service_id, category, scanner, branch, version, commit, fingerprints, scanned_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)
-		on conflict (tenant_id, service_id, category, scanner, branch, version) do update set commit = excluded.commit, fingerprints = excluded.fingerprints,
-			scanned_at = excluded.scanned_at, received_at = now() where code_scans.scanned_at < excluded.scanned_at
-		returning id::text`, ref.ID, in.Category, scanner, branch, version, clip(in.Commit, 80), fps, at).Scan(&id)
+	q := pipelinesql.New(tx)
+	id, err := q.CodeScanUpsert(ctx, pipelinesql.CodeScanUpsertParams{ServiceID: ref.ID, Category: in.Category, Scanner: scanner, Branch: branch,
+		Version: version, Commit: clip(in.Commit, 80), Fingerprints: fps, ScannedAt: at})
 	rc := &Receipt{Kind: "findings", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID}
 	if errors.Is(err, pgx.ErrNoRows) {
 		rc.Summary = fmt.Sprintf("%s: analisi già ricevuta, o più vecchia di quella che c'è", ref.Name)
@@ -271,18 +269,15 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	if lasting {
 		for _, r := range rows {
-			details, _ := json.Marshal(map[string]any{"file": r.File, "line": r.Line})
+			details, _ := json.Marshal(codeFindingDetails{File: r.File, Line: r.Line})
 			title := r.Summary
 			if title == "" {
 				title = r.Rule
 			}
-			if _, err := tx.Exec(ctx, `insert into findings (tenant_id, fingerprint, source, category, rule_ref, cve, severity, application_element_id, status,
-					first_seen, last_seen, service_id, package, layer, url, summary, details)
-				values (app_tenant(), $1, $2, $3, $4, $4, $5, $6, 'open', $7, $7, $8, $9, 'app', $10, $11, $12)
-				on conflict (tenant_id, fingerprint) do update set severity = excluded.severity, last_seen = greatest(findings.last_seen, excluded.last_seen),
-					first_seen = least(findings.first_seen, excluded.first_seen), application_element_id = excluded.application_element_id,
-					package = excluded.package, summary = excluded.summary, details = findings.details || excluded.details, url = coalesce(excluded.url, findings.url)`,
-				r.fp, scanner, in.Category, r.Rule, r.Severity, sqlval.NullableTrim(ref.AppID), at, ref.ID, clip(title, 200), sqlval.NullableTrim(r.URL), sqlval.NullableTrim(r.Summary), details); err != nil {
+			pkg := clip(title, 200)
+			if err := q.CodeFindingUpsert(ctx, pipelinesql.CodeFindingUpsertParams{Fingerprint: r.fp, Source: scanner, Category: in.Category, Rule: &r.Rule,
+				Severity: r.Severity, ApplicationElementID: sqlval.OptionalString(ref.AppID), SeenAt: at, ServiceID: &ref.ID, Package: &pkg,
+				Url: sqlval.OptionalString(r.URL), Summary: sqlval.OptionalString(r.Summary), Details: details}); err != nil {
 				return nil, err
 			}
 		}
@@ -299,6 +294,12 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return rc, auditEvent(ctx, tx, actor, "devsecops.findings", "code_scan", id, map[string]any{"service": ref.ID, "category": in.Category, "scanner": scanner, "total": len(rows)})
 }
 
+// codeFindingDetails è il dettaglio salvato con un rilievo del codice (colonna details).
+type codeFindingDetails struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
+
 // lastingBranch: il ramo principale o uno di quelli duraturi, non un ramo di lavoro.
 func lastingBranch(ctx context.Context, tx pgx.Tx, serviceID, branch string) (bool, error) {
 	durable, err := durableBranches(ctx, tx)
@@ -308,32 +309,14 @@ func lastingBranch(ctx context.Context, tx pgx.Tx, serviceID, branch string) (bo
 	if branchIsDurable(durable, branch) {
 		return true, nil
 	}
-	var def bool
-	err = tx.QueryRow(ctx, "select exists (select 1 from branches where service_id = $1 and ref = $2 and is_default)", serviceID, branch).Scan(&def)
-	return def, err
+	return pipelinesql.New(tx).BranchIsDefault(ctx, pipelinesql.BranchIsDefaultParams{ServiceID: serviceID, Ref: branch})
 }
 
 // refreshCodeFindings apre e chiude i rilievi del codice: restano aperti quelli che compaiono nell'ultima
 // analisi di almeno un ramo duraturo ancora aperto, o dell'ultima versione analizzata.
 func (s *Service) refreshCodeFindings(ctx context.Context, tx pgx.Tx, serviceID string) error {
-	rows, err := tx.Query(ctx, `with last_version as (
-			select distinct on (category, scanner) id from code_scans where service_id = $1 and version <> '' and branch = '' order by category, scanner, scanned_at desc
-		)
-		select cs.branch, coalesce(b.is_default, false), cs.fingerprints from code_scans cs
-		left join branches b on b.service_id = cs.service_id and b.ref = cs.branch
-		where cs.service_id = $1 and ((cs.branch <> '' and coalesce(b.state, 'open') in ('open', 'draft')) or cs.id in (select id from last_version))`, serviceID)
-	if err != nil {
-		return err
-	}
-	type scan struct {
-		branch string
-		def    bool
-		fps    []string
-	}
-	scans, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (scan, error) {
-		var x scan
-		return x, r.Scan(&x.branch, &x.def, &x.fps)
-	})
+	q := pipelinesql.New(tx)
+	scans, err := q.CodeScansToRefresh(ctx, serviceID)
 	if err != nil {
 		return err
 	}
@@ -343,13 +326,11 @@ func (s *Service) refreshCodeFindings(ctx context.Context, tx pgx.Tx, serviceID 
 	}
 	open := []string{}
 	for _, x := range scans {
-		if x.branch == "" || x.def || branchIsDurable(durable, x.branch) {
-			open = append(open, x.fps...)
+		if x.Branch == "" || x.IsDefault || branchIsDurable(durable, x.Branch) {
+			open = append(open, x.Fingerprints...)
 		}
 	}
-	if _, err := tx.Exec(ctx, `update findings f set status = case when f.fingerprint = any($2::text[]) then 'open' else 'fixed' end
-		where f.service_id = $1 and f.category <> 'vulnerability' and f.status in ('open', 'fixed')
-		  and (f.status = 'open') is distinct from (f.fingerprint = any($2::text[]))`, serviceID, open); err != nil {
+	if err := q.CodeFindingsRefresh(ctx, pipelinesql.CodeFindingsRefreshParams{ServiceID: &serviceID, Open: open}); err != nil {
 		return err
 	}
 	return s.syncVulnLifecycle(ctx, tx, serviceID)

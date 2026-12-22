@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/policysql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -105,14 +106,15 @@ func conditionsText(items []ConditionInput) string {
 
 // writeConditions scrive le voci del passo deciso; il responsabile predefinito è chi ha chiesto.
 func writeConditions(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, stepID, requestedBy string, items []ConditionInput) error {
+	q := policysql.New(tx)
 	for i, c := range items {
 		owner := c.OwnerID
 		if owner == "" {
 			owner = requestedBy
 		}
 		if owner != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, owner).Scan(&ok); err != nil {
+			ok, err := q.ActiveMemberExists(ctx, owner)
+			if err != nil {
 				return err
 			}
 			if !ok {
@@ -122,37 +124,22 @@ func writeConditions(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, 
 				owner = ""
 			}
 		}
-		if _, err := tx.Exec(ctx, `insert into approval_conditions (tenant_id, request_id, step_id, ordinal, text, owner_id, due_date, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6::date, $7)`,
-			reqID, stepID, i+1, c.Text, sqlval.Nullable(owner), sqlval.Nullable(c.Due), sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.InsertCondition(ctx, policysql.InsertConditionParams{RequestID: reqID, StepID: stepID, Ordinal: int16(i + 1), Text: c.Text,
+			OwnerID: sqlval.OptionalString(owner), DueDate: sqlval.OptionalString(c.Due), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-const conditionSelect = `select c.id, c.request_id, c.step_id, c.ordinal, c.text, c.owner_id::text, o.display_name, to_char(c.due_date, 'YYYY-MM-DD'),
-	coalesce(c.status = 'open' and c.due_date < current_date, false), c.status, c.met_at, mb.display_name, c.met_note, d.display_name,
-	coalesce(c.owner_id::text, ''), coalesce(st.decided_by::text, '')
-	from approval_conditions c
-	join approval_steps st on st.tenant_id = c.tenant_id and st.id = c.step_id
-	left join members o on o.tenant_id = c.tenant_id and o.id = c.owner_id
-	left join members mb on mb.tenant_id = c.tenant_id and mb.id = c.met_by
-	left join members d on d.tenant_id = c.tenant_id and d.id = st.decided_by`
-
-func scanConditions(rows pgx.Rows, actor engine.Actor) ([]Condition, error) {
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Condition, error) {
-		var c Condition
-		err := r.Scan(&c.ID, &c.RequestID, &c.StepID, &c.Ordinal, &c.Text, &c.OwnerID, &c.Owner, &c.Due, &c.Late, &c.Status,
-			&c.MetAt, &c.MetBy, &c.MetNote, &c.DecidedBy, &c.ownerID, &c.decidedBy)
-		c.CanEdit = canEditCondition(actor, c)
-		c.CanMeet = c.CanEdit || (c.ownerID != "" && c.ownerID == actor.MemberID)
-		return c, err
-	})
-	if out == nil {
-		out = []Condition{}
-	}
-	return out, err
+// conditionFromRow converte una riga delle query delle condizioni (le due hanno le stesse colonne).
+func conditionFromRow(r policysql.ConditionByIDRow, actor engine.Actor) Condition {
+	c := Condition{ID: r.ID, RequestID: r.RequestID, StepID: r.StepID, Ordinal: int(r.Ordinal), Text: r.Text, OwnerID: r.OwnerID, Owner: r.Owner,
+		Due: r.Due, Late: r.Late, Status: r.Status, MetAt: r.MetAt, MetBy: r.MetBy, MetNote: r.MetNote, DecidedBy: r.DecidedBy,
+		ownerID: r.OwnerKey, decidedBy: r.DeciderKey}
+	c.CanEdit = canEditCondition(actor, c)
+	c.CanMeet = c.CanEdit || (c.ownerID != "" && c.ownerID == actor.MemberID)
+	return c
 }
 
 func canEditCondition(actor engine.Actor, c Condition) bool {
@@ -167,13 +154,15 @@ func (s *Service) ConditionsForElement(ctx context.Context, tx pgx.Tx, actor eng
 		}
 		return nil, engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, conditionSelect+`
-		join approval_requests rq on rq.tenant_id = c.tenant_id and rq.id = c.request_id
-		where rq.element_id = $1 order by rq.requested_at desc, c.ordinal`, elementID)
+	rows, err := policysql.New(tx).ConditionsOfElement(ctx, &elementID)
 	if err != nil {
 		return nil, err
 	}
-	return scanConditions(rows, actor)
+	out := make([]Condition, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, conditionFromRow(policysql.ConditionByIDRow(r), actor))
+	}
+	return out, nil
 }
 
 // condition legge una voce per un'azione, bloccandola, e controlla che chi agisce veda l'elemento.
@@ -181,13 +170,12 @@ func (s *Service) condition(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !engine.IsUUID(id) {
 		return nil, "", engine.ErrNotFound
 	}
-	var elementID string
-	if err := tx.QueryRow(ctx, `select rq.element_id::text from approval_conditions c
-		join approval_requests rq on rq.tenant_id = c.tenant_id and rq.id = c.request_id
-		where c.id = $1 for update of c`, id).Scan(&elementID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, "", engine.ErrNotFound
-		}
+	q := policysql.New(tx)
+	elementID, err := q.ConditionElementForUpdate(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "", engine.ErrNotFound
+	}
+	if err != nil {
 		return nil, "", err
 	}
 	if ok, err := s.eng.CanRead(ctx, tx, actor, elementID); err != nil || !ok {
@@ -196,18 +184,15 @@ func (s *Service) condition(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		return nil, "", engine.ErrNotFound
 	}
-	rows, err := tx.Query(ctx, conditionSelect+` where c.id = $1`, id)
-	if err != nil {
-		return nil, "", err
-	}
-	list, err := scanConditions(rows, actor)
-	if err != nil {
-		return nil, "", err
-	}
-	if len(list) == 0 {
+	row, err := q.ConditionByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "", engine.ErrNotFound
 	}
-	return &list[0], elementID, nil
+	if err != nil {
+		return nil, "", err
+	}
+	c := conditionFromRow(row, actor)
+	return &c, elementID, nil
 }
 
 // ConditionPatch cambia responsabile e scadenza (nil = invariato; "" toglie la scadenza).
@@ -225,17 +210,19 @@ func (s *Service) UpdateCondition(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !c.CanEdit {
 		return nil, engine.ErrForbidden
 	}
+	// Le chiavi del registro dipendono da cosa cambia (responsabile, scadenza o tutti e due): la mappa resta.
 	payload := map[string]any{"request_id": c.RequestID}
+	q := policysql.New(tx)
 	if in.OwnerID != nil {
 		owner := strings.TrimSpace(*in.OwnerID)
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, owner).Scan(&ok); err != nil {
+		ok, err := q.ActiveMemberExists(ctx, owner)
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
 			return nil, engine.NotFound("owner_id", "member", "la persona non c'è o non è attiva")
 		}
-		if _, err := tx.Exec(ctx, `update approval_conditions set owner_id = $2 where id = $1`, id, owner); err != nil {
+		if err := q.SetConditionOwner(ctx, policysql.SetConditionOwnerParams{ID: id, OwnerID: &owner}); err != nil {
 			return nil, err
 		}
 		payload["owner_from"], payload["owner_to"] = c.OwnerID, owner
@@ -247,7 +234,7 @@ func (s *Service) UpdateCondition(ctx context.Context, tx pgx.Tx, actor engine.A
 				return nil, engine.DateInvalid("due", "la scadenza non è una data (AAAA-MM-GG)")
 			}
 		}
-		if _, err := tx.Exec(ctx, `update approval_conditions set due_date = $2::date where id = $1`, id, sqlval.Nullable(due)); err != nil {
+		if err := q.SetConditionDue(ctx, policysql.SetConditionDueParams{ID: id, DueDate: sqlval.OptionalString(due)}); err != nil {
 			return nil, err
 		}
 		payload["due_from"], payload["due_to"] = c.Due, due
@@ -273,30 +260,30 @@ func (s *Service) SetConditionMet(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len([]rune(note)) > 2000 {
 		return nil, engine.TooLong("note", 2000, "nota troppo lunga")
 	}
+	q := policysql.New(tx)
 	action, event := "approval.condition.met", "condition_met"
 	if met {
 		if c.Status == "met" {
 			return c, nil
 		}
-		_, err = tx.Exec(ctx, `update approval_conditions set status = 'met', met_at = now(), met_by = $2, met_note = $3 where id = $1`,
-			id, sqlval.Nullable(actor.MemberID), sqlval.Nullable(note))
+		err = q.MarkConditionMet(ctx, policysql.MarkConditionMetParams{ID: id, MetBy: sqlval.OptionalString(actor.MemberID), Note: sqlval.OptionalString(note)})
 	} else {
 		if c.Status == "open" {
 			return c, nil
 		}
 		action, event = "approval.condition.reopen", "condition_reopened"
-		_, err = tx.Exec(ctx, `update approval_conditions set status = 'open', met_at = null, met_by = null, met_note = null where id = $1`, id)
+		err = q.ReopenCondition(ctx, id)
 	}
 	if err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", event,
-		map[string]any{"request_id": c.RequestID, "condition": c.Text, "note": note}, nil); err != nil {
+		conditionActivity{RequestID: c.RequestID, Condition: c.Text, Note: note}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "approval_condition", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"request_id": c.RequestID, "element_id": elementID, "note": note}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "approval_condition", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		conditionAudit{RequestID: c.RequestID, ElementID: elementID, Note: note}); err != nil {
 		return nil, err
 	}
 	c, _, err = s.condition(ctx, tx, actor, id)
@@ -320,27 +307,14 @@ func (s *Service) MyConditions(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if actor.MemberID == "" {
 		return []ConditionTodo{}, nil
 	}
-	rows, err := tx.Query(ctx, `select c.id, c.text, to_char(c.due_date, 'YYYY-MM-DD'), coalesce(c.due_date < current_date, false),
-		e.ref, e.title, rq.stage, d.display_name
-		from approval_conditions c
-		join approval_requests rq on rq.tenant_id = c.tenant_id and rq.id = c.request_id
-		join approval_steps st on st.tenant_id = c.tenant_id and st.id = c.step_id
-		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null
-			and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join members d on d.tenant_id = st.tenant_id and d.id = st.decided_by
-		where c.owner_id = $1 and c.status = 'open'
-		order by c.due_date nulls last, c.created_at limit $2`, actor.MemberID, limit)
+	rows, err := policysql.New(tx).OpenConditionsOf(ctx, policysql.OpenConditionsOfParams{MemberID: actor.MemberID, MaxRows: int32(limit)})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ConditionTodo, error) {
-		var c ConditionTodo
-		err := r.Scan(&c.ID, &c.Text, &c.Due, &c.Late, &c.ElementKey, &c.Title, &c.Stage, &c.DecidedBy)
-		return c, err
-	})
-	if out == nil {
-		out = []ConditionTodo{}
+	out := make([]ConditionTodo, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ConditionTodo{ID: r.ID, Text: r.Text, Due: r.Due, Late: r.Late, ElementKey: sqlval.Deref(r.ElementKey),
+			Title: r.Title, Stage: r.Stage, DecidedBy: r.DecidedBy})
 	}
-	return out, err
+	return out, nil
 }

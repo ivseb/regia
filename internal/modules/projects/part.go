@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
+	"regia/internal/modules/projects/internal/suppliersql"
 )
 
 // La parte del progetto: il work package come strumento di chi lo segue.
@@ -135,71 +136,18 @@ func (s *Service) GetPart(ctx context.Context, tx pgx.Tx, actor engine.Actor, it
 	return s.parts(ctx, tx, actor, proj, el.ID)
 }
 
-func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, only string) (*Parts, error) {
-	st, err := finance.GetSettings(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	out := &Parts{Project: Ref{ID: proj.ID, Key: proj.Key, Title: proj.Title}, Currency: st.BaseCurrency, Parts: []Part{}}
-	if out.CanAssign, err = canPlan(ctx, tx, actor, proj.ID); err != nil {
-		return nil, err
-	}
-	if m, cat, err := s.eng.MeaningOfElement(ctx, tx, proj.ID); err != nil {
-		return nil, err
-	} else if m == engine.MeaningExecution || m == engine.MeaningClosure || cat == "done" {
-		out.Started = true
-	}
-	rows, err := tx.Query(ctx, `
-		select e.id::text, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''), t.name,
-		       coalesce(w.estimate_cost_cents, x.estimate_cost_cents), w.estimate_cost_cents is null and x.estimate_cost_cents is not null,
-		       w.budget_cents,
-		       coalesce((select sum(r.amount_base_cents) filter (where r.kind = 'actual') from cost_rollups r
-		                 where r.element_id in (select f.id from finance_family(e.id) f)
-		                    or (w.impact_id is not null and r.element_id in (select f.id from finance_family(w.impact_id) f))), 0)::bigint,
-		       coalesce((select sum(r.amount_base_cents) filter (where r.kind = 'committed') from cost_rollups r
-		                 where r.element_id in (select f.id from finance_family(e.id) f)
-		                    or (w.impact_id is not null and r.element_id in (select f.id from finance_family(w.impact_id) f))), 0)::bigint,
-		       (select count(*) from elements m join element_types mt on mt.tenant_id = m.tenant_id and mt.id = m.type_id and mt.key = $3
-		         where m.parent_id = e.id and m.deleted_at is null)::int,
-		       impact_priority(coalesce(w.impact_id, w.restart_impact_id))
-		from ext_work_package w
-		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join org_units t on t.tenant_id = w.tenant_id and t.id = w.team_id
-		left join ext_impact x on x.tenant_id = w.tenant_id and x.element_id = coalesce(w.impact_id, w.restart_impact_id)
-		where w.project_id = $1 and coalesce(o.category, '') <> 'cancelled' and ($2 = '' or e.id::text = $2)
-		order by e.number`, proj.ID, only, TypeMilestone)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var p Part
-		if err := rows.Scan(&p.ID, &p.Key, &p.Title, &p.State, &p.StateCategory, &p.Team, &p.EstimateCostCents, &p.EstimateFromArea,
-			&p.BudgetCents, &p.ActualCents, &p.CommittedCents, &p.Milestones, &p.Priority); err != nil {
-			return nil, err
-		}
-		p.Accepted, p.Roles = accepted(p.StateCategory), []PartRole{}
-		out.Parts = append(out.Parts, p)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
-	roles, err := engine.RolesWith(ctx, tx, engine.CapPlansPart)
-	if err != nil {
-		return nil, err
-	}
-	// Gli importi li vede chi pianifica il progetto, chi segue la parte e chi legge la finanza.
-	out.CanSeeMoney = out.CanAssign || finance.CanRead(actor)
+// shapePartsForActor completa ogni parte con i ruoli e i permessi di chi guarda, conta quelle da accettare e somma gli
+// importi, togliendoli dalle parti che chi guarda non può vedere.
+func shapePartsForActor(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *Parts, roles []string) error {
+	var err error
 	for i := range out.Parts {
 		p := &out.Parts[i]
 		if p.Roles, err = partRoles(ctx, tx, p.ID, roles); err != nil {
-			return nil, err
+			return err
 		}
 		if p.CanPlan = out.CanAssign; !p.CanPlan {
 			if p.CanPlan, err = engine.HasRole(ctx, tx, p.ID, actor.MemberID, roles); err != nil {
-				return nil, err
+				return err
 			}
 		}
 		if !p.Accepted {
@@ -216,6 +164,41 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 			out.EstimateCents += *p.EstimateCostCents
 		}
 		out.ActualCents += p.ActualCents
+	}
+	return nil
+}
+
+func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, only string) (*Parts, error) {
+	st, err := finance.GetSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := &Parts{Project: Ref{ID: proj.ID, Key: proj.Key, Title: proj.Title}, Currency: st.BaseCurrency, Parts: []Part{}}
+	if out.CanAssign, err = canPlan(ctx, tx, actor, proj.ID); err != nil {
+		return nil, err
+	}
+	if m, cat, err := s.eng.MeaningOfElement(ctx, tx, proj.ID); err != nil {
+		return nil, err
+	} else if m == engine.MeaningExecution || m == engine.MeaningClosure || cat == "done" {
+		out.Started = true
+	}
+	rows, err := suppliersql.New(tx).Parts(ctx, suppliersql.PartsParams{ProjectID: proj.ID, OnlyID: &only, Milestone: TypeMilestone})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out.Parts = append(out.Parts, Part{ID: r.EID, Key: r.Ref, Title: r.Title, State: r.State, StateCategory: r.Category, Team: r.Team,
+			EstimateCostCents: r.EstimateCostCents, EstimateFromArea: r.EstimateFromArea, BudgetCents: r.BudgetCents, ActualCents: r.ActualCents,
+			CommittedCents: r.CommittedCents, Milestones: int(r.Milestones), Priority: partPriority(r.Priority), Accepted: accepted(r.Category), Roles: []PartRole{}})
+	}
+	roles, err := engine.RolesWith(ctx, tx, engine.CapPlansPart)
+	if err != nil {
+		return nil, err
+	}
+	// Gli importi li vede chi pianifica il progetto, chi segue la parte e chi legge la finanza.
+	out.CanSeeMoney = out.CanAssign || finance.CanRead(actor)
+	if err := shapePartsForActor(ctx, tx, actor, out, roles); err != nil {
+		return nil, err
 	}
 	if only != "" && len(out.Parts) == 1 && out.Parts[0].CanPlan {
 		out.CanSeeMoney = true
@@ -234,12 +217,19 @@ func (s *Service) parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 // businessPriority: la priorità per il business di una voce di piano. Ce l'ha il work package nato da un'area
 // toccata che ha un posto nell'ordine della richiesta; per tutto il resto è vuota.
 func businessPriority(ctx context.Context, tx pgx.Tx, itemID string) (*int, error) {
-	var p *int
-	err := tx.QueryRow(ctx, "select impact_priority(coalesce(w.impact_id, w.restart_impact_id)) from ext_work_package w where w.element_id = $1", itemID).Scan(&p)
+	priority, err := suppliersql.New(tx).BusinessPriority(ctx, itemID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return p, err
+	return partPriority(priority), err
+}
+
+func partPriority(priority *int32) *int {
+	if priority == nil {
+		return nil
+	}
+	value := int(*priority)
+	return &value
 }
 
 // partRoles: i ruoli che seguono la parte e chi li ha, nell'ordine dei ruoli dell'organizzazione.
@@ -248,38 +238,19 @@ func partRoles(ctx context.Context, tx pgx.Tx, wpID string, roles []string) ([]P
 	if len(roles) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select r.key, r.name, coalesce(array_agg(coalesce(m.display_name, g.name) order by coalesce(m.display_name, g.name))
-		         filter (where sh.element_id is not null), '{}')
-		from roles r
-		left join role_assignments sh on sh.tenant_id = r.tenant_id and sh.role_id = r.id and sh.element_id = $1
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where r.key = any($2)
-		group by r.key, r.name order by r.name`, wpID, roles)
+	rows, err := suppliersql.New(tx).PartRoles(ctx, suppliersql.PartRolesParams{ElementID: &wpID, Key: roles})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var r PartRole
-		if err := rows.Scan(&r.Key, &r.Name, &r.Holders); err != nil {
-			return nil, err
-		}
-		out = append(out, r)
+	for _, r := range rows {
+		out = append(out, PartRole{Key: r.Key, Name: r.Name, Holders: r.Holders})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // approvedOfProject: il budget approvato del progetto e delle richieste da cui nasce (versioni correnti).
 func approvedOfProject(ctx context.Context, tx pgx.Tx, projectID string) (*int64, error) {
-	var cents *int64
-	err := tx.QueryRow(ctx, `
-		select sum(l.amount_cents) from budgets b
-		join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-		where b.status = 'approved' and b.kind <> 'forecast'
-		  and (b.element_id = $1 or b.element_id in (select request_id from project_requests where project_id = $1))`, projectID).Scan(&cents)
-	return cents, err
+	return suppliersql.New(tx).Approved(ctx, projectID)
 }
 
 // PartMoney: gli importi della parte. Un campo assente resta com'è; Clear lo svuota per nome.
@@ -287,6 +258,56 @@ type PartMoney struct {
 	EstimateCostCents *int64   `json:"estimate_cost_cents"`
 	BudgetCents       *int64   `json:"budget_cents"`
 	Clear             []string `json:"clear,omitempty"`
+}
+
+// partClearFlags legge i campi da svuotare (stima di costo, quota di budget) e rifiuta ogni altro nome.
+func partClearFlags(clear []string) (clearEstimate, clearBudget bool, err error) {
+	for _, name := range clear {
+		switch name {
+		case "estimate_cost_cents":
+			clearEstimate = true
+		case "budget_cents":
+			clearBudget = true
+		default:
+			return false, false, engine.InvalidValue("clear", "si svuotano solo la stima di costo e la quota di budget")
+		}
+	}
+	return clearEstimate, clearBudget, nil
+}
+
+// checkPartBudgetShare controlla che la quota della parte, sommata alle altre, non superi il budget approvato né la parte sbloccata a tranche.
+func checkPartBudgetShare(ctx context.Context, tx pgx.Tx, projectID, elementID string, budget int64) error {
+	approved, err := approvedOfProject(ctx, tx, projectID)
+	if err != nil {
+		return err
+	}
+	others, err := suppliersql.New(tx).Others(ctx, suppliersql.OthersParams{ProjectID: projectID, ElementID: elementID})
+	if err != nil {
+		return err
+	}
+	if approved != nil && others+budget > *approved {
+		return engine.InvalidCode("validation.projects.part_over_budget", "budget_cents",
+			"le quote assegnate alle parti superano il budget approvato del progetto")
+	}
+	if err := checkPartInUnlocked(ctx, tx, projectID, elementID, approved, others, budget); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkPartMoneyRights controlla che chi scrive possa pianificare il progetto (per la quota di budget) e la parte (per la stima).
+func checkPartMoneyRights(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, partID string, touchEstimate, touchBudget bool) error {
+	if touchBudget {
+		if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
+			return firstErr(err, engine.ErrForbidden)
+		}
+	}
+	if touchEstimate {
+		if ok, err := canPlanPart(ctx, tx, actor, projectID, partID); err != nil || !ok {
+			return firstErr(err, engine.ErrForbidden)
+		}
+	}
+	return nil
 }
 
 // SetPartMoney scrive la stima di costo (chi pianifica la parte) e la quota di budget (chi pianifica il progetto).
@@ -300,16 +321,9 @@ func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if el.TypeKey != TypeWorkPackage {
 		return nil, engine.ErrNotFound
 	}
-	clearEstimate, clearBudget := false, false
-	for _, name := range in.Clear {
-		switch name {
-		case "estimate_cost_cents":
-			clearEstimate = true
-		case "budget_cents":
-			clearBudget = true
-		default:
-			return nil, engine.InvalidValue("clear", "si svuotano solo la stima di costo e la quota di budget")
-		}
+	clearEstimate, clearBudget, err := partClearFlags(in.Clear)
+	if err != nil {
+		return nil, err
 	}
 	touchEstimate, touchBudget := in.EstimateCostCents != nil || clearEstimate, in.BudgetCents != nil || clearBudget
 	if !touchEstimate && !touchBudget {
@@ -318,40 +332,15 @@ func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if (in.EstimateCostCents != nil && *in.EstimateCostCents < 0) || (in.BudgetCents != nil && *in.BudgetCents < 0) {
 		return nil, engine.InvalidCode("validation.projects.part_amount", "budget_cents", "l'importo non può essere negativo")
 	}
-	if touchBudget {
-		if ok, err := canPlan(ctx, tx, actor, projectID); err != nil || !ok {
-			return nil, firstErr(err, engine.ErrForbidden)
-		}
-	}
-	if touchEstimate {
-		if ok, err := canPlanPart(ctx, tx, actor, projectID, el.ID); err != nil || !ok {
-			return nil, firstErr(err, engine.ErrForbidden)
-		}
+	if err := checkPartMoneyRights(ctx, tx, actor, projectID, el.ID, touchEstimate, touchBudget); err != nil {
+		return nil, err
 	}
 	if in.BudgetCents != nil {
-		approved, err := approvedOfProject(ctx, tx, projectID)
-		if err != nil {
-			return nil, err
-		}
-		var others int64
-		if err := tx.QueryRow(ctx, `select coalesce(sum(w.budget_cents), 0) from ext_work_package w
-			join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where w.project_id = $1 and w.element_id <> $2 and coalesce(o.category, '') <> 'cancelled'`, projectID, el.ID).Scan(&others); err != nil {
-			return nil, err
-		}
-		if approved != nil && others+*in.BudgetCents > *approved {
-			return nil, engine.InvalidCode("validation.projects.part_over_budget", "budget_cents",
-				"le quote assegnate alle parti superano il budget approvato del progetto")
-		}
-		if err := checkPartInUnlocked(ctx, tx, projectID, el.ID, approved, others, *in.BudgetCents); err != nil {
+		if err := checkPartBudgetShare(ctx, tx, projectID, el.ID, *in.BudgetCents); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update ext_work_package set
-		estimate_cost_cents = case when $2 then null else coalesce($3, estimate_cost_cents) end,
-		budget_cents = case when $4 then null else coalesce($5, budget_cents) end
-		where element_id = $1`, el.ID, clearEstimate, in.EstimateCostCents, clearBudget, in.BudgetCents); err != nil {
+	if err := suppliersql.New(tx).SetPartMoney(ctx, suppliersql.SetPartMoneyParams{ElementID: el.ID, ClearEstimate: &clearEstimate, Estimate: in.EstimateCostCents, ClearBudget: &clearBudget, Budget: in.BudgetCents}); err != nil {
 		return nil, err
 	}
 	what := []string{}
@@ -361,8 +350,11 @@ func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if touchBudget {
 		what = append(what, "budget")
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "part_money", map[string]any{"changed": strings.Join(what, ","),
-		"estimate_cost_cents": in.EstimateCostCents, "budget_cents": in.BudgetCents}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "part_money", struct {
+		Changed           string `json:"changed"`
+		EstimateCostCents *int64 `json:"estimate_cost_cents"`
+		BudgetCents       *int64 `json:"budget_cents"`
+	}{strings.Join(what, ","), in.EstimateCostCents, in.BudgetCents}, nil); err != nil {
 		return nil, err
 	}
 	proj, err := s.eng.Get(ctx, tx, actor, projectID)
@@ -375,11 +367,8 @@ func (s *Service) SetPartMoney(ctx context.Context, tx pgx.Tx, actor engine.Acto
 // partsToAcceptFact: quante parti del progetto la loro area non ha ancora accettato. Serve al cancello che lascia
 // partire il progetto solo quando ogni area ha preso in carico la sua parte.
 func (s *Service) partsToAcceptFact(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from ext_work_package w
-		join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id and e.deleted_at is null
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where w.project_id = $1 and coalesce(o.category, '') not in ('in_progress', 'done', 'cancelled')`, el.ID).Scan(&n); err != nil {
+	n, err := suppliersql.New(tx).PartsToAccept(ctx, el.ID)
+	if err != nil {
 		return err
 	}
 	f.Set(FactPartsToAccept, float64(n))

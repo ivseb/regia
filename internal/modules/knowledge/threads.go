@@ -13,7 +13,9 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/modules/collab"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -81,65 +83,35 @@ func (s *Service) Threads(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 func (s *Service) threadList(ctx context.Context, tx pgx.Tx, actor engine.Actor, pageID string, sp *Space, k *kbRow) (*ThreadList, error) {
 	out := &ThreadList{Items: []Thread{}, PageVersion: k.version,
 		CanComment: actor.Has(permCommentWrite), CanResolve: actor.Has(permCommentWrite) || sp.Rights.Write}
-	rows, err := tx.Query(ctx, `
-		select t.id::text, t.quote, t.prefix, t.suffix, t.pos, t.nth, t.orphan, t.status, t.anchored_version,
-		       coalesce(r.display_name, ''), t.resolved_at, coalesce(c.display_name, ''), t.created_at
-		from kb_threads t
-		left join members c on c.tenant_id = t.tenant_id and c.id = t.created_by
-		left join members r on r.tenant_id = t.tenant_id and r.id = t.resolved_by
-		where t.page_id = $1
-		order by (t.status = 'open') desc, t.created_at desc
-		limit $2`, pageID, maxThreadsPerPage)
+	q := knowledgesql.New(tx)
+	rows, err := q.ListThreads(ctx, knowledgesql.ListThreadsParams{PageID: pageID, MaxRows: maxThreadsPerPage})
 	if err != nil {
 		return nil, err
 	}
 	idx := map[string]int{}
-	for rows.Next() {
-		var t Thread
-		if err := rows.Scan(&t.ID, &t.Quote, &t.Prefix, &t.Suffix, &t.Pos, &t.Nth, &t.Orphan, &t.Status, &t.Version,
-			&t.ResolvedBy, &t.ResolvedAt, &t.CreatedBy, &t.CreatedAt); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		t.Comments = []ThreadComment{}
-		idx[t.ID] = len(out.Items)
-		out.Items = append(out.Items, t)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, r := range rows {
+		idx[r.ID] = len(out.Items)
+		out.Items = append(out.Items, Thread{ID: r.ID, Quote: r.Quote, Prefix: r.Prefix, Suffix: r.Suffix, Pos: optInt(r.Pos), Nth: int(r.Nth),
+			Orphan: r.Orphan, Status: r.Status, Version: int(r.AnchoredVersion), ResolvedBy: r.ResolvedBy, ResolvedAt: r.ResolvedAt,
+			CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Comments: []ThreadComment{}})
 	}
 	if len(idx) == 0 {
 		return out, nil
 	}
-	crows, err := tx.Query(ctx, `
-		select c.id::text, c.thread_id::text, c.author_id::text, coalesce(m.display_name, 'Utente rimosso'), c.body, c.mentions, c.created_at, c.edited_at
-		from kb_thread_comments c
-		join kb_threads t on t.tenant_id = c.tenant_id and t.id = c.thread_id
-		left join members m on m.tenant_id = c.tenant_id and m.id = c.author_id
-		where t.page_id = $1 and c.deleted_at is null
-		order by c.created_at, c.id`, pageID)
+	comments, err := q.ListThreadComments(ctx, pageID)
 	if err != nil {
 		return nil, err
 	}
-	defer crows.Close()
-	for crows.Next() {
-		var c ThreadComment
-		var threadID string
-		var raw []byte
-		if err := crows.Scan(&c.ID, &threadID, &c.AuthorID, &c.Author, &c.Body, &raw, &c.CreatedAt, &c.EditedAt); err != nil {
-			return nil, err
-		}
-		c.Mentions = []collab.Mention{}
-		_ = json.Unmarshal(raw, &c.Mentions)
+	for _, r := range comments {
+		c := ThreadComment{ID: r.ID, AuthorID: r.AuthorID, Author: r.Author, Body: r.Body, CreatedAt: r.CreatedAt, EditedAt: r.EditedAt,
+			Mentions: []collab.Mention{}}
+		// Le menzioni sono un elenco salvato come JSON: una riga illeggibile le lascia vuote.
+		_ = json.Unmarshal(r.Mentions, &c.Mentions)
 		own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
 		c.CanDelete = own || actor.Has("*") || sp.Rights.Manage
-		if i, ok := idx[threadID]; ok {
+		if i, ok := idx[r.ThreadID]; ok {
 			out.Items[i].Comments = append(out.Items[i].Comments, c)
 		}
-	}
-	if err := crows.Err(); err != nil {
-		return nil, err
 	}
 	// Un thread senza commenti (tutti eliminati) non si mostra.
 	kept := out.Items[:0]
@@ -191,20 +163,21 @@ func (s *Service) CreateThread(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from kb_threads where page_id = $1`, el.ID).Scan(&n); err != nil {
+	q := knowledgesql.New(tx)
+	n, err := q.CountThreads(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	if n >= maxThreadsPerPage {
 		return nil, engine.InvalidParams("validation.knowledge.threads_limit", "quote", map[string]any{"max": maxThreadsPerPage}, "la pagina ha già %d discussioni: risolvile o eliminane qualcuna", maxThreadsPerPage)
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, `select body from elements where id = $1`, el.ID).Scan(&raw); err != nil {
+	raw, err := q.PageBody(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	text := AnchorText(readBody(raw).MD)
 	prefix := lastRunes(normSpace(in.Prefix), contextRunes)
-	suffix := firstRunes(normSpace(in.Suffix), contextRunes)
+	suffix := clip.Runes(normSpace(in.Suffix), contextRunes)
 	var pos *int
 	nth := max(in.Nth, 0)
 	if loc, ok := Locate(text, Anchor{Quote: quote, Prefix: prefix, Suffix: suffix, Pos: -1, Nth: nth}); ok {
@@ -214,32 +187,56 @@ func (s *Service) CreateThread(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
+	nthParam, err := sqlval.Int32(nth)
+	if err != nil {
+		return nil, err
+	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into kb_threads (tenant_id, id, page_id, quote, prefix, suffix, pos, nth, anchored_version, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, el.ID, quote, prefix, suffix, pos, nth, k.version, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.InsertThread(ctx, knowledgesql.InsertThreadParams{ID: id, PageID: el.ID, Quote: quote, Prefix: prefix, Suffix: suffix, Pos: optInt32(pos),
+		Nth: nthParam, AnchoredVersion: int32(k.version), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	cid := db.NewID()
 	if err := insertThreadComment(ctx, tx, cid, id, actor, body, mentions); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "page.thread.create", EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"thread_id": id, "mentions": len(mentions)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.thread.create", EntityType: TypePage, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, threadAudit{id, len(mentions)}); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"event": "inline_comment", "thread_id": id, "excerpt": collab.Excerpt(body, 160), "quote": collab.Excerpt(quote, 100), "inline": true}
+	payload := inlineNotice{"inline_comment", id, collab.Excerpt(body, 160), collab.Excerpt(quote, 100), true}
 	ids := mentionIDs(mentions)
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindMention, ElementID: el.ID, ActorID: actor.MemberID,
-		Members: ids, Payload: payload}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindMention, ElementID: el.ID, ActorID: actor.MemberID, Members: ids}, payload); err != nil {
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
-		Followers: true, Exclude: ids, Payload: payload}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
+		Followers: true, Exclude: ids}, payload); err != nil {
 		return nil, err
 	}
 	return s.threadList(ctx, tx, actor, el.ID, sp, k)
+}
+
+// threadAudit è il dettaglio nel registro di apertura e risposta.
+type threadAudit struct {
+	ThreadID string `json:"thread_id"`
+	Mentions int    `json:"mentions"`
+}
+
+// inlineNotice è il contenuto della notifica di un commento o di una risposta in linea.
+type inlineNotice struct {
+	Event    string `json:"event"`
+	ThreadID string `json:"thread_id"`
+	Excerpt  string `json:"excerpt"`
+	Quote    string `json:"quote"`
+	Inline   bool   `json:"inline"`
+}
+
+// inlineStateNotice è il contenuto della notifica di un thread risolto o riaperto.
+type inlineStateNotice struct {
+	Event    string `json:"event"`
+	ThreadID string `json:"thread_id"`
+	Quote    string `json:"quote"`
+	Inline   bool   `json:"inline"`
 }
 
 func mentionIDs(ms []collab.Mention) []string {
@@ -252,9 +249,8 @@ func mentionIDs(ms []collab.Mention) []string {
 
 func insertThreadComment(ctx context.Context, tx pgx.Tx, id, threadID string, actor engine.Actor, body string, mentions []collab.Mention) error {
 	raw, _ := json.Marshal(mentions)
-	_, err := tx.Exec(ctx, `insert into kb_thread_comments (tenant_id, id, thread_id, author_id, body, mentions)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, id, threadID, sqlval.Nullable(actor.MemberID), body, raw)
-	return err
+	return knowledgesql.New(tx).InsertThreadComment(ctx, knowledgesql.InsertThreadCommentParams{ID: id, ThreadID: threadID,
+		AuthorID: sqlval.OptionalString(actor.MemberID), Body: body, Mentions: raw})
 }
 
 // threadOf carica e blocca il thread, verificando che la pagina sia leggibile.
@@ -266,15 +262,14 @@ func (s *Service) threadOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, t
 	if !uuidRe.MatchString(threadID) {
 		return nil, nil, nil, nil, engine.ErrNotFound
 	}
-	var t threadRow
-	err := tx.QueryRow(ctx, `select id::text, page_id::text, quote, status, coalesce(created_by::text, '') from kb_threads where id = $1 for update`,
-		threadID).Scan(&t.id, &t.pageID, &t.quote, &t.status, &t.createdBy)
+	row, err := knowledgesql.New(tx).LockThread(ctx, threadID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, nil, nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
+	t := threadRow{id: row.ID, pageID: row.PageID, quote: row.Quote, status: row.Status, createdBy: row.CreatedBy}
 	el, sp, k, err := s.loadPage(ctx, tx, actor, t.pageID, false)
 	if err != nil {
 		return nil, nil, nil, nil, err
@@ -299,11 +294,8 @@ func (s *Service) ReplyThread(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select distinct author_id::text from kb_thread_comments where thread_id = $1 and deleted_at is null and author_id is not null`, t.id)
-	if err != nil {
-		return nil, err
-	}
-	authors, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := knowledgesql.New(tx)
+	authors, err := q.ThreadAuthors(ctx, t.id)
 	if err != nil {
 		return nil, err
 	}
@@ -315,23 +307,21 @@ func (s *Service) ReplyThread(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	// Una risposta a un thread risolto lo riapre: la discussione è di nuovo viva.
 	if t.status == "resolved" {
-		if _, err := tx.Exec(ctx, `update kb_threads set status = 'open', resolved_by = null, resolved_at = null where id = $1`, t.id); err != nil {
+		if err := q.ReopenThread(ctx, t.id); err != nil {
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "page.thread.reply", EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"thread_id": t.id, "mentions": len(mentions)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.thread.reply", EntityType: TypePage, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, threadAudit{t.id, len(mentions)}); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"event": "inline_reply", "thread_id": t.id, "excerpt": collab.Excerpt(body, 160), "quote": collab.Excerpt(t.quote, 100), "inline": true}
+	payload := inlineNotice{"inline_reply", t.id, collab.Excerpt(body, 160), collab.Excerpt(t.quote, 100), true}
 	ids := mentionIDs(mentions)
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindMention, ElementID: el.ID, ActorID: actor.MemberID,
-		Members: ids, Payload: payload}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindMention, ElementID: el.ID, ActorID: actor.MemberID, Members: ids}, payload); err != nil {
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
-		Members: authors, Exclude: ids, Payload: payload}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
+		Members: authors, Exclude: ids}, payload); err != nil {
 		return nil, err
 	}
 	return s.threadList(ctx, tx, actor, el.ID, sp, k)
@@ -351,10 +341,11 @@ func (s *Service) SetThreadStatus(ctx context.Context, tx pgx.Tx, actor engine.A
 		want = "resolved"
 	}
 	if t.status != want {
+		q := knowledgesql.New(tx)
 		if resolve {
-			_, err = tx.Exec(ctx, `update kb_threads set status = 'resolved', resolved_by = $2, resolved_at = now() where id = $1`, t.id, sqlval.Nullable(actor.MemberID))
+			err = q.ResolveThread(ctx, knowledgesql.ResolveThreadParams{ID: t.id, ResolvedBy: sqlval.OptionalString(actor.MemberID)})
 		} else {
-			_, err = tx.Exec(ctx, `update kb_threads set status = 'open', resolved_by = null, resolved_at = null where id = $1`, t.id)
+			err = q.ReopenThread(ctx, t.id)
 		}
 		if err != nil {
 			return nil, err
@@ -363,14 +354,15 @@ func (s *Service) SetThreadStatus(ctx context.Context, tx pgx.Tx, actor engine.A
 		if resolve {
 			action, event = "page.thread.resolve", "inline_resolved"
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: action, EntityType: TypePage, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"thread_id": t.id}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: TypePage, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+			ThreadID string `json:"thread_id"`
+		}{t.id}); err != nil {
 			return nil, err
 		}
 		if t.createdBy != "" {
-			if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
-				Members: []string{t.createdBy}, Payload: map[string]any{"event": event, "thread_id": t.id, "quote": collab.Excerpt(t.quote, 100), "inline": true}}); err != nil {
+			if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
+				Members: []string{t.createdBy}}, inlineStateNotice{event, t.id, collab.Excerpt(t.quote, 100), true}); err != nil {
 				return nil, err
 			}
 		}
@@ -388,9 +380,8 @@ func (s *Service) DeleteThreadComment(ctx context.Context, tx pgx.Tx, actor engi
 	if !uuidRe.MatchString(commentID) {
 		return nil, engine.ErrNotFound
 	}
-	var author string
-	err = tx.QueryRow(ctx, `select coalesce(author_id::text, '') from kb_thread_comments where id = $1 and thread_id = $2 and deleted_at is null for update`,
-		commentID, t.id).Scan(&author)
+	q := knowledgesql.New(tx)
+	author, err := q.LockThreadComment(ctx, knowledgesql.LockThreadCommentParams{ID: commentID, ThreadID: t.id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -400,12 +391,14 @@ func (s *Service) DeleteThreadComment(ctx context.Context, tx pgx.Tx, actor engi
 	if !(author != "" && author == actor.MemberID) && !actor.Has("*") && !sp.Rights.Manage {
 		return nil, engine.ErrForbidden
 	}
-	if _, err := tx.Exec(ctx, `update kb_thread_comments set deleted_at = now() where id = $1`, commentID); err != nil {
+	if err := q.DeleteThreadComment(ctx, commentID); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "page.thread.delete_comment", EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"thread_id": t.id, "comment_id": commentID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.thread.delete_comment", EntityType: TypePage, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		ThreadID  string `json:"thread_id"`
+		CommentID string `json:"comment_id"`
+	}{t.id, commentID}); err != nil {
 		return nil, err
 	}
 	return s.threadList(ctx, tx, actor, el.ID, sp, k)
@@ -415,43 +408,26 @@ func (s *Service) DeleteThreadComment(ctx context.Context, tx pgx.Tx, actor engi
 // sua nuova posizione, quella che non c'è più rende il thread orfano (e lo riporta in vita se
 // la frase torna, per esempio con un ripristino).
 func reanchor(ctx context.Context, tx pgx.Tx, pageID, md string, version int) error {
-	rows, err := tx.Query(ctx, `select id::text, quote, prefix, suffix, pos, nth, orphan from kb_threads where page_id = $1 and pos is not null`, pageID)
-	if err != nil {
-		return err
-	}
-	type row struct {
-		id, quote, prefix, suffix string
-		pos                       *int
-		nth                       int
-		orphan                    bool
-	}
-	var list []row
-	for rows.Next() {
-		var r row
-		if err := rows.Scan(&r.id, &r.quote, &r.prefix, &r.suffix, &r.pos, &r.nth, &r.orphan); err != nil {
-			rows.Close()
-			return err
-		}
-		list = append(list, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil || len(list) == 0 {
+	q := knowledgesql.New(tx)
+	list, err := q.AnchoredThreads(ctx, pageID)
+	if err != nil || len(list) == 0 {
 		return err
 	}
 	text := AnchorText(md)
 	for _, r := range list {
-		loc, ok := Locate(text, Anchor{Quote: r.quote, Prefix: r.prefix, Suffix: r.suffix, Pos: *r.pos, Nth: r.nth})
+		pos, nth := int(*r.Pos), int(r.Nth)
+		loc, ok := Locate(text, Anchor{Quote: r.Quote, Prefix: r.Prefix, Suffix: r.Suffix, Pos: pos, Nth: nth})
 		if !ok {
-			if !r.orphan {
-				if _, err := tx.Exec(ctx, `update kb_threads set orphan = true where id = $1`, r.id); err != nil {
+			if !r.Orphan {
+				if err := q.MarkThreadOrphan(ctx, r.ID); err != nil {
 					return err
 				}
 			}
 			continue
 		}
-		if r.orphan || loc.Pos != *r.pos || loc.Nth != r.nth || loc.Prefix != r.prefix || loc.Suffix != r.suffix {
-			if _, err := tx.Exec(ctx, `update kb_threads set orphan = false, pos = $2, nth = $3, prefix = $4, suffix = $5, anchored_version = $6 where id = $1`,
-				r.id, loc.Pos, loc.Nth, loc.Prefix, loc.Suffix, version); err != nil {
+		if r.Orphan || loc.Pos != pos || loc.Nth != nth || loc.Prefix != r.Prefix || loc.Suffix != r.Suffix {
+			if err := q.ReanchorThread(ctx, knowledgesql.ReanchorThreadParams{ID: r.ID, Pos: int32(loc.Pos), Nth: int32(loc.Nth), Prefix: loc.Prefix,
+				Suffix: loc.Suffix, AnchoredVersion: int32(version)}); err != nil {
 				return err
 			}
 		}

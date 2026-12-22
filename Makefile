@@ -10,7 +10,7 @@ GOLANGCI ?= golangci-lint
 # Lunghezza e complessità delle funzioni si controllano solo sul codice cambiato da questo riferimento.
 LINT_BASE ?= origin/main
 
-.PHONY: all web build build-dev e2e test test-race vet lint fmt-check check run seed licenses licenses-report docker doctor backup ci clean
+.PHONY: all web build build-dev e2e test test-race vet lint fmt-check check run seed licenses licenses-report docker doctor backup ci clean schema schema-check openapi openapi-check docs
 
 all: web build
 
@@ -32,6 +32,24 @@ build-dev:
 e2e: web build-dev
 	cd web && E2E_BIN=bin/regia-dev pnpm e2e
 
+# Catalogo dello schema su un cluster PostgreSQL 16 temporaneo.
+schema:
+	go run ./scripts/schema
+
+schema-check:
+	go run ./scripts/schema -check
+
+# Descrizione OpenAPI generata dal codice dei gestori (per ora solo l'area Demand).
+openapi:
+	go run ./scripts/openapi
+
+openapi-check:
+	go run ./scripts/openapi -check
+
+# Documentazione navigabile dei pacchetti Go in bin/docs/index.html (solo parsing, qualche secondo).
+docs:
+	go run ./scripts/godocs
+
 vet:
 	go test -count=1 -run ^TestEnvironmentAccess$$ ./internal/platform/config
 	go test -count=1 -run ^TestConfigurationManual$$ ./internal/platform/config/internal/gendoc
@@ -44,13 +62,14 @@ vet:
 
 # Formattazione: gofmt per Go, Prettier per web/ e scripts/.
 fmt-check:
-	@out=$$(gofmt -l ./cmd ./internal ./migrations); if [ -n "$$out" ]; then echo "Da formattare con gofmt:"; echo "$$out"; exit 1; fi
+	@out=$$(gofmt -l ./cmd ./internal ./migrations ./scripts/structure ./scripts/schema ./scripts/openapi ./scripts/godocs); if [ -n "$$out" ]; then echo "Da formattare con gofmt:"; echo "$$out"; exit 1; fi
 	cd web && pnpm -s format:check
 
 # Linter: tutto il codice Go per i difetti (golangci-lint), il codice cambiato per lunghezza e complessità
 # delle funzioni, il web con oxlint (gli avvisi hanno una soglia che può solo scendere); niente SQL nuovo
 # in internal/api (scripts/check-api-sql.mjs, con l'elenco dei file lasciati e il loro massimo).
 lint:
+	go run ./scripts/structure -check -base "$(LINT_BASE)"
 	node scripts/check-api-sql.mjs --quiet
 	$(GOLANGCI) run --build-tags devtools --disable funlen,gocyclo ./...
 	$(GOLANGCI) run --build-tags devtools --enable-only funlen,gocyclo --new-from-rev=$(LINT_BASE) ./...

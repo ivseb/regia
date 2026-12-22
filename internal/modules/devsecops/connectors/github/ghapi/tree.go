@@ -16,6 +16,7 @@ func (c *Client) SourcePaths(ctx context.Context, repo, commit string) ([]string
 	return files, partial, nil
 }
 
+// SourceIndex legge in una sola chiamata ricorsiva l'albero git del commit; se è troppo grande GitHub lo tronca (Truncated).
 func (c *Client) SourceIndex(ctx context.Context, repo, commit string) (SourceTree, error) {
 	p, err := repoPath(repo)
 	if err != nil {
@@ -40,6 +41,7 @@ type SourceTree struct {
 	Truncated bool `json:"truncated"`
 }
 
+// Files elenca i file normali (non link né sottomoduli) da 1 byte a 256 KB, al più 25000; il secondo valore è true se l'elenco è incompleto.
 func (res SourceTree) Files() ([]string, bool) {
 	var files []string
 	for _, f := range res.Tree {

@@ -3,7 +3,18 @@ package i18n
 // Nomi di sistema del change di esercizio (internal/modules/change): in un file a parte, così chi lavora su
 // altri moduli non tocca le stesse righe di names_en.go.
 func init() {
-	for it, en := range map[string]string{
+	for _, names := range []map[string]string{changeNamesEnRoles(), changeNamesEnLifecycle()} {
+		for it, en := range names {
+			if _, ok := namesEn[it]; !ok {
+				namesEn[it] = en
+			}
+		}
+	}
+}
+
+// changeNamesEnRoles raccoglie i nomi inglesi di ruoli, relazioni, pacchetto di partenza e primi stati del change.
+func changeNamesEnRoles() map[string]string {
+	return map[string]string{
 		"Responsabile dell'applicazione":                "Application owner",
 		"Responsabile in esercizio":                     "Operations owner",
 		"riguarda":                                      "concerns",
@@ -44,13 +55,19 @@ func init() {
 		"Verifiche complete":                               "Checks complete",
 		"le verifiche dopo il rilascio non sono tutte chiuse o ce n'è una con esito negativo": "post-release checks are not all closed or one has a negative outcome",
 		"indica il responsabile in esercizio che prende in carico il change":                  "name the operations owner who takes the change over",
-		"Esito compilato":                             "Outcome filled in",
-		"indica l'esito del change":                   "state the outcome of the change",
-		"Chiedi l'autorizzazione":                     "Request authorization",
-		"Autorizza con il modello standard":           "Authorize with the standard model",
-		"Esegui il rollback":                          "Perform the rollback",
-		"Consegna all'esercizio":                      "Hand over to operations",
-		"Chiudi il change":                            "Close the change",
+		"Esito compilato":                   "Outcome filled in",
+		"indica l'esito del change":         "state the outcome of the change",
+		"Chiedi l'autorizzazione":           "Request authorization",
+		"Autorizza con il modello standard": "Authorize with the standard model",
+		"Esegui il rollback":                "Perform the rollback",
+		"Consegna all'esercizio":            "Hand over to operations",
+		"Chiudi il change":                  "Close the change",
+	}
+}
+
+// changeNamesEnLifecycle raccoglie i nomi inglesi di azioni, controlli e periodi del change.
+func changeNamesEnLifecycle() map[string]string {
+	return map[string]string{
 		"Annulla il change":                           "Cancel the change",
 		"Riapri come registrato":                      "Reopen as registered",
 		"Il change entra nell'anagrafica dei rilasci": "The change enters the release registry",
@@ -98,9 +115,5 @@ func init() {
 		"È stato rilasciato in produzione":              "Has been released to production",
 		"Fine del periodo di osservazione":              "End of the observation period",
 		"Il periodo di osservazione è finito":           "The observation period is over",
-	} {
-		if _, ok := namesEn[it]; !ok {
-			namesEn[it] = en
-		}
 	}
 }

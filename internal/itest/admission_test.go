@@ -69,8 +69,9 @@ func waitForSessionLocks(t *testing.T, observer *db.DB) {
 	defer cancel()
 	for {
 		var n int
+		// Il testo della query in attesa porta in testa il nome dato dal generatore: si cerca la cancellazione al suo interno.
 		err := observer.App.QueryRow(ctx, `select count(*) from pg_stat_activity where datname = current_database()
-			and wait_event_type='Lock' and query like 'delete from sessions where id = %'`).Scan(&n)
+			and wait_event_type='Lock' and query like '%delete from sessions where id = %'`).Scan(&n)
 		if err != nil {
 			t.Fatalf("attesa dei due blocchi: %v", err)
 		}

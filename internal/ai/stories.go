@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -13,7 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/ai/tools"
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -133,14 +132,10 @@ func (s *Service) epicFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 // storyFields dice se il tipo story ha (non archiviati) il campo dei criteri e quello dei punti.
 func storyFields(ctx context.Context, tx pgx.Tx) (criteria, points bool, err error) {
-	rows, err := tx.Query(ctx, `select f.key from type_fields tf
-		join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id and not f.archived
-		join element_types et on et.tenant_id = tf.tenant_id and et.id = tf.type_id and et.key = 'story'
-		where tf.space_id is null and f.key = any($1)`, []string{FieldAcceptanceCriteria, FieldStoryPoints})
+	keys, err := aisql.New(tx).StoryTypeFieldKeys(ctx, []string{FieldAcceptanceCriteria, FieldStoryPoints})
 	if err != nil {
 		return false, false, err
 	}
-	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	return slices.Contains(keys, FieldAcceptanceCriteria), slices.Contains(keys, FieldStoryPoints), err
 }
 
@@ -205,8 +200,7 @@ func (s *Service) Stories(ctx context.Context, tenantID string, actor engine.Act
 	out.Skipped = len(skipped)
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per l'epic.
-		if _, err := tx.Exec(ctx, `update story_ai_proposals set status = 'superseded', decided_at = now()
-			where epic_id = $1 and created_by = $2 and status = 'proposed'`, epic.ID, actor.MemberID); err != nil {
+		if err := aisql.New(tx).SupersedeStoryProposals(ctx, aisql.SupersedeStoryProposalsParams{EpicID: epic.ID, CreatedBy: actor.MemberID}); err != nil {
 			return err
 		}
 		for i := range out.Proposals {
@@ -221,170 +215,6 @@ func (s *Service) Stories(ctx context.Context, tenantID string, actor engine.Act
 		return err
 	})
 	return out, err
-}
-
-// storiesContext legge le fonti con i permessi della persona e scrive il messaggio per il modello.
-// Restituisce anche i titoli delle story esistenti (per i doppioni) e gli elementi citati.
-func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, epic *engine.Element, read *StoriesRead, masker *Masker) (string, []string, []string, error) {
-	ids := []string{epic.ID}
-	get := func(id string) *engine.Element {
-		el, err := s.o.Tools.Engine.Get(ctx, tx, actor, id)
-		if err != nil {
-			return nil // non visibile alla persona (o sparito)
-		}
-		return el
-	}
-	var ob strings.Builder
-	appIDs := []string{}
-	addApp := func(id *string) {
-		if id != nil && *id != "" && !slices.Contains(appIDs, *id) {
-			appIDs = append(appIDs, *id)
-		}
-	}
-	origin := func(what string, el *engine.Element, extra string) {
-		ids = append(ids, el.ID)
-		read.Origin = append(read.Origin, el.Key)
-		fmt.Fprintf(&ob, "- %s %s «%s» · fase: %s%s\n  %s\n", what, el.Key, el.Title, el.State, extra,
-			indent(clip.Runes(strings.TrimSpace(el.BodyText), stOriginRunes)))
-	}
-
-	// Da dove nasce l'epic: l'impatto (con la richiesta) o il work package (con il progetto).
-	if epic.ParentID != nil {
-		if parent := get(*epic.ParentID); parent != nil {
-			switch parent.TypeKey {
-			case "impact":
-				var reqID, appID *string
-				var kind string
-				if err := tx.QueryRow(ctx, `select request_id::text, application_id::text, coalesce(change_kind, '') from ext_impact where element_id = $1`, parent.ID).
-					Scan(&reqID, &appID, &kind); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-					return "", nil, nil, err
-				}
-				extra := ""
-				if kind != "" {
-					extra = " · intervento: " + kind
-				}
-				origin("impatto", parent, extra)
-				addApp(appID)
-				if reqID != nil {
-					if req := get(*reqID); req != nil {
-						origin("richiesta", req, "")
-					}
-				}
-			case "work_package":
-				var projID, appID, impID *string
-				if err := tx.QueryRow(ctx, `select project_id::text, application_id::text, impact_id::text from ext_work_package where element_id = $1`, parent.ID).
-					Scan(&projID, &appID, &impID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-					return "", nil, nil, err
-				}
-				origin("work package", parent, "")
-				addApp(appID)
-				if projID != nil {
-					if pr := get(*projID); pr != nil {
-						origin("progetto", pr, "")
-					}
-				}
-				if impID != nil {
-					if im := get(*impID); im != nil {
-						origin("impatto", im, "")
-						var reqID *string
-						_ = tx.QueryRow(ctx, `select request_id::text from ext_impact where element_id = $1`, im.ID).Scan(&reqID)
-						if reqID != nil {
-							if req := get(*reqID); req != nil {
-								origin("richiesta", req, "")
-							}
-						}
-					}
-				}
-			default:
-				origin("genitore ("+parent.TypeName+")", parent, "")
-			}
-		}
-	}
-	if ob.Len() == 0 {
-		ob.WriteString("l'epic non nasce da un impatto né da un work package\n")
-	}
-
-	// Applicazioni coinvolte: quella dell'impatto o del work package e quelle collegate all'epic.
-	rows, err := tx.Query(ctx, `select case when r.source_id = $1 then r.target_id else r.source_id end::text
-		from relations r join elements a on a.tenant_id = r.tenant_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
-			and a.id = case when r.source_id = $1 then r.target_id else r.source_id end
-		join element_types t on t.tenant_id = a.tenant_id and t.id = a.type_id and t.key = 'application'
-		where r.source_id = $1 or r.target_id = $1 order by r.created_at limit 50`, epic.ID)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	linked, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return "", nil, nil, err
-	}
-	for i := range linked {
-		addApp(&linked[i])
-	}
-	var ab strings.Builder
-	for _, id := range appIDs {
-		if read.Applications >= stApps {
-			break
-		}
-		app := get(id)
-		if app == nil {
-			continue
-		}
-		var code *string
-		_ = tx.QueryRow(ctx, `select code from ext_application where element_id = $1`, app.ID).Scan(&code)
-		ids = append(ids, app.ID)
-		read.Applications++
-		fmt.Fprintf(&ab, "- %s «%s»", app.Key, app.Title)
-		if code != nil && *code != "" {
-			fmt.Fprintf(&ab, " [%s]", *code)
-		}
-		ab.WriteString("\n")
-		if d := strings.TrimSpace(app.BodyText); d != "" {
-			fmt.Fprintf(&ab, "  %s\n", indent(clip.Runes(d, stAppRunes)))
-		}
-	}
-	if ab.Len() == 0 {
-		ab.WriteString("nessuna applicazione\n")
-	}
-
-	// Story già sotto l'epic (anche chiuse; non le annullate).
-	rows, err = tx.Query(ctx, `select e.id::text from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'story'
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.parent_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') <> 'cancelled'
-		order by e.number limit $2`, epic.ID, stExisting)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	children, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return "", nil, nil, err
-	}
-	var titles []string
-	var sb strings.Builder
-	for _, id := range children {
-		st := get(id)
-		if st == nil {
-			continue
-		}
-		titles = append(titles, st.Title)
-		ids = append(ids, st.ID)
-		fmt.Fprintf(&sb, "- %s «%s» · fase: %s\n", st.Key, st.Title, st.State)
-		if c, _ := st.Fields[FieldAcceptanceCriteria].(string); strings.TrimSpace(c) != "" {
-			fmt.Fprintf(&sb, "  criteri: %s\n", indent(clip.Runes(strings.TrimSpace(c), 400)))
-		}
-	}
-	read.Existing = len(titles)
-	if sb.Len() == 0 {
-		sb.WriteString("nessuna story\n")
-	}
-
-	var eb strings.Builder
-	fmt.Fprintf(&eb, "epic: %s «%s» · fase: %s\n", epic.Key, epic.Title, epic.State)
-	fmt.Fprintf(&eb, "descrizione:\n  %s\n", indent(clip.Runes(strings.TrimSpace(epic.BodyText), stBodyRunes)))
-
-	user := tools.Data("epic", masker.Mask(eb.String())) + "\n\n" + tools.Data("origin", masker.Mask(ob.String())) + "\n\n" +
-		tools.Data("applications", masker.Mask(ab.String())) + "\n\n" + tools.Data("existing_stories", masker.Mask(sb.String()))
-	return user, titles, ids, nil
 }
 
 // checkStories tiene le story con un titolo e almeno un criterio, non simili a una story esistente
@@ -551,32 +381,24 @@ func (s *Service) OpenStories(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if out.Criteria, out.Points, err = storyFields(ctx, tx); err != nil {
 		return nil, err
 	}
-	out.Proposals, err = s.storyProposals(ctx, tx, `epic_id = $1 and created_by = $2 and status = 'proposed'`, epic.ID, actor.MemberID)
+	out.Proposals, err = s.storyProposals(ctx, tx, epic.ID, actor.MemberID)
 	return out, err
 }
 
-func (s *Service) storyProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]StoryProposal, error) {
-	rows, err := tx.Query(ctx, `select id::text, title, description, criteria, points::float8, reason, confidence, status, origin, story_id::text, coalesce(error, ''), created_at
-		from story_ai_proposals where `+where+` order by created_at, position`, args...)
+func (s *Service) storyProposals(ctx context.Context, tx pgx.Tx, epicID, memberID string) ([]StoryProposal, error) {
+	rows, err := aisql.New(tx).OpenStoryProposals(ctx, aisql.OpenStoryProposalsParams{EpicID: epicID, CreatedBy: memberID})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (StoryProposal, error) {
-		var p StoryProposal
-		err := r.Scan(&p.ID, &p.Title, &p.Description, &p.Criteria, &p.Points, &p.Reason, &p.Confidence, &p.Status, &p.Origin, &p.StoryID, &p.Error, &p.CreatedAt)
-		return p, err
-	})
-	if out == nil {
-		out = []StoryProposal{}
-	}
-	return out, err
+	return convertAll(rows, func(r aisql.OpenStoryProposalsRow) StoryProposal { return StoryProposal(r) }), nil
 }
 
 // insertStoryProposal salva una proposta (con la sua origine) e ne legge id, stato e data.
 func insertStoryProposal(ctx context.Context, tx pgx.Tx, epicID string, pos int, p *StoryProposal, memberID string) error {
-	return tx.QueryRow(ctx, `insert into story_ai_proposals (tenant_id, epic_id, position, title, description, criteria, points, reason, confidence, origin, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id::text, status, created_at`,
-		epicID, pos, p.Title, p.Description, p.Criteria, p.Points, p.Reason, p.Confidence, p.Origin, memberID).Scan(&p.ID, &p.Status, &p.CreatedAt)
+	r, err := aisql.New(tx).InsertStoryProposal(ctx, aisql.InsertStoryProposalParams{EpicID: epicID, Position: int32(pos), Title: p.Title,
+		Description: p.Description, Criteria: p.Criteria, Points: p.Points, Reason: p.Reason, Confidence: p.Confidence, Origin: p.Origin, CreatedBy: memberID})
+	p.ID, p.Status, p.CreatedAt = r.ID, r.Status, r.CreatedAt
+	return err
 }
 
 // StoryDecision è l'esito di una proposta decisa dalla persona.
@@ -597,8 +419,8 @@ func (s *Service) StoriesDecided(ctx context.Context, tenantID string, actor eng
 	}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		for _, d := range ds {
-			if _, err := tx.Exec(ctx, `update story_ai_proposals set status = $2, story_id = $3, error = $4, decided_at = now()
-				where id = $1 and created_by = $5 and status = 'proposed'`, d.ID, d.Status, sqlval.Nullable(d.StoryID), sqlval.Nullable(clip.Runes(d.Error, 1000)), actor.MemberID); err != nil {
+			if err := aisql.New(tx).DecideStoryProposal(ctx, aisql.DecideStoryProposalParams{ID: d.ID, Status: d.Status,
+				StoryID: sqlval.OptionalString(d.StoryID), Error: sqlval.OptionalString(clip.Runes(d.Error, 1000)), MemberID: actor.MemberID}); err != nil {
 				return err
 			}
 		}

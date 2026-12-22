@@ -35,17 +35,16 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/outbound"
+	"regia/internal/modules/devsecops/connectors/servicenow/internal/servicenowsql"
 	"regia/internal/modules/devsecops/connectors/servicenow/snapi"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
@@ -67,10 +66,14 @@ func invalid(field, msg string) error {
 }
 
 var (
-	ErrNotFound        = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrNotFound: l'integrazione ServiceNow non esiste nell'organizzazione (404).
+	ErrNotFound = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrServiceNotFound: il servizio CMDB non esiste per questa integrazione (404).
 	ErrServiceNotFound = &Error{Status: 404, Code: "servicenow.service_not_found", Msg: "servizio CMDB inesistente"}
-	ErrRecordNotFound  = &Error{Status: 404, Code: "servicenow.record_not_found", Msg: "incidente o change di ServiceNow inesistente"}
-	ErrBusy            = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
+	// ErrRecordNotFound: l'incidente o il change di ServiceNow non esiste (404).
+	ErrRecordNotFound = &Error{Status: 404, Code: "servicenow.record_not_found", Msg: "incidente o change di ServiceNow inesistente"}
+	// ErrBusy: per questa integrazione c'è già una sincronizzazione in corso (409): non se ne avvia una seconda.
+	ErrBusy = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
 )
 
 // Options configura il servizio.
@@ -105,6 +108,7 @@ type Service struct {
 	wg      sync.WaitGroup
 }
 
+// New crea il servizio. Senza indicazioni usa una chiave dei segreti casuale (valida solo per il processo), il log predefinito e 30 s di attesa per risposta.
 func New(o Options) *Service {
 	if o.Box == nil {
 		o.Box = secretbox.Random()
@@ -213,127 +217,6 @@ func (s *Service) policy(c Config) ghapi.Policy {
 	return ghapi.Public
 }
 
-func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
-	in.Name = strings.Join(strings.Fields(in.Name), " ")
-	if in.Name == "" || utf8.RuneCountInString(in.Name) > 80 {
-		return Config{}, prev, invalid("name", "serve un nome (al massimo 80 caratteri)")
-	}
-	c := Config{Auth: strings.TrimSpace(in.Auth), Username: strings.TrimSpace(in.Username), ClientID: strings.TrimSpace(in.ClientID),
-		ServiceClass: strings.TrimSpace(in.ServiceClass), ServiceFilter: strings.TrimSpace(in.ServiceFilter), CodeField: strings.TrimSpace(in.CodeField),
-		DoraMode: in.DoraMode, LookbackDays: in.LookbackDays, IntervalMinutes: in.IntervalMinutes,
-		PrivateNetwork: in.PrivateNetwork, UseProxy: in.UseProxy, CACertificate: strings.TrimSpace(in.CACertificate)}
-	if c.PrivateNetwork && !s.AllowPrivate() {
-		return c, prev, invalid("private_network", "l'operatore non ha consentito le reti interne ai connettori (REGIA_CONNECTOR_ALLOW_PRIVATE)")
-	}
-	if c.UseProxy && s.o.Proxy == nil {
-		return c, prev, invalid("use_proxy", "l'operatore non ha configurato il proxy in uscita (REGIA_CONNECTOR_PROXY)")
-	}
-	base, err := snapi.NormalizeBaseURL(in.BaseURL, s.policy(c))
-	if err != nil {
-		return c, prev, invalid("base_url", err.Error())
-	}
-	c.BaseURL = base
-	if c.ServiceClass == "" {
-		c.ServiceClass = DefaultServiceClass
-	}
-	if !tableRe.MatchString(c.ServiceClass) {
-		return c, prev, invalid("service_class", "classe CMDB non valida: è il nome della tabella, per esempio cmdb_ci_service o cmdb_ci_service_auto")
-	}
-	if c.CodeField != "" && !tableRe.MatchString(c.CodeField) {
-		return c, prev, invalid("code_field", "nome di campo non valido (per esempio u_codice_applicazione o correlation_id)")
-	}
-	if len(c.ServiceFilter) > 500 || strings.ContainsAny(c.ServiceFilter, "\n\r") || strings.Contains(strings.ToUpper(c.ServiceFilter), "^NQ") {
-		return c, prev, invalid("service_filter", "filtro non valido: una encoded query su una riga, senza ^NQ, al massimo 500 caratteri")
-	}
-	prio := []int{}
-	for _, p := range in.Priorities {
-		if p < 1 || p > 5 {
-			return c, prev, invalid("priorities", "le priorità vanno da 1 (critica) a 5 (pianificazione)")
-		}
-		if !slices.Contains(prio, p) {
-			prio = append(prio, p)
-		}
-	}
-	if len(prio) == 0 {
-		prio = []int{1, 2}
-	}
-	slices.Sort(prio)
-	c.Priorities = prio
-	switch c.DoraMode {
-	case "":
-		c.DoraMode = DoraConfirm
-	case DoraConfirm, DoraAuto:
-	default:
-		return c, prev, invalid("dora_mode", "ammessi confirm (solo dopo conferma) e auto (contano da soli)")
-	}
-	if c.LookbackDays == 0 {
-		c.LookbackDays = 90
-	}
-	if c.LookbackDays < 1 || c.LookbackDays > 730 {
-		return c, prev, invalid("lookback_days", "la prima lettura va da 1 a 730 giorni indietro")
-	}
-	if c.IntervalMinutes == 0 {
-		c.IntervalMinutes = 30
-	}
-	if c.IntervalMinutes < 5 || c.IntervalMinutes > 1440 {
-		return c, prev, invalid("interval_minutes", "intervallo tra 5 minuti e 24 ore")
-	}
-	if c.CACertificate != "" {
-		if len(c.CACertificate) > 20000 {
-			return c, prev, invalid("ca_certificate", "certificato troppo lungo")
-		}
-		if _, err := ghapi.NewHTTPClient(ghapi.Public, c.CACertificate, time.Second); err != nil {
-			return c, prev, invalid("ca_certificate", err.Error())
-		}
-	}
-	sec := prev
-	switch c.Auth {
-	case "", string(snapi.AuthBasic):
-		c.Auth = string(snapi.AuthBasic)
-		c.ClientID = ""
-		sec.ClientSecret = ""
-		if !userRe.MatchString(c.Username) {
-			return c, prev, invalid("username", "serve l'utente di servizio di ServiceNow (senza spazi né due punti)")
-		}
-		if p := in.Password; p != "" {
-			if len(p) > 500 || strings.ContainsAny(p, "\n\r") {
-				return c, prev, invalid("password", "password non valida")
-			}
-			sec.Password = p
-		}
-		if sec.Password == "" {
-			return c, prev, invalid("password", "serve la password dell'utente di servizio")
-		}
-	case string(snapi.AuthOAuth):
-		c.Username = ""
-		sec.Password = ""
-		if c.ClientID == "" || len(c.ClientID) > 200 || strings.ContainsAny(c.ClientID, " \n\t") {
-			return c, prev, invalid("client_id", "serve l'id del client OAuth registrato in ServiceNow")
-		}
-		if p := strings.TrimSpace(in.ClientSecret); p != "" {
-			if len(p) > 500 || strings.ContainsAny(p, " \n\t") {
-				return c, prev, invalid("client_secret", "segreto del client non valido")
-			}
-			sec.ClientSecret = p
-		}
-		if sec.ClientSecret == "" {
-			return c, prev, invalid("client_secret", "serve il segreto del client OAuth")
-		}
-	default:
-		return c, prev, invalid("auth", "ammessi basic (utente di servizio) e oauth (client credentials)")
-	}
-	if w := in.WebhookSecret; w != "" {
-		if len(w) < 16 || len(w) > 200 {
-			return c, prev, invalid("webhook_secret", "il segreto del webhook va da 16 a 200 caratteri")
-		}
-		sec.WebhookSecret = w
-	}
-	if in.RemoveWebhook {
-		sec.WebhookSecret = ""
-	}
-	return c, sec, nil
-}
-
 // Integration è un'integrazione come appare nella configurazione (mai i segreti).
 type Integration struct {
 	ID               string            `json:"id"`
@@ -372,70 +255,27 @@ type SyncState struct {
 	LastError      *string    `json:"last_error"`
 }
 
-func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id, Payload: payload,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP})
-}
-
-const selectIntegration = `
-	select i.id, i.name, i.active, i.config, i.secret_enc, i.created_at, i.updated_at,
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'confirmed'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'suggested'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'ignored'),
-	  (select count(*) from servicenow_incidents x where x.integration_id = i.id),
-	  (select count(*) from servicenow_incidents x where x.integration_id = i.id and x.dora_status = 'pending' and i.active and ` + proposable + `),
-	  (select count(*) from servicenow_incidents x where x.integration_id = i.id and x.dora_status = 'pending' and not i.active and ` + proposable + `),
-	  (select count(*) from servicenow_changes x where x.integration_id = i.id),
-	  st.next_run_at, coalesce(st.lease_until > now(), false), st.last_started_at, st.last_finished_at, st.last_status, st.last_error
-	from integrations i
-	left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-	where i.kind = 'servicenow'`
-
-func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
-	var it Integration
-	var cfg, sealed []byte
-	err := row.Scan(&it.ID, &it.Name, &it.Active, &cfg, &sealed, &it.CreatedAt, &it.UpdatedAt,
-		&it.Services.Total, &it.Services.Confirmed, &it.Services.Suggested, &it.Services.Ignored,
-		&it.Records.Incidents, &it.Records.Pending, &it.Records.Held, &it.Records.Changes,
-		&it.Sync.NextRunAt, &it.Sync.Running, &it.Sync.LastStartedAt, &it.Sync.LastFinishedAt, &it.Sync.LastStatus, &it.Sync.LastError)
-	if err != nil {
-		return nil, secrets{}, err
-	}
-	_ = json.Unmarshal(cfg, &it.Config)
-	if it.Config.Priorities == nil {
-		it.Config.Priorities = []int{}
-	}
-	var sec secrets
-	if len(sealed) > 0 {
-		plain, err := s.o.Box.Open(sealed, secretContext(it.ID))
-		if err != nil {
-			return nil, secrets{}, fmt.Errorf("segreti dell'integrazione %s: %w", it.ID, err)
-		}
-		_ = json.Unmarshal(plain, &sec)
-	}
-	it.HasPassword, it.HasClientSecret, it.HasWebhookSecret = sec.Password != "", sec.ClientSecret != "", sec.WebhookSecret != ""
-	it.WebhookPath = "/api/v1/devsecops/servicenow/webhook/" + it.ID
-	return &it, sec, nil
+func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
 // List elenca le integrazioni ServiceNow del tenant.
 func (s *Service) List(ctx context.Context, tenantID string) ([]Integration, error) {
 	out := []Integration{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectIntegration+" order by lower(i.name), i.created_at")
+		rows, err := servicenowsql.New(tx).Integrations(ctx, nil)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			it, _, err := s.scanIntegration(rows)
+		for _, r := range rows {
+			it, _, err := s.integrationFromRow(r)
 			if err != nil {
 				return err
 			}
 			out = append(out, *it)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -455,11 +295,14 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, id string) (*Integration,
 	if !validID(id) {
 		return nil, secrets{}, ErrNotFound
 	}
-	it, sec, err := s.scanIntegration(tx.QueryRow(ctx, selectIntegration+" and i.id = $1", id))
-	if errors.Is(err, pgx.ErrNoRows) {
+	rows, err := servicenowsql.New(tx).Integrations(ctx, &id)
+	if err != nil {
+		return nil, secrets{}, err
+	}
+	if len(rows) == 0 {
 		return nil, secrets{}, ErrNotFound
 	}
-	return it, sec, err
+	return s.integrationFromRow(rows[0])
 }
 
 func (s *Service) seal(id string, sec secrets) ([]byte, error) {
@@ -481,18 +324,18 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 	active := in.Active == nil || *in.Active
 	cfg, _ := json.Marshal(c)
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from integrations where kind = 'servicenow'").Scan(&n); err != nil {
+		q := servicenowsql.New(tx)
+		n, err := q.CountIntegrations(ctx)
+		if err != nil {
 			return err
 		}
 		if n >= 5 {
 			return invalid("name", "al massimo 5 integrazioni ServiceNow per organizzazione")
 		}
-		if _, err := tx.Exec(ctx, `insert into integrations (tenant_id, id, kind, name, config, secret_enc, active)
-			values (app_tenant(), $1, 'servicenow', $2, $3, $4, $5)`, id, in.Name, cfg, sealed, active); err != nil {
+		if err := q.InsertIntegration(ctx, servicenowsql.InsertIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id) values (app_tenant(), $1)`, id); err != nil {
+		if err := q.InsertSyncState(ctx, id); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.servicenow.create", "integration", id, auditConfig(c, sec))
@@ -501,13 +344,6 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 		return "", err
 	}
 	return id, nil
-}
-
-func auditConfig(c Config, sec secrets) map[string]any {
-	return map[string]any{"base_url": c.BaseURL, "auth": c.Auth, "username": c.Username, "client_id": c.ClientID,
-		"service_class": c.ServiceClass, "service_filter": c.ServiceFilter, "code_field": c.CodeField, "priorities": c.Priorities,
-		"dora_mode": c.DoraMode, "lookback_days": c.LookbackDays, "interval_minutes": c.IntervalMinutes,
-		"private_network": c.PrivateNetwork, "use_proxy": c.UseProxy, "webhook": sec.WebhookSecret != "", "ca": c.CACertificate != ""}
 }
 
 // Update modifica un'integrazione; i segreti non indicati restano.
@@ -530,18 +366,16 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, in Input) erro
 			active = *in.Active
 		}
 		cfg, _ := json.Marshal(c)
-		if _, err := tx.Exec(ctx, `update integrations set name = $2, config = $3, secret_enc = $4, active = $5, updated_at = now() where id = $1`,
-			id, in.Name, cfg, sealed, active); err != nil {
+		q := servicenowsql.New(tx)
+		if err := q.UpdateIntegration(ctx, servicenowsql.UpdateIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_state set next_run_at = least(next_run_at, now() + make_interval(mins => $2))
-			where integration_id = $1`, id, c.IntervalMinutes); err != nil {
+		// L'intervallo è validato da clean entro i limiti consentiti.
+		if err := q.BringSyncForward(ctx, servicenowsql.BringSyncForwardParams{IntegrationID: id, Minutes: int32(c.IntervalMinutes)}); err != nil {
 			return err
 		}
-		p := auditConfig(c, sec)
-		p["active"] = active
-		p["secrets_changed"] = in.Password != "" || in.ClientSecret != "" || in.WebhookSecret != "" || in.RemoveWebhook
-		return audited(ctx, tx, a, "devsecops.servicenow.update", "integration", id, p)
+		return audited(ctx, tx, a, "devsecops.servicenow.update", "integration", id, auditUpdatePayload{auditConfig(c, sec), active,
+			in.Password != "" || in.ClientSecret != "" || in.WebhookSecret != "" || in.RemoveWebhook})
 	})
 }
 
@@ -552,11 +386,11 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from integrations where id = $1 and kind = 'servicenow'", id)
+		n, err := servicenowsql.New(tx).DeleteIntegration(ctx, id)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return audited(ctx, tx, a, "devsecops.servicenow.delete", "integration", id, nil)
@@ -578,7 +412,7 @@ func (s *Service) GenerateWebhookSecret(ctx context.Context, a Actor, id string)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update integrations set secret_enc = $2, updated_at = now() where id = $1", id, sealed); err != nil {
+		if err := servicenowsql.New(tx).SetIntegrationSecret(ctx, servicenowsql.SetIntegrationSecretParams{ID: id, SecretEnc: sealed}); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.servicenow.webhook_secret", "integration", id, nil)
@@ -724,7 +558,9 @@ func joinInts(v []int) string {
 
 func (s *Service) recordTest(ctx context.Context, a Actor, id string, r *TestResult) (*TestResult, error) {
 	err := s.o.DB.InTenant(context.WithoutCancel(ctx), a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.servicenow.test", "integration", id, map[string]any{"ok": r.OK})
+		return audited(ctx, tx, a, "devsecops.servicenow.test", "integration", id, struct {
+			OK bool `json:"ok"`
+		}{r.OK})
 	})
 	return r, err
 }

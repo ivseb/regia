@@ -11,7 +11,7 @@ La board di un team (lo spazio di delivery) ha le colonne che il team sceglie; s
 
 `Move` porta la carta alla prima fase della colonna che il processo del tipo ammette dalla fase attuale (`targetPhase` in `board_team.go`, usa `engine.Available`); se nessuna è raggiungibile tenta la prima che il tipo ha, e il motore spiega perché non si può (passaggio non previsto, gate, motivazione). Un tipo senza fasi nella colonna dà `validation.board.type_lacks_phase`.
 
-## API (`internal/api/work_board_team.go`)
+## API (`internal/api/work/work_board_team.go`)
 
 - `GET /work/spaces/{key}/board/config`: pubblicata, bozza, fasi dei processi, modelli, anteprima.
 - `POST .../board/preview` con `{model}` o `{settings}`: colonne con i conteggi di oggi, fasi senza colonna, colonne vuote. Non salva.

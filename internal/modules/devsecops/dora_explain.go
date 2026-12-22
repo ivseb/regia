@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/internal/metricssql"
 )
 
 // Spiegazione delle metriche di consegna: per il periodo dei numeri grandi (l'ultimo concluso)
@@ -221,8 +222,8 @@ func (s *Service) DoraExplainOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if ev == nil {
 		ev = &events{}
 	}
-	var hasProd bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from environments where is_production)`).Scan(&hasProd); err != nil {
+	hasProd, err := metricssql.New(tx).DoraHasProduction(ctx)
+	if err != nil {
 		return nil, err
 	}
 	out := &DoraExplain{Start: start, End: end, LeadTimeStart: st.LeadTimeStart, FailureWindowHours: st.FailureWindowHours, HotfixWords: st.HotfixWords,
@@ -240,42 +241,14 @@ func (s *Service) DoraExplainOf(ctx context.Context, tx pgx.Tx, actor engine.Act
 // Come per la produzione, il deploy di un connettore della stessa versione di un rilascio (entro
 // 12 ore, nello stesso ambiente) si conta una volta sola.
 func envDeploys(ctx context.Context, tx pgx.Tx, scope, subject string, start, end time.Time) ([]EnvDeploys, error) {
-	app := "coalesce(d.application_element_id, sv.application_element_id)"
-	cond := "true"
-	switch scope {
-	case ScopeService:
-		cond = "d.service_id::text = $3"
-	case ScopeApplication:
-		cond = app + "::text = $3"
-	case ScopeTeam:
-		cond = app + " in (select a.element_id from ext_application a where a.owner_team_id::text = $3)"
-	case ScopeAsset:
-		cond = app + ` in (select r.target_id from relations r
-			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('` + architecture.RelComposedOf + `', '` + architecture.RelUses + `')
-			where r.source_id::text = $3)`
-	}
-	args := []any{start, end}
-	if scope != ScopeTenant {
-		args = append(args, subject)
-	}
-	rows, err := tx.Query(ctx, `select e.name, e.is_production, count(*)::int, count(distinct d.service_id)::int
-		from deployments d
-		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		join application_release_services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id
-		where d.service_id is not null and d.status = 'succeeded' and d.started_at >= $1 and d.started_at < $2 and `+cond+`
-		  and not (coalesce(d.source, '') <> 'release' and d.release_id is null and exists (
-		    select 1 from deployments r where r.tenant_id = d.tenant_id and r.service_id = d.service_id and r.environment_id = d.environment_id
-		      and r.source = 'release' and lower(r.version) = lower(d.version) and abs(extract(epoch from r.started_at - d.started_at)) <= 43200))
-		group by e.id, e.name, e.is_production, e.ordinal
-		order by e.ordinal, e.name`, args...)
+	rows, err := metricssql.New(tx).DoraEnvDeploys(ctx, metricssql.DoraEnvDeploysParams{StartAt: start, EndAt: end, Scope: scope, Subject: subject,
+		ComposedOf: architecture.RelComposedOf, Uses: architecture.RelUses})
 	if err != nil {
 		return nil, err
 	}
 	out := []EnvDeploys{}
-	var x EnvDeploys
-	_, err = pgx.ForEachRow(rows, []any{&x.Name, &x.Production, &x.Deploys, &x.Services}, func() error {
-		out = append(out, x)
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out = append(out, EnvDeploys{Name: r.Name, Production: r.IsProduction, Deploys: int(r.Deploys), Services: int(r.Services)})
+	}
+	return out, nil
 }

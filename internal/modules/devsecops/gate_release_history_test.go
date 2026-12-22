@@ -1,6 +1,9 @@
 package devsecops
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestReleaseOutcomeForecastAndHistory(t *testing.T) {
 	oggi := &GateOutcome{RawResult: "fail", Mode: "warn"}
@@ -26,5 +29,29 @@ func TestReleaseOutcomeForecastAndHistory(t *testing.T) {
 				t.Fatalf("ottenuto %q, atteso %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// Le chiavi dei dati della storia e del registro sono lette altrove: restano quelle delle vecchie mappe.
+func TestGatePayloadsKeepKeys(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		got  any
+		want string
+	}{
+		{"decisione senza deroga", gateDecisionActivity{Environment: "prod", Result: "fail", RawResult: "fail", Version: "1.0", Decision: "d1", Mode: "block"},
+			`{"environment":"prod","result":"fail","raw_result":"fail","version":"1.0","decision":"d1","mode":"block"}`},
+		{"decisione con deroga", gateDecisionActivity{Environment: "prod", Result: "pass", RawResult: "fail", Version: "", Decision: "d1", Mode: "block", Override: "o1"},
+			`{"environment":"prod","result":"pass","raw_result":"fail","version":"","decision":"d1","mode":"block","override":"o1"}`},
+		{"registro della decisione", gateDecisionAudit{Application: "a", Environment: "prod", Result: "pass", RawResult: "pass", Mode: "warn", Reasons: 2},
+			`{"application":"a","request":"","environment":"prod","version":"","commit":"","change":"","result":"pass","raw_result":"pass","mode":"warn","overridden":false,"reasons":2}`},
+		{"richiesta di deroga", gateOverrideRequestAudit{Application: "a", Environment: "prod", Decision: "d", Hours: 24, Approval: "r"},
+			`{"application":"a","environment":"prod","decision":"d","hours":24,"approval":"r"}`},
+		{"politica", gatePolicyAudit{Environment: "prod", Mode: "block", Rules: 0, Override: true}, `{"environment":"prod","mode":"block","rules":0,"override":true}`},
+	} {
+		b, err := json.Marshal(tt.got)
+		if err != nil || string(b) != tt.want {
+			t.Errorf("%s: %s (%v), atteso %s", tt.name, b, err, tt.want)
+		}
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/ai/internal/aisql"
 )
 
 // price è il listino di un modello in dollari per milione di token. CacheRead è il prezzo
@@ -101,21 +103,11 @@ type Budget struct {
 // budget calcola il consumo del mese dal registro delle chiamate (fuso del tenant).
 func (s *Service) budget(ctx context.Context, tx pgx.Tx) (Budget, error) {
 	var b Budget
-	var start time.Time
-	err := tx.QueryRow(ctx, `with m as (
-			select date_trunc('month', now() at time zone t.default_timezone) as local_start, t.default_timezone as tz
-			from tenants t where t.id = app_tenant())
-		select to_char(m.local_start, 'YYYY-MM'), m.local_start,
-			coalesce((select sum(c.cost_usd)::float8 from ai_calls c where c.created_at >= (m.local_start at time zone m.tz)), 0),
-			coalesce((select sum(coalesce(c.input_tokens, 0) + coalesce(c.output_tokens, 0)) from ai_calls c
-				where c.created_at >= (m.local_start at time zone m.tz)), 0),
-			(select monthly_budget_usd::float8 from ai_settings where tenant_id = app_tenant()),
-			(select monthly_token_budget from ai_settings where tenant_id = app_tenant())
-		from m`).Scan(&b.Month, &start, &b.SpentUSD, &b.Tokens, &b.LimitUSD, &b.LimitTokens)
+	row, err := aisql.New(tx).MonthBudget(ctx)
 	if err != nil {
 		return b, err
 	}
-	b.MonthStart = start.Format(time.DateOnly)
+	b.Month, b.MonthStart, b.SpentUSD, b.Tokens, b.LimitUSD, b.LimitTokens = row.Month, row.MonthStart, row.SpentUsd, row.Tokens, row.LimitUsd, row.LimitTokens
 	b.State = BudgetNone
 	if b.LimitUSD != nil && *b.LimitUSD > 0 {
 		b.Percent = max(b.Percent, 100*b.SpentUSD / *b.LimitUSD)
@@ -192,34 +184,23 @@ func (s *Service) Usage(ctx context.Context, tx pgx.Tx, month string) (*Usage, e
 		return nil, invalid("month", "ai.month_invalid", "mese non valido (AAAA-MM)")
 	}
 	out := &Usage{Month: month, Budget: b}
-	const window = `with w as (select (to_date($1, 'YYYY-MM')::timestamp at time zone t.default_timezone) as a,
-			((to_date($1, 'YYYY-MM') + interval '1 month')::timestamp at time zone t.default_timezone) as z
-			from tenants t where t.id = app_tenant())`
-	group := func(key, label, join string) ([]UsageRow, error) {
-		rows, err := tx.Query(ctx, window+`
-			select coalesce(`+key+`, ''), coalesce(`+label+`, ''), count(*), coalesce(sum(c.input_tokens), 0), coalesce(sum(c.output_tokens), 0),
-				coalesce(sum(c.cost_usd), 0)::float8, count(*) filter (where c.outcome <> 'ok')
-			from ai_calls c `+join+`, w where c.created_at >= w.a and c.created_at < w.z
-			group by 1, 2 order by 6 desc, 3 desc limit 50`, month)
-		if err != nil {
-			return nil, err
-		}
-		list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[UsageRow])
-		if list == nil {
-			list = []UsageRow{}
-		}
-		return list, err
-	}
-	if out.ByFeature, err = group("c.feature", "c.feature", ""); err != nil {
+	q := aisql.New(tx)
+	feature, err := q.UsageByFeature(ctx, month)
+	if err != nil {
 		return nil, err
 	}
-	if out.ByModel, err = group("c.provider || ':' || c.model", "c.model", ""); err != nil {
+	model, err := q.UsageByModel(ctx, month)
+	if err != nil {
 		return nil, err
 	}
-	if out.ByMember, err = group("c.member_id::text", "m.display_name",
-		"left join members m on m.tenant_id = c.tenant_id and m.id = c.member_id"); err != nil {
+	member, err := q.UsageByMember(ctx, month)
+	if err != nil {
 		return nil, err
 	}
+	out.ByFeature = usageRows(feature)
+	// Le tre query hanno le stesse colonne: la conversione fra i tipi generati è esatta.
+	out.ByModel = usageRows(convertAll(model, func(r aisql.UsageByModelRow) aisql.UsageByFeatureRow { return aisql.UsageByFeatureRow(r) }))
+	out.ByMember = usageRows(convertAll(member, func(r aisql.UsageByMemberRow) aisql.UsageByFeatureRow { return aisql.UsageByFeatureRow(r) }))
 	for _, r := range out.ByFeature {
 		out.Total.Calls += r.Calls
 		out.Total.InputTokens += r.InputTokens
@@ -227,20 +208,31 @@ func (s *Service) Usage(ctx context.Context, tx pgx.Tx, month string) (*Usage, e
 		out.Total.CostUSD += r.CostUSD
 		out.Total.Errors += r.Errors
 	}
-	rows, err := tx.Query(ctx, window+`
-		select c.id::text, c.created_at, coalesce(m.display_name, ''), c.feature, c.provider, c.model, coalesce(c.tier, ''),
-			coalesce(c.input_tokens, 0)::int8, coalesce(c.output_tokens, 0)::int8, c.cost_usd::float8, coalesce(c.outcome, ''),
-			coalesce(c.error_code, ''), coalesce(c.duration_ms, 0)::int8, coalesce(encode(c.prompt_sha256, 'hex'), '')
-		from ai_calls c left join members m on m.tenant_id = c.tenant_id and m.id = c.member_id, w
-		where c.created_at >= w.a and c.created_at < w.z order by c.created_at desc limit 100`, month)
+	recent, err := q.RecentCalls(ctx, month)
 	if err != nil {
 		return nil, err
 	}
-	if out.Recent, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CallView]); err != nil {
-		return nil, err
-	}
-	if out.Recent == nil {
-		out.Recent = []CallView{}
+	out.Recent = make([]CallView, len(recent))
+	for i, r := range recent {
+		out.Recent[i] = CallView{ID: r.ID, At: r.At, Member: r.Member, Feature: r.Feature, Provider: r.Provider, Model: r.Model, Tier: r.Tier,
+			InputTokens: r.InputTokens, OutputTokens: r.OutputTokens, CostUSD: r.CostUsd, Outcome: r.Outcome, ErrorCode: r.ErrorCode,
+			DurationMS: r.DurationMs, PromptHash: r.PromptSha256}
 	}
 	return out, nil
+}
+
+func usageRows(list []aisql.UsageByFeatureRow) []UsageRow {
+	out := make([]UsageRow, len(list))
+	for i, r := range list {
+		out[i] = UsageRow{Key: r.Key, Label: r.Label, Calls: r.Calls, InputTokens: r.InputTokens, OutputTokens: r.OutputTokens, CostUSD: r.CostUsd, Errors: r.Errors}
+	}
+	return out
+}
+
+func convertAll[A, B any](list []A, f func(A) B) []B {
+	out := make([]B, len(list))
+	for i, v := range list {
+		out[i] = f(v)
+	}
+	return out
 }

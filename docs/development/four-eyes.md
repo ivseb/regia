@@ -48,7 +48,7 @@ Decisioni:
 
 `FieldChanges(before, after, ignore...)` (`four_eyes_diff.go`) racconta le differenze di due strutture: `field` (campo cambiato), `item_added`, `item_removed`, `item_changed` (elenchi di oggetti con `id`, `key` o `name`). Le politiche di «Chi approva» riusano invece `PreviewPolicy` (codici `policy.<codice>`, tradotti da `pages/whoApproves/model.ts`).
 
-## Voci registrate (`internal/api/four_eyes_entries.go`)
+## Voci registrate (`internal/api/configuration/four_eyes_entries.go`)
 
 | Voce (`kind`) | Chiave | Funzione chiamata da `Apply` | Rotta |
 |---|---|---|---|
@@ -83,7 +83,7 @@ L'elenco delle voci sensibili lo cambia solo `tenant.admin` (`PUT /config-sensit
 | `GET /api/v1/config-sensitive` | `{items: [{kind, area, enabled, default}], customized}` |
 | `PUT /api/v1/config-sensitive` `{kinds}` | solo `tenant.admin` |
 
-«Da fare» (`internal/api/todo.go`): `counts.config_changes` e `config_proposals`, le proposte che chi legge può approvare. Avvisi (`internal/engine/notify/settings.go`, tipo `config_change`, eventi `proposed`, `approved`, `rejected`, `superseded`, `withdrawn`): la proposta agli approvatori possibili, la decisione a chi ha proposto.
+«Da fare» (`internal/api/todo/todo.go`): `counts.config_changes` e `config_proposals`, le proposte che chi legge può approvare. Avvisi (`internal/engine/notify/settings.go`, tipo `config_change`, eventi `proposed`, `approved`, `rejected`, `superseded`, `withdrawn`): la proposta agli approvatori possibili, la decisione a chi ha proposto.
 
 ## Interfaccia
 

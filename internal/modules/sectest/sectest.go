@@ -15,20 +15,31 @@ import (
 )
 
 const (
-	TypeKey   = "security_test"
-	SpaceKey  = "SIC"
-	AppType   = "application"
-	ProjType  = "project"
+	// TypeKey è il tipo di elemento «test di sicurezza».
+	TypeKey = "security_test"
+	// SpaceKey è lo spazio «SIC» dei test di sicurezza.
+	SpaceKey = "SIC"
+	// AppType è il tipo di elemento «applicazione» su cui si fa il test.
+	AppType = "application"
+	// ProjType è il tipo di elemento «progetto» a cui un test si può collegare.
+	ProjType = "project"
+	// RoleOwner è il ruolo di chi segue il test per la sicurezza.
 	RoleOwner = "security_test_owner" // chi segue il test in sicurezza (diventa verificatore dei requisiti coperti)
-	RoleTest  = "security_tester"     // chi esegue il test, anche esterno
-	RolePM    = "project_manager"
+	// RoleTest è il ruolo di chi esegue il test, anche esterno.
+	RoleTest = "security_tester" // chi esegue il test, anche esterno
+	// RolePM è il ruolo del project manager sul progetto collegato.
+	RolePM = "project_manager"
 
 	// Collector è il raccoglitore delle verifiche automatiche che nascono dall'esito di un test.
 	Collector = "security_test"
 
-	ActionStage    = "sectest_stage"
+	// ActionStage è l'azione di processo che porta il test da uno stadio all'altro.
+	ActionStage = "sectest_stage"
+	// CheckChecklist è il controllo (gate) che impedisce di avanzare finché la lista di controllo della
+	// preparazione ha voci aperte.
 	CheckChecklist = "sectest_checklist"
-	CheckOutcome   = "sectest_outcome"
+	// CheckOutcome è il controllo (gate) che chiede un esito registrato prima di concludere il test.
+	CheckOutcome = "sectest_outcome"
 )
 
 // Tipi di test (coincidono con i metodi di verifica dei requisiti dove esistono).

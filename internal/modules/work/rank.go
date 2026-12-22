@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -107,44 +108,33 @@ func spreadRanks(after string, n int) []string {
 // fillRanks dà una chiave agli elementi dello spazio che non ce l'hanno (creati da altre
 // parti dell'applicazione), in coda e nell'ordine di numero.
 func fillRanks(ctx context.Context, tx pgx.Tx, spaceID string) error {
-	rows, err := tx.Query(ctx, `select id::text from elements where space_id = $1 and rank is null and deleted_at is null and not is_draft
-		order by number`, spaceID)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := boardsql.New(tx)
+	ids, err := q.UnrankedElements(ctx, spaceID)
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	var last *string
-	if err := tx.QueryRow(ctx, `select max(rank collate "C") from elements where space_id = $1 and deleted_at is null`, spaceID).Scan(&last); err != nil {
+	last, err := q.MaxRank(ctx, spaceID)
+	if err != nil {
 		return err
 	}
 	keys := spreadRanks(sqlval.Deref(last), len(ids))
-	_, err = tx.Exec(ctx, `update elements e set rank = k.rank from unnest($1::uuid[], $2::text[]) as k(id, rank) where e.id = k.id`, ids, keys)
-	return err
+	return q.AssignRanks(ctx, boardsql.AssignRanksParams{Ids: ids, Ranks: keys})
 }
 
 // rebalance ridistribuisce tutte le chiavi dello spazio a passo costante, mantenendo l'ordine.
 func rebalance(ctx context.Context, tx pgx.Tx, spaceID string) error {
-	rows, err := tx.Query(ctx, `select id::text from elements where space_id = $1 and deleted_at is null and not is_draft
-		order by rank collate "C" nulls last, number`, spaceID)
+	q := boardsql.New(tx)
+	ids, err := q.RankedElements(ctx, spaceID)
 	if err != nil {
 		return err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	keys := spreadRanks("", len(ids))
-	_, err = tx.Exec(ctx, `update elements e set rank = k.rank from unnest($1::uuid[], $2::text[]) as k(id, rank) where e.id = k.id`, ids, keys)
-	return err
+	return q.AssignRanks(ctx, boardsql.AssignRanksParams{Ids: ids, Ranks: spreadRanks("", len(ids))})
 }
 
 // lastRank è la chiave per un elemento nuovo in fondo allo spazio.
 func lastRank(ctx context.Context, tx pgx.Tx, spaceID string) (string, error) {
-	var last *string
-	if err := tx.QueryRow(ctx, `select max(rank collate "C") from elements where space_id = $1 and deleted_at is null`, spaceID).Scan(&last); err != nil {
+	last, err := boardsql.New(tx).MaxRank(ctx, spaceID)
+	if err != nil {
 		return "", err
 	}
 	return rankBetween(sqlval.Deref(last), ""), nil
@@ -152,12 +142,26 @@ func lastRank(ctx context.Context, tx pgx.Tx, spaceID string) (string, error) {
 
 // rankOf legge la chiave di un elemento dello spazio ("" se non c'è).
 func rankOf(ctx context.Context, tx pgx.Tx, spaceID, id string) (string, bool, error) {
-	var r *string
-	err := tx.QueryRow(ctx, `select rank from elements where id::text = $1 and space_id = $2 and deleted_at is null`, id, spaceID).Scan(&r)
+	r, err := boardsql.New(tx).RankOf(ctx, boardsql.RankOfParams{ID: id, SpaceID: spaceID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}
 	return sqlval.Deref(r), true, err
+}
+
+// anchorRank legge la chiave dell'elemento di riferimento ("" se non indicato); se manca nello spazio è un errore sul campo.
+func anchorRank(ctx context.Context, tx pgx.Tx, spaceID, id, field string) (string, error) {
+	if id == "" {
+		return "", nil
+	}
+	r, ok, err := rankOf(ctx, tx, spaceID, id)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", engine.NotFound(field, "element", "elemento di riferimento non trovato nello spazio")
+	}
+	return r, nil
 }
 
 // placeBetween calcola la chiave di el tra after e before (id di elementi dello stesso
@@ -168,61 +172,35 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 	if err := fillRanks(ctx, tx, spaceID); err != nil {
 		return "", err
 	}
-	var a, b string
-	if after != "" {
-		r, ok, err := rankOf(ctx, tx, spaceID, after)
-		if err != nil {
-			return "", err
-		}
-		if !ok {
-			return "", engine.NotFound("after", "element", "elemento di riferimento non trovato nello spazio")
-		}
-		a = r
+	q := boardsql.New(tx)
+	a, err := anchorRank(ctx, tx, spaceID, after, "after")
+	if err != nil {
+		return "", err
 	}
-	if before != "" {
-		r, ok, err := rankOf(ctx, tx, spaceID, before)
-		if err != nil {
-			return "", err
-		}
-		if !ok {
-			return "", engine.NotFound("before", "element", "elemento di riferimento non trovato nello spazio")
-		}
-		b = r
+	b, err := anchorRank(ctx, tx, spaceID, before, "before")
+	if err != nil {
+		return "", err
 	}
 	switch {
 	case after != "" && before == "":
 		// In fondo alla lista vista: subito dopo "after" nello spazio (prima del successivo).
-		var next *string
-		if err := tx.QueryRow(ctx, `select min(rank collate "C") from elements where space_id = $1 and deleted_at is null
-			and rank collate "C" > $2 and id::text <> $3`, spaceID, a, elementID).Scan(&next); err != nil {
+		if b, err = rankNext(ctx, q, spaceID, a, elementID); err != nil {
 			return "", err
 		}
-		b = sqlval.Deref(next)
 	case after == "" && before != "":
-		var prev *string
-		if err := tx.QueryRow(ctx, `select max(rank collate "C") from elements where space_id = $1 and deleted_at is null
-			and rank collate "C" < $2 and id::text <> $3`, spaceID, b, elementID).Scan(&prev); err != nil {
+		prev, err := q.RankBefore(ctx, boardsql.RankBeforeParams{SpaceID: spaceID, BeforeRank: b, ElementID: elementID})
+		if err != nil {
 			return "", err
 		}
 		a = sqlval.Deref(prev)
 	case after == "" && before == "":
-		r, err := lastRank(ctx, tx, spaceID)
-		if err != nil {
-			return "", err
-		}
-		if _, err := tx.Exec(ctx, "update elements set rank = $2 where id::text = $1", elementID, r); err != nil {
-			return "", err
-		}
-		return r, nil
+		return placeLast(ctx, tx, q, spaceID, elementID)
 	}
 	if b != "" && a >= b {
 		// Vicini incoerenti (filtri diversi): dopo "after".
-		var next *string
-		if err := tx.QueryRow(ctx, `select min(rank collate "C") from elements where space_id = $1 and deleted_at is null
-			and rank collate "C" > $2 and id::text <> $3`, spaceID, a, elementID).Scan(&next); err != nil {
+		if b, err = rankNext(ctx, q, spaceID, a, elementID); err != nil {
 			return "", err
 		}
-		b = sqlval.Deref(next)
 	}
 	r := rankBetween(a, b)
 	if len(r) > maxRankLen {
@@ -231,12 +209,33 @@ func placeBetween(ctx context.Context, tx pgx.Tx, spaceID, elementID, after, bef
 		}
 		return placeBetween(ctx, tx, spaceID, elementID, after, before)
 	}
-	tag, err := tx.Exec(ctx, "update elements set rank = $3 where id::text = $1 and space_id = $2", elementID, spaceID, r)
+	n, err := q.SetRankInSpace(ctx, boardsql.SetRankInSpaceParams{ID: elementID, SpaceID: spaceID, Rank: r})
 	if err != nil {
 		return "", err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return "", fmt.Errorf("elemento %s non nello spazio", elementID)
 	}
 	return r, nil
+}
+
+// placeLast mette l'elemento in fondo all'ordine dello spazio.
+func placeLast(ctx context.Context, tx pgx.Tx, q *boardsql.Queries, spaceID, elementID string) (string, error) {
+	r, err := lastRank(ctx, tx, spaceID)
+	if err != nil {
+		return "", err
+	}
+	if err := q.SetRank(ctx, boardsql.SetRankParams{ID: elementID, Rank: r}); err != nil {
+		return "", err
+	}
+	return r, nil
+}
+
+// rankNext è la chiave del primo elemento dello spazio che segue a (escluso elementID), vuota se non c'è.
+func rankNext(ctx context.Context, q *boardsql.Queries, spaceID, a, elementID string) (string, error) {
+	next, err := q.RankAfter(ctx, boardsql.RankAfterParams{SpaceID: spaceID, AfterRank: a, ElementID: elementID})
+	if err != nil {
+		return "", err
+	}
+	return sqlval.Deref(next), nil
 }

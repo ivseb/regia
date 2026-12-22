@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/budgetsql"
 )
 
 // Plafond dell'esercizio: tetto sul totale dei budget approvati, con o senza area. Il controllo per area
@@ -17,18 +18,11 @@ import (
 // nuova versione lo sostituisce. Chiamata all'invio e alla chiusura della catena di approvazione.
 func (s *Service) ceilingCheck(ctx context.Context, tx pgx.Tx, budgetID string) error {
 	return withFinance(ctx, tx, func() error {
-		var env *int64
-		var kind string
-		var others, mine int64
-		if err := tx.QueryRow(ctx, `select f.envelope_cents, b.kind,
-			coalesce((select sum(l.amount_cents) from budgets x join budget_lines l on l.tenant_id = x.tenant_id and l.budget_id = x.id
-			          where x.fiscal_year_id = b.fiscal_year_id and x.status = 'approved' and x.kind <> 'forecast'
-			            and x.id <> b.id and x.element_id <> b.element_id), 0),
-			coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
-			from budgets b join fiscal_years f on f.tenant_id = b.tenant_id and f.id = b.fiscal_year_id
-			where b.id::text = $1`, budgetID).Scan(&env, &kind, &others, &mine); err != nil {
+		in, err := budgetsql.New(tx).CeilingInputs(ctx, budgetID)
+		if err != nil {
 			return err
 		}
+		env, kind, others, mine := in.EnvelopeCents, in.Kind, in.OthersCents, in.MineCents
 		if env == nil || kind == "forecast" {
 			return nil
 		}
@@ -69,29 +63,24 @@ type YearTotals struct {
 func (s *Service) YearTotalsOf(ctx context.Context, tx pgx.Tx, fyID string) (*YearTotals, error) {
 	out := &YearTotals{FiscalYearID: fyID, Unassigned: []UnassignedBudget{}}
 	err := withFinance(ctx, tx, func() error {
-		if err := tx.QueryRow(ctx, `select f.envelope_cents,
-			coalesce((select sum(l.amount_cents) from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-			          where b.fiscal_year_id = f.id and b.status = 'approved' and b.kind <> 'forecast'), 0)
-			from fiscal_years f where f.id::text = $1`, fyID).Scan(&out.EnvelopeCents, &out.ApprovedCents); err != nil {
+		q := budgetsql.New(tx)
+		env, err := q.YearEnvelope(ctx, fyID)
+		if err != nil {
 			return err
 		}
+		out.EnvelopeCents, out.ApprovedCents = env.EnvelopeCents, env.ApprovedCents
 		if out.EnvelopeCents != nil {
 			v := *out.EnvelopeCents - out.ApprovedCents
 			out.ResidualCents = &v
 		}
-		rows, err := tx.Query(ctx, `select b.id::text, b.kind, b.version, `+engine.ConfText("e", "coalesce(e.ref, '')")+`, `+engine.ConfText("e", "coalesce(e.title, '')")+`, not `+engine.ConfOK("e")+`,
-				coalesce((select sum(l.amount_cents) from budget_lines l where l.budget_id = b.id), 0)
-			from budgets b left join elements e on e.tenant_id = b.tenant_id and e.id = b.element_id
-			where b.fiscal_year_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast' and b.allocation_id is null
-			order by 7 desc, b.id`, fyID)
-		if err != nil {
-			return err
+		rows, err := q.UnassignedBudgets(ctx, fyID)
+		if err == nil {
+			out.Unassigned = make([]UnassignedBudget, len(rows))
+			for i, r := range rows {
+				out.Unassigned[i] = UnassignedBudget{ID: r.ID, Kind: r.Kind, Version: int(r.Version), ElementKey: r.ElementKey,
+					ElementTitle: r.ElementTitle, Restricted: r.Restricted, TotalCents: r.TotalCents}
+			}
 		}
-		out.Unassigned, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (UnassignedBudget, error) {
-			var u UnassignedBudget
-			err := r.Scan(&u.ID, &u.Kind, &u.Version, &u.ElementKey, &u.ElementTitle, &u.Restricted, &u.TotalCents)
-			return u, err
-		})
 		for _, u := range out.Unassigned {
 			out.UnassignedCents += u.TotalCents
 		}
@@ -108,10 +97,9 @@ func (s *Service) YearTotalsOf(ctx context.Context, tx pgx.Tx, fyID string) (*Ye
 func (s *Service) unassignedInPeriod(ctx context.Context, tx pgx.Tx, fyID string, ps, pe time.Time) (int64, error) {
 	var v int64
 	err := withFinance(ctx, tx, func() error {
-		return tx.QueryRow(ctx, `select coalesce(sum(`+effLine+`), 0) from budgets b
-			join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-			where b.fiscal_year_id::text = $1 and b.status = 'approved' and b.kind <> 'forecast' and b.allocation_id is null
-			  and (l.period is null or (l.period >= date_trunc('month', $2::date)::date and l.period <= $3))`, fyID, ps, pe).Scan(&v)
+		var err error
+		v, err = budgetsql.New(tx).UnassignedInPeriod(ctx, budgetsql.UnassignedInPeriodParams{FiscalYearID: fyID, PeriodStart: ps, PeriodEnd: pe})
+		return err
 	})
 	return v, err
 }

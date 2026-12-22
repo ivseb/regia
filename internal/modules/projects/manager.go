@@ -77,10 +77,14 @@ func (s *Service) SetManager(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := engine.SetStakeholder(ctx, tx, actor, el.ID, role, memberID, "", true); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "projects.manager", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"role": role, "member_id": memberID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "projects.manager", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, managerEvent{Role: role, MemberID: memberID}); err != nil {
 		return nil, err
 	}
 	return el, nil
+}
+
+type managerEvent struct {
+	Role     string `json:"role"`
+	MemberID string `json:"member_id"`
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/approval/internal/policysql"
 	"regia/internal/platform/db"
 )
 
@@ -18,14 +19,13 @@ func EnsureStagePolicy(ctx context.Context, tx pgx.Tx, stage string, p Policy) (
 	if !ok {
 		return false, nil
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_policies where stage = $1)`, stage).Scan(&exists); err != nil || exists {
+	q := policysql.New(tx)
+	if exists, err := q.StagePolicyExists(ctx, stage); err != nil || exists {
 		return false, err
 	}
 	normalize(&p)
 	p.Outcomes = Policy{}.Outcomes
 	raw, _ := json.Marshal(p)
-	_, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, stage, rules, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, now())`, db.NewID(), name, stage, raw)
+	err := q.InsertEnsuredStagePolicy(ctx, policysql.InsertEnsuredStagePolicyParams{ID: db.NewID(), Name: name, Stage: stage, Rules: raw})
 	return err == nil, err
 }

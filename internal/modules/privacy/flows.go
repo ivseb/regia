@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/privacy/internal/privacysql"
 )
 
 // Flussi di dati: per ogni trattamento le applicazioni che lo supportano e le dipendenze tra loro
@@ -56,36 +57,22 @@ type Flows struct {
 
 // catalog legge le applicazioni del catalogo e dice quali sono collegate a un trattamento attivo.
 func catalog(ctx context.Context, tx pgx.Tx) (map[string]AppRef, map[string]bool, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, coalesce(a.data_classification, '')
-		from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id`)
+	q := privacysql.New(tx)
+	rows, err := q.CatalogApplications(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	apps := map[string]AppRef{}
-	for rows.Next() {
-		var a AppRef
-		if err := rows.Scan(&a.ID, &a.Key, &a.Name, &a.Classification); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
+	for _, r := range rows {
+		a := AppRef{ID: r.ID, Key: r.Ref, Name: r.Title, Classification: r.Classification}
 		a.Personal, a.Credentials, a.Financial = dataKinds(a.Classification)
 		apps[a.ID] = a
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
-	}
-	lr, err := tx.Query(ctx, `select distinct ta.application_id::text from privacy_treatment_apps ta
-		join privacy_treatments t on t.tenant_id = ta.tenant_id and t.id = ta.treatment_id and t.status = 'active'`)
+	ids, err := q.LinkedApplications(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	linked := map[string]bool{}
-	ids, err := pgx.CollectRows(lr, pgx.RowTo[string])
-	if err != nil {
-		return nil, nil, err
-	}
 	for _, id := range ids {
 		linked[id] = true
 	}
@@ -105,16 +92,8 @@ func unlinkedOf(apps map[string]AppRef, linked map[string]bool) []AppRef {
 	return out
 }
 
-// Flows compone i flussi di dati (privacy.read).
-func (s *Service) Flows(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Flows, error) {
-	if err := requireRead(actor); err != nil {
-		return nil, err
-	}
-	apps, linked, err := catalog(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	out := &Flows{Treatments: []TreatmentFlow{}, Unlinked: unlinkedOf(apps, linked)}
+// countDataKinds conta le applicazioni che trattano dati personali, credenziali o dati finanziari.
+func countDataKinds(apps map[string]AppRef, out *Flows) {
 	for _, a := range apps {
 		if a.Personal {
 			out.Personal++
@@ -126,62 +105,75 @@ func (s *Service) Flows(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Fl
 			out.Financial++
 		}
 	}
-	// Dipendenze tra applicazioni (relazioni del grafo EA con entrambi gli estremi applicazioni).
-	er, err := tx.Query(ctx, `select r.id::text, rt.key, rt.outward_name, r.source_id::text, r.target_id::text, coalesce(r.attrs->>'data', '')
-		from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category is not null
-		join ext_application sa on sa.tenant_id = r.tenant_id and sa.element_id = r.source_id
-		join ext_application ta on ta.tenant_id = r.tenant_id and ta.element_id = r.target_id
-		order by r.id`)
+}
+
+// treatmentFlow compone il flusso di un trattamento: le sue applicazioni, quelle collegate da una dipendenza e quante ne espongono i dati.
+func treatmentFlow(t Treatment, apps map[string]AppRef, linked map[string]bool, edges []FlowEdge) TreatmentFlow {
+	core := map[string]bool{}
+	for _, a := range t.Applications {
+		core[a.ID] = true
+	}
+	f := TreatmentFlow{Treatment: TreatmentRef{ID: t.ID, Name: t.Name}, Nodes: []FlowNode{}, Edges: []FlowEdge{}}
+	seen := map[string]bool{}
+	add := func(id string, isCore bool) {
+		if seen[id] {
+			return
+		}
+		a, ok := apps[id]
+		if !ok {
+			return
+		}
+		seen[id] = true
+		f.Nodes = append(f.Nodes, FlowNode{AppRef: a, Core: isCore, Linked: linked[id]})
+		if !isCore && a.Personal && !core[id] {
+			f.Exposed++
+		}
+	}
+	for _, a := range t.Applications {
+		add(a.ID, true)
+	}
+	for _, e := range edges {
+		if core[e.Source] || core[e.Target] {
+			if _, ok := apps[e.Source]; !ok {
+				continue
+			}
+			if _, ok := apps[e.Target]; !ok {
+				continue
+			}
+			add(e.Source, core[e.Source])
+			add(e.Target, core[e.Target])
+			f.Edges = append(f.Edges, e)
+		}
+	}
+	return f
+}
+
+// Flows compone i flussi di dati (privacy.read).
+func (s *Service) Flows(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Flows, error) {
+	if err := requireRead(actor); err != nil {
+		return nil, err
+	}
+	apps, linked, err := catalog(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	edges, err := pgx.CollectRows(er, pgx.RowToStructByPos[FlowEdge])
+	out := &Flows{Treatments: []TreatmentFlow{}, Unlinked: unlinkedOf(apps, linked)}
+	countDataKinds(apps, out)
+	// Dipendenze tra applicazioni (relazioni del grafo EA con entrambi gli estremi applicazioni).
+	deps, err := privacysql.New(tx).ApplicationDependencies(ctx)
 	if err != nil {
 		return nil, err
+	}
+	edges := make([]FlowEdge, 0, len(deps))
+	for _, d := range deps {
+		edges = append(edges, FlowEdge(d))
 	}
 	list, err := s.Treatments(ctx, tx, actor, false)
 	if err != nil {
 		return nil, err
 	}
 	for _, t := range list {
-		core := map[string]bool{}
-		for _, a := range t.Applications {
-			core[a.ID] = true
-		}
-		f := TreatmentFlow{Treatment: TreatmentRef{ID: t.ID, Name: t.Name}, Nodes: []FlowNode{}, Edges: []FlowEdge{}}
-		seen := map[string]bool{}
-		add := func(id string, isCore bool) {
-			if seen[id] {
-				return
-			}
-			a, ok := apps[id]
-			if !ok {
-				return
-			}
-			seen[id] = true
-			f.Nodes = append(f.Nodes, FlowNode{AppRef: a, Core: isCore, Linked: linked[id]})
-			if !isCore && a.Personal && !core[id] {
-				f.Exposed++
-			}
-		}
-		for _, a := range t.Applications {
-			add(a.ID, true)
-		}
-		for _, e := range edges {
-			if core[e.Source] || core[e.Target] {
-				if _, ok := apps[e.Source]; !ok {
-					continue
-				}
-				if _, ok := apps[e.Target]; !ok {
-					continue
-				}
-				add(e.Source, core[e.Source])
-				add(e.Target, core[e.Target])
-				f.Edges = append(f.Edges, e)
-			}
-		}
-		out.Treatments = append(out.Treatments, f)
+		out.Treatments = append(out.Treatments, treatmentFlow(t, apps, linked, edges))
 	}
 	return out, nil
 }

@@ -1,0 +1,48 @@
+-- name: OpenReturnExists :one
+select exists (select 1 from demand_returns where request_id::text = sqlc.arg(request_id)::text and status = 'open')::boolean as found;
+
+-- name: ReviewOfProject :one
+select element_id::text as id from ext_review where element_id::text = sqlc.arg(review_id)::text and project_id::text = sqlc.arg(project_id)::text;
+
+-- name: InsertReturn :one
+insert into demand_returns (tenant_id, project_id, request_id, review_id, reason, constraints_text, alternatives, from_phase, to_phase, created_by)
+values (app_tenant(), sqlc.arg(project_id)::uuid, sqlc.arg(request_id)::uuid, sqlc.narg(review_id)::uuid, sqlc.arg(reason)::text, sqlc.arg(constraints)::text, sqlc.arg(alternatives)::jsonb,
+	sqlc.arg(from_phase)::text, sqlc.arg(to_phase)::text, sqlc.narg(created_by)::uuid) returning id::text as id;
+
+-- name: LockReturn :exec
+select 1 from demand_returns where id::text = sqlc.arg(id)::text for update;
+
+-- name: RaiseEstimate :one
+update ext_demand set estimate_high_cents = estimate_high_cents + sqlc.arg(extra_cents)::bigint where element_id::text = sqlc.arg(request_id)::text and estimate_high_cents is not null
+returning (estimate_high_cents - sqlc.arg(extra_cents)::bigint)::bigint as before;
+
+-- name: DecideReturn :exec
+update demand_returns set status = sqlc.arg(status)::text, decided_by = sqlc.narg(decided_by)::uuid, decided_at = now(), decision_note = sqlc.arg(note)::text,
+	chosen_alternative = sqlc.narg(chosen_alternative)::int, variation = sqlc.narg(variation)::jsonb
+where id::text = sqlc.arg(id)::text;
+
+-- name: OpenReturnOfProject :one
+select id::text as id from demand_returns where project_id::text = sqlc.arg(project_id)::text and status = 'open' limit 1;
+
+-- name: OpenReturnOfProjectExists :one
+select exists (select 1 from demand_returns where project_id::text = sqlc.arg(project_id)::text and status = 'open')::boolean as found;
+
+-- name: CloseReturnByAdmin :exec
+update demand_returns set status = 'closed', decided_by = sqlc.narg(decided_by)::uuid, decided_at = now(), decision_note = sqlc.arg(note)::text where id::text = sqlc.arg(id)::text;
+
+-- name: RequestIDsOfProject :many
+select request_id::text from project_requests where project_id::text = sqlc.arg(project_id)::text order by created_at;
+
+-- name: ReturnPhase :one
+select return_phase from demand_settings;
+
+-- name: SaveReturnPhase :exec
+insert into demand_settings (tenant_id, return_phase, updated_by, updated_at) values (app_tenant(), sqlc.narg(return_phase)::text, sqlc.narg(updated_by)::uuid, now())
+on conflict (tenant_id) do update set return_phase = excluded.return_phase, updated_by = excluded.updated_by, updated_at = now();
+
+-- name: NegativeReviewProposals :many
+select r.element_id::text as review_id, coalesce(e.ref, '')::text as key, e.title, coalesce(r.outcome_label, '')::text as outcome_label, r.decision_note, (r.work_package_id is not null)::boolean as work_package
+from ext_review r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id
+where r.project_id::text = sqlc.arg(project_id)::text and r.stage = 'concluded' and r.outcome_polarity = 'negative' and r.superseded_by is null
+  and not exists (select 1 from demand_returns d where d.review_id = r.element_id)
+order by r.decided_at desc nulls last;

@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,10 +12,9 @@ import (
 
 	"regia/internal/modules/devsecops/connectors/commitsync"
 	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
-	ghconn "regia/internal/modules/devsecops/connectors/github"
+	"regia/internal/modules/devsecops/connectors/gitea/internal/giteasql"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/profile"
-	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
@@ -147,8 +144,8 @@ const leaseMinutes = 15
 func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger string, sc Scope, a Actor) (*claim, error) {
 	c := &claim{runID: db.NewID(), tenantID: tenantID, integrationID: integrationID, trigger: trigger, scope: sc, actor: a}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var active bool
-		err := tx.QueryRow(ctx, "select active from integrations where id = $1 and kind = 'gitea'", integrationID).Scan(&active)
+		q := giteasql.New(tx)
+		active, err := q.IntegrationActive(ctx, integrationID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -158,19 +155,14 @@ func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger st
 		if !active {
 			return &Error{Status: 409, Code: "integration.inactive", Msg: "integrazione disattivata: riattivala per sincronizzare"}
 		}
-		tag, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id, lease_until, last_started_at, last_status)
-			values (app_tenant(), $1, now() + make_interval(mins => $2), now(), 'running')
-			on conflict (tenant_id, integration_id) do update set lease_until = excluded.lease_until, last_started_at = now(), last_status = 'running'
-			where connector_sync_state.lease_until is null or connector_sync_state.lease_until < now()`, integrationID, leaseMinutes)
+		n, err := q.ClaimSyncState(ctx, giteasql.ClaimSyncStateParams{IntegrationID: integrationID, LeaseMinutes: leaseMinutes})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrBusy
 		}
-		_, err = tx.Exec(ctx, `insert into connector_sync_runs (tenant_id, id, integration_id, trigger, scope, status)
-			values (app_tenant(), $1, $2, $3, $4, 'running')`, c.runID, integrationID, trigger, sc.label())
-		return err
+		return q.InsertSyncRun(ctx, giteasql.InsertSyncRunParams{ID: c.runID, IntegrationID: integrationID, Trigger: trigger, Scope: sc.label()})
 	})
 	if err != nil {
 		return nil, err
@@ -188,7 +180,7 @@ func (s *Service) SyncNow(ctx context.Context, a Actor, integrationID string, fu
 		return "", err
 	}
 	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.gitea.sync", "integration", integrationID, map[string]any{"full": full, "run": c.runID})
+		return audited(ctx, tx, a, "devsecops.gitea.sync", "integration", integrationID, syncAudit{Full: full, Run: c.runID})
 	}); err != nil {
 		return "", err
 	}
@@ -227,22 +219,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 
 // RunDue esegue, una dopo l'altra, le sincronizzazioni dovute di tutti i tenant.
 func (s *Service) RunDue(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `
-		select i.tenant_id::text, i.id::text from integrations i
-		left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-		where i.kind = 'gitea' and i.active
-		  and (st.next_run_at is null or st.next_run_at <= now())
-		  and (st.lease_until is null or st.lease_until < now())
-		order by st.next_run_at nulls first limit 20`)
-	if err != nil {
-		return 0, err
-	}
-	type due struct{ tenant, id string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
-		var d due
-		err := r.Scan(&d.tenant, &d.id)
-		return d, err
-	})
+	list, err := giteasql.New(s.o.DB.Owner).DueIntegrations(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -252,7 +229,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		c, err := s.claim(ctx, d.tenant, d.id, "schedule", Scope{}, Actor{TenantID: d.tenant})
+		c, err := s.claim(ctx, d.TenantID, d.ID, "schedule", Scope{}, Actor{TenantID: d.TenantID})
 		if errors.Is(err, ErrBusy) {
 			continue
 		}
@@ -272,8 +249,7 @@ func (s *Service) SyncScoped(ctx context.Context, tenantID, integrationID string
 	c, err := s.claim(ctx, tenantID, integrationID, "webhook", sc, Actor{TenantID: tenantID})
 	if errors.Is(err, ErrBusy) {
 		return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "update connector_sync_state set next_run_at = now() where integration_id = $1", integrationID)
-			return err
+			return giteasql.New(tx).ExpediteSync(ctx, integrationID)
 		})
 	}
 	if err != nil {
@@ -307,18 +283,13 @@ func (s *Service) loadInput(ctx context.Context, tenantID, integrationID string,
 		if in.def, in.version, err = definitionFor(ctx, tx, in.it.Config.ProfileID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectRepo+` and r.integration_id = $1 and r.mapping_status = 'confirmed' and r.missing_since is null
-			order by lower(r.full_name)`, integrationID)
+		all, err := giteasql.New(tx).ConfirmedRepos(ctx, integrationID)
 		if err != nil {
 			return err
 		}
-		all, err := scanRepos(rows)
-		if err != nil {
-			return err
-		}
-		for _, r := range all {
-			if len(ids) == 0 || slices.Contains(ids, r.ID) {
-				in.repos = append(in.repos, r)
+		for _, x := range all {
+			if len(ids) == 0 || slices.Contains(ids, x.ID) {
+				in.repos = append(in.repos, repoRowOf(giteasql.ReposRow(x)))
 			}
 		}
 		return nil
@@ -330,121 +301,148 @@ func (s *Service) loadInput(ctx context.Context, tenantID, integrationID string,
 	return in, nil
 }
 
+// execState raccoglie l'esito di una sincronizzazione mentre i passi la portano avanti.
+type execState struct {
+	st        Stats
+	status    string
+	errMsg    string
+	rate      *ghapi.RateLimit
+	rateReset time.Time
+}
+
+// stop registra l'errore e dice se è tale da fermare il ciclo sui repository.
+func (ex *execState) stop(err error) bool {
+	if reset, ok := giteaapi.IsRateLimited(err); ok {
+		ex.status, ex.errMsg, ex.rateReset = "rate_limited", err.Error(), reset
+		return true
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		ex.status, ex.errMsg = "error", "sincronizzazione interrotta: "+err.Error()
+		return true
+	}
+	return false
+}
+
 func (s *Service) execute(ctx context.Context, c *claim) {
 	start := s.o.Now()
-	st := Stats{}
-	status := "ok"
-	var errMsg string
-	var rate *ghapi.RateLimit
-	var rateReset time.Time
+	ex := &execState{status: "ok"}
 	sc := c.scope.normalized()
 
-	func() {
-		in, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.RepoIDs)
-		if err != nil {
-			status, errMsg = "error", err.Error()
-			return
-		}
-		st.ProfileVersion = in.version
-		cl, err := s.client(in.it.Config, in.sec)
-		if err != nil {
-			status, errMsg = "error", "configurazione: "+err.Error()
-			return
-		}
-		defer func() {
-			r := cl.Rate()
-			if r.Limit > 0 {
-				rate = &r
-			}
-			st.Requests = cl.Requests()
-		}()
-		stop := func(err error) bool {
-			if reset, ok := giteaapi.IsRateLimited(err); ok {
-				status, errMsg, rateReset = "rate_limited", err.Error(), reset
-				return true
-			}
-			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-				status, errMsg = "error", "sincronizzazione interrotta: "+err.Error()
-				return true
-			}
-			return false
-		}
-		if sc.Discover {
-			res, err := s.discover(ctx, c.tenantID, in.it, cl)
-			if err != nil {
-				if stop(err) {
-					return
-				}
-				st.fail("scoperta dei repository: " + err.Error())
-			} else {
-				st.Discovered, st.NewRepos = res.Found, res.New
-				if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.RepoIDs); err == nil {
-					in.repos = in2.repos // i repository scomparsi non si sincronizzano più
-				}
-			}
-		}
-		for _, r := range in.repos {
-			if ctx.Err() != nil {
-				stop(ctx.Err())
-				return
-			}
-			st.Repos++
-			objs, cur, err := s.syncRepo(ctx, cl, in, r, sc)
-			for _, w := range objs.warnings {
-				st.warn(r.FullName + ": " + w)
-			}
-			if err != nil {
-				s.repoError(ctx, c.tenantID, r.ID, err)
-				if stop(err) {
-					return
-				}
-				st.fail(r.FullName + ": " + err.Error())
-				continue
-			}
-			linked, err := s.ingestRepo(ctx, c, r, objs, cur)
-			if err != nil {
-				s.repoError(ctx, c.tenantID, r.ID, err)
-				st.fail(r.FullName + ": archiviazione: " + err.Error())
-				continue
-			}
-			st.Releases += len(objs.releases)
-			for _, ro := range objs.releases {
-				if ro.SBOM != nil {
-					st.SBOMs++
-				}
-				if ro.Vulns != nil {
-					st.VulnReports++
-				}
-			}
-			st.Attachments += objs.attachments
-			if objs.checkRun != nil {
-				st.CheckRuns++
-			}
-			st.Commits += linked
-			for _, u := range objs.updates {
-				st.DependencyUpdates += len(u.Updates)
-			}
-		}
-	}()
+	s.syncClaimed(ctx, c, sc, ex)
 
 	// Prima sincronizzazione riuscita: le metriche DORA si calcolano subito (poi ogni ora).
-	if status == "ok" || status == "partial" {
+	if ex.status == "ok" || ex.status == "partial" {
 		if err := commitsync.RecomputeFirst(context.WithoutCancel(ctx), s.o.DB, c.tenantID, s.o.Ingestor); err != nil {
-			st.warn("metriche DORA non ricalcolate: " + err.Error())
+			ex.st.warn("metriche DORA non ricalcolate: " + err.Error())
 		}
 	}
-	if status == "ok" && len(st.Errors) > 0 {
-		status = "partial"
-		errMsg = st.Errors[0]
+	if ex.status == "ok" && len(ex.st.Errors) > 0 {
+		ex.status = "partial"
+		ex.errMsg = ex.st.Errors[0]
 	}
-	st.DurationMS = s.o.Now().Sub(start).Milliseconds()
-	s.finish(context.WithoutCancel(ctx), c, st, status, errMsg, rate, rateReset)
+	ex.st.DurationMS = s.o.Now().Sub(start).Milliseconds()
+	s.finish(context.WithoutCancel(ctx), c, ex.st, ex.status, ex.errMsg, ex.rate, ex.rateReset)
+}
+
+// syncClaimed esegue la lettura vera e propria; il defer che salva limiti e richieste del
+// client scatta qui, prima che execute chiuda il resoconto.
+func (s *Service) syncClaimed(ctx context.Context, c *claim, sc Scope, ex *execState) {
+	in, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.RepoIDs)
+	if err != nil {
+		ex.status, ex.errMsg = "error", err.Error()
+		return
+	}
+	ex.st.ProfileVersion = in.version
+	cl, err := s.client(in.it.Config, in.sec)
+	if err != nil {
+		ex.status, ex.errMsg = "error", "configurazione: "+err.Error()
+		return
+	}
+	defer func() {
+		r := cl.Rate()
+		if r.Limit > 0 {
+			ex.rate = &r
+		}
+		ex.st.Requests = cl.Requests()
+	}()
+	if sc.Discover && s.discoverStep(ctx, c, sc, ex, in, cl) {
+		return
+	}
+	for _, r := range in.repos {
+		if ctx.Err() != nil {
+			ex.stop(ctx.Err())
+			return
+		}
+		ex.st.Repos++
+		if s.syncOneRepo(ctx, c, sc, ex, in, cl, r) {
+			return
+		}
+	}
+}
+
+// discoverStep cerca i repository nuovi; restituisce true se la sincronizzazione va chiusa.
+func (s *Service) discoverStep(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *giteaapi.Client) bool {
+	res, err := s.discover(ctx, c.tenantID, in.it, cl)
+	if err != nil {
+		if ex.stop(err) {
+			return true
+		}
+		ex.st.fail("scoperta dei repository: " + err.Error())
+		return false
+	}
+	ex.st.Discovered, ex.st.NewRepos = res.Found, res.New
+	if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.RepoIDs); err == nil {
+		in.repos = in2.repos // i repository scomparsi non si sincronizzano più
+	}
+	return false
+}
+
+// syncOneRepo legge e archivia un repository e somma i suoi numeri; restituisce true se la
+// sincronizzazione va chiusa (un errore che non la ferma passa al repository successivo).
+func (s *Service) syncOneRepo(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *giteaapi.Client, r repoRow) bool {
+	st := &ex.st
+	objs, cur, err := s.syncRepo(ctx, cl, in, r, sc)
+	for _, w := range objs.warnings {
+		st.warn(r.FullName + ": " + w)
+	}
+	if err != nil {
+		s.repoError(ctx, c.tenantID, r.ID, err)
+		if ex.stop(err) {
+			return true
+		}
+		st.fail(r.FullName + ": " + err.Error())
+		return false
+	}
+	linked, err := s.ingestRepo(ctx, c, r, objs, cur)
+	if err != nil {
+		s.repoError(ctx, c.tenantID, r.ID, err)
+		st.fail(r.FullName + ": archiviazione: " + err.Error())
+		return false
+	}
+	st.Releases += len(objs.releases)
+	for _, ro := range objs.releases {
+		if ro.SBOM != nil {
+			st.SBOMs++
+		}
+		if ro.Vulns != nil {
+			st.VulnReports++
+		}
+	}
+	st.Attachments += objs.attachments
+	if objs.checkRun != nil {
+		st.CheckRuns++
+	}
+	st.Commits += linked
+	for _, u := range objs.updates {
+		st.DependencyUpdates += len(u.Updates)
+	}
+	return false
 }
 
 func (s *Service) repoError(ctx context.Context, tenantID, id string, err error) {
 	_ = s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, e := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", id, clip.Runes(err.Error(), 1000))
-		return e
+		msg := clip.Runes(err.Error(), 1000)
+		return giteasql.New(tx).SetRepoError(ctx, giteasql.SetRepoErrorParams{ID: id, LastError: &msg})
 	})
 }
 
@@ -460,8 +458,9 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var interval int
-		if err := tx.QueryRow(ctx, "select coalesce((config->>'interval_minutes')::int, 30) from integrations where id = $1", c.integrationID).Scan(&interval); err != nil {
+		q := giteasql.New(tx)
+		interval, err := q.IntegrationInterval(ctx, c.integrationID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil // integrazione cancellata durante la sincronizzazione
 			}
@@ -473,18 +472,14 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		}
 		// Una sincronizzazione mirata (webhook) non sposta quella pianificata.
 		keepNext := c.trigger == "webhook" && reset.IsZero()
-		if _, err := tx.Exec(ctx, `update connector_sync_state set lease_until = null, last_finished_at = now(), last_status = $2, last_error = $3,
-			rate_limit = coalesce($4::jsonb, rate_limit), next_run_at = case when $6 then next_run_at else $5 end
-			where integration_id = $1`, c.integrationID, status, errp, rateJSON, next, keepNext); err != nil {
+		if err := q.FinishSyncState(ctx, giteasql.FinishSyncStateParams{IntegrationID: c.integrationID, Status: status, Error: errp,
+			RateLimit: rateJSON, NextRunAt: next, KeepNext: keepNext}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_runs set status = $2, stats = $3, error = $4, finished_at = now() where id = $1`,
-			c.runID, status, statsJSON, errp); err != nil {
+		if err := q.FinishSyncRun(ctx, giteasql.FinishSyncRunParams{ID: c.runID, Status: status, Stats: statsJSON, Error: errp}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `delete from connector_sync_runs where integration_id = $1 and id not in (
-			select id from connector_sync_runs where integration_id = $1 order by started_at desc limit 50)`, c.integrationID)
-		return err
+		return q.PruneSyncRuns(ctx, c.integrationID)
 	})
 	if err != nil {
 		s.o.Log.Warn("connettore Gitea: esito della sincronizzazione non salvato", "integration", c.integrationID, "error", err)
@@ -498,390 +493,19 @@ func (s *Service) Runs(ctx context.Context, tenantID, integrationID string) ([]R
 		if _, _, err := s.load(ctx, tx, integrationID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select id, trigger, scope, status, stats, error, started_at, finished_at from connector_sync_runs
-			where integration_id = $1 order by started_at desc limit 30`, integrationID)
+		rows, err := giteasql.New(tx).SyncRuns(ctx, integrationID)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) {
-			var run Run
-			var stats []byte
-			err := r.Scan(&run.ID, &run.Trigger, &run.Scope, &run.Status, &stats, &run.Error, &run.StartedAt, &run.FinishedAt)
-			_ = json.Unmarshal(stats, &run.Stats)
-			return run, err
-		})
-		return err
+		for _, r := range rows {
+			run := Run{ID: r.ID, Trigger: r.Trigger, Scope: r.Scope, Status: r.Status, Error: r.Error, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
+			_ = json.Unmarshal(r.Stats, &run.Stats)
+			out = append(out, run)
+		}
+		return nil
 	})
 	if out == nil {
 		out = []Run{}
 	}
 	return out, err
-}
-
-// ---------------------------------------------------------------------
-// Un repository
-// ---------------------------------------------------------------------
-
-type repoObjects struct {
-	releases  []profile.ReleaseOutput
-	checkRun  *contract.CheckRun
-	commits   []contract.Commit
-	commitLog []contract.Commit // registro di tutti i commit letti
-	// updates: gli aggiornamenti delle dipendenze da consegnare, un elenco per ogni motore cambiato.
-	updates []contract.DependencyUpdates
-	// renovate: il file di Renovate riletto e le pull request aperte (nil: niente da consegnare).
-	renovate *contract.RenovateConfigRead
-	// branches: il ramo principale e le pull request aperte, se cambiati; pullChecks: i loro controlli.
-	branches    *contract.BranchSet
-	pullChecks  []contract.CheckRun
-	warnings    []string
-	attachments int
-}
-
-const maxReleasesPerSync = 50
-
-func isSHA(s string) bool {
-	if len(s) != 40 {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-			return false
-		}
-	}
-	return true
-}
-
-// releaseFingerprint cambia quando cambia la release o i suoi allegati (un allegato aggiunto
-// dopo la pubblicazione): la release si rilegge.
-func releaseFingerprint(r giteaapi.Release) string {
-	var b strings.Builder
-	b.WriteString(r.TagName)
-	fmt.Fprintf(&b, "@%d#%d", r.At().Unix(), r.ID)
-	var ls []string
-	for _, l := range r.Assets {
-		ls = append(ls, fmt.Sprintf("%s=%d", l.Name, l.Size))
-	}
-	slices.Sort(ls)
-	for _, l := range ls {
-		b.WriteString("|" + l)
-	}
-	return b.String()
-}
-
-// readRelease traduce una release con i suoi allegati. complete è falso se un allegato
-// presente non si è scaricato: la release si riproverà.
-func (s *Service) readRelease(ctx context.Context, cl *giteaapi.Client, def *profile.Definition, svc contract.Service, repo string,
-	rel giteaapi.Release, env string) (profile.ReleaseOutput, resolved, bool, error) {
-	res, err := s.resolveAssets(ctx, cl, rel, def)
-	if err != nil {
-		return profile.ReleaseOutput{}, res, false, err
-	}
-	in := profile.ReleaseInput{Service: svc, Tag: rel.TagName, Name: rel.Name, Author: rel.Author.Login, URL: rel.HTMLURL,
-		PublishedAt: rel.At(), Assets: res.Assets, Present: res.Present}
-	if sha, err := cl.TagCommit(ctx, repo, rel.TagName); err == nil && isSHA(sha) {
-		in.Commit = sha
-	} else if err != nil {
-		if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-			return profile.ReleaseOutput{}, res, false, err
-		}
-	}
-	out := def.ExtractRelease(in, env)
-	out.Warnings = append(append([]string{}, res.Warnings...), out.Warnings...)
-	return out, res, !res.Incomplete, nil
-}
-
-// statusInputs traduce gli stati di un commit nei check run del profilo.
-func statusInputs(sts []giteaapi.Status) []profile.CheckRunInput {
-	out := make([]profile.CheckRunInput, 0, len(sts))
-	for _, st := range sts {
-		ci := profile.CheckRunInput{ID: strconv.FormatInt(st.ID, 10), Name: st.Context, URL: st.TargetURL, Summary: clip.Runes(st.Description, 300)}
-		switch st.State {
-		case "success":
-			ci.Status, ci.Conclusion = "completed", "success"
-		case "failure", "error":
-			ci.Status, ci.Conclusion = "completed", "failure"
-		case "warning":
-			ci.Status, ci.Conclusion = "completed", "neutral"
-		default: // pending
-			ci.Status = "in_progress"
-		}
-		if ci.Status == "completed" {
-			ci.CompletedAt = st.UpdatedAt.UTC()
-			if ci.CompletedAt.IsZero() {
-				ci.CompletedAt = st.CreatedAt.UTC()
-			}
-		}
-		out = append(out, ci)
-	}
-	return out
-}
-
-// syncRepo legge da Gitea ciò che è cambiato in un repository (nessuna scrittura).
-func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInput, r repoRow, sc Scope) (repoObjects, repoCursors, error) {
-	var objs repoObjects
-	var cur repoCursors
-	_ = json.Unmarshal(r.cursors, &cur)
-	next := repoCursors{Releases: map[string]string{}, ChecksMark: cur.ChecksMark, Commits: cur.Commits, Updates: cur.Updates,
-		RenovateSHA: cur.RenovateSHA, Branches: cur.Branches, PullChecks: cur.PullChecks, HeadSHA: cur.HeadSHA, HeadAt: cur.HeadAt}
-	for k, v := range cur.Releases {
-		next.Releases[k] = v
-	}
-	svc := serviceOf(r.Repo)
-	def := in.def
-
-	if sc.Releases {
-		var todo []giteaapi.Release
-		seenRun := 0
-		err := cl.Releases(ctx, r.FullName, 5, func(rel giteaapi.Release) (bool, error) {
-			if rel.Draft || !def.AcceptsRepoTag(r.FullName, rel.TagName, rel.Prerelease) {
-				return false, nil
-			}
-			if !sc.Full && cur.Releases[rel.TagName] == releaseFingerprint(rel) {
-				seenRun++
-				return seenRun >= 10, nil // dieci già lette di fila: il resto è storia nota
-			}
-			seenRun = 0
-			todo = append(todo, rel)
-			return len(todo) >= maxReleasesPerSync, nil
-		})
-		if err != nil {
-			return objs, cur, fmt.Errorf("release: %w", err)
-		}
-		for i := len(todo) - 1; i >= 0; i-- { // dalla più vecchia: l'ordine dei rilasci conta
-			rel := todo[i]
-			out, res, complete, err := s.readRelease(ctx, cl, def, svc, r.FullName, rel, in.env)
-			if err != nil {
-				return objs, cur, err
-			}
-			objs.warnings = append(objs.warnings, out.Warnings...)
-			objs.attachments += res.Downloaded
-			objs.releases = append(objs.releases, out)
-			if complete {
-				next.Releases[rel.TagName] = releaseFingerprint(rel)
-			}
-		}
-		if len(next.Releases) > 300 { // i cursori non crescono senza limite
-			for k := range next.Releases {
-				if len(next.Releases) <= 200 {
-					break
-				}
-				delete(next.Releases, k)
-			}
-		}
-	}
-
-	head := ""
-	if sc.Checks && r.DefaultBranch != "" {
-		cs, err := cl.CombinedStatus(ctx, r.FullName, r.DefaultBranch)
-		if err != nil {
-			return objs, cur, fmt.Errorf("stati del branch %s: %w", r.DefaultBranch, err)
-		}
-		head = cs.SHA
-		if cs.SHA != "" && len(cs.Statuses) > 0 {
-			runs := statusInputs(cs.Statuses)
-			cr, ready := def.BuildCheckRun(svc, cs.SHA, r.DefaultBranch, runs, in.verdict)
-			mark := cs.SHA + ":" + cs.State
-			if ready && (sc.Full || mark != cur.ChecksMark) {
-				if cr.RunID == "" {
-					cr.RunID = cs.SHA[:min(len(cs.SHA), 12)]
-				}
-				if cr.At.IsZero() {
-					cr.At = s.o.Now().UTC()
-				}
-				objs.checkRun = &cr
-				next.ChecksMark = mark
-			}
-		}
-	}
-
-	if sc.Commits && r.DefaultBranch != "" {
-		res, err := commitsync.Read(ctx, commitSource{cl: cl, repo: r.FullName, branch: r.DefaultBranch}, svc, cur.Commits, sc.Full, s.o.Now())
-		if err != nil {
-			// I commit sono un di più: un errore (repository vuoto, Gitea vecchio senza `since`) non ferma
-			// release e controlli; il cursore dei commit non avanza e la volta dopo si riprova.
-			if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-				return objs, cur, err
-			}
-			objs.warnings = append(objs.warnings, err.Error())
-		} else {
-			objs.commits = res.Commits
-			objs.commitLog = res.Log
-			next.Commits = res.Next
-			objs.warnings = append(objs.warnings, res.Warnings...)
-		}
-	}
-	if sc.Commits {
-		// Le pull request aperte dei robot delle dipendenze (renovate[bot], dependabot[bot] e gli
-		// autori in più, di solito l'utente del Renovate self-hosted). Un errore è un avviso e
-		// l'impronta non avanza.
-		pulls, truncated, err := cl.OpenPulls(ctx, r.FullName, 0)
-		switch {
-		case err != nil:
-			if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-				return objs, cur, err
-			}
-			objs.warnings = append(objs.warnings, "pull request aperte: "+err.Error())
-		// Con l'elenco troncato non si consegna: l'elenco di un motore è completo e chiuderebbe
-		// per errore gli aggiornamenti oltre la soglia.
-		case truncated:
-			objs.warnings = append(objs.warnings, fmt.Sprintf("più di %d pull request aperte: gli aggiornamenti delle dipendenze non si leggono, perché l'elenco non sarebbe completo", ghapi.MaxOpenPulls))
-		default:
-			batches, fp := ghconn.BuildDependencyUpdates(svc, pulls, in.it.Config.UpdateAuthors)
-			for _, b := range batches {
-				if sc.Full || fp[b.Engine] != cur.Updates[b.Engine] {
-					objs.updates = append(objs.updates, b)
-				}
-			}
-			next.Updates = fp
-		}
-		rn := &contract.RenovateConfigRead{Service: svc, At: s.o.Now().UTC()}
-		if err == nil && !truncated {
-			rn.OpenPulls = make([]int, 0, len(pulls))
-			for _, p := range pulls {
-				rn.OpenPulls = append(rn.OpenPulls, p.Number)
-			}
-		}
-		// Il file di Renovate si rilegge quando cambia il ramo principale (una pull request unita,
-		// la proposta di Regia compresa); un errore è un avviso e la volta dopo si riprova.
-		if head == "" && r.DefaultBranch != "" {
-			cs, err := cl.CombinedStatus(ctx, r.FullName, r.DefaultBranch)
-			switch {
-			case err != nil:
-				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-					return objs, cur, err
-				}
-				objs.warnings = append(objs.warnings, "file di Renovate non riletto: "+err.Error())
-			default:
-				head = cs.SHA
-			}
-		}
-		if head != "" && (sc.Full || head != cur.RenovateSHA) {
-			f, err := readRenovateFile(ctx, cl, r.FullName, r.DefaultBranch)
-			switch {
-			case err != nil:
-				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-					return objs, cur, err
-				}
-				objs.warnings = append(objs.warnings, "file di Renovate non riletto: "+err.Error())
-			default:
-				rn.File = f
-				next.RenovateSHA = head
-			}
-		}
-		if rn.File != nil || rn.OpenPulls != nil {
-			objs.renovate = rn
-		}
-		if rn.OpenPulls != nil {
-			if head != "" && head != cur.HeadSHA {
-				if next.HeadAt, err = cl.CommitTime(ctx, r.FullName, head); err != nil || next.HeadAt.IsZero() {
-					if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-						return objs, cur, err
-					}
-					next.HeadAt = s.o.Now().UTC()
-				}
-				next.HeadSHA = head
-			}
-			set, fp := ghconn.BuildBranches(svc, r.DefaultBranch, next.HeadSHA, next.HeadAt, pulls, in.it.Config.UpdateAuthors)
-			if sc.Full || fp != cur.Branches {
-				objs.branches, next.Branches = &set, fp
-			}
-			done := cur.PullChecks
-			if sc.Full {
-				done = nil
-			}
-			objs.pullChecks, next.PullChecks, err = ghconn.PullChecks(ctx, svc, def, in.verdict, pulls, done, s.o.Now().UTC(), func(ctx context.Context, sha string) ([]profile.CheckRunInput, error) {
-				cs, err := cl.CombinedStatus(ctx, r.FullName, sha)
-				if err != nil {
-					return nil, err
-				}
-				return statusInputs(cs.Statuses), nil
-			})
-			if err != nil {
-				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-					return objs, cur, err
-				}
-				objs.warnings = append(objs.warnings, "controlli delle pull request: "+err.Error())
-			}
-		}
-	}
-	return objs, next, nil
-}
-
-// ingestRepo consegna gli oggetti di un repository e ne salva i cursori, insieme.
-// ingestRepo restituisce quanti collegamenti commit → elemento nuovi ha creato.
-func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repoObjects, cur repoCursors) (int, error) {
-	linked := 0
-	curJSON, _ := json.Marshal(cur)
-	ing := s.o.Ingestor
-	act := systemActor(c.actor)
-	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		linked = 0
-		if si, ok := ing.(contract.ServiceIngestor); ok {
-			if err := si.IngestService(ctx, tx, act, serviceOf(r.Repo)); err != nil {
-				return err
-			}
-		}
-		for _, ro := range objs.releases {
-			if err := ing.IngestRelease(ctx, tx, act, ro.Release); err != nil {
-				return err
-			}
-			if ro.SBOM != nil {
-				if err := ing.IngestSBOM(ctx, tx, act, *ro.SBOM); err != nil {
-					return err
-				}
-			}
-			if ro.Vulns != nil {
-				if err := ing.IngestVulnReport(ctx, tx, act, *ro.Vulns); err != nil {
-					return err
-				}
-			}
-		}
-		if objs.checkRun != nil {
-			if err := ing.IngestCheckRun(ctx, tx, act, *objs.checkRun); err != nil {
-				return err
-			}
-		}
-		if ci, ok := ing.(contract.CommitIngestor); ok && len(objs.commits) > 0 {
-			n, err := ci.IngestCommits(ctx, tx, act, serviceOf(r.Repo), objs.commits)
-			if err != nil {
-				return err
-			}
-			linked = n
-		}
-		if err := ingestCommitLog(ctx, tx, ing, act, serviceOf(r.Repo), objs.commitLog); err != nil {
-			return err
-		}
-		if bi, ok := ing.(contract.BranchIngestor); ok && objs.branches != nil {
-			if err := bi.IngestBranches(ctx, tx, act, *objs.branches); err != nil {
-				return err
-			}
-		}
-		for _, c := range objs.pullChecks {
-			if err := ing.IngestCheckRun(ctx, tx, act, c); err != nil {
-				return err
-			}
-		}
-		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
-			for _, u := range objs.updates {
-				if err := di.IngestDependencyUpdates(ctx, tx, act, u); err != nil {
-					return err
-				}
-			}
-		}
-		if ri, ok := ing.(contract.RenovateConfigIngestor); ok && objs.renovate != nil {
-			if err := ri.IngestRenovateConfig(ctx, tx, act, *objs.renovate); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.Exec(ctx, `update connector_repositories set cursors = $2, last_synced_at = now(), last_error = null, updated_at = now()
-			where id = $1`, r.ID, curJSON); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, "update connector_sync_state set lease_until = now() + make_interval(mins => $2) where integration_id = $1",
-			c.integrationID, leaseMinutes)
-		return err
-	})
-	return linked, err
 }

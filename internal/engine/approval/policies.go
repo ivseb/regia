@@ -16,10 +16,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
 	"regia/internal/engine"
-	"regia/internal/platform/audit"
-	"regia/internal/platform/db"
+	"regia/internal/engine/approval/internal/policysql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -155,31 +153,25 @@ func canRead(a engine.Actor) bool { return a.Has("element.read") || a.Has(permTe
 
 // loadProcesses: processi non archiviati con le fasi della versione in vigore.
 func loadProcesses(ctx context.Context, tx pgx.Tx) ([]procInfo, error) {
-	rows, err := tx.Query(ctx, `select pd.key, pd.name, pd.type_id::text, pv.definition
-		from process_definitions pd
-		join process_versions pv on pv.tenant_id = pd.tenant_id and pv.process_id = pd.id and pv.status = 'published'
-		where not pd.archived order by pd.priority, lower(pd.name)`)
+	rows, err := policysql.New(tx).PublishedProcesses(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []procInfo
-	var p procInfo
-	var raw []byte
-	_, err = pgx.ForEachRow(rows, []any{&p.key, &p.name, &p.typeID, &raw}, func() error {
+	for _, p := range rows {
 		var def struct {
 			Phases []struct {
 				Name string `json:"name"`
 			} `json:"phases"`
 		}
-		_ = json.Unmarshal(raw, &def) // definizione illeggibile: il processo si mostra senza fasi
-		x := procInfo{key: p.key, name: p.name, typeID: p.typeID}
+		_ = json.Unmarshal(p.Definition, &def) // definizione illeggibile: il processo si mostra senza fasi
+		x := procInfo{key: p.Key, name: p.Name, typeID: p.TypeID}
 		for _, ph := range def.Phases {
 			x.phases = append(x.phases, ph.Name)
 		}
 		out = append(out, x)
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }
 
 func hasPhase(phases []string, name string) (string, bool) {
@@ -265,28 +257,13 @@ func (s *Service) classify(p *PolicySummary, procs []procInfo, actor engine.Acto
 // (incarichi di gestore); se non ce ne sono, ripiega sui ruoli che concedono il permesso d'area, come
 // prima. fallback tiene i ruoli già calcolati per permesso, per non rifarli a ogni iter.
 func managersOf(ctx context.Context, tx pgx.Tx, policyID, perm string, fallback map[string][]Manager) ([]Manager, error) {
-	rows, err := tx.Query(ctx, `select case when o.group_id is not null or o.holder_unit_id is not null then 'group' else 'person' end,
-			coalesce(g.name, m.display_name, u.name),
-			case when o.group_id is not null then (select count(*) from group_effective_members(o.group_id))::int
-			     when o.holder_unit_id is not null then (select count(*) from unit_members um where um.unit_id = o.holder_unit_id
-			       and (um.valid_to is null or um.valid_to >= current_date))::int
-			     else 1 end
-		from config_assignments o
-		left join groups g on g.tenant_id = o.tenant_id and g.id = o.group_id
-		left join members m on m.tenant_id = o.tenant_id and m.id = o.member_id
-		left join org_units u on u.tenant_id = o.tenant_id and u.id = o.holder_unit_id
-		where o.area = 'approvals' and ((o.kind = '' and o.key = '') or (o.kind = 'approval_policy' and o.key = $1))
-		order by o.kind = '', lower(coalesce(g.name, m.display_name, u.name))`, policyID)
+	rows, err := policysql.New(tx).PolicyManagers(ctx, policyID)
 	if err != nil {
 		return nil, err
 	}
-	own, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Manager, error) {
-		m := Manager{Owner: true}
-		err := r.Scan(&m.Kind, &m.Name, &m.People)
-		return m, err
-	})
-	if err != nil {
-		return nil, err
+	own := make([]Manager, 0, len(rows))
+	for _, r := range rows {
+		own = append(own, Manager{Owner: true, Kind: r.Kind, Name: r.Name, People: int(r.People)})
 	}
 	if len(own) > 0 {
 		return own, nil
@@ -302,7 +279,7 @@ func managersOf(ctx context.Context, tx pgx.Tx, policyID, perm string, fallback 
 // managers: ruoli che concedono il permesso (senza «*», salvo che serva tenant.admin o che
 // nessun altro ruolo lo conceda) e gruppi che hanno uno di quei ruoli.
 func managers(ctx context.Context, tx pgx.Tx, perm string) ([]Manager, error) {
-	rows, err := tx.Query(ctx, `select r.id::text, r.name, r.permissions from roles r where r.scopes && array['org', 'unit'] order by lower(r.name)`)
+	rows, err := policysql.New(tx).OrgRoles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -310,13 +287,9 @@ func managers(ctx context.Context, tx pgx.Tx, perm string) ([]Manager, error) {
 		id, name string
 		perms    []string
 	}
-	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (role, error) {
-		var x role
-		err := r.Scan(&x.id, &x.name, &x.perms)
-		return x, err
-	})
-	if err != nil {
-		return nil, err
+	all := make([]role, 0, len(rows))
+	for _, r := range rows {
+		all = append(all, role{r.ID, r.Name, r.Permissions})
 	}
 	pick := func(p string) []role {
 		var out []role
@@ -340,13 +313,7 @@ func managers(ctx context.Context, tx pgx.Tx, perm string) ([]Manager, error) {
 		out = append(out, Manager{Kind: "role", Name: r.name})
 		ids = append(ids, r.id)
 	}
-	grows, err := tx.Query(ctx, `select distinct g.name from role_assignments ra
-		join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-		where ra.role_id::text = any($1) and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null order by g.name`, ids)
-	if err != nil {
-		return nil, err
-	}
-	groups, err := pgx.CollectRows(grows, pgx.RowTo[string])
+	groups, err := policysql.New(tx).RoleHolderGroups(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -356,14 +323,10 @@ func managers(ctx context.Context, tx pgx.Tx, perm string) ([]Manager, error) {
 	return out, nil
 }
 
-const policySelect = `select p.id::text, p.name, p.stage, coalesce(t.key, ''), coalesce(p.type_id::text, ''), p.version, p.updated_at, um.display_name,
-	(select count(*) from approval_requests rq where rq.tenant_id = p.tenant_id and rq.policy_id = p.id and rq.status = 'pending')
-	from approval_policies p
-	left join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-	left join members um on um.tenant_id = p.tenant_id and um.id = p.updated_by`
-
-func scanSummary(r pgx.Row, p *PolicySummary) error {
-	return r.Scan(&p.ID, &p.Name, &p.Stage, &p.Type, &p.typeID, &p.Version, &p.UpdatedAt, &p.UpdatedBy, &p.OpenRequests)
+// summaryFromRow converte una riga delle query delle politiche (tutte con le stesse colonne).
+func summaryFromRow(r policysql.ActivePoliciesRow) PolicySummary {
+	return PolicySummary{ID: r.ID, Name: r.Name, Stage: r.Stage, Type: r.TypeKey, typeID: r.TypeID, Version: int(r.Version),
+		UpdatedAt: r.UpdatedAt, UpdatedBy: r.UpdatedByName, OpenRequests: int(r.OpenRequests)}
 }
 
 // Policies elenca le politiche attive con il «dove», chi le amministra e se l'attore può modificarle.
@@ -379,24 +342,13 @@ func (s *Service) Policies(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if err != nil {
 		return nil, err
 	}
-	q := policySelect + ` where p.active`
-	args := []any{}
-	if f.Stage != "" {
-		args = append(args, f.Stage)
-		q += fmt.Sprintf(" and p.stage = $%d", len(args))
-	}
-	q += ` order by p.stage like '@%', lower(p.stage), p.type_id nulls last, p.name`
-	rows, err := tx.Query(ctx, q, args...)
+	rows, err := policysql.New(tx).ActivePolicies(ctx, sqlval.OptionalString(f.Stage))
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (PolicySummary, error) {
-		var p PolicySummary
-		err := scanSummary(r, &p)
-		return p, err
-	})
-	if err != nil {
-		return nil, err
+	list := make([]PolicySummary, 0, len(rows))
+	for _, r := range rows {
+		list = append(list, summaryFromRow(r))
 	}
 	out := []PolicySummary{}
 	mgr := map[string][]Manager{}
@@ -421,15 +373,28 @@ func (s *Service) summary(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	if !engine.IsUUID(id) {
 		return nil, nil, engine.ErrNotFound
 	}
-	q := policySelect + ` where p.id = $1`
-	if lock {
-		q += ` for update of p`
-	}
 	var p PolicySummary
-	if err := scanSummary(tx.QueryRow(ctx, q, id), &p); errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil, engine.ErrNotFound
-	} else if err != nil {
-		return nil, nil, err
+	q := policysql.New(tx)
+	if lock {
+		row, err := q.PolicyByIDForUpdate(ctx, id)
+		if err == nil {
+			p = summaryFromRow(policysql.ActivePoliciesRow(row))
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil, engine.ErrNotFound
+		} else if err != nil {
+			return nil, nil, err
+		}
+	} else {
+		row, err := q.PolicyByID(ctx, id)
+		if err == nil {
+			p = summaryFromRow(policysql.ActivePoliciesRow(row))
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil, engine.ErrNotFound
+		} else if err != nil {
+			return nil, nil, err
+		}
 	}
 	procs, err := loadProcesses(ctx, tx)
 	if err != nil {
@@ -471,8 +436,8 @@ func (s *Service) PolicyByID(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, `select rules from approval_policies where id = $1`, id).Scan(&raw); err != nil {
+	raw, err := policysql.New(tx).PolicyRules(ctx, id)
+	if err != nil {
 		return nil, err
 	}
 	d := &PolicyDetail{PolicySummary: *sum, Phases: []string{}}
@@ -512,497 +477,5 @@ func normalize(p *Policy) {
 	}
 }
 
-// ApproverKey è la chiave dell'approvatore nella mappa dei nomi.
-func ApproverKey(a Approver) string {
-	switch {
-	case a.Role != "":
-		return "role:" + a.Role
-	case a.Body != "":
-		return "body:" + a.Body
-	case a.Group != "":
-		return "group:" + a.Group
-	default:
-		return "member:" + a.Member
-	}
-}
-
-// approverNames: nomi leggibili di ruoli, organi e persone citati dalle regole. Un riferimento
-// che non esiste più resta senza nome (l'interfaccia lo segnala).
-func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]string, error) {
-	var roles, bodies, members, groups []string
-	for _, rs := range rules {
-		for _, r := range rs {
-			for _, st := range r.Steps {
-				for _, a := range st.Approvers {
-					switch {
-					case a.Role != "":
-						roles = append(roles, a.Role)
-					case a.Body != "":
-						bodies = append(bodies, a.Body)
-					case a.Group != "":
-						groups = append(groups, a.Group)
-					case engine.IsUUID(a.Member):
-						members = append(members, a.Member)
-					}
-				}
-			}
-		}
-	}
-	out := map[string]string{}
-	add := func(prefix, q string, keys []string) error {
-		if len(keys) == 0 {
-			return nil
-		}
-		rows, err := tx.Query(ctx, q, keys)
-		if err != nil {
-			return err
-		}
-		var k, n string
-		_, err = pgx.ForEachRow(rows, []any{&k, &n}, func() error { out[prefix+k] = n; return nil })
-		return err
-	}
-	if err := add("role:", `select key, name from roles where 'object' = any(scopes) and key = any($1)`, roles); err != nil {
-		return nil, err
-	}
-	// Un organo preciso ha il suo nome (anche se archiviato: resta riconoscibile); un tipo, i nomi
-	// degli organi attivi di quel tipo.
-	if err := add("body:", `select id::text, name from governance_bodies where id::text = any($1)
-		union all
-		select kind, string_agg(name, ', ' order by name) from governance_bodies
-		where kind = any($1) and not archived group by kind`, bodies); err != nil {
-		return nil, err
-	}
-	if err := add("member:", `select id::text, display_name from members where id::text = any($1)`, members); err != nil {
-		return nil, err
-	}
-	if err := add("group:", `select id::text, name from groups where id::text = any($1)`, groups); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// Choice è un ruolo o un organo che si può scegliere come approvatore.
-type Choice struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
-}
-
-// Approvers: ruoli sugli oggetti e organi di governance, ognuno per sé (due organi dello
-// stesso tipo sono due scelte), con il nome leggibile. Le persone si cercano con GET /api/v1/members.
-func Approvers(ctx context.Context, tx pgx.Tx, actor engine.Actor) (roles, bodies, groups []Choice, err error) {
-	if !canRead(actor) {
-		return nil, nil, nil, engine.ErrForbidden
-	}
-	collect := func(q string) ([]Choice, error) {
-		rows, err := tx.Query(ctx, q)
-		if err != nil {
-			return nil, err
-		}
-		return pgx.CollectRows(rows, pgx.RowToStructByPos[Choice])
-	}
-	if roles, err = collect(`select key, name from roles where 'object' = any(scopes) order by lower(name)`); err != nil {
-		return nil, nil, nil, err
-	}
-	if bodies, err = collect(`select id::text, name from governance_bodies where not archived order by lower(name), id`); err != nil {
-		return nil, nil, nil, err
-	}
-	// Anche i gruppi si scelgono come approvatori.
-	groups, err = collect(`select id::text, name from groups order by lower(name), id`)
-	return roles, bodies, groups, err
-}
-
 // ---------------------------------------------------------------------------
 // Anteprima, salvataggio e storico
-
-// Change è un cambiamento da mostrare in «Cosa cambia se pubblichi»: un codice con i parametri,
-// che l'interfaccia scrive in frasi nella lingua di chi guarda.
-//
-//   - rule_added, rule_removed: {when, steps}
-//   - threshold_changed: {before, after, steps_before?, steps_after?}
-//   - steps_changed: {when, steps_before, steps_after}
-//   - outcome_changed: {outcome, before, after}
-//   - open_requests: {count}, le approvazioni già aperte restano con le regole di prima
-//   - none: nessun cambiamento
-//
-// when, before e after sono condizioni di una regola (When); steps sono i passi come elenchi di
-// nomi leggibili (un elenco per passo, gli approvatori del passo in parallelo).
-type Change struct {
-	Code   string         `json:"code"`
-	Params map[string]any `json:"params,omitempty"`
-}
-
-// Preview è l'anteprima di una modifica.
-type Preview struct {
-	Changes      []Change `json:"changes"`
-	OpenRequests int      `json:"open_requests"`
-	Version      int      `json:"version"`
-}
-
-func sameJSON(a, b any) bool {
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
-	return string(x) == string(y)
-}
-
-// stepNames: i passi come elenchi di nomi leggibili.
-func stepNames(steps []Step, names map[string]string) [][]string {
-	out := [][]string{}
-	for _, st := range steps {
-		row := []string{}
-		for _, a := range st.Approvers {
-			n := names[ApproverKey(a)]
-			if n == "" {
-				n = strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(ApproverKey(a), "role:"), "body:"), "group:"), "member:")
-			}
-			row = append(row, n)
-		}
-		out = append(out, row)
-	}
-	return out
-}
-
-// diffPolicies confronta due versioni delle regole. Le soglie si appaiano prima per condizione
-// uguale, poi nell'ordine; le altre sono aggiunte o tolte.
-func diffPolicies(before, after Policy, names map[string]string, outcomes bool) []Change {
-	out := []Change{}
-	if outcomes {
-		for _, o := range []struct{ k, b, a string }{
-			{"approve", before.Outcomes.Approve, after.Outcomes.Approve},
-			{"reject", before.Outcomes.Reject, after.Outcomes.Reject},
-			{"defer", before.Outcomes.Defer, after.Outcomes.Defer},
-		} {
-			if !strings.EqualFold(o.b, o.a) {
-				out = append(out, Change{"outcome_changed", map[string]any{"outcome": o.k, "before": o.b, "after": o.a}})
-			}
-		}
-	}
-	pair := make([]int, len(after.Rules)) // indice della regola di prima, -1 = nuova
-	used := make([]bool, len(before.Rules))
-	for i, a := range after.Rules {
-		pair[i] = -1
-		for j, b := range before.Rules {
-			if !used[j] && sameJSON(a.When, b.When) {
-				pair[i], used[j] = j, true
-				break
-			}
-		}
-	}
-	// Le soglie rimaste si appaiano nell'ordine: è una soglia cambiata, non una tolta e una aggiunta.
-	var free []int
-	for j := range before.Rules {
-		if !used[j] {
-			free = append(free, j)
-		}
-	}
-	for i := range after.Rules {
-		if pair[i] < 0 && len(free) > 0 {
-			pair[i], used[free[0]] = free[0], true
-			free = free[1:]
-		}
-	}
-	for i, a := range after.Rules {
-		j := pair[i]
-		for k, step := range a.Steps {
-			wasIndependent := j >= 0 && k < len(before.Rules[j].Steps) && before.Rules[j].Steps[k].Independent
-			if wasIndependent != step.Independent {
-				out = append(out, Change{"step_independence_changed", map[string]any{"when": a.When, "step": k + 1, "after": step.Independent}})
-			}
-		}
-		switch {
-		case j < 0:
-			out = append(out, Change{"rule_added", map[string]any{"when": a.When, "steps": stepNames(a.Steps, names)}})
-		case !sameJSON(a.When, before.Rules[j].When):
-			p := map[string]any{"before": before.Rules[j].When, "after": a.When}
-			if !sameJSON(a.Steps, before.Rules[j].Steps) {
-				p["steps_before"], p["steps_after"] = stepNames(before.Rules[j].Steps, names), stepNames(a.Steps, names)
-			}
-			out = append(out, Change{"threshold_changed", p})
-		case !sameJSON(a.Steps, before.Rules[j].Steps):
-			sb, sa := stepNames(before.Rules[j].Steps, names), stepNames(a.Steps, names)
-			if !sameJSON(sb, sa) {
-				out = append(out, Change{"steps_changed", map[string]any{"when": a.When, "steps_before": sb, "steps_after": sa}})
-			}
-			// La scelta «tutti» / «ne basta uno» cambiata su un passo che c'era già.
-			for k := range a.Steps {
-				if k < len(before.Rules[j].Steps) && stepMode(a.Steps[k]) != stepMode(before.Rules[j].Steps[k]) {
-					out = append(out, Change{"step_mode_changed", map[string]any{"when": a.When, "step": k + 1, "names": sa[k],
-						"before": stepMode(before.Rules[j].Steps[k]), "after": stepMode(a.Steps[k])}})
-				}
-			}
-		}
-	}
-	for j, b := range before.Rules {
-		if !used[j] {
-			out = append(out, Change{"rule_removed", map[string]any{"when": b.When, "steps": stepNames(b.Steps, names)}})
-		}
-	}
-	return out
-}
-
-// prepare legge la politica, controlla il permesso e valida le regole nuove.
-func (s *Service) prepare(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, next *Policy, lock bool) (*PolicySummary, Policy, error) {
-	sum, procs, err := s.summary(ctx, tx, actor, id, lock)
-	if err != nil {
-		return nil, Policy{}, err
-	}
-	if !sum.CanEdit {
-		return nil, Policy{}, engine.ErrForbidden
-	}
-	var before Policy
-	var raw []byte
-	if err := tx.QueryRow(ctx, `select rules from approval_policies where id = $1`, id).Scan(&raw); err != nil {
-		return nil, Policy{}, err
-	}
-	if err := json.Unmarshal(raw, &before); err != nil {
-		return nil, Policy{}, err
-	}
-	normalize(&before)
-	normalize(next)
-	if next.DueDays < 0 || next.DueDays > maxDueDays {
-		return nil, Policy{}, engine.InvalidParams("validation.who_approves.due_days", "due_days", map[string]any{"max": maxDueDays},
-			"la scadenza va da 0 (nessuna) a %d giorni lavorativi", maxDueDays)
-	}
-	if !sum.HasOutcomes {
-		next.Outcomes = before.Outcomes
-	}
-	if err := checkPolicy(ctx, tx, sum, phasesFor(procs, sum.typeID), next); err != nil {
-		return nil, Policy{}, err
-	}
-	if err := s.checkCommonFacts(ctx, tx, actor, sum, next.Rules); err != nil {
-		return nil, Policy{}, err
-	}
-	return sum, before, nil
-}
-
-// PreviewPolicy dice cosa cambierebbe salvando le regole indicate, comprese le approvazioni già
-// aperte con la politica (restano con le regole di prima).
-func (s *Service) PreviewPolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, next Policy) (*Preview, error) {
-	sum, before, err := s.prepare(ctx, tx, actor, id, &next, false)
-	if err != nil {
-		return nil, err
-	}
-	names, err := approverNames(ctx, tx, before.Rules, next.Rules)
-	if err != nil {
-		return nil, err
-	}
-	pv := &Preview{Changes: diffPolicies(before, next, names, sum.HasOutcomes), OpenRequests: sum.OpenRequests, Version: sum.Version}
-	if before.DueDays != next.DueDays {
-		pv.Changes = append(pv.Changes, Change{"due_days_changed", map[string]any{"before": before.DueDays, "after": next.DueDays}})
-	}
-	if len(pv.Changes) == 0 {
-		pv.Changes = append(pv.Changes, Change{Code: "none"})
-	} else if sum.OpenRequests > 0 {
-		pv.Changes = append(pv.Changes, Change{"open_requests", map[string]any{"count": sum.OpenRequests}})
-	}
-	// Ruoli che le richieste aperte non hanno: l'approvazione si fermerebbe all'apertura.
-	gaps, err := roleGaps(ctx, tx, sum.typeID, next)
-	if err != nil {
-		return nil, err
-	}
-	pv.Changes = append(pv.Changes, gaps...)
-	// Passi che sugli elementi già aperti non avrebbero nessuno (organo, persona o gruppo senza chi decide).
-	empties, err := stepGaps(ctx, tx, sum.typeID, next)
-	if err != nil {
-		return nil, err
-	}
-	pv.Changes = append(pv.Changes, empties...)
-	return pv, nil
-}
-
-// snapshot copia la versione in vigore delle politiche scelte in approval_policy_versions e ne
-// aumenta il numero: si chiama subito prima di scrivere le regole nuove.
-func snapshot(ctx context.Context, tx pgx.Tx, memberID, where string, arg any) error {
-	if _, err := tx.Exec(ctx, `insert into approval_policy_versions (tenant_id, policy_id, version, name, rules, created_by, created_at, replaced_by)
-		select tenant_id, id, version, name, rules, updated_by, updated_at, $2 from approval_policies where `+where+`
-		on conflict do nothing`, arg, sqlval.Nullable(memberID)); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, `update approval_policies set version = version + 1, updated_at = now(), updated_by = $2 where `+where, arg, sqlval.Nullable(memberID))
-	return err
-}
-
-// RecordStageVersion conserva la versione in vigore delle politiche attive con lo stage
-// indicato prima che un modulo ne riscriva le regole dalle sue pagine (rischi, deroghe,
-// vulnerabilità, gate), così lo storico resta completo e le richieste aperte restano con le
-// regole di prima.
-func RecordStageVersion(ctx context.Context, tx pgx.Tx, memberID, stage string) error {
-	return snapshot(ctx, tx, memberID, "stage = $1", stage)
-}
-
-// SavePolicy salva le regole: version è quella letta (ErrPolicyChanged se nel frattempo è
-// cambiata). Il «prima» va nello storico, la versione aumenta, l'audit approval.policy.update
-// ha le regole di prima e di dopo.
-func (s *Service) SavePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, version int, next Policy) (*PolicyDetail, error) {
-	sum, before, err := s.prepare(ctx, tx, actor, id, &next, true)
-	if err != nil {
-		return nil, err
-	}
-	if version != sum.Version {
-		return nil, ErrPolicyChanged
-	}
-	if err := snapshot(ctx, tx, actor.MemberID, "id = $1", id); err != nil {
-		return nil, err
-	}
-	if err := publicationCoverage(ctx, tx, actor, next); err != nil {
-		return nil, err
-	}
-	raw, _ := json.Marshal(next)
-	if _, err := tx.Exec(ctx, `update approval_policies set rules = $2 where id = $1`, id, raw); err != nil {
-		return nil, err
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.policy.update", EntityType: "approval_policy", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{
-			"stage": sum.Stage, "type": sum.Type, "version_before": sum.Version, "version": sum.Version + 1,
-			"before": map[string]any{"name": sum.Name, "rules": before},
-			"after":  map[string]any{"name": sum.Name, "rules": next},
-		}}); err != nil {
-		return nil, err
-	}
-	return s.PolicyByID(ctx, tx, actor, id)
-}
-
-// CreateStagePolicy crea la politica di un'area che nasce alla prima modifica (accettazione dei
-// rischi, deroghe ai requisiti, eccezioni sulle vulnerabilità, deroghe ai gate di rilascio).
-func (s *Service) CreateStagePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor, stage string, next Policy) (*PolicyDetail, error) {
-	name, ok := creatableStages[stage]
-	if !ok {
-		return nil, engine.InvalidParams("validation.who_approves.stage_not_creatable", "stage", map[string]any{"stage": stage}, "la politica %q non si crea da qui", stage)
-	}
-	scope, err := engine.LoadConfigScope(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
-	if !CanAdministerIn(scope, actor, "", stage, "", "") {
-		return nil, engine.ErrForbidden
-	}
-	var exists bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_policies where stage = $1 and active)`, stage).Scan(&exists); err != nil {
-		return nil, err
-	}
-	if exists {
-		return nil, ErrPolicyChanged
-	}
-	sum := &PolicySummary{Stage: stage}
-	s.classify(sum, nil, actor, scope)
-	normalize(&next)
-	next.Outcomes = Policy{}.Outcomes
-	if err := checkPolicy(ctx, tx, sum, nil, &next); err != nil {
-		return nil, err
-	}
-	id := db.NewID()
-	if err := publicationCoverage(ctx, tx, actor, next); err != nil {
-		return nil, err
-	}
-	raw, _ := json.Marshal(next)
-	if _, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, stage, rules, updated_at, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, now(), $5)`, id, name, stage, raw, sqlval.Nullable(actor.MemberID)); err != nil {
-		return nil, err
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.policy.update", EntityType: "approval_policy", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{
-			"stage": stage, "version": 1, "before": nil, "after": map[string]any{"name": name, "rules": next},
-		}}); err != nil {
-		return nil, err
-	}
-	return s.PolicyByID(ctx, tx, actor, id)
-}
-
-// PolicyVersion è una versione nello storico.
-type PolicyVersion struct {
-	Version    int             `json:"version"`
-	Current    bool            `json:"current"`
-	By         *string         `json:"by"` // chi l'ha scritta (nullo per quella nata con il modulo)
-	At         *time.Time      `json:"at"`
-	ReplacedBy *string         `json:"replaced_by"`
-	ReplacedAt *time.Time      `json:"replaced_at"`
-	Rules      json.RawMessage `json:"rules"`
-}
-
-// PolicyHistory: la versione in vigore e quelle sostituite, dalla più recente.
-func (s *Service) PolicyHistory(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) ([]PolicyVersion, error) {
-	if !canRead(actor) {
-		return nil, engine.ErrForbidden
-	}
-	if !engine.IsUUID(id) {
-		return nil, engine.ErrNotFound
-	}
-	rows, err := tx.Query(ctx, `
-		select p.version, true, m.display_name, p.updated_at, null::text, null::timestamptz, p.rules
-		from approval_policies p left join members m on m.tenant_id = p.tenant_id and m.id = p.updated_by
-		where p.id = $1
-		union all
-		select v.version, false, cm.display_name, v.created_at, rm.display_name, v.replaced_at, v.rules
-		from approval_policy_versions v
-		left join members cm on cm.tenant_id = v.tenant_id and cm.id = v.created_by
-		left join members rm on rm.tenant_id = v.tenant_id and rm.id = v.replaced_by
-		where v.policy_id = $1
-		order by 1 desc`, id)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[PolicyVersion])
-	if err != nil {
-		return nil, err
-	}
-	if len(out) == 0 {
-		return nil, engine.ErrNotFound
-	}
-	for i := range out {
-		out[i].Rules = withStepModes(out[i].Rules)
-	}
-	return out, nil
-}
-
-// withStepModes: le versioni scritte prima che i passi avessero un modo non lo dicono; si legge «tutti», come per la
-// versione in vigore, così «Torna a questa versione» ripristina esattamente le regole che si vedono.
-// Tocca solo i passi: il resto del documento resta com'è.
-func withStepModes(raw json.RawMessage) json.RawMessage {
-	var doc map[string]json.RawMessage
-	if json.Unmarshal(raw, &doc) != nil || doc["rules"] == nil {
-		return raw
-	}
-	var rules []map[string]json.RawMessage
-	if json.Unmarshal(doc["rules"], &rules) != nil {
-		return raw
-	}
-	for _, r := range rules {
-		var steps []map[string]json.RawMessage
-		if r["steps"] == nil || json.Unmarshal(r["steps"], &steps) != nil {
-			continue
-		}
-		for _, st := range steps {
-			var m string
-			_ = json.Unmarshal(st["mode"], &m)
-			if m != ModeAny {
-				st["mode"] = json.RawMessage(`"` + ModeAll + `"`)
-			}
-		}
-		b, err := json.Marshal(steps)
-		if err != nil {
-			return raw
-		}
-		r["steps"] = b
-	}
-	b, err := json.Marshal(rules)
-	if err != nil {
-		return raw
-	}
-	doc["rules"] = b
-	if b, err = json.Marshal(doc); err != nil {
-		return raw
-	}
-	return b
-}
-
-// requestRules: le regole con cui la richiesta si è aperta. Se la politica è cambiata dopo, la
-// versione della richiesta sta nello storico; altrimenti (o per le richieste nate prima delle
-// versioni) valgono le regole attuali.
-func requestRules(ctx context.Context, tx pgx.Tx, requestID, policyID string) ([]byte, error) {
-	var raw []byte
-	err := tx.QueryRow(ctx, `select coalesce(
-		(select v.rules from approval_requests rq
-		 join approval_policy_versions v on v.tenant_id = rq.tenant_id and v.policy_id = rq.policy_id and v.version = rq.policy_version
-		 where rq.id = $1),
-		(select rules from approval_policies where id = $2))`, requestID, policyID).Scan(&raw)
-	return raw, err
-}

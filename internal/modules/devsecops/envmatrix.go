@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/devboardsql"
 )
 
 // Viste per ambiente: dove gira ogni versione di ogni servizio, con le CVE della versione che
@@ -189,6 +190,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	var args []any
 	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
+	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) si compone a runtime.
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, ae.id::text, ae.ref, ae.title, t.id::text, t.name, coalesce(a.origin, 'internal')`+envServiceFrom+`
 		where `+scope+` and (exists (select 1 from deployments d where d.tenant_id = sv.tenant_id and d.service_id = sv.id)
 		  or exists (select 1 from releases r where r.tenant_id = sv.tenant_id and r.service_id = sv.id)
@@ -260,6 +262,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 	// Le versioni che girano, con le CVE della versione e l'ultimo deploy fallito dopo.
 	only := "d.service_id = any($1::uuid[])"
+	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err = tx.Query(ctx, `
 		with run as (`+envRunningSQL(only)+`),
 		rep as (`+envReportsSQL(only)+`),
@@ -315,6 +318,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 
 	// L'ultima versione pubblicata che non gira da nessuna parte: Since è la data di pubblicazione.
+	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err = tx.Query(ctx, `
 		with pub as (
 			select distinct on (r.service_id) r.service_id, r.id, r.version, r.released_at from releases r
@@ -369,25 +373,18 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 	// Versioni mai analizzate: se il servizio ha un'analisi di un'altra versione lo si dice, perché
 	// «mai analizzata» accanto a un elenco di vulnerabilità di quel servizio sembra un errore.
-	rows, err = tx.Query(ctx, `
-		select distinct on (r.service_id) r.service_id::text, r.version, r.scanned_at
-		from vuln_reports r where r.service_id = any($1::uuid[]) and r.branch = ''
-		order by r.service_id, r.scanned_at desc`, ids)
+	others, err := devboardsql.New(tx).EnvLastScans(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var o OtherScan
-	_, err = pgx.ForEachRow(rows, []any{&sid, &o.Version, &o.ScannedAt}, func() error {
-		for _, cell := range svc(sid).Cells {
+	for _, r := range others {
+		o := OtherScan{Version: r.Version, ScannedAt: r.ScannedAt}
+		for _, cell := range svc(r.ServiceID).Cells {
 			if !cell.Analyzed && !strings.EqualFold(cell.Version, o.Version) {
 				other := o
 				cell.OtherScan = &other
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 
 	// Le analisi dei rami: l'ultima per ramo, con le CVE ancora da decidere.
@@ -395,6 +392,7 @@ func (s *Service) EnvMatrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err = tx.Query(ctx, `
 		with br as (
 			select distinct on (r.service_id, r.branch) r.id, r.service_id, r.branch, r.version, r.scanned_at
@@ -525,6 +523,7 @@ func (s *Service) matrixNoData(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		p := arg("%" + strings.ToLower(q) + "%")
 		cond += " and (lower(ae.title) like " + p + " or lower(ae.ref) like " + p + ")"
 	}
+	// Testuale: il filtro dell'elenco (envServiceScope e condizioni facoltative) si compone a runtime.
 	rows, err := tx.Query(ctx, `select ae.ref, ae.title, a.origin from elements ae
 		join ext_application a on a.tenant_id = ae.tenant_id and a.element_id = ae.id
 		where `+cond+` order by lower(ae.title)`, args...)
@@ -592,6 +591,7 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	fl.Env = ""
 	where, args := fl.where(1, actor.MemberID, true, s.now(), 0)
 	out := &EnvSecurity{Envs: []EnvColumn{}, Teams: []EnvTeamRow{}, Summary: []EnvSummary{}, Never: []NeverScanned{}}
+	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err := tx.Query(ctx, `
 		with er as (`+envReportsSQL("")+`)
 		select coalesce(f.team_id::text, ''), coalesce(t.name, ''), er.name,
@@ -626,6 +626,7 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 
 	// Il riepilogo per ambiente, sulle stesse vulnerabilità.
+	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err = tx.Query(ctx, `
 		with er as (`+envReportsSQL("")+`)
 		select er.name,
@@ -655,6 +656,7 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	// Gli ambienti, le versioni che ci girano e quelle mai analizzate, per i servizi del filtro.
 	var sargs []any
 	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, false, "", "", &sargs)
+	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err = tx.Query(ctx, `
 		with run as (`+envRunningSQL("d.service_id in (select sv.id"+envServiceFrom+" where "+scope+")")+`)
 		select run.name, run.is_production, run.service_id::text, sv.name, run.version, run.started_at,
@@ -704,15 +706,13 @@ func (s *Service) Envs(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]En
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select e.name, e.is_production from environments e
-		where not e.ignored and not e.temporary and exists (select 1 from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id and d.service_id is not null
-		  and d.status in ('succeeded', 'running'))
-		order by e.ordinal, e.name`)
+	rows, err := devboardsql.New(tx).EnvActive(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := []EnvColumn{}
-	var c EnvColumn
-	_, err = pgx.ForEachRow(rows, []any{&c.Name, &c.Production}, func() error { out = append(out, c); return nil })
-	return out, err
+	for _, r := range rows {
+		out = append(out, EnvColumn{Name: r.Name, Production: r.IsProduction})
+	}
+	return out, nil
 }

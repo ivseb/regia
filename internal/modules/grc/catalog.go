@@ -13,8 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/platform/db"
-	"regia/internal/platform/sqlval"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/strictjson"
 )
 
@@ -54,11 +53,13 @@ type VersionMeta struct {
 // CatalogItem è una voce: capo, articolo, paragrafo, requisito, controllo o allegato.
 // Summary è una sintesi scritta dal tenant o da Regia, mai il testo protetto di una norma.
 type CatalogItem struct {
-	Ref      string         `json:"ref"`
-	Parent   string         `json:"parent,omitempty"`
-	Kind     string         `json:"kind"`
-	Title    string         `json:"title"`
-	Summary  string         `json:"summary,omitempty"`
+	Ref     string `json:"ref"`
+	Parent  string `json:"parent,omitempty"`
+	Kind    string `json:"kind"`
+	Title   string `json:"title"`
+	Summary string `json:"summary,omitempty"`
+	// Metadata resta una mappa: è il contenuto libero dei cataloghi normativi (campi che cambiano da
+	// una norma all'altra) e si conserva così com'è.
 	Metadata map[string]any `json:"metadata,omitempty"`
 }
 
@@ -68,6 +69,7 @@ var (
 )
 
 var frameworkKinds = []string{"regulation", "directive", "standard", "guideline", "internal"}
+
 var itemKinds = []string{"chapter", "article", "paragraph", "requirement", "control", "annex"}
 
 // KindNames sono i nomi italiani dei tipi di voce (CSV e interfaccia).
@@ -125,6 +127,11 @@ func (c *CatalogFile) Validate() error {
 	if len(c.Items) > 5000 {
 		return engine.InvalidCode("validation.grc.catalog_items_too_many", "items", "al massimo 5000 voci per catalogo")
 	}
+	return c.validateItems()
+}
+
+// validateItems controlla le voci una per una: riferimento unico, tipo, titolo, sintesi e padre già comparso.
+func (c *CatalogFile) validateItems() error {
 	seen := map[string]string{}
 	for i := range c.Items {
 		it := &c.Items[i]
@@ -210,66 +217,68 @@ type FrameworkInfo struct {
 }
 
 func (s *Service) loadFrameworks(ctx context.Context, tx pgx.Tx, key string) ([]*FrameworkInfo, error) {
-	where, args := "", []any{}
-	if key != "" {
-		where, args = "where f.key = $1", []any{key}
+	q := grcsql.New(tx)
+	var rows []grcsql.ListFrameworksRow
+	var err error
+	if key == "" {
+		rows, err = q.ListFrameworks(ctx)
+	} else {
+		var byKey []grcsql.ListFrameworksByKeyRow
+		byKey, err = q.ListFrameworksByKey(ctx, key)
+		for _, r := range byKey {
+			rows = append(rows, grcsql.ListFrameworksRow(r))
+		}
 	}
-	var out []*FrameworkInfo
-	seen := map[string]bool{}
-	rows, err := tx.Query(ctx, `select f.id, f.key, f.name, f.kind, coalesce(f.jurisdiction, ''), coalesce(f.publisher, ''), f.description,
-		f.owner_tenant_id is null, f.starter
-		from frameworks f `+where+` order by f.owner_tenant_id is null, f.name`, args...)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		f := &FrameworkInfo{Versions: []VersionInfo{}}
-		if err := rows.Scan(&f.ID, &f.Key, &f.Name, &f.Kind, &f.Jurisdiction, &f.Publisher, &f.Description, &f.System, &f.Starter); err != nil {
-			rows.Close()
-			return nil, err
-		}
+	var out []*FrameworkInfo
+	seen := map[string]bool{}
+	for _, row := range rows {
 		// Un catalogo del tenant prevale su quello di sistema con la stessa chiave.
-		if seen[f.Key] {
+		if seen[row.Key] {
 			continue
 		}
-		seen[f.Key] = true
-		out = append(out, f)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+		seen[row.Key] = true
+		out = append(out, &FrameworkInfo{ID: row.ID, Key: row.Key, Name: row.Name, Kind: row.Kind, Jurisdiction: row.Jurisdiction,
+			Publisher: row.Publisher, Description: row.Description, System: row.System, Starter: row.Starter, Versions: []VersionInfo{}})
 	}
 	for _, f := range out {
-		vr, err := tx.Query(ctx, `select v.id, v.version, v.status, v.effective_from, coalesce(v.source_url, ''), coalesce(v.license_note, ''),
-			v.notes, v.published_at,
-			(select count(*) from requirements r where r.version_id = v.id),
-			(select count(*) from requirements r where r.version_id = v.id and r.kind not in ('chapter','annex')
-			   and not exists (select 1 from requirements c where c.parent_id = r.id))
-			from framework_versions v where v.framework_id = $1 order by v.created_at desc`, f.ID)
-		if err != nil {
+		if err := loadVersions(ctx, q, f); err != nil {
 			return nil, err
-		}
-		vs, err := pgx.CollectRows(vr, pgx.RowToStructByPos[VersionInfo])
-		if err != nil {
-			return nil, err
-		}
-		f.Versions = vs
-		for i := range vs {
-			switch vs[i].Status {
-			case "published":
-				f.Current = &vs[i]
-			case "draft":
-				f.Draft = &vs[i]
-			}
-		}
-		if f.Current != nil {
-			err := tx.QueryRow(ctx, "select status from tenant_frameworks where framework_version_id = $1", f.Current.ID).Scan(&f.Status)
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return nil, err
-			}
 		}
 	}
 	return out, nil
+}
+
+// loadVersions legge le versioni del catalogo, quella corrente e la bozza, e lo stato di abilitazione.
+func loadVersions(ctx context.Context, q *grcsql.Queries, f *FrameworkInfo) error {
+	rows, err := q.FrameworkVersions(ctx, f.ID)
+	if err != nil {
+		return err
+	}
+	vs := make([]VersionInfo, len(rows))
+	for i, v := range rows {
+		vs[i] = VersionInfo{ID: v.ID, Version: v.Version, Status: v.Status, EffectiveFrom: v.EffectiveFrom, SourceURL: v.SourceUrl,
+			LicenseNote: v.LicenseNote, Notes: v.Notes, PublishedAt: v.PublishedAt, Items: int(v.Items), Assessable: int(v.Assessable)}
+	}
+	f.Versions = vs
+	for i := range vs {
+		switch vs[i].Status {
+		case "published":
+			f.Current = &vs[i]
+		case "draft":
+			f.Draft = &vs[i]
+		}
+	}
+	if f.Current != nil {
+		status, err := q.TenantFrameworkStatus(ctx, f.Current.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		f.Status = status
+	}
+	return nil
 }
 
 func (s *Service) framework(ctx context.Context, tx pgx.Tx, key string) (*FrameworkInfo, error) {
@@ -332,35 +341,30 @@ func (s *Service) Library(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*
 
 // ItemView è una voce di una versione.
 type ItemView struct {
-	ID         string         `json:"id"`
-	Ref        string         `json:"ref"`
-	Parent     string         `json:"parent"`
-	Kind       string         `json:"kind"`
-	Title      string         `json:"title"`
-	Summary    string         `json:"summary"`
-	Assessable bool           `json:"assessable"`
-	Metadata   map[string]any `json:"metadata,omitempty"`
+	ID         string `json:"id"`
+	Ref        string `json:"ref"`
+	Parent     string `json:"parent"`
+	Kind       string `json:"kind"`
+	Title      string `json:"title"`
+	Summary    string `json:"summary"`
+	Assessable bool   `json:"assessable"`
+	// Metadata: contenuto libero del catalogo, come in CatalogItem.
+	Metadata map[string]any `json:"metadata,omitempty"`
 }
 
 func loadItems(ctx context.Context, tx pgx.Tx, versionID string) ([]ItemView, error) {
-	rows, err := tx.Query(ctx, `select r.id, r.ref, coalesce(p.ref, ''), r.kind, r.title, coalesce(r.body, ''),
-		r.kind not in ('chapter','annex') and not exists (select 1 from requirements c where c.parent_id = r.id), r.metadata
-		from requirements r left join requirements p on p.id = r.parent_id
-		where r.version_id = $1 order by r.ordinal, r.ref`, versionID)
+	rows, err := grcsql.New(tx).VersionItems(ctx, versionID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ItemView, error) {
-		var it ItemView
-		var meta []byte
-		if err := r.Scan(&it.ID, &it.Ref, &it.Parent, &it.Kind, &it.Title, &it.Summary, &it.Assessable, &meta); err != nil {
-			return it, err
+	out := make([]ItemView, len(rows))
+	for i, r := range rows {
+		out[i] = ItemView{ID: r.ID, Ref: r.Ref, Parent: r.Parent, Kind: r.Kind, Title: r.Title, Summary: r.Summary, Assessable: r.Assessable}
+		if len(r.Metadata) > 2 {
+			_ = json.Unmarshal(r.Metadata, &out[i].Metadata)
 		}
-		if len(meta) > 2 {
-			_ = json.Unmarshal(meta, &it.Metadata)
-		}
-		return it, nil
-	})
+	}
+	return out, nil
 }
 
 // FrameworkDetail è un catalogo con le voci della versione corrente o della bozza.
@@ -394,384 +398,6 @@ func (s *Service) Framework(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 }
 
 // ---------------------------------------------------------------------
-// Scrittura
-
-// ImportOptions: pubblica subito la versione, abilita la normativa nel tenant, pacchetto di partenza.
-type ImportOptions struct {
-	Publish bool
-	Enable  bool
-	Starter string
-}
-
-// ImportCatalog porta un catalogo nel tenant: crea la normativa se manca e mette le voci in
-// una bozza (sostituendo quella esistente). Con Publish la pubblica, con Enable la abilita.
-func (s *Service) ImportCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor, c *CatalogFile, o ImportOptions) (*FrameworkInfo, error) {
-	if err := requireAdmin(actor); err != nil {
-		return nil, err
-	}
-	if err := c.Validate(); err != nil {
-		return nil, err
-	}
-	f := c.Framework
-	var fwID string
-	err := tx.QueryRow(ctx, "select id from frameworks where owner_tenant_id = app_tenant() and key = $1", f.Key).Scan(&fwID)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		fwID = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into frameworks (id, owner_tenant_id, key, name, kind, jurisdiction, publisher, description, starter)
-			values ($1, app_tenant(), $2, $3, $4, $5, $6, $7, $8)`,
-			fwID, f.Key, f.Name, f.Kind, sqlval.Nullable(f.Jurisdiction), sqlval.Nullable(f.Publisher), f.Description, sqlval.Nullable(o.Starter)); err != nil {
-			return nil, err
-		}
-	case err != nil:
-		return nil, err
-	default:
-		if _, err := tx.Exec(ctx, `update frameworks set name = $2, kind = $3, jurisdiction = $4, publisher = $5, description = $6, updated_at = now()
-			where id = $1`, fwID, f.Name, f.Kind, sqlval.Nullable(f.Jurisdiction), sqlval.Nullable(f.Publisher), f.Description); err != nil {
-			return nil, err
-		}
-	}
-	var dup bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from framework_versions where framework_id = $1 and version = $2 and status <> 'draft')`,
-		fwID, c.Version.Version).Scan(&dup); err != nil {
-		return nil, err
-	}
-	if dup {
-		return nil, engine.InvalidParams("validation.grc.version_already_published", "version.version", map[string]any{"version": c.Version.Version, "key": f.Key}, "la versione %q di %s è già pubblicata: indica un numero di versione nuovo", c.Version.Version, f.Key)
-	}
-	versionID, err := s.writeDraft(ctx, tx, actor, fwID, c)
-	if err != nil {
-		return nil, err
-	}
-	if err := audited(ctx, tx, actor, "grc.catalog.import", "framework", fwID, map[string]any{
-		"key": f.Key, "version": c.Version.Version, "items": len(c.Items), "starter": o.Starter}); err != nil {
-		return nil, err
-	}
-	if o.Publish {
-		if err := s.publishVersion(ctx, tx, actor, fwID, versionID); err != nil {
-			return nil, err
-		}
-		if o.Enable {
-			if err := s.setStatus(ctx, tx, actor, f.Key, "active"); err != nil {
-				return nil, err
-			}
-		}
-	}
-	return s.framework(ctx, tx, f.Key)
-}
-
-// writeDraft sostituisce la bozza della normativa con le voci del catalogo.
-func (s *Service) writeDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, fwID string, c *CatalogFile) (string, error) {
-	var versionID string
-	err := tx.QueryRow(ctx, "select id from framework_versions where framework_id = $1 and status = 'draft'", fwID).Scan(&versionID)
-	var eff any
-	if c.Version.EffectiveFrom != "" {
-		eff = c.Version.EffectiveFrom
-	}
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		versionID = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into framework_versions (id, framework_id, version, effective_from, source_url, license_note, notes, status, created_by)
-			values ($1, $2, $3, $4, $5, $6, $7, 'draft', $8)`, versionID, fwID, c.Version.Version, eff, sqlval.Nullable(c.Version.SourceURL),
-			sqlval.Nullable(c.Version.LicenseNote), c.Version.Notes, sqlval.Nullable(actor.MemberID)); err != nil {
-			return "", err
-		}
-	case err != nil:
-		return "", err
-	default:
-		if _, err := tx.Exec(ctx, "delete from requirements where version_id = $1", versionID); err != nil {
-			return "", err
-		}
-		if _, err := tx.Exec(ctx, `update framework_versions set version = $2, effective_from = $3, source_url = $4, license_note = $5, notes = $6
-			where id = $1`, versionID, c.Version.Version, eff, sqlval.Nullable(c.Version.SourceURL), sqlval.Nullable(c.Version.LicenseNote), c.Version.Notes); err != nil {
-			return "", err
-		}
-	}
-	ids := map[string]string{}
-	for i, it := range c.Items {
-		id := db.NewID()
-		ids[it.Ref] = id
-		var parent any
-		if it.Parent != "" {
-			parent = ids[it.Parent]
-		}
-		meta := it.Metadata
-		if meta == nil {
-			meta = map[string]any{}
-		}
-		if _, err := tx.Exec(ctx, `insert into requirements (id, version_id, parent_id, ref, title, body, kind, ordinal, metadata)
-			values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, versionID, parent, it.Ref, it.Title, sqlval.Nullable(strings.TrimSpace(it.Summary)),
-			it.Kind, i, meta); err != nil {
-			return "", err
-		}
-	}
-	return versionID, nil
-}
-
-// fromDB ricostruisce il file del catalogo di una versione.
-func catalogFromDB(ctx context.Context, tx pgx.Tx, f *FrameworkInfo, v *VersionInfo) (*CatalogFile, error) {
-	items, err := loadItems(ctx, tx, v.ID)
-	if err != nil {
-		return nil, err
-	}
-	c := &CatalogFile{Format: CatalogFormat,
-		Framework: FrameworkMeta{Key: f.Key, Name: f.Name, Kind: f.Kind, Jurisdiction: f.Jurisdiction, Publisher: f.Publisher, Description: f.Description},
-		Version:   VersionMeta{Version: v.Version, SourceURL: v.SourceURL, LicenseNote: v.LicenseNote, Notes: v.Notes},
-		Items:     make([]CatalogItem, 0, len(items))}
-	if v.EffectiveFrom != nil {
-		c.Version.EffectiveFrom = v.EffectiveFrom.Format(time.DateOnly)
-	}
-	for _, it := range items {
-		c.Items = append(c.Items, CatalogItem{Ref: it.Ref, Parent: it.Parent, Kind: it.Kind, Title: it.Title, Summary: it.Summary, Metadata: it.Metadata})
-	}
-	return c, nil
-}
-
-// Export restituisce il catalogo di una versione (vuota = la corrente, oppure la bozza).
-func (s *Service) Export(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, version string) (*CatalogFile, error) {
-	if err := requireRead(actor); err != nil {
-		return nil, err
-	}
-	f, err := s.framework(ctx, tx, key)
-	if err != nil {
-		return nil, err
-	}
-	var v *VersionInfo
-	for i := range f.Versions {
-		if version == "" && f.Versions[i].Status == "published" || version != "" && f.Versions[i].Version == version {
-			v = &f.Versions[i]
-			break
-		}
-	}
-	if v == nil && version == "" {
-		v = f.Draft
-	}
-	if v == nil {
-		return nil, engine.ErrNotFound
-	}
-	return catalogFromDB(ctx, tx, f, v)
-}
-
-func (s *Service) ownFramework(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*FrameworkInfo, error) {
-	if err := requireAdmin(actor); err != nil {
-		return nil, err
-	}
-	f, err := s.framework(ctx, tx, key)
-	if err != nil {
-		return nil, err
-	}
-	if f.System {
-		return nil, engine.InvalidParams("validation.grc.system_catalog_readonly", "framework", map[string]any{"key": key}, "il catalogo di sistema %s non si modifica: importane una copia", key)
-	}
-	return f, nil
-}
-
-// NewDraft apre una nuova versione in bozza a partire dalla corrente.
-func (s *Service) NewDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, version string) (*FrameworkInfo, error) {
-	f, err := s.ownFramework(ctx, tx, actor, key)
-	if err != nil {
-		return nil, err
-	}
-	if f.Draft != nil {
-		return nil, engine.Duplicate("draft", "c'è già una bozza (%s): pubblicala o scartala", f.Draft.Version)
-	}
-	if f.Current == nil {
-		return nil, engine.InvalidCode("validation.grc.no_published_version", "draft", "nessuna versione pubblicata da cui partire")
-	}
-	c, err := catalogFromDB(ctx, tx, f, f.Current)
-	if err != nil {
-		return nil, err
-	}
-	c.Version.Version = strings.TrimSpace(version)
-	c.Version.Notes = ""
-	return s.ImportCatalog(ctx, tx, actor, c, ImportOptions{})
-}
-
-// DraftItem aggiunge o sostituisce una voce della bozza (per completare un catalogo a mano).
-func (s *Service) DraftItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, it CatalogItem, remove bool) (*FrameworkDetail, error) {
-	f, err := s.ownFramework(ctx, tx, actor, key)
-	if err != nil {
-		return nil, err
-	}
-	if f.Draft == nil {
-		return nil, engine.InvalidCode("validation.grc.open_draft_first", "draft", "apri prima una nuova versione in bozza")
-	}
-	c, err := catalogFromDB(ctx, tx, f, f.Draft)
-	if err != nil {
-		return nil, err
-	}
-	idx := slices.IndexFunc(c.Items, func(x CatalogItem) bool { return x.Ref == strings.TrimSpace(it.Ref) })
-	switch {
-	case remove && idx < 0:
-		return nil, engine.ErrNotFound
-	case remove:
-		ref := c.Items[idx].Ref
-		if slices.ContainsFunc(c.Items, func(x CatalogItem) bool { return x.Parent == ref }) {
-			return nil, engine.InvalidParams("validation.grc.item_has_children", "ref", map[string]any{"ref": ref}, "%s ha voci figlie: toglile prima", ref)
-		}
-		c.Items = slices.Delete(c.Items, idx, idx+1)
-	case idx >= 0:
-		c.Items[idx] = it
-	default:
-		// La nuova voce va dopo l'ultima del suo padre (o in fondo).
-		pos := len(c.Items)
-		if it.Parent != "" {
-			for i, x := range c.Items {
-				if x.Ref == it.Parent || x.Parent == it.Parent {
-					pos = i + 1
-				}
-			}
-		}
-		c.Items = slices.Insert(c.Items, pos, it)
-	}
-	if err := c.Validate(); err != nil {
-		return nil, err
-	}
-	if _, err := s.writeDraft(ctx, tx, actor, f.ID, c); err != nil {
-		return nil, err
-	}
-	if err := audited(ctx, tx, actor, "grc.catalog.draft_item", "framework", f.ID, map[string]any{"ref": it.Ref, "removed": remove}); err != nil {
-		return nil, err
-	}
-	return s.Framework(ctx, tx, actor, key, true)
-}
-
-// DiscardDraft scarta la bozza.
-func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) error {
-	f, err := s.ownFramework(ctx, tx, actor, key)
-	if err != nil {
-		return err
-	}
-	if f.Draft == nil {
-		return engine.ErrNotFound
-	}
-	if _, err := tx.Exec(ctx, "delete from requirements where version_id = $1", f.Draft.ID); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, "delete from framework_versions where id = $1", f.Draft.ID); err != nil {
-		return err
-	}
-	if f.Current == nil {
-		// Normativa mai pubblicata: sparisce con la sua unica bozza.
-		if _, err := tx.Exec(ctx, "delete from frameworks where id = $1", f.ID); err != nil {
-			return err
-		}
-	}
-	return audited(ctx, tx, actor, "grc.catalog.discard", "framework", f.ID, map[string]any{"key": key, "version": f.Draft.Version})
-}
-
-// Publish pubblica la bozza.
-func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*FrameworkInfo, error) {
-	f, err := s.ownFramework(ctx, tx, actor, key)
-	if err != nil {
-		return nil, err
-	}
-	if f.Draft == nil {
-		return nil, engine.InvalidCode("validation.grc.no_draft", "draft", "nessuna bozza da pubblicare")
-	}
-	if err := s.publishVersion(ctx, tx, actor, f.ID, f.Draft.ID); err != nil {
-		return nil, err
-	}
-	return s.framework(ctx, tx, key)
-}
-
-func (s *Service) publishVersion(ctx context.Context, tx pgx.Tx, actor engine.Actor, fwID, versionID string) error {
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from requirements r where r.version_id = $1 and r.kind not in ('chapter','annex')
-		and not exists (select 1 from requirements c where c.parent_id = r.id)`, versionID).Scan(&n); err != nil {
-		return err
-	}
-	if n == 0 {
-		return engine.InvalidCode("validation.grc.catalog_no_requirements", "items", "il catalogo non ha requisiti da valutare: aggiungili prima di pubblicare")
-	}
-	var oldID string
-	err := tx.QueryRow(ctx, "select id from framework_versions where framework_id = $1 and status = 'published'", fwID).Scan(&oldID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
-	if oldID != "" {
-		if _, err := tx.Exec(ctx, "update framework_versions set status = 'superseded' where id = $1", oldID); err != nil {
-			return err
-		}
-	}
-	if _, err := tx.Exec(ctx, "update framework_versions set status = 'published', published_at = now(), published_by = $2 where id = $1",
-		versionID, sqlval.Nullable(actor.MemberID)); err != nil {
-		return err
-	}
-	carried := map[string]int64{}
-	if oldID != "" {
-		// Ciò che il tenant ha costruito sui requisiti passa alla nuova versione per riferimento.
-		const m = `with m as (select o.id as old_id, n.id as new_id from requirements o join requirements n on n.ref = o.ref
-			where o.version_id = $1 and n.version_id = $2) `
-		steps := []struct{ name, sql string }{
-			{"controls", m + `update control_requirements cr set requirement_id = m.new_id from m where cr.requirement_id = m.old_id`},
-			{"applicability", m + `update applicability a set requirement_id = m.new_id from m where a.requirement_id = m.old_id and a.rule_key is null`},
-			{"mappings_from", m + `update requirement_mappings x set from_requirement_id = m.new_id from m where x.from_requirement_id = m.old_id
-				and x.owner_tenant_id = app_tenant()`},
-			{"mappings_to", m + `update requirement_mappings x set to_requirement_id = m.new_id from m where x.to_requirement_id = m.old_id
-				and x.owner_tenant_id = app_tenant()`},
-		}
-		for _, st := range steps {
-			tag, err := tx.Exec(ctx, st.sql, oldID, versionID)
-			if err != nil {
-				return fmt.Errorf("passaggio di %s alla nuova versione: %w", st.name, err)
-			}
-			carried[st.name] = tag.RowsAffected()
-		}
-		if _, err := tx.Exec(ctx, "delete from applicability where requirement_id in (select id from requirements where version_id = $1)", oldID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `insert into tenant_frameworks (tenant_id, framework_version_id, status)
-			select app_tenant(), $2, status from tenant_frameworks where framework_version_id = $1 on conflict do nothing`, oldID, versionID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, "update tenant_frameworks set status = 'retired' where framework_version_id = $1", oldID); err != nil {
-			return err
-		}
-	}
-	if err := audited(ctx, tx, actor, "grc.catalog.publish", "framework", fwID, map[string]any{
-		"version_id": versionID, "previous": oldID, "carried": carried}); err != nil {
-		return err
-	}
-	_, err = s.Recompute(ctx, tx, actor)
-	return err
-}
-
-// SetStatus abilita (active), sospende (paused) o ritira (retired) la normativa nel tenant.
-func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, status string) (*FrameworkInfo, error) {
-	if err := requireAdmin(actor); err != nil {
-		return nil, err
-	}
-	if err := s.setStatus(ctx, tx, actor, key, status); err != nil {
-		return nil, err
-	}
-	if _, err := s.Recompute(ctx, tx, actor); err != nil {
-		return nil, err
-	}
-	return s.framework(ctx, tx, key)
-}
-
-func (s *Service) setStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, key, status string) error {
-	if !slices.Contains([]string{"active", "paused", "retired"}, status) {
-		return engine.InvalidValue("status", "stato non ammesso (active, paused, retired)")
-	}
-	f, err := s.framework(ctx, tx, key)
-	if err != nil {
-		return err
-	}
-	if f.Current == nil {
-		return engine.InvalidParams("validation.grc.no_published_for", "status", map[string]any{"key": key}, "%s non ha una versione pubblicata", key)
-	}
-	if _, err := tx.Exec(ctx, `insert into tenant_frameworks (tenant_id, framework_version_id, status) values (app_tenant(), $1, $2)
-		on conflict (tenant_id, framework_version_id) do update set status = excluded.status,
-		  activated_at = case when excluded.status = 'active' and tenant_frameworks.status <> 'active' then now() else tenant_frameworks.activated_at end`,
-		f.Current.ID, status); err != nil {
-		return err
-	}
-	return audited(ctx, tx, actor, "grc.catalog.status", "framework", f.ID, map[string]any{"key": key, "status": status, "version_id": f.Current.ID})
-}
-
-// ---------------------------------------------------------------------
 // Riferimenti "chiave:riferimento"
 
 // SplitRef separa "dora:Art. 9" in chiave e riferimento.
@@ -801,25 +427,16 @@ func resolveRefs(ctx context.Context, tx pgx.Tx, refs []string) (map[string]reqR
 		}
 		keys, rs = append(keys, fw), append(rs, ref)
 	}
-	rows, err := tx.Query(ctx, `select r.id, f.key, f.name, r.ref, r.title, r.kind,
-		r.kind not in ('chapter','annex') and not exists (select 1 from requirements c where c.parent_id = r.id)
-		from unnest($1::text[], $2::text[]) as x(fw, ref)
-		join frameworks f on f.key = x.fw
-		join framework_versions v on v.framework_id = f.id and v.status = 'published'
-		join requirements r on r.version_id = v.id and r.ref = x.ref
-		order by f.owner_tenant_id is null`, keys, rs)
+	rows, err := grcsql.New(tx).ResolveRequirementRefs(ctx, grcsql.ResolveRequirementRefsParams{Frameworks: keys, Refs: rs})
 	if err != nil {
 		return nil, err
 	}
-	var x reqRef
-	if _, err := pgx.ForEachRow(rows, []any{&x.ID, &x.Framework, &x.FrameworkName, &x.Ref, &x.Title, &x.Kind, &x.Assessable}, func() error {
+	for _, row := range rows {
+		x := reqRef{ID: row.ID, Framework: row.FrameworkKey, FrameworkName: row.FrameworkName, Ref: row.Ref, Title: row.Title, Kind: row.Kind, Assessable: row.Assessable}
 		k := x.Framework + ":" + x.Ref
 		if _, ok := out[k]; !ok {
 			out[k] = x
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	return out, nil
 }

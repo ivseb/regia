@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/platform/i18n"
 )
 
@@ -140,78 +141,38 @@ type fleetApp struct {
 // loadFleet legge le applicazioni (tutte, o quelle indicate) con i servizi e l'ultimo
 // check_run di ciascuno. Restituisce anche i servizi senza applicazione.
 func loadFleet(ctx context.Context, tx pgx.Tx, exposureField string, only []string) ([]*fleetApp, []fleetSvc, error) {
-	q := `select e.id::text, e.ref, e.title, a.code, coalesce(a.criticality, ''), a.supports_critical_function,
-		coalesce(a.data_classification, ''), coalesce(e.fields ->> $1, '')
-		from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(a.lifecycle, '') <> 'retired'`
-	args := []any{exposureField}
-	if only != nil {
-		q += " and e.id = any($2)"
-		args = append(args, only)
-	}
-	rows, err := tx.Query(ctx, q+" order by e.title", args...)
+	q := pipelinesql.New(tx)
+	fleet, err := q.FleetApplications(ctx, pipelinesql.FleetApplicationsParams{ExposureField: exposureField, Applications: only})
 	if err != nil {
 		return nil, nil, err
 	}
 	var apps []*fleetApp
 	byID := map[string]*fleetApp{}
-	for rows.Next() {
-		a := &fleetApp{}
-		if err := rows.Scan(&a.ID, &a.Key, &a.Name, &a.Code, &a.Attrs.Criticality, &a.Attrs.CriticalFunction, &a.Attrs.Data, &a.Attrs.Exposure); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
+	for _, r := range fleet {
+		a := &fleetApp{ID: r.ID, Key: r.Ref, Name: r.Title, Code: r.Code,
+			Attrs: AppAttrs{Criticality: r.Criticality, CriticalFunction: r.SupportsCriticalFunction, Data: r.DataClassification, Exposure: r.Exposure}}
 		apps = append(apps, a)
 		byID[a.ID] = a
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
 	}
 	// Conta solo l'ultimo check_run del branch predefinito del repository (quello del
 	// connettore, associato al servizio per nome o per repository). Se il branch non è noto,
 	// solo i check_run dello stesso commit di un rilascio del servizio: una pipeline di una
 	// pull request o di un branch di lavoro non cambia lo stato del servizio. Più workflow sullo
 	// stesso commit (esecuzioni diverse) si sommano: i test in uno, l'immagine in un altro.
-	sq := `select s.id::text, s.name, s.repository, s.application_element_id::text, cr.at, cr.commit,
-		coalesce((select jsonb_agg(x order by c2.at) from check_runs c2, jsonb_array_elements(c2.checks) x
-		          where c2.service_id = s.id and c2.commit = cr.commit and coalesce(c2.ref, '') = coalesce(cr.ref, '')), cr.checks)
-		from services s
-		left join lateral (select r.default_branch from connector_repositories r
-		                   where r.mapping_status = 'confirmed' and (lower(r.service_name) = lower(s.name) or lower(r.full_name) = lower(coalesce(s.repository, '')))
-		                   order by r.last_synced_at desc nulls last limit 1) db on true
-		left join lateral (select c.at, c.commit, c.ref, c.checks from check_runs c
-		                   where c.service_id = s.id
-		                     and (case when db.default_branch is not null
-		                               then regexp_replace(coalesce(c.ref, ''), '^refs/heads/', '') = db.default_branch
-		                               else exists (select 1 from releases rl where rl.service_id = c.service_id and rl.commit = c.commit) end)
-		                   order by c.at desc limit 1) cr on true`
-	var sargs []any
-	sq += " where s.archived_at is null"
-	if only != nil {
-		sq += " and s.application_element_id = any($1)"
-		sargs = append(sargs, only)
-	}
-	srows, err := tx.Query(ctx, sq+" order by s.name", sargs...)
+	services, err := q.FleetServices(ctx, only)
 	if err != nil {
 		return nil, nil, err
 	}
 	var orphans []fleetSvc
-	for srows.Next() {
-		var sv fleetSvc
-		var appID, commit *string
-		var raw []byte
-		if err := srows.Scan(&sv.ID, &sv.Name, &sv.Repository, &appID, &sv.At, &commit, &raw); err != nil {
-			srows.Close()
-			return nil, nil, err
-		}
+	for _, r := range services {
+		sv := fleetSvc{ID: r.ID, Name: r.Name, Repository: r.Repository, At: r.CheckedAt}
+		appID, commit, raw := r.ApplicationElementID, r.Commit, r.Checks
 		if commit != nil {
 			sv.Commit = *commit
 		}
 		if sv.At != nil {
 			sv.HasRun = true
 			if err := json.Unmarshal(raw, &sv.Checks); err != nil {
-				srows.Close()
 				return nil, nil, err
 			}
 		}
@@ -221,7 +182,7 @@ func loadFleet(ctx context.Context, tx pgx.Tx, exposureField string, only []stri
 			orphans = append(orphans, sv)
 		}
 	}
-	return apps, orphans, srows.Err()
+	return apps, orphans, nil
 }
 
 func evalService(def *PolicyDef, class *Class, sv fleetSvc) ServiceAdherence {
@@ -401,20 +362,12 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 
 	o.Applications = all
 	// Per asset: le applicazioni che l'asset compone o usa.
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title,
-		coalesce(array_agg(r.target_id::text) filter (where r.target_id is not null), '{}')
-		from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join relation_types rt on rt.tenant_id = e.tenant_id and rt.key in ('`+architecture.RelComposedOf+`', '`+architecture.RelUses+`')
-		left join relations r on r.tenant_id = e.tenant_id and r.source_id = e.id and r.type_id = rt.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) group by 1, 2, 3 order by e.title`)
+	assets, err := pipelinesql.New(tx).AssetApplications(ctx, pipelinesql.AssetApplicationsParams{ComposedOf: architecture.RelComposedOf, Uses: architecture.RelUses})
 	if err != nil {
 		return nil, err
 	}
-	var a AssetAdherence
-	var ids []string
-	if _, err := pgx.ForEachRow(rows, []any{&a.ID, &a.Key, &a.Name, &ids}, func() error {
-		x := a
+	for _, r := range assets {
+		x, ids := AssetAdherence{ID: r.ID, Key: r.Ref, Name: r.Title}, r.Applications
 		for _, id := range ids {
 			if st, ok := statusOf[id]; ok {
 				x.Applications.add(st)
@@ -423,9 +376,6 @@ func (s *Service) Adherence(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 		if x.Applications.Total > 0 {
 			o.Assets = append(o.Assets, x)
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	return o, nil
 }
@@ -572,28 +522,20 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	if len(review) > 0 {
-		rows, err := tx.Query(ctx, `select e.ref,e.title,coalesce(t.name,''),coalesce(t.id::text,''),count(p.id)
-  from elements e join ext_application a on a.element_id=e.id left join org_units t on t.id=a.owner_team_id
-  left join release_plans p on p.application_id=e.id and p.status='planned'
-  where e.id=any($1::uuid[]) group by e.id,e.ref,e.title,t.name,t.id order by count(p.id) desc,e.title,e.id`, review)
+		rows, err := pipelinesql.New(tx).ImpactReviewApplications(ctx, review)
 		if err != nil {
 			return nil, err
 		}
-		var entry ImpactReview
-		var team string
 		teams := map[string]bool{}
-		_, err = pgx.ForEachRow(rows, []any{&entry.Key, &entry.Name, &entry.Team, &team, &entry.Plans}, func() error {
+		for _, r := range rows {
+			entry := ImpactReview{Key: r.Ref, Name: r.Title, Team: r.Team, Plans: int(r.Plans)}
 			im.Review = append(im.Review, entry)
 			im.Plans += entry.Plans
-			if team == "" {
+			if r.TeamID == "" {
 				im.Unowned++
 			} else {
-				teams[team] = true
+				teams[r.TeamID] = true
 			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
 		}
 		im.Teams = len(teams)
 	}
@@ -779,10 +721,11 @@ func (s *Service) checklist(ctx context.Context, tx pgx.Tx, def *PolicyDef, ver 
 		for i, sv := range a.Services {
 			ids[i] = sv.ID
 		}
-		var rel, sbom int
-		if err := tx.QueryRow(ctx, `select (select count(*) from releases where service_id = any($1)), (select count(*) from sboms where service_id = any($1))`, ids).Scan(&rel, &sbom); err != nil {
+		counts, err := pipelinesql.New(tx).AdherenceReleaseSbomCounts(ctx, ids)
+		if err != nil {
 			return nil, err
 		}
+		rel, sbom := int(counts.Releases), int(counts.Sboms)
 		add("releases", "I rilasci arrivano da una pipeline", map[bool]string{true: "ok", false: "info"}[rel > 0], map[bool]string{true: plural(rel, "rilascio registrato", "rilasci registrati") + ".", false: "Nessun rilascio registrato."}[rel > 0], "")
 		add("sbom", "Le SBOM sono allegate ai rilasci", map[bool]string{true: "ok", false: "info"}[sbom > 0], map[bool]string{true: plural(sbom, "SBOM ricevuta", "SBOM ricevute") + ".", false: "Nessuna SBOM ricevuta."}[sbom > 0], "")
 	}

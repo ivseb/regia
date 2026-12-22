@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -33,26 +34,21 @@ var impactPatch = engine.Rule{
 //
 // Gli spazi dei team si creano dalla scheda Team (o alla creazione del team).
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
+	q := timesql.New(tx)
 	for _, t := range workTypes {
-		var id string
-		err := tx.QueryRow(ctx, "select id from element_types where key = $1", t.key).Scan(&id)
+		_, err := q.ElementTypeID(ctx, t.key)
 		if errors.Is(err, pgx.ErrNoRows) {
-			err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system)
-				values (app_tenant(), $1, $2, $3, 'work', $4, true)`, db.NewID(), t.key, t.name, sqlval.Nullable(t.ext))
+			err = q.InsertWorkType(ctx, timesql.InsertWorkTypeParams{ID: db.NewID(), Key: t.key, Name: t.name, Extension: sqlval.OptionalString(t.ext)})
 		}
 		if err != nil {
 			return err
 		}
 	}
-	if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
-		values (app_tenant(), $1, $2, 'pianificato in', 'contiene', true) on conflict do nothing`, db.NewID(), RelPlannedIn); err != nil {
+	if err := q.InsertPlannedInRelation(ctx, timesql.InsertPlannedInRelationParams{ID: db.NewID(), Key: RelPlannedIn}); err != nil {
 		return err
 	}
 	// Gli spazi dei team esistenti (creati prima di un aggiornamento) ricevono i tipi nuovi.
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), t.space_id, et.id from org_units t cross join element_types et
-		where t.kind = 'team' and t.space_id is not null and et.key = any($1) on conflict do nothing`, typeKeys()); err != nil {
+	if err := q.AddTypesToTeamSpaces(ctx, typeKeys()); err != nil {
 		return err
 	}
 	eng := engine.New()
@@ -67,9 +63,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", f, err)
 		}
-		var has bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-			where t.key = $1)`, b.Type).Scan(&has); err != nil {
+		has, err := q.HasProcessOf(ctx, b.Type)
+		if err != nil {
 			return err
 		}
 		if has {
@@ -80,8 +75,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		}
 	}
 	// Campi di default: si importano una volta (poi sono configurazione del tenant).
-	var hasFields bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", FieldPoints).Scan(&hasFields); err != nil {
+	hasFields, err := q.HasField(ctx, FieldPoints)
+	if err != nil {
 		return err
 	}
 	if !hasFields {
@@ -107,8 +102,9 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 // in Markdown), ai tenant nuovi e a quelli esistenti con «regia tenant provision». Se il campo c'è
 // già (anche archiviato o rinominato) non si tocca.
 func provisionCriteria(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor) error {
-	var has bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", FieldCriteria).Scan(&has); err != nil || has {
+	q := timesql.New(tx)
+	has, err := q.HasField(ctx, FieldCriteria)
+	if err != nil || has {
 		return err
 	}
 	raw, err := starters.ReadFile("starter/work_fields_criteria.json")
@@ -122,8 +118,7 @@ func provisionCriteria(ctx context.Context, tx pgx.Tx, eng *engine.Service, acto
 	if _, err := eng.ImportFields(ctx, tx, actor, fb); err != nil {
 		return fmt.Errorf("campo dei criteri di accettazione: %w", err)
 	}
-	_, err = tx.Exec(ctx, "update field_defs set is_system = true where key = $1", FieldCriteria)
-	return err
+	return q.MarkFieldSystem(ctx, FieldCriteria)
 }
 
 func typeKeys() []string {

@@ -4,16 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/gitlab/glapi"
+	"regia/internal/modules/devsecops/connectors/gitlab/internal/gitlabsql"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/clip"
@@ -132,8 +132,8 @@ const leaseMinutes = 15
 func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger string, sc Scope, a Actor) (*claim, error) {
 	c := &claim{runID: db.NewID(), tenantID: tenantID, integrationID: integrationID, trigger: trigger, scope: sc, actor: a}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var active bool
-		err := tx.QueryRow(ctx, "select active from integrations where id = $1 and kind = 'gitlab'", integrationID).Scan(&active)
+		q := gitlabsql.New(tx)
+		active, err := q.IntegrationActive(ctx, integrationID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -143,19 +143,14 @@ func (s *Service) claim(ctx context.Context, tenantID, integrationID, trigger st
 		if !active {
 			return &Error{Status: 409, Code: "integration.inactive", Msg: "integrazione disattivata: riattivala per sincronizzare"}
 		}
-		tag, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id, lease_until, last_started_at, last_status)
-			values (app_tenant(), $1, now() + make_interval(mins => $2), now(), 'running')
-			on conflict (tenant_id, integration_id) do update set lease_until = excluded.lease_until, last_started_at = now(), last_status = 'running'
-			where connector_sync_state.lease_until is null or connector_sync_state.lease_until < now()`, integrationID, leaseMinutes)
+		claimed, err := q.ClaimSync(ctx, gitlabsql.ClaimSyncParams{IntegrationID: integrationID, Minutes: leaseMinutes})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if claimed == 0 {
 			return ErrBusy
 		}
-		_, err = tx.Exec(ctx, `insert into connector_sync_runs (tenant_id, id, integration_id, trigger, scope, status)
-			values (app_tenant(), $1, $2, $3, $4, 'running')`, c.runID, integrationID, trigger, sc.label())
-		return err
+		return q.InsertSyncRun(ctx, gitlabsql.InsertSyncRunParams{ID: c.runID, IntegrationID: integrationID, Trigger: trigger, Scope: sc.label()})
 	})
 	if err != nil {
 		return nil, err
@@ -173,7 +168,10 @@ func (s *Service) SyncNow(ctx context.Context, a Actor, integrationID string, fu
 		return "", err
 	}
 	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.gitlab.sync", "integration", integrationID, map[string]any{"full": full, "run": c.runID})
+		return audited(ctx, tx, a, "devsecops.gitlab.sync", "integration", integrationID, struct {
+			Full bool   `json:"full"`
+			Run  string `json:"run"`
+		}{full, c.runID})
 	}); err != nil {
 		return "", err
 	}
@@ -212,22 +210,7 @@ func (s *Service) Run(ctx context.Context, every time.Duration) {
 
 // RunDue esegue, una dopo l'altra, le sincronizzazioni dovute di tutti i tenant.
 func (s *Service) RunDue(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `
-		select i.tenant_id::text, i.id::text from integrations i
-		left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-		where i.kind = 'gitlab' and i.active
-		  and (st.next_run_at is null or st.next_run_at <= now())
-		  and (st.lease_until is null or st.lease_until < now())
-		order by st.next_run_at nulls first limit 20`)
-	if err != nil {
-		return 0, err
-	}
-	type due struct{ tenant, id string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
-		var d due
-		err := r.Scan(&d.tenant, &d.id)
-		return d, err
-	})
+	list, err := gitlabsql.New(s.o.DB.Owner).DueIntegrations(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -237,7 +220,7 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		c, err := s.claim(ctx, d.tenant, d.id, "schedule", Scope{}, Actor{TenantID: d.tenant})
+		c, err := s.claim(ctx, d.TenantID, d.ID, "schedule", Scope{}, Actor{TenantID: d.TenantID})
 		if errors.Is(err, ErrBusy) {
 			continue
 		}
@@ -257,8 +240,7 @@ func (s *Service) SyncScoped(ctx context.Context, tenantID, integrationID string
 	c, err := s.claim(ctx, tenantID, integrationID, "webhook", sc, Actor{TenantID: tenantID})
 	if errors.Is(err, ErrBusy) {
 		return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "update connector_sync_state set next_run_at = now() where integration_id = $1", integrationID)
-			return err
+			return gitlabsql.New(tx).BringSyncNow(ctx, integrationID)
 		})
 	}
 	if err != nil {
@@ -293,18 +275,13 @@ func (s *Service) loadInput(ctx context.Context, tenantID, integrationID string,
 		if in.def, in.version, err = definitionFor(ctx, tx, in.it.Config.ProfileID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectProject+` and r.integration_id = $1 and r.mapping_status = 'confirmed' and r.missing_since is null
-			order by lower(r.full_name)`, integrationID)
-		if err != nil {
-			return err
-		}
-		all, err := scanProjects(rows)
+		all, err := gitlabsql.New(tx).ConfirmedProjects(ctx, integrationID)
 		if err != nil {
 			return err
 		}
 		for _, r := range all {
 			if len(ids) == 0 || slices.Contains(ids, r.ID) {
-				in.projects = append(in.projects, r)
+				in.projects = append(in.projects, projectFromRow(gitlabsql.ProjectsRow(r)))
 			}
 		}
 		return nil
@@ -316,113 +293,140 @@ func (s *Service) loadInput(ctx context.Context, tenantID, integrationID string,
 	return in, nil
 }
 
+// execState raccoglie l'esito di una sincronizzazione mentre i passi la portano avanti.
+type execState struct {
+	st        Stats
+	status    string
+	errMsg    string
+	rate      *ghapi.RateLimit
+	rateReset time.Time
+}
+
+// stop registra l'errore e dice se è tale da fermare il ciclo sui progetti.
+func (ex *execState) stop(err error) bool {
+	if reset, ok := glapi.IsRateLimited(err); ok {
+		ex.status, ex.errMsg, ex.rateReset = "rate_limited", err.Error(), reset
+		return true
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		ex.status, ex.errMsg = "error", "sincronizzazione interrotta: "+err.Error()
+		return true
+	}
+	return false
+}
+
 func (s *Service) execute(ctx context.Context, c *claim) {
 	start := s.o.Now()
-	st := Stats{}
-	status := "ok"
-	var errMsg string
-	var rate *ghapi.RateLimit
-	var rateReset time.Time
+	ex := &execState{status: "ok"}
 	sc := c.scope.normalized()
 
-	func() {
-		in, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.ProjectIDs)
-		if err != nil {
-			status, errMsg = "error", err.Error()
-			return
-		}
-		st.ProfileVersion = in.version
-		cl, err := s.client(in.it.Config, in.sec)
-		if err != nil {
-			status, errMsg = "error", "configurazione: "+err.Error()
-			return
-		}
-		defer func() {
-			r := cl.Rate()
-			if r.Limit > 0 {
-				rate = &r
-			}
-			st.Requests = cl.Requests()
-		}()
-		stop := func(err error) bool {
-			if reset, ok := glapi.IsRateLimited(err); ok {
-				status, errMsg, rateReset = "rate_limited", err.Error(), reset
-				return true
-			}
-			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-				status, errMsg = "error", "sincronizzazione interrotta: "+err.Error()
-				return true
-			}
-			return false
-		}
-		if sc.Discover {
-			res, err := s.discover(ctx, c.tenantID, in.it, cl)
-			if err != nil {
-				if stop(err) {
-					return
-				}
-				st.fail("scoperta dei progetti: " + err.Error())
-			} else {
-				st.Discovered, st.NewProjects = res.Found, res.New
-				if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.ProjectIDs); err == nil {
-					in.projects = in2.projects // i progetti scomparsi non si sincronizzano più
-				}
-			}
-		}
-		for _, r := range in.projects {
-			if ctx.Err() != nil {
-				stop(ctx.Err())
-				return
-			}
-			st.Projects++
-			objs, cur, err := s.syncProject(ctx, cl, in, r, sc)
-			for _, w := range objs.warnings {
-				st.warn(r.FullName + ": " + w)
-			}
-			if err != nil {
-				s.projectError(ctx, c.tenantID, r.ID, err)
-				if stop(err) {
-					return
-				}
-				st.fail(r.FullName + ": " + err.Error())
-				continue
-			}
-			if err := s.ingestProject(ctx, c, r, objs, cur); err != nil {
-				s.projectError(ctx, c.tenantID, r.ID, err)
-				st.fail(r.FullName + ": archiviazione: " + err.Error())
-				continue
-			}
-			st.Releases += len(objs.releases)
-			for _, ro := range objs.releases {
-				if ro.SBOM != nil {
-					st.SBOMs++
-				}
-				if ro.Vulns != nil {
-					st.VulnReports++
-				}
-			}
-			st.Deployments += len(objs.deployments)
-			st.Environments += objs.environments
-			st.Pipelines += objs.pipelines
-			st.Artifacts += objs.archives
-			if objs.checkRun != nil {
-				st.CheckRuns++
-			}
-		}
-	}()
+	s.syncClaimed(ctx, c, sc, ex)
 
-	if status == "ok" && len(st.Errors) > 0 {
-		status = "partial"
-		errMsg = st.Errors[0]
+	if ex.status == "ok" && len(ex.st.Errors) > 0 {
+		ex.status = "partial"
+		ex.errMsg = ex.st.Errors[0]
 	}
-	st.DurationMS = s.o.Now().Sub(start).Milliseconds()
-	s.finish(context.WithoutCancel(ctx), c, st, status, errMsg, rate, rateReset)
+	ex.st.DurationMS = s.o.Now().Sub(start).Milliseconds()
+	s.finish(context.WithoutCancel(ctx), c, ex.st, ex.status, ex.errMsg, ex.rate, ex.rateReset)
+}
+
+// syncClaimed esegue la lettura vera e propria; il defer che salva limiti e richieste del
+// client scatta qui, prima che execute chiuda il resoconto.
+func (s *Service) syncClaimed(ctx context.Context, c *claim, sc Scope, ex *execState) {
+	in, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.ProjectIDs)
+	if err != nil {
+		ex.status, ex.errMsg = "error", err.Error()
+		return
+	}
+	ex.st.ProfileVersion = in.version
+	cl, err := s.client(in.it.Config, in.sec)
+	if err != nil {
+		ex.status, ex.errMsg = "error", "configurazione: "+err.Error()
+		return
+	}
+	defer func() {
+		r := cl.Rate()
+		if r.Limit > 0 {
+			ex.rate = &r
+		}
+		ex.st.Requests = cl.Requests()
+	}()
+	if sc.Discover && s.discoverStep(ctx, c, sc, ex, in, cl) {
+		return
+	}
+	for _, r := range in.projects {
+		if ctx.Err() != nil {
+			ex.stop(ctx.Err())
+			return
+		}
+		ex.st.Projects++
+		if s.syncOneProject(ctx, c, sc, ex, in, cl, r) {
+			return
+		}
+	}
+}
+
+// discoverStep cerca i progetti nuovi; restituisce true se la sincronizzazione va chiusa.
+func (s *Service) discoverStep(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *glapi.Client) bool {
+	res, err := s.discover(ctx, c.tenantID, in.it, cl)
+	if err != nil {
+		if ex.stop(err) {
+			return true
+		}
+		ex.st.fail("scoperta dei progetti: " + err.Error())
+		return false
+	}
+	ex.st.Discovered, ex.st.NewProjects = res.Found, res.New
+	if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.ProjectIDs); err == nil {
+		in.projects = in2.projects // i progetti scomparsi non si sincronizzano più
+	}
+	return false
+}
+
+// syncOneProject legge e archivia un progetto e somma i suoi numeri; restituisce true se la
+// sincronizzazione va chiusa (un errore che non la ferma passa al progetto successivo).
+func (s *Service) syncOneProject(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *glapi.Client, r projectRow) bool {
+	st := &ex.st
+	objs, cur, err := s.syncProject(ctx, cl, in, r, sc)
+	for _, w := range objs.warnings {
+		st.warn(r.FullName + ": " + w)
+	}
+	if err != nil {
+		s.projectError(ctx, c.tenantID, r.ID, err)
+		if ex.stop(err) {
+			return true
+		}
+		st.fail(r.FullName + ": " + err.Error())
+		return false
+	}
+	if err := s.ingestProject(ctx, c, r, objs, cur); err != nil {
+		s.projectError(ctx, c.tenantID, r.ID, err)
+		st.fail(r.FullName + ": archiviazione: " + err.Error())
+		return false
+	}
+	st.Releases += len(objs.releases)
+	for _, ro := range objs.releases {
+		if ro.SBOM != nil {
+			st.SBOMs++
+		}
+		if ro.Vulns != nil {
+			st.VulnReports++
+		}
+	}
+	st.Deployments += len(objs.deployments)
+	st.Environments += objs.environments
+	st.Pipelines += objs.pipelines
+	st.Artifacts += objs.archives
+	if objs.checkRun != nil {
+		st.CheckRuns++
+	}
+	return false
 }
 
 func (s *Service) projectError(ctx context.Context, tenantID, id string, err error) {
 	_ = s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, e := tx.Exec(ctx, "update connector_repositories set last_error = $2, updated_at = now() where id = $1", id, clip.Runes(err.Error(), 1000))
-		return e
+		msg := clip.Runes(err.Error(), 1000)
+		return gitlabsql.New(tx).RecordProjectError(ctx, gitlabsql.RecordProjectErrorParams{ID: id, LastError: &msg})
 	})
 }
 
@@ -438,8 +442,9 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		errp = &e
 	}
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var interval int
-		if err := tx.QueryRow(ctx, "select coalesce((config->>'interval_minutes')::int, 30) from integrations where id = $1", c.integrationID).Scan(&interval); err != nil {
+		q := gitlabsql.New(tx)
+		interval, err := q.SyncInterval(ctx, c.integrationID)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil // integrazione cancellata durante la sincronizzazione
 			}
@@ -451,18 +456,14 @@ func (s *Service) finish(ctx context.Context, c *claim, st Stats, status, errMsg
 		}
 		// Una sincronizzazione mirata (webhook) non sposta quella pianificata.
 		keepNext := c.trigger == "webhook" && reset.IsZero()
-		if _, err := tx.Exec(ctx, `update connector_sync_state set lease_until = null, last_finished_at = now(), last_status = $2, last_error = $3,
-			rate_limit = coalesce($4::jsonb, rate_limit), next_run_at = case when $6 then next_run_at else $5 end
-			where integration_id = $1`, c.integrationID, status, errp, rateJSON, next, keepNext); err != nil {
+		if err := q.FinishSyncState(ctx, gitlabsql.FinishSyncStateParams{IntegrationID: c.integrationID, Status: &status, LastError: errp,
+			RateLimit: rateJSON, NextRunAt: pgtype.Timestamptz{Time: next, Valid: true}, KeepNext: keepNext}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_runs set status = $2, stats = $3, error = $4, finished_at = now() where id = $1`,
-			c.runID, status, statsJSON, errp); err != nil {
+		if err := q.FinishSyncRun(ctx, gitlabsql.FinishSyncRunParams{ID: c.runID, Status: status, Stats: statsJSON, Error: errp}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `delete from connector_sync_runs where integration_id = $1 and id not in (
-			select id from connector_sync_runs where integration_id = $1 order by started_at desc limit 50)`, c.integrationID)
-		return err
+		return q.PruneSyncRuns(ctx, &c.integrationID)
 	})
 	if err != nil {
 		s.o.Log.Warn("connettore GitLab: esito della sincronizzazione non salvato", "integration", c.integrationID, "error", err)
@@ -476,288 +477,21 @@ func (s *Service) Runs(ctx context.Context, tenantID, integrationID string) ([]R
 		if _, _, err := s.load(ctx, tx, integrationID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select id, trigger, scope, status, stats, error, started_at, finished_at from connector_sync_runs
-			where integration_id = $1 order by started_at desc limit 30`, integrationID)
+		rows, err := gitlabsql.New(tx).SyncRuns(ctx, integrationID)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Run, error) {
-			var run Run
-			var stats []byte
-			err := r.Scan(&run.ID, &run.Trigger, &run.Scope, &run.Status, &stats, &run.Error, &run.StartedAt, &run.FinishedAt)
-			_ = json.Unmarshal(stats, &run.Stats)
-			return run, err
-		})
-		return err
+		for _, r := range rows {
+			run := Run{ID: r.ID, Trigger: r.Trigger, Scope: r.Scope, Status: r.Status, Error: r.Error, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
+			_ = json.Unmarshal(r.Stats, &run.Stats)
+			out = append(out, run)
+		}
+		return nil
 	})
 	if out == nil {
 		out = []Run{}
 	}
 	return out, err
-}
-
-// ---------------------------------------------------------------------
-// Un progetto
-// ---------------------------------------------------------------------
-
-type projectObjects struct {
-	releases     []profile.ReleaseOutput
-	deployments  []contract.Deployment
-	checkRun     *contract.CheckRun
-	warnings     []string
-	environments int
-	pipelines    int
-	archives     int
-}
-
-const maxReleasesPerSync = 50
-
-func isSHA(s string) bool {
-	if len(s) != 40 {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-			return false
-		}
-	}
-	return true
-}
-
-// releaseFingerprint cambia quando cambia la Release o i suoi link (un link aggiunto dopo la
-// pubblicazione): la Release si rilegge.
-func releaseFingerprint(r glapi.Release) string {
-	var b strings.Builder
-	b.WriteString(r.TagName)
-	fmt.Fprintf(&b, "@%d#%s", r.At().Unix(), r.Commit.ID)
-	var ls []string
-	for _, l := range r.Assets.Links {
-		ls = append(ls, l.Name+"="+l.Download())
-	}
-	slices.Sort(ls)
-	for _, l := range ls {
-		b.WriteString("|" + l)
-	}
-	return b.String()
-}
-
-// readRelease traduce una Release con i suoi allegati (link e artefatti dei job). complete è
-// falso se la pipeline del tag è ancora in corso o un file presente non si è scaricato:
-// la Release si riproverà.
-func (s *Service) readRelease(ctx context.Context, cl *glapi.Client, def *profile.Definition, svc contract.Service, project int64,
-	rel glapi.Release, env string, jobGlobs []string) (profile.ReleaseOutput, resolved, bool, error) {
-	res, err := s.resolveAssets(ctx, cl, project, rel, def, jobGlobs)
-	if err != nil {
-		return profile.ReleaseOutput{}, res, false, err
-	}
-	in := profile.ReleaseInput{Service: svc, Tag: rel.TagName, Name: rel.Name, Author: rel.Author.Username, URL: rel.Links.Self,
-		PublishedAt: rel.At(), Assets: res.Assets, Present: res.Present}
-	if isSHA(rel.Commit.ID) {
-		in.Commit = rel.Commit.ID
-	}
-	var warns []string
-	d2 := withGitLabReports(def, in.Assets, func(f string, a ...any) { warns = append(warns, fmt.Sprintf(f, a...)) })
-	out := d2.ExtractRelease(in, env)
-	out.Warnings = append(append(warns, res.Warnings...), out.Warnings...)
-	return out, res, !res.Incomplete, nil
-}
-
-func glDeployState(s string) string {
-	switch s {
-	case "success":
-		return "success"
-	case "failed", "canceled":
-		return "failure"
-	}
-	return "pending" // created, running, blocked
-}
-
-func deployMark(d glapi.Deployment) string {
-	return d.Status + "@" + strconv.FormatInt(d.UpdatedAt.Unix(), 10)
-}
-
-func terminalDeploy(s string) bool { return s == "success" || s == "failed" || s == "canceled" }
-
-// jobInputs traduce i job di una pipeline nei check run del profilo.
-func jobInputs(jobs []glapi.Job) []profile.CheckRunInput {
-	out := make([]profile.CheckRunInput, 0, len(jobs))
-	for _, j := range jobs {
-		ci := profile.CheckRunInput{ID: strconv.FormatInt(j.ID, 10), Name: j.Name, URL: j.WebURL}
-		if j.Stage != "" {
-			ci.Summary = "stage " + j.Stage
-		}
-		switch j.Status {
-		case "success":
-			ci.Status, ci.Conclusion = "completed", "success"
-		case "failed":
-			ci.Status, ci.Conclusion = "completed", "failure"
-			if j.AllowFailure {
-				ci.Conclusion, ci.Summary = "neutral", strings.TrimSpace(ci.Summary+" · fallito, ma consentito")
-			}
-		case "canceled":
-			ci.Status, ci.Conclusion = "completed", "cancelled"
-		case "skipped", "manual":
-			// Un job manuale mai avviato non blocca il verdetto: non è stato eseguito.
-			ci.Status, ci.Conclusion = "completed", "skipped"
-		default:
-			ci.Status = "in_progress"
-		}
-		if j.FinishedAt != nil {
-			ci.CompletedAt = j.FinishedAt.UTC()
-		}
-		out = append(out, ci)
-	}
-	return out
-}
-
-// syncProject legge da GitLab ciò che è cambiato in un progetto (nessuna scrittura).
-func (s *Service) syncProject(ctx context.Context, cl *glapi.Client, in *syncInput, r projectRow, sc Scope) (projectObjects, projectCursors, error) {
-	var objs projectObjects
-	var cur projectCursors
-	_ = json.Unmarshal(r.cursors, &cur)
-	next := projectCursors{Releases: map[string]string{}, Deployments: map[string]string{}, ChecksMark: cur.ChecksMark}
-	for k, v := range cur.Releases {
-		next.Releases[k] = v
-	}
-	for k, v := range cur.Deployments {
-		next.Deployments[k] = v
-	}
-	svc := serviceOf(r.Project)
-	def := in.def
-	pid := r.pid()
-
-	if sc.Releases {
-		var todo []glapi.Release
-		seenRun := 0
-		err := cl.Releases(ctx, pid, 5, func(rel glapi.Release) (bool, error) {
-			if rel.UpcomingRelease || !def.AcceptsTag(rel.TagName, false) {
-				return false, nil
-			}
-			if !sc.Full && cur.Releases[rel.TagName] == releaseFingerprint(rel) {
-				seenRun++
-				return seenRun >= 10, nil // dieci già lette di fila: il resto è storia nota
-			}
-			seenRun = 0
-			todo = append(todo, rel)
-			return len(todo) >= maxReleasesPerSync, nil
-		})
-		if err != nil {
-			return objs, cur, fmt.Errorf("Release: %w", err)
-		}
-		for i := len(todo) - 1; i >= 0; i-- { // dalla più vecchia: l'ordine dei rilasci conta
-			rel := todo[i]
-			out, res, complete, err := s.readRelease(ctx, cl, def, svc, pid, rel, in.env, in.jobs)
-			if err != nil {
-				return objs, cur, err
-			}
-			objs.warnings = append(objs.warnings, out.Warnings...)
-			objs.archives += res.Archives
-			objs.releases = append(objs.releases, out)
-			if complete {
-				next.Releases[rel.TagName] = releaseFingerprint(rel)
-			}
-		}
-		if len(next.Releases) > 300 { // i cursori non crescono senza limite
-			for k := range next.Releases {
-				if len(next.Releases) <= 200 {
-					break
-				}
-				delete(next.Releases, k)
-			}
-		}
-	}
-
-	if sc.Deployments && def.DeploymentsEnabled() {
-		deps, err := cl.Deployments(ctx, pid, "", def.DeploymentsMax())
-		if err != nil {
-			return objs, cur, fmt.Errorf("Deployments: %w", err)
-		}
-		// Gli ambienti senza deployment tra i recenti: l'ultimo di ciascuno.
-		envs, err := cl.Environments(ctx, pid)
-		if err != nil {
-			objs.warnings = append(objs.warnings, "Environments non letti: "+err.Error())
-		}
-		objs.environments = len(envs)
-		have := map[string]bool{}
-		for _, d := range deps {
-			have[d.Environment.Name] = true
-		}
-		for _, e := range envs {
-			if have[e.Name] {
-				continue
-			}
-			last, err := cl.Deployments(ctx, pid, e.Name, 1)
-			if err != nil {
-				return objs, cur, fmt.Errorf("ultimo deployment di %s: %w", e.Name, err)
-			}
-			deps = append(deps, last...)
-		}
-		listed := map[string]bool{}
-		slices.SortStableFunc(deps, func(a, b glapi.Deployment) int { return a.UpdatedAt.Compare(b.UpdatedAt) }) // dal più vecchio
-		for _, d := range deps {
-			id := strconv.FormatInt(d.ID, 10)
-			listed[id] = true
-			mark := deployMark(d)
-			prev := cur.Deployments[id]
-			if !sc.Full && prev == mark && terminalDeploy(d.Status) {
-				continue
-			}
-			version, digest := def.DeploymentVersion(d.Raw)
-			short := d.SHA
-			if len(short) > 12 {
-				short = short[:12]
-			}
-			if d.Deployable.Tag != nil && !*d.Deployable.Tag && (version == d.Ref || "v"+version == d.Ref) {
-				version = short // un branch non è una versione
-			}
-			if version == "" {
-				version = short
-			}
-			at := d.UpdatedAt
-			if at.IsZero() {
-				at = d.CreatedAt
-			}
-			objs.deployments = append(objs.deployments, contract.Deployment{
-				Service: svc, Environment: def.DeploymentEnv(d.Environment.Name), Version: version, Digest: digest,
-				Status: profile.DeploymentStatus(glDeployState(d.Status)), At: at.UTC(), Source: "pipeline", ExternalRef: "gitlab:deployment:" + id,
-			})
-			next.Deployments[id] = mark
-		}
-		for k := range next.Deployments {
-			if !listed[k] {
-				delete(next.Deployments, k)
-			}
-		}
-	}
-
-	if sc.Checks {
-		pls, err := cl.PipelinesForRef(ctx, pid, r.DefaultBranch, 1)
-		if err != nil {
-			return objs, cur, fmt.Errorf("pipeline di %s: %w", r.DefaultBranch, err)
-		}
-		if len(pls) > 0 {
-			pl := pls[0]
-			mark := fmt.Sprintf("%d:%s", pl.ID, pl.Status)
-			if pl.Finished() && (sc.Full || mark != cur.ChecksMark) {
-				jobs, err := cl.Jobs(ctx, pid, pl.ID)
-				if err != nil {
-					return objs, cur, fmt.Errorf("job della pipeline %d: %w", pl.ID, err)
-				}
-				objs.pipelines++
-				cr, ready := def.BuildCheckRun(svc, pl.SHA, r.DefaultBranch, jobInputs(jobs), in.verdict)
-				if ready {
-					cr.RunID, cr.URL = strconv.FormatInt(pl.ID, 10), pl.WebURL
-					if cr.At.IsZero() {
-						cr.At = pl.UpdatedAt.UTC()
-					}
-					objs.checkRun = &cr
-					next.ChecksMark = mark
-				}
-			}
-		}
-	}
-	return objs, next, nil
 }
 
 // ingestProject consegna gli oggetti di un progetto e ne salva i cursori, insieme.
@@ -796,12 +530,10 @@ func (s *Service) ingestProject(ctx context.Context, c *claim, r projectRow, obj
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `update connector_repositories set cursors = $2, last_synced_at = now(), last_error = null, updated_at = now()
-			where id = $1`, r.ID, curJSON); err != nil {
+		q := gitlabsql.New(tx)
+		if err := q.SaveProjectCursors(ctx, gitlabsql.SaveProjectCursorsParams{ID: r.ID, Cursors: curJSON}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, "update connector_sync_state set lease_until = now() + make_interval(mins => $2) where integration_id = $1",
-			c.integrationID, leaseMinutes)
-		return err
+		return q.ExtendLease(ctx, gitlabsql.ExtendLeaseParams{IntegrationID: c.integrationID, Minutes: leaseMinutes})
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 )
 
 // Configurazione: tutto ciò che serve a scegliere nell'editor della politica.
@@ -37,63 +38,67 @@ func (s *Service) VulnConfig(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	if c.ExceptionPolicy, err = s.GetExceptionPolicy(ctx, tx); err != nil {
 		return nil, err
 	}
-	list := func(q string) ([]IDName, error) {
-		rows, err := tx.Query(ctx, q)
-		if err != nil {
-			return nil, err
-		}
-		out := []IDName{}
-		for rows.Next() {
-			var x IDName
-			if err := rows.Scan(&x.ID, &x.Name); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			out = append(out, x)
-		}
-		rows.Close()
-		return out, rows.Err()
-	}
-	if c.Teams, err = list("select id::text, name from org_units where kind = 'team' and not archived order by name"); err != nil {
+	q := vulnsql.New(tx)
+	teams, err := q.ConfigTeams(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if c.Groups, err = list("select id::text, name from groups order by name"); err != nil {
+	c.Teams = make([]IDName, 0, len(teams))
+	for _, x := range teams {
+		c.Teams = append(c.Teams, IDName{ID: x.ID, Name: x.Name})
+	}
+	groups, err := q.ConfigGroups(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if c.Members, err = list("select id::text, display_name from members where status = 'active' order by display_name,id"); err != nil {
+	c.Groups = make([]IDName, 0, len(groups))
+	for _, x := range groups {
+		c.Groups = append(c.Groups, IDName{ID: x.ID, Name: x.Name})
+	}
+	members, err := q.ConfigMembers(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if c.Roles, err = list("select key, name from roles where 'object' = any(scopes) order by name"); err != nil {
+	c.Members = make([]IDName, 0, len(members))
+	for _, x := range members {
+		c.Members = append(c.Members, IDName{ID: x.ID, Name: x.Name})
+	}
+	roles, err := q.ConfigRoles(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if c.Bodies, err = list("select distinct on (kind) kind, name from governance_bodies where not archived order by kind, name"); err != nil {
+	c.Roles = make([]IDName, 0, len(roles))
+	for _, x := range roles {
+		c.Roles = append(c.Roles, IDName{ID: x.ID, Name: x.Name})
+	}
+	bodies, err := q.ConfigBodies(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if c.Fields, err = list("select key, name from field_defs where data_type in ('boolean','string','enum','text') order by name"); err != nil {
+	c.Bodies = make([]IDName, 0, len(bodies))
+	for _, x := range bodies {
+		c.Bodies = append(c.Bodies, IDName{ID: x.ID, Name: x.Name})
+	}
+	fields, err := q.ConfigFields(ctx)
+	if err != nil {
 		return nil, err
+	}
+	c.Fields = make([]IDName, 0, len(fields))
+	for _, x := range fields {
+		c.Fields = append(c.Fields, IDName{ID: x.ID, Name: x.Name})
 	}
 	return c, nil
 }
 
 // RiskChoices elenca i rischi del registro a cui collegare un'eccezione.
 func (s *Service) RiskChoices(ctx context.Context, tx pgx.Tx, q string) ([]IDName, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title from elements e
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'risk'
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null and ($1 = '' or lower(e.title) like '%' || lower($1) || '%' or e.id = element_ref_id($1))
-		order by e.number desc limit 100`, strings.TrimSpace(q))
+	rows, err := vulnsql.New(tx).RiskChoices(ctx, strings.TrimSpace(q))
 	if err != nil {
 		return nil, err
 	}
-	out := []IDName{}
-	for rows.Next() {
-		var x IDName
-		if err := rows.Scan(&x.ID, &x.Key, &x.Name); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out = append(out, x)
+	out := make([]IDName, len(rows))
+	for i, r := range rows {
+		out[i] = IDName{ID: r.ID, Key: r.Key, Name: r.Name}
 	}
-	rows.Close()
-	return out, rows.Err()
+	return out, nil
 }

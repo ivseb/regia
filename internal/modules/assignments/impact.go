@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/assignments/internal/assignmentssql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -18,36 +19,16 @@ type Impact struct {
 	People   int `json:"people"`
 }
 
-const impactScopeSQL = `with scope as (
-	select $1::uuid as id where $2
-	union select s from org_subtree($1::uuid) s where not $2
-), role as (
-	select coalesce(permissions && array['*', 'element.read', 'element.write'], false) as reads,
-	       coalesce(permissions && array['*', 'element.write'], false) as writes
-	from roles where id = $3::uuid
-)
-select count(*),
-       count(*) filter (where $4::uuid is not null and (select reads from role)
-         and not (e.unit_id = any(perimeter_units($4::uuid, 'element.read')))),
-       count(*) filter (where $4::uuid is not null and (select writes from role)
-         and not (e.unit_id = any(perimeter_units($4::uuid, 'element.write'))))
-from elements e where e.deleted_at is null and e.unit_id in (select id from scope)`
-
-const impactPeopleSQL = `select case
-	when $1::uuid is not null then 1
-	when $2::uuid is not null then (select count(*) from members m where m.status = 'active' and $2::uuid in (select member_groups(m.id)))
-	else (select count(distinct um.member_id) from unit_members um
-	      where (um.unit_id = $3::uuid or ($4 and um.unit_id in (select org_subtree($3::uuid))))
-	        and (um.valid_to is null or um.valid_to > now()))
-end`
-
 func impactOf(ctx context.Context, tx pgx.Tx, unitID string, in Input) (Impact, error) {
-	var out Impact
-	member := sqlval.Nullable(in.MemberID)
-	if err := tx.QueryRow(ctx, impactScopeSQL, unitID, in.OnlyThisUnit, in.RoleID, member).
-		Scan(&out.Elements, &out.NewRead, &out.NewWrite); err != nil {
-		return out, err
+	q := assignmentssql.New(tx)
+	member := sqlval.OptionalString(in.MemberID)
+	scope, err := q.ImpactScope(ctx, assignmentssql.ImpactScopeParams{UnitID: unitID, OnlyThisUnit: in.OnlyThisUnit, RoleID: in.RoleID, MemberID: member})
+	if err != nil {
+		return Impact{}, err
 	}
-	err := tx.QueryRow(ctx, impactPeopleSQL, member, sqlval.Nullable(in.GroupID), sqlval.Nullable(in.HolderUnitID), in.HolderIncludeSub).Scan(&out.People)
+	out := Impact{Elements: int(scope.Elements), NewRead: int(scope.NewRead), NewWrite: int(scope.NewWrite)}
+	people, err := q.ImpactPeople(ctx, assignmentssql.ImpactPeopleParams{MemberID: member, GroupID: sqlval.OptionalString(in.GroupID),
+		HolderUnitID: sqlval.OptionalString(in.HolderUnitID), IncludeSub: in.HolderIncludeSub})
+	out.People = int(people)
 	return out, err
 }

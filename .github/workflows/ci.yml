@@ -108,6 +108,12 @@ jobs:
         run: node scripts/check-migrations.mjs "$LINT_BASE"
       - name: Formattazione
         run: make fmt-check
+      - name: Prove delle misure di struttura
+        run: go test ./scripts/structure
+      - name: Prove del generatore OpenAPI
+        run: go test ./scripts/openapi
+      - name: Descrizione OpenAPI aggiornata
+        run: make openapi-check
       - name: Linter
         run: make lint GOLANGCI=$HOME/go/bin/golangci-lint LINT_BASE=$LINT_BASE
 
@@ -173,15 +179,18 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Postgres 18 per i test di integrazione
+      - name: Postgres 16 per il catalogo e 18 per i test di integrazione
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
+          sudo apt-get install -yq --no-install-recommends postgresql-16 postgresql-18 postgresql-18-pgvector
           echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
           /usr/lib/postgresql/18/bin/postgres --version
           /usr/lib/postgresql/18/bin/pg_dump --version
+
+      - name: Catalogo aggiornato rispetto alle migrazioni
+        run: make schema-check REGIA_PG_BIN=/usr/lib/postgresql/16/bin
 
       - name: Vet (con e senza gli strumenti di sviluppo)
         run: |
@@ -200,6 +209,18 @@ jobs:
           fi
       - name: Build di sviluppo
         run: make build-dev
+
+      - name: Generatore delle query PostgreSQL
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o sqlc.tar.gz https://github.com/sqlc-dev/sqlc/releases/download/v1.30.0/sqlc_1.30.0_linux_amd64.tar.gz
+          echo "468aecee071bfe55e97fcbcac52ea0208eeca444f67736f3b8f0f3d6a106132e  sqlc.tar.gz" | sha256sum --check
+          mkdir -p query-tools
+          tar -xzf sqlc.tar.gz -C query-tools sqlc
+          echo "$RUNNER_TEMP/query-tools" >> "$GITHUB_PATH"
+
+      - name: Generazione, verifica e parità delle query Demand su dati sintetici
+        run: REGIA_PG_BIN=/usr/lib/postgresql/16/bin scripts/demandpilot/check.sh
 
       - name: Ultima versione rilasciata
         id: release

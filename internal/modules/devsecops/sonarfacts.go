@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/internal/coresql"
 )
 
 // Qualità del codice dal connettore Sonar in sola lettura (connectors/sonar): l'ultima lettura
@@ -38,25 +39,18 @@ type qualityCond struct {
 }
 
 func appQuality(ctx context.Context, tx pgx.Tx, appID string) ([]qualityRow, error) {
-	rows, err := tx.Query(ctx, `
-		select q.project_key, r.name, q.gate_status, q.url, q.conditions, q.bugs, q.vulnerabilities, q.hotspots, q.code_smells, q.lines_of_code,
-		  q.coverage::float8, q.duplications::float8, coalesce(q.security_rating, ''), q.analysis_at
-		from code_quality q
-		join connector_repositories r on r.tenant_id = q.tenant_id and r.id = q.repository_id
-		join integrations i on i.tenant_id = q.tenant_id and i.id = q.integration_id and i.active
-		where r.application_element_id = $1 and r.mapping_status = 'confirmed' and r.missing_since is null
-		order by lower(r.name), q.project_key`, appID)
+	rows, err := coresql.New(tx).ApplicationCodeQuality(ctx, &appID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (qualityRow, error) {
-		var q qualityRow
-		var conds []byte
-		err := r.Scan(&q.key, &q.name, &q.gate, &q.url, &conds, &q.bugs, &q.vulns, &q.hotspots, &q.smells, &q.lines,
-			&q.coverage, &q.dup, &q.security, &q.analysis)
-		_ = json.Unmarshal(conds, &q.conditions)
-		return q, err
-	})
+	out := make([]qualityRow, len(rows))
+	for i, r := range rows {
+		q := qualityRow{key: r.ProjectKey, name: r.Name, gate: r.GateStatus, url: r.Url, bugs: r.Bugs, vulns: r.Vulnerabilities, hotspots: r.Hotspots,
+			smells: r.CodeSmells, lines: r.LinesOfCode, coverage: r.Coverage, dup: r.Duplications, security: r.SecurityRating, analysis: r.AnalysisAt}
+		_ = json.Unmarshal(r.Conditions, &q.conditions)
+		out[i] = q
+	}
+	return out, nil
 }
 
 func (s *Service) registerSonarFacts(eng *engine.Service) {

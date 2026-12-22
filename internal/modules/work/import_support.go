@@ -13,6 +13,3 @@ import (
 func FillRanks(ctx context.Context, tx pgx.Tx, spaceID string) error {
 	return fillRanks(ctx, tx, spaceID)
 }
-
-// TypeKeys sono i tipi del work management ammessi negli spazi dei team.
-func TypeKeys() []string { return typeKeys() }

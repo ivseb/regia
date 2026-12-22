@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/controlsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Responsabili della configurazione (docs/development/config-owners.md).
@@ -117,45 +120,29 @@ func LoadConfigScope(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigScope, err
 	if !IsUUID(a.MemberID) || a.Has(permTenantAdminKey) {
 		return c, nil
 	}
-	rows, err := tx.Query(ctx, `select area, kind, key from config_assignments
-		where assignment_held(member_id, group_id, holder_unit_id, $1::uuid)`, a.MemberID)
+	q := controlsql.New(tx)
+	held, err := q.ConfigAssignmentsHeld(ctx, a.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	c.owned, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ConfigRef])
-	if err != nil {
-		return nil, err
+	for _, h := range held {
+		c.owned = append(c.owned, ConfigRef{Area: sqlval.Deref(h.Area), Kind: sqlval.Deref(h.Kind), Key: sqlval.Deref(h.Key)})
 	}
 	// Il responsabile di un team valutatore lo è, in modo implicito, dei suoi tipi e dei
 	// modelli che solo i suoi team usano.
-	trows, err := tx.Query(ctx, `select u.id::text, coalesce(u.code, u.id::text) from org_units u
-		where u.manager_id = $1::uuid and not u.archived
-		  and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)`, a.MemberID)
+	teams, err := q.LeadReviewTeams(ctx, a.MemberID)
 	if err != nil {
 		return nil, err
 	}
 	var ids []string
-	for trows.Next() {
-		var id, key string
-		if err := trows.Scan(&id, &key); err != nil {
-			trows.Close()
-			return nil, err
-		}
-		ids = append(ids, id)
-		c.leadTeams[key], c.leadTeams[id] = true, true
-	}
-	trows.Close()
-	if err := trows.Err(); err != nil {
-		return nil, err
+	for _, t := range teams {
+		ids = append(ids, t.ID)
+		c.leadTeams[t.Code], c.leadTeams[t.ID] = true, true
 	}
 	if len(ids) == 0 {
 		return c, nil
 	}
-	yrows, err := tx.Query(ctx, `select key from review_types where unit_id::text = any($1)`, ids)
-	if err != nil {
-		return nil, err
-	}
-	types, err := pgx.CollectRows(yrows, pgx.RowTo[string])
+	types, err := q.ReviewTypeKeysOfUnits(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -164,12 +151,7 @@ func LoadConfigScope(ctx context.Context, tx pgx.Tx, a Actor) (*ConfigScope, err
 	}
 	// Un modello usato anche da un team di un altro responsabile non è del solo team: serve
 	// essere responsabile di tutti i team che lo usano.
-	mrows, err := tx.Query(ctx, `select template_key from review_types group by template_key
-		having bool_and(unit_id::text = any($1))`, ids)
-	if err != nil {
-		return nil, err
-	}
-	tpls, err := pgx.CollectRows(mrows, pgx.RowTo[string])
+	tpls, err := q.ReviewTemplateKeysOfUnits(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -315,39 +297,16 @@ type ConfigOwner struct {
 // ConfigOwnerFilter restringe l'elenco.
 type ConfigOwnerFilter struct{ Area, Kind, Key string }
 
-const selectConfigOwner = `
-	select o.id::text, o.area, o.kind, o.key, o.group_id::text, g.name, o.member_id::text, m.display_name,
-	       o.holder_unit_id::text, u.name,
-	       case when o.group_id is not null then (select count(*) from group_effective_members(o.group_id))::int
-	            when o.holder_unit_id is not null then (select count(*) from unit_members um where um.unit_id = o.holder_unit_id
-	              and (um.valid_to is null or um.valid_to >= current_date))::int
-	            else 1 end,
-	       o.note, o.created_at, cb.display_name
-	from config_assignments o
-	left join groups g on g.tenant_id = o.tenant_id and g.id = o.group_id
-	left join members m on m.tenant_id = o.tenant_id and m.id = o.member_id
-	left join org_units u on u.tenant_id = o.tenant_id and u.id = o.holder_unit_id
-	left join members cb on cb.tenant_id = o.tenant_id and cb.id = o.created_by`
-
-func scanConfigOwner(r pgx.CollectableRow) (ConfigOwner, error) {
-	var o ConfigOwner
-	err := r.Scan(&o.ID, &o.Area, &o.Kind, &o.Key, &o.GroupID, &o.Group, &o.MemberID, &o.Member, &o.HolderUnitID, &o.Unit,
-		&o.People, &o.Note, &o.CreatedAt, &o.CreatedBy)
-	return o, err
-}
-
 // ListConfigOwners elenca le assegnazioni, con il nome dell'oggetto, e ci aggiunge i
 // responsabili impliciti dei team valutatori quando l'elenco riguarda i modelli o i tipi.
 func ListConfigOwners(ctx context.Context, tx pgx.Tx, f ConfigOwnerFilter) ([]ConfigOwner, error) {
-	rows, err := tx.Query(ctx, selectConfigOwner+`
-		where ($1 = '' or o.area = $1) and ($2 = '' or o.kind = $2) and ($3 = '' or o.key = $3)
-		order by o.area, o.kind, o.key, lower(coalesce(g.name, m.display_name, u.name))`, f.Area, f.Kind, f.Key)
+	rows, err := controlsql.New(tx).ListConfigOwners(ctx, controlsql.ListConfigOwnersParams{Area: f.Area, Kind: f.Kind, Key: f.Key})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, scanConfigOwner)
-	if err != nil {
-		return nil, err
+	out := make([]ConfigOwner, len(rows))
+	for i, r := range rows {
+		out[i] = configOwnerFromRow(r)
 	}
 	names := map[string]string{}
 	for i := range out {
@@ -377,38 +336,21 @@ func implicitLeads(ctx context.Context, tx pgx.Tx, f ConfigOwnerFilter) ([]Confi
 	if f.Kind != "" && f.Kind != KindReviewType && f.Kind != KindReviewTemplate {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select 'review_type', y.key, y.name, t.manager_id::text, m.display_name
-		from review_types y join org_units t on t.tenant_id = y.tenant_id and t.id = y.unit_id
-		join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
-		where t.manager_id is not null and not y.archived
-		union all
-		select 'review_template', y.template_key, coalesce((select q.name from questionnaire_templates q where q.key = y.template_key order by q.version desc limit 1), y.template_key),
-		       t.manager_id::text, m.display_name
-		from review_types y join org_units t on t.tenant_id = y.tenant_id and t.id = y.unit_id
-		join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
-		where t.manager_id is not null and not y.archived
-		  and not exists (select 1 from review_types y2 join org_units t2 on t2.tenant_id = y2.tenant_id and t2.id = y2.unit_id
-		                  where y2.template_key = y.template_key and t2.manager_id is distinct from t.manager_id)
-		order by 1, 2`)
+	rows, err := controlsql.New(tx).ImplicitReviewLeads(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []ConfigOwner
 	seen := map[string]bool{}
-	for rows.Next() {
-		var kind, key, name, mid, mname string
-		if err := rows.Scan(&kind, &key, &name, &mid, &mname); err != nil {
-			return nil, err
-		}
+	for _, r := range rows {
+		kind, key, name, mid, mname := r.Kind, r.Key, r.Name, r.ManagerID, r.ManagerName
 		if (f.Kind != "" && f.Kind != kind) || (f.Key != "" && f.Key != key) || seen[kind+"|"+key+"|"+mid] {
 			continue
 		}
 		seen[kind+"|"+key+"|"+mid] = true
 		out = append(out, ConfigOwner{Area: AreaReviews, Kind: kind, Key: key, ObjectName: name, MemberID: &mid, Member: &mname, People: 1, Implicit: true})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ConfigObjectName dà il nome leggibile di un oggetto (la chiave se non lo trova).
@@ -416,20 +358,28 @@ func ConfigObjectName(ctx context.Context, tx pgx.Tx, kind, key string) string {
 	if kind == "" {
 		return ""
 	}
-	q := map[string]string{
-		KindProcess:        `select name from process_definitions where key = $1`,
-		KindReviewTemplate: `select name from questionnaire_templates where key = $1 order by version desc limit 1`,
-		KindReviewType:     `select name from review_types where key = $1`,
-		KindReqCatalog:     `select name from requirement_catalogs where key = $1 order by version desc limit 1`,
-		KindApprovalPolicy: `select name from approval_policies where id::text = $1`,
-		KindPortalEntry:    `select coalesce(nullif(label, ''), key) from portal_entries where key = $1`,
-		KindGovernanceBody: `select name from governance_bodies where id::text = $1`,
-	}[kind]
-	if q == "" {
+	q := controlsql.New(tx)
+	var name string
+	var err error
+	switch kind {
+	case KindProcess:
+		name, err = q.ConfigProcessLabel(ctx, key)
+	case KindReviewTemplate:
+		name, err = q.ConfigReviewTemplateLabel(ctx, key)
+	case KindReviewType:
+		name, err = q.ConfigReviewTypeLabel(ctx, key)
+	case KindReqCatalog:
+		name, err = q.ConfigCatalogLabel(ctx, key)
+	case KindApprovalPolicy:
+		name, err = q.ConfigApprovalPolicyLabel(ctx, key)
+	case KindPortalEntry:
+		name, err = q.ConfigPortalEntryLabel(ctx, key)
+	case KindGovernanceBody:
+		name, err = q.ConfigGovernanceBodyLabel(ctx, key)
+	default:
 		return key
 	}
-	var name string
-	if err := tx.QueryRow(ctx, q, key).Scan(&name); err != nil || name == "" {
+	if err != nil || name == "" {
 		return key
 	}
 	return name
@@ -445,36 +395,50 @@ type ConfigObject struct {
 
 // ConfigObjects elenca gli oggetti assegnabili di un'area (vuota = tutte).
 func ConfigObjects(ctx context.Context, tx pgx.Tx, area string) ([]ConfigObject, error) {
-	qs := []struct{ area, kind, q string }{
-		{AreaProcesses, KindProcess, `select key, name from process_definitions where not archived order by lower(name)`},
-		{AreaReviews, KindReviewTemplate, `select key, name from (select distinct on (key) key, name from questionnaire_templates order by key, version desc) t order by lower(name)`},
-		{AreaReviews, KindReviewType, `select key, name from review_types where not archived order by lower(name)`},
-		{AreaRequirements, KindReqCatalog, `select key, name from (select distinct on (key) key, name from requirement_catalogs order by key, version desc) t order by lower(name)`},
-		{AreaApprovals, KindApprovalPolicy, `select id::text, name from approval_policies where active order by lower(name)`},
-		{AreaPortal, KindPortalEntry, `select key, coalesce(nullif(label, ''), key) from portal_entries order by lower(coalesce(nullif(label, ''), key))`},
-		{AreaGovernance, KindGovernanceBody, `select id::text, name from governance_bodies where not archived order by lower(name)`},
+	q := controlsql.New(tx)
+	qs := []struct {
+		area string
+		load func() ([]ConfigObject, error)
+	}{
+		{AreaProcesses, func() ([]ConfigObject, error) {
+			r, err := q.ConfigProcessObjects(ctx)
+			return configObjectsOf(AreaProcesses, KindProcess, r, err)
+		}},
+		{AreaReviews, func() ([]ConfigObject, error) {
+			r, err := q.ConfigReviewTemplateObjects(ctx)
+			return configObjectsOf(AreaReviews, KindReviewTemplate, r, err)
+		}},
+		{AreaReviews, func() ([]ConfigObject, error) {
+			r, err := q.ConfigReviewTypeObjects(ctx)
+			return configObjectsOf(AreaReviews, KindReviewType, r, err)
+		}},
+		{AreaRequirements, func() ([]ConfigObject, error) {
+			r, err := q.ConfigCatalogObjects(ctx)
+			return configObjectsOf(AreaRequirements, KindReqCatalog, r, err)
+		}},
+		{AreaApprovals, func() ([]ConfigObject, error) {
+			r, err := q.ConfigApprovalPolicyObjects(ctx)
+			return configObjectsOf(AreaApprovals, KindApprovalPolicy, r, err)
+		}},
+		{AreaPortal, func() ([]ConfigObject, error) {
+			r, err := q.ConfigPortalEntryObjects(ctx)
+			return configObjectsOf(AreaPortal, KindPortalEntry, r, err)
+		}},
+		{AreaGovernance, func() ([]ConfigObject, error) {
+			r, err := q.ConfigGovernanceBodyObjects(ctx)
+			return configObjectsOf(AreaGovernance, KindGovernanceBody, r, err)
+		}},
 	}
 	out := []ConfigObject{}
 	for _, x := range qs {
 		if area != "" && area != x.area {
 			continue
 		}
-		rows, err := tx.Query(ctx, x.q)
+		objs, err := x.load()
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			o := ConfigObject{Area: x.area, Kind: x.kind}
-			if err := rows.Scan(&o.Key, &o.Name); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			out = append(out, o)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
+		out = append(out, objs...)
 	}
 	return out, nil
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/fieldsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -63,30 +64,16 @@ type TypeConfig struct {
 	UpdatedAt     time.Time            `json:"updated_at"`
 }
 
-const typeConfigSelect = `
-	select t.key, t.name, coalesce(t.plural_name, ''), t.description, t.module, coalesce(t.icon, ''), coalesce(t.color, ''),
-	       t.is_system, t.portal_enabled, t.labels, t.archived_at,
-	       (select count(*) from elements e where e.type_id = t.id and e.deleted_at is null and not e.is_draft)::int,
-	       (select count(*) from type_fields tf join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
-	         where tf.type_id = t.id and tf.space_id is null and not f.archived)::int,
-	       coalesce(p.key, ''), coalesce(p.name, ''), t.updated_at
-	from element_types t
-	left join lateral (select pd.key, pd.name from process_definitions pd
-	  where pd.tenant_id = t.tenant_id and pd.type_id = t.id and not pd.archived order by pd.priority, pd.key limit 1) p on true`
-
-func scanTypeConfig(row pgx.Row) (*TypeConfig, error) {
-	var c TypeConfig
-	var labels []byte
-	if err := row.Scan(&c.Key, &c.Name, &c.PluralName, &c.Description, &c.Module, &c.Icon, &c.Color,
-		&c.IsSystem, &c.PortalEnabled, &labels, &c.ArchivedAt, &c.Elements, &c.Fields, &c.ProcessKey, &c.ProcessName, &c.UpdatedAt); err != nil {
-		return nil, err
+// typeConfigOf traduce una riga di tipo: i nomi per lingua sono un JSON salvato nella colonna labels.
+func typeConfigOf(r fieldsql.TypeConfigByKeyRow) *TypeConfig {
+	c := &TypeConfig{Key: r.Key, Name: r.Name, PluralName: r.PluralName, Description: r.Description, Module: r.Module,
+		Icon: r.Icon, Color: r.Color, IsSystem: r.IsSystem, PortalEnabled: r.PortalEnabled, ArchivedAt: r.ArchivedAt,
+		Archived: r.ArchivedAt != nil, Elements: int(r.Elements), Fields: int(r.Fields), ProcessKey: r.ProcessKey,
+		ProcessName: r.ProcessName, UpdatedAt: r.UpdatedAt, Labels: map[string]TypeLabel{}}
+	if len(r.Labels) > 0 {
+		_ = json.Unmarshal(r.Labels, &c.Labels)
 	}
-	c.Labels = map[string]TypeLabel{}
-	if len(labels) > 0 {
-		_ = json.Unmarshal(labels, &c.Labels)
-	}
-	c.Archived = c.ArchivedAt != nil
-	return &c, nil
+	return c
 }
 
 // ListTypeConfigs elenca i tipi del tenant (anche archiviati) con i contatori.
@@ -94,20 +81,15 @@ func (s *Service) ListTypeConfigs(ctx context.Context, tx pgx.Tx, actor Actor) (
 	if err := requireTypesAdmin(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, typeConfigSelect+` order by t.module, lower(t.name)`)
+	rows, err := fieldsql.New(tx).ListTypeConfigs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []TypeConfig{}
-	for rows.Next() {
-		c, err := scanTypeConfig(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, *c)
+	out := make([]TypeConfig, len(rows))
+	for i, r := range rows {
+		out[i] = *typeConfigOf(fieldsql.TypeConfigByKeyRow(r))
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // GetTypeConfig restituisce un tipo per chiave.
@@ -119,11 +101,14 @@ func (s *Service) GetTypeConfig(ctx context.Context, tx pgx.Tx, actor Actor, key
 }
 
 func getTypeConfig(ctx context.Context, tx pgx.Tx, key string) (*TypeConfig, error) {
-	c, err := scanTypeConfig(tx.QueryRow(ctx, typeConfigSelect+` where t.key = $1`, key))
+	row, err := fieldsql.New(tx).TypeConfigByKey(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound("tipo", "type", "tipo di elemento inesistente")
 	}
-	return c, err
+	if err != nil {
+		return nil, err
+	}
+	return typeConfigOf(row), nil
 }
 
 // TypeName è la forma leggera per i menu: la leggono tutti i membri.
@@ -143,21 +128,15 @@ type TypeName struct {
 // TypeNames elenca nomi, plurali, icone e colori dei tipi (senza permessi di amministrazione).
 // Con lang valorizzato (es. "en") il nome è quello della lingua, se c'è; altrimenti resta name.
 func TypeNames(ctx context.Context, tx pgx.Tx, lang string) ([]TypeName, error) {
-	rows, err := tx.Query(ctx, `select key, name, coalesce(plural_name, ''), module, coalesce(icon, ''), coalesce(color, ''),
-		portal_enabled, is_system, archived_at is not null, labels from element_types order by module, lower(name)`)
+	rows, err := fieldsql.New(tx).ListTypeNames(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []TypeName{}
-	for rows.Next() {
-		var n TypeName
-		var labels []byte
-		if err := rows.Scan(&n.Key, &n.Name, &n.PluralName, &n.Module, &n.Icon, &n.Color, &n.PortalEnabled, &n.IsSystem, &n.Archived, &labels); err != nil {
-			return nil, err
-		}
-		n.Labels = map[string]TypeLabel{}
-		_ = json.Unmarshal(labels, &n.Labels)
+	for _, r := range rows {
+		n := TypeName{Key: r.Key, Name: r.Name, PluralName: r.PluralName, Module: r.Module, Icon: r.Icon, Color: r.Color,
+			PortalEnabled: r.PortalEnabled, IsSystem: r.IsSystem, Archived: r.Archived, Labels: map[string]TypeLabel{}}
+		_ = json.Unmarshal(r.Labels, &n.Labels)
 		if l, ok := n.Labels[lang]; ok && lang != "" {
 			if l.Name != "" {
 				n.Name = l.Name
@@ -171,7 +150,7 @@ func TypeNames(ctx context.Context, tx pgx.Tx, lang string) ([]TypeName, error) 
 		}
 		out = append(out, n)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // TypeUpdate: solo i campi valorizzati cambiano.
@@ -186,9 +165,9 @@ type TypeUpdate struct {
 	Archived      *bool                 `json:"archived"`
 }
 
-func auditType(ctx context.Context, tx pgx.Tx, actor Actor, action, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "element_type", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+func auditType(ctx context.Context, tx pgx.Tx, actor Actor, action, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "element_type", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // UpdateType modifica i testi e l'aspetto di un tipo. Chiave e modulo non cambiano mai; un tipo
@@ -197,116 +176,145 @@ func (s *Service) UpdateType(ctx context.Context, tx pgx.Tx, actor Actor, key st
 	if err := requireTypesAdmin(actor); err != nil {
 		return nil, err
 	}
-	var id string
-	var system bool
-	err := tx.QueryRow(ctx, "select id, is_system from element_types where key = $1 for update", key).Scan(&id, &system)
+	q := fieldsql.New(tx)
+	row, err := q.LockElementType(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	changed := []string{}
-	set := func(col string, v any, field string) error {
-		if _, err := tx.Exec(ctx, "update element_types set "+col+" = $2, updated_at = now() where id = $1", id, v); err != nil {
-			return err
-		}
-		changed = append(changed, field)
-		return nil
+	changed, err := applyTypeTexts(ctx, q, row.ID, in)
+	if err != nil {
+		return nil, err
 	}
+	if in.Labels != nil {
+		if err := applyTypeLabels(ctx, q, row.ID, *in.Labels); err != nil {
+			return nil, err
+		}
+		changed = append(changed, "labels")
+	}
+	if in.Archived != nil {
+		if err := applyTypeArchive(ctx, q, row.ID, row.IsSystem, *in.Archived); err != nil {
+			return nil, err
+		}
+		changed = append(changed, "archived")
+	}
+	if len(changed) > 0 {
+		if err := auditType(ctx, tx, actor, "type.update", row.ID, typeUpdateAudit{Type: key, Changed: changed}); err != nil {
+			return nil, err
+		}
+	}
+	return getTypeConfig(ctx, tx, key)
+}
+
+// applyTypeTexts scrive nome, plurale, descrizione, icona, colore e portale dei soli valori presenti
+// e dice quali campi sono cambiati.
+func applyTypeTexts(ctx context.Context, q *fieldsql.Queries, id string, in TypeUpdate) ([]string, error) {
+	changed := []string{}
 	if in.Name != nil {
 		n := strings.TrimSpace(*in.Name)
 		if n == "" || len([]rune(n)) > 80 {
 			return nil, TooLong("name", 80, "il nome è obbligatorio (massimo 80 caratteri)")
 		}
-		if err := set("name", n, "name"); err != nil {
+		if err := q.SetTypeName(ctx, fieldsql.SetTypeNameParams{ID: id, Name: n}); err != nil {
 			return nil, err
 		}
+		changed = append(changed, "name")
 	}
 	if in.PluralName != nil {
 		p := strings.TrimSpace(*in.PluralName)
 		if len([]rune(p)) > 80 {
 			return nil, TooLong("plural_name", 80, "massimo 80 caratteri")
 		}
-		if err := set("plural_name", sqlval.Nullable(p), "plural_name"); err != nil {
+		if err := q.SetTypePluralName(ctx, fieldsql.SetTypePluralNameParams{ID: id, PluralName: sqlval.OptionalString(p)}); err != nil {
 			return nil, err
 		}
+		changed = append(changed, "plural_name")
 	}
 	if in.Description != nil {
 		d := strings.TrimSpace(*in.Description)
 		if len([]rune(d)) > 500 {
 			return nil, TooLong("description", 500, "massimo 500 caratteri")
 		}
-		if err := set("description", d, "description"); err != nil {
+		if err := q.SetTypeDescription(ctx, fieldsql.SetTypeDescriptionParams{ID: id, Description: d}); err != nil {
 			return nil, err
 		}
+		changed = append(changed, "description")
 	}
+	more, err := applyTypeLook(ctx, q, id, in)
+	return append(changed, more...), err
+}
+
+// applyTypeLook scrive icona, colore e portale.
+func applyTypeLook(ctx context.Context, q *fieldsql.Queries, id string, in TypeUpdate) ([]string, error) {
+	changed := []string{}
 	if in.Icon != nil {
 		if *in.Icon != "" && !typeIconRe.MatchString(*in.Icon) {
 			return nil, InvalidValue("icon", "icona non valida")
 		}
-		if err := set("icon", sqlval.Nullable(*in.Icon), "icon"); err != nil {
+		if err := q.SetTypeIcon(ctx, fieldsql.SetTypeIconParams{ID: id, Icon: sqlval.OptionalString(*in.Icon)}); err != nil {
 			return nil, err
 		}
+		changed = append(changed, "icon")
 	}
 	if in.Color != nil {
 		if !validColor(*in.Color) {
 			return nil, InvalidValue("color", "colore non ammesso: scegli uno della palette")
 		}
-		if err := set("color", sqlval.Nullable(*in.Color), "color"); err != nil {
+		if err := q.SetTypeColor(ctx, fieldsql.SetTypeColorParams{ID: id, Color: sqlval.OptionalString(*in.Color)}); err != nil {
 			return nil, err
 		}
+		changed = append(changed, "color")
 	}
 	if in.PortalEnabled != nil {
-		if err := set("portal_enabled", *in.PortalEnabled, "portal_enabled"); err != nil {
+		if err := q.SetTypePortalEnabled(ctx, fieldsql.SetTypePortalEnabledParams{ID: id, PortalEnabled: *in.PortalEnabled}); err != nil {
 			return nil, err
 		}
+		changed = append(changed, "portal_enabled")
 	}
-	if in.Labels != nil {
-		clean := map[string]TypeLabel{}
-		for lang, l := range *in.Labels {
-			if !langRe.MatchString(lang) {
-				return nil, InvalidValue("labels", "lingua %q non valida (per esempio «en»)", lang)
-			}
-			l.Name, l.Plural = strings.TrimSpace(l.Name), strings.TrimSpace(l.Plural)
-			if len([]rune(l.Name)) > 80 || len([]rune(l.Plural)) > 80 {
-				return nil, TooLong("labels", 80, "massimo 80 caratteri")
-			}
-			if l.Name != "" || l.Plural != "" {
-				clean[lang] = l
-			}
+	return changed, nil
+}
+
+func applyTypeLabels(ctx context.Context, q *fieldsql.Queries, id string, labels map[string]TypeLabel) error {
+	clean := map[string]TypeLabel{}
+	for lang, l := range labels {
+		if !langRe.MatchString(lang) {
+			return InvalidValue("labels", "lingua %q non valida (per esempio «en»)", lang)
 		}
-		raw, _ := json.Marshal(clean)
-		if err := set("labels", raw, "labels"); err != nil {
-			return nil, err
+		l.Name, l.Plural = strings.TrimSpace(l.Name), strings.TrimSpace(l.Plural)
+		if len([]rune(l.Name)) > 80 || len([]rune(l.Plural)) > 80 {
+			return TooLong("labels", 80, "massimo 80 caratteri")
 		}
-	}
-	if in.Archived != nil {
-		if *in.Archived {
-			// Un tipo di sistema si archivia solo se non ha elementi; uno creato dall'azienda sempre.
-			// Si può sempre ripristinare.
-			var n int
-			if err := tx.QueryRow(ctx, "select count(*)::int from elements where type_id = $1 and deleted_at is null", id).Scan(&n); err != nil {
-				return nil, err
-			}
-			if system && n > 0 {
-				return nil, InvalidParams("validation.type.archive_in_use", "archived", map[string]any{"count": n},
-					"il tipo ha %d elementi: non si archivia finché ce ne sono", n)
-			}
-			if _, err := tx.Exec(ctx, "update element_types set archived_at = coalesce(archived_at, now()), updated_at = now() where id = $1", id); err != nil {
-				return nil, err
-			}
-		} else if _, err := tx.Exec(ctx, "update element_types set archived_at = null, updated_at = now() where id = $1", id); err != nil {
-			return nil, err
-		}
-		changed = append(changed, "archived")
-	}
-	if len(changed) > 0 {
-		if err := auditType(ctx, tx, actor, "type.update", id, map[string]any{"type": key, "changed": changed}); err != nil {
-			return nil, err
+		if l.Name != "" || l.Plural != "" {
+			clean[lang] = l
 		}
 	}
-	return getTypeConfig(ctx, tx, key)
+	raw, _ := json.Marshal(clean)
+	return q.SetTypeLabels(ctx, fieldsql.SetTypeLabelsParams{ID: id, Labels: raw})
+}
+
+// applyTypeArchive archivia il tipo o lo ripristina. Un tipo di sistema si archivia solo se non ha
+// elementi; uno creato dall'azienda sempre. Si può sempre ripristinare.
+func applyTypeArchive(ctx context.Context, q *fieldsql.Queries, id string, system, archive bool) error {
+	if !archive {
+		return q.RestoreType(ctx, id)
+	}
+	n, err := q.CountTypeElements(ctx, id)
+	if err != nil {
+		return err
+	}
+	if system && n > 0 {
+		return InvalidParams("validation.type.archive_in_use", "archived", map[string]any{"count": n},
+			"il tipo ha %d elementi: non si archivia finché ce ne sono", n)
+	}
+	return q.ArchiveType(ctx, id)
+}
+
+// typeUpdateAudit è ciò che il registro conserva di una modifica a un tipo.
+type typeUpdateAudit struct {
+	Type    string   `json:"type"`
+	Changed []string `json:"changed"`
 }
 
 // TypeCreate è un tipo nuovo. From: chiave del tipo da cui copiare fasi, campi e spazi.
@@ -321,12 +329,9 @@ type TypeCreate struct {
 	From        string `json:"from"`
 }
 
-// CreateType crea un tipo non di sistema. Con From copia dal modello le fasi (come processo
-// semplice, passaggi liberi tra le fasi), i campi associati e gli spazi in cui si può creare.
-func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in TypeCreate) (*TypeConfig, error) {
-	if err := requireTypesAdmin(actor); err != nil {
-		return nil, err
-	}
+// resolveNewType controlla i dati del tipo da creare e legge il tipo di partenza, se indicato;
+// completa il modulo di in (quello del tipo di partenza oppure work).
+func resolveNewType(ctx context.Context, tx pgx.Tx, in *TypeCreate) (*TypeInfo, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || len([]rune(in.Name)) > 80 {
 		return nil, TooLong("name", 80, "il nome è obbligatorio (massimo 80 caratteri)")
@@ -358,52 +363,65 @@ func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in Typ
 	if !slices.Contains(CreatableModules, in.Module) {
 		return nil, invalid("module", "da qui si creano tipi dei moduli work, knowledge, strategy e core: gli altri richiedono una tabella propria")
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1)", in.Key).Scan(&exists); err != nil {
+	return src, nil
+}
+
+// allowWorkType ammette il tipo del lavoro negli spazi dei team e lo porta sulle board già pubblicate
+// con un elenco esplicito di tipi (quelle senza elenco usano i tipi correnti).
+func allowWorkType(ctx context.Context, q *fieldsql.Queries, id, key string) error {
+	if err := q.AllowTypeInTeamSpaces(ctx, id); err != nil {
+		return err
+	}
+	if err := q.AddTypeToBoardViews(ctx, key); err != nil {
+		return err
+	}
+	return q.AddTypeToBoardDrafts(ctx, key)
+}
+
+// copyTypeFrom copia campi, spazi e fasi dal tipo di partenza.
+func (s *Service) copyTypeFrom(ctx context.Context, tx pgx.Tx, actor Actor, q *fieldsql.Queries, id string, in TypeCreate, src *TypeInfo) error {
+	if err := q.CopyTypeFields(ctx, fieldsql.CopyTypeFieldsParams{TypeID: id, SourceID: src.ID}); err != nil {
+		return err
+	}
+	if err := q.CopyTypeSpaces(ctx, fieldsql.CopyTypeSpacesParams{TypeID: id, SourceID: src.ID}); err != nil {
+		return err
+	}
+	return s.copyPhases(ctx, tx, actor, in.Key, in.Name, src)
+}
+
+// CreateType crea un tipo non di sistema. Con From copia dal modello le fasi (come processo
+// semplice, passaggi liberi tra le fasi), i campi associati e gli spazi in cui si può creare.
+func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in TypeCreate) (*TypeConfig, error) {
+	if err := requireTypesAdmin(actor); err != nil {
+		return nil, err
+	}
+	src, err := resolveNewType(ctx, tx, &in)
+	if err != nil {
+		return nil, err
+	}
+	q := fieldsql.New(tx)
+	exists, err := q.ElementTypeKeyExists(ctx, in.Key)
+	if err != nil {
 		return nil, err
 	}
 	if exists {
 		return nil, Duplicate("key", "esiste già un tipo con chiave %q", in.Key)
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into element_types (tenant_id, id, key, name, plural_name, description, module, icon, color, is_system)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, false)`,
-		id, in.Key, in.Name, sqlval.Nullable(strings.TrimSpace(in.PluralName)), strings.TrimSpace(in.Description), in.Module, sqlval.Nullable(in.Icon), sqlval.Nullable(in.Color)); err != nil {
+	if err := q.InsertElementType(ctx, fieldsql.InsertElementTypeParams{ID: id, Key: in.Key, Name: in.Name,
+		PluralName: sqlval.OptionalString(strings.TrimSpace(in.PluralName)), Description: strings.TrimSpace(in.Description),
+		Module: in.Module, Icon: sqlval.OptionalString(in.Icon), Color: sqlval.OptionalString(in.Color)}); err != nil {
 		return nil, err
 	}
-	copied := map[string]any{"type": in.Key, "module": in.Module}
+	copied := typeCreateAudit{Type: in.Key, Module: in.Module}
 	if in.Module == "work" {
-		// Il tipo del lavoro nasce ammesso negli spazi dei team e arriva sulle board già pubblicate
-		// con un elenco esplicito di tipi (quelle senza elenco usano i tipi correnti).
-		if _, err := tx.Exec(ctx, `insert into space_types (tenant_id, space_id, type_id)
-			select app_tenant(), t.space_id, $1 from org_units t where t.kind = 'team' and t.space_id is not null
-			on conflict do nothing`, id); err != nil {
+		if err := allowWorkType(ctx, q, id, in.Key); err != nil {
 			return nil, err
-		}
-		for _, tbl := range []string{"views", "board_drafts"} {
-			where := "system_key like 'board:%'"
-			if tbl == "board_drafts" {
-				where = "true"
-			}
-			if _, err := tx.Exec(ctx, `update `+tbl+` set settings = jsonb_set(settings, '{types}', (settings->'types') || to_jsonb($1::text))
-				where `+where+` and jsonb_typeof(settings->'types') = 'array' and jsonb_array_length(settings->'types') > 0
-				and not (settings->'types') ? $1::text`, in.Key); err != nil {
-				return nil, err
-			}
 		}
 	}
 	if src != nil {
-		copied["from"] = src.Key
-		if _, err := tx.Exec(ctx, `insert into type_fields (tenant_id, id, type_id, field_id, space_id, required, default_value, ordinal, is_private, show_in_list, condition)
-			select app_tenant(), gen_random_uuid(), $1, field_id, null, required, default_value, ordinal, is_private, show_in_list, condition
-			from type_fields where type_id = $2 and space_id is null`, id, src.ID); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `insert into space_types (tenant_id, space_id, type_id)
-			select app_tenant(), space_id, $1 from space_types where type_id = $2 on conflict do nothing`, id, src.ID); err != nil {
-			return nil, err
-		}
-		if err := s.copyPhases(ctx, tx, actor, in.Key, in.Name, src); err != nil {
+		copied.From = src.Key
+		if err := s.copyTypeFrom(ctx, tx, actor, q, id, in, src); err != nil {
 			return nil, err
 		}
 	}
@@ -411,6 +429,13 @@ func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in Typ
 		return nil, err
 	}
 	return getTypeConfig(ctx, tx, in.Key)
+}
+
+// typeCreateAudit è ciò che il registro conserva della creazione di un tipo (From solo se copiato da un modello).
+type typeCreateAudit struct {
+	Type   string `json:"type"`
+	Module string `json:"module"`
+	From   string `json:"from,omitempty"`
 }
 
 // copyPhases crea e pubblica per il tipo nuovo un processo semplice con le fasi del modello:
@@ -430,8 +455,8 @@ func (s *Service) copyPhases(ctx context.Context, tx pgx.Tx, actor Actor, key, n
 	}
 	pkey := key + "_processo"
 	for i := 2; i < 20; i++ {
-		var taken bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from process_definitions where key = $1)", pkey).Scan(&taken); err != nil {
+		taken, err := fieldsql.New(tx).ProcessKeyTaken(ctx, pkey)
+		if err != nil {
 			return err
 		}
 		if !taken {

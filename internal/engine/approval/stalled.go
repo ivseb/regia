@@ -27,8 +27,11 @@ import (
 // Le azioni restano sulla scheda dell'elemento (riassegna, sollecita, decidi d'ufficio).
 
 const (
-	StuckNobody  = "nobody"
+	// StuckNobody: la richiesta non ha nessuno che possa decidere (persona sospesa o assente, ruolo vuoto, unico candidato chi l'ha chiesta); resta ferma finché non interviene chi amministra.
+	StuckNobody = "nobody"
+	// StuckOverdue: la scadenza dell'iter è passata.
 	StuckOverdue = "overdue"
+	// StuckWaiting: aspetta una decisione e i tempi sono rispettati.
 	StuckWaiting = "waiting"
 )
 
@@ -66,6 +69,8 @@ func (s *Service) Open(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Op
 	if err != nil {
 		return nil, err
 	}
+	// SQL testuale: la query incolla i frammenti condivisi approverLabelSQL e candidatesSQL, riscrivendo il
+	// parametro del passo (inner), e sqlc non compone frammenti a runtime.
 	rows, err := tx.Query(ctx, `
 		select q.id::text, coalesce(e.id::text, ''), coalesce(e.ref, ''), coalesce(e.title, tm.display_name, q.title), q.stage, q.subject,
 		       q.amount_cents, q.requested_at, rb.display_name, q.due_at, q.reminded_at,

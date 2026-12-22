@@ -31,6 +31,66 @@ func (r *reader) can(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 	return ok, nil
 }
 
+// limitItem toglie a una voce che chi guarda non può leggere titolo, persone, team, fornitore e collegamenti (restano date e avanzamento); per una leggibile toglie solo impatto ed epic non leggibili.
+func limitItem(ctx context.Context, tx pgx.Tx, r *reader, it *Item) error {
+	ok, err := r.can(ctx, tx, it.ID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		it.Restricted = true
+		it.Title = ""
+		it.TeamID, it.Team = nil, nil
+		it.ApplicationID, it.Application = nil, nil
+		it.SupplierID, it.Supplier = nil, nil
+		it.AssigneeID, it.Assignee = nil, nil
+		it.Impact = nil
+		it.Epics = []Ref{}
+		if it.Conflicts != nil {
+			it.Conflicts = []Conflict{}
+		}
+		return nil
+	}
+	if err := limitConflicts(ctx, tx, r, it.Conflicts); err != nil {
+		return err
+	}
+	if it.Impact != nil {
+		if ok, err := r.can(ctx, tx, it.Impact.ID); err != nil {
+			return err
+		} else if !ok {
+			it.Impact = nil
+		}
+	}
+	epics := it.Epics[:0]
+	for _, e := range it.Epics {
+		ok, err := r.can(ctx, tx, e.ID)
+		if err != nil {
+			return err
+		}
+		if ok {
+			epics = append(epics, e)
+		}
+	}
+	it.Epics = epics
+	return nil
+}
+
+// limitBaselineScope toglie il titolo alle voci del perimetro della baseline che chi guarda non legge.
+func limitBaselineScope(ctx context.Context, tx pgx.Tx, r *reader, b *BaselineHead) error {
+	if b != nil {
+		for i := range b.scope {
+			ok, err := r.can(ctx, tx, b.scope[i].ID)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				b.scope[i].Restricted, b.scope[i].Title = true, ""
+			}
+		}
+	}
+	return nil
+}
+
 // limitPlan applica al piano i limiti di visibilità del singolo elemento. Una voce che l'attore
 // non può leggere resta nel piano con date, avanzamento e dipendenze, perché il Gantt e i numeri
 // del progetto tornino, ma perde titolo, persone, team, fornitore e collegamenti. Le epiche, le
@@ -41,46 +101,9 @@ func (s *Service) limitPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		r = s.reader(actor)
 	}
 	for i := range p.Items {
-		it := &p.Items[i]
-		ok, err := r.can(ctx, tx, it.ID)
-		if err != nil {
+		if err := limitItem(ctx, tx, r, &p.Items[i]); err != nil {
 			return err
 		}
-		if !ok {
-			it.Restricted = true
-			it.Title = ""
-			it.TeamID, it.Team = nil, nil
-			it.ApplicationID, it.Application = nil, nil
-			it.SupplierID, it.Supplier = nil, nil
-			it.AssigneeID, it.Assignee = nil, nil
-			it.Impact = nil
-			it.Epics = []Ref{}
-			if it.Conflicts != nil {
-				it.Conflicts = []Conflict{}
-			}
-			continue
-		}
-		if err := limitConflicts(ctx, tx, r, it.Conflicts); err != nil {
-			return err
-		}
-		if it.Impact != nil {
-			if ok, err := r.can(ctx, tx, it.Impact.ID); err != nil {
-				return err
-			} else if !ok {
-				it.Impact = nil
-			}
-		}
-		epics := it.Epics[:0]
-		for _, e := range it.Epics {
-			ok, err := r.can(ctx, tx, e.ID)
-			if err != nil {
-				return err
-			}
-			if ok {
-				epics = append(epics, e)
-			}
-		}
-		it.Epics = epics
 	}
 	// Le richieste restano (servono al budget aggregato e alle scadenze), senza titolo se riservate.
 	for i := range p.Project.Requests {
@@ -93,17 +116,8 @@ func (s *Service) limitPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			rq.Restricted, rq.Title, rq.State = true, "", ""
 		}
 	}
-	// Perimetro della baseline: le voci tolte che l'attore non legge restano senza titolo.
-	if b := p.Baseline; b != nil {
-		for i := range b.scope {
-			ok, err := r.can(ctx, tx, b.scope[i].ID)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				b.scope[i].Restricted, b.scope[i].Title = true, ""
-			}
-		}
+	if err := limitBaselineScope(ctx, tx, r, p.Baseline); err != nil {
+		return err
 	}
 	if err := limitDeps(ctx, tx, r, p.External); err != nil {
 		return err

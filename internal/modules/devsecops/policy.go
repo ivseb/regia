@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -338,10 +339,7 @@ type Observed struct {
 
 // LoadPolicy legge la politica corrente (nil se non ne è stata salvata nessuna).
 func LoadPolicy(ctx context.Context, tx pgx.Tx) (*PolicyDef, int, error) {
-	var raw []byte
-	var v int
-	err := tx.QueryRow(ctx, `select v.definition, p.current_version from pipeline_policy p
-		join pipeline_policy_versions v on v.tenant_id = p.tenant_id and v.version = p.current_version`).Scan(&raw, &v)
+	cur, err := pipelinesql.New(tx).PolicyCurrent(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, 0, nil
 	}
@@ -349,10 +347,10 @@ func LoadPolicy(ctx context.Context, tx pgx.Tx) (*PolicyDef, int, error) {
 		return nil, 0, err
 	}
 	var d PolicyDef
-	if err := json.Unmarshal(raw, &d); err != nil {
+	if err := json.Unmarshal(cur.Definition, &d); err != nil {
 		return nil, 0, err
 	}
-	return &d, v, nil
+	return &d, int(cur.CurrentVersion), nil
 }
 
 // Policy restituisce la politica corrente (o quella di partenza) con lo storico.
@@ -384,15 +382,13 @@ func (s *Service) PolicyState(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if st.Observed, err = observed(ctx, tx, def.ExposureField); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select f.key, f.name from field_defs f
-		join type_fields tf on tf.tenant_id = f.tenant_id and tf.field_id = f.id
-		join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id and t.key = 'application'
-		where f.data_type in ('string', 'enum') group by f.key, f.name order by f.name`)
+	fields, err := pipelinesql.New(tx).PolicyFieldOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if st.Fields, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FieldOption]); err != nil {
-		return nil, err
+	st.Fields = make([]FieldOption, len(fields))
+	for i, f := range fields {
+		st.Fields[i] = FieldOption{Key: f.Key, Name: f.Name}
 	}
 	return st, nil
 }
@@ -405,6 +401,7 @@ func (s *Service) PolicyVersions(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := page.count(ctx, tx, "from pipeline_policy_versions"); err != nil {
 		return nil, err
 	}
+	// Testuale: limite e scostamento arrivano da HistoryPage.window, che compone il frammento a runtime.
 	rows, err := tx.Query(ctx, `select v.version, v.note, v.created_at, m.display_name from pipeline_policy_versions v
 		left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by order by v.version desc`+page.window(" limit 100"))
 	if err != nil {
@@ -419,29 +416,17 @@ func (s *Service) PolicyVersions(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 func observed(ctx context.Context, tx pgx.Tx, exposureField string) (Observed, error) {
 	o := Observed{Data: []string{}, Exposure: []string{}, Checks: []string{}}
-	rows, err := tx.Query(ctx, `select distinct lower(btrim(k)) from ext_application, unnest(string_to_array(data_classification, ',')) k
-		where btrim(k) <> '' order by 1 limit 50`)
-	if err != nil {
-		return o, err
-	}
-	if o.Data, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	q := pipelinesql.New(tx)
+	var err error
+	if o.Data, err = q.PolicyObservedData(ctx); err != nil {
 		return o, err
 	}
 	if exposureField != "" {
-		rows, err = tx.Query(ctx, `select distinct lower(fields ->> $1) from elements where deleted_at is null and fields ->> $1 is not null order by 1 limit 50`, exposureField)
-		if err != nil {
-			return o, err
-		}
-		if o.Exposure, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		if o.Exposure, err = q.PolicyObservedExposure(ctx, exposureField); err != nil {
 			return o, err
 		}
 	}
-	rows, err = tx.Query(ctx, `select distinct c ->> 'name' from (select checks from check_runs order by at desc limit 500) r, jsonb_array_elements(r.checks) c
-		where c ->> 'name' is not null order by 1 limit 100`)
-	if err != nil {
-		return o, err
-	}
-	o.Checks, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	o.Checks, err = q.PolicyObservedChecks(ctx)
 	return o, err
 }
 
@@ -466,8 +451,8 @@ func checkExposureField(ctx context.Context, tx pgx.Tx, def *PolicyDef) error {
 	if def.ExposureField == "" {
 		return nil
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", def.ExposureField).Scan(&ok); err != nil {
+	ok, err := pipelinesql.New(tx).PolicyFieldExists(ctx, def.ExposureField)
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -498,12 +483,11 @@ func (s *Service) SavePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if cur == nil || !bytes.Equal(cur.canonical(), def.canonical()) {
 		raw, _ := json.Marshal(def)
 		v++
-		if _, err := tx.Exec(ctx, `insert into pipeline_policy_versions (tenant_id, version, definition, note, created_by) values (app_tenant(), $1, $2, $3, $4)`,
-			v, raw, clip(in.Note, 500), sqlval.NullableTrim(actor.MemberID)); err != nil {
+		q := pipelinesql.New(tx)
+		if err := q.PolicyVersionAdd(ctx, pipelinesql.PolicyVersionAddParams{Version: int32(v), Definition: raw, Note: clip(in.Note, 500), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `insert into pipeline_policy (tenant_id, current_version) values (app_tenant(), $1)
-			on conflict (tenant_id) do update set current_version = excluded.current_version, updated_at = now()`, v); err != nil {
+		if err := q.PolicyCurrentSet(ctx, int32(v)); err != nil {
 			return nil, err
 		}
 		if err := auditEvent(ctx, tx, actor, "devsecops.policy.save", "pipeline_policy", "", map[string]any{"version": v, "controls": len(def.Controls), "classes": len(def.Classes) + 1}); err != nil {
@@ -518,19 +502,19 @@ func (s *Service) PolicyVersionOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !actor.Has(PermRead) && !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
-	var v PolicyVersion
-	var raw []byte
-	err := tx.QueryRow(ctx, `select v.version, v.note, v.created_at, m.display_name, v.definition from pipeline_policy_versions v
-		left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by where v.version = $1`, n).
-		Scan(&v.Version, &v.Note, &v.CreatedAt, &v.CreatedBy, &raw)
+	num, err := sqlval.Int32(n)
+	if err != nil {
+		return nil, err
+	}
+	row, err := pipelinesql.New(tx).PolicyVersionGet(ctx, num)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	v.Def = &PolicyDef{}
-	return &v, json.Unmarshal(raw, v.Def)
+	v := PolicyVersion{Version: int(row.Version), Note: row.Note, CreatedAt: row.CreatedAt, CreatedBy: row.DisplayName, Def: &PolicyDef{}}
+	return &v, json.Unmarshal(row.Definition, v.Def)
 }
 
 // ---------------------------------------------------------------------------

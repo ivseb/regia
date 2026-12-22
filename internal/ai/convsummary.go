@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -42,7 +43,9 @@ func (s *Service) conversationSummary(ctx context.Context, tenantID string, acto
 	var upto int
 	if len(history) > historyKeep {
 		if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `select summary, summary_upto from ai_conversations where id = $1`, convID).Scan(&summary, &upto)
+			row, err := aisql.New(tx).ConversationSummary(ctx, convID)
+			summary, upto = row.Summary, int(row.SummaryUpto)
+			return err
 		}); err != nil {
 			s.o.Log.Warn("riassunto della conversazione non letto", "error", err)
 		}
@@ -57,8 +60,7 @@ func (s *Service) conversationSummary(ctx context.Context, tenantID string, acto
 		return summary, window
 	}
 	if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{Member: actor.MemberID}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `update ai_conversations set summary = $2, summary_upto = $3 where id = $1`, convID, next, cut)
-		return err
+		return aisql.New(tx).SaveConversationSummary(ctx, aisql.SaveConversationSummaryParams{ID: convID, Summary: next, SummaryUpto: int32(cut)})
 	}); err != nil {
 		s.o.Log.Warn("riassunto della conversazione non salvato", "error", err)
 	}

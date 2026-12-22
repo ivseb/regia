@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/processsql"
+
 	"regia/internal/platform/i18n"
 )
 
@@ -87,14 +89,12 @@ func (s *Service) ResumeOfferOf(ctx context.Context, tx pgx.Tx, actor Actor, el 
 		return nil, nil
 	}
 	o := &ResumeOffer{Phase: el.State, Owners: []string{}}
-	var processID, curID string
-	err = tx.QueryRow(ctx, `select p.id, p.key, p.name, coalesce(c.id::text, '')
-		from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		left join process_versions c on c.process_id = p.id and c.status = 'published'
-		where v.id = $1`, *el.ProcessVersionID).Scan(&processID, &o.ProcessKey, &o.ProcessName, &curID)
+	pv, err := processsql.New(tx).ProcessOfVersion(ctx, *el.ProcessVersionID)
 	if err != nil {
 		return nil, err
 	}
+	o.ProcessKey, o.ProcessName = pv.Key, pv.Name
+	curID := pv.CurrentVersionID
 	if o.CanEnable, err = canProcessKey(ctx, tx, actor, o.ProcessKey); err != nil {
 		return nil, err
 	}
@@ -197,10 +197,12 @@ func (s *Service) EnableResume(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 			}
 		}
 	} else {
-		var curID string
-		if err := tx.QueryRow(ctx, "select id, number from process_versions where process_id = $1 and status = 'published'", pi.ID).Scan(&curID, &res.Version); err != nil {
+		published, err := processsql.New(tx).PublishedVersionOfProcess(ctx, pi.ID)
+		if err != nil {
 			return nil, err
 		}
+		curID := published.ID
+		res.Version = int(published.Number)
 		_, typeID, err := resolveProcess(ctx, tx, pi.ID)
 		if err != nil {
 			return nil, err
@@ -209,12 +211,11 @@ func (s *Service) EnableResume(ctx context.Context, tx pgx.Tx, actor Actor, ref 
 			return nil, err
 		}
 	}
-	if err := tx.QueryRow(ctx, `select count(*) from elements e join process_versions v on v.id = e.process_version_id
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where v.process_id = $1 and v.status = 'published' and lower(o.name) = lower($2)`,
-		pi.ID, o.Phase).Scan(&res.Moved); err != nil {
+	moved, err := processsql.New(tx).CountPublishedElementsInPhase(ctx, processsql.CountPublishedElementsInPhaseParams{ProcessID: pi.ID, Phase: o.Phase})
+	if err != nil {
 		return nil, err
 	}
+	res.Moved = int(moved)
 	err = auditProcess(ctx, tx, actor, "process.resume.enable", pi.ID, map[string]any{
 		"phase": o.Phase, "to": o.To, "label": o.Label, "roles": o.Roles, "version": res.Version, "element": el.Key})
 	return res, err

@@ -13,7 +13,7 @@ import (
 // chiede niente.
 func (s *Service) FactsRequiredOnSend(ctx context.Context, tx pgx.Tx, typeKey string) (map[string]bool, error) {
 	out := map[string]bool{}
-	t, err := loadType(ctx, tx, "t.key = $1", typeKey)
+	t, err := LoadType(ctx, tx, typeKey)
 	if err != nil || t.Workflow == nil {
 		return out, err
 	}

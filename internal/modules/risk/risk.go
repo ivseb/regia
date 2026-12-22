@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -26,52 +25,83 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
 )
 
 const (
-	RiskType     = "risk"
+	// RiskType è il tipo di elemento «rischio».
+	RiskType = "risk"
+	// IncidentType è il tipo di elemento «incidente».
 	IncidentType = "incident"
+	// ProviderType è il tipo di elemento «fornitore ICT».
 	ProviderType = "ict_provider"
-	AppType      = "application"   // modulo architecture
-	AssetType    = "logical_asset" // modulo architecture
-	ControlType  = "control"       // modulo di conformità (altro ramo): solo per nome
-	TaskType     = "task"          // modulo work
+	// AppType è il tipo di elemento «applicazione», definito dal modulo dell'architettura e usato qui per i
+	// rischi e gli incidenti che la toccano.
+	AppType = "application" // modulo architecture
+	// AssetType è il tipo di elemento «asset logico», definito dal modulo dell'architettura.
+	AssetType = "logical_asset" // modulo architecture
+	// ControlType è il tipo di elemento «controllo», definito dal modulo di conformità e qui usato solo per
+	// nome.
+	ControlType = "control" // modulo di conformità (altro ramo): solo per nome
+	// TaskType è il tipo di elemento «attività», del modulo del lavoro: le azioni correttive di un incidente
+	// sono attività.
+	TaskType = "task" // modulo work
 
-	RiskSpace     = "RIS"
+	// RiskSpace è la chiave dello spazio dei rischi.
+	RiskSpace = "RIS"
+	// IncidentSpace è la chiave dello spazio degli incidenti.
 	IncidentSpace = "INC"
+	// ProviderSpace è la chiave dello spazio dei fornitori ICT.
 	ProviderSpace = "FOR"
 
 	// Ruoli sugli elementi.
-	RoleRiskOwner     = "risk_owner"     // titolare del rischio (accetta il rischio residuo)
+	RoleRiskOwner = "risk_owner" // titolare del rischio (accetta il rischio residuo)
+	// RoleRiskCommittee è il ruolo del comitato rischi sul rischio, di solito assegnato al gruppo GroupRisk.
 	RoleRiskCommittee = "risk_committee" // comitato rischi (di solito il gruppo Risk management)
-	RoleIncidentLead  = "incident_lead"  // responsabile dell'incidente
-	RoleIncidentTeam  = "incident_team"  // gestione incidenti (di solito il gruppo Incident management)
+	// RoleIncidentLead è il ruolo del responsabile dell'incidente.
+	RoleIncidentLead = "incident_lead" // responsabile dell'incidente
+	// RoleIncidentTeam è il ruolo della gestione incidenti sull'incidente, di solito assegnato al gruppo
+	// GroupIncident.
+	RoleIncidentTeam = "incident_team" // gestione incidenti (di solito il gruppo Incident management)
+	// RoleProviderOwner è il ruolo del referente del fornitore.
 	RoleProviderOwner = "provider_owner" // referente del fornitore
 
-	GroupRisk     = "Risk management"
+	// GroupRisk è il nome del gruppo del comitato rischi.
+	GroupRisk = "Risk management"
+	// GroupIncident è il nome del gruppo della gestione incidenti.
 	GroupIncident = "Incident management"
 
 	// Relazioni.
-	RelRiskOf       = "risk_of"          // rischio → applicazione, asset o fornitore
-	RelMitigates    = "mitigates"        // controllo → rischio ("mitigato da" dal lato del rischio)
-	RelProvidedBy   = "provided_by"      // applicazione → fornitore ICT
-	RelImpacts      = "incident_impacts" // incidente → applicazione o asset
-	RelMaterializes = "materializes"     // incidente → rischio
-	RelCorrective   = "corrective_for"   // task → incidente (azione correttiva)
+	RelRiskOf = "risk_of" // rischio → applicazione, asset o fornitore
+	// RelMitigates è la relazione «controllo mitiga rischio»; dal lato del rischio si legge «mitigato da».
+	RelMitigates = "mitigates" // controllo → rischio ("mitigato da" dal lato del rischio)
+	// RelProvidedBy è la relazione «applicazione fornita da fornitore ICT».
+	RelProvidedBy = "provided_by" // applicazione → fornitore ICT
+	// RelImpacts è la relazione «incidente colpisce applicazione o asset».
+	RelImpacts = "incident_impacts" // incidente → applicazione o asset
+	// RelMaterializes è la relazione «incidente concretizza rischio».
+	RelMaterializes = "materializes" // incidente → rischio
+	// RelCorrective è la relazione «attività è azione correttiva di incidente».
+	RelCorrective = "corrective_for" // task → incidente (azione correttiva)
 
 	// Azioni delle regole di processo.
 	ActionAcceptance = "risk_acceptance" // sul rischio: submitted, accepted, reopened
-	ActionIncident   = "incident_stage"  // sull'incidente: detected, classified, resolved, closed
+	// ActionIncident è l'azione di processo che porta l'incidente da uno stadio all'altro (detected,
+	// classified, resolved, closed).
+	ActionIncident = "incident_stage" // sull'incidente: detected, classified, resolved, closed
 
 	// Politica e soggetto dell'approvazione dell'accettazione.
-	PolicyAcceptance  = "@risk_acceptance"
+	PolicyAcceptance = "@risk_acceptance"
+	// SubjectAcceptance è il soggetto delle approvazioni dell'accettazione del rischio residuo nel motore
+	// delle approvazioni.
 	SubjectAcceptance = "risk_acceptance"
 
-	PermAdmin    = rbac.RiskAdmin
+	// PermAdmin è il permesso di amministrare il registro dei rischi e delle terze parti.
+	PermAdmin = rbac.RiskAdmin
+	// PermIncident è il permesso di gestire gli incidenti.
 	PermIncident = rbac.IncidentManage
 )
 
@@ -234,16 +264,6 @@ func requireType(actor engine.Actor, typeKey string) error {
 	return nil
 }
 
-// ownOnly è la condizione SQL in più per chi non legge il tipo per permesso: solo gli elementi (alias e)
-// in cui è coinvolto. Vuota per chi li legge tutti. args cresce del membro.
-func ownOnly(actor engine.Actor, typeKey string, args *[]any) string {
-	if seesAll(actor, typeKey) {
-		return ""
-	}
-	*args = append(*args, sqlval.NullableTrim(actor.MemberID))
-	return " and " + engine.InvolvedSQL("e.id", "$"+strconv.Itoa(len(*args))+"::uuid")
-}
-
 func requireAdmin(actor engine.Actor) error {
 	if !actor.Has(PermAdmin) {
 		return engine.ErrForbidden
@@ -264,9 +284,7 @@ func audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity,
 }
 
 func typeExists(ctx context.Context, tx pgx.Tx, key string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1)", key).Scan(&ok)
-	return ok, err
+	return risksql.New(tx).ElementTypeExists(ctx, key)
 }
 
 // resolveTyped trova un elemento per chiave o id e controlla il tipo.
@@ -283,38 +301,35 @@ func (s *Service) resolveTyped(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // relate crea una relazione (idempotente) e la registra nella storia di entrambi gli elementi.
 func relate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKey, sourceID, targetID string) (bool, error) {
-	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), relKey, sourceID, targetID, sqlval.NullableTrim(actor.MemberID))
+	n, err := risksql.New(tx).AddRelation(ctx, risksql.AddRelationParams{ID: db.NewID(), RelKey: relKey, SourceID: sourceID, TargetID: targetID,
+		CreatedBy: optionalTrim(actor.MemberID)})
 	if err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return false, engine.ErrNotFound
 		}
 		return false, err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return false, nil
 	}
-	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", relKey, map[string]any{"target": targetID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", relKey, relationTarget{Target: targetID}, nil); err != nil {
 		return false, err
 	}
-	return true, engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", relKey+".inverse", map[string]any{"source": sourceID}, nil)
+	return true, engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", relKey+".inverse", relationSource{Source: sourceID}, nil)
 }
 
 func unrelate(ctx context.Context, tx pgx.Tx, actor engine.Actor, relKey, sourceID, targetID string) error {
-	tag, err := tx.Exec(ctx, `delete from relations r using relation_types rt
-		where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1 and r.source_id = $2 and r.target_id = $3`,
-		relKey, sourceID, targetID)
+	n, err := risksql.New(tx).RemoveRelation(ctx, risksql.RemoveRelationParams{Key: relKey, SourceID: sourceID, TargetID: targetID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
-	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", "removed", nil, map[string]any{"target": targetID}); err != nil {
+	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", "removed", nil, relationTarget{Target: targetID}); err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", "removed", nil, map[string]any{"source": sourceID})
+	return engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", "removed", nil, relationSource{Source: sourceID})
 }
 
 // Ref è un elemento collegato, per le viste del modulo.
@@ -330,52 +345,26 @@ type Ref struct {
 	Critical bool `json:"critical,omitempty"`
 }
 
-const refColumns = `e.id::text, coalesce(e.ref, ''), e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
-	coalesce((select a.supports_critical_function from ext_application a where a.tenant_id = e.tenant_id and a.element_id = e.id), false)`
-const refFrom = `
-	from elements e
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id`
-
-func scanRefs(rows pgx.Rows) ([]Ref, error) {
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Ref, error) {
-		var x Ref
-		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.Type, &x.TypeName, &x.State, &x.StateCat, &x.Critical)
-		return x, err
-	})
-	if out == nil {
-		out = []Ref{}
-	}
-	return out, err
-}
-
 // targetsOf: elementi collegati da relKey nel verso indicato (outward: l'elemento è la sorgente), tra quelli che chi
 // guarda può vedere.
 func targetsOf(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool) ([]Ref, error) {
-	return linkedBy(ctx, tx, relKey, elementID, outward, " and "+engine.ConfOK("e"))
+	return linkedBy(ctx, tx, relKey, elementID, outward, true)
 }
 
 // allTargetsOf: come targetsOf, anche quelli riservati per chi guarda; per i calcoli che non devono dipendere da chi
 // li fa, mai per mostrarli.
 func allTargetsOf(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool) ([]Ref, error) {
-	return linkedBy(ctx, tx, relKey, elementID, outward, "")
+	return linkedBy(ctx, tx, relKey, elementID, outward, false)
 }
 
-func linkedBy(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward bool, where string) ([]Ref, error) {
-	join := "r.target_id = e.id where r.source_id = $2"
-	if !outward {
-		join = "r.source_id = e.id where r.target_id = $2"
+func linkedBy(ctx context.Context, tx pgx.Tx, relKey, elementID string, outward, visibleOnly bool) ([]Ref, error) {
+	q := risksql.New(tx)
+	if outward {
+		rows, err := q.LinkedFrom(ctx, risksql.LinkedFromParams{ElementID: elementID, RelKey: relKey, VisibleOnly: visibleOnly})
+		return refs(rows, err)
 	}
-	rows, err := tx.Query(ctx, `select `+refColumns+refFrom+`
-		join relations r on r.tenant_id = e.tenant_id and `+join+`
-		  and r.type_id = (select id from relation_types where key = $1)
-		  and e.deleted_at is null`+where+`
-		order by t.key, e.title limit 500`, relKey, elementID)
-	if err != nil {
-		return nil, err
-	}
-	return scanRefs(rows)
+	rows, err := q.LinkedTo(ctx, risksql.LinkedToParams{ElementID: elementID, RelKey: relKey, VisibleOnly: visibleOnly})
+	return refs(rows, err)
 }
 
 // changeOwner è setOwner per le modifiche: lì un titolare vuoto («—» scelto nel modulo) toglie chi c'era, come da
@@ -384,18 +373,12 @@ func changeOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, 
 	if strings.TrimSpace(memberID) != "" {
 		return setOwner(ctx, tx, actor, elementID, role, memberID)
 	}
-	rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id where sh.element_id = $1 and r.key = $2`, elementID, role)
-	if err != nil {
-		return err
-	}
-	type holder struct{ Member, Group string }
-	holders, err := pgx.CollectRows(rows, pgx.RowToStructByPos[holder])
+	holders, err := risksql.New(tx).RoleHolders(ctx, risksql.RoleHoldersParams{ElementID: elementID, Key: role})
 	if err != nil {
 		return err
 	}
 	for _, h := range holders {
-		if err := engine.RemoveStakeholder(ctx, tx, actor, elementID, role, h.Member, h.Group); err != nil {
+		if err := engine.RemoveStakeholder(ctx, tx, actor, elementID, role, h.MemberID, h.GroupID); err != nil {
 			return err
 		}
 	}
@@ -411,15 +394,11 @@ func setOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, rol
 }
 
 func holderName(ctx context.Context, tx pgx.Tx, elementID, role string) (id, name *string, err error) {
-	err = tx.QueryRow(ctx, `select sh.member_id::text, coalesce(m.display_name, g.name) from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and r.key = $2 order by sh.member_id nulls last limit 1`, elementID, role).Scan(&id, &name)
+	row, err := risksql.New(tx).HolderName(ctx, risksql.HolderNameParams{ElementID: elementID, Key: role})
 	if err == pgx.ErrNoRows {
 		return nil, nil, nil
 	}
-	return id, name, err
+	return row.MemberID, row.Name, err
 }
 
 func parseDate(field, v string) (*time.Time, error) {

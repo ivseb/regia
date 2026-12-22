@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 )
 
 // Ricerca full-text dentro uno spazio, con estratti evidenziati. Le corrispondenze arrivano
@@ -49,57 +50,35 @@ func prefixQuery(q string) string {
 }
 
 // Search cerca nelle pagine dello spazio (titolo e testo).
-func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey, q string) ([]SearchHit, error) {
+func (s *Service) Search(ctx context.Context, tx pgx.Tx, actor engine.Actor, spaceKey, query string) ([]SearchHit, error) {
 	sp, err := s.readableSpace(ctx, tx, actor, spaceKey)
 	if err != nil {
 		return nil, err
 	}
 	out := []SearchHit{}
-	q = strings.TrimSpace(q)
-	prefix := prefixQuery(q)
-	if len([]rune(q)) < 2 || prefix == "" {
+	query = strings.TrimSpace(query)
+	prefix := prefixQuery(query)
+	if len([]rune(query)) < 2 || prefix == "" {
 		return out, nil
 	}
-	var typeID string
-	if err := tx.QueryRow(ctx, `select id::text from element_types where key = $1`, TypePage).Scan(&typeID); err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `
-		select x::text from fts_match($1, 500, array[$3::uuid], null, array[$4::uuid], null) as x
-		union
-		select y::text from fts_match_prefix('', $2, 500, array[$3::uuid], null, array[$4::uuid], null) as y`,
-		q, prefix, typeID, sp.ID)
+	q := knowledgesql.New(tx)
+	typeID, err := q.PageTypeID(ctx, TypePage)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := q.MatchPageIDs(ctx, knowledgesql.MatchPageIDsParams{Query: query, Prefix: prefix, TypeID: typeID, SpaceID: sp.ID})
 	if err != nil || len(ids) == 0 {
 		return out, err
 	}
 	opts := "StartSel=" + hlStart + ", StopSel=" + hlStop + ", MaxWords=28, MinWords=10, MaxFragments=2, FragmentDelimiter=" + " … "
-	rows, err = tx.Query(ctx, `
-		select e.ref, e.title, coalesce(o.name, ''),
-		       ts_headline('simple', left(e.body_text, 100000), to_tsquery('simple', $2), $3), e.updated_at
-		from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		order by ts_rank(e.search, websearch_to_tsquery('simple', unaccent($4)) || to_tsquery('simple', unaccent($2))) desc, e.updated_at desc
-		limit 50`, ids, prefix, opts, q)
+	rows, err := q.SearchPages(ctx, knowledgesql.SearchPagesParams{Ids: ids, Prefix: prefix, Options: opts, Query: query})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var h SearchHit
-		var hl string
-		if err := rows.Scan(&h.Key, &h.Title, &h.State, &hl, &h.UpdatedAt); err != nil {
-			return nil, err
-		}
-		h.Excerpt = segments(hl)
-		out = append(out, h)
+	for _, r := range rows {
+		out = append(out, SearchHit{Key: r.Key, Title: r.Title, State: r.State, Excerpt: segments(r.Excerpt), UpdatedAt: r.UpdatedAt})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // segments divide l'estratto di ts_headline nei pezzi evidenziati e no.

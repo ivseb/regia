@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/testmgmt/internal/testsql"
 )
 
 // Il riepilogo di ciò che si firma: chi deve decidere l'accettazione la legge dal passo, senza il permesso di
@@ -84,20 +85,19 @@ func (s *Service) SnapshotAcceptance(ctx context.Context, tx pgx.Tx, cycleID, re
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `insert into acceptance_records(tenant_id,request_id,cycle_id,review)
- values(app_tenant(),$1,$2,$3) on conflict do nothing`, requestID, cycleID, record); err != nil {
+	q := testsql.New(tx)
+	if err = q.InsertAcceptanceRecord(ctx, testsql.InsertAcceptanceRecordParams{RequestID: requestID, CycleID: cycleID, Review: record}); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `update test_sets set acceptance_snapshot = $2, acceptance_snapshot_at = now() where id::text = $1`, cycleID, b)
-	return err
+	return q.SetAcceptanceSnapshot(ctx, testsql.SetAcceptanceSnapshotParams{CycleID: cycleID, Snapshot: b})
 }
 
 const reviewMatrixRows = 12
 
 // AcceptanceReviewOf compone il riepilogo del ciclo la cui accettazione ha la richiesta indicata.
 func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID string) (*AcceptanceReview, error) {
-	var cycleID string
-	err := tx.QueryRow(ctx, `select id::text from test_sets where acceptance_request_id::text = $1`, requestID).Scan(&cycleID)
+	q := testsql.New(tx)
+	cycleID, err := q.CycleOfAcceptanceRequest(ctx, requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return archivedReview(ctx, tx, requestID)
 	}
@@ -112,51 +112,16 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	if v.Project != nil {
 		out.Project = *v.Project
 	}
-	if err := tx.QueryRow(ctx, `select acceptance_note from test_sets where id::text = $1`, cycleID).Scan(&out.Note); err != nil {
+	if out.Note, err = q.AcceptanceNote(ctx, cycleID); err != nil {
 		return nil, err
 	}
 	if out.Exit, err = s.CycleExit(ctx, tx, cycleID); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key), coalesce(c.title, i.test_name) || case when i.variant='' then '' else ' · '||i.variant end, i.status,
-			(select count(*) from test_defects d where d.open and $1::uuid = any(d.test_set_ids) and d.element_id is not null
-			   and exists (select 1 from test_run_steps rs join test_runs r on r.tenant_id = rs.tenant_id and r.id = rs.run_id where r.item_id = i.id and rs.bug_id = d.element_id))
-			, coalesce(last_run.case_version,0), coalesce(last_run.id::text,''), coalesce(cs.name,''), coalesce(x.steps_version,0)
-		from test_set_items i
-        left join lateral (select case_version,id from test_runs r where r.tenant_id=i.tenant_id and r.item_id=i.id and r.completed_at is not null order by r.completed_at desc,r.id desc limit 1) last_run on true
-		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
-		left join options cs on cs.tenant_id = c.tenant_id and cs.id = c.state_id
-		left join ext_test_case x on x.tenant_id = c.tenant_id and x.element_id = c.id
-		where i.test_set_id = $1 order by i.position, i.test_key,i.variant`, cycleID)
-	if err != nil {
+	if err = fillReview(ctx, q, cycleID, out); err != nil {
 		return nil, err
 	}
-	var c ReviewCase
-	if _, err := pgx.ForEachRow(rows, []any{&c.Key, &c.Title, &c.Status, &c.Defects, &c.Revision, &c.RunID, &c.CaseState, &c.LibraryRevision}, func() error {
-		out.Cases = append(out.Cases, c)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	drows, err := tx.Query(ctx, `select coalesce(e.ref, d.external_id), d.summary, d.severity from test_defects d
-		left join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
-		where d.open and $1::uuid = any(d.test_set_ids) order by `+severityOrder+`, d.first_seen_at,d.id`, cycleID)
-	if err != nil {
-		return nil, err
-	}
-	var d ReviewDefect
-	if _, err := pgx.ForEachRow(drows, []any{&d.Key, &d.Summary, &d.Severity}, func() error {
-		out.Defects = append(out.Defects, d)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	err = tx.QueryRow(ctx, `select coalesce(json_agg(row),'[]') from (
- select w.name,t.mandatory,coalesce(s.acceptance_status,'missing') as status,m.display_name as signer
- from acceptance_targets t join org_units w on w.id=t.program_id join members m on m.id=t.signer_id
- left join test_sets s on s.id=t.cycle_id where t.anchor_id in(select anchor_id from acceptance_targets where cycle_id=$1)
- order by w.name) row`, v.ID).Scan(&out.Obligations)
-	if err != nil {
+	if out.Obligations, err = q.ReviewObligations(ctx, v.ID); err != nil {
 		return nil, err
 	}
 	out.Conditions, err = conditionSnapshot(ctx, tx, v.ID)
@@ -164,11 +129,11 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 		return nil, err
 	}
 	// La fotografia della richiesta, se c'è: si firma su quei dati, e si avvisa se nel frattempo sono cambiati.
-	var snapRaw []byte
-	var snapAt *time.Time
-	if err := tx.QueryRow(ctx, `select acceptance_snapshot, acceptance_snapshot_at from test_sets where id::text = $1`, cycleID).Scan(&snapRaw, &snapAt); err != nil {
+	snap0, err := q.AcceptanceSnapshotOf(ctx, cycleID)
+	if err != nil {
 		return nil, err
 	}
+	snapRaw, snapAt := snap0.AcceptanceSnapshot, snap0.AcceptanceSnapshotAt
 	if len(snapRaw) > 0 && snapAt != nil {
 		var snap acceptanceSnapshot
 		if err := json.Unmarshal(snapRaw, &snap); err == nil {
@@ -197,19 +162,36 @@ func (s *Service) AcceptanceReviewOf(ctx context.Context, tx pgx.Tx, requestID s
 	return out, nil
 }
 
+// fillReview aggiunge al riepilogo i casi con l'ultimo esito e i difetti aperti del ciclo.
+func fillReview(ctx context.Context, q *testsql.Queries, cycleID string, out *AcceptanceReview) error {
+	cases, err := q.ReviewCases(ctx, cycleID)
+	if err != nil {
+		return err
+	}
+	for _, c := range cases {
+		out.Cases = append(out.Cases, ReviewCase{Key: c.Key, Title: c.Title, Status: c.Status, Defects: int(c.Defects),
+			Revision: int(c.Revision), RunID: c.RunID, CaseState: c.CaseState, LibraryRevision: int(c.LibraryRevision)})
+	}
+	defects, err := q.ReviewDefects(ctx, cycleID)
+	if err != nil {
+		return err
+	}
+	for _, d := range defects {
+		out.Defects = append(out.Defects, ReviewDefect{Key: d.Key, Summary: d.Summary, Severity: d.Severity})
+	}
+	return nil
+}
+
 func archivedReview(ctx context.Context, tx pgx.Tx, request string) (*AcceptanceReview, error) {
 	var out AcceptanceReview
-	var raw []byte
-	var created time.Time
-	var status string
-	err := tx.QueryRow(ctx, `select a.review,a.created_at,r.status from acceptance_records a join approval_requests r on r.id=a.request_id
- where a.request_id::text=$1`, request).Scan(&raw, &created, &status)
+	rec, err := testsql.New(tx).ArchivedAcceptance(ctx, request)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	raw, created, status := rec.Review, rec.CreatedAt, rec.Status
 	if err = json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}

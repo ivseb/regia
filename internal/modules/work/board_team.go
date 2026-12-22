@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -198,26 +199,18 @@ type BoardPreview struct {
 func (s *Service) previewSettings(ctx context.Context, tx pgx.Tx, spaceID string, st *BoardSettings) (*BoardPreview, error) {
 	out := &BoardPreview{Settings: st, Columns: []ColumnView{}, Unassigned: []string{}, Empty: []string{}}
 	counts := make([]int, len(st.Columns))
-	rows, err := tx.Query(ctx, `select t.key, coalesce(o.name, ''), count(*)::int from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.space_id = $1 and t.key = any($2) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		  and (e.resolved_at is null or e.resolved_at >= $3)
-		group by 1, 2`, spaceID, st.Types, time.Now().AddDate(0, 0, -max(st.DoneDays, 14)))
+	since := time.Now().AddDate(0, 0, -max(st.DoneDays, 14))
+	rows, err := boardsql.New(tx).BoardPhaseCounts(ctx, boardsql.BoardPhaseCountsParams{SpaceID: spaceID, Types: st.Types, ResolvedSince: &since})
 	if err != nil {
 		return nil, err
 	}
-	var typ, ph string
-	var n int
-	if _, err := pgx.ForEachRow(rows, []any{&typ, &ph, &n}, func() error {
-		if c := st.columnOf(typ, ph); c >= 0 {
+	for _, r := range rows {
+		n := int(r.Cards)
+		if c := st.columnOf(r.TypeKey, r.Phase); c >= 0 {
 			counts[c] += n
-		} else if ph != "" {
+		} else if r.Phase != "" {
 			out.Hidden += n
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	for i, c := range st.Columns {
 		cv := ColumnView{BoardColumn: c, Count: counts[i], Over: c.WIP > 0 && counts[i] > c.WIP}
@@ -256,8 +249,7 @@ type BoardConfig struct {
 }
 
 func (s *Service) loadDraft(ctx context.Context, tx pgx.Tx, spaceID string) (*BoardSettings, error) {
-	var raw []byte
-	err := tx.QueryRow(ctx, "select settings from board_drafts where space_id = $1", spaceID).Scan(&raw)
+	raw, err := boardsql.New(tx).BoardDraft(ctx, spaceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -370,9 +362,7 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	raw, _ := json.Marshal(in)
-	if _, err := tx.Exec(ctx, `insert into board_drafts (tenant_id, space_id, settings, updated_by) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id, space_id) do update set settings = excluded.settings, updated_by = excluded.updated_by, updated_at = now()`,
-		sp.ID, raw, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := boardsql.New(tx).SaveBoardDraft(ctx, boardsql.SaveBoardDraftParams{SpaceID: sp.ID, Settings: raw, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	return s.BoardConfigOf(ctx, tx, actor, spaceKey)
@@ -387,7 +377,7 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if ok, err := canManageSpace(ctx, tx, actor, sp.ID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
-	if _, err := tx.Exec(ctx, "delete from board_drafts where space_id = $1", sp.ID); err != nil {
+	if err := boardsql.New(tx).DiscardBoardDraft(ctx, sp.ID); err != nil {
 		return nil, err
 	}
 	return s.BoardConfigOf(ctx, tx, actor, spaceKey)
@@ -416,12 +406,12 @@ func (s *Service) PublishDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := s.storeSettings(ctx, tx, sp.ID, sp.Key, sp.Name, *d); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "delete from board_drafts where space_id = $1", sp.ID); err != nil {
+	if err := boardsql.New(tx).DiscardBoardDraft(ctx, sp.ID); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "board.publish", EntityType: "space", EntityID: sp.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"model": d.Model, "columns": len(d.Columns)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "board.publish", EntityType: "space", EntityID: sp.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		boardPublishAuditDTO{Model: d.Model, Columns: len(d.Columns)}); err != nil {
 		return nil, err
 	}
 	return s.BoardConfigOf(ctx, tx, actor, spaceKey)
@@ -429,8 +419,8 @@ func (s *Service) PublishDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // ApplyModelToSpace applica subito un modello alla board di uno spazio (alla creazione del team).
 func (s *Service) ApplyModelToSpace(ctx context.Context, tx pgx.Tx, spaceID, model string) error {
-	var key, name string
-	if err := tx.QueryRow(ctx, "select key, name from spaces where id = $1", spaceID).Scan(&key, &name); err != nil {
+	space, err := boardsql.New(tx).SpaceKeyName(ctx, spaceID)
+	if err != nil {
 		return err
 	}
 	pub, err := s.Settings(ctx, tx, spaceID)
@@ -441,5 +431,5 @@ func (s *Service) ApplyModelToSpace(ctx context.Context, tx pgx.Tx, spaceID, mod
 	if err != nil {
 		return err
 	}
-	return s.storeSettings(ctx, tx, spaceID, key, name, *st)
+	return s.storeSettings(ctx, tx, spaceID, space.Key, space.Name, *st)
 }

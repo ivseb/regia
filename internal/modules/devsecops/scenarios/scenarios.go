@@ -20,6 +20,7 @@ import (
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/scenarios/internal/scenariosql"
 )
 
 // app è un'applicazione d'esempio con un solo servizio, o un componente di un prodotto con più servizi.
@@ -89,8 +90,7 @@ func Load(ctx context.Context, tx pgx.Tx, s *devsecops.Service, arch *architectu
 	for _, q := range quiet {
 		names = append(names, q.service)
 	}
-	var other string
-	err := tx.QueryRow(ctx, "select coalesce((select name from services where tenant_id = app_tenant() and not (name = any($1)) order by name limit 1), '')", names).Scan(&other)
+	other, err := scenariosql.New(tx).ForeignServiceName(ctx, names)
 	if err != nil {
 		return 0, err
 	}
@@ -98,6 +98,7 @@ func Load(ctx context.Context, tx pgx.Tx, s *devsecops.Service, arch *architectu
 		return 0, fmt.Errorf("l'organizzazione ha già il servizio %q: gli scenari si caricano solo in un'organizzazione d'esempio", other)
 	}
 	for _, t := range []string{"release_certifications", "release_plans", "findings", "vuln_statements", "services", "changes", "environments"} {
+		// Il nome della tabella cambia a ogni giro: sqlc non esprime un nome di tabella come parametro.
 		if _, err := tx.Exec(ctx, "delete from "+t+" where tenant_id = app_tenant()"); err != nil {
 			return 0, fmt.Errorf("svuoto %s: %w", t, err)
 		}
@@ -160,19 +161,18 @@ func (l *loader) catalog(arch *architecture.Service) {
 	}
 	l.fail(err)
 	for _, e := range envs {
-		l.exec("insert into environments (tenant_id, name, is_production, ordinal, kind) values (app_tenant(), $1, $2, $3, $4)", e.name, e.prod, e.ordinal, e.kind)
+		l.run(func(q *scenariosql.Queries) error {
+			return q.AddEnvironment(l.ctx, scenariosql.AddEnvironmentParams{Name: e.name, IsProduction: e.prod, Ordinal: e.ordinal, Kind: e.kind})
+		})
 	}
 	assign := func(code, supplier string) {
 		if supplier == "" {
 			return
 		}
-		l.exec("insert into org_units (tenant_id, name, kind, visibility) values (app_tenant(), $1, 'supplier', 'restricted') on conflict do nothing", supplier)
-		l.exec(`insert into role_assignments (tenant_id, role_id, holder_unit_id, element_id, valid_from, expires_at, origin)
-			select app_tenant(), r.id, s.id, a.element_id, current_date - 60, current_date + 300, 'system'
-			from org_units s, ext_application a, roles r
-			where s.kind = 'supplier' and s.name = $1 and a.code = $2 and r.key = 'supplier'
-			  and not exists (select 1 from role_assignments x where x.role_id = r.id and x.holder_unit_id = s.id and x.element_id = a.element_id
-			    and x.revoked_at is null and x.expires_at > current_date + 30)`, supplier, code)
+		l.run(func(q *scenariosql.Queries) error { return q.AddSupplierUnit(l.ctx, supplier) })
+		l.run(func(q *scenariosql.Queries) error {
+			return q.AssignSupplier(l.ctx, scenariosql.AssignSupplierParams{Supplier: supplier, Code: code})
+		})
 	}
 	for _, a := range apps {
 		assign(a.code, a.supplier)
@@ -211,8 +211,8 @@ func (l *loader) assets(arch *architecture.Service) {
 			if l.err != nil {
 				return
 			}
-			var app string
-			l.fail(l.tx.QueryRow(l.ctx, "select element_id::text from ext_application where tenant_id = app_tenant() and code = $1", code).Scan(&app))
+			app, err := l.q().ApplicationElementByCode(l.ctx, code)
+			l.fail(err)
 			if l.err == nil {
 				l.fail(arch.AddComponent(l.ctx, l.tx, l.actor, id, app, "composed_of"))
 			}
@@ -222,9 +222,7 @@ func (l *loader) assets(arch *architecture.Service) {
 
 // addresses dà un indirizzo alle installazioni: i siti per il pubblico sono esposti su internet, il resto è interno.
 func (l *loader) addresses() {
-	l.exec(`update installations i set exposure = case when sv.name in ('web-spedizioni', 'portale-partner') and e.is_production then 'internet' else 'internal' end,
-			url = 'https://' || sv.name || case when e.name = 'produzione' then '' else '-' || e.name end || '.esempio.test'
-		from services sv, environments e where sv.id = i.service_id and e.id = i.environment_id and i.tenant_id = app_tenant() and sv.name <> 'app-corrieri'`)
+	l.run(func(q *scenariosql.Queries) error { return q.AddressInstallations(l.ctx) })
 }
 
 func (l *loader) fail(err error) {
@@ -233,11 +231,16 @@ func (l *loader) fail(err error) {
 	}
 }
 
-func (l *loader) exec(q string, args ...any) {
-	if l.err == nil {
-		_, err := l.tx.Exec(l.ctx, q, args...)
-		l.fail(err)
+// q apre le query tipizzate nella transazione del caricamento.
+func (l *loader) q() *scenariosql.Queries { return scenariosql.New(l.tx) }
+
+// run esegue una scrittura solo se il caricamento non è già fallito: dopo il primo errore le
+// successive non partono.
+func (l *loader) run(write func(*scenariosql.Queries) error) {
+	if l.err != nil {
+		return
 	}
+	l.fail(write(l.q()))
 }
 
 func (l *loader) sent(what string, err error) {
@@ -492,9 +495,9 @@ func healthy(d *contract.Deployment) { d.Health = "healthy" }
 
 // alive è il segnale di oggi di chi tiene allineato l'ambiente: la stessa versione gira ancora.
 func (l *loader) alive(svc, env string, hours float64) {
-	l.exec(`update installations i set signal_at = $3, health = 'healthy' from services s, environments e
-		where i.tenant_id = app_tenant() and s.tenant_id = i.tenant_id and s.id = i.service_id and e.tenant_id = i.tenant_id and e.id = i.environment_id and s.name = $1 and e.name = $2`,
-		svc, env, l.ago(hours/24))
+	l.run(func(q *scenariosql.Queries) error {
+		return q.SignalInstallation(l.ctx, scenariosql.SignalInstallationParams{SignalAt: l.ago(hours / 24), Service: svc, Environment: env})
+	})
 }
 
 func (l *loader) commits(svc string, n int, from float64) {
@@ -562,7 +565,8 @@ func (l *loader) lifecycle(svc string, st ...contract.Stage) {
 	l.sent("percorso di "+svc, err)
 }
 
-// sbom serve al grafo delle dipendenze e alle licenze: pochi componenti bastano.
+// sbom serve al grafo delle dipendenze e alle licenze: pochi componenti bastano. L'inventario è nel formato
+// CycloneDX, con la forma del fornitore, perciò resta una mappa.
 func (l *loader) sbom(svc, version string, comps ...string) {
 	if l.err != nil {
 		return

@@ -4,7 +4,7 @@ BIA per capability, RTO/RPO richiesti contro dichiarati, incoerenze lungo il gra
 
 Codice:
 - `internal/modules/continuity`: modello, incoerenze, BIA, test, fatti, problemi, evidenze;
-- `internal/api/continuity.go`;
+- `internal/api/continuity/continuity.go`;
 - migrazione `0110_continuita.sql`;
 - pagine in `web/src/pages/continuity/`, client `web/src/continuityApi.ts`, testi `web/src/i18n/{it,en}/continuity.ts`.
 
@@ -38,7 +38,7 @@ Codice:
     - `test_max_age_days` 365, `bia_review_months` 12, `critical_mtpd_minutes` 4320.
 - **Permessi:** `continuity.write` (BIA, test, piani), `continuity.approve` (approva la BIA), `continuity.admin` (configurazione e preparazione del modulo). Il ruolo di sistema è `continuity_manager` (Responsabile della continuità).
 - **Modulo `continuity`:** prefisso API `continuity`, con il modulo spento le API rispondono 404.
-  - È il primo modulo **spento di default** (`defaultOff` in `internal/api/modules.go`): senza una riga in `tenant_modules` è spento, sia per le organizzazioni esistenti sia per le nuove.
+  - È il primo modulo **spento di default** (`defaultOff` in `internal/api/shared/modules.go`): senza una riga in `tenant_modules` è spento, sia per le organizzazioni esistenti sia per le nuove.
   - Si accende in Configurazione → Moduli. Il modello di avvio banca/assicurazione lo accende già.
 - **Preparazione:** accendere il modulo (`PUT /tenant/modules`) lo prepara anche: tipi, processi, relazione, ruolo e configurazione. `POST /continuity/setup` e `regia tenant provision` fanno lo stesso e servono come riserva.
 

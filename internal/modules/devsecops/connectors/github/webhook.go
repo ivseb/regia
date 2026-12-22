@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/platform/db"
 )
 
@@ -66,7 +67,9 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	}
 	var tenantID *string
 	if err := s.o.DB.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select connector_integration_tenant($1, 'github')::text", integrationID).Scan(&tenantID)
+		var err error
+		tenantID, err = githubsql.New(tx).IntegrationTenant(ctx, integrationID)
+		return err
 	}); err != nil {
 		s.o.Log.Warn("webhook GitHub", "error", err)
 		return WebhookResult{Status: http.StatusServiceUnavailable, Message: "servizio temporaneamente non disponibile"}
@@ -95,17 +98,17 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 			res = WebhookResult{Status: http.StatusBadRequest, Message: "manca X-GitHub-Delivery"}
 			return nil
 		}
-		tag, err := tx.Exec(ctx, `insert into inbound_deliveries (tenant_id, integration_id, delivery_id) values (app_tenant(), $1, $2)
-			on conflict do nothing`, integrationID, delivery)
+		q := githubsql.New(tx)
+		fresh, err := q.RecordDelivery(ctx, githubsql.RecordDeliveryParams{IntegrationID: integrationID, DeliveryID: delivery})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if fresh == 0 {
 			res = WebhookResult{Status: http.StatusOK, Message: "consegna già ricevuta"}
 			return nil
 		}
 		// Le consegne registrate servono solo a riconoscere i doppioni recenti.
-		if _, err := tx.Exec(ctx, "delete from inbound_deliveries where integration_id = $1 and received_at < now() - interval '30 days'", integrationID); err != nil {
+		if err := q.PruneDeliveries(ctx, integrationID); err != nil {
 			return err
 		}
 		sc, msg, err := s.webhookScope(ctx, tx, it, event, body)
@@ -143,7 +146,9 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 func (s *Service) isActive(ctx context.Context, tenantID, id string) bool {
 	var active bool
 	_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select active from integrations where id = $1", id).Scan(&active)
+		var err error
+		active, err = githubsql.New(tx).IntegrationActiveByID(ctx, id)
+		return err
 	})
 	return active
 }
@@ -192,9 +197,8 @@ func (s *Service) webhookScope(ctx context.Context, tx pgx.Tx, itg *Integration,
 	if event == "check_suite" && p.Action != "completed" {
 		return nil, "check_suite non ancora completata: ignorata", nil
 	}
-	var repoID string
-	err := tx.QueryRow(ctx, `select id from connector_repositories where integration_id = $1 and external_id = $2 and mapping_status = 'confirmed'`,
-		itg.ID, strconv.FormatInt(p.Repository.ID, 10)).Scan(&repoID)
+	repoID, err := githubsql.New(tx).ConfirmedRepositoryByExternalID(ctx, githubsql.ConfirmedRepositoryByExternalIDParams{IntegrationID: itg.ID,
+		ExternalID: strconv.FormatInt(p.Repository.ID, 10)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "repository non associato: ignorato", nil
 	}

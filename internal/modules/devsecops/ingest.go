@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/deploysql"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -52,12 +53,7 @@ func appByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	if ref == "" {
 		return "", nil
 	}
-	var id string
-	err := tx.QueryRow(ctx, `select e.id::text from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.deleted_at is null and (lower(a.code) = lower($1) or e.id = element_ref_id($1) or e.id::text = $1)
-		order by (lower(a.code) = lower($1)) desc nulls last limit 1`, ref).Scan(&id)
+	id, err := deploysql.New(tx).ApplicationIDByRef(ctx, ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -88,35 +84,31 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return svcRef{}, err
 	}
 	var ref svcRef
-	var curApp, curSource *string
-	err = tx.QueryRow(ctx, "select id::text, application_element_id::text, mapping_source from services where lower(name) = lower($1)", name).
-		Scan(&ref.ID, &curApp, &curSource)
+	q := deploysql.New(tx)
+	cur, err := q.ServiceByName(ctx, name)
 	ref.Name = name
 	now := s.now()
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		ref.ID = db.NewID()
-		var src any
+		var src, seen = (*string)(nil), (*time.Time)(nil)
 		if appID != "" {
-			src = source
+			src = &source
 		}
-		var seen any
 		if touch {
-			seen = now
+			seen = &now
 		}
-		if _, err := tx.Exec(ctx, `insert into services (tenant_id, id, name, repository, provider, url, application_element_id,
-			declared_application, mapping_source, first_seen_at, last_seen_at, created_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10)`,
-			ref.ID, name, sqlval.NullableTrim(clip(in.Repository, 300)), sqlval.NullableTrim(provider), sqlval.NullableTrim(cleanURL(in.URL)), sqlval.NullableTrim(appID),
-			sqlval.NullableTrim(declared), src, seen, now); err != nil {
+		if err := q.InsertService(ctx, deploysql.InsertServiceParams{ID: ref.ID, Name: name, Repository: ingestOptional(clip(in.Repository, 300)), Provider: ingestOptional(provider),
+			Url: ingestOptional(cleanURL(in.URL)), ApplicationID: ingestOptional(appID), DeclaredApplication: ingestOptional(declared), MappingSource: src, SeenAt: seen, CreatedAt: now}); err != nil {
 			return svcRef{}, err
 		}
 		ref.AppID = appID
-		return ref, auditEvent(ctx, tx, actor, "devsecops.service.create", "service", ref.ID,
-			map[string]any{"application": appID, "source": source})
+		return ref, auditDeployPayload(ctx, tx, actor, "devsecops.service.create", "service", ref.ID, serviceCreateAudit{Application: appID, Source: source})
 	case err != nil:
 		return svcRef{}, err
 	}
+	ref.ID = cur.ID
+	curApp, curSource := cur.ApplicationElementID, cur.MappingSource
 	if curApp != nil {
 		ref.AppID = *curApp
 	}
@@ -125,15 +117,8 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if appID != "" && (source == "manual" || curSource == nil || *curSource != "manual") {
 		newApp = appID
 	}
-	if _, err := tx.Exec(ctx, `update services set
-		repository = coalesce($2, repository), provider = coalesce($3, provider), url = coalesce($4, url),
-		declared_application = coalesce($5, declared_application),
-		application_element_id = $6, mapping_source = case when $6::uuid is distinct from application_element_id then $7 else mapping_source end,
-		first_seen_at = case when $8 then coalesce(first_seen_at, $9) else first_seen_at end,
-		last_seen_at = case when $8 then $9 else last_seen_at end
-		where id = $1`,
-		ref.ID, sqlval.NullableTrim(clip(in.Repository, 300)), sqlval.NullableTrim(provider), sqlval.NullableTrim(cleanURL(in.URL)), sqlval.NullableTrim(declared),
-		sqlval.NullableTrim(newApp), source, touch, now); err != nil {
+	if err := q.UpdateServiceFromIngest(ctx, deploysql.UpdateServiceFromIngestParams{ID: ref.ID, Repository: ingestOptional(clip(in.Repository, 300)), Provider: ingestOptional(provider),
+		Url: ingestOptional(cleanURL(in.URL)), DeclaredApplication: ingestOptional(declared), ApplicationID: ingestOptional(newApp), Source: source, Touch: touch, Now: &now}); err != nil {
 		return svcRef{}, err
 	}
 	if newApp != ref.AppID {
@@ -147,27 +132,25 @@ func (s *Service) ensureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // remap allinea all'associazione nuova i deploy del servizio e l'uso dei componenti.
 func (s *Service) remap(ctx context.Context, tx pgx.Tx, actor engine.Actor, serviceID, oldApp, newApp, source string) error {
-	if _, err := tx.Exec(ctx, "update deployments set application_element_id = $2 where service_id = $1", serviceID, sqlval.NullableTrim(newApp)); err != nil {
+	q := deploysql.New(tx)
+	if err := q.RemapServiceDeployments(ctx, deploysql.RemapServiceDeploymentsParams{ServiceID: &serviceID, ApplicationID: ingestOptional(newApp)}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "update findings set application_element_id = $2 where service_id = $1", serviceID, sqlval.NullableTrim(newApp)); err != nil {
+	if err := q.RemapServiceFindings(ctx, deploysql.RemapServiceFindingsParams{ServiceID: &serviceID, ApplicationID: ingestOptional(newApp)}); err != nil {
 		return err
 	}
 	if newApp != "" {
-		if _, err := tx.Exec(ctx, "update services set intake_owner_id=null where id=$1 and intake_owner_id is not null", serviceID); err != nil {
+		if err := q.ClearServiceIntakeOwner(ctx, serviceID); err != nil {
 			return err
 		}
 		if err := unjoin(ctx, tx, actor, newApp); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into component_usages (tenant_id, application_element_id, component_id)
-			select distinct app_tenant(), $2::uuid, sc.component_id from sbom_components sc join sboms b on b.tenant_id = sc.tenant_id and b.id = sc.sbom_id
-			where b.service_id = $1 on conflict do nothing`, serviceID, newApp); err != nil {
+		if err := q.AddServiceComponentUsages(ctx, deploysql.AddServiceComponentUsagesParams{ApplicationID: newApp, ServiceID: serviceID}); err != nil {
 			return err
 		}
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.service.map", "service", serviceID,
-		map[string]any{"from": oldApp, "to": newApp, "source": source})
+	return auditDeployPayload(ctx, tx, actor, "devsecops.service.map", "service", serviceID, serviceMapAudit{From: oldApp, To: newApp, Source: source})
 }
 
 // IngestService registra un servizio (repository scoperto, servizio censito) senza segnarlo
@@ -201,17 +184,16 @@ func ensureEnv(ctx context.Context, tx pgx.Tx, name string, st Settings) (string
 	if name == "" {
 		name = st.ProductionEnvs[0]
 	}
-	var id string
-	var prod bool
+	q := deploysql.New(tx)
 	// Il nome o uno degli alias (Prepara → Ambienti e rami): «production» può essere «prod».
-	err := tx.QueryRow(ctx, "select id::text, is_production from environments where lower(name) = $1 or $1 = any(aliases) order by lower(name) = $1 desc limit 1", name).Scan(&id, &prod)
+	found, err := q.EnvironmentByNameOrAlias(ctx, name)
 	if err == nil {
-		return id, prod, nil
+		return found.ID, found.IsProduction, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return "", false, err
 	}
-	prod = st.isProduction(name)
+	prod := st.isProduction(name)
 	ord, ok := envOrdinals[name]
 	if !ok {
 		ord = 35
@@ -219,18 +201,25 @@ func ensureEnv(ctx context.Context, tx pgx.Tx, name string, st Settings) (string
 	if prod {
 		ord = 50
 	}
-	if _, err := tx.Exec(ctx, `insert into environments (tenant_id, id, name, is_production, ordinal, kind) values (app_tenant(), $1, $2, $3, $4, $5)
-		on conflict do nothing`, db.NewID(), name, prod, ord, envKind(name, prod)); err != nil {
+	if err := q.InsertEnvironment(ctx, deploysql.InsertEnvironmentParams{ID: db.NewID(), Name: name, IsProduction: prod, Ordinal: ord, Kind: envKind(name, prod)}); err != nil {
 		return "", false, err
 	}
-	err = tx.QueryRow(ctx, "select id::text, is_production from environments where lower(name) = $1", name).Scan(&id, &prod)
-	return id, prod, err
+	created, err := q.EnvironmentByName(ctx, name)
+	return created.ID, created.IsProduction, err
 }
 
 // ---------------------------------------------------------------------------
 // Change
 
 func normChange(s string) string { return strings.ToUpper(clip(s, 120)) }
+
+// changeFound è un change già noto con il numero, o con uno degli alias, cercato.
+type changeFound struct {
+	id, number string
+	aliases    []string
+	request    string
+	element    string // l'elemento del change, se c'è già
+}
 
 // ensureChange trova o crea il change del numero (o di un suo alias) e prova a collegarlo
 // alla richiesta. Gli alias sono numeri provvisori: se esiste già un change con un alias come
@@ -250,87 +239,28 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return "", "", err
 	}
 	all := append([]string{number}, als...)
-	rows, err := tx.Query(ctx, `select id::text, number, aliases, coalesce(request_element_id::text, ''), coalesce(element_id::text, '') from changes
-		where number = any($1) or aliases && $1 order by (number = $2) desc, created_at`, all, number)
+	q := deploysql.New(tx)
+	rows, err := q.ChangesByNumbers(ctx, deploysql.ChangesByNumbersParams{Numbers: all, Number: number})
 	if err != nil {
 		return "", "", err
 	}
-	type chg struct {
-		id, number string
-		aliases    []string
-		request    string
-		element    string // l'elemento del change, se c'è già
-	}
-	found, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (chg, error) {
-		var c chg
-		err := r.Scan(&c.id, &c.number, &c.aliases, &c.request, &c.element)
-		return c, err
-	})
-	if err != nil {
-		return "", "", err
+	found := make([]changeFound, len(rows))
+	for i, r := range rows {
+		found[i] = changeFound{id: r.ID, number: r.Number, aliases: r.Aliases, request: r.Request, element: r.Element}
 	}
 	var id, request string
 	if len(found) == 0 {
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into changes (tenant_id, id, number, aliases, title) values (app_tenant(), $1, $2, $3, $4)`,
-			id, number, als, clip(title, 300)); err != nil {
+		if err := q.InsertChange(ctx, deploysql.InsertChangeParams{ID: id, Number: number, Aliases: als, Title: clip(title, 300)}); err != nil {
 			return "", "", err
 		}
-		if err := auditEvent(ctx, tx, actor, "devsecops.change.create", "change", id, map[string]any{"number": number, "aliases": als}); err != nil {
+		if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.create", "change", id, changeCreateAudit{Number: number, Aliases: als}); err != nil {
 			return "", "", err
 		}
 	} else {
-		keep := found[0]
-		id, request = keep.id, keep.request
-		merged := slices.Clone(keep.aliases)
-		for _, c := range found[1:] {
-			merged = append(merged, c.number)
-			merged = append(merged, c.aliases...)
-			if request == "" {
-				request = c.request
-			}
-			if _, err := tx.Exec(ctx, "update releases set change_id = $1 where change_id = $2", id, c.id); err != nil {
-				return "", "", err
-			}
-			if _, err := tx.Exec(ctx, "update deployments set change_id = $1 where change_id = $2", id, c.id); err != nil {
-				return "", "", err
-			}
-			for _, t := range []string{"release_candidates", "deployments_waiting", "release_plans", "asset_releases"} {
-				if _, err := tx.Exec(ctx, "update "+t+" set change_id = $1 where change_id = $2", id, c.id); err != nil {
-					return "", "", err
-				}
-			}
-			if _, err := tx.Exec(ctx, "delete from changes where id = $1", c.id); err != nil {
-				return "", "", err
-			}
-			// Il change che sopravvive prende l'elemento di quello che sparisce, se non ne ha uno suo.
-			if keep.element == "" && c.element != "" {
-				keep.element = c.element
-				if _, err := tx.Exec(ctx, "update changes set element_id = $2 where id = $1", id, c.element); err != nil {
-					return "", "", err
-				}
-			}
-		}
-		if keep.number != number {
-			merged = append(merged, keep.number) // il numero provvisorio diventa un alias
-		}
-		merged = append(merged, als...)
-		clean := []string{}
-		for _, a := range merged {
-			if a != number && !slices.Contains(clean, a) {
-				clean = append(clean, a)
-			}
-		}
-		if _, err := tx.Exec(ctx, `update changes set number = $2, aliases = $3, title = coalesce(nullif($4, ''), title),
-			request_element_id = coalesce(request_element_id, $5), updated_at = now() where id = $1`,
-			id, number, clean, clip(title, 300), sqlval.NullableTrim(request)); err != nil {
+		var clean []string
+		if id, request, clean, err = s.mergeChanges(ctx, tx, actor, found, number, als, title); err != nil {
 			return "", "", err
-		}
-		if keep.number != number || len(found) > 1 {
-			if err := auditEvent(ctx, tx, actor, "devsecops.change.renumber", "change", id,
-				map[string]any{"number": number, "previous": keep.number, "merged": len(found) - 1}); err != nil {
-				return "", "", err
-			}
 		}
 		all = append([]string{number}, clean...)
 	}
@@ -341,10 +271,10 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		if req != "" {
 			request = req
-			if _, err := tx.Exec(ctx, "update changes set request_element_id = $2, request_source = $3, updated_at = now() where id = $1", id, req, how); err != nil {
+			if err := q.SetChangeRequestFromIngest(ctx, deploysql.SetChangeRequestFromIngestParams{ID: id, RequestElementID: &req, RequestSource: &how}); err != nil {
 				return "", "", err
 			}
-			if err := auditEvent(ctx, tx, actor, "devsecops.change.link", "change", id, map[string]any{"request": req, "by": how}); err != nil {
+			if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.link", "change", id, changeLinkAudit{Request: req, By: how}); err != nil {
 				return "", "", err
 			}
 		}
@@ -356,13 +286,90 @@ func (s *Service) ensureChange(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return id, request, nil
 }
 
+// mergeChanges tiene il primo dei change trovati, vi porta ciò che puntava agli altri e li cancella.
+// Restituisce il suo id, la richiesta collegata e gli alias che restano.
+func (s *Service) mergeChanges(ctx context.Context, tx pgx.Tx, actor engine.Actor, found []changeFound, number string, als []string, title string) (string, string, []string, error) {
+	q := deploysql.New(tx)
+	keep := found[0]
+	id, request := keep.id, keep.request
+	merged := slices.Clone(keep.aliases)
+	for _, c := range found[1:] {
+		merged = append(merged, c.number)
+		merged = append(merged, c.aliases...)
+		if request == "" {
+			request = c.request
+		}
+		if err := moveChangeReferences(ctx, q, id, c.id); err != nil {
+			return "", "", nil, err
+		}
+		if err := q.DeleteChange(ctx, c.id); err != nil {
+			return "", "", nil, err
+		}
+		// Il change che sopravvive prende l'elemento di quello che sparisce, se non ne ha uno suo.
+		if keep.element == "" && c.element != "" {
+			keep.element = c.element
+			if err := q.SetChangeElement(ctx, deploysql.SetChangeElementParams{ID: id, ElementID: &c.element}); err != nil {
+				return "", "", nil, err
+			}
+		}
+	}
+	if keep.number != number {
+		merged = append(merged, keep.number) // il numero provvisorio diventa un alias
+	}
+	merged = append(merged, als...)
+	clean := []string{}
+	for _, a := range merged {
+		if a != number && !slices.Contains(clean, a) {
+			clean = append(clean, a)
+		}
+	}
+	if err := q.MergeChange(ctx, deploysql.MergeChangeParams{ID: id, Number: number, Aliases: clean, Title: clip(title, 300), RequestID: ingestOptional(request)}); err != nil {
+		return "", "", nil, err
+	}
+	if keep.number != number || len(found) > 1 {
+		dropped := len(found) - 1
+		if err := auditDeployPayload(ctx, tx, actor, "devsecops.change.renumber", "change", id,
+			changeRenumberAudit{Number: number, Previous: keep.number, Merged: &dropped}); err != nil {
+			return "", "", nil, err
+		}
+	}
+	return id, request, clean, nil
+}
+
+// moveChangeReferences porta sul change che resta tutto ciò che puntava a quello che sparisce.
+func moveChangeReferences(ctx context.Context, q *deploysql.Queries, keep, drop string) error {
+	moves := []func() error{
+		func() error {
+			return q.MoveReleasesChange(ctx, deploysql.MoveReleasesChangeParams{Keep: &keep, Drop: &drop})
+		},
+		func() error {
+			return q.MoveDeploymentsChange(ctx, deploysql.MoveDeploymentsChangeParams{Keep: &keep, Drop: &drop})
+		},
+		func() error {
+			return q.MoveCandidatesChange(ctx, deploysql.MoveCandidatesChangeParams{Keep: &keep, Drop: &drop})
+		},
+		func() error {
+			return q.MoveWaitingChange(ctx, deploysql.MoveWaitingChangeParams{Keep: &keep, Drop: &drop})
+		},
+		func() error {
+			return q.MovePlansChange(ctx, deploysql.MovePlansChangeParams{Keep: &keep, Drop: &drop})
+		},
+		func() error {
+			return q.MoveAssetReleasesChange(ctx, deploysql.MoveAssetReleasesChangeParams{Keep: keep, Drop: drop})
+		},
+	}
+	for _, move := range moves {
+		if err := move(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // matchRequest cerca la richiesta del change: per chiave (DEM-12) o per il campo configurato.
 func matchRequest(ctx context.Context, tx pgx.Tx, numbers []string, field string) (string, string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select e.id::text from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		where e.deleted_at is null and e.number is not null and e.id = any (array(select element_ref_id(x) from unnest($1::text[]) x)) limit 1`, numbers).Scan(&id)
+	q := deploysql.New(tx)
+	id, err := q.RequestByKeys(ctx, numbers)
 	if err == nil {
 		return id, "key", nil
 	}
@@ -374,9 +381,7 @@ func matchRequest(ctx context.Context, tx pgx.Tx, numbers []string, field string
 	}
 	for _, n := range numbers {
 		for _, v := range []string{n, strings.ToLower(n)} {
-			err := tx.QueryRow(ctx, `select e.id::text from elements e
-				join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-				where e.deleted_at is null and e.fields @> jsonb_build_object($1::text, $2::text) limit 1`, field, v).Scan(&id)
+			id, err := q.RequestByField(ctx, deploysql.RequestByFieldParams{Field: field, Value: v})
 			if err == nil {
 				return id, "field", nil
 			}
@@ -407,6 +412,7 @@ func normChecks(in []contract.CheckResult) ([]contract.CheckResult, error) {
 	for i, c := range in {
 		c.Name = strings.ToLower(clip(c.Name, 80))
 		if c.Name == "" {
+			// I parametri di traduzione sono una mappa per costruzione di engine.InvalidParams.
 			return nil, engine.InvalidParams("validation.devsecops.check_unnamed", "checks", map[string]any{"row": i + 1}, "controllo %d senza nome", i+1)
 		}
 		c.Mode = strings.ToLower(strings.TrimSpace(c.Mode))
@@ -484,36 +490,34 @@ func (s *Service) ingestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		at = s.now()
 	}
 	raw, _ := json.Marshal(checks)
-	var id string
-	var inserted bool
-	if err := tx.QueryRow(ctx, `insert into check_runs (tenant_id, id, service_id, commit, ref, run_id, url, verdict, checks, at, target, pull_request,duration_ms)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, nullif($11, 0),nullif($12::bigint,0))
-		on conflict (tenant_id, service_id, commit, run_id) do update set ref = excluded.ref, url = excluded.url, verdict = excluded.verdict,
-		duration_ms=coalesce(excluded.duration_ms,check_runs.duration_ms), checks = excluded.checks, at = excluded.at, target = excluded.target, pull_request = excluded.pull_request, received_at = now()
-        where excluded.at >= check_runs.at and
-          (coalesce(excluded.duration_ms,check_runs.duration_ms),excluded.at,excluded.ref,excluded.url,excluded.verdict,excluded.checks,excluded.target,excluded.pull_request)
-          is distinct from (check_runs.duration_ms,check_runs.at,check_runs.ref,check_runs.url,check_runs.verdict,check_runs.checks,check_runs.target,check_runs.pull_request)
-        returning id::text, (xmax = 0)`,
-		db.NewID(), ref.ID, commit, sqlval.NullableTrim(clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), clip(c.RunID, 120), sqlval.NullableTrim(cleanURL(c.URL)), verdict, raw, at,
-		cleanRef(c.Target), max(c.PullRequest, 0), c.DurationMS).Scan(&id, &inserted); errors.Is(err, pgx.ErrNoRows) {
+	pullRequest, err := sqlval.Int32(max(c.PullRequest, 0))
+	if err != nil {
+		return nil, err
+	}
+	q := deploysql.New(tx)
+	saved, err := q.UpsertCheckRun(ctx, deploysql.UpsertCheckRunParams{ID: db.NewID(), ServiceID: ref.ID, Commit: commit,
+		Ref: ingestOptional(clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200)), RunID: clip(c.RunID, 120), Url: ingestOptional(cleanURL(c.URL)),
+		Verdict: verdict, Checks: raw, At: at, Target: cleanRef(c.Target), PullRequest: pullRequest, DurationMs: c.DurationMS})
+	if errors.Is(err, pgx.ErrNoRows) {
 		// Il vincolo e il lock del servizio serializzano i reinvii. Un esito tardivo non annulla il successivo.
-		var current string
-		if err := tx.QueryRow(ctx, `select id::text,verdict from check_runs where service_id=$1 and commit=$2 and run_id=$3`, ref.ID, commit, clip(c.RunID, 120)).Scan(&id, &current); err != nil {
+		current, err := q.CheckRunVerdict(ctx, deploysql.CheckRunVerdictParams{ServiceID: ref.ID, Commit: commit, RunID: clip(c.RunID, 120)})
+		if err != nil {
 			return nil, err
 		}
-		return &Receipt{Kind: "check_run", ID: id, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID,
-			Summary: fmt.Sprintf("%s: esito invariato (%s)", short(commit), current)}, nil
+		return &Receipt{Kind: "check_run", ID: current.ID, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID,
+			Summary: fmt.Sprintf("%s: esito invariato (%s)", short(commit), current.Verdict)}, nil
 	} else if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "delete from check_runs_active where service_id = $1 and commit = $2 and run_id = $3", ref.ID, commit, clip(c.RunID, 120)); err != nil {
+	id, inserted := saved.ID, saved.Inserted
+	if err := q.DeleteActiveCheckRun(ctx, deploysql.DeleteActiveCheckRunParams{ServiceID: ref.ID, Commit: commit, RunID: clip(c.RunID, 120)}); err != nil {
 		return nil, err
 	}
 	if err := seeBranch(ctx, tx, ref.ID, c.Ref, c.Target, commit, c.PullRequest, at); err != nil {
 		return nil, err
 	}
 	if inserted {
-		if err := auditEvent(ctx, tx, actor, "devsecops.check_run", "check_run", id, map[string]any{"service": ref.ID, "verdict": verdict, "checks": len(checks)}); err != nil {
+		if err := auditDeployPayload(ctx, tx, actor, "devsecops.check_run", "check_run", id, checkRunAudit{Service: ref.ID, Verdict: verdict, Checks: len(checks)}); err != nil {
 			return nil, err
 		}
 	}
@@ -650,8 +654,11 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 
 	rc := &Receipt{Kind: "release", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Production: prod}
 	where := "pubblicata"
+	q := deploysql.New(tx)
 	if envID != "" {
-		_ = tx.QueryRow(ctx, "select name from environments where id = $1", envID).Scan(&rc.Environment)
+		if name, err := q.EnvironmentName(ctx, envID); err == nil {
+			rc.Environment = name
+		}
 		where = "in " + rc.Environment
 	}
 	var existing, oldHash string
@@ -659,12 +666,12 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	// Una versione sta in una riga sola finché si può: il primo rilascio che dice l'ambiente prende la
 	// riga della versione pubblicata, e una pubblicazione non si aggiunge a un rilascio che l'ambiente
 	// ce l'ha già (known: non c'è niente da cambiare).
-	err = tx.QueryRow(ctx, `select id::text, payload_sha256, $2::uuid is null and environment_id is not null, withdrawn_reason is not null from releases
-		where service_id = $1 and lower(version) = lower($3) and ($2::uuid is null or environment_id = $2 or environment_id is null)
-		order by (environment_id is not distinct from $2::uuid) desc, released_at desc, id limit 1`,
-		ref.ID, sqlval.NullableTrim(envID), version).Scan(&existing, &oldHash, &known, &voided)
+	prev, err := q.ReleaseForIngest(ctx, deploysql.ReleaseForIngestParams{ServiceID: ref.ID, Version: version, EnvironmentID: ingestOptional(envID)})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
+	}
+	if err == nil {
+		existing, oldHash, known, voided = prev.ID, prev.PayloadSha256, prev.Known, prev.Voided
 	}
 	// È uscita: non è più una candidata. Ciò che la candidata sapeva, e il rilascio non ripete, resta.
 	if application {
@@ -675,10 +682,9 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	// Una registrazione annullata a mano (release_void.go) si riapre con un rilascio nuovo: non è «già ricevuto».
 	if existing != "" && !voided && (oldHash == hash || known) {
 		rc.ID, rc.Summary = existing, fmt.Sprintf("%s %s %s: già ricevuto, nessuna modifica", ref.Name, version, where)
-		_ = tx.QueryRow(ctx, `select coalesce(c.number, ''), coalesce(e.ref, '') from releases r
-			left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id
-			left join elements e on e.tenant_id = c.tenant_id and e.id = c.request_element_id
-			left join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where r.id = $1`, existing).Scan(&rc.Change, &rc.Request)
+		if cr, err := q.ReleaseChangeRequest(ctx, existing); err == nil {
+			rc.Change, rc.Request = cr.Change, cr.Request
+		}
 		return rc, nil
 	}
 	changeID, requestID, err := s.ensureChange(ctx, tx, actor, r.ChangeNumber, r.ChangeTitle, r.ChangeAliases, st)
@@ -693,8 +699,7 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len(checks) == 0 {
 		checksSource = ""
 		if c := clip(r.Commit, 80); c != "" {
-			var raw []byte
-			err := tx.QueryRow(ctx, "select checks from check_runs where service_id = $1 and commit = $2 order by at desc limit 1", ref.ID, c).Scan(&raw)
+			raw, err := q.LatestCheckRunChecks(ctx, deploysql.LatestCheckRunChecksParams{ServiceID: ref.ID, Commit: c})
 			if err == nil {
 				_ = json.Unmarshal(raw, &checks)
 				checksSource = "check_run"
@@ -704,37 +709,38 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	rawChecks, _ := json.Marshal(checks)
-	var cves any
+	var cves []byte
 	if r.CVEsAtRelease != nil {
 		cves, _ = json.Marshal(r.CVEsAtRelease)
 	}
-	args := []any{ref.ID, sqlval.NullableTrim(envID), version, sqlval.NullableTrim(clip(r.Commit, 80)), sqlval.NullableTrim(clip(r.Image, 500)), sqlval.NullableTrim(clip(r.Digest, 200)),
-		sqlval.NullableTrim(changeID), sqlval.NullableTrim(normChange(r.ChangeNumber)), sqlval.NullableTrim(clip(r.RequestedBy, 200)), sqlval.NullableTrim(clip(r.ApprovedBy, 200)), r.ApprovedAt,
-		sqlval.NullableTrim(cleanURL(r.PullRequest)), sqlval.NullableTrim(cleanURL(r.ReleaseURL)), r.At, cves, rawChecks, sqlval.NullableTrim(checksSource), hash}
 	// received_by: il membro del token che ha inviato il rilascio (migrazione 0190).
 	if existing == "" {
 		existing = db.NewID()
 		rc.Created = true
-		_, err = tx.Exec(ctx, `insert into releases (tenant_id, id, service_id, environment_id, version, commit, image, digest, change_id, change_number,
-			requested_by, approved_by, approved_at, pull_request, release_url, released_at, cves_at_release, checks, checks_source, payload_sha256, received_by)
-			values (app_tenant(), $19, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $20)`, append(args, existing, sqlval.NullableTrim(actor.MemberID))...)
+		err = q.InsertRelease(ctx, deploysql.InsertReleaseParams{ID: existing, ServiceID: ref.ID, EnvironmentID: ingestOptional(envID), Version: version,
+			Commit: ingestOptional(clip(r.Commit, 80)), Image: ingestOptional(clip(r.Image, 500)), Digest: ingestOptional(clip(r.Digest, 200)), ChangeID: ingestOptional(changeID),
+			ChangeNumber: ingestOptional(normChange(r.ChangeNumber)), RequestedBy: ingestOptional(clip(r.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(r.ApprovedBy, 200)),
+			ApprovedAt: r.ApprovedAt, PullRequest: ingestOptional(cleanURL(r.PullRequest)), ReleaseUrl: ingestOptional(cleanURL(r.ReleaseURL)), ReleasedAt: r.At,
+			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: ingestOptional(checksSource), PayloadSha256: hash, ReceivedBy: ingestOptional(actor.MemberID)})
 	} else {
-		_, err = tx.Exec(ctx, `update releases set environment_id = $2, version = $3, commit = $4, image = $5, digest = $6, change_id = $7, change_number = $8,
-			requested_by = $9, approved_by = $10, approved_at = $11, pull_request = $12, release_url = $13, released_at = $14,
-			cves_at_release = $15, checks = $16, checks_source = $17, payload_sha256 = $18, received_by = $20, updated_at = now()
-			where id = $19 and service_id = $1`, append(args, existing, sqlval.NullableTrim(actor.MemberID))...)
+		err = q.UpdateRelease(ctx, deploysql.UpdateReleaseParams{ID: existing, ServiceID: ref.ID, EnvironmentID: ingestOptional(envID), Version: version,
+			Commit: ingestOptional(clip(r.Commit, 80)), Image: ingestOptional(clip(r.Image, 500)), Digest: ingestOptional(clip(r.Digest, 200)), ChangeID: ingestOptional(changeID),
+			ChangeNumber: ingestOptional(normChange(r.ChangeNumber)), RequestedBy: ingestOptional(clip(r.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(r.ApprovedBy, 200)),
+			ApprovedAt: r.ApprovedAt, PullRequest: ingestOptional(cleanURL(r.PullRequest)), ReleaseUrl: ingestOptional(cleanURL(r.ReleaseURL)), ReleasedAt: r.At,
+			CvesAtRelease: cves, Checks: rawChecks, ChecksSource: ingestOptional(checksSource), PayloadSha256: hash, ReceivedBy: ingestOptional(actor.MemberID)})
 	}
 	if err != nil {
 		return nil, err
 	}
-	if _, err = tx.Exec(ctx, `update releases set included_keys=$2 where id=$1`, existing, r.IncludedKeys); err != nil {
+	var included []string
+	if r.IncludedKeys != nil {
+		included = *r.IncludedKeys
+	}
+	if err = q.SetReleaseIncludedKeys(ctx, deploysql.SetReleaseIncludedKeysParams{ID: existing, IncludedKeys: included}); err != nil {
 		return nil, err
 	}
 	rc.ID, rc.Changed = existing, true
-	if _, err := tx.Exec(ctx, `update releases set planned_for = coalesce($2, planned_for), withdrawn_at = null, withdrawn_by = null, withdrawn_reason = null,
-		manual_by = case when withdrawn_reason is not null then null else manual_by end,
-		manual_at = case when withdrawn_reason is not null then null else manual_at end,
-		manual_reason = case when withdrawn_reason is not null then null else manual_reason end where id = $1`, existing, r.PlannedFor); err != nil {
+	if err := q.ReopenRelease(ctx, deploysql.ReopenReleaseParams{ID: existing, PlannedFor: r.PlannedFor}); err != nil {
 		return nil, err
 	}
 	// Il rilascio pianificato con la stessa versione si aggancia (plans.go); se la pipeline non
@@ -743,25 +749,16 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if changeID == "" {
-		var planChange, planReq *string
-		if err := tx.QueryRow(ctx, `select r.change_id::text, c.request_element_id::text from releases r
-			left join changes c on c.tenant_id = r.tenant_id and c.id = r.change_id where r.id = $1`, existing).Scan(&planChange, &planReq); err != nil {
+		plan, err := q.ReleasePlanChange(ctx, existing)
+		if err != nil {
 			return nil, err
 		}
-		changeID, requestID = sqlval.Deref(planChange), sqlval.Deref(planReq)
+		changeID, requestID = sqlval.Deref(plan.ChangeID), sqlval.Deref(plan.RequestElementID)
 	}
 	// Il rilascio in un ambiente è anche un deploy riuscito lì; una versione pubblicata no.
 	if envID == "" {
 		// niente deploy
-	} else if _, err := tx.Exec(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-		external_ref, service_id, digest, source, release_id, change_id, requested_by, approved_by, approved_at)
-		values (app_tenant(), $1, $2, $3, $4, 'succeeded', $5, $5, $6, $7, $8, 'release', $9, $10, $11, $12, $13)
-		on conflict (tenant_id, service_id, external_ref) where service_id is not null and external_ref is not null
-		do update set application_element_id = excluded.application_element_id, version = excluded.version, started_at = excluded.started_at,
-		finished_at = excluded.finished_at, digest = excluded.digest, change_id = excluded.change_id, requested_by = excluded.requested_by,
-		approved_by = excluded.approved_by, approved_at = excluded.approved_at`,
-		db.NewID(), sqlval.NullableTrim(ref.AppID), envID, version, r.At, "release:"+existing, ref.ID, sqlval.NullableTrim(clip(r.Digest, 200)), existing,
-		sqlval.NullableTrim(changeID), sqlval.NullableTrim(clip(r.RequestedBy, 200)), sqlval.NullableTrim(clip(r.ApprovedBy, 200)), r.ApprovedAt); err != nil {
+	} else if err := q.UpsertReleaseDeployment(ctx, releaseDeployment(existing, envID, version, ref, r, changeID)); err != nil {
 		return nil, err
 	} else if err := markInstalled(ctx, tx, ref.ID, envID, r.At); err != nil {
 		return nil, err
@@ -782,18 +779,18 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	if changeID != "" {
-		_ = tx.QueryRow(ctx, `select c.number, coalesce(e.ref, '') from changes c
-			left join elements e on e.tenant_id = c.tenant_id and e.id = c.request_element_id
-			left join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where c.id = $1`, changeID).Scan(&rc.Change, &rc.Request)
+		if cr, err := q.ChangeNumberAndRequest(ctx, changeID); err == nil {
+			rc.Change, rc.Request = cr.Number, cr.Request
+		}
 		if requestID != "" {
 			if err := engine.AddActivity(ctx, tx, requestID, actor.MemberID, "release", "devsecops",
-				map[string]any{"service": ref.Name, "version": version, "environment": rc.Environment, "change": rc.Change}, nil); err != nil {
+				releaseActivityPayload{Service: ref.Name, Version: version, Environment: rc.Environment, Change: rc.Change}, nil); err != nil {
 				return nil, err
 			}
 		}
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release", "release", existing, map[string]any{"service": ref.ID, "environment": sqlval.NullableTrim(envID),
-		"change": changeID, "request": requestID, "created": rc.Created, "checks": len(checks)}); err != nil {
+	if err := auditDeployPayload(ctx, tx, actor, "devsecops.release", "release", existing, releaseAudit{Service: ref.ID, Environment: ingestOptional(envID),
+		Change: changeID, Request: requestID, Created: rc.Created, Checks: len(checks)}); err != nil {
 		return nil, err
 	}
 	// Requisiti da evidenza: i controlli in block superati senza eccezioni.
@@ -824,6 +821,14 @@ func (s *Service) ingestReleaseAs(ctx context.Context, tx pgx.Tx, actor engine.A
 		rc.Warnings = append(rc.Warnings, "servizio non associato a un'applicazione del catalogo: indicare service.application o associarlo da Configurazione → DevSecOps")
 	}
 	return rc, nil
+}
+
+// releaseDeployment è il deploy riuscito che un rilascio in un ambiente porta con sé.
+func releaseDeployment(releaseID, envID, version string, ref svcRef, r contract.Release, changeID string) deploysql.UpsertReleaseDeploymentParams {
+	extRef := "release:" + releaseID
+	return deploysql.UpsertReleaseDeploymentParams{ID: db.NewID(), ApplicationID: ingestOptional(ref.AppID), EnvironmentID: envID, Version: version, At: r.At,
+		ExternalRef: &extRef, ServiceID: &ref.ID, Digest: ingestOptional(clip(r.Digest, 200)), ReleaseID: &releaseID, ChangeID: ingestOptional(changeID),
+		RequestedBy: ingestOptional(clip(r.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(r.ApprovedBy, 200)), ApprovedAt: r.ApprovedAt}
 }
 
 // cveChecks sono i controlli delle dipendenze e dell'immagine: per l'evidenza vogliono anche
@@ -932,9 +937,9 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if health != "" && health != "healthy" && health != "degraded" && health != "unknown" {
 		return nil, engine.InvalidValue("health", "salute non ammessa (healthy, degraded, unknown)")
 	}
-	var finished any
+	var finished *time.Time
 	if status != "running" {
-		finished = at
+		finished = &at
 	}
 	extRef := clip(d.ExternalRef, 300)
 	if strings.HasPrefix(extRef, "release:") {
@@ -950,8 +955,8 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	// Chi autorizza un arrivo parla di una versione che esiste: se nessuno l'ha mai pubblicata si registra,
 	// altrimenti il change e la certificazione non avrebbero un rilascio da mostrare.
 	if changeID != "" || d.ApprovedAt != nil || strings.TrimSpace(d.ApprovedBy) != "" {
-		var known bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from releases where service_id = $1 and lower(version) = lower($2))", ref.ID, version).Scan(&known); err != nil {
+		known, err := deploysql.New(tx).ServiceReleaseKnown(ctx, deploysql.ServiceReleaseKnownParams{ServiceID: ref.ID, Version: version})
+		if err != nil {
 			return nil, err
 		}
 		if !known {
@@ -963,31 +968,15 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	if status == "waiting" {
 		return s.waitDeployment(ctx, tx, actor, ref, envID, changeID, version, source, extRef, at, d)
 	}
-	auth := []any{sqlval.NullableTrim(changeID), sqlval.NullableTrim(clip(d.RequestedBy, 200)), sqlval.NullableTrim(clip(d.ApprovedBy, 200)), d.ApprovedAt, sqlval.NullableTrim(clip(strings.TrimSpace(d.ReworkFor), 200))}
-	// Un aggiornamento di stato che non ripete change e approvazione non li cancella.
-	const keepAuth = `, change_id = coalesce(excluded.change_id, deployments.change_id), requested_by = coalesce(excluded.requested_by, deployments.requested_by),
-			approved_by = coalesce(excluded.approved_by, deployments.approved_by), approved_at = coalesce(excluded.approved_at, deployments.approved_at), rework_for=coalesce(excluded.rework_for,deployments.rework_for)`
-	var id string
-	var inserted bool
+	q := deploysql.New(tx)
+	write := deploymentWrite{ID: db.NewID(), ApplicationID: ingestOptional(ref.AppID), EnvironmentID: envID, Version: version, Status: status, StartedAt: at,
+		FinishedAt: finished, ServiceID: ref.ID, Digest: ingestOptional(clip(d.Digest, 200)), Source: source, ChangeID: ingestOptional(changeID),
+		RequestedBy: ingestOptional(clip(d.RequestedBy, 200)), ApprovedBy: ingestOptional(clip(d.ApprovedBy, 200)), ApprovedAt: d.ApprovedAt,
+		ReworkFor: ingestOptional(clip(strings.TrimSpace(d.ReworkFor), 200))}
 	if extRef != "" {
-		err = tx.QueryRow(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-			external_ref, service_id, digest, source, change_id, requested_by, approved_by, approved_at,rework_for)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-			on conflict (tenant_id, service_id, external_ref) where service_id is not null and external_ref is not null
-			do update set status = excluded.status, environment_id = excluded.environment_id, version = excluded.version,
-			finished_at = coalesce(excluded.finished_at, deployments.finished_at), digest = coalesce(excluded.digest, deployments.digest)`+keepAuth+`
-			returning id::text, (xmax = 0)`,
-			append([]any{db.NewID(), sqlval.NullableTrim(ref.AppID), envID, version, status, at, finished, extRef, ref.ID, sqlval.NullableTrim(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
-	} else {
-		err = tx.QueryRow(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-			service_id, digest, source, change_id, requested_by, approved_by, approved_at,rework_for)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-			on conflict (tenant_id, service_id, environment_id, version, started_at) where service_id is not null and external_ref is null
-			do update set status = excluded.status, finished_at = coalesce(excluded.finished_at, deployments.finished_at),
-			digest = coalesce(excluded.digest, deployments.digest)`+keepAuth+`
-			returning id::text, (xmax = 0)`,
-			append([]any{db.NewID(), sqlval.NullableTrim(ref.AppID), envID, version, status, at, finished, ref.ID, sqlval.NullableTrim(clip(d.Digest, 200)), source}, auth...)...).Scan(&id, &inserted)
+		write.ExternalRef = &extRef
 	}
+	id, inserted, err := saveDeployment(ctx, q, write)
 	if err != nil {
 		return nil, err
 	}
@@ -996,12 +985,12 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 			return nil, err
 		}
 		if health != "" {
-			if _, err := tx.Exec(ctx, "update installations set health = $3 where service_id = $1 and environment_id = $2 and signal_at <= $4", ref.ID, envID, health, at); err != nil {
+			if err := q.SetInstallationHealth(ctx, deploysql.SetInstallationHealthParams{ServiceID: ref.ID, EnvironmentID: envID, Health: health, At: &at}); err != nil {
 				return nil, err
 			}
 		}
 		if u := cleanURL(d.URL); u != "" {
-			if _, err := tx.Exec(ctx, "update installations set url = $3, updated_at = now() where service_id = $1 and environment_id = $2 and url is null", ref.ID, envID, u); err != nil {
+			if err := q.SetInstallationURL(ctx, deploysql.SetInstallationURLParams{ServiceID: ref.ID, EnvironmentID: envID, Url: &u}); err != nil {
 				return nil, err
 			}
 		}
@@ -1019,22 +1008,24 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	if inserted && requestID != "" {
-		var number, env string
-		if err := tx.QueryRow(ctx, "select c.number, e.name from changes c, environments e where c.id = $1 and e.id = $2", changeID, envID).Scan(&number, &env); err != nil {
+		numEnv, err := q.ChangeNumberAndEnvironment(ctx, deploysql.ChangeNumberAndEnvironmentParams{ChangeID: changeID, EnvironmentID: envID})
+		if err != nil {
 			return nil, err
 		}
 		if err := engine.AddActivity(ctx, tx, requestID, actor.MemberID, "release", "devsecops",
-			map[string]any{"service": ref.Name, "version": version, "environment": env, "change": number}, nil); err != nil {
+			releaseActivityPayload{Service: ref.Name, Version: version, Environment: numEnv.Name, Change: numEnv.Number}, nil); err != nil {
 			return nil, err
 		}
 	}
 	if inserted {
-		if err := auditEvent(ctx, tx, actor, "devsecops.deployment", "deployment", id, map[string]any{"service": ref.ID, "environment": envID, "status": status, "change": sqlval.NullableTrim(changeID)}); err != nil {
+		if err := auditDeployPayload(ctx, tx, actor, "devsecops.deployment", "deployment", id, deploymentAudit{Service: ref.ID, Environment: envID, Status: status, Change: ingestOptional(changeID)}); err != nil {
 			return nil, err
 		}
 	}
 	rc := &Receipt{Kind: "deployment", ID: id, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Production: prod, Created: inserted, Changed: true}
-	_ = tx.QueryRow(ctx, "select name from environments where id = $1", envID).Scan(&rc.Environment)
+	if name, err := q.EnvironmentName(ctx, envID); err == nil {
+		rc.Environment = name
+	}
 	rc.Summary = fmt.Sprintf("%s %s in %s: %s", ref.Name, version, rc.Environment, status)
 	return rc, nil
 }
@@ -1042,10 +1033,7 @@ func (s *Service) ingestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 // prodVersion è la versione in produzione del servizio all'istante indicato: l'ultimo deploy
 // riuscito (o in corso) in un ambiente di produzione.
 func prodVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Time) (string, error) {
-	var v string
-	err := tx.QueryRow(ctx, `select d.version from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		where d.service_id = $1 and e.is_production and d.status in ('succeeded', 'running') and d.started_at <= $2
-		order by d.started_at desc limit 1`, serviceID, at).Scan(&v)
+	v, err := deploysql.New(tx).ProductionVersionAt(ctx, deploysql.ProductionVersionAtParams{ServiceID: &serviceID, At: at})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -1062,6 +1050,7 @@ func trackedVersion(ctx context.Context, tx pgx.Tx, serviceID string, at time.Ti
 	if err != nil || v != "" {
 		return v, err
 	}
+	// Testuale: la sottoquery dei deploy in corso è un frammento condiviso (envRunningSQL).
 	err = tx.QueryRow(ctx, `select version from (
 			(select run.version, 0 as pri from (`+envRunningSQL("d.service_id = $1")+`) run order by run.ordinal desc, run.started_at desc limit 1)
 			union all
@@ -1096,6 +1085,7 @@ func (s *Service) refreshStatus(ctx context.Context, tx pgx.Tx, serviceID string
 	// una verifica della fonte originaria su ogni versione seguita.
 	// Durante un deploy resta valida anche la versione confermata prima
 	// dell'avvio, fino a quando il cambio si conclude.
+	// Testuale: come in trackedVersion, la sottoquery dei deploy in corso è un frammento condiviso (envRunningSQL).
 	_, err = tx.Exec(ctx, `
 		with versions as (
 			select lower($2::text) as v union select lower(run.version) from (`+envRunningSQL("d.service_id = $1")+`) run where run.is_production

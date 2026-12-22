@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/finance/internal/allocsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
@@ -31,6 +32,8 @@ import (
 
 var pmRoles = []string{"pmo", "project_manager"}
 
+// Snapshot è la fotografia mensile dell'earned value di un progetto: valore pianificato (PV), maturato (EV) e costo reale (AC) con gli indici
+// CPI e SPI e le stime a finire, in centesimi. Manual è vero se la percentuale di completamento è stata indicata a mano.
 type Snapshot struct {
 	PeriodEnd  string    `json:"period_end"`
 	BACCents   int64     `json:"bac_cents"`
@@ -46,11 +49,14 @@ type Snapshot struct {
 	ComputedAt time.Time `json:"computed_at"`
 }
 
+// CurvePoint è un punto della curva del valore pianificato nel tempo.
 type CurvePoint struct {
 	Date    string `json:"date"`
 	PVCents int64  `json:"pv_cents"`
 }
 
+// Project è un progetto con earned value: il metodo, il budget di baseline (BAC), le ultime fotografie e la curva pianificata.
+// CanEdit dice se chi guarda può modificarlo.
 type Project struct {
 	ElementID        string       `json:"element_id"`
 	Key              string       `json:"key"`
@@ -88,47 +94,47 @@ type evPlan struct {
 
 func loadPlan(ctx context.Context, tx pgx.Tx, elementID string) (*evPlan, error) {
 	p := &evPlan{}
-	err := tx.QueryRow(ctx, "select ev_enabled, ev_method, percent_complete::float8, baseline_budget_id from ext_project where element_id = $1", elementID).
-		Scan(&p.enabled, &p.method, &p.pct, &p.baseline)
+	q := allocsql.New(tx)
+	cfg, err := q.EvSettings(ctx, elementID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	p.enabled, p.method, p.pct, p.baseline = cfg.EvEnabled, cfg.EvMethod, cfg.PercentComplete, cfg.BaselineBudgetID
 	// BAC: totale effettivo della baseline indicata, altrimenti dei budget approvati correnti.
-	if err := tx.QueryRow(ctx, `select coalesce(sum(l.amount_cents
-			+ coalesce((select sum(t.amount_cents) from budget_transfers t where t.to_line_id = l.id and t.status = 'approved'), 0)
-			- coalesce((select sum(t.amount_cents) from budget_transfers t where t.from_line_id = l.id and t.status = 'approved'), 0)), 0)::bigint
-		from budgets b join budget_lines l on l.tenant_id = b.tenant_id and l.budget_id = b.id
-		where case when $2::uuid is not null then b.id = $2::uuid else b.element_id = $1 and b.status = 'approved' and b.kind <> 'forecast' end`,
-		elementID, p.baseline).Scan(&p.bac); err != nil {
+	if p.bac, err = q.EvBac(ctx, allocsql.EvBacParams{Baseline: p.baseline, ElementID: elementID}); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select e.start_at, e.due_at, x.estimate_effort_days::float8, coalesce(o.category, 'todo')
-		from delivery_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.request_id = $1`, elementID)
+	rs, err := q.EvImpacts(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
-	type row struct {
-		Start, End *time.Time
-		Days       *float64
-		Cat        string
-	}
-	rs, err := pgx.CollectRows(rows, pgx.RowToStructByPos[row])
-	if err != nil {
+	p.tasks = evTasksOf(rs)
+	if err := addWindowTask(ctx, q, p, elementID); err != nil {
 		return nil, err
 	}
+	p.start, p.end = scheduledBounds(p.tasks)
+	return p, nil
+}
+
+// evTasksOf trasforma gli impatti della richiesta in attività con peso (giorni indicati o giorni lavorativi della finestra).
+func evTasksOf(rs []allocsql.EvImpactsRow) []evTask {
+	var tasks []evTask
 	for _, r := range rs {
-		t := evTask{category: r.Cat, weight: 1}
-		if r.Start != nil && r.End != nil && !r.End.Before(*r.Start) {
-			t.start, t.end, t.scheduled = calendar.Day(*r.Start), calendar.Day(*r.End), true
+		t := evTask{category: r.Category, weight: 1}
+		if r.StartAt != nil && r.DueAt != nil && !r.DueAt.Before(*r.StartAt) {
+			t.start, t.end, t.scheduled = calendar.Day(*r.StartAt), calendar.Day(*r.DueAt), true
 			t.weight = float64(max(calendar.Workdays(t.start, t.end), 1))
 		}
 		if r.Days != nil && *r.Days > 0 {
 			t.weight = *r.Days
 		}
-		p.tasks = append(p.tasks, t)
+		tasks = append(tasks, t)
 	}
+	return tasks
+}
+
+// addWindowTask, se nessun impatto è datato, aggiunge come unica attività la finestra della richiesta.
+func addWindowTask(ctx context.Context, q *allocsql.Queries, p *evPlan, elementID string) error {
 	scheduled := 0
 	for _, t := range p.tasks {
 		if t.scheduled {
@@ -137,28 +143,33 @@ func loadPlan(ctx context.Context, tx pgx.Tx, elementID string) (*evPlan, error)
 	}
 	if scheduled == 0 {
 		// Nessun impatto datato: la finestra della richiesta.
-		var start, end *time.Time
-		if err := tx.QueryRow(ctx, "select start_at, due_at from elements where id = $1", elementID).Scan(&start, &end); err != nil {
-			return nil, err
+		w, err := q.ElementWindow(ctx, elementID)
+		if err != nil {
+			return err
 		}
-		if start != nil && end != nil && !end.Before(*start) {
-			p.tasks = append(p.tasks, evTask{start: calendar.Day(*start), end: calendar.Day(*end), scheduled: true, weight: 1, category: "window"})
+		if w.StartAt != nil && w.DueAt != nil && !w.DueAt.Before(*w.StartAt) {
+			p.tasks = append(p.tasks, evTask{start: calendar.Day(*w.StartAt), end: calendar.Day(*w.DueAt), scheduled: true, weight: 1, category: "window"})
 		}
 	}
-	for _, t := range p.tasks {
+	return nil
+}
+
+// scheduledBounds dà il primo giorno e l'ultimo delle attività datate (nil se non ce n'è).
+func scheduledBounds(tasks []evTask) (start, end *time.Time) {
+	for _, t := range tasks {
 		if !t.scheduled {
 			continue
 		}
-		if p.start == nil || t.start.Before(*p.start) {
+		if start == nil || t.start.Before(*start) {
 			v := t.start
-			p.start = &v
+			start = &v
 		}
-		if p.end == nil || t.end.After(*p.end) {
+		if end == nil || t.end.After(*end) {
 			v := t.end
-			p.end = &v
+			end = &v
 		}
 	}
-	return p, nil
+	return start, end
 }
 
 // planned è la quota di lavoro pianificata conclusa alla data d (0..1).
@@ -222,10 +233,7 @@ func (p *evPlan) complete() float64 {
 }
 
 func actualTo(ctx context.Context, tx pgx.Tx, elementID string, d time.Time) (int64, error) {
-	var ac int64
-	err := tx.QueryRow(ctx, `select coalesce(sum(amount_base_cents), 0)::bigint from cost_rollups
-		where element_id in (select id from finance_family($1)) and kind = 'actual' and period <= $2`, elementID, monthStart(d)).Scan(&ac)
-	return ac, err
+	return allocsql.New(tx).EvActualTo(ctx, allocsql.EvActualToParams{ElementID: elementID, Period: monthStart(d)})
 }
 
 // computeSnapshot scrive la fotografia del mese di asOf (alla data asOf). pct = nil usa il metodo.
@@ -247,12 +255,8 @@ func computeSnapshot(ctx context.Context, tx pgx.Tx, elementID string, asOf time
 	}
 	pv := int64(math.Round(float64(p.bac) * p.planned(asOf)))
 	ev := int64(math.Round(float64(p.bac) * percent / 100))
-	_, err = tx.Exec(ctx, `insert into ev_snapshots (tenant_id, element_id, period_end, bac_cents, pv_cents, ev_cents, ac_cents, percent_complete, manual, computed_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, now())
-		on conflict (tenant_id, element_id, period_end) do update set bac_cents = excluded.bac_cents, pv_cents = excluded.pv_cents,
-			ev_cents = excluded.ev_cents, ac_cents = excluded.ac_cents, percent_complete = excluded.percent_complete, manual = excluded.manual, computed_at = now()`,
-		elementID, monthEnd(asOf), p.bac, pv, ev, ac, percent, pct != nil)
-	return err
+	return allocsql.New(tx).SaveEvSnapshot(ctx, allocsql.SaveEvSnapshotParams{ElementID: elementID, PeriodEnd: monthEnd(asOf), BacCents: p.bac,
+		PvCents: pv, EvCents: ev, AcCents: ac, PercentComplete: percent, Manual: pct != nil})
 }
 
 func (s *Service) canEditProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) (bool, error) {
@@ -304,27 +308,22 @@ func (s *Service) Project(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 }
 
 func snapshots(ctx context.Context, tx pgx.Tx, elementID string) ([]Snapshot, error) {
-	rows, err := tx.Query(ctx, `select period_end, bac_cents, pv_cents, ev_cents, ac_cents, percent_complete::float8, cpi::float8, spi::float8, manual, computed_at
-		from ev_snapshots where element_id = $1 order by period_end`, elementID)
+	rows, err := allocsql.New(tx).EvSnapshots(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Snapshot, error) {
-		var s Snapshot
-		var d time.Time
-		err := r.Scan(&d, &s.BACCents, &s.PVCents, &s.EVCents, &s.ACCents, &s.Percent, &s.CPI, &s.SPI, &s.Manual, &s.ComputedAt)
-		s.PeriodEnd = d.Format(time.DateOnly)
+	out := make([]Snapshot, 0, len(rows))
+	for _, r := range rows {
+		s := Snapshot{PeriodEnd: r.PeriodEnd.Format(time.DateOnly), BACCents: r.BacCents, PVCents: r.PvCents, EVCents: r.EvCents,
+			ACCents: r.AcCents, Percent: r.PercentComplete, CPI: r.Cpi, SPI: r.Spi, Manual: r.Manual, ComputedAt: r.ComputedAt}
 		if s.CPI != nil && *s.CPI > 0 {
 			eac := int64(math.Round(float64(s.BACCents) / *s.CPI))
 			vac := s.BACCents - eac
 			s.EACCents, s.VACCents = &eac, &vac
 		}
-		return s, err
-	})
-	if out == nil {
-		out = []Snapshot{}
+		out = append(out, s)
 	}
-	return out, err
+	return out, nil
 }
 
 // ProjectInput attiva o configura l'earned value di un progetto.
@@ -335,6 +334,33 @@ type ProjectInput struct {
 	BaselineBudgetID *string  `json:"baseline_budget_id"` // "" = budget approvato corrente
 }
 
+// setEvMethod imposta il metodo di calcolo sul piano se è tra quelli ammessi.
+func setEvMethod(p *evPlan, method string, ptr *string) error {
+	switch method {
+	case "percent_complete", "milestones", "work_packages":
+		p.method = ptr
+		return nil
+	}
+	return engine.InvalidValue("ev_method", "metodo non ammesso (percent_complete, milestones, work_packages)")
+}
+
+// setEvBaseline imposta la baseline del piano: vuota vale «budget approvato corrente», altrimenti deve essere una versione approvata del progetto.
+func setEvBaseline(ctx context.Context, tx pgx.Tx, p *evPlan, elementID string, baselineID *string) error {
+	p.baseline = nil
+	if *baselineID != "" {
+		ok, err := allocsql.New(tx).EvBaselineValid(ctx, allocsql.EvBaselineValidParams{BudgetID: *baselineID, ElementID: elementID})
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.InvalidCode("validation.finance.ev_baseline_invalid", "baseline_budget_id", "la baseline deve essere una versione approvata del budget del progetto")
+		}
+		p.baseline = baselineID
+	}
+	return nil
+}
+
+// SaveProject imposta l'earned value di un progetto; solo chi può modificarlo (canEditProject), altrimenti ErrForbidden.
 func (s *Service) SaveProject(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in ProjectInput) (*Project, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -351,11 +377,8 @@ func (s *Service) SaveProject(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		p.enabled = *in.Enabled
 	}
 	if in.Method != nil {
-		switch *in.Method {
-		case "percent_complete", "milestones", "work_packages":
-			p.method = in.Method
-		default:
-			return nil, engine.InvalidValue("ev_method", "metodo non ammesso (percent_complete, milestones, work_packages)")
+		if err := setEvMethod(p, *in.Method, in.Method); err != nil {
+			return nil, err
 		}
 	}
 	if p.enabled && p.method == nil {
@@ -369,29 +392,21 @@ func (s *Service) SaveProject(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		p.pct = math.Round(*in.PercentComplete*100) / 100
 	}
 	if in.BaselineBudgetID != nil {
-		p.baseline = nil
-		if *in.BaselineBudgetID != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from budgets where id::text = $1 and element_id = $2 and status in ('approved','superseded') and kind <> 'forecast')",
-				*in.BaselineBudgetID, el.ID).Scan(&ok); err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.InvalidCode("validation.finance.ev_baseline_invalid", "baseline_budget_id", "la baseline deve essere una versione approvata del budget del progetto")
-			}
-			p.baseline = in.BaselineBudgetID
+		if err := setEvBaseline(ctx, tx, p, el.ID, in.BaselineBudgetID); err != nil {
+			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_project (tenant_id, element_id, ev_enabled, ev_method, baseline_budget_id, percent_complete, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, now())
-		on conflict (tenant_id, element_id) do update set ev_enabled = excluded.ev_enabled, ev_method = excluded.ev_method,
-			baseline_budget_id = excluded.baseline_budget_id, percent_complete = excluded.percent_complete, updated_by = excluded.updated_by, updated_at = now()`,
-		el.ID, p.enabled, p.method, p.baseline, p.pct, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := allocsql.New(tx).SaveEvSettings(ctx, allocsql.SaveEvSettingsParams{ElementID: el.ID, EvEnabled: p.enabled, EvMethod: p.method,
+		BaselineBudgetID: p.baseline, PercentComplete: p.pct, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "project.ev", EntityType: "element", EntityID: el.ID, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"ev_enabled": p.enabled, "ev_method": p.method,
-			"percent_complete": p.pct, "baseline_budget_id": p.baseline}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "project.ev", EntityType: "element", EntityID: el.ID, ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Enabled    bool    `json:"ev_enabled"`
+		Method     *string `json:"ev_method"`
+		Percent    float64 `json:"percent_complete"`
+		BaselineID *string `json:"baseline_budget_id"`
+	}{p.enabled, p.method, p.pct, p.baseline}); err != nil {
 		return nil, err
 	}
 	if p.enabled {
@@ -409,6 +424,8 @@ type SnapshotInput struct {
 	PercentComplete *float64 `json:"percent_complete"`
 }
 
+// TakeSnapshot scatta la fotografia dell'earned value alla data indicata (oggi se manca; non nel futuro). Per un mese già chiuso la fotografia
+// è a fine mese. Con una percentuale (0–100) il completamento è manuale. Solo chi può modificare il progetto.
 func (s *Service) TakeSnapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in SnapshotInput) (*Project, error) {
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if err != nil {
@@ -436,8 +453,11 @@ func (s *Service) TakeSnapshot(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := computeSnapshot(ctx, tx, el.ID, asOf, in.PercentComplete); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "project.ev_snapshot", EntityType: "element", EntityID: el.ID, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"period_end": monthEnd(asOf).Format(time.DateOnly), "manual": in.PercentComplete != nil}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "project.ev_snapshot", EntityType: "element", EntityID: el.ID, ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		PeriodEnd string `json:"period_end"`
+		Manual    bool   `json:"manual"`
+	}{monthEnd(asOf).Format(time.DateOnly), in.PercentComplete != nil}); err != nil {
 		return nil, err
 	}
 	return s.Project(ctx, tx, actor, el.ID)
@@ -445,12 +465,7 @@ func (s *Service) TakeSnapshot(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // Projects elenca i progetti con l'earned value attivo e l'ultima fotografia.
 func (s *Service) Projects(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Project, error) {
-	rows, err := tx.Query(ctx, `select p.element_id from ext_project p join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id
-		where p.ev_enabled and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.number limit 200`)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := allocsql.New(tx).EvEnabledProjects(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -473,15 +488,7 @@ func (s *Service) Projects(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 // l'earned value attivo, tenant per tenant (ognuno nella sua transazione, con la RLS).
 // Le fotografie manuali del mese non si toccano.
 func RefreshSnapshots(ctx context.Context, d *db.DB, now time.Time) (int, error) {
-	rows, err := d.Owner.Query(ctx, `select tenant_id::text, array_agg(element_id::text) from ext_project where ev_enabled group by tenant_id`)
-	if err != nil {
-		return 0, err
-	}
-	type tenantProjects struct {
-		Tenant   string
-		Elements []string
-	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[tenantProjects])
+	list, err := allocsql.New(d.Owner).EvProjectsByTenant(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -489,9 +496,8 @@ func RefreshSnapshots(ctx context.Context, d *db.DB, now time.Time) (int, error)
 	for _, tp := range list {
 		err := d.InTenant(ctx, tp.Tenant, db.TenantOpts{}, func(tx pgx.Tx) error {
 			for _, el := range tp.Elements {
-				var manual bool
-				if err := tx.QueryRow(ctx, "select coalesce((select manual from ev_snapshots where element_id = $1 and period_end = $2), false)",
-					el, monthEnd(now)).Scan(&manual); err != nil {
+				manual, err := allocsql.New(tx).EvSnapshotIsManual(ctx, allocsql.EvSnapshotIsManualParams{ElementID: el, PeriodEnd: monthEnd(now)})
+				if err != nil {
 					return err
 				}
 				if manual {

@@ -11,6 +11,7 @@ import (
 	"time"
 )
 
+// DiscoveryInput è la richiesta a Discovery: l'obiettivo e la domanda dell'utente più le fonti già scelte e filtrate per i suoi permessi. Task «extract» usa la funzione di sintesi, ogni altro valore quella delle bozze.
 type DiscoveryInput struct {
 	Task     string   `json:"task"`
 	Lang     string   `json:"lang"`
@@ -18,6 +19,8 @@ type DiscoveryInput struct {
 	Question string   `json:"question"`
 	Sources  []string `json:"sources"`
 }
+
+// DiscoveryOutput è la risposta validata di Discovery: ogni voce poggia su citazioni, numeri di fonte che partono da 1 (Citations) e non possono uscire dall'elenco inviato. Tokens e Cost (dollari) riguardano la sola chiamata.
 type DiscoveryOutput struct {
 	Next         string   `json:"next,omitempty"`
 	Title        string   `json:"title"`
@@ -57,6 +60,7 @@ func (s *Service) discoverySystem() string {
 		" (UTC). Usa questa data per i confronti temporali. Una data è futura solo se è successiva a oggi. Segnala anomalie temporali solo se documentate e pertinenti alla domanda."
 }
 
+// Discover risponde a una domanda di Discovery usando solo le fonti passate. Serve un membro e almeno una fonte (altrimenti ErrForbidden); le fonti sono mascherate prima dell'invio. Una risposta senza citazioni valide è respinta con ai.brief_incomplete (502).
 func (s *Service) Discover(ctx context.Context, tenant string, a engine.Actor, in DiscoveryInput) (DiscoveryOutput, error) {
 	var out DiscoveryOutput
 	var t *Target
@@ -99,9 +103,19 @@ func (s *Service) Discover(ctx context.Context, tenant string, a engine.Actor, i
 	if resp.Stop == StopRefusal || parseJSONObject(resp.Message.Text, &out) != nil || strings.TrimSpace(out.Summary) == "" || len(out.Citations) == 0 {
 		return DiscoveryOutput{}, failed
 	}
+	if !finishDiscovery(&out, len(in.Sources), mask) {
+		return DiscoveryOutput{}, failed
+	}
+	out.Tokens = resp.InputTokens + resp.OutputTokens
+	out.Cost = CostCached(t.Provider, t.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens)
+	return out, nil
+}
+
+// finishDiscovery verifica le citazioni e il numero delle voci, toglie i segnaposto e normalizza «next»; false se la risposta non è valida.
+func finishDiscovery(out *DiscoveryOutput, sources int, mask *Masker) bool {
 	for _, n := range out.Citations {
-		if n < 1 || n > len(in.Sources) {
-			return DiscoveryOutput{}, failed
+		if n < 1 || n > sources {
+			return false
 		}
 	}
 	for _, p := range []*string{&out.Title, &out.Summary, &out.Criteria, &out.Impacts, &out.Estimate} {
@@ -109,7 +123,7 @@ func (s *Service) Discover(ctx context.Context, tenant string, a engine.Actor, i
 	}
 	for _, items := range [][]string{out.Facts, out.Questions, out.Gaps, out.Requirements, out.Tasks} {
 		if len(items) > 12 {
-			return DiscoveryOutput{}, failed
+			return false
 		}
 		for i, t := range items {
 			items[i] = mask.Unmask(t)
@@ -120,7 +134,5 @@ func (s *Service) Discover(ctx context.Context, tenant string, a engine.Actor, i
 	default:
 		out.Next = ""
 	}
-	out.Tokens = resp.InputTokens + resp.OutputTokens
-	out.Cost = CostCached(t.Provider, t.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens)
-	return out, nil
+	return true
 }

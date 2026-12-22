@@ -257,77 +257,99 @@ func utf16Hex(h string) string {
 	return string(r)
 }
 
+// textScan è lo stato della lettura di un flusso di contenuto PDF.
+type textScan struct {
+	pending []string // stringhe lette dopo l'ultimo operatore
+	inArray bool     // dentro l'array di TJ: uno spostamento ampio è uno spazio fra parole
+	b       *strings.Builder
+}
+
+// newline va a capo se il testo scritto finora non finisce già con un a capo.
+func (t *textScan) newline() {
+	if t.b.Len() > 0 && !strings.HasSuffix(t.b.String(), "\n") {
+		t.b.WriteByte('\n')
+	}
+}
+
+// operator applica un operatore di testo alle stringhe lette e poi gestisce numeri e azzeramento.
+func (t *textScan) operator(tok []byte) {
+	switch string(tok) {
+	case "Tj", "TJ":
+		t.b.WriteString(strings.Join(t.pending, ""))
+	case "'", "\"":
+		t.newline()
+		t.b.WriteString(strings.Join(t.pending, ""))
+	case "Td", "TD", "T*", "Tm":
+		t.newline()
+	case "ET":
+		t.newline()
+	}
+	if isNumber(tok) {
+		if v, _ := strconv.ParseFloat(string(tok), 64); t.inArray && v < -180 && len(t.pending) > 0 {
+			t.pending = append(t.pending, " ")
+		}
+	} else {
+		t.pending = t.pending[:0]
+	}
+}
+
+// delimiter gestisce i caratteri non regolari rimasti: parentesi dell'array di TJ e apici.
+func (t *textScan) delimiter(ch byte) {
+	switch ch {
+	case '[':
+		t.inArray = true
+	case ']':
+		t.inArray = false
+	}
+	if ch == '\'' || ch == '"' {
+		t.newline()
+		t.b.WriteString(strings.Join(t.pending, ""))
+		t.pending = t.pending[:0]
+	}
+}
+
+// token legge l'elemento che inizia in c[i] e restituisce la posizione successiva; ok è false se il flusso è troncato.
+func (t *textScan) token(c []byte, i int, uni map[string]string) (next int, ok bool) {
+	ch := c[i]
+	switch {
+	case ch == '(':
+		s, n := literal(c[i:])
+		t.pending = append(t.pending, latin1(s))
+		return i + n, true
+	case ch == '<' && i+1 < len(c) && c[i+1] != '<':
+		j := bytes.IndexByte(c[i:], '>')
+		if j < 0 {
+			return i, false
+		}
+		t.pending = append(t.pending, hexString(cleanHex(c[i+1:i+j]), uni))
+		return i + j + 1, true
+	case ch == '%':
+		j := bytes.IndexAny(c[i:], "\r\n")
+		if j < 0 {
+			return i, false
+		}
+		return i + j, true
+	case isRegular(ch):
+		j := i
+		for j < len(c) && isRegular(c[j]) {
+			j++
+		}
+		t.operator(c[i:j])
+		return j, true
+	}
+	t.delimiter(ch)
+	return i + 1, true
+}
+
 // textOps scorre il flusso di contenuto e scrive le stringhe di testo.
 func textOps(c []byte, uni map[string]string, b *strings.Builder) {
-	var pending []string // stringhe lette dopo l'ultimo operatore
-	inArray := false     // dentro l'array di TJ: uno spostamento ampio è uno spazio fra parole
-	flushTo := func(nl bool) {
-		if nl && b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {
-			b.WriteByte('\n')
-		}
-	}
+	t := &textScan{b: b}
 	i := 0
 	for i < len(c) {
-		ch := c[i]
-		switch {
-		case ch == '(':
-			s, n := literal(c[i:])
-			pending = append(pending, latin1(s))
-			i += n
-			continue
-		case ch == '<' && i+1 < len(c) && c[i+1] != '<':
-			j := bytes.IndexByte(c[i:], '>')
-			if j < 0 {
-				return
-			}
-			pending = append(pending, hexString(cleanHex(c[i+1:i+j]), uni))
-			i += j + 1
-			continue
-		case ch == '%':
-			j := bytes.IndexAny(c[i:], "\r\n")
-			if j < 0 {
-				return
-			}
-			i += j
-			continue
-		case isRegular(ch):
-			j := i
-			for j < len(c) && isRegular(c[j]) {
-				j++
-			}
-			switch string(c[i:j]) {
-			case "Tj", "TJ":
-				b.WriteString(strings.Join(pending, ""))
-			case "'", "\"":
-				flushTo(true)
-				b.WriteString(strings.Join(pending, ""))
-			case "Td", "TD", "T*", "Tm":
-				flushTo(true)
-			case "ET":
-				flushTo(true)
-			}
-			if isNumber(c[i:j]) {
-				if v, _ := strconv.ParseFloat(string(c[i:j]), 64); inArray && v < -180 && len(pending) > 0 {
-					pending = append(pending, " ")
-				}
-			} else {
-				pending = pending[:0]
-			}
-			i = j
-			continue
+		var ok bool
+		if i, ok = t.token(c, i, uni); !ok {
+			return
 		}
-		switch ch {
-		case '[':
-			inArray = true
-		case ']':
-			inArray = false
-		}
-		if ch == '\'' || ch == '"' {
-			flushTo(true)
-			b.WriteString(strings.Join(pending, ""))
-			pending = pending[:0]
-		}
-		i++
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -129,6 +130,33 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	out := &AIContext{ReviewID: r.ID, ReviewKey: r.Key, ReviewTitle: r.Title, TypeName: r.TypeName, TemplateName: def.Name,
 		SectionKey: sec.Key, SectionTitle: sec.Title, ElementIDs: []string{r.ID, r.RequestID}}
+	fillAIQuestions(out, def, sec, ev, answers, facts)
+	qs := reviewsql.New(tx)
+	appID, err := s.aiReviewedObjects(ctx, tx, actor, qs, r, out)
+	if err != nil {
+		return nil, err
+	}
+	if len(out.Questions) == 0 {
+		return out, nil
+	}
+
+	// Fatti: dell'oggetto valutato (come li vedono le condizioni) e dell'applicazione.
+	if err := s.aiFacts(ctx, tx, actor, out, facts, appID, r.OnProject); err != nil {
+		return nil, err
+	}
+
+	// Risposte confermate: stessa applicazione, poi applicazioni simili per le domande scoperte.
+	if appID == "" {
+		return out, nil
+	}
+	if err := s.aiPastAnswers(ctx, tx, actor, qs, r, out, appID); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// fillAIQuestions elenca le domande visibili della sezione ancora senza risposta (fino al limite di una chiamata) con i suggerimenti e i valori precompilati.
+func fillAIQuestions(out *AIContext, def *Definition, sec *Section, ev *Evaluation, answers map[string]any, facts engine.Facts) {
 	hl := def.Highlights()
 	for _, q := range sec.Questions {
 		if !ev.Visible[q.Key] || q.Type == QAttachment {
@@ -147,59 +175,47 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		out.Questions = append(out.Questions, aq)
 	}
+}
 
-	// Oggetto valutato e applicazione.
-	if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, r.RequestID).
-		Scan(&out.Request.ID, &out.Request.Key, &out.Request.Title); err != nil {
-		return nil, err
+// aiReviewedObjects aggiunge al contesto l'oggetto valutato, l'impatto e l'applicazione (se la persona la può leggere) e restituisce l'id dell'applicazione.
+func (s *Service) aiReviewedObjects(ctx context.Context, tx pgx.Tx, actor engine.Actor, qs *reviewsql.Queries, r *reviewRow, out *AIContext) (string, error) {
+	reviewed, err := qs.ReviewedElementRef(ctx, r.RequestID)
+	if err != nil {
+		return "", err
 	}
+	out.Request = Ref{ID: reviewed.ID, Key: reviewed.Key, Title: reviewed.Title}
 	var appID string
 	if r.ImpactID != nil {
-		imp := Ref{}
-		var appIDp, appKey, appTitle *string
 		// Impatto o work package (che può non avere un'applicazione).
-		if err := tx.QueryRow(ctx, `select e.id, e.ref, e.title, ap.id::text, ap.ref, ap.title
-			from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			left join ext_impact x on x.tenant_id = e.tenant_id and x.element_id = e.id
-			left join ext_work_package w on w.tenant_id = e.tenant_id and w.element_id = e.id
-			left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = e.tenant_id and ap.id = coalesce(x.application_id, w.application_id)
-			left join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
-			where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, *r.ImpactID).Scan(&imp.ID, &imp.Key, &imp.Title, &appIDp, &appKey, &appTitle); err != nil {
-			return nil, err
+		x, err := qs.ImpactAndApplicationRef(ctx, *r.ImpactID)
+		if err != nil {
+			return "", err
 		}
+		imp := Ref{ID: x.ID, Key: x.Key, Title: x.Title}
 		out.Impact = &imp
 		out.ElementIDs = append(out.ElementIDs, imp.ID)
-		app := Ref{ID: sqlval.Deref(appIDp), Key: sqlval.Deref(appKey), Title: sqlval.Deref(appTitle)}
-		if appIDp == nil {
+		app := Ref{ID: sqlval.Deref(x.ApplicationID), Key: sqlval.Deref(x.ApplicationKey), Title: sqlval.Deref(x.ApplicationTitle)}
+		if x.ApplicationID == nil {
 			// Nessuna applicazione: niente da aggiungere.
 		} else if ok, err := s.eng.CanRead(ctx, tx, actor, app.ID); err != nil {
-			return nil, err
+			return "", err
 		} else if ok {
 			out.App, appID = &app, app.ID
 			out.ElementIDs = append(out.ElementIDs, app.ID)
 		}
 	}
-	if len(out.Questions) == 0 {
-		return out, nil
-	}
+	return appID, nil
+}
 
-	// Fatti: dell'oggetto valutato (come li vedono le condizioni) e dell'applicazione.
-	if err := s.aiFacts(ctx, tx, actor, out, facts, appID, r.OnProject); err != nil {
-		return nil, err
-	}
-
-	// Risposte confermate: stessa applicazione, poi applicazioni simili per le domande scoperte.
-	if appID == "" {
-		return out, nil
-	}
-	tplKey := ""
-	if err := tx.QueryRow(ctx, `select key from questionnaire_templates where id = $1`, r.TemplateID).Scan(&tplKey); err != nil {
-		return nil, err
+// aiPastAnswers aggiunge le risposte confermate delle valutazioni concluse sulla stessa applicazione e, per le domande ancora scoperte, su applicazioni simili.
+func (s *Service) aiPastAnswers(ctx context.Context, tx pgx.Tx, actor engine.Actor, qs *reviewsql.Queries, r *reviewRow, out *AIContext, appID string) error {
+	tplKey, err := qs.TemplateKeyOf(ctx, r.TemplateID)
+	if err != nil {
+		return err
 	}
 	found, err := s.aiPast(ctx, tx, actor, out, []string{appID}, map[string]string{appID: ""}, r.ID, tplKey, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var missing []string
 	for _, q := range out.Questions {
@@ -208,20 +224,20 @@ func (s *Service) AIContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	if len(missing) == 0 {
-		return out, nil
+		return nil
 	}
 	similar, err := s.similarApps(ctx, tx, actor, appID)
 	if err != nil || len(similar) == 0 {
-		return out, err
+		return err
 	}
 	ids := make([]string, 0, len(similar))
 	for id := range similar {
 		ids = append(ids, id)
 	}
 	if _, err := s.aiPast(ctx, tx, actor, out, ids, similar, r.ID, tplKey, missing); err != nil {
-		return nil, err
+		return err
 	}
-	return out, nil
+	return nil
 }
 
 // aiFacts aggiunge i fatti con un nome (quelli che l'editor dei processi descrive), senza i
@@ -284,31 +300,20 @@ func (s *Service) aiFacts(ctx context.Context, tx pgx.Tx, actor engine.Actor, ou
 // similarApps sono le applicazioni con la stessa classificazione dei dati e la stessa criticità
 // (prima quelle con lo stesso hosting) che la persona può leggere: id → motivo.
 func (s *Service) similarApps(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID string) (map[string]string, error) {
-	var dc, crit, host *string
-	err := tx.QueryRow(ctx, `select data_classification, criticality, hosting from ext_application where element_id = $1`, appID).Scan(&dc, &crit, &host)
+	qs := reviewsql.New(tx)
+	profile, err := qs.ApplicationProfile(ctx, appID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if dc == nil || crit == nil {
+	if profile.DataClassification == nil || profile.Criticality == nil {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select a.element_id::text, coalesce(a.hosting, '') = coalesce($4, '') and $4 is not null
-		from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where a.element_id <> $1 and a.data_classification = $2 and a.criticality = $3
-		order by 2 desc, e.updated_at desc limit 40`, appID, *dc, *crit, host)
+	cs, err := qs.SimilarApplications(ctx, reviewsql.SimilarApplicationsParams{Hosting: profile.Hosting, ApplicationID: appID,
+		DataClassification: *profile.DataClassification, Criticality: *profile.Criticality})
 	if err != nil {
-		return nil, err
-	}
-	type cand struct {
-		id   string
-		host bool
-	}
-	var cs []cand
-	var c cand
-	if _, err := pgx.ForEachRow(rows, []any{&c.id, &c.host}, func() error { cs = append(cs, c); return nil }); err != nil {
 		return nil, err
 	}
 	out := map[string]string{}
@@ -316,7 +321,7 @@ func (s *Service) similarApps(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if len(out) == aiMaxSimilarApps {
 			break
 		}
-		ok, err := s.eng.CanRead(ctx, tx, actor, c.id)
+		ok, err := s.eng.CanRead(ctx, tx, actor, c.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -324,10 +329,10 @@ func (s *Service) similarApps(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			continue
 		}
 		why := "stessa classificazione dei dati e stessa criticità"
-		if c.host {
+		if c.SameHosting {
 			why += ", stesso hosting"
 		}
-		out[c.id] = why
+		out[c.ID] = why
 	}
 	return out, nil
 }
@@ -336,32 +341,8 @@ func (s *Service) similarApps(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // (only: solo queste domande, nil = tutte). Restituisce quante risposte per domanda.
 func (s *Service) aiPast(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *AIContext, apps []string, why map[string]string,
 	self, tplKey string, only []string) (map[string]int, error) {
-	rows, err := tx.Query(ctx, `select x.element_id::text, e.ref, e.title, x.answers, q.key, x.template_id::text,
-		coalesce(x.outcome_label, x.outcome, ''), x.decided_at, ap.id::text, ap.ref, ap.title
-		from ext_review x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join questionnaire_templates q on q.tenant_id = x.tenant_id and q.id = x.template_id
-		join ext_impact i on i.tenant_id = x.tenant_id and i.element_id = x.impact_id
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = i.tenant_id and ap.id = i.application_id
-		join spaces aps on aps.tenant_id = ap.tenant_id and aps.id = ap.space_id
-		where i.application_id::text = any($1) and x.element_id <> $2 and x.outcome is not null and x.decided_at is not null
-		order by x.decided_at desc limit $3`, apps, self, aiMaxPastReviews)
+	list, err := reviewsql.New(tx).PastReviewsOfApplications(ctx, reviewsql.PastReviewsOfApplicationsParams{Applications: apps, Self: self, MaxRows: aiMaxPastReviews})
 	if err != nil {
-		return nil, err
-	}
-	type past struct {
-		id, key, title       string
-		answers              []byte
-		tplKey, tplID        string
-		outcome              string
-		at                   time.Time
-		appID, appKey, appTl string
-	}
-	var list []past
-	var p past
-	if _, err := pgx.ForEachRow(rows, []any{&p.id, &p.key, &p.title, &p.answers, &p.tplKey, &p.tplID, &p.outcome, &p.at, &p.appID, &p.appKey, &p.appTl},
-		func() error { list = append(list, p); return nil }); err != nil {
 		return nil, err
 	}
 	count := map[string]int{}
@@ -385,62 +366,74 @@ func (s *Service) aiPast(ctx context.Context, tx pgx.Tx, actor engine.Actor, out
 		return false
 	}
 	for _, pr := range list {
-		ok, err := s.eng.CanRead(ctx, tx, actor, pr.id)
+		ok, err := s.eng.CanRead(ctx, tx, actor, pr.ID)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
 			continue
 		}
-		def := defs[pr.tplID]
+		def := defs[pr.TemplateID]
 		if def == nil {
-			if def, _, err = loadTemplateVersion(ctx, tx, pr.tplID); err != nil {
+			if def, _, err = loadTemplateVersion(ctx, tx, pr.TemplateID); err != nil {
 				return nil, err
 			}
-			defs[pr.tplID] = def
+			defs[pr.TemplateID] = def
 		}
-		stored := map[string]storedAnswer{}
-		if len(pr.answers) > 0 {
-			if err := json.Unmarshal(pr.answers, &stored); err != nil {
-				return nil, err
-			}
-		}
-		for _, q := range out.Questions {
-			if !want(q.Key) || count[q.Key] >= aiMaxPerQuestion {
-				continue
-			}
-			src := ""
-			if pr.tplKey == tplKey {
-				if pq, _ := def.question(q.Key); pq != nil && pq.Type == q.Type {
-					src = q.Key
-				}
-			}
-			if src == "" {
-				for _, sc := range def.Sections {
-					for _, pq := range sc.Questions {
-						if src == "" && pq.Type == q.Type && normLabel(pq.Label) == normLabel(q.Label) {
-							src = pq.Key
-						}
-					}
-				}
-			}
-			a, has := stored[src]
-			if src == "" || !has || a.V == nil {
-				continue
-			}
-			nv, err := q.NormalizeValue(a.V)
-			if err != nil || nv == nil {
-				continue // la risposta passata non vale per questa domanda (opzioni diverse)
-			}
-			count[q.Key]++
-			out.Past = append(out.Past, AIPastAnswer{Question: q.Key, SourceQuestion: src, ReviewID: pr.id, ReviewKey: pr.key, ReviewTitle: pr.title,
-				AppKey: pr.appKey, AppTitle: pr.appTl, Similar: why[pr.appID], Value: nv, Outcome: pr.outcome, DecidedAt: pr.at})
-			if !containsStr(out.ElementIDs, pr.id) {
-				out.ElementIDs = append(out.ElementIDs, pr.id)
-			}
+		if err := aiPastFromReview(out, pr, def, count, want, why, tplKey); err != nil {
+			return nil, err
 		}
 	}
 	return count, nil
+}
+
+// aiPastFromReview aggiunge al contesto le risposte di una valutazione passata alle domande che la persona sta compilando, cercando la domanda per chiave (stesso modello) o per etichetta e tipo.
+func aiPastFromReview(out *AIContext, pr reviewsql.PastReviewsOfApplicationsRow, def *Definition, count map[string]int, want func(string) bool, why map[string]string, tplKey string) error {
+	stored := map[string]storedAnswer{}
+	if len(pr.Answers) > 0 {
+		if err := json.Unmarshal(pr.Answers, &stored); err != nil {
+			return err
+		}
+	}
+	for _, q := range out.Questions {
+		if !want(q.Key) || count[q.Key] >= aiMaxPerQuestion {
+			continue
+		}
+		src := pastSourceQuestion(def, q, pr.TemplateKey == tplKey)
+		a, has := stored[src]
+		if src == "" || !has || a.V == nil {
+			continue
+		}
+		nv, err := q.NormalizeValue(a.V)
+		if err != nil || nv == nil {
+			continue // la risposta passata non vale per questa domanda (opzioni diverse)
+		}
+		count[q.Key]++
+		out.Past = append(out.Past, AIPastAnswer{Question: q.Key, SourceQuestion: src, ReviewID: pr.ID, ReviewKey: pr.Key, ReviewTitle: pr.Title,
+			AppKey: sqlval.Deref(pr.ApplicationKey), AppTitle: pr.ApplicationTitle, Similar: why[pr.ApplicationID], Value: nv, Outcome: pr.Outcome, DecidedAt: timeOf(pr.DecidedAt)})
+		if !containsStr(out.ElementIDs, pr.ID) {
+			out.ElementIDs = append(out.ElementIDs, pr.ID)
+		}
+	}
+	return nil
+}
+
+// pastSourceQuestion cerca nel modello passato la domanda che corrisponde a q: la stessa chiave (se è lo stesso modello) o la stessa etichetta dello stesso tipo.
+func pastSourceQuestion(def *Definition, q AIQuestion, sameTemplate bool) string {
+	if sameTemplate {
+		if pq, _ := def.question(q.Key); pq != nil && pq.Type == q.Type {
+			return q.Key
+		}
+	}
+	src := ""
+	for _, sc := range def.Sections {
+		for _, pq := range sc.Questions {
+			if src == "" && pq.Type == q.Type && normLabel(pq.Label) == normLabel(q.Label) {
+				src = pq.Key
+			}
+		}
+	}
+	return src
 }
 
 func containsStr(list []string, s string) bool {

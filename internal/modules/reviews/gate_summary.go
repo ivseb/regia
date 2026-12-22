@@ -3,12 +3,14 @@ package reviews
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -60,21 +62,17 @@ func (s *Service) teamActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (acto
 	var a actors
 	var lead string
 	if r.LeadID != nil {
-		if err := tx.QueryRow(ctx, "select display_name from members where id = $1", *r.LeadID).Scan(&lead); err != nil && err != pgx.ErrNoRows {
+		name, err := reviewsql.New(tx).MemberDisplayName(ctx, *r.LeadID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return a, err
 		}
+		lead = name
 	}
 	if r.Deciders == "lead" && lead != "" {
 		a.Who, a.Members = "il responsabile del team "+r.Team+": "+lead, []string{*r.LeadID}
 		return a, nil
 	}
-	rows, err := tx.Query(ctx, `select m.display_name from unit_members um
-		join members m on m.tenant_id = um.tenant_id and m.id = um.member_id and m.status = 'active'
-		where um.unit_id = $1::uuid and (um.valid_to is null or um.valid_to >= current_date) order by m.display_name`, r.UnitID)
-	if err != nil {
-		return a, err
-	}
-	people, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	people, err := reviewsql.New(tx).UnitMemberNames(ctx, r.UnitID)
 	if err != nil {
 		return a, err
 	}
@@ -98,23 +96,14 @@ func (s *Service) teamActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (acto
 
 // ownerActors: chi avvia il questionario e i compilatori; senza nessuno, il team.
 func (s *Service) ownerActors(ctx context.Context, tx pgx.Tx, r *reviewRow) (actors, error) {
-	rows, err := tx.Query(ctx, `select m.id::text, m.display_name from role_assignments sh
-		join roles ro on ro.tenant_id = sh.tenant_id and ro.id = sh.role_id
-		join members m on m.tenant_id = sh.tenant_id and m.status = 'active'
-		  and (m.id = sh.member_id or (sh.group_id is not null and m.id in (select gm.member_id from group_effective_members(sh.group_id) gm(member_id))))
-		where sh.element_id = $1 and ro.key = any($2)
-		group by m.id, m.display_name order by m.display_name`, r.ID, []string{RoleOwner, RoleCompiler})
+	rows, err := reviewsql.New(tx).OwnerActors(ctx, reviewsql.OwnerActorsParams{ElementID: r.ID, Roles: []string{RoleOwner, RoleCompiler}})
 	if err != nil {
 		return actors{}, err
 	}
 	var a actors
 	var names []string
-	var id, name string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-		a.Members, names = append(a.Members, id), append(names, name)
-		return nil
-	}); err != nil {
-		return a, err
+	for _, m := range rows {
+		a.Members, names = append(a.Members, m.ID), append(names, m.DisplayName)
 	}
 	if len(names) == 0 {
 		return s.teamActors(ctx, tx, r)
@@ -157,85 +146,88 @@ func (s *Service) gateItems(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 	if !strings.Contains(g.Condition, "assessments") {
 		return nil, nil
 	}
-	col := map[string]string{RequestType: "request_id", ImpactType: "impact_id", ProjectType: "project_id", WorkPackageType: "work_package_id"}[el.TypeKey]
-	if col == "" {
+	if !slices.Contains([]string{RequestType, ImpactType, ProjectType, WorkPackageType}, el.TypeKey) {
 		return nil, nil
 	}
 	negative := blocksOnUnfavorable(g.Condition)
-	rows, err := tx.Query(ctx, `select element_id::text from ext_review
-		where `+col+` = $1 and stage <> 'cancelled' and superseded_by is null
-		  and ((mandatory and (stage <> 'concluded' or (dispute_at is not null and dispute_decided_at is null)))
-		       or ($2 and stage = 'concluded' and outcome_polarity = 'negative'))
-		order by (stage = 'concluded'), element_id`, el.ID, negative)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := reviewsql.New(tx).GateReviewIDs(ctx, reviewsql.GateReviewIDsParams{Subject: el.ID, Negative: negative})
 	if err != nil {
 		return nil, err
 	}
 	var out []engine.GateItem
 	nOpen, nNeg := 0, 0
 	for _, id := range ids {
-		r, err := s.loadReview(ctx, tx, id, false)
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue // riservata: chi guarda non la vede
-		}
+		it, unfavorable, skip, err := s.gateItemOf(ctx, tx, id, negative)
 		if err != nil {
 			return nil, err
 		}
-		it := engine.GateItem{Key: r.Key, Title: r.TypeName, Link: "/assessments/" + r.Key}
-		if d, err := s.disputeOf(ctx, tx, r); err != nil {
-			return nil, err
-		} else if r.Stage == StageConcluded && d != nil && d.Open && !(negative && sqlval.Deref(r.OutcomePolarity) == "negative") {
-			// Disaccordo sull'esito: la valutazione aspetta la decisione del livello sopra.
-			a, err := s.disputeActors(ctx, tx, r)
-			if err != nil {
-				return nil, err
-			}
-			it.Who = "disaccordo sull'esito: decide " + a.Who
-			it.Members = a.Members
-			nOpen++
-			out = append(out, it)
+		if skip {
 			continue
 		}
-		if r.Stage == StageConcluded {
-			lbl := ""
-			if r.OutcomeLabel != nil {
-				lbl = " («" + *r.OutcomeLabel + "»)"
-			}
-			team, err := s.teamActors(ctx, tx, r)
-			if err != nil {
-				return nil, err
-			}
-			it.Who = "esito non favorevole" + lbl + ": serve una nuova valutazione o una deroga, con " + team.Who
-			it.Members = team.Members
+		if unfavorable {
 			nNeg++
-			out = append(out, it)
-			continue
+		} else {
+			nOpen++
 		}
-		a, err := s.stageActors(ctx, tx, r)
-		if err != nil {
-			return nil, err
-		}
-		switch r.Stage {
-		case StageSubmitted:
-			it.Who = "aspetta che la prenda in carico " + a.Who
-		case StageExam:
-			it.Who = "la esamina " + a.Who
-		case StageClarification:
-			it.Who = "chiarimenti chiesti dal team " + r.Team + ": rispondono " + a.Who
-		default:
-			it.Who = "la compila " + a.Who
-		}
-		it.Members = a.Members
-		nOpen++
 		out = append(out, it)
 	}
 	if len(out) > 0 {
 		out[0].Head = gateHead(nOpen, nNeg)
 	}
 	return out, nil
+}
+
+// gateItemOf descrive una valutazione che blocca il cancello e chi deve agire; unfavorable dice se è conclusa con esito non favorevole (e non in attesa), skip se chi guarda non la vede.
+func (s *Service) gateItemOf(ctx context.Context, tx pgx.Tx, id string, negative bool) (it engine.GateItem, unfavorable, skip bool, err error) {
+	r, err := s.loadReview(ctx, tx, id, false)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return it, false, true, nil // riservata: chi guarda non la vede
+	}
+	if err != nil {
+		return it, false, false, err
+	}
+	it = engine.GateItem{Key: r.Key, Title: r.TypeName, Link: "/assessments/" + r.Key}
+	if d, err := s.disputeOf(ctx, tx, r); err != nil {
+		return it, false, false, err
+	} else if r.Stage == StageConcluded && d != nil && d.Open && !(negative && sqlval.Deref(r.OutcomePolarity) == "negative") {
+		// Disaccordo sull'esito: la valutazione aspetta la decisione del livello sopra.
+		a, err := s.disputeActors(ctx, tx, r)
+		if err != nil {
+			return it, false, false, err
+		}
+		it.Who = "disaccordo sull'esito: decide " + a.Who
+		it.Members = a.Members
+		return it, false, false, nil
+	}
+	if r.Stage == StageConcluded {
+		lbl := ""
+		if r.OutcomeLabel != nil {
+			lbl = " («" + *r.OutcomeLabel + "»)"
+		}
+		team, err := s.teamActors(ctx, tx, r)
+		if err != nil {
+			return it, false, false, err
+		}
+		it.Who = "esito non favorevole" + lbl + ": serve una nuova valutazione o una deroga, con " + team.Who
+		it.Members = team.Members
+		return it, true, false, nil
+	}
+	a, err := s.stageActors(ctx, tx, r)
+	if err != nil {
+		return it, false, false, err
+	}
+	switch r.Stage {
+	case StageSubmitted:
+		it.Who = "aspetta che la prenda in carico " + a.Who
+	case StageExam:
+		it.Who = "la esamina " + a.Who
+	case StageClarification:
+		it.Who = "chiarimenti chiesti dal team " + r.Team + ": rispondono " + a.Who
+	default:
+		it.Who = "la compila " + a.Who
+	}
+	it.Members = a.Members
+	return it, false, false, nil
 }
 
 // blocksOnUnfavorable dice se il cancello si ferma anche sugli esiti non favorevoli (fatti

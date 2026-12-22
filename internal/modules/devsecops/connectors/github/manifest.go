@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/platform/db"
 )
 
@@ -161,6 +162,8 @@ func appName(kind, owner string) string {
 	return strings.TrimSpace(n)
 }
 
+// buildManifest costruisce il manifest nella forma che GitHub si aspetta per creare una App: lo schema è del
+// fornitore e le chiavi dei permessi cambiano da una App all'altra, perciò resta una mappa.
 func buildManifest(kind, name, regiaBase, hookURL string, hook bool) []byte {
 	m := map[string]any{
 		"name":            name,
@@ -357,7 +360,7 @@ func (s *Service) CompleteManifest(ctx context.Context, a Actor, key, code strin
 				sec.WebhookSecret = app.WebhookSecret
 			}
 		}
-		return s.saveConfig(ctx, tx, a, cur.ID, c, sec, nil, "devsecops.github.app_created", map[string]any{"kind": st.kind, "app_id": app.AppID(), "slug": app.Slug})
+		return s.saveConfig(ctx, tx, a, cur.ID, c, sec, nil, "devsecops.github.app_created", appCreatedAudit{Kind: st.kind, AppID: app.AppID(), Slug: app.Slug})
 	})
 	if err != nil {
 		return "", "", err
@@ -378,8 +381,9 @@ func (s *Service) createFromManifest(ctx context.Context, tx pgx.Tx, a Actor, st
 		return err
 	}
 	c.AppSlug = app.Slug
-	var n int
-	if err := tx.QueryRow(ctx, "select count(*) from integrations where kind = 'github'").Scan(&n); err != nil {
+	q := githubsql.New(tx)
+	n, err := q.CountIntegrations(ctx)
+	if err != nil {
 		return err
 	}
 	if n >= 20 {
@@ -391,146 +395,29 @@ func (s *Service) createFromManifest(ctx context.Context, tx pgx.Tx, a Actor, st
 	}
 	cfg, _ := json.Marshal(c)
 	// Spenta finché la App non è installata: il job periodico non la prova.
-	if _, err := tx.Exec(ctx, `insert into integrations (tenant_id, id, kind, name, config, secret_enc, active)
-		values (app_tenant(), $1, 'github', $2, $3, $4, false)`, st.integrationID, st.name, cfg, sealed); err != nil {
+	if err := q.InsertPendingIntegration(ctx, githubsql.InsertPendingIntegrationParams{ID: st.integrationID, Name: st.name, Config: cfg, SecretEnc: sealed}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id) values (app_tenant(), $1)`, st.integrationID); err != nil {
+	if err := q.InsertSyncState(ctx, st.integrationID); err != nil {
 		return err
 	}
 	p := auditConfig(c, sec)
-	p["manifest"] = true
+	manifest := true
+	p.Manifest = &manifest
 	return audited(ctx, tx, a, "devsecops.github.create", "integration", st.integrationID, p)
 }
 
 // saveConfig salva configurazione e segreti già validati (active nil = invariata).
-func (s *Service) saveConfig(ctx context.Context, tx pgx.Tx, a Actor, id string, c Config, sec secrets, active *bool, action string, payload map[string]any) error {
+func (s *Service) saveConfig(ctx context.Context, tx pgx.Tx, a Actor, id string, c Config, sec secrets, active *bool, action string, payload any) error {
 	sealed, err := s.seal(id, sec)
 	if err != nil {
 		return err
 	}
 	cfg, _ := json.Marshal(c)
-	if _, err := tx.Exec(ctx, `update integrations set config = $2, secret_enc = $3, active = coalesce($4, active), updated_at = now() where id = $1`,
-		id, cfg, sealed, active); err != nil {
+	if err := githubsql.New(tx).SaveIntegrationConfig(ctx, githubsql.SaveIntegrationConfigParams{ID: id, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 		return err
 	}
 	return audited(ctx, tx, a, action, "integration", id, payload)
-}
-
-// CompleteInstall registra l'installazione: con lo stato del manifest, se c'è, altrimenti
-// cercando tra le App delle integrazioni del tenant quella a cui l'installazione appartiene.
-// Restituisce l'integrazione e il tipo di App.
-func (s *Service) CompleteInstall(ctx context.Context, a Actor, key, installationID string) (integrationID, kind string, err error) {
-	if !numRe.MatchString(installationID) {
-		return "", "", &Error{Status: 400, Code: "github_app.installation", Msg: "installation ID mancante o non valido"}
-	}
-	type cand struct {
-		it   *Integration
-		sec  secrets
-		kind string
-	}
-	var cands []cand
-	prefer := ""
-	if key != "" {
-		if st, err := s.getState(a, key); err == nil {
-			prefer = st.integrationID
-		}
-	}
-	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectIntegration+" order by i.created_at desc limit 50")
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			it, sec, err := s.scanIntegration(rows)
-			if err != nil {
-				return err
-			}
-			if it.Config.ActionsAppID != "" && sec.ActionsPrivateKey != "" {
-				cands = append(cands, cand{it, sec, ManifestActions})
-			}
-			if it.Config.AppID != "" && sec.PrivateKey != "" {
-				cands = append(cands, cand{it, sec, ManifestRead})
-			}
-		}
-		return rows.Err()
-	})
-	if err != nil {
-		return "", "", err
-	}
-	// Prima l'integrazione del manifest in corso, poi quelle con un'installazione in attesa.
-	rank := func(c cand) int {
-		r := 2
-		if c.it.ID == prefer {
-			r = 0
-		} else if (c.kind == ManifestRead && c.it.Config.InstallationID == "") || (c.kind == ManifestActions && c.it.Config.ActionsInstallationID == "") {
-			r = 1
-		}
-		return r
-	}
-	for pass := 0; pass <= 2; pass++ {
-		for _, c := range cands {
-			if rank(c) != pass {
-				continue
-			}
-			appID, pem := c.it.Config.AppID, c.sec.PrivateKey
-			if c.kind == ManifestActions {
-				appID, pem = c.it.Config.ActionsAppID, c.sec.ActionsPrivateKey
-			}
-			cfg := c.it.Config
-			cfg.AuthMode = "app"
-			hc, err := s.httpClient(s.policy(cfg), cfg.CACertificate)
-			if err != nil {
-				continue
-			}
-			cl, err := ghapi.New(ghapi.Options{BaseURL: cfg.BaseURL, HTTP: hc, Now: s.o.Now, Sleep: s.o.Sleep,
-				Auth: ghapi.Auth{Mode: "app", AppID: appID, InstallationID: installationID, PrivateKeyPEM: pem}})
-			if err != nil {
-				continue
-			}
-			cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-			_, ierr := cl.Installation(cctx)
-			cancel()
-			if ierr != nil {
-				continue
-			}
-			if err := s.activate(ctx, a, c.it.ID, c.kind, installationID); err != nil {
-				return "", "", err
-			}
-			return c.it.ID, c.kind, nil
-		}
-	}
-	return "", "", errNotInstalled
-}
-
-func (s *Service) activate(ctx context.Context, a Actor, id, kind, installationID string) error {
-	err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		cur, sec, err := s.load(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		c := cur.Config
-		var active *bool
-		if kind == ManifestActions {
-			c.ActionsInstallationID = installationID
-		} else {
-			// Da qui la App sostituisce il token, che non si conserva più.
-			c.AuthMode, c.InstallationID = "app", installationID
-			sec.Token = ""
-			on := true
-			active = &on
-		}
-		return s.saveConfig(ctx, tx, a, id, c, sec, active, "devsecops.github.app_installed", map[string]any{"kind": kind, "installation_id": installationID})
-	})
-	if err == nil {
-		s.tokens.Forget(id)
-		s.tokens.Forget("actions:" + id)
-		s.mu.Lock()
-		delete(s.caps, id)
-		s.mu.Unlock()
-	}
-	return err
 }
 
 // RemoveActionsApp scollega la App «azioni» dall'integrazione (la App resta su GitHub: si
@@ -548,7 +435,7 @@ func (s *Service) RemoveActionsApp(ctx context.Context, a Actor, id string) erro
 		old := c.ActionsAppID
 		c.ActionsAppID, c.ActionsAppSlug, c.ActionsInstallationID = "", "", ""
 		sec.ActionsPrivateKey = ""
-		return s.saveConfig(ctx, tx, a, id, c, sec, nil, "devsecops.github.actions_app_removed", map[string]any{"app_id": old})
+		return s.saveConfig(ctx, tx, a, id, c, sec, nil, "devsecops.github.actions_app_removed", actionsAppRemovedAudit{AppID: old})
 	})
 	if err == nil {
 		s.tokens.Forget("actions:" + id)

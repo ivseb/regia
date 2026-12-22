@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/remedysql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -55,29 +56,13 @@ type FixItem struct {
 	SignBy string `json:"sign_by"`
 }
 
-const fixCols = `fa.id::text, fa.number, fa.service_id::text, sv.name, fa.application_element_id::text, ae.ref, ae.title, a.criticality,
-	fa.ref, fa.base_version, fa.version, fa.status, fa.engine, fa.url, fa.strategy, fa.verdict, fa.recheck, fa.fixed, fa.first_at, fa.updated_at,
-	fa.released_at, fa.withdrawn_at, fa.approved_level, fa.approval_asked_at, fa.rejected,
-	(select count(distinct d.member_id) from fix_attempt_decisions d where d.tenant_id = fa.tenant_id and d.attempt_id = fa.id
-	   and d.decision = 'approved' and d.level = fa.verdict and fa.approval_asked_at is not null and d.at >= fa.approval_asked_at)::int`
-
-const fixFrom = `
-	from fix_attempts fa
-	join services sv on sv.tenant_id = fa.tenant_id and sv.id = fa.service_id
-	left join elements ae on ae.tenant_id = fa.tenant_id and ae.id = fa.application_element_id
-	left join ext_application a on a.tenant_id = fa.tenant_id and a.element_id = fa.application_element_id`
-
-// fixPending: la condizione SQL «aspetta una firma».
-const fixPending = `(fa.status not in ('failed','abandoned','withdrawn') and not fa.rejected and fa.verdict <> 'green'
-	and array_position(array['green','yellow','red'], fa.verdict) > array_position(array['green','yellow','red'], fa.approved_level))`
-
-func scanFix(row pgx.Row, pol FixPolicy) (FixItem, error) {
-	var f FixItem
-	var rejected bool
-	err := row.Scan(&f.ID, &f.Number, &f.ServiceID, &f.Service, &f.AppID, &f.AppKey, &f.App, &f.Criticality, &f.Ref, &f.BaseVersion, &f.Version,
-		&f.Status, &f.Engine, &f.URL, &f.Strategy, &f.Verdict, &f.Recheck, &f.Fixed, &f.FirstAt, &f.UpdatedAt, &f.ReleasedAt, &f.WithdrawnAt,
-		&f.ApprovedLevel, &f.AskedAt, &rejected, &f.Approvals)
-	f.Code = fmt.Sprintf("FX-%d", f.Number)
+// fixItemFromRow porta una riga delle correzioni nell'elemento dell'elenco, con le firme che servono.
+func fixItemFromRow(r remedysql.FixByRefRow, pol FixPolicy) FixItem {
+	f := FixItem{ID: r.ID, Number: int(r.Number), Code: fmt.Sprintf("FX-%d", r.Number), ServiceID: r.ServiceID, Service: r.ServiceName,
+		AppID: r.ApplicationElementID, AppKey: r.ApplicationRef, App: r.ApplicationTitle, Criticality: r.Criticality, Ref: r.Ref, BaseVersion: r.BaseVersion,
+		Version: r.Version, Status: r.Status, Engine: r.Engine, URL: r.Url, Strategy: r.Strategy, Verdict: r.Verdict, Recheck: r.Recheck, Fixed: r.Fixed,
+		FirstAt: r.FirstAt, UpdatedAt: r.UpdatedAt, ReleasedAt: r.ReleasedAt, WithdrawnAt: r.WithdrawnAt, ApprovedLevel: r.ApprovedLevel, AskedAt: r.ApprovalAskedAt,
+		Approvals: int(r.Approvals)}
 	if f.Fixed == nil {
 		f.Fixed = []string{}
 	}
@@ -88,14 +73,14 @@ func scanFix(row pgx.Row, pol FixPolicy) (FixItem, error) {
 	}
 	active := f.Status != "failed" && f.Status != "abandoned" && f.Status != "withdrawn"
 	switch {
-	case rejected:
+	case r.Rejected:
 		f.Approval = "rejected"
 	case active && levelRank[f.Verdict] > levelRank[f.ApprovedLevel]:
 		f.Approval = "pending"
 	default:
 		f.Approval = "none"
 	}
-	return f, err
+	return f
 }
 
 func neededApprovals(verdict string, pol FixPolicy) int {
@@ -138,61 +123,37 @@ func (s *Service) ListFixes(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	var cond []string
-	var args []any
-	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
+	mode, status := "status", fl.Status
 	switch fl.Status {
 	case "", "open":
-		cond = append(cond, "fa.status in ('proposed','ready','merged')")
-	case "pending":
-		cond = append(cond, fixPending)
-	case "all":
-	default:
-		cond = append(cond, "fa.status = "+arg(fl.Status))
+		mode = "open"
+	case "pending", "all":
+		mode = fl.Status
 	}
-	if fl.Verdict != "" {
-		cond = append(cond, "fa.verdict = "+arg(fl.Verdict))
+	q := strings.TrimSpace(fl.Q)
+	like := ""
+	if q != "" {
+		like = "%" + strings.ToLower(q) + "%"
 	}
-	if fl.Application != "" {
-		p := arg(fl.Application)
-		cond = append(cond, "(fa.application_element_id::text = "+p+" or ae.id = element_ref_id("+p+"))")
-	}
-	if fl.Service != "" {
-		p := arg(fl.Service)
-		cond = append(cond, "(fa.service_id::text = "+p+" or lower(sv.name) = lower("+p+"))")
-	}
-	if q := strings.TrimSpace(fl.Q); q != "" {
-		p := arg("%" + strings.ToLower(q) + "%")
-		cond = append(cond, "(lower(sv.name) like "+p+" or lower(coalesce(ae.title, '')) like "+p+" or lower(fa.ref) like "+p+
-			" or exists (select 1 from unnest(fa.fixed) x where lower(x) like "+p+") or ('fx-' || fa.number) = lower("+arg(strings.TrimSpace(q))+"))")
-	}
-	where := "true"
-	if len(cond) > 0 {
-		where = strings.Join(cond, " and ")
-	}
-	out := &FixList{Items: []FixItem{}}
-	if err := tx.QueryRow(ctx, "select count(*)"+fixFrom+" where "+where, args...).Scan(&out.Total); err != nil {
-		return nil, err
-	}
-	limit := fl.Limit
-	if limit < 1 || limit > 200 {
+	limit := int64(fl.Limit)
+	if fl.Limit < 1 || fl.Limit > 200 {
 		limit = 50
 	}
-	rows, err := tx.Query(ctx, "select "+fixCols+fixFrom+" where "+where+" order by "+fixPending+" desc, array_position(array['green','yellow','red'], fa.verdict) desc, fa.updated_at desc, fa.id desc limit "+
-		strconv.Itoa(limit)+" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
+	rq := remedysql.New(tx)
+	total, err := rq.CountFixes(ctx, remedysql.CountFixesParams{StatusMode: mode, Status: status, Verdict: fl.Verdict, Application: fl.Application, Service: fl.Service, QLike: like, QExact: q})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		f, err := scanFix(rows, pol)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out.Items = append(out.Items, f)
+	rows, err := rq.ListFixes(ctx, remedysql.ListFixesParams{StatusMode: mode, Status: status, Verdict: fl.Verdict, Application: fl.Application, Service: fl.Service,
+		QLike: like, QExact: q, RowLimit: limit, RowOffset: int64(max(fl.Offset, 0))})
+	if err != nil {
+		return nil, err
 	}
-	rows.Close()
-	return out, rows.Err()
+	out := &FixList{Items: make([]FixItem, 0, len(rows)), Total: int(total)}
+	for _, r := range rows {
+		out.Items = append(out.Items, fixItemFromRow(remedysql.FixByRefRow(r), pol))
+	}
+	return out, nil
 }
 
 // FixChangeView è una libreria mossa.
@@ -262,58 +223,20 @@ func (s *Service) FixDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	ref = strings.TrimSpace(ref)
-	f, err := scanFix(tx.QueryRow(ctx, "select "+fixCols+fixFrom+" where fa.id::text = $1 or ('FX-' || fa.number) = upper($1)", ref), pol)
+	row, err := remedysql.New(tx).FixByRef(ctx, ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	f := fixItemFromRow(row, pol)
 	d := &FixDetail{FixItem: f, Changes: []FixChangeView{}, Decisions: []FixDecision{}, Findings: []VulnItem{}, Timeline: []FixStep{}, Reasons: []FixReason{}}
-	var reasons []byte
-	var overrides []string
-	if err := tx.QueryRow(ctx, `select fa.branch, fa.summary, fa.checks, fa.tests_before, fa.tests_after, fa.coverage_before::float8, fa.coverage_after::float8,
-		fa.code_files, fa.code_lines, fa.remaining, fa.overrides, fa.reasons, wm.display_name, fa.withdraw_note
-		from fix_attempts fa left join members wm on wm.tenant_id = fa.tenant_id and wm.id = fa.withdrawn_by where fa.id = $1`, f.ID).
-		Scan(&d.Branch, &d.Summary, &d.Checks, &d.TestsBefore, &d.TestsAfter, &d.CovBefore, &d.CovAfter, &d.CodeFiles, &d.CodeLines, &d.Remaining,
-			&overrides, &reasons, &d.WithdrawBy, &d.WithdrawNote); err != nil {
-		return nil, err
-	}
-	d.Overrides = overrides
-	if d.Overrides == nil {
-		d.Overrides = []string{}
-	}
-	if d.Remaining == nil {
-		d.Remaining = []string{}
-	}
-	_ = json.Unmarshal(reasons, &d.Reasons)
-	if d.Reasons == nil {
-		d.Reasons = []FixReason{}
-	}
-	rows, err := tx.Query(ctx, `select package, from_version, to_version, strategy, parent, layer from fix_attempt_changes where attempt_id = $1 order by position`, f.ID)
-	if err != nil {
-		return nil, err
-	}
-	var c FixChangeView
-	if _, err := pgx.ForEachRow(rows, []any{&c.Package, &c.From, &c.To, &c.Strategy, &c.Parent, &c.Layer}, func() error {
-		d.Changes = append(d.Changes, c)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select m.display_name, d.decision, d.level, d.note, d.at from fix_attempt_decisions d
-		left join members m on m.tenant_id = d.tenant_id and m.id = d.member_id where d.attempt_id = $1 order by d.at`, f.ID)
-	if err != nil {
-		return nil, err
-	}
-	var dec FixDecision
-	if _, err := pgx.ForEachRow(rows, []any{&dec.Member, &dec.Decision, &dec.Level, &dec.Note, &dec.At}, func() error {
-		d.Decisions = append(d.Decisions, dec)
-		return nil
-	}); err != nil {
+	if err := loadFixDetailRows(ctx, tx, d); err != nil {
 		return nil, err
 	}
 	now := s.now()
+	// Testuale: colonne e join delle vulnerabilità sono i frammenti vulnCols e vulnFrom, condivisi con la vista delle vulnerabilità.
 	vrows, err := tx.Query(ctx, "select "+vulnCols+vulnFrom+" where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1) order by f.cve limit 200", f.ID)
 	if err != nil {
 		return nil, err
@@ -394,9 +317,8 @@ func (s *Service) mayDecideFix(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if f.Approval != "pending" || actor.MemberID == "" {
 		return false, nil
 	}
-	var already bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from fix_attempt_decisions where attempt_id = $1 and member_id = $2::uuid and level = $3
-		and at >= coalesce($4, '-infinity'::timestamptz))`, f.ID, actor.MemberID, f.Verdict, f.AskedAt).Scan(&already); err != nil {
+	already, err := remedysql.New(tx).HasSigned(ctx, remedysql.HasSignedParams{AttemptID: f.ID, MemberID: actor.MemberID, Level: f.Verdict, AskedAt: f.AskedAt})
+	if err != nil {
 		return false, err
 	}
 	if already {
@@ -440,7 +362,8 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "select 1 from fix_attempts where id = $1 for update", d.ID); err != nil {
+	q := remedysql.New(tx)
+	if err := q.LockFix(ctx, d.ID); err != nil {
 		return nil, err
 	}
 	if d.Approval != "pending" {
@@ -451,10 +374,7 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if d.Verdict == "red" {
 			code, msg = "validation.devsecops.fix_red_security", "una correzione rossa la firma chi fa sicurezza"
 		}
-		var already bool
-		_ = tx.QueryRow(ctx, `select exists (select 1 from fix_attempt_decisions where attempt_id = $1 and member_id = $2::uuid and level = $3
-			and at >= coalesce($4, '-infinity'::timestamptz))`, d.ID, actor.MemberID, d.Verdict, d.AskedAt).Scan(&already)
-		if already {
+		if already, _ := q.HasSigned(ctx, remedysql.HasSignedParams{AttemptID: d.ID, MemberID: actor.MemberID, Level: d.Verdict, AskedAt: d.AskedAt}); already {
 			code, msg = "validation.devsecops.fix_same_person", "hai già firmato: serve la firma di un'altra persona"
 		}
 		return nil, engine.InvalidCode(code, "decision", "%s", msg)
@@ -462,6 +382,7 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// Firma d'ufficio: con la motivazione, e chiude le firme che mancano (la seconda persona è chi amministra).
 	complete := false
 	if d.ByAdmin {
+		// Extra è una mappa per contratto del nucleo: ogni chiamante porta chiavi sue.
 		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "devsecops.fix_decision", InPlaceOf: "chi fa sicurezza",
 			Reason: note, NeedReason: true, Extra: map[string]any{"fix": d.Code, "number": d.Number, "decision": decision}}); err != nil {
 			return nil, err
@@ -469,8 +390,7 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		complete = true
 	}
 	now := s.now()
-	if _, err := tx.Exec(ctx, `insert into fix_attempt_decisions (tenant_id, attempt_id, member_id, decision, level, note, at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, d.ID, actor.MemberID, decision, d.Verdict, note, now); err != nil {
+	if err := q.InsertFixDecision(ctx, remedysql.InsertFixDecisionParams{AttemptID: d.ID, MemberID: &actor.MemberID, Decision: decision, Level: d.Verdict, Note: note, At: now}); err != nil {
 		return nil, err
 	}
 	pol, _, err := loadFixPolicy(ctx, tx)
@@ -480,25 +400,23 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	eventNote := ""
 	switch {
 	case decision == "rejected":
-		if _, err := tx.Exec(ctx, "update fix_attempts set rejected = true, approval_decided_at = $2 where id = $1", d.ID, now); err != nil {
+		if err := q.RejectFix(ctx, remedysql.RejectFixParams{ID: d.ID, At: &now}); err != nil {
 			return nil, err
 		}
 		eventNote = fmt.Sprintf("%s: correzione respinta (%s)", d.Code, note)
 	case complete || d.Approvals+1 >= neededApprovals(d.Verdict, pol):
-		if _, err := tx.Exec(ctx, "update fix_attempts set approved_level = verdict, approval_decided_at = $2 where id = $1", d.ID, now); err != nil {
+		if err := q.ApproveFixLevel(ctx, remedysql.ApproveFixLevelParams{ID: d.ID, At: &now}); err != nil {
 			return nil, err
 		}
 		eventNote = fmt.Sprintf("%s: correzione %s firmata", d.Code, verdictName[d.Verdict])
 	}
 	if eventNote != "" {
-		if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
-			select app_tenant(), f.id, $2, $3::uuid, 'fix_decision', f.stage, f.stage, $4 from findings f
-			where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1)`, d.ID, now, sqlval.NullableTrim(actor.MemberID), eventNote); err != nil {
+		if err := q.InsertFixEvents(ctx, remedysql.InsertFixEventsParams{AttemptID: d.ID, At: now, ActorID: sqlval.OptionalString(actor.MemberID), Kind: "fix_decision", Note: eventNote}); err != nil {
 			return nil, err
 		}
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.fix_decision", "fix_attempt", d.ID, map[string]any{"number": d.Number, "decision": decision,
-		"level": d.Verdict, "note": note, "by_admin": d.ByAdmin}); err != nil {
+	if err := remedyAudit(ctx, tx, actor, "devsecops.fix_decision", "fix_attempt", d.ID, fixDecisionAudit{Number: d.Number, Decision: decision,
+		Level: d.Verdict, Note: note, ByAdmin: d.ByAdmin}); err != nil {
 		return nil, err
 	}
 	return s.FixDetail(ctx, tx, actor, d.ID)
@@ -523,16 +441,15 @@ func (s *Service) WithdrawFix(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, engine.InvalidCode("validation.devsecops.fix_not_withdrawable", "id", "la correzione è già chiusa")
 	}
 	now := s.now()
-	if _, err := tx.Exec(ctx, `update fix_attempts set status = 'withdrawn', withdrawn_at = $2, withdrawn_by = $3, withdraw_note = $4 where id = $1`,
-		d.ID, now, sqlval.NullableTrim(actor.MemberID), note); err != nil {
+	q := remedysql.New(tx)
+	if err := q.WithdrawFix(ctx, remedysql.WithdrawFixParams{ID: d.ID, At: &now, ActorID: sqlval.OptionalString(actor.MemberID), Note: note}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
-		select app_tenant(), f.id, $2, $3::uuid, 'fix_withdrawn', f.stage, f.stage, $4 from findings f
-		where f.id in (select finding_id from fix_attempt_findings where attempt_id = $1)`, d.ID, now, sqlval.NullableTrim(actor.MemberID), d.Code+": correzione ritirata ("+note+")"); err != nil {
+	if err := q.InsertFixEvents(ctx, remedysql.InsertFixEventsParams{AttemptID: d.ID, At: now, ActorID: sqlval.OptionalString(actor.MemberID), Kind: "fix_withdrawn",
+		Note: d.Code + ": correzione ritirata (" + note + ")"}); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.fix_withdraw", "fix_attempt", d.ID, map[string]any{"number": d.Number, "note": note, "status": d.Status}); err != nil {
+	if err := remedyAudit(ctx, tx, actor, "devsecops.fix_withdraw", "fix_attempt", d.ID, fixWithdrawAudit{Number: d.Number, Note: note, Status: d.Status}); err != nil {
 		return nil, err
 	}
 	return s.FixDetail(ctx, tx, actor, d.ID)
@@ -550,45 +467,51 @@ type FixLock struct {
 	URL     *string `json:"url"`
 }
 
+// FixLocksView sono i blocchi con la regola pronta per Renovate.
+type FixLocksView struct {
+	Locks    []FixLock        `json:"locks"`
+	Renovate fixLocksRenovate `json:"renovate"`
+}
+
+// fixLocksRenovate usa le chiavi del file di configurazione di Renovate.
+type fixLocksRenovate struct {
+	PackageRules []fixLockRule `json:"packageRules"`
+}
+
+type fixLockRule struct {
+	Description       string   `json:"description"`
+	Enabled           bool     `json:"enabled"`
+	MatchPackageNames []string `json:"matchPackageNames"`
+}
+
 // FixLocks elenca i pacchetti delle correzioni in corso (proposte, pronte, unite ma non ancora
 // rilasciate) di un repository o di un servizio, e la regola pronta per Renovate.
-func (s *Service) FixLocks(ctx context.Context, tx pgx.Tx, actor engine.Actor, repository, service string) (map[string]any, error) {
+func (s *Service) FixLocks(ctx context.Context, tx pgx.Tx, actor engine.Actor, repository, service string) (FixLocksView, error) {
 	if !actor.Has(PermRead) && !actor.Has("devsecops.write") {
-		return nil, engine.ErrForbidden
+		return FixLocksView{}, engine.ErrForbidden
 	}
 	repository, service = strings.TrimSpace(repository), strings.TrimSpace(service)
 	if repository == "" && service == "" {
-		return nil, engine.Required("repository", "indica il repository (o il servizio)")
+		return FixLocksView{}, engine.Required("repository", "indica il repository (o il servizio)")
 	}
-	rows, err := tx.Query(ctx, `select distinct c.package, sv.name, 'FX-' || fa.number, fa.status, fa.url
-		from fix_attempts fa join services sv on sv.tenant_id = fa.tenant_id and sv.id = fa.service_id
-		join fix_attempt_changes c on c.tenant_id = fa.tenant_id and c.attempt_id = fa.id and c.strategy <> 'undeclared' and c.layer = 'app'
-		where fa.status in ('proposed','ready','merged')
-		  and (($1 <> '' and lower(coalesce(sv.repository, '')) = lower($1)) or ($2 <> '' and lower(sv.name) = lower($2)))
-		order by 1`, repository, service)
+	rows, err := remedysql.New(tx).FixLocks(ctx, remedysql.FixLocksParams{Repository: repository, Service: service})
 	if err != nil {
-		return nil, err
+		return FixLocksView{}, err
 	}
-	locks := []FixLock{}
-	var l FixLock
+	locks := make([]FixLock, 0, len(rows))
 	names := []string{}
-	if _, err := pgx.ForEachRow(rows, []any{&l.Package, &l.Service, &l.Fix, &l.Status, &l.URL}, func() error {
-		locks = append(locks, l)
-		if !slices.Contains(names, l.Package) {
-			names = append(names, l.Package)
+	for _, r := range rows {
+		locks = append(locks, FixLock{Package: r.Package, Service: r.Service, Fix: r.Fix, Status: r.Status, URL: r.Url})
+		if !slices.Contains(names, r.Package) {
+			names = append(names, r.Package)
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
-	out := map[string]any{"locks": locks}
-	rules := []any{}
+	rules := []fixLockRule{}
 	if len(names) > 0 {
-		rules = append(rules, map[string]any{"matchPackageNames": names, "enabled": false,
-			"description": "Correzione delle vulnerabilità in corso in Regia: non aggiornare questi pacchetti finché non è rilasciata."})
+		rules = append(rules, fixLockRule{MatchPackageNames: names, Enabled: false,
+			Description: "Correzione delle vulnerabilità in corso in Regia: non aggiornare questi pacchetti finché non è rilasciata."})
 	}
-	out["renovate"] = map[string]any{"packageRules": rules}
-	return out, nil
+	return FixLocksView{Locks: locks, Renovate: fixLocksRenovate{PackageRules: rules}}, nil
 }
 
 // OverrideDebt è un override entrato nel ramo principale e non ancora tolto dai file.
@@ -608,31 +531,29 @@ func (s *Service) OverrideDebts(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	from := `from fix_overrides o join services sv on sv.tenant_id = o.tenant_id and sv.id = o.service_id
-		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
-		left join fix_attempts fa on fa.tenant_id = o.tenant_id and fa.id = o.opened_by
-		where o.closed_at is null`
-	args := []any{s.now()}
-	if page != nil && page.Search != "" {
-		from += ` and strpos(lower(concat_ws(' ',sv.name,o.package,ae.title,ae.ref)),lower($2::text))>0`
-		args = append(args, page.Search)
+	search, limit, offset, now := "", int64(math.MaxInt64), int64(0), s.now()
+	q := remedysql.New(tx)
+	if page != nil {
+		search = page.Search
+		total, err := q.CountOverrideDebts(ctx, remedysql.CountOverrideDebtsParams{Search: search, Now: now})
+		if err != nil {
+			return nil, err
+		}
+		page.Total = int(total)
+		// window porta limite e posizione della pagina entro i valori ammessi.
+		page.window("")
+		limit, offset = int64(page.Limit), int64(page.Offset)
 	}
-	if err := page.count(ctx, tx, from+" and $1::timestamptz is not null", args...); err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `select sv.name, o.service_id::text, ae.ref, ae.title, o.package, case when fa.id is null then null else 'FX-' || fa.number end,
-		o.opened_at, greatest(0, extract(day from ($1::timestamptz - o.opened_at)))::int
-		`+from+" order by o.opened_at,o.service_id,o.package"+page.window(""), args...)
+	rows, err := q.OverrideDebts(ctx, remedysql.OverrideDebtsParams{Search: search, Now: now, RowLimit: limit, RowOffset: offset})
 	if err != nil {
 		return nil, err
 	}
-	out := []OverrideDebt{}
-	var d OverrideDebt
-	_, err = pgx.ForEachRow(rows, []any{&d.Service, &d.ServiceID, &d.AppKey, &d.App, &d.Package, &d.Fix, &d.OpenedAt, &d.Days}, func() error {
-		out = append(out, d)
-		return nil
-	})
-	return out, err
+	out := make([]OverrideDebt, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, OverrideDebt{Service: r.Name, ServiceID: r.ServiceID, AppKey: r.ApplicationRef, App: r.ApplicationTitle, Package: r.Package, Fix: r.Fix,
+			OpenedAt: r.OpenedAt, Days: int(r.Days)})
+	}
+	return out, nil
 }
 
 // FixStats sono i numeri delle correzioni per il cruscotto (ultimi PhaseDays giorni).
@@ -647,16 +568,9 @@ type FixStats struct {
 }
 
 func (s *Service) fixStats(ctx context.Context, tx pgx.Tx) (FixStats, error) {
-	var st FixStats
-	err := tx.QueryRow(ctx, `select count(*) filter (where fa.first_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days'),
-		count(*) filter (where fa.first_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days' and fa.verdict = 'green'),
-		count(*) filter (where fa.first_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days' and fa.verdict = 'yellow'),
-		count(*) filter (where fa.first_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days' and fa.verdict = 'red'),
-		count(*) filter (where fa.withdrawn_at >= $1::timestamptz - interval '`+strconv.Itoa(PhaseDays)+` days'),
-		count(*) filter (where `+fixPending+`),
-		(select count(*) from fix_overrides where closed_at is null)
-		from fix_attempts fa`, s.now()).Scan(&st.Total, &st.Green, &st.Yellow, &st.Red, &st.Withdrawn, &st.Pending, &st.OverrideDebts)
-	return st, err
+	r, err := remedysql.New(tx).FixStats(ctx, remedysql.FixStatsParams{Now: s.now(), Days: PhaseDays})
+	return FixStats{Total: int(r.Total), Green: int(r.Green), Yellow: int(r.Yellow), Red: int(r.Red), Withdrawn: int(r.Withdrawn), Pending: int(r.Pending),
+		OverrideDebts: int(r.OverrideDebts)}, err
 }
 
 // fixesOfFinding: le correzioni che dichiarano di correggere una vulnerabilità.
@@ -665,37 +579,88 @@ func (s *Service) fixesOfFinding(ctx context.Context, tx pgx.Tx, findingID strin
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "select "+fixCols+fixFrom+" where fa.id in (select attempt_id from fix_attempt_findings where finding_id = $1) order by fa.first_at desc limit 20", findingID)
+	rows, err := remedysql.New(tx).FixesOfFinding(ctx, findingID)
 	if err != nil {
 		return nil, err
 	}
-	out := []FixItem{}
-	for rows.Next() {
-		f, err := scanFix(rows, pol)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out = append(out, f)
+	out := make([]FixItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, fixItemFromRow(remedysql.FixByRefRow(r), pol))
 	}
-	rows.Close()
-	return out, rows.Err()
+	return out, nil
 }
 
 // pendingFixesFor: per il cancello di rilascio, le correzioni di quelle versioni dei servizi
 // che aspettano una firma o sono state respinte.
 func pendingFixesFor(ctx context.Context, tx pgx.Tx, svcs, versions []string) (map[string][]string, error) {
-	rows, err := tx.Query(ctx, `select fa.service_id::text, 'FX-' || fa.number || ' (' || case fa.verdict when 'red' then 'rossa' else 'gialla' end || ', ' ||
-		  case when fa.rejected then 'respinta' else 'aspetta la firma' end || ')'
-		from fix_attempts fa join unnest($1::uuid[], $2::text[]) v(sid, ver) on v.sid = fa.service_id and v.ver <> '' and lower(fa.version) = lower(v.ver)
-		where fa.status not in ('failed','abandoned','withdrawn') and fa.verdict <> 'green'
-		  and (fa.rejected or array_position(array['green','yellow','red'], fa.verdict) > array_position(array['green','yellow','red'], fa.approved_level))
-		order by fa.number`, svcs, versions)
+	rows, err := remedysql.New(tx).PendingFixesFor(ctx, remedysql.PendingFixesForParams{ServiceIds: svcs, Versions: versions})
 	if err != nil {
 		return nil, err
 	}
 	out := map[string][]string{}
-	var sid, text string
-	_, err = pgx.ForEachRow(rows, []any{&sid, &text}, func() error { out[sid] = append(out[sid], text); return nil })
-	return out, err
+	for _, r := range rows {
+		out[r.ServiceID] = append(out[r.ServiceID], r.Text)
+	}
+	return out, nil
+}
+
+// fixIntPtr porta in int un contatore che ammette NULL.
+func fixIntPtr(p *int32) *int {
+	if p == nil {
+		return nil
+	}
+	n := int(*p)
+	return &n
+}
+
+// loadFixDetailRows completa il dettaglio con il resoconto, le librerie mosse e le firme.
+func loadFixDetailRows(ctx context.Context, tx pgx.Tx, d *FixDetail) error {
+	q := remedysql.New(tx)
+	x, err := q.FixDetailExtra(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	d.Branch, d.Summary, d.Checks = x.Branch, x.Summary, x.Checks
+	d.TestsBefore, d.TestsAfter, d.CovBefore, d.CovAfter = fixIntPtr(x.TestsBefore), fixIntPtr(x.TestsAfter), x.CoverageBefore, x.CoverageAfter
+	d.CodeFiles, d.CodeLines, d.Remaining, d.Overrides = fixIntPtr(x.CodeFiles), fixIntPtr(x.CodeLines), x.Remaining, x.Overrides
+	d.WithdrawBy, d.WithdrawNote = x.WithdrawnByName, x.WithdrawNote
+	if d.Overrides == nil {
+		d.Overrides = []string{}
+	}
+	if d.Remaining == nil {
+		d.Remaining = []string{}
+	}
+	_ = json.Unmarshal(x.Reasons, &d.Reasons)
+	if d.Reasons == nil {
+		d.Reasons = []FixReason{}
+	}
+	changes, err := q.FixChanges(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	for _, c := range changes {
+		d.Changes = append(d.Changes, FixChangeView{Package: c.Package, From: c.FromVersion, To: c.ToVersion, Strategy: c.Strategy, Parent: c.Parent, Layer: c.Layer})
+	}
+	decisions, err := q.FixDecisions(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	for _, dec := range decisions {
+		d.Decisions = append(d.Decisions, FixDecision{Member: dec.MemberName, Decision: dec.Decision, Level: dec.Level, Note: dec.Note, At: dec.At})
+	}
+	return nil
+}
+
+type fixDecisionAudit struct {
+	Number   int    `json:"number"`
+	Decision string `json:"decision"`
+	Level    string `json:"level"`
+	Note     string `json:"note"`
+	ByAdmin  bool   `json:"by_admin"`
+}
+
+type fixWithdrawAudit struct {
+	Number int    `json:"number"`
+	Note   string `json:"note"`
+	Status string `json:"status"`
 }

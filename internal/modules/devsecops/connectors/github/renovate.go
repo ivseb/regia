@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/db"
 )
@@ -20,7 +21,9 @@ import (
 // principale, mai unioni.
 
 var (
+	// ErrRenovateAligned: il repository ha già la configurazione di Renovate generata da Regia (409).
 	ErrRenovateAligned = &Error{Status: 409, Code: "renovate.aligned", Msg: "il repository ha già questa configurazione: non c'è niente da proporre"}
+	// ErrRenovateNoWrite: la GitHub App non può scrivere sul repository (403): il file si copia e la pull request si apre a mano.
 	ErrRenovateNoWrite = &Error{Status: 403, Code: "renovate.no_write", Msg: ghapi.ErrNoWrite.Error() + ". Copia il file e apri la pull request a mano"}
 )
 
@@ -36,9 +39,8 @@ func (s *Service) renovateRepo(ctx context.Context, tenantID, repository string)
 	var it *Integration
 	var sec secrets
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `select r.integration_id::text, r.full_name, r.default_branch from connector_repositories r
-			join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active and i.kind = 'github'
-			where lower(r.full_name) = lower($1) and r.missing_since is null and not r.archived limit 1`, repository).Scan(&r.integrationID, &r.fullName, &r.branch)
+		row, err := githubsql.New(tx).ActiveRepositoryByName(ctx, repository)
+		r = renovateRepo{integrationID: row.IntegrationID, fullName: row.FullName, branch: row.DefaultBranch}
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrRepoNotFound
 		}

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/platform/audit"
+	"regia/internal/platform/auth/internal/authsql"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -21,15 +22,21 @@ import (
 )
 
 var (
+	// ErrInvalidCredentials: email o password sbagliate; il messaggio è lo stesso per un account inesistente.
 	ErrInvalidCredentials = errors.New("email o password non validi")
-	ErrNoSession          = errors.New("sessione assente o scaduta")
-	ErrNotMember          = errors.New("non sei membro di questo tenant")
-	ErrRateLimited        = errors.New("troppi tentativi: riprova tra qualche minuto")
-	ErrPasswordDisabled   = errors.New("l'accesso con password è disattivato: usa l'accesso unico (SSO)")
+	// ErrNoSession: la sessione manca o è scaduta.
+	ErrNoSession = errors.New("sessione assente o scaduta")
+	// ErrNotMember: l'account non è membro dell'organizzazione richiesta (per esempio in ForTenant).
+	ErrNotMember = errors.New("non sei membro di questo tenant")
+	// ErrRateLimited: troppi tentativi di accesso o di codice MFA in 15 minuti.
+	ErrRateLimited = errors.New("troppi tentativi: riprova tra qualche minuto")
+	// ErrPasswordDisabled: l'organizzazione consente solo l'accesso unico (SSO); la password resta per gli amministratori di piattaforma.
+	ErrPasswordDisabled = errors.New("l'accesso con password è disattivato: usa l'accesso unico (SSO)")
 	// ErrTenantSuspended: l'organizzazione è sospesa dal superamministratore; i dati restano, l'accesso no.
 	ErrTenantSuspended = errors.New("l'organizzazione è sospesa")
 )
 
+// Service autentica: password e OIDC, sessioni, token API personali, secondo fattore e consenso OAuth per le app collegate. Non decide che cosa si può fare: consegna un Principal con i permessi calcolati.
 type Service struct {
 	db      *db.DB
 	ttl     time.Duration
@@ -51,6 +58,7 @@ func (s *Service) DisablePasswordLogin(off bool) { s.passwordOff = off }
 // PasswordLoginDisabled dice se è attiva la modalità "solo SSO".
 func (s *Service) PasswordLoginDisabled() bool { return s.passwordOff }
 
+// NewService crea il servizio di autenticazione con sessioni di durata ttl e un limite di 10 tentativi ogni 15 minuti. La chiave dei segreti MFA è casuale in memoria finché non si chiama SetSecretBox: chi avvia il server deve impostare quella stabile, altrimenti i segreti non sopravvivono al riavvio.
 func NewService(d *db.DB, ttl time.Duration) *Service {
 	// Senza SetSecretBox la chiave è casuale in memoria: i segreti MFA non sopravvivono al
 	// riavvio. serve.go imposta sempre quella della cartella dati.
@@ -111,6 +119,7 @@ type Principal struct {
 	Preview bool
 }
 
+// Can dice se il permesso perm è tra quelli del principal. Senza organizzazione (TenantID vuoto) è sempre falso, anche per un account con permessi.
 func (p *Principal) Can(perm string) bool { return p.TenantID != "" && rbac.Has(p.Permissions, perm) }
 
 // Login verifica le credenziali e crea una sessione. Restituisce il token da mettere nel cookie.
@@ -126,7 +135,9 @@ func (s *Service) Login(ctx context.Context, email, password string, ip netip.Ad
 		admin     bool
 	)
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select id, password_hash, is_platform_admin from accounts where lower(email) = $1", email).Scan(&accountID, &hash, &admin)
+		row, err := authsql.New(tx).AccountByEmail(ctx, email)
+		accountID, hash, admin = row.ID, row.PasswordHash, row.IsPlatformAdmin
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && hash == nil) {
 		_, _ = VerifyPassword(dummyHash(), password) // stesso tempo di risposta
@@ -166,30 +177,26 @@ func (s *Service) newSession(ctx context.Context, accountID, method string, mfa 
 		return "", err
 	}
 	err = s.db.Global(ctx, func(tx pgx.Tx) error {
+		q := authsql.New(tx)
 		// Tenant attivo iniziale: l'ultimo usato, se l'account ne è ancora membro; altrimenti
 		// il primo disponibile (in ordine di nome).
-		var first *string
-		var supplier bool
-		if err := tx.QueryRow(ctx, `select m.tenant_id, bool_or(m.member_type = 'supplier') over () from account_memberships($1) m
-			left join accounts a on a.id = $1 and a.last_tenant_id = m.tenant_id
-			where m.status = 'active'
-			order by (a.id is null), m.name limit 1`, accountID).Scan(&first, &supplier); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		first, err := q.InitialTenant(ctx, accountID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if supplier && !mfa {
+		if first.Supplier != nil && *first.Supplier && !mfa {
 			return ErrNoSession
 		}
-		if _, err := tx.Exec(ctx,
-			`insert into sessions (id, account_id, token_hash, active_tenant_id, ip, user_agent, expires_at, auth_method, mfa)
-			 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			db.NewID(), accountID, tokenHash, first, ipOrNil(ip), clip.Bytes(userAgent, 400), time.Now().Add(s.ttl), method, mfa); err != nil {
+		if err := q.InsertSession(ctx, authsql.InsertSessionParams{
+			ID: db.NewID(), AccountID: accountID, TokenHash: tokenHash, ActiveTenantID: first.TenantID, Ip: ipOrNil(ip),
+			UserAgent: clip.Bytes(userAgent, 400), ExpiresAt: time.Now().Add(s.ttl), AuthMethod: method, Mfa: mfa}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update accounts set last_login_at = now() where id = $1", accountID); err != nil {
+		if err := q.TouchAccountLogin(ctx, accountID); err != nil {
 			return err
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "auth.login", EntityType: "account", EntityID: accountID, ActorAccountID: accountID, IP: ip,
-			Payload: map[string]any{"method": method, "mfa": mfa}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "auth.login", EntityType: "account", EntityID: accountID, ActorAccountID: accountID, IP: ip},
+			loginPayload{Method: method, MFA: mfa})
 	})
 	if err != nil {
 		return "", err
@@ -204,10 +211,10 @@ func (s *Service) auditLoginFailure(ctx context.Context, accountID, email string
 		if i := strings.LastIndexByte(email, '@'); i >= 0 {
 			domain = email[i+1:]
 		}
-		return audit.Append(ctx, tx, audit.Event{
+		return audit.AppendPayload(ctx, tx, audit.Event{
 			Action: "auth.login_failed", EntityType: "account", EntityID: accountID,
-			ActorAccountID: accountID, IP: ip, Payload: map[string]any{"email_domain": domain},
-		})
+			ActorAccountID: accountID, IP: ip,
+		}, loginFailedPayload{EmailDomain: domain})
 	})
 }
 
@@ -220,18 +227,15 @@ func (s *Service) Authenticate(ctx context.Context, token string) (*Principal, e
 	p := &Principal{}
 	var active, simulated *string
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx,
-			`select s.id, a.id, a.email, a.display_name, a.is_platform_admin, s.active_tenant_id, s.auth_method, s.mfa,
-			        s.impersonated_account_id, s.impersonation_read_only
-			 from sessions s join accounts a on a.id = s.account_id
-			 where s.token_hash = $1 and s.expires_at > now()`, h[:]).
-			Scan(&p.SessionID, &p.AccountID, &p.Email, &p.DisplayName, &p.IsPlatformAdmin, &active, &p.AuthMethod, &p.MFA, &simulated, &p.Preview)
+		row, err := authsql.New(tx).SessionByTokenHash(ctx, h[:])
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNoSession
 		}
 		if err != nil {
 			return err
 		}
+		p.SessionID, p.AccountID, p.Email, p.DisplayName, p.IsPlatformAdmin = row.ID, row.AccountID, row.Email, row.DisplayName, row.IsPlatformAdmin
+		active, p.AuthMethod, p.MFA, simulated, p.Preview = row.ActiveTenantID, row.AuthMethod, row.Mfa, row.ImpersonatedAccountID, row.ImpersonationReadOnly
 		p.Tenants, err = memberships(ctx, tx, p.AccountID)
 		return err
 	})
@@ -287,13 +291,12 @@ func (s *Service) fallbackTenant(ctx context.Context, p *Principal) error {
 			break
 		}
 	}
-	var id any
+	var id *string
 	if next != nil {
-		id = next.TenantID
+		id = &next.TenantID
 	}
 	if err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "update sessions set active_tenant_id = $1, impersonated_account_id = null, impersonation_read_only = false where id = $2", id, p.SessionID)
-		return err
+		return authsql.New(tx).ResetSessionTenant(ctx, authsql.ResetSessionTenantParams{TenantID: id, SessionID: p.SessionID})
 	}); err != nil {
 		return err
 	}
@@ -315,9 +318,8 @@ func requireSupplierProof(ctx context.Context, tx pgx.Tx, p *Principal, m Member
 	if p.AuthMethod != "token" {
 		return ErrTokenInvalid
 	}
-	var verified bool
-	if err := tx.QueryRow(ctx, `select exists(select from api_tokens
-		where id = $1 and member_id = $2 and mfa_verified)`, p.TokenID, m.MemberID).Scan(&verified); err != nil {
+	verified, err := authsql.New(tx).SupplierTokenVerified(ctx, authsql.SupplierTokenVerifiedParams{TokenID: p.TokenID, MemberID: m.MemberID})
+	if err != nil {
 		return err
 	}
 	if !verified {
@@ -363,8 +365,8 @@ func MemberPermissions(ctx context.Context, tx pgx.Tx, m Membership) ([]string, 
 // calcolo dei permessi d'organizzazione: lo usano anche i token OAuth, il controllo «nessuno dà
 // diritti che non ha» e la doppia firma, così una regola nuova vale ovunque.
 func PermissionsOf(ctx context.Context, tx pgx.Tx, memberID string) ([]string, error) {
-	var typ string
-	if err := tx.QueryRow(ctx, `select coalesce((select member_type from members where id = $1::uuid), 'supplier')`, memberID).Scan(&typ); err != nil {
+	typ, err := authsql.New(tx).MemberTypeOrSupplier(ctx, memberID)
+	if err != nil {
 		return nil, err
 	}
 	return MemberPermissions(ctx, tx, Membership{MemberID: memberID, MemberType: typ})
@@ -384,25 +386,7 @@ func loadMemberPermissions(ctx context.Context, tx pgx.Tx, p *Principal, m Membe
 // orgPermissions: ruoli d'organizzazione tenuti di persona, per gruppo o per unità; i ruoli diretti
 // di chi si sostituisce per «tutto», mai quelli che amministrano o gestiscono gli accessi; le implicazioni di compatibilità.
 func orgPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]string, rbac.Rules, error) {
-	rows, err := tx.Query(ctx, `
-			select distinct unnest(r.permissions)
-			from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-			  and assignment_active(ra.valid_from, ra.expires_at)
-			  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)
-			union
-			select distinct unnest(r.permissions)
-			from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-			  and assignment_active(ra.valid_from, ra.expires_at)
-			  and ra.member_id in (select substituted_members($1))
-			  and not r.permissions && array['*', 'tenant.admin', 'access.review', 'access.import']`, memberID)
-	if err != nil {
-		return nil, rbac.Rules{}, err
-	}
-	perms, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	perms, err := authsql.New(tx).OrgPermissions(ctx, memberID)
 	if err != nil {
 		return nil, rbac.Rules{}, err
 	}
@@ -423,27 +407,17 @@ func orgPermissions(ctx context.Context, tx pgx.Tx, memberID string) ([]string, 
 // coperte, sotto-unità comprese, e quelle raggiunte con le antenate. Amministrare e gestire gli
 // accessi non si danno su un'unità.
 func loadUnitPermissions(ctx context.Context, tx pgx.Tx, memberID string) (units, reach map[string][]string, err error) {
-	rows, err := tx.Query(ctx, `
-			select p, u::text[], unit_reach(u)::text[] from (
-			  select p, perimeter_units($1, p) u from (select distinct unnest(g.permissions) as p from unit_grants($1) g) x
-			  where unit_scoped_permission(p)
-			) y`, memberID)
+	rows, err := authsql.New(tx).UnitPermissions(ctx, memberID)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer rows.Close()
 	units, reach = map[string][]string{}, map[string][]string{}
-	for rows.Next() {
-		var perm string
-		var covered, reached []string
-		if err := rows.Scan(&perm, &covered, &reached); err != nil {
-			return nil, nil, err
-		}
-		if len(covered) > 0 {
-			units[perm], reach[perm] = covered, reached
+	for _, row := range rows {
+		if len(row.Covered) > 0 {
+			units[row.Permission], reach[row.Permission] = row.Covered, row.Reached
 		}
 	}
-	return units, reach, rows.Err()
+	return units, reach, nil
 }
 
 // ForTenant dà una copia del principal con i permessi che la persona ha in un'altra organizzazione di
@@ -494,11 +468,11 @@ func (s *Service) SwitchTenant(ctx context.Context, p *Principal, tenantID strin
 		return ErrTenantSuspended
 	}
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "update sessions set active_tenant_id = $1 where id = $2", tenantID, p.SessionID); err != nil {
+		q := authsql.New(tx)
+		if err := q.SetSessionTenant(ctx, authsql.SetSessionTenantParams{TenantID: tenantID, SessionID: p.SessionID}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, "update accounts set last_tenant_id = $1 where id = $2", tenantID, p.AccountID)
-		return err
+		return q.SetAccountLastTenant(ctx, authsql.SetAccountLastTenantParams{TenantID: tenantID, AccountID: p.AccountID})
 	})
 	if err != nil {
 		return err
@@ -506,9 +480,10 @@ func (s *Service) SwitchTenant(ctx context.Context, p *Principal, tenantID strin
 	return s.loadTenant(ctx, p, *target)
 }
 
+// Logout cancella la sessione di p e lascia una riga nel registro. Durante una simulazione l'evento è dell'amministratore che simulava, non della persona simulata.
 func (s *Service) Logout(ctx context.Context, p *Principal) error {
 	return s.db.Global(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "delete from sessions where id = $1", p.SessionID); err != nil {
+		if err := authsql.New(tx).DeleteSession(ctx, p.SessionID); err != nil {
 			return err
 		}
 		// Durante una simulazione esce chi è entrato davvero: la sessione è la sua.
@@ -524,31 +499,35 @@ func (s *Service) Logout(ctx context.Context, p *Principal) error {
 func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 	var n int64
 	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from sessions where expires_at < now()")
-		if err != nil {
+		q := authsql.New(tx)
+		var err error
+		if n, err = q.DeleteExpiredSessions(ctx); err != nil {
 			return err
 		}
-		n = tag.RowsAffected()
 		// Secondi passi del login scaduti e link di reimpostazione vecchi (amministrazione).
-		if _, err := tx.Exec(ctx, "delete from mfa_challenges where expires_at < now()"); err != nil {
+		if err := q.DeleteExpiredMFAChallenges(ctx); err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, "delete from password_resets where expires_at < now() - interval '30 days'"); err != nil {
+		if err := q.DeleteOldPasswordResets(ctx); err != nil {
 			return err
 		}
 		// OAuth del server MCP (migrazione 0161): richieste e token scaduti, client mai usati.
-		_, err = tx.Exec(ctx, "select oauth_purge()")
+		_, err = q.PurgeOAuthData(ctx)
 		return err
 	})
 	return n, err
 }
 
 func memberships(ctx context.Context, tx pgx.Tx, accountID string) ([]Membership, error) {
-	rows, err := tx.Query(ctx, "select tenant_id, slug, name, member_id, member_type, status from account_memberships($1)", accountID)
+	rows, err := authsql.New(tx).AccountMemberships(ctx, accountID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Membership])
+	out := make([]Membership, len(rows))
+	for i, r := range rows {
+		out[i] = Membership(r)
+	}
+	return out, nil
 }
 
 // newToken genera 32 byte casuali; nel database si salva solo lo sha256.
@@ -562,9 +541,10 @@ func newToken() (string, []byte, error) {
 	return t, h[:], nil
 }
 
-func ipOrNil(ip netip.Addr) any {
+// ipOrNil dà l'indirizzo per una colonna inet facoltativa: nullo se non valido.
+func ipOrNil(ip netip.Addr) *netip.Addr {
 	if !ip.IsValid() {
 		return nil
 	}
-	return ip.String()
+	return &ip
 }

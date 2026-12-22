@@ -7,10 +7,15 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/programs/internal/programsql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 	"strings"
 )
 
+// Report è la segnalazione di un'anomalia condivisa tra programma e team: dal programma e dall'applicazione si
+// risale al team che riceverà il bug. Tutti i testi sono obbligatori; Origin è production, exploratory o
+// delivery, Severity è critical, high, medium o low.
 type Report struct {
 	Program     string `json:"program"`
 	Application string `json:"application"`
@@ -55,39 +60,35 @@ func ReportDefect(ctx context.Context, tx pgx.Tx, eng *engine.Service, a engine.
 	if err := audit.LockChain(ctx, tx); err != nil {
 		return "", err
 	}
-	var team, space, id string
-	err := tx.QueryRow(ctx, `select t.id,s.key from program_applications x join org_units t on t.id=x.team_id and not t.archived
- join spaces s on s.id=t.space_id and not s.archived and coalesce(s.settings->>'access','')<>'restricted'
- join elements e on e.id=x.application_id and e.deleted_at is null and e.confidential_root_id is null
- join org_units w on w.id=x.program_id and w.kind='program' and not w.archived
- where x.program_id=$1 and x.application_id=$2 and ($4 or exists(select from program_duties($3) d
- where d.program_id=x.program_id and d.duty in ('coordinate','business','test')))`, r.Program, r.Application, a.MemberID, engine.ActsAsAdmin(a)).Scan(&team, &space)
+	q := programsql.New(tx)
+	t, err := q.DefectTeam(ctx, programsql.DefectTeamParams{Program: r.Program, Application: r.Application, Member: a.MemberID, Admin: engine.ActsAsAdmin(a)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.ErrForbidden
 	}
 	if err != nil {
 		return "", err
 	}
-	err = tx.QueryRow(ctx, `select element_id from shared_defects where reporter_id=$1 and request_id=$2 and program_id=$3 and application_id=$4 and not hidden`, a.MemberID, r.Request, r.Program, r.Application).Scan(&id)
+	id, err := q.ExistingDefect(ctx, programsql.ExistingDefectParams{Reporter: a.MemberID, Request: r.Request, Program: r.Program, Application: r.Application})
 	if err == nil {
 		return id, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
-	bug, err := eng.Create(ctx, tx, a, engine.CreateInput{SpaceKey: space, TypeKey: "bug", Title: strings.TrimSpace(r.Headline), BodyText: r.Observed})
+	bug, err := eng.Create(ctx, tx, a, engine.CreateInput{SpaceKey: t.Key, TypeKey: "bug", Title: strings.TrimSpace(r.Headline), BodyText: r.Observed})
 	if err != nil {
 		return "", err
 	}
 	if bug.Confidential {
 		return "", engine.ErrForbidden
 	}
-	_, err = tx.Exec(ctx, `insert into shared_defects(tenant_id,element_id,program_id,application_id,team_id,reporter_id,request_id,ref,headline,observed,expected,impact,urgency,severity,origin)
- values(app_tenant(),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, bug.ID, r.Program, r.Application, team, a.MemberID, r.Request, bug.Key, bug.Title, r.Observed, r.Expected, r.Impact, r.Urgency, r.Severity, r.Origin)
+	err = q.InsertSharedDefect(ctx, programsql.InsertSharedDefectParams{Element: bug.ID, Program: r.Program, Application: r.Application, Team: t.ID,
+		Reporter: a.MemberID, Request: r.Request, Ref: bug.Key, Headline: bug.Title, Observed: r.Observed, Expected: r.Expected, Impact: r.Impact,
+		Urgency: r.Urgency, Severity: r.Severity, Origin: r.Origin})
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.Exec(ctx, "insert into defect_checks(tenant_id,element_id,member_id) values(app_tenant(),$1,$2)", bug.ID, a.MemberID)
+	err = q.InsertDefectCheck(ctx, programsql.InsertDefectCheckParams{Element: bug.ID, Member: a.MemberID})
 	if err != nil {
 		return "", err
 	}
@@ -97,45 +98,34 @@ func ReportDefect(ctx context.Context, tx pgx.Tx, eng *engine.Service, a engine.
 	return bug.ID, record(ctx, tx, a, "defect.report", "bug", bug.ID, r.Reason)
 }
 
-const defectScope = `with scope as (
- select d.*,t.name team,e.title application,program_team_access(d.team_id,$1) or $2 as technical,
- exists(select from defect_checks c where c.element_id=d.element_id and c.member_id=$1 and c.verified_at is null) as assigned,
- exists(select from program_duties($1) g join program_applications x on x.program_id=g.program_id
- where g.program_id=d.program_id and x.application_id=d.application_id and g.duty in ('coordinate','business','test')) as participant
- from shared_defects d join org_units t on t.id=d.team_id join elements e on e.id=d.application_id
- where not d.hidden and e.deleted_at is null and e.confidential_root_id is null
-), allowed as (select *,assigned and (participant) as verifier from scope
- where technical or participant) `
-
+// Defects dà l'elenco dei bug condivisi visibili alla persona, con le azioni che può fare su ciascuno.
+// Il documento delle modifiche arriva già composto dal database.
 func Defects(ctx context.Context, tx pgx.Tx, a engine.Actor) (json.RawMessage, error) {
-	var data json.RawMessage
-	err := tx.QueryRow(ctx, defectScope+`select coalesce(json_agg(result),'[]') from (
- select d.element_id id,d.ref,d.program_id program,d.team,d.application,d.headline,d.observed,d.expected,d.impact,d.urgency,d.severity,d.stage,d.origin,
- d.version,d.environment,d.revision,d.technical,d.verifier or $2 as verifier,
- array(select json_build_object('id',u.id,'name',m.display_name,'action',u.action,'message',u.message,
- 'internal',u.internal,'file',u.file_name,'at',u.created_at) from defect_updates u join members m on m.id=u.author_id
- where u.element_id=d.element_id and (not u.internal or d.technical) order by u.created_at,u.id) as updates
- from allowed d order by d.updated_at desc limit 300) result`, a.MemberID, engine.ActsAsAdmin(a)).Scan(&data)
+	data, err := programsql.New(tx).DefectList(ctx, programsql.DefectListParams{Member: a.MemberID, Admin: engine.ActsAsAdmin(a)})
 	if err != nil {
 		return nil, err
 	}
-	var list []map[string]any
+	var list []DefectView
 	if err = json.Unmarshal(data, &list); err != nil {
 		return nil, err
 	}
-	for _, d := range list {
-		p := participant{Stage: d["stage"].(string), Technical: d["technical"].(bool), Verifier: d["verifier"].(bool)}
-		var actions []string
-		for _, action := range []string{"comment", "internal", "analysis", "fixing", "ready", "available", "withdraw", "verified", "reopened", "blocked"} {
+	for i := range list {
+		d := &list[i]
+		p := participant{Stage: d.Stage, Technical: d.Technical, Verifier: d.Verifier}
+		for _, action := range defectActions {
 			if p.allows(action) {
-				actions = append(actions, action)
+				d.Actions = append(d.Actions, action)
 			}
 		}
-		d["actions"] = actions
 	}
 	return json.Marshal(list)
 }
 
+var defectActions = []string{"comment", "internal", "analysis", "fixing", "ready", "available", "withdraw", "verified", "reopened", "blocked"}
+
+// Update è un passo sull'anomalia condivisa: un commento, una nota interna, un allegato o un cambio di fase
+// (analysis, fixing, ready, available, withdraw, verified, reopened, blocked). Revision è quella letta da chi
+// agisce e serve a rifiutare il passo se l'anomalia è cambiata nel frattempo.
 type Update struct {
 	Revision    int    `json:"revision"`
 	Action      string `json:"action"`
@@ -153,12 +143,11 @@ type participant struct {
 }
 
 func participantOf(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (participant, error) {
-	var p participant
-	err := tx.QueryRow(ctx, defectScope+`select stage,technical,verifier,revision from allowed where element_id::text=$3`, a.MemberID, engine.ActsAsAdmin(a), id).Scan(&p.Stage, &p.Technical, &p.Verifier, &p.Revision)
+	row, err := programsql.New(tx).DefectParticipant(ctx, programsql.DefectParticipantParams{Member: a.MemberID, Admin: engine.ActsAsAdmin(a), ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return p, engine.ErrNotFound
+		return participant{}, engine.ErrNotFound
 	}
-	return p, err
+	return participant{Stage: row.Stage, Technical: row.Technical, Verifier: row.Verifier, Revision: int(row.Revision)}, err
 }
 
 func (p participant) allows(action string) bool {
@@ -183,6 +172,10 @@ func (p participant) allows(action string) bool {
 	return false
 }
 
+// ChangeDefect applica un passo all'anomalia condivisa: controlla che la persona partecipi e possa fare
+// quell'azione nella fase attuale (chi amministra vale come verificatore) e, se l'azione cambia fase, che la
+// revisione sia ancora quella letta, altrimenti ErrConflict. Registra l'aggiornamento, avvisa i partecipanti
+// (tranne per le note interne) e scrive l'audit.
 func ChangeDefect(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, u Update) error {
 	if !engine.IsUUID(id) || len(u.Message) > 6000 {
 		return invalid(ctx)
@@ -212,8 +205,8 @@ func ChangeDefect(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, u U
 			return err
 		}
 	}
-	_, err = tx.Exec(ctx, `insert into defect_updates(tenant_id,element_id,author_id,action,message,internal,file_name,file_hash)
- values(app_tenant(),$1,$2,$3,$4,$5,$6,$7)`, id, a.MemberID, u.Action, text, u.Action == "internal", u.File, u.Hash)
+	err = programsql.New(tx).InsertDefectUpdate(ctx, programsql.InsertDefectUpdateParams{Element: id, Author: a.MemberID, Action: u.Action,
+		Message: text, Internal: u.Action == "internal", FileName: u.File, FileHash: u.Hash})
 	if err != nil {
 		return err
 	}
@@ -226,48 +219,47 @@ func ChangeDefect(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, u U
 }
 
 func changeStage(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, u Update) error {
+	q := programsql.New(tx)
 	stage := u.Action
 	switch stage {
 	case "withdraw":
 		stage = "ready"
 	case "verified":
-		tag, err := tx.Exec(ctx, `update defect_checks c set verified_at=now() where element_id=$1 and verified_at is null and (member_id=$2 or $3)
- and (item_id is null or exists(select from test_set_items i join test_sets original on original.id=i.test_set_id
- join test_set_items proof on proof.test_case_id=i.test_case_id and proof.variant=i.variant
- join test_sets s on proof.test_set_id=s.id and s.project_element_id=original.project_element_id
- join shared_defects d on d.element_id=c.element_id and d.application_id=s.application_element_id
- join test_runs r on r.item_id=proof.id and r.status='passed' and r.tester_member_id=c.member_id and r.completed_at>=d.available_at
- where i.id=c.item_id and proof.status='passed' and s.release=d.version and s.environment=d.environment))`, id, a.MemberID, engine.ActsAsAdmin(a))
+		n, err := q.VerifyDefectChecks(ctx, programsql.VerifyDefectChecksParams{Element: id, Member: a.MemberID, Admin: engine.ActsAsAdmin(a)})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return invalid(ctx)
 		}
 	case "reopened", "available":
-		if _, err := tx.Exec(ctx, "update defect_checks set verified_at=null where element_id=$1", id); err != nil {
+		if err := q.ReopenDefectChecks(ctx, id); err != nil {
 			return err
 		}
 	}
-	tag, err := tx.Exec(ctx, `update shared_defects set stage=case when $2='verified' and exists(
- select from defect_checks where element_id=$1 and verified_at is null) then 'available' else $2 end,
- available_at=case when $2='available' then now() else available_at end, version=case when $2='available' then $3 else version end,environment=case when $2='available' then $4 else environment end,
- revision=revision+1,updated_at=now() where element_id=$1 and revision=$5`, id, stage, u.Version, u.Environment, u.Revision)
-	if err == nil && tag.RowsAffected() == 0 {
+	rev, err := sqlval.Int32(u.Revision)
+	if err != nil {
+		return err
+	}
+	n, err := q.ChangeDefectStage(ctx, programsql.ChangeDefectStageParams{Element: id, Stage: stage, Version: u.Version, Environment: u.Environment, Revision: rev})
+	if err == nil && n == 0 {
 		return engine.ErrConflict
 	}
 	return err
 }
 
+// Evidence dà nome e impronta dell'allegato dell'anomalia, se la persona la può vedere; ErrNotFound se non
+// esiste o è nascosta.
 func Evidence(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (name, hash string, err error) {
-	err = tx.QueryRow(ctx, defectScope+`select u.file_name,u.file_hash from defect_updates u join allowed d on d.element_id=u.element_id
- where u.id::text=$3 and not u.internal and u.file_hash<>''`, a.MemberID, engine.ActsAsAdmin(a), id).Scan(&name, &hash)
+	row, err := programsql.New(tx).DefectEvidence(ctx, programsql.DefectEvidenceParams{Member: a.MemberID, Admin: engine.ActsAsAdmin(a), ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = engine.ErrNotFound
 	}
-	return
+	return row.FileName, row.FileHash, err
 }
 
+// MayAttach dice se la persona può allegare un file all'anomalia: basta che ne sia partecipante; altrimenti
+// restituisce l'errore di visibilità.
 func MayAttach(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) error {
 	_, err := participantOf(ctx, tx, a, id)
 	return err
@@ -280,16 +272,11 @@ func (u Update) changesStage() bool {
 // Il riferimento interno consente di ricontrollare il destinatario prima
 // della consegna. L'avviso non contiene chiavi, nomi né testo libero.
 func notifyParticipants(ctx context.Context, tx pgx.Tx, actor, id string) error {
-	var ids []string
-	err := tx.QueryRow(ctx, `select array(select distinct person::text from shared_defects d join org_units t on t.id=d.team_id
- cross join lateral (select t.manager_id person union select member_id from defect_checks where element_id=d.element_id
- union select d.reporter_id) r where d.element_id=$1 and person<>$2
- and (program_team_access(t.id,person) or exists(select from program_duties(person) a
- where a.program_id=d.program_id and duty in ('coordinate','business','test'))))`, id, actor).Scan(&ids)
+	ids, err := programsql.New(tx).DefectAudience(ctx, programsql.DefectAudienceParams{Element: id, Actor: actor})
 	if err != nil {
 		return err
 	}
-	_, err = notify.EmitDirect(ctx, tx, notify.KindProgram, ids, map[string]any{"_defect": id})
+	_, err = notify.EmitDirectPayload(ctx, tx, notify.KindProgram, ids, defectNotice{Defect: id})
 	return err
 }
 

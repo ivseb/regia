@@ -30,14 +30,17 @@ const (
 	Superuser = "mytrack_owner"
 	// AppRole è il ruolo usato dalle richieste: non è proprietario delle tabelle
 	// e non ha BYPASSRLS, quindi la Row Level Security vale sempre.
-	AppRole  = "mytrack_app"
+	AppRole = "mytrack_app"
+	// Database è il nome del database dell'istanza; è un nome storico che resta tale nelle installazioni esistenti.
 	Database = "mytrack"
 	port     = 5432
 	// MinMajor è la versione minima accettata; quella del pacchetto è 18.
-	MinMajor         = 16
+	MinMajor = 16
+	// RecommendedMajor è la versione principale di PostgreSQL inclusa nel pacchetto; con una inferiore, ma sopra MinMajor, si avvia con un avviso.
 	RecommendedMajor = 18
 )
 
+// Server è il PostgreSQL incluso: vive nella cartella dati dell'istanza e parla su un socket locale. Se un altro processo regia l'ha già avviato sulla stessa cartella lo si riusa e non lo si ferma alla chiusura.
 type Server struct {
 	pgData  string
 	binDir  string
@@ -97,9 +100,6 @@ func (s *Server) BinDir() string { return s.binDir }
 // Major è la versione principale dei binari di Postgres.
 func (s *Server) Major() int { return s.major }
 
-// Attached dice se Start si è agganciato a un Postgres avviato da un altro processo.
-func (s *Server) Attached() bool { return s.attached }
-
 // Initialized dice se la cartella dati contiene già un cluster (initdb fatto).
 func (s *Server) Initialized() bool {
 	_, err := os.Stat(filepath.Join(s.pgData, "PG_VERSION"))
@@ -124,9 +124,6 @@ func DataMajor(dataDir string) (int, error) {
 
 // EnvNoFsync, se vale "1", avvia Postgres senza scritture sincrone su disco: solo per test ed e2e.
 const EnvNoFsync = "REGIA_PG_TEST_NOFSYNC"
-
-// Env è l'ambiente da usare per i programmi di Postgres (pg_dump, pg_restore) sul socket incluso.
-func Env() []string { return pgEnv() }
 
 // Start inizializza il cluster se serve, avvia Postgres e attende che accetti connessioni.
 func (s *Server) Start(ctx context.Context) error {

@@ -13,12 +13,12 @@ import (
 	"context"
 	"errors"
 	"net/mail"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/platform/admin/internal/idpsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 )
@@ -29,12 +29,13 @@ type SCIMActor struct {
 	TokenID  string
 }
 
-func (a SCIMActor) audit(ctx context.Context, tx pgx.Tx, action, entityType, entityID string, payload map[string]any) error {
-	if payload == nil {
-		payload = map[string]any{}
+func (a SCIMActor) audit(ctx context.Context, tx pgx.Tx, action, entityType, entityID string, payload any) error {
+	// Il token SCIM si aggiunge ai dati di ogni evento: la mappa nasce dall'unione con quelli dell'azione.
+	merged, err := withExtra(payload, map[string]any{"scim_token": a.TokenID})
+	if err != nil {
+		return err
 	}
-	payload["scim_token"] = a.TokenID
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: entityID, Payload: payload})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: entityID}, merged)
 }
 
 // SCIMError è un errore del protocollo SCIM (status HTTP e scimType).
@@ -44,9 +45,11 @@ type SCIMError struct {
 	Detail   string
 }
 
+// Error restituisce il dettaglio dell'errore SCIM; stato e tipo servono alla risposta nel formato del protocollo.
 func (e *SCIMError) Error() string { return e.Detail }
 
 var (
+	// ErrSCIMNotFound: la risorsa SCIM richiesta non esiste nell'organizzazione (404).
 	ErrSCIMNotFound = &SCIMError{Status: 404, Detail: "risorsa inesistente"}
 )
 
@@ -90,64 +93,58 @@ type SCIMFilter struct {
 	Value string
 }
 
-const scimUserSelect = `select m.id, coalesce(m.scim_external_id, ''),
-	coalesce(m.scim_user_name, nullif(m.email, ''), a.email, ''), m.display_name, coalesce(nullif(m.email, ''), a.email, ''),
-	m.status in ('active', 'invited'), coalesce(m.idp_department, ''), m.created_at, m.updated_at
-	from members m left join accounts a on a.id = m.account_id
-	where m.status <> 'anonymized' and m.member_type <> 'service'`
-
-func scanUser(row pgx.Row) (SCIMUser, error) {
-	var u SCIMUser
-	err := row.Scan(&u.ID, &u.ExternalID, &u.UserName, &u.DisplayName, &u.Email, &u.Active, &u.Department, &u.Created, &u.Modified)
-	return u, err
-}
-
 func (s *Service) scimTx(ctx context.Context, a SCIMActor, fn func(pgx.Tx) error) error {
 	return s.db.InTenant(ctx, a.TenantID, db.TenantOpts{}, fn)
 }
 
+// userFilter converte il filtro SCIM nei parametri facoltativi delle query: ne vale al più uno.
+func userFilter(f *SCIMFilter) (username, externalID, id, email *string, err error) {
+	if f == nil {
+		return nil, nil, nil, nil, nil
+	}
+	v := f.Value
+	switch f.Attr {
+	case "username":
+		username = &v
+	case "externalid":
+		externalID = &v
+	case "id":
+		id = &v
+	case "emails.value", "emails":
+		email = &v
+	default:
+		err = &SCIMError{Status: 400, SCIMType: "invalidFilter", Detail: "filtro non supportato: " + f.Attr}
+	}
+	return username, externalID, id, email, err
+}
+
 // SCIMListUsers elenca gli utenti (startIndex da 1).
 func (s *Service) SCIMListUsers(ctx context.Context, a SCIMActor, f *SCIMFilter, start, count int) ([]SCIMUser, int, error) {
-	where, args := "", []any{}
-	if f != nil {
-		switch f.Attr {
-		case "username":
-			where = " and lower(coalesce(m.scim_user_name, nullif(m.email, ''), a.email)) = lower($1)"
-		case "externalid":
-			where = " and m.scim_external_id = $1"
-		case "id":
-			if !ValidID(f.Value) {
-				return []SCIMUser{}, 0, nil
-			}
-			where = " and m.id = $1::uuid"
-		case "emails.value", "emails":
-			where = " and lower(coalesce(nullif(m.email, ''), a.email)) = lower($1)"
-		default:
-			return nil, 0, &SCIMError{Status: 400, SCIMType: "invalidFilter", Detail: "filtro non supportato: " + f.Attr}
-		}
-		args = append(args, f.Value)
+	username, externalID, id, email, err := userFilter(f)
+	if err != nil {
+		return nil, 0, err
+	}
+	if id != nil && !ValidID(*id) {
+		return []SCIMUser{}, 0, nil
 	}
 	out := []SCIMUser{}
 	var total int
-	err := s.scimTx(ctx, a, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, "select count(*) from ("+scimUserSelect+where+") x", args...).Scan(&total); err != nil {
-			return err
-		}
-		n := len(args)
-		rows, err := tx.Query(ctx, scimUserSelect+where+" order by m.created_at, m.id offset $"+itoa(n+1)+" limit $"+itoa(n+2),
-			append(args, start-1, count)...)
+	err = s.scimTx(ctx, a, func(tx pgx.Tx) error {
+		q := idpsql.New(tx)
+		n, err := q.CountSCIMUsers(ctx, idpsql.CountSCIMUsersParams{Username: username, ExternalID: externalID, ID: id, Email: email})
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			u, err := scanUser(rows)
-			if err != nil {
-				return err
-			}
-			out = append(out, u)
+		total = int(n)
+		rows, err := q.ListSCIMUsers(ctx, idpsql.ListSCIMUsersParams{Username: username, ExternalID: externalID, ID: id, Email: email,
+			RowOffset: int64(start - 1), RowLimit: int64(count)})
+		if err != nil {
+			return err
 		}
-		return rows.Err()
+		for _, r := range rows {
+			out = append(out, SCIMUser(r))
+		}
+		return nil
 	})
 	return out, total, err
 }
@@ -159,11 +156,11 @@ func (s *Service) SCIMGetUser(ctx context.Context, a SCIMActor, id string) (*SCI
 	}
 	var u SCIMUser
 	err := s.scimTx(ctx, a, func(tx pgx.Tx) error {
-		var err error
-		u, err = scanUser(tx.QueryRow(ctx, scimUserSelect+" and m.id = $1", id))
+		r, err := idpsql.New(tx).GetSCIMUser(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrSCIMNotFound
 		}
+		u = SCIMUser(r)
 		return err
 	})
 	if err != nil {
@@ -198,6 +195,17 @@ func cleanSCIMUser(u *SCIMUser) error {
 	return nil
 }
 
+// scimUserCreatedPayload è il registro della creazione di un utente SCIM.
+type scimUserCreatedPayload struct {
+	Account    string `json:"account"`
+	NewAccount bool   `json:"new_account"`
+	Active     bool   `json:"active"`
+}
+
+func scimUserExists() error {
+	return &SCIMError{Status: 409, SCIMType: "uniqueness", Detail: "l'utente esiste già"}
+}
+
 // SCIMCreateUser crea un utente: account riusato se esiste, membro senza ruoli.
 func (s *Service) SCIMCreateUser(ctx context.Context, a SCIMActor, u SCIMUser) (*SCIMUser, error) {
 	if err := cleanSCIMUser(&u); err != nil {
@@ -205,56 +213,47 @@ func (s *Service) SCIMCreateUser(ctx context.Context, a SCIMActor, u SCIMUser) (
 	}
 	memberID := db.NewID()
 	err := s.scimTx(ctx, a, func(tx pgx.Tx) error {
-		var taken bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members m left join accounts a on a.id = m.account_id
-			where m.status <> 'anonymized' and (lower(m.scim_user_name) = lower($1)
-			  or lower(coalesce(nullif(m.email, ''), a.email)) = $2))`, u.UserName, u.Email).Scan(&taken); err != nil {
+		q := idpsql.New(tx)
+		taken, err := q.SCIMUserTaken(ctx, idpsql.SCIMUserTakenParams{UserName: u.UserName, Email: u.Email})
+		if err != nil {
 			return err
 		}
 		if taken {
-			return &SCIMError{Status: 409, SCIMType: "uniqueness", Detail: "l'utente esiste già"}
+			return scimUserExists()
 		}
-		var accountID string
-		err := tx.QueryRow(ctx, "select id from accounts where lower(email) = $1", u.Email).Scan(&accountID)
+		accountID, err := q.AccountIDByEmail(ctx, u.Email)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		newAccount := accountID == ""
 		if newAccount {
 			accountID = db.NewID()
-			if _, err := tx.Exec(ctx, "insert into accounts (id, email, display_name) values ($1, $2, $3)", accountID, u.Email, u.DisplayName); err != nil {
+			if err := q.InsertAccount(ctx, idpsql.InsertAccountParams{ID: accountID, Email: u.Email, DisplayName: u.DisplayName}); err != nil {
 				if isUnique(err) {
-					return &SCIMError{Status: 409, SCIMType: "uniqueness", Detail: "l'utente esiste già"}
+					return scimUserExists()
 				}
 				return err
 			}
 		}
-		status := "active"
+		status, src := "active", (*string)(nil)
 		if !u.Active {
-			status = "suspended"
+			suspended := "idp"
+			status, src = "suspended", &suspended
 		}
-		var src *string
-		if status == "suspended" {
-			v := "idp"
-			src = &v
-		}
-		if _, err := tx.Exec(ctx, `insert into members (tenant_id, id, account_id, display_name, email, member_type, status, origin,
-			scim_external_id, scim_user_name, suspended_source, idp_department)
-			values (app_tenant(), $1, $2, $3, $4, 'standard', $5, 'scim', nullif($6, ''), $7, $8, nullif($9, ''))`,
-			memberID, accountID, u.DisplayName, u.Email, status, u.ExternalID, u.UserName, src, u.Department); err != nil {
+		if err := q.InsertSCIMMember(ctx, idpsql.InsertSCIMMemberParams{ID: memberID, AccountID: accountID, DisplayName: u.DisplayName, Email: u.Email,
+			Status: status, ExternalID: u.ExternalID, UserName: u.UserName, SuspendedSource: src, Department: u.Department}); err != nil {
 			if isUnique(err) {
-				return &SCIMError{Status: 409, SCIMType: "uniqueness", Detail: "l'utente esiste già"}
+				return scimUserExists()
 			}
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into group_members (tenant_id, group_id, member_id)
-			select app_tenant(), id, $1 from groups where system_kind = 'all_members'`, memberID); err != nil {
+		if err := q.AddToAllMembersGroup(ctx, memberID); err != nil {
 			return err
 		}
 		if err := syncMembers(ctx, tx, []string{memberID}); err != nil {
 			return err
 		}
-		return a.audit(ctx, tx, "scim.user.create", "member", memberID, map[string]any{"account": accountID, "new_account": newAccount, "active": u.Active})
+		return a.audit(ctx, tx, "scim.user.create", "member", memberID, scimUserCreatedPayload{Account: accountID, NewAccount: newAccount, Active: u.Active})
 	})
 	if err != nil {
 		return nil, err
@@ -272,23 +271,22 @@ func (s *Service) SCIMReplaceUser(ctx context.Context, a SCIMActor, id string, u
 		return nil, err
 	}
 	err := s.scimTx(ctx, a, func(tx pgx.Tx) error {
-		var status string
-		var source, accountID *string
-		if err := tx.QueryRow(ctx, "select status, suspended_source, account_id from members where id = $1 and status <> 'anonymized' and member_type <> 'service' for update", id).
-			Scan(&status, &source, &accountID); err != nil {
+		q := idpsql.New(tx)
+		cur, err := q.SCIMMemberForUpdate(ctx, id)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrSCIMNotFound
 			}
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update members set display_name = $2, scim_user_name = $3, scim_external_id = nullif($4, ''),
-			email = $5, idp_department = nullif($6, ''), updated_at = now() where id = $1`, id, u.DisplayName, u.UserName, u.ExternalID, u.Email, u.Department); err != nil {
+		if err := q.UpdateSCIMMember(ctx, idpsql.UpdateSCIMMemberParams{ID: id, DisplayName: u.DisplayName, UserName: u.UserName,
+			ExternalID: u.ExternalID, Email: u.Email, Department: u.Department}); err != nil {
 			if isUnique(err) {
 				return &SCIMError{Status: 409, SCIMType: "uniqueness", Detail: "userName già usato da un altro utente"}
 			}
 			return err
 		}
-		active := status == "active" || status == "invited"
+		active := cur.Status == "active" || cur.Status == "invited"
 		done := func(err error) error {
 			if err != nil {
 				return err
@@ -297,17 +295,17 @@ func (s *Service) SCIMReplaceUser(ctx context.Context, a SCIMActor, id string, u
 		}
 		switch {
 		case active && !u.Active:
-			payload, err := suspendMember(ctx, tx, id, accountID, "idp")
+			payload, err := suspendMember(ctx, tx, id, cur.AccountID, "idp")
 			if errors.Is(err, ErrLastAdmin) {
 				return &SCIMError{Status: 409, Detail: "l'utente è l'ultimo amministratore attivo dell'organizzazione: non si sospende"}
 			}
 			if err != nil {
 				return err
 			}
-			payload["from"] = status
+			payload.From = cur.Status
 			return done(a.audit(ctx, tx, "scim.user.suspend", "member", id, payload))
-		case !active && u.Active && source != nil && *source == "idp":
-			if _, err := tx.Exec(ctx, "update members set status = 'active', suspended_source = null, updated_at = now() where id = $1", id); err != nil {
+		case !active && u.Active && cur.SuspendedSource != nil && *cur.SuspendedSource == "idp":
+			if err := q.ReactivateMember(ctx, id); err != nil {
 				return err
 			}
 			return done(a.audit(ctx, tx, "scim.user.reactivate", "member", id, nil))
@@ -336,60 +334,66 @@ func (s *Service) SCIMDeleteUser(ctx context.Context, a SCIMActor, id string) er
 // ---------------------------------------------------------------------
 
 func (s *Service) loadGroup(ctx context.Context, tx pgx.Tx, id string, members bool) (*SCIMGroup, error) {
-	var g SCIMGroup
-	if err := tx.QueryRow(ctx, "select id, external_id, display_name, created_at, updated_at from idp_groups where id = $1 and source = 'scim'", id).
-		Scan(&g.ID, &g.ExternalID, &g.DisplayName, &g.Created, &g.Modified); err != nil {
+	q := idpsql.New(tx)
+	r, err := q.GetSCIMGroup(ctx, id)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrSCIMNotFound
 		}
 		return nil, err
 	}
-	g.Members = []SCIMRef{}
+	g := SCIMGroup{ID: r.ID, ExternalID: r.ExternalID, DisplayName: r.DisplayName, Created: r.CreatedAt, Modified: r.UpdatedAt, Members: []SCIMRef{}}
 	if members {
-		rows, err := tx.Query(ctx, `select m.id, m.display_name from idp_group_members gm join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id
-			where gm.idp_group_id = $1 and m.status <> 'anonymized' order by m.id`, id)
+		refs, err := q.SCIMGroupMembers(ctx, id)
 		if err != nil {
 			return nil, err
 		}
-		if g.Members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[SCIMRef]); err != nil {
-			return nil, err
+		for _, m := range refs {
+			g.Members = append(g.Members, SCIMRef(m))
 		}
 	}
 	return &g, nil
 }
 
+// groupFilter converte il filtro SCIM sui gruppi nei parametri facoltativi delle query: ne vale al più uno.
+func groupFilter(f *SCIMFilter) (displayName, externalID, id *string, err error) {
+	if f == nil {
+		return nil, nil, nil, nil
+	}
+	v := f.Value
+	switch f.Attr {
+	case "displayname":
+		displayName = &v
+	case "externalid":
+		externalID = &v
+	case "id":
+		id = &v
+	default:
+		err = &SCIMError{Status: 400, SCIMType: "invalidFilter", Detail: "filtro non supportato: " + f.Attr}
+	}
+	return displayName, externalID, id, err
+}
+
 // SCIMListGroups elenca i gruppi arrivati da SCIM.
 func (s *Service) SCIMListGroups(ctx context.Context, a SCIMActor, f *SCIMFilter, start, count int, members bool) ([]SCIMGroup, int, error) {
-	where, args := "", []any{}
-	if f != nil {
-		switch f.Attr {
-		case "displayname":
-			where = " and lower(display_name) = lower($1)"
-		case "externalid":
-			where = " and lower(external_id) = lower($1)"
-		case "id":
-			if !ValidID(f.Value) {
-				return []SCIMGroup{}, 0, nil
-			}
-			where = " and id = $1::uuid"
-		default:
-			return nil, 0, &SCIMError{Status: 400, SCIMType: "invalidFilter", Detail: "filtro non supportato: " + f.Attr}
-		}
-		args = append(args, f.Value)
+	displayName, externalID, id, err := groupFilter(f)
+	if err != nil {
+		return nil, 0, err
+	}
+	if id != nil && !ValidID(*id) {
+		return []SCIMGroup{}, 0, nil
 	}
 	out := []SCIMGroup{}
 	var total int
-	err := s.scimTx(ctx, a, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, "select count(*) from idp_groups where source = 'scim'"+where, args...).Scan(&total); err != nil {
-			return err
-		}
-		n := len(args)
-		rows, err := tx.Query(ctx, "select id from idp_groups where source = 'scim'"+where+" order by created_at, id offset $"+itoa(n+1)+" limit $"+itoa(n+2),
-			append(args, start-1, count)...)
+	err = s.scimTx(ctx, a, func(tx pgx.Tx) error {
+		q := idpsql.New(tx)
+		n, err := q.CountSCIMGroups(ctx, idpsql.CountSCIMGroupsParams{DisplayName: displayName, ExternalID: externalID, ID: id})
 		if err != nil {
 			return err
 		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		total = int(n)
+		ids, err := q.ListSCIMGroupIDs(ctx, idpsql.ListSCIMGroupIDsParams{DisplayName: displayName, ExternalID: externalID, ID: id,
+			RowOffset: int64(start - 1), RowLimit: int64(count)})
 		if err != nil {
 			return err
 		}
@@ -427,21 +431,20 @@ func setGroupMembers(ctx context.Context, tx pgx.Tx, groupID string, memberIDs [
 			return 0, 0, scimInvalid("membro inesistente: " + m)
 		}
 	}
-	var known int
-	if err := tx.QueryRow(ctx, "select count(*) from members where id = any($1::uuid[]) and status <> 'anonymized'", memberIDs).Scan(&known); err != nil {
+	q := idpsql.New(tx)
+	known, err := q.CountKnownMembers(ctx, memberIDs)
+	if err != nil {
 		return 0, 0, err
 	}
-	if known != len(uniq(memberIDs)) {
+	if int(known) != len(uniq(memberIDs)) {
 		return 0, 0, scimInvalid("uno o più membri inesistenti")
 	}
-	var out, in []string
-	if err := tx.QueryRow(ctx, `with del as (delete from idp_group_members where idp_group_id = $1 and not (member_id = any($2::uuid[])) returning member_id)
-		select coalesce(array_agg(member_id::text), '{}') from del`, groupID, memberIDs).Scan(&out); err != nil {
+	out, err := q.DeleteGroupMembersNotIn(ctx, idpsql.DeleteGroupMembersNotInParams{IdpGroupID: groupID, MemberIds: memberIDs})
+	if err != nil {
 		return 0, 0, err
 	}
-	if err := tx.QueryRow(ctx, `with ins as (insert into idp_group_members (tenant_id, idp_group_id, member_id)
-		select app_tenant(), $1, m from unnest($2::uuid[]) m on conflict do nothing returning member_id)
-		select coalesce(array_agg(member_id::text), '{}') from ins`, groupID, uniq(memberIDs)).Scan(&in); err != nil {
+	in, err := q.InsertGroupMembers(ctx, idpsql.InsertGroupMembersParams{IdpGroupID: groupID, MemberIds: uniq(memberIDs)})
+	if err != nil {
 		return 0, 0, err
 	}
 	if err := reconcile(ctx, tx, append(out, in...)); err != nil {
@@ -470,6 +473,25 @@ func lastAdminSCIM(err error) error {
 	return err
 }
 
+// scimGroupPayload è il registro della creazione o della modifica di un gruppo SCIM.
+type scimGroupPayload struct {
+	MembersAdded   int `json:"members_added"`
+	MembersRemoved int `json:"members_removed"`
+}
+
+// scimGroupDeletedPayload è il registro della cancellazione di un gruppo SCIM.
+type scimGroupDeletedPayload struct {
+	Members int `json:"members"`
+}
+
+func memberRefs(g SCIMGroup) []string {
+	refs := make([]string, 0, len(g.Members))
+	for _, m := range g.Members {
+		refs = append(refs, m.Value)
+	}
+	return refs
+}
+
 // SCIMCreateGroup crea un gruppo dell'IdP. Se lo stesso identificativo era stato scritto a
 // mano o visto nel claim (per mapparlo in anticipo), il gruppo si adotta.
 func (s *Service) SCIMCreateGroup(ctx context.Context, a SCIMActor, g SCIMGroup) (*SCIMGroup, error) {
@@ -487,33 +509,29 @@ func (s *Service) SCIMCreateGroup(ctx context.Context, a SCIMActor, g SCIMGroup)
 	}
 	var id string
 	err := s.scimTx(ctx, a, func(tx pgx.Tx) error {
-		var source string
-		err := tx.QueryRow(ctx, "select id, source from idp_groups where lower(external_id) = lower($1) for update", key).Scan(&id, &source)
+		q := idpsql.New(tx)
+		existing, err := q.IdPGroupByExternalID(ctx, key)
 		switch {
-		case err == nil && source == "scim":
+		case err == nil && existing.Source == "scim":
 			return &SCIMError{Status: 409, SCIMType: "uniqueness", Detail: "il gruppo esiste già"}
 		case err == nil:
-			if _, err := tx.Exec(ctx, "update idp_groups set source = 'scim', display_name = $2, updated_at = now() where id = $1", id, g.DisplayName); err != nil {
+			id = existing.ID
+			if err := q.AdoptIdPGroup(ctx, idpsql.AdoptIdPGroupParams{ID: id, DisplayName: g.DisplayName}); err != nil {
 				return err
 			}
 		case errors.Is(err, pgx.ErrNoRows):
 			id = db.NewID()
-			if _, err := tx.Exec(ctx, "insert into idp_groups (tenant_id, id, external_id, display_name, source) values (app_tenant(), $1, $2, $3, 'scim')",
-				id, key, g.DisplayName); err != nil {
+			if err := q.InsertSCIMGroup(ctx, idpsql.InsertSCIMGroupParams{ID: id, ExternalID: key, DisplayName: g.DisplayName}); err != nil {
 				return err
 			}
 		default:
 			return err
 		}
-		refs := make([]string, 0, len(g.Members))
-		for _, m := range g.Members {
-			refs = append(refs, m.Value)
-		}
-		in, out, err := setGroupMembers(ctx, tx, id, refs)
+		in, out, err := setGroupMembers(ctx, tx, id, memberRefs(g))
 		if err != nil {
 			return lastAdminSCIM(err)
 		}
-		return a.audit(ctx, tx, "scim.group.create", "idp_group", id, map[string]any{"members_added": in, "members_removed": out})
+		return a.audit(ctx, tx, "scim.group.create", "idp_group", id, scimGroupPayload{MembersAdded: in, MembersRemoved: out})
 	})
 	if err != nil {
 		return nil, err
@@ -532,22 +550,18 @@ func (s *Service) SCIMReplaceGroup(ctx context.Context, a SCIMActor, id string, 
 		return nil, scimInvalid("displayName obbligatorio")
 	}
 	err := s.scimTx(ctx, a, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "update idp_groups set display_name = $2, updated_at = now() where id = $1 and source = 'scim'", id, g.DisplayName)
+		n, err := idpsql.New(tx).RenameSCIMGroup(ctx, idpsql.RenameSCIMGroupParams{ID: id, DisplayName: g.DisplayName})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrSCIMNotFound
 		}
-		refs := make([]string, 0, len(g.Members))
-		for _, m := range g.Members {
-			refs = append(refs, m.Value)
-		}
-		in, out, err := setGroupMembers(ctx, tx, id, refs)
+		in, out, err := setGroupMembers(ctx, tx, id, memberRefs(g))
 		if err != nil {
 			return lastAdminSCIM(err)
 		}
-		return a.audit(ctx, tx, "scim.group.update", "idp_group", id, map[string]any{"members_added": in, "members_removed": out})
+		return a.audit(ctx, tx, "scim.group.update", "idp_group", id, scimGroupPayload{MembersAdded: in, MembersRemoved: out})
 	})
 	if err != nil {
 		return nil, err
@@ -561,22 +575,21 @@ func (s *Service) SCIMDeleteGroup(ctx context.Context, a SCIMActor, id string) e
 		return ErrSCIMNotFound
 	}
 	return s.scimTx(ctx, a, func(tx pgx.Tx) error {
-		var members []string
-		if err := tx.QueryRow(ctx, "select coalesce(array_agg(member_id::text), '{}') from idp_group_members where idp_group_id = $1", id).Scan(&members); err != nil {
-			return err
-		}
-		tag, err := tx.Exec(ctx, "delete from idp_groups where id = $1 and source = 'scim'", id)
+		q := idpsql.New(tx)
+		members, err := q.IdPGroupMemberIDs(ctx, id)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		n, err := q.DeleteSCIMGroup(ctx, id)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
 			return ErrSCIMNotFound
 		}
 		if err := reconcile(ctx, tx, members); err != nil {
 			return lastAdminSCIM(err)
 		}
-		return a.audit(ctx, tx, "scim.group.delete", "idp_group", id, map[string]any{"members": len(members)})
+		return a.audit(ctx, tx, "scim.group.delete", "idp_group", id, scimGroupDeletedPayload{Members: len(members)})
 	})
 }
-
-func itoa(n int) string { return strconv.Itoa(n) }

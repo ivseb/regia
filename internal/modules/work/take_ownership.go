@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/timesql"
 )
 
 // «Prendi in carico» ha un significato solo: sulla richiesta inviata
@@ -27,8 +28,8 @@ func (s *Service) takeOnTriage(ctx context.Context, tx pgx.Tx, ev engine.Transit
 			return nil
 		}
 	}
-	var has bool
-	if err := tx.QueryRow(ctx, `select assignee_id is not null from elements where id = $1`, ev.Element.ID).Scan(&has); err != nil || has {
+	has, err := timesql.New(tx).HasAssignee(ctx, ev.Element.ID)
+	if err != nil || has {
 		return err
 	}
 	el := *ev.Element

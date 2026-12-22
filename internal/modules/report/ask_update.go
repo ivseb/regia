@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/audit"
 )
 
@@ -102,9 +103,9 @@ func (s *Service) AskUpdate(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 		return nil, engine.ErrForbidden
 	}
-	var recent bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from notifications where element_id = $1 and actor_id = $2::uuid and kind = $3
-		and payload->>'event' = 'update_requested' and created_at > now() - interval '1 hour')`, el.ID, actor.MemberID, notify.KindReport).Scan(&recent); err != nil {
+	recent, err := reportsql.New(tx).RecentUpdateRequest(ctx, reportsql.RecentUpdateRequestParams{
+		ElementID: el.ID, ActorID: actor.MemberID, Kind: notify.KindReport})
+	if err != nil {
 		return nil, err
 	}
 	if recent {
@@ -114,16 +115,13 @@ func (s *Service) AskUpdate(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"event": "update_requested"}
-	if note != "" {
-		payload["quote"] = note
-	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: el.ID, ActorID: actor.MemberID, Members: members, Groups: groups,
-		Payload: payload}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: el.ID, ActorID: actor.MemberID, Members: members, Groups: groups},
+		updateRequestedPayload{Event: "update_requested", Quote: note}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "status_report.ask_update", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"to": names, "note": note != ""}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.ask_update", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		askUpdateAudit{To: names, Note: note != ""}); err != nil {
 		return nil, err
 	}
 	return &AskUpdateResult{To: names}, nil

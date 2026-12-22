@@ -9,6 +9,8 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/processsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -44,6 +46,7 @@ type Phase struct {
 	Labels map[string]string `json:"labels,omitempty"`
 }
 
+// Transition è un passaggio di stato del flusso di un tipo: da quali stati, verso quale, chi può farlo e che cosa deve valere (condizione When, cancelli, controlli, approvazione).
 type Transition struct {
 	From  []string `json:"from"` // "*" = qualunque stato non terminale
 	To    string   `json:"to"`
@@ -269,68 +272,44 @@ func phaseStates(w *Workflow, options []State) []State {
 
 // LoadType carica un tipo per chiave con il suo insieme di stati e il workflow corrente.
 func LoadType(ctx context.Context, tx pgx.Tx, key string) (*TypeInfo, error) {
-	return loadType(ctx, tx, "t.key = $1", key)
+	return loadType(ctx, tx, processsql.LoadElementTypeParams{Key: &key})
 }
 
 func loadTypeByID(ctx context.Context, tx pgx.Tx, id string) (*TypeInfo, error) {
-	return loadType(ctx, tx, "t.id = $1", id)
+	return loadType(ctx, tx, processsql.LoadElementTypeParams{ID: &id})
 }
 
-func loadType(ctx context.Context, tx pgx.Tx, where string, arg string) (*TypeInfo, error) {
-	t := &TypeInfo{}
-	var stateSet *string
-	var def []byte
-	var pr ProcessRef
-	var prID *string
-	err := tx.QueryRow(ctx, `
-		select t.id, t.key, t.name, t.module, t.state_set_id, w.definition, coalesce(t.ref_prefix, ''),
-		       p.id, coalesce(p.key, ''), coalesce(p.name, ''), coalesce(p.version_id::text, ''), coalesce(p.number, 0)
-		from element_types t
-		left join workflows w on w.tenant_id = t.tenant_id and w.id = t.workflow_id
-		left join lateral (
-			select pd.id, pd.key, pd.name, v.id as version_id, v.number
-			from process_definitions pd
-			join process_versions v on v.tenant_id = pd.tenant_id and v.process_id = pd.id and v.status = 'published'
-			where pd.tenant_id = t.tenant_id and pd.type_id = t.id and not pd.archived
-			order by pd.priority, pd.key limit 1) p on true
-		where `+where, arg).Scan(&t.ID, &t.Key, &t.Name, &t.Module, &stateSet, &def, &t.RefPrefix, &prID, &pr.Key, &pr.Name, &pr.VersionID, &pr.Version)
+func loadType(ctx context.Context, tx pgx.Tx, arg processsql.LoadElementTypeParams) (*TypeInfo, error) {
+	q := processsql.New(tx)
+	row, err := q.LoadElementType(ctx, arg)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, NotFound("tipo", "type", "tipo di elemento inesistente")
 	}
 	if err != nil {
 		return nil, err
 	}
-	if stateSet != nil {
-		rows, err := tx.Query(ctx, `
-			select id, name, coalesce(category, 'todo'), coalesce(color, ''), false, labels from options
-			where option_set_id = $1 and not archived order by ordinal`, *stateSet)
+	t := &TypeInfo{ID: row.ID, Key: row.Key, Name: row.Name, Module: row.Module, RefPrefix: row.RefPrefix}
+	pr := ProcessRef{Key: row.ProcessKey, Name: row.ProcessName, VersionID: row.ProcessVersionID, Version: int(row.ProcessNumber)}
+	if row.StateSetID != nil {
+		opts, err := q.StateOptionsOfSet(ctx, *row.StateSetID)
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var st State
-			var lb []byte
-			if err := rows.Scan(&st.ID, &st.Name, &st.Category, &st.Color, &st.OffPath, &lb); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			st.Labels = parseLabels(lb)
-			t.options = append(t.options, st)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
+		for _, o := range opts {
+			t.options = append(t.options, State{ID: o.ID, Name: o.Name, Category: o.Category, Color: o.Color,
+				OffPath: o.OffPath, Labels: parseLabels(o.Labels)})
 		}
 	}
 	switch {
-	case prID != nil:
-		pr.ID = *prID
+	case row.ProcessID != "":
+		pr.ID = row.ProcessID
 		t.Process = &pr
 		if t.Workflow, err = loadVersion(ctx, tx, pr.VersionID); err != nil {
 			return nil, err
 		}
-	case len(def) > 0:
+	case len(row.WorkflowDefinition) > 0:
 		t.Workflow = &Workflow{}
-		if err := json.Unmarshal(def, t.Workflow); err != nil {
+		if err := json.Unmarshal(row.WorkflowDefinition, t.Workflow); err != nil {
 			return nil, err
 		}
 		t.Workflow.compile()
@@ -350,14 +329,13 @@ func loadVersion(ctx context.Context, tx pgx.Tx, id string) (*Workflow, error) {
 	if w, ok := versionCache.Load(id); ok {
 		return w.(*Workflow), nil
 	}
-	var def []byte
-	var cacheable bool
 	// Una proposta simula la pubblicazione e poi annulla le scritture.
 	// Solo una lettura senza scritture può garantire che la pubblicazione sia definitiva.
-	if err := tx.QueryRow(ctx, `select definition, status <> 'draft' and current_setting('transaction_read_only')::boolean
-		from process_versions where id = $1`, id).Scan(&def, &cacheable); err != nil {
+	v, err := processsql.New(tx).VersionDefinition(ctx, id)
+	if err != nil {
 		return nil, err
 	}
+	def, cacheable := v.Definition, v.Cacheable != nil && *v.Cacheable
 	w := &Workflow{}
 	if err := json.Unmarshal(def, w); err != nil {
 		return nil, err

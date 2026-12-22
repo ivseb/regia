@@ -7,14 +7,17 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/elementsql"
 )
 
 // TypeFacts elenca i fatti che un tipo di elemento offre alle condizioni (gli stessi del
 // costruttore di condizioni dei processi), con un elemento d'esempio se esiste. Serve ai moduli
 // che hanno condizioni proprie, come il gate di rilascio.
 func (s *Service) TypeFacts(ctx context.Context, tx pgx.Tx, actor Actor, typeKey string) ([]FactInfo, string, error) {
-	var id string
-	if err := tx.QueryRow(ctx, "select id::text from element_types where key = $1", typeKey).Scan(&id); err != nil {
+	q := elementsql.New(tx)
+	id, err := q.TypeIDByKey(ctx, typeKey)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return []FactInfo{}, "", nil
 		}
@@ -24,11 +27,7 @@ func (s *Service) TypeFacts(ctx context.Context, tx pgx.Tx, actor Actor, typeKey
 	if err != nil {
 		return nil, "", err
 	}
-	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
-	if err != nil {
-		return nil, "", err
-	}
-	roles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[NamedKey])
+	roles, err := objectRoles(ctx, tx)
 	if err != nil {
 		return nil, "", err
 	}
@@ -50,11 +49,7 @@ func (s *Service) FactNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) 
 func (s *Service) FactAndValueNames(ctx context.Context, tx pgx.Tx, typeKeys ...string) (map[string]string, map[string]map[string]string, error) {
 	out := map[string]string{}
 	values := map[string]map[string]string{}
-	rows, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes) order by name`)
-	if err != nil {
-		return nil, nil, err
-	}
-	roles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[NamedKey])
+	roles, err := objectRoles(ctx, tx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -78,8 +73,8 @@ func (s *Service) FactAndValueNames(ctx context.Context, tx pgx.Tx, typeKeys ...
 // namedFacts elenca i fatti di un tipo con i soli nomi (in italiano), senza esempi: quelli di base,
 // quelli descritti dai moduli, i campi personalizzati e i ruoli. Un tipo che non esiste non ne ha.
 func (s *Service) namedFacts(ctx context.Context, tx pgx.Tx, key string, roles []NamedKey) ([]FactInfo, error) {
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1)", key).Scan(&exists); err != nil {
+	exists, err := elementsql.New(tx).TypeKeyExists(ctx, key)
+	if err != nil {
 		return nil, err
 	}
 	if !exists {

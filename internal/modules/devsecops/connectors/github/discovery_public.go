@@ -16,6 +16,8 @@ import (
 
 var publicGitHub = regexp.MustCompile(`^https://github\.com/([a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9_.-]{1,100})$`)
 var commitHash = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// ErrDiscoveryQuota: GitHub pubblico ha rifiutato per il limite di richieste senza credenziali; la ricerca si ripete più tardi.
 var ErrDiscoveryQuota = errors.New("limite delle richieste a GitHub pubblico raggiunto")
 
 // A URL explicitly opts in to public GitHub. Never send a private connector's

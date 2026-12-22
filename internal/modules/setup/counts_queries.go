@@ -4,205 +4,200 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
-)
 
-// count esegue una query che restituisce un solo numero.
-func count(ctx context.Context, tx pgx.Tx, sql string) (int, error) {
-	var n int
-	err := tx.QueryRow(ctx, sql).Scan(&n)
-	return n, err
-}
+	"regia/internal/modules/setup/internal/setupsql"
+)
 
 // LastAppliedModel è il modello applicato per ultimo (vuoto se nessuno).
 func LastAppliedModel(ctx context.Context, tx pgx.Tx) (string, error) {
-	var model string
-	err := tx.QueryRow(ctx, `select coalesce((select key from setup_applied_models where kind = 'model' order by applied_at desc limit 1), '')`).Scan(&model)
-	return model, err
+	return setupsql.New(tx).LastAppliedModel(ctx)
 }
 
 // ReviewedSteps elenca i passi della configurazione guidata che qualcuno ha riguardato.
 func ReviewedSteps(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, `select step from setup_reviewed_steps`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return setupsql.New(tx).ReviewedSteps(ctx)
 }
 
 // IsClosed dice se la configurazione guidata è stata chiusa.
 func IsClosed(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var closed bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from setup_state)`).Scan(&closed)
-	return closed, err
+	return setupsql.New(tx).IsClosed(ctx)
 }
 
 // SetClosed chiude o riapre la configurazione guidata.
 func SetClosed(ctx context.Context, tx pgx.Tx, closed bool, memberID string) error {
-	var err error
+	q := setupsql.New(tx)
 	if closed {
-		_, err = tx.Exec(ctx, `insert into setup_state (tenant_id, closed_by) values (app_tenant(), $1)
-					on conflict (tenant_id) do update set closed_by = excluded.closed_by, closed_at = now()`, memberID)
-	} else {
-		_, err = tx.Exec(ctx, `delete from setup_state`)
+		return q.CloseSetup(ctx, memberID)
 	}
-	return err
+	return q.ReopenSetup(ctx)
 }
 
 // SetStepReviewed segna o toglie il «riguardato» di un passo.
 func SetStepReviewed(ctx context.Context, tx pgx.Tx, step, memberID string, reviewed bool) error {
-	var err error
+	q := setupsql.New(tx)
 	if reviewed {
-		_, err = tx.Exec(ctx, `insert into setup_reviewed_steps (tenant_id, step, reviewed_by) values (app_tenant(), $1, $2)
-					on conflict (tenant_id, step) do update set reviewed_by = excluded.reviewed_by, reviewed_at = now()`, step, memberID)
-	} else {
-		_, err = tx.Exec(ctx, `delete from setup_reviewed_steps where step = $1`, step)
+		return q.ReviewStep(ctx, setupsql.ReviewStepParams{Step: step, MemberID: memberID})
 	}
-	return err
+	return q.UnreviewStep(ctx, step)
 }
 
 // LanguageRows conta le righe della lingua dell'organizzazione.
 func LanguageRows(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from tenant_language`)
+	n, err := setupsql.New(tx).CountLanguageRows(ctx)
+	return int(n), err
 }
 
 // ModuleRows conta i moduli di cui il tenant ha deciso lo stato.
 func ModuleRows(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from tenant_modules`)
+	n, err := setupsql.New(tx).CountModuleRows(ctx)
+	return int(n), err
 }
 
 // MembersAndInvitations conta le persone e gli inviti.
 func MembersAndInvitations(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select (select count(*) from members) + (select count(*) from invitations)`)
+	n, err := setupsql.New(tx).CountMembersAndInvitations(ctx)
+	return int(n), err
 }
 
 // ActiveTeams conta i team non archiviati.
 func ActiveTeams(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from org_units where kind = 'team' and not archived`)
+	n, err := setupsql.New(tx).CountActiveTeams(ctx)
+	return int(n), err
 }
 
 // ActiveSpaces conta gli spazi non archiviati.
 func ActiveSpaces(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from spaces where not archived`)
+	n, err := setupsql.New(tx).CountActiveSpaces(ctx)
+	return int(n), err
 }
 
 // SpacesWithoutLead conta gli spazi di documentazione e quelli di consegna dei team senza responsabile.
 func SpacesWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select (select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null)
-		+ (select count(*) from org_units where kind = 'team' and not archived and space_id is not null and manager_id is null)`)
+	n, err := setupsql.New(tx).CountSpacesWithoutLead(ctx)
+	return int(n), err
 }
 
 // KnowledgeSpacesWithoutLead conta gli spazi di documentazione senza responsabile.
 func KnowledgeSpacesWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from spaces where not archived and kind = 'knowledge' and lead_id is null`)
+	n, err := setupsql.New(tx).CountKnowledgeSpacesWithoutLead(ctx)
+	return int(n), err
 }
 
 // DeliveryTeamsWithoutLead conta i team con spazio di consegna e senza referente.
 func DeliveryTeamsWithoutLead(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from org_units where kind = 'team' and not archived and space_id is not null and manager_id is null`)
+	n, err := setupsql.New(tx).CountDeliveryTeamsWithoutLead(ctx)
+	return int(n), err
 }
 
 // AdaptedRequestProcesses conta le versioni pubblicate oltre la prima del processo delle richieste.
 func AdaptedRequestProcesses(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from process_versions v join process_definitions d on d.id = v.process_id
-		join element_types t on t.id = d.type_id where t.key = 'business_request' and v.status = 'published' and v.number > 1`)
+	n, err := setupsql.New(tx).CountAdaptedRequestProcesses(ctx)
+	return int(n), err
 }
 
 // ReviewTypesAndPolicies conta i tipi di valutazione e le regole di approvazione attive.
 func ReviewTypesAndPolicies(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select (select count(*) from review_types where not archived) + (select count(*) from approval_policies where active and stage not like '@%')`)
+	n, err := setupsql.New(tx).CountReviewTypesAndPolicies(ctx)
+	return int(n), err
 }
 
 // ActiveBodies conta gli organi di governo non archiviati.
 func ActiveBodies(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from governance_bodies where not archived`)
+	n, err := setupsql.New(tx).CountActiveBodies(ctx)
+	return int(n), err
 }
 
 // BodiesWithSeveralMembers conta gli organi con più di un membro.
 func BodiesWithSeveralMembers(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from (select body_id from governance_body_members group by body_id having count(*) > 1) x`)
+	n, err := setupsql.New(tx).CountBodiesWithSeveralMembers(ctx)
+	return int(n), err
 }
 
 // PublishedFrameworks conta i cataloghi di norme del tenant con una versione pubblicata.
 func PublishedFrameworks(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(distinct f.id) from frameworks f join framework_versions v on v.framework_id = f.id
-		where f.owner_tenant_id = app_tenant() and v.status = 'published'`)
+	n, err := setupsql.New(tx).CountPublishedFrameworks(ctx)
+	return int(n), err
 }
 
 // CodeIntegrations conta le integrazioni attive con GitHub, Gitea o GitLab.
 func CodeIntegrations(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from integrations where active and kind in ('github', 'gitea', 'gitlab')`)
+	n, err := setupsql.New(tx).CountCodeIntegrations(ctx)
+	return int(n), err
 }
 
 // BusinessRequests conta le richieste di business.
 func BusinessRequests(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from elements e join element_types t on t.id = e.type_id where t.key = 'business_request'`)
+	n, err := setupsql.New(tx).CountBusinessRequests(ctx)
+	return int(n), err
 }
 
 // StandardMembers conta le persone attive o invitate di tipo standard.
 func StandardMembers(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from members where status in ('active','invited') and member_type = 'standard'`)
+	n, err := setupsql.New(tx).CountStandardMembers(ctx)
+	return int(n), err
 }
 
 // Invitations conta gli inviti.
 func Invitations(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from invitations`)
+	n, err := setupsql.New(tx).CountInvitations(ctx)
+	return int(n), err
 }
 
 // OrgUnits conta le unità organizzative.
 func OrgUnits(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from org_units`)
+	n, err := setupsql.New(tx).CountOrgUnits(ctx)
+	return int(n), err
 }
 
 // TeamsWithoutMembers conta i team non archiviati senza membri.
 func TeamsWithoutMembers(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from org_units t where t.kind = 'team' and not t.archived and not exists
-		(select 1 from unit_members m where m.unit_id = t.id)`)
+	n, err := setupsql.New(tx).CountTeamsWithoutMembers(ctx)
+	return int(n), err
 }
 
 // TeamsWithoutSpace conta i team non archiviati senza spazio di consegna.
 func TeamsWithoutSpace(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from org_units where kind = 'team' and not archived and space_id is null`)
+	n, err := setupsql.New(tx).CountTeamsWithoutSpace(ctx)
+	return int(n), err
 }
 
 // PublishedVersionsAfterFirst conta le versioni pubblicate oltre la prima di qualunque processo.
 func PublishedVersionsAfterFirst(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from process_versions where status = 'published' and number > 1`)
+	n, err := setupsql.New(tx).CountPublishedVersionsAfterFirst(ctx)
+	return int(n), err
 }
 
 // ElementTypes conta i tipi di elemento.
 func ElementTypes(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from element_types`)
+	n, err := setupsql.New(tx).CountElementTypes(ctx)
+	return int(n), err
 }
 
 // ActiveReviewTeams conta le unità non archiviate che valutano per almeno un tipo di valutazione.
 func ActiveReviewTeams(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from org_units u where not u.archived
-		and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)`)
+	n, err := setupsql.New(tx).CountActiveReviewTeams(ctx)
+	return int(n), err
 }
 
 // ActiveReviewTypes conta i tipi di valutazione non archiviati.
 func ActiveReviewTypes(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from review_types where not archived`)
+	n, err := setupsql.New(tx).CountActiveReviewTypes(ctx)
+	return int(n), err
 }
 
 // ActivePolicies conta le regole di approvazione attive (escluse quelle interne).
 func ActivePolicies(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from approval_policies where active and stage not like '@%'`)
+	n, err := setupsql.New(tx).CountActivePolicies(ctx)
+	return int(n), err
 }
 
 // ReviewTeamsWithoutMembers conta le unità che valutano, non archiviate, senza membri.
 func ReviewTeamsWithoutMembers(ctx context.Context, tx pgx.Tx) (int, error) {
-	return count(ctx, tx, `select count(*) from org_units u where not u.archived
-		and exists (select 1 from review_types y where y.tenant_id = u.tenant_id and y.unit_id = u.id)
-		and not exists (select 1 from unit_members m where m.tenant_id = u.tenant_id and m.unit_id = u.id
-		  and (m.valid_to is null or m.valid_to >= current_date))`)
+	n, err := setupsql.New(tx).CountReviewTeamsWithoutMembers(ctx)
+	return int(n), err
 }
 
 // RequestReviewTypeKeys elenca le chiavi dei tipi di valutazione di richiesta o di impatto non archiviati.
 func RequestReviewTypeKeys(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, `select key from review_types where not archived and scope in ('request', 'impact')`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return setupsql.New(tx).RequestReviewTypeKeys(ctx)
 }

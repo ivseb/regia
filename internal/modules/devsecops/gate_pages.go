@@ -5,6 +5,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// Le due query restano testuali: il filtro (where), il numero di righe e la posizione si compongono a runtime
+// con i filtri facoltativi dell'elenco delle decisioni, e sqlc non esprime un frammento di SQL passato come parametro.
+//
 // Pagina per consegna, mai per evento. Una verifica post-installazione non
 // sostituisce la decisione presa prima di installare.
 func (s *Service) gatePage(ctx context.Context, tx pgx.Tx, p *GatePage, size int, where string, args []any) ([]string, error) {

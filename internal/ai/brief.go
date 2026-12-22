@@ -24,10 +24,14 @@ type BriefInput struct {
 	Sources []BriefSource `json:"sources"`
 	Apps    []BriefApp    `json:"apps"`
 }
+
+// BriefSource è un estratto di testo numerato che il chiamante dà alla proposta; il modello cita gli estratti per ID, mai per contenuto.
 type BriefSource struct {
 	ID   int    `json:"id"`
 	Text string `json:"text"`
 }
+
+// BriefApp è un applicativo del catalogo passato alla proposta d'impatto: il modello decide se le fonti ne chiedono la modifica, la verifica o l'esclusione e cita il passaggio tra gli estratti indicati in Refs (BriefSource.ID).
 type BriefApp struct {
 	Key   string `json:"key"`
 	Code  string `json:"code"`
@@ -54,29 +58,35 @@ func (in BriefInput) valid() bool {
 	}
 	keys := map[string]bool{}
 	for _, a := range in.Apps {
-		if a.Key == "" || keys[a.Key] || len(a.Key) > 64 || len(a.Code) > 128 || len(a.Via) > 64 || len(a.Match) > 10 || utf8.RuneCountInString(a.Name) > 500 || utf8.RuneCountInString(a.About) > 180 || len(a.Refs) < 1 || len(a.Refs) > 6 {
+		if !a.valid(ids, keys) {
 			return false
-		}
-		for _, id := range a.Refs {
-			if !ids[id] {
-				return false
-			}
 		}
 		keys[a.Key] = true
 	}
 	return true
 }
 
+// valid verifica i limiti dell'applicazione, che non ripeta una chiave già vista e che citi solo estratti esistenti.
+func (a BriefApp) valid(ids map[int]bool, keys map[string]bool) bool {
+	if a.Key == "" || keys[a.Key] || len(a.Key) > 64 || len(a.Code) > 128 || len(a.Via) > 64 || len(a.Match) > 10 || utf8.RuneCountInString(a.Name) > 500 || utf8.RuneCountInString(a.About) > 180 || len(a.Refs) < 1 || len(a.Refs) > 6 {
+		return false
+	}
+	for _, id := range a.Refs {
+		if !ids[id] {
+			return false
+		}
+	}
+	return true
+}
+
+// Brief propone titolo, requisiti, domande aperte e impatti sugli applicativi a partire dagli estratti ricevuti. Serve portal.submit o element.write, e anche element.read con element.write se ci sono applicativi; l'organizzazione deve essere quella dell'input. Restituisce la risposta del modello e l'uso (token, ms, dollari); ErrForbidden se manca un permesso.
 func (s *Service) Brief(ctx context.Context, tenant string, actor engine.Actor, in BriefInput) (any, error) {
 	return s.BriefProgress(ctx, tenant, actor, in, nil)
 }
 
 // BriefProgress emits only lifecycle events, never partial or unvalidated model output.
 func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine.Actor, in BriefInput, progress func(string)) (any, error) {
-	if actor.MemberID == "" || tenant != in.Tenant || !(actor.Has("portal.submit") || actor.Has("element.write")) {
-		return nil, ErrForbidden
-	}
-	if len(in.Apps) > 0 && !(actor.Has("element.read") && actor.Has("element.write")) {
+	if !canBrief(actor, tenant, in) {
 		return nil, ErrForbidden
 	}
 	if !in.valid() {
@@ -107,7 +117,7 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 		in.Apps[i].About = mask.Mask(a.About)
 		in.Apps[i].Code = mask.Mask(a.Code)
 	}
-	data, err := json.Marshal(map[string]any{"sources": in.Sources, "apps": in.Apps})
+	data, err := json.Marshal(briefRequest{Apps: in.Apps, Sources: in.Sources})
 	if err != nil {
 		return nil, err
 	}
@@ -125,12 +135,42 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 	if progress != nil {
 		progress("validating")
 	}
+	// La risposta del modello è JSON libero: resta una mappa.
 	var answer map[string]any
 	if resp.Stop == StopRefusal || parseJSONObject(resp.Message.Text, &answer) != nil || answer["title"] == nil {
 		return nil, &Error{Status: 502, Code: "ai.brief_incomplete", Msg: "Proposta incompleta. Riduci il testo e riprova."}
 	}
-	return map[string]any{"answer": answer, "usage": map[string]any{
-		"input": resp.InputTokens, "output": resp.OutputTokens, "ms": time.Since(start).Milliseconds(),
-		"usd": CostCached(target.Provider, target.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens),
-	}}, nil
+	return briefResult{Answer: answer, Usage: briefUsage{Input: resp.InputTokens, Ms: time.Since(start).Milliseconds(), Output: resp.OutputTokens,
+		USD: CostCached(target.Provider, target.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens)}}, nil
+}
+
+// canBrief dice se la persona può chiedere la proposta: serve poter inviare, e per le applicazioni anche leggere e scrivere.
+func canBrief(actor engine.Actor, tenant string, in BriefInput) bool {
+	if actor.MemberID == "" || tenant != in.Tenant || !(actor.Has("portal.submit") || actor.Has("element.write")) {
+		return false
+	}
+	if len(in.Apps) > 0 && !(actor.Has("element.read") && actor.Has("element.write")) {
+		return false
+	}
+	return true
+}
+
+// briefRequest è il testo mandato al modello. I campi stanno in ordine alfabetico delle chiavi,
+// come le serializzava la mappa di prima: il testo del messaggio non deve cambiare.
+type briefRequest struct {
+	Apps    []BriefApp    `json:"apps"`
+	Sources []BriefSource `json:"sources"`
+}
+
+// briefResult è la risposta della proposta: il JSON del modello e il consumo.
+type briefResult struct {
+	Answer map[string]any `json:"answer"`
+	Usage  briefUsage     `json:"usage"`
+}
+
+type briefUsage struct {
+	Input  int64   `json:"input"`
+	Ms     int64   `json:"ms"`
+	Output int64   `json:"output"`
+	USD    float64 `json:"usd"`
 }

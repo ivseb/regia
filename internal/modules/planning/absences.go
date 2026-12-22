@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/planning/internal/planboardsql"
 	"regia/internal/platform/calendar"
 )
 
@@ -14,25 +15,15 @@ import (
 // del team (migrazione 0038): un'assenza di una giornata intera pesa le ore giornaliere
 // della persona per la sua allocazione nel team, una parziale le ore indicate.
 func applyAbsences(ctx context.Context, tx pgx.Tx, teams []TeamLoad, idx map[string]int, from, to time.Time) error {
-	rows, err := tx.Query(ctx, `
-		select tm.unit_id::text, m.weekly_hours::float8, tm.allocation_pct,
-		       a.from_date, a.to_date, a.hours_per_day::float8
-		from unit_members tm
-		join org_units t on t.tenant_id = tm.tenant_id and t.id = tm.unit_id and t.kind = 'team'
-		join members m on m.tenant_id = tm.tenant_id and m.id = tm.member_id
-		join member_absences a on a.tenant_id = tm.tenant_id and a.member_id = tm.member_id
-		where a.to_date >= $1::date and a.from_date <= $2::date`, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	rows, err := planboardsql.New(tx).TeamAbsences(ctx, planboardsql.TeamAbsencesParams{FromDate: from.Format(time.DateOnly), ToDate: to.Format(time.DateOnly)})
 	if err != nil {
 		return err
 	}
-	var teamID string
-	var weekly, perDayPartial *float64
-	var pct int
-	var aFrom, aTo time.Time
-	_, err = pgx.ForEachRow(rows, []any{&teamID, &weekly, &pct, &aFrom, &aTo, &perDayPartial}, func() error {
-		i, ok := idx[teamID]
+	for _, r := range rows {
+		weekly, perDayPartial, pct, aFrom, aTo := r.WeeklyHours, r.HoursPerDay, int(r.AllocationPct), r.FromDate, r.ToDate
+		i, ok := idx[r.UnitID]
 		if !ok || weekly == nil {
-			return nil
+			continue
 		}
 		cal := teams[i].cal
 		daily := *weekly / float64(cal.Nominal())
@@ -59,7 +50,6 @@ func applyAbsences(ctx context.Context, tx pgx.Tx, teams []TeamLoad, idx map[str
 			c := teams[i].Weeks[w].Capacity - days
 			teams[i].Weeks[w].Capacity = math.Max(math.Round(c*10)/10, 0)
 		}
-		return nil
-	})
-	return err
+	}
+	return nil
 }

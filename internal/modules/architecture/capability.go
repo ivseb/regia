@@ -12,9 +12,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/architecture/internal/archsql"
 	"regia/internal/platform/sqlval"
 )
 
+// CapabilityApp è un'applicazione che sostiene una capability, con criticità, classificazione TIME e team; Retired segna quelle dismesse.
 type CapabilityApp struct {
 	ID          string  `json:"id"`
 	Key         string  `json:"key"`
@@ -27,12 +29,15 @@ type CapabilityApp struct {
 	Retired     bool    `json:"retired"`
 }
 
+// CapabilityAsset è un asset logico che realizza una capability.
 type CapabilityAsset struct {
 	ID   string `json:"id"`
 	Key  string `json:"key"`
 	Name string `json:"name"`
 }
 
+// Capability è una capacità di business nell'albero delle capability, con livello e percorso dalla radice,
+// le applicazioni che la sostengono e gli asset che la realizzano.
 type Capability struct {
 	ID            string            `json:"id"`
 	Key           string            `json:"key"`
@@ -62,75 +67,43 @@ func (s *Service) Capabilities(ctx context.Context, tx pgx.Tx, actor engine.Acto
 }
 
 func capabilities(ctx context.Context, tx pgx.Tx, onlyID string) ([]Capability, error) {
-	rows, err := tx.Query(ctx, `
-		with recursive caps as (
-			select e.id, e.parent_id, e.title, c.position from elements e
-			join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		), tree(id, level, path, sort) as (
-			select id, 1, array[title], array[lpad(position::text, 6, '0') || lower(title)] from caps
-			where parent_id is null or parent_id not in (select id from caps)
-			union all
-			select c.id, t.level + 1, t.path || c.title, t.sort || (lpad(c.position::text, 6, '0') || lower(c.title))
-			from caps c join tree t on c.parent_id = t.id where t.level < 20
-		)
-		select e.id, e.ref, e.title, e.body_text, c.code, case when tree.level = 1 then null else e.parent_id end,
-		       tree.level, tree.path, c.criticality, c.position, coalesce(o.name, ''), coalesce(o.category, ''), c.owner_unit_id, u.name
-		from tree
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = tree.id
-		join ext_capability c on c.tenant_id = e.tenant_id and c.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join org_units u on u.tenant_id = c.tenant_id and u.id = c.owner_unit_id
-		where $1 = '' or e.id::text = $1
-		order by tree.sort`, onlyID)
-	if err != nil {
-		return nil, err
+	q := archsql.New(tx)
+	rows, err := q.CapabilityTree(ctx, onlyID)
+	if err != nil || len(rows) == 0 {
+		return []Capability{}, err
 	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Capability, error) {
-		var c Capability
-		err := r.Scan(&c.ID, &c.Key, &c.Name, &c.Description, &c.Code, &c.ParentID, &c.Level, &c.Path, &c.Criticality, &c.Position,
-			&c.State, &c.StateCategory, &c.OwnerUnitID, &c.OwnerUnit)
-		c.Apps, c.Assets = []CapabilityApp{}, []CapabilityAsset{}
-		return c, err
-	})
-	if err != nil || len(list) == 0 {
-		return list, err
-	}
+	list := make([]Capability, len(rows))
 	idx := map[string]int{}
-	ids := make([]string, len(list))
-	for i, c := range list {
-		idx[c.ID], ids[i] = i, c.ID
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		list[i] = Capability{ID: r.ID, Key: r.Ref, Name: r.Title, Description: r.BodyText, Code: r.Code, ParentID: r.ParentID, Level: int(r.Level),
+			Path: r.Path, Criticality: r.Criticality, Position: int(r.Position), State: r.State, StateCategory: r.StateCategory,
+			OwnerUnitID: r.OwnerUnitID, OwnerUnit: r.OwnerUnit, Apps: []CapabilityApp{}, Assets: []CapabilityAsset{}}
+		idx[r.ID], ids[i] = i, r.ID
 	}
-	arows, err := tx.Query(ctx, `
-		select r.target_id, e.id, e.ref, e.title, t.key, a.code, a.criticality, coalesce(a.supports_critical_function, false),
-		       a.time_rating, tm.name, coalesce(o.category, '') = 'done'
-		from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = 'capability'
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.source_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join org_units tm on tm.tenant_id = a.tenant_id and tm.id = a.owner_team_id
-		where r.target_id = any($1::uuid[]) order by e.title`, ids)
+	links, err := q.CapabilityLinks(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var capID, typeKey string
-	var a CapabilityApp
-	_, err = pgx.ForEachRow(arows, []any{&capID, &a.ID, &a.Key, &a.Name, &typeKey, &a.Code, &a.Criticality, &a.DORA, &a.Time, &a.Team, &a.Retired}, func() error {
-		c := &list[idx[capID]]
-		if typeKey == AppType {
-			c.Apps = append(c.Apps, a)
+	for _, l := range links {
+		c := &list[idx[l.CapabilityID]]
+		if l.TypeKey == AppType {
+			c.Apps = append(c.Apps, CapabilityApp{ID: l.ID, Key: l.Ref, Name: l.Title, Code: l.Code, Criticality: l.Criticality, DORA: l.Dora,
+				Time: l.TimeRating, Team: l.Team, Retired: l.Retired})
 		} else {
-			c.Assets = append(c.Assets, CapabilityAsset{ID: a.ID, Key: a.Key, Name: a.Name})
+			c.Assets = append(c.Assets, CapabilityAsset{ID: l.ID, Key: l.Ref, Name: l.Title})
 		}
-		return nil
-	})
-	return list, err
+	}
+	return list, nil
 }
 
+// parentChange è il valore del genitore nella storia dell'elemento.
+type parentChange struct {
+	Parent *string `json:"parent"`
+}
+
+// CapabilityInput è la creazione o la modifica di una capability: un campo nil resta invariato in modifica.
+// ParentID vuoto sposta la capability alla radice; Position è tra 0 e 999999, Criticality una delle quattro scale (bassa, media, alta, critica).
 type CapabilityInput struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
@@ -162,6 +135,7 @@ func (in *CapabilityInput) validate() error {
 	return nil
 }
 
+// CreateCapability crea una capability; serve PermWrite e il nome è obbligatorio.
 func (s *Service) CreateCapability(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CapabilityInput) (*Capability, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -191,15 +165,14 @@ func (s *Service) createCapability(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return "", err
 	}
-	pos := 0
+	q := archsql.New(tx)
+	pos := int32(0)
 	if in.Position != nil {
-		pos = *in.Position
-	} else if err := tx.QueryRow(ctx, `select coalesce(max(c.position) + 10, 0) from ext_capability c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.element_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.parent_id is not distinct from $1::uuid and e.id <> $2`, sqlval.NullableTrim(parent), el.ID).Scan(&pos); err != nil {
+		pos = int32(*in.Position)
+	} else if pos, err = q.NextCapabilityPosition(ctx, archsql.NextCapabilityPositionParams{ParentID: optionalNonBlank(parent), ElementID: el.ID}); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_capability (tenant_id, element_id, position) values (app_tenant(), $1, $2)`, el.ID, pos); err != nil {
+	if err := q.InsertCapability(ctx, archsql.InsertCapabilityParams{ElementID: el.ID, Position: pos}); err != nil {
 		return "", err
 	}
 	if err := writeCapability(ctx, tx, el.ID, in); err != nil {
@@ -212,17 +185,18 @@ func (s *Service) createCapability(ctx context.Context, tx pgx.Tx, actor engine.
 }
 
 func writeCapability(ctx context.Context, tx pgx.Tx, id string, in CapabilityInput) error {
-	var code any
+	var code *string
 	if in.Code != nil && *in.Code != "" {
-		code = *in.Code
+		code = in.Code
 	}
-	_, err := tx.Exec(ctx, `update ext_capability set
-		code = case when $2 then $3 else code end,
-		criticality = case when $4 then nullif($5, '') else criticality end,
-		position = coalesce($6, position),
-		owner_unit_id = case when $7 then $8::uuid else owner_unit_id end
-		where element_id = $1`,
-		id, in.Code != nil, code, in.Criticality != nil, sqlval.Deref(in.Criticality), in.Position, in.OwnerUnitID != nil, sqlval.NullableTrim(sqlval.Deref(in.OwnerUnitID)))
+	var position *int32
+	if in.Position != nil {
+		p := int32(*in.Position)
+		position = &p
+	}
+	err := archsql.New(tx).WriteCapability(ctx, archsql.WriteCapabilityParams{ElementID: id, SetCode: in.Code != nil, Code: code,
+		SetCriticality: in.Criticality != nil, Criticality: sqlval.Deref(in.Criticality), Position: position,
+		SetOwnerUnit: in.OwnerUnitID != nil, OwnerUnitID: optionalNonBlank(sqlval.Deref(in.OwnerUnitID))})
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "ext_capability_code_uq"):
@@ -244,27 +218,21 @@ func checkParent(ctx context.Context, tx pgx.Tx, id, parent string) error {
 	if ok, err := isType(ctx, tx, parent, CapabilityType); err != nil || !ok {
 		return firstErr(err, engine.NotFound("parent_id", "", "capability padre inesistente"))
 	}
-	var cycle bool
-	var depth int
-	err := tx.QueryRow(ctx, `with recursive up(id, parent_id, n) as (
-			select id, parent_id, 1 from elements where id = $1
-			union all select e.id, e.parent_id, up.n + 1 from elements e join up on e.id = up.parent_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and up.n < 50
-		) select coalesce(bool_or(id::text = $2), false), count(*) from up`, parent, id).Scan(&cycle, &depth)
+	q := archsql.New(tx)
+	up, err := q.CapabilityAncestors(ctx, archsql.CapabilityAncestorsParams{ParentID: &parent, ElementID: &id})
 	if err != nil {
 		return err
 	}
-	if cycle {
+	if up.Cycle {
 		return engine.InvalidCode("validation.architecture.capability_cycle", "parent_id", "una capability non può stare dentro sé stessa o una sua sotto-capability")
 	}
-	var below int
+	var below int32
 	if id != "" {
-		if err := tx.QueryRow(ctx, `with recursive down(id, n) as (
-				select $1::uuid, 0 union all select e.id, d.n + 1 from elements e join down d on e.parent_id = d.id where d.n < 50 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			) select max(n) from down`, id).Scan(&below); err != nil {
+		if below, err = q.CapabilityDepthBelow(ctx, id); err != nil {
 			return err
 		}
 	}
-	if depth+1+below > maxCapabilityDepth {
+	if int(up.Depth)+1+int(below) > maxCapabilityDepth {
 		return engine.InvalidParams("validation.architecture.capability_depth", "parent_id", map[string]any{"max": maxCapabilityDepth}, "troppi livelli (massimo %d)", maxCapabilityDepth)
 	}
 	return nil
@@ -281,6 +249,7 @@ func (s *Service) capability(ctx context.Context, tx pgx.Tx, id string) (*Capabi
 	return &list[0], nil
 }
 
+// UpdateCapability modifica solo i campi non nil di una capability, indicata per id, chiave, codice o nome; serve PermWrite.
 func (s *Service) UpdateCapability(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in CapabilityInput) (*Capability, error) {
 	if !actor.Has(PermWrite) {
 		return nil, engine.ErrForbidden
@@ -309,12 +278,11 @@ func (s *Service) UpdateCapability(ctx context.Context, tx pgx.Tx, actor engine.
 					return nil, err
 				}
 			}
-			if _, err := tx.Exec(ctx, `update elements set parent_id = $2, version = version + 1, updated_at = now(), updated_by = $3 where id = $1`,
-				n.ID, sqlval.NullableTrim(parent), sqlval.NullableTrim(actor.MemberID)); err != nil {
+			if err := archsql.New(tx).MoveElementParent(ctx, archsql.MoveElementParentParams{ID: n.ID, ParentID: optionalNonBlank(parent),
+				MemberID: optionalNonBlank(actor.MemberID)}); err != nil {
 				return nil, err
 			}
-			if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "work", "parent", map[string]any{"parent": sqlval.NullableTrim(parent)},
-				map[string]any{"parent": el.ParentID}); err != nil {
+			if err := engine.AddActivity(ctx, tx, n.ID, actor.MemberID, "work", "parent", parentChange{optionalNonBlank(parent)}, parentChange{el.ParentID}); err != nil {
 				return nil, err
 			}
 		}
@@ -353,6 +321,7 @@ func (s *Service) LinkCapability(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return err
 }
 
+// UnlinkCapability toglie il legame tra una capability e un'applicazione o un asset logico (sostiene o realizza); serve PermWrite.
 func (s *Service) UnlinkCapability(ctx context.Context, tx pgx.Tx, actor engine.Actor, capRef, elementRef string) error {
 	if !actor.Has(PermWrite) {
 		return engine.ErrForbidden

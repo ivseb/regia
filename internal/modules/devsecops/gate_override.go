@@ -10,7 +10,9 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/devsecops/internal/gatesql"
 	"regia/internal/modules/grc"
+	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -35,26 +37,35 @@ func (s *Service) activeOverride(ctx context.Context, tx pgx.Tx, g *gateCtx) (*O
 	if g.policy == nil || !g.policy.OverrideEnabled || g.overrideScope == "" {
 		return nil, nil
 	}
-	var o OverrideRef
-	var exp *time.Time
-	reqID := any(nil)
-	if g.reqID != "" {
-		reqID = g.reqID
-	}
-	err := tx.QueryRow(ctx, `select o.id::text, o.status, o.reason, o.expires_at, coalesce(m.display_name, ''), o.decided_at,
-			coalesce((select array_agg(distinct dm.display_name) from approval_steps st
-				join members dm on dm.tenant_id = st.tenant_id and dm.id = st.decided_by
-				where st.tenant_id = o.tenant_id and st.request_id = o.approval_request_id and st.decision in ('approved', 'approved_with_conditions')), '{}'::text[])
-		from gate_overrides o join gate_decisions dg on dg.id=o.decision_id and dg.tenant_id=o.tenant_id and dg.override_scope=$6 left join members m on m.tenant_id = o.tenant_id and m.id = o.requested_by
-		where o.application_element_id = $1 and o.environment = $2 and o.status = 'approved' and o.expires_at > $3
-		  and (o.version is null or lower(o.version) = lower($4))
-		  and (o.request_element_id is null or o.request_element_id = $5::uuid)
-		order by o.expires_at desc limit 1`, g.appID, g.env, g.now, g.in.Version, reqID, g.overrideScope).Scan(&o.ID, &o.Status, &o.Reason, &exp, &o.RequestedBy, &o.DecidedAt, &o.ApprovedBy)
+	row, err := gatesql.New(tx).ActiveOverride(ctx, gatesql.ActiveOverrideParams{Scope: g.overrideScope, AppID: g.appID, Env: g.env, Now: &g.now,
+		Version: g.in.Version, RequestID: sqlval.OptionalString(g.reqID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	o.ExpiresAt = exp
-	return &o, err
+	if err != nil {
+		return nil, err
+	}
+	return &OverrideRef{ID: row.ID, Status: row.Status, Reason: row.Reason, ExpiresAt: row.ExpiresAt, RequestedBy: row.RequestedBy,
+		ApprovedBy: row.ApprovedBy, DecidedAt: row.DecidedAt}, nil
+}
+
+// Dati della storia dell'applicazione e della richiesta per le tre mosse di un override: le chiavi sono lette dalla
+// timeline, quindi non cambiano.
+type gateOverrideRequestActivity struct {
+	Override    string `json:"override"`
+	Environment string `json:"environment"`
+	Decision    string `json:"decision"`
+	Reason      string `json:"reason"`
+}
+
+type gateOverrideDecisionActivity struct {
+	Override    string `json:"override"`
+	Environment string `json:"environment"`
+	Comment     string `json:"comment"`
+}
+
+type gateOverrideRevokeActivity struct {
+	Override string `json:"override"`
 }
 
 // OverrideView è un override con i suoi dati.
@@ -75,6 +86,8 @@ type OverrideView struct {
 	ApprovalID  *string    `json:"approval_request_id,omitempty"`
 }
 
+// loadOverrides resta testuale: il filtro (where) lo scrive il chiamante per applicazione, richiesta, change o
+// decisione, e la pagina si compone con page.window.
 func (s *Service) loadOverrides(ctx context.Context, tx pgx.Tx, page *HistoryPage, where string, args ...any) ([]OverrideView, error) {
 	rows, err := tx.Query(ctx, `select o.id::text, o.decision_id::text, o.application_element_id::text, o.request_element_id::text, o.environment, coalesce(o.version, ''),
 		o.reason, o.hours, o.status, coalesce(m.display_name, ''), o.requested_at, o.decided_at, o.expires_at, o.approval_request_id::text
@@ -155,17 +168,15 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	if s.ap == nil {
 		return nil, engine.InvalidCode("validation.devsecops.approval_unavailable", "approval", "motore delle approvazioni non disponibile")
 	}
-	var appID, env, version, outcome, mode string
-	var reqID *string
-	var scoped bool
-	err := tx.QueryRow(ctx, `select application_element_id::text, request_element_id::text, environment, coalesce(version, ''), outcome, mode,override_scope is not null
-		from gate_decisions where id::text = $1`, decisionID).Scan(&appID, &reqID, &env, &version, &outcome, &mode, &scoped)
+	gq := gatesql.New(tx)
+	dec, err := gq.DecisionForOverride(ctx, decisionID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	appID, env, version, outcome, reqID, scoped := dec.ApplicationElementID, dec.Environment, dec.Version, dec.Outcome, dec.RequestElementID, dec.Scoped
 	if !scoped {
 		return nil, engine.InvalidValue("decision", "ripeti il gate per confermare il perimetro della deroga")
 	}
@@ -198,16 +209,16 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := lock(ctx, tx, "dso/gate/"+appID); err != nil {
 		return nil, err
 	}
-	var pending bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from gate_overrides o join gate_decisions d on d.id=o.decision_id where o.application_element_id = $1 and o.environment = $2 and o.status='pending' and (o.decision_id::text=$3 or d.override_scope=(select override_scope from gate_decisions where id::text=$3)))`, appID, env, decisionID).Scan(&pending); err != nil {
+	pending, err := gq.PendingOverrideForDecision(ctx, gatesql.PendingOverrideForDecisionParams{AppID: appID, Env: env, DecisionID: decisionID})
+	if err != nil {
 		return nil, err
 	}
 	if pending {
 		return nil, engine.Duplicate("decision", "c'è già un override in attesa di approvazione per %s in %s", app.Key, env)
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into gate_overrides (tenant_id, id, decision_id, application_element_id, request_element_id, environment, version, reason, hours, requested_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, decisionID, appID, reqID, env, sqlval.NullableTrim(version), reason, hours, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := gq.InsertOverride(ctx, gatesql.InsertOverrideParams{ID: id, DecisionID: decisionID, ApplicationID: appID, RequestID: reqID, Environment: env,
+		Version: sqlval.OptionalString(strings.TrimSpace(version)), Reason: reason, Hours: int32(hours), RequestedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID))}); err != nil {
 		return nil, err
 	}
 	rq, err := s.ap.OpenSubjectWith(ctx, tx, actor, app, gateOverrideSubject, gateOverrideStage, "Override del gate", approval.Facts{})
@@ -217,15 +228,15 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 	if rq == "" {
 		return nil, engine.InvalidCode("validation.devsecops.override_no_approvers", "approval", "nessun approvatore degli override: configurali in Configurazione → Gate di rilascio")
 	}
-	if _, err := tx.Exec(ctx, "update gate_overrides set approval_request_id = $2 where id = $1", id, rq); err != nil {
+	if err := gq.SetOverrideApproval(ctx, gatesql.SetOverrideApprovalParams{ID: id, ApprovalRequestID: &rq}); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"override": id, "environment": env, "decision": decisionID, "reason": reason}
+	payload := gateOverrideRequestActivity{Override: id, Environment: env, Decision: decisionID, Reason: reason}
 	if err := engine.AddActivity(ctx, tx, appID, actor.MemberID, "gate", "override_requested", payload, nil); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.gate_override_request", "gate_override", id, map[string]any{
-		"application": appID, "environment": env, "decision": decisionID, "hours": hours, "approval": rq}); err != nil {
+	if err := gateAuditPayload(ctx, tx, actor, "devsecops.gate_override_request", "gate_override", id,
+		gateOverrideRequestAudit{Application: appID, Environment: env, Decision: decisionID, Hours: hours, Approval: rq}); err != nil {
 		return nil, err
 	}
 	list, err := s.loadOverrides(ctx, tx, nil, "o.id::text = $1", id)
@@ -237,27 +248,26 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 
 // closeOverride applica l'esito dell'approvazione.
 func (s *Service) closeOverride(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID, outcome, comment string) error {
-	var id, appID, env string
-	var reqID *string
-	var hours int
-	err := tx.QueryRow(ctx, `select id::text, application_element_id::text, request_element_id::text, environment, hours from gate_overrides
-		where approval_request_id::text = $1 for update`, requestID).Scan(&id, &appID, &reqID, &env, &hours)
+	gq := gatesql.New(tx)
+	ov, err := gq.OverrideByApproval(ctx, requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	id, appID, env, reqID := ov.ID, ov.ApplicationElementID, ov.Environment, ov.RequestElementID
 	status, field := "rejected", "override_rejected"
-	var exp any
+	var exp *time.Time
 	if outcome == "approved" || outcome == "approved_with_conditions" {
 		status, field = "approved", "override_approved"
-		exp = s.now().Add(time.Duration(hours) * time.Hour)
+		at := s.now().Add(time.Duration(ov.Hours) * time.Hour)
+		exp = &at
 	}
-	if _, err := tx.Exec(ctx, "update gate_overrides set status = $2, decided_at = now(), expires_at = $3 where id = $1", id, status, exp); err != nil {
+	if err := gq.DecideOverride(ctx, gatesql.DecideOverrideParams{ID: id, Status: status, ExpiresAt: exp}); err != nil {
 		return err
 	}
-	payload := map[string]any{"override": id, "environment": env, "comment": comment}
+	payload := gateOverrideDecisionActivity{Override: id, Environment: env, Comment: comment}
 	els := []string{appID}
 	if reqID != nil {
 		els = append(els, *reqID)
@@ -267,7 +277,7 @@ func (s *Service) closeOverride(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return err
 		}
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.gate_"+field, "gate_override", id, map[string]any{"application": appID, "environment": env, "outcome": outcome})
+	return gateAuditPayload(ctx, tx, actor, "devsecops.gate_"+field, "gate_override", id, gateOverrideDecisionAudit{Application: appID, Environment: env, Outcome: outcome})
 }
 
 // RevokeOverride ritira un override in attesa o approvato (chi configura il modulo).
@@ -275,34 +285,92 @@ func (s *Service) RevokeOverride(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !CanConfigure(actor) {
 		return engine.ErrForbidden
 	}
-	var appID, status string
-	var rq *string
-	err := tx.QueryRow(ctx, `select application_element_id::text, status, approval_request_id::text from gate_overrides where id::text = $1 for update`, id).Scan(&appID, &status, &rq)
+	gq := gatesql.New(tx)
+	ov, err := gq.OverrideForRevoke(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	appID, status, rq := ov.ApplicationElementID, ov.Status, ov.ApprovalRequestID
 	if status != "pending" && status != "approved" {
 		return engine.InvalidCode("validation.devsecops.override_closed", "override", "l'override è già chiuso")
 	}
-	if _, err := tx.Exec(ctx, "update gate_overrides set status = 'revoked', decided_at = now() where id::text = $1", id); err != nil {
+	if err := gq.RevokeOverrideRow(ctx, id); err != nil {
 		return err
 	}
 	if status == "pending" && rq != nil {
-		if _, err := tx.Exec(ctx, "update approval_requests set status = 'cancelled', closed_at = now() where id::text = $1 and status = 'pending'", *rq); err != nil {
+		if err := gq.CancelApprovalRequest(ctx, *rq); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update approval_steps set decision = 'skipped' where request_id::text = $1 and decision = 'pending'", *rq); err != nil {
+		if err := gq.SkipPendingApprovalSteps(ctx, *rq); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1::uuid)", *rq); err != nil {
+		if err := gq.RefreshApprovalAssignees(ctx, *rq); err != nil {
 			return err
 		}
 	}
-	if err := engine.AddActivity(ctx, tx, appID, actor.MemberID, "gate", "override_revoked", map[string]any{"override": id}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, appID, actor.MemberID, "gate", "override_revoked", gateOverrideRevokeActivity{Override: id}, nil); err != nil {
 		return err
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.gate_override_revoke", "gate_override", id, map[string]any{"application": appID})
+	return gateAuditPayload(ctx, tx, actor, "devsecops.gate_override_revoke", "gate_override", id, gateOverrideRevokeAudit{Application: appID})
+}
+
+// gateAuditPayload scrive nel registro un'azione del gate con i dati in una struct: auditEvent, condiviso con il
+// resto del modulo, accetta solo mappe. Le chiavi dei dati restano quelle lette dal registro.
+func gateAuditPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
+}
+
+type gateDecisionAudit struct {
+	Application string `json:"application"`
+	Request     string `json:"request"`
+	Environment string `json:"environment"`
+	Version     string `json:"version"`
+	Commit      string `json:"commit"`
+	Change      string `json:"change"`
+	Result      string `json:"result"`
+	RawResult   string `json:"raw_result"`
+	Mode        string `json:"mode"`
+	Overridden  bool   `json:"overridden"`
+	Reasons     int    `json:"reasons"`
+}
+
+type gateOverrideRequestAudit struct {
+	Application string `json:"application"`
+	Environment string `json:"environment"`
+	Decision    string `json:"decision"`
+	Hours       int    `json:"hours"`
+	Approval    string `json:"approval"`
+}
+
+type gateOverrideDecisionAudit struct {
+	Application string `json:"application"`
+	Environment string `json:"environment"`
+	Outcome     string `json:"outcome"`
+}
+
+type gateOverrideRevokeAudit struct {
+	Application string `json:"application"`
+}
+
+type gatePolicyAudit struct {
+	Environment string `json:"environment"`
+	Mode        string `json:"mode"`
+	Rules       int    `json:"rules"`
+	Override    bool   `json:"override"`
+}
+
+type gatePolicyDeleteAudit struct {
+	Environment string `json:"environment"`
+}
+
+type gateApproversAudit struct {
+	Steps int `json:"steps"`
+}
+
+type gateEvidenceMapAudit struct {
+	Items int `json:"items"`
 }

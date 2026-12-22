@@ -6,19 +6,18 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/deploysql"
 	"regia/internal/platform/i18n"
 )
 
 // Un invio diretto può non indicare il repository. Il nome del servizio
 // identifica comunque il vincolo imposto dall'associazione confermata.
 func serviceRole(ctx context.Context, tx pgx.Tx, name string) (contract.RepositoryRole, error) {
-	var role contract.RepositoryRole
-	err := tx.QueryRow(ctx, `select repository_role from connector_repositories
- where mapping_status='confirmed' and lower(service_name)=lower($1) and repository_role <> 'application' limit 1`, name).Scan(&role)
+	role, err := deploysql.New(tx).ConfirmedRepositoryRole(ctx, name)
 	if err == pgx.ErrNoRows {
 		return contract.ApplicationCode, nil
 	}
-	return role, err
+	return contract.RepositoryRole(role), err
 }
 
 func unsupportedVersion(ctx context.Context) error {

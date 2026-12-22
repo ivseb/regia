@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 )
 
 // Stato dei servizi a un istante: versione in produzione, il suo rilascio, l'ultimo rilascio
@@ -57,61 +58,38 @@ func statesAt(ctx context.Context, tx pgx.Tx, ids []string, at time.Time, curren
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select distinct on (d.service_id) d.service_id::text, d.version, d.started_at, coalesce(d.release_id::text, rr.id::text, '')
-		from deployments d
-		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
-		left join lateral (
-			select r.id from releases r left join environments re on re.tenant_id = r.tenant_id and re.id = r.environment_id
-			where r.service_id = d.service_id and lower(r.version) = lower(d.version) and r.released_at <= $2
-			  and (r.environment_id is null or re.is_production)
-			order by (r.environment_id is not null) desc, r.released_at desc limit 1) rr on d.release_id is null
-		left join installations i on i.tenant_id = d.tenant_id and i.service_id = d.service_id and i.environment_id = d.environment_id
-		where d.service_id = any($1) and d.status in ('succeeded', 'running') and d.started_at <= $2
-		  and (i.retired_at is null or i.retired_at > $2 or i.retired_at < d.started_at) -- a quell'istante non era dismessa
-		order by d.service_id, d.started_at desc`, ids, at)
+	q := vulnsql.New(tx)
+	deployed, err := q.ProductionDeployments(ctx, vulnsql.ProductionDeploymentsParams{ServiceIds: ids, At: at})
 	if err != nil {
 		return nil, err
 	}
-	var sid, ver, rel string
-	var since time.Time
 	var relIDs, verSvc, verVer []string
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &ver, &since, &rel}, func() error {
-		st := out[sid]
-		t := since
-		st.ProdVersion, st.ProdSince, st.ReleaseID = ver, &t, rel
-		if rel != "" {
-			relIDs = append(relIDs, rel)
+	for _, d := range deployed {
+		st := out[d.ServiceID]
+		since := d.StartedAt
+		st.ProdVersion, st.ProdSince, st.ReleaseID = d.Version, &since, d.ReleaseID
+		if d.ReleaseID != "" {
+			relIDs = append(relIDs, d.ReleaseID)
 		}
-		verSvc, verVer = append(verSvc, sid), append(verVer, ver)
-		return nil
-	}); err != nil {
-		return nil, err
+		verSvc, verVer = append(verSvc, d.ServiceID), append(verVer, d.Version)
 	}
-	rows, err = tx.Query(ctx, `select r.service_id::text, max(r.arrived_at) from release_arrivals r
-		join environments e on e.tenant_id = r.tenant_id and e.id = r.environment_id and e.is_production
-		where r.service_id = any($1) and r.arrived_at <= $2 group by 1`, ids, at)
+	arrivals, err := q.LastProductionArrivals(ctx, vulnsql.LastProductionArrivalsParams{ServiceIds: ids, At: at})
 	if err != nil {
 		return nil, err
 	}
-	var last time.Time
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &last}, func() error {
-		t := last
-		out[sid].LastProdRelease = &t
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, a := range arrivals {
+		last := a.LastAt
+		out[a.ServiceID].LastProdRelease = &last
 	}
 	if len(relIDs) > 0 {
-		rows, err = tx.Query(ctx, "select service_id::text, checks from releases where id = any($1)", relIDs)
+		checks, err := q.ReleaseChecks(ctx, relIDs)
 		if err != nil {
 			return nil, err
 		}
-		var raw []byte
-		if _, err := pgx.ForEachRow(rows, []any{&sid, &raw}, func() error {
-			return json.Unmarshal(raw, &out[sid].Checks)
-		}); err != nil {
-			return nil, err
+		for _, c := range checks {
+			if err := json.Unmarshal(c.Checks, &out[c.ServiceID].Checks); err != nil {
+				return nil, err
+			}
 		}
 	}
 	stages := allStages
@@ -173,6 +151,7 @@ func cveCounts(ctx context.Context, tx pgx.Tx, svcs, versions []string, at time.
 	if first {
 		order = "r.scanned_at asc"
 	}
+	// SQL testuale: l'ordine dei report (primo o ultimo) e le condizioni sugli stadi (cveStages) sono frammenti scelti dal chiamante.
 	rows, err := tx.Query(ctx, `
 		with cur as (select * from unnest($1::uuid[], $2::text[]) c(sid, v)),
 		rep as (
@@ -286,21 +265,15 @@ func runtimes(ctx context.Context, tx pgx.Tx, svcs, versions []string, st Settin
 			names = append(names, runtimeAliases[r.Name]...)
 		}
 	}
-	rows, err := tx.Query(ctx, `
-		with cur as (select * from unnest($1::uuid[], $2::text[]) c(sid, v))
-		select distinct b.service_id::text, lower(c.name), coalesce(c.version, '')
-		from sboms b join cur on cur.sid = b.service_id and lower(b.version) = lower(cur.v)
-		join sbom_components sc on sc.tenant_id = b.tenant_id and sc.sbom_id = b.id
-		join components c on c.tenant_id = sc.tenant_id and c.id = sc.component_id
-		where lower(c.name) = any($3) order by 1, 2, 3`, svcs, versions, names)
+	comps, err := vulnsql.New(tx).RuntimeComponents(ctx, vulnsql.RuntimeComponentsParams{ServiceIds: svcs, Versions: versions, Names: names})
 	if err != nil {
 		return nil, err
 	}
-	var sid, name, ver string
-	_, err = pgx.ForEachRow(rows, []any{&sid, &name, &ver}, func() error {
+	for _, c := range comps {
+		sid, name, ver := c.ServiceID, c.Name, c.Version
 		rt := runtimeOf(name, known)
 		if rt == "" {
-			return nil
+			continue
 		}
 		v := RuntimeView{Name: rt, Version: ver}
 		best := ""
@@ -314,13 +287,10 @@ func runtimes(ctx context.Context, tx pgx.Tx, svcs, versions []string, st Settin
 				}
 			}
 		}
-		for _, x := range out[sid] {
-			if x.Name == v.Name && x.Version == v.Version {
-				return nil
-			}
+		if slices.ContainsFunc(out[sid], func(x RuntimeView) bool { return x.Name == v.Name && x.Version == v.Version }) {
+			continue
 		}
 		out[sid] = append(out[sid], v)
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }

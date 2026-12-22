@@ -9,6 +9,10 @@ on:
     paths:
       - "site/**"
       - "docs/**"
+      - "cmd/**"
+      - "internal/**"
+      - "scripts/godocs/**"
+      - "go.mod"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -56,6 +60,14 @@ jobs:
       - name: Build
         working-directory: site
         run: node build.mjs
+
+      # Documentazione dei pacchetti Go: va generata dopo la build, che svuota site/dist.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Documentazione dei pacchetti Go
+        run: go run ./scripts/godocs -out site/dist/reference/go
 
       - name: Controllo dei link interni
         working-directory: site

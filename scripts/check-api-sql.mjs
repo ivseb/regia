@@ -26,9 +26,24 @@ function countSQL(src) {
   return src.split("\n").filter((line) => !line.trimStart().startsWith("//") && SQL.test(line)).length;
 }
 
+// Il percorso relativo distingue file omonimi di aree diverse. I nomi già
+// presenti alla radice restano validi anche sui sistemi con separatore diverso.
+function apiSources(dir, prefix = "") {
+  const sources = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const name = prefix + entry.name;
+    if (entry.isDirectory()) {
+      sources.push(...apiSources(join(dir, entry.name), `${name}/`));
+    } else if (name.endsWith(".go") && !name.endsWith("_test.go")) {
+      if (!entry.isFile()) throw new Error(`Sorgente Go non regolare: ${name}`);
+      sources.push(name);
+    }
+  }
+  return sources;
+}
+
 const counts = {};
-for (const name of readdirSync(apiDir).sort()) {
-  if (!name.endsWith(".go") || name.endsWith("_test.go")) continue;
+for (const name of apiSources(apiDir).sort()) {
   const n = countSQL(readFileSync(join(apiDir, name), "utf8"));
   if (n > 0) counts[name] = n;
 }

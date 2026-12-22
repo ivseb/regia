@@ -28,17 +28,17 @@ Guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai
 | `internal/engine/query_rel.go` | clausola di relazione e sottoquery del linguaggio di query, senza tetto di elementi (oltre 2.000 la sottoquery si annida nella query: [demand.md](demand.md), [benchmark.md](../benchmark.md#sottoquery-oltre-2000-elementi-2026-12-01)); relazioni dagli impatti (`impatta`, `impattata_da`, `impatti` su `ext_impact`, dall'ondata 4) |
 | `internal/ai/wiki` | wiki personale: pagine, revisioni (istantanee), annullamento e ripristino, condivisione (con tutta l'organizzazione o con persone e gruppi scelti), fonti a mano, stato dell'aggiornamento, collegamenti (chiavi e codici), pagine pertinenti, esportazione in Markdown (pagina con intestazione, wiki in zip con i link relativi), conservazione; non chiama il modello |
 | `internal/ai/wikiai.go` | aggiornamento della wiki con il modello (`UpdateWiki`), lavoro in background (`RunWiki`), conservazione (`PurgeWiki`), contesto per l'assistente (`wikiContext`), attore di un membro (`MemberActor`) |
-| `internal/api/wiki.go` | rotte `/api/v1/wiki/...` |
+| `internal/api/knowledge/wiki.go` | rotte `/api/v1/wiki/...` |
 | `internal/ai/grc.go` | GRC assistito: proposte di collegamento (`GRCMap`, `GRCDecide`), bozze di policy e runbook (`GRCDraft`, `GRCSaveDraft`), bozza della notifica DORA (`GRCNotice`, `GRCSaveNotice`) |
 | `internal/modules/grc/evidence_link.go` | collegamento di un'evidenza esistente a un altro controllo (`LinkEvidence`, `CanLink`) con grado di copertura, nota e origine |
 | `internal/modules/risk/dora_template.go` | modello DORA (campi dell'allegato I del Reg. di esecuzione (UE) 2025/302), precompilato dai dati dell'incidente (`PrefillDora`), Markdown (`DoraMarkdown`) |
 | `internal/modules/risk/notification_drafts.go` | versioni delle bozze delle notifiche normative (`SaveDraftVersion`, `DraftVersions`, `DraftVersionOf`) |
-| `internal/api/ai_grc.go`, `internal/api/risk_drafts.go` | rotte `/api/v1/ai/grc/...` e storia/esportazione delle bozze delle notifiche |
+| `internal/api/ai/ai_grc.go`, `internal/api/risk/risk_drafts.go` | rotte `/api/v1/ai/grc/...` e storia/esportazione delle bozze delle notifiche |
 | `web/src/grcAiApi.ts`, `pages/GrcAssistant.tsx` | riquadro «Assistente per la conformità» (schede di evidenza, controllo e rischio; requisito normativo) e «Bozza DORA con l'assistente» nella notifica |
 | `internal/ai/mcp.go` | pezzi del livello AI per il server MCP: interruttore, registro, proposte senza conversazione |
 | `internal/ai/mcpserver` | server MCP con l'SDK ufficiale `github.com/modelcontextprotocol/go-sdk` |
 | `internal/engine/notify/ai.go` | notifica `ai` (avviso del budget a chi amministra) |
-| `internal/api/ai.go` | rotte `/api/v1/ai/...` e `/api/v1/mcp`; `aiKinds(dev)` registra i fornitori |
+| `internal/api/ai/ai.go` | rotte `/api/v1/ai/...` e `/api/v1/mcp`; `aiKinds(dev)` registra i fornitori |
 | `web/src/aiApi.ts`, `pages/AiConfig.tsx`, `pages/AiUsage.tsx`, `pages/Assistant.tsx` | interfaccia (`askStream` legge lo streaming) |
 | `web/src/wikiApi.ts`, `pages/Wiki.tsx`, `pages/WikiAdd.tsx` | wiki nel profilo (`/profile/wiki`, `/profile/wiki/$id`) e «Aggiungi alla wiki» (scheda e risposte del pannello) |
 | `web/src/pages/CardAssistant.tsx`, `pages/CreateAssistant.tsx` | riquadro nella scheda (caricato solo con le funzioni pronte) e analisi nel form della nuova richiesta |
@@ -258,7 +258,7 @@ Nelle tre tabelle dei casi di test, degli impatti e delle story si conta per `or
 
 Le decisioni delle altre funzioni sono anche nel registro, ma non si leggono da lì: si conterebbero due volte. Il costo è la somma di `ai_calls.cost_usd` della funzione nel periodo; `calls` esclude le righe `regia`. Le funzioni che propongono (`proposingFeatures`) compaiono anche senza dati, prima delle altre e nell'ordine di `Features`. Interfaccia: `web/src/pages/AiYield.tsx` (`YieldPanel`), dentro `AiUsage.tsx`. Test: `internal/itest/ai_proposal_yield_test.go`.
 
-## Casi di test dalla story (`internal/ai/testcases.go`, `internal/api/testing_ai.go`, ondata A)
+## Casi di test dalla story (`internal/ai/testcases.go`, `internal/api/testmgmt/testing_ai.go`, ondata A)
 
 Funzione `test_cases` (approfondito, senza strumenti). Migrazione `0150_casi_di_test_ai.sql`; test `internal/itest/ai_test_cases_test.go`, `web/e2e/ai/ai-test-cases.spec.ts`.
 
@@ -280,7 +280,7 @@ Funzione `test_cases` (approfondito, senza strumenti). Migrazione `0150_casi_di_
 
 `web/src/pages/test/AiCaseProposals.tsx` dentro `CoverageBlock.tsx` (titolo sempre modificabile, «Modifica» apre precondizioni e passi; i passi lasciati vuoti il server li ignora); client in `testingApi.ts` (`aiOpen`, `aiPropose`, `aiDecide`), testi in `i18n/{it,en}/ai-test-cases.ts`. `internal/devtools/fakeai/test_cases.go`: un caso per ogni riga di elenco dei criteri (confidenza alta, due passi), uno di regressione per ogni bug collegato (media), uno dal titolo se non c'è altro (bassa); in più il titolo del primo caso esistente in maiuscolo e un caso senza passi, che Regia deve scartare.
 
-## Regressione per rischio (`internal/ai/regression.go`, `internal/api/testing_regression.go`, ondata B)
+## Regressione per rischio (`internal/ai/regression.go`, `internal/api/testmgmt/testing_regression.go`, ondata B)
 
 Funzione `regression` (rapido, senza strumenti, facoltativa). I candidati e il punteggio li calcola la gestione dei test senza AI (`testmgmt.RegressionCandidates`, vedi [test-management.md](test-management.md#regressione-per-rischio-0151)); qui c'è solo l'ordine con la spiegazione.
 
@@ -292,7 +292,7 @@ Funzione `regression` (rapido, senza strumenti, facoltativa). I candidati e il p
 
 Test: `internal/itest/test_regression_test.go`, `web/e2e/delivery/test-regression.spec.ts`.
 
-## Impatti dalla richiesta (`internal/ai/impacts.go`, `internal/api/demand_ai_impacts.go`, ondata C)
+## Impatti dalla richiesta (`internal/ai/impacts.go`, `internal/api/demand/demand_ai_impacts.go`, ondata C)
 
 Funzione `impacts` (approfondito, senza strumenti). Migrazione `0156_impatti_proposti_ai.sql`; test `internal/itest/ai_impacts_test.go` (`TestAIImpatti`, anche la prova all'indietro), `web/e2e/ai/ai-impacts.spec.ts`.
 
@@ -306,7 +306,7 @@ Funzione `impacts` (approfondito, senza strumenti). Migrazione `0156_impatti_pro
 - **Controlli di Regia** (`checkImpacts`): l'applicazione si cerca per chiave o codice del catalogo visibile; scartate (e contate in `skipped`) le inesistenti, le già impattate, i doppioni, quelle con la sola fonte `dependencies` e oltre le 8. Fonti: `text` e `catalog` se il modello le cita; `asset` e `similar` le aggiunge Regia quando le trova (con il dettaglio: nomi degli asset, chiavi delle richieste); `dependencies` vale solo verso un'applicazione impattata o proposta con un'altra fonte. Senza fonti riconoscibili la fonte è `catalog`. Confidenza `high` solo con `asset` o `similar`, altrimenti al massimo `medium`; tipo di intervento fra `new`, `change`, `config`, `decommission`, `none` (altrimenti `change`).
 - **Proposte:** `impact_ai_proposals` (richiesta, applicazione, posizione, tipo di intervento, motivo, confidenza, `sources` jsonb `[{kind, detail}]`, stato `proposed|accepted|edited|discarded|superseded|failed`, `impact_id`, `error`, autore). Una nuova richiesta della stessa persona supera le aperte (sue e dell'analisi all'invio). Le legge solo chi le ha create, tranne quelle dell'analisi all'invio (`at_submit`, migrazione 0162), che `OpenImpacts` dà a chiunque passi il controllo della rotta, filtrate con `CanRead` sull'applicazione.
 - **Decisione** (`impAIDecide` nell'API): per ogni accettata, in una transazione sua, `architecture.CreateImpact` con l'applicazione e il tipo di intervento (quello della proposta o quello scelto: allora `edited`); un errore diventa `failed` con il motivo, senza fermare le altre. `Service.ImpactsDecided` aggiorna gli stati e registra le righe `regia` con il modello `proposal:impact`.
-- **Visibilità:** `impacts` in `Status.features` quando la funzione ha un modello; il riquadro (`web/src/pages/AiImpactProposals.tsx`, dentro `TechnicalAnalysis` di `Analysis.tsx`) compare con la funzione pronta, l'architettura accesa (`moduleOn`) e `can_edit` dell'analisi. Le rotte controllano lo stesso (`impAIGate`: modulo `architecture` spento → `module.disabled` 404, poi `Arch.Analysis` e `CanEdit`, altrimenti 403). La proposta e la prova non pubblicano l'evento «changed» (`events.go`); la decisione sì.
+- **Visibilità:** `impacts` in `Status.features` quando la funzione ha un modello; il riquadro (`web/src/pages/AiImpactProposals.tsx`, dentro `TechnicalAnalysis` di `Analysis.tsx`) compare con la funzione pronta, l'architettura accesa (`moduleOn`) e `can_edit` dell'analisi. Le rotte controllano lo stesso (`impAIGate`: modulo `architecture` spento → `module.disabled` 404, poi `Arch.Analysis` e `CanEdit`, altrimenti 403). La proposta e la prova non pubblicano l'evento «changed» (`internal/api/shared/events.go`); la decisione sì.
 - **Prova all'indietro** (`Service.BacktestImpacts`): le richieste più recenti con almeno un impatto non annullato, visibili a chi la lancia, al massimo `limit` (20; oltre 100 `ai.backtest_limit`). Per ognuna `proposeImpacts` con `backtest`: gli impatti non si mostrano né si escludono e sono la verità (non annullati); la chiamata si registra con la funzione `impacts_backtest` (stesso modello di `impacts`, `FeatureImpactsBacktest`) e niente si salva in `impact_ai_proposals`. Per richiesta: veri, proposti, trovati, mancati, in più, costo (`CostCached`); totali con richiamo (trovati/veri) e precisione (trovati/proposti), token e costo; un errore di budget, AI spenta o non configurata ferma la prova (`stopped`). `Text` è il riepilogo in italiano.
 - **Fornitore finto** (`internal/devtools/fakeai/impacts.go`): le applicazioni degli asset citati (alta), quelle delle richieste simili (alta), quelle con una parola del nome di almeno cinque lettere nel testo (fonti testo e catalogo, «alta» che Regia riporta a media), quelle che dipendono da una già proposta (solo dipendenze, scartate); in più la prima già impattata e `APP-999`, che Regia scarta.
 
@@ -317,7 +317,7 @@ Funzione `impacts` (approfondito, senza strumenti). Migrazione `0156_impatti_pro
 - `POST …/ai-impacts/decide` `{"accept":[{"id","change_kind"}],"discard":["id"]}` → `{created:[{id, impact_id, impact_key, application, edited}], failed:[{id, application, error}], discarded, proposals}`; senza niente da decidere `validation.demand.ai_impacts_nothing`. Le proposte già decise, di altri o inesistenti si ignorano.
 - `POST /api/v1/ai/backtest/impacts` `{"limit"}` (`tenant.admin`, anche con un token) → `{model, requests, with_errors, truth, proposed, found, recall, precision, cost_usd, input_tokens, output_tokens, stopped, rows:[{request, title, truth, proposed, found, missed, extra, cost_usd, error}], text}`; con `Accept: text/plain` solo `text`. La scadenza di scrittura si allunga a un'ora.
 
-## Analisi all'invio (`internal/ai/submit.go`, `internal/api/demand_ai_intake.go`)
+## Analisi all'invio (`internal/ai/submit.go`, `internal/api/demand/demand_ai_intake.go`)
 
 Categoria di rischio e applicazioni impattate proposte dopo l'invio di una richiesta. Migrazione `0162_analisi_all_invio.sql`; test `internal/itest/ai_submit_analysis_test.go` (`TestAIAnalisiInvio`), `web/e2e/ai/ai-submit-analysis.spec.ts`.
 
@@ -338,7 +338,7 @@ Solo chi fa l'analisi della richiesta (`intakeAIGate`: `Arch.Analysis` e `CanEdi
 - `GET …/ai-intake` → `{"analysis": null}` se non c'è stata, altrimenti `{"analysis": {state, risk_outcome, impacts_outcome, risk: {field, field_name, option_id, value, reason, status, current} | null, impacts, open, created_at, finished_at}}`; `open` sono le proposte di impatto dell'invio ancora da decidere che la persona vede.
 - `POST …/ai-intake/risk` `{"accept": true|false}` → lo stesso oggetto dopo la decisione.
 
-## Story dall'epic (`internal/ai/stories.go`, `internal/api/work_ai_stories.go`, ondata D)
+## Story dall'epic (`internal/ai/stories.go`, `internal/api/work/work_ai_stories.go`, ondata D)
 
 Funzione `stories` (approfondito, senza strumenti). Migrazione `0155_story_proposte_ai.sql`; test `internal/ai/stories_test.go` (`SimilarTitle`, `checkStories`), `internal/itest/ai_story_test.go` (`TestAIStory`), `web/e2e/ai/ai-story.spec.ts`.
 
@@ -351,7 +351,7 @@ Funzione `stories` (approfondito, senza strumenti). Migrazione `0155_story_propo
 - **Controlli di Regia** (`checkStories`): testi smascherati, spazi compattati e tagliati (titolo 500, descrizione 4000, criterio 500); i segni d'elenco (`-`, `*`, `•`, `1.`, `[ ]`) si tolgono e i criteri diventano un elenco Markdown (`- …`, al massimo 12). Scartate (e contate in `skipped`) le story senza titolo, senza criteri, oltre le dieci e quelle con un titolo simile a una story esistente o a una proposta già tenuta (`SimilarTitle`: uguali con `normTitle`, oppure con le parole significative (almeno tre lettere, non di servizio come «come», «voglio», «per») in comune per l'80% del titolo più corto e almeno metà del più lungo). Punti solo fra 0 (escluso) e 100, a un decimale; confidenza `high`, `medium` o `low`.
 - **Proposte:** `story_ai_proposals` (epic, posizione, titolo, descrizione, criteri non vuoti, punti, motivo, confidenza, stato `proposed|accepted|edited|discarded|superseded|failed`, `story_id`, `error`, autore). **Immutabili**: un trigger rifiuta le modifiche al contenuto e il cambio di stato di una proposta già decisa; si aggiornano solo stato, story, errore e data. Una nuova richiesta della stessa persona per lo stesso epic supera le aperte. Le legge solo chi le ha create.
 - **Decisione** (`stAIDecide` nell'API): per ogni accettata, in una transazione sua, `work.CreateItem` nello spazio dell'epic con tipo `story`, genitore l'epic, descrizione, criteri in `criteri_accettazione` e punti in `punti` (solo se il tipo ha i campi: senza il campo dei criteri finiscono nella descrizione sotto «Criteri di accettazione»). Titolo, descrizione, criteri e punti si possono cambiare (`no_points` toglie la stima): allora `edited`. Titolo o criteri vuoti e punti fuori intervallo diventano `failed` con il motivo (`validation.work.ai_story_*`), come gli errori della creazione, senza fermare le altre. `Service.StoriesDecided` aggiorna gli stati e registra le righe `regia` con il modello `proposal:story`.
-- **Visibilità:** `stories` in `Status.features` quando la funzione ha un modello; il riquadro (`web/src/pages/AiStoryProposals.tsx`, in `ElementPage.tsx` sotto la descrizione dell'epic, caricato a richiesta) compare con la funzione pronta, il modulo `work` acceso (`moduleOn`) e `element.write`. Le rotte controllano `element.write` (`stAIGate`, 403); il modulo spento lo ferma il controllo dei prefissi (`work`, `module.disabled` 404). La proposta non pubblica l'evento «changed» (`events.go`); la decisione sì.
+- **Visibilità:** `stories` in `Status.features` quando la funzione ha un modello; il riquadro (`web/src/pages/AiStoryProposals.tsx`, in `ElementPage.tsx` sotto la descrizione dell'epic, caricato a richiesta) compare con la funzione pronta, il modulo `work` acceso (`moduleOn`) e `element.write`. Le rotte controllano `element.write` (`stAIGate`, 403); il modulo spento lo ferma il controllo dei prefissi (`work`, `module.disabled` 404). La proposta non pubblica l'evento «changed» (`internal/api/shared/events.go`); la decisione sì.
 - **Fornitore finto** (`internal/devtools/fakeai/story.go`): una story «Come cliente voglio …» per ogni riga d'elenco della descrizione dell'epic (criteri in elenco, 3 punti, alta), «Adeguare …» per la prima applicazione (criteri come testo numerato, punti `"5"`, media), una dal titolo dell'epic se non c'è altro (bassa); in più la prima story esistente con altre parole e una story senza criteri, che Regia scarta.
 
 ### API delle story dall'epic (sotto `/api/v1/work/elements/{ref}`: con il modulo spento `module.disabled`)
@@ -384,7 +384,7 @@ Il modello del client della persona (Claude Code, Claude Desktop, un IDE) scrive
 - **Conservazione.** Le proposte MCP ancora lì dopo `retention_days` giorni dalla creazione si cancellano con le conversazioni scadute.
 - **OAuth**: sezione seguente.
 
-## OAuth del server MCP (`internal/platform/auth/oauth.go`, `oauth_tokens.go`, `internal/api/oauth.go`)
+## OAuth del server MCP (`internal/platform/auth/oauth.go`, `oauth_tokens.go`, `internal/api/oauth/oauth.go`)
 
 Regia fa da **authorization server** del proprio server MCP, che è la **risorsa protetta**, secondo la specifica MCP «Authorization» (revisioni 2025-06-18 e 2025-11-25): OAuth 2.1 con codice di autorizzazione e PKCE, metadati della risorsa (RFC 9728) e del server (RFC 8414), registrazione dinamica (RFC 7591), indicatore di risorsa (RFC 8707), revoca (RFC 7009), `iss` nella risposta di autorizzazione (RFC 9207). Migrazione `0161_oauth_server_mcp.sql`; test `internal/itest/oauth_mcp_test.go` (`TestOAuthMCP` con i casi negativi, `TestOAuthMCPWithSDKClient` con il client OAuth dell'SDK MCP, come un client vero) e `web/e2e/access/oauth-mcp.spec.ts`. Guida in [ai-mcp.md](../ai-mcp.md#2-ogni-persona-collegare-lapp).
 
@@ -422,7 +422,7 @@ Errori: `ai.disabled` (409), `ai.not_configured` (409), `ai.budget_exhausted` (4
 
 ## Aggiungere un adattatore
 
-Un fornitore nuovo è un package in `internal/ai/<nome>` che implementa `ai.Provider` e si registra in `aiKinds` (`internal/api/ai.go`). I passi:
+Un fornitore nuovo è un package in `internal/ai/<nome>` che implementa `ai.Provider` e si registra in `aiKinds` (`internal/api/ai/ai.go`). I passi:
 
 1. **Tipo.** `Register() ai.Kind` con `Key` (anche nel vincolo `ai_providers_kind_check`: serve una migrazione nuova che lo ridefinisca), `New`, `NeedsKey`/`NeedsURL`/`OptionalURL` (con `DefaultURL` e `URLSuffix`), `External` (i dati escono: mascheramento, salvo indirizzi locali), `Tools` (tutti i modelli sanno usare strumenti), `Cloud` (`aws`/`gcp` se servono regione e credenziali del cloud: `cleanCloud` e il modulo web le gestiscono già), `Proposed` (modelli per i livelli, solo se verificati sulla documentazione ufficiale, con il listino in `listPrices`).
 2. **`New(cfg ai.ProviderConfig)`.** Usa solo ciò che c'è in `cfg` (chiave o credenziali in `APIKey`, `BaseURL`, `Region`, `ProjectID`) e `cfg.HTTPClient`, che ha la politica di rete dei connettori: niente variabili d'ambiente, file o credenziali del server. Senza credenziali restituisci un `ProviderError` con codice `auth`.

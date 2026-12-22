@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
+	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/modules/work"
 )
 
@@ -27,8 +28,8 @@ const (
 	QualityHighVulns       = "high_vulns"
 )
 
-// qualityOf calcola il semaforo di qualità del progetto del piano.
-func (s *Service) qualityOf(ctx context.Context, tx pgx.Tx, p *Plan) (string, []string, error) {
+// qualityScope raccoglie le applicazioni e gli epic dei work package non annullati del piano.
+func qualityScope(ctx context.Context, tx pgx.Tx, p *Plan) (map[string]bool, []string, error) {
 	apps := map[string]bool{}
 	var epics []string
 	for i := range p.Items {
@@ -41,9 +42,38 @@ func (s *Service) qualityOf(ctx context.Context, tx pgx.Tx, p *Plan) (string, []
 		}
 		ids, err := work.EpicsOfWorkPackage(ctx, tx, it.ID)
 		if err != nil {
-			return "none", nil, err
+			return nil, nil, err
 		}
 		epics = append(epics, ids...)
+	}
+	return apps, epics, nil
+}
+
+// openVulnerabilityCounts conta le vulnerabilità critiche e alte aperte delle applicazioni, con le stesse regole del cruscotto.
+func openVulnerabilityCounts(ctx context.Context, tx pgx.Tx, apps map[string]bool) (int, int, error) {
+	ids := make([]string, 0, len(apps))
+	for id := range apps {
+		ids = append(ids, id)
+	}
+	// Stesse regole del cruscotto e degli indicatori: stadi aperti, senza eccezioni, falsi positivi e
+	// servizi archiviati.
+	now := time.Now()
+	c, err := devsecops.OpenVulnerabilityStatsOf(ctx, tx, []string{"critical"}, ids, now)
+	if err != nil {
+		return 0, 0, err
+	}
+	h, err := devsecops.OpenVulnerabilityStatsOf(ctx, tx, []string{"high"}, ids, now)
+	if err != nil {
+		return 0, 0, err
+	}
+	return c.Count, h.Count, nil
+}
+
+// qualityOf calcola il semaforo di qualità del progetto del piano.
+func (s *Service) qualityOf(ctx context.Context, tx pgx.Tx, p *Plan) (string, []string, error) {
+	apps, epics, err := qualityScope(ctx, tx, p)
+	if err != nil {
+		return "none", nil, err
 	}
 	if len(apps) == 0 && len(epics) == 0 {
 		return "none", []string{}, nil
@@ -51,35 +81,18 @@ func (s *Service) qualityOf(ctx context.Context, tx pgx.Tx, p *Plan) (string, []
 	reasons := []string{}
 	var crit, high int
 	if len(apps) > 0 {
-		ids := make([]string, 0, len(apps))
-		for id := range apps {
-			ids = append(ids, id)
-		}
-		// Stesse regole del cruscotto e degli indicatori: stadi aperti, senza eccezioni, falsi positivi e
-		// servizi archiviati.
-		now := time.Now()
-		c, err := devsecops.OpenVulnerabilityStatsOf(ctx, tx, []string{"critical"}, ids, now)
-		if err != nil {
+		if crit, high, err = openVulnerabilityCounts(ctx, tx, apps); err != nil {
 			return "none", nil, err
 		}
-		h, err := devsecops.OpenVulnerabilityStatsOf(ctx, tx, []string{"high"}, ids, now)
-		if err != nil {
-			return "none", nil, err
-		}
-		crit, high = c.Count, h.Count
 	}
 	var blockers, max int
 	if len(epics) > 0 {
-		if err := tx.QueryRow(ctx, `select count(*)::int from elements e
-			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'bug'
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			left join options po on po.tenant_id = e.tenant_id and po.id::text = e.fields->>'priorita'
-			where e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
-			  and test_defect_severity(po.name) = 'critical'
-			  and (e.parent_id::text = any($1) or e.parent_id in (select c.id from elements c where c.parent_id::text = any($1)))`, epics).Scan(&blockers); err != nil {
+		count, err := projectsql.New(tx).BlockingDefects(ctx, epics)
+		if err != nil {
 			return "none", nil, err
 		}
-		if err := tx.QueryRow(ctx, `select coalesce((select quality_blockers_max from project_settings), 0)`).Scan(&max); err != nil {
+		blockers = int(count)
+		if max, err = QualityThreshold(ctx, tx); err != nil {
 			return "none", nil, err
 		}
 	}
@@ -104,9 +117,8 @@ func (s *Service) qualityOf(ctx context.Context, tx pgx.Tx, p *Plan) (string, []
 
 // QualityThreshold è la soglia dei difetti bloccanti oltre la quale il progetto è rosso.
 func QualityThreshold(ctx context.Context, tx pgx.Tx) (int, error) {
-	var n int
-	err := tx.QueryRow(ctx, `select coalesce((select quality_blockers_max from project_settings), 0)`).Scan(&n)
-	return n, err
+	n, err := projectsql.New(tx).QualityThreshold(ctx)
+	return int(n), err
 }
 
 // SetQualityThreshold cambia la soglia (solo chi amministra).
@@ -117,9 +129,7 @@ func SetQualityThreshold(ctx context.Context, tx pgx.Tx, actor engine.Actor, max
 	if max < 0 || max > 1000 {
 		return engine.InvalidCode("validation.indicators.threshold_range", "quality_blockers_max", "la soglia va da 0 a 1000")
 	}
-	_, err := tx.Exec(ctx, `insert into project_settings (tenant_id, quality_blockers_max, updated_by) values (app_tenant(), $1, nullif($2, '')::uuid)
-		on conflict (tenant_id) do update set quality_blockers_max = $1, updated_at = now(), updated_by = nullif($2, '')::uuid`, max, actor.MemberID)
-	return err
+	return projectsql.New(tx).SetQualityThreshold(ctx, projectsql.SetQualityThresholdParams{QualityBlockersMax: int32(max), Actor: actor.MemberID})
 }
 
 // OutOfTolerance elenca gli ambiti fuori tolleranza di un progetto: tempi, budget e qualità se rossi, perimetro

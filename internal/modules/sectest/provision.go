@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/sectest/internal/sectestsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
@@ -43,41 +44,20 @@ var defaultChecklist = map[string][]string{
 // Provision configura il modulo in un tenant (idempotente): spazio, tipo «security_test», ruoli sugli
 // elementi, impostazioni e processo di partenza. Va dopo l'architettura e i progetti.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
+	q := sectestsql.New(tx)
 	lang, err := i18n.TenantLang(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if err := exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, $3, 'compliance', $4)
-		on conflict (tenant_id, key) do nothing`, db.NewID(), SpaceKey, i18n.Name(lang, "Test di sicurezza"), sqlval.Nullable(adminMemberID)); err != nil {
+	if err := q.CreateSpace(ctx, sectestsql.CreateSpaceParams{ID: db.NewID(), Key: SpaceKey, Name: i18n.Name(lang, "Test di sicurezza"),
+		LeadID: sqlval.OptionalString(adminMemberID)}); err != nil {
 		return err
 	}
-	var typeID string
-	err = tx.QueryRow(ctx, "select id from element_types where key = $1", TypeKey).Scan(&typeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		typeID = db.NewID()
-		err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, $3, 'devsecops', 'security_test', true)`,
-			typeID, TypeKey, i18n.Name(lang, "Test di sicurezza"))
-	}
-	if err != nil {
+	if err := provisionType(ctx, q, lang); err != nil {
 		return err
 	}
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), s.id, $2 from spaces s where s.key = $1 on conflict do nothing`, SpaceKey, typeID); err != nil {
+	if err := provisionRoles(ctx, q, lang); err != nil {
 		return err
-	}
-	for _, r := range []struct{ key, name string }{
-		{RoleOwner, "Responsabile del test di sicurezza"},
-		{RoleTest, "Esecutore del test di sicurezza"},
-	} {
-		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, '{}', '{object}') on conflict do nothing`,
-			db.NewID(), r.key, i18n.Name(lang, r.name)); err != nil {
-			return err
-		}
-		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
-		if err := exec(`update roles set scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`, r.key); err != nil {
-			return err
-		}
 	}
 	tpl := map[string][]string{}
 	for k, items := range defaultChecklist {
@@ -86,9 +66,44 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		}
 	}
 	raw, _ := json.Marshal(tpl)
-	if err := exec(`insert into sectest_settings (tenant_id, checklist_template) values (app_tenant(), $1) on conflict do nothing`, raw); err != nil {
+	if err := q.CreateDefaultSettings(ctx, raw); err != nil {
 		return err
 	}
+	return importStarters(ctx, tx, q, adminMemberID)
+}
+
+// provisionType crea il tipo «security_test» se manca e lo ammette nello spazio del modulo.
+func provisionType(ctx context.Context, q *sectestsql.Queries, lang string) error {
+	typeID, err := q.ElementTypeID(ctx, TypeKey)
+	if errors.Is(err, pgx.ErrNoRows) {
+		typeID = db.NewID()
+		err = q.CreateElementType(ctx, sectestsql.CreateElementTypeParams{ID: typeID, Key: TypeKey, Name: i18n.Name(lang, "Test di sicurezza")})
+	}
+	if err != nil {
+		return err
+	}
+	return q.AllowTypeInSpace(ctx, sectestsql.AllowTypeInSpaceParams{SpaceKey: SpaceKey, TypeID: typeID})
+}
+
+// provisionRoles crea i ruoli sugli elementi del test.
+func provisionRoles(ctx context.Context, q *sectestsql.Queries, lang string) error {
+	for _, r := range []struct{ key, name string }{
+		{RoleOwner, "Responsabile del test di sicurezza"},
+		{RoleTest, "Esecutore del test di sicurezza"},
+	} {
+		if err := q.CreateRole(ctx, sectestsql.CreateRoleParams{ID: db.NewID(), Key: r.key, Name: i18n.Name(lang, r.name)}); err != nil {
+			return err
+		}
+		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
+		if err := q.AllowRoleOnElements(ctx, r.key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// importStarters importa il processo di partenza se il tenant non ne ha già uno per il tipo.
+func importStarters(ctx context.Context, tx pgx.Tx, q *sectestsql.Queries, adminMemberID string) error {
 	// Il motore che importa i pacchetti deve conoscere controlli e azioni citati dai processi.
 	imp := engine.New()
 	for _, g := range []string{CheckChecklist, CheckOutcome} {
@@ -107,9 +122,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", f, err)
 		}
-		var has bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-			where t.key = $1)`, b.Type).Scan(&has); err != nil {
+		has, err := q.HasProcessOfType(ctx, b.Type)
+		if err != nil {
 			return err
 		}
 		if has {
@@ -124,9 +138,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 
 // ensureType prepara il tipo al primo uso per le organizzazioni esistenti (tipo, ruoli, processo).
 func (s *Service) ensureType(ctx context.Context, tx pgx.Tx, actor engine.Actor) error {
-	var ok bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from element_types where key = $1)
-		and exists (select 1 from sectest_settings) and exists (select 1 from spaces where key = $2)`, TypeKey, SpaceKey).Scan(&ok); err != nil {
+	ok, err := sectestsql.New(tx).ModuleReady(ctx, sectestsql.ModuleReadyParams{TypeKey: TypeKey, SpaceKey: SpaceKey})
+	if err != nil {
 		return err
 	}
 	if ok {

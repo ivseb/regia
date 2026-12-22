@@ -56,9 +56,10 @@ type ToolResult struct {
 
 // ToolSpec descrive uno strumento al modello: nome, descrizione e schema JSON dell'input.
 type ToolSpec struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Schema      map[string]any `json:"schema"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Schema è JSON Schema libero del fornitore: resta una mappa.
+	Schema map[string]any `json:"schema"`
 }
 
 // Request è una richiesta al modello.
@@ -135,7 +136,7 @@ func thinkingHeadroom(maxTokens int, deep bool) int {
 	return min(maxTokens+extra, ceiling)
 }
 
-// Stop: perché il modello si è fermato.
+// Valori di Response.Stop: perché il modello si è fermato.
 const (
 	StopEnd       = "end"
 	StopToolUse   = "tool_use"
@@ -272,6 +273,7 @@ type ProviderError struct {
 	Msg    string
 }
 
+// Error unisce il messaggio e, se c'è, lo stato HTTP del fornitore; non contiene mai segreti.
 func (e *ProviderError) Error() string {
 	if e.Status != 0 {
 		return fmt.Sprintf("fornitore del modello: %s (HTTP %d)", e.Msg, e.Status)

@@ -62,3 +62,18 @@ func TestDataKinds(t *testing.T) {
 		t.Errorf("dataFacts: %v", got)
 	}
 }
+
+// Un valore dell'utente oltre un int4 deve dare errore, non fare il giro e salvare un altro numero.
+func TestCheckedInt32Ptr(t *testing.T) {
+	big := 4294967296
+	if _, err := checkedInt32Ptr(&big); err == nil {
+		t.Error("4294967296 doveva essere rifiutato")
+	}
+	ok := 90
+	if p, err := checkedInt32Ptr(&ok); err != nil || p == nil || *p != 90 {
+		t.Errorf("90: %v %v", p, err)
+	}
+	if p, err := checkedInt32Ptr(nil); err != nil || p != nil {
+		t.Errorf("nil: %v %v", p, err)
+	}
+}

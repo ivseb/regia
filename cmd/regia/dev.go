@@ -24,40 +24,42 @@ import (
 //	regia dev fake-sonar      un finto SonarQube (progetti, quality gate, metriche) con dati inventati
 //	regia dev chiavi-precedenti gli elementi di alcuni tipi come nati prima della numerazione per tipo
 func cmdDev(ctx context.Context, args []string) error {
-	if len(args) > 0 && args[0] == "fake-gitlab" { // un finto GitLab: dev_gitlab.go
-		return cmdDevGitLab(ctx, args[1:])
+	if len(args) > 0 {
+		switch args[0] {
+		case "fake-gitlab": // un finto GitLab: dev_gitlab.go
+			return cmdDevGitLab(ctx, args[1:])
+		case "fake-alm": // un finto ALM/Quality Center: dev_alm.go
+			return cmdDevALM(ctx, args[1:])
+		case "fake-sonar": // un finto SonarQube: dev_sonar.go
+			return cmdDevSonar(ctx, args[1:])
+		case "fake-servicenow": // un finto ServiceNow: dev_servicenow.go
+			return cmdDevServiceNow(ctx, args[1:])
+		case "chiavi-precedenti": // chiavi di prima della numerazione per tipo: dev_keys.go
+			return cmdDevPreviousKeys(ctx, args[1:])
+		case "scenari": // gli scenari DevSecOps d'esempio: dev_scenarios.go
+			return cmdDevScenarios(ctx, args[1:])
+		case "fake-github":
+			return cmdDevGitHub(ctx, args[1:])
+		}
 	}
-	if len(args) > 0 && args[0] == "fake-alm" { // un finto ALM/Quality Center: dev_alm.go
-		return cmdDevALM(ctx, args[1:])
-	}
-	if len(args) > 0 && args[0] == "fake-sonar" { // un finto SonarQube: dev_sonar.go
-		return cmdDevSonar(ctx, args[1:])
-	}
-	if len(args) > 0 && args[0] == "fake-servicenow" { // un finto ServiceNow: dev_servicenow.go
-		return cmdDevServiceNow(ctx, args[1:])
-	}
-	if len(args) > 0 && args[0] == "chiavi-precedenti" { // chiavi di prima della numerazione per tipo: dev_keys.go
-		return cmdDevPreviousKeys(ctx, args[1:])
-	}
-	if len(args) > 0 && args[0] == "scenari" { // gli scenari DevSecOps d'esempio: dev_scenarios.go
-		return cmdDevScenarios(ctx, args[1:])
-	}
-	if len(args) == 0 || args[0] != "fake-github" {
-		return errors.New("uso: regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +
-			"     regia dev fake-gitlab [--addr 127.0.0.1:8174] [--token glpat-…]\n" +
-			"     regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …] [--regia-demo]\n" +
-			"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …] [--regia-demo]\n" +
-			"     regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]\n" +
-			"     regia dev chiavi-precedenti [--data cartella] [--slug demo] [--types work_package,impact]\n" +
-			"     regia dev scenari [--data cartella] [--slug esempio]")
-	}
+	return errors.New("uso: regia dev fake-github [--addr 127.0.0.1:8122] [--enterprise] [--write] [--key chiave.pem]\n" +
+		"     regia dev fake-gitlab [--addr 127.0.0.1:8174] [--token glpat-…]\n" +
+		"     regia dev fake-servicenow [--addr 127.0.0.1:8190] [--user …] [--password …] [--regia-demo]\n" +
+		"     regia dev fake-alm [--addr 127.0.0.1:8191] [--legacy] [--client-id …] [--client-secret …] [--regia-demo]\n" +
+		"     regia dev fake-sonar [--addr 127.0.0.1:8192] [--token …] [--organization …] [--basic] [--regia-demo]\n" +
+		"     regia dev chiavi-precedenti [--data cartella] [--slug demo] [--types work_package,impact]\n" +
+		"     regia dev scenari [--data cartella] [--slug esempio]")
+}
+
+// cmdDevGitHub avvia il finto GitHub; args sono gli argomenti dopo «fake-github».
+func cmdDevGitHub(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("dev fake-github", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8122", "indirizzo di ascolto")
 	enterprise := fs.Bool("enterprise", false, "si comporta come GitHub Enterprise Server (API sotto /api/v3)")
 	keyOut := fs.String("key", "fake-github-app.pem", "dove scrivere la chiave privata della finta GitHub App")
 	token := fs.String("token", "ghp_finto_sviluppo", "token personale accettato")
 	write := fs.Bool("write", false, "la finta GitHub App ha anche i permessi facoltativi in scrittura (adozione guidata: pull request)")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	s := fakegithub.New()

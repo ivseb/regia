@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/work/internal/timesql"
 )
 
 // I tipi del lavoro vengono dai dati: sono i tipi del modulo «work» (anche quelli creati
@@ -22,20 +24,13 @@ const (
 // workItemTypes elenca le chiavi dei tipi del modulo work non archiviati, senza lo sprint (e senza
 // l'epic se withEpic è falso): prima i tipi di sistema nel loro ordine, poi gli altri per nome.
 func workItemTypes(ctx context.Context, tx pgx.Tx, withEpic bool) ([]string, error) {
-	rows, err := tx.Query(ctx, `select key from element_types
-		where module = 'work' and archived_at is null and key <> $1 and ($2 or key <> $3)
-		order by coalesce(array_position($4::text[], key), 99), lower(name), key`,
-		TypeSprint, withEpic, TypeEpic, []string{TypeEpic, TypeStory, TypeTask, TypeBug})
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return timesql.New(tx).WorkItemTypes(ctx, timesql.WorkItemTypesParams{
+		Sprint: TypeSprint, WithEpic: withEpic, Epic: TypeEpic, SystemOrder: []string{TypeEpic, TypeStory, TypeTask, TypeBug}})
 }
 
 // typeArchived dice se il tipo è archiviato (un tipo inesistente conta come archiviato).
 func typeArchived(ctx context.Context, tx pgx.Tx, key string) bool {
-	var archived bool
-	err := tx.QueryRow(ctx, "select archived_at is not null from element_types where key = $1", key).Scan(&archived)
+	archived, err := timesql.New(tx).TypeArchived(ctx, key)
 	return err != nil || archived
 }
 
@@ -63,8 +58,8 @@ func matchesTypes(ctx context.Context, tx pgx.Tx, typeID, key string, types []st
 	if !slices.Contains(types, anyWork) && !slices.Contains(types, anyItem) {
 		return false, nil
 	}
-	var module string
-	if err := tx.QueryRow(ctx, "select module from element_types where id = $1", typeID).Scan(&module); err != nil {
+	module, err := timesql.New(tx).TypeModule(ctx, typeID)
+	if err != nil {
 		return false, err
 	}
 	if module != "work" || key == TypeSprint {

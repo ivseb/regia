@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/access/internal/accesssql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -19,7 +21,7 @@ type newItem struct {
 	memberID, groupID, roleID, assignmentID *string
 	applicationID, accountID                *string
 	appRole, subject, target                string
-	snapshot                                map[string]any
+	snapshot                                any      // una delle strutture *Snapshot di payloads.go, secondo il tipo di voce
 	reviewerKeys                            []string // chiavi dei revisori scelti, in ordine (group:…, role:…, app:…, externals)
 	chain                                   []string // responsabili dell'unità dell'incarico verso l'alto, dopo le chiavi
 	owner                                   *string  // owner dell'applicazione (responsabile del team), dopo le chiavi
@@ -46,119 +48,19 @@ func (s *Service) snapshotRegia(ctx context.Context, tx pgx.Tx, c *Campaign) ([]
 	now := s.Now()
 	out := []newItem{}
 	sc := c.Scope
-	if hasPart(sc, PartRoles) {
-		rows, err := tx.Query(ctx, `
-			select ra.id::text, r.id::text, r.name, r.permissions, m.id::text, m.display_name, coalesce(nullif(m.email, ''), a.email, ''),
-			       m.member_type, m.origin, m.status, a.last_login_at, ra.expires_at
-			from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
-			left join accounts a on a.id = m.account_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and m.status in ('active', 'invited')
-			  and (cardinality($1::uuid[]) = 0 or r.id = any($1::uuid[]))
-			order by lower(m.display_name), lower(r.name)`, sc.Roles)
+	steps := []struct {
+		part string
+		run  func(context.Context, *accesssql.Queries, *Campaign, time.Time) ([]newItem, error)
+	}{{PartRoles, snapshotRoles}, {PartGroups, snapshotGroups}, {PartGroupRoles, snapshotGroupRoles}, {PartExternals, snapshotExternals}}
+	for _, step := range steps {
+		if !hasPart(sc, step.part) {
+			continue
+		}
+		more, err := step.run(ctx, accesssql.New(tx), c, now)
 		if err != nil {
 			return nil, err
 		}
-		var asg, roleID, roleName, memberID, name, email, typ, origin, status string
-		var perms []string
-		var last, exp *time.Time
-		if _, err := pgx.ForEachRow(rows, []any{&asg, &roleID, &roleName, &perms, &memberID, &name, &email, &typ, &origin, &status, &last, &exp}, func() error {
-			out = append(out, newItem{kind: "role", memberID: strp(memberID), roleID: strp(roleID), assignmentID: strp(asg),
-				subject: name, target: roleName, reviewerKeys: []string{"role:" + roleID},
-				snapshot: map[string]any{"email": email, "member_type": typ, "origin": origin, "status": status, "last_login_at": last,
-					"dormant": dormant(last, now), "permissions": perms, "admin": isAdmin(perms), "expires_at": exp}})
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-	}
-	if hasPart(sc, PartGroups) {
-		rows, err := tx.Query(ctx, `
-			select g.id::text, g.name, m.id::text, m.display_name, coalesce(nullif(m.email, ''), a.email, ''), m.member_type, m.origin, m.status,
-			       a.last_login_at, gm.expires_at,
-			       exists (select 1 from idp_group_mappings x where x.group_id = g.id),
-			       coalesce((select array_agg(r.name order by r.name) from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			                 where ra.group_id = g.id and ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null), '{}')
-			from group_members gm
-			join groups g on g.tenant_id = gm.tenant_id and g.id = gm.group_id
-			join members m on m.tenant_id = gm.tenant_id and m.id = gm.member_id
-			left join accounts a on a.id = m.account_id
-			where g.system_kind is null and m.status in ('active', 'invited')
-			  and (cardinality($1::uuid[]) = 0 or g.id = any($1::uuid[]))
-			order by lower(m.display_name), lower(g.name)`, sc.Groups)
-		if err != nil {
-			return nil, err
-		}
-		var groupID, groupName, memberID, name, email, typ, origin, status string
-		var last, exp *time.Time
-		var managed bool
-		var roles []string
-		if _, err := pgx.ForEachRow(rows, []any{&groupID, &groupName, &memberID, &name, &email, &typ, &origin, &status, &last, &exp, &managed, &roles}, func() error {
-			out = append(out, newItem{kind: "group", memberID: strp(memberID), groupID: strp(groupID), subject: name, target: groupName,
-				reviewerKeys: []string{"group:" + groupID},
-				snapshot: map[string]any{"email": email, "member_type": typ, "origin": origin, "status": status, "last_login_at": last,
-					"dormant": dormant(last, now), "idp_managed": managed, "roles": roles, "expires_at": exp}})
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-	}
-	if hasPart(sc, PartGroupRoles) {
-		rows, err := tx.Query(ctx, `
-			select ra.id::text, r.id::text, r.name, r.permissions, g.id::text, g.name, g.system_kind is not null,
-			       (select count(*) from group_members x where x.group_id = g.id), exists (select 1 from idp_group_mappings x where x.group_id = g.id),
-			       ra.expires_at
-			from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-			  and (cardinality($1::uuid[]) = 0 or g.id = any($1::uuid[]))
-			  and (cardinality($2::uuid[]) = 0 or r.id = any($2::uuid[]))
-			order by lower(g.name), lower(r.name)`, sc.Groups, sc.Roles)
-		if err != nil {
-			return nil, err
-		}
-		var asg, roleID, roleName, groupID, groupName string
-		var perms []string
-		var system, managed bool
-		var members int
-		var exp *time.Time
-		if _, err := pgx.ForEachRow(rows, []any{&asg, &roleID, &roleName, &perms, &groupID, &groupName, &system, &members, &managed, &exp}, func() error {
-			out = append(out, newItem{kind: "group_role", groupID: strp(groupID), roleID: strp(roleID), assignmentID: strp(asg),
-				subject: groupName, target: roleName, reviewerKeys: []string{"group:" + groupID, "role:" + roleID},
-				snapshot: map[string]any{"permissions": perms, "admin": isAdmin(perms), "system_group": system, "members": members,
-					"idp_managed": managed, "expires_at": exp}})
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-	}
-	if hasPart(sc, PartExternals) {
-		rows, err := tx.Query(ctx, `
-			select m.id::text, m.display_name, coalesce(nullif(m.email, ''), a.email, ''), m.member_type, m.origin, m.status, a.last_login_at,
-			       m.access_until, (select count(*) from role_assignments sh where sh.member_id = m.id and sh.element_id is not null)
-			from members m left join accounts a on a.id = m.account_id
-			where m.status in ('active', 'invited')
-			  and not exists (select 1 from role_assignments ra where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and assignment_held(ra.member_id, null::uuid, ra.holder_unit_id, m.id))
-			  and not exists (select 1 from role_assignments ra join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-			                  where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and g.system_kind is null and ra.group_id in (select member_groups(m.id)))
-			order by lower(m.display_name)`)
-		if err != nil {
-			return nil, err
-		}
-		var memberID, name, email, typ, origin, status string
-		var last, until *time.Time
-		var stakes int
-		if _, err := pgx.ForEachRow(rows, []any{&memberID, &name, &email, &typ, &origin, &status, &last, &until, &stakes}, func() error {
-			out = append(out, newItem{kind: "membership", memberID: strp(memberID), subject: name, target: "",
-				reviewerKeys: []string{PartExternals},
-				snapshot: map[string]any{"email": email, "member_type": typ, "origin": origin, "status": status, "last_login_at": last,
-					"dormant": dormant(last, now), "access_until": until, "stakeholder_roles": stakes}})
-			return nil
-		}); err != nil {
-			return nil, err
-		}
+		out = append(out, more...)
 	}
 	if hasPart(sc, PartUnitAssignments) {
 		more, err := s.snapshotUnitAssignments(ctx, tx, c)
@@ -166,6 +68,66 @@ func (s *Service) snapshotRegia(ctx context.Context, tx pgx.Tx, c *Campaign) ([]
 			return nil, err
 		}
 		out = append(out, more...)
+	}
+	return out, nil
+}
+
+func snapshotRoles(ctx context.Context, q *accesssql.Queries, c *Campaign, now time.Time) ([]newItem, error) {
+	rows, err := q.SnapshotRoleAssignments(ctx, c.Scope.Roles)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]newItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, newItem{kind: "role", memberID: strp(r.MemberID), roleID: strp(r.RoleID), assignmentID: strp(r.AssignmentID),
+			subject: r.DisplayName, target: r.RoleName, reviewerKeys: []string{"role:" + r.RoleID},
+			snapshot: roleSnapshot{Email: r.Email, MemberType: r.MemberType, Origin: r.Origin, Status: r.Status, LastLoginAt: r.LastLoginAt,
+				Dormant: dormant(r.LastLoginAt, now), Permissions: r.Permissions, Admin: isAdmin(r.Permissions), ExpiresAt: r.ExpiresAt}})
+	}
+	return out, nil
+}
+
+func snapshotGroups(ctx context.Context, q *accesssql.Queries, c *Campaign, now time.Time) ([]newItem, error) {
+	rows, err := q.SnapshotGroupMembers(ctx, c.Scope.Groups)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]newItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, newItem{kind: "group", memberID: strp(r.MemberID), groupID: strp(r.GroupID), subject: r.DisplayName, target: r.GroupName,
+			reviewerKeys: []string{"group:" + r.GroupID},
+			snapshot: groupSnapshot{Email: r.Email, MemberType: r.MemberType, Origin: r.Origin, Status: r.Status, LastLoginAt: r.LastLoginAt,
+				Dormant: dormant(r.LastLoginAt, now), IdPManaged: r.IdpManaged, Roles: r.Roles, ExpiresAt: r.ExpiresAt}})
+	}
+	return out, nil
+}
+
+func snapshotGroupRoles(ctx context.Context, q *accesssql.Queries, c *Campaign, _ time.Time) ([]newItem, error) {
+	rows, err := q.SnapshotGroupRoles(ctx, accesssql.SnapshotGroupRolesParams{Groups: c.Scope.Groups, Roles: c.Scope.Roles})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]newItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, newItem{kind: "group_role", groupID: strp(r.GroupID), roleID: strp(r.RoleID), assignmentID: strp(r.AssignmentID),
+			subject: r.GroupName, target: r.RoleName, reviewerKeys: []string{"group:" + r.GroupID, "role:" + r.RoleID},
+			snapshot: groupRoleSnapshot{Permissions: r.Permissions, Admin: isAdmin(r.Permissions), SystemGroup: r.SystemGroup != nil && *r.SystemGroup,
+				Members: r.Members, IdPManaged: r.IdpManaged, ExpiresAt: r.ExpiresAt}})
+	}
+	return out, nil
+}
+
+func snapshotExternals(ctx context.Context, q *accesssql.Queries, _ *Campaign, now time.Time) ([]newItem, error) {
+	rows, err := q.SnapshotExternals(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]newItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, newItem{kind: "membership", memberID: strp(r.MemberID), subject: r.DisplayName, target: "",
+			reviewerKeys: []string{PartExternals},
+			snapshot: membershipSnapshot{Email: r.Email, MemberType: r.MemberType, Origin: r.Origin, Status: r.Status, LastLoginAt: r.LastLoginAt,
+				Dormant: dormant(r.LastLoginAt, now), AccessUntil: r.AccessUntil, StakeholderRoles: r.Stakes}})
 	}
 	return out, nil
 }
@@ -186,65 +148,59 @@ func (s *Service) snapshotApps(ctx context.Context, tx pgx.Tx, c *Campaign) ([]n
 	if len(c.Scope.Applications) == 0 {
 		return nil, invalid("validation.access.no_applications", "scope", "scegli almeno un'applicazione")
 	}
+	q := accesssql.New(tx)
 	for _, appID := range c.Scope.Applications {
 		app, err := resolveApp(ctx, tx, appID)
 		if err != nil {
 			return nil, err
 		}
-		var owner *string
-		if err := tx.QueryRow(ctx, `select t.manager_id::text from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-			where a.element_id = $1`, app.ID).Scan(&owner); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		owner, err := q.AppOwnerManager(ctx, app.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `
-			select x.id::text, x.account_key, x.email, x.display_name, x.roles, x.privileged, x.last_login_at, x.member_id::text, m.display_name, m.status
-			from app_accounts x left join members m on m.tenant_id = x.tenant_id and m.id = x.member_id
-			where x.application_id = $1 and x.status = 'active'
-			order by lower(coalesce(nullif(x.display_name, ''), x.account_key))`, app.ID)
+		rows, err := q.SnapshotAppAccounts(ctx, app.ID)
 		if err != nil {
 			return nil, err
 		}
-		n := 0
-		var id, key, email, name string
-		var roles []string
-		var priv bool
-		var last *time.Time
-		var memberID, memberName, memberStatus *string
-		if _, err := pgx.ForEachRow(rows, []any{&id, &key, &email, &name, &roles, &priv, &last, &memberID, &memberName, &memberStatus}, func() error {
-			n++
-			subject := name
-			if subject == "" {
-				subject = key
-			}
-			mstatus := "none"
-			if memberStatus != nil {
-				mstatus = *memberStatus
-			}
-			list := roles
-			if len(list) == 0 {
-				list = []string{""}
-			}
-			for _, role := range list {
-				target := app.Title
-				if role != "" {
-					target += " · " + role
-				}
-				out = append(out, newItem{kind: "app_role", applicationID: strp(app.ID), accountID: strp(id), memberID: memberID, appRole: role,
-					subject: subject, target: target, reviewerKeys: []string{"app:" + app.ID}, owner: owner,
-					snapshot: map[string]any{"account_key": key, "email": email, "display_name": name, "privileged": priv,
-						"last_login_at": last, "dormant": dormant(last, now), "member_status": mstatus, "member_name": memberName,
-						"application_key": app.Key, "application": app.Title, "roles": roles}})
-			}
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-		if n == 0 {
+		if len(rows) == 0 {
+			// Params è la mappa dei parametri di traduzione dell'errore di convalida del nucleo.
 			return nil, &engine.ValidationError{Code: "validation.access.no_accounts", Field: "scope",
 				Msg: "l'applicazione " + app.Key + " non ha conti importati", Params: map[string]any{"application": app.Key}}
 		}
+		for _, r := range rows {
+			out = append(out, appAccountItems(app, r, owner, now)...)
+		}
 	}
 	return out, nil
+}
+
+// appAccountItems dà le voci di un conto: una per ruolo, o una sola se il conto non ha ruoli.
+func appAccountItems(app *App, r accesssql.SnapshotAppAccountsRow, owner *string, now time.Time) []newItem {
+	subject := r.DisplayName
+	if subject == "" {
+		subject = r.AccountKey
+	}
+	mstatus := "none"
+	if r.MemberStatus != nil {
+		mstatus = *r.MemberStatus
+	}
+	list := r.Roles
+	if len(list) == 0 {
+		list = []string{""}
+	}
+	out := make([]newItem, 0, len(list))
+	for _, role := range list {
+		target := app.Title
+		if role != "" {
+			target += " · " + role
+		}
+		out = append(out, newItem{kind: "app_role", applicationID: strp(app.ID), accountID: strp(r.ID), memberID: r.MemberID, appRole: role,
+			subject: subject, target: target, reviewerKeys: []string{"app:" + app.ID}, owner: owner,
+			snapshot: appRoleSnapshot{AccountKey: r.AccountKey, Email: r.Email, DisplayName: r.DisplayName, Privileged: r.Privileged,
+				LastLoginAt: r.LastLoginAt, Dormant: dormant(r.LastLoginAt, now), MemberStatus: mstatus, MemberName: r.MemberName,
+				ApplicationKey: app.Key, Application: app.Title, Roles: r.Roles}})
+	}
+	return out
 }
 
 // Launch fotografa le voci, assegna i revisori e apre la campagna.
@@ -279,11 +235,7 @@ func (s *Service) Launch(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	}
 	// Revisori attivi (i revisori scelti possono essere stati sospesi dopo).
 	active := map[string]bool{}
-	rows, err := tx.Query(ctx, `select id::text from members where status = 'active' and account_id is not null`)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := accesssql.New(tx).ActiveMemberIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -293,18 +245,10 @@ func (s *Service) Launch(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	for i := range items {
 		items[i].reviewer = pickReviewer(c, &items[i], a.MemberID, active)
 	}
-	b := &pgx.Batch{}
-	for _, it := range items {
-		b.Queue(`insert into access_review_items (tenant_id, id, campaign_id, kind, member_id, group_id, role_id, assignment_id, application_id,
-			account_id, app_role, subject_label, target_label, snapshot, reviewer_id, reminded_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now())`,
-			db.NewID(), c.ID, it.kind, it.memberID, it.groupID, it.roleID, it.assignmentID, it.applicationID, it.accountID, it.appRole,
-			it.subject, it.target, it.snapshot, it.reviewer)
-	}
-	if err := tx.SendBatch(ctx, b).Close(); err != nil {
+	if err := insertReviewItems(ctx, tx, c.ID, items); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update access_campaigns set status = 'open', launched_by = $2, launched_at = now() where id = $1`, c.ID, sqlval.Nullable(a.MemberID)); err != nil {
+	if err := accesssql.New(tx).OpenCampaign(ctx, accesssql.OpenCampaignParams{ID: c.ID, LaunchedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
 	}
 	perReviewer := map[string]int{}
@@ -321,10 +265,25 @@ func (s *Service) Launch(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 			return nil, err
 		}
 	}
-	if err := audited(ctx, tx, a, "access.campaign.launch", c.ID, map[string]any{"items": len(items), "reviewers": len(perReviewer)}); err != nil {
+	if err := audited(ctx, tx, a, "access.campaign.launch", c.ID, campaignLaunchedPayload{Items: len(items), Reviewers: len(perReviewer)}); err != nil {
 		return nil, err
 	}
 	return s.load(ctx, tx, a, c.ID, false)
+}
+
+// insertReviewItems scrive in un solo invio le voci fotografate al lancio.
+func insertReviewItems(ctx context.Context, tx pgx.Tx, campaignID string, items []newItem) error {
+	rows := make([]accesssql.InsertReviewItemParams, 0, len(items))
+	for _, it := range items {
+		snapshot, err := json.Marshal(it.snapshot)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, accesssql.InsertReviewItemParams{ID: db.NewID(), CampaignID: campaignID, Kind: it.kind, MemberID: it.memberID,
+			GroupID: it.groupID, RoleID: it.roleID, AssignmentID: it.assignmentID, ApplicationID: it.applicationID, AccountID: it.accountID,
+			AppRole: it.appRole, SubjectLabel: it.subject, TargetLabel: it.target, Snapshot: snapshot, ReviewerID: it.reviewer})
+	}
+	return accesssql.New(tx).InsertReviewItem(ctx, rows).Close()
 }
 
 // pickReviewer sceglie il revisore di una voce: i revisori scelti per la voce, poi l'owner
@@ -359,10 +318,7 @@ func pickReviewer(c *Campaign, it *newItem, launcher string, active map[string]b
 
 // notifyCampaign avvisa i destinatari di un evento della campagna (count: le voci che li riguardano).
 func (s *Service) notifyCampaign(ctx context.Context, tx pgx.Tx, c *Campaign, event string, to []string, count int) error {
-	p := map[string]any{"event": event, "campaign_id": c.ID, "number": c.Number, "title": c.Title, "count": count}
-	if c.DueOn != nil {
-		p["due"] = *c.DueOn
-	}
-	_, err := notify.EmitDirect(ctx, tx, notify.KindAccess, to, p)
+	_, err := notify.EmitDirectPayload(ctx, tx, notify.KindAccess, to, campaignNotice{Event: event, CampaignID: c.ID, Number: c.Number,
+		Title: c.Title, Count: count, Due: c.DueOn})
 	return err
 }

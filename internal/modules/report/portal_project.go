@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/report/internal/portalsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Il progetto nel dettaglio della richiesta del portale (giro demand → progetto).
@@ -45,13 +48,13 @@ func (s *Service) portalProject(ctx context.Context, tx pgx.Tx, requestID string
 		return nil, err
 	}
 	out := &PortalProject{Progress: view}
-	r, err := scanReport(tx.QueryRow(ctx, selectReport+` where r.element_id = $1 and r.status = 'submitted' order by r.period_end desc limit 1`, projectID))
+	r, err := portalsql.New(tx).LastSubmittedReport(ctx, projectID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return nil, err
 	default:
-		out.Report = &PortalReport{PeriodEnd: r.PeriodEnd, SubmittedAt: r.SubmittedAt, Overall: r.Overall, Summary: strings.TrimSpace(r.Sections.Summary)}
+		out.Report = &PortalReport{PeriodEnd: day(r.PeriodEnd), SubmittedAt: r.SubmittedAt, Overall: r.Overall, Summary: strings.TrimSpace(sqlval.Deref(r.Summary))}
 	}
 	return out, nil
 }

@@ -86,6 +86,44 @@ func wikiToMarkdown(s string) string {
 	return s
 }
 
+// adfMarked applica al testo i marchi ADF (grassetto, corsivo, codice, collegamento) in Markdown.
+func adfMarked(txt string, marksNode any) string {
+	marks, ok := marksNode.([]any)
+	if !ok {
+		return txt
+	}
+	for _, mk := range marks {
+		if mm, ok := mk.(map[string]any); ok {
+			switch mm["type"] {
+			case "strong":
+				txt = "**" + txt + "**"
+			case "em":
+				txt = "*" + txt + "*"
+			case "code":
+				txt = "`" + txt + "`"
+			case "link":
+				if a, ok := mm["attrs"].(map[string]any); ok {
+					if href, ok := a["href"].(string); ok {
+						txt = "[" + txt + "](" + href + ")"
+					}
+				}
+			}
+		}
+	}
+	return txt
+}
+
+// adfHeadingLevel legge il livello di un titolo ADF (1 se manca).
+func adfHeadingLevel(m map[string]any) int {
+	level := 1
+	if a, ok := m["attrs"].(map[string]any); ok {
+		if l, ok := a["level"].(float64); ok {
+			level = int(l)
+		}
+	}
+	return level
+}
+
 // adfText estrae il testo da un documento ADF (descrizioni dell'API v3 di Jira Cloud).
 func adfText(v any) string {
 	var b strings.Builder
@@ -98,26 +136,7 @@ func adfText(v any) string {
 		t, _ := m["type"].(string)
 		if t == "text" {
 			txt, _ := m["text"].(string)
-			if marks, ok := m["marks"].([]any); ok {
-				for _, mk := range marks {
-					if mm, ok := mk.(map[string]any); ok {
-						switch mm["type"] {
-						case "strong":
-							txt = "**" + txt + "**"
-						case "em":
-							txt = "*" + txt + "*"
-						case "code":
-							txt = "`" + txt + "`"
-						case "link":
-							if a, ok := mm["attrs"].(map[string]any); ok {
-								if href, ok := a["href"].(string); ok {
-									txt = "[" + txt + "](" + href + ")"
-								}
-							}
-						}
-					}
-				}
-			}
+			txt = adfMarked(txt, m["marks"])
 			b.WriteString(txt)
 			return
 		}
@@ -133,12 +152,7 @@ func adfText(v any) string {
 			}
 			return
 		case "heading":
-			level := 1
-			if a, ok := m["attrs"].(map[string]any); ok {
-				if l, ok := a["level"].(float64); ok {
-					level = int(l)
-				}
-			}
+			level := adfHeadingLevel(m)
 			b.WriteString(strings.Repeat("#", level) + " ")
 		case "listItem":
 			b.WriteString(strings.Repeat("  ", max(depth-1, 0)) + "- ")

@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/platform/db"
 )
 
@@ -24,8 +25,9 @@ func (s *Service) IngestCommitLog(ctx context.Context, tx pgx.Tx, actor engine.A
 	if name == "" {
 		name = clip(svc.Repository, 200)
 	}
-	var serviceID string
-	if err := tx.QueryRow(ctx, "select id::text from services where lower(name) = lower($1)", name).Scan(&serviceID); err != nil {
+	q := pipelinesql.New(tx)
+	serviceID, err := q.ServiceIDByName(ctx, name)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, nil
 		}
@@ -37,14 +39,12 @@ func (s *Service) IngestCommitLog(ctx context.Context, tx pgx.Tx, actor engine.A
 		if sha == "" || c.At.IsZero() {
 			continue
 		}
-		tag, err := tx.Exec(ctx, `insert into service_commits (tenant_id, id, service_id, sha, title, author, committed_at, url)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7) on conflict (tenant_id, service_id, sha) do nothing`,
-			db.NewID(), serviceID, clip(sha, 64), contract.CommitTitle(c.Message, maxCommitTitle), clip(c.Author, maxCommitAuthor),
-			c.At.UTC(), clip(cleanURL(c.URL), 500))
+		added, err := q.ServiceCommitAdd(ctx, pipelinesql.ServiceCommitAddParams{ID: db.NewID(), ServiceID: serviceID, Sha: clip(sha, 64),
+			Title: contract.CommitTitle(c.Message, maxCommitTitle), Author: clip(c.Author, maxCommitAuthor), CommittedAt: c.At.UTC(), Url: clip(cleanURL(c.URL), 500)})
 		if err != nil {
 			return n, err
 		}
-		n += int(tag.RowsAffected())
+		n += int(added)
 	}
 	return n, nil
 }

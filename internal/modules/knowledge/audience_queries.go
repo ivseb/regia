@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 )
 
 // AudienceOption è un gruppo o un ruolo da scegliere come pubblico di una campagna di lettura.
@@ -15,33 +17,26 @@ type AudienceOption struct {
 
 // AudienceGroups elenca i gruppi con il numero di persone effettive.
 func AudienceGroups(ctx context.Context, tx pgx.Tx) ([]AudienceOption, error) {
-	rows, err := tx.Query(ctx, `select g.id::text, g.name, (select count(*) from group_effective_members(g.id))::int
-			from groups g order by g.name limit 500`)
+	rows, err := knowledgesql.New(tx).AudienceGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
-	groups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[AudienceOption])
-	if groups == nil {
-		groups = []AudienceOption{}
+	groups := make([]AudienceOption, len(rows))
+	for i, r := range rows {
+		groups[i] = AudienceOption{ID: r.ID, Name: r.Name, Members: int(r.Members)}
 	}
-	return groups, err
+	return groups, nil
 }
 
 // AudienceRoles elenca i ruoli.
 func AudienceRoles(ctx context.Context, tx pgx.Tx) ([]AudienceOption, error) {
-	rows, err := tx.Query(ctx, `select r.id::text, r.name from roles r order by r.name limit 200`)
+	rows, err := knowledgesql.New(tx).AudienceRoles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	roles := []AudienceOption{}
-	for rows.Next() {
-		var o AudienceOption
-		if err := rows.Scan(&o.ID, &o.Name); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		roles = append(roles, o)
+	roles := make([]AudienceOption, len(rows))
+	for i, r := range rows {
+		roles[i] = AudienceOption{ID: r.ID, Name: r.Name}
 	}
-	rows.Close()
-	return roles, rows.Err()
+	return roles, nil
 }

@@ -20,6 +20,7 @@ import (
 	"regia/internal/engine/approval"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/coresql"
 	"regia/internal/modules/grc"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/audit"
@@ -125,22 +126,18 @@ var defaultRuntimes = []RuntimeEOL{
 
 func loadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	st := Settings{ProductionEnvs: []string{"prod", "production"}, StaleDays: 30, Runtimes: slices.Clone(defaultRuntimes), Default: true}
-	var raw []byte
-	var field *string
-	err := tx.QueryRow(ctx, `select production_envs, stale_days, change_field, runtimes, updated_at from devsecops_settings`).
-		Scan(&st.ProductionEnvs, &st.StaleDays, &field, &raw, &st.UpdatedAt)
+	row, err := coresql.New(tx).DevsecopsSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
 	if err != nil {
 		return st, err
 	}
+	st.ProductionEnvs, st.StaleDays, st.UpdatedAt = row.ProductionEnvs, int(row.StaleDays), &row.UpdatedAt
 	st.Default = false
-	if field != nil {
-		st.ChangeField = *field
-	}
+	st.ChangeField = sqlval.Deref(row.ChangeField)
 	st.Runtimes = []RuntimeEOL{}
-	if err := json.Unmarshal(raw, &st.Runtimes); err != nil {
+	if err := json.Unmarshal(row.Runtimes, &st.Runtimes); err != nil {
 		return st, err
 	}
 	return st, nil
@@ -171,8 +168,8 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	field := strings.TrimSpace(in.ChangeField)
 	if field != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", field).Scan(&ok); err != nil {
+		ok, err := coresql.New(tx).CustomFieldExists(ctx, field)
+		if err != nil {
 			return Settings{}, err
 		}
 		if !ok {
@@ -186,6 +183,7 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			continue
 		}
 		if r.Name == "" || r.Version == "" || len(r.Name) > 60 || len(r.Version) > 30 {
+			// I parametri di traduzione sono una mappa per costruzione di engine.InvalidParams.
 			return Settings{}, engine.InvalidParams("validation.devsecops.runtime_incomplete", "runtimes", map[string]any{"row": i + 1}, "riga %d: servono nome e versione del runtime", i+1)
 		}
 		if _, err := time.Parse(time.DateOnly, r.EndOfSupport); err != nil {
@@ -197,16 +195,12 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return Settings{}, engine.InvalidCode("validation.devsecops.runtimes_too_many", "runtimes", "al massimo 500 righe")
 	}
 	raw, _ := json.Marshal(rts)
-	if _, err := tx.Exec(ctx, `insert into devsecops_settings (tenant_id, production_envs, stale_days, change_field, runtimes, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, now())
-		on conflict (tenant_id) do update set production_envs = excluded.production_envs, stale_days = excluded.stale_days,
-		change_field = excluded.change_field, runtimes = excluded.runtimes, updated_by = excluded.updated_by, updated_at = now()`,
-		envs, in.StaleDays, sqlval.NullableTrim(field), raw, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := coresql.New(tx).SaveDevsecopsSettings(ctx, coresql.SaveDevsecopsSettingsParams{ProductionEnvs: envs, StaleDays: int32(in.StaleDays), // già limitato a 1-3650
+		ChangeField: ingestOptional(field), Runtimes: raw, UpdatedBy: ingestOptional(actor.MemberID)}); err != nil {
 		return Settings{}, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "devsecops.settings", EntityType: "devsecops_settings",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"production_envs": envs, "stale_days": in.StaleDays, "change_field": field, "runtimes": len(rts)}}); err != nil {
+	if err := auditDeployPayload(ctx, tx, actor, "devsecops.settings", "devsecops_settings", "",
+		settingsAudit{ProductionEnvs: envs, StaleDays: in.StaleDays, ChangeField: field, Runtimes: len(rts)}); err != nil {
 		return Settings{}, err
 	}
 	return loadSettings(ctx, tx)
@@ -229,12 +223,182 @@ func clip(s string, n int) string {
 
 func normEnv(s string) string { return clip(strings.ToLower(s), 60) }
 
+// auditEvent serve a chi ha un payload già in forma di mappa; i payload di questo gruppo di file
+// passano da auditDeployPayload.
 func auditEvent(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload map[string]any) error {
 	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
 }
 
 func lock(ctx context.Context, tx pgx.Tx, key string) error {
-	_, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended($1, 21))", key)
-	return err
+	return coresql.New(tx).AdvisoryLock(ctx, key)
+}
+
+// ---------------------------------------------------------------------------
+// Parametri e registro di servizi, ambienti, change, rilasci e deploy
+
+// ingestOptional passa NULL ai parametri tipizzati per una stringa vuota o di soli spazi e il valore
+// com'è altrimenti: è sqlval.NullableTrim per le query sqlc, che vogliono un puntatore.
+func ingestOptional(s string) *string {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	return &s
+}
+
+// auditDeployPayload scrive nel registro un evento con il payload tipizzato: stessa catena e
+// stessi metadati di auditEvent, che accetta solo una mappa.
+func auditDeployPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
+}
+
+// Payload del registro per servizi, ambienti, change, rilasci e deploy: i nomi delle chiavi
+// sono quelli letti dalla storia e dai cataloghi, non si cambiano.
+
+type serviceCreateAudit struct {
+	Application string `json:"application"`
+	Source      string `json:"source"`
+}
+
+type serviceMapAudit struct {
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Source string `json:"source"`
+}
+
+type changeCreateAudit struct {
+	Number  string   `json:"number"`
+	Aliases []string `json:"aliases"`
+}
+
+type changeRenumberAudit struct {
+	Number   string `json:"number"`
+	Previous string `json:"previous"`
+	// Merged è assente quando l'unione non c'è stata (la rinumerazione a mano non unisce nulla).
+	Merged *int `json:"merged,omitempty"`
+}
+
+type changeLinkAudit struct {
+	Request string `json:"request"`
+	By      string `json:"by"`
+}
+
+type checkRunAudit struct {
+	Service string `json:"service"`
+	Verdict string `json:"verdict"`
+	Checks  int    `json:"checks"`
+}
+
+type releaseAudit struct {
+	Service     string  `json:"service"`
+	Environment *string `json:"environment"`
+	Change      string  `json:"change"`
+	Request     string  `json:"request"`
+	Created     bool    `json:"created"`
+	Checks      int     `json:"checks"`
+}
+
+type deploymentAudit struct {
+	Service     string  `json:"service"`
+	Environment string  `json:"environment"`
+	Status      string  `json:"status"`
+	Change      *string `json:"change"`
+}
+
+type environmentUpdateAudit struct {
+	Production *bool    `json:"production"`
+	Ordinal    *int     `json:"ordinal"`
+	Kind       *string  `json:"kind"`
+	Ignored    *bool    `json:"ignored"`
+	Aliases    []string `json:"aliases"`
+}
+
+type serviceOwnerAudit struct {
+	Owner string `json:"owner"`
+}
+
+type serviceNoteAudit struct {
+	Note string `json:"note"`
+}
+
+type settingsAudit struct {
+	ProductionEnvs []string `json:"production_envs"`
+	StaleDays      int      `json:"stale_days"`
+	ChangeField    string   `json:"change_field"`
+	Runtimes       int      `json:"runtimes"`
+}
+
+type branchesAudit struct {
+	DurableBranches []string `json:"durable_branches"`
+	BranchDays      int      `json:"branch_days"`
+}
+
+type inventorySourceAudit struct {
+	By     string `json:"by"`
+	Source string `json:"source"`
+}
+
+type inventoryArchiveAudit struct {
+	By     string `json:"by"`
+	Source string `json:"source"`
+	Note   string `json:"note"`
+}
+
+type inventoryApplicationAudit struct {
+	By     string `json:"by"`
+	Source string `json:"source"`
+	Code   string `json:"code"`
+	Origin string `json:"origin"`
+}
+
+type applicationJoinAudit struct {
+	Into     string   `json:"into"`
+	Services []string `json:"services"`
+}
+
+type applicationUnjoinAudit struct {
+	By string `json:"by"`
+}
+
+type vulnPolicyAudit struct {
+	Recomputed     int        `json:"recomputed"`
+	DoraPercent    int        `json:"dora_percent"`
+	ExposedPercent int        `json:"exposed_percent"`
+	Steps          int        `json:"steps"`
+	Before         VulnPolicy `json:"before"`
+}
+
+type releaseWithdrawnAudit struct {
+	Service string `json:"service"`
+	Version string `json:"version"`
+}
+
+type releaseCandidateAudit struct {
+	Service string  `json:"service"`
+	Version string  `json:"version"`
+	State   string  `json:"state"`
+	Change  *string `json:"change"`
+}
+
+type deploymentWaitingAudit struct {
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	Version     string `json:"version"`
+}
+
+type installationRetireAudit struct {
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	Version     string `json:"version"`
+	By          string `json:"by"`
+}
+
+// releaseActivityPayload è la riga della storia della richiesta quando un rilascio o un deploy
+// ne tocca il change.
+type releaseActivityPayload struct {
+	Service     string `json:"service"`
+	Version     string `json:"version"`
+	Environment string `json:"environment"`
+	Change      string `json:"change"`
 }

@@ -14,11 +14,13 @@ import (
 
 // Solo i campi che servono a Regia.
 
+// Account è l'utente o l'organizzazione (Type) che compare come autore o proprietario.
 type Account struct {
 	Login string `json:"login"`
 	Type  string `json:"type"`
 }
 
+// Repo è un repository come lo descrive GitHub (nome completo org/nome e ramo predefinito).
 type Repo struct {
 	ID            int64   `json:"id"`
 	Name          string  `json:"name"`
@@ -32,6 +34,7 @@ type Repo struct {
 	Owner         Account `json:"owner"`
 }
 
+// Asset è un file allegato a un rilascio; Size è in byte.
 type Asset struct {
 	ID          int64     `json:"id"`
 	Name        string    `json:"name"`
@@ -41,6 +44,7 @@ type Asset struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+// Release è un rilascio di GitHub; PublishedAt è nil per le bozze.
 type Release struct {
 	ID              int64      `json:"id"`
 	TagName         string     `json:"tag_name"`
@@ -55,6 +59,7 @@ type Release struct {
 	Assets          []Asset    `json:"assets"`
 }
 
+// Deployment è un'installazione registrata su GitHub per un ambiente (Environment) e un commit (SHA).
 type Deployment struct {
 	ID          int64     `json:"id"`
 	SHA         string    `json:"sha"`
@@ -67,6 +72,7 @@ type Deployment struct {
 	Raw any `json:"-"`
 }
 
+// DeploymentStatus è uno stato di un'installazione (State) con i link al risultato e al registro.
 type DeploymentStatus struct {
 	ID          int64     `json:"id"`
 	State       string    `json:"state"`
@@ -76,6 +82,7 @@ type DeploymentStatus struct {
 	Environment string    `json:"environment"`
 }
 
+// CheckRun è l'esito di un controllo su un commit; Conclusion è vuoto finché Status non è completato.
 type CheckRun struct {
 	ID          int64      `json:"id"`
 	Name        string     `json:"name"`
@@ -89,6 +96,7 @@ type CheckRun struct {
 	} `json:"output"`
 }
 
+// Content è una voce del contenuto di un repository (file, cartella, link, sottomodulo); per un file il testo è in Content, nella codifica indicata da Encoding.
 type Content struct {
 	Type     string `json:"type"` // file | dir | symlink | submodule
 	Name     string `json:"name"`
@@ -99,6 +107,7 @@ type Content struct {
 	Content  string `json:"content"`
 }
 
+// App è la GitHub App con cui l'integrazione si autentica.
 type App struct {
 	ID    int64   `json:"id"`
 	Slug  string  `json:"slug"`
@@ -106,6 +115,7 @@ type App struct {
 	Owner Account `json:"owner"`
 }
 
+// Installation è l'installazione della App in un account, con i permessi concessi e se copre tutti i repository o solo alcuni.
 type Installation struct {
 	ID                  int64             `json:"id"`
 	Account             Account           `json:"account"`

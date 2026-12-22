@@ -2,19 +2,16 @@ package reviews
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/platform/audit"
+	"regia/internal/modules/reviews/internal/reviewsql"
 	"regia/internal/platform/i18n"
-	"regia/internal/platform/sqlval"
 )
 
 // Il dossier: un dato dichiarato una volta (un campo del progetto, del work package, della
@@ -105,20 +102,6 @@ func optionFor(c engine.FieldChoice, o Option) (string, bool) {
 // elenco che ha le stesse opzioni per nome, numero con un numero, data con una data, testo con un testo.
 // Restituisce il motivo se non vanno d'accordo.
 func dossierCompatible(q *Question, c engine.FieldChoice) string {
-	choice := func(multi bool) string {
-		if c.DataType != "enum" || c.Multi != multi {
-			if multi {
-				return fmt.Sprintf("il campo «%s» non è un elenco a più valori", c.Name)
-			}
-			return fmt.Sprintf("il campo «%s» non è un elenco a valore singolo", c.Name)
-		}
-		for _, o := range q.Options {
-			if _, ok := optionFor(c, o); !ok {
-				return fmt.Sprintf("l'opzione «%s» della domanda non esiste nel campo «%s»", o.Label, c.Name)
-			}
-		}
-		return ""
-	}
 	switch q.Type {
 	case QYesNo:
 		if c.DataType != "boolean" || c.Multi {
@@ -131,9 +114,9 @@ func dossierCompatible(q *Question, c engine.FieldChoice) string {
 			}
 			return ""
 		}
-		return choice(false)
+		return dossierChoiceCompatible(q, c, false)
 	case QMulti:
-		return choice(true)
+		return dossierChoiceCompatible(q, c, true)
 	case QNumber:
 		if (c.DataType != "integer" && c.DataType != "decimal") || c.Multi {
 			return fmt.Sprintf("il campo «%s» non è un numero", c.Name)
@@ -148,6 +131,22 @@ func dossierCompatible(q *Question, c engine.FieldChoice) string {
 		}
 	default:
 		return "questo tipo di domanda non si lega a un dato del dossier"
+	}
+	return ""
+}
+
+// dossierChoiceCompatible dice se una domanda a scelta si lega a un campo elenco (singolo o multiplo) che ha le sue stesse opzioni per nome.
+func dossierChoiceCompatible(q *Question, c engine.FieldChoice, multi bool) string {
+	if c.DataType != "enum" || c.Multi != multi {
+		if multi {
+			return fmt.Sprintf("il campo «%s» non è un elenco a più valori", c.Name)
+		}
+		return fmt.Sprintf("il campo «%s» non è un elenco a valore singolo", c.Name)
+	}
+	for _, o := range q.Options {
+		if _, ok := optionFor(c, o); !ok {
+			return fmt.Sprintf("l'opzione «%s» della domanda non esiste nel campo «%s»", o.Label, c.Name)
+		}
 	}
 	return ""
 }
@@ -332,14 +331,18 @@ func (s *Service) dossierTargets(ctx context.Context, tx pgx.Tx, r *reviewRow) (
 	}
 	if r.ImpactID != nil {
 		var appID *string
-		q := `select application_id::text from ext_impact where element_id = $1`
+		var err error
 		if r.OnProject {
-			q = `select application_id::text from ext_work_package where element_id = $1`
+			appID, err = reviewsql.New(tx).WorkPackageApplicationID(ctx, *r.ImpactID)
+		} else {
+			var id string
+			id, err = reviewsql.New(tx).ImpactApplicationID(ctx, *r.ImpactID)
+			appID = &id
 		}
-		if err := tx.QueryRow(ctx, q, *r.ImpactID).Scan(&appID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
-		if appID != nil {
+		if err == nil && appID != nil {
 			if err := add("application", *appID); err != nil {
 				return nil, err
 			}
@@ -437,6 +440,7 @@ func (s *Service) dossierPrefill(ctx context.Context, tx pgx.Tx, r *reviewRow, d
 	if err != nil {
 		return nil, err
 	}
+	// Risposte per chiave di domanda: le domande le definisce chi configura il modello.
 	pre := map[string]any{}
 	for k, e := range resolveDossier(def, ts, r.Answers) {
 		if e.Fill && e.Value != nil {
@@ -444,428 +448,4 @@ func (s *Service) dossierPrefill(ctx context.Context, tx pgx.Tx, r *reviewRow, d
 		}
 	}
 	return pre, nil
-}
-
-// RefreshDossier rilegge i dati del dossier e precompila le domande ancora vuote. Lo chiama la
-// pagina quando si apre il questionario in compilazione.
-func (s *Service) RefreshDossier(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*View, error) {
-	el, r, err := s.resolve(ctx, tx, actor, ref, true)
-	if err != nil {
-		return nil, err
-	}
-	p, err := s.permsOf(ctx, tx, actor, r)
-	if err != nil {
-		return nil, err
-	}
-	def, _, err := loadTemplateVersion(ctx, tx, r.TemplateID)
-	if err != nil {
-		return nil, err
-	}
-	pre, err := s.dossierPrefill(ctx, tx, r, def)
-	if err != nil {
-		return nil, err
-	}
-	// Solo le domande che l'attore può compilare (le altre restano com'erano).
-	vals := map[string]any{}
-	for k, v := range pre {
-		_, sec := def.question(k)
-		if sec != nil && p.canAnswer(r.Stage, sec.Key, sec.FilledBy == "team") {
-			vals[k] = v
-		}
-	}
-	if len(vals) > 0 {
-		facts, err := s.contextFacts(ctx, tx, r)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.writeAnswers(ctx, tx, engine.Actor{}, r, def, facts, vals, "prefill"); err != nil {
-			return nil, err
-		}
-	}
-	return s.View(ctx, tx, actor, el.ID)
-}
-
-// answerToField converte la risposta nel valore del campo (le scelte per nome di opzione).
-func answerToField(q *Question, c engine.FieldChoice, v any) (any, bool) {
-	switch q.Type {
-	case QYesNo:
-		b, ok := v.(bool)
-		return b, ok
-	case QSingle:
-		s, ok := v.(string)
-		if !ok {
-			return nil, false
-		}
-		if c.DataType != "enum" {
-			return s, true
-		}
-		for _, o := range q.Options {
-			if o.Value == s {
-				name, ok := optionFor(c, o)
-				return name, ok
-			}
-		}
-	case QMulti:
-		var out []any
-		for _, x := range stringsOf(v) {
-			for _, o := range q.Options {
-				if o.Value == x {
-					if name, ok := optionFor(c, o); ok {
-						out = append(out, name)
-					}
-				}
-			}
-		}
-		return out, len(out) > 0
-	case QNumber:
-		n, ok := v.(float64)
-		return n, ok
-	case QDate, QText:
-		s, ok := v.(string)
-		return s, ok && s != ""
-	}
-	return nil, false
-}
-
-// dossierWrite compila il dato dell'elemento dalle risposte appena date, ma solo se il dato è
-// vuoto: un dato già dichiarato non si sovrascrive mai (la differenza resta visibile nella
-// valutazione). Si scrive a nome della valutazione («valutazione VAL-12»).
-func (s *Service) dossierWrite(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, def *Definition, changed map[string]any) error {
-	var qs []*Question
-	for k := range changed {
-		if q, _ := def.question(k); q != nil && q.Dossier != "" && !strings.HasPrefix(q.Dossier, dossierAppPrefix) {
-			qs = append(qs, q)
-		}
-	}
-	if len(qs) == 0 {
-		return nil
-	}
-	ts, err := s.dossierTargets(ctx, tx, r)
-	if err != nil {
-		return err
-	}
-	slices.SortFunc(qs, func(a, b *Question) int { return strings.Compare(a.Key, b.Key) })
-	byTarget := map[string]map[string]any{}
-	var order []string
-	names := map[string][]string{}
-	for _, q := range qs {
-		t := dossierOwner(ts, q.Dossier)
-		if t == nil || len(t.Facts[strings.ToLower(q.Dossier)]) > 0 {
-			continue // il campo non c'è, o il dato c'è già: non si sovrascrive
-		}
-		v, ok := answerToField(q, t.Fields[q.Dossier], changed[q.Key])
-		if !ok {
-			continue
-		}
-		if byTarget[t.El.ID] == nil {
-			byTarget[t.El.ID] = map[string]any{}
-			order = append(order, t.El.ID)
-		}
-		byTarget[t.El.ID][q.Dossier] = v
-		names[t.El.ID] = append(names[t.El.ID], t.Fields[q.Dossier].Name)
-	}
-	for _, id := range order {
-		written, err := s.eng.SetFieldsBySystem(ctx, tx, actor, id, byTarget[id], "valutazione "+r.Key)
-		if err != nil {
-			return err
-		}
-		if len(written) == 0 {
-			continue
-		}
-		if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "dossier_written",
-			map[string]any{"fields": names[id], "element": id}, nil); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// ---------------------------------------------------------------------------
-// «Da rivedere»
-
-// RevisitReason è un dato cambiato dopo la conclusione che la valutazione usava.
-type RevisitReason struct {
-	Key      string    `json:"key"`      // il dato
-	Name     string    `json:"name"`     // nome leggibile del dato
-	Question string    `json:"question"` // la domanda della valutazione che lo usa
-	Element  string    `json:"element"`  // chiave dell'elemento che lo porta (PRJ-5, WP-3, PAG-GW)
-	Before   any       `json:"before"`   // prima, come risposta della domanda
-	After    any       `json:"after"`    // dopo
-	At       time.Time `json:"at"`
-}
-
-// Revisit è lo stato «da rivedere» di una valutazione conclusa.
-type Revisit struct {
-	At      time.Time       `json:"at"`
-	Reasons []RevisitReason `json:"reasons"`
-}
-
-func (s *Service) concludedFor(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]string, error) {
-	rows, err := tx.Query(ctx, `select x.element_id::text from ext_review x
-		where x.stage = 'concluded' and x.superseded_by is null and (`+where+`) order by x.element_id`, args...)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
-// onFieldsChanged segna «da rivedere» le valutazioni concluse che usavano un dato cambiato
-// (aggancio engine.OnFieldsChanged). Esclusa la valutazione che ha scritto il dato; non conta
-// nemmeno un cambio che porta il dato d'accordo con la risposta già data.
-func (s *Service) onFieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.FieldsChangedEvent) error {
-	if ev.Element == nil || !slices.Contains(dossierTypes, ev.Element.TypeKey) || len(ev.Changed) == 0 {
-		return nil
-	}
-	ids, err := s.concludedFor(ctx, tx, `x.project_id = $1 or x.work_package_id = $1 or x.request_id = $1 or x.impact_id = $1`, ev.Element.ID)
-	if err != nil || len(ids) == 0 {
-		return err
-	}
-	var after, before engine.Facts
-	var evFields map[string]engine.FieldChoice
-	subFields := map[string]map[string]engine.FieldChoice{}
-	for _, id := range ids {
-		r, err := s.loadReview(ctx, tx, id, false)
-		if errors.Is(err, engine.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if ev.Origin == "valutazione "+r.Key {
-			continue
-		}
-		def, _, err := loadTemplateVersion(ctx, tx, r.TemplateID)
-		if err != nil {
-			return err
-		}
-		var reasons []RevisitReason
-		for _, sec := range def.Sections {
-			for i := range sec.Questions {
-				q := &sec.Questions[i]
-				if q.Dossier == "" || strings.HasPrefix(q.Dossier, dossierAppPrefix) || !slices.Contains(ev.Changed, q.Dossier) {
-					continue
-				}
-				cur, has := r.Answers[q.Key]
-				if !has || cur.V == nil {
-					continue
-				}
-				// Il dato è di questo elemento solo se l'elemento sotto non ha lo stesso campo.
-				if r.ImpactID != nil && ev.Element.ID != *r.ImpactID {
-					subType := ImpactType
-					if r.OnProject {
-						subType = WorkPackageType
-					}
-					m, ok := subFields[subType]
-					if !ok {
-						if m, err = s.eng.FieldChoices(ctx, tx, subType); err != nil && !errors.Is(err, engine.ErrNotFound) {
-							return err
-						}
-						subFields[subType] = m
-					}
-					if _, shadowed := m[q.Dossier]; shadowed {
-						continue
-					}
-				}
-				if after == nil {
-					if after, err = s.eng.ElementFacts(ctx, tx, ev.Element); err != nil {
-						return err
-					}
-					old := *ev.Element
-					old.Fields = ev.Before
-					if before, err = s.eng.ElementFacts(ctx, tx, &old); err != nil {
-						return err
-					}
-				}
-				fact := strings.ToLower(q.Dossier)
-				was, now := q.prefill(before[fact]), q.prefill(after[fact])
-				if jsonEqual(was, now) || (now != nil && jsonEqual(now, cur.V)) {
-					continue
-				}
-				name := q.Dossier
-				if evFields == nil {
-					if evFields, err = s.eng.FieldChoices(ctx, tx, ev.Element.TypeKey); err != nil && !errors.Is(err, engine.ErrNotFound) {
-						return err
-					}
-				}
-				if c, ok := evFields[q.Dossier]; ok {
-					name = c.Name
-				}
-				reasons = append(reasons, RevisitReason{Key: q.Dossier, Name: name, Question: q.Key, Element: ev.Element.Key, Before: was, After: now, At: time.Now().UTC()})
-			}
-		}
-		if err := s.markRevisit(ctx, tx, ev.Actor, r, reasons); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// onApplicationChanged: lo stesso per i dati dell'applicazione (criticità, classificazione dei
-// dati, hosting, funzione critica) letti dalle domande «application.…».
-func (s *Service) onApplicationChanged(ctx context.Context, tx pgx.Tx, ev engine.ApplicationChangedEvent) error {
-	ids, err := s.concludedFor(ctx, tx, `exists (select 1 from ext_work_package w where w.element_id = x.work_package_id and w.application_id = $1)
-		or exists (select 1 from ext_impact i where i.element_id = x.impact_id and i.application_id = $1)`, ev.ApplicationID)
-	if err != nil || len(ids) == 0 {
-		return err
-	}
-	for _, id := range ids {
-		r, err := s.loadReview(ctx, tx, id, false)
-		if errors.Is(err, engine.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		def, _, err := loadTemplateVersion(ctx, tx, r.TemplateID)
-		if err != nil {
-			return err
-		}
-		var reasons []RevisitReason
-		for _, sec := range def.Sections {
-			for i := range sec.Questions {
-				q := &sec.Questions[i]
-				a := appDatumOf(q.Dossier)
-				if a == nil || !slices.Contains(ev.Changed, a.Fact) {
-					continue
-				}
-				cur, has := r.Answers[q.Key]
-				if !has || cur.V == nil {
-					continue
-				}
-				was, now := q.prefill(ev.Before[a.Fact]), q.prefill(ev.After[a.Fact])
-				if jsonEqual(was, now) || (now != nil && jsonEqual(now, cur.V)) {
-					continue
-				}
-				reasons = append(reasons, RevisitReason{Key: q.Dossier, Name: a.Name, Question: q.Key, Element: ev.ApplicationKey, Before: was, After: now, At: time.Now().UTC()})
-			}
-		}
-		if err := s.markRevisit(ctx, tx, ev.Actor, r, reasons); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// markRevisit segna la valutazione «da rivedere» aggiungendo i motivi (un dato già segnalato tiene il
-// «prima» originale). Senza motivi non fa niente.
-func (s *Service) markRevisit(ctx context.Context, tx pgx.Tx, actor engine.Actor, r *reviewRow, reasons []RevisitReason) error {
-	if len(reasons) == 0 {
-		return nil
-	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, "select revisit_reason from ext_review where element_id = $1 for update", r.ID).Scan(&raw); err != nil {
-		return err
-	}
-	var cur []RevisitReason
-	if len(raw) > 0 {
-		_ = json.Unmarshal(raw, &cur)
-	}
-	for _, n := range reasons {
-		merged := false
-		for i := range cur {
-			if cur[i].Key == n.Key && cur[i].Question == n.Question {
-				cur[i].After, cur[i].At, cur[i].Element = n.After, n.At, n.Element
-				merged = true
-			}
-		}
-		if !merged {
-			cur = append(cur, n)
-		}
-	}
-	out, _ := json.Marshal(cur)
-	if _, err := tx.Exec(ctx, `update ext_review set revisit_at = coalesce(revisit_at, now()), revisit_reason = $2 where element_id = $1`, r.ID, out); err != nil {
-		return err
-	}
-	keys := make([]string, len(reasons))
-	for i, x := range reasons {
-		keys[i] = x.Key
-	}
-	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "revisit", map[string]any{"data": keys}, nil); err != nil {
-		return err
-	}
-	return audit.Append(ctx, tx, audit.Event{Action: "review.revisit", EntityType: TypeKey, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"data": keys}})
-}
-
-// revisitOf legge il «da rivedere» della valutazione (nil se non c'è).
-func revisitOf(ctx context.Context, tx pgx.Tx, reviewID string) (*Revisit, error) {
-	var at *time.Time
-	var raw []byte
-	if err := tx.QueryRow(ctx, "select revisit_at, revisit_reason from ext_review where element_id = $1", reviewID).Scan(&at, &raw); err != nil {
-		return nil, err
-	}
-	if at == nil {
-		return nil, nil
-	}
-	rv := &Revisit{At: *at, Reasons: []RevisitReason{}}
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &rv.Reasons); err != nil {
-			return nil, err
-		}
-	}
-	return rv, nil
-}
-
-// ClearRevisit toglie il segno «da rivedere» con una nota (obbligatoria): il dato cambiato non
-// cambia la valutazione. Lo fa il team della valutazione, chi la avvia, o chi amministra
-// d'ufficio con la motivazione. Per rifare la valutazione si apre una nuova dello stesso tipo.
-func (s *Service) ClearRevisit(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, note string) (*View, error) {
-	el, r, err := s.resolve(ctx, tx, actor, ref, true)
-	if err != nil {
-		return nil, err
-	}
-	p, err := s.permsOf(ctx, tx, actor, r)
-	if err != nil {
-		return nil, err
-	}
-	if !(p.team || p.lead || p.owner || p.admin) {
-		return nil, engine.ErrForbidden
-	}
-	note = strings.TrimSpace(note)
-	if note == "" {
-		return nil, engine.Required("note", "scrivi perché la valutazione resta valida")
-	}
-	if len(note) > 10000 {
-		return nil, engine.InvalidCode("validation.reviews.note_too_long", "note", "motivazione troppo lunga")
-	}
-	rv, err := revisitOf(ctx, tx, r.ID)
-	if err != nil {
-		return nil, err
-	}
-	if rv == nil {
-		return nil, engine.InvalidCode("validation.reviews.revisit_none", "review", "la valutazione non è segnata da rivedere")
-	}
-	if !(p.team || p.lead || p.owner) {
-		if err := s.recordByAdmin(ctx, tx, actor, r, "review.revisit_clear", true, note, true); err != nil {
-			return nil, err
-		}
-	}
-	if _, err := tx.Exec(ctx, `update ext_review set revisit_at = null, revisit_cleared_at = now(), revisit_cleared_by = $2, revisit_cleared_note = $3
-		where element_id = $1`, r.ID, sqlval.Nullable(actor.MemberID), note); err != nil {
-		return nil, err
-	}
-	keys := make([]string, len(rv.Reasons))
-	for i, x := range rv.Reasons {
-		keys[i] = x.Key
-	}
-	if err := engine.AddActivity(ctx, tx, r.ID, actor.MemberID, "review", "revisit_cleared", map[string]any{"note": note, "data": keys}, nil); err != nil {
-		return nil, err
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "review.revisit_clear", EntityType: TypeKey, EntityID: r.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"data": keys, "note": note}}); err != nil {
-		return nil, err
-	}
-	return s.View(ctx, tx, actor, el.ID)
-}
-
-// revisitFacts: valutazioni concluse segnate «da rivedere» di un progetto, un work package, una
-// richiesta o un impatto.
-func (s *Service) revisitFacts(ctx context.Context, tx pgx.Tx, col, id string, f engine.Facts) error {
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*)::int from ext_review where `+col+` = $1 and stage = 'concluded'
-		and superseded_by is null and revisit_at is not null`, id).Scan(&n); err != nil {
-		return err
-	}
-	f.Set("assessments_to_review", n)
-	return nil
 }

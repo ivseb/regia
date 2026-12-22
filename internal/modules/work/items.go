@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/boardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -22,8 +23,8 @@ type ItemInput struct {
 	ParentID   string         `json:"parent"` // chiave o id
 	AssigneeID string         `json:"assignee_id"`
 	Sprint     string         `json:"sprint"` // chiave o id dello sprint; vuoto = backlog
-	Fields     map[string]any `json:"fields"`
-	Top        bool           `json:"top"` // in cima al backlog invece che in fondo
+	Fields     map[string]any `json:"fields"` // campi personalizzati: le chiavi dipendono dalla configurazione del tipo
+	Top        bool           `json:"top"`    // in cima al backlog invece che in fondo
 }
 
 // CreateItem crea un elemento di lavoro (epic, story, task, bug o un tipo del modulo work) nello spazio, in fondo (o in cima) all'ordine.
@@ -70,11 +71,12 @@ func (s *Service) CreateItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if in.Top {
-		var first *string
-		if err := tx.QueryRow(ctx, `select min(rank collate "C") from elements where space_id = $1 and deleted_at is null and id <> $2`, sp.ID, el.ID).Scan(&first); err != nil {
+		q := boardsql.New(tx)
+		first, err := q.RankFirstExcept(ctx, boardsql.RankFirstExceptParams{SpaceID: sp.ID, ElementID: el.ID})
+		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "update elements set rank = $2 where id = $1", el.ID, rankBetween("", sqlval.Deref(first))); err != nil {
+		if err := q.SetRankByID(ctx, boardsql.SetRankByIDParams{ID: el.ID, Rank: rankBetween("", sqlval.Deref(first))}); err != nil {
 			return nil, err
 		}
 	}
@@ -145,23 +147,22 @@ func (s *Service) setAssignee(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil
 	}
 	if memberID != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1 and status = 'active')", memberID).Scan(&ok); err != nil {
+		ok, err := boardsql.New(tx).IsActiveMember(ctx, memberID)
+		if err != nil {
 			return err
 		}
 		if !ok {
 			return engine.InvalidCode("validation.member_not_found", "member_id", "membro inesistente o non attivo")
 		}
 	}
-	if _, err := tx.Exec(ctx, `update elements set assignee_id = $2, version = version + 1, updated_by = $3 where id = $1`,
-		el.ID, sqlval.Nullable(memberID), sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := boardsql.New(tx).SetAssignee(ctx, boardsql.SetAssigneeParams{ID: el.ID, AssigneeID: sqlval.OptionalString(memberID), UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "assignee", memberRef(ctx, tx, memberID), memberRef(ctx, tx, sqlval.Deref(el.AssigneeID))); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "element.assign", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"assignee_id": memberID}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "element.assign", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, assigneeDTO{AssigneeID: memberID})
 }
 
 // setParent cambia il genitore (swimlane per epic sulla board), con la stessa gerarchia.
@@ -206,8 +207,7 @@ func (s *Service) setParentIn(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return engine.InvalidParams("validation.work.lane_parent", field, map[string]any{"type": el.TypeKey, "parent_type": p.TypeKey, "parent": p.Key}, "un elemento %s non può stare sotto %s %s", el.TypeKey, p.TypeKey, p.Key)
 		}
 	}
-	if _, err := tx.Exec(ctx, `update elements set parent_id = $2, version = version + 1, updated_by = $3 where id = $1`,
-		el.ID, sqlval.Nullable(parentID), sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := boardsql.New(tx).SetElementParent(ctx, boardsql.SetElementParentParams{ID: el.ID, ParentID: sqlval.OptionalString(parentID), UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return err
 	}
 	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "parent", elementRef(ctx, tx, parentID), elementRef(ctx, tx, sqlval.Deref(el.ParentID)))
@@ -238,8 +238,9 @@ func (s *Service) planIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 	if err != nil {
 		return err
 	}
-	var current *string
-	if err := tx.QueryRow(ctx, "select target_id::text from relations where source_id = $1 and type_id = $2 limit 1", el.ID, relID).Scan(&current); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	q := boardsql.New(tx)
+	current, err := q.CurrentPlannedIn(ctx, boardsql.CurrentPlannedInParams{SourceID: el.ID, TypeID: relID})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
 	target := ""
@@ -259,19 +260,18 @@ func (s *Service) planIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 		}
 		target = sp.ID
 	}
-	if sqlval.Deref(current) == target {
+	if current == target {
 		return nil
 	}
-	if _, err := tx.Exec(ctx, "delete from relations where source_id = $1 and type_id = $2", el.ID, relID); err != nil {
+	if err := q.ClearPlannedIn(ctx, boardsql.ClearPlannedInParams{SourceID: el.ID, TypeID: relID}); err != nil {
 		return err
 	}
 	if target != "" {
-		if _, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, db.NewID(), relID, el.ID, target, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.PlanItem(ctx, boardsql.PlanItemParams{ID: db.NewID(), TypeID: relID, SourceID: el.ID, TargetID: target, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return err
 		}
 	}
-	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "sprint", elementRef(ctx, tx, target), elementRef(ctx, tx, sqlval.Deref(current)))
+	return engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "work", "sprint", elementRef(ctx, tx, target), elementRef(ctx, tx, current))
 }
 
 // ---------------------------------------------------------------------------
@@ -279,31 +279,15 @@ func (s *Service) planIn(ctx context.Context, tx pgx.Tx, actor engine.Actor, el 
 
 // itemFacts: assegnatario, figli (aperti), sprint, ore registrate; per l'epic l'avanzamento.
 func (s *Service) itemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var assignee *string
-	var children, open int
-	var sprint *string
-	var minutes int64
-	err := tx.QueryRow(ctx, `
-		select (select display_name from members where id = $2),
-		       (select count(*) from elements c left join options o on o.tenant_id = c.tenant_id and o.id = c.state_id
-		         where c.parent_id = $1 and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(o.category, '') <> 'cancelled')::int,
-		       (select count(*) from elements c left join options o on o.tenant_id = c.tenant_id and o.id = c.state_id
-		         where c.parent_id = $1 and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled'))::int,
-		       (select e.ref from relations r
-		          join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		          join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.target_id
-		          join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		         where r.source_id = $1 limit 1),
-		       coalesce((select sum(minutes) from work_logs where element_id = $1), 0)`,
-		el.ID, el.AssigneeID).Scan(&assignee, &children, &open, &sprint, &minutes)
+	facts, err := boardsql.New(tx).ItemFacts(ctx, boardsql.ItemFactsParams{AssigneeID: el.AssigneeID, ElementID: &el.ID})
 	if err != nil {
 		return err
 	}
-	f.Set("assignee", assignee)
-	f.Set("children", children)
-	f.Set("open_children", open)
-	f.Set("sprint", sprint)
-	f.Set("logged_hours", float64(minutes)/60)
+	f.Set("assignee", facts.Assignee)
+	f.Set("children", int(facts.Children))
+	f.Set("open_children", int(facts.OpenChildren))
+	f.Set("sprint", facts.Sprint)
+	f.Set("logged_hours", float64(facts.Minutes)/60)
 	if el.TypeKey == TypeEpic {
 		p, err := progressOf(ctx, tx, []string{el.ID})
 		if err != nil {
@@ -318,25 +302,13 @@ func (s *Service) itemFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 func (s *Service) sprintFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	f.Set("start", el.StartAt)
 	f.Set("end", el.DueAt)
-	var active, items, open int
-	err := tx.QueryRow(ctx, `
-		select (select count(*) from elements e
-		          join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'sprint'
-		          join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
-		         where e.space_id = $2 and e.id <> $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))::int,
-		       (select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		         where r.target_id = $1)::int,
-		       (select count(*) from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = 'planned_in'
-		          join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = r.tenant_id and e.id = r.source_id
-		          left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		         where r.target_id = $1 and coalesce(o.category, '') not in ('done', 'cancelled'))::int`,
-		el.ID, el.SpaceID).Scan(&active, &items, &open)
+	sf, err := boardsql.New(tx).SprintFacts(ctx, boardsql.SprintFactsParams{SpaceID: el.SpaceID, SprintID: el.ID})
 	if err != nil {
 		return err
 	}
-	f.Set("active_sprints", active)
-	f.Set("items", items)
-	f.Set("open_items", open)
+	f.Set("active_sprints", int(sf.Active))
+	f.Set("items", int(sf.Items))
+	f.Set("open_items", int(sf.OpenItems))
 	return nil
 }
 
@@ -345,17 +317,14 @@ func memberRef(ctx context.Context, tx pgx.Tx, id string) any {
 	if id == "" {
 		return nil
 	}
-	var name string
-	_ = tx.QueryRow(ctx, "select display_name from members where id::text = $1", id).Scan(&name)
-	return map[string]any{"id": id, "name": name}
+	name, _ := boardsql.New(tx).MemberName(ctx, id)
+	return memberRefDTO{ID: id, Name: name}
 }
 
 func elementRef(ctx context.Context, tx pgx.Tx, id string) any {
 	if id == "" {
 		return nil
 	}
-	var key, title string
-	_ = tx.QueryRow(ctx, `select e.ref, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id::text = $1`, id).Scan(&key, &title)
-	return map[string]any{"id": id, "key": key, "title": title}
+	r, _ := boardsql.New(tx).ElementKeyTitle(ctx, id)
+	return elementRefDTO{ID: id, Key: r.Key, Title: r.Title}
 }

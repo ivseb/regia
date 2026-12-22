@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/privacy/internal/privacysql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -84,36 +85,16 @@ func (s *Service) DPIAs(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]D
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select d.id::text, d.treatment_id::text, t.name, d.status,
-		(select count(*) from privacy_dpia_risks r where r.dpia_id = d.id)::int,
-		(select count(*) from privacy_dpia_controls c where c.dpia_id = d.id)::int,
-		d.review_id is not null, d.updated_at
-		from privacy_dpias d join privacy_treatments t on t.tenant_id = d.tenant_id and t.id = d.treatment_id
-		order by d.updated_at desc, d.id`)
+	rows, err := privacysql.New(tx).ListDPIAs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[DPIAItem])
-	if out == nil {
-		out = []DPIAItem{}
+	out := make([]DPIAItem, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, DPIAItem{ID: r.ID, TreatmentID: r.TreatmentID, Treatment: r.Treatment, Status: r.Status, Risks: int(r.Risks),
+			Controls: int(r.Controls), HasReview: r.HasReview, UpdatedAt: r.UpdatedAt})
 	}
-	return out, err
-}
-
-const reviewCols = `e.id::text, coalesce(e.ref, ''), r.title, rt.name, x.stage, x.outcome_label, x.outcome_polarity`
-const reviewFrom = `
-	from ext_review x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	join elements r on r.tenant_id = x.tenant_id and r.id = x.request_id
-	join review_types rt on rt.tenant_id = x.tenant_id and rt.id = x.review_type_id`
-
-func scanReviews(rows pgx.Rows) ([]ReviewRef, error) {
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ReviewRef])
-	if out == nil {
-		out = []ReviewRef{}
-	}
-	return out, err
+	return out, nil
 }
 
 // DPIA legge la DPIA di un trattamento (privacy.read); non esiste ancora: ErrNotFound.
@@ -128,76 +109,70 @@ func loadDPIA(ctx context.Context, tx pgx.Tx, treatmentID string) (*DPIA, error)
 	if !isUUID(treatmentID) {
 		return nil, engine.ErrNotFound
 	}
-	d := &DPIA{}
-	err := tx.QueryRow(ctx, `select d.id::text, d.treatment_id::text, t.name, d.status, d.description, d.necessity, d.risk_assessment, d.dpo_opinion,
-		d.review_id::text, d.submitted_at, d.approved_at, m.display_name, d.updated_at
-		from privacy_dpias d join privacy_treatments t on t.tenant_id = d.tenant_id and t.id = d.treatment_id
-		left join members m on m.tenant_id = d.tenant_id and m.id = d.approved_by
-		where d.treatment_id = $1`, treatmentID).
-		Scan(&d.ID, &d.TreatmentID, &d.Treatment, &d.Status, &d.Description, &d.Necessity, &d.RiskAssessment, &d.DPOOpinion,
-			&d.ReviewID, &d.SubmittedAt, &d.ApprovedAt, &d.ApprovedBy, &d.UpdatedAt)
+	q := privacysql.New(tx)
+	row, err := q.DPIAByTreatment(ctx, treatmentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	rr, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), ''
-		from privacy_dpia_risks p join elements e on e.tenant_id = p.tenant_id and e.id = p.risk_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where p.dpia_id = $1 order by e.title`, d.ID)
-	if err != nil {
+	d := &DPIA{ID: row.ID, TreatmentID: row.TreatmentID, Treatment: row.Treatment, Status: row.Status, Description: row.Description,
+		Necessity: row.Necessity, RiskAssessment: row.RiskAssessment, DPOOpinion: row.DpoOpinion, ReviewID: row.ReviewID,
+		SubmittedAt: row.SubmittedAt, ApprovedAt: row.ApprovedAt, ApprovedBy: row.ApprovedBy, UpdatedAt: row.UpdatedAt}
+	if err := loadDPIALinks(ctx, q, d); err != nil {
 		return nil, err
-	}
-	if d.Risks, err = pgx.CollectRows(rr, pgx.RowToStructByPos[ElRef]); err != nil {
-		return nil, err
-	}
-	cr, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(c.effectiveness, 'not_assessed')
-		from privacy_dpia_controls p join elements e on e.tenant_id = p.tenant_id and e.id = p.control_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join ext_control c on c.tenant_id = e.tenant_id and c.element_id = e.id
-		where p.dpia_id = $1 order by e.title`, d.ID)
-	if err != nil {
-		return nil, err
-	}
-	if d.Controls, err = pgx.CollectRows(cr, pgx.RowToStructByPos[ElRef]); err != nil {
-		return nil, err
-	}
-	if d.Risks == nil {
-		d.Risks = []ElRef{}
-	}
-	if d.Controls == nil {
-		d.Controls = []ElRef{}
-	}
-	// Le valutazioni «DPIA» del questionario: quella scelta e quelle tra cui scegliere.
-	vr, err := tx.Query(ctx, `select `+reviewCols+reviewFrom+`
-		where x.superseded_by is null and x.stage <> 'cancelled' and (rt.key like 'dpia%' or rt.template_key like 'dpia%')
-		order by e.created_at desc limit 50`)
-	if err != nil {
-		return nil, err
-	}
-	if d.Reviews, err = scanReviews(vr); err != nil {
-		return nil, err
-	}
-	if d.ReviewID != nil {
-		for i := range d.Reviews {
-			if d.Reviews[i].ID == *d.ReviewID {
-				d.Review = &d.Reviews[i]
-			}
-		}
-		if d.Review == nil {
-			one, err := tx.Query(ctx, `select `+reviewCols+reviewFrom+` where e.id = $1`, *d.ReviewID)
-			if err != nil {
-				return nil, err
-			}
-			if list, err := scanReviews(one); err == nil && len(list) > 0 {
-				d.Review = &list[0]
-			}
-		}
 	}
 	return d, nil
+}
+
+// loadDPIALinks aggiunge alla DPIA i rischi e i controlli collegati e le valutazioni del questionario.
+func loadDPIALinks(ctx context.Context, q *privacysql.Queries, d *DPIA) error {
+	risks, err := q.DPIARisks(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	d.Risks = make([]ElRef, 0, len(risks))
+	for _, r := range risks {
+		d.Risks = append(d.Risks, ElRef{ID: r.ID, Key: r.Ref, Title: r.Title, State: r.State})
+	}
+	controls, err := q.DPIAControls(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	d.Controls = make([]ElRef, 0, len(controls))
+	for _, c := range controls {
+		d.Controls = append(d.Controls, ElRef{ID: c.ID, Key: c.Ref, Title: c.Title, State: c.State, Detail: c.Detail})
+	}
+	// Le valutazioni «DPIA» del questionario: quella scelta e quelle tra cui scegliere.
+	choices, err := q.DPIAReviewChoices(ctx)
+	if err != nil {
+		return err
+	}
+	d.Reviews = make([]ReviewRef, 0, len(choices))
+	for _, c := range choices {
+		d.Reviews = append(d.Reviews, ReviewRef(c))
+	}
+	if d.ReviewID == nil {
+		return nil
+	}
+	for i := range d.Reviews {
+		if d.Reviews[i].ID == *d.ReviewID {
+			d.Review = &d.Reviews[i]
+		}
+	}
+	if d.Review == nil {
+		// Una valutazione fuori dall'elenco si mostra comunque; se non si legge, resta vuota.
+		one, err := q.DPIAReviewByID(ctx, *d.ReviewID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if err == nil {
+			r := ReviewRef(one)
+			d.Review = &r
+		}
+	}
+	return nil
 }
 
 // SaveDPIA crea o sostituisce il contenuto della DPIA di un trattamento (privacy.write). Una DPIA
@@ -228,56 +203,77 @@ func (s *Service) SaveDPIA(ctx context.Context, tx pgx.Tx, actor engine.Actor, t
 	if err := checkElements(ctx, tx, "control_ids", "element", in.ControlIDs, "control"); err != nil {
 		return nil, err
 	}
+	q := privacysql.New(tx)
 	if in.ReviewID != "" {
-		var ok bool
 		if !isUUID(in.ReviewID) {
 			return nil, engine.NotFound("review_id", "element", "valutazione non trovata")
 		}
-		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_review where element_id = $1)`, in.ReviewID).Scan(&ok); err != nil {
+		ok, err := q.ReviewExists(ctx, in.ReviewID)
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
 			return nil, engine.NotFound("review_id", "element", "valutazione non trovata")
 		}
 	}
-	var id, status string
-	err := tx.QueryRow(ctx, `select id::text, status from privacy_dpias where treatment_id = $1 for update`, treatmentID).Scan(&id, &status)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into privacy_dpias (tenant_id, id, treatment_id, created_by) values (app_tenant(), $1, $2, $3)`,
-			id, treatmentID, sqlval.Nullable(actor.MemberID)); err != nil {
-			return nil, err
-		}
-	case err != nil:
-		return nil, err
-	case status == "approved":
-		return nil, engine.InvalidCode("validation.privacy.dpia_approved", "status", "la DPIA è approvata: riaprila per modificarla")
-	}
-	if _, err := tx.Exec(ctx, `update privacy_dpias set description = $2, necessity = $3, risk_assessment = $4, dpo_opinion = $5, review_id = $6, updated_at = now()
-		where id = $1`, id, in.Description, in.Necessity, in.RiskAssessment, in.DPOOpinion, sqlval.Nullable(in.ReviewID)); err != nil {
+	id, err := saveDPIAContent(ctx, q, actor, treatmentID, in)
+	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `delete from privacy_dpia_risks where dpia_id = $1`, id); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(ctx, `delete from privacy_dpia_controls where dpia_id = $1`, id); err != nil {
-		return nil, err
-	}
-	if len(in.RiskIDs) > 0 {
-		if _, err := tx.Exec(ctx, `insert into privacy_dpia_risks (tenant_id, dpia_id, risk_id) select app_tenant(), $1, r from unnest($2::uuid[]) r`, id, in.RiskIDs); err != nil {
-			return nil, err
-		}
-	}
-	if len(in.ControlIDs) > 0 {
-		if _, err := tx.Exec(ctx, `insert into privacy_dpia_controls (tenant_id, dpia_id, control_id) select app_tenant(), $1, c from unnest($2::uuid[]) c`, id, in.ControlIDs); err != nil {
-			return nil, err
-		}
-	}
-	if err := auditEv(ctx, tx, actor, "privacy.dpia.save", "privacy_dpia", id, map[string]any{"treatment_id": treatmentID, "risks": len(in.RiskIDs), "controls": len(in.ControlIDs)}); err != nil {
+	if err := auditEv(ctx, tx, actor, "privacy.dpia.save", "privacy_dpia", id, dpiaSaveAudit{TreatmentID: treatmentID, Risks: len(in.RiskIDs), Controls: len(in.ControlIDs)}); err != nil {
 		return nil, err
 	}
 	return loadDPIA(ctx, tx, treatmentID)
+}
+
+// dpiaSaveAudit e dpiaTransitionAudit sono i dati registrati nel registro degli eventi.
+type dpiaSaveAudit struct {
+	TreatmentID string `json:"treatment_id"`
+	Risks       int    `json:"risks"`
+	Controls    int    `json:"controls"`
+}
+
+type dpiaTransitionAudit struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// saveDPIAContent crea la DPIA se manca, ne sostituisce il contenuto e i collegamenti e ne restituisce l'id.
+func saveDPIAContent(ctx context.Context, q *privacysql.Queries, actor engine.Actor, treatmentID string, in DPIAInput) (string, error) {
+	cur, err := q.DPIAForUpdate(ctx, treatmentID)
+	id := cur.ID
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		id = db.NewID()
+		if err := q.CreateDPIA(ctx, privacysql.CreateDPIAParams{ID: id, TreatmentID: treatmentID, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
+			return "", err
+		}
+	case err != nil:
+		return "", err
+	case cur.Status == "approved":
+		return "", engine.InvalidCode("validation.privacy.dpia_approved", "status", "la DPIA è approvata: riaprila per modificarla")
+	}
+	if err := q.UpdateDPIAContent(ctx, privacysql.UpdateDPIAContentParams{ID: id, Description: in.Description, Necessity: in.Necessity,
+		RiskAssessment: in.RiskAssessment, DpoOpinion: in.DPOOpinion, ReviewID: sqlval.OptionalString(in.ReviewID)}); err != nil {
+		return "", err
+	}
+	if err := q.ClearDPIARisks(ctx, id); err != nil {
+		return "", err
+	}
+	if err := q.ClearDPIAControls(ctx, id); err != nil {
+		return "", err
+	}
+	if len(in.RiskIDs) > 0 {
+		if err := q.LinkDPIARisks(ctx, privacysql.LinkDPIARisksParams{DpiaID: id, RiskIds: in.RiskIDs}); err != nil {
+			return "", err
+		}
+	}
+	if len(in.ControlIDs) > 0 {
+		if err := q.LinkDPIAControls(ctx, privacysql.LinkDPIAControlsParams{DpiaID: id, ControlIds: in.ControlIDs}); err != nil {
+			return "", err
+		}
+	}
+	return id, nil
 }
 
 func uniq(in []string) []string {
@@ -302,37 +298,37 @@ func (s *Service) TransitionDPIA(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !isUUID(treatmentID) {
 		return nil, engine.ErrNotFound
 	}
-	var id, status, desc, risk, opinion string
-	err := tx.QueryRow(ctx, `select id::text, status, description, risk_assessment, dpo_opinion from privacy_dpias where treatment_id = $1 for update`,
-		treatmentID).Scan(&id, &status, &desc, &risk, &opinion)
+	q := privacysql.New(tx)
+	cur, err := q.DPIAForTransition(ctx, treatmentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	id, status := cur.ID, cur.Status
 	switch {
 	case status == "draft" && to == "in_review":
-		if desc == "" || risk == "" {
+		if cur.Description == "" || cur.RiskAssessment == "" {
 			return nil, engine.InvalidCode("validation.privacy.dpia_incomplete", "status", "per metterla in revisione servono la descrizione e la valutazione dei rischi")
 		}
-		_, err = tx.Exec(ctx, `update privacy_dpias set status = 'in_review', submitted_at = now(), updated_at = now() where id = $1`, id)
+		err = q.SubmitDPIA(ctx, id)
 	case status == "in_review" && to == "approved":
-		if opinion == "" {
+		if cur.DpoOpinion == "" {
 			return nil, engine.InvalidCode("validation.privacy.dpia_opinion_required", "status", "per approvarla serve il parere del DPO")
 		}
-		_, err = tx.Exec(ctx, `update privacy_dpias set status = 'approved', approved_at = now(), approved_by = $2, updated_at = now() where id = $1`, id, sqlval.Nullable(actor.MemberID))
+		err = q.ApproveDPIA(ctx, privacysql.ApproveDPIAParams{ID: id, MemberID: sqlval.OptionalString(actor.MemberID)})
 	case status == "in_review" && to == "draft":
-		_, err = tx.Exec(ctx, `update privacy_dpias set status = 'draft', updated_at = now() where id = $1`, id)
+		err = q.ReturnDPIAToDraft(ctx, id)
 	case status == "approved" && to == "in_review":
-		_, err = tx.Exec(ctx, `update privacy_dpias set status = 'in_review', approved_at = null, approved_by = null, updated_at = now() where id = $1`, id)
+		err = q.ReopenDPIA(ctx, id)
 	default:
 		return nil, engine.InvalidCode("validation.privacy.dpia_transition", "status", "passaggio di stato non ammesso")
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := auditEv(ctx, tx, actor, "privacy.dpia.transition", "privacy_dpia", id, map[string]any{"from": status, "to": to}); err != nil {
+	if err := auditEv(ctx, tx, actor, "privacy.dpia.transition", "privacy_dpia", id, dpiaTransitionAudit{From: status, To: to}); err != nil {
 		return nil, err
 	}
 	return loadDPIA(ctx, tx, treatmentID)

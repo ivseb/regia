@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/changesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/sqlval"
@@ -104,87 +105,77 @@ func (s *Service) budgetSnapshot(ctx context.Context, tx pgx.Tx, p *Plan) (*Budg
 // writeBaseline scrive la nuova baseline (numero successivo) e aggiorna la data di baseline
 // delle milestone. crID è la change request approvata da cui nasce ("" per la prima).
 func writeBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID, crID, note string, sn snapshot) (string, int, error) {
-	var number int
-	if err := tx.QueryRow(ctx, "select coalesce(max(number), 0) + 1 from plan_baselines where project_id = $1", projectID).Scan(&number); err != nil {
+	q := changesql.New(tx)
+	number, err := q.NextNumber(ctx, projectID)
+	if err != nil {
 		return "", 0, err
 	}
-	var cur, approved, forecast any
-	if sn.Budget != nil {
-		cur, approved, forecast = sn.Budget.Currency, sn.Budget.ApprovedCents, sn.Budget.ForecastCents
+	params := changesql.CreateBaselineParams{
+		ProjectID: projectID, Number: number, Note: strings.TrimSpace(note), ChangeRequestID: sqlval.OptionalString(crID),
+		StartDate: sn.Start, EndDate: sn.End, CreatedBy: sqlval.OptionalString(actor.MemberID),
 	}
-	var id string
-	if err := tx.QueryRow(ctx, `insert into plan_baselines (tenant_id, project_id, number, note, change_request_id, start_date, end_date,
-		currency, approved_cents, forecast_cents, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10) returning id::text`,
-		projectID, number, strings.TrimSpace(note), sqlval.Nullable(crID), sn.Start, sn.End, cur, approved, forecast, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
+	if sn.Budget != nil {
+		params.Currency = &sn.Budget.Currency
+		params.ApprovedCents, params.ForecastCents = sn.Budget.ApprovedCents, sn.Budget.ForecastCents
+	}
+	id, err := q.CreateBaseline(ctx, params)
+	if err != nil {
 		return "", 0, err
 	}
 	for _, it := range sn.Items {
-		if _, err := tx.Exec(ctx, `insert into plan_baseline_items (tenant_id, baseline_id, item_id, kind, key, title, phase_id, phase_name,
-			start_date, end_date, estimate_effort_days)
-			select app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10
-			where exists (select 1 from elements where id = $2)`,
-			id, it.ID, it.Kind, it.Key, it.Title, it.PhaseID, it.Phase, it.Start, it.End, it.EffortDays); err != nil {
+		if err := q.AddBaselineItem(ctx, changesql.AddBaselineItemParams{
+			BaselineID: id, ItemID: it.ID, Kind: it.Kind, Key: it.Key, Title: it.Title, PhaseID: it.PhaseID,
+			PhaseName: it.Phase, StartDate: it.Start, EndDate: it.End, EffortDays: it.EffortDays,
+		}); err != nil {
 			return "", 0, err
 		}
 	}
-	// La data di baseline della milestone (ext_milestone.baseline_date, prevista dallo schema).
-	if _, err := tx.Exec(ctx, `update ext_milestone m set baseline_date = bi.end_date from plan_baseline_items bi
-		where bi.baseline_id = $1 and bi.item_id = m.element_id and m.project_id = $2`, id, projectID); err != nil {
+	if err := q.UpdateMilestones(ctx, changesql.UpdateMilestonesParams{BaselineID: id, ProjectID: &projectID}); err != nil {
 		return "", 0, err
 	}
-	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "baseline", map[string]any{"number": number}, nil); err != nil {
+	activity := struct {
+		Number int32 `json:"number"`
+	}{Number: number}
+	if err := engine.AddActivity(ctx, tx, projectID, actor.MemberID, "plan", "baseline", activity, nil); err != nil {
 		return "", 0, err
 	}
-	return id, number, audit.Append(ctx, tx, audit.Event{Action: "plan.baseline", EntityType: TypeProject, EntityID: projectID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"baseline_id": id, "number": number, "change_request_id": crID, "items": len(sn.Items)}})
+	payload := struct {
+		BaselineID      string `json:"baseline_id"`
+		Number          int32  `json:"number"`
+		ChangeRequestID string `json:"change_request_id"`
+		Items           int    `json:"items"`
+	}{BaselineID: id, Number: number, ChangeRequestID: crID, Items: len(sn.Items)}
+	return id, int(number), audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.baseline", EntityType: TypeProject, EntityID: projectID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // loadBaseline legge la baseline in vigore del piano e le date delle voci in baseline.
 func loadBaseline(ctx context.Context, tx pgx.Tx, p *Plan) error {
-	b := &BaselineHead{}
-	var start, end *time.Time
-	var cur *string
-	var approved, forecast *int64
-	err := tx.QueryRow(ctx, `select b.id::text, b.number, b.start_date::timestamptz, b.end_date::timestamptz,
-		to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), m.display_name, b.currency, b.approved_cents, b.forecast_cents
-		from plan_baselines b left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
-		where b.project_id = $1 order by b.number desc limit 1`, p.Project.ID).
-		Scan(&b.ID, &b.Number, &start, &end, &b.CreatedAt, &b.CreatedBy, &cur, &approved, &forecast)
+	q := changesql.New(tx)
+	row, err := q.CurrentBaseline(ctx, p.Project.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	b.Start, b.End = dateStr(start), dateStr(end)
-	if cur != nil {
-		b.budget = &Budget{Currency: *cur, ApprovedCents: approved, ForecastCents: forecast}
+	b := &BaselineHead{ID: row.ID, Number: int(row.Number), Start: dateStr(row.StartDate), End: dateStr(row.EndDate),
+		CreatedAt: row.CreatedAt, CreatedBy: row.DisplayName}
+	if row.Currency != nil {
+		b.budget = &Budget{Currency: *row.Currency, ApprovedCents: row.ApprovedCents, ForecastCents: row.ForecastCents}
 	}
 	p.Baseline = b
-	rows, err := tx.Query(ctx, `select item_id::text, start_date::timestamptz, end_date::timestamptz, kind, key, title
-		from plan_baseline_items where baseline_id = $1 order by end_date nulls last, key`, b.ID)
+	rows, err := q.BaselineDates(ctx, b.ID)
 	if err != nil {
 		return err
 	}
 	type bd struct{ s, e *string }
 	dates := map[string]bd{}
-	for rows.Next() {
-		var id, kind, key, title string
-		var s, e *time.Time
-		if err := rows.Scan(&id, &s, &e, &kind, &key, &title); err != nil {
-			rows.Close()
-			return err
+	for _, item := range rows {
+		dates[item.ItemID] = bd{dateStr(item.StartDate), dateStr(item.EndDate)}
+		if item.Kind == TypeWorkPackage || item.Kind == TypeMilestone {
+			b.scope = append(b.scope, BaselineItem{ID: item.ItemID, Kind: item.Kind, Key: item.Key, Title: item.Title, End: dateStr(item.EndDate)})
 		}
-		dates[id] = bd{dateStr(s), dateStr(e)}
-		if kind == TypeWorkPackage || kind == TypeMilestone {
-			b.scope = append(b.scope, BaselineItem{ID: id, Kind: kind, Key: key, Title: title, End: dateStr(e)})
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
 	}
 	for i := range p.Items {
 		it := &p.Items[i]
@@ -231,19 +222,22 @@ func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")
 	}
 	// Una sola richiesta alla volta: la riga del progetto fa da serratura.
-	if _, err := tx.Exec(ctx, "select 1 from elements where id = $1 for update", proj.ID); err != nil {
+	q := changesql.New(tx)
+	if err := q.LockProject(ctx, proj.ID); err != nil {
 		return nil, err
 	}
-	var number int
-	if err := tx.QueryRow(ctx, "select coalesce(max(number), 0) from plan_baselines where project_id = $1", proj.ID).Scan(&number); err != nil {
+	last, err := q.LastNumber(ctx, proj.ID)
+	if err != nil {
 		return nil, err
 	}
+	number := int(last)
 	if number > 0 {
 		// Chi amministra l'organizzazione fissa d'ufficio una nuova baseline senza change request, con la
 		// motivazione nella nota (engine/by_admin.go).
 		if !engine.ActsAsAdmin(actor) {
 			return nil, BaselineLocked(proj, number)
 		}
+		// Extra aggiunge al registro i dettagli specifici dell'azione amministrativa.
 		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "projects.rebaseline", ElementID: proj.ID,
 			InPlaceOf: "una change request approvata", Reason: note, NeedReason: true, Extra: map[string]any{"after": number}}); err != nil {
 			return nil, err
@@ -271,6 +265,7 @@ func (s *Service) CreateBaseline(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // fase (engine/fields_blocks.go): date e stime della baseline non si cambiano a mano, e il rimedio è
 // una change request (approvata, il piano proposto diventa la baseline successiva).
 func BaselineLocked(proj *engine.Element, number int) error {
+	// Il catalogo degli errori richiede parametri eterogenei, diversi per ogni messaggio.
 	return engine.InvalidParams("validation.projects.baseline_exists", "baseline",
 		map[string]any{"number": number, "key": proj.Key, "remedy": "change_request"},
 		"date e stime di %s sono fissate dalla baseline %d: per cambiarle serve una change request, che approvata diventa la baseline successiva",
@@ -283,11 +278,7 @@ func (s *Service) Baselines(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select id::text from plan_baselines where project_id = $1 order by number desc`, proj.ID)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := changesql.New(tx).Baselines(ctx, proj.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -305,8 +296,8 @@ func (s *Service) Baselines(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 
 // GetBaseline restituisce una baseline con le sue voci.
 func (s *Service) GetBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Baseline, error) {
-	var projectID string
-	if err := tx.QueryRow(ctx, "select project_id::text from plan_baselines where id::text = $1", id).Scan(&projectID); err != nil {
+	projectID, err := changesql.New(tx).BaselineProject(ctx, id)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
@@ -324,70 +315,51 @@ func (s *Service) baseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, p
 	if err != nil {
 		return nil, err
 	}
-	err = tx.QueryRow(ctx, "select not exists (select 1 from plan_baselines where project_id = $1 and number > $2)", proj.ID, b.Number).Scan(&b.Current)
+	b.Current, err = changesql.New(tx).IsCurrent(ctx, changesql.IsCurrentParams{ProjectID: proj.ID, Number: int32(b.Number)})
 	return b, err
 }
 
 // readBaseline legge la baseline con i limiti di visibilità dell'attore: le voci che non può
 // leggere perdono titolo e fase, il budget compare solo a chi vede quello del progetto.
 func (s *Service) readBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element, id string, withItems bool) (*Baseline, error) {
-	b := &Baseline{}
-	var start, end *time.Time
-	var cur *string
-	var approved, forecast *int64
-	var crID, crKey, crTitle *string
-	err := tx.QueryRow(ctx, `select b.id::text, b.number, b.note, b.start_date::timestamptz, b.end_date::timestamptz,
-		to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), m.display_name, b.currency, b.approved_cents, b.forecast_cents,
-		b.change_request_id::text, c.ref, c.title
-		from plan_baselines b
-		left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
-		left join elements c on (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id)) and c.tenant_id = b.tenant_id and c.id = b.change_request_id
-		left join spaces cs on cs.tenant_id = c.tenant_id and cs.id = c.space_id
-		where b.id::text = $1 and b.project_id = $2`, id, proj.ID).
-		Scan(&b.ID, &b.Number, &b.Note, &start, &end, &b.CreatedAt, &b.CreatedBy, &cur, &approved, &forecast, &crID, &crKey, &crTitle)
+	q := changesql.New(tx)
+	row, err := q.GetBaseline(ctx, changesql.GetBaselineParams{BaselineID: id, ProjectID: proj.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	b.Start, b.End = dateStr(start), dateStr(end)
+	b := &Baseline{Note: row.Note, BaselineHead: BaselineHead{ID: row.ID, Number: int(row.Number), Start: dateStr(row.StartDate), End: dateStr(row.EndDate),
+		CreatedAt: row.CreatedAt, CreatedBy: row.DisplayName}}
 	r := s.reader(actor)
-	if crID != nil && crKey != nil {
-		ref := &Ref{ID: *crID, Key: *crKey, Title: sqlval.Deref(crTitle)}
-		if ok, err := r.can(ctx, tx, *crID); err != nil {
+	if row.ChangeRequestID != nil && row.Ref != nil {
+		ref := &Ref{ID: *row.ChangeRequestID, Key: *row.Ref, Title: sqlval.Deref(row.Title)}
+		if ok, err := r.can(ctx, tx, *row.ChangeRequestID); err != nil {
 			return nil, err
 		} else if !ok {
 			ref.Title = ""
 		}
 		b.ChangeRequest = ref
 	}
-	if cur != nil {
+	if row.Currency != nil {
 		if ok, err := s.budgetVisible(ctx, tx, actor, proj); err != nil {
 			return nil, err
 		} else if ok {
-			b.Budget = &Budget{Currency: *cur, ApprovedCents: approved, ForecastCents: forecast}
+			b.Budget = &Budget{Currency: *row.Currency, ApprovedCents: row.ApprovedCents, ForecastCents: row.ForecastCents}
 		}
 	}
 	if !withItems {
 		return b, nil
 	}
-	rows, err := tx.Query(ctx, `select item_id::text, kind, key, title, phase_id::text, phase_name, start_date::timestamptz, end_date::timestamptz,
-		estimate_effort_days::float8 from plan_baseline_items where baseline_id = $1 order by start_date nulls last, key`, b.ID)
+	items, err := q.BaselineItems(ctx, b.ID)
 	if err != nil {
 		return nil, err
 	}
-	b.Items, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (BaselineItem, error) {
-		var it BaselineItem
-		var s, e *time.Time
-		err := row.Scan(&it.ID, &it.Kind, &it.Key, &it.Title, &it.PhaseID, &it.Phase, &s, &e, &it.EffortDays)
-		it.Start, it.End = dateStr(s), dateStr(e)
-		return it, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	for i := range b.Items {
+	b.Items = make([]BaselineItem, len(items))
+	for i, item := range items {
+		b.Items[i] = BaselineItem{ID: item.ItemID, Kind: item.Kind, Key: item.Key, Title: item.Title, PhaseID: item.PhaseID, Phase: item.PhaseName,
+			Start: dateStr(item.StartDate), End: dateStr(item.EndDate), EffortDays: item.EstimateEffortDays}
 		it := &b.Items[i]
 		ok, err := r.can(ctx, tx, it.ID)
 		if err != nil {
@@ -426,8 +398,9 @@ func (s *Service) budgetVisible(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if ok, err := engine.HasRole(ctx, tx, proj.ID, actor.MemberID, budgetRoles); err != nil || ok {
 		return ok, err
 	}
-	var programID *string
-	if err := tx.QueryRow(ctx, "select program_id::text from ext_project where element_id = $1", proj.ID).Scan(&programID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	q := changesql.New(tx)
+	programID, err := q.ProjectProgram(ctx, proj.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
 	if programID != nil {
@@ -435,11 +408,7 @@ func (s *Service) budgetVisible(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return ok, err
 		}
 	}
-	rows, err := tx.Query(ctx, "select request_id::text from project_requests where project_id = $1", proj.ID)
-	if err != nil {
-		return false, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := q.ProjectRequests(ctx, proj.ID)
 	if err != nil {
 		return false, err
 	}

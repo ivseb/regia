@@ -17,6 +17,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/releasesql"
 	"regia/internal/modules/grc"
 	"regia/internal/platform/sqlval"
 )
@@ -202,23 +203,15 @@ func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, err
 	if n == "" {
 		return nil, engine.ErrNotFound
 	}
-	c := &CertChange{}
-	var reqKey, reqTitle, reqState *string
-	err := tx.QueryRow(ctx, `select c.id::text, c.number, c.aliases, c.title, re.ref, re.title, ro.name
-		from changes c
-		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
-		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
-		where c.number = $1 or $1 = any(c.aliases)
-		   or c.element_id in (select e.id from elements e where e.ref = $1 and e.deleted_at is null)
-		order by (c.number = $1) desc limit 1`, n).
-		Scan(&c.ID, &c.Number, &c.Aliases, &c.Title, &reqKey, &reqTitle, &reqState)
+	row, err := releasesql.New(tx).FindChange(ctx, n)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	c := &CertChange{ID: row.CID, Number: row.Number, Aliases: row.Aliases, Title: row.Title}
+	reqKey, reqTitle, reqState := row.RequestKey, row.RequestTitle, row.RequestState
 	if c.Aliases == nil {
 		c.Aliases = []string{}
 	}
@@ -238,24 +231,19 @@ func findChange(ctx context.Context, tx pgx.Tx, number string) (*CertChange, err
 // certServiceNow legge la change dal connettore ServiceNow, se il modulo c'è (la tabella
 // servicenow_changes nasce con la sua migrazione): il collegamento è sul numero o su un alias.
 func certServiceNow(ctx context.Context, tx pgx.Tx, c *CertChange) (*CertSnChange, error) {
-	var exists bool
-	if err := tx.QueryRow(ctx, `select to_regclass('servicenow_changes') is not null`).Scan(&exists); err != nil || !exists {
+	q := releasesql.New(tx)
+	if exists, err := q.ServiceNowTableExists(ctx); err != nil || !exists {
 		return nil, err
 	}
-	sn := &CertSnChange{}
-	var state, approval, typ, url *string
-	err := tx.QueryRow(ctx, `select state::text, approval::text, type::text, planned_start, planned_end, actual_start, actual_end, url::text, sys_updated_on
-		from servicenow_changes where upper(number) = any($1) order by sys_updated_on desc nulls last limit 1`,
-		append([]string{c.Number}, c.Aliases...)).
-		Scan(&state, &approval, &typ, &sn.PlannedStart, &sn.PlannedEnd, &sn.ActualStart, &sn.ActualEnd, &url, &sn.UpdatedAt)
+	row, err := q.ServiceNowChange(ctx, append([]string{c.Number}, c.Aliases...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	sn.State, sn.Approval, sn.Type, sn.URL = sqlval.Deref(state), sqlval.Deref(approval), sqlval.Deref(typ), sqlval.Deref(url)
-	return sn, nil
+	return &CertSnChange{State: row.State, Approval: row.Approval, Type: row.Type, PlannedStart: row.PlannedStart, PlannedEnd: row.PlannedEnd,
+		ActualStart: row.ActualStart, ActualEnd: row.ActualEnd, URL: row.Url, UpdatedAt: &row.SysUpdatedOn}, nil
 }
 
 // certData legge dal vivo i dati della certificazione di un change.
@@ -360,24 +348,12 @@ func (s *Service) certData(ctx context.Context, tx pgx.Tx, actor engine.Actor, c
 		d.TestTotals.Skipped += intOr(t.Skipped)
 	}
 	// Gate: l'ultima decisione per servizio, ambiente e versione rilasciati (o col numero).
-	rows, err := tx.Query(ctx, `select distinct on (coalesce(sv.name, ''), g.environment, coalesce(g.version, ''))
-			coalesce(sv.name, ''), g.environment, coalesce(g.version, ''), g.outcome, g.overridden, g.created_at
-		from gate_decisions g left join services sv on sv.tenant_id = g.tenant_id and sv.id = g.service_id
-		where upper(g.change_number) = any($1)
-		   or exists (select 1 from releases r join release_arrivals ra on ra.release_id = r.id join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id
-		              where r.id in (select rc.release_id from release_changes rc where rc.change_id = $2) and r.service_id = g.service_id and lower(r.version) = lower(g.version) and lower(en.name) = lower(g.environment))
-		order by coalesce(sv.name, ''), g.environment, coalesce(g.version, ''), g.created_at desc`,
-		append([]string{ch.Number}, ch.Aliases...), ch.ID)
+	decisions, err := releasesql.New(tx).CertGateDecisions(ctx, releasesql.CertGateDecisionsParams{Numbers: append([]string{ch.Number}, ch.Aliases...), ChangeID: ch.ID})
 	if err != nil {
 		return nil, err
 	}
-	var g CertGate
-	if _, err := pgx.ForEachRow(rows, []any{&g.Service, &g.Environment, &g.Version, &g.Outcome, &g.Overridden, &g.At}, func() error {
-		g.At = g.At.UTC()
-		d.Gate = append(d.Gate, g)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, g := range decisions {
+		d.Gate = append(d.Gate, CertGate{Service: g.Service, Environment: g.Environment, Version: g.Version, Outcome: g.Outcome, Overridden: g.Overridden, At: g.CreatedAt.UTC()})
 	}
 	if d.ChangeFile, err = LoadChangeFile(ctx, tx, ch.ID); err != nil {
 		return nil, err
@@ -446,21 +422,15 @@ func testRunOf(origin string, r ReleaseView, c contract.CheckResult) TestRun {
 }
 
 func (s *Service) certVersions(ctx context.Context, tx pgx.Tx, changeID string) ([]CertVersion, error) {
-	rows, err := tx.Query(ctx, `select c.version, c.generated_at, m.display_name, c.sha256, ee.ref
-		from release_certifications c
-		left join members m on m.tenant_id = c.tenant_id and m.id = c.generated_by
-		left join elements ee on ee.tenant_id = c.tenant_id and ee.id = c.evidence_id and ee.deleted_at is null and (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id))
-		left join spaces es on es.tenant_id = ee.tenant_id and es.id = ee.space_id
-		where c.change_id = $1 order by c.version desc`, changeID)
+	rows, err := releasesql.New(tx).CertVersions(ctx, changeID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (CertVersion, error) {
-		var v CertVersion
-		err := r.Scan(&v.Version, &v.At, &v.By, &v.SHA256, &v.EvidenceKey)
-		v.At = v.At.UTC()
-		return v, err
-	})
+	out := make([]CertVersion, len(rows))
+	for i, r := range rows {
+		out[i] = CertVersion{Version: int(r.Version), At: r.GeneratedAt.UTC(), By: r.DisplayName, SHA256: r.Sha256, EvidenceKey: r.Ref}
+	}
+	return out, nil
 }
 
 // CertificationOf: la certificazione dal vivo o, con version, l'istantanea generata.
@@ -496,8 +466,13 @@ func (s *Service) CertificationOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		if err != nil || n < 1 {
 			return nil, engine.ErrNotFound
 		}
-		var raw []byte
-		if err := tx.QueryRow(ctx, `select snapshot from release_certifications where change_id = $1 and version = $2`, ch.ID, n).Scan(&raw); err != nil {
+		// La versione arriva dall'indirizzo: fuori dall'intervallo di un intero a 32 bit la lettura falliva.
+		wanted, err := sqlval.Int32(n)
+		if err != nil {
+			return nil, err
+		}
+		raw, err := releasesql.New(tx).CertSnapshot(ctx, releasesql.CertSnapshotParams{ChangeID: ch.ID, Version: wanted})
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.ErrNotFound
 			}
@@ -525,9 +500,7 @@ func (s *Service) certMapped(ctx context.Context, tx pgx.Tx) (bool, error) {
 	if s.grc == nil {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from gate_evidence_map where source = any($1))`, []string{sourceCertification, sourceTests}).Scan(&ok)
-	return ok, err
+	return releasesql.New(tx).CertMapped(ctx, []string{sourceCertification, sourceTests})
 }
 
 // GenerateCertification congela i dati dal vivo in una nuova versione e registra l'evidenza.
@@ -557,13 +530,14 @@ func (s *Service) GenerateCertification(ctx context.Context, tx pgx.Tx, actor en
 	}
 	sum := sha256.Sum256(raw)
 	hash := hex.EncodeToString(sum[:])
-	var version int
-	if err := tx.QueryRow(ctx, `select coalesce(max(version), 0) + 1 from release_certifications where change_id = $1`, ch.ID).Scan(&version); err != nil {
+	next, err := releasesql.New(tx).NextCertVersion(ctx, ch.ID)
+	if err != nil {
 		return nil, err
 	}
-	id := ""
-	if err := tx.QueryRow(ctx, `insert into release_certifications (tenant_id, change_id, version, snapshot, sha256, generated_by, generated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6) returning id::text`, ch.ID, version, raw, hash, sqlval.NullableTrim(actor.MemberID), d.At).Scan(&id); err != nil {
+	version := int(next)
+	id, err := releasesql.New(tx).InsertCertification(ctx, releasesql.InsertCertificationParams{ChangeID: ch.ID, Version: next, Snapshot: raw, Sha256: hash,
+		GeneratedBy: sqlval.OptionalString(actor.MemberID), GeneratedAt: d.At})
+	if err != nil {
 		return nil, err
 	}
 	if err := s.certEvidence(ctx, tx, actor, ch, d, id, version, hash); err != nil {
@@ -572,8 +546,8 @@ func (s *Service) GenerateCertification(ctx context.Context, tx pgx.Tx, actor en
 	if err := s.certTestsEvidence(ctx, tx, actor, ch, d, version); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.certification", "release_certification", id, map[string]any{
-		"change": ch.Number, "version": version, "sha256": hash, "releases": len(d.Releases), "items": len(d.Items)}); err != nil {
+	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.certification", "release_certification", id, certificationAudit{
+		Change: ch.Number, Version: version, SHA256: hash, Releases: len(d.Releases), Items: len(d.Items)}); err != nil {
 		return nil, err
 	}
 	return s.CertificationOf(ctx, tx, actor, ch.Number, strconv.Itoa(version))
@@ -613,8 +587,5 @@ func (s *Service) certEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `update release_certifications set evidence_id = (
-			select e.id from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			where e.id = element_ref_id($2)) where id = $1`, id, res.Key)
-	return err
+	return releasesql.New(tx).SetCertificationEvidence(ctx, releasesql.SetCertificationEvidenceParams{ID: id, EvidenceRef: res.Key})
 }

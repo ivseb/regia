@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/i18n"
 )
 
@@ -66,7 +67,6 @@ const maxTraceRows = 3000
 type node struct {
 	source, method                                             string
 	id, ref, title, typeKey, typeName, state, category, parent string
-	number                                                     int64
 }
 
 // Traceability costruisce la matrice del progetto.
@@ -108,279 +108,24 @@ func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFil
 			return nil, err
 		}
 	}
-	// Solo impact_id porta lavoro. Il collegamento storico di un rientro
-	// non porta le epic del progetto annullato.
-	all := map[string]*node{}
-	order := []string{}
-	rows, err := tx.Query(ctx, `with recursive roots as (
-			select $1::uuid as id union select element_id from ext_work_package where project_id = $1::uuid
-			union select i.id from ext_work_package w
-			join elements wp on wp.tenant_id=w.tenant_id and wp.id=w.element_id
-			join elements i on i.tenant_id=w.tenant_id and i.id=w.impact_id
-			join ext_impact x on x.tenant_id=w.tenant_id and x.element_id=i.id
-			join project_requests r on r.tenant_id=w.tenant_id and r.request_id=x.request_id and r.project_id=w.project_id
-			join elements d on d.tenant_id=r.tenant_id and d.id=r.request_id
-			where $2 and w.project_id=$1 and wp.deleted_at is null and i.deleted_at is null and d.deleted_at is null
-			  and (wp.confidential_root_id is null or conf_viewer_ok(wp.confidential_root_id))
-			  and (i.confidential_root_id is null or conf_viewer_ok(i.confidential_root_id))
-			  and (d.confidential_root_id is null or conf_viewer_ok(d.confidential_root_id))
-			  and not (array[wp.space_id,i.space_id,d.space_id] && coalesce($3::uuid[],'{}'))
-		), tree as (
-			select e.id, 1 as depth from elements e where e.parent_id in (select id from roots) and e.deleted_at is null
-			union all
-			select c.id, t.depth + 1 from elements c join tree t on c.parent_id = t.id where c.deleted_at is null and t.depth < 8
-		)
-		select e.id::text, coalesce(e.ref, ''), e.title, et.key, et.name, coalesce(o.name, ''), coalesce(o.category, ''), coalesce(e.parent_id::text, ''), coalesce(e.number, 0)
-		from (select distinct id from tree) tree join elements e on e.tenant_id = app_tenant() and e.id = tree.id
-		join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.number is not null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		  and not (sp.id = any(coalesce($3::uuid[],'{}')))
-		order by e.number,e.id limit 20001`, pr.ID, viewer != nil, hidden)
-	if err != nil {
+	b := &traceBuild{ctx: ctx, q: testsql.New(tx), m: m, pr: pr, linked: viewer != nil, hidden: hidden, all: map[string]*node{}}
+	if err := b.loadTree(); err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var n node
-		if err := rows.Scan(&n.id, &n.ref, &n.title, &n.typeKey, &n.typeName, &n.state, &n.category, &n.parent, &n.number); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if len(order) == 20000 {
-			m.Truncated = true
-			continue
-		}
-		all[n.id] = &n
-		order = append(order, n.id)
-	}
-	if err := rows.Err(); err != nil {
+	if err := b.loadTargets(); err != nil {
 		return nil, err
 	}
-	// Le righe: epic, story e bug; più i requisiti del progetto.
-	verifiable := map[string]bool{"epic": true, "story": true, "bug": true}
-	ids := []string{}
-	for _, id := range order {
-		if verifiable[all[id].typeKey] {
-			ids = append(ids, id)
-		}
-	}
-	rq, err := tx.Query(ctx, `select e.id::text, coalesce(e.ref, ''), e.title, 'requirement', coalesce(o.name, ''), coalesce(o.category, ''), e.number, coalesce(src.ref,''), x.verification_method
-		from ext_requirement x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null
-			and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		join elements src on src.tenant_id=x.tenant_id and src.id=coalesce(x.project_id,x.request_id)
-		where (x.project_id = $1 or ($2 and x.project_id is null and x.request_id in
-		  (select request_id from project_requests where project_id=$1)))
-		  and e.number is not null and src.deleted_at is null
-		  and (src.confidential_root_id is null or conf_viewer_ok(src.confidential_root_id))
-		  and not (array[sp.id,src.space_id] && coalesce($3::uuid[],'{}'))
-		order by e.number,e.id limit $4`, pr.ID, viewer != nil, hidden, maxTraceRows+1)
-	if err != nil {
+	if err := b.loadCases(); err != nil {
 		return nil, err
 	}
-	reqIDs := []string{}
-	for rq.Next() {
-		var n node
-		if err := rq.Scan(&n.id, &n.ref, &n.title, &n.typeKey, &n.state, &n.category, &n.number, &n.source, &n.method); err != nil {
-			rq.Close()
-			return nil, err
-		}
-		n.typeName = i18n.Tc(ctx, "testing.trace.type.requirement")
-		all[n.id] = &n
-		reqIDs = append(reqIDs, n.id)
-	}
-	if err := rq.Err(); err != nil {
+	if err := b.loadOutcomes(); err != nil {
 		return nil, err
 	}
-	targets := append(slices.Clone(ids), reqIDs...)
-	if len(targets) > maxTraceRows {
-		m.Truncated = true
-		targets = targets[:maxTraceRows]
+	if err := b.loadBugsOfCases(); err != nil {
+		return nil, err
 	}
-	// I casi che verificano ciascun elemento.
-	casesOf := map[string][]string{} // elemento → casi
-	caseInfo := map[string]*TraceCase{}
-	if len(targets) > 0 {
-		crows, err := tx.Query(ctx, `select r.target_id::text, c.id::text, coalesce(c.ref, ''), c.title
-			from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-			join elements c on c.tenant_id = r.tenant_id and c.id = r.source_id and c.deleted_at is null and c.number is not null
-				and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
-			join spaces sc on sc.tenant_id = c.tenant_id and sc.id = c.space_id
-			left join options oc on oc.tenant_id = c.tenant_id and oc.id = c.state_id
-			where r.target_id = any($1::uuid[]) and coalesce(oc.category, '') <> 'cancelled' order by c.number`, targets, RelVerifies)
-		if err != nil {
-			return nil, err
-		}
-		var t, cid, ck, ct string
-		if _, err := pgx.ForEachRow(crows, []any{&t, &cid, &ck, &ct}, func() error {
-			casesOf[t] = append(casesOf[t], cid)
-			if caseInfo[cid] == nil {
-				caseInfo[cid] = &TraceCase{ID: cid, Key: ck, Title: ct}
-			}
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-	}
-	caseIDs := make([]string, 0, len(caseInfo))
-	for id := range caseInfo {
-		caseIDs = append(caseIDs, id)
-	}
-	slices.Sort(caseIDs)
-	// Esito per caso e tipo di ciclo: l'ultimo, nei cicli del progetto (o senza progetto).
-	outcome := map[string]map[string]string{} // caso → tipo → esito
-	if len(caseIDs) > 0 {
-		orows, err := tx.Query(ctx, `with latest as (
-       select i.test_case_id,s.cycle_kind,i.status,
-        dense_rank() over(partition by i.test_case_id,s.cycle_kind
-          order by max_activity desc,s.id desc) as pos
-       from (
-        select test_case_id,test_set_id,status,tenant_id,
-         max(coalesce(last_run_at,updated_at)) over(partition by tenant_id,test_case_id,test_set_id) as max_activity
-        from test_set_items where test_case_id=any($1::uuid[]) and status<>'na'
-       ) i join test_sets s on s.tenant_id=i.tenant_id and s.id=i.test_set_id
-       where s.origin='native' and s.cycle_kind is not null and (s.project_element_id=$2 or s.project_element_id is null)
-      )
-      select test_case_id::text,cycle_kind,case
-       when bool_or(status='failed') then 'failed'
-       when bool_or(status='blocked') then 'blocked'
-       when bool_or(status in ('no_run','not_completed')) then 'no_run'
-       else 'passed' end
-      from latest where pos=1 group by test_case_id,cycle_kind order by test_case_id,cycle_kind`, caseIDs, pr.ID)
-		if err != nil {
-			return nil, err
-		}
-		var cid, kind, st string
-		if _, err := pgx.ForEachRow(orows, []any{&cid, &kind, &st}, func() error {
-			if outcome[cid] == nil {
-				outcome[cid] = map[string]string{}
-			}
-			if st == "not_completed" {
-				st = "no_run"
-			}
-			outcome[cid][kind] = st
-			if !slices.Contains(m.Kinds, kind) {
-				m.Kinds = append(m.Kinds, kind)
-			}
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-	}
-	// Difetti aperti: bug verificati dai casi (aperti), più quelli sotto la riga.
-	bugsOfCase := map[string][]Ref{}
-	if len(caseIDs) > 0 {
-		brows, err := tx.Query(ctx, `select r.source_id::text, b.id::text, coalesce(b.ref, ''), b.title
-			from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-			join elements b on b.tenant_id = r.tenant_id and b.id = r.target_id and b.deleted_at is null and b.number is not null
-				and (b.confidential_root_id is null or conf_viewer_ok(b.confidential_root_id))
-			join element_types bt on bt.tenant_id = b.tenant_id and bt.id = b.type_id and bt.key = 'bug'
-			join spaces sb on sb.tenant_id = b.tenant_id and sb.id = b.space_id
-			left join options ob on ob.tenant_id = b.tenant_id and ob.id = b.state_id
-			where r.source_id = any($1::uuid[]) and coalesce(ob.category, '') not in ('done', 'cancelled')`, caseIDs, RelVerifies)
-		if err != nil {
-			return nil, err
-		}
-		var cid string
-		var b Ref
-		if _, err := pgx.ForEachRow(brows, []any{&cid, &b.ID, &b.Key, &b.Title}, func() error {
-			bugsOfCase[cid] = append(bugsOfCase[cid], b)
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-	}
-	// I bug aperti nell'albero del progetto contano per ogni antenato.
-	openBugs := map[string][]Ref{}
-	for _, id := range order {
-		n := all[id]
-		if n.typeKey != "bug" || n.category == "done" || n.category == "cancelled" {
-			continue
-		}
-		for p := id; p != ""; {
-			openBugs[p] = append(openBugs[p], Ref{ID: n.id, Key: n.ref, Title: n.title})
-			par := all[p].parent
-			if all[par] == nil {
-				break
-			}
-			p = par
-		}
-	}
-	worse := func(a, b string) string {
-		rank := map[string]int{"failed": 4, "blocked": 3, "no_run": 2, "passed": 1, "": 0}
-		if rank[b] > rank[a] {
-			return b
-		}
-		return a
-	}
-	// Il requisito di business: l'antenato più alto dentro il progetto.
-	top := func(id string) *Ref {
-		cur := all[id]
-		for cur != nil && cur.parent != "" && all[cur.parent] != nil {
-			cur = all[cur.parent]
-		}
-		if cur == nil || cur.id == id && cur.typeKey != "epic" && cur.typeKey != "story" && cur.typeKey != "bug" {
-			return nil
-		}
-		if cur.typeKey == "requirement" {
-			return nil
-		}
-		return &Ref{ID: cur.id, Key: cur.ref, Title: cur.title}
-	}
-	children := map[string][]string{}
-	for _, id := range order {
-		if p := all[id].parent; p != "" {
-			children[p] = append(children[p], id)
-		}
-	}
-	for _, id := range targets {
-		n := all[id]
-		caseSet := slices.Clone(casesOf[id])
-		if n.typeKey == "epic" { // anche i casi delle story figlie
-			for _, ch := range children[id] {
-				caseSet = append(caseSet, casesOf[ch]...)
-			}
-		}
-		slices.Sort(caseSet)
-		caseSet = slices.Compact(caseSet)
-		row := TraceRow{SourceKey: n.source, Method: n.method, Element: Ref{ID: n.id, Key: n.ref, Title: n.title}, Type: n.typeKey, TypeName: n.typeName, State: n.state,
-			Cases: []TraceCase{}, Outcomes: map[string]string{}, OpenDefects: []Ref{}, Covered: len(caseSet) > 0}
-		if n.typeKey != "requirement" {
-			row.Business = top(id)
-		}
-		seenBug := map[string]bool{}
-		addBug := func(b Ref) {
-			if !seenBug[b.ID] {
-				seenBug[b.ID] = true
-				row.OpenDefects = append(row.OpenDefects, b)
-			}
-		}
-		for _, b := range openBugs[id] {
-			addBug(b)
-		}
-		for _, cid := range caseSet {
-			c := *caseInfo[cid]
-			last := ""
-			for kind, st := range outcome[cid] {
-				row.Outcomes[kind] = worse(row.Outcomes[kind], st)
-				last = worse(last, st)
-			}
-			c.Outcome = last
-			row.Cases = append(row.Cases, c)
-			for _, b := range bugsOfCase[cid] {
-				addBug(b)
-			}
-		}
-		if f.OnlyUncovered && row.Covered {
-			continue
-		}
-		if f.OnlyDefects && len(row.OpenDefects) == 0 {
-			continue
-		}
-		m.Rows = append(m.Rows, row)
-	}
+	b.collectOpenBugs()
+	b.buildRows(f)
 	// Prima i non coperti, poi i difetti aperti; l'ordine d'origine resta dentro ogni gruppo.
 	slices.SortStableFunc(m.Rows, func(a, b TraceRow) int {
 		switch {
@@ -402,6 +147,241 @@ func (s *Service) buildMatrix(ctx context.Context, tx pgx.Tx, pr Ref, f TraceFil
 		}
 	}
 	return m, nil
+}
+
+// traceBuild tiene lo stato intermedio della costruzione della matrice di tracciabilità.
+type traceBuild struct {
+	ctx    context.Context
+	q      *testsql.Queries
+	m      *Matrix
+	pr     Ref
+	linked bool
+	hidden []string
+
+	all        map[string]*node
+	order      []string
+	targets    []string
+	casesOf    map[string][]string // elemento → casi
+	caseInfo   map[string]*TraceCase
+	caseIDs    []string
+	outcome    map[string]map[string]string // caso → tipo → esito
+	bugsOfCase map[string][]Ref
+	openBugs   map[string][]Ref
+}
+
+// loadTree legge l'albero del progetto. Solo impact_id porta lavoro: il collegamento storico di un rientro
+// non porta le epic del progetto annullato.
+func (b *traceBuild) loadTree() error {
+	tree, err := b.q.TraceTree(b.ctx, testsql.TraceTreeParams{ProjectID: b.pr.ID, Linked: b.linked, Hidden: b.hidden})
+	if err != nil {
+		return err
+	}
+	for _, r := range tree {
+		if len(b.order) == 20000 {
+			b.m.Truncated = true
+			break
+		}
+		b.all[r.ID] = &node{id: r.ID, ref: r.Ref, title: r.Title, typeKey: r.TypeKey, typeName: r.TypeName, state: r.State,
+			category: r.Category, parent: r.ParentID}
+		b.order = append(b.order, r.ID)
+	}
+	return nil
+}
+
+// loadTargets sceglie le righe: epic, story e bug; più i requisiti del progetto, fino al massimo di righe.
+func (b *traceBuild) loadTargets() error {
+	verifiable := map[string]bool{"epic": true, "story": true, "bug": true}
+	ids := []string{}
+	for _, id := range b.order {
+		if verifiable[b.all[id].typeKey] {
+			ids = append(ids, id)
+		}
+	}
+	reqs, err := b.q.TraceRequirements(b.ctx, testsql.TraceRequirementsParams{ProjectID: b.pr.ID, Linked: b.linked, Hidden: b.hidden, RowLimit: maxTraceRows + 1})
+	if err != nil {
+		return err
+	}
+	reqIDs := []string{}
+	for _, r := range reqs {
+		b.all[r.ID] = &node{id: r.ID, ref: r.Ref, title: r.Title, typeKey: "requirement", state: r.State, category: r.Category, source: r.SourceRef, method: r.VerificationMethod, typeName: i18n.Tc(b.ctx, "testing.trace.type.requirement")}
+		reqIDs = append(reqIDs, r.ID)
+	}
+	b.targets = append(slices.Clone(ids), reqIDs...)
+	if len(b.targets) > maxTraceRows {
+		b.m.Truncated = true
+		b.targets = b.targets[:maxTraceRows]
+	}
+	return nil
+}
+
+// loadCases legge i casi che verificano ciascun elemento.
+func (b *traceBuild) loadCases() error {
+	b.casesOf = map[string][]string{}
+	b.caseInfo = map[string]*TraceCase{}
+	if len(b.targets) > 0 {
+		links, err := b.q.TraceCaseLinks(b.ctx, testsql.TraceCaseLinksParams{Targets: b.targets, Relation: RelVerifies})
+		if err != nil {
+			return err
+		}
+		for _, l := range links {
+			b.casesOf[l.TargetID] = append(b.casesOf[l.TargetID], l.CaseID)
+			if b.caseInfo[l.CaseID] == nil {
+				b.caseInfo[l.CaseID] = &TraceCase{ID: l.CaseID, Key: l.Ref, Title: l.Title}
+			}
+		}
+	}
+	b.caseIDs = make([]string, 0, len(b.caseInfo))
+	for id := range b.caseInfo {
+		b.caseIDs = append(b.caseIDs, id)
+	}
+	slices.Sort(b.caseIDs)
+	return nil
+}
+
+// loadOutcomes legge l'esito per caso e tipo di ciclo: l'ultimo, nei cicli del progetto (o senza progetto).
+func (b *traceBuild) loadOutcomes() error {
+	b.outcome = map[string]map[string]string{}
+	if len(b.caseIDs) == 0 {
+		return nil
+	}
+	orows, err := b.q.TraceOutcomes(b.ctx, testsql.TraceOutcomesParams{CaseIds: b.caseIDs, ProjectID: b.pr.ID})
+	if err != nil {
+		return err
+	}
+	for _, o := range orows {
+		if b.outcome[o.TestCaseID] == nil {
+			b.outcome[o.TestCaseID] = map[string]string{}
+		}
+		st := o.Outcome
+		if st == "not_completed" {
+			st = "no_run"
+		}
+		b.outcome[o.TestCaseID][o.CycleKind] = st
+		if !slices.Contains(b.m.Kinds, o.CycleKind) {
+			b.m.Kinds = append(b.m.Kinds, o.CycleKind)
+		}
+	}
+	return nil
+}
+
+// loadBugsOfCases legge i difetti aperti verificati dai casi.
+func (b *traceBuild) loadBugsOfCases() error {
+	b.bugsOfCase = map[string][]Ref{}
+	if len(b.caseIDs) == 0 {
+		return nil
+	}
+	brows, err := b.q.TraceBugsOfCases(b.ctx, testsql.TraceBugsOfCasesParams{CaseIds: b.caseIDs, Relation: RelVerifies})
+	if err != nil {
+		return err
+	}
+	for _, r := range brows {
+		b.bugsOfCase[r.CaseID] = append(b.bugsOfCase[r.CaseID], Ref{ID: r.BugID, Key: r.Ref, Title: r.Title})
+	}
+	return nil
+}
+
+// collectOpenBugs conta i bug aperti dell'albero del progetto per ogni antenato.
+func (b *traceBuild) collectOpenBugs() {
+	b.openBugs = map[string][]Ref{}
+	for _, id := range b.order {
+		n := b.all[id]
+		if n.typeKey != "bug" || n.category == "done" || n.category == "cancelled" {
+			continue
+		}
+		for p := id; p != ""; {
+			b.openBugs[p] = append(b.openBugs[p], Ref{ID: n.id, Key: n.ref, Title: n.title})
+			par := b.all[p].parent
+			if b.all[par] == nil {
+				break
+			}
+			p = par
+		}
+	}
+}
+
+// worseOutcome dà l'esito peggiore tra due: fallito, bloccato, non eseguito, passato.
+func worseOutcome(a, b string) string {
+	rank := map[string]int{"failed": 4, "blocked": 3, "no_run": 2, "passed": 1, "": 0}
+	if rank[b] > rank[a] {
+		return b
+	}
+	return a
+}
+
+// top è il requisito di business: l'antenato più alto dentro il progetto.
+func (b *traceBuild) top(id string) *Ref {
+	cur := b.all[id]
+	for cur != nil && cur.parent != "" && b.all[cur.parent] != nil {
+		cur = b.all[cur.parent]
+	}
+	if cur == nil || cur.id == id && cur.typeKey != "epic" && cur.typeKey != "story" && cur.typeKey != "bug" {
+		return nil
+	}
+	if cur.typeKey == "requirement" {
+		return nil
+	}
+	return &Ref{ID: cur.id, Key: cur.ref, Title: cur.title}
+}
+
+// buildRows compone una riga per ogni elemento e tiene solo quelle che passano il filtro.
+func (b *traceBuild) buildRows(f TraceFilter) {
+	children := map[string][]string{}
+	for _, id := range b.order {
+		if p := b.all[id].parent; p != "" {
+			children[p] = append(children[p], id)
+		}
+	}
+	for _, id := range b.targets {
+		n := b.all[id]
+		caseSet := slices.Clone(b.casesOf[id])
+		if n.typeKey == "epic" { // anche i casi delle story figlie
+			for _, ch := range children[id] {
+				caseSet = append(caseSet, b.casesOf[ch]...)
+			}
+		}
+		slices.Sort(caseSet)
+		caseSet = slices.Compact(caseSet)
+		row := TraceRow{SourceKey: n.source, Method: n.method, Element: Ref{ID: n.id, Key: n.ref, Title: n.title}, Type: n.typeKey, TypeName: n.typeName, State: n.state,
+			Cases: []TraceCase{}, Outcomes: map[string]string{}, OpenDefects: []Ref{}, Covered: len(caseSet) > 0}
+		if n.typeKey != "requirement" {
+			row.Business = b.top(id)
+		}
+		b.fillRow(&row, id, caseSet)
+		if f.OnlyUncovered && row.Covered {
+			continue
+		}
+		if f.OnlyDefects && len(row.OpenDefects) == 0 {
+			continue
+		}
+		b.m.Rows = append(b.m.Rows, row)
+	}
+}
+
+// fillRow riempie casi, esiti e difetti aperti di una riga, senza ripetere lo stesso difetto.
+func (b *traceBuild) fillRow(row *TraceRow, id string, caseSet []string) {
+	seenBug := map[string]bool{}
+	addBug := func(bug Ref) {
+		if !seenBug[bug.ID] {
+			seenBug[bug.ID] = true
+			row.OpenDefects = append(row.OpenDefects, bug)
+		}
+	}
+	for _, bug := range b.openBugs[id] {
+		addBug(bug)
+	}
+	for _, cid := range caseSet {
+		c := *b.caseInfo[cid]
+		last := ""
+		for kind, st := range b.outcome[cid] {
+			row.Outcomes[kind] = worseOutcome(row.Outcomes[kind], st)
+			last = worseOutcome(last, st)
+		}
+		c.Outcome = last
+		row.Cases = append(row.Cases, c)
+		for _, bug := range b.bugsOfCase[cid] {
+			addBug(bug)
+		}
+	}
 }
 
 // WriteCSV scrive la matrice in CSV (punto e virgola, con BOM, come le altre esportazioni).

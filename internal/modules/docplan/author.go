@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/docplan/internal/docplansql"
 	"regia/internal/modules/knowledge"
 )
 
@@ -58,36 +59,33 @@ type AuthorPage struct {
 	Review         *engine.TransitionView `json:"-"`
 }
 
-const authorSelect = `select d.element_id::text, pe.id::text, coalesce(pe.ref, ''), pe.title, de.title, coalesce(pj.ref, ''), pj.title,
-		coalesce(ph.name, ''), d.status, coalesce(po.name, ''), coalesce(po.category, ''), coalesce(k.controlled, false),
-		coalesce(k.version, 0), k.approved_version, pe.updated_at,
-		coalesce((select array_agg(coalesce(m.display_name, g.name) order by coalesce(m.display_name, g.name))
-			from role_assignments sh join roles sr on sr.tenant_id = sh.tenant_id and sr.id = sh.role_id and sr.key = 'doc_approver'
-			left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-			left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-			where sh.element_id = d.kb_page_id), '{}')
-	from ext_deliverable d
-	join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null
-	join elements pe on pe.tenant_id = d.tenant_id and pe.id = d.kb_page_id and pe.deleted_at is null
-	join elements pj on pj.tenant_id = d.tenant_id and pj.id = d.project_id and pj.deleted_at is null
-		and (pj.confidential_root_id is null or conf_viewer_ok(pj.confidential_root_id))
-	left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
-	left join kb_pages k on k.tenant_id = d.tenant_id and k.element_id = d.kb_page_id
-	left join plan_phases ph on ph.tenant_id = d.tenant_id and ph.id = d.plan_phase_id
-	where d.internal and d.status <> 'cancelled'`
+// authorRow è la riga del documento dell'autore, come la legge il database.
+type authorRow struct {
+	DeliverableID, PageID, PageKey, PageTitle, Name, ProjectKey, ProjectTitle, Phase, Status, State, StateCategory string
+	Controlled                                                                                                     bool
+	Version                                                                                                        int32
+	ApprovedVersion                                                                                                *int32
+	UpdatedAt                                                                                                      time.Time
+	Approvers                                                                                                      []string
+}
 
-// authorOf: la persona è autrice del deliverable (direttamente o con il suo gruppo).
-const authorOf = ` and (d.author_member_id = $1::uuid or d.author_group_id in (select member_groups($1::uuid)))`
-
-func scanAuthorDoc(row pgx.Row) (AuthorDoc, string, error) {
-	var d AuthorDoc
-	var pageID string
-	err := row.Scan(&d.DeliverableID, &pageID, &d.Key, &d.Title, &d.Name, &d.Project.Key, &d.Project.Title, &d.Phase, &d.Status,
-		&d.State, &d.StateCategory, &d.Controlled, &d.Version, &d.ApprovedVersion, &d.UpdatedAt, &d.Approvers)
+// authorDocOf converte la riga letta dal database nel documento mostrato all'autore e nell'id della pagina.
+func authorDocOf(r authorRow) (AuthorDoc, string) {
+	d := AuthorDoc{DeliverableID: r.DeliverableID, Key: r.PageKey, Title: r.PageTitle, Name: r.Name, Project: Ref{Key: r.ProjectKey, Title: r.ProjectTitle},
+		Phase: r.Phase, Status: r.Status, State: r.State, StateCategory: r.StateCategory, Controlled: r.Controlled, Version: int(r.Version),
+		ApprovedVersion: intPtr(r.ApprovedVersion), UpdatedAt: r.UpdatedAt, Approvers: r.Approvers}
 	if d.Approvers == nil {
 		d.Approvers = []string{}
 	}
-	return d, pageID, err
+	return d, r.PageID
+}
+
+func intPtr(p *int32) *int {
+	if p == nil {
+		return nil
+	}
+	v := int(*p)
+	return &v
 }
 
 // AuthoredDocs elenca i documenti richiesti di cui la persona è autrice: prima quelli da scrivere, poi quelli in
@@ -97,22 +95,17 @@ func (s *Service) AuthoredDocs(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !engine.IsUUID(actor.MemberID) {
 		return out, nil
 	}
-	// Un progetto chiuso o annullato non chiede più documenti: quelli ancora da scrivere escono dall'elenco (se il
+	// Un progetto chiuso o annullato non chiede più i documenti: quelli ancora da scrivere escono dall'elenco (se il
 	// progetto si riapre tornano), quelli già scritti restano leggibili.
-	rows, err := tx.Query(ctx, authorSelect+authorOf+` and not (d.status = 'pending' and pj.resolved_at is not null)
-		order by case d.status when 'pending' then 0 when 'delivered' then 1 else 2 end, pj.number, ph.ordinal nulls last, de.number`, actor.MemberID)
+	rows, err := docplansql.New(tx).AuthoredDocs(ctx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		d, _, err := scanAuthorDoc(rows)
-		if err != nil {
-			return nil, err
-		}
+	for _, r := range rows {
+		d, _ := authorDocOf(authorRow(r))
 		out = append(out, d)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // authorDoc trova il documento della pagina se la persona ne è autrice (o amministra l'organizzazione).
@@ -121,17 +114,15 @@ func (s *Service) authorDoc(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if ref == "" || !engine.IsUUID(actor.MemberID) {
 		return AuthorDoc{}, "", engine.ErrNotFound
 	}
-	q := authorSelect + ` and (upper(pe.ref) = upper($2) or pe.id::text = $2)`
-	if engine.ActsAsAdmin(actor) {
-		q += ` and $1::uuid is not null`
-	} else {
-		q += authorOf
-	}
-	d, pageID, err := scanAuthorDoc(tx.QueryRow(ctx, q+` limit 1`, actor.MemberID, ref))
+	r, err := docplansql.New(tx).AuthorDocByRef(ctx, docplansql.AuthorDocByRefParams{MemberID: actor.MemberID, Ref: ref, AsAdmin: engine.ActsAsAdmin(actor)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AuthorDoc{}, "", engine.ErrNotFound
 	}
-	return d, pageID, err
+	if err != nil {
+		return AuthorDoc{}, "", err
+	}
+	d, pageID := authorDocOf(authorRow(r))
+	return d, pageID, nil
 }
 
 // authorActor: la persona con i diritti del sistema sulla sola pagina (verificata da authorDoc).
@@ -227,6 +218,7 @@ func (s *Service) AuthorSend(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if len(pg.Blocked) > 0 {
 		why := strings.Join(pg.Blocked, "; ")
+		// I parametri di traduzione degli errori sono dati liberi del motore: restano una mappa.
 		return nil, engine.InvalidParams("validation.docplan.author_blocked", "ref", map[string]any{"reasons": why}, "non si può ancora mandare in revisione: %s", why)
 	}
 	if pg.Doc.Version < 2 {

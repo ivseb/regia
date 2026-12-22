@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/deploysql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -51,17 +52,17 @@ type EnvConfig struct {
 	LastDeploy *time.Time `json:"last_deploy"`
 }
 
-const envConfigSQL = `select e.id::text, e.name, e.is_production, e.ordinal, e.kind, e.ignored, e.aliases,
-		(select count(distinct d.service_id)::int from deployments_live d where d.tenant_id = e.tenant_id and d.environment_id = e.id),
-		(select max(d.started_at) from deployments d where d.tenant_id = e.tenant_id and d.environment_id = e.id)
-	from environments e order by e.ignored, e.ordinal, e.name`
-
 func envConfigs(ctx context.Context, tx pgx.Tx) ([]EnvConfig, error) {
-	rows, err := tx.Query(ctx, envConfigSQL)
+	rows, err := deploysql.New(tx).EnvironmentConfigs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[EnvConfig])
+	out := make([]EnvConfig, len(rows))
+	for i, r := range rows {
+		out[i] = EnvConfig{ID: r.ID, Name: r.Name, Production: r.IsProduction, Ordinal: r.Ordinal, Kind: r.Kind, Ignored: r.Ignored,
+			Aliases: r.Aliases, Services: int(r.Services), LastDeploy: r.LastDeploy}
+	}
+	return out, nil
 }
 
 // DefaultDurableBranches: i rami che durano, nei flussi più comuni. Il tenant li cambia.
@@ -69,8 +70,7 @@ var DefaultDurableBranches = []string{"main", "master", "develop", "release/*", 
 
 // durableBranches sono i modelli dei rami duraturi (glob: release/* vale per release/2.6).
 func durableBranches(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	var bs []string
-	err := tx.QueryRow(ctx, "select durable_branches from devsecops_settings").Scan(&bs)
+	bs, err := deploysql.New(tx).DurableBranches(ctx)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && bs == nil) {
 		return slices.Clone(DefaultDurableBranches), nil
 	}
@@ -100,12 +100,14 @@ func (s *Service) Branches(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if !actor.Has(PermRead) && !CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
-	var bs []string
+	row, err := deploysql.New(tx).BranchSettings(ctx)
 	days := defaultBranchDays
-	err := tx.QueryRow(ctx, "select durable_branches, branch_days from devsecops_settings").Scan(&bs, &days)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err == nil {
+		days = int(row.BranchDays)
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	bs := row.DurableBranches
 	if bs == nil {
 		return &BranchSettings{Durable: slices.Clone(DefaultDurableBranches), Default: true, Days: days}, nil
 	}
@@ -140,15 +142,13 @@ func (s *Service) SaveBranches(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	var days int
-	if err := tx.QueryRow(ctx, `insert into devsecops_settings (tenant_id, runtimes, durable_branches, branch_days, updated_by, updated_at)
-		values (app_tenant(), $1, $2, coalesce(nullif($4, 0), $5), $3, now())
-		on conflict (tenant_id) do update set durable_branches = excluded.durable_branches, branch_days = coalesce(nullif($4, 0), devsecops_settings.branch_days),
-			updated_by = excluded.updated_by, updated_at = now() returning branch_days`,
-		raw, out, sqlval.NullableTrim(actor.MemberID), in.Days, defaultBranchDays).Scan(&days); err != nil {
+	saved, err := deploysql.New(tx).SaveBranchSettings(ctx, deploysql.SaveBranchSettingsParams{Runtimes: raw, DurableBranches: out,
+		UpdatedBy: ingestOptional(actor.MemberID), Days: int32(in.Days), DefaultDays: defaultBranchDays}) // Days è già limitato a 0-365
+	if err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.branches.update", "devsecops_settings", "", map[string]any{"durable_branches": out, "branch_days": days}); err != nil {
+	days := int(saved)
+	if err := auditDeployPayload(ctx, tx, actor, "devsecops.branches.update", "devsecops_settings", "", branchesAudit{DurableBranches: out, BranchDays: days}); err != nil {
 		return nil, err
 	}
 	return &BranchSettings{Durable: out, Days: days}, nil
@@ -166,19 +166,16 @@ func (s *Service) declareFromReport(ctx context.Context, tx pgx.Tx, ref svcRef, 
 	if err != nil {
 		return err
 	}
-	var ignored, seen bool
-	if err := tx.QueryRow(ctx, `select e.ignored, exists (select 1 from deployments d where d.service_id = $2 and d.environment_id = e.id)
-		from environments e where e.id = $1`, envID, ref.ID).Scan(&ignored, &seen); err != nil {
+	known, err := deploysql.New(tx).EnvironmentSeen(ctx, deploysql.EnvironmentSeenParams{ID: envID, ServiceID: &ref.ID})
+	if err != nil {
 		return err
 	}
-	if ignored || seen {
+	if known.Ignored || known.Seen {
 		return nil
 	}
-	if _, err := tx.Exec(ctx, `insert into deployments (tenant_id, id, application_element_id, environment_id, version, status, started_at, finished_at,
-			external_ref, service_id, digest, source)
-		values (app_tenant(), $1, $2, $3, $4, 'succeeded', $5, $5, $6, $7, $8, 'pipeline')
-		on conflict do nothing`,
-		db.NewID(), sqlval.NullableTrim(ref.AppID), envID, version, at, "scan:"+env+":"+version, ref.ID, sqlval.NullableTrim(digest)); err != nil {
+	extRef := "scan:" + env + ":" + version
+	if err := deploysql.New(tx).DeclareScanDeployment(ctx, deploysql.DeclareScanDeploymentParams{ID: db.NewID(), ApplicationID: sqlval.OptionalString(ref.AppID),
+		EnvironmentID: envID, Version: version, At: at, ExternalRef: &extRef, ServiceID: &ref.ID, Digest: ingestOptional(digest)}); err != nil {
 		return err
 	}
 	if err := markInstalled(ctx, tx, ref.ID, envID, at); err != nil {

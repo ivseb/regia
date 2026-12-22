@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/architecture/internal/archsql"
 )
 
 // ArchivedTeam è un team archiviato.
@@ -14,29 +16,30 @@ type ArchivedTeam struct {
 
 // ArchivedTeams elenca i team archiviati per nome.
 func ArchivedTeams(ctx context.Context, tx pgx.Tx) ([]ArchivedTeam, error) {
-	rows, err := tx.Query(ctx, `select id::text, name from org_units where kind = 'team' and archived order by lower(name)`)
+	rows, err := archsql.New(tx).ArchivedTeams(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[ArchivedTeam])
+	out := make([]ArchivedTeam, len(rows))
+	for i, r := range rows {
+		out[i] = ArchivedTeam(r)
+	}
+	return out, nil
 }
 
 // LockTeam legge e blocca il team; se non c'è torna pgx.ErrNoRows.
 func LockTeam(ctx context.Context, tx pgx.Tx, id string) (name string, archived bool, err error) {
-	err = tx.QueryRow(ctx, `select name, archived from org_units where kind = 'team' and id = $1 for update`, id).Scan(&name, &archived)
-	return name, archived, err
+	t, err := archsql.New(tx).LockTeam(ctx, id)
+	return t.Name, t.Archived, err
 }
 
 // ApplicationsOwnedByTeam conta le applicazioni non eliminate di cui il team è proprietario.
 func ApplicationsOwnedByTeam(ctx context.Context, tx pgx.Tx, teamID string) (int, error) {
-	var apps int
-	err := tx.QueryRow(ctx, `select count(*) from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-				where a.owner_team_id = $1 and e.deleted_at is null`, teamID).Scan(&apps)
-	return apps, err
+	apps, err := archsql.New(tx).ApplicationsOwnedByTeam(ctx, teamID)
+	return int(apps), err
 }
 
 // SetTeamArchived archivia o ripristina il team.
 func SetTeamArchived(ctx context.Context, tx pgx.Tx, id string, archived bool) error {
-	_, err := tx.Exec(ctx, `update org_units set archived = $2 where kind = 'team' and id = $1`, id, archived)
-	return err
+	return archsql.New(tx).SetTeamArchived(ctx, archsql.SetTeamArchivedParams{ID: id, Archived: archived})
 }

@@ -17,6 +17,7 @@ package fakesonar
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -150,69 +151,89 @@ func (s *Server) Handler() http.Handler {
 		case "/api/components/search":
 			s.search(w, q)
 		case "/api/components/show":
-			p, ok := s.project(w, q.Get("component"))
-			if !ok {
-				return
-			}
-			c := map[string]any{"key": p.Key, "name": p.Name, "qualifier": "TRK"}
-			if b := mainBranch(p); b != nil && !b.Analysis.IsZero() {
-				c["analysisDate"] = b.Analysis.Format(Layout)
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"component": c})
+			s.showComponent(w, q)
 		case "/api/project_branches/list":
-			p, ok := s.project(w, q.Get("project"))
-			if !ok {
-				return
-			}
-			out := []map[string]any{}
-			for _, b := range p.Branches {
-				x := map[string]any{"name": b.Name, "isMain": b.Main, "type": "BRANCH", "status": map[string]string{"qualityGateStatus": b.Gate}}
-				if !b.Analysis.IsZero() {
-					x["analysisDate"] = b.Analysis.Format(Layout)
-				}
-				out = append(out, x)
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"branches": out})
+			s.listBranches(w, q)
 		case "/api/qualitygates/project_status":
-			p, ok := s.project(w, q.Get("projectKey"))
-			if !ok {
-				return
-			}
-			b, ok := branch(w, p, q.Get("branch"))
-			if !ok {
-				return
-			}
-			conds := []map[string]string{}
-			for _, c := range b.Conditions {
-				conds = append(conds, map[string]string{"status": c.Status, "metricKey": c.Metric, "comparator": c.Comparator,
-					"errorThreshold": c.Threshold, "actualValue": c.Actual})
-			}
-			gate := b.Gate
-			if gate == "" {
-				gate = "NONE"
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"projectStatus": map[string]any{"status": gate, "conditions": conds, "ignoredConditions": false}})
+			s.projectStatus(w, q)
 		case "/api/measures/component":
-			p, ok := s.project(w, q.Get("component"))
-			if !ok {
-				return
-			}
-			b, ok := branch(w, p, q.Get("branch"))
-			if !ok {
-				return
-			}
-			want := strings.Split(q.Get("metricKeys"), ",")
-			ms := []map[string]string{}
-			for _, k := range want {
-				if v, ok := b.Measures[k]; ok {
-					ms = append(ms, map[string]string{"metric": k, "value": v})
-				}
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"component": map[string]any{"key": p.Key, "name": p.Name, "qualifier": "TRK", "measures": ms}})
+			s.componentMeasures(w, q)
 		default:
 			fail(w, http.StatusNotFound, "Unknown url : "+r.URL.Path)
 		}
 	})
+}
+
+// showComponent risponde a components/show con chiave, nome e data dell'ultima analisi del ramo principale.
+func (s *Server) showComponent(w http.ResponseWriter, q url.Values) {
+	p, ok := s.project(w, q.Get("component"))
+	if !ok {
+		return
+	}
+	c := map[string]any{"key": p.Key, "name": p.Name, "qualifier": "TRK"}
+	if b := mainBranch(p); b != nil && !b.Analysis.IsZero() {
+		c["analysisDate"] = b.Analysis.Format(Layout)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"component": c})
+}
+
+// listBranches risponde a project_branches/list con i rami del progetto e il loro quality gate.
+func (s *Server) listBranches(w http.ResponseWriter, q url.Values) {
+	p, ok := s.project(w, q.Get("project"))
+	if !ok {
+		return
+	}
+	out := []map[string]any{}
+	for _, b := range p.Branches {
+		x := map[string]any{"name": b.Name, "isMain": b.Main, "type": "BRANCH", "status": map[string]string{"qualityGateStatus": b.Gate}}
+		if !b.Analysis.IsZero() {
+			x["analysisDate"] = b.Analysis.Format(Layout)
+		}
+		out = append(out, x)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"branches": out})
+}
+
+// projectStatus risponde a qualitygates/project_status con lo stato e le condizioni del ramo.
+func (s *Server) projectStatus(w http.ResponseWriter, q url.Values) {
+	p, ok := s.project(w, q.Get("projectKey"))
+	if !ok {
+		return
+	}
+	b, ok := branch(w, p, q.Get("branch"))
+	if !ok {
+		return
+	}
+	conds := []map[string]string{}
+	for _, c := range b.Conditions {
+		conds = append(conds, map[string]string{"status": c.Status, "metricKey": c.Metric, "comparator": c.Comparator,
+			"errorThreshold": c.Threshold, "actualValue": c.Actual})
+	}
+	gate := b.Gate
+	if gate == "" {
+		gate = "NONE"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"projectStatus": map[string]any{"status": gate, "conditions": conds, "ignoredConditions": false}})
+}
+
+// componentMeasures risponde a measures/component con le sole metriche chieste che il ramo ha.
+func (s *Server) componentMeasures(w http.ResponseWriter, q url.Values) {
+	p, ok := s.project(w, q.Get("component"))
+	if !ok {
+		return
+	}
+	b, ok := branch(w, p, q.Get("branch"))
+	if !ok {
+		return
+	}
+	want := strings.Split(q.Get("metricKeys"), ",")
+	ms := []map[string]string{}
+	for _, k := range want {
+		if v, ok := b.Measures[k]; ok {
+			ms = append(ms, map[string]string{"metric": k, "value": v})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"component": map[string]any{"key": p.Key, "name": p.Name, "qualifier": "TRK", "measures": ms}})
 }
 
 func (s *Server) search(w http.ResponseWriter, q map[string][]string) {

@@ -12,12 +12,17 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/views/internal/viewssql"
 )
 
 const (
+	// ScopePrivate: la vista è personale, la vede solo chi l'ha creata.
 	ScopePrivate = "private"
-	ScopeGroup   = "group"
-	ScopeTenant  = "tenant"
+	// ScopeGroup: la vista è condivisa con un gruppo; chi la crea deve farne parte, salvo chi amministra.
+	ScopeGroup = "group"
+	// ScopeTenant: la vista è condivisa con tutta l'organizzazione; la può condividere così solo chi
+	// amministra.
+	ScopeTenant = "tenant"
 
 	maxSettings = 16 << 10
 	maxQuery    = 4000
@@ -32,6 +37,9 @@ type Viewer struct {
 	Admin bool
 }
 
+// View è una vista salvata di una lista: la query, il modo di mostrarla (Kind e Settings) e la condivisione.
+// CanEdit dice se chi legge può cambiarla; Favorite, DefaultMe e DefaultTenant la collocano tra i preferiti e
+// le predefinite della pagina.
 type View struct {
 	ID        string          `json:"id"`
 	Page      string          `json:"page"`
@@ -53,6 +61,8 @@ type View struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
+// Input è una nuova vista da creare. Scope vuoto vale ScopePrivate, Kind vuoto vale «table»; GroupID serve
+// solo con ScopeGroup.
 type Input struct {
 	Page     string          `json:"page"`
 	Name     string          `json:"name"`
@@ -73,66 +83,42 @@ type Patch struct {
 	GroupID  *string         `json:"group_id"`
 }
 
-// selectViews: le viste visibili a $1 (membro), con i suoi preferiti e le predefinite. $4: chi amministra
-// apre (per id) anche la vista di un gruppo di cui non fa parte, e la cambia d'ufficio; negli elenchi no.
-const selectViews = `
-select v.id::text, v.page, v.name, v.kind, v.query, v.settings, v.scope, v.group_id::text, g.name,
-       v.owner_id::text, o.display_name, v.owner_id = $1::uuid,
-       exists (select 1 from view_favorites f where f.tenant_id = v.tenant_id and f.member_id = $1::uuid and f.view_id = v.id),
-       exists (select 1 from view_defaults d where d.tenant_id = v.tenant_id and d.view_id = v.id and d.member_id = $1::uuid),
-       exists (select 1 from view_defaults d where d.tenant_id = v.tenant_id and d.view_id = v.id and d.member_id is null),
-       v.updated_at
-from views v
-left join groups g on g.tenant_id = v.tenant_id and g.id = v.group_id
-left join members o on o.tenant_id = v.tenant_id and o.id = v.owner_id
-where v.system_key is null and v.page is not null
-  and (v.scope = 'tenant' or v.owner_id = $1::uuid
-       or (v.scope = 'group' and member_in_group($1::uuid, v.group_id))
-       or ($4 and $3::uuid is not null and v.scope = 'group'))
-  and ($2::text = '' or v.page = $2)
-  and ($3::uuid is null or v.id = $3)`
-
-func scan(rows pgx.Rows, who Viewer) ([]View, error) {
-	defer rows.Close()
-	out := []View{}
-	for rows.Next() {
-		var v View
-		var settings []byte
-		if err := rows.Scan(&v.ID, &v.Page, &v.Name, &v.Kind, &v.Query, &settings, &v.Scope, &v.GroupID, &v.GroupName,
-			&v.OwnerID, &v.OwnerName, &v.Mine, &v.Favorite, &v.DefaultMe, &v.DefaultTenant, &v.UpdatedAt); err != nil {
-			return nil, err
-		}
-		v.Settings = settings
-		// Le viste private degli altri non si vedono mai; un amministratore cambia quelle condivise.
-		v.CanEdit = v.Mine || (who.Admin && v.Scope != ScopePrivate)
-		out = append(out, v)
-	}
-	return out, rows.Err()
+// Le viste visibili a chi guarda (con i suoi preferiti e le predefinite): negli elenchi le viste private
+// degli altri non si vedono mai; aprendo una vista per id chi amministra vede anche quella di un gruppo di
+// cui non fa parte, e la cambia d'ufficio.
+func viewOf(r viewssql.GetViewRow, who Viewer) View {
+	v := View{ID: r.ID, Page: r.Page, Name: r.Name, Kind: r.Kind, Query: r.Query, Settings: r.Settings, Scope: r.Scope,
+		GroupID: r.GroupID, GroupName: r.GroupName, OwnerID: r.OwnerID, OwnerName: r.OwnerName, Mine: r.Mine, Favorite: r.Favorite,
+		DefaultMe: r.DefaultMe, DefaultTenant: r.DefaultTenant, UpdatedAt: r.UpdatedAt}
+	// Le viste private degli altri non si vedono mai; un amministratore cambia quelle condivise.
+	v.CanEdit = v.Mine || (who.Admin && v.Scope != ScopePrivate)
+	return v
 }
 
 // List: le viste di una pagina (vuota = tutte) visibili a chi guarda.
 func List(ctx context.Context, tx pgx.Tx, who Viewer, page string) ([]View, error) {
-	rows, err := tx.Query(ctx, selectViews+` order by lower(v.name), v.created_at`, who.MemberID, page, nil, false)
+	rows, err := viewssql.New(tx).ListViews(ctx, viewssql.ListViewsParams{MemberID: who.MemberID, Page: page})
 	if err != nil {
 		return nil, err
 	}
-	return scan(rows, who)
+	out := make([]View, len(rows))
+	for i, r := range rows {
+		out[i] = viewOf(viewssql.GetViewRow(r), who)
+	}
+	return out, nil
 }
 
 // Get una vista visibile a chi guarda.
 func Get(ctx context.Context, tx pgx.Tx, who Viewer, id string) (*View, error) {
-	rows, err := tx.Query(ctx, selectViews, who.MemberID, "", id, who.Admin)
+	rows, err := viewssql.New(tx).GetView(ctx, viewssql.GetViewParams{MemberID: who.MemberID, ID: id, Admin: who.Admin})
 	if err != nil {
 		return nil, err
 	}
-	out, err := scan(rows, who)
-	if err != nil {
-		return nil, err
-	}
-	if len(out) == 0 {
+	if len(rows) == 0 {
 		return nil, engine.ErrNotFound
 	}
-	return &out[0], nil
+	v := viewOf(rows[0], who)
+	return &v, nil
 }
 
 // validate controlla i campi comuni; restituisce le impostazioni normalizzate (oggetto JSON).
@@ -155,6 +141,7 @@ func validate(name, kind, query string, settings json.RawMessage) (json.RawMessa
 	if len(settings) > maxSettings {
 		return nil, engine.InvalidCode("validation.views.settings_too_big", "settings", "impostazioni troppo grandi")
 	}
+	// Le impostazioni sono contenuto libero della lista: qui si controlla soltanto che siano un oggetto.
 	var obj map[string]any
 	if err := json.Unmarshal(settings, &obj); err != nil || obj == nil {
 		return nil, engine.InvalidCode("validation.views.settings_not_object", "settings", "le impostazioni devono essere un oggetto JSON")
@@ -177,10 +164,8 @@ func checkScope(ctx context.Context, tx pgx.Tx, who Viewer, scope string, groupI
 		if groupID == nil || *groupID == "" {
 			return engine.Required("group_id", "scegli il gruppo con cui condividere")
 		}
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from groups g where g.id = $1::uuid)
-			and ($3 or member_in_group($2::uuid, $1::uuid))`,
-			*groupID, who.MemberID, who.Admin).Scan(&ok); err != nil {
+		ok, err := viewssql.New(tx).GroupShareAllowed(ctx, viewssql.GroupShareAllowedParams{GroupID: *groupID, MemberID: who.MemberID, Admin: who.Admin})
+		if err != nil {
 			return engine.InvalidValue("group_id", "gruppo non valido")
 		}
 		if !ok {
@@ -192,6 +177,9 @@ func checkScope(ctx context.Context, tx pgx.Tx, who Viewer, scope string, groupI
 	return nil
 }
 
+// Create salva una nuova vista della pagina indicata (minuscole, cifre, trattino e underscore, fino a 40
+// caratteri). Controlla nome, tipo, query e impostazioni, che la condivisione richiesta sia permessa a chi
+// crea e che non abbia già 200 viste. Restituisce la vista riletta.
 func Create(ctx context.Context, tx pgx.Tx, who Viewer, in Input) (*View, error) {
 	if !pageRE.MatchString(in.Page) {
 		return nil, engine.InvalidValue("page", "pagina non valida")
@@ -209,17 +197,15 @@ func Create(ctx context.Context, tx pgx.Tx, who Viewer, in Input) (*View, error)
 	if err := checkScope(ctx, tx, who, in.Scope, in.GroupID); err != nil {
 		return nil, err
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from views where owner_id = $1::uuid and page is not null`, who.MemberID).Scan(&n); err != nil {
+	n, err := viewssql.New(tx).CountOwnedViews(ctx, who.MemberID)
+	if err != nil {
 		return nil, err
 	}
 	if n >= 200 {
 		return nil, engine.InvalidCode("validation.views.views_limit", "name", "hai già 200 viste: eliminane qualcuna")
 	}
-	var id string
-	err = tx.QueryRow(ctx, `insert into views (tenant_id, name, kind, query, settings, owner_id, shared, scope, group_id, page)
-		values (app_tenant(), $1, $2, $3, $4, $5::uuid, $6, $7, $8::uuid, $9) returning id::text`,
-		strings.TrimSpace(in.Name), in.Kind, in.Query, settings, who.MemberID, in.Scope != ScopePrivate, in.Scope, in.GroupID, in.Page).Scan(&id)
+	id, err := viewssql.New(tx).InsertView(ctx, viewssql.InsertViewParams{Name: strings.TrimSpace(in.Name), Kind: in.Kind, Query: in.Query,
+		Settings: settings, MemberID: who.MemberID, Shared: in.Scope != ScopePrivate, Scope: in.Scope, GroupID: in.GroupID, Page: in.Page})
 	if err != nil {
 		return nil, err
 	}
@@ -238,6 +224,9 @@ func editable(ctx context.Context, tx pgx.Tx, who Viewer, id string) (*View, err
 	return v, nil
 }
 
+// Update modifica una vista che chi agisce può cambiare (la propria, o una condivisa se amministra); i campi
+// assenti nel patch restano com'erano. La condivisione si ricontrolla solo se cambia. Una vista tornata
+// personale perde le predefinite e i preferiti degli altri.
 func Update(ctx context.Context, tx pgx.Tx, who Viewer, id string, p Patch) (*View, error) {
 	v, err := editable(ctx, tx, who, id)
 	if err != nil {
@@ -274,29 +263,29 @@ func Update(ctx context.Context, tx pgx.Tx, who Viewer, id string, p Patch) (*Vi
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update views set name = $2, kind = $3, query = $4, settings = $5, scope = $6, group_id = $7::uuid,
-		shared = $6 <> 'private', updated_at = now() where id = $1::uuid`,
-		id, strings.TrimSpace(name), kind, query, settings, scope, group); err != nil {
+	q := viewssql.New(tx)
+	if err := q.UpdateView(ctx, viewssql.UpdateViewParams{ID: id, Name: strings.TrimSpace(name), Kind: kind, Query: query, Settings: settings,
+		Scope: scope, GroupID: group}); err != nil {
 		return nil, err
 	}
 	// Una vista tornata personale non resta predefinita né preferita di altri.
 	if scope == ScopePrivate {
-		if _, err := tx.Exec(ctx, `delete from view_defaults where view_id = $1::uuid and member_id is distinct from $2::uuid`, id, v.OwnerID); err != nil {
+		if err := q.DeleteOthersDefaults(ctx, viewssql.DeleteOthersDefaultsParams{ViewID: id, OwnerID: v.OwnerID}); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `delete from view_favorites where view_id = $1::uuid and member_id is distinct from $2::uuid`, id, v.OwnerID); err != nil {
+		if err := q.DeleteOthersFavorites(ctx, viewssql.DeleteOthersFavoritesParams{ViewID: id, OwnerID: v.OwnerID}); err != nil {
 			return nil, err
 		}
 	}
 	return Get(ctx, tx, who, id)
 }
 
+// Delete elimina una vista che chi agisce può cambiare; ErrForbidden se la vede ma non può modificarla.
 func Delete(ctx context.Context, tx pgx.Tx, who Viewer, id string) error {
 	if _, err := editable(ctx, tx, who, id); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `delete from views where id = $1::uuid`, id)
-	return err
+	return viewssql.New(tx).DeleteView(ctx, id)
 }
 
 // Duplicate crea una copia personale di una vista visibile.
@@ -311,18 +300,16 @@ func Duplicate(ctx context.Context, tx pgx.Tx, who Viewer, id, name string) (*Vi
 	return Create(ctx, tx, who, Input{Page: v.Page, Name: name, Kind: v.Kind, Query: v.Query, Settings: v.Settings, Scope: ScopePrivate})
 }
 
+// SetFavorite mette o toglie la vista dai preferiti di chi agisce, che deve poterla vedere.
 func SetFavorite(ctx context.Context, tx pgx.Tx, who Viewer, id string, on bool) error {
 	if _, err := Get(ctx, tx, who, id); err != nil {
 		return err
 	}
+	q := viewssql.New(tx)
 	if !on {
-		_, err := tx.Exec(ctx, `delete from view_favorites where view_id = $1::uuid and member_id = $2::uuid`, id, who.MemberID)
-		return err
+		return q.DeleteFavorite(ctx, viewssql.DeleteFavoriteParams{ViewID: id, MemberID: who.MemberID})
 	}
-	_, err := tx.Exec(ctx, `insert into view_favorites (tenant_id, member_id, view_id, position)
-		values (app_tenant(), $2::uuid, $1::uuid, coalesce((select max(position) + 1 from view_favorites where member_id = $2::uuid), 0))
-		on conflict do nothing`, id, who.MemberID)
-	return err
+	return q.AddFavorite(ctx, viewssql.AddFavoriteParams{ViewID: id, MemberID: who.MemberID})
 }
 
 // SetDefault imposta (o toglie, con viewID vuoto) la vista predefinita di una pagina, per chi
@@ -331,14 +318,15 @@ func SetDefault(ctx context.Context, tx pgx.Tx, who Viewer, page, viewID string,
 	if !pageRE.MatchString(page) {
 		return engine.InvalidValue("page", "pagina non valida")
 	}
-	var owner any = who.MemberID
+	owner := &who.MemberID
 	if forTenant {
 		if !who.Admin {
 			return engine.InvalidCode("validation.views.default_admin_only", "for", "solo un amministratore sceglie la vista predefinita dell'organizzazione")
 		}
 		owner = nil
 	}
-	if _, err := tx.Exec(ctx, `delete from view_defaults where page = $1 and member_id is not distinct from $2::uuid`, page, owner); err != nil {
+	q := viewssql.New(tx)
+	if err := q.DeleteDefault(ctx, viewssql.DeleteDefaultParams{Page: page, MemberID: owner}); err != nil {
 		return err
 	}
 	if viewID == "" {
@@ -354,8 +342,7 @@ func SetDefault(ctx context.Context, tx pgx.Tx, who Viewer, page, viewID string,
 	if forTenant && v.Scope != ScopeTenant {
 		return engine.InvalidCode("validation.views.default_must_be_shared", "view_id", "la vista predefinita dell'organizzazione dev'essere condivisa con tutti")
 	}
-	_, err = tx.Exec(ctx, `insert into view_defaults (tenant_id, page, member_id, view_id) values (app_tenant(), $1, $2::uuid, $3::uuid)`, page, owner, viewID)
-	return err
+	return q.InsertDefault(ctx, viewssql.InsertDefaultParams{Page: page, MemberID: owner, ViewID: viewID})
 }
 
 // Favorite è un preferito del menu: la query serve per contare i risultati.
@@ -369,25 +356,19 @@ type Favorite struct {
 	More  bool `json:"more"`
 }
 
+// CountCap è il tetto del contatore di un preferito: il conteggio si ferma qui e More dice che ce ne sono
+// altri.
 const CountCap = 99
 
 // Favorites: i preferiti di chi guarda, nell'ordine scelto, con il contatore.
 func Favorites(ctx context.Context, tx pgx.Tx, eng *engine.Service, actor engine.Actor, who Viewer) ([]Favorite, error) {
-	rows, err := tx.Query(ctx, `select v.id::text, v.page, v.name, v.query
-		from view_favorites f join views v on v.tenant_id = f.tenant_id and v.id = f.view_id
-		where f.member_id = $1::uuid and v.page is not null
-		  and (v.scope = 'tenant' or v.owner_id = $1::uuid
-		       or (v.scope = 'group' and member_in_group($1::uuid, v.group_id)))
-		order by f.position, f.created_at`, who.MemberID)
+	rows, err := viewssql.New(tx).FavoriteViews(ctx, who.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Favorite, error) {
-		var f Favorite
-		return f, r.Scan(&f.ID, &f.Page, &f.Name, &f.Query)
-	})
-	if err != nil {
-		return nil, err
+	out := make([]Favorite, len(rows))
+	for i, r := range rows {
+		out[i] = Favorite{ID: r.ID, Page: r.Page, Name: r.Name, Query: r.Query}
 	}
 	for i := range out {
 		// Il contatore non deve far fallire il menu: una query diventata non valida dà "—".
@@ -417,14 +398,13 @@ type Group struct {
 
 // ShareGroups: i gruppi di cui chi guarda fa parte (tutti, per un amministratore).
 func ShareGroups(ctx context.Context, tx pgx.Tx, who Viewer) ([]Group, error) {
-	rows, err := tx.Query(ctx, `select g.id::text, g.name from groups g
-		where $2 or member_in_group($1::uuid, g.id)
-		order by lower(g.name)`, who.MemberID, who.Admin)
+	rows, err := viewssql.New(tx).ShareGroups(ctx, viewssql.ShareGroupsParams{MemberID: who.MemberID, Admin: who.Admin})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Group, error) {
-		var g Group
-		return g, r.Scan(&g.ID, &g.Name)
-	})
+	out := make([]Group, len(rows))
+	for i, r := range rows {
+		out[i] = Group(r)
+	}
+	return out, nil
 }

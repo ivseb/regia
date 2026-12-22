@@ -11,6 +11,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/releasesql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -85,23 +86,12 @@ func nextStep(ctx context.Context, tx pgx.Tx, p *PlanView) (*NextStep, error) {
 		return ns, nil
 	}
 	ns.Kind = "authorize"
-	if err := tx.QueryRow(ctx, `select coalesce(o.name, '') from elements e left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.id = $1`, *ca.ElementID).Scan(&ns.ChangeState); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	q := releasesql.New(tx)
+	if ns.ChangeState, err = q.ChangeStateName(ctx, *ca.ElementID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	// L'autorizzazione già chiesta: chi deve decidere i passi aperti.
-	rows, err := tx.Query(ctx, `select distinct coalesce(m.display_name, g.name, b.name) from approval_requests rq
-		join approval_steps st on st.tenant_id = rq.tenant_id and st.request_id = rq.id and st.decision = 'pending'
-		join approval_step_assignees a on a.tenant_id = st.tenant_id and a.step_id = st.id
-		left join members m on m.tenant_id = a.tenant_id and m.id = a.member_id
-		left join groups g on g.tenant_id = a.tenant_id and g.id = a.group_id
-		left join governance_bodies b on b.tenant_id = a.tenant_id and b.id = a.body_id
-		where rq.element_id = $1 and rq.status = 'pending' and coalesce(m.display_name, g.name, b.name) is not null
-		order by 1 limit 4`, *ca.ElementID)
-	if err != nil {
-		return nil, err
-	}
-	if ns.Who, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	if ns.Who, err = q.PendingApprovers(ctx, *ca.ElementID); err != nil {
 		return nil, err
 	}
 	if len(ns.Who) > 0 {
@@ -109,25 +99,17 @@ func nextStep(ctx context.Context, tx pgx.Tx, p *PlanView) (*NextStep, error) {
 		return ns, nil
 	}
 	// Non ancora chiesta: la porta avanti il change manager.
-	rows, err = tx.Query(ctx, `select distinct coalesce(m.display_name, g.name) from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'change_manager'
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and coalesce(m.display_name, g.name) is not null order by 1 limit 4`, *ca.ElementID)
-	if err != nil {
-		return nil, err
-	}
-	if ns.Who, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	if ns.Who, err = q.ChangeManagerNames(ctx, *ca.ElementID); err != nil {
 		return nil, err
 	}
 	if ns.Who == nil {
 		ns.Who = []string{}
 	}
-	var start, rollback string
-	if err := tx.QueryRow(ctx, `select coalesce(fields->>'finestra_inizio', ''), coalesce(fields->>'strategia_rollback', '') from elements where id = $1`,
-		*ca.ElementID).Scan(&start, &rollback); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	fields, err := q.ChangeWindowFields(ctx, *ca.ElementID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	start, rollback := fields.WindowStart, fields.Rollback
 	if start == "" {
 		ns.Missing = append(ns.Missing, "window")
 	}
@@ -139,11 +121,7 @@ func nextStep(ctx context.Context, tx pgx.Tx, p *PlanView) (*NextStep, error) {
 
 // appServices sono i servizi in esercizio dell'applicazione, per nome.
 func appServices(ctx context.Context, tx pgx.Tx, appID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select name from application_release_services where application_element_id = $1 and archived_at is null order by lower(name)`, appID)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	out, err := releasesql.New(tx).ApplicationServiceNames(ctx, appID)
 	if out == nil {
 		out = []string{}
 	}
@@ -165,15 +143,11 @@ func declareInfo(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *PlanView
 	if di.Services, err = appServices(ctx, tx, *p.ApplicationID); err != nil {
 		return nil, err
 	}
-	var seen PipelineSeen
-	err = tx.QueryRow(ctx, `select count(*)::int, coalesce(max(r.released_at), 'epoch'::timestamptz),
-			coalesce((array_agg(sv.name order by r.released_at desc))[1], '')
-		from releases r join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-		where r.manual_at is null and (sv.id::text = $2 or ($2 = '' and sv.application_element_id = $1))`,
-		*p.ApplicationID, sqlval.Deref(p.serviceID)).Scan(&seen.Releases, &seen.LastAt, &seen.Service)
+	row, err := releasesql.New(tx).PipelineSeen(ctx, releasesql.PipelineSeenParams{ApplicationID: *p.ApplicationID, ServiceID: sqlval.Deref(p.serviceID)})
 	if err != nil {
 		return nil, err
 	}
+	seen := PipelineSeen{Releases: int(row.Releases), Service: row.Service, LastAt: *row.LastAt}
 	if seen.Releases > 0 {
 		seen.LastAt = seen.LastAt.UTC()
 		di.Pipeline = &seen
@@ -271,11 +245,12 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		diff["note"] = map[string]any{"from": p.Note, "to": note}
 	}
 	oldWin, newWin := "", ""
+	startAt, endAt := manualPlanWindow(winStart, winEnd)
 	if p.WindowStart != nil && p.WindowEnd != nil {
 		oldWin = p.WindowStart.UTC().Format(time.RFC3339) + "/" + p.WindowEnd.UTC().Format(time.RFC3339)
 	}
-	if ws, ok := winStart.(time.Time); ok {
-		newWin = ws.Format(time.RFC3339) + "/" + winEnd.(time.Time).Format(time.RFC3339)
+	if startAt != nil {
+		newWin = startAt.Format(time.RFC3339) + "/" + endAt.Format(time.RFC3339)
 	}
 	if newWin != oldWin {
 		diff["window"] = map[string]any{"from": oldWin, "to": newWin}
@@ -284,11 +259,8 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return s.ReleaseDetailOf(ctx, tx, actor, id)
 	}
 	if !strings.EqualFold(version, p.Version) {
-		var dup bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from release_plans q, release_plans p where p.id = $1 and q.id <> p.id and q.status = 'planned'
-			and lower(q.version) = lower($2) and coalesce(q.environment, '') = coalesce(p.environment, '')
-			and q.application_id is not distinct from p.application_id and q.space_id is not distinct from p.space_id
-			and q.service_id is not distinct from p.service_id)`, id, version).Scan(&dup); err != nil {
+		dup, err := releasesql.New(tx).PlanDuplicateExists(ctx, releasesql.PlanDuplicateExistsParams{ID: id, Version: version})
+		if err != nil {
 			return nil, err
 		}
 		if dup {
@@ -296,8 +268,9 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				"c'è già un rilascio pianificato %s in %s", version, p.Environment)
 		}
 	}
-	if _, err := tx.Exec(ctx, `update release_plans set version = $2, change_id = $3, planned_for = $4::date, note = $5, window_start = $6, window_end = $7, updated_at = now() where id = $1`,
-		id, version, sqlval.NullableTrim(changeID), plannedFor, note, winStart, winEnd); err != nil {
+	update := releasesql.UpdatePlanParams{ID: id, Version: version, ChangeID: sqlval.OptionalString(changeID), PlannedFor: releasePlannedDate(plannedFor), Note: note,
+		WindowStart: startAt, WindowEnd: endAt}
+	if err := releasesql.New(tx).UpdatePlan(ctx, update); err != nil {
 		return nil, err
 	}
 	if err := auditEvent(ctx, tx, actor, "devsecops.release_plan.update", "release_plan", id, diff); err != nil {
@@ -310,6 +283,16 @@ func (s *Service) UpdatePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, id)
+}
+
+// manualPlanWindow porta gli estremi letti da planWindow (due istanti UTC oppure due nil) ai parametri di una query.
+func manualPlanWindow(start, end any) (*time.Time, *time.Time) {
+	s, ok := start.(time.Time)
+	if !ok {
+		return nil, nil
+	}
+	e, _ := end.(time.Time)
+	return &s, &e
 }
 
 // ---------------------------------------------------------------------------
@@ -415,19 +398,18 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if rc.Changed {
-		if _, err := tx.Exec(ctx, `update releases set manual_by = $2, manual_at = now(), manual_reason = $3, updated_at = now() where id = $1`,
-			rc.ID, sqlval.NullableTrim(actor.MemberID), reason); err != nil {
+		if err := releasesql.New(tx).MarkReleaseManual(ctx, releasesql.MarkReleaseManualParams{ID: rc.ID, ManualBy: sqlval.OptionalString(actor.MemberID), ManualReason: reason}); err != nil {
 			return nil, err
 		}
 	}
 	// L'ingest aggancia il piano (matchPlan); se il rilascio era già di un altro piano, questo si aggancia lo stesso.
-	var status string
-	if err := tx.QueryRow(ctx, "select status from release_plans where id = $1", id).Scan(&status); err != nil {
+	status, err := releasesql.New(tx).PlanStatus(ctx, id)
+	if err != nil {
 		return nil, err
 	}
 	if status == "planned" {
-		var taken bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from release_plans where release_id = $1)", rc.ID).Scan(&taken); err != nil {
+		taken, err := releasesql.New(tx).ReleasePlanTaken(ctx, &rc.ID)
+		if err != nil {
 			return nil, err
 		}
 		if !taken {
@@ -436,9 +418,9 @@ func (s *Service) DeclarePlan(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			}
 		}
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release.manual", "release", rc.ID, map[string]any{"plan": id, "service": svc,
-		"version": p.Version, "environment": p.Environment, "change": number, "at": at.UTC(), "reason": reason,
-		"gate": out.Result, "decision": out.DecisionID, "by_admin": byAdmin, "created": rc.Created}); err != nil {
+	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.release.manual", "release", rc.ID, releaseManualAudit{Plan: id, Service: svc,
+		Version: p.Version, Environment: p.Environment, Change: number, At: at.UTC(), Reason: reason,
+		Gate: out.Result, Decision: out.DecisionID, ByAdmin: byAdmin, Created: rc.Created}); err != nil {
 		return nil, err
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, rc.ID)
@@ -471,9 +453,8 @@ func manualService(ctx context.Context, tx pgx.Tx, p *PlanView, chosen string) (
 		return "", false, engine.InvalidParams("validation.devsecops.manual_service_required", "service", map[string]any{"services": strings.Join(list, ", ")},
 			"l'applicazione ha più servizi (%s): scegli quale è uscito", strings.Join(list, ", "))
 	}
-	var code *string
-	if err := tx.QueryRow(ctx, `select a.code from elements e left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id where e.id = $1`,
-		*p.ApplicationID).Scan(&code); err != nil {
+	code, err := releasesql.New(tx).ApplicationCode(ctx, *p.ApplicationID)
+	if err != nil {
 		return "", false, err
 	}
 	name = strings.ToLower(strings.TrimSpace(sqlval.Deref(code)))
@@ -481,9 +462,8 @@ func manualService(ctx context.Context, tx pgx.Tx, p *PlanView, chosen string) (
 		name = strings.ToLower(sqlval.Deref(p.ApplicationKey))
 	}
 	// Un servizio con quel nome di un'altra applicazione non si prende: si distingue con la chiave.
-	var other bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from services where lower(name) = $1 and application_element_id is distinct from $2)`,
-		name, *p.ApplicationID).Scan(&other); err != nil {
+	other, err := releasesql.New(tx).ServiceNameTaken(ctx, releasesql.ServiceNameTakenParams{Name: name, ApplicationID: *p.ApplicationID})
+	if err != nil {
 		return "", false, err
 	}
 	if other {

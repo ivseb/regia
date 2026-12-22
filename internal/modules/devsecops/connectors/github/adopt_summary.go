@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/platform/db"
 )
 
@@ -21,9 +22,11 @@ type AdoptionBrief struct {
 func (s *Service) AdoptionSummary(ctx context.Context, tenantID string, appIDs []string) (*AdoptionBrief, error) {
 	b := &AdoptionBrief{Adoptions: map[string][]AdoptionPR{}}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, "select count(*) from integrations where kind = 'github' and active").Scan(&b.Integrations); err != nil {
+		n, err := githubsql.New(tx).CountActiveIntegrations(ctx)
+		if err != nil {
 			return err
 		}
+		b.Integrations = int(n)
 		srcs, err := s.sources(ctx, tx)
 		if err != nil {
 			return err
@@ -32,7 +35,7 @@ func (s *Service) AdoptionSummary(ctx context.Context, tenantID string, appIDs [
 		if len(appIDs) == 0 {
 			return nil
 		}
-		list, err := adoptionsOf(ctx, tx, "application_element_id = any($1)", appIDs)
+		list, err := adoptionsByApplications(ctx, tx, appIDs)
 		if err != nil {
 			return err
 		}

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/itemssql"
 	"regia/internal/platform/audit"
 )
 
@@ -23,6 +24,55 @@ import (
 //   - rientra solo una fase uscita così; se il progetto è già partito, solo dopo le fasi già passate;
 //   - cambiare il modello non tocca i progetti che ci sono: si guarda solo quando cambia un loro campo.
 
+// conditionalState raccoglie, mentre si rivedono le fasi condizionate, i fatti dell'elemento (letti una volta sola) e le
+// fasi saltate, aggiunte e tolte.
+type conditionalState struct {
+	facts                   engine.Facts
+	skipped, added, removed []string
+}
+
+// reviewConditionalPhase rivede una fase del modello con una condizione che dipende dai campi cambiati: la aggiunge se
+// ora serve e prima era saltata, la toglie se non serve più ed è vuota.
+func (s *Service) reviewConditionalPhase(ctx context.Context, tx pgx.Tx, ev engine.FieldsChangedEvent, phs []phaseTpl, i int, ph phaseTpl, cs *conditionalState) error {
+	if ph.when == "" {
+		return nil
+	}
+	cond, err := engine.ParseCondition(ph.when)
+	if err != nil || !slices.ContainsFunc(cond.Keys(), func(k string) bool { return slices.Contains(ev.Changed, k) }) {
+		return nil
+	}
+	if cs.facts == nil {
+		if cs.facts, err = s.eng.ElementFacts(ctx, tx, ev.Element); err != nil {
+			return err
+		}
+	}
+	if slices.ContainsFunc(cond.Keys(), func(k string) bool { return len(cs.facts[k]) == 0 }) {
+		return nil
+	}
+	out := slices.ContainsFunc(cs.skipped, func(n string) bool { return strings.EqualFold(n, ph.name) })
+	switch needed := cond.Eval(cs.facts); {
+	case needed && out:
+		ok, err := addTemplatePhase(ctx, tx, ev.Element, phs, i)
+		if err != nil {
+			return err
+		}
+		if ok {
+			cs.skipped = slices.DeleteFunc(cs.skipped, func(n string) bool { return strings.EqualFold(n, ph.name) })
+			cs.added = append(cs.added, ph.name)
+		}
+	case !needed && !out:
+		ok, err := dropEmptyPhase(ctx, tx, ev.Element, ph.name)
+		if err != nil {
+			return err
+		}
+		if ok {
+			cs.skipped = append(cs.skipped, ph.name)
+			cs.removed = append(cs.removed, ph.name)
+		}
+	}
+	return nil
+}
+
 // FieldsChanged: è cambiato un campo del progetto. Se una fase del suo modello dipende da quel campo, si riguarda.
 // Si registra dopo il piano documentale (internal/api/docplan.go): prima cadono i documenti non più richiesti, poi la
 // fase rimasta vuota.
@@ -30,14 +80,14 @@ func (s *Service) FieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fields
 	if ev.Element == nil || ev.Element.TypeKey != TypeProject || ev.Element.StateCategory == "done" || ev.Element.StateCategory == "cancelled" {
 		return nil
 	}
-	var tpl string
-	var skipped []string
-	if err := tx.QueryRow(ctx, `select template, skipped_phases from ext_project where element_id = $1`, ev.Element.ID).Scan(&tpl, &skipped); err != nil {
+	stages, err := itemssql.New(tx).ProjectStages(ctx, ev.Element.ID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		return err
 	}
+	tpl, skipped := stages.Template, stages.SkippedPhases
 	phs, err := phasesFor(ctx, tx, tpl)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) { // modello archiviato: i progetti che ci sono restano come sono
@@ -45,65 +95,36 @@ func (s *Service) FieldsChanged(ctx context.Context, tx pgx.Tx, ev engine.Fields
 		}
 		return err
 	}
-	var facts engine.Facts
-	var added, removed []string
+	cs := &conditionalState{skipped: skipped}
 	for i, ph := range phs {
-		if ph.when == "" {
-			continue
-		}
-		cond, err := engine.ParseCondition(ph.when)
-		if err != nil || !slices.ContainsFunc(cond.Keys(), func(k string) bool { return slices.Contains(ev.Changed, k) }) {
-			continue
-		}
-		if facts == nil {
-			if facts, err = s.eng.ElementFacts(ctx, tx, ev.Element); err != nil {
-				return err
-			}
-		}
-		if slices.ContainsFunc(cond.Keys(), func(k string) bool { return len(facts[k]) == 0 }) {
-			continue
-		}
-		out := slices.ContainsFunc(skipped, func(n string) bool { return strings.EqualFold(n, ph.name) })
-		switch needed := cond.Eval(facts); {
-		case needed && out:
-			ok, err := addTemplatePhase(ctx, tx, ev.Element, phs, i)
-			if err != nil {
-				return err
-			}
-			if ok {
-				skipped = slices.DeleteFunc(skipped, func(n string) bool { return strings.EqualFold(n, ph.name) })
-				added = append(added, ph.name)
-			}
-		case !needed && !out:
-			ok, err := dropEmptyPhase(ctx, tx, ev.Element, ph.name)
-			if err != nil {
-				return err
-			}
-			if ok {
-				skipped = append(skipped, ph.name)
-				removed = append(removed, ph.name)
-			}
+		if err := s.reviewConditionalPhase(ctx, tx, ev, phs, i, ph, cs); err != nil {
+			return err
 		}
 	}
+	skipped, added, removed := cs.skipped, cs.added, cs.removed
+	return s.saveConditionalStages(ctx, tx, ev, tpl, skipped, added, removed)
+}
+
+func (s *Service) saveConditionalStages(ctx context.Context, tx pgx.Tx, ev engine.FieldsChangedEvent, tpl string, skipped, added, removed []string) error {
 	if len(added) == 0 && len(removed) == 0 {
 		return nil
 	}
 	if skipped == nil {
 		skipped = []string{}
 	}
-	if _, err := tx.Exec(ctx, `update ext_project set skipped_phases = $2 where element_id = $1`, ev.Element.ID, skipped); err != nil {
+	if err := itemssql.New(tx).SaveSkippedPhases(ctx, itemssql.SaveSkippedPhasesParams{ElementID: ev.Element.ID, SkippedPhases: skipped}); err != nil {
 		return err
 	}
 	for field, names := range map[string][]string{"phase_added": added, "phase_skipped": removed} {
 		for _, n := range names {
-			if err := engine.AddActivity(ctx, tx, ev.Element.ID, ev.Actor.MemberID, "docplan", field, map[string]any{"document": n}, nil); err != nil {
+			if err := engine.AddActivity(ctx, tx, ev.Element.ID, ev.Actor.MemberID, "docplan", field, stageActivity{Document: n}, nil); err != nil {
 				return err
 			}
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "plan.phases.fit", EntityType: TypeProject, EntityID: ev.Element.ID,
-		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP,
-		Payload: map[string]any{"template": tpl, "added": added, "removed": removed}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.phases.fit", EntityType: TypeProject, EntityID: ev.Element.ID,
+		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP},
+		stagesFitted{Template: tpl, Added: added, Removed: removed}); err != nil {
 		return err
 	}
 	// I documenti richiesti si riagganciano alla fase appena rientrata.
@@ -118,20 +139,15 @@ func dropEmptyPhase(ctx context.Context, tx pgx.Tx, el *engine.Element, name str
 	if el.StateCategory != "todo" {
 		return false, nil
 	}
-	var ord int
-	err := tx.QueryRow(ctx, `delete from plan_phases p where p.project_id = $1 and lower(p.name) = lower($2)
-		and not exists (select 1 from plan_phases g where g.project_id = $1 and (g.gate_status <> 'open' or g.gate_request_id is not null))
-		and not exists (select 1 from ext_work_package w where w.phase_id = p.id)
-		and not exists (select 1 from ext_milestone m where m.phase_id = p.id)
-		and not exists (select 1 from ext_deliverable d where d.plan_phase_id = p.id and d.status <> 'cancelled')
-		returning p.ordinal`, el.ID, name).Scan(&ord)
+	q := itemssql.New(tx)
+	ord, err := q.DeleteEmptyPhase(ctx, itemssql.DeleteEmptyPhaseParams{ProjectID: el.ID, Name: name})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	_, err = tx.Exec(ctx, `update plan_phases set ordinal = ordinal - 1 where project_id = $1 and ordinal > $2`, el.ID, ord)
+	err = q.ClosePhaseSlot(ctx, itemssql.ClosePhaseSlotParams{ProjectID: el.ID, Ordinal: ord})
 	return true, err
 }
 
@@ -142,25 +158,26 @@ func addTemplatePhase(ctx context.Context, tx pgx.Tx, el *engine.Element, phs []
 	for _, p := range phs[:i] {
 		before = append(before, strings.ToLower(p.name))
 	}
-	var there bool
-	var ord, passed int
-	if err := tx.QueryRow(ctx, `select
-		exists (select 1 from plan_phases where project_id = $1 and lower(name) = lower($2)),
-		coalesce((select max(ordinal) + 1 from plan_phases where project_id = $1 and lower(name) = any($3)), 0),
-		coalesce((select max(p.ordinal) + 1 from plan_phases p where p.project_id = $1 and (p.gate_status <> 'open'
-			or exists (select 1 from ext_work_package w join elements e on e.tenant_id = w.tenant_id and e.id = w.element_id
-				left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-				where w.phase_id = p.id and e.deleted_at is null and o.category in ('in_progress', 'done')))), 0)`,
-		el.ID, phs[i].name, before).Scan(&there, &ord, &passed); err != nil {
+	q := itemssql.New(tx)
+	pos, err := q.PhasePosition(ctx, itemssql.PhasePositionParams{ProjectID: &el.ID, Name: &phs[i].name, EarlierNames: before})
+	if err != nil {
 		return false, err
 	}
-	if there || ord < passed {
+	if pos.Present || pos.Ordinal < pos.Passed {
 		return false, nil
 	}
-	if _, err := tx.Exec(ctx, `update plan_phases set ordinal = ordinal + 1 where project_id = $1 and ordinal >= $2`, el.ID, ord); err != nil {
+	if err := q.OpenPhaseSlot(ctx, itemssql.OpenPhaseSlotParams{ProjectID: el.ID, Ordinal: int64(pos.Ordinal)}); err != nil {
 		return false, err
 	}
-	_, err := tx.Exec(ctx, `insert into plan_phases (tenant_id, project_id, name, ordinal, gate_enabled, gate_from_model) values (app_tenant(), $1, $2, $3, $4, $4)`,
-		el.ID, phs[i].name, ord, phs[i].gate)
+	err = q.AddTemplatePhase(ctx, itemssql.AddTemplatePhaseParams{ProjectID: el.ID, Name: phs[i].name, Ordinal: pos.Ordinal, GateEnabled: phs[i].gate})
 	return true, err
+}
+
+type stageActivity struct {
+	Document string `json:"document"`
+}
+type stagesFitted struct {
+	Template string   `json:"template"`
+	Added    []string `json:"added"`
+	Removed  []string `json:"removed"`
 }

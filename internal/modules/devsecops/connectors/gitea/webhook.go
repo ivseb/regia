@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/devsecops/connectors/gitea/internal/giteasql"
 	"regia/internal/platform/db"
 )
 
@@ -66,7 +67,9 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	}
 	var tenantID *string
 	if err := s.o.DB.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select connector_integration_tenant($1, 'gitea')::text", integrationID).Scan(&tenantID)
+		var err error
+		tenantID, err = giteasql.New(tx).IntegrationTenant(ctx, integrationID)
+		return err
 	}); err != nil {
 		s.o.Log.Warn("webhook Gitea", "error", err)
 		return WebhookResult{Status: http.StatusServiceUnavailable, Message: "servizio temporaneamente non disponibile"}
@@ -78,64 +81,13 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	if event == "" {
 		event = h.Get("X-GitHub-Event")
 	}
-	delivery := strings.TrimSpace(h.Get("X-Gitea-Delivery"))
-	if delivery == "" {
-		delivery = strings.TrimSpace(h.Get("X-GitHub-Delivery"))
-	}
-	if delivery == "" {
-		delivery = strings.TrimSpace(h.Get("Idempotency-Key"))
-	}
-	if delivery == "" {
-		sum := sha256.Sum256(append([]byte(event+"\x00"), body...))
-		delivery = "body:" + hex.EncodeToString(sum[:16])
-	}
+	delivery := deliveryID(h, event, body)
 	var res WebhookResult
 	var scope *Scope
 	err := s.o.DB.InTenant(ctx, *tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, sec, err := s.load(ctx, tx, integrationID)
-		if err != nil {
-			return err
-		}
-		if sec.WebhookSecret == "" {
-			res = notFound
-			return nil
-		}
-		sig := h.Get("X-Gitea-Signature")
-		if sig == "" {
-			sig = h.Get("X-Hub-Signature-256")
-		}
-		if !VerifySignature(sec.WebhookSecret, body, sig) {
-			res = WebhookResult{Status: http.StatusUnauthorized, Message: "firma mancante o non valida (X-Gitea-Signature)"}
-			return nil
-		}
-		if len(delivery) > 100 {
-			res = WebhookResult{Status: http.StatusBadRequest, Message: "identificativo della consegna troppo lungo"}
-			return nil
-		}
-		tag, err := tx.Exec(ctx, `insert into inbound_deliveries (tenant_id, integration_id, delivery_id) values (app_tenant(), $1, $2)
-			on conflict do nothing`, integrationID, delivery)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() == 0 {
-			res = WebhookResult{Status: http.StatusOK, Message: "consegna già ricevuta"}
-			return nil
-		}
-		if _, err := tx.Exec(ctx, "delete from inbound_deliveries where integration_id = $1 and received_at < now() - interval '30 days'", integrationID); err != nil {
-			return err
-		}
-		sc, msg, err := s.webhookScope(ctx, tx, integrationID, event, body)
-		if err != nil {
-			return err
-		}
-		res = WebhookResult{Status: http.StatusAccepted, Message: msg}
-		if sc != nil {
-			scope = sc
-			res.Scope = sc.label()
-		} else {
-			res.Status = http.StatusOK
-		}
-		return nil
+		var err error
+		res, scope, err = s.acceptDelivery(ctx, tx, integrationID, event, delivery, h, body)
+		return err
 	})
 	if errors.Is(err, ErrNotFound) {
 		return notFound
@@ -155,10 +107,74 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	return res
 }
 
+// acceptDelivery verifica firma e consegna dentro la transazione e decide quale sincronizzazione
+// mirata avviare (nil: nessuna); restituisce la risposta da dare a Gitea.
+func (s *Service) acceptDelivery(ctx context.Context, tx pgx.Tx, integrationID, event, delivery string, h http.Header, body []byte) (WebhookResult, *Scope, error) {
+	notFound := WebhookResult{Status: http.StatusNotFound, Message: "integrazione inesistente o senza webhook"}
+	_, sec, err := s.load(ctx, tx, integrationID)
+	if err != nil {
+		return WebhookResult{}, nil, err
+	}
+	if sec.WebhookSecret == "" {
+		return notFound, nil, nil
+	}
+	sig := h.Get("X-Gitea-Signature")
+	if sig == "" {
+		sig = h.Get("X-Hub-Signature-256")
+	}
+	if !VerifySignature(sec.WebhookSecret, body, sig) {
+		return WebhookResult{Status: http.StatusUnauthorized, Message: "firma mancante o non valida (X-Gitea-Signature)"}, nil, nil
+	}
+	if len(delivery) > 100 {
+		return WebhookResult{Status: http.StatusBadRequest, Message: "identificativo della consegna troppo lungo"}, nil, nil
+	}
+	q := giteasql.New(tx)
+	inserted, err := q.InsertDelivery(ctx, giteasql.InsertDeliveryParams{IntegrationID: integrationID, DeliveryID: delivery})
+	if err != nil {
+		return WebhookResult{}, nil, err
+	}
+	if inserted == 0 {
+		return WebhookResult{Status: http.StatusOK, Message: "consegna già ricevuta"}, nil, nil
+	}
+	if err := q.PruneDeliveries(ctx, integrationID); err != nil {
+		return WebhookResult{}, nil, err
+	}
+	sc, msg, err := s.webhookScope(ctx, tx, integrationID, event, body)
+	if err != nil {
+		return WebhookResult{}, nil, err
+	}
+	res := WebhookResult{Status: http.StatusAccepted, Message: msg}
+	if sc == nil {
+		res.Status = http.StatusOK
+		return res, nil, nil
+	}
+	res.Scope = sc.label()
+	return res, sc, nil
+}
+
+// deliveryID è l'identificativo della consegna: l'intestazione del fornitore o, in sua assenza,
+// l'impronta del corpo, così una stessa consegna non si elabora due volte.
+func deliveryID(h http.Header, event string, body []byte) string {
+	delivery := strings.TrimSpace(h.Get("X-Gitea-Delivery"))
+	if delivery == "" {
+		delivery = strings.TrimSpace(h.Get("X-GitHub-Delivery"))
+	}
+	if delivery == "" {
+		delivery = strings.TrimSpace(h.Get("Idempotency-Key"))
+	}
+	if delivery == "" {
+		sum := sha256.Sum256(append([]byte(event+"\x00"), body...))
+		delivery = "body:" + hex.EncodeToString(sum[:16])
+	}
+	return delivery
+}
+
 func (s *Service) isActive(ctx context.Context, tenantID, id string) bool {
 	var active bool
 	_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select active from integrations where id = $1", id).Scan(&active)
+		var err error
+		active, err = giteasql.New(tx).IntegrationIsActive(ctx, id)
+		return err
 	})
 	return active
 }
@@ -218,9 +234,8 @@ func (s *Service) webhookScope(ctx context.Context, tx pgx.Tx, integrationID, ev
 	default:
 		return nil, "evento " + event + " ignorato", nil
 	}
-	var id string
-	err := tx.QueryRow(ctx, `select id from connector_repositories where integration_id = $1 and external_id = $2 and mapping_status = 'confirmed'`,
-		integrationID, strconv.FormatInt(p.Repository.ID, 10)).Scan(&id)
+	id, err := giteasql.New(tx).ConfirmedRepoByExternalID(ctx, giteasql.ConfirmedRepoByExternalIDParams{IntegrationID: integrationID,
+		ExternalID: strconv.FormatInt(p.Repository.ID, 10)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, "repository non associato: ignorato", nil
 	}

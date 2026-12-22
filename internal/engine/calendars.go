@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"regia/internal/engine/internal/elementsql"
+
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
@@ -100,28 +102,15 @@ func cmpStr(a, b string) int {
 
 // calendarLinks: i destinatari dei calendari, con il nome.
 func calendarLinks(ctx context.Context, tx pgx.Tx) (map[string][]calendar.Link, error) {
-	rows, err := tx.Query(ctx, `select l.calendar_id::text,
-		case when l.org_unit_id is not null then 'org_unit' else 'member' end,
-		coalesce(l.org_unit_id, l.member_id)::text,
-		coalesce(u.name, m.display_name, '')
-		from work_calendar_links l
-		left join org_units u on u.tenant_id = l.tenant_id and u.id = l.org_unit_id
-		left join members m on m.tenant_id = l.tenant_id and m.id = l.member_id
-		order by 2, lower(coalesce(u.name, m.display_name, ''))`)
+	rows, err := elementsql.New(tx).ListCalendarLinks(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := map[string][]calendar.Link{}
-	for rows.Next() {
-		var cid string
-		var l calendar.Link
-		if err := rows.Scan(&cid, &l.Kind, &l.ID, &l.Name); err != nil {
-			return nil, err
-		}
-		out[cid] = append(out[cid], l)
+	for _, r := range rows {
+		out[r.CalendarID] = append(out[r.CalendarID], calendar.Link{Kind: r.Kind, ID: r.ID, Name: r.Name})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // loadCalendars legge tutti i calendari con i destinatari. Se il predefinito non ha ancora la
@@ -194,11 +183,7 @@ func checkLinks(ctx context.Context, tx pgx.Tx, links []calendar.Link) ([]calend
 		if l.Kind == calendar.LinkTeam {
 			l.Kind = calendar.LinkOrgUnit // un team è un'unità dell'albero
 		}
-		q := map[string]string{
-			calendar.LinkOrgUnit: `select exists (select 1 from org_units where id = $1::uuid)`,
-			calendar.LinkMember:  `select exists (select 1 from members where id = $1::uuid and status <> 'anonymized')`,
-		}[l.Kind]
-		if q == "" {
+		if l.Kind != calendar.LinkOrgUnit && l.Kind != calendar.LinkMember {
 			return nil, InvalidValue("links", "tipo di destinatario non valido")
 		}
 		if !IsUUID(l.ID) {
@@ -208,8 +193,8 @@ func checkLinks(ctx context.Context, tx pgx.Tx, links []calendar.Link) ([]calend
 			continue
 		}
 		seen[l.Kind+l.ID] = true
-		var ok bool
-		if err := tx.QueryRow(ctx, q, l.ID).Scan(&ok); err != nil {
+		ok, err := linkTargetExists(ctx, tx, l)
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
@@ -219,6 +204,86 @@ func checkLinks(ctx context.Context, tx pgx.Tx, links []calendar.Link) ([]calend
 		out = append(out, calendar.Link{Kind: l.Kind, ID: l.ID})
 	}
 	return out, nil
+}
+
+// linkTargetExists dice se il destinatario (unità o persona non anonimizzata) esiste.
+func linkTargetExists(ctx context.Context, tx pgx.Tx, l calendar.Link) (bool, error) {
+	q := elementsql.New(tx)
+	if l.Kind == calendar.LinkOrgUnit {
+		return q.OrgUnitExists(ctx, l.ID)
+	}
+	return q.MemberIsLinkable(ctx, l.ID)
+}
+
+// calendarMove è un destinatario che passa da un altro calendario a quello salvato.
+type calendarMove struct {
+	CalendarID string `json:"calendar_id"`
+	ID         string `json:"id"`
+	Kind       string `json:"kind"`
+}
+
+// calendarAudit è il contenuto del registro per un calendario salvato o eliminato.
+type calendarAudit struct {
+	Before     *CalendarView  `json:"before"`
+	After      *CalendarView  `json:"after"`
+	Reassigned []calendarMove `json:"reassigned,omitempty"`
+}
+
+// writeCalendar scrive la riga del calendario con i suoi giorni; un nome già usato è un doppione.
+func writeCalendar(ctx context.Context, tx pgx.Tx, id string, c *calendar.Calendar, create bool) error {
+	q := elementsql.New(tx)
+	var err error
+	if create {
+		err = q.InsertCalendar(ctx, elementsql.InsertCalendarParams{ID: id, Name: c.Name, Country: c.Country, National: c.National, WorkWeekdays: int16s(c.Week)})
+	} else {
+		err = q.UpdateCalendar(ctx, elementsql.UpdateCalendarParams{ID: id, Name: c.Name, Country: c.Country, National: c.National, WorkWeekdays: int16s(c.Week)})
+	}
+	if err != nil {
+		var pe *pgconn.PgError
+		if errors.As(err, &pe) && pe.Code == "23505" {
+			return Duplicate("name", "esiste già un calendario con questo nome")
+		}
+		return err
+	}
+	if err := q.DeleteCalendarDays(ctx, id); err != nil {
+		return err
+	}
+	for _, d := range c.Days {
+		if err := q.InsertCalendarDay(ctx, elementsql.InsertCalendarDayParams{ID: db.NewID(), CalendarID: id, Kind: d.Kind, Name: d.Name,
+			DateFrom: d.From, DateTo: d.To, Yearly: d.Yearly}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// replaceCalendarLinks sostituisce i destinatari; chi aveva un altro calendario lo lascia e viene elencato.
+func replaceCalendarLinks(ctx context.Context, tx pgx.Tx, id string, links []calendar.Link) ([]calendarMove, error) {
+	q := elementsql.New(tx)
+	if err := q.DeleteCalendarLinks(ctx, id); err != nil {
+		return nil, err
+	}
+	var moved []calendarMove
+	for _, l := range links {
+		var from []string
+		var err error
+		if l.Kind == calendar.LinkOrgUnit {
+			if from, err = q.DetachUnitFromCalendars(ctx, l.ID); err == nil {
+				err = q.InsertCalendarUnitLink(ctx, elementsql.InsertCalendarUnitLinkParams{ID: db.NewID(), CalendarID: id, OrgUnitID: l.ID})
+			}
+		} else {
+			if from, err = q.DetachMemberFromCalendars(ctx, l.ID); err == nil {
+				err = q.InsertCalendarMemberLink(ctx, elementsql.InsertCalendarMemberLinkParams{ID: db.NewID(), CalendarID: id, MemberID: l.ID})
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range from {
+			moved = append(moved, calendarMove{CalendarID: f, Kind: l.Kind, ID: l.ID})
+		}
+	}
+	return moved, nil
 }
 
 // SaveCalendar crea (id vuoto) o sostituisce un calendario. L'id «default» è il predefinito
@@ -260,65 +325,24 @@ func SaveCalendar(ctx context.Context, tx pgx.Tx, actor Actor, id string, in Cal
 	if isDefault && len(links) > 0 {
 		return nil, InvalidValue("links", "il calendario predefinito vale per chi non ha un altro calendario: non ha destinatari")
 	}
-	if create {
-		_, err = tx.Exec(ctx, `insert into work_calendars (tenant_id, id, name, country, national, work_weekdays, is_default)
-			values (app_tenant(), $1, $2, $3, $4, $5, false)`, id, c.Name, c.Country, c.National, int16s(c.Week))
-	} else {
-		_, err = tx.Exec(ctx, `update work_calendars set name = $2, country = $3, national = $4, work_weekdays = $5, updated_at = now()
-			where id = $1::uuid`, id, c.Name, c.Country, c.National, int16s(c.Week))
+	if err := writeCalendar(ctx, tx, id, c, create); err != nil {
+		return nil, err
 	}
+	moved, err := replaceCalendarLinks(ctx, tx, id, links)
 	if err != nil {
-		var pe *pgconn.PgError
-		if errors.As(err, &pe) && pe.Code == "23505" {
-			return nil, Duplicate("name", "esiste già un calendario con questo nome")
-		}
 		return nil, err
-	}
-	if _, err := tx.Exec(ctx, `delete from work_calendar_days where calendar_id = $1::uuid`, id); err != nil {
-		return nil, err
-	}
-	for _, d := range c.Days {
-		if _, err := tx.Exec(ctx, `insert into work_calendar_days (tenant_id, id, calendar_id, kind, name, date_from, date_to, yearly)
-			values (app_tenant(), $1, $2, $3, $4, $5::date, $6::date, $7)`, db.NewID(), id, d.Kind, d.Name, d.From, d.To, d.Yearly); err != nil {
-			return nil, err
-		}
-	}
-	if _, err := tx.Exec(ctx, `delete from work_calendar_links where calendar_id = $1::uuid`, id); err != nil {
-		return nil, err
-	}
-	var moved []map[string]any
-	for _, l := range links {
-		col := map[string]string{calendar.LinkOrgUnit: "org_unit_id", calendar.LinkMember: "member_id"}[l.Kind]
-		rows, err := tx.Query(ctx, `delete from work_calendar_links where `+col+` = $1::uuid returning calendar_id::text`, l.ID)
-		if err != nil {
-			return nil, err
-		}
-		from, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range from {
-			moved = append(moved, map[string]any{"calendar_id": f, "kind": l.Kind, "id": l.ID})
-		}
-		if _, err := tx.Exec(ctx, `insert into work_calendar_links (tenant_id, id, calendar_id, `+col+`) values (app_tenant(), $1, $2, $3)`,
-			db.NewID(), id, l.ID); err != nil {
-			return nil, err
-		}
 	}
 	after, err := viewByID(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
 	action := "calendar.update"
-	payload := map[string]any{"before": before, "after": after}
 	if create {
 		action = "calendar.create"
 	}
-	if len(moved) > 0 {
-		payload["reassigned"] = moved
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "work_calendar", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "work_calendar", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		calendarAudit{Before: before, After: after, Reassigned: moved}); err != nil {
 		return nil, err
 	}
 	return after, nil
@@ -347,12 +371,11 @@ func DeleteCalendar(ctx context.Context, tx pgx.Tx, actor Actor, id string) erro
 	if before.IsDefault {
 		return InvalidValue("id", "il calendario predefinito non si elimina")
 	}
-	if _, err := tx.Exec(ctx, `delete from work_calendars where id = $1::uuid`, id); err != nil {
+	if err := elementsql.New(tx).DeleteCalendar(ctx, id); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "calendar.delete", EntityType: "work_calendar", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"before": before, "after": nil}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "calendar.delete", EntityType: "work_calendar", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, calendarAudit{Before: before})
 }
 
 // CalendarPreview è un mese di un calendario non ancora salvato.

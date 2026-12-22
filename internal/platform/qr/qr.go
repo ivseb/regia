@@ -366,64 +366,80 @@ func (m *matrix) applyMask(mask int) {
 func (m *matrix) penalty() int {
 	n := m.size
 	score := 0
-	line := func(get func(i int) bool) {
-		run, prev := 0, false
-		seq := make([]bool, 0, n+8)
-		for i := 0; i < 4; i++ {
-			seq = append(seq, false)
-		}
-		for i := 0; i < n; i++ {
-			c := get(i)
-			seq = append(seq, c)
-			if i > 0 && c == prev {
-				run++
-			} else {
-				if run >= 5 {
-					score += 3 + run - 5
-				}
-				run = 1
-			}
-			prev = c
-		}
-		if run >= 5 {
-			score += 3 + run - 5
-		}
-		for i := 0; i < 4; i++ {
-			seq = append(seq, false)
-		}
-		// 1011101 con quattro chiari prima o dopo.
-		pat := []bool{true, false, true, true, true, false, true}
-		for i := 0; i+11 <= len(seq); i++ {
-			before := !seq[i] && !seq[i+1] && !seq[i+2] && !seq[i+3]
-			after := !seq[i+7] && !seq[i+8] && !seq[i+9] && !seq[i+10]
-			okA := true
-			for k := 0; k < 7; k++ {
-				if seq[i+4+k] != pat[k] {
-					okA = false
-					break
-				}
-			}
-			okB := true
-			for k := 0; k < 7; k++ {
-				if seq[i+k] != pat[k] {
-					okB = false
-					break
-				}
-			}
-			if okA && before {
-				score += 40
-			}
-			if okB && after {
-				score += 40
-			}
-		}
-	}
 	for y := 0; y < n; y++ {
-		line(func(i int) bool { return m.mod[y][i] })
+		score += linePenalty(n, func(i int) bool { return m.mod[y][i] })
 	}
 	for x := 0; x < n; x++ {
-		line(func(i int) bool { return m.mod[i][x] })
+		score += linePenalty(n, func(i int) bool { return m.mod[i][x] })
 	}
+	return score + m.blockAndBalancePenalty()
+}
+
+// linePenalty somma le penalità di una riga o colonna: sequenze di moduli uguali e falsi riquadri di posizione.
+func linePenalty(n int, get func(i int) bool) int {
+	score := 0
+	run, prev := 0, false
+	seq := make([]bool, 0, n+8)
+	for i := 0; i < 4; i++ {
+		seq = append(seq, false)
+	}
+	for i := 0; i < n; i++ {
+		c := get(i)
+		seq = append(seq, c)
+		if i > 0 && c == prev {
+			run++
+		} else {
+			if run >= 5 {
+				score += 3 + run - 5
+			}
+			run = 1
+		}
+		prev = c
+	}
+	if run >= 5 {
+		score += 3 + run - 5
+	}
+	for i := 0; i < 4; i++ {
+		seq = append(seq, false)
+	}
+	return score + finderLikePenalty(seq)
+}
+
+// finderLikePenalty cerca 1011101 con quattro chiari prima o dopo.
+func finderLikePenalty(seq []bool) int {
+	score := 0
+	pat := []bool{true, false, true, true, true, false, true}
+	for i := 0; i+11 <= len(seq); i++ {
+		before := !seq[i] && !seq[i+1] && !seq[i+2] && !seq[i+3]
+		after := !seq[i+7] && !seq[i+8] && !seq[i+9] && !seq[i+10]
+		okA := true
+		for k := 0; k < 7; k++ {
+			if seq[i+4+k] != pat[k] {
+				okA = false
+				break
+			}
+		}
+		okB := true
+		for k := 0; k < 7; k++ {
+			if seq[i+k] != pat[k] {
+				okB = false
+				break
+			}
+		}
+		if okA && before {
+			score += 40
+		}
+		if okB && after {
+			score += 40
+		}
+	}
+	return score
+}
+
+// blockAndBalancePenalty somma i blocchi 2x2 uniformi e lo squilibrio tra moduli scuri e chiari.
+func (m *matrix) blockAndBalancePenalty() int {
+	n := m.size
+	score := 0
 	dark := 0
 	for y := 0; y < n; y++ {
 		for x := 0; x < n; x++ {

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/policysql"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
@@ -18,6 +19,8 @@ type Route struct {
 	Entries []Destination `json:"entries"`
 	Gap     bool          `json:"gap"`
 }
+
+// Destination è una riga del percorso di approvazione mostrato in anteprima: il passo (da 1), chi decide (Names, più i Substitutes in servizio) e se la riga è scoperta (Gap: nessuno può firmare, anche per la separazione dei compiti).
 type Destination struct {
 	Independent  bool     `json:"independent,omitempty"`
 	Contributors int      `json:"contributors,omitempty"`
@@ -53,6 +56,7 @@ func (s *Service) selectSubject(ctx context.Context, tx pgx.Tx, el *engine.Eleme
 	return id, r, ok, err
 }
 
+// Preview dà il percorso che seguirebbe l'approvazione di el verso la fase stage con l'importo amount (centesimi), dove actor è chi chiede (conta per la separazione dei compiti). Restituisce nil, senza errore, se nessuna regola corrisponde.
 func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, stage string, amount int64) (*Route, error) {
 	_, r, ok, err := s.selectSubject(ctx, tx, el, stage, amount)
 	if err != nil || !ok {
@@ -210,8 +214,10 @@ func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Ap
 			d.Label = bodyKindName(a.Body)
 			return d, err
 		}
-		err = tx.QueryRow(ctx, `select b.name,coalesce(b.quorum,cardinality(v.ids)/2+1),v.ids
- from governance_bodies b cross join lateral (select array(select e.member_id::text from body_effective_members(b.id) e join members m on m.id=e.member_id where e.voting and m.status='active') ids) v where b.id=$1`, d.BodyID).Scan(&d.Label, &d.Quorum, &ids)
+		var q policysql.BodyQuorumRow
+		if q, err = policysql.New(tx).BodyQuorum(ctx, d.BodyID); err == nil {
+			d.Label, d.Quorum, ids = q.Name, int(q.Quorum), q.Ids
+		}
 	case a.Role != "":
 		d.Kind = "role"
 		d.Role = a.Role
@@ -238,25 +244,17 @@ func destination(ctx context.Context, tx pgx.Tx, element, requester string, a Ap
 // roleDestination: chi ha il ruolo al livello più vicino; se lì nessuno può firmare, il primo livello sopra
 // dove qualcuno può, come farà il passo una volta aperto (signer_climb.go).
 func roleDestination(ctx context.Context, tx pgx.Tx, d Destination, element, requester string, excluded []string) (Destination, error) {
-	rows, err := tx.Query(ctx, `select l.ord, h.member_id::text from roles ro
-		cross join lateral role_signer_levels($1::uuid, ro.key) l
-		cross join lateral signer_holders($1::uuid, ro.id, l.level, l.unit_id) h(member_id)
-		where ro.key = $2 order by l.ord, 2`, sqlval.Nullable(element), d.Role)
+	rows, err := policysql.New(tx).RoleSignerHolders(ctx, policysql.RoleSignerHoldersParams{ElementID: sqlval.OptionalString(element), RoleKey: d.Role})
 	if err != nil {
 		return d, err
 	}
 	var levels [][]string
-	last := -2
-	var ord int
-	var id string
-	if _, err := pgx.ForEachRow(rows, []any{&ord, &id}, func() error {
-		if ord != last || len(levels) == 0 {
-			levels, last = append(levels, nil), ord
+	last := int32(-2)
+	for _, r := range rows {
+		if r.Ord != last || len(levels) == 0 {
+			levels, last = append(levels, nil), r.Ord
 		}
-		levels[len(levels)-1] = append(levels[len(levels)-1], id)
-		return nil
-	}); err != nil {
-		return d, err
+		levels[len(levels)-1] = append(levels[len(levels)-1], r.MemberID)
 	}
 	if len(levels) == 0 {
 		return d, countDestination(ctx, tx, &d, nil, requester, excluded, true)
@@ -274,38 +272,31 @@ func roleDestination(ctx context.Context, tx pgx.Tx, d Destination, element, req
 
 // countDestination conta chi può firmare tra ids (e i loro sostituti, se withSubstitutes) e chi ne è escluso.
 func countDestination(ctx context.Context, tx pgx.Tx, d *Destination, ids []string, requester string, excluded []string, withSubstitutes bool) error {
-	rows, err := tx.Query(ctx, `with direct as (select id from members where id::text=any($1::text[]) and status='active')
- select m.id::text,m.display_name,m.id in (select id from direct)
- from members m where m.status='active' and (m.id in(select id from direct) or
- ($2 and m.id in(select to_member_id from delegations where from_member_id in(select id from direct)
- and scope in ('all','approvals') and now() between valid_from and valid_to))) order by 2,1`, ids, withSubstitutes)
+	rows, err := policysql.New(tx).SignersAmong(ctx, policysql.SignersAmongParams{Ids: ids, WithSubstitutes: withSubstitutes})
 	if err != nil {
 		return err
 	}
-	var id, name string
-	var direct bool
-	_, err = pgx.ForEachRow(rows, []any{&id, &name, &direct}, func() error {
-		if d.Kind == "member" && direct {
-			d.Label = name
+	for _, r := range rows {
+		if d.Kind == "member" && r.Direct {
+			d.Label = r.DisplayName
 		}
-		if id == requester {
+		if r.ID == requester {
 			d.Excluded++
-			return nil
+			continue
 		}
-		if slices.Contains(excluded, id) {
+		if slices.Contains(excluded, r.ID) {
 			d.Contributors++
-			return nil
+			continue
 		}
-		d.eligible = append(d.eligible, id)
-		if direct {
-			d.Names = append(d.Names, name)
+		d.eligible = append(d.eligible, r.ID)
+		if r.Direct {
+			d.Names = append(d.Names, r.DisplayName)
 		} else {
-			d.Substitutes = append(d.Substitutes, name)
+			d.Substitutes = append(d.Substitutes, r.DisplayName)
 		}
-		return nil
-	})
+	}
 	d.Gap = len(d.eligible) < max(1, d.Quorum)
-	return err
+	return nil
 }
 
 func checkCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rule Rule) error {
@@ -357,6 +348,7 @@ func publicationCoverage(ctx context.Context, tx pgx.Tx, actor engine.Actor, p P
 	return nil
 }
 
+// PreviewRisk è Preview per le deroghe, dove la regola dipende dal punteggio di rischio score invece che dall'importo. Restituisce nil se manca la policy o nessuna regola corrisponde.
 func (s *Service) PreviewRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, stage string, score int) (*Route, error) {
 	_, p, err := policyFor(ctx, tx, stage, el.TypeID)
 	if err != nil || p == nil {
@@ -375,6 +367,7 @@ func pendingSigners(ctx context.Context, tx pgx.Tx, id string) ([]string, error)
 	return signerPool(ctx, tx, id, false)
 }
 func signerPool(ctx context.Context, tx pgx.Tx, id string, identifiers bool) ([]string, error) {
+	// SQL testuale: incolla i frammenti condivisi candidatesSQL ed excludedQuery(), che sqlc non compone.
 	rows, err := tx.Query(ctx, `with direct(person) as (`+candidatesSQL+`),
  excluded(person,reason) as (`+excludedQuery()+`),
  pool(person) as (
@@ -393,11 +386,7 @@ func signerPool(ctx context.Context, tx pgx.Tx, id string, identifiers bool) ([]
 
 // Il controllo sulla versione comprende autore, richiedente e delegati reali.
 func checkDocumentSignatures(ctx context.Context, tx pgx.Tx, req string) error {
-	rows, err := tx.Query(ctx, `select id::text from approval_steps where request_id=$1 and approver_role_key in ('doc_reviewer','doc_approver') order by ordinal`, req)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := policysql.New(tx).DocumentSignatureSteps(ctx, req)
 	if err != nil {
 		return err
 	}

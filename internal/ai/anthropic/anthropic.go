@@ -169,6 +169,7 @@ func (p *provider) Test(ctx context.Context, model string) error {
 	return err
 }
 
+// Chat fa una chiamata a Anthropic senza ritentare: una risposta persa potrebbe essere già stata addebitata.
 func (p *provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
 	// Una risposta persa può corrispondere a una generazione già addebitata.
 	resp, err := p.msgs.New(ctx, params(req), option.WithMaxRetries(0))

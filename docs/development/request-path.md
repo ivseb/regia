@@ -3,7 +3,7 @@
 ## Percorso della richiesta
 Chi amministra o usa Regia deve vedere subito dove si trova una richiesta, chi è coinvolto, che lavoro ne nasce e cosa succede dopo. Migrazioni: nessuna.
 
-**Endpoint** (`internal/api/request_path.go`, rotta registrata da `percorsoRoutes` in `server.go`)
+**Endpoint** (`internal/api/demand/request_path.go`, rotta registrata da `requestPathRoutes` tramite `internal/api/demand/routes.go`)
 - `GET /api/v1/elements/{ref}/path`: sola lettura, una transazione con permessi e RLS di chi chiede. Vale per `business_request` e per `impact`; per gli altri tipi risponde 422 (`validation.request_path.of_request`).
 - Risposta: `phases` (fatte, attuale, prossime; le fuori percorso restano marcate `off_path`), `reviews` (aperte e chiuse, con tipo e team), `approvals` in attesa, `impacts` per team, `delivery` (epic e avanzamento delle story, da `work.Service.DeliveryOf`), `next` (passaggi dalla fase attuale con motivi di blocco, valutazioni obbligatorie aperte e approvazioni che si aspettano), `triggers` (regole del processo `enter:<fase>` dei passaggi in avanti), `todo` («Cosa faccio adesso»).
 - Tutto è calcolato dai dati configurati: le fasi e i passaggi vengono dal motore (`Phases`, `Available`), le regole dalla versione di processo in uso dall'elemento (`process_versions.definition`), e una regola con `when` sui fatti della richiesta si valuta con `ElementFacts` (`when_met`); la condizione propria dell'azione, valida per ogni impatto, resta in `action_when`. I tipi di valutazione citati dalle regole prendono il nome da `review_types`.
@@ -26,7 +26,7 @@ La fase di ritorno è un'impostazione del demand: senza scelta vale «Da ridecid
 API: `GET/PUT /demand/settings`, `GET/POST /projects/{ref}/return`, `GET /projects/{ref}/close-preview`, `POST /projects/{ref}/close-return`, `GET /portal/requests/{ref}/return`, `POST /portal/requests/{ref}/return/decide`.
 
 ## Test
-`go test ./internal/api -run 'TestPhaseLine|TestNextSteps|TestBuildTodo'` (logica pura); `web/e2e/interface/path-panel.spec.ts` (coerenza con valutazioni, impatti e fasi; pannello; termini da mouse e tastiera; impatto; telefono; inglese).
+`go test ./internal/api/demand -run 'TestPhaseLine|TestNextSteps|TestBuildTodo'` (logica pura); `web/e2e/interface/path-panel.spec.ts` (coerenza con valutazioni, impatti e fasi; pannello; termini da mouse e tastiera; impatto; telefono; inglese).
 
 ## Firma di progetto nel portale Business
 

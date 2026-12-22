@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -26,6 +27,7 @@ import (
 // ExportKind identifica il file di export di un profilo.
 const ExportKind = "regia.pipeline-profile.export"
 
+// ErrProfileNotFound: il profilo di pipeline non esiste (404).
 var ErrProfileNotFound = &Error{Status: 404, Code: "profile.not_found", Msg: "profilo inesistente"}
 
 // Profile è un profilo con la definizione della versione corrente.
@@ -130,37 +132,25 @@ func slugify(s string) string {
 	return out
 }
 
-const selectProfile = `
-	select p.id, p.key, p.name, p.description, p.preset, p.current_version, v.definition, p.created_at, p.updated_at,
-	  coalesce((select array_agg(i.name order by i.name) from integrations i where i.kind = 'github' and i.config->>'profile_id' = p.id::text), '{}')
-	from pipeline_profiles p
-	join pipeline_profile_versions v on v.tenant_id = p.tenant_id and v.profile_id = p.id and v.version = p.current_version
-	where true`
-
-func scanProfiles(rows pgx.Rows) ([]Profile, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Profile, error) {
-		var p Profile
-		var def []byte
-		err := r.Scan(&p.ID, &p.Key, &p.Name, &p.Description, &p.Preset, &p.Version, &def, &p.CreatedAt, &p.UpdatedAt, &p.UsedBy)
-		p.Definition = def
-		return p, err
-	})
+// profileOf porta una riga di pipeline_profiles nel profilo della configurazione.
+func profileOf(r githubsql.ListProfilesRow) Profile {
+	return Profile{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, Preset: r.Preset, Version: int(r.CurrentVersion),
+		Definition: r.Definition, UsedBy: r.UsedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 // Profiles elenca i profili del tenant.
 func (s *Service) Profiles(ctx context.Context, tenantID string) ([]Profile, error) {
 	out := []Profile{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectProfile+" order by lower(p.name)")
+		rows, err := githubsql.New(tx).ListProfiles(ctx)
 		if err != nil {
 			return err
 		}
-		out, err = scanProfiles(rows)
-		return err
+		for _, r := range rows {
+			out = append(out, profileOf(r))
+		}
+		return nil
 	})
-	if out == nil {
-		out = []Profile{}
-	}
 	return out, err
 }
 
@@ -168,18 +158,15 @@ func (s *Service) profileByID(ctx context.Context, tx pgx.Tx, id string) (*Profi
 	if !validID(id) {
 		return nil, ErrProfileNotFound
 	}
-	rows, err := tx.Query(ctx, selectProfile+" and p.id = $1", id)
+	rows, err := githubsql.New(tx).ProfileByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanProfiles(rows)
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 {
+	if len(rows) == 0 {
 		return nil, ErrProfileNotFound
 	}
-	return &list[0], nil
+	p := profileOf(githubsql.ListProfilesRow(rows[0]))
+	return &p, nil
 }
 
 // GetProfile restituisce un profilo con lo storico delle versioni.
@@ -191,18 +178,14 @@ func (s *Service) GetProfile(ctx context.Context, tenantID, id string) (*Profile
 		if p, err = s.profileByID(ctx, tx, id); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select v.version, v.note, v.created_at, m.display_name from pipeline_profile_versions v
-			left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by
-			where v.profile_id = $1 order by v.version desc limit 100`, id)
+		rows, err := githubsql.New(tx).ProfileVersions(ctx, id)
 		if err != nil {
 			return err
 		}
-		versions, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProfileVersion, error) {
-			var v ProfileVersion
-			err := r.Scan(&v.Version, &v.Note, &v.CreatedAt, &v.CreatedBy)
-			return v, err
-		})
-		return err
+		for _, r := range rows {
+			versions = append(versions, ProfileVersion{Version: int(r.Version), Note: r.Note, CreatedAt: r.CreatedAt, CreatedBy: r.DisplayName})
+		}
+		return nil
 	})
 	return p, versions, err
 }
@@ -214,14 +197,15 @@ func (s *Service) GetProfileVersion(ctx context.Context, tenantID, id string, ve
 	}
 	var v ProfileVersion
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var def []byte
-		err := tx.QueryRow(ctx, `select v.version, v.note, v.created_at, m.display_name, v.definition from pipeline_profile_versions v
-			left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by
-			where v.profile_id = $1 and v.version = $2`, id, version).Scan(&v.Version, &v.Note, &v.CreatedAt, &v.CreatedBy, &def)
+		number, err := sqlval.Int32(version)
+		if err != nil {
+			return err
+		}
+		r, err := githubsql.New(tx).ProfileVersionDefinition(ctx, githubsql.ProfileVersionDefinitionParams{ProfileID: id, Version: number})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return &Error{Status: 404, Code: "profile.version_not_found", Msg: "versione inesistente"}
 		}
-		v.Def = def
+		v = ProfileVersion{Version: int(r.Version), Note: r.Note, CreatedAt: r.CreatedAt, CreatedBy: r.DisplayName, Def: r.Definition}
 		return err
 	})
 	return &v, err
@@ -281,15 +265,10 @@ func (s *Service) CreateProfile(ctx context.Context, a Actor, in ProfileInput) (
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into pipeline_profiles (tenant_id, id, key, name, description, preset, current_version, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5, 1, $6)`, id, key, in.Name, in.Description, preset, sqlval.Nullable(a.MemberID)); err != nil {
+		if err := insertProfileFirst(ctx, tx, a, profileFirst{id: id, key: key, name: in.Name, description: in.Description, preset: preset, definition: def.Canonical(), note: in.Note}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
-			values (app_tenant(), $1, 1, $2, $3, $4)`, id, def.Canonical(), in.Note, sqlval.Nullable(a.MemberID)); err != nil {
-			return err
-		}
-		return audited(ctx, tx, a, "devsecops.profile.create", "pipeline_profile", id, map[string]any{"key": key, "preset": in.Preset})
+		return audited(ctx, tx, a, "devsecops.profile.create", "pipeline_profile", id, profileCreateAudit{Key: key, Preset: in.Preset})
 	})
 	return id, err
 }
@@ -297,8 +276,8 @@ func (s *Service) CreateProfile(ctx context.Context, a Actor, in ProfileInput) (
 func uniqueKey(ctx context.Context, tx pgx.Tx, key string) (string, error) {
 	cand := key
 	for i := 2; i < 100; i++ {
-		var exists bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from pipeline_profiles where key = $1)", cand).Scan(&exists); err != nil {
+		exists, err := githubsql.New(tx).ProfileKeyExists(ctx, cand)
+		if err != nil {
 			return "", err
 		}
 		if !exists {
@@ -334,10 +313,10 @@ func (s *Service) UpdateProfile(ctx context.Context, a Actor, id string, in Prof
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update pipeline_profiles set name = $2, description = $3, updated_at = now() where id = $1", id, in.Name, in.Description); err != nil {
+		if err := githubsql.New(tx).UpdateProfileMeta(ctx, githubsql.UpdateProfileMetaParams{ID: id, Name: in.Name, Description: in.Description}); err != nil {
 			return err
 		}
-		return audited(ctx, tx, a, "devsecops.profile.update", "pipeline_profile", id, map[string]any{"version": version, "new_version": version != cur.Version})
+		return audited(ctx, tx, a, "devsecops.profile.update", "pipeline_profile", id, profileUpdateAudit{Version: version, NewVersion: version != cur.Version})
 	})
 	return version, err
 }
@@ -349,23 +328,43 @@ func (s *Service) saveVersion(ctx context.Context, tx pgx.Tx, a Actor, cur *Prof
 
 // saveVersionTx salva una nuova versione del profilo se la definizione è cambiata.
 func saveVersionTx(ctx context.Context, tx pgx.Tx, a Actor, cur *Profile, def *profile.Definition, note string) (int, error) {
-	var same bool
-	if err := tx.QueryRow(ctx, "select definition = $2::jsonb from pipeline_profile_versions where profile_id = $1 and version = $3",
-		cur.ID, def.Canonical(), cur.Version).Scan(&same); err != nil {
+	q := githubsql.New(tx)
+	canonical := def.Canonical()
+	same, err := q.ProfileDefinitionUnchanged(ctx, githubsql.ProfileDefinitionUnchangedParams{ProfileID: cur.ID, Definition: canonical, Version: int32(cur.Version)})
+	if err != nil {
 		return 0, err
 	}
 	if same {
 		return cur.Version, nil
 	}
 	next := cur.Version + 1
-	if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, cur.ID, next, def.Canonical(), note, sqlval.Nullable(a.MemberID)); err != nil {
+	if err := q.InsertProfileVersion(ctx, githubsql.InsertProfileVersionParams{ProfileID: cur.ID, Version: int32(next), Definition: canonical, Note: note,
+		CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return 0, err
 	}
-	if _, err := tx.Exec(ctx, "update pipeline_profiles set current_version = $2, updated_at = now() where id = $1", cur.ID, next); err != nil {
+	if err := q.SetProfileVersion(ctx, githubsql.SetProfileVersionParams{ID: cur.ID, CurrentVersion: int32(next)}); err != nil {
 		return 0, err
 	}
 	return next, nil
+}
+
+// profileFirst è un profilo nuovo, con la sua prima versione.
+type profileFirst struct {
+	id, key, name, description string
+	preset                     *string
+	definition                 []byte
+	note                       string
+}
+
+// insertProfileFirst crea il profilo e la sua versione 1.
+func insertProfileFirst(ctx context.Context, tx pgx.Tx, a Actor, p profileFirst) error {
+	q := githubsql.New(tx)
+	if err := q.InsertProfile(ctx, githubsql.InsertProfileParams{ID: p.id, Key: p.key, Name: p.name, Description: p.description, Preset: p.preset,
+		CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return err
+	}
+	return q.InsertProfileVersion(ctx, githubsql.InsertProfileVersionParams{ProfileID: p.id, Version: 1, Definition: p.definition, Note: p.note,
+		CreatedBy: sqlval.OptionalString(a.MemberID)})
 }
 
 // DeleteProfile cancella un profilo non usato da nessuna integrazione.
@@ -378,10 +377,10 @@ func (s *Service) DeleteProfile(ctx context.Context, a Actor, id string) error {
 		if len(cur.UsedBy) > 0 {
 			return &Error{Status: 409, Code: "profile.in_use", Msg: "il profilo è usato da: " + strings.Join(cur.UsedBy, ", ")}
 		}
-		if _, err := tx.Exec(ctx, "delete from pipeline_profiles where id = $1", id); err != nil {
+		if err := githubsql.New(tx).DeleteProfile(ctx, id); err != nil {
 			return err
 		}
-		return audited(ctx, tx, a, "devsecops.profile.delete", "pipeline_profile", id, map[string]any{"key": cur.Key})
+		return audited(ctx, tx, a, "devsecops.profile.delete", "pipeline_profile", id, profileDeleteAudit{Key: cur.Key})
 	})
 }
 
@@ -443,17 +442,11 @@ func (s *Service) ImportProfile(ctx context.Context, a Actor, raw json.RawMessag
 	}
 	res := &ImportResult{Key: ex.Key}
 	err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var id string
-		err := tx.QueryRow(ctx, "select id from pipeline_profiles where key = $1", ex.Key).Scan(&id)
+		id, err := githubsql.New(tx).ProfileIDByKey(ctx, ex.Key)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			res.ID, res.Version, res.Created = db.NewID(), 1, true
-			if _, err := tx.Exec(ctx, `insert into pipeline_profiles (tenant_id, id, key, name, description, current_version, created_by)
-				values (app_tenant(), $1, $2, $3, $4, 1, $5)`, res.ID, ex.Key, in.Name, in.Description, sqlval.Nullable(a.MemberID)); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
-				values (app_tenant(), $1, 1, $2, $3, $4)`, res.ID, def.Canonical(), in.Note, sqlval.Nullable(a.MemberID)); err != nil {
+			if err := insertProfileFirst(ctx, tx, a, profileFirst{id: res.ID, key: ex.Key, name: in.Name, description: in.Description, definition: def.Canonical(), note: in.Note}); err != nil {
 				return err
 			}
 		case err != nil:
@@ -467,11 +460,11 @@ func (s *Service) ImportProfile(ctx context.Context, a Actor, raw json.RawMessag
 			if res.Version, err = s.saveVersion(ctx, tx, a, cur, def, in.Note); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, "update pipeline_profiles set name = $2, description = $3, updated_at = now() where id = $1", id, in.Name, in.Description); err != nil {
+			if err := githubsql.New(tx).UpdateProfileMeta(ctx, githubsql.UpdateProfileMetaParams{ID: id, Name: in.Name, Description: in.Description}); err != nil {
 				return err
 			}
 		}
-		return audited(ctx, tx, a, "devsecops.profile.import", "pipeline_profile", res.ID, map[string]any{"key": ex.Key, "version": res.Version, "created": res.Created})
+		return audited(ctx, tx, a, "devsecops.profile.import", "pipeline_profile", res.ID, profileImportAudit{Key: ex.Key, Version: res.Version, Created: res.Created})
 	})
 	return res, err
 }
@@ -482,20 +475,16 @@ func definitionFor(ctx context.Context, tx pgx.Tx, profileID string) (*profile.D
 	if profileID == "" {
 		return nil, 0, nil
 	}
-	var raw []byte
-	var version int
-	err := tx.QueryRow(ctx, `select v.definition, v.version from pipeline_profiles p
-		join pipeline_profile_versions v on v.tenant_id = p.tenant_id and v.profile_id = p.id and v.version = p.current_version
-		where p.id = $1`, profileID).Scan(&raw, &version)
+	cur, err := githubsql.New(tx).CurrentProfileDefinition(ctx, profileID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, 0, nil // profilo cancellato: si ripiega sui dati base
 	}
 	if err != nil {
 		return nil, 0, err
 	}
-	def, err := profile.Parse(raw)
+	def, err := profile.Parse(cur.Definition)
 	if err != nil {
 		return nil, 0, err
 	}
-	return def, version, nil
+	return def, int(cur.Version), nil
 }

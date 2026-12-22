@@ -9,55 +9,36 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine/notify"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
 
+// conditionNotice è il corpo della notifica di una riserva; i campi sono in ordine alfabetico
+// di chiave JSON come le chiavi della mappa che sostituisce.
+type conditionNotice struct {
+	ID        string `json:"_condition"`
+	Condition string `json:"condition"`
+}
+
 // La scadenza appartiene alla consegna anche dopo la chiusura del progetto.
 // Dopo un fermo si invia il solo avviso ancora pertinente.
 func CheckConditions(ctx context.Context, tx pgx.Tx, today time.Time) (int, error) {
-	rows, err := tx.Query(ctx, `with due as (
- select c.id,case when c.due_on<$1::date then 3 when c.due_on=$1::date then 2 else 1 end as level
- from acceptance_conditions c join test_sets s on s.id=c.cycle_id
- where c.closed_at is null and c.notice_level<3 and s.acceptance_status='signed'
- and exists(select from acceptance_targets t join acceptance_plans p on p.anchor_id=t.anchor_id
- where t.cycle_id=c.cycle_id and c.due_on<=$1::date+p.warning_days)
- ), advanced as (
- update acceptance_conditions c set notice_level=d.level from due d
- where c.id=d.id and c.notice_level<d.level and c.closed_at is null
- returning c.id,c.owner_id,c.verifier_id,c.cycle_id,c.notice_level
- )
- select a.id,a.notice_level,array(select distinct m.id::text from members m where m.status='active'
- and (m.access_until is null or m.access_until>now()) and
- (m.id in (a.owner_id,a.verifier_id) or (a.notice_level=3 and exists(
- select from acceptance_targets t join org_units w on w.id=t.program_id
- where t.cycle_id=a.cycle_id and w.manager_id=m.id and not w.archived
- and (w.expires_on is null or w.expires_on>=$1::date)))))
- from advanced a`, today)
-	if err != nil {
-		return 0, err
-	}
-	type reminder struct {
-		id     string
-		level  int
-		people []string
-	}
-	pending, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (reminder, error) {
-		var r reminder
-		err := row.Scan(&r.id, &r.level, &r.people)
-		return r, err
-	})
+	pending, err := testsql.New(tx).AdvanceConditionNotices(ctx, today)
 	if err != nil {
 		return 0, err
 	}
 	for _, r := range pending {
-		if _, err = notify.EmitDirect(ctx, tx, notify.KindProgram, r.people, map[string]any{"_condition": r.id, "condition": []string{"", "soon", "today", "late"}[r.level]}); err != nil {
+		if _, err = notify.EmitDirectPayload(ctx, tx, notify.KindProgram, r.People, conditionNotice{
+			ID: r.ID, Condition: []string{"", "soon", "today", "late"}[r.NoticeLevel]}); err != nil {
 			return 0, err
 		}
 	}
 	return len(pending), nil
 }
 
+// RunConditionReminders sollecita le scadenze delle riserve di collaudo ogni intervallo, finché il contesto
+// non termina. Un errore si registra nel log e il ciclo prosegue.
 func RunConditionReminders(ctx context.Context, d *db.DB, interval time.Duration, log *slog.Logger) {
 	timer := time.NewTicker(interval)
 	defer timer.Stop()
@@ -77,11 +58,7 @@ func RunConditionReminders(ctx context.Context, d *db.DB, interval time.Duration
 }
 
 func sendConditionReminders(ctx context.Context, d *db.DB) (int, error) {
-	rows, err := d.Owner.Query(ctx, "select id::text from tenants where status='active'")
-	if err != nil {
-		return 0, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := testsql.New(d.Owner).ActiveTenantIDs(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -90,8 +67,8 @@ func sendConditionReminders(ctx context.Context, d *db.DB) (int, error) {
 	for _, id := range ids {
 		var n int
 		err = d.InTenant(ctx, id, db.TenantOpts{}, func(tx pgx.Tx) error {
-			var today time.Time
-			if err := tx.QueryRow(ctx, "select current_date").Scan(&today); err != nil {
+			today, err := testsql.New(tx).CurrentDate(ctx)
+			if err != nil {
 				return err
 			}
 			n, err = CheckConditions(ctx, tx, today)

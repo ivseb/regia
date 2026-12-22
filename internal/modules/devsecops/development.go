@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/devboardsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -257,12 +258,11 @@ func (b *boardService) attention(x *boardBranch, d BranchDiff, now time.Time) *A
 }
 
 func branchStaleDays(ctx context.Context, tx pgx.Tx) (int, error) {
-	n := defaultBranchDays
-	err := tx.QueryRow(ctx, "select branch_days from devsecops_settings").Scan(&n)
+	n, err := devboardsql.New(tx).BranchStaleDays(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return defaultBranchDays, nil
 	}
-	return n, err
+	return int(n), err
 }
 
 // devBranches sono le righe in vista di un servizio, dal ramo principale in poi, con quelle fuori.

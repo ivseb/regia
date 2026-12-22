@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -58,59 +59,87 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if err != nil {
 		return nil, err
 	}
-	var capFilter map[string]bool
-	if strings.TrimSpace(f.Capability) != "" {
-		c, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(f.Capability))
-		if err != nil {
-			return nil, err
-		}
-		capFilter = map[string]bool{c.ID: true}
-		for _, a := range m.appsOfCap(c.ID) {
-			capFilter[a.ID] = true
-		}
-		for _, id := range m.capOrder { // capability contenute
-			if containsStr(m.ancestors(id), c.ID) {
-				capFilter[id] = true
-			}
-		}
+	capFilter, err := s.capabilityFilter(ctx, tx, actor, m, f.Capability)
+	if err != nil {
+		return nil, err
 	}
 	for _, i := range m.allIssues() {
-		if f.Code != "" && i.Code != f.Code {
+		if !issueMatches(i, f, capFilter) {
 			continue
-		}
-		if f.Team != "" && (i.Team == nil || i.Team.ID != f.Team) {
-			continue
-		}
-		if capFilter != nil {
-			id := ""
-			if i.Application != nil {
-				id = i.Application.ID
-			} else if i.Capability != nil {
-				id = i.Capability.ID
-			}
-			if !capFilter[id] {
-				continue
-			}
 		}
 		out.Issues = append(out.Issues, i)
-		out.Summary.Issues++
-		if i.Severity == "high" {
-			out.Summary.High++
-		}
-		switch i.Code {
-		case IssueTestMissing, IssueTestFailed:
-			out.Summary.TestsDue++
-		case IssuePlanMissing:
-			out.Summary.PlansMissing++
-		case IssueBIAMissing:
-			out.Summary.BIAMissing++
+		out.Summary.countIssue(i)
+	}
+	out.Summary.countBIAAndCritical(m)
+	return out, nil
+}
+
+// capabilityFilter dà l'insieme di capability, applicazioni e capability contenute da tenere; nil senza filtro.
+func (s *Service) capabilityFilter(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *model, ref string) (map[string]bool, error) {
+	if strings.TrimSpace(ref) == "" {
+		return nil, nil
+	}
+	c, err := s.eng.Get(ctx, tx, actor, strings.TrimSpace(ref))
+	if err != nil {
+		return nil, err
+	}
+	capFilter := map[string]bool{c.ID: true}
+	for _, a := range m.appsOfCap(c.ID) {
+		capFilter[a.ID] = true
+	}
+	for _, id := range m.capOrder { // capability contenute
+		if containsStr(m.ancestors(id), c.ID) {
+			capFilter[id] = true
 		}
 	}
+	return capFilter, nil
+}
+
+// issueMatches applica i filtri per codice, team e capability a un'incoerenza.
+func issueMatches(i Issue, f OverviewFilter, capFilter map[string]bool) bool {
+	if f.Code != "" && i.Code != f.Code {
+		return false
+	}
+	if f.Team != "" && (i.Team == nil || i.Team.ID != f.Team) {
+		return false
+	}
+	if capFilter != nil {
+		id := ""
+		if i.Application != nil {
+			id = i.Application.ID
+		} else if i.Capability != nil {
+			id = i.Capability.ID
+		}
+		if !capFilter[id] {
+			return false
+		}
+	}
+	return true
+}
+
+// countIssue aggiorna i contatori del riepilogo con un'incoerenza.
+func (sm *Summary) countIssue(i Issue) {
+	sm.Issues++
+	if i.Severity == "high" {
+		sm.High++
+	}
+	switch i.Code {
+	case IssueTestMissing, IssueTestFailed:
+		sm.TestsDue++
+	case IssuePlanMissing:
+		sm.PlansMissing++
+	case IssueBIAMissing:
+		sm.BIAMissing++
+	}
+}
+
+// countBIAAndCritical conta le BIA approvate e le funzioni critiche.
+func (sm *Summary) countBIAAndCritical(m *model) {
 	for _, id := range m.capOrder {
 		if bn := m.bias[id]; bn != nil && bn.Approved != nil {
-			out.Summary.BIAApproved++
+			sm.BIAApproved++
 			if bn.Approved.Critical {
-				out.Summary.CriticalFunctions++
+				sm.CriticalFunctions++
 			}
 		}
 	}
@@ -119,10 +148,9 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	for _, id := range m.appOrder {
 		a := m.apps[id]
 		if a.Critical || m.required(a).Critical {
-			out.Summary.CriticalFunctions++
+			sm.CriticalFunctions++
 		}
 	}
-	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -141,8 +169,14 @@ type BIARow struct {
 	CriticalApplications int       `json:"critical_applications"`
 }
 
+// BIAListView è l'elenco delle capability con la BIA e le azioni permesse.
+type BIAListView struct {
+	Items []BIARow `json:"items"`
+	Can   Can      `json:"can"`
+}
+
 // BIAList elenca le capability, in albero, con la BIA.
-func (s *Service) BIAList(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[string]any, error) {
+func (s *Service) BIAList(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*BIAListView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -188,7 +222,7 @@ func (s *Service) BIAList(ctx context.Context, tx pgx.Tx, actor engine.Actor) (m
 	for _, id := range roots {
 		walk(id, 0)
 	}
-	return map[string]any{"items": rows, "can": can(actor)}, nil
+	return &BIAListView{Items: rows, Can: can(actor)}, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -361,8 +395,14 @@ type GraphEdge struct {
 	Incoherent bool   `json:"incoherent"`
 }
 
+// GraphView sono i nodi (per id) e gli archi del livello «Continuità».
+type GraphView struct {
+	Nodes map[string]GraphNode `json:"nodes"`
+	Edges []GraphEdge          `json:"edges"`
+}
+
 // Graph sono i dati del livello «Continuità» della mappa.
-func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[string]any, error) {
+func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*GraphView, error) {
 	if !canRead(actor) {
 		return nil, engine.ErrForbidden
 	}
@@ -393,7 +433,7 @@ func (s *Service) Graph(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map
 			nodes[id] = GraphNode{RTORequired: bn.Approved.RTO, Critical: bn.Approved.Critical}
 		}
 	}
-	return map[string]any{"nodes": nodes, "edges": edges}, nil
+	return &GraphView{Nodes: nodes, Edges: edges}, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -458,6 +498,11 @@ func (s *Service) Plans(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]P
 	return s.plansFor(ctx, tx, actor, m, ids)
 }
 
+// planAudit è il dato registrato quando un piano viene collegato o scollegato.
+type planAudit struct {
+	Target string `json:"target"`
+}
+
 // PlanInput collega una pagina come piano di continuità.
 type PlanInput struct {
 	Page   string `json:"page"`
@@ -488,13 +533,12 @@ func (s *Service) LinkPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), RelPlanFor, pg.ID, t.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := continuitysql.New(tx).LinkPlan(ctx, continuitysql.LinkPlanParams{ID: db.NewID(), RelationKey: RelPlanFor, PageID: pg.ID, TargetID: t.ID,
+		CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.plan.link", EntityType: PageType, EntityID: pg.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target": t.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.plan.link", EntityType: PageType, EntityID: pg.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, planAudit{Target: t.Key}); err != nil {
 		return nil, err
 	}
 	m, err := loadModel(ctx, tx, s.Now())
@@ -518,10 +562,9 @@ func (s *Service) UnlinkPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from relations r using relation_types rt where rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		and rt.key = $1 and r.source_id = $2 and r.target_id = $3`, RelPlanFor, pg.ID, t.ID); err != nil {
+	if err := continuitysql.New(tx).UnlinkPlan(ctx, continuitysql.UnlinkPlanParams{RelationKey: RelPlanFor, PageID: pg.ID, TargetID: t.ID}); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "continuity.plan.unlink", EntityType: PageType, EntityID: pg.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target": t.Key}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.plan.unlink", EntityType: PageType, EntityID: pg.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, planAudit{Target: t.Key})
 }

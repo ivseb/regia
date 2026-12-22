@@ -60,6 +60,7 @@ type ValidationError struct {
 	Params map[string]any
 }
 
+// Error premette al messaggio il nome del campo, se c'è.
 func (e *ValidationError) Error() string {
 	if e.Field == "" {
 		return e.Msg
@@ -171,6 +172,7 @@ func (s *Service) ActionKinds() []string {
 	return out
 }
 
+// Service è il motore degli elementi: li legge e li scrive con i controlli di visibilità e permesso, fa avanzare i processi e ospita ciò che i moduli vi registrano (guardie, fatti, azioni, campi di ricerca). Ogni metodo lavora dentro la transazione che passa il chiamante.
 type Service struct {
 	preview map[string]previewLoader
 	// queryFields: campi del linguaggio di query offerti dai moduli (query_fields.go).
@@ -183,6 +185,7 @@ type Service struct {
 	contentLocks map[string][]ContentLockFunc
 }
 
+// New crea il motore senza moduli registrati: guardie, fatti e azioni li aggiungono i moduli all'avvio. Registra subito la scelta della variante di processo quando cambia un campo.
 func New() *Service {
 	s := &Service{hooks: Hooks{Guards: map[string]GuardFunc{}, Facts: map[string][]FactsFunc{}, ModuleFacts: map[string][]FactsFunc{}, Actions: map[string]actionDef{}, Linked: map[string][]LinkedFunc{}}}
 	// La variante di processo si sceglie anche dopo la creazione, quando cambia un campo (variant.go).

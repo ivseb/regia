@@ -15,8 +15,8 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/db"
-	"regia/internal/platform/sqlval"
 )
 
 // SBOM: CycloneDX (JSON, 1.4-1.6) e SPDX (JSON, 2.2-2.3). Si tengono purl, nome, versione,
@@ -350,23 +350,20 @@ func upsertComponents(ctx context.Context, tx pgx.Tx, cs []comp) (map[string]str
 		for _, c := range cs[start:end] {
 			purls, names, versions, lics = append(purls, c.PURL), append(names, c.Name), append(versions, c.Version), append(lics, c.License)
 		}
-		if _, err := tx.Exec(ctx, `insert into components (tenant_id, id, purl, name, version, license)
-			select app_tenant(), gen_random_uuid(), p, n, nullif(v, ''), nullif(l, '') from unnest($1::text[], $2::text[], $3::text[], $4::text[]) t(p, n, v, l)
-			on conflict (tenant_id, purl) do nothing`, purls, names, versions, lics); err != nil {
+		q := vulnsql.New(tx)
+		if err := q.InsertComponents(ctx, vulnsql.InsertComponentsParams{Purls: purls, Names: names, Versions: versions, Licenses: lics}); err != nil {
 			return nil, err
 		}
 		// La licenza arriva spesso solo da una delle SBOM: si completa senza sovrascrivere.
-		if _, err := tx.Exec(ctx, `update components c set license = t.l from unnest($1::text[], $2::text[]) t(p, l)
-			where c.purl = t.p and c.license is null and t.l <> ''`, purls, lics); err != nil {
+		if err := q.CompleteComponentLicenses(ctx, vulnsql.CompleteComponentLicensesParams{Purls: purls, Licenses: lics}); err != nil {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, "select purl, id::text from components where purl = any($1)", purls)
+		rows, err := q.ComponentIDsByPurl(ctx, purls)
 		if err != nil {
 			return nil, err
 		}
-		var p, id string
-		if _, err := pgx.ForEachRow(rows, []any{&p, &id}, func() error { ids[p] = id; return nil }); err != nil {
-			return nil, err
+		for _, r := range rows {
+			ids[r.Purl] = r.ID
 		}
 	}
 	return ids, nil
@@ -435,30 +432,29 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	sum := sha256.Sum256(doc)
 	hash := hex.EncodeToString(sum[:])
 	rc := &Receipt{Kind: "sbom", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Components: len(cs)}
-	var id, oldHash string
-	var hadGraph bool
-	err = tx.QueryRow(ctx, "select id::text, document_sha256, has_graph from sboms where service_id = $1 and lower(version) = lower($2) and digest = $3 and format = $4",
-		ref.ID, version, digest, format).Scan(&id, &oldHash, &hadGraph)
+	q := vulnsql.New(tx)
+	old, err := q.FindSBOM(ctx, vulnsql.FindSBOMParams{ServiceID: ref.ID, Version: version, Digest: digest, Format: format})
+	id, oldHash, hadGraph := old.ID, old.DocumentSha256, old.HasGraph
 	switch {
 	// Lo stesso documento non cambia nulla, salvo uno ricevuto prima che si tenesse il grafo: si rilegge.
 	case err == nil && oldHash == hash && (hadGraph || len(edges) == 0):
 		rc.ID, rc.Summary = id, fmt.Sprintf("SBOM %s di %s %s già ricevuta", format, ref.Name, version)
 		return rc, nil
 	case err == nil:
-		if _, err := tx.Exec(ctx, "delete from sbom_components where sbom_id = $1", id); err != nil {
+		if err := q.DeleteSBOMComponents(ctx, id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "delete from sbom_edges where sbom_id = $1", id); err != nil {
+		if err := q.DeleteSBOMEdges(ctx, id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "update sboms set document_sha256 = $2, spec_version = $3, components = $4, received_at = now(), has_graph = false where id = $1",
-			id, hash, sqlval.NullableTrim(spec), len(cs)); err != nil {
+		// I componenti sono al più MaxComponents (controllato sopra): stanno in un int32.
+		if err := q.ReplaceSBOM(ctx, vulnsql.ReplaceSBOMParams{ID: id, DocumentSha256: hash, SpecVersion: ingestOptional(spec), Components: int32(len(cs))}); err != nil {
 			return nil, err
 		}
 	case errors.Is(err, pgx.ErrNoRows):
 		id, rc.Created = db.NewID(), true
-		if _, err := tx.Exec(ctx, `insert into sboms (tenant_id, id, service_id, version, digest, format, spec_version, document_sha256, components)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, ref.ID, version, digest, format, sqlval.NullableTrim(spec), hash, len(cs)); err != nil {
+		if err := q.InsertSBOM(ctx, vulnsql.InsertSBOMParams{ID: id, ServiceID: ref.ID, Version: version, Digest: digest, Format: format,
+			SpecVersion: ingestOptional(spec), DocumentSha256: hash, Components: int32(len(cs))}); err != nil {
 			return nil, err
 		}
 	default:
@@ -472,17 +468,14 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	for _, c := range cs {
 		compIDs, scopes = append(compIDs, ids[c.PURL]), append(scopes, c.Scope)
 	}
-	if _, err := tx.Exec(ctx, `insert into sbom_components (tenant_id, sbom_id, component_id, scope)
-		select app_tenant(), $1, c, nullif(sc, '') from unnest($2::uuid[], $3::text[]) as t(c, sc) on conflict do nothing`, id, compIDs, scopes); err != nil {
+	if err := q.InsertSBOMComponents(ctx, vulnsql.InsertSBOMComponentsParams{SbomID: id, ComponentIds: compIDs, Scopes: scopes}); err != nil {
 		return nil, err
 	}
 	if err := saveSBOMEdges(ctx, tx, id, edges, refPURL, ids); err != nil {
 		return nil, err
 	}
 	if ref.AppID != "" {
-		if _, err := tx.Exec(ctx, `insert into component_usages (tenant_id, application_element_id, component_id)
-			select app_tenant(), $1, c from unnest($2::uuid[]) c
-			on conflict (tenant_id, application_element_id, component_id) do update set last_seen = now()`, ref.AppID, compIDs); err != nil {
+		if err := q.TouchComponentUsages(ctx, vulnsql.TouchComponentUsagesParams{ApplicationID: ref.AppID, ComponentIds: compIDs}); err != nil {
 			return nil, err
 		}
 	}
@@ -492,8 +485,8 @@ func (s *Service) ingestSBOM(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	rc.ID, rc.Changed = id, true
 	rc.Summary = fmt.Sprintf("SBOM %s di %s %s: %d componenti", format, ref.Name, version, len(cs))
-	return rc, auditEvent(ctx, tx, actor, "devsecops.sbom", "sbom", id, map[string]any{"service": ref.ID, "format": format,
-		"components": len(cs), "sha256": hash})
+	return rc, vulnAudit(ctx, tx, actor, "devsecops.sbom", "sbom", id, vulnSBOMAudit{Service: ref.ID, Format: format,
+		Components: len(cs), SHA256: hash})
 }
 
 // versionOfDigest trova la versione di un artefatto dal digest (rilasci e deploy del servizio).
@@ -501,13 +494,7 @@ func versionOfDigest(ctx context.Context, tx pgx.Tx, svc contract.Service, diges
 	if digest == "" {
 		return "", nil
 	}
-	var v string
-	err := tx.QueryRow(ctx, `select v from (
-		select r.version v, r.released_at at from releases r join services s on s.tenant_id = r.tenant_id and s.id = r.service_id
-		where lower(s.name) = lower($1) and r.digest = $2
-		union all
-		select d.version, d.started_at from deployments d join services s on s.tenant_id = d.tenant_id and s.id = d.service_id
-		where lower(s.name) = lower($1) and d.digest = $2) x order by at desc limit 1`, strings.TrimSpace(svc.Name), digest).Scan(&v)
+	v, err := vulnsql.New(tx).VersionOfDigest(ctx, vulnsql.VersionOfDigestParams{Service: strings.TrimSpace(svc.Name), Digest: digest})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -542,10 +529,9 @@ func saveSBOMEdges(ctx context.Context, tx pgx.Tx, sbomID string, edges []depEdg
 	if len(tos) == 0 {
 		return nil
 	}
-	if _, err := tx.Exec(ctx, `insert into sbom_edges (tenant_id, sbom_id, from_component_id, to_component_id)
-		select app_tenant(), $1, nullif(f, '')::uuid, t::uuid from unnest($2::text[], $3::text[]) as x(f, t) on conflict do nothing`, sbomID, froms, tos); err != nil {
+	q := vulnsql.New(tx)
+	if err := q.InsertSBOMEdges(ctx, vulnsql.InsertSBOMEdgesParams{SbomID: sbomID, Froms: froms, Tos: tos}); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, "update sboms set has_graph = true where id = $1", sbomID)
-	return err
+	return q.MarkSBOMHasGraph(ctx, sbomID)
 }

@@ -4,8 +4,8 @@ Parte della configurazione delegata (terza ondata). Una richiesta, e ciò che ne
 
 - **Migrazione:** `0167_riservatezza.sql`.
 - **Motore:** `internal/engine/confidentiality.go` (stato, marcatura, filtri), `elements.go` (`CanRead`), `space_access.go` (`spaceScope.confHidden`), `query_plan.go` (`visibleWhere`), `links.go`.
-- **Contesto della persona:** `internal/platform/db/db.go` (`WithViewer`, `ViewerOf`, `app.viewer`), `internal/api/middleware.go` (lo imposta per sessione e token), `internal/api/swr.go` (`confClass`, chiave delle cache).
-- **HTTP:** `PUT /api/v1/elements/{id}/confidential` (`internal/api/elements.go`); il dettaglio dell'elemento porta `confidential`.
+- **Contesto della persona:** `internal/platform/db/db.go` (`WithViewer`, `ViewerOf`, `app.viewer`), `internal/api/shared/middleware.go` (lo imposta per sessione e token), `internal/api/shared/swr.go` (`confClass`, chiave delle cache).
+- **HTTP:** `PUT /api/v1/elements/{id}/confidential` (`internal/api/elements/elements.go`); il dettaglio dell'elemento porta `confidential`.
 - **Interfaccia:** `web/src/pages/Confidentiality.tsx` (sezione «Riservatezza»), `web/src/confidentiality.tsx` (etichetta e segno), `web/src/confidentialityApi.ts`; aree i18n `riservatezza` e `errors-riservatezza`.
 - **Test:** `internal/itest/confidentiality_test.go`, `web/e2e/access/confidentiality.spec.ts`.
 - Guida per chi usa Regia: `docs/confidentiality.md`.
@@ -42,7 +42,7 @@ Non si marca un elemento già riservato da un genitore (errore `validation.confi
 2. **Ricerche e linguaggio di query**: `scopeOf` calcola una volta per query le radici nascoste (`ConfHidden`) e `visibleWhere` aggiunge `(e.confidential_root_id is null or e.confidential_root_id <> all($nascoste))`. Vale per `Search`, per le sottoquery sulle relazioni (`query_rel.go`) e per ogni modulo che passa dal piano.
 3. **SQL scritto a mano dai moduli**: la persona viaggia nella transazione. `db.InTenant` imposta `app.viewer` dal contesto della richiesta (`db.WithViewer`, messo dal middleware per sessione, token API e OAuth/MCP) o, per il lavoro in background fatto per conto di una persona, da `TenantOpts.Member`. Le query dei moduli aggiungono `(x.confidential_root_id is null or conf_viewer_ok(x.confidential_root_id))` (in Go: `engine.ConfOK("x")`). Senza persona (job di sistema, scadenze, importazioni) non filtra nulla.
 4. **Notifiche**: `notify.Emit` esclude i destinatari che non la vedono (`canReadSQL`), `notify.List`/`Count` e l'invio delle email escludono le notifiche su richieste che la persona non vede (anche quelle già scritte prima della marcatura).
-5. **Cache in memoria** (`swr.go`: cruscotto di portafoglio): la chiave contiene la «classe di visibilità» della persona (`confClass`, un hash delle radici nascoste); il rinnovo in background porta il visualizzatore.
+5. **Cache in memoria** (`internal/api/shared/swr.go`: cruscotto di portafoglio): la chiave contiene la «classe di visibilità» della persona (`confClass`, un hash delle radici nascoste); il rinnovo in background porta il visualizzatore.
 6. **Assistente AI e MCP**: gli strumenti (`search`, `query`, `read`) passano da `Search` e `Get`; le fonti della wiki, il contesto della scheda e le richieste simili passano dalle query dei moduli, filtrate come al punto 3.
 
 Il filtro costa una riga di condizione (indice parziale sulla colonna, funzione valutata solo per le righe riservate): nessuna ricorsione a ogni lettura.
@@ -56,12 +56,12 @@ Il filtro costa una riga di condizione (indice parziale sulla colonna, funzione 
 | Elenchi, lista richieste | stessa ricerca |
 | Collegamenti (genitore, figli, relazioni) | `links.go` (`confHidden`) e `CanRead` per ogni collegamento |
 | Conteggi, anteprima di una condizione | `CountCondition` (via `Get`), cruscotto (piano della query) |
-| Graduatoria e portafoglio, roadmap | `portfolio/ranking.go`, `planning.go` |
+| Graduatoria e portafoglio, roadmap | `portfolio/ranking.go`, `internal/api/planning/planning.go` |
 | Cruscotti e rapporti | `report/*.go` |
 | Notifiche (lista, contatore, nuove, email) | `notify` |
 | Casella delle approvazioni | `approval.go` (`Inbox`) |
 | Esportazioni (CSV della graduatoria, pacchetti) | query dei moduli |
-| Eventi in tempo reale | `internal/api/events.go`: un evento su un elemento riservato arriva solo a chi lo vede; agli altri nulla. Il percorso esce senza identificativi e senza chi ha modificato |
+| Eventi in tempo reale | `internal/api/shared/events.go`: un evento su un elemento riservato arriva solo a chi lo vede; agli altri nulla. Il percorso esce senza identificativi e senza chi ha modificato |
 | Finanza (budget, costi, trasferimenti, ore) | la riga resta, con gli importi, perché conta nei totali; chiave, titolo e testi liberi no: `restricted` e «Voce riservata» (`ConfText`, `ConfName`) |
 | Fotografia di una campagna | come la Finanza: la riga conta nei totali, senza chiave né titolo |
 | Pagine di spazi riservati nella vista di crisi, nelle evidenze e tra i piani di continuità | `CanRead` sulla pagina |

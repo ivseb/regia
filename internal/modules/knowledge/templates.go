@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 )
@@ -162,28 +163,26 @@ func (s *Service) Templates(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select t.id, coalesce(s.key, ''), t.key, t.name, t.description, t.body, t.controlled, t.review_months, t.archived
-		from kb_templates t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
-		where t.space_id is null or t.space_id = $1
-		order by t.space_id nulls first, t.ordinal, t.name`, sp.ID)
+	rows, err := knowledgesql.New(tx).SpaceTemplates(ctx, sp.ID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Template, error) {
-		var t Template
-		err := r.Scan(&t.ID, &t.SpaceKey, &t.Key, &t.Name, &t.Description, &t.Body, &t.Controlled, &t.ReviewMonths, &t.Archived)
-		if t.SpaceKey == "" {
-			t.CanEdit = global
+	out := make([]Template, len(rows))
+	for i, r := range rows {
+		out[i] = templateOf(knowledgesql.TemplateByIDRow(r))
+		if r.SpaceKey == "" {
+			out[i].CanEdit = global
 		} else {
-			t.CanEdit = sp.Rights.Manage
+			out[i].CanEdit = sp.Rights.Manage
 		}
-		return t, err
-	})
-	if out == nil {
-		out = []Template{}
 	}
-	return out, err
+	return out, nil
+}
+
+// templateOf compone il modello dalla riga letta; chi chiama stabilisce se l'attore può modificarlo.
+func templateOf(r knowledgesql.TemplateByIDRow) Template {
+	return Template{ID: r.ID, SpaceKey: r.SpaceKey, Key: r.Key, Name: r.Name, Description: r.Description, Body: r.Body, Controlled: r.Controlled,
+		ReviewMonths: optInt(r.ReviewMonths), Archived: r.Archived}
 }
 
 // TemplateInput crea o modifica un template.
@@ -216,20 +215,16 @@ func (s *Service) CommonTemplates(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := engine.RequireConfigure(ctx, tx, actor, engine.AreaDocuments, "", ""); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select id, key, name, description, body, controlled, review_months, archived
-		from kb_templates where space_id is null order by ordinal, name`)
+	rows, err := knowledgesql.New(tx).CommonTemplates(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Template, error) {
-		t := Template{CanEdit: true}
-		err := r.Scan(&t.ID, &t.Key, &t.Name, &t.Description, &t.Body, &t.Controlled, &t.ReviewMonths, &t.Archived)
-		return t, err
-	})
-	if out == nil {
-		out = []Template{}
+	out := make([]Template, len(rows))
+	for i, r := range rows {
+		out[i] = Template{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, Body: r.Body, Controlled: r.Controlled,
+			ReviewMonths: optInt(r.ReviewMonths), Archived: r.Archived, CanEdit: true}
 	}
-	return out, err
+	return out, nil
 }
 
 // CreateCommonTemplate aggiunge un modello comune a tutti gli spazi (amministratore o
@@ -271,21 +266,20 @@ func (s *Service) createTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		t.ReviewMonths = in.ReviewMonths
 	}
 	t.ID = db.NewID()
-	tag, err := tx.Exec(ctx, `insert into kb_templates (tenant_id, id, space_id, key, name, description, body, controlled, review_months, ordinal)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, (select coalesce(max(ordinal), 0) + 10 from kb_templates where space_id is not distinct from $2::uuid))
-		on conflict do nothing`, t.ID, spaceID, t.Key, t.Name, t.Description, t.Body, t.Controlled, t.ReviewMonths)
+	created, err := knowledgesql.New(tx).InsertTemplate(ctx, knowledgesql.InsertTemplateParams{ID: t.ID, SpaceID: spaceID, Key: t.Key, Name: t.Name,
+		Description: t.Description, Body: t.Body, Controlled: t.Controlled, ReviewMonths: optInt32(t.ReviewMonths)})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if created == 0 {
 		return nil, engine.Duplicate("key", "esiste già un template %q nello spazio", t.Key)
 	}
-	payload := map[string]any{"key": t.Key, "name": t.Name}
-	if spaceID != nil {
-		payload["space_id"] = *spaceID
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "kb.template.create", EntityType: "kb_template", EntityID: t.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "kb.template.create", EntityType: "kb_template", EntityID: t.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Key     string  `json:"key"`
+		Name    string  `json:"name"`
+		SpaceID *string `json:"space_id,omitempty"`
+	}{t.Key, t.Name, spaceID}); err != nil {
 		return nil, err
 	}
 	return &t, nil
@@ -302,16 +296,15 @@ func validMonths(m *int) error {
 // UpdateTemplate modifica un template: quelli dello spazio chi lo amministra, quelli di tutti
 // gli spazi l'amministratore del tenant.
 func (s *Service) UpdateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in TemplateInput) (*Template, error) {
-	var spaceID *string
-	var spaceKey string
-	err := tx.QueryRow(ctx, `select t.space_id::text, coalesce(s.key, '') from kb_templates t
-		left join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id where t.id::text = $1 for update of t`, id).Scan(&spaceID, &spaceKey)
+	q := knowledgesql.New(tx)
+	locked, err := q.LockTemplate(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	spaceID, spaceKey := locked.SpaceID, locked.SpaceKey
 	if spaceID == nil {
 		if err := engine.RequireConfigure(ctx, tx, actor, engine.AreaDocuments, "", ""); err != nil {
 			return nil, err
@@ -344,34 +337,27 @@ func (s *Service) UpdateTemplate(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		n := strings.TrimSpace(*in.Name)
 		name = &n
 	}
-	if _, err := tx.Exec(ctx, `update kb_templates set name = coalesce($2, name), description = coalesce($3, description),
-		body = coalesce($4, body), controlled = coalesce($5, controlled),
-		review_months = case when $6::boolean then nullif($7::int, 0) else review_months end, archived = coalesce($8, archived)
-		where id = $1`, id, name, in.Description, body, in.Controlled, in.ReviewMonths != nil, in.ReviewMonths, in.Archived); err != nil {
+	if err := q.UpdateTemplate(ctx, knowledgesql.UpdateTemplateParams{ID: id, Name: name, Description: in.Description, Body: body, Controlled: in.Controlled,
+		SetMonths: in.ReviewMonths != nil, ReviewMonths: optInt32(in.ReviewMonths), Archived: in.Archived}); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "kb.template.update", EntityType: "kb_template", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
 		return nil, err
 	}
-	var t Template
-	err = tx.QueryRow(ctx, `select t.id, coalesce(s.key, ''), t.key, t.name, t.description, t.body, t.controlled, t.review_months, t.archived
-		from kb_templates t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id where t.id = $1`, id).
-		Scan(&t.ID, &t.SpaceKey, &t.Key, &t.Name, &t.Description, &t.Body, &t.Controlled, &t.ReviewMonths, &t.Archived)
+	row, err := q.TemplateByID(ctx, id)
+	t := templateOf(row)
 	t.CanEdit = true
 	return &t, err
 }
 
 // templateFor carica un template utilizzabile nello spazio (anche per chiave).
 func templateFor(ctx context.Context, tx pgx.Tx, spaceID, ref string) (*Template, error) {
-	var t Template
-	err := tx.QueryRow(ctx, `select id, key, name, body, controlled, review_months from kb_templates
-		where not archived and (space_id is null or space_id = $1) and (id::text = $2 or key = $2)
-		order by space_id nulls last limit 1`, spaceID, ref).Scan(&t.ID, &t.Key, &t.Name, &t.Body, &t.Controlled, &t.ReviewMonths)
+	r, err := knowledgesql.New(tx).TemplateFor(ctx, knowledgesql.TemplateForParams{SpaceID: spaceID, Ref: ref})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("template", "", "template inesistente")
 	}
-	return &t, err
+	return &Template{ID: r.ID, Key: r.Key, Name: r.Name, Body: r.Body, Controlled: r.Controlled, ReviewMonths: optInt(r.ReviewMonths)}, err
 }
 
 // fill sostituisce le variabili del template.

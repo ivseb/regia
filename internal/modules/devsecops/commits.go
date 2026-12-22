@@ -10,7 +10,9 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // Collegamento commit → elemento (tabella element_commits). I connettori consegnano i
@@ -25,6 +27,18 @@ const (
 	maxCommitAuthor = 120
 )
 
+// commitPullRequest porta il numero di pull request (scritto dal connettore) nel tipo della colonna; zero vale «nessuna».
+func commitPullRequest(n int) (*int32, error) {
+	if n <= 0 {
+		return nil, nil
+	}
+	v, err := sqlval.Int32(n)
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
 // IngestCommits salva i collegamenti dei commit con gli elementi citati. Idempotente: la
 // stessa coppia elemento+sha si registra una volta. Restituisce i collegamenti nuovi.
 func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Actor, svc contract.Service, commits []contract.Commit) (int, error) {
@@ -35,8 +49,9 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if name == "" {
 		name = clip(svc.Repository, 200)
 	}
-	var serviceID string
-	if err := tx.QueryRow(ctx, "select id::text from services where lower(name) = lower($1)", name).Scan(&serviceID); err != nil {
+	q := pipelinesql.New(tx)
+	serviceID, err := q.ServiceIDByName(ctx, name)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, nil // servizio non (ancora) registrato: niente da legare
 		}
@@ -61,8 +76,8 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 			tg, seen := elements[ref]
 			if !seen {
 				// Chiave di oggi o di prima della rinumerazione (alias): i commit vecchi restano collegati.
-				err := tx.QueryRow(ctx, `select e.id::text, e.space_id::text from elements e
-					where e.id = element_ref_id($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, ref.String()).Scan(&tg.id, &tg.space)
+				row, err := q.CommitElementByKey(ctx, ref.String())
+				tg.id, tg.space = row.ID, row.SpaceID
 				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 					return n, err
 				}
@@ -77,22 +92,20 @@ func (s *Service) IngestCommits(ctx context.Context, tx pgx.Tx, actor engine.Act
 			if source != "pull_request" {
 				source = "commit"
 			}
-			var pr any
-			if c.PRNumber > 0 {
-				pr = c.PRNumber
-			}
-			tag, err := tx.Exec(ctx, `insert into element_commits (tenant_id, id, element_id, service_id, repository, sha, title, author, committed_at, url, source, pr_number)
-				values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-				on conflict (tenant_id, element_id, sha) do nothing`,
-				db.NewID(), id, serviceID, repo, clip(sha, 64), contract.CommitTitle(c.Message, maxCommitTitle), clip(c.Author, maxCommitAuthor),
-				c.At.UTC(), clip(cleanURL(c.URL), 500), source, pr)
+			pr, err := commitPullRequest(c.PRNumber)
 			if err != nil {
 				return n, err
 			}
-			n += int(tag.RowsAffected())
+			added, err := q.ElementCommitAdd(ctx, pipelinesql.ElementCommitAddParams{ID: db.NewID(), ElementID: id, ServiceID: serviceID, Repository: repo,
+				Sha: clip(sha, 64), Title: contract.CommitTitle(c.Message, maxCommitTitle), Author: clip(c.Author, maxCommitAuthor), CommittedAt: c.At.UTC(),
+				Url: clip(cleanURL(c.URL), 500), Source: source, PrNumber: pr})
+			if err != nil {
+				return n, err
+			}
+			n += int(added)
 			// Chiusura con le parole chiave: solo per un collegamento nuovo (una rilettura non
 			// richiude un elemento riaperto a mano).
-			if ck, ok := closes[ref]; ok && tag.RowsAffected() == 1 {
+			if ck, ok := closes[ref]; ok && added == 1 {
 				on, seen := closing[tg.space]
 				if !seen {
 					if on, err = closeEnabled(ctx, tx, tg.space); err != nil {
@@ -139,6 +152,7 @@ func saveCommitFiles(ctx context.Context, tx pgx.Tx, serviceID, sha string, file
 	if len(paths) == 0 {
 		return nil
 	}
+	// Testuale: additions e deletions sono elenchi con valori nulli, che un parametro tipizzato (int[]) non può portare.
 	_, err := tx.Exec(ctx, `insert into element_commit_files (tenant_id, service_id, sha, path, status, additions, deletions)
 		select app_tenant(), $1, $2, p, s, a, d from unnest($3::text[], $4::text[], $5::int[], $6::int[]) as u(p, s, a, d)
 		on conflict do nothing`, serviceID, sha, paths, states, adds, dels)
@@ -171,8 +185,8 @@ func lines(n *int) *int32 {
 // sincronizzazione di un connettore: altrimenti la pagina resterebbe vuota fino al prossimo
 // giro orario).
 func (s *Service) RecomputeDoraIfEmpty(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var found bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from metric_points where metric_key like 'dora.%')`).Scan(&found); err != nil {
+	found, err := pipelinesql.New(tx).DoraPointsExist(ctx)
+	if err != nil {
 		return false, err
 	}
 	if found {
@@ -224,28 +238,21 @@ type ElementCommits struct {
 // l'elemento sia visibile) e il rilascio che li contiene.
 func (s *Service) ElementCommitsOf(ctx context.Context, tx pgx.Tx, elementID string) (*ElementCommits, error) {
 	out := &ElementCommits{Commits: []ElementCommit{}}
-	rows, err := tx.Query(ctx, `select c.sha, c.title, c.author, c.committed_at, c.repository, c.url, c.source, c.pr_number, sv.name
-		from element_commits c join services sv on sv.tenant_id = c.tenant_id and sv.id = c.service_id
-		where c.element_id = $1 order by c.committed_at desc, c.sha limit 200`, elementID)
+	rows, err := pipelinesql.New(tx).ElementCommitsList(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
 	var first time.Time
-	for rows.Next() {
-		var c ElementCommit
-		if err := rows.Scan(&c.SHA, &c.Title, &c.Author, &c.At, &c.Repository, &c.URL, &c.Source, &c.PullRequest, &c.Service); err != nil {
-			rows.Close()
-			return nil, err
+	for _, r := range rows {
+		c := ElementCommit{SHA: r.Sha, Title: r.Title, Author: r.Author, At: r.CommittedAt.UTC(), Repository: r.Repository, URL: r.Url, Source: r.Source, Service: r.Name}
+		if r.PrNumber != nil {
+			n := int(*r.PrNumber)
+			c.PullRequest = &n
 		}
-		c.At = c.At.UTC()
 		if first.IsZero() || c.At.Before(first) {
 			first = c.At
 		}
 		out.Commits = append(out.Commits, c)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	if len(out.Commits) == 0 {
 		return out, nil

@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 )
 
+// Task è un'attività proposta dentro un candidato: titolo, applicazione toccata,
+// date ISO (AAAA-MM-GG) e giorni-persona.
 type Task struct {
 	Title string  `json:"title"`
 	App   string  `json:"app,omitempty"`
@@ -16,6 +18,10 @@ type Task struct {
 	End   string  `json:"end,omitempty"`
 	Days  float64 `json:"days,omitempty"`
 }
+
+// Proposal è il contenuto strutturato di una voce di Discovery (vision, domanda,
+// decisione, analisi o candidato), con le evidenze citate e, per i candidati,
+// requisiti, criteri, impatti, stima e attività. Valid ne fissa i limiti.
 type Proposal struct {
 	Title        string   `json:"title"`
 	Body         string   `json:"body"`
@@ -28,6 +34,9 @@ type Proposal struct {
 	Estimate     string   `json:"estimate,omitempty"`
 	Tasks        []Task   `json:"tasks,omitempty"`
 }
+
+// Record è una versione di una voce di Discovery: tipo, numero di versione, autore e
+// contenuto.
 type Record struct {
 	ID      string    `json:"id"`
 	Kind    string    `json:"kind"`
@@ -36,6 +45,9 @@ type Record struct {
 	At      time.Time `json:"at"`
 	Content Proposal  `json:"content"`
 }
+
+// Source è una fonte caricata in Discovery (intervista, documento, nota) in una
+// versione; Mine dice se è di chi legge e Private se è riservata all'autore.
 type Source struct {
 	ID      string    `json:"id"`
 	Version int       `json:"version"`
@@ -48,19 +60,42 @@ type Source struct {
 	Body    string    `json:"body,omitempty"`
 }
 
+// Hash restituisce lo sha256 del testo in esadecimale, per riconoscere un contenuto già visto.
 func Hash(text string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(text))) }
+
+// Valid dice se s è un testo accettabile: non vuoto dopo il taglio degli spazi, UTF-8
+// valido, senza byte nullo e lungo al più max caratteri (non byte).
 func Valid(s string, max int) bool {
 	return strings.TrimSpace(s) != "" && utf8.ValidString(s) && !strings.ContainsRune(s, 0) && utf8.RuneCountInString(s) <= max
 }
+
+// Valid controlla che la proposta sia di un tipo ammesso (vision, question, decision,
+// analysis, candidate) e rispetti i limiti: lunghezze dei testi, al più 15 requisiti,
+// 25 attività con titoli diversi, giorni tra 0 e 5000 e date coerenti.
 func (p Proposal) Valid(kind string) bool {
+	return p.withinLimits(kind) && p.validRequirements() && p.validTasks()
+}
+
+// withinLimits controlla il tipo e i limiti di lunghezza dei campi di testo e degli elenchi.
+func (p Proposal) withinLimits(kind string) bool {
 	if !slices.Contains([]string{"vision", "question", "decision", "analysis", "candidate"}, kind) || !Valid(p.Title, 160) || !Valid(p.Body, 8000) || len(p.Evidence) > 80 || len(p.Answer) > 4000 || len(p.Requirements) > 15 || len(p.Impacts) > 1800 || len(p.Estimate) > 800 || len(p.Criteria) > 1800 || len(p.Tasks) > 25 {
 		return false
 	}
+	return true
+}
+
+// validRequirements controlla che ogni requisito sia un testo valido e non troppo lungo.
+func (p Proposal) validRequirements() bool {
 	for _, r := range p.Requirements {
 		if !Valid(r, 500) {
 			return false
 		}
 	}
+	return true
+}
+
+// validTasks controlla titoli distinti, durate e, se presenti, un intervallo di date coerente.
+func (p Proposal) validTasks() bool {
 	seen := map[string]bool{}
 	for _, t := range p.Tasks {
 		key := strings.ToLower(strings.TrimSpace(t.Title))

@@ -2,9 +2,11 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/notify/internal/notifysql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -62,46 +64,12 @@ type MeetingNotice struct {
 // MeetingChanged avvisa i partecipanti della seduta: chi è nelle presenze, il presidente e il segretario
 // dell'organo, tolto chi ha fatto il cambiamento. Rispetta il silenziamento del tipo e le email.
 func MeetingChanged(ctx context.Context, tx pgx.Tx, n MeetingNotice) ([]string, error) {
-	p := map[string]any{"event": n.Event, "meeting_id": n.MeetingID, "body": n.Body, "title": n.Title,
-		"date": n.Date, "time": n.Time, "location": n.Location, "link": n.Link}
-	if n.Event == "moved" {
-		p["before_date"], p["before_time"] = n.BeforeDate, n.BeforeTime
-	}
-	if n.Reason != "" {
-		p["reason"] = n.Reason
-	}
-	if n.Item != "" {
-		p["item"] = n.Item
-	}
-	rows, err := tx.Query(ctx, `
-		with who as (
-			select a.member_id from meeting_attendance a where a.meeting_id = $1
-			union
-			select b.chair_id from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id where m.id = $1
-			union
-			select b.secretary_id from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id where m.id = $1
-		),
-		rcpt as (
-			select m.id as member_id from who join members m on m.id = who.member_id and m.status = 'active'
-			left join notification_prefs p on p.member_id = m.id
-			where m.id is distinct from $2::uuid and not ($3 = any(coalesce(p.muted_kinds, '{}')))
-		),
-		ins as (
-			insert into notifications (tenant_id, member_id, actor_id, kind, payload)
-			select app_tenant(), member_id, $2::uuid, $3, $4 from rcpt returning id, member_id
-		),
-		mail as (
-			insert into outbox_events (tenant_id, kind, payload)
-			select app_tenant(), 'notification.email', jsonb_build_object('notification_id', ins.id, 'member_id', ins.member_id)
-			from ins left join notification_prefs p on p.member_id = ins.member_id
-			where $5 and not ($3 = any(coalesce(p.email_muted_kinds, '{}')))
-			returning 1
-		)
-		select member_id::text from ins`, n.MeetingID, sqlval.Nullable(n.ActorID), KindMeeting, p, EmailEnabled())
+	payload, err := json.Marshal(meetingPayloadOf(n))
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return notifysql.New(tx).MeetingRecipients(ctx, notifysql.MeetingRecipientsParams{MeetingID: n.MeetingID,
+		ActorID: sqlval.OptionalString(n.ActorID), Kind: KindMeeting, Payload: payload, EmailEnabled: EmailEnabled()})
 }
 
 // describeMeeting è il testo delle notifiche KindMeeting, nella lingua di chi le riceve.

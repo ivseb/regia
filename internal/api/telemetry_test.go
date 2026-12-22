@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"regia/internal/api/shared"
 	"regia/internal/platform/telemetry"
 )
 
@@ -24,7 +25,7 @@ func TestRequestTelemetryUsesRoutePattern(t *testing.T) {
 	defer obs.Close()
 	obs.Serve(nil, nil, slog.New(slog.DiscardHandler))
 	var logs bytes.Buffer
-	s := &Server{log: slog.New(slog.NewJSONHandler(&logs, nil))}
+	s := &Server{State: &shared.State{Log: slog.New(slog.NewJSONHandler(&logs, nil))}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+route, func(w http.ResponseWriter, r *http.Request) {
 		if r.PathValue("id") != secret {
@@ -33,8 +34,8 @@ func TestRequestTelemetryUsesRoutePattern(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 	})
 	// I middleware di autenticazione passano al mux una copia della richiesta.
-	handler := s.base(mux, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		setRequestActor(r.Context(), "tenant-id", "member-id")
+	handler := s.Base(mux, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		shared.SetRequestActor(r.Context(), "tenant-id", "member-id")
 		mux.ServeHTTP(w, r.Clone(r.Context()))
 	}))
 	w := httptest.NewRecorder()
@@ -75,11 +76,11 @@ func TestRequestTelemetryUsesRoutePattern(t *testing.T) {
 
 func TestRequestTelemetryPanicAndUnknownMethod(t *testing.T) {
 	var logs bytes.Buffer
-	s := &Server{log: slog.New(slog.NewJSONHandler(&logs, nil))}
+	s := &Server{State: &shared.State{Log: slog.New(slog.NewJSONHandler(&logs, nil))}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/items/{id}", func(_ http.ResponseWriter, r *http.Request) { panic(r.PathValue("id")) })
 	w := httptest.NewRecorder()
-	s.base(mux, mux).ServeHTTP(w, httptest.NewRequest("PRIVATE", "/items/PRIVATE", nil))
+	s.Base(mux, mux).ServeHTTP(w, httptest.NewRequest("PRIVATE", "/items/PRIVATE", nil))
 	if w.Code != 500 || strings.Contains(logs.String(), "PRIVATE") || !strings.Contains(logs.String(), `"status":500`) {
 		t.Fatal("il panic deve essere registrato senza dati della richiesta")
 	}

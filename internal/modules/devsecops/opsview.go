@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/opssql"
 )
 
 // Operazioni: cronologia delle richieste, catalogo per la configurazione e
@@ -77,14 +77,27 @@ func scanOp(row pgx.Row, now time.Time) (OpItem, error) {
 	return x, err
 }
 
+// opItemOf converte la riga letta in richiesta della cronologia. Una richiesta è «ferma» (Stale) se è in corso
+// da più di opsStaleHours ore senza notizie dal CI.
+func opItemOf(r opssql.OpsRequestByRefRow, now time.Time) OpItem {
+	x := OpItem{ID: r.ID, Number: int(r.Number), Code: fmt.Sprintf("OP-%d", r.Number), Kind: r.Kind, ActionID: r.ActionID, Action: r.Action,
+		ServiceID: r.ServiceID, Service: r.Service, AppID: r.ApplicationElementID, AppKey: r.ApplicationKey, App: r.Application, FindingID: r.FindingID,
+		CVE: r.Cve, Package: r.Package, Environment: r.Environment, Status: r.Status, Reason: r.Reason, Detail: r.Detail, Engine: r.Engine, SHA: r.Sha,
+		RunID: r.RunID, RunURL: r.RunUrl, ExpectedRef: r.ExpectedRef, FixID: r.FixAttemptID, FixCode: r.FixCode, RequestedBy: r.RequestedBy, Via: r.Via,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FinishedAt: r.FinishedAt}
+	x.Stale = (x.Status == "running" || x.Status == "checking") && now.Sub(x.UpdatedAt) > opsStaleHours*time.Hour
+	return x
+}
+
 func (o *Ops) item(ctx context.Context, tx pgx.Tx, id string) (*OpItem, error) {
-	x, err := scanOp(tx.QueryRow(ctx, "select "+opCols+opFrom+" where r.id::text = $1 or ('OP-' || r.number) = upper($1)", strings.TrimSpace(id)), o.s.now())
+	r, err := opssql.New(tx).OpsRequestByRef(ctx, strings.TrimSpace(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	x := opItemOf(r, o.s.now())
 	return &x, nil
 }
 
@@ -110,82 +123,55 @@ type OpsList struct {
 	Counts map[string]int `json:"counts"`
 }
 
-var opsStatusGroup = map[string]string{
-	"active":    "r.status in ('checking','running')",
-	"succeeded": "r.status = 'succeeded'",
-	"failed":    "r.status = 'failed'",
-	"stopped":   "r.status in ('rejected','blocked')",
-}
+// opsStatusGroups sono i raggruppamenti per stato che il filtro conosce; il loro significato sta nelle query.
+var opsStatusGroups = []string{"active", "succeeded", "failed", "stopped"}
 
 // List elenca le richieste, le più recenti prima.
 func (o *Ops) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, fl OpsFilter) (*OpsList, error) {
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	var cond []string
-	var args []any
-	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
+	var apps []string
 	if fl.Scoped {
-		cond = append(cond, "r.application_element_id = any("+arg(fl.Apps)+"::uuid[])")
+		apps = fl.Apps
 	}
+	kind := ""
 	if slices.Contains(OpsKinds, fl.Kind) {
-		cond = append(cond, "r.kind = "+arg(fl.Kind))
-	}
-	if fl.Service != "" {
-		p := arg(fl.Service)
-		cond = append(cond, "(r.service_id::text = "+p+" or lower(sv.name) = lower("+p+"))")
-	}
-	if fl.Application != "" {
-		p := arg(fl.Application)
-		cond = append(cond, "(r.application_element_id::text = "+p+" or r.application_element_id = element_ref_id("+p+"))")
-	}
-	if fl.Finding != "" {
-		cond = append(cond, "r.finding_id::text = "+arg(fl.Finding))
-	}
-	if q := strings.TrimSpace(fl.Q); q != "" {
-		p := arg("%" + strings.ToLower(q) + "%")
-		cond = append(cond, "(lower(sv.name) like "+p+" or lower(coalesce(ae.title, '')) like "+p+" or lower(r.cve) like "+p+" or lower(r.package) like "+p+
-			" or ('op-' || r.number) = lower("+arg(q)+"))")
-	}
-	base := "true"
-	if len(cond) > 0 {
-		base = strings.Join(cond, " and ")
-	}
-	out := &OpsList{Items: []OpItem{}, Counts: map[string]int{}}
-	var all, active, ok, failed, stopped int
-	if err := tx.QueryRow(ctx, `select count(*), count(*) filter (where `+opsStatusGroup["active"]+`), count(*) filter (where `+opsStatusGroup["succeeded"]+`),
-		count(*) filter (where `+opsStatusGroup["failed"]+`), count(*) filter (where `+opsStatusGroup["stopped"]+`)`+opFrom+" where "+base, args...).
-		Scan(&all, &active, &ok, &failed, &stopped); err != nil {
-		return nil, err
-	}
-	out.Counts = map[string]int{"all": all, "active": active, "succeeded": ok, "failed": failed, "stopped": stopped}
-	where := base
-	if g, found := opsStatusGroup[fl.Status]; found {
-		where += " and " + g
-	}
-	if err := tx.QueryRow(ctx, "select count(*)"+opFrom+" where "+where, args...).Scan(&out.Total); err != nil {
-		return nil, err
+		kind = fl.Kind
 	}
 	limit := fl.Limit
 	if limit < 1 || limit > 200 {
 		limit = 50
 	}
-	rows, err := tx.Query(ctx, "select "+opCols+opFrom+" where "+where+" order by r.created_at desc, r.number desc, r.id desc limit "+strconv.Itoa(limit)+
-		" offset "+strconv.Itoa(max(fl.Offset, 0)), args...)
+	group := ""
+	if slices.Contains(opsStatusGroups, fl.Status) {
+		group = fl.Status
+	}
+	search := strings.TrimSpace(fl.Q)
+	page := opssql.OpsRequestPageParams{Scoped: fl.Scoped, Apps: apps, Kind: kind, Service: fl.Service, Application: fl.Application, Finding: fl.Finding,
+		Search: search, SearchLike: "%" + strings.ToLower(search) + "%", StatusGroup: group, RowLimit: int64(limit), RowOffset: int64(max(fl.Offset, 0))}
+	q := opssql.New(tx)
+	counts, err := q.OpsRequestCounts(ctx, opssql.OpsRequestCountsParams{Scoped: page.Scoped, Apps: page.Apps, Kind: page.Kind, Service: page.Service,
+		Application: page.Application, Finding: page.Finding, Search: page.Search, SearchLike: page.SearchLike})
+	if err != nil {
+		return nil, err
+	}
+	total, err := q.OpsRequestTotal(ctx, opssql.OpsRequestTotalParams{Scoped: page.Scoped, Apps: page.Apps, Kind: page.Kind, Service: page.Service,
+		Application: page.Application, Finding: page.Finding, Search: page.Search, SearchLike: page.SearchLike, StatusGroup: page.StatusGroup})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.OpsRequestPage(ctx, page)
 	if err != nil {
 		return nil, err
 	}
 	now := o.s.now()
-	for rows.Next() {
-		x, err := scanOp(rows, now)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out.Items = append(out.Items, x)
+	out := &OpsList{Items: make([]OpItem, 0, len(rows)), Total: int(total), Counts: map[string]int{"all": int(counts.Total), "active": int(counts.Active),
+		"succeeded": int(counts.Succeeded), "failed": int(counts.Failed), "stopped": int(counts.Stopped)}}
+	for _, r := range rows {
+		out.Items = append(out.Items, opItemOf(opssql.OpsRequestByRefRow(r), now))
 	}
-	rows.Close()
-	return out, rows.Err()
+	return out, nil
 }
 
 // Get legge una richiesta (id o OP-n). Scope limita al perimetro del fornitore.
@@ -253,6 +239,7 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		return nil, err
 	}
 	av.ActionID, av.Action, av.Engine = &a.ID, a.Name, a.Engine
+	q := opssql.New(tx)
 	switch {
 	case !a.canTrigger():
 		av.State = "read_only"
@@ -260,8 +247,7 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		av.State = "unapproved"
 	default:
 		av.State = "ready"
-		var sha string
-		err := tx.QueryRow(ctx, "select sha from ops_file_states where action_id = $1 and service_id = $2", a.ID, t.svc.ID).Scan(&sha)
+		sha, err := q.OpsFileStateSHA(ctx, opssql.OpsFileStateSHAParams{ActionID: a.ID, ServiceID: t.svc.ID})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
@@ -269,9 +255,7 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 			av.State = "blocked"
 		}
 	}
-	var lastID string
-	err = tx.QueryRow(ctx, `select id::text from ops_requests where service_id = $1 and kind = $2 and params_key = $3 order by created_at desc limit 1`,
-		t.svc.ID, t.kind, t.paramsKey).Scan(&lastID)
+	lastID, err := q.LastOpsRequest(ctx, opssql.LastOpsRequestParams{ServiceID: t.svc.ID, Kind: t.kind, ParamsKey: t.paramsKey})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -338,47 +322,37 @@ type OpsActionView struct {
 }
 
 func (o *Ops) actionView(ctx context.Context, tx pgx.Tx, id string) (*OpsActionView, error) {
-	var v OpsActionView
-	var sealed, viaApp bool
-	err := tx.QueryRow(ctx, `select a.id::text, a.kind, a.name, a.engine, a.integration_id::text, i.name, a.workflow, a.ref, a.revision, a.enabled,
-		a.trigger_secret_enc is not null, a.trigger_set_at, a.created_at, a.updated_at, coalesce(`+integrationTriggerSQL+`, false)
-		from ops_actions a left join integrations i on i.tenant_id = a.tenant_id and i.id = a.integration_id where a.id::text = $1`, id).
-		Scan(&v.ID, &v.Kind, &v.Name, &v.Engine, &v.IntegrationID, &v.Integration, &v.Workflow, &v.Ref, &v.Revision, &v.Enabled, &sealed, &v.TriggerSetAt,
-			&v.CreatedAt, &v.UpdatedAt, &viaApp)
+	q := opssql.New(tx)
+	h, err := q.OpsActionHeader(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	v.TriggerSet = sealed
+	v := OpsActionView{ID: h.ID, Kind: h.Kind, Name: h.Name, Engine: h.Engine, IntegrationID: h.IntegrationID, Integration: h.Integration, Workflow: h.Workflow,
+		Ref: h.Ref, Revision: int(h.Revision), Enabled: h.Enabled, TriggerSet: h.Sealed, TriggerSetAt: h.TriggerSetAt, CreatedAt: h.CreatedAt, UpdatedAt: h.UpdatedAt}
 	switch {
-	case sealed:
+	case h.Sealed:
 		v.TriggerVia = "token"
-	case viaApp:
+	case h.ViaApp:
 		v.TriggerVia = "app"
 	}
-	v.Approved, v.Files = []OpsSHAView{}, []OpsFileView{}
-	rows, err := tx.Query(ctx, `select s.sha, s.note, m.display_name, s.approved_at from ops_action_shas s
-		left join members m on m.tenant_id = s.tenant_id and m.id = s.approved_by where s.action_id = $1 order by s.approved_at desc`, v.ID)
+	shas, err := q.OpsActionSHAs(ctx, v.ID)
 	if err != nil {
 		return nil, err
 	}
-	var sv OpsSHAView
-	if _, err := pgx.ForEachRow(rows, []any{&sv.SHA, &sv.Note, &sv.By, &sv.At}, func() error { v.Approved = append(v.Approved, sv); return nil }); err != nil {
-		return nil, err
+	v.Approved = make([]OpsSHAView, 0, len(shas))
+	for _, r := range shas {
+		v.Approved = append(v.Approved, OpsSHAView{SHA: r.Sha, Note: r.Note, By: r.ApprovedBy, At: r.ApprovedAt})
 	}
-	rows, err = tx.Query(ctx, `select f.service_id::text, s.name, f.sha, f.error, f.checked_at,
-		exists (select 1 from ops_action_shas a where a.tenant_id = f.tenant_id and a.action_id = f.action_id and a.sha = f.sha)
-		from ops_file_states f join services s on s.tenant_id = f.tenant_id and s.id = f.service_id and s.archived_at is null where f.action_id = $1
-		order by (f.sha <> '' and not exists (select 1 from ops_action_shas a where a.tenant_id = f.tenant_id and a.action_id = f.action_id and a.sha = f.sha)) desc,
-		  lower(s.name),s.id`, v.ID)
+	files, err := q.OpsActionFiles(ctx, v.ID)
 	if err != nil {
 		return nil, err
 	}
-	var fv OpsFileView
-	if _, err := pgx.ForEachRow(rows, []any{&fv.ServiceID, &fv.Service, &fv.SHA, &fv.Error, &fv.CheckedAt, &fv.Approved}, func() error {
-		fv.Missing = fv.Error == opsFileMissing
+	v.Files = make([]OpsFileView, 0, len(files))
+	for _, f := range files {
+		fv := OpsFileView{ServiceID: f.ServiceID, Service: f.Service, SHA: f.Sha, Error: f.Error, CheckedAt: f.CheckedAt, Approved: f.Approved, Missing: f.Error == opsFileMissing}
 		if fv.Missing {
 			fv.Error = ""
 		}
@@ -386,9 +360,6 @@ func (o *Ops) actionView(ctx context.Context, tx pgx.Tx, id string) (*OpsActionV
 		if fv.SHA != "" && !fv.Approved {
 			v.Blocked++
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	switch {
 	case !v.Enabled:
@@ -432,11 +403,8 @@ func (o *Ops) Catalog(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*OpsC
 	if out.Settings, err = loadOpsSettings(ctx, tx); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "select id::text from ops_actions order by array_position(array['prepare_fix','rescan','renovate'], kind), lower(name)")
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := opssql.New(tx)
+	ids, err := q.OpsActionIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -448,14 +416,69 @@ func (o *Ops) Catalog(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*OpsC
 		out.Items = append(out.Items, *v)
 	}
 	if out.CanManage {
-		rows, err := tx.Query(ctx, "select id::text, name, kind from integrations where kind in ('github','gitlab','gitea') order by kind, lower(name)")
+		ints, err := q.OpsIntegrations(ctx)
 		if err != nil {
 			return nil, err
 		}
-		var it OpsIntegration
-		if _, err := pgx.ForEachRow(rows, []any{&it.ID, &it.Name, &it.Kind}, func() error { out.Integrations = append(out.Integrations, it); return nil }); err != nil {
-			return nil, err
+		for _, it := range ints {
+			out.Integrations = append(out.Integrations, OpsIntegration(it))
 		}
 	}
 	return out, nil
+}
+
+// ---------------------------------------------------------------------------
+// Registro
+
+// Dati scritti nel registro dalle operazioni: le chiavi sono quelle lette dal registro e dai cataloghi dei testi.
+
+type opsSettingsPayload struct {
+	PerServiceHour int `json:"per_service_hour"`
+	PerTenantHour  int `json:"per_tenant_hour"`
+	WindowMinutes  int `json:"window_minutes"`
+}
+
+// opsActionPayload dice cosa è cambiato in un'azione del catalogo, mai la credenziale: trigger_token vale «set» o «removed».
+type opsActionPayload struct {
+	Kind         string `json:"kind"`
+	Name         string `json:"name"`
+	Engine       string `json:"engine"`
+	Workflow     string `json:"workflow"`
+	Ref          string `json:"ref"`
+	Created      bool   `json:"created"`
+	Revision     *int   `json:"revision,omitempty"`
+	Enabled      *bool  `json:"enabled,omitempty"`
+	TriggerToken string `json:"trigger_token,omitempty"`
+}
+
+type opsApprovePayload struct {
+	SHA  string `json:"sha"`
+	Note string `json:"note"`
+}
+
+type opsRevokePayload struct {
+	SHA string `json:"sha"`
+}
+
+type opsCheckPayload struct {
+	Services int `json:"services"`
+}
+
+// opsRequestPayload è la richiesta nel registro. Params: i parametri chiusi della richiesta, per chiavi che dipendono dal
+// tipo di azione, perciò restano una mappa. SHA c'è solo a richiesta avviata (anche vuoto), non nelle respinte.
+type opsRequestPayload struct {
+	Number  int               `json:"number"`
+	Kind    string            `json:"kind"`
+	Action  string            `json:"action"`
+	Service string            `json:"service"`
+	Params  map[string]string `json:"params"`
+	Status  string            `json:"status"`
+	Reason  string            `json:"reason"`
+	SHA     *string           `json:"sha,omitempty"`
+	Via     string            `json:"via"`
+}
+
+type opsStatusPayload struct {
+	Status string `json:"status"`
+	From   string `json:"from"`
 }

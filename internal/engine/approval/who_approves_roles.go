@@ -4,6 +4,9 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/approval/internal/approvalsql"
+	"regia/internal/platform/sqlval"
 )
 
 // «Chi approva» avvisa quando un passo chiede un ruolo che le richieste aperte non hanno. Prima si
@@ -32,24 +35,13 @@ func roleGaps(ctx context.Context, tx pgx.Tx, typeID string, p Policy) ([]Change
 	if len(roles) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select r.key, coalesce(nullif(r.name, ''), r.key), count(e.id)
-		from unnest($2::text[]) k(key)
-		join roles r on r.key = k.key
-		left join elements e on e.type_id = $1 and e.deleted_at is null
-			and not exists (select 1 from options o where o.tenant_id = e.tenant_id and o.id = e.state_id and o.category in ('done', 'cancelled'))
-			and not exists (select from role_signer_level(e.id, r.key))
-		group by r.key, r.name
-		having count(e.id) > 0
-		order by r.name`, typeID, roles)
+	rows, err := approvalsql.New(tx).RoleGaps(ctx, approvalsql.RoleGapsParams{TypeID: typeID, Roles: roles})
 	if err != nil {
 		return nil, err
 	}
 	out := []Change{}
-	var key, name string
-	var n int
-	_, err = pgx.ForEachRow(rows, []any{&key, &name, &n}, func() error {
-		out = append(out, Change{"role_missing_open", map[string]any{"role": name, "role_key": key, "count": n}})
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out = append(out, Change{"role_missing_open", map[string]any{"role": r.Name, "role_key": sqlval.Deref(r.Key), "count": int(r.OpenCount)}})
+	}
+	return out, nil
 }

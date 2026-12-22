@@ -2,11 +2,13 @@ package grc
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -54,46 +56,35 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, engine.ErrForbidden
 		}
 	}
-	switch in.Coverage {
-	case "", "full", "partial":
-	default:
-		return nil, engine.InvalidValue("coverage", "copertura non ammessa (full, partial)")
+	if err := normalizeLinkInput(&in); err != nil {
+		return nil, err
 	}
-	if in.Via == "" {
-		in.Via = "manual"
-	}
-	if in.Via != "manual" && in.Via != "ai" {
-		return nil, engine.InvalidValue("via", "origine non ammessa (manual, ai)")
-	}
-	in.Note = strings.TrimSpace(in.Note)
-	if len(in.Note) > 2000 {
-		return nil, engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")
-	}
-	var status string
-	if err := tx.QueryRow(ctx, "select status from ext_evidence where element_id = $1", evID).Scan(&status); err != nil {
+	q := grcsql.New(tx)
+	status, err := q.EvidenceStatus(ctx, evID)
+	if err != nil {
 		return nil, err
 	}
 	if status == "rejected" || status == "revoked" {
 		return nil, engine.InvalidCode("validation.grc.evidence_not_linkable", "evidence", "un'evidenza respinta o revocata non si collega")
 	}
-	var existed bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from grc_evidence_controls where evidence_element_id = $1 and control_element_id = $2)`,
-		evID, ctrlID).Scan(&existed); err != nil {
+	existed, err := q.EvidenceControlLinkExists(ctx, grcsql.EvidenceControlLinkExistsParams{EvidenceID: evID, ControlID: ctrlID})
+	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into grc_evidence_controls (tenant_id, evidence_element_id, control_element_id, coverage, note, via, linked_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)
-		on conflict (tenant_id, evidence_element_id, control_element_id) do update
-		set coverage = excluded.coverage, note = excluded.note, via = excluded.via, linked_by = excluded.linked_by`,
-		evID, ctrlID, sqlval.Nullable(in.Coverage), sqlval.Nullable(in.Note), in.Via, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.UpsertEvidenceControlLink(ctx, grcsql.UpsertEvidenceControlLinkParams{EvidenceID: evID, ControlID: ctrlID,
+		Coverage: sqlval.OptionalString(in.Coverage), Note: sqlval.OptionalString(in.Note), Via: in.Via,
+		LinkedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	out := &LinkResult{Already: existed}
-	if err := tx.QueryRow(ctx, `select (select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $1),
-		(select e.ref from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id = $2)`,
-		evID, ctrlID).Scan(&out.EvidenceKey, &out.ControlKey); err != nil {
+	refs, err := q.EvidenceControlRefs(ctx, grcsql.EvidenceControlRefsParams{EvidenceID: evID, ControlID: ctrlID})
+	if err != nil {
 		return nil, err
 	}
+	if refs.EvidenceRef == nil || refs.ControlRef == nil {
+		return nil, errors.New("riferimento dell'evidenza o del controllo mancante")
+	}
+	out.EvidenceKey, out.ControlKey = *refs.EvidenceRef, *refs.ControlRef
 	if err := engine.AddActivity(ctx, tx, evID, actor.MemberID, "grc", "linked", map[string]any{"control": out.ControlKey, "coverage": in.Coverage, "via": in.Via}, nil); err != nil {
 		return nil, err
 	}
@@ -102,6 +93,26 @@ func (s *Service) LinkEvidence(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	return out, nil
+}
+
+// normalizeLinkInput controlla grado, origine e nota di un collegamento e porta a "manual" l'origine vuota.
+func normalizeLinkInput(in *LinkInput) error {
+	switch in.Coverage {
+	case "", "full", "partial":
+	default:
+		return engine.InvalidValue("coverage", "copertura non ammessa (full, partial)")
+	}
+	if in.Via == "" {
+		in.Via = "manual"
+	}
+	if in.Via != "manual" && in.Via != "ai" {
+		return engine.InvalidValue("via", "origine non ammessa (manual, ai)")
+	}
+	in.Note = strings.TrimSpace(in.Note)
+	if len(in.Note) > 2000 {
+		return engine.TooLong("note", 2000, "nota troppo lunga (massimo 2000 caratteri)")
+	}
+	return nil
 }
 
 // LinkCoverage è il grado dichiarato di un collegamento evidenza → controllo.

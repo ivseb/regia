@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/platform/audit"
 )
 
@@ -31,94 +32,109 @@ func (s *Service) ReopenStep(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if reason == "" {
 		return engine.Required("reason", "scrivi perché correggi la decisione: resta nella storia")
 	}
-	var reqID, elementID, reqStatus, decision, subject, stage, policyID string
-	var ordinal int
-	err := tx.QueryRow(ctx, `select st.request_id, coalesce(rq.element_id::text, ''), rq.status, st.decision, st.ordinal, rq.subject, rq.stage,
-		coalesce(rq.policy_id::text, '')
-		from approval_steps st join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where st.id = $1 for update of st, rq`, stepID).Scan(&reqID, &elementID, &reqStatus, &decision, &ordinal, &subject, &stage, &policyID)
+	q := approvalsql.New(tx)
+	locked, err := q.LockStepForDecision(ctx, stepID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
+	reqID, elementID, reqStatus, decision, stage := locked.RequestID, locked.ElementID, locked.Status, locked.Decision, locked.Stage
+	ordinal := locked.Ordinal
 	if decision == "pending" || decision == "skipped" {
 		return engine.InvalidCode("validation.approval.reopen_not_decided", "step", "il passo non è stato deciso: non c'è niente da correggere")
 	}
-	var later bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_steps where request_id = $1 and ordinal > $2
-		and decision not in ('pending', 'skipped'))`, reqID, ordinal).Scan(&later); err != nil {
+	later, err := q.HasLaterDecided(ctx, approvalsql.HasLaterDecidedParams{RequestID: reqID, Ordinal: ordinal})
+	if err != nil {
 		return err
 	}
 	if later {
 		return engine.InvalidCode("validation.approval.reopen_later_decided", "step", "dopo questa decisione ne è stata presa un'altra: la richiesta è già andata avanti")
 	}
+	back, err := s.reopenRequest(ctx, tx, q, actor, locked, reason)
+	if err != nil {
+		return err
+	}
+	if err := q.ClearStepDecision(ctx, stepID); err != nil {
+		return err
+	}
+	removed, err := q.DeleteStepConditions(ctx, stepID)
+	if err != nil {
+		return err
+	}
+	if err := q.RefreshAssignees(ctx, reqID); err != nil {
+		return err
+	}
+	if elementID != "" {
+		added := reopenedActivity{RequestID: reqID, Stage: stage, Decision: decision, Reason: reason, To: back}
+		if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "reopened", added, nil); err != nil {
+			return err
+		}
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.reopen", EntityType: "approval_step", EntityID: stepID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		reopenPayload{RequestID: reqID, ElementID: elementID, Decision: decision, RequestStatus: reqStatus,
+			Reason: reason, BackTo: back, ConditionsRemoved: removed})
+}
+
+// reopenRequest riporta indietro l'esito già applicato alla richiesta e la riapre; restituisce la fase in cui
+// l'elemento è tornato (vuota se non c'era niente da annullare).
+func (s *Service) reopenRequest(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, actor engine.Actor,
+	locked approvalsql.LockStepForDecisionRow, reason string) (string, error) {
+	reqID, elementID, reqStatus, decision, subject, stage, policyID := locked.RequestID, locked.ElementID, locked.Status, locked.Decision, locked.Subject, locked.Stage, locked.PolicyID
+	ordinal := locked.Ordinal
 	back := ""
 	switch reqStatus {
 	case "pending":
 	case "approved", "approved_with_conditions", "rejected", "deferred":
 		if _, ok := s.closers[subject]; ok {
-			return engine.InvalidCode("validation.approval.reopen_applied", "step", "l'esito di questa approvazione è già stato applicato: non si corregge da qui")
+			return "", engine.InvalidCode("validation.approval.reopen_applied", "step", "l'esito di questa approvazione è già stato applicato: non si corregge da qui")
 		}
 		if elementID != "" && policyID != "" {
-			raw, err := requestRules(ctx, tx, reqID, policyID)
+			cur, err := s.revertAppliedOutcome(ctx, tx, actor, reqID, elementID, policyID, reqStatus, stage, reason)
 			if err != nil {
-				return err
+				return "", err
 			}
-			var p Policy
-			if err := json.Unmarshal(raw, &p); err != nil {
-				return err
-			}
-			to := map[string]string{"approved": p.Outcomes.Approve, "approved_with_conditions": p.Outcomes.Approve,
-				"rejected": p.Outcomes.Reject, "deferred": p.Outcomes.Defer}[reqStatus]
-			if to != "" {
-				cur, err := s.eng.RevertOutcome(ctx, tx, actor, elementID, to, stage, reason)
-				if errors.Is(err, engine.ErrMovedOn) {
-					return engine.InvalidParams("validation.approval.reopen_moved_on", "step", map[string]any{"phase": cur},
-						"la richiesta è già andata avanti (ora è in «%s»): usa «Correggi la fase»", cur)
-				}
-				if err != nil {
-					return err
-				}
-				back = cur
-			}
+			back = cur
 		}
-		if _, err := tx.Exec(ctx, `update approval_requests set status = 'pending', closed_at = null where id = $1`, reqID); err != nil {
-			return err
+		if err := q.ReopenRequest(ctx, reqID); err != nil {
+			return "", err
 		}
 		if decision == "rejected" || decision == "deferred" {
 			// I passi saltati dal rifiuto o dal rinvio tornano in attesa.
-			if _, err := tx.Exec(ctx, `update approval_steps set decision = 'pending' where request_id = $1 and decision = 'skipped' and ordinal >= $2`,
-				reqID, ordinal); err != nil {
-				return err
+			if err := q.RestoreSkippedSteps(ctx, approvalsql.RestoreSkippedStepsParams{RequestID: reqID, Ordinal: ordinal}); err != nil {
+				return "", err
 			}
 		}
 	default:
-		return engine.InvalidCode("validation.approval.reopen_closed", "step", "la richiesta è stata ritirata o annullata: non c'è niente da correggere")
+		return "", engine.InvalidCode("validation.approval.reopen_closed", "step", "la richiesta è stata ritirata o annullata: non c'è niente da correggere")
 	}
-	if _, err := tx.Exec(ctx, `update approval_steps set decision = 'pending', comment = null, conditions = null, decided_by = null,
-		decided_at = null, meeting_id = null where id = $1`, stepID); err != nil {
-		return err
-	}
-	tag, err := tx.Exec(ctx, `delete from approval_conditions where step_id = $1`, stepID)
+	return back, nil
+}
+
+// revertAppliedOutcome annulla il passaggio di fase che l'esito della politica aveva prodotto sull'elemento.
+func (s *Service) revertAppliedOutcome(ctx context.Context, tx pgx.Tx, actor engine.Actor, reqID, elementID, policyID, reqStatus, stage, reason string) (string, error) {
+	raw, err := requestRules(ctx, tx, reqID, policyID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if _, err := tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID); err != nil {
-		return err
+	var p Policy
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return "", err
 	}
-	if elementID != "" {
-		added := map[string]any{"request_id": reqID, "stage": stage, "decision": decision, "reason": reason}
-		if back != "" {
-			added["to"] = back
-		}
-		if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "reopened", added, nil); err != nil {
-			return err
-		}
+	to := map[string]string{"approved": p.Outcomes.Approve, "approved_with_conditions": p.Outcomes.Approve,
+		"rejected": p.Outcomes.Reject, "deferred": p.Outcomes.Defer}[reqStatus]
+	if to == "" {
+		return "", nil
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "approval.reopen", EntityType: "approval_step", EntityID: stepID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"request_id": reqID, "element_id": elementID, "decision": decision, "request_status": reqStatus,
-			"reason": reason, "back_to": back, "conditions_removed": tag.RowsAffected()}})
+	cur, err := s.eng.RevertOutcome(ctx, tx, actor, elementID, to, stage, reason)
+	if errors.Is(err, engine.ErrMovedOn) {
+		return "", engine.InvalidParams("validation.approval.reopen_moved_on", "step", map[string]any{"phase": cur},
+			"la richiesta è già andata avanti (ora è in «%s»): usa «Correggi la fase»", cur)
+	}
+	if err != nil {
+		return "", err
+	}
+	return cur, nil
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/governance/internal/govsql"
 )
 
 // Contesto di un punto all'ordine del giorno per chi decide:
@@ -77,65 +78,13 @@ func (s *Service) fillContext(ctx context.Context, tx pgx.Tx, m *Meeting) error 
 		m.Items[i].PriorDecisions = []PriorDecision{}
 		m.Items[i].Conflicts = []Conflict{}
 	}
-	// La richiesta di riferimento di ogni punto: per un punto già deciso quella del suo passo, altrimenti la prima aperta.
-	reqOf := map[string]string{}
-	subject := map[string]string{}
-	rows, err := tx.Query(ctx, `select rq.element_id::text, rq.id::text, rq.subject from approval_requests rq
-		where rq.status = 'pending' and rq.element_id = any($1::uuid[]) order by rq.requested_at desc`, ids)
+	reqOf, subject, err := s.requestsOf(ctx, tx, m.ID, ids)
 	if err != nil {
 		return err
 	}
-	var el, rid, sub string
-	if _, err := pgx.ForEachRow(rows, []any{&el, &rid, &sub}, func() error {
-		reqOf[el], subject[el] = rid, sub // l'ultima assegnata è la più vecchia: la prima aperta
-		return nil
-	}); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `select i.element_id::text, rq.id::text, rq.subject from meeting_items i
-		join approval_steps st on st.tenant_id = i.tenant_id and st.id = i.step_id
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		where i.meeting_id = $1`, m.ID)
+	prior, err := priorDecisionsOf(ctx, tx, m.ID, reqOf)
 	if err != nil {
 		return err
-	}
-	if _, err := pgx.ForEachRow(rows, []any{&el, &rid, &sub}, func() error {
-		reqOf[el], subject[el] = rid, sub
-		return nil
-	}); err != nil {
-		return err
-	}
-	reqs := make([]string, 0, len(reqOf))
-	for _, r := range reqOf {
-		reqs = append(reqs, r)
-	}
-	prior := map[string][]PriorDecision{}
-	if len(reqs) > 0 {
-		rows, err = tx.Query(ctx, `select st.request_id::text, rq.stage,
-			       coalesce(am.display_name, ab.name, sr.name, st.approver_role_key, ''), db.display_name, st.decision, st.comment, st.conditions, st.decided_at
-			from approval_steps st
-			join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-			left join members am on am.tenant_id = st.tenant_id and am.id = st.approver_member_id
-			left join governance_bodies ab on ab.tenant_id = st.tenant_id and ab.id = st.approver_body_id
-			left join roles sr on sr.tenant_id = st.tenant_id and sr.key = st.approver_role_key
-			left join members db on db.tenant_id = st.tenant_id and db.id = st.decided_by
-			where st.request_id = any($1::uuid[]) and st.decision in ('approved', 'approved_with_conditions', 'rejected', 'deferred')
-			  and st.meeting_id is distinct from $2::uuid
-			order by st.decided_at, st.ordinal`, reqs, m.ID)
-		if err != nil {
-			return err
-		}
-		var reqID string
-		for rows.Next() {
-			var d PriorDecision
-			if err := rows.Scan(&reqID, &d.Stage, &d.Approver, &d.DecidedBy, &d.Outcome, &d.Note, &d.Conditions, &d.DecidedAt); err != nil {
-				return err
-			}
-			prior[reqID] = append(prior[reqID], d)
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
 	}
 	for i := range m.Items {
 		it := &m.Items[i]
@@ -152,8 +101,7 @@ func (s *Service) fillContext(ctx context.Context, tx pgx.Tx, m *Meeting) error 
 				return err
 			}
 			if b != nil {
-				if err := tx.QueryRow(ctx, `select coalesce((select st.id::text from approval_steps st
-					where st.request_id = $1 and st.decision = 'pending' order by st.ordinal limit 1), '')`, rid).Scan(&b.StepID); err != nil {
+				if b.StepID, err = govsql.New(tx).PendingStepOf(ctx, rid); err != nil {
 					return err
 				}
 				it.Budget = b
@@ -163,6 +111,49 @@ func (s *Service) fillContext(ctx context.Context, tx pgx.Tx, m *Meeting) error 
 		}
 	}
 	return s.fillConflicts(ctx, tx, m, ids)
+}
+
+// requestsOf trova la richiesta di riferimento di ogni punto (per un punto già deciso quella del suo passo,
+// altrimenti la prima aperta) e il suo oggetto.
+func (s *Service) requestsOf(ctx context.Context, tx pgx.Tx, meetingID string, ids []string) (reqOf, subject map[string]string, err error) {
+	q := govsql.New(tx)
+	reqOf, subject = map[string]string{}, map[string]string{}
+	pending, err := q.PendingRequestsOf(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, r := range pending {
+		reqOf[r.ElementID], subject[r.ElementID] = r.RequestID, r.Subject // l'ultima assegnata è la più vecchia: la prima aperta
+	}
+	decided, err := q.MeetingItemRequests(ctx, meetingID)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, r := range decided {
+		reqOf[r.ElementID], subject[r.ElementID] = r.RequestID, r.Subject
+	}
+	return reqOf, subject, nil
+}
+
+// priorDecisionsOf raccoglie, per richiesta, le decisioni già prese nei passi precedenti (fuori da questa seduta).
+func priorDecisionsOf(ctx context.Context, tx pgx.Tx, meetingID string, reqOf map[string]string) (map[string][]PriorDecision, error) {
+	prior := map[string][]PriorDecision{}
+	if len(reqOf) == 0 {
+		return prior, nil
+	}
+	reqs := make([]string, 0, len(reqOf))
+	for _, r := range reqOf {
+		reqs = append(reqs, r)
+	}
+	rows, err := govsql.New(tx).PriorDecisions(ctx, govsql.PriorDecisionsParams{RequestIds: reqs, MeetingID: meetingID})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		prior[r.RequestID] = append(prior[r.RequestID], PriorDecision{Stage: r.Stage, Approver: r.Approver, DecidedBy: r.DecidedBy,
+			Outcome: r.Decision, Note: r.Comment, Conditions: r.Conditions, DecidedAt: r.DecidedAt})
+	}
+	return prior, nil
 }
 
 // fillConflicts cerca tra i membri del comitato (presidente e segretario compresi) chi è sponsor, richiedente o
@@ -180,24 +171,15 @@ func (s *Service) fillConflicts(ctx context.Context, tx pgx.Tx, m *Meeting, ids 
 	if len(members) == 0 {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `select sh.element_id::text, sh.member_id::text, mb.display_name, r.key, r.name
-		from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = any($3::text[])
-		join members mb on mb.tenant_id = sh.tenant_id and mb.id = sh.member_id
-		where sh.element_id = any($1::uuid[]) and sh.member_id = any($2::uuid[])
-		order by mb.display_name, r.key`, ids, members, conflictRoles)
+	rows, err := govsql.New(tx).ConflictRoles(ctx, govsql.ConflictRolesParams{ElementIds: ids, MemberIds: members, RoleKeys: conflictRoles})
 	if err != nil {
 		return err
 	}
 	found := map[string][]Conflict{}
-	var el string
-	var c Conflict
-	if _, err := pgx.ForEachRow(rows, []any{&el, &c.MemberID, &c.Name, &c.Role, &c.RoleName}, func() error {
-		c.IsChair = m.ChairID != nil && *m.ChairID == c.MemberID
-		found[el] = append(found[el], c)
-		return nil
-	}); err != nil {
-		return err
+	for _, r := range rows {
+		c := Conflict{MemberID: r.MemberID, Name: r.DisplayName, Role: r.Key, RoleName: r.Name,
+			IsChair: m.ChairID != nil && *m.ChairID == r.MemberID}
+		found[r.ElementID] = append(found[r.ElementID], c)
 	}
 	for i := range m.Items {
 		if f := found[m.Items[i].ElementID]; f != nil {

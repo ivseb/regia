@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 )
 
 // Modello «Scheda di progetto»: la documentazione di un progetto in una pagina. Nasce dal progetto
@@ -88,8 +89,7 @@ func (s *Service) CreateFromTemplate(ctx context.Context, tx pgx.Tx, actor engin
 	default:
 		return nil, err
 	}
-	var author string
-	_ = tx.QueryRow(ctx, `select display_name from members where id::text = $1`, actor.MemberID).Scan(&author)
+	author, _ := knowledgesql.New(tx).MemberName(ctx, actor.MemberID)
 	body := fillWith(text, title, author, time.Now(), in.Vars)
 	pv, err := s.CreatePage(ctx, tx, actor, sp.Key, CreateInput{Title: title, Template: tplRef, Body: body, Note: in.Note})
 	if err != nil {

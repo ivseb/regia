@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/governance/internal/govsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 )
@@ -148,19 +149,15 @@ func (s *Service) OnDecision(purpose string, fn DecisionHook) {
 // le proposte, come sempre.
 func (s *Service) enrollOnOpen(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, _ string, bodyIDs []string) error {
 	for _, bid := range bodyIDs {
-		var auto bool
-		var name string
-		err := tx.QueryRow(ctx, `select auto_agenda, name from governance_bodies where id::text = $1 and not archived`, bid).Scan(&auto, &name)
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !auto) {
+		q := govsql.New(tx)
+		body, err := q.AutoAgendaBody(ctx, bid)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !body.AutoAgenda) {
 			continue
 		}
 		if err != nil {
 			return err
 		}
-		var mid string
-		var at time.Time
-		err = tx.QueryRow(ctx, `select id::text, scheduled_at from meetings where body_id::text = $1 and status in ('planned', 'convened')
-			and scheduled_at >= now() - interval '12 hours' order by scheduled_at, id limit 1`, bid).Scan(&mid, &at)
+		next, err := q.NextOpenMeeting(ctx, bid)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
 		}
@@ -168,31 +165,36 @@ func (s *Service) enrollOnOpen(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return err
 		}
 		// Già in una seduta aperta dell'organo (con l'esito ancora da dare): non si iscrive due volte.
-		var already bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from meeting_items i join meetings m on m.tenant_id = i.tenant_id and m.id = i.meeting_id
-			where i.element_id = $1 and i.outcome is null and m.body_id::text = $2 and m.status in ('planned', 'convened', 'held'))`, el.ID, bid).Scan(&already); err != nil {
+		already, err := q.ElementInOpenMeeting(ctx, govsql.ElementInOpenMeetingParams{ElementID: el.ID, BodyID: bid})
+		if err != nil {
 			return err
 		}
 		if already {
 			continue
 		}
-		if _, err := s.addItemIfAbsent(ctx, tx, actor, mid, name, at, el.ID, PurposeDecision); err != nil {
+		if _, err := s.addItemIfAbsent(ctx, tx, actor, next.ID, body.Name, next.ScheduledAt, el.ID, PurposeDecision); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+// agendaActivity è il fatto che compare nella storia della richiesta iscritta all'ordine del giorno.
+type agendaActivity struct {
+	MeetingID   string    `json:"meeting_id"`
+	Body        string    `json:"body"`
+	ScheduledAt time.Time `json:"scheduled_at"`
+	Purpose     string    `json:"purpose"`
+}
+
 // addItemIfAbsent iscrive il punto come proposto dal sistema, se l'elemento non c'è già: dice se l'ha aggiunto.
 func (s *Service) addItemIfAbsent(ctx context.Context, tx pgx.Tx, actor engine.Actor, meetingID, body string, at time.Time, elementID, purpose string) (bool, error) {
-	tag, err := tx.Exec(ctx, `insert into meeting_items (tenant_id, meeting_id, element_id, ordinal, proposed, purpose)
-		values (app_tenant(), $1, $2, coalesce((select max(ordinal) from meeting_items where meeting_id = $1), 0) + 1, true, $3)
-		on conflict (tenant_id, meeting_id, element_id) do nothing`, meetingID, elementID, purpose)
-	if err != nil || tag.RowsAffected() == 0 {
+	n, err := govsql.New(tx).AddAgendaItem(ctx, govsql.AddAgendaItemParams{MeetingID: meetingID, ElementID: elementID, Purpose: purpose})
+	if err != nil || n == 0 {
 		return false, err
 	}
 	return true, engine.AddActivity(ctx, tx, elementID, actor.MemberID, "meeting", "agenda",
-		map[string]any{"meeting_id": meetingID, "body": body, "scheduled_at": at, "purpose": purpose}, nil)
+		agendaActivity{MeetingID: meetingID, Body: body, ScheduledAt: at, Purpose: purpose}, nil)
 }
 
 // ComposeAgenda compone l'ordine del giorno della seduta: le richieste in attesa dell'organo e i punti dei
@@ -216,23 +218,22 @@ func (s *Service) ComposeAgenda(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 func (s *Service) composeAgenda(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting) (int, error) {
-	var auto, ratify bool
-	var sample int
-	if err := tx.QueryRow(ctx, `select auto_agenda, sample_size, ratify_offsession from governance_bodies where id::text = $1`, m.BodyID).Scan(&auto, &sample, &ratify); err != nil {
+	q := govsql.New(tx)
+	settings, err := q.BodyComposeSettings(ctx, m.BodyID)
+	if err != nil {
 		return 0, err
 	}
+	auto, ratify, sample := settings.AutoAgenda, settings.RatifyOffsession, int(settings.SampleSize)
 	if !auto && !ratify {
 		return 0, nil
 	}
-	var since *time.Time
-	if err := tx.QueryRow(ctx, `select max(scheduled_at) from meetings where body_id::text = $1 and id::text <> $2 and status <> 'cancelled' and scheduled_at < $3`,
-		m.BodyID, m.ID, m.ScheduledAt).Scan(&since); err != nil {
+	since, err := q.PreviousMeetingAt(ctx, govsql.PreviousMeetingAtParams{BodyID: m.BodyID, MeetingID: m.ID, Before: m.ScheduledAt})
+	if err != nil {
 		return 0, err
 	}
 	added := 0
 	var ps []Proposal
 	if auto { // le proposte e i compositori dei moduli valgono con l'ordine del giorno automatico; la ratifica anche senza
-		var err error
 		if ps, err = proposals(ctx, tx, m.BodyID, m.ID); err != nil {
 			return 0, err
 		}
@@ -270,8 +271,10 @@ func (s *Service) composeAgenda(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	if added > 0 {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.compose", EntityType: "meeting", EntityID: m.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"added": added}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.compose", EntityType: "meeting", EntityID: m.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+			Added int `json:"added"`
+		}{added}); err != nil {
 			return 0, err
 		}
 	}
@@ -292,10 +295,7 @@ func (s *Service) afterDecision(ctx context.Context, tx pgx.Tx, actor engine.Act
 // «» se non è mai stato un punto di revisione, «da fare» se il punto non è ancora deciso, poi «confermata»,
 // «negativa» (non confermata) o «da fare» se rinviata. Alimenta il fatto «post_review».
 func PostReviewState(ctx context.Context, tx pgx.Tx, elementID string) (string, error) {
-	var outcome *string
-	err := tx.QueryRow(ctx, `select i.outcome from meeting_items i join meetings m on m.tenant_id = i.tenant_id and m.id = i.meeting_id
-		where i.element_id::text = $1 and i.purpose = 'retrospective_review' and m.status <> 'cancelled'
-		order by (i.outcome is null or i.outcome = 'deferred') desc, i.decided_at desc nulls last, m.scheduled_at desc limit 1`, elementID).Scan(&outcome)
+	outcome, err := govsql.New(tx).PostReviewOutcome(ctx, elementID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}

@@ -22,6 +22,7 @@ type DB struct {
 	limitAcquisitions bool
 }
 
+// Open apre i due pool (piattaforma con ownerURL, applicativo con appURL) con i limiti di default.
 func Open(ctx context.Context, ownerURL, appURL string) (*DB, error) {
 	return OpenConfigured(ctx, ownerURL, appURL, config.DatabaseDefaults())
 }
@@ -78,6 +79,7 @@ func newPool(ctx context.Context, url string, maxConns int32, options config.Dat
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
+// Close chiude i due pool, quello applicativo e quello di piattaforma; si chiama una volta all'arresto.
 func (d *DB) Close() {
 	d.App.Close()
 	d.Owner.Close()

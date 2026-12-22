@@ -20,6 +20,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/planning"
+	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -32,6 +33,9 @@ const (
 	reviewType  = "review"
 )
 
+// Service è il modulo degli status report, del cruscotto di portafoglio e del portale del richiedente. I campi
+// funzione sono agganci dei moduli dei progetti, collegati dal server; se mancano, il report resta quello
+// della sola richiesta.
 type Service struct {
 	eng  *engine.Service
 	plan *planning.Service
@@ -74,8 +78,8 @@ type clock struct {
 }
 
 func (s *Service) clock(ctx context.Context, tx pgx.Tx) (clock, error) {
-	var tz string
-	if err := tx.QueryRow(ctx, `select coalesce((select default_timezone from tenants where id = app_tenant()), 'Europe/Rome')`).Scan(&tz); err != nil {
+	tz, err := reportsql.New(tx).TenantTimezone(ctx)
+	if err != nil {
 		return clock{}, err
 	}
 	loc, err := time.LoadLocation(tz)
@@ -135,6 +139,9 @@ type Indicator struct {
 	Query string `json:"query"`
 }
 
+// Settings sono le impostazioni dei report dell'organizzazione: periodicità predefinita, giorni di preavviso
+// del promemoria, fasi in cui il report è atteso e indicatori normativi del cruscotto. CanEdit vale per chi
+// governa il portafoglio o amministra.
 type Settings struct {
 	Frequency    string      `json:"frequency"`
 	ReminderDays int         `json:"reminder_days"`
@@ -155,19 +162,16 @@ func defaultSettings(ctx context.Context, tx pgx.Tx) Settings {
 // GetSettings legge le impostazioni del tenant (quelle di default se mancano).
 func GetSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	st := defaultSettings(ctx, tx)
-	var reg []byte
-	var at time.Time
-	err := tx.QueryRow(ctx, `select frequency, reminder_days, phases, regulatory, updated_at from report_settings`).
-		Scan(&st.Frequency, &st.ReminderDays, &st.Phases, &reg, &at)
+	row, err := reportsql.New(tx).GetReportSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
 	if err != nil {
 		return st, err
 	}
-	st.UpdatedAt = &at
+	st.Frequency, st.ReminderDays, st.Phases, st.UpdatedAt = row.Frequency, int(row.ReminderDays), row.Phases, &row.UpdatedAt
 	st.Regulatory = nil
-	if err := json.Unmarshal(reg, &st.Regulatory); err != nil {
+	if err := json.Unmarshal(row.Regulatory, &st.Regulatory); err != nil {
 		return st, err
 	}
 	if st.Phases == nil {
@@ -194,6 +198,7 @@ func (s *Service) Settings(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	return st, err
 }
 
+// SettingsInput è la modifica delle impostazioni dei report: valgono solo i campi presenti (non nil).
 type SettingsInput struct {
 	Frequency    *string      `json:"frequency"`
 	ReminderDays *int         `json:"reminder_days"`
@@ -223,66 +228,81 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		st.ReminderDays = *in.ReminderDays
 	}
 	if in.Phases != nil {
-		t, err := engine.LoadType(ctx, tx, requestType)
+		out, err := s.cleanPhases(ctx, tx, *in.Phases)
 		if err != nil {
 			return st, err
-		}
-		known := map[string]bool{}
-		for _, p := range t.States {
-			known[p.Name] = true
-		}
-		out := []string{}
-		for _, p := range *in.Phases {
-			p = strings.TrimSpace(p)
-			if p == "" {
-				continue
-			}
-			if !known[p] {
-				return st, engine.NotFound("phases", "", "fase «%s» inesistente nel processo delle richieste", p)
-			}
-			out = append(out, p)
 		}
 		st.Phases = out
 	}
 	if in.Regulatory != nil {
-		out := []Indicator{}
-		for i, r := range *in.Regulatory {
-			r.Label, r.Query = strings.TrimSpace(r.Label), strings.TrimSpace(r.Query)
-			if r.Label == "" || r.Query == "" {
-				return st, engine.Required("regulatory", "indicatore %d: servono etichetta e query", i+1)
-			}
-			if len(r.Label) > 40 || len(r.Query) > 500 {
-				return st, engine.Required("regulatory", "indicatore %d: etichetta fino a 40 caratteri, query fino a 500", i+1)
-			}
-			// La query deve essere valida nel tenant (campi, valori), non solo nella sintassi.
-			if _, err := s.eng.Search(ctx, tx, actor, "tipo: "+requestType+" "+r.Query, 1, ""); err != nil {
-				var qe *engine.QueryError
-				if errors.As(err, &qe) {
-					return st, engine.Required("regulatory", "indicatore «%s»: %s", r.Label, qe.Msg)
-				}
-				return st, err
-			}
-			out = append(out, r)
-		}
-		if len(out) > 8 {
-			return st, engine.InvalidCode("validation.report.regulatory_too_many", "regulatory", "al massimo 8 indicatori")
+		out, err := s.cleanRegulatory(ctx, tx, actor, *in.Regulatory)
+		if err != nil {
+			return st, err
 		}
 		st.Regulatory = out
 	}
 	reg, _ := json.Marshal(st.Regulatory)
-	if _, err := tx.Exec(ctx, `insert into report_settings (tenant_id, frequency, reminder_days, phases, regulatory, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, now())
-		on conflict (tenant_id) do update set frequency = excluded.frequency, reminder_days = excluded.reminder_days,
-			phases = excluded.phases, regulatory = excluded.regulatory, updated_by = excluded.updated_by, updated_at = now()`,
-		st.Frequency, st.ReminderDays, st.Phases, reg, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := reportsql.New(tx).PutReportSettings(ctx, reportsql.PutReportSettingsParams{Frequency: st.Frequency,
+		ReminderDays: int32(st.ReminderDays), Phases: st.Phases, Regulatory: reg, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return st, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "report.settings.update", EntityType: "report_settings",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"frequency": st.Frequency, "reminder_days": st.ReminderDays, "phases": len(st.Phases), "regulatory": len(st.Regulatory)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "report.settings.update", EntityType: "report_settings",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		settingsAudit{Frequency: st.Frequency, ReminderDays: st.ReminderDays, Phases: len(st.Phases), Regulatory: len(st.Regulatory)}); err != nil {
 		return st, err
 	}
 	return s.Settings(ctx, tx, actor)
+}
+
+// cleanPhases tiene solo le fasi che esistono nel processo delle richieste.
+func (s *Service) cleanPhases(ctx context.Context, tx pgx.Tx, phases []string) ([]string, error) {
+	t, err := engine.LoadType(ctx, tx, requestType)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, p := range t.States {
+		known[p.Name] = true
+	}
+	out := []string{}
+	for _, p := range phases {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if !known[p] {
+			return nil, engine.NotFound("phases", "", "fase «%s» inesistente nel processo delle richieste", p)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// cleanRegulatory valida gli indicatori normativi, query compresa, nel tenant.
+func (s *Service) cleanRegulatory(ctx context.Context, tx pgx.Tx, actor engine.Actor, in []Indicator) ([]Indicator, error) {
+	out := []Indicator{}
+	for i, r := range in {
+		r.Label, r.Query = strings.TrimSpace(r.Label), strings.TrimSpace(r.Query)
+		if r.Label == "" || r.Query == "" {
+			return nil, engine.Required("regulatory", "indicatore %d: servono etichetta e query", i+1)
+		}
+		if len(r.Label) > 40 || len(r.Query) > 500 {
+			return nil, engine.Required("regulatory", "indicatore %d: etichetta fino a 40 caratteri, query fino a 500", i+1)
+		}
+		// La query deve essere valida nel tenant (campi, valori), non solo nella sintassi.
+		if _, err := s.eng.Search(ctx, tx, actor, "tipo: "+requestType+" "+r.Query, 1, ""); err != nil {
+			var qe *engine.QueryError
+			if errors.As(err, &qe) {
+				return nil, engine.Required("regulatory", "indicatore «%s»: %s", r.Label, qe.Msg)
+			}
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	if len(out) > 8 {
+		return nil, engine.InvalidCode("validation.report.regulatory_too_many", "regulatory", "al massimo 8 indicatori")
+	}
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------

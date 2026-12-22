@@ -11,6 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
+// GuidanceInput è lo stato della richiesta guidata: lo stadio (Stage), le risposte già date per campo (Answers) e Next, il campo di cui il modello deve chiedere. Scenario e Multiple indirizzano le domande verso trasferimenti, continuità e coerenza tra canali.
 type GuidanceInput struct {
 	Scenario string            `json:"scenario,omitempty"`
 	Stage    string            `json:"stage"`
@@ -20,6 +21,8 @@ type GuidanceInput struct {
 	Multiple bool              `json:"multiple"`
 	Next     string            `json:"next"`
 }
+
+// GuidanceNote è l'aiuto che il modello dà per il prossimo passo: titolo e riassunto fedeli di ciò che si sa, una sola domanda, il perché e un esempio da verificare con un collega. Tutti i campi sono obbligatori e di lunghezza limitata.
 type GuidanceNote struct {
 	Title    string `json:"title"`
 	Summary  string `json:"summary"`
@@ -37,6 +40,7 @@ Restituisci un unico oggetto JSON senza markdown con cinque stringhe.
 "why" in una frase quale errore pratico o ricircolo evitiamo con la domanda.
 "check" un esempio che si possa verificare con un collega, distinguendo l'esito ancora da decidere. Solo testo. Non proporre una stima economica.`
 
+// Guidance suggerisce la prossima domanda della richiesta guidata, con il perché e un controllo verificabile. Serve portal.submit o element.write; le risposte sono mascherate prima dell'invio. Un campo vuoto o troppo lungo rende la risposta incompleta (502).
 func (s *Service) Guidance(ctx context.Context, tenant string, a engine.Actor, in GuidanceInput) (GuidanceNote, error) {
 	var out GuidanceNote
 	if a.MemberID == "" || !(a.Has("portal.submit") || a.Has("element.write")) {

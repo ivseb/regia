@@ -39,64 +39,94 @@ func riconosci(env func(string) string, git gitFn) Ambiente {
 		a = githubActions(env)
 		a.Sistema, a.Provider = "github-actions", "github"
 	case env("GITLAB_CI") != "":
-		a = Ambiente{Sistema: "gitlab-ci", Provider: "gitlab", Repository: env("CI_PROJECT_PATH"), RepoURL: env("CI_PROJECT_URL"),
-			Commit: env("CI_COMMIT_SHA"), Tag: env("CI_COMMIT_TAG"), Esecuzione: env("CI_PIPELINE_URL"), IDRun: env("CI_PIPELINE_ID")}
-		if a.Tag == "" {
-			a.Ramo = primo(env("CI_COMMIT_BRANCH"), env("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"), env("CI_COMMIT_REF_NAME"))
-		}
-		a.pr(env("CI_MERGE_REQUEST_IID"), env("CI_MERGE_REQUEST_TITLE"), env("CI_MERGE_REQUEST_TARGET_BRANCH_NAME"))
+		a = gitlabCI(env)
 	case env("JENKINS_URL") != "":
-		a = Ambiente{Sistema: "jenkins", Provider: "other", Commit: env("GIT_COMMIT"), Tag: env("TAG_NAME"),
-			Esecuzione: env("BUILD_URL"), IDRun: env("BUILD_NUMBER")}
-		if _, p := dividiURLGit(env("GIT_URL")); p != "" {
-			a.Repository = p
-			a.RepoURL = urlRepoDa(env("GIT_URL"))
-			if prov := providerDaHost(hostDi(env("GIT_URL"))); prov != "" {
-				a.Provider = prov
-			}
-		}
-		a.Ramo = strings.TrimPrefix(primo(env("CHANGE_BRANCH"), env("BRANCH_NAME"), env("GIT_BRANCH")), "origin/")
-		a.pr(env("CHANGE_ID"), env("CHANGE_TITLE"), env("CHANGE_TARGET"))
-		if a.Tag != "" && a.Ramo == a.Tag {
-			a.Ramo = ""
-		}
+		a = jenkinsCI(env)
 	case env("TF_BUILD") != "":
-		a = Ambiente{Sistema: "azure-devops", Provider: "azure_devops", Repository: env("BUILD_REPOSITORY_NAME"), RepoURL: env("BUILD_REPOSITORY_URI"),
-			Commit: env("BUILD_SOURCEVERSION"), IDRun: env("BUILD_BUILDID")}
-		ref := env("BUILD_SOURCEBRANCH")
-		switch {
-		case strings.HasPrefix(ref, "refs/tags/"):
-			a.Tag = strings.TrimPrefix(ref, "refs/tags/")
-		case strings.HasPrefix(ref, "refs/heads/"):
-			a.Ramo = strings.TrimPrefix(ref, "refs/heads/")
-		case env("SYSTEM_PULLREQUEST_SOURCEBRANCH") != "":
-			a.Ramo = strings.TrimPrefix(env("SYSTEM_PULLREQUEST_SOURCEBRANCH"), "refs/heads/")
-		}
-		a.pr(primo(env("SYSTEM_PULLREQUEST_PULLREQUESTNUMBER"), env("SYSTEM_PULLREQUEST_PULLREQUESTID")), "", env("SYSTEM_PULLREQUEST_TARGETBRANCH"))
-		if col := strings.TrimRight(env("SYSTEM_TEAMFOUNDATIONCOLLECTIONURI"), "/"); col != "" && a.IDRun != "" {
-			a.Esecuzione = col + "/" + url.PathEscape(env("SYSTEM_TEAMPROJECT")) + "/_build/results?buildId=" + a.IDRun
-		}
+		a = azureDevOps(env)
 	case env("BITBUCKET_BUILD_NUMBER") != "":
-		a = Ambiente{Sistema: "bitbucket-pipelines", Provider: "bitbucket", Repository: env("BITBUCKET_REPO_FULL_NAME"), RepoURL: env("BITBUCKET_GIT_HTTP_ORIGIN"),
-			Commit: env("BITBUCKET_COMMIT"), Ramo: env("BITBUCKET_BRANCH"), Tag: env("BITBUCKET_TAG"), IDRun: env("BITBUCKET_BUILD_NUMBER")}
-		if o := strings.TrimRight(env("BITBUCKET_GIT_HTTP_ORIGIN"), "/"); o != "" {
-			a.Esecuzione = o + "/pipelines/results/" + a.IDRun
-		}
-		a.pr(env("BITBUCKET_PR_ID"), "", env("BITBUCKET_PR_DESTINATION_BRANCH"))
+		a = bitbucketPipelines(env)
 	case env("CIRCLECI") != "":
-		a = Ambiente{Sistema: "circleci", Provider: "other", Commit: env("CIRCLE_SHA1"), Ramo: env("CIRCLE_BRANCH"), Tag: env("CIRCLE_TAG"),
-			Esecuzione: env("CIRCLE_BUILD_URL"), IDRun: primo(env("CIRCLE_WORKFLOW_ID"), env("CIRCLE_BUILD_NUM"))}
-		if u, n := env("CIRCLE_PROJECT_USERNAME"), env("CIRCLE_PROJECT_REPONAME"); u != "" && n != "" {
-			a.Repository = u + "/" + n
-		}
-		if r := env("CIRCLE_REPOSITORY_URL"); r != "" {
-			a.RepoURL = urlRepoDa(r)
-			if prov := providerDaHost(hostDi(r)); prov != "" {
-				a.Provider = prov
-			}
-		}
+		a = circleCI(env)
 	default:
 		a = daGit(git)
+	}
+	return a
+}
+
+// gitlabCI legge le variabili di GitLab CI.
+func gitlabCI(env func(string) string) Ambiente {
+	a := Ambiente{Sistema: "gitlab-ci", Provider: "gitlab", Repository: env("CI_PROJECT_PATH"), RepoURL: env("CI_PROJECT_URL"),
+		Commit: env("CI_COMMIT_SHA"), Tag: env("CI_COMMIT_TAG"), Esecuzione: env("CI_PIPELINE_URL"), IDRun: env("CI_PIPELINE_ID")}
+	if a.Tag == "" {
+		a.Ramo = primo(env("CI_COMMIT_BRANCH"), env("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"), env("CI_COMMIT_REF_NAME"))
+	}
+	a.pr(env("CI_MERGE_REQUEST_IID"), env("CI_MERGE_REQUEST_TITLE"), env("CI_MERGE_REQUEST_TARGET_BRANCH_NAME"))
+	return a
+}
+
+// jenkinsCI legge le variabili di Jenkins.
+func jenkinsCI(env func(string) string) Ambiente {
+	a := Ambiente{Sistema: "jenkins", Provider: "other", Commit: env("GIT_COMMIT"), Tag: env("TAG_NAME"),
+		Esecuzione: env("BUILD_URL"), IDRun: env("BUILD_NUMBER")}
+	if _, p := dividiURLGit(env("GIT_URL")); p != "" {
+		a.Repository = p
+		a.RepoURL = urlRepoDa(env("GIT_URL"))
+		if prov := providerDaHost(hostDi(env("GIT_URL"))); prov != "" {
+			a.Provider = prov
+		}
+	}
+	a.Ramo = strings.TrimPrefix(primo(env("CHANGE_BRANCH"), env("BRANCH_NAME"), env("GIT_BRANCH")), "origin/")
+	a.pr(env("CHANGE_ID"), env("CHANGE_TITLE"), env("CHANGE_TARGET"))
+	if a.Tag != "" && a.Ramo == a.Tag {
+		a.Ramo = ""
+	}
+	return a
+}
+
+// azureDevOps legge le variabili di Azure DevOps.
+func azureDevOps(env func(string) string) Ambiente {
+	a := Ambiente{Sistema: "azure-devops", Provider: "azure_devops", Repository: env("BUILD_REPOSITORY_NAME"), RepoURL: env("BUILD_REPOSITORY_URI"),
+		Commit: env("BUILD_SOURCEVERSION"), IDRun: env("BUILD_BUILDID")}
+	ref := env("BUILD_SOURCEBRANCH")
+	switch {
+	case strings.HasPrefix(ref, "refs/tags/"):
+		a.Tag = strings.TrimPrefix(ref, "refs/tags/")
+	case strings.HasPrefix(ref, "refs/heads/"):
+		a.Ramo = strings.TrimPrefix(ref, "refs/heads/")
+	case env("SYSTEM_PULLREQUEST_SOURCEBRANCH") != "":
+		a.Ramo = strings.TrimPrefix(env("SYSTEM_PULLREQUEST_SOURCEBRANCH"), "refs/heads/")
+	}
+	a.pr(primo(env("SYSTEM_PULLREQUEST_PULLREQUESTNUMBER"), env("SYSTEM_PULLREQUEST_PULLREQUESTID")), "", env("SYSTEM_PULLREQUEST_TARGETBRANCH"))
+	if col := strings.TrimRight(env("SYSTEM_TEAMFOUNDATIONCOLLECTIONURI"), "/"); col != "" && a.IDRun != "" {
+		a.Esecuzione = col + "/" + url.PathEscape(env("SYSTEM_TEAMPROJECT")) + "/_build/results?buildId=" + a.IDRun
+	}
+	return a
+}
+
+// bitbucketPipelines legge le variabili di Bitbucket Pipelines.
+func bitbucketPipelines(env func(string) string) Ambiente {
+	a := Ambiente{Sistema: "bitbucket-pipelines", Provider: "bitbucket", Repository: env("BITBUCKET_REPO_FULL_NAME"), RepoURL: env("BITBUCKET_GIT_HTTP_ORIGIN"),
+		Commit: env("BITBUCKET_COMMIT"), Ramo: env("BITBUCKET_BRANCH"), Tag: env("BITBUCKET_TAG"), IDRun: env("BITBUCKET_BUILD_NUMBER")}
+	if o := strings.TrimRight(env("BITBUCKET_GIT_HTTP_ORIGIN"), "/"); o != "" {
+		a.Esecuzione = o + "/pipelines/results/" + a.IDRun
+	}
+	a.pr(env("BITBUCKET_PR_ID"), "", env("BITBUCKET_PR_DESTINATION_BRANCH"))
+	return a
+}
+
+// circleCI legge le variabili di CircleCI.
+func circleCI(env func(string) string) Ambiente {
+	a := Ambiente{Sistema: "circleci", Provider: "other", Commit: env("CIRCLE_SHA1"), Ramo: env("CIRCLE_BRANCH"), Tag: env("CIRCLE_TAG"),
+		Esecuzione: env("CIRCLE_BUILD_URL"), IDRun: primo(env("CIRCLE_WORKFLOW_ID"), env("CIRCLE_BUILD_NUM"))}
+	if u, n := env("CIRCLE_PROJECT_USERNAME"), env("CIRCLE_PROJECT_REPONAME"); u != "" && n != "" {
+		a.Repository = u + "/" + n
+	}
+	if r := env("CIRCLE_REPOSITORY_URL"); r != "" {
+		a.RepoURL = urlRepoDa(r)
+		if prov := providerDaHost(hostDi(r)); prov != "" {
+			a.Provider = prov
+		}
 	}
 	return a
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/modules/devsecops/connectors/servicenow/internal/servicenowsql"
 	"regia/internal/platform/db"
 )
 
@@ -75,10 +76,8 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	if !validID(integrationID) {
 		return notFound
 	}
-	var tenantID *string
-	if err := s.o.DB.Global(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "select connector_integration_tenant($1, 'servicenow')::text", integrationID).Scan(&tenantID)
-	}); err != nil {
+	tenantID, err := s.integrationTenant(ctx, integrationID)
+	if err != nil {
 		s.o.Log.Warn("webhook ServiceNow", "error", err)
 		return WebhookResult{Status: http.StatusServiceUnavailable, Message: "servizio temporaneamente non disponibile"}
 	}
@@ -95,52 +94,10 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	}
 	var res WebhookResult
 	var scope *Scope
-	err := s.o.DB.InTenant(ctx, *tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, sec, err := s.load(ctx, tx, integrationID)
-		if err != nil {
-			return err
-		}
-		if sec.WebhookSecret == "" {
-			res = notFound
-			return nil
-		}
-		if !VerifySignature(sec.WebhookSecret, body, h.Get("X-Regia-Signature")) {
-			res = WebhookResult{Status: http.StatusUnauthorized, Message: "firma mancante o non valida (X-Regia-Signature)"}
-			return nil
-		}
-		if len(delivery) > 100 {
-			res = WebhookResult{Status: http.StatusBadRequest, Message: "identificativo della consegna troppo lungo"}
-			return nil
-		}
-		var ev struct {
-			Table string `json:"table"`
-		}
-		if err := json.Unmarshal(body, &ev); err != nil {
-			res = WebhookResult{Status: http.StatusBadRequest, Message: "corpo non valido: serve JSON con il campo table"}
-			return nil
-		}
-		var sc Scope
-		switch strings.TrimSpace(ev.Table) {
-		case "incident":
-			sc.Incidents = true
-		case "change_request":
-			sc.Changes = true
-		default:
-			res = WebhookResult{Status: http.StatusOK, Message: "tabella ignorata: Regia legge solo incident e change_request"}
-			return nil
-		}
-		tag, err := tx.Exec(ctx, `insert into inbound_deliveries (tenant_id, integration_id, delivery_id) values (app_tenant(), $1, $2)
-			on conflict do nothing`, integrationID, delivery)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() == 0 {
-			res = WebhookResult{Status: http.StatusOK, Message: "consegna già ricevuta: ignorata"}
-			return nil
-		}
-		scope = &sc
-		res = WebhookResult{Status: http.StatusAccepted, Message: "sincronizzazione mirata avviata", Scope: sc.label()}
-		return nil
+	err = s.o.DB.InTenant(ctx, *tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		var err error
+		res, scope, err = s.acceptDelivery(ctx, tx, integrationID, delivery, h, body)
+		return err
 	})
 	if err == ErrNotFound {
 		return notFound
@@ -155,4 +112,45 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 		}
 	}
 	return res
+}
+
+// acceptDelivery verifica firma e consegna dentro la transazione e decide quale sincronizzazione
+// mirata avviare (nil: nessuna); restituisce la risposta da dare a ServiceNow.
+func (s *Service) acceptDelivery(ctx context.Context, tx pgx.Tx, integrationID, delivery string, h http.Header, body []byte) (WebhookResult, *Scope, error) {
+	_, sec, err := s.load(ctx, tx, integrationID)
+	if err != nil {
+		return WebhookResult{}, nil, err
+	}
+	if sec.WebhookSecret == "" {
+		return WebhookResult{Status: http.StatusNotFound, Message: "integrazione inesistente o senza webhook"}, nil, nil
+	}
+	if !VerifySignature(sec.WebhookSecret, body, h.Get("X-Regia-Signature")) {
+		return WebhookResult{Status: http.StatusUnauthorized, Message: "firma mancante o non valida (X-Regia-Signature)"}, nil, nil
+	}
+	if len(delivery) > 100 {
+		return WebhookResult{Status: http.StatusBadRequest, Message: "identificativo della consegna troppo lungo"}, nil, nil
+	}
+	var ev struct {
+		Table string `json:"table"`
+	}
+	if err := json.Unmarshal(body, &ev); err != nil {
+		return WebhookResult{Status: http.StatusBadRequest, Message: "corpo non valido: serve JSON con il campo table"}, nil, nil
+	}
+	var sc Scope
+	switch strings.TrimSpace(ev.Table) {
+	case "incident":
+		sc.Incidents = true
+	case "change_request":
+		sc.Changes = true
+	default:
+		return WebhookResult{Status: http.StatusOK, Message: "tabella ignorata: Regia legge solo incident e change_request"}, nil, nil
+	}
+	fresh, err := servicenowsql.New(tx).InsertDelivery(ctx, servicenowsql.InsertDeliveryParams{IntegrationID: integrationID, DeliveryID: delivery})
+	if err != nil {
+		return WebhookResult{}, nil, err
+	}
+	if fresh == 0 {
+		return WebhookResult{Status: http.StatusOK, Message: "consegna già ricevuta: ignorata"}, nil, nil
+	}
+	return WebhookResult{Status: http.StatusAccepted, Message: "sincronizzazione mirata avviata", Scope: sc.label()}, &sc, nil
 }

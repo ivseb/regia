@@ -12,19 +12,18 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
-	"os/exec"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-// LoadOptions descrive una misura di carico.
+// profileRole dà il ruolo del profilo i-esimo, a rotazione, così il carico si distribuisce tra i ruoli.
 func profileRole(i int) string {
 	return []string{"editor", "viewer", "portfolio_manager", "architect"}[i%4]
 }
 
+// LoadOptions descrive una misura di carico: server e credenziali, durata, concorrenza e numero di profili che lavorano insieme; Only restringe la prova agli scenari con quei nomi.
 type LoadOptions struct {
 	Profiles    int
 	Pause       time.Duration
@@ -134,8 +133,30 @@ func modules(o LoadOptions, w world) []scenario {
 		return func(c *client, _ *rand.Rand) error { _, err := c.call("GET", path, nil); return err }
 	}
 	space := func(r *rand.Rand) string { return w.spaces[r.IntN(len(w.spaces))] }
-	palette := "tipo: business_request, impact, application, logical_asset "
-	out := []scenario{
+	out := append(workScenarios(w, get, space), detailScenarios(key, get)...)
+	warmers["cruscotto"] = func(c *client) (worst time.Duration) {
+		for _, u := range append([]string{""}, w.units...) {
+			t0 := time.Now()
+			path := "/api/v1/dashboard/portfolio"
+			if u != "" {
+				path += "?unit=" + url.QueryEscape(u)
+			}
+			if _, err := c.call("GET", path, nil); err == nil {
+				worst = max(worst, time.Since(t0))
+			}
+		}
+		return worst
+	}
+	if w.big != "" {
+		out = append(out, scenario{"matrice requisiti 300×30", 2, 100 * time.Millisecond, // Come l'interfaccia: le prime 50 righe, il riepilogo è di tutta la matrice.
+			get("/api/v1/elements/" + w.big + "/requirements?limit=50")})
+	}
+	return out
+}
+
+// workScenarios sono gli scenari di board, backlog, cruscotto e inbox.
+func workScenarios(w world, get func(string) func(c *client, r *rand.Rand) error, space func(r *rand.Rand) string) []scenario {
+	return []scenario{
 		{"board dello sprint attivo", 3, 100 * time.Millisecond, func(c *client, r *rand.Rand) error {
 			return get("/api/v1/work/spaces/"+space(r)+"/board")(c, r)
 		}},
@@ -158,6 +179,13 @@ func modules(o LoadOptions, w world) []scenario {
 		{"inbox requisiti", 3, 100 * time.Millisecond, get("/api/v1/requirements/inbox")},
 		{"notifiche", 3, 100 * time.Millisecond, get("/api/v1/notifications")},
 		{"contatore notifiche", 4, 100 * time.Millisecond, get("/api/v1/notifications/count")},
+	}
+}
+
+// detailScenarios sono gli scenari della pagina di dettaglio, della roadmap, dei campi personalizzati e del ⌘K.
+func detailScenarios(key func(r *rand.Rand) string, get func(string) func(c *client, r *rand.Rand) error) []scenario {
+	palette := "tipo: business_request, impact, application, logical_asset "
+	return []scenario{
 		// La pagina di dettaglio chiede in parallelo dettaglio, commenti, collegamenti,
 		// osservatori, allegati e consegna; poi la storia (con l'id). Si misura il tempo totale.
 		{"pagina di dettaglio completa", 6, 100 * time.Millisecond, func(c *client, r *rand.Rand) error {
@@ -200,24 +228,6 @@ func modules(o LoadOptions, w world) []scenario {
 			return get(q(palette+key(r))+"&limit=8")(c, r)
 		}},
 	}
-	warmers["cruscotto"] = func(c *client) (worst time.Duration) {
-		for _, u := range append([]string{""}, w.units...) {
-			t0 := time.Now()
-			path := "/api/v1/dashboard/portfolio"
-			if u != "" {
-				path += "?unit=" + url.QueryEscape(u)
-			}
-			if _, err := c.call("GET", path, nil); err == nil {
-				worst = max(worst, time.Since(t0))
-			}
-		}
-		return worst
-	}
-	if w.big != "" {
-		out = append(out, scenario{"matrice requisiti 300×30", 2, 100 * time.Millisecond, // Come l'interfaccia: le prime 50 righe, il riepilogo è di tutta la matrice.
-			get("/api/v1/elements/" + w.big + "/requirements?limit=50")})
-	}
-	return out
 }
 
 func scenarios(o LoadOptions, sponsor string) []scenario {
@@ -298,28 +308,6 @@ func scenarios(o LoadOptions, sponsor string) []scenario {
 	}
 }
 
-// Result è l'esito di uno scenario.
-type Result struct {
-	Name     string
-	Count    int
-	Errors   int
-	P50, P95 time.Duration
-	P99, Max time.Duration
-	First    time.Duration // prima chiamata, a freddo
-	Budget   time.Duration
-	FirstErr string
-}
-
-func (r Result) OK() bool { return r.Errors == 0 && r.P95 <= r.Budget }
-
-// Report è l'esito della misura.
-type Report struct {
-	Results    []Result
-	Throughput float64
-	MaxRSSMB   float64
-	Duration   time.Duration
-}
-
 // Load esegue gli scenari in parallelo per la durata indicata.
 func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 	jar, _ := cookiejar.New(nil)
@@ -330,6 +318,47 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 		return nil, err
 	}
 	sponsor := me["active_tenant"].(map[string]any)["member_id"].(string)
+	scs, err := chooseScenarios(o, c, sponsor)
+	if err != nil {
+		return nil, err
+	}
+	total := 0
+	for _, s := range scs {
+		total += s.weight
+	}
+
+	sessions, err := loginProfiles(o, tr)
+	if err != nil {
+		return nil, err
+	}
+	stats := &loadStats{lat: map[string][]time.Duration{}, errs: map[string]int{}, firstErr: map[string]string{}}
+	stopRSS := make(chan struct{})
+	if o.PID > 0 {
+		go stats.watchRSS(o.PID, stopRSS)
+	}
+	cold := warmUp(ctx, c, scs)
+
+	deadline := time.Now().Add(o.Duration)
+	var wg sync.WaitGroup
+	start := time.Now()
+	for w := 0; w < o.Concurrency; w++ {
+		wg.Add(1)
+		go func(seed uint64) {
+			defer wg.Done()
+			worker := c
+			if len(sessions) > 0 {
+				worker = sessions[int(seed)%len(sessions)]
+			}
+			runWorker(ctx, o, worker, scs, total, seed, deadline, stats)
+		}(uint64(w + 1))
+	}
+	wg.Wait()
+	close(stopRSS)
+	return stats.report(scs, cold, time.Since(start)), nil
+}
+
+// chooseScenarios compone l'elenco degli scenari da eseguire, filtrato con --only; è un errore se resta vuoto.
+func chooseScenarios(o LoadOptions, c *client, sponsor string) ([]scenario, error) {
 	scs := scenarios(o, sponsor)
 	// Solo su richiesta, così i carichi storici restano confrontabili.
 	if len(o.Only) != 0 {
@@ -359,11 +388,11 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 	if len(scs) == 0 {
 		return nil, fmt.Errorf("nessuno scenario da eseguire")
 	}
-	total := 0
-	for _, s := range scs {
-		total += s.weight
-	}
+	return scs, nil
+}
 
+// loginProfiles apre le sessioni dei profili sintetici, se richiesti.
+func loginProfiles(o LoadOptions, tr *http.Transport) ([]*client, error) {
 	sessions := make([]*client, 0)
 	if o.Profiles < 0 || o.Profiles > o.Concurrency || o.Pause < 0 {
 		return nil, fmt.Errorf("numero di profili o pausa non validi")
@@ -377,50 +406,13 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 		}
 		sessions = append(sessions, cc)
 	}
-	var mu sync.Mutex
-	lat := map[string][]time.Duration{}
-	errs := map[string]int{}
-	firstErr := map[string]string{}
-	record := func(name string, d time.Duration, err error) {
-		mu.Lock()
-		defer mu.Unlock()
-		if err != nil {
-			errs[name]++
-			if firstErr[name] == "" {
-				firstErr[name] = err.Error()
-			}
-			return
-		}
-		lat[name] = append(lat[name], d)
-	}
+	return sessions, nil
+}
 
-	rss := 0.0
-	stopRSS := make(chan struct{})
-	if o.PID > 0 {
-		go func() {
-			t := time.NewTicker(500 * time.Millisecond)
-			defer t.Stop()
-			for {
-				select {
-				case <-stopRSS:
-					return
-				case <-t.C:
-					out, err := exec.Command("ps", "-o", "rss=", "-p", strconv.Itoa(o.PID)).Output()
-					if err == nil {
-						if kb, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64); err == nil && kb/1024 > rss {
-							mu.Lock()
-							rss = kb / 1024
-							mu.Unlock()
-						}
-					}
-				}
-			}
-		}()
-	}
-
-	// Riscaldamento: ogni scenario gira due volte prima della misura, da solo. La prima chiamata
-	// (cache fredda: piani, buffer di Postgres, viste in cache) si riporta a parte, nella colonna
-	// «primo»; p50 e p95 sono quelli a regime.
+// warmUp fa girare ogni scenario due volte prima della misura, da solo. La prima chiamata
+// (cache fredda: piani, buffer di Postgres, viste in cache) si riporta a parte, nella colonna
+// «primo»; p50 e p95 sono quelli a regime.
+func warmUp(ctx context.Context, c *client, scs []scenario) map[string]time.Duration {
 	cold := map[string]time.Duration{}
 	wr := rand.New(rand.NewPCG(99, 7))
 	for _, s := range scs {
@@ -440,112 +432,55 @@ func Load(ctx context.Context, o LoadOptions) (*Report, error) {
 			cold[s.name] = max(cold[s.name], warm(c))
 		}
 	}
-
-	deadline := time.Now().Add(o.Duration)
-	var wg sync.WaitGroup
-	start := time.Now()
-	for w := 0; w < o.Concurrency; w++ {
-		wg.Add(1)
-		go func(seed uint64) {
-			defer wg.Done()
-			worker := c
-			if len(sessions) > 0 {
-				worker = sessions[int(seed)%len(sessions)]
-			}
-
-			r := rand.New(rand.NewPCG(seed, 7))
-			for time.Now().Before(deadline) && ctx.Err() == nil {
-				if o.Pause > 0 {
-					time.Sleep(o.Pause)
-					if time.Now().After(deadline) || ctx.Err() != nil {
-						break
-					}
-				}
-				pick := r.IntN(total)
-				var s scenario
-				for _, s = range scs {
-					if pick < s.weight {
-						break
-					}
-					pick -= s.weight
-				}
-				if s.run == nil { // decima pagina col cursore
-					path := q("tipo: business_request")
-					var err error
-					var d time.Duration
-					for p := 0; p < 10 && err == nil; p++ {
-						t0 := time.Now()
-						var res map[string]any
-						res, err = worker.call("GET", path, nil)
-						d = time.Since(t0)
-						if err == nil {
-							next, _ := res["next"].(string)
-							if next == "" {
-								err = fmt.Errorf("pagine finite prima della decima")
-							}
-							path = q("tipo: business_request") + "&cursor=" + url.QueryEscape(next)
-						}
-					}
-					record(s.name, d, err)
-					continue
-				}
-				t0 := time.Now()
-				err := s.run(worker, r)
-				record(s.name, time.Since(t0), err)
-			}
-		}(uint64(w + 1))
-	}
-	wg.Wait()
-	close(stopRSS)
-	elapsed := time.Since(start)
-
-	rep := &Report{Duration: elapsed, MaxRSSMB: rss}
-	n := 0
-	for _, s := range scs {
-		d := lat[s.name]
-		sort.Slice(d, func(i, j int) bool { return d[i] < d[j] })
-		pct := func(p float64) time.Duration {
-			if len(d) == 0 {
-				return 0
-			}
-			return d[min(len(d)-1, int(float64(len(d))*p))]
-		}
-		res := Result{Name: s.name, Count: len(d), Errors: errs[s.name], Budget: s.budget, FirstErr: firstErr[s.name], First: cold[s.name],
-			P50: pct(0.50), P95: pct(0.95), P99: pct(0.99)}
-		if len(d) > 0 {
-			res.Max = d[len(d)-1]
-		}
-		n += len(d)
-		rep.Results = append(rep.Results, res)
-	}
-	rep.Throughput = float64(n) / elapsed.Seconds()
-	return rep, nil
+	return cold
 }
 
-// Print scrive il report in forma di tabella.
-func (r *Report) Print(w io.Writer) bool {
-	ok := true
-	fmt.Fprintf(w, "%-32s %7s %6s %9s %9s %9s %9s %9s %8s  %s\n", "scenario", "n", "errori", "p50", "p95", "p99", "max", "primo", "budget", "esito")
-	for _, x := range r.Results {
-		esito := "OK"
-		if !x.OK() {
-			esito, ok = "FUORI BUDGET", false
+// runWorker sceglie scenari a caso, secondo il peso, finché non scade il tempo o il contesto.
+func runWorker(ctx context.Context, o LoadOptions, worker *client, scs []scenario, total int, seed uint64, deadline time.Time, st *loadStats) {
+	r := rand.New(rand.NewPCG(seed, 7))
+	for time.Now().Before(deadline) && ctx.Err() == nil {
+		if o.Pause > 0 {
+			time.Sleep(o.Pause)
+			if time.Now().After(deadline) || ctx.Err() != nil {
+				break
+			}
 		}
-		fmt.Fprintf(w, "%-32s %7d %6d %9s %9s %9s %9s %9s %8s  %s\n", x.Name, x.Count, x.Errors,
-			ms(x.P50), ms(x.P95), ms(x.P99), ms(x.Max), ms(x.First), ms(x.Budget), esito)
-		if x.FirstErr != "" {
-			fmt.Fprintf(w, "    primo errore: %.200s\n", x.FirstErr)
+		pick := r.IntN(total)
+		var s scenario
+		for _, s = range scs {
+			if pick < s.weight {
+				break
+			}
+			pick -= s.weight
 		}
+		if s.run == nil { // decima pagina col cursore
+			d, err := tenthPage(worker)
+			st.record(s.name, d, err)
+			continue
+		}
+		t0 := time.Now()
+		err := s.run(worker, r)
+		st.record(s.name, time.Since(t0), err)
 	}
-	fmt.Fprintf(w, "\nrichieste al secondo: %.0f in %s", r.Throughput, r.Duration.Round(time.Second))
-	if r.MaxRSSMB > 0 {
-		fmt.Fprintf(w, " · memoria massima del server: %.1f MB (budget 50 MB)", r.MaxRSSMB)
-		if r.MaxRSSMB > 50 {
-			ok = false
-		}
-	}
-	fmt.Fprintln(w)
-	return ok
 }
 
-func ms(d time.Duration) string { return fmt.Sprintf("%.1fms", float64(d.Microseconds())/1000) }
+// tenthPage scorre dieci pagine col cursore e restituisce la durata dell'ultima richiesta.
+func tenthPage(worker *client) (time.Duration, error) {
+	path := q("tipo: business_request")
+	var err error
+	var d time.Duration
+	for p := 0; p < 10 && err == nil; p++ {
+		t0 := time.Now()
+		var res map[string]any
+		res, err = worker.call("GET", path, nil)
+		d = time.Since(t0)
+		if err == nil {
+			next, _ := res["next"].(string)
+			if next == "" {
+				err = fmt.Errorf("pagine finite prima della decima")
+			}
+			path = q("tipo: business_request") + "&cursor=" + url.QueryEscape(next)
+		}
+	}
+	return d, err
+}

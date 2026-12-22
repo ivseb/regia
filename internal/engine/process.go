@@ -8,7 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/processsql"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // FactsFunc aggiunge ai fatti di un elemento quelli del modulo (es. stima e driver della domanda).
@@ -47,31 +49,20 @@ func (s *Service) ElementFacts(ctx context.Context, tx pgx.Tx, el *Element) (Fac
 			return nil, err
 		}
 	}
-	rows, err := tx.Query(ctx, `
-		select r.key, coalesce(m.display_name, g.name, '')
-		from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and assignment_active(sh.valid_from, sh.expires_at)`, el.ID)
+	holders, err := processsql.New(tx).ElementRoleHolders(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	roles := map[string][]any{}
-	var rk, name string
-	if _, err := pgx.ForEachRow(rows, []any{&rk, &name}, func() error {
-		roles[rk] = append(roles[rk], name)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, h := range holders {
+		roles[sqlval.Deref(h.Key)] = append(roles[sqlval.Deref(h.Key)], h.Holder)
 	}
 	for k, v := range roles {
 		f.Set("role."+k, v...)
 	}
 	fns := s.hooks.Facts[el.TypeKey]
 	if len(fns) == 0 && len(s.hooks.ModuleFacts) > 0 {
-		var module string
-		if err := tx.QueryRow(ctx, "select module from element_types where id = $1", el.TypeID).Scan(&module); err == nil {
+		if module, err := processsql.New(tx).ElementTypeModule(ctx, el.TypeID); err == nil {
 			fns = s.hooks.ModuleFacts[module]
 		}
 	}
@@ -122,32 +113,19 @@ func (s *Service) StartProcess(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if _, err := s.ActivateDue(ctx, tx); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select p.id, p.name, p.applies_when, v.id, v.number
-		from process_definitions p
-		join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status = 'published'
-		where p.type_id = $1 and not p.archived
-		order by p.priority, p.key`, el.TypeID)
+	rows, err := processsql.New(tx).PublishedProcessCandidates(ctx, el.TypeID)
 	if err != nil {
 		return nil, err
 	}
-	type cand struct {
-		id, name, when, versionID string
-		number                    int
-	}
-	cands, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (cand, error) {
-		var c cand
-		err := r.Scan(&c.id, &c.name, &c.when, &c.versionID, &c.number)
-		return c, err
-	})
-	if err != nil {
-		return nil, err
+	cands := make([]variantCand, len(rows))
+	for i, r := range rows {
+		cands[i] = newProcessCandidate(r)
 	}
 	if len(cands) == 0 {
 		return el, nil
 	}
 	lf := &lazyFacts{s: s, el: el}
-	var chosen *cand
+	var chosen *variantCand
 	for i, c := range cands {
 		if c.when == "" {
 			chosen = &cands[i]
@@ -181,8 +159,8 @@ func (s *Service) StartProcess(ctx context.Context, tx pgx.Tx, actor Actor, el *
 	if !ok {
 		return nil, invalid("process", "il processo %q non ha una fase iniziale valida", chosen.name)
 	}
-	if _, err := tx.Exec(ctx, `update elements set process_version_id = $2, state_id = $3 where id = $1`,
-		el.ID, chosen.versionID, initial.ID); err != nil {
+	if err := processsql.New(tx).SetElementProcess(ctx, processsql.SetElementProcessParams{
+		ID: el.ID, VersionID: chosen.versionID, StateID: initial.ID}); err != nil {
 		return nil, err
 	}
 	el.ProcessVersionID, el.StateID, el.State, el.StateCategory = &chosen.versionID, &initial.ID, initial.Name, initial.Category
@@ -224,72 +202,98 @@ func (s *Service) checkGates(ctx context.Context, tx pgx.Tx, el *Element, w *Wor
 			out = append(out, GateResult{Key: key, Name: key, Message: "gate non definito nel processo"})
 			continue
 		}
-		r := GateResult{Key: g.Key, Name: g.Name, Passed: true}
-		if g.Condition != "" {
-			f, err := lf.get(ctx, tx)
-			if err != nil {
-				return nil, err
-			}
-			r.Passed = w.cond(g.Condition).Eval(f)
-		}
-		if r.Passed && g.Check != "" {
-			fn, ok := s.hooks.Guards[g.Check]
-			if !ok {
-				r.Passed = false
-				r.Message = "controllo " + g.Check + " non disponibile"
-			} else if err := fn(ctx, tx, el); err != nil {
-				var ve *ValidationError
-				if !errors.As(err, &ve) {
-					return nil, err
-				}
-				r.Passed, r.Message = false, ve.Msg
-			}
-		}
-		if !r.Passed && r.Message == "" {
-			r.Message = g.Message
-			if r.Message == "" {
-				r.Message = "condizione non soddisfatta: " + g.Name
-			}
-		}
-		if !r.Passed {
-			r.Remedy = gateRemedy(g)
-			items, err := s.gateItems(ctx, tx, el, g)
-			if err != nil {
-				return nil, err
-			}
-			r.Items = items
-			for _, it := range items {
-				if it.Head != "" {
-					r.Message = it.Head
-					break
-				}
-			}
-			if g.Warn {
-				r.Passed, r.Warning = true, true
-			}
+		r, err := s.evalGate(ctx, tx, el, w, g, lf)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, r)
 	}
 	for _, g := range tr.Requires {
-		r := GateResult{Key: g, Name: g, Passed: true}
-		fn, ok := s.hooks.Guards[g]
-		if !ok {
-			r.Passed, r.Message = false, "controllo "+g+" non disponibile"
-		} else if err := fn(ctx, tx, el); err != nil {
-			var ve *ValidationError
-			if !errors.As(err, &ve) {
-				return nil, err
-			}
-			r.Passed, r.Message = false, ve.Msg
-		}
-		if !r.Passed {
-			if rm, ok := remedyChecks[g]; ok {
-				r.Remedy = &rm
-			}
+		r, err := s.evalRequire(ctx, tx, el, g)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// evalGate valuta un cancello: condizione, controllo di sistema, rimedio e voci che bloccano.
+func (s *Service) evalGate(ctx context.Context, tx pgx.Tx, el *Element, w *Workflow, g Gate, lf *lazyFacts) (GateResult, error) {
+	r := GateResult{Key: g.Key, Name: g.Name, Passed: true}
+	if g.Condition != "" {
+		f, err := lf.get(ctx, tx)
+		if err != nil {
+			return r, err
+		}
+		r.Passed = w.cond(g.Condition).Eval(f)
+	}
+	if r.Passed && g.Check != "" {
+		fn, ok := s.hooks.Guards[g.Check]
+		if !ok {
+			r.Passed = false
+			r.Message = "controllo " + g.Check + " non disponibile"
+		} else if err := fn(ctx, tx, el); err != nil {
+			var ve *ValidationError
+			if !errors.As(err, &ve) {
+				return r, err
+			}
+			r.Passed, r.Message = false, ve.Msg
+		}
+	}
+	if !r.Passed && r.Message == "" {
+		r.Message = g.Message
+		if r.Message == "" {
+			r.Message = "condizione non soddisfatta: " + g.Name
+		}
+	}
+	if !r.Passed {
+		if err := s.explainFailedGate(ctx, tx, el, g, &r); err != nil {
+			return r, err
+		}
+	}
+	return r, nil
+}
+
+// explainFailedGate aggiunge a un cancello non superato rimedio e voci bloccanti; un cancello di conferma passa con avviso.
+func (s *Service) explainFailedGate(ctx context.Context, tx pgx.Tx, el *Element, g Gate, r *GateResult) error {
+	r.Remedy = gateRemedy(g)
+	items, err := s.gateItems(ctx, tx, el, g)
+	if err != nil {
+		return err
+	}
+	r.Items = items
+	for _, it := range items {
+		if it.Head != "" {
+			r.Message = it.Head
+			break
+		}
+	}
+	if g.Warn {
+		r.Passed, r.Warning = true, true
+	}
+	return nil
+}
+
+// evalRequire valuta il controllo "requires" di un passaggio dei processi semplici.
+func (s *Service) evalRequire(ctx context.Context, tx pgx.Tx, el *Element, g string) (GateResult, error) {
+	r := GateResult{Key: g, Name: g, Passed: true}
+	fn, ok := s.hooks.Guards[g]
+	if !ok {
+		r.Passed, r.Message = false, "controllo "+g+" non disponibile"
+	} else if err := fn(ctx, tx, el); err != nil {
+		var ve *ValidationError
+		if !errors.As(err, &ve) {
+			return r, err
+		}
+		r.Passed, r.Message = false, ve.Msg
+	}
+	if !r.Passed {
+		if rm, ok := remedyChecks[g]; ok {
+			r.Remedy = &rm
+		}
+	}
+	return r, nil
 }
 
 // runRules esegue le regole dell'evento ("create", "enter:<fase>", "exit:<fase>").
@@ -337,15 +341,14 @@ func (s *Service) runRulesWith(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		if !strings.EqualFold(r.On, event) {
 			continue
 		}
-		if kinds != nil && !slices.ContainsFunc(r.Actions, func(a Action) bool { return slices.Contains(kinds, a.Kind) }) {
+		if !ruleHasKinds(r, kinds) {
 			continue
 		}
 		if !versionLoaded && el.ProcessVersionID != nil {
-			pid, n, err := versionRef(ctx, tx, *el.ProcessVersionID)
-			if err != nil {
+			if err := loadRunVersion(ctx, tx, el, base); err != nil {
 				return err
 			}
-			base.ProcessID, base.VersionID, base.Version, versionLoaded = pid, *el.ProcessVersionID, n, true
+			versionLoaded = true
 		}
 		id := base.ProcessID + "/" + r.Key + "/" + el.ID
 		if chain.has(id) {
@@ -369,27 +372,9 @@ func (s *Service) runRulesWith(ctx context.Context, tx pgx.Tx, actor Actor, el *
 			}
 			run.Facts = f
 		}
-		var notes []string
-		did := false
-		for _, a := range r.Actions {
-			if kinds != nil && !slices.Contains(kinds, a.Kind) {
-				continue
-			}
-			actx := context.WithValue(withRule(ctx, id, automationKinds[a.Kind]), runKey{}, &run)
-			note, err := s.runRuleAction(actx, tx, actor, el, a)
-			if errors.Is(err, ErrNoEffect) {
-				continue // niente da fare (es. valutazione già aperta): nessuna voce nella storia
-			}
-			if err != nil {
-				return err
-			}
-			p := run.payload()
-			p["action"], p["note"] = a.Kind, note
-			if err := addActivity(ctx, tx, el.ID, actor.MemberID, "rule", r.Key, p, nil); err != nil {
-				return err
-			}
-			did = true
-			notes = append(notes, note)
+		notes, did, err := s.runRuleActions(ctx, tx, actor, el, r, id, &run, kinds)
+		if err != nil {
+			return err
 		}
 		// Il registro delle esecuzioni (automation_log.go): solo se la regola ha fatto qualcosa.
 		if did {
@@ -400,6 +385,48 @@ func (s *Service) runRulesWith(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		}
 	}
 	return nil
+}
+
+// loadRunVersion completa i dati dell'esecuzione con processo e versione dell'elemento.
+func loadRunVersion(ctx context.Context, tx pgx.Tx, el *Element, base *RuleRun) error {
+	pid, n, err := versionRef(ctx, tx, *el.ProcessVersionID)
+	if err != nil {
+		return err
+	}
+	base.ProcessID, base.VersionID, base.Version = pid, *el.ProcessVersionID, n
+	return nil
+}
+
+// ruleHasKinds dice se la regola ha almeno un'azione dei tipi richiesti (nessun filtro: sempre vero).
+func ruleHasKinds(r Rule, kinds []string) bool {
+	return kinds == nil || slices.ContainsFunc(r.Actions, func(a Action) bool { return slices.Contains(kinds, a.Kind) })
+}
+
+// runRuleActions esegue le azioni di una regola e le annota nella storia; dice se almeno una ha avuto effetto.
+func (s *Service) runRuleActions(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, r Rule, id string, run *RuleRun, kinds []string) ([]string, bool, error) {
+	var notes []string
+	did := false
+	for _, a := range r.Actions {
+		if kinds != nil && !slices.Contains(kinds, a.Kind) {
+			continue
+		}
+		actx := context.WithValue(withRule(ctx, id, automationKinds[a.Kind]), runKey{}, run)
+		note, err := s.runRuleAction(actx, tx, actor, el, a)
+		if errors.Is(err, ErrNoEffect) {
+			continue // niente da fare (es. valutazione già aperta): nessuna voce nella storia
+		}
+		if err != nil {
+			return notes, did, err
+		}
+		p := run.payload()
+		p["action"], p["note"] = a.Kind, note
+		if err := addActivity(ctx, tx, el.ID, actor.MemberID, "rule", r.Key, p, nil); err != nil {
+			return notes, did, err
+		}
+		did = true
+		notes = append(notes, note)
+	}
+	return notes, did, nil
 }
 
 // needsFacts: le azioni delle automazioni usano i fatti dell'elemento per i modelli di testo.
@@ -454,7 +481,8 @@ func (s *Service) runAction(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 	case "assign_role":
 		groupID := ""
 		if a.Group != "" {
-			err := tx.QueryRow(ctx, "select id from groups where lower(name) = lower($1)", a.Group).Scan(&groupID)
+			var err error
+			groupID, err = processsql.New(tx).GroupIDByName(ctx, a.Group)
 			if errors.Is(err, pgx.ErrNoRows) {
 				// Il gruppo è stato rinominato o archiviato dopo la pubblicazione: si segnala nella storia.
 				return "gruppo " + a.Group + " non trovato", nil

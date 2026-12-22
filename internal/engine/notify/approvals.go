@@ -5,6 +5,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/notify/internal/notifysql"
 	"regia/internal/platform/i18n"
 )
 
@@ -38,11 +39,7 @@ func withPhaseComment(ctx context.Context, tx pgx.Tx, elementID string, payload 
 	if to == "" {
 		return payload, nil
 	}
-	var comment string
-	err := tx.QueryRow(ctx, `select coalesce(a.added->>'comment', '') from activities a
-		where a.element_id = $1 and a.kind = 'state' and lower(a.added->>'name') = lower($2)
-		  and a.created_at = now()
-		order by a.id desc limit 1`, elementID, to).Scan(&comment)
+	comment, err := notifysql.New(tx).PhaseComment(ctx, notifysql.PhaseCommentParams{ElementID: elementID, Phase: to})
 	if err == pgx.ErrNoRows || comment == "" {
 		return payload, nil
 	}

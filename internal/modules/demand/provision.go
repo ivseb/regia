@@ -9,12 +9,16 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval"
+	"regia/internal/modules/demand/internal/requestsql"
 	"regia/internal/platform/db"
 )
 
 const (
+	// SpaceKey è la chiave dello spazio delle richieste di business.
 	SpaceKey = "DEM"
-	TypeKey  = "business_request"
+	// TypeKey è la chiave del tipo di elemento «richiesta di business».
+	TypeKey = "business_request"
 	// ApprovalStage è la fase in cui si apre l'approvazione dello stage-gate.
 	ApprovalStage = "Approvazione"
 )
@@ -41,22 +45,22 @@ var roles = []struct{ key, name string }{
 	{"compliance", "Compliance"},
 }
 
-func i64(v int64) *int64 { return &v }
-
-// Soglie di default decise il 2026-11-24 (demand.md §16): fino a 50k lo sponsor,
-// fino a 250k anche il PMO, oltre anche il comitato investimenti. Importi in centesimi.
-func defaultPolicy() map[string]any {
-	sponsor := map[string]any{"approvers": []map[string]string{{"role": "sponsor"}}}
-	pmo := map[string]any{"approvers": []map[string]string{{"role": "pmo"}}}
-	committee := map[string]any{"approvers": []map[string]string{{"body": "investment_committee"}}}
-	return map[string]any{
-		"outcomes": map[string]string{"approve": "Pianificazione", "reject": "Respinta", "defer": "Prioritizzazione"},
-		"rules": []map[string]any{
-			{"when": map[string]any{"amount_lte": i64(5_000_000)}, "steps": []any{sponsor}},
-			{"when": map[string]any{"amount_lte": i64(25_000_000)}, "steps": []any{sponsor, pmo}},
-			{"when": map[string]any{}, "steps": []any{sponsor, pmo, committee}},
-		},
+// Le soglie sono in centesimi. Vince la prima regola applicabile, quindi la
+// regola senza soglia deve rimanere per ultima.
+func defaultPolicy() approval.Policy {
+	sponsor := approval.Step{Approvers: []approval.Approver{{Role: "sponsor"}}}
+	pmo := approval.Step{Approvers: []approval.Approver{{Role: "pmo"}}}
+	committee := approval.Step{Approvers: []approval.Approver{{Body: "investment_committee"}}}
+	var policy approval.Policy
+	policy.Outcomes.Approve = "Pianificazione"
+	policy.Outcomes.Reject = "Respinta"
+	policy.Outcomes.Defer = "Prioritizzazione"
+	policy.Rules = []approval.Rule{
+		{When: approval.When{AmountLTE: new(int64(5_000_000))}, Steps: []approval.Step{sponsor}},
+		{When: approval.When{AmountLTE: new(int64(25_000_000))}, Steps: []approval.Step{sponsor, pmo}},
+		{Steps: []approval.Step{sponsor, pmo, committee}},
 	}
+	return policy
 }
 
 // urgencyHelp è il criterio per scegliere l'urgenza (si vede nel modulo del portale).
@@ -76,73 +80,65 @@ const (
 // adminMemberID entra nei gruppi Demand management e PMO e nel comitato, così il tenant
 // è utilizzabile subito; l'amministratore li ridistribuisce poi alle persone giuste.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	return provision(ctx, tx, adminMemberID, starterProcess)
+	return provision(ctx, tx, adminMemberID, nil)
 }
 
 // ProvisionNew è Provision per le organizzazioni create da ora: il processo di partenza chiede, per inviare
 // la richiesta, la descrizione del bisogno e l'unità richiedente (due controlli sul passaggio «Invia»).
 // Le organizzazioni esistenti restano come sono: il loro processo non cambia in silenzio.
 func ProvisionNew(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	b, err := newStarter()
+	return provision(ctx, tx, adminMemberID, requireSubmissionDetails)
+}
+
+func requireSubmissionDetails(w *engine.Workflow) {
+	description := engine.Gate{Key: "descrizione", Name: "Descrizione del bisogno", Condition: "description: presente",
+		Message: "serve la descrizione del bisogno prima dell'invio"}
+	unit := engine.Gate{Key: "unita_richiedente", Name: "Unità richiedente", Condition: "unit: presente",
+		Message: "serve l'unità richiedente prima dell'invio"}
+	w.Gates = append(w.Gates, description, unit)
+	for i, transition := range w.Transitions {
+		if transition.Label == "Invia" {
+			w.Transitions[i].Gates = []string{description.Key, unit.Key}
+		}
+	}
+}
+
+func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, configure func(*engine.Workflow)) error {
+	q := requestsql.New(tx)
+	exists, err := q.HasType(ctx, TypeKey)
 	if err != nil {
 		return err
 	}
-	return provision(ctx, tx, adminMemberID, b)
-}
-
-// newStarter è il pacchetto di partenza con i due controlli sull'invio.
-func newStarter() ([]byte, error) {
-	var b map[string]any
-	if err := json.Unmarshal(starterProcess, &b); err != nil {
-		return nil, err
-	}
-	def, _ := b["definition"].(map[string]any)
-	if def == nil {
-		return nil, fmt.Errorf("pacchetto di partenza del demand: manca la definizione")
-	}
-	gates, _ := def["gates"].([]any)
-	def["gates"] = append(gates,
-		map[string]any{"key": "descrizione", "name": "Descrizione del bisogno", "condition": "description: presente",
-			"message": "serve la descrizione del bisogno prima dell'invio"},
-		map[string]any{"key": "unita_richiedente", "name": "Unità richiedente", "condition": "unit: presente",
-			"message": "serve l'unità richiedente prima dell'invio"})
-	trs, _ := def["transitions"].([]any)
-	for _, x := range trs {
-		if t, _ := x.(map[string]any); t != nil && t["label"] == "Invia" {
-			t["gates"] = []any{"descrizione", "unita_richiedente"}
-		}
-	}
-	return json.Marshal(b)
-}
-
-func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []byte) error {
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1)", TypeKey).Scan(&exists); err != nil {
-		return err
-	}
 	if exists {
-		return ensureProcess(ctx, tx, adminMemberID, starter)
+		return ensureProcess(ctx, tx, adminMemberID, configure)
 	}
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-
 	stateSet := db.NewID()
-	if err := exec(`insert into option_sets (tenant_id, id, name, kind) values (app_tenant(), $1, 'Ciclo di vita della domanda', 'state')`, stateSet); err != nil {
+	if err := q.CreateStateSet(ctx, stateSet); err != nil {
 		return err
 	}
 	// Le fasi diventano opzioni di questo insieme quando il processo si pubblica.
 	typeID := db.NewID()
-	if err := exec(`insert into element_types (tenant_id, id, key, name, module, extension, state_set_id, is_system, portal_enabled)
-		values (app_tenant(), $1, $2, 'Richiesta', 'strategy', 'demand', $3, true, true)`, typeID, TypeKey, stateSet); err != nil {
+	if err := q.CreateType(ctx, requestsql.CreateTypeParams{ID: typeID, Key: TypeKey, StateSetID: &stateSet}); err != nil {
 		return err
 	}
 
+	if err := createExampleFields(ctx, q, typeID); err != nil {
+		return err
+	}
+	if err := createDemandSpace(ctx, q, typeID, adminMemberID); err != nil {
+		return err
+	}
+	return ensureProcess(ctx, tx, adminMemberID, configure)
+}
+
+func createExampleFields(ctx context.Context, q *requestsql.Queries, typeID string) error {
 	// Campi personalizzati di esempio: il tenant ne aggiunge altri dalla configurazione.
 	urgency := db.NewID()
-	if err := exec(`insert into option_sets (tenant_id, id, name) values (app_tenant(), $1, 'Urgenza')`, urgency); err != nil {
+	if err := q.CreateUrgencySet(ctx, urgency); err != nil {
 		return err
 	}
 	for i, n := range []string{"Alta", "Media", "Bassa"} {
-		if err := exec(`insert into options (tenant_id, id, option_set_id, name, ordinal) values (app_tenant(), $1, $2, $3, $4)`, db.NewID(), urgency, n, i); err != nil {
+		if err := q.CreateOption(ctx, requestsql.CreateOptionParams{ID: db.NewID(), OptionSetID: urgency, Name: n, Ordinal: int32(i)}); err != nil {
 			return err
 		}
 	}
@@ -165,80 +161,84 @@ func provision(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []b
 		if f.markdown {
 			settings = `{"markdown": true}`
 		}
-		if err := exec(`insert into field_defs (tenant_id, id, key, name, data_type, option_set_id, help, settings) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7::jsonb)`,
-			fid, f.key, f.name, f.dataType, f.optionSet, f.help, settings); err != nil {
+		if err := q.CreateField(ctx, requestsql.CreateFieldParams{
+			ID: fid, Key: f.key, Name: f.name, DataType: f.dataType,
+			OptionSetID: f.optionSet, Help: f.help, Settings: []byte(settings),
+		}); err != nil {
 			return err
 		}
-		if err := exec(`insert into type_fields (tenant_id, id, type_id, field_id, ordinal) values (app_tenant(), $1, $2, $3, $4)`, db.NewID(), typeID, fid, i); err != nil {
+		if err := q.AttachField(ctx, requestsql.AttachFieldParams{ID: db.NewID(), TypeID: typeID, FieldID: fid, Ordinal: int32(i)}); err != nil {
 			return err
 		}
 	}
 
+	return nil
+}
+
+func createDemandSpace(ctx context.Context, q *requestsql.Queries, typeID, adminMemberID string) error {
 	spaceID := db.NewID()
-	if err := exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, 'Demand', 'portfolio', $3)`, spaceID, SpaceKey, adminMemberID); err != nil {
+	if err := q.CreateSpace(ctx, requestsql.CreateSpaceParams{ID: spaceID, Key: SpaceKey, LeadID: &adminMemberID}); err != nil {
 		return err
 	}
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id) values (app_tenant(), $1, $2)`, spaceID, typeID); err != nil {
+	if err := q.AttachType(ctx, requestsql.AttachTypeParams{SpaceID: spaceID, TypeID: typeID}); err != nil {
 		return err
 	}
 
 	for _, r := range roles {
-		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, $4::jsonb, '{object}')
-			on conflict do nothing`, db.NewID(), r.key, r.name, engine.DefaultCapsJSON(r.key)); err != nil {
+		if err := q.CreateRole(ctx, requestsql.CreateRoleParams{
+			ID: db.NewID(), Key: &r.key, Name: r.name, Capabilities: engine.DefaultCapsJSON(r.key),
+		}); err != nil {
 			return err
 		}
 		// Le chiavi che sono già ruoli di sistema (richiedente, architetto, finanza) prendono le capacità e l'ambito sugli elementi.
-		if err := exec(`update roles set capabilities = $2::jsonb, scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`,
-			r.key, engine.DefaultCapsJSON(r.key)); err != nil {
+		if err := q.SetRoleScope(ctx, requestsql.SetRoleScopeParams{Key: &r.key, Capabilities: engine.DefaultCapsJSON(r.key)}); err != nil {
 			return err
 		}
 	}
 	for _, g := range []string{"Demand management", "PMO", "Compliance"} {
 		gid := db.NewID()
-		if err := exec(`insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2)`, gid, g); err != nil {
+		if err := q.CreateGroup(ctx, requestsql.CreateGroupParams{ID: gid, Name: g}); err != nil {
 			return err
 		}
 		if g == "Compliance" {
 			continue // il gruppo nasce vuoto: lo popola l'amministratore
 		}
-		if err := exec(`insert into group_members (tenant_id, group_id, member_id) values (app_tenant(), $1, $2)`, gid, adminMemberID); err != nil {
+		if err := q.AddGroupMember(ctx, requestsql.AddGroupMemberParams{GroupID: gid, MemberID: adminMemberID}); err != nil {
 			return err
 		}
 	}
 	bodyID := db.NewID()
-	if err := exec(`insert into governance_bodies (tenant_id, id, name, kind, chair_id) values (app_tenant(), $1, 'Comitato investimenti', 'investment_committee', $2)`, bodyID, adminMemberID); err != nil {
+	if err := q.CreateCommittee(ctx, requestsql.CreateCommitteeParams{ID: bodyID, ChairID: &adminMemberID}); err != nil {
 		return err
 	}
-	if err := exec(`insert into governance_body_members (tenant_id, body_id, member_id) values (app_tenant(), $1, $2)`, bodyID, adminMemberID); err != nil {
+	if err := q.AddCommitteeMember(ctx, requestsql.AddCommitteeMemberParams{BodyID: bodyID, MemberID: adminMemberID}); err != nil {
 		return err
 	}
 	pol, _ := json.Marshal(defaultPolicy())
-	if err := exec(`insert into approval_policies (tenant_id, id, name, type_id, stage, rules) values (app_tenant(), $1, 'Approvazione dello stage-gate', $2, $3, $4)`,
-		db.NewID(), typeID, ApprovalStage, pol); err != nil {
-		return err
-	}
-	return ensureProcess(ctx, tx, adminMemberID, starter)
+	return q.CreatePolicy(ctx, requestsql.CreatePolicyParams{ID: db.NewID(), TypeID: &typeID, Stage: ApprovalStage, Rules: pol})
 }
 
 // ensureProcess importa e pubblica il pacchetto di partenza se il tipo non ha ancora
 // processi. Per i tenant creati prima del motore di processo (workflow nel codice)
 // porta anche le richieste esistenti sulla versione 1 e stacca il vecchio workflow.
-func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, starter []byte) error {
-	var typeID string
-	var has bool
-	if err := tx.QueryRow(ctx, `select t.id, exists (select 1 from process_definitions p where p.type_id = t.id)
-		from element_types t where t.key = $1`, TypeKey).Scan(&typeID, &has); err != nil {
-		return err
-	}
-	if has {
-		return nil
-	}
-	if _, err := tx.Exec(ctx, `insert into groups (tenant_id, id, name) values (app_tenant(), $1, 'Compliance') on conflict do nothing`, db.NewID()); err != nil {
-		return err
-	}
-	b, err := engine.ParseBundle(starter)
+func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, configure func(*engine.Workflow)) error {
+	q := requestsql.New(tx)
+	t, err := q.TypeProcess(ctx, TypeKey)
 	if err != nil {
 		return err
+	}
+	if t.HasProcess {
+		return nil
+	}
+	if err := q.EnsureCompliance(ctx, db.NewID()); err != nil {
+		return err
+	}
+	b, err := engine.ParseBundle(starterProcess)
+	if err != nil {
+		return err
+	}
+	if configure != nil {
+		configure(b.Definition)
 	}
 	// Il provisioning avviene come amministratore del tenant. Il pacchetto usa solo
 	// condizioni (nessun controllo dei moduli), quindi basta un motore senza registrazioni.
@@ -247,13 +247,12 @@ func ensureProcess(ctx context.Context, tx pgx.Tx, adminMemberID string, starter
 	if err != nil {
 		return fmt.Errorf("pacchetto di partenza del demand: %w %v", err, problems)
 	}
-	var vid string
-	if err := tx.QueryRow(ctx, "select id from process_versions where process_id = $1 and status = 'published'", p.ID).Scan(&vid); err != nil {
+	vid, err := q.PublishedVersion(ctx, p.ID)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update elements set process_version_id = $2 where type_id = $1 and process_version_id is null`, typeID, vid); err != nil {
+	if err := q.AssignVersion(ctx, requestsql.AssignVersionParams{TypeID: t.ID, ProcessVersionID: &vid}); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `update element_types set workflow_id = null where id = $1`, typeID)
-	return err
+	return q.DetachWorkflow(ctx, t.ID)
 }

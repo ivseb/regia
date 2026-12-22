@@ -91,6 +91,7 @@ type matcher struct {
 	b     bool
 }
 
+// String restituisce il testo originale della condizione, senza spazi ai bordi.
 func (c Condition) String() string { return c.src }
 
 // Empty dice se la condizione è vuota (sempre vera).
@@ -132,48 +133,11 @@ func ParseCondition(src string) (Condition, error) {
 			continue
 		}
 		sc.pos++ // ':'
-		cl := clause{key: strings.ToLower(word), negate: neg}
+		cl, err := parseClause(sc, word, neg)
+		if err != nil {
+			return c, err
+		}
 		neg = false
-		if strings.HasPrefix(cl.key, "-") {
-			cl.key, cl.negate = cl.key[1:], !cl.negate
-		}
-		if !validKey(cl.key) {
-			return c, fmt.Errorf("nome di campo %q non valido", cl.key)
-		}
-		for {
-			sc.skipSpace()
-			if sc.eof() {
-				return c, fmt.Errorf("%s: manca il valore", cl.key)
-			}
-			v, q, err := sc.word()
-			if err != nil {
-				return c, err
-			}
-			if v == "" && !q {
-				return c, fmt.Errorf("%s: manca il valore", cl.key)
-			}
-			if !q && (v == ">" || v == ">=" || v == "<" || v == "<=") {
-				// "estimate_max: > 50000": l'operatore staccato dal valore.
-				sc.skipSpace()
-				next, _, err := sc.word()
-				if err != nil {
-					return c, err
-				}
-				v += next
-			}
-			m := matcher{op: "eq", raw: v}
-			if !q {
-				if m, err = parseMatcher(v); err != nil {
-					return c, fmt.Errorf("%s: %w", cl.key, err)
-				}
-			}
-			cl.values = append(cl.values, m)
-			sc.skipSpace()
-			if !sc.peek(',') {
-				break
-			}
-			sc.pos++
-		}
 		cur = append(cur, cl)
 	}
 	if neg {
@@ -186,6 +150,51 @@ func ParseCondition(src string) (Condition, error) {
 		c.alts = append(c.alts, cur)
 	}
 	return c, nil
+}
+
+// parseClause legge i valori di una clausola «campo: v1, v2» dopo i due punti; neg è la negazione già letta.
+func parseClause(sc *scanner, word string, neg bool) (clause, error) {
+	cl := clause{key: strings.ToLower(word), negate: neg}
+	if strings.HasPrefix(cl.key, "-") {
+		cl.key, cl.negate = cl.key[1:], !cl.negate
+	}
+	if !validKey(cl.key) {
+		return cl, fmt.Errorf("nome di campo %q non valido", cl.key)
+	}
+	for {
+		sc.skipSpace()
+		if sc.eof() {
+			return cl, fmt.Errorf("%s: manca il valore", cl.key)
+		}
+		v, q, err := sc.word()
+		if err != nil {
+			return cl, err
+		}
+		if v == "" && !q {
+			return cl, fmt.Errorf("%s: manca il valore", cl.key)
+		}
+		if !q && (v == ">" || v == ">=" || v == "<" || v == "<=") {
+			// "estimate_max: > 50000": l'operatore staccato dal valore.
+			sc.skipSpace()
+			next, _, err := sc.word()
+			if err != nil {
+				return cl, err
+			}
+			v += next
+		}
+		m := matcher{op: "eq", raw: v}
+		if !q {
+			if m, err = parseMatcher(v); err != nil {
+				return cl, fmt.Errorf("%s: %w", cl.key, err)
+			}
+		}
+		cl.values = append(cl.values, m)
+		sc.skipSpace()
+		if !sc.peek(',') {
+			return cl, nil
+		}
+		sc.pos++
+	}
 }
 
 // MustCondition è per le condizioni scritte nel codice (pacchetti di partenza, test).

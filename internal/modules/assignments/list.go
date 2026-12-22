@@ -6,48 +6,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/assignments/internal/assignmentssql"
 	"regia/internal/platform/sqlval"
 )
 
-const listSQL = `select ra.id::text, r.id::text, r.name,
-	case when ra.member_id is not null then 'member' when ra.group_id is not null then 'group' else 'unit' end,
-	coalesce(ra.member_id, ra.group_id, ra.holder_unit_id)::text,
-	coalesce(m.display_name, g.name, hu.name, ''),
-	ra.unit_id::text, coalesce(u.name, ''), not ra.include_sub, ra.valid_from, ra.expires_at, ra.origin, coalesce(ra.reason, ''),
-	assignment_active(ra.valid_from, ra.expires_at),
-	ra.unit_id is not null and assignment_active(ra.valid_from, ra.expires_at) and ra.origin <> 'idp_rule'
-	  and not r.permissions && ` + adminPermsSQL + ` and 'unit' = any(r.scopes)
-	  and ($2 or (r.delegable and ra.unit_id in (select managed_org_units($3::uuid)))),
-	to_char(ra.confirm_by, 'YYYY-MM-DD'),
-	ra.confirm_by is not null and assignment_active(ra.valid_from, ra.expires_at)
-	  and ($2 or ra.unit_id in (select managed_org_units($3::uuid))
-	    or exists (select from unit_members um where um.member_id = ra.member_id and um.is_primary
-	      and um.unit_id in (select managed_org_units($3::uuid))))
-	from role_assignments ra
-	join roles r on r.id = ra.role_id
-	left join members m on m.id = ra.member_id
-	left join groups g on g.id = ra.group_id
-	left join org_units hu on hu.id = ra.holder_unit_id
-	left join org_units u on u.id = ra.unit_id
-	where ra.space_id is null and ra.element_id is null and ra.discovery_id is null and ra.config_kind is null `
-
-func list(ctx context.Context, tx pgx.Tx, a engine.Actor, where string, arg string) ([]Assignment, error) {
-	rows, err := tx.Query(ctx, listSQL+where+` order by assignment_active(ra.valid_from, ra.expires_at) desc, r.name, ra.valid_from desc`,
-		arg, engine.ActsAsAdmin(a), sqlval.Nullable(a.MemberID))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []Assignment{}
-	for rows.Next() {
-		var x Assignment
-		if err := rows.Scan(&x.ID, &x.RoleID, &x.RoleName, &x.HolderKind, &x.HolderID, &x.HolderName, &x.UnitID, &x.UnitName,
-			&x.OnlyThisUnit, &x.From, &x.Until, &x.Origin, &x.Reason, &x.Active, &x.CanRevoke, &x.ConfirmBy, &x.CanConfirm); err != nil {
-			return nil, err
-		}
-		out = append(out, x)
-	}
-	return out, rows.Err()
+// assignmentOf converte una riga di lettura nell'incarico che la scheda mostra.
+func assignmentOf(r assignmentssql.ListForUnitRow) Assignment {
+	return Assignment{ID: r.ID, RoleID: r.RoleID, RoleName: r.RoleName, HolderKind: r.HolderKind, HolderID: r.HolderID, HolderName: r.HolderName,
+		UnitID: r.UnitID, UnitName: r.UnitName, OnlyThisUnit: r.OnlyThisUnit, From: r.ValidFrom, Until: r.ExpiresAt, Origin: r.Origin,
+		Reason: r.Reason, Active: r.Active, CanRevoke: r.CanRevoke, ConfirmBy: r.ConfirmBy, CanConfirm: r.CanConfirm}
 }
 
 // canSee: la mappa degli incarichi è per chi lavora nell'organizzazione e per il responsabile
@@ -60,15 +27,23 @@ func ForUnit(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string) ([]A
 		return nil, engine.ErrNotFound
 	}
 	if !canSee(a) {
-		var managed bool
-		if err := tx.QueryRow(ctx, `select $1::uuid in (select managed_org_units($2::uuid))`, unitID, sqlval.Nullable(a.MemberID)).Scan(&managed); err != nil {
+		managed, err := assignmentssql.New(tx).UnitIsManaged(ctx, assignmentssql.UnitIsManagedParams{UnitID: unitID, MemberID: sqlval.OptionalString(a.MemberID)})
+		if err != nil {
 			return nil, err
 		}
 		if !managed {
 			return nil, engine.ErrForbidden
 		}
 	}
-	return list(ctx, tx, a, `and ra.unit_id = $1::uuid`, unitID)
+	rows, err := assignmentssql.New(tx).ListForUnit(ctx, assignmentssql.ListForUnitParams{UnitID: unitID, ActsAsAdmin: engine.ActsAsAdmin(a), MemberID: sqlval.OptionalString(a.MemberID)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Assignment, len(rows))
+	for i, r := range rows {
+		out[i] = assignmentOf(r)
+	}
+	return out, nil
 }
 
 // ForMember elenca gli incarichi della persona sull'organizzazione e sulle unità, diretti o tramite
@@ -80,8 +55,15 @@ func ForMember(ctx context.Context, tx pgx.Tx, a engine.Actor, memberID string) 
 	if !canSee(a) && memberID != a.MemberID {
 		return nil, engine.ErrForbidden
 	}
-	return list(ctx, tx, a, `and (assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1::uuid)
-		or (ra.holder_include_sub and ra.holder_unit_id in (select member_unit_tree_ids($1::uuid))))`, memberID)
+	rows, err := assignmentssql.New(tx).ListForMember(ctx, assignmentssql.ListForMemberParams{SubjectID: memberID, ActsAsAdmin: engine.ActsAsAdmin(a), MemberID: sqlval.OptionalString(a.MemberID)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Assignment, len(rows))
+	for i, r := range rows {
+		out[i] = assignmentOf(assignmentssql.ListForUnitRow(r))
+	}
+	return out, nil
 }
 
 // RoleOption è un ruolo che l'attore può assegnare sull'unità.
@@ -95,28 +77,18 @@ type RoleOption struct {
 // AssignableRoles: chi amministra vede ogni ruolo assegnabile su un'unità; il responsabile i soli
 // delegabili, e solo nel suo sottoalbero.
 func AssignableRoles(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string) ([]RoleOption, error) {
-	rows, err := tx.Query(ctx, `select r.id::text, r.name, coalesce(r.description, ''), r.delegable from roles r
-		where 'unit' = any(r.scopes) and not r.permissions && `+adminPermsSQL+`
-		and ($2 or (r.delegable and $1::uuid in (select managed_org_units($3::uuid))))
-		order by r.name`, unitID, engine.ActsAsAdmin(a), sqlval.Nullable(a.MemberID))
+	rows, err := assignmentssql.New(tx).AssignableRoles(ctx, assignmentssql.AssignableRolesParams{UnitID: unitID, ActsAsAdmin: engine.ActsAsAdmin(a), MemberID: sqlval.OptionalString(a.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []RoleOption{}
-	for rows.Next() {
-		var x RoleOption
-		if err := rows.Scan(&x.ID, &x.Name, &x.Description, &x.Delegable); err != nil {
-			return nil, err
-		}
-		out = append(out, x)
+	out := make([]RoleOption, len(rows))
+	for i, r := range rows {
+		out[i] = RoleOption(r)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ManagesUnits dice se la persona guida almeno un'unità non archiviata.
 func ManagesUnits(ctx context.Context, tx pgx.Tx, memberID string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select from org_units where manager_id = $1 and not archived)`, memberID).Scan(&ok)
-	return ok, err
+	return assignmentssql.New(tx).ManagesUnits(ctx, memberID)
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 )
@@ -40,15 +41,9 @@ type Coherence struct {
 	Date  *string `json:"date,omitempty"`  // la data che non torna
 }
 
-// coherence calcola i segnali di coerenza dal piano già caricato (e ristretto a ciò che l'attore legge).
-func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherence, error) {
+// workPackageCoherence confronta i work package con la fase del progetto: avviati a progetto in pianificazione, aperti a progetto chiuso.
+func (s *Service) workPackageCoherence(ctx context.Context, tx pgx.Tx, p *Plan, pc string) ([]Coherence, error) {
 	out := []Coherence{}
-	pc := p.Project.StateCategory
-	projOffPath, err := s.offPath(ctx, tx, p.Project.ID)
-	if err != nil {
-		return nil, err
-	}
-	// Work package rispetto alla fase del progetto.
 	var started, open []*Item
 	for i := range p.Items {
 		it := &p.Items[i]
@@ -78,7 +73,12 @@ func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherenc
 	if (pc == "done" || pc == "cancelled") && len(open) > 0 {
 		out = append(out, Coherence{Code: "open_wps_project_closed", Count: len(open), Ref: itemRef(open[0])})
 	}
-	// Richieste rispetto alla fase del progetto.
+	return out, nil
+}
+
+// requestCoherence confronta lo stato di ogni richiesta del progetto con la fase del progetto.
+func (s *Service) requestCoherence(ctx context.Context, tx pgx.Tx, p *Plan, pc string, projOffPath bool) ([]Coherence, error) {
+	out := []Coherence{}
 	for _, rq := range p.Project.Requests {
 		if rq.Restricted {
 			continue
@@ -110,7 +110,12 @@ func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherenc
 			}
 		}
 	}
-	// Date delle voci fuori dalle date del progetto.
+	return out, nil
+}
+
+// datesCoherence segnala le voci con date fuori da quelle del progetto.
+func datesCoherence(p *Plan) []Coherence {
+	out := []Coherence{}
 	if ps, pe := parse(p.Project.Start), parse(p.Project.End); ps != nil && pe != nil {
 		var outside []*Item
 		for i := range p.Items {
@@ -128,6 +133,28 @@ func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherenc
 			out = append(out, Coherence{Code: "items_outside_dates", Count: len(outside), Ref: itemRef(outside[0])})
 		}
 	}
+	return out
+}
+
+// coherence calcola i segnali di coerenza dal piano già caricato (e ristretto a ciò che l'attore legge).
+func (s *Service) coherence(ctx context.Context, tx pgx.Tx, p *Plan) ([]Coherence, error) {
+	out := []Coherence{}
+	pc := p.Project.StateCategory
+	projOffPath, err := s.offPath(ctx, tx, p.Project.ID)
+	if err != nil {
+		return nil, err
+	}
+	wp, err := s.workPackageCoherence(ctx, tx, p, pc)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, wp...)
+	rq, err := s.requestCoherence(ctx, tx, p, pc, projOffPath)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, rq...)
+	out = append(out, datesCoherence(p)...)
 	// La scadenza del progetto dopo la scadenza normativa di una richiesta.
 	if d, r := parse(p.Project.Deadline), parse(p.Project.RequestTarget); d != nil && r != nil && p.Project.RequestTargetKind == "regulatory" && d.After(*r) {
 		out = append(out, Coherence{Code: "deadline_after_regulatory", Count: 1, Date: p.Project.RequestTarget})
@@ -207,6 +234,58 @@ func firstDone(states []engine.State) string {
 	return ""
 }
 
+// alignRequest porta la richiesta allo stato che segue il nuovo stato del progetto (esecuzione o chiusura); se il
+// passaggio non è consentito la richiesta resta dov'è.
+func (s *Service) alignRequest(ctx context.Context, tx pgx.Tx, ev engine.TransitionEvent, sys engine.Actor, id string) error {
+	el := ev.Element
+	req, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, id)
+	if err != nil {
+		if errors.Is(err, engine.ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	if req.StateID == nil || req.StateCategory == "done" || req.StateCategory == "cancelled" {
+		return nil
+	}
+	states, _, err := s.eng.Phases(ctx, tx, req)
+	if err != nil {
+		return err
+	}
+	target := ""
+	exec, execAt, cur := execState(states, *req.StateID)
+	switch el.StateCategory {
+	case "in_progress":
+		if execAt >= 0 && cur >= 0 && cur < execAt {
+			target = exec.Name
+		}
+	case "done":
+		if cur >= 0 {
+			target = firstDone(states)
+		}
+	}
+	if target == "" || strings.EqualFold(target, req.State) {
+		return nil
+	}
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := s.eng.Transition(ctx, sp, sys, req.ID, target, "", engine.TransitionOpts{System: true}); err != nil {
+		if rbErr := sp.Rollback(ctx); rbErr != nil {
+			return rbErr
+		}
+		return nil
+	}
+	if err := sp.Commit(ctx); err != nil {
+		return err
+	}
+	if err := engine.AddActivity(ctx, tx, req.ID, ev.Actor.MemberID, "project", "aligned", alignmentEvent{Project: el.Key, To: target}, nil); err != nil {
+		return err
+	}
+	return nil
+}
+
 // projectMoved allinea le richieste del progetto quando il progetto va in esecuzione o si chiude.
 // Ogni passaggio sta in un savepoint: se il processo della richiesta non lo consente (passaggio
 // mancante, gate, campi obbligatori) la richiesta resta dov'è e la Panoramica lo segnala.
@@ -220,59 +299,13 @@ func (s *Service) projectMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 			return err
 		}
 	}
-	rows, err := tx.Query(ctx, "select request_id::text from project_requests where project_id = $1 order by created_at", el.ID)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := projectsql.New(tx).RequestIDs(ctx, el.ID)
 	if err != nil {
 		return err
 	}
 	sys := sysActor(ev.Actor)
 	for _, id := range ids {
-		req, err := s.eng.Get(ctx, tx, engine.Actor{Permissions: []string{"element.read"}}, id)
-		if err != nil {
-			if errors.Is(err, engine.ErrNotFound) {
-				continue
-			}
-			return err
-		}
-		if req.StateID == nil || req.StateCategory == "done" || req.StateCategory == "cancelled" {
-			continue
-		}
-		states, _, err := s.eng.Phases(ctx, tx, req)
-		if err != nil {
-			return err
-		}
-		target := ""
-		exec, execAt, cur := execState(states, *req.StateID)
-		switch el.StateCategory {
-		case "in_progress":
-			if execAt >= 0 && cur >= 0 && cur < execAt {
-				target = exec.Name
-			}
-		case "done":
-			if cur >= 0 {
-				target = firstDone(states)
-			}
-		}
-		if target == "" || strings.EqualFold(target, req.State) {
-			continue
-		}
-		sp, err := tx.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		if _, err := s.eng.Transition(ctx, sp, sys, req.ID, target, "", engine.TransitionOpts{System: true}); err != nil {
-			if rbErr := sp.Rollback(ctx); rbErr != nil {
-				return rbErr
-			}
-			continue
-		}
-		if err := sp.Commit(ctx); err != nil {
-			return err
-		}
-		if err := engine.AddActivity(ctx, tx, req.ID, ev.Actor.MemberID, "project", "aligned", map[string]any{"project": el.Key, "to": target}, nil); err != nil {
+		if err := s.alignRequest(ctx, tx, ev, sys, id); err != nil {
 			return err
 		}
 	}
@@ -296,14 +329,15 @@ func (s *Service) SetDeadline(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		d = &v
 	}
-	if _, err := tx.Exec(ctx, "update ext_project set deadline = $2 where element_id = $1", el.ID, d); err != nil {
+	if err := projectsql.New(tx).SetDeadline(ctx, projectsql.SetDeadlineParams{ElementID: el.ID, Deadline: d}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "deadline", map[string]any{"deadline": deadline}, nil); err != nil {
+	event := deadlineEvent{Deadline: deadline}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "project", "deadline", event, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "project.deadline", EntityType: TypeProject, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"deadline": deadline}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "project.deadline", EntityType: TypeProject, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, event); err != nil {
 		return nil, err
 	}
 	return s.GetPlan(ctx, tx, actor, el.ID)
@@ -327,19 +361,7 @@ func (s *Service) RequestCandidates(ctx context.Context, tx pgx.Tx, actor engine
 	if ok, err := canPlan(ctx, tx, actor, el.ID); err != nil || !ok {
 		return nil, firstErr(err, engine.ErrForbidden)
 	}
-	rows, err := tx.Query(ctx, `select e.id::text from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $1
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		  and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and not exists (select 1 from project_requests pr where pr.request_id = e.id)
-		  and ($2 = '' or e.title ilike '%' || $2 || '%' or (e.ref) ilike $2 || '%')
-		order by e.number desc limit 200`, RequestType, likeEscape(strings.TrimSpace(q)))
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := projectsql.New(tx).RequestCandidates(ctx, projectsql.RequestCandidatesParams{Key: RequestType, FilterText: likeEscape(strings.TrimSpace(q))})
 	if err != nil {
 		return nil, err
 	}
@@ -372,4 +394,13 @@ func (s *Service) RequestCandidates(ctx context.Context, tx pgx.Tx, actor engine
 // likeEscape protegge % e _ nei filtri ilike.
 func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s)
+}
+
+type alignmentEvent struct {
+	Project string `json:"project"`
+	To      string `json:"to"`
+}
+
+type deadlineEvent struct {
+	Deadline string `json:"deadline"`
 }

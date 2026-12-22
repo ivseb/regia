@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 )
 
@@ -262,155 +261,194 @@ func ValidRole(r string) bool {
 
 var keyLikeRe = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_]*)-(\d+)$`)
 
-// interpretCSV trasforma le righe in issue secondo i ruoli delle colonne.
-func interpretCSV(ds *Dataset, roles []string) ([]Issue, []string) {
-	var warnings []string
-	hasKey := false
-	for _, r := range roles {
-		hasKey = hasKey || r == RoleKey
+// csvRow tiene lo stato di una riga mentre se ne leggono le celle: i nomi e gli id di
+// assegnatario e segnalatore arrivano da colonne diverse e si compongono a fine riga.
+type csvRow struct {
+	is           Issue
+	system       string
+	multi        bool
+	assigneeName string
+	assigneeID   string
+	reporterName string
+	reporterID   string
+}
+
+// applyScalar applica i ruoli che copiano la cella in un campo semplice; dice se il ruolo era uno di questi.
+func (r *csvRow) applyScalar(role, v, raw string) bool {
+	is := &r.is
+	switch role {
+	case RoleKey:
+		is.Key = v
+	case RoleID:
+		is.ID = v
+	case RoleParent, RoleSubtaskOf:
+		is.Parent = firstOf(v, r.multi)
+	case RoleEpicLink:
+		if is.Parent == "" {
+			is.Parent = v
+		}
+	case RoleParentFor:
+		// I figli dicono già chi è il genitore (subtask of): qui non serve altro.
+	case RoleSummary:
+		is.Summary = v
+	case RoleDescription:
+		is.Description = raw
+	case RoleType:
+		is.Type = v
+	case RoleStatus:
+		is.Status = v
+	case RoleStatusCat:
+		is.StatusCat = v
+	case RolePriority:
+		is.Priority = v
+	case RoleResolution:
+		is.Resolution = v
+	case RoleAssignee:
+		r.assigneeName = firstOf(v, false)
+	case RoleAssigneeID:
+		r.assigneeID = v
+	case RoleReporter:
+		r.reporterName = v
+	case RoleReporterID:
+		r.reporterID = v
+	default:
+		return r.applyDates(role, v)
 	}
-	if !hasKey {
-		warnings = append(warnings, "nessuna colonna con la chiave: le righe si riconoscono dalla posizione, quindi un secondo import dello stesso file aggiorna solo se l'ordine non cambia")
+	return true
+}
+
+// applyDates applica i ruoli di date e progetto; dice se il ruolo era uno di questi.
+func (r *csvRow) applyDates(role, v string) bool {
+	is := &r.is
+	switch role {
+	case RoleCreated:
+		is.Created = v
+	case RoleUpdated:
+		is.Updated = v
+	case RoleResolved:
+		is.Resolved = v
+	case RoleDue:
+		is.Due = v
+	case RoleStart:
+		is.Start = v
+	case RoleProject:
+		is.Project = v
+	default:
+		return false
 	}
-	multi := ds.System == "youtrack" || ds.System == "csv"
-	issues := make([]Issue, 0, len(ds.Rows))
-	for ri, rec := range ds.Rows {
-		line := ri + 2
-		if ri < len(ds.Lines) {
-			line = ds.Lines[ri]
+	return true
+}
+
+// applyStructured applica i ruoli che producono elenchi o valori da interpretare (etichette, commenti, ore, stime); dice se il ruolo era uno di questi.
+func (r *csvRow) applyStructured(role, v string) bool {
+	is := &r.is
+	switch role {
+	case RoleLabels:
+		is.Labels = appendUnique(is.Labels, splitLabels(v, r.system)...)
+	case RoleSprint:
+		if r.multi {
+			is.Sprints = appendUnique(is.Sprints, splitCell(v, r.system)...)
+		} else {
+			is.Sprints = appendUnique(is.Sprints, v)
 		}
-		is := Issue{Line: line}
-		var assigneeName, assigneeID, reporterName, reporterID string
-		for ci, role := range roles {
-			if ci >= len(rec) {
-				break
-			}
-			v := strings.TrimSpace(rec[ci])
-			if v == "" || role == RoleIgnore {
-				continue
-			}
-			switch {
-			case role == RoleKey:
-				is.Key = v
-			case role == RoleID:
-				is.ID = v
-			case role == RoleParent, role == RoleSubtaskOf:
-				is.Parent = firstOf(v, multi)
-			case role == RoleEpicLink:
-				if is.Parent == "" {
-					is.Parent = v
-				}
-			case role == RoleParentFor:
-				// I figli dicono già chi è il genitore (subtask of): qui non serve altro.
-			case role == RoleSummary:
-				is.Summary = v
-			case role == RoleDescription:
-				is.Description = rec[ci]
-			case role == RoleType:
-				is.Type = v
-			case role == RoleStatus:
-				is.Status = v
-			case role == RoleStatusCat:
-				is.StatusCat = v
-			case role == RolePriority:
-				is.Priority = v
-			case role == RoleResolution:
-				is.Resolution = v
-			case role == RoleAssignee:
-				assigneeName = firstOf(v, false)
-			case role == RoleAssigneeID:
-				assigneeID = v
-			case role == RoleReporter:
-				reporterName = v
-			case role == RoleReporterID:
-				reporterID = v
-			case role == RoleCreated:
-				is.Created = v
-			case role == RoleUpdated:
-				is.Updated = v
-			case role == RoleResolved:
-				is.Resolved = v
-			case role == RoleDue:
-				is.Due = v
-			case role == RoleStart:
-				is.Start = v
-			case role == RoleProject:
-				is.Project = v
-			case role == RoleLabels:
-				is.Labels = appendUnique(is.Labels, splitLabels(v, ds.System)...)
-			case role == RoleSprint:
-				if multi {
-					is.Sprints = appendUnique(is.Sprints, splitCell(v, ds.System)...)
-				} else {
-					is.Sprints = appendUnique(is.Sprints, v)
-				}
-			case role == RoleComment:
-				if c, ok := parseCommentCell(v, ds.System); ok {
-					is.Comments = append(is.Comments, c)
-				}
-			case role == RoleWorklog:
-				if w, err := parseWorklogCell(v); err == nil {
-					is.Worklogs = append(is.Worklogs, w)
-				} else {
-					is.Problems = append(is.Problems, fmt.Sprintf("ore registrate %q: %v", short(v), err))
-				}
-			case role == RoleAttachment:
-				if a, ok := parseAttachmentCell(v); ok {
-					is.Attachments = append(is.Attachments, a)
-				}
-			case role == RoleEstimate:
-				if m, err := parseDurationText(v); err == nil {
-					is.Estimate = &m
-				} else {
-					is.Problems = append(is.Problems, fmt.Sprintf("stima %q non leggibile", short(v)))
-				}
-			case role == RoleEstimateSec:
-				if n, err := strconv.ParseFloat(strings.ReplaceAll(v, ",", "."), 64); err == nil {
-					m := n / 60
-					is.Estimate = &m
-				} else if m, err := parseDurationText(v); err == nil {
-					is.Estimate = &m
-				}
-			case strings.HasPrefix(role, RoleLinkOut), strings.HasPrefix(role, RoleLinkIn):
-				out := strings.HasPrefix(role, RoleLinkOut)
-				typ := strings.TrimPrefix(strings.TrimPrefix(role, RoleLinkOut), RoleLinkIn)
-				for _, t := range splitList(v) {
-					is.Links = append(is.Links, Link{Type: typ, Out: out, Target: t})
-				}
-			case strings.HasPrefix(role, RoleCustom):
-				name := strings.TrimPrefix(role, RoleCustom)
-				if is.Custom == nil {
-					is.Custom = map[string][]string{}
-				}
-				vals := []string{v}
-				if multi {
-					vals = splitCell(v, ds.System)
-				}
-				is.Custom[name] = appendUnique(is.Custom[name], vals...)
-			}
+	case RoleComment:
+		if c, ok := parseCommentCell(v, r.system); ok {
+			is.Comments = append(is.Comments, c)
 		}
-		if assigneeName != "" || assigneeID != "" {
-			is.Assignee = userOf(assigneeID, assigneeName)
+	case RoleWorklog:
+		if w, err := parseWorklogCell(v); err == nil {
+			is.Worklogs = append(is.Worklogs, w)
+		} else {
+			is.Problems = append(is.Problems, fmt.Sprintf("ore registrate %q: %v", short(v), err))
 		}
-		if reporterName != "" || reporterID != "" {
-			is.Reporter = userOf(reporterID, reporterName)
+	case RoleAttachment:
+		if a, ok := parseAttachmentCell(v); ok {
+			is.Attachments = append(is.Attachments, a)
 		}
-		if is.Key == "" {
-			if is.ID != "" {
-				is.Key = is.ID
-			} else {
-				is.Key = "riga-" + strconv.Itoa(line)
-			}
+	case RoleEstimate:
+		if m, err := parseDurationText(v); err == nil {
+			is.Estimate = &m
+		} else {
+			is.Problems = append(is.Problems, fmt.Sprintf("stima %q non leggibile", short(v)))
 		}
-		if is.Project == "" {
-			if m := keyLikeRe.FindStringSubmatch(is.Key); m != nil {
-				is.Project = strings.ToUpper(m[1])
-			}
+	case RoleEstimateSec:
+		if n, err := strconv.ParseFloat(strings.ReplaceAll(v, ",", "."), 64); err == nil {
+			m := n / 60
+			is.Estimate = &m
+		} else if m, err := parseDurationText(v); err == nil {
+			is.Estimate = &m
 		}
-		issues = append(issues, is)
+	default:
+		return false
 	}
-	// Jira: gli autori dei commenti e delle ore sono id (accountId o nome utente); i nomi si
-	// ricavano dalle coppie Assignee/Assignee Id e Reporter/Reporter Id dello stesso file.
+	return true
+}
+
+// applyPrefixed applica i ruoli con prefisso (legami e campi personalizzati).
+func (r *csvRow) applyPrefixed(role, v string) {
+	is := &r.is
+	switch {
+	case strings.HasPrefix(role, RoleLinkOut), strings.HasPrefix(role, RoleLinkIn):
+		out := strings.HasPrefix(role, RoleLinkOut)
+		typ := strings.TrimPrefix(strings.TrimPrefix(role, RoleLinkOut), RoleLinkIn)
+		for _, t := range splitList(v) {
+			is.Links = append(is.Links, Link{Type: typ, Out: out, Target: t})
+		}
+	case strings.HasPrefix(role, RoleCustom):
+		name := strings.TrimPrefix(role, RoleCustom)
+		if is.Custom == nil {
+			is.Custom = map[string][]string{}
+		}
+		vals := []string{v}
+		if r.multi {
+			vals = splitCell(v, r.system)
+		}
+		is.Custom[name] = appendUnique(is.Custom[name], vals...)
+	}
+}
+
+// readCells scorre le celle della riga applicando il ruolo di ogni colonna.
+func (r *csvRow) readCells(rec, roles []string) {
+	for ci, role := range roles {
+		if ci >= len(rec) {
+			break
+		}
+		v := strings.TrimSpace(rec[ci])
+		if v == "" || role == RoleIgnore {
+			continue
+		}
+		if r.applyScalar(role, v, rec[ci]) || r.applyStructured(role, v) {
+			continue
+		}
+		r.applyPrefixed(role, v)
+	}
+}
+
+// finish compone le persone e riempie chiave e progetto mancanti.
+func (r *csvRow) finish(line int) {
+	is := &r.is
+	if r.assigneeName != "" || r.assigneeID != "" {
+		is.Assignee = userOf(r.assigneeID, r.assigneeName)
+	}
+	if r.reporterName != "" || r.reporterID != "" {
+		is.Reporter = userOf(r.reporterID, r.reporterName)
+	}
+	if is.Key == "" {
+		if is.ID != "" {
+			is.Key = is.ID
+		} else {
+			is.Key = "riga-" + strconv.Itoa(line)
+		}
+	}
+	if is.Project == "" {
+		if m := keyLikeRe.FindStringSubmatch(is.Key); m != nil {
+			is.Project = strings.ToUpper(m[1])
+		}
+	}
+}
+
+// fillAuthorNames completa i nomi degli autori (Jira li scrive come id) con le coppie id/nome di assegnatario e segnalatore.
+func fillAuthorNames(issues []Issue) {
 	names := map[string]string{}
 	for _, is := range issues {
 		for _, u := range []*UserRef{is.Assignee, is.Reporter} {
@@ -430,190 +468,32 @@ func interpretCSV(ds *Dataset, roles []string) ([]Issue, []string) {
 			fillName(issues[i].Attachments[j].Author, names)
 		}
 	}
+}
+
+// interpretCSV trasforma le righe in issue secondo i ruoli delle colonne.
+func interpretCSV(ds *Dataset, roles []string) ([]Issue, []string) {
+	var warnings []string
+	hasKey := false
+	for _, r := range roles {
+		hasKey = hasKey || r == RoleKey
+	}
+	if !hasKey {
+		warnings = append(warnings, "nessuna colonna con la chiave: le righe si riconoscono dalla posizione, quindi un secondo import dello stesso file aggiorna solo se l'ordine non cambia")
+	}
+	multi := ds.System == "youtrack" || ds.System == "csv"
+	issues := make([]Issue, 0, len(ds.Rows))
+	for ri, rec := range ds.Rows {
+		line := ri + 2
+		if ri < len(ds.Lines) {
+			line = ds.Lines[ri]
+		}
+		row := &csvRow{is: Issue{Line: line}, system: ds.System, multi: multi}
+		row.readCells(rec, roles)
+		row.finish(line)
+		issues = append(issues, row.is)
+	}
+	// Jira: gli autori dei commenti e delle ore sono id (accountId o nome utente); i nomi si
+	// ricavano dalle coppie Assignee/Assignee Id e Reporter/Reporter Id dello stesso file.
+	fillAuthorNames(issues)
 	return issues, warnings
-}
-
-func fillName(u *UserRef, names map[string]string) {
-	if u != nil && (u.Name == "" || u.Name == u.Ref) {
-		if n, ok := names[u.Ref]; ok {
-			u.Name = n
-		} else {
-			u.Name = u.Ref
-		}
-	}
-}
-
-func userOf(id, name string) *UserRef {
-	name = strings.TrimSpace(name)
-	id = strings.TrimSpace(id)
-	u := &UserRef{Ref: id, Name: name}
-	if u.Ref == "" {
-		u.Ref = name
-	}
-	if u.Name == "" {
-		u.Name = u.Ref
-	}
-	if strings.Contains(u.Ref, "@") && !strings.Contains(u.Ref, " ") {
-		u.Email = strings.ToLower(u.Ref)
-	}
-	return u
-}
-
-func firstOf(v string, multi bool) string {
-	if !multi {
-		return strings.TrimSpace(v)
-	}
-	l := splitList(v)
-	if len(l) == 0 {
-		return ""
-	}
-	return l[0]
-}
-
-func splitList(v string) []string {
-	var out []string
-	for _, p := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == '|' || r == '\n' }) {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// splitCell divide i valori multipli di una cella: YouTrack li separa con la virgola; nel
-// CSV generico si usa «|», perché la virgola è anche il separatore decimale italiano.
-func splitCell(v, system string) []string {
-	if system == "youtrack" {
-		return splitList(v)
-	}
-	var out []string
-	for _, p := range strings.FieldsFunc(v, func(r rune) bool { return r == '|' || r == '\n' }) {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-func splitLabels(v, system string) []string {
-	if system == "jira" {
-		return strings.Fields(v) // le etichette di Jira non hanno spazi
-	}
-	var out []string
-	for _, p := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ';' || r == '|' }) {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-func appendUnique(list []string, vals ...string) []string {
-	for _, v := range vals {
-		dup := false
-		for _, x := range list {
-			if strings.EqualFold(x, v) {
-				dup = true
-				break
-			}
-		}
-		if !dup && v != "" {
-			list = append(list, v)
-		}
-	}
-	return list
-}
-
-// parseCommentCell: Jira scrive «data;autore;testo» (il testo può contenere «;»). Altrove
-// la cella è solo il testo.
-func parseCommentCell(v, system string) (Comment, bool) {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return Comment{}, false
-	}
-	if system == "jira" {
-		parts := strings.SplitN(v, ";", 3)
-		if len(parts) == 3 {
-			if _, err := parseDate(parts[0], "auto", time.UTC); err == nil {
-				return Comment{Created: strings.TrimSpace(parts[0]), Author: userOf(parts[1], ""), Body: strings.TrimSpace(parts[2])}, true
-			}
-		}
-	}
-	return Comment{Body: v}, true
-}
-
-// parseWorklogCell: Jira scrive «commento;data;autore;secondi»; il commento può contenere
-// «;», quindi si legge da destra.
-func parseWorklogCell(v string) (Worklog, error) {
-	parts := strings.Split(v, ";")
-	if len(parts) < 4 {
-		return Worklog{}, errors.New("formato atteso: commento;data;autore;secondi")
-	}
-	n := len(parts)
-	secs, err := strconv.ParseFloat(strings.TrimSpace(parts[n-1]), 64)
-	if err != nil || secs <= 0 {
-		return Worklog{}, errors.New("durata in secondi non valida")
-	}
-	return Worklog{
-		Comment: strings.TrimSpace(strings.Join(parts[:n-3], ";")),
-		Started: strings.TrimSpace(parts[n-3]),
-		Author:  userOf(parts[n-2], ""),
-		Minutes: secs / 60,
-	}, nil
-}
-
-// parseAttachmentCell: Jira scrive «data;autore;nome;url».
-func parseAttachmentCell(v string) (Attachment, bool) {
-	parts := strings.Split(v, ";")
-	if len(parts) < 4 {
-		if strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "https://") {
-			return Attachment{Name: v[strings.LastIndex(v, "/")+1:], URL: v}, true
-		}
-		return Attachment{}, false
-	}
-	n := len(parts)
-	return Attachment{
-		Created: strings.TrimSpace(parts[0]),
-		Author:  userOf(parts[1], ""),
-		Name:    strings.TrimSpace(strings.Join(parts[2:n-1], ";")),
-		URL:     strings.TrimSpace(parts[n-1]),
-	}, true
-}
-
-var durTokenRe = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(w|sett\w*|weeks?|d|g|gg|giorn\w*|days?|h|ore|ora|hours?|m|min\w*)`)
-
-// parseDurationText legge «1w 2d 3h 30m», «2g 4h» o un numero di minuti. Settimana = 5
-// giorni, giorno = 8 ore (come nel campo Stima).
-func parseDurationText(v string) (float64, error) {
-	v = strings.TrimSpace(v)
-	if n, err := strconv.ParseFloat(strings.ReplaceAll(v, ",", "."), 64); err == nil {
-		return n, nil
-	}
-	ms := durTokenRe.FindAllStringSubmatch(v, -1)
-	if len(ms) == 0 {
-		return 0, errors.New("durata non leggibile")
-	}
-	total := 0.0
-	for _, m := range ms {
-		n, _ := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", "."), 64)
-		u := strings.ToLower(m[2])
-		switch {
-		case u == "w" || strings.HasPrefix(u, "sett") || strings.HasPrefix(u, "week"):
-			total += n * 5 * 8 * 60
-		case u == "d" || u == "g" || u == "gg" || strings.HasPrefix(u, "giorn") || strings.HasPrefix(u, "day"):
-			total += n * 8 * 60
-		case u == "h" || strings.HasPrefix(u, "or") || strings.HasPrefix(u, "hour"):
-			total += n * 60
-		default:
-			total += n
-		}
-	}
-	return total, nil
-}
-
-func short(s string) string {
-	if utf8.RuneCountInString(s) > 60 {
-		return string([]rune(s)[:60]) + "…"
-	}
-	return s
 }

@@ -2,11 +2,13 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/notify/internal/notifysql"
 	"regia/internal/platform/i18n"
 )
 
@@ -126,31 +128,24 @@ func euro(c int64) string {
 // preferenze di silenziamento) e, se le email sono attive, l'evento nell'outbox. Restituisce i
 // destinatari.
 func EmitDirect(ctx context.Context, tx pgx.Tx, kind string, members []string, payload map[string]any) ([]string, error) {
+	if payload == nil {
+		return EmitDirectPayload(ctx, tx, kind, members, struct{}{})
+	}
+	return EmitDirectPayload(ctx, tx, kind, members, payload)
+}
+
+// EmitDirectPayload consegna i dati tipizzati al driver JSON di PostgreSQL.
+// Mantiene gli stessi controlli sui destinatari di EmitDirect.
+func EmitDirectPayload(ctx context.Context, tx pgx.Tx, kind string, members []string, payload any) ([]string, error) {
 	if !ValidKind(kind) || len(members) == 0 {
 		return nil, nil
 	}
 	if payload == nil {
-		payload = map[string]any{}
+		payload = struct{}{}
 	}
-	rows, err := tx.Query(ctx, `
-		with rcpt as (
-			select m.id as member_id from members m left join notification_prefs p on p.member_id = m.id
-			where m.id = any($1::uuid[]) and m.status = 'active' and not ($2 = any(coalesce(p.muted_kinds, '{}')))
-		),
-		ins as (
-			insert into notifications (tenant_id, member_id, kind, payload)
-			select app_tenant(), member_id, $2, $3 from rcpt returning id, member_id
-		),
-		mail as (
-			insert into outbox_events (tenant_id, kind, payload)
-			select app_tenant(), 'notification.email', jsonb_build_object('notification_id', ins.id, 'member_id', ins.member_id)
-			from ins left join notification_prefs p on p.member_id = ins.member_id
-			where $4 and not ($2 = any(coalesce(p.email_muted_kinds, '{}')))
-			returning 1
-		)
-		select member_id::text from ins`, members, kind, payload, EmailEnabled())
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return notifysql.New(tx).EmitDirect(ctx, notifysql.EmitDirectParams{Members: members, Kind: kind, Payload: body, EmailEnabled: EmailEnabled()})
 }

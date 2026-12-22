@@ -6,7 +6,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/releasesql"
+	"regia/internal/platform/sqlval"
 )
 
 // ScopeDependency è una dipendenza esplicita di un elemento leggibile del piano.
@@ -19,35 +22,17 @@ type ScopeDependency struct {
 
 func (s *Service) scopeLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *ReleaseDetail, ids []string, ch *ChangeRef) error {
 	if len(ids) > 0 {
-		rows, err := tx.Query(ctx, `select distinct a.ref,b.id::text,b.ref,coalesce(o.name,''),coalesce(o.category='done',false)
-    from relations r join relation_types rt on rt.tenant_id=r.tenant_id and rt.id=r.type_id and rt.key='depends_on'
-    join elements a on a.tenant_id=r.tenant_id and a.id=r.source_id
-    join elements b on b.tenant_id=r.tenant_id and b.id=r.target_id
-    left join options o on o.tenant_id=b.tenant_id and o.id=b.state_id
-    where r.source_id=any($1::uuid[]) and b.deleted_at is null and b.ref is not null and a.ref is not null
-    order by 1,3,2`, ids)
-		if err != nil {
-			return err
-		}
-		type dep struct {
-			ScopeDependency
-			id string
-		}
-		related, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (dep, error) {
-			var x dep
-			err := row.Scan(&x.Source, &x.id, &x.Key, &x.State, &x.Done)
-			return x, err
-		})
+		related, err := releasesql.New(tx).ScopeDependencies(ctx, ids)
 		if err != nil {
 			return err
 		}
 		for _, x := range related {
-			ok, err := s.eng.CanRead(ctx, tx, actor, x.id)
+			ok, err := s.eng.CanRead(ctx, tx, actor, x.TargetID)
 			if err != nil {
 				return err
 			}
 			if ok {
-				d.Dependencies = append(d.Dependencies, x.ScopeDependency)
+				d.Dependencies = append(d.Dependencies, ScopeDependency{Source: sqlval.Deref(x.Source), Key: sqlval.Deref(x.Target), State: x.State, Done: x.Done})
 			}
 		}
 	}

@@ -2,11 +2,12 @@ package engine
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -52,14 +53,15 @@ func logRun(ctx context.Context, tx pgx.Tx, run *RuleRun, elementID, actorID, st
 	if r := []rune(name); len(r) > 200 {
 		name = string(r[:200])
 	}
-	var version any
+	var version *int32
 	if run.Version > 0 {
-		version = run.Version
+		v := int32(run.Version)
+		version = &v
 	}
-	_, err := tx.Exec(ctx, `insert into automation_log (tenant_id, process_id, version, rule_key, rule_name, event, element_id, occurrence, status, note, system, actor_id)
-		values (app_tenant(), $1, $2, $3, $4, left($5, 200), $6, $7, $8, $9, $10, $11)`,
-		sqlval.Nullable(run.ProcessID), version, run.Rule.Key, name, run.Event, elementID, run.Occurrence, status, note, run.System, sqlval.Nullable(actorID))
-	return err
+	return controlsql.New(tx).InsertAutomationLog(ctx, controlsql.InsertAutomationLogParams{
+		ProcessID: sqlval.OptionalString(run.ProcessID), Version: version, RuleKey: run.Rule.Key, RuleName: name,
+		Event: run.Event, ElementID: elementID, Occurrence: run.Occurrence, Status: status, Note: note,
+		System: run.System, ActorID: sqlval.OptionalString(actorID)})
 }
 
 // AutomationRun è una riga del registro, con i nomi per la pagina.
@@ -99,50 +101,31 @@ func (s *Service) AutomationRuns(ctx context.Context, tx pgx.Tx, actor Actor, f 
 	if f.Limit <= 0 || f.Limit > 200 {
 		f.Limit = 50
 	}
-	where := []string{"true"}
-	args := []any{}
-	arg := func(v any) string {
-		args = append(args, v)
-		return "$" + strconv.Itoa(len(args))
-	}
+	p := controlsql.AutomationRunsParams{Process: f.Process, Before: f.Before, MaxRows: int32(f.Limit + 1)}
 	switch f.Status {
 	case "":
 	case RunApplied, RunNotApplied, RunError:
-		where = append(where, "l.status = "+arg(f.Status))
+		p.Status = f.Status
 	case "problems":
-		where = append(where, "l.status <> 'applied'")
+		p.Problems = true
 	default:
 		return nil, false, invalidCode("validation.out_of_range", "status", "esito %q non valido (applied, not_applied, error, problems)", f.Status)
 	}
-	if f.Process != "" {
-		where = append(where, "(p.key = "+arg(f.Process)+" or p.id::text = "+arg(f.Process)+")")
-	}
 	if f.Days > 0 {
-		where = append(where, "l.at >= now() - make_interval(days => "+arg(min(f.Days, 3660))+")")
+		p.Days = int32(min(f.Days, 3660))
 	}
-	if f.Before > 0 {
-		where = append(where, "l.id < "+arg(f.Before))
+	if f.Before <= 0 {
+		p.Before = 0
 	}
-	rows, err := tx.Query(ctx, `select l.id, l.at, l.rule_key, l.rule_name, l.event, coalesce(p.key, ''), coalesce(p.name, ''), coalesce(l.version, 0),
-			coalesce(e.ref, ''), e.title, l.occurrence, l.status, l.note, l.system, coalesce(m.display_name, '')
-		from automation_log l
-		join elements e on e.tenant_id = l.tenant_id and e.id = l.element_id and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join process_definitions p on p.tenant_id = l.tenant_id and p.id = l.process_id
-		left join members m on m.tenant_id = l.tenant_id and m.id = l.actor_id
-		where `+strings.Join(where, " and ")+`
-		order by l.id desc limit `+arg(f.Limit+1), args...)
+	rows, err := controlsql.New(tx).AutomationRuns(ctx, p)
 	if err != nil {
 		return nil, false, err
 	}
-	items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (AutomationRun, error) {
-		var it AutomationRun
-		err := r.Scan(&it.ID, &it.At, &it.RuleKey, &it.RuleName, &it.Event, &it.ProcessKey, &it.ProcessName, &it.Version,
-			&it.ElementKey, &it.ElementTitle, &it.Occurrence, &it.Status, &it.Note, &it.System, &it.Actor)
-		return it, err
-	})
-	if err != nil {
-		return nil, false, err
+	items = make([]AutomationRun, len(rows))
+	for i, r := range rows {
+		items[i] = AutomationRun{ID: r.ID, At: r.At, RuleKey: r.RuleKey, RuleName: r.RuleName, Event: r.Event,
+			ProcessKey: r.ProcessKey, ProcessName: r.ProcessName, Version: int(r.Version), ElementKey: r.ElementKey,
+			ElementTitle: r.ElementTitle, Occurrence: r.Occurrence, Status: r.Status, Note: r.Note, System: r.System, Actor: r.Actor}
 	}
 	if len(items) > f.Limit {
 		items, more = items[:f.Limit], true

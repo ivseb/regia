@@ -35,25 +35,37 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/projects/internal/changesql"
 	"regia/internal/platform/rbac"
 )
 
 const (
+	// SpaceKey è la chiave dello spazio «PRJ», in cui vive ogni progetto.
 	SpaceKey = "PRJ"
 
-	TypeProgram       = "program"
-	TypeProject       = "project"
-	TypeWorkPackage   = "work_package"
-	TypeActivity      = "plan_activity"
-	TypeMilestone     = "milestone"
-	TypeDeliverable   = "deliverable"
+	// TypeProgram è il tipo di elemento «programma di progetti».
+	TypeProgram = "program"
+	// TypeProject è il tipo di elemento «progetto».
+	TypeProject = "project"
+	// TypeWorkPackage è il tipo di elemento «work package».
+	TypeWorkPackage = "work_package"
+	// TypeActivity è il tipo di elemento «attività del piano».
+	TypeActivity = "plan_activity"
+	// TypeMilestone è il tipo di elemento «milestone», a durata zero.
+	TypeMilestone = "milestone"
+	// TypeDeliverable è il tipo di elemento «deliverable» di un work package.
+	TypeDeliverable = "deliverable"
+	// TypeChangeRequest è il tipo di elemento «change request» sul piano.
 	TypeChangeRequest = "change_request"
 	// TypeProgressClaim: SAL, stato di avanzamento lavori di un work package del fornitore.
 	TypeProgressClaim = "progress_claim"
 
+	// RequestType è il tipo della richiesta d'origine del progetto.
 	RequestType = "business_request" // modulo demand
-	ImpactType  = "impact"           // modulo architettura
+	// ImpactType è il tipo degli impatti di una richiesta, tracciati verso i work package.
+	ImpactType = "impact" // modulo architettura
 
+	// RelDependsOn è la relazione di dipendenza tra voci del piano.
 	RelDependsOn = "depends_on"
 
 	// RoleSupplierContact: il contatto del fornitore sul work package. Se il work package lo
@@ -70,9 +82,11 @@ const (
 	CRPolicyStage = "Change request"
 
 	// Modi di consegna di un work package.
-	ModeAgile     = "agile"
+	ModeAgile = "agile"
+	// ModeWaterfall: il work package è consegnato a cascata, con le date nel piano.
 	ModeWaterfall = "waterfall"
-	ModeSupplier  = "supplier"
+	// ModeSupplier: il work package è affidato a un fornitore, che dichiara i SAL e consegna i deliverable.
+	ModeSupplier = "supplier"
 )
 
 // Modes sono i modi di consegna ammessi.
@@ -114,6 +128,8 @@ type DocsGateFunc func(ctx context.Context, tx pgx.Tx, projectID, phaseID string
 // documenti richiesti dai dati del progetto.
 type AfterCreateFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element) error
 
+// Service è il modulo dei progetti. Budget, Epic, DocsGate e AfterCreate sono agganci opzionali di altri
+// moduli, impostati all'avvio: se nil la funzione corrispondente è semplicemente assente.
 type Service struct {
 	eng    *engine.Service
 	ap     *approval.Service
@@ -123,9 +139,6 @@ type Service struct {
 	DocsGate    DocsGateFunc
 	AfterCreate AfterCreateFunc
 }
-
-// New crea il servizio senza registrarlo sul motore (per il provisioning).
-func New(eng *engine.Service) *Service { return &Service{eng: eng} }
 
 // Register collega il modulo al motore: fatti, pacchetti di partenza, reazione ai passaggi
 // (la richiesta approvata diventa il progetto; cancelli delle fasi) ed esito dei cancelli.
@@ -210,10 +223,7 @@ func canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID strin
 	if !actor.Has("element.write") || !engine.IsUUID(actor.MemberID) {
 		return false, nil
 	}
-	var has bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh where sh.element_id = $1
-		and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2::uuid))`, projectID, actor.MemberID).Scan(&has)
-	return has, err
+	return changesql.New(tx).HoldsRole(ctx, changesql.HoldsRoleParams{ElementID: &projectID, MemberID: actor.MemberID})
 }
 
 // canDecide dice chi accetta, respinge o annulla l'accettazione di SAL e deliverable: il PM e il PMO
@@ -231,20 +241,14 @@ func canConfigureProcess(ctx context.Context, tx pgx.Tx, actor engine.Actor, pro
 	if actor.Has("process.admin") || actor.Has("tenant.admin") {
 		return true, nil
 	}
-	var key *string
-	if err := tx.QueryRow(ctx, `select p.key from elements e
-		join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
-		join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		where e.id = $1`, projectID).Scan(&key); err != nil {
+	key, err := changesql.New(tx).ProcessKey(ctx, projectID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}
 		return false, err
 	}
-	if key == nil {
-		return false, nil
-	}
-	return engine.CanConfigure(ctx, tx, actor, engine.AreaProcesses, engine.KindProcess, *key)
+	return engine.CanConfigure(ctx, tx, actor, engine.AreaProcesses, engine.KindProcess, key)
 }
 
 // canUpdateItem: oltre a chi pianifica, il responsabile della voce (assegnatario, referente
@@ -293,47 +297,35 @@ func (s *Service) project(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 // installed dice se il tenant ha il modulo dei progetti (tipo project presente).
 func installed(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1 and archived_at is null)", TypeProject).Scan(&ok)
-	return ok, err
+	return changesql.New(tx).Installed(ctx, TypeProject)
 }
 
 // ---------------------------------------------------------------------------
 // Fatti per le condizioni dei processi
 
 func (s *Service) wpFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var mode, project string
-	var team, phase, supplier *string
-	var projectType string
-	var projectFields []byte
-	err := tx.QueryRow(ctx, `select x.delivery_mode, p.title, t.name, ph.name, sp.title, p.type_id::text, p.fields
-		from ext_work_package x
-		join elements p on (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id)) and p.tenant_id = x.tenant_id and p.id = x.project_id
-		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
-		left join plan_phases ph on ph.tenant_id = x.tenant_id and ph.id = x.phase_id
-		left join elements sp on (sp.confidential_root_id is null or conf_viewer_ok(sp.confidential_root_id)) and sp.tenant_id = x.tenant_id and sp.id = x.supplier_id
-		where x.element_id = $1`, el.ID).Scan(&mode, &project, &team, &phase, &supplier, &projectType, &projectFields)
+	row, err := changesql.New(tx).WorkPackageFacts(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	// I campi del progetto padre come fatti «progetto.<campo>» (progetto resta il titolo).
+	// L’organizzazione sceglie chiavi e tipi dei campi personalizzati del progetto padre.
 	var pf map[string]any
-	if len(projectFields) > 0 {
-		if err := json.Unmarshal(projectFields, &pf); err != nil {
+	if len(row.Fields) > 0 {
+		if err := json.Unmarshal(row.Fields, &pf); err != nil {
 			return err
 		}
 	}
-	if err := engine.PrefixedFieldFacts(ctx, tx, projectType, pf, "project", f); err != nil {
+	if err := engine.PrefixedFieldFacts(ctx, tx, row.TypeID, pf, "project", f); err != nil {
 		return err
 	}
-	f.Set("delivery_mode", mode)
-	f.Set("team", team)
-	f.Set("project", project)
-	f.Set("phase", phase)
-	f.Set("owner", team != nil || el.AssigneeID != nil || supplier != nil)
+	f.Set("delivery_mode", row.DeliveryMode)
+	f.Set("team", row.Team)
+	f.Set("project", row.Project)
+	f.Set("phase", row.Phase)
+	f.Set("owner", row.Team != nil || el.AssigneeID != nil || row.Supplier != nil)
 	p, err := s.loadPlanByItem(ctx, tx, el.ID)
 	if err != nil || p == nil {
 		return err
@@ -347,8 +339,8 @@ func (s *Service) wpFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f 
 }
 
 func (s *Service) projectFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var tpl string
-	if err := tx.QueryRow(ctx, "select template from ext_project where element_id = $1", el.ID).Scan(&tpl); err != nil {
+	tpl, err := changesql.New(tx).ProjectTemplate(ctx, el.ID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -393,14 +385,12 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 	case TypeChangeRequest:
 		// «Ritira» dal processo: la change request da inviare non serve più.
 		if el.StateCategory == "cancelled" {
-			_, err := tx.Exec(ctx, "update ext_change_request set status = 'withdrawn', decided_at = now() where element_id = $1 and status = 'draft'", el.ID)
-			return err
+			return changesql.New(tx).WithdrawDraft(ctx, el.ID)
 		}
 		return nil
 	case TypeWorkPackage, TypeActivity, TypeMilestone:
 		if el.TypeKey == TypeMilestone {
-			if _, err := tx.Exec(ctx, `update ext_milestone set actual_date = case when $2 then coalesce(actual_date, current_date) end
-				where element_id = $1`, el.ID, el.StateCategory == "done"); err != nil {
+			if err := changesql.New(tx).MarkMilestone(ctx, changesql.MarkMilestoneParams{ElementID: el.ID, Done: el.StateCategory == "done"}); err != nil {
 				return err
 			}
 		}
@@ -436,8 +426,7 @@ func (s *Service) requestMoved(ctx context.Context, tx pgx.Tx, ev engine.Transit
 	if err != nil || !st.AutoFromRequest {
 		return err
 	}
-	var has bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from project_requests where request_id = $1)", ev.Element.ID).Scan(&has); err != nil || has {
+	if has, err := changesql.New(tx).HasProject(ctx, ev.Element.ID); err != nil || has {
 		return err
 	}
 	ok, err := requestApproved(ctx, tx, ev.Element)
@@ -456,6 +445,6 @@ func checkGate(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
 	if err != nil || g == nil {
 		return err
 	}
-	return engine.InvalidParams("validation.projects.gate_closed", "state", map[string]any{"phase": g.Phase},
+	return engine.InvalidParam("validation.projects.gate_closed", "state", "phase", g.Phase,
 		"la fase «%s» ha un cancello da approvare prima di andare avanti", g.Phase)
 }

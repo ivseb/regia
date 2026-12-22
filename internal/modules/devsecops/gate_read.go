@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/gatesql"
 )
 
 // Letture senza permessi per i «quattro occhi» (docs/development/four-eyes.md): lo stato
@@ -37,4 +39,22 @@ func (s *Service) EvidenceItemsOf(ctx context.Context, tx pgx.Tx) ([]EvidenceMap
 		return nil, err
 	}
 	return c.Items, nil
+}
+
+// GateEnvironment è un ambiente con la sua politica di rilascio.
+type GateEnvironment struct {
+	ID, Environment string
+}
+
+// GateEnvironments elenca gli ambienti che hanno una politica di rilascio, per nome.
+func GateEnvironments(ctx context.Context, tx pgx.Tx) ([]GateEnvironment, error) {
+	rows, err := gatesql.New(tx).PolicyEnvironments(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []GateEnvironment
+	for _, r := range rows {
+		out = append(out, GateEnvironment{ID: r.ID, Environment: r.Environment})
+	}
+	return out, nil
 }

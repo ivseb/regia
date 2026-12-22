@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 )
 
 // Pagine del piano documentale (modules/pianodoc): la pagina nasce dal modello indicato dalla riga del piano, con i
@@ -30,8 +31,7 @@ var restPlaceholder = regexp.MustCompile(`\{\{\s*progetto\.[a-z0-9_]+\s*\}\}`)
 
 // FirstSpaceKey restituisce la chiave del primo spazio di documentazione non archiviato ("" se non ce n'è).
 func (s *Service) FirstSpaceKey(ctx context.Context, tx pgx.Tx) (string, error) {
-	var key string
-	err := tx.QueryRow(ctx, `select key from spaces where kind = 'knowledge' and not archived order by key limit 1`).Scan(&key)
+	key, err := knowledgesql.New(tx).FirstSpaceKey(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -40,16 +40,12 @@ func (s *Service) FirstSpaceKey(ctx context.Context, tx pgx.Tx) (string, error) 
 
 // SpaceExists dice se lo spazio di documentazione esiste e non è archiviato.
 func (s *Service) SpaceExists(ctx context.Context, tx pgx.Tx, key string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from spaces where kind = 'knowledge' and not archived and key = $1)`, strings.ToUpper(strings.TrimSpace(key))).Scan(&ok)
-	return ok, err
+	return knowledgesql.New(tx).SpaceExists(ctx, strings.ToUpper(strings.TrimSpace(key)))
 }
 
 // TemplateExists dice se esiste un modello di pagina (comune o di qualche spazio) non archiviato con quella chiave.
 func (s *Service) TemplateExists(ctx context.Context, tx pgx.Tx, key string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from kb_templates where key = $1 and not archived)`, key).Scan(&ok)
-	return ok, err
+	return knowledgesql.New(tx).TemplateExists(ctx, key)
 }
 
 // CreatePlanPage crea la pagina dal modello, con i segnaposto del progetto, e la collega all'elemento.
@@ -70,8 +66,7 @@ func (s *Service) CreatePlanPage(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	var author string
-	_ = tx.QueryRow(ctx, `select display_name from members where id::text = $1`, actor.MemberID).Scan(&author)
+	author, _ := knowledgesql.New(tx).MemberName(ctx, actor.MemberID)
 	body := fillWith(text, title, author, time.Now(), nil)
 	pairs := make([]string, 0, 2*len(in.Vars))
 	for k, v := range in.Vars {

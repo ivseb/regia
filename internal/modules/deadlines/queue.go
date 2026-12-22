@@ -173,21 +173,6 @@ func List(ctx context.Context, tx pgx.Tx, actor engine.Actor, f Filter) (*Queue,
 	return q, nil
 }
 
-// Count conta le righe che scadono entro within giorni (le scadute comprese), per «Da fare».
-func Count(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time, within int) (int, error) {
-	q, err := List(ctx, tx, actor, Filter{Today: today, Within: within})
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, it := range q.Items {
-		if it.Status != statusOverdue {
-			n++
-		}
-	}
-	return n, nil
-}
-
 func daysBetween(from, to time.Time) int {
 	return int(to.Sub(from).Hours() / 24)
 }

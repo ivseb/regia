@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/work/internal/timesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 )
@@ -43,56 +44,28 @@ type TeamWithoutSpace struct {
 
 // Spaces elenca gli spazi dei team e i team ancora senza spazio (con la chiave proposta).
 func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]TeamSpace, []TeamWithoutSpace, error) {
-	rows, err := tx.Query(ctx, `
-		select s.id, s.key, s.name, t.id, t.name, t.manager_id, m.display_name,
-		       (select count(*) from elements e join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
-		         where e.space_id = s.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.resolved_at is null and et.module = 'work' and et.key not in ('sprint', 'epic'))::int,
-		       sp.key, sp.title,
-		       exists (select 1 from unit_members tm where tm.unit_id = t.id and tm.member_id::text = $1)
-		from org_units t
-		join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
-		left join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
-		left join lateral (
-			select e.ref as key, e.title from elements e
-			join spaces ss on ss.tenant_id = e.tenant_id and ss.id = e.space_id
-			join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id and et.key = 'sprint'
-			join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'in_progress'
-			where e.space_id = s.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.start_at nulls last limit 1) sp on true
-		where t.kind = 'team' and not t.archived and not s.archived and ((select scope_focus()) is null or (select scope_focus()->'ids') ? s.id::text) and program_space_access(s.id,conf_viewer())
-		order by t.name`, actor.MemberID)
+	q := timesql.New(tx)
+	rows, err := q.TeamSpaces(ctx, actor.MemberID)
 	if err != nil {
 		return nil, nil, err
 	}
-	spaces, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TeamSpace, error) {
-		var t TeamSpace
-		err := r.Scan(&t.SpaceID, &t.Key, &t.Name, &t.TeamID, &t.Team, &t.LeadID, &t.Lead, &t.Open, &t.ActiveSprint, &t.SprintTitle, &t.Mine)
-		return t, err
-	})
+	spaces := make([]TeamSpace, len(rows))
+	for i, r := range rows {
+		spaces[i] = TeamSpace{SpaceID: r.SpaceID, Key: r.Key, Name: r.Name, TeamID: r.TeamID, Team: r.Team, LeadID: r.LeadID, Lead: r.Lead,
+			Open: int(r.Open), ActiveSprint: r.ActiveSprint, SprintTitle: r.ActiveSprintTitle, Mine: r.Mine}
+	}
+	teams, err := q.TeamsWithoutSpace(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err = tx.Query(ctx, `select id, name from org_units where kind = 'team' and space_id is null and not archived and ((select scope_focus()) is null or (select scope_focus()->'ids') ? id::text) order by name`)
-	if err != nil {
-		return nil, nil, err
-	}
-	without, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TeamWithoutSpace, error) {
-		var t TeamWithoutSpace
-		err := r.Scan(&t.ID, &t.Name)
-		return t, err
-	})
-	if err != nil {
-		return nil, nil, err
+	without := make([]TeamWithoutSpace, len(teams))
+	for i, t := range teams {
+		without[i] = TeamWithoutSpace{ID: t.ID, Name: t.Name}
 	}
 	for i := range without {
 		if without[i].Proposed, err = freeKey(ctx, tx, ProposeKey(without[i].Name)); err != nil {
 			return nil, nil, err
 		}
-	}
-	if spaces == nil {
-		spaces = []TeamSpace{}
-	}
-	if without == nil {
-		without = []TeamWithoutSpace{}
 	}
 	return spaces, without, nil
 }
@@ -159,7 +132,8 @@ func freeKey(ctx context.Context, tx pgx.Tx, key string) (string, error) {
 		// I prefissi fissi dei tipi (WP, TC, CR...) non sono chiavi di spazio (engine/keys.go).
 		used := engine.ReservedSpaceKey(cand)
 		if !used {
-			if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where key = $1)", cand).Scan(&used); err != nil {
+			var err error
+			if used, err = timesql.New(tx).SpaceKeyUsed(ctx, cand); err != nil {
 				return "", err
 			}
 		}
@@ -208,9 +182,9 @@ func (s *Service) CreateTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.A
 // chiave proposta (o indicata), tipi del work management ammessi, referente del team come
 // responsabile. Si usa anche alla creazione del team e dall'azione create_epic.
 func EnsureTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, in SpaceInput) (string, error) {
-	var name string
-	var lead, spaceID *string
-	err := tx.QueryRow(ctx, "select name, manager_id, space_id from org_units where kind = 'team' and id::text = $1 for update", in.TeamID).Scan(&name, &lead, &spaceID)
+	q := timesql.New(tx)
+	team, err := q.LockTeam(ctx, in.TeamID)
+	name, lead, spaceID := team.Name, team.ManagerID, team.SpaceID
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 	}
@@ -230,8 +204,8 @@ func EnsureTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Spac
 	} else if engine.ReservedSpaceKey(key) {
 		return "", engine.InvalidParams("validation.space_key_reserved", "key", map[string]any{"key": key}, "la chiave %s è riservata alle chiavi di un tipo di elemento", key)
 	} else {
-		var used bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from spaces where key = $1)", key).Scan(&used); err != nil {
+		used, err := q.SpaceKeyUsed(ctx, key)
+		if err != nil {
 			return "", err
 		}
 		if used {
@@ -243,18 +217,15 @@ func EnsureTeamSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, in Spac
 		title = name
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into spaces (tenant_id, id, key, name, kind, lead_id, settings)
-		values (app_tenant(), $1, $2, $3, 'project', $4, jsonb_build_object('team_id', $5::text))`, id, key, title, lead, in.TeamID); err != nil {
+	if err := q.InsertTeamSpace(ctx, timesql.InsertTeamSpaceParams{ID: id, Key: key, Name: title, LeadID: lead, TeamID: in.TeamID}); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), $1, id from element_types where key = any($2) on conflict do nothing`, id, typeKeys()); err != nil {
+	if err := q.AddSpaceTypes(ctx, timesql.AddSpaceTypesParams{SpaceID: id, Keys: typeKeys()}); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, "update org_units set space_id = $2 where kind = 'team' and id::text = $1", in.TeamID, id); err != nil {
+	if err := q.SetTeamSpace(ctx, timesql.SetTeamSpaceParams{ID: in.TeamID, SpaceID: &id}); err != nil {
 		return "", err
 	}
-	return id, audit.Append(ctx, tx, audit.Event{Action: "space.create", EntityType: "space", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"key": key, "team_id": in.TeamID}})
+	return id, audit.AppendPayload(ctx, tx, audit.Event{Action: "space.create", EntityType: "space", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, spaceAudit{Key: key, TeamID: in.TeamID})
 }

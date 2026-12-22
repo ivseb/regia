@@ -98,12 +98,26 @@ var (
 	majorToRe = regexp.MustCompile(`^v?\d+$`)
 )
 
-// ParseUpdatePull ricava da titolo, corpo e branch di una pull request di Renovate o Dependabot il
-// tipo dell'aggiornamento, i pacchetti e se Renovate la unirà da sé.
-func ParseUpdatePull(title, body, branch string) (kind string, pkgs []contract.DependencyPackage, automerge bool) {
-	if len(body) > maxPullBody {
-		body = body[:maxPullBody]
+// updateRow è un pacchetto letto dalla pull request, con il tipo dichiarato dalla colonna «Update» di Renovate (se c'è).
+type updateRow struct {
+	pkg  contract.DependencyPackage
+	kind string
+}
+
+// updateRows raccoglie i pacchetti di una pull request, senza doppi e al più cento.
+type updateRows []updateRow
+
+// add aggiunge un pacchetto se ha un nome e non c'è già (stesso nome e tipo di dipendenza).
+func (rows *updateRows) add(r updateRow) {
+	r.pkg.Name = strings.Trim(strings.TrimSpace(r.pkg.Name), "`")
+	if r.pkg.Name == "" || len(*rows) >= 100 || slices.ContainsFunc(*rows, func(x updateRow) bool { return x.pkg.Name == r.pkg.Name && x.pkg.DepType == r.pkg.DepType }) {
+		return
 	}
+	*rows = append(*rows, r)
+}
+
+// cleanUpdateTitle toglie al titolo prefissi e suffissi aggiunti dai robot, per riconoscerne la forma.
+func cleanUpdateTitle(title string) string {
 	t := strings.TrimSpace(title)
 	t = strings.TrimSpace(updPrefixRe.ReplaceAllString(t, ""))
 	for {
@@ -113,75 +127,66 @@ func ParseUpdatePull(title, body, branch string) (kind string, pkgs []contract.D
 		}
 		t = c
 	}
-	automerge = automergeRe.MatchString(body)
+	return t
+}
 
-	// Pacchetti dal corpo: tabella di Renovate o righe di Dependabot.
-	type row struct {
-		pkg  contract.DependencyPackage
-		kind string // dalla colonna «Update» di Renovate, se c'è
-	}
-	var rows []row
-	add := func(r row) {
-		r.pkg.Name = strings.Trim(strings.TrimSpace(r.pkg.Name), "`")
-		if r.pkg.Name == "" || len(rows) >= 100 || slices.ContainsFunc(rows, func(x row) bool { return x.pkg.Name == r.pkg.Name && x.pkg.DepType == r.pkg.DepType }) {
-			return
-		}
-		rows = append(rows, r)
-	}
+// updateRowsFromBody legge i pacchetti dal corpo: tabella di Renovate o righe di Dependabot.
+func updateRowsFromBody(body string) updateRows {
+	var rows updateRows
 	for _, r := range renovateTable(body) {
-		add(row{pkg: r.pkg, kind: r.update})
+		rows.add(updateRow{pkg: r.pkg, kind: r.update})
 	}
 	if len(rows) == 0 {
 		for _, m := range dependabotLineRe.FindAllStringSubmatch(body, 100) {
-			add(row{pkg: contract.DependencyPackage{Name: m[1], From: m[2], To: m[3]}})
+			rows.add(updateRow{pkg: contract.DependencyPackage{Name: m[1], From: m[2], To: m[3]}})
 		}
 	}
+	return rows
+}
 
-	titleKind := ""
-	singleMajor := false
+// fromTitle riconosce la forma del titolo: restituisce il tipo che il titolo da solo decide
+// e se è un salto di major dichiarato da Renovate; se il corpo non aveva pacchetti, li ricava dal titolo.
+func (rows *updateRows) fromTitle(t string) (titleKind string, singleMajor bool) {
 	switch {
 	case lockfileRe.MatchString(t):
 		titleKind = "lockfile"
 	case pinRe.MatchString(t):
 		titleKind = "pin"
-		if m := pinRe.FindStringSubmatch(t); m[1] != "" && len(rows) == 0 {
-			add(row{pkg: contract.DependencyPackage{Name: m[1], To: m[2]}})
+		if m := pinRe.FindStringSubmatch(t); m[1] != "" && len(*rows) == 0 {
+			rows.add(updateRow{pkg: contract.DependencyPackage{Name: m[1], To: m[2]}})
 		}
 	case digestRe.MatchString(t):
 		titleKind = "digest"
-		if m := digestRe.FindStringSubmatch(t); len(rows) == 0 {
-			add(row{pkg: contract.DependencyPackage{Name: topicName(m[1]), To: m[2]}})
+		if m := digestRe.FindStringSubmatch(t); len(*rows) == 0 {
+			rows.add(updateRow{pkg: contract.DependencyPackage{Name: topicName(m[1]), To: m[2]}})
 		}
 	case bumpRe.MatchString(t):
-		if m := bumpRe.FindStringSubmatch(t); len(rows) == 0 && !strings.EqualFold(m[1], "the") {
-			add(row{pkg: contract.DependencyPackage{Name: m[1], From: m[2], To: m[3]}})
+		if m := bumpRe.FindStringSubmatch(t); len(*rows) == 0 && !strings.EqualFold(m[1], "the") {
+			rows.add(updateRow{pkg: contract.DependencyPackage{Name: m[1], From: m[2], To: m[3]}})
 		}
 	case renovateRe.MatchString(t):
 		m := renovateRe.FindStringSubmatch(t)
 		singleMajor = majorToRe.MatchString(m[2])
-		if len(rows) == 0 {
-			add(row{pkg: contract.DependencyPackage{Name: topicName(m[1]), To: m[2]}})
+		if len(*rows) == 0 {
+			rows.add(updateRow{pkg: contract.DependencyPackage{Name: topicName(m[1]), To: m[2]}})
 		}
 	}
+	return titleKind, singleMajor
+}
 
-	// Il branch, se il titolo è stato riscritto: renovate/lock-file-maintenance, renovate/pin-dependencies.
+// branchUpdateKind dà il tipo dal branch, se il titolo è stato riscritto: renovate/lock-file-maintenance, renovate/pin-dependencies.
+func branchUpdateKind(branch string) string {
 	switch b := strings.ToLower(branch); {
-	case titleKind != "":
 	case strings.HasSuffix(b, "lock-file-maintenance"):
-		titleKind = "lockfile"
+		return "lockfile"
 	case strings.HasSuffix(b, "pin-dependencies"):
-		titleKind = "pin"
+		return "pin"
 	}
-	for _, r := range rows {
-		pkgs = append(pkgs, r.pkg)
-	}
-	if pkgs == nil {
-		pkgs = []contract.DependencyPackage{}
-	}
-	if titleKind != "" {
-		return titleKind, pkgs, automerge
-	}
-	// Dalle versioni dei pacchetti (o dalla colonna «Update»): vince il salto più grande.
+	return ""
+}
+
+// kindFromRows dà il tipo dalle versioni dei pacchetti (o dalla colonna «Update»): vince il salto più grande.
+func kindFromRows(rows updateRows, singleMajor bool) string {
 	var kinds []string
 	for _, r := range rows {
 		k := VersionKind(r.pkg.From, r.pkg.To)
@@ -193,12 +198,37 @@ func ParseUpdatePull(title, body, branch string) (kind string, pkgs []contract.D
 		}
 	}
 	if k := combineKinds(kinds); k != "" {
-		return k, pkgs, automerge
+		return k
 	}
 	if singleMajor { // Renovate scrive «to v2» solo per le major
-		return "major", pkgs, automerge
+		return "major"
 	}
-	return "other", pkgs, automerge
+	return "other"
+}
+
+// ParseUpdatePull ricava da titolo, corpo e branch di una pull request di Renovate o Dependabot il
+// tipo dell'aggiornamento, i pacchetti e se Renovate la unirà da sé.
+func ParseUpdatePull(title, body, branch string) (kind string, pkgs []contract.DependencyPackage, automerge bool) {
+	if len(body) > maxPullBody {
+		body = body[:maxPullBody]
+	}
+	t := cleanUpdateTitle(title)
+	automerge = automergeRe.MatchString(body)
+	rows := updateRowsFromBody(body)
+	titleKind, singleMajor := rows.fromTitle(t)
+	if titleKind == "" {
+		titleKind = branchUpdateKind(branch)
+	}
+	for _, r := range rows {
+		pkgs = append(pkgs, r.pkg)
+	}
+	if pkgs == nil {
+		pkgs = []contract.DependencyPackage{}
+	}
+	if titleKind != "" {
+		return titleKind, pkgs, automerge
+	}
+	return kindFromRows(rows, singleMajor), pkgs, automerge
 }
 
 // topicName toglie dall'argomento del titolo di Renovate le parole del gestore

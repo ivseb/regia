@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -57,53 +58,10 @@ type Repository struct {
 	BareTags bool `json:"bare_tags"`
 }
 
-const selectRepo = `
-	select r.id, r.external_id, r.full_name, r.name, r.default_branch, r.html_url, r.description, r.archived, r.private,
-	  r.missing_since is not null, r.mapping_status,
-	  a.id, a.ref, a.title, coalesce(xa.code, ''),
-	  g.id, g.ref, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
-	  r.service_name, r.last_synced_at, r.last_error, r.confirmed_at, r.cursors, r.repository_role, r.documentation_checks
-	from connector_repositories r
-	left join elements a on a.tenant_id = r.tenant_id and a.id = r.application_element_id and a.deleted_at is null
-	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-	left join ext_application xa on xa.tenant_id = a.tenant_id and xa.element_id = a.id
-	left join elements g on g.tenant_id = r.tenant_id and g.id = r.suggested_element_id and g.deleted_at is null
-	left join spaces sg on sg.tenant_id = g.tenant_id and sg.id = g.space_id
-	left join ext_application xg on xg.tenant_id = g.tenant_id and xg.element_id = g.id
-	where true`
-
 // repoRow è un repository con i cursori (uso interno).
 type repoRow struct {
 	Repository
 	cursors []byte
-}
-
-func scanRepos(rows pgx.Rows) ([]repoRow, error) {
-	defer rows.Close()
-	var out []repoRow
-	for rows.Next() {
-		var r repoRow
-		var aID, aKey, aName, aCode, gID, gKey, gName, gCode *string
-		var score *float32
-		var reason *string
-		if err := rows.Scan(&r.ID, &r.ExternalID, &r.FullName, &r.Name, &r.DefaultBranch, &r.HTMLURL, &r.Description, &r.Archived, &r.Private,
-			&r.Missing, &r.Status, &aID, &aKey, &aName, &aCode, &gID, &gKey, &gName, &gCode, &score, &reason,
-			&r.ServiceName, &r.LastSyncedAt, &r.LastError, &r.ConfirmedAt, &r.cursors, &r.Role, &r.DocumentationChecks); err != nil {
-			return nil, err
-		}
-		r.Versions = r.Role.Versions()
-		if aID != nil {
-			r.Application = &AppRef{ID: *aID, Key: sqlval.Deref(aKey), Name: sqlval.Deref(aName), Code: sqlval.Deref(aCode)}
-		}
-		if gID != nil && r.Status == "suggested" {
-			r.Suggestion = &SuggestionView{App: AppRef{ID: *gID, Key: sqlval.Deref(gKey), Name: sqlval.Deref(gName), Code: sqlval.Deref(gCode)}, Reason: sqlval.Deref(reason)}
-			if score != nil {
-				r.Suggestion.Score = float64(*score)
-			}
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
 }
 
 // service è il servizio del contratto per un repository associato.
@@ -127,12 +85,7 @@ func (s *Service) Repositories(ctx context.Context, tenantID, integrationID stri
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectRepo+` and r.integration_id = $1
-			order by r.missing_since is not null, case r.mapping_status when 'suggested' then 0 when 'none' then 1 when 'confirmed' then 2 else 3 end, lower(r.full_name)`, integrationID)
-		if err != nil {
-			return err
-		}
-		list, err := scanRepos(rows)
+		list, err := orderedRepos(ctx, tx, integrationID)
 		for _, r := range list {
 			r.BareTags = r.Versions && def.ReadsBareTags(r.FullName)
 			out = append(out, r.Repository)
@@ -143,20 +96,15 @@ func (s *Service) Repositories(ctx context.Context, tenantID, integrationID stri
 }
 
 func loadApps(ctx context.Context, tx pgx.Tx) ([]App, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id, e.ref, e.title, coalesce(a.code, '')
-		from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.deleted_at is null`)
+	rows, err := githubsql.New(tx).ListApplicationRefs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (App, error) {
-		var a App
-		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Code)
-		return a, err
-	})
+	out := make([]App, len(rows))
+	for i, r := range rows {
+		out[i] = App{ID: r.ID, Key: r.Ref, Name: r.Title, Code: r.Code}
+	}
+	return out, nil
 }
 
 // DiscoverResult riassume una scoperta dei repository.
@@ -192,7 +140,7 @@ func (s *Service) Discover(ctx context.Context, a Actor, integrationID string) (
 		return nil, err
 	}
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.github.discover", "integration", integrationID, map[string]any{"found": res.Found, "new": res.New, "missing": res.Missing})
+		return audited(ctx, tx, a, "devsecops.github.discover", "integration", integrationID, discoverAudit{Found: res.Found, New: res.New, Missing: res.Missing})
 	})
 	return res, err
 }
@@ -212,6 +160,7 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 	}
 	res := &DiscoverResult{Found: len(found)}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		q := githubsql.New(tx)
 		ids := make([]string, 0, len(found))
 		for _, r := range found {
 			ext := strconv.FormatInt(r.ID, 10)
@@ -220,29 +169,21 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 			if branch == "" {
 				branch = "main"
 			}
-			var inserted bool
-			if err := tx.QueryRow(ctx, `
-				insert into connector_repositories (tenant_id, id, integration_id, external_id, full_name, name, default_branch, html_url,
-				  description, archived, private, service_name)
-				values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-				on conflict (tenant_id, integration_id, external_id) do update set full_name = excluded.full_name, name = excluded.name,
-				  default_branch = excluded.default_branch, html_url = excluded.html_url, description = excluded.description,
-				  archived = excluded.archived, private = excluded.private, missing_since = null, updated_at = now()
-				returning (xmax = 0)`,
-				db.NewID(), it.ID, ext, r.FullName, r.Name, branch, r.HTMLURL, clip.Runes(r.Description, 500), r.Archived, r.Private,
-				strings.ToLower(r.Name)).Scan(&inserted); err != nil {
+			inserted, err := q.UpsertRepository(ctx, githubsql.UpsertRepositoryParams{ID: db.NewID(), IntegrationID: it.ID, ExternalID: ext, FullName: r.FullName,
+				Name: r.Name, DefaultBranch: branch, HtmlUrl: r.HTMLURL, Description: clip.Runes(r.Description, 500), Archived: r.Archived, Private: r.Private,
+				ServiceName: strings.ToLower(r.Name)})
+			if err != nil {
 				return err
 			}
 			if inserted {
 				res.New++
 			}
 		}
-		tag, err := tx.Exec(ctx, `update connector_repositories set missing_since = now(), updated_at = now()
-			where integration_id = $1 and missing_since is null and not (external_id = any($2))`, it.ID, ids)
+		missing, err := q.MarkRepositoriesMissing(ctx, githubsql.MarkRepositoriesMissingParams{IntegrationID: it.ID, ExternalIds: ids})
 		if err != nil {
 			return err
 		}
-		res.Missing = int(tag.RowsAffected())
+		res.Missing = int(missing)
 		n, err := s.suggest(ctx, tx, it.ID)
 		res.Suggested = n
 		return err
@@ -256,35 +197,23 @@ func (s *Service) suggest(ctx context.Context, tx pgx.Tx, integrationID string) 
 	if err != nil {
 		return 0, err
 	}
-	rows, err := tx.Query(ctx, `select id, name from connector_repositories
-		where integration_id = $1 and mapping_status in ('none', 'suggested') and missing_since is null`, integrationID)
+	q := githubsql.New(tx)
+	list, err := q.PendingSuggestions(ctx, integrationID)
 	if err != nil {
 		return 0, err
 	}
-	type pending struct{ id, name string }
-	var list []pending
-	for rows.Next() {
-		var p pending
-		if err := rows.Scan(&p.id, &p.name); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		list = append(list, p)
-	}
-	rows.Close()
 	n := 0
 	for _, p := range list {
-		sg := Suggest(p.name, apps)
+		sg := Suggest(p.Name, apps)
 		if sg == nil {
-			if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'none', suggested_element_id = null,
-				suggestion_score = null, suggestion_reason = null where id = $1`, p.id); err != nil {
+			if err := q.ClearSuggestion(ctx, p.ID); err != nil {
 				return n, err
 			}
 			continue
 		}
 		n++
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'suggested', suggested_element_id = $2,
-			suggestion_score = $3, suggestion_reason = $4 where id = $1`, p.id, sg.App.ID, sg.Score, sg.Reason); err != nil {
+		score := float32(sg.Score)
+		if err := q.SetSuggestion(ctx, githubsql.SetSuggestionParams{ID: p.ID, SuggestedElementID: &sg.App.ID, SuggestionScore: &score, SuggestionReason: &sg.Reason}); err != nil {
 			return n, err
 		}
 	}
@@ -317,12 +246,55 @@ func (s *Service) MapRepository(ctx context.Context, a Actor, integrationID, rep
 	return out, err
 }
 
-func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID, repoID string, in MapInput) (*Repository, error) {
-	rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2 for update of r", integrationID, repoID)
-	if err != nil {
-		return nil, err
+// confirmRepositoryMapping associa il repository all'applicazione del catalogo, rifiutando un nome di servizio già usato.
+func confirmRepositoryMapping(ctx context.Context, tx pgx.Tx, a Actor, repoID, svcName string, in MapInput, cur repoRow) error {
+	appID := ""
+	if in.ApplicationID != nil {
+		appID = strings.TrimSpace(*in.ApplicationID)
+	} else if cur.Application != nil {
+		appID = cur.Application.ID
+	} else if cur.Suggestion != nil {
+		appID = cur.Suggestion.App.ID
 	}
-	list, err := scanRepos(rows)
+	if !validID(appID) {
+		return invalid("application_id", "scegli l'applicazione del catalogo")
+	}
+	q := githubsql.New(tx)
+	exists, err := q.ApplicationExists(ctx, appID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return invalid("application_id", "applicazione inesistente")
+	}
+	dup, err := q.DuplicateServiceName(ctx, githubsql.DuplicateServiceNameParams{ServiceName: svcName, ID: repoID})
+	if err == nil {
+		return invalid("service_name", "il nome del servizio «"+svcName+"» è già usato da "+dup+": scegline un altro")
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if err := q.ConfirmRepositoryMapping(ctx, githubsql.ConfirmRepositoryMappingParams{ID: repoID, ApplicationElementID: &appID, ServiceName: svcName,
+		ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return err
+	}
+	return nil
+}
+
+// mappedServiceName è il nome del servizio dopo l'associazione: quello richiesto, se valido, altrimenti quello attuale.
+func mappedServiceName(cur repoRow, in MapInput) (string, error) {
+	svcName := cur.ServiceName
+	if in.ServiceName != nil {
+		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
+		if svcName == "" || len(svcName) > 100 || strings.ContainsAny(svcName, " /\\") {
+			return "", invalid("service_name", "nome del servizio non valido (minuscole, senza spazi né barre, al massimo 100 caratteri)")
+		}
+	}
+	return svcName, nil
+}
+
+func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID, repoID string, in MapInput) (*Repository, error) {
+	list, err := lockedRepos(ctx, tx, integrationID, repoID)
 	if err != nil {
 		return nil, err
 	}
@@ -333,55 +305,21 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 	if err := initialRole(ctx, tx, cur, in); err != nil {
 		return nil, err
 	}
-	svcName := cur.ServiceName
-	if in.ServiceName != nil {
-		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
-		if svcName == "" || len(svcName) > 100 || strings.ContainsAny(svcName, " /\\") {
-			return nil, invalid("service_name", "nome del servizio non valido (minuscole, senza spazi né barre, al massimo 100 caratteri)")
-		}
+	svcName, err := mappedServiceName(cur, in)
+	if err != nil {
+		return nil, err
 	}
 	switch in.Status {
 	case "confirmed":
-		appID := ""
-		if in.ApplicationID != nil {
-			appID = strings.TrimSpace(*in.ApplicationID)
-		} else if cur.Application != nil {
-			appID = cur.Application.ID
-		} else if cur.Suggestion != nil {
-			appID = cur.Suggestion.App.ID
-		}
-		if !validID(appID) {
-			return nil, invalid("application_id", "scegli l'applicazione del catalogo")
-		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-			where a.element_id = $1 and e.deleted_at is null)`, appID).Scan(&exists); err != nil {
-			return nil, err
-		}
-		if !exists {
-			return nil, invalid("application_id", "applicazione inesistente")
-		}
-		var dup string
-		err := tx.QueryRow(ctx, `select full_name from connector_repositories where mapping_status = 'confirmed' and lower(service_name) = $1 and id <> $2 limit 1`,
-			svcName, repoID).Scan(&dup)
-		if err == nil {
-			return nil, invalid("service_name", "il nome del servizio «"+svcName+"» è già usato da "+dup+": scegline un altro")
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'confirmed', application_element_id = $2, service_name = $3,
-			confirmed_by = $4, confirmed_at = now(), updated_at = now() where id = $1`, repoID, appID, svcName, sqlval.Nullable(a.MemberID)); err != nil {
+		if err := confirmRepositoryMapping(ctx, tx, a, repoID, svcName, in, cur); err != nil {
 			return nil, err
 		}
 	case "ignored":
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'ignored', application_element_id = null,
-			updated_at = now() where id = $1`, repoID); err != nil {
+		if err := githubsql.New(tx).IgnoreRepositoryMapping(ctx, repoID); err != nil {
 			return nil, err
 		}
 	case "none":
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'none', application_element_id = null, service_name = $2,
-			confirmed_by = null, confirmed_at = null, updated_at = now() where id = $1`, repoID, svcName); err != nil {
+		if err := githubsql.New(tx).ResetRepositoryMapping(ctx, githubsql.ResetRepositoryMappingParams{ID: repoID, ServiceName: svcName}); err != nil {
 			return nil, err
 		}
 		if _, err := s.suggest(ctx, tx, integrationID); err != nil {
@@ -391,14 +329,10 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		return nil, invalid("status", "ammessi confirmed, ignored e none")
 	}
 	if err := audited(ctx, tx, a, "devsecops.github.repository_map", "integration", integrationID,
-		map[string]any{"repository": cur.FullName, "status": in.Status, "service": svcName, "application": in.ApplicationID, "role": in.Role, "reason": strings.TrimSpace(in.Reason)}); err != nil {
+		repositoryMapAudit{Repository: cur.FullName, Status: in.Status, Service: svcName, Application: in.ApplicationID, Role: in.Role, Reason: strings.TrimSpace(in.Reason)}); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, selectRepo+" and r.id = $1", repoID)
-	if err != nil {
-		return nil, err
-	}
-	list, err = scanRepos(rows)
+	list, err = repoByID(ctx, tx, repoID)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
@@ -428,9 +362,8 @@ func (s *Service) AcceptSuggestions(ctx context.Context, a Actor, integrationID 
 			if !validID(id) {
 				return ErrRepoNotFound
 			}
-			var suggested *string
-			if err := tx.QueryRow(ctx, "select suggested_element_id from connector_repositories where id = $1 and integration_id = $2 and mapping_status = 'suggested'",
-				id, integrationID).Scan(&suggested); err != nil {
+			suggested, err := githubsql.New(tx).SuggestedElement(ctx, githubsql.SuggestedElementParams{ID: id, IntegrationID: integrationID})
+			if err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					continue
 				}

@@ -21,6 +21,7 @@ import (
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/regulated/internal/regulatedsql"
 	"regia/internal/modules/sectest"
 	"regia/internal/modules/testmgmt"
 )
@@ -124,7 +125,7 @@ func applyVulnerabilities(ctx context.Context, tx pgx.Tx, d Deps, actor engine.A
 	if d.Dso == nil {
 		return nil
 	}
-	has, err := exists(ctx, tx, `select exists (select 1 from vuln_policy)`)
+	has, err := regulatedsql.New(tx).VulnPolicyExists(ctx)
 	if err != nil {
 		return err
 	}
@@ -180,6 +181,8 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 	if now.Month() == time.January && now.Day() <= 2 {
 		year--
 	}
+	// I parametri delle regole del gate sono contenuto libero: ogni tipo di regola ha i suoi (il motore dei gate
+	// li legge come JSON), per questo restano mappe e non strutture del modello.
 	blackout := map[string]any{"from": fmt.Sprintf("%d-12-22", year), "to": fmt.Sprintf("%d-01-02", year+1), "label": "Fine anno"}
 	rule := func(kind, level, label string, params any) devsecops.GateRule {
 		return devsecops.GateRule{Kind: kind, Enabled: true, Level: level, Label: label, Params: rawJSON(params)}
@@ -207,7 +210,7 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 		{"production", "production_gate", "Gate di rilascio in produzione", prod},
 		{"collaudo", "testing_gate", "Gate di rilascio in collaudo (ad avviso)", collaudo},
 	} {
-		has, err := exists(ctx, tx, `select exists (select 1 from gate_policies where environment = $1)`, g.env)
+		has, err := regulatedsql.New(tx).GatePolicyExists(ctx, g.env)
 		if err != nil {
 			return err
 		}
@@ -227,7 +230,7 @@ func applyGates(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 // criticità critica, alta e media).
 func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
 	if d.Tm != nil {
-		has, err := exists(ctx, tx, `select exists (select 1 from testing_settings where exit_defaults <> '{}'::jsonb)`)
+		has, err := regulatedsql.New(tx).TestExitDefaultsSet(ctx)
 		if err != nil {
 			return err
 		}
@@ -251,7 +254,7 @@ func applyTests(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 		}
 	}
 	if d.Sec != nil {
-		has, err := exists(ctx, tx, `select exists (select 1 from sectest_cadence)`)
+		has, err := regulatedsql.New(tx).SectestCadenceExists(ctx)
 		if err != nil {
 			return err
 		}
@@ -283,7 +286,7 @@ func applyWaiverClasses(ctx context.Context, tx pgx.Tx, actor engine.Actor, res 
 		{Key: "remediation_plan", Name: "Piano di rimedio", AppliesTo: []string{deadlines.RemediationPlanKind}, Condition: "type: remediation_plan",
 			MaxDays: 365, MaxRenewals: 1, NoticeDays: &one, BodyKind: "risk_committee", RatifyInMeeting: true, Source: "Scelta del modello"},
 	} {
-		has, err := exists(ctx, tx, `select exists (select 1 from waiver_classes where key = $1)`, c.Key)
+		has, err := regulatedsql.New(tx).WaiverClassKeyExists(ctx, c.Key)
 		if err != nil {
 			return err
 		}
@@ -338,15 +341,14 @@ func applyAgenda(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res
 	if d.Gov == nil {
 		return nil
 	}
-	var id, name string
-	err := tx.QueryRow(ctx, `select id::text, name from governance_bodies where kind = 'architecture_board' and bookable and not archived
-		order by id limit 1`).Scan(&id, &name)
+	board, err := regulatedsql.New(tx).DesignAuthority(ctx)
 	if err == pgx.ErrNoRows {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	id, name := board.ID, board.Name
 	now := time.Now().UTC()
 	from := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 	r, err := d.Gov.PublishSlots(ctx, tx, actor, id, governance.SlotsInput{From: from, Weeks: 4, Weekday: 3, Time: "10:00", Duration: 180, Capacity: 3})
@@ -362,18 +364,14 @@ func applyAgenda(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res
 // l'approvatore in tutti e due, e la separazione dei compiti gli impedirebbe di firmare la seconda volta. Il modello
 // toglie il passo del revisore, solo se nessuno ha mai cambiato la politica (versione 1).
 func applyDocumentSignature(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
-	var id string
-	var version int
-	var raw []byte
-	err := tx.QueryRow(ctx, `select p.id::text, p.version, p.rules from approval_policies p
-		join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where t.key = 'page' and lower(p.stage) = lower('In revisione') limit 1`).Scan(&id, &version, &raw)
+	row, err := regulatedsql.New(tx).DocumentsReviewPolicy(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	id, version, raw := row.ID, int(row.Version), row.Rules
 	const key, name = "documents_single_signature", "Documenti del piano: una firma dell'approvatore"
 	if version > 1 {
 		res.add("approval_policy", key, name, false)

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/alm/almapi"
+	"regia/internal/modules/devsecops/connectors/alm/internal/almsql"
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -40,44 +41,22 @@ type Unit struct {
 	ConfirmedAt  *time.Time             `json:"confirmed_at"`
 }
 
-const selectUnit = `
-	select r.id, r.description, r.name, r.full_name, r.missing_since is not null, r.mapping_status,
-	  a.id, a.ref, a.title, coalesce(xa.code, ''),
-	  g.id, g.ref, g.title, coalesce(xg.code, ''), r.suggestion_score, r.suggestion_reason,
-	  (select count(*) from test_sets x where x.repository_id = r.id),
-	  r.last_synced_at, r.confirmed_at
-	from connector_repositories r
-	left join elements a on a.tenant_id = r.tenant_id and a.id = r.application_element_id and a.deleted_at is null
-	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-	left join ext_application xa on xa.tenant_id = a.tenant_id and xa.element_id = a.id
-	left join elements g on g.tenant_id = r.tenant_id and g.id = r.suggested_element_id and g.deleted_at is null
-	left join spaces sg on sg.tenant_id = g.tenant_id and sg.id = g.space_id
-	left join ext_application xg on xg.tenant_id = g.tenant_id and xg.element_id = g.id
-	where true`
-
-func scanUnits(rows pgx.Rows) ([]Unit, error) {
-	defer rows.Close()
-	out := []Unit{}
-	for rows.Next() {
-		var u Unit
-		var aID, aKey, aName, aCode, gID, gKey, gName, gCode, reason *string
-		var score *float32
-		if err := rows.Scan(&u.ID, &u.Kind, &u.Name, &u.Path, &u.Missing, &u.Status, &aID, &aKey, &aName, &aCode,
-			&gID, &gKey, &gName, &gCode, &score, &reason, &u.TestSets, &u.LastSyncedAt, &u.ConfirmedAt); err != nil {
-			return nil, err
-		}
-		if aID != nil {
-			u.Application = &ghconn.AppRef{ID: *aID, Key: sqlval.Deref(aKey), Name: sqlval.Deref(aName), Code: sqlval.Deref(aCode)}
-		}
-		if gID != nil && u.Status == "suggested" {
-			u.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *gID, Key: sqlval.Deref(gKey), Name: sqlval.Deref(gName), Code: sqlval.Deref(gCode)}, Reason: sqlval.Deref(reason)}
-			if score != nil {
-				u.Suggestion.Score = float64(*score)
-			}
-		}
-		out = append(out, u)
+// unitOf costruisce l'unità dalla riga letta: le tre query che la leggono (elenco, blocco per
+// modifica, rilettura) hanno le stesse colonne e quindi la stessa conversione.
+func unitOf(r almsql.UnitsRow) Unit {
+	u := Unit{ID: r.ID, Kind: r.Description, Name: r.Name, Path: r.FullName, Missing: r.Missing, Status: r.MappingStatus,
+		TestSets: int(r.TestSets), LastSyncedAt: r.LastSyncedAt, ConfirmedAt: r.ConfirmedAt}
+	if r.AppID != nil {
+		u.Application = &ghconn.AppRef{ID: *r.AppID, Key: sqlval.Deref(r.AppRef), Name: sqlval.Deref(r.AppTitle), Code: r.AppCode}
 	}
-	return out, rows.Err()
+	if r.SuggestedID != nil && u.Status == "suggested" {
+		u.Suggestion = &ghconn.SuggestionView{App: ghconn.AppRef{ID: *r.SuggestedID, Key: sqlval.Deref(r.SuggestedRef),
+			Name: sqlval.Deref(r.SuggestedTitle), Code: r.SuggestedCode}, Reason: sqlval.Deref(r.SuggestionReason)}
+		if r.SuggestionScore != nil {
+			u.Suggestion.Score = float64(*r.SuggestionScore)
+		}
+	}
+	return u
 }
 
 // Units elenca le unità di un'integrazione.
@@ -87,13 +66,14 @@ func (s *Service) Units(ctx context.Context, tenantID, integrationID string) ([]
 		if _, _, err := s.load(ctx, tx, integrationID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectUnit+` and r.integration_id = $1
-			order by r.missing_since is not null, case r.mapping_status when 'suggested' then 0 when 'none' then 1 when 'confirmed' then 2 else 3 end, lower(r.full_name)`, integrationID)
+		rows, err := almsql.New(tx).Units(ctx, integrationID)
 		if err != nil {
 			return err
 		}
-		out, err = scanUnits(rows)
-		return err
+		for _, r := range rows {
+			out = append(out, unitOf(r))
+		}
+		return nil
 	})
 	return out, err
 }
@@ -120,15 +100,11 @@ func valueUnit(v string) unitRef {
 // restituisce external_id → (id della riga, applicazione confermata).
 func (s *Service) ensureUnits(ctx context.Context, tx pgx.Tx, integrationID string, units []unitRef) (map[string]unitRow, int, error) {
 	created := 0
+	q := almsql.New(tx)
 	for _, u := range units {
-		var inserted bool
-		if err := tx.QueryRow(ctx, `
-			insert into connector_repositories (tenant_id, id, integration_id, external_id, full_name, name, default_branch, html_url, description, service_name)
-			values (app_tenant(), $1, $2, $3, $4, $5, '', '', $6, $7)
-			on conflict (tenant_id, integration_id, external_id) do update set full_name = excluded.full_name, name = excluded.name,
-			  missing_since = null, updated_at = now()
-			returning (xmax = 0)`, db.NewID(), integrationID, clip.Runes(u.external, 400), clip.Runes(u.path, 400), clip.Runes(u.name, 200), u.kind,
-			"alm:"+clip.Runes(u.external, 300)).Scan(&inserted); err != nil {
+		inserted, err := q.UpsertUnit(ctx, almsql.UpsertUnitParams{ID: db.NewID(), IntegrationID: integrationID, ExternalID: clip.Runes(u.external, 400),
+			FullName: clip.Runes(u.path, 400), Name: clip.Runes(u.name, 200), Kind: u.kind, ServiceName: "alm:" + clip.Runes(u.external, 300)})
+		if err != nil {
 			return nil, 0, err
 		}
 		if inserted {
@@ -150,19 +126,15 @@ type unitRow struct {
 }
 
 func loadUnitRows(ctx context.Context, tx pgx.Tx, integrationID string) (map[string]unitRow, error) {
-	rows, err := tx.Query(ctx, `select external_id, id::text, case when mapping_status = 'confirmed' then application_element_id::text end
-		from connector_repositories where integration_id = $1`, integrationID)
+	rows, err := almsql.New(tx).UnitMappings(ctx, integrationID)
 	if err != nil {
 		return nil, err
 	}
 	m := map[string]unitRow{}
-	var ext, id string
-	var app *string
-	_, err = pgx.ForEachRow(rows, []any{&ext, &id, &app}, func() error {
-		m[ext] = unitRow{id: id, app: app}
-		return nil
-	})
-	return m, err
+	for _, r := range rows {
+		m[r.ExternalID] = unitRow{id: r.ID, app: r.App}
+	}
+	return m, nil
 }
 
 // DiscoverResult riassume una scoperta delle unità.
@@ -195,7 +167,7 @@ func (s *Service) Discover(ctx context.Context, a Actor, integrationID string) (
 		return nil, err
 	}
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.alm.discover", "integration", integrationID, map[string]any{"found": res.Found, "new": res.New, "missing": res.Missing})
+		return audited(ctx, tx, a, "devsecops.alm.discover", "integration", integrationID, discoverAudit{Found: res.Found, New: res.New, Missing: res.Missing})
 	})
 	return res, err
 }
@@ -252,12 +224,11 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 		}
 		// Le unità di un altro tipo (la configurazione è cambiata) o non più trovate restano,
 		// segnate come scomparse: le associazioni confermate non si perdono.
-		tag, err := tx.Exec(ctx, `update connector_repositories set missing_since = now(), updated_at = now()
-			where integration_id = $1 and missing_since is null and not (external_id = any($2))`, it.ID, ids)
+		missing, err := almsql.New(tx).MarkUnitsMissing(ctx, almsql.MarkUnitsMissingParams{IntegrationID: it.ID, Found: ids})
 		if err != nil {
 			return err
 		}
-		res.Missing = int(tag.RowsAffected())
+		res.Missing = int(missing)
 		n, err := s.suggest(ctx, tx, it.ID)
 		res.Suggested = n
 		return err
@@ -266,20 +237,15 @@ func (s *Service) discover(ctx context.Context, tenantID string, it *Integration
 }
 
 func loadApps(ctx context.Context, tx pgx.Tx) ([]ghconn.App, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id, e.ref, e.title, coalesce(a.code, '')
-		from elements e
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		where e.deleted_at is null`)
+	rows, err := almsql.New(tx).Applications(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ghconn.App, error) {
-		var a ghconn.App
-		err := r.Scan(&a.ID, &a.Key, &a.Name, &a.Code)
-		return a, err
-	})
+	apps := make([]ghconn.App, len(rows))
+	for i, r := range rows {
+		apps[i] = ghconn.App{ID: r.ID, Key: sqlval.Deref(r.Ref), Name: r.Title, Code: r.Code}
+	}
+	return apps, nil
 }
 
 // suggest ricalcola le proposte delle unità non ancora associate né ignorate, dal nome
@@ -289,33 +255,23 @@ func (s *Service) suggest(ctx context.Context, tx pgx.Tx, integrationID string) 
 	if err != nil {
 		return 0, err
 	}
-	rows, err := tx.Query(ctx, `select id, name from connector_repositories
-		where integration_id = $1 and mapping_status in ('none', 'suggested') and missing_since is null`, integrationID)
-	if err != nil {
-		return 0, err
-	}
-	type pending struct{ id, name string }
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (pending, error) {
-		var p pending
-		err := r.Scan(&p.id, &p.name)
-		return p, err
-	})
+	q := almsql.New(tx)
+	list, err := q.PendingUnits(ctx, integrationID)
 	if err != nil {
 		return 0, err
 	}
 	n := 0
 	for _, p := range list {
-		sg := ghconn.Suggest(strings.ReplaceAll(p.name, "_", " "), apps)
+		sg := ghconn.Suggest(strings.ReplaceAll(p.Name, "_", " "), apps)
 		if sg == nil {
-			if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'none', suggested_element_id = null,
-				suggestion_score = null, suggestion_reason = null where id = $1`, p.id); err != nil {
+			if err := q.ClearSuggestion(ctx, p.ID); err != nil {
 				return n, err
 			}
 			continue
 		}
 		n++
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'suggested', suggested_element_id = $2,
-			suggestion_score = $3, suggestion_reason = $4 where id = $1`, p.id, sg.App.ID, sg.Score, sg.Reason); err != nil {
+		score := float32(sg.Score)
+		if err := q.SetSuggestion(ctx, almsql.SetSuggestionParams{ID: p.ID, Suggested: &sg.App.ID, Score: &score, Reason: &sg.Reason}); err != nil {
 			return n, err
 		}
 	}
@@ -346,18 +302,15 @@ func (s *Service) MapUnit(ctx context.Context, a Actor, integrationID, unitID st
 }
 
 func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID, unitID string, in MapInput) (*Unit, error) {
-	rows, err := tx.Query(ctx, selectUnit+" and r.integration_id = $1 and r.id = $2 for update of r", integrationID, unitID)
+	q := almsql.New(tx)
+	locked, err := q.UnitForUpdate(ctx, almsql.UnitForUpdateParams{IntegrationID: integrationID, ID: unitID})
 	if err != nil {
 		return nil, err
 	}
-	list, err := scanUnits(rows)
-	if err != nil {
-		return nil, err
-	}
-	if len(list) == 0 {
+	if len(locked) == 0 {
 		return nil, ErrUnitNotFound
 	}
-	cur := list[0]
+	cur := unitOf(almsql.UnitsRow(locked[0]))
 	var appID string
 	switch in.Status {
 	case "confirmed":
@@ -371,21 +324,18 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		if !validID(appID) {
 			return nil, invalid("application_id", "scegli l'applicazione del catalogo")
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_application a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-			where a.element_id = $1 and e.deleted_at is null)`, appID).Scan(&exists); err != nil {
+		exists, err := q.ApplicationExists(ctx, appID)
+		if err != nil {
 			return nil, err
 		}
 		if !exists {
 			return nil, invalid("application_id", "applicazione inesistente")
 		}
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = 'confirmed', application_element_id = $2,
-			confirmed_by = $3, confirmed_at = now(), updated_at = now() where id = $1`, unitID, appID, sqlval.Nullable(a.MemberID)); err != nil {
+		if err := q.ConfirmUnit(ctx, almsql.ConfirmUnitParams{ID: unitID, Application: appID, ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 			return nil, err
 		}
 	case "ignored", "none":
-		if _, err := tx.Exec(ctx, `update connector_repositories set mapping_status = $2, application_element_id = null,
-			confirmed_by = null, confirmed_at = null, updated_at = now() where id = $1`, unitID, in.Status); err != nil {
+		if err := q.ResetUnit(ctx, almsql.ResetUnitParams{ID: unitID, Status: in.Status}); err != nil {
 			return nil, err
 		}
 		if in.Status == "none" {
@@ -397,22 +347,19 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		return nil, invalid("status", "ammessi confirmed, ignored e none")
 	}
 	// I test set già letti seguono l'associazione.
-	if _, err := tx.Exec(ctx, "update test_sets set application_element_id = $2, updated_at = now() where repository_id = $1", unitID, sqlval.Nullable(appID)); err != nil {
+	if err := q.SetUnitSetsApplication(ctx, almsql.SetUnitSetsApplicationParams{RepositoryID: unitID, Application: sqlval.OptionalString(appID)}); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, a, "devsecops.alm.unit_map", "integration", integrationID,
-		map[string]any{"unit": cur.Path, "kind": cur.Kind, "status": in.Status, "application": sqlval.Nullable(appID)}); err != nil {
+		unitMapAudit{Unit: cur.Path, Kind: cur.Kind, Status: in.Status, Application: sqlval.OptionalString(appID)}); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, selectUnit+" and r.id = $1", unitID)
-	if err != nil {
-		return nil, err
-	}
-	list, err = scanUnits(rows)
+	list, err := q.UnitByID(ctx, unitID)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
-	return &list[0], nil
+	out := unitOf(almsql.UnitsRow(list[0]))
+	return &out, nil
 }
 
 // AcceptSuggestions conferma in blocco le proposte delle unità indicate.
@@ -429,9 +376,8 @@ func (s *Service) AcceptSuggestions(ctx context.Context, a Actor, integrationID 
 			if !validID(id) {
 				return ErrUnitNotFound
 			}
-			var suggested *string
-			if err := tx.QueryRow(ctx, "select suggested_element_id::text from connector_repositories where id = $1 and integration_id = $2 and mapping_status = 'suggested'",
-				id, integrationID).Scan(&suggested); err != nil {
+			suggested, err := almsql.New(tx).SuggestedApplication(ctx, almsql.SuggestedApplicationParams{ID: id, IntegrationID: integrationID})
+			if err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					continue
 				}

@@ -6,6 +6,9 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/internal/processsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Variante di processo scelta da un campo, anche dopo la creazione.
@@ -50,38 +53,20 @@ func (s *Service) OnVariantChanged(fn VariantChangedFunc) {
 	s.hooks.VariantChanged = append(s.hooks.VariantChanged, fn)
 }
 
-type variantCand struct {
-	id, name, when, versionID string
-	number                    int
-}
-
 func (s *Service) variantCandidates(ctx context.Context, tx pgx.Tx, typeID string) ([]variantCand, error) {
-	rows, err := tx.Query(ctx, `
-		select p.id, p.name, p.applies_when, v.id, v.number
-		from process_definitions p
-		join process_versions v on v.tenant_id = p.tenant_id and v.process_id = p.id and v.status = 'published'
-		where p.type_id = $1 and not p.archived
-		order by p.priority, p.key`, typeID)
+	rows, err := processsql.New(tx).PublishedProcessCandidates(ctx, typeID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (variantCand, error) {
-		var c variantCand
-		err := r.Scan(&c.id, &c.name, &c.when, &c.versionID, &c.number)
-		return c, err
-	})
+	out := make([]variantCand, len(rows))
+	for i, r := range rows {
+		out[i] = newProcessCandidate(r)
+	}
+	return out, nil
 }
 
-func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent) error {
-	el := ev.Element
-	if el == nil || el.ProcessVersionID == nil {
-		return nil
-	}
-	cands, err := s.variantCandidates(ctx, tx, el.TypeID)
-	if err != nil || len(cands) < 2 {
-		return err
-	}
-	// Solo se cambia un campo citato da una condizione di applicabilità.
+// variantRelevant dice se è cambiato un campo citato da una condizione di applicabilità delle varianti.
+func variantRelevant(cands []variantCand, changed []string) bool {
 	relevant := false
 	for _, c := range cands {
 		if c.when == "" {
@@ -92,31 +77,25 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 			continue
 		}
 		for _, k := range cond.Keys() {
-			if slices.Contains(ev.Changed, k) {
+			if slices.Contains(changed, k) {
 				relevant = true
 			}
 		}
 	}
-	if !relevant {
-		return nil
-	}
-	var curProcess, curName string
-	var curNumber int
-	if err := tx.QueryRow(ctx, `select p.id::text, p.name, v.number from process_versions v
-		join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id where v.id = $1`, *el.ProcessVersionID).
-		Scan(&curProcess, &curName, &curNumber); err != nil {
-		return err
-	}
+	return relevant
+}
+
+// chooseVariant sceglie la prima variante senza condizione o con condizione vera; i fatti si leggono solo se servono.
+func (s *Service) chooseVariant(ctx context.Context, tx pgx.Tx, el *Element, cands []variantCand) (*variantCand, error) {
 	var facts Facts
-	var chosen *variantCand
+	var err error
 	for i, c := range cands {
 		if c.when == "" {
-			chosen = &cands[i]
-			break
+			return &cands[i], nil
 		}
 		if facts == nil {
 			if facts, err = s.ElementFacts(ctx, tx, el); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		cond, err := ParseCondition(c.when)
@@ -124,32 +103,18 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 			continue
 		}
 		if cond.Eval(facts) {
-			chosen = &cands[i]
-			break
+			return &cands[i], nil
 		}
 	}
-	if chosen == nil || chosen.id == curProcess {
-		return nil
-	}
-	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
-		return s.variantBlocked(ctx, tx, ev, chosen.name, "finished")
-	}
-	cur, err := s.flowOf(ctx, tx, el)
-	if err != nil {
-		return err
-	}
-	t, err := loadTypeByID(ctx, tx, el.TypeID)
-	if err != nil {
-		return err
-	}
-	w, err := loadVersion(ctx, tx, chosen.versionID)
-	if err != nil {
-		return err
-	}
-	states := phaseStates(w, t.options)
+	return nil, nil
+}
+
+// variantTargetPhase trova nella variante la fase in cui mettere l'elemento: stesso nome, poi fase iniziale
+// (se l'elemento era nella iniziale), infine stessa categoria. by dice con quale criterio.
+func variantTargetPhase(states []State, el *Element, curW, w *Workflow) (State, string, bool) {
 	target, ok := findState(states, el.State)
 	by := "name"
-	if !ok && cur.w != nil && cur.w.Initial != "" && strings.EqualFold(el.State, cur.w.Initial) {
+	if !ok && curW != nil && curW.Initial != "" && strings.EqualFold(el.State, curW.Initial) {
 		target, ok = findState(states, w.Initial)
 		by = "initial"
 	}
@@ -162,10 +127,13 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 			}
 		}
 	}
-	if !ok {
-		return s.variantBlocked(ctx, tx, ev, chosen.name, "no_phase")
-	}
-	if _, err := tx.Exec(ctx, `update elements set process_version_id = $2 where id = $1`, el.ID, chosen.versionID); err != nil {
+	return target, by, ok
+}
+
+// moveToVariant sposta l'elemento sulla versione della variante scelta, nella fase trovata, con storia, registro e agganci dei moduli.
+func (s *Service) moveToVariant(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent, chosen *variantCand, w *Workflow, target State, by, curName string, curNumber int) error {
+	el := ev.Element
+	if err := processsql.New(tx).SetElementProcessVersion(ctx, processsql.SetElementProcessVersionParams{ID: el.ID, VersionID: chosen.versionID}); err != nil {
 		return err
 	}
 	if err := writeState(ctx, tx, el.ID, target, ev.Actor.MemberID); err != nil {
@@ -190,6 +158,55 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 	return nil
 }
 
+func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent) error {
+	el := ev.Element
+	if el == nil || el.ProcessVersionID == nil {
+		return nil
+	}
+	cands, err := s.variantCandidates(ctx, tx, el.TypeID)
+	if err != nil || len(cands) < 2 {
+		return err
+	}
+	// Solo se cambia un campo citato da una condizione di applicabilità.
+	relevant := variantRelevant(cands, ev.Changed)
+	if !relevant {
+		return nil
+	}
+	curVersion, err := processsql.New(tx).ProcessVariantOfVersion(ctx, *el.ProcessVersionID)
+	if err != nil {
+		return err
+	}
+	curProcess, curName, curNumber := curVersion.ID, curVersion.Name, int(curVersion.Number)
+	chosen, err := s.chooseVariant(ctx, tx, el, cands)
+	if err != nil {
+		return err
+	}
+	if chosen == nil || chosen.id == curProcess {
+		return nil
+	}
+	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
+		return s.variantBlocked(ctx, tx, ev, chosen.name, "finished")
+	}
+	cur, err := s.flowOf(ctx, tx, el)
+	if err != nil {
+		return err
+	}
+	t, err := loadTypeByID(ctx, tx, el.TypeID)
+	if err != nil {
+		return err
+	}
+	w, err := loadVersion(ctx, tx, chosen.versionID)
+	if err != nil {
+		return err
+	}
+	states := phaseStates(w, t.options)
+	target, by, ok := variantTargetPhase(states, el, cur.w, w)
+	if !ok {
+		return s.variantBlocked(ctx, tx, ev, chosen.name, "no_phase")
+	}
+	return s.moveToVariant(ctx, tx, ev, chosen, w, target, by, curName, curNumber)
+}
+
 func (s *Service) variantBlocked(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent, wanted, reason string) error {
 	return addActivity(ctx, tx, ev.Element.ID, ev.Actor.MemberID, "process", "variant_blocked",
 		map[string]any{"wanted": wanted, "phase": ev.Element.State, "reason": reason}, nil)
@@ -201,26 +218,24 @@ func (s *Service) VariantNoticeOf(ctx context.Context, tx pgx.Tx, el *Element) (
 	if el.ProcessVersionID == nil {
 		return nil, nil
 	}
-	var n VariantNotice
-	var at string
-	err := tx.QueryRow(ctx, `select a.added->>'wanted', a.added->>'phase', a.added->>'reason', to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-		from activities a where a.element_id = $1 and a.kind = 'process' and a.field_key in ('variant_blocked', 'variant', 'migration')
-		order by a.created_at desc, a.id desc limit 1`, el.ID).Scan(&n.Wanted, &n.Phase, &n.Reason, &at)
-	if err != nil {
+	q := processsql.New(tx)
+	// Una riga illeggibile o con campi nulli equivale a nessun avviso, come prima.
+	last, err := q.LastVariantActivity(ctx, el.ID)
+	if err != nil || last.Wanted == nil || last.Phase == nil || last.Reason == nil {
 		return nil, nil
 	}
+	n := VariantNotice{Wanted: *last.Wanted, Phase: *last.Phase, Reason: *last.Reason}
+	at := last.At
 	if n.Wanted == "" {
 		return nil, nil
 	}
 	// Ancora vero solo se l'ultima riga è un blocco e il processo attuale è ancora un altro.
-	var last string
-	if err := tx.QueryRow(ctx, `select a.field_key from activities a where a.element_id = $1 and a.kind = 'process' and a.field_key in ('variant_blocked', 'variant', 'migration')
-		order by a.created_at desc, a.id desc limit 1`, el.ID).Scan(&last); err != nil || last != "variant_blocked" {
+	lastKey, err := q.LastVariantActivityKey(ctx, el.ID)
+	if err != nil || sqlval.Deref(lastKey) != "variant_blocked" {
 		return nil, nil
 	}
-	var cur string
-	if err := tx.QueryRow(ctx, `select p.name from process_versions v join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-		where v.id = $1`, *el.ProcessVersionID).Scan(&cur); err != nil || strings.EqualFold(cur, n.Wanted) {
+	cur, err := q.ProcessNameOfVersion(ctx, *el.ProcessVersionID)
+	if err != nil || strings.EqualFold(cur, n.Wanted) {
 		return nil, nil
 	}
 	n.At, n.Active = at, true

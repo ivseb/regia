@@ -189,6 +189,7 @@ type Problem struct {
 	Message string `json:"message"`
 }
 
+// String restituisce «percorso: messaggio».
 func (p Problem) String() string { return p.Path + ": " + p.Message }
 
 // Parse legge una definizione JSON rifiutando i campi sconosciuti.
@@ -210,101 +211,7 @@ func (d *Definition) Validate() []Problem {
 	if d.Release == nil && d.Checks == nil && d.Deployments == nil && d.GitOps == nil && d.Adoption == nil {
 		add("", "il profilo è vuoto: serve almeno una tra release, checks, deployments, gitops e adoption")
 	}
-	if r := d.Release; r != nil {
-		if r.TagFilter != "" {
-			if _, err := path.Match(r.TagFilter, "v1.0.0"); err != nil {
-				add("release.tag_filter", "modello non valido")
-			}
-		}
-		for repo, f := range r.TagFilters {
-			if strings.TrimSpace(repo) == "" || len(repo) > 300 {
-				add("release.tag_filters", "serve il nome completo del repository (owner/nome)")
-			}
-			if _, err := path.Match(f, "v1.0.0"); err != nil {
-				add("release.tag_filters."+repo, "modello non valido")
-			}
-		}
-		if r.MaxAssetMB < 0 || r.MaxAssetMB > 200 {
-			add("release.max_asset_mb", "tra 1 e 200")
-		}
-		names := map[string]string{}
-		asset := func(where, name string) {
-			name = strings.TrimSpace(name)
-			if name == "" || len(name) > 200 || strings.ContainsAny(name, "/\\") {
-				add(where+".asset", "serve il nome del file allegato (senza cartelle)")
-				return
-			}
-			if prev, ok := names[name]; ok {
-				add(where+".asset", "lo stesso allegato è già usato da "+prev)
-			}
-			names[name] = where
-		}
-		if rec := r.Record; rec != nil {
-			asset("release.record", rec.Asset)
-			for k, p := range rec.Fields {
-				if _, ok := RecordFields[k]; !ok {
-					add("release.record.fields."+k, "campo sconosciuto; ammessi: "+strings.Join(sortedKeys(RecordFields), ", "))
-					continue
-				}
-				if err := p.Check(); err != nil {
-					add("release.record.fields."+k, err.Error())
-				}
-			}
-		}
-		if c := r.Checks; c != nil {
-			asset("release.checks", c.Asset)
-			if len(c.Sources) == 0 {
-				add("release.checks.sources", "serve almeno una fonte di esiti")
-			}
-			for i, s := range c.Sources {
-				where := fmt.Sprintf("release.checks.sources[%d]", i)
-				switch s.Kind {
-				case "map", "list":
-					if s.Path == "" {
-						add(where+".path", "serve il percorso")
-					}
-					if s.Kind == "list" && (s.Name == "" || s.Outcome == "") {
-						add(where, "un elenco ha bisogno dei campi name e outcome")
-					}
-				case "single":
-					if s.Name == "" || s.Outcome == "" {
-						add(where, "serve il nome del controllo (name) e il percorso dell'esito (outcome)")
-					}
-				default:
-					add(where+".kind", "ammessi map, list e single")
-				}
-				fields := map[string]string{"path": s.Path, "outcome": s.Outcome, "url": s.URL, "summary": s.Summary, "mode": s.Mode}
-				if s.Kind == "list" {
-					fields["name"] = s.Name
-				}
-				for k, p := range fields {
-					if p == "" {
-						continue
-					}
-					if err := (Path{p}).Check(); err != nil {
-						add(where+"."+k, err.Error())
-					}
-				}
-			}
-			for k, v := range c.Outcomes {
-				if !slices.Contains(outcomes, v) {
-					add("release.checks.outcomes."+k, "esito ammesso: "+strings.Join(outcomes, ", "))
-				}
-			}
-		}
-		if s := r.SBOM; s != nil {
-			asset("release.sbom", s.Asset)
-			if !slices.Contains([]string{"", "auto", "cyclonedx", "spdx"}, s.Format) {
-				add("release.sbom.format", "ammessi auto, cyclonedx e spdx")
-			}
-		}
-		if v := r.Vulnerabilities; v != nil {
-			asset("release.vulnerabilities", v.Asset)
-			if !slices.Contains([]string{"", "auto", "grype", "trivy", "contract"}, v.Format) {
-				add("release.vulnerabilities.format", "ammessi auto, grype, trivy e contract")
-			}
-		}
-	}
+	d.Release.validate(add)
 	if c := d.Checks; c != nil {
 		for _, g := range c.Ignore {
 			if _, err := path.Match(g, "x"); err != nil {
@@ -312,54 +219,176 @@ func (d *Definition) Validate() []Problem {
 			}
 		}
 	}
-	if dp := d.Deployments; dp != nil {
-		for k, p := range map[string]Path{"version": dp.Version, "digest": dp.Digest} {
-			if err := p.Check(); err != nil {
-				add("deployments."+k, err.Error())
-			}
-		}
-		if dp.Max < 0 || dp.Max > 100 {
-			add("deployments.max", "tra 1 e 100")
-		}
-	}
-	if g := d.GitOps; g != nil {
-		for i, r := range g.Repositories {
-			if !validFullName(r) {
-				add(fmt.Sprintf("gitops.repositories[%d]", i), "serve organizzazione/nome")
-			}
-		}
-		if g.Path != "" && (strings.HasPrefix(g.Path, "/") || strings.Contains(g.Path, "..")) {
-			add("gitops.path", "percorso relativo alla radice del repository, senza ..")
-		}
-		if g.Path != "" && !strings.Contains(g.Path, "{environment}") {
-			add("gitops.path", "deve contenere {environment} (es. envs/{environment})")
-		}
-		for _, f := range g.Files {
-			if _, err := path.Match(f, "x.yaml"); err != nil {
-				add("gitops.files", "modello non valido: "+f)
-			}
-		}
-		if g.Services != "" {
-			if err := (Path{g.Services}).Check(); err != nil {
-				add("gitops.services", err.Error())
-			}
-		}
-		if len(g.Fields) == 0 || len(g.Fields["version"]) == 0 {
-			add("gitops.fields.version", "serve il percorso della versione")
-		}
-		for k, p := range g.Fields {
-			if _, ok := GitOpsFields[k]; !ok {
-				add("gitops.fields."+k, "campo sconosciuto; ammessi: "+strings.Join(sortedKeys(GitOpsFields), ", "))
-				continue
-			}
-			if err := p.Check(); err != nil {
-				add("gitops.fields."+k, err.Error())
-			}
-		}
-	}
+	d.Deployments.validate(add)
+	d.GitOps.validate(add)
 	d.Adoption.validate(add)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
+}
+
+// assetNames ricorda quale sezione usa ogni allegato, per rifiutare lo stesso file usato due volte.
+type assetNames map[string]string
+
+// check controlla il nome di un allegato della sezione where e lo registra.
+func (names assetNames) check(add func(path, msg string), where, name string) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 200 || strings.ContainsAny(name, "/\\") {
+		add(where+".asset", "serve il nome del file allegato (senza cartelle)")
+		return
+	}
+	if prev, ok := names[name]; ok {
+		add(where+".asset", "lo stesso allegato è già usato da "+prev)
+	}
+	names[name] = where
+}
+
+// validate controlla la sezione release (nessun problema se la sezione manca).
+func (r *ReleaseSpec) validate(add func(path, msg string)) {
+	if r == nil {
+		return
+	}
+	if r.TagFilter != "" {
+		if _, err := path.Match(r.TagFilter, "v1.0.0"); err != nil {
+			add("release.tag_filter", "modello non valido")
+		}
+	}
+	for repo, f := range r.TagFilters {
+		if strings.TrimSpace(repo) == "" || len(repo) > 300 {
+			add("release.tag_filters", "serve il nome completo del repository (owner/nome)")
+		}
+		if _, err := path.Match(f, "v1.0.0"); err != nil {
+			add("release.tag_filters."+repo, "modello non valido")
+		}
+	}
+	if r.MaxAssetMB < 0 || r.MaxAssetMB > 200 {
+		add("release.max_asset_mb", "tra 1 e 200")
+	}
+	names := assetNames{}
+	if rec := r.Record; rec != nil {
+		names.check(add, "release.record", rec.Asset)
+		for k, p := range rec.Fields {
+			if _, ok := RecordFields[k]; !ok {
+				add("release.record.fields."+k, "campo sconosciuto; ammessi: "+strings.Join(sortedKeys(RecordFields), ", "))
+				continue
+			}
+			if err := p.Check(); err != nil {
+				add("release.record.fields."+k, err.Error())
+			}
+		}
+	}
+	if c := r.Checks; c != nil {
+		names.check(add, "release.checks", c.Asset)
+		c.validate(add)
+	}
+	if s := r.SBOM; s != nil {
+		names.check(add, "release.sbom", s.Asset)
+		if !slices.Contains([]string{"", "auto", "cyclonedx", "spdx"}, s.Format) {
+			add("release.sbom.format", "ammessi auto, cyclonedx e spdx")
+		}
+	}
+	if v := r.Vulnerabilities; v != nil {
+		names.check(add, "release.vulnerabilities", v.Asset)
+		if !slices.Contains([]string{"", "auto", "grype", "trivy", "contract"}, v.Format) {
+			add("release.vulnerabilities.format", "ammessi auto, grype, trivy e contract")
+		}
+	}
+}
+
+// validate controlla le fonti e gli esiti dei controlli letti da un allegato della Release.
+func (c *AssetChecksSpec) validate(add func(path, msg string)) {
+	if len(c.Sources) == 0 {
+		add("release.checks.sources", "serve almeno una fonte di esiti")
+	}
+	for i, s := range c.Sources {
+		where := fmt.Sprintf("release.checks.sources[%d]", i)
+		switch s.Kind {
+		case "map", "list":
+			if s.Path == "" {
+				add(where+".path", "serve il percorso")
+			}
+			if s.Kind == "list" && (s.Name == "" || s.Outcome == "") {
+				add(where, "un elenco ha bisogno dei campi name e outcome")
+			}
+		case "single":
+			if s.Name == "" || s.Outcome == "" {
+				add(where, "serve il nome del controllo (name) e il percorso dell'esito (outcome)")
+			}
+		default:
+			add(where+".kind", "ammessi map, list e single")
+		}
+		fields := map[string]string{"path": s.Path, "outcome": s.Outcome, "url": s.URL, "summary": s.Summary, "mode": s.Mode}
+		if s.Kind == "list" {
+			fields["name"] = s.Name
+		}
+		for k, p := range fields {
+			if p == "" {
+				continue
+			}
+			if err := (Path{p}).Check(); err != nil {
+				add(where+"."+k, err.Error())
+			}
+		}
+	}
+	for k, v := range c.Outcomes {
+		if !slices.Contains(outcomes, v) {
+			add("release.checks.outcomes."+k, "esito ammesso: "+strings.Join(outcomes, ", "))
+		}
+	}
+}
+
+// validate controlla la sezione deployments (nessun problema se la sezione manca).
+func (dp *DeploymentsSpec) validate(add func(path, msg string)) {
+	if dp == nil {
+		return
+	}
+	for k, p := range map[string]Path{"version": dp.Version, "digest": dp.Digest} {
+		if err := p.Check(); err != nil {
+			add("deployments."+k, err.Error())
+		}
+	}
+	if dp.Max < 0 || dp.Max > 100 {
+		add("deployments.max", "tra 1 e 100")
+	}
+}
+
+// validate controlla la sezione gitops (nessun problema se la sezione manca).
+func (g *GitOpsSpec) validate(add func(path, msg string)) {
+	if g == nil {
+		return
+	}
+	for i, r := range g.Repositories {
+		if !validFullName(r) {
+			add(fmt.Sprintf("gitops.repositories[%d]", i), "serve organizzazione/nome")
+		}
+	}
+	if g.Path != "" && (strings.HasPrefix(g.Path, "/") || strings.Contains(g.Path, "..")) {
+		add("gitops.path", "percorso relativo alla radice del repository, senza ..")
+	}
+	if g.Path != "" && !strings.Contains(g.Path, "{environment}") {
+		add("gitops.path", "deve contenere {environment} (es. envs/{environment})")
+	}
+	for _, f := range g.Files {
+		if _, err := path.Match(f, "x.yaml"); err != nil {
+			add("gitops.files", "modello non valido: "+f)
+		}
+	}
+	if g.Services != "" {
+		if err := (Path{g.Services}).Check(); err != nil {
+			add("gitops.services", err.Error())
+		}
+	}
+	if len(g.Fields) == 0 || len(g.Fields["version"]) == 0 {
+		add("gitops.fields.version", "serve il percorso della versione")
+	}
+	for k, p := range g.Fields {
+		if _, ok := GitOpsFields[k]; !ok {
+			add("gitops.fields."+k, "campo sconosciuto; ammessi: "+strings.Join(sortedKeys(GitOpsFields), ", "))
+			continue
+		}
+		if err := p.Check(); err != nil {
+			add("gitops.fields."+k, err.Error())
+		}
+	}
 }
 
 func validFullName(s string) bool {

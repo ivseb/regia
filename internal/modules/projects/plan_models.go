@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/itemssql"
 	"regia/internal/platform/audit"
 )
 
@@ -66,20 +67,18 @@ func listPlanTemplates(ctx context.Context, tx pgx.Tx) ([]PlanTemplate, error) {
 	for _, k := range Templates {
 		out = append(out, systemTemplate(k))
 	}
-	rows, err := tx.Query(ctx, `select key, name, description, phases, archived from plan_templates order by lower(name), key`)
+	rows, err := itemssql.New(tx).ListTemplates(ctx)
 	if err != nil {
 		return nil, err
 	}
-	custom, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (PlanTemplate, error) {
-		var t PlanTemplate
-		var raw []byte
-		if err := r.Scan(&t.Key, &t.Name, &t.Description, &raw, &t.Archived); err != nil {
-			return t, err
+	for _, row := range rows {
+		t := PlanTemplate{Key: row.Key, Name: row.Name, Description: row.Description, Archived: row.Archived, Phases: []TemplatePhase{}}
+		if err := json.Unmarshal(row.Phases, &t.Phases); err != nil {
+			return out, err
 		}
-		t.Phases = []TemplatePhase{}
-		return t, json.Unmarshal(raw, &t.Phases)
-	})
-	return append(out, custom...), err
+		out = append(out, t)
+	}
+	return out, nil
 }
 
 // SavePlanTemplate crea o modifica un modello dell'organizzazione (chi amministra il tenant). I modelli di
@@ -113,7 +112,7 @@ func (s *Service) SavePlanTemplate(ctx context.Context, tx pgx.Tx, actor engine.
 		in.Phases[i].When = strings.TrimSpace(in.Phases[i].When)
 		if w := in.Phases[i].When; w != "" {
 			if _, err := engine.ParseCondition(w); err != nil {
-				return nil, engine.InvalidParams("validation.projects.template_when", "phases", map[string]any{"phase": n, "error": err.Error()},
+				return nil, engine.InvalidParamPair("validation.projects.template_when", "phases", "phase", n, "error", err.Error(),
 					"la condizione della fase «%s» non è valida: %v", n, err)
 			}
 		}
@@ -129,15 +128,14 @@ func (s *Service) SavePlanTemplate(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into plan_templates (tenant_id, key, name, description, phases, archived)
-		values (app_tenant(), $1, $2, $3, $4, $5)
-		on conflict (tenant_id, key) do update set name = excluded.name, description = excluded.description,
-		  phases = excluded.phases, archived = excluded.archived`, in.Key, in.Name, strings.TrimSpace(in.Description), raw, in.Archived); err != nil {
+	if err := itemssql.New(tx).SaveTemplate(ctx, itemssql.SaveTemplateParams{
+		Key: in.Key, Name: in.Name, Description: strings.TrimSpace(in.Description), Phases: raw, Archived: in.Archived,
+	}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "projects.plan_template", EntityType: "plan_template",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"key": in.Key, "phases": len(in.Phases), "archived": in.Archived}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "projects.plan_template", EntityType: "plan_template",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		templateSaved{Key: in.Key, Phases: len(in.Phases), Archived: in.Archived}); err != nil {
 		return nil, err
 	}
 	in.System = false
@@ -149,8 +147,8 @@ func phasesFor(ctx context.Context, tx pgx.Tx, key string) ([]phaseTpl, error) {
 	if slices.Contains(Templates, key) {
 		return templatePhases[key], nil
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, `select phases from plan_templates where key = $1 and not archived`, key).Scan(&raw); err != nil {
+	raw, err := itemssql.New(tx).TemplatePhases(ctx, key)
+	if err != nil {
 		return nil, err
 	}
 	var list []TemplatePhase
@@ -169,16 +167,14 @@ func ValidTemplate(ctx context.Context, tx pgx.Tx, key string) (bool, error) {
 	if slices.Contains(Templates, key) {
 		return true, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from plan_templates where key = $1 and not archived)`, key).Scan(&ok)
-	return ok, err
+	return itemssql.New(tx).HasTemplate(ctx, key)
 }
 
 // buildPhaseNamesOf: le fasi dei work package nati dagli impatti, secondo il modello del progetto; se il modello non
 // ne indica nessuna vale l'elenco dei modelli di sistema.
 func buildPhaseNamesOf(ctx context.Context, tx pgx.Tx, projectID string) ([]string, error) {
-	var tpl string
-	if err := tx.QueryRow(ctx, `select template from ext_project where element_id = $1`, projectID).Scan(&tpl); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	tpl, err := itemssql.New(tx).ProjectTemplate(ctx, projectID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	var out []string
@@ -195,4 +191,10 @@ func buildPhaseNamesOf(ctx context.Context, tx pgx.Tx, projectID string) ([]stri
 		out = buildPhaseNames()
 	}
 	return out, nil
+}
+
+type templateSaved struct {
+	Key      string `json:"key"`
+	Phases   int    `json:"phases"`
+	Archived bool   `json:"archived"`
 }

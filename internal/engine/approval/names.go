@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine/approval/internal/approvalsql"
 )
 
 // Nomi leggibili negli errori di approvazione: mai una chiave tecnica
@@ -30,8 +32,7 @@ func bodyKindName(kind string) string {
 
 // roleDisplayName è il nome del ruolo sulla richiesta («Business owner»), o la chiave se non c'è.
 func roleDisplayName(ctx context.Context, tx pgx.Tx, key string) (string, error) {
-	var name string
-	err := tx.QueryRow(ctx, `select name from roles where 'object' = any(scopes) and key = $1`, key).Scan(&name)
+	name, err := approvalsql.New(tx).RoleName(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) || name == "" {
 		return key, nil
 	}

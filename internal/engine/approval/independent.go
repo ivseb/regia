@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 )
 
 func hasIndependent(rule Rule) bool {
@@ -23,9 +24,8 @@ func bindIndependent(ctx context.Context, tx pgx.Tx, projectID, phaseID string, 
 	if phaseID == "" {
 		return engine.Invalid("phase", "Per la verifica indipendente serve una fase del piano.")
 	}
-	var workers []string
-	if err := tx.QueryRow(ctx, `select array(select phase_contributors(p.id)::text)
-    from plan_phases p where p.tenant_id=app_tenant() and p.project_id=$1 and p.id=$2`, projectID, phaseID).Scan(&workers); err != nil {
+	workers, err := approvalsql.New(tx).PhaseContributors(ctx, approvalsql.PhaseContributorsParams{ProjectID: projectID, PhaseID: phaseID})
+	if err != nil {
 		return err
 	}
 	rule.Steps = slices.Clone(rule.Steps)

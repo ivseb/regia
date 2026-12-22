@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -33,25 +34,33 @@ import (
 var starters embed.FS
 
 const (
-	SpaceKey     = "GRC"
-	ControlType  = "control"
+	// SpaceKey è la chiave dello spazio dei controlli e delle evidenze.
+	SpaceKey = "GRC"
+	// ControlType è il tipo di elemento del controllo.
+	ControlType = "control"
+	// EvidenceType è il tipo di elemento dell'evidenza raccolta per un controllo.
 	EvidenceType = "evidence"
-	AppType      = "application"
+	// AppType è il tipo di elemento «applicazione» del catalogo di architettura, a cui si collegano i controlli.
+	AppType = "application"
 
 	// Permessi.
-	PermAdmin   = "grc.admin"   // cataloghi, controlli, applicabilità, validazione delle evidenze
-	PermRead    = "grc.read"    // cruscotto, cataloghi, controlli ed evidenze in lettura (auditor)
+	PermAdmin = "grc.admin" // cataloghi, controlli, applicabilità, validazione delle evidenze
+	// PermRead dà la sola lettura (auditor).
+	PermRead = "grc.read" // cruscotto, cataloghi, controlli ed evidenze in lettura (auditor)
+	// PermCollect permette di registrare evidenze automatiche.
 	PermCollect = "grc.collect" // evidenze automatiche dalle pipeline e dai collettori
 
 	// Ruoli sul controllo.
-	RoleOwner    = "control_owner" // responsabile del controllo
-	RoleReviewer = "grc_reviewer"  // la compliance che lo segue
+	RoleOwner = "control_owner" // responsabile del controllo
+	// RoleReviewer è il ruolo sul controllo di chi lo segue per la compliance.
+	RoleReviewer = "grc_reviewer" // la compliance che lo segue
 
 	// GroupCompliance è il gruppo della compliance (esiste già se ci sono le valutazioni).
 	GroupCompliance = "Compliance"
 
 	// Formati di scambio.
 	CatalogFormat = "regia.grc.catalog/v1"
+	// PackageFormat è l'identificativo di versione del pacchetto di esportazione e importazione; un altro valore è rifiutato.
 	PackageFormat = "regia.grc/v1"
 
 	// CollectorVerification: evidenza che nasce dalla verifica di un requisito di progetto.
@@ -124,9 +133,7 @@ func audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity,
 // configured dice se il tenant ha il modulo (tipo "control"): il modulo è registrato sul
 // motore anche nei tenant non ancora configurati, dove non fa nulla.
 func configured(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1)", ControlType).Scan(&ok)
-	return ok, err
+	return grcsql.New(tx).ModuleConfigured(ctx, ControlType)
 }
 
 // Settings sono le impostazioni del tenant.
@@ -139,12 +146,15 @@ type Settings struct {
 
 func loadSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 	st := &Settings{ExpiryNoticeDays: 30, DefaultValidityDays: 365, ProcessTypes: []string{"business_process"}}
-	err := tx.QueryRow(ctx, `select expiry_notice_days, default_validity_days, process_types, recomputed_at from grc_settings`).
-		Scan(&st.ExpiryNoticeDays, &st.DefaultValidityDays, &st.ProcessTypes, &st.RecomputedAt)
+	row, err := grcsql.New(tx).LoadSettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
-	return st, err
+	if err != nil {
+		return st, err
+	}
+	st.ExpiryNoticeDays, st.DefaultValidityDays, st.ProcessTypes, st.RecomputedAt = int(row.ExpiryNoticeDays), int(row.DefaultValidityDays), row.ProcessTypes, row.RecomputedAt
+	return st, nil
 }
 
 // UpdateSettings salva le impostazioni (grc.admin).
@@ -170,12 +180,8 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into grc_settings (tenant_id, expiry_notice_days, default_validity_days, process_types, updated_by)
-		values (app_tenant(), $1, $2, $3, $4)
-		on conflict (tenant_id) do update set expiry_notice_days = excluded.expiry_notice_days,
-		  default_validity_days = excluded.default_validity_days, process_types = excluded.process_types,
-		  updated_by = excluded.updated_by, updated_at = now()`,
-		in.ExpiryNoticeDays, in.DefaultValidityDays, in.ProcessTypes, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := grcsql.New(tx).SaveSettings(ctx, grcsql.SaveSettingsParams{ExpiryNoticeDays: int32(in.ExpiryNoticeDays),
+		DefaultValidityDays: int32(in.DefaultValidityDays), ProcessTypes: in.ProcessTypes, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.settings.update", "grc_settings", "", map[string]any{

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
 )
 
 // Mappa dei semafori del portafoglio: i
@@ -96,18 +97,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	q := `select e.id::text from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft`
-	if !includeClosed {
-		q += ` and coalesce(o.category, '') not in ('done', 'cancelled')`
-	}
-	rows, err := tx.Query(ctx, q+` order by e.start_at nulls last, e.number limit 200`)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := projectsql.New(tx).PortfolioIDs(ctx, includeClosed)
 	if err != nil {
 		return nil, err
 	}

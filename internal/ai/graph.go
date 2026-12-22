@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
@@ -85,18 +86,13 @@ EXPLANATION: una frase in %s su come hai letto la domanda`
 // graphCatalog descrive al modello tipi e campi interrogabili del tenant.
 func (s *Service) graphCatalog(ctx context.Context, tx pgx.Tx) (string, error) {
 	var b strings.Builder
-	rows, err := tx.Query(ctx, `select key, name from element_types order by key`)
-	if err != nil {
-		return "", err
-	}
-	type kv struct{ K, V string }
-	types, err := pgx.CollectRows(rows, pgx.RowToStructByPos[kv])
+	types, err := aisql.New(tx).GraphElementTypes(ctx)
 	if err != nil {
 		return "", err
 	}
 	b.WriteString("Tipi di elemento (valori di «tipo»):\n")
 	for _, t := range types {
-		fmt.Fprintf(&b, "- %s (%s)\n", t.K, t.V)
+		fmt.Fprintf(&b, "- %s (%s)\n", t.Key, t.Name)
 	}
 	if s.o.Tools == nil || s.o.Tools.Engine == nil {
 		return b.String(), nil
@@ -202,42 +198,22 @@ func (s *Service) GraphQuestion(ctx context.Context, tenantID string, actor engi
 	if actor.MemberID == "" || s.o.Tools == nil || s.o.Tools.Engine == nil {
 		return nil, ErrForbidden
 	}
-	var (
-		target  *Target
-		catalog string
-		names   []string
-		wctx    string
-	)
-	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
-		var err error
-		if target, _, err = s.Resolve(ctx, tx, FeatureGraphQuestions); err != nil {
-			return err
-		}
-		if wctx, err = wikiContext(ctx, tx, actor.MemberID, in.Question, wiki.Cited(in.Question)); err != nil {
-			return err
-		}
-		if catalog, err = s.graphCatalog(ctx, tx); err != nil {
-			return err
-		}
-		if target.Mask {
-			names, err = memberNames(ctx, tx)
-		}
-		return err
-	})
+	gc, err := s.loadGraphContext(ctx, tenantID, actor, in.Question)
 	if err != nil {
 		return nil, err
 	}
+	target := gc.target
 	var masker *Masker
 	if target.Mask {
-		masker = NewMasker(names)
+		masker = NewMasker(gc.names)
 	}
 	// Istruzioni e catalogo prima, identici fra le domande dello stesso tenant: con Anthropic
 	// stanno nella cache del prompt.
-	system := fmt.Sprintf(graphPrompt, langName(lang)) + "\n\n" + tools.Data("catalog", masker.Mask(catalog))
+	system := fmt.Sprintf(graphPrompt, langName(lang)) + "\n\n" + tools.Data("catalog", masker.Mask(gc.catalog))
 	q := in.Question
-	if wctx != "" {
+	if gc.wctx != "" {
 		// La wiki della persona aiuta a capire «i miei progetti», «il comitato»…
-		q = wctx + "\n\n" + q
+		q = gc.wctx + "\n\n" + q
 	}
 	msgs := []Message{{Role: RoleUser, Text: masker.Mask(q)}}
 	meta := CallMeta{TenantID: tenantID, Actor: actor}
@@ -285,4 +261,37 @@ func (s *Service) GraphQuestion(ctx context.Context, tenantID string, actor engi
 		return err
 	})
 	return out, err
+}
+
+// graphContext è ciò che la lettura iniziale mette insieme prima di interrogare il modello.
+type graphContext struct {
+	target  *Target
+	catalog string
+	names   []string
+	wctx    string
+}
+
+// loadGraphContext legge fornitore, wiki personale, catalogo e nomi da mascherare, in sola lettura.
+func (s *Service) loadGraphContext(ctx context.Context, tenantID string, actor engine.Actor, question string) (*graphContext, error) {
+	gc := &graphContext{}
+	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
+		var err error
+		if gc.target, _, err = s.Resolve(ctx, tx, FeatureGraphQuestions); err != nil {
+			return err
+		}
+		if gc.wctx, err = wikiContext(ctx, tx, actor.MemberID, question, wiki.Cited(question)); err != nil {
+			return err
+		}
+		if gc.catalog, err = s.graphCatalog(ctx, tx); err != nil {
+			return err
+		}
+		if gc.target.Mask {
+			gc.names, err = memberNames(ctx, tx)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gc, nil
 }

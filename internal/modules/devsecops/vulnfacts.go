@@ -7,6 +7,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/internal/coresql"
 )
 
 // Fatti delle vulnerabilità per le condizioni dei processi: su un'applicazione contano le sue
@@ -40,6 +41,7 @@ func (s *Service) registerVuln(eng *engine.Service) {
 	)
 }
 
+// Testuale: i conteggi per gravità e le fasi aperte sono frammenti condivisi (countVulns, openStages).
 var vulnFactsSQL = `
 	select ` + countVulns("f.due_at < $2") + `, ` + countVulns("f.due_at >= $2 and f.due_at < $2 + $3::int * interval '1 day'") + `,
 	       (select count(*) from vuln_exceptions x where x.application_id = any($1::uuid[]) and x.status = 'approved' and x.until >= $2::date)
@@ -71,11 +73,7 @@ func (s *Service) vulnAppFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 }
 
 func (s *Service) vulnRequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	rows, err := tx.Query(ctx, "select distinct application_id::text from ext_impact where request_id = $1", el.ID)
-	if err != nil {
-		return err
-	}
-	apps, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	apps, err := coresql.New(tx).RequestImpactApplications(ctx, el.ID)
 	if err != nil {
 		return err
 	}

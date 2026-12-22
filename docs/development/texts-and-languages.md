@@ -19,7 +19,7 @@ Glossario inglese e stile: `web/src/i18n/GLOSSARIO.md`. Niente libreria: catalog
 **Aggiungere una lingua** (es. francese, `fr`)
 1. `web/src/i18n/fr/` con un file per area e un `index.ts` come quello inglese (e il suo `areas.gen.ts`: aggiungere la cartella a `scripts/gen-i18n.mjs`) (`satisfies Translation<typeof itCatalog>`).
 2. `languages.ts`: la lingua in `LANGUAGES` (nome nella lingua stessa e locale BCP 47, es. `fr-FR`); `types.ts`: `Lang`; `core.ts`: il caricatore in `loaders`.
-3. Backend: `internal/api/language.go` (`supportedLangs`) e il controllo della colonna in una migrazione nuova (`members.locale`, `tenant_language.locale`).
+3. Backend: `internal/api/profile/language.go` (`supportedLangs`) e il controllo della colonna in una migrazione nuova (`members.locale`, `tenant_language.locale`).
 4. Un `GLOSSARIO` per la lingua, se serve, e i test e2e in quella lingua.
 
 **Scelta della lingua**
@@ -30,7 +30,7 @@ Glossario inglese e stile: `web/src/i18n/GLOSSARIO.md`. Niente libreria: catalog
 
 **Date, numeri, importi, durate**: mai `toLocaleString("it-IT")` a mano. `loc()` dà il locale della lingua corrente; `fmtDate`, `fmtDateTime`, `fmtTime`, `fmtNumber`, `fmtCurrency`, `fmtRelative`, `fmtDuration` sono in `i18n/format.ts`. Le funzioni già usate dalle pagine (`date`, `ago`, `euro` in `ui.tsx`, `fmtMoney` in `fields.tsx`, `hoursText` e `weekLabel` in `tempoApi.ts`) le usano già. Nel resto del codice sostituire `"it-IT"` con `loc()` (import da `i18n/format`).
 
-**Errori dell'API**: il client traduce il `code` del Problem (`errors.<code>` nel catalogo), con i parametri del campo `params` (`writeProblemParams` in `internal/api/problem.go`); in italiano resta il `detail` del server. Un `code` nuovo nel backend richiede una riga in `it/errors.ts` e in `en/errors.ts`: lo controlla `web/test/i18n.test.ts` leggendo i sorgenti Go.
+**Errori dell'API**: il client traduce il `code` del Problem (`errors.<code>` nel catalogo), con i parametri del campo `params` (`WriteProblemParams` in `internal/api/shared/problem.go`); in italiano resta il `detail` del server. Un `code` nuovo nel backend richiede una riga in `it/errors.ts` e in `en/errors.ts`: lo controlla `web/test/i18n.test.ts` leggendo i sorgenti Go.
 
 **Testi del server** (`internal/platform/i18n`, niente libreria): chiave, testo it/en, segnaposto `{nome}`, plurale con `OneIt`/`OneEn` e il parametro `count`.
 - Un testo nuovo: `i18n.Register(map[string]i18n.Msg{"area.chiave": {It: "…", En: "…"}})` (vedi `internal/engine/notify/texts.go`) e `i18n.T(lang, "area.chiave", i18n.P{"nome": x})`. Un test controlla che le due lingue abbiano gli stessi segnaposto.

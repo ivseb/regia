@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/ai/internal/aisql"
 )
 
 // Mascheramento dei dati personali verso i fornitori esterni: prima di
@@ -56,11 +58,7 @@ func NewMasker(names []string) *Masker {
 
 // memberNames sono i nomi delle persone del tenant (anche quelle non più attive).
 func memberNames(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, `select display_name from members where status <> 'anonymized' limit 20000`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return aisql.New(tx).MemberNames(ctx)
 }
 
 func (m *Masker) token(kind, value string) string {

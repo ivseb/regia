@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
@@ -27,9 +28,9 @@ var elementTypes = []struct{ key, name, ext string }{
 // e capability) e la Knowledge (tipo pagina): i tipi sorgente della relazione dei piani si
 // leggono dal tenant.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-	var spaceOK bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from spaces where key = $1)`, SpaceKey).Scan(&spaceOK); err != nil {
+	q := continuitysql.New(tx)
+	spaceOK, err := q.SpaceExists(ctx, SpaceKey)
+	if err != nil {
 		return err
 	}
 	if !spaceOK {
@@ -39,56 +40,66 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err != nil {
 		return err
 	}
-	for _, t := range elementTypes {
-		var typeID string
-		err := tx.QueryRow(ctx, "select id from element_types where key = $1", t.key).Scan(&typeID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			typeID = db.NewID()
-			err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, $3, 'architecture', $4, true)`,
-				typeID, t.key, i18n.Name(lang, t.name), t.ext)
-		}
-		if err != nil {
-			return err
-		}
-		if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-			select app_tenant(), s.id, $2 from spaces s where s.key = $1 on conflict do nothing`, SpaceKey, typeID); err != nil {
-			return err
-		}
+	if err := provisionTypes(ctx, q, lang); err != nil {
+		return err
 	}
 	// Piani di continuità: pagina → capability o applicazione; non propaga impatti.
-	if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system, impact_direction,
-			source_type_ids, target_type_ids)
-		values (app_tenant(), $1, $2, $3, $4, true, 'none',
-			(select array_agg(id) from element_types where key = $5),
-			(select array_agg(id) from element_types where key in ($6, $7)))
-		on conflict do nothing`, db.NewID(), RelPlanFor, i18n.Name(lang, "è il piano di continuità di"), i18n.Name(lang, "ha come piano di continuità"),
-		PageType, CapabilityType, AppType); err != nil {
+	if err := q.InsertPlanRelationType(ctx, continuitysql.InsertPlanRelationTypeParams{ID: db.NewID(), Key: RelPlanFor,
+		OutwardName: i18n.Name(lang, "è il piano di continuità di"), InwardName: i18n.Name(lang, "ha come piano di continuità"),
+		PageType: PageType, CapabilityType: CapabilityType, ApplicationType: AppType}); err != nil {
 		return err
 	}
 	for _, r := range rbac.SystemRoles {
 		if r.Key != "continuity_manager" {
 			continue
 		}
-		if err := exec(`insert into roles (tenant_id, id, key, name, permissions) values (app_tenant(), $1, $2, $3, $4)
-			on conflict (tenant_id, key) where key is not null do nothing`, db.NewID(), r.Key, i18n.Name(lang, r.Name), r.Permissions); err != nil {
+		if err := q.InsertRole(ctx, continuitysql.InsertRoleParams{ID: db.NewID(), Key: r.Key, Name: i18n.Name(lang, r.Name), Permissions: r.Permissions}); err != nil {
 			return err
 		}
 	}
+	if err := provisionSettings(ctx, q, lang, adminMemberID); err != nil {
+		return err
+	}
+	return importStarters(ctx, tx, q, adminMemberID)
+}
+
+// provisionTypes crea i tipi di elemento del modulo e li ammette nello spazio ARC.
+func provisionTypes(ctx context.Context, q *continuitysql.Queries, lang string) error {
+	for _, t := range elementTypes {
+		typeID, err := q.ElementTypeID(ctx, t.key)
+		if errors.Is(err, pgx.ErrNoRows) {
+			typeID = db.NewID()
+			ext := t.ext
+			err = q.InsertElementType(ctx, continuitysql.InsertElementTypeParams{ID: typeID, Key: t.key, Name: i18n.Name(lang, t.name), Extension: &ext})
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.AllowTypeInSpace(ctx, continuitysql.AllowTypeInSpaceParams{SpaceKey: SpaceKey, TypeID: typeID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// provisionSettings scrive la configurazione di partenza, con la prima riga dello storico.
+func provisionSettings(ctx context.Context, q *continuitysql.Queries, lang, adminMemberID string) error {
 	raw, err := json.Marshal(DefaultConfig(lang))
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `insert into continuity_settings (tenant_id, version, config, updated_by) values (app_tenant(), 1, $1, $2)
-		on conflict do nothing`, raw, sqlval.Nullable(adminMemberID))
+	n, err := q.InsertSettings(ctx, continuitysql.InsertSettingsParams{Config: raw, UpdatedBy: sqlval.OptionalString(adminMemberID)})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 1 {
-		if err := exec(`insert into continuity_settings_versions (tenant_id, version, config, created_by) values (app_tenant(), 1, $1, $2)
-			on conflict do nothing`, raw, sqlval.Nullable(adminMemberID)); err != nil {
-			return err
-		}
+	if n == 1 {
+		return q.SeedSettingsVersion(ctx, continuitysql.SeedSettingsVersionParams{Config: raw, CreatedBy: sqlval.OptionalString(adminMemberID)})
 	}
+	return nil
+}
+
+// importStarters importa i processi di partenza dei tipi che ancora non ne hanno uno.
+func importStarters(ctx context.Context, tx pgx.Tx, q *continuitysql.Queries, adminMemberID string) error {
 	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 	// Il motore che importa i pacchetti deve conoscere i controlli dei gate (la validazione li
 	// cerca); quelli veri li registra Register sul motore del server.
@@ -105,9 +116,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", f, err)
 		}
-		var has bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-			where t.key = $1)`, b.Type).Scan(&has); err != nil {
+		has, err := q.HasProcessOfType(ctx, b.Type)
+		if err != nil {
 			return err
 		}
 		if has {
@@ -125,8 +135,9 @@ func (s *Service) Setup(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map
 	if !can(actor).Admin {
 		return nil, engine.ErrForbidden
 	}
-	var archOK bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from element_types where key = $1)`, CapabilityType).Scan(&archOK); err != nil {
+	_, err := continuitysql.New(tx).ElementTypeID(ctx, CapabilityType)
+	archOK := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	if !archOK {

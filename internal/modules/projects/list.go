@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/projects/internal/projectsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Summary è un progetto nell'elenco, con i numeri principali (gli stessi della Panoramica).
@@ -41,6 +43,7 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx, actor engine.Actor, inclu
 	return s.ListPage(ctx, tx, actor, includeClosed, "", 200, 0, "")
 }
 
+// ListPage filtra per area e ruolo prima di applicare i limiti della pagina.
 func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, includeClosed bool, filter string, limit, offset int, area string) ([]Summary, error) {
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
@@ -60,26 +63,10 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if err != nil {
 		return nil, err
 	}
-	q := `select e.id::text from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'project'
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-        and not(e.space_id=any($1::uuid[])) and ($6::uuid[] is null or e.id=any($6))
-        and ($2='' or strpos(lower(concat_ws(' ', e.ref,e.title,o.name)),lower($2))>0 or exists(
-          select 1 from role_assignments sh
-          join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
-          left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
-          left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
-          where sh.element_id=e.id and (r.key='project_manager' or r.key=any($3::text[]))
-          and strpos(lower(concat_ws(' ',r.name,m.display_name,g.name)),lower($2))>0))`
-	if !includeClosed {
-		q += ` and coalesce(o.category, '') not in ('done', 'cancelled')`
-	}
-	rows, err := tx.Query(ctx, q+` order by e.created_at desc,e.id limit $4 offset $5`, hidden, filter, roles, limit, offset, scope)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := projectsql.New(tx).ListIDs(ctx, projectsql.ListIDsParams{
+		Hidden: hidden, Scope: scope, FilterText: filter, Roles: roles, IncludeClosed: includeClosed,
+		PageSize: int64(limit), PageOffset: int64(offset),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -131,17 +118,16 @@ func (s *Service) projectSummaries(ctx context.Context, tx pgx.Tx, actor engine.
 			sm.Signal, sm.Late, sm.GatesWaiting, sm.GateWaitingDays = "none", 0, 0, 0
 		}
 		// Si distingue il ruolo formale di PM dagli altri ruoli abilitati a pianificare.
-		if err := tx.QueryRow(ctx, `select
-			string_agg(coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key='project_manager'),
-			coalesce(string_agg(r.name || ' · ' || coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key<>'project_manager'),'')
-			from role_assignments sh
-			join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
-			left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
-			left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
-			where sh.element_id=$1 and (r.key='project_manager' or r.key=any($2::text[]))`, el.ID, roles).Scan(&sm.PM, &sm.Coordinators); err != nil {
+		queries := projectsql.New(tx)
+		leads, err := queries.ProjectLeads(ctx, projectsql.ProjectLeadsParams{ElementID: &el.ID, Roles: roles})
+		if err != nil {
 			return nil, err
 		}
-		_ = tx.QueryRow(ctx, `select overall from status_reports where element_id = $1 and status = 'submitted' order by period_end desc limit 1`, el.ID).Scan(&sm.Report)
+		if leads.HasManager {
+			sm.PM = &leads.Manager
+		}
+		sm.Coordinators = leads.Coordinators
+		sm.Report, _ = queries.LatestReport(ctx, el.ID)
 		out = append(out, sm)
 	}
 	return out, nil
@@ -153,11 +139,7 @@ func (s *Service) ProjectOfRequest(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, false, err
 	}
-	var r Ref
-	err = tx.QueryRow(ctx, `select p.id::text, p.ref, p.title from project_requests pr
-		join elements p on p.tenant_id = pr.tenant_id and p.id = pr.project_id and p.deleted_at is null and (p.confidential_root_id is null or conf_viewer_ok(p.confidential_root_id))
-		join spaces s on s.tenant_id = p.tenant_id and s.id = p.space_id
-		where pr.request_id = $1`, req.ID).Scan(&r.ID, &r.Key, &r.Title)
+	r, err := projectsql.New(tx).ProjectOfRequest(ctx, req.ID)
 	if err == pgx.ErrNoRows {
 		ok := false
 		if req.TypeKey == RequestType {
@@ -170,5 +152,5 @@ func (s *Service) ProjectOfRequest(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, false, err
 	}
-	return &r, true, nil
+	return &Ref{ID: r.PID, Key: sqlval.Deref(r.Ref), Title: r.Title}, true, nil
 }

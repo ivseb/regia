@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/continuity/internal/continuitysql"
 	"regia/internal/modules/grc"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
@@ -135,27 +136,19 @@ func (s *Service) Test(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	v := &TestView{TestBrief: TestBrief{ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, StateCategory: el.StateCategory}, Findings: []Finding{}}
-	var planned, executed *time.Time
-	var raw []byte
-	var evKey *string
-	var subjType string
-	err = tx.QueryRow(ctx, `select x.test_type, x.planned_on, x.executed_on, x.outcome, x.rto_measured_minutes, x.rpo_measured_minutes, x.notes, x.findings,
-			x.evidence_note, x.subject_id::text, se.ref, se.title, st.key,
-			(select ev.ref from elements ev join spaces es on es.tenant_id = ev.tenant_id and es.id = ev.space_id where ev.id = x.evidence_id)
-		from ext_resilience_test x join elements se on se.tenant_id = x.tenant_id and se.id = x.subject_id
-		join element_types st on st.tenant_id = se.tenant_id and st.id = se.type_id
-		join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where x.element_id = $1`, el.ID).
-		Scan(&v.Type, &planned, &executed, &v.Outcome, &v.RTOMeasured, &v.RPOMeasured, &v.Notes, &raw, &v.EvidenceNote,
-			&v.Subject.ID, &v.Subject.Key, &v.Subject.Title, &subjType, &evKey)
+	q := continuitysql.New(tx)
+	d, err := q.TestDetail(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("ref", "", "test %q senza dati", ref)
 	}
 	if err != nil {
 		return nil, err
 	}
-	v.PlannedOn, v.ExecutedOn = day(planned), day(executed)
+	v.Type, v.Outcome, v.RTOMeasured, v.RPOMeasured, v.Notes, v.EvidenceNote = d.TestType, d.Outcome, intOf(d.RtoMeasuredMinutes), intOf(d.RpoMeasuredMinutes), d.Notes, d.EvidenceNote
+	v.Subject.Ref = Ref{ID: d.SubjectID, Key: d.SubjectRef, Title: d.SubjectTitle}
+	v.PlannedOn, v.ExecutedOn = day(d.PlannedOn), day(d.ExecutedOn)
 	v.Subject.Kind = "application"
-	if subjType == CapabilityType {
+	if d.SubjectType == CapabilityType {
 		v.Subject.Kind = "capability"
 	}
 	if t, ok := cfg.testType(v.Type); ok {
@@ -163,28 +156,13 @@ func (s *Service) Test(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	} else {
 		v.TypeName = v.Type
 	}
-	if evKey != nil {
+	if d.EvidenceRef != nil {
 		v.Evidence = &struct {
 			Key string `json:"key"`
-		}{*evKey}
+		}{*d.EvidenceRef}
 	}
-	var texts []string
-	if err := json.Unmarshal(raw, &texts); err != nil {
+	if err := s.loadFindings(ctx, q, el.ID, d.Findings, v); err != nil {
 		return nil, err
-	}
-	for i, t := range texts {
-		f := Finding{Text: t, Ref: findingRef(el.ID, i)}
-		var w WorkLink
-		err := tx.QueryRow(ctx, `select pl.target_ref, coalesce(e.title, pl.target_label), coalesce(o.name, '') from problem_links pl
-			left join elements e on e.tenant_id = pl.tenant_id and e.id = pl.target_element_id
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where pl.source_kind = 'continuity' and pl.source_ref = $1 and pl.action = 'work_item' order by pl.created_at desc limit 1`, f.Ref).Scan(&w.Key, &w.Title, &w.State)
-		if err == nil {
-			f.Work = &w
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		v.Findings = append(v.Findings, f)
 	}
 	m, err := loadModel(ctx, tx, s.Now())
 	if err != nil {
@@ -206,6 +184,25 @@ func (s *Service) Test(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	v.RTOOK, v.RPOOK = cmpOK(v.RTOMeasured, target.RTO), cmpOK(v.RPOMeasured, target.RPO)
 	v.Can.Edit = actor.Has(PermWrite) && el.StateCategory != "done" && el.StateCategory != "cancelled"
 	return v, nil
+}
+
+// loadFindings legge i rilievi del test e, per ciascuno, il lavoro nato da lì.
+func (s *Service) loadFindings(ctx context.Context, q *continuitysql.Queries, testID string, raw []byte, v *TestView) error {
+	var texts []string
+	if err := json.Unmarshal(raw, &texts); err != nil {
+		return err
+	}
+	for i, t := range texts {
+		f := Finding{Text: t, Ref: findingRef(testID, i)}
+		w, err := q.FindingWork(ctx, f.Ref)
+		if err == nil {
+			f.Work = &WorkLink{Key: w.TargetRef, Title: w.Title, State: w.State}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		v.Findings = append(v.Findings, f)
+	}
+	return nil
 }
 
 // TestInput pianifica un test.
@@ -263,21 +260,34 @@ func (s *Service) CreateTest(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_resilience_test (tenant_id, element_id, subject_id, test_type, planned_on) values (app_tenant(), $1, $2, $3, $4)`,
-		el.ID, subj.ID, tt.Key, planned); err != nil {
+	q := continuitysql.New(tx)
+	if err := q.InsertTest(ctx, continuitysql.InsertTestParams{ElementID: el.ID, SubjectID: subj.ID, TestType: tt.Key, PlannedOn: planned.Format(time.DateOnly)}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update elements set due_at = $2 where id = $1`, el.ID, planned); err != nil {
+	if err := q.SetElementDue(ctx, continuitysql.SetElementDueParams{ID: el.ID, DueAt: planned}); err != nil {
 		return nil, err
 	}
 	if _, err := s.eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.test.create", EntityType: ResTestType, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"subject": subj.Key, "type": tt.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.test.create", EntityType: ResTestType, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, testCreateAudit{Subject: subj.Key, Type: tt.Key}); err != nil {
 		return nil, err
 	}
 	return s.Test(ctx, tx, actor, el.ID)
+}
+
+// testCreateAudit è il dato registrato alla pianificazione di un test.
+type testCreateAudit struct {
+	Subject string `json:"subject"`
+	Type    string `json:"type"`
+}
+
+// testOutcomeAudit è il dato registrato quando il test ottiene un esito.
+type testOutcomeAudit struct {
+	Outcome string `json:"outcome"`
+	RTO     *int32 `json:"rto_measured_minutes"`
+	RPO     *int32 `json:"rpo_measured_minutes"`
 }
 
 type optStr struct {
@@ -285,6 +295,7 @@ type optStr struct {
 	V   *string
 }
 
+// UnmarshalJSON segna il campo come presente anche quando il valore è null, così un aggiornamento parziale distingue «non toccare» da «svuota».
 func (o *optStr) UnmarshalJSON(b []byte) error {
 	o.Set = true
 	return json.Unmarshal(b, &o.V)
@@ -309,6 +320,58 @@ func optDate(field string, o optStr) (*time.Time, error) {
 	return parseDate(field, *o.V)
 }
 
+// parseTestDates legge data pianificata ed eseguita; quella di esecuzione non può essere futura.
+func parseTestDates(in TestUpdate, now time.Time) (planned, executed *time.Time, err error) {
+	planned, err = optDate("planned_on", in.PlannedOn)
+	if err != nil {
+		return nil, nil, err
+	}
+	if in.PlannedOn.Set && planned == nil {
+		return nil, nil, engine.Required("planned_on", "indica la data pianificata")
+	}
+	executed, err = optDate("executed_on", in.ExecutedOn)
+	if err != nil {
+		return nil, nil, err
+	}
+	if executed != nil && executed.After(now) {
+		return nil, nil, engine.DateInvalid("executed_on", "la data di esecuzione non può essere nel futuro")
+	}
+	return planned, executed, nil
+}
+
+// validateTestMeasures controlla i minuti misurati e l'esito.
+func validateTestMeasures(in TestUpdate) error {
+	for f, o := range map[string]optInt{"rto_measured_minutes": in.RTOMeasured, "rpo_measured_minutes": in.RPOMeasured} {
+		if err := checkMinutes(f, o); err != nil {
+			return err
+		}
+	}
+	if in.Outcome.Set && in.Outcome.V != nil && !slices.Contains(outcomes, *in.Outcome.V) {
+		return engine.InvalidCode("validation.continuity.outcome", "outcome", "esito non valido")
+	}
+	return nil
+}
+
+// encodeFindings ripulisce i rilievi, ne controlla numero e lunghezza e li serializza; nil se non sono stati inviati.
+func encodeFindings(in *[]string) ([]byte, error) {
+	if in == nil {
+		return nil, nil
+	}
+	clean := []string{}
+	for _, f := range *in {
+		if f = strings.TrimSpace(f); f != "" {
+			if len(f) > 2000 {
+				return nil, engine.TooLong("findings", 2000, "rilievo troppo lungo")
+			}
+			clean = append(clean, f)
+		}
+	}
+	if len(clean) > 50 {
+		return nil, engine.InvalidCode("validation.continuity.outcome", "findings", "al massimo 50 rilievi")
+	}
+	return json.Marshal(clean)
+}
+
 // UpdateTest modifica il test (continuity.write); un test chiuso o annullato non cambia più.
 func (s *Service) UpdateTest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in TestUpdate) (*TestView, error) {
 	if !actor.Has(PermWrite) {
@@ -330,64 +393,29 @@ func (s *Service) UpdateTest(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, engine.InvalidCode("validation.continuity.test_type", "type", "tipo di test non configurato")
 		}
 	}
-	planned, err := optDate("planned_on", in.PlannedOn)
+	planned, executed, err := parseTestDates(in, today(s.Now()))
 	if err != nil {
 		return nil, err
 	}
-	if in.PlannedOn.Set && planned == nil {
-		return nil, engine.Required("planned_on", "indica la data pianificata")
-	}
-	executed, err := optDate("executed_on", in.ExecutedOn)
-	if err != nil {
+	if err := validateTestMeasures(in); err != nil {
 		return nil, err
 	}
-	if executed != nil && executed.After(today(s.Now())) {
-		return nil, engine.DateInvalid("executed_on", "la data di esecuzione non può essere nel futuro")
-	}
-	for f, o := range map[string]optInt{"rto_measured_minutes": in.RTOMeasured, "rpo_measured_minutes": in.RPOMeasured} {
-		if err := checkMinutes(f, o); err != nil {
-			return nil, err
-		}
-	}
-	if in.Outcome.Set && in.Outcome.V != nil && !slices.Contains(outcomes, *in.Outcome.V) {
-		return nil, engine.InvalidCode("validation.continuity.outcome", "outcome", "esito non valido")
-	}
-	var findings []byte
-	if in.Findings != nil {
-		clean := []string{}
-		for _, f := range *in.Findings {
-			if f = strings.TrimSpace(f); f != "" {
-				if len(f) > 2000 {
-					return nil, engine.TooLong("findings", 2000, "rilievo troppo lungo")
-				}
-				clean = append(clean, f)
-			}
-		}
-		if len(clean) > 50 {
-			return nil, engine.InvalidCode("validation.continuity.outcome", "findings", "al massimo 50 rilievi")
-		}
-		if findings, err = json.Marshal(clean); err != nil {
-			return nil, err
-		}
+	findings, err := encodeFindings(in.Findings)
+	if err != nil {
+		return nil, err
 	}
 	if in.Notes != nil && len(*in.Notes) > 20000 {
 		return nil, engine.TooLong("notes", 20000, "note troppo lunghe")
 	}
-	if _, err := tx.Exec(ctx, `update ext_resilience_test set
-			test_type = coalesce($2, test_type),
-			planned_on = case when $3 then $4 else planned_on end,
-			executed_on = case when $5 then $6 else executed_on end,
-			rto_measured_minutes = case when $7 then $8 else rto_measured_minutes end,
-			rpo_measured_minutes = case when $9 then $10 else rpo_measured_minutes end,
-			outcome = case when $11 then $12 else outcome end,
-			findings = coalesce($13::jsonb, findings),
-			notes = coalesce($14, notes)
-		where element_id = $1`, el.ID, in.Type, in.PlannedOn.Set, planned, in.ExecutedOn.Set, executed, in.RTOMeasured.Set, in.RTOMeasured.V,
-		in.RPOMeasured.Set, in.RPOMeasured.V, in.Outcome.Set, in.Outcome.V, findings, in.Notes); err != nil {
+	// I minuti misurati hanno già passato checkMinutes (0–5256000).
+	q := continuitysql.New(tx)
+	if err := q.UpdateTest(ctx, continuitysql.UpdateTestParams{TestType: in.Type, PlannedSet: in.PlannedOn.Set, PlannedOn: day(planned),
+		ExecutedSet: in.ExecutedOn.Set, ExecutedOn: day(executed), RtoSet: in.RTOMeasured.Set, Rto: int32Of(in.RTOMeasured.V),
+		RpoSet: in.RPOMeasured.Set, Rpo: int32Of(in.RPOMeasured.V), OutcomeSet: in.Outcome.Set, Outcome: in.Outcome.V, Findings: findings,
+		Notes: in.Notes, ElementID: el.ID}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update elements set version = version + 1, updated_at = now(), updated_by = $2,
-		due_at = coalesce((select planned_on from ext_resilience_test where element_id = $1), due_at) where id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.TouchTestElement(ctx, continuitysql.TouchTestElementParams{ID: el.ID, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "continuity.test.update", EntityType: ResTestType, EntityID: el.ID,
@@ -399,14 +427,11 @@ func (s *Service) UpdateTest(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 
 // guardTest: esito, data di esecuzione e, se non è un successo pieno, almeno un rilievo.
 func (s *Service) guardTest(ctx context.Context, tx pgx.Tx, el *engine.Element) error {
-	var outcome *string
-	var executed *time.Time
-	var n int
-	err := tx.QueryRow(ctx, `select outcome, executed_on, jsonb_array_length(findings) from ext_resilience_test where element_id = $1`, el.ID).Scan(&outcome, &executed, &n)
+	r, err := continuitysql.New(tx).TestForGuard(ctx, el.ID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	if outcome == nil || executed == nil || (*outcome != OutcomePassed && n == 0) {
+	if r.Outcome == nil || r.ExecutedOn == nil || (*r.Outcome != OutcomePassed && r.Findings == 0) {
 		return engine.InvalidCode("validation.continuity.outcome", "outcome", "registra l'esito, la data di esecuzione e, per un esito con rilievi o non superato, almeno un rilievo")
 	}
 	return nil
@@ -418,27 +443,20 @@ func (s *Service) testTransition(ctx context.Context, tx pgx.Tx, ev engine.Trans
 	if el.StateCategory == "cancelled" || (!slices.Contains(ev.Transition.Gates, "outcome") && el.StateCategory != "done") {
 		return nil
 	}
-	var outcome *string
-	var executed *time.Time
-	var evidence *string
-	var subjKey, subjType, title, typ string
-	var rto, rpo *int
-	err := tx.QueryRow(ctx, `select x.outcome, x.executed_on, x.evidence_id::text, se.ref, st.key, e.title, x.test_type,
-			x.rto_measured_minutes, x.rpo_measured_minutes
-		from ext_resilience_test x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		join elements se on se.tenant_id = x.tenant_id and se.id = x.subject_id
-		join element_types st on st.tenant_id = se.tenant_id and st.id = se.type_id
-		join spaces ss on ss.tenant_id = se.tenant_id and ss.id = se.space_id where x.element_id = $1`, el.ID).
-		Scan(&outcome, &executed, &evidence, &subjKey, &subjType, &title, &typ, &rto, &rpo)
+	q := continuitysql.New(tx)
+	r, err := q.TestForEvidence(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if outcome == nil || executed == nil || evidence != nil {
+	if r.Outcome == nil || r.ExecutedOn == nil || r.EvidenceID != nil {
 		return nil
 	}
+	outcome, executed := r.Outcome, r.ExecutedOn
+	subjKey, subjType, title, typ := r.SubjectRef, r.SubjectType, r.Title, r.TestType
+	rto, rpo := intOf(r.RtoMeasuredMinutes), intOf(r.RpoMeasuredMinutes)
 	lang := i18n.Lang(ctx)
 	note := ""
 	if s.grc == nil {
@@ -474,20 +492,19 @@ func (s *Service) testTransition(ctx context.Context, tx pgx.Tx, ev engine.Trans
 			if err := sp.Commit(ctx); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `update ext_resilience_test set evidence_id = (select e.id from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-				where e.id = element_ref_id($2)), evidence_note = '' where element_id = $1`, el.ID, res.Key); err != nil {
+			if err := q.LinkEvidence(ctx, continuitysql.LinkEvidenceParams{ElementID: el.ID, EvidenceRef: res.Key}); err != nil {
 				return err
 			}
 		}
 	}
 	if note != "" {
-		if _, err := tx.Exec(ctx, `update ext_resilience_test set evidence_note = $2 where element_id = $1`, el.ID, note); err != nil {
+		if err := q.SetEvidenceNote(ctx, continuitysql.SetEvidenceNoteParams{ElementID: el.ID, Note: note}); err != nil {
 			return err
 		}
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "continuity.test.outcome", EntityType: ResTestType, EntityID: el.ID,
-		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP,
-		Payload: map[string]any{"outcome": *outcome, "rto_measured_minutes": rto, "rpo_measured_minutes": rpo}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "continuity.test.outcome", EntityType: ResTestType, EntityID: el.ID,
+		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP},
+		testOutcomeAudit{Outcome: *outcome, RTO: r.RtoMeasuredMinutes, RPO: r.RpoMeasuredMinutes})
 }
 
 func minText(p *int) string {

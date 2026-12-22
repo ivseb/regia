@@ -195,7 +195,24 @@ func FromOSCAL(raw []byte, meta FrameworkMeta, version string) (*CatalogFile, er
 		return nil, engine.InvalidCode("validation.grc.oscal_no_catalog", "content", "il file non contiene un catalogo OSCAL (oggetto \"catalog\")")
 	}
 	c := &CatalogFile{Format: CatalogFormat, Framework: meta}
-	for _, p := range cat.Metadata.Props {
+	applyOSCALFramework(c, cat.Metadata)
+	applyOSCALVersion(c, cat.Metadata, version)
+	r := &oscalReader{c: c}
+	for _, g := range cat.Groups {
+		r.addGroup(g, "")
+	}
+	for _, oc := range cat.Controls {
+		r.addControl(oc, "")
+	}
+	if c.Framework.Key == "" {
+		return nil, engine.Required("framework.key", "indica la chiave della normativa (il file OSCAL non la contiene)")
+	}
+	return c, c.Validate()
+}
+
+// applyOSCALFramework completa i dati della normativa con le proprietà del file, senza sovrascrivere ciò che è già indicato.
+func applyOSCALFramework(c *CatalogFile, md oscalMetadata) {
+	for _, p := range md.Props {
 		if p.NS != oscalNS {
 			continue
 		}
@@ -223,100 +240,107 @@ func FromOSCAL(raw []byte, meta FrameworkMeta, version string) (*CatalogFile, er
 		}
 	}
 	if c.Framework.Name == "" {
-		c.Framework.Name = cat.Metadata.Title
+		c.Framework.Name = md.Title
 	}
+}
+
+// applyOSCALVersion ricava dai metadati la versione: numero, data di efficacia, nota di licenza e fonte.
+func applyOSCALVersion(c *CatalogFile, md oscalMetadata, version string) {
 	c.Version.Version = version
 	if c.Version.Version == "" {
-		c.Version.Version = cat.Metadata.Version
+		c.Version.Version = md.Version
 	}
-	c.Version.LicenseNote = cat.Metadata.Remarks
-	if len(cat.Metadata.Published) >= 10 {
-		c.Version.EffectiveFrom = cat.Metadata.Published[:10]
+	c.Version.LicenseNote = md.Remarks
+	if len(md.Published) >= 10 {
+		c.Version.EffectiveFrom = md.Published[:10]
 	}
-	for _, l := range cat.Metadata.Links {
+	for _, l := range md.Links {
 		if l.Rel == "source" || c.Version.SourceURL == "" {
 			c.Version.SourceURL = l.Href
 		}
 	}
-	label := func(id string, ps []oscalProp) (string, string) {
-		ref, kind := "", ""
+}
+
+// oscalReader accumula le voci del catalogo mentre si scorrono gruppi e controlli OSCAL.
+type oscalReader struct {
+	c *CatalogFile
+}
+
+// oscalLabel ricava riferimento e tipo di una voce dalle sue proprietà (il riferimento di ripiego è l'id).
+func oscalLabel(id string, ps []oscalProp) (string, string) {
+	ref, kind := "", ""
+	for _, p := range ps {
+		if p.Name == "label" && p.NS == "" && ref == "" {
+			ref = p.Value
+		}
+		if p.Name == "item-kind" && p.NS == oscalNS {
+			kind = p.Value
+		}
+	}
+	if ref == "" {
+		ref = id
+	}
+	return ref, kind
+}
+
+// oscalProse unisce i testi delle parti utili (statement, item, overview), fino a 2000 caratteri.
+func oscalProse(ps []oscalPart) string {
+	var b []string
+	var walk func([]oscalPart)
+	walk = func(ps []oscalPart) {
 		for _, p := range ps {
-			if p.Name == "label" && p.NS == "" && ref == "" {
-				ref = p.Value
-			}
-			if p.Name == "item-kind" && p.NS == oscalNS {
-				kind = p.Value
-			}
-		}
-		if ref == "" {
-			ref = id
-		}
-		return ref, kind
-	}
-	prose := func(ps []oscalPart) string {
-		var b []string
-		var walk func([]oscalPart)
-		walk = func(ps []oscalPart) {
-			for _, p := range ps {
-				if p.Name == "statement" || p.Name == "item" || p.Name == "overview" {
-					if t := strings.TrimSpace(p.Prose); t != "" {
-						b = append(b, t)
-					}
-					walk(p.Parts)
+			if p.Name == "statement" || p.Name == "item" || p.Name == "overview" {
+				if t := strings.TrimSpace(p.Prose); t != "" {
+					b = append(b, t)
 				}
+				walk(p.Parts)
 			}
 		}
-		walk(ps)
-		s := strings.Join(b, " ")
-		if len(s) > 2000 {
-			s = s[:2000]
-		}
-		return s
 	}
-	validKind := func(k, def string) string {
-		for _, x := range itemKinds {
-			if x == k {
-				return k
-			}
-		}
-		return def
+	walk(ps)
+	s := strings.Join(b, " ")
+	if len(s) > 2000 {
+		s = s[:2000]
 	}
-	var addControl func(oc oscalControl, parent string)
-	addControl = func(oc oscalControl, parent string) {
-		ref, kind := label(oc.ID, oc.Props)
-		if kind == "" {
-			kind = validKind(oc.Class, "control")
-		}
-		c.Items = append(c.Items, CatalogItem{Ref: ref, Parent: parent, Kind: kind, Title: oc.Title, Summary: prose(oc.Parts)})
-		for _, ch := range oc.Controls {
-			addControl(ch, ref)
+	return s
+}
+
+// oscalValidKind tiene il tipo se è uno dei tipi di voce noti, altrimenti usa quello di ripiego.
+func oscalValidKind(k, def string) string {
+	for _, x := range itemKinds {
+		if x == k {
+			return k
 		}
 	}
-	var addGroup func(g oscalGroup, parent string)
-	addGroup = func(g oscalGroup, parent string) {
-		ref, kind := label(g.ID, g.Props)
-		if kind == "" {
-			kind = validKind(g.Class, "chapter")
-		}
-		if ref == "" {
-			ref = g.Title
-		}
-		c.Items = append(c.Items, CatalogItem{Ref: ref, Parent: parent, Kind: kind, Title: g.Title, Summary: prose(g.Parts)})
-		for _, ch := range g.Groups {
-			addGroup(ch, ref)
-		}
-		for _, ch := range g.Controls {
-			addControl(ch, ref)
-		}
+	return def
+}
+
+// addControl aggiunge un controllo OSCAL e, ricorsivamente, i suoi controlli figli.
+func (r *oscalReader) addControl(oc oscalControl, parent string) {
+	ref, kind := oscalLabel(oc.ID, oc.Props)
+	if kind == "" {
+		kind = oscalValidKind(oc.Class, "control")
 	}
-	for _, g := range cat.Groups {
-		addGroup(g, "")
+	r.c.Items = append(r.c.Items, CatalogItem{Ref: ref, Parent: parent, Kind: kind, Title: oc.Title, Summary: oscalProse(oc.Parts)})
+	for _, ch := range oc.Controls {
+		r.addControl(ch, ref)
 	}
-	for _, oc := range cat.Controls {
-		addControl(oc, "")
+}
+
+// addGroup aggiunge un gruppo OSCAL con i suoi gruppi e controlli figli.
+func (r *oscalReader) addGroup(g oscalGroup, parent string) {
+	ref, kind := oscalLabel(g.ID, g.Props)
+	if kind == "" {
+		kind = oscalValidKind(g.Class, "chapter")
 	}
-	if c.Framework.Key == "" {
-		return nil, engine.Required("framework.key", "indica la chiave della normativa (il file OSCAL non la contiene)")
+	if ref == "" {
+		ref = g.Title
 	}
-	return c, c.Validate()
+	r.c.Items = append(r.c.Items, CatalogItem{Ref: ref, Parent: parent, Kind: kind, Title: g.Title, Summary: oscalProse(g.Parts)})
+	for _, ch := range g.Groups {
+		r.addGroup(ch, ref)
+	}
+	for _, ch := range g.Controls {
+		r.addControl(ch, ref)
+	}
 }

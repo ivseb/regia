@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/report/internal/reportsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
@@ -138,7 +139,7 @@ func (s *Service) computeFor(ctx context.Context, tx pgx.Tx, in *IndicatorView, 
 		return err
 	}
 	// Le parti si riscrivono tutte: un valore che non c'è più non resta come residuo.
-	if _, err := tx.Exec(ctx, `delete from indicator_values where indicator_id::text = $1 and period_start = $2 and breakdown_value is not null`, in.ID, p.Start); err != nil {
+	if err := reportsql.New(tx).DeleteIndicatorParts(ctx, reportsql.DeleteIndicatorPartsParams{IndicatorID: in.ID, PeriodStart: p.Start}); err != nil {
 		return err
 	}
 	keys := make([]string, 0, len(c.parts))
@@ -166,13 +167,8 @@ func (s *Service) computeFor(ctx context.Context, tx pgx.Tx, in *IndicatorView, 
 
 func (s *Service) putValue(ctx context.Context, tx pgx.Tx, id string, p Period, part *string, num, den, val *float64, status, note string, detail map[string]any) error {
 	d, _ := json.Marshal(detail)
-	_, err := tx.Exec(ctx, `insert into indicator_values (tenant_id, id, indicator_id, period_start, period_end, breakdown_value, numerator, denominator, value, status, note, detail, computed_at)
-		values (app_tenant(), $1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
-		on conflict (tenant_id, indicator_id, period_start, (coalesce(breakdown_value, ''))) do update set
-		  period_end = excluded.period_end, numerator = excluded.numerator, denominator = excluded.denominator, value = excluded.value,
-		  status = excluded.status, note = excluded.note, detail = excluded.detail, computed_at = now()`,
-		db.NewID(), id, p.Start, p.storedEnd(), part, num, den, val, status, note, d)
-	return err
+	return reportsql.New(tx).PutIndicatorValue(ctx, reportsql.PutIndicatorValueParams{ID: db.NewID(), IndicatorID: id, PeriodStart: p.Start,
+		PeriodEnd: p.storedEnd(), BreakdownValue: part, Numerator: num, Denominator: den, Value: val, Status: status, Note: note, Detail: d})
 }
 
 // ComputeByID ricalcola il periodo corrente di un indicatore (anche se non è attivo, per la modifica).
@@ -214,8 +210,8 @@ func (s *Service) Compute(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err := s.computeFor(ctx, tx, in, periodOf(in.Period, c.today)); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "report.indicator.compute", EntityType: "indicator", EntityID: in.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"key": in.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "report.indicator.compute", EntityType: "indicator", EntityID: in.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, indicatorAudit{Key: in.Key}); err != nil {
 		return nil, err
 	}
 	return s.GetIndicator(ctx, tx, actor, in.ID)
@@ -255,11 +251,7 @@ func (s *Service) RunIndicators(ctx context.Context, d *db.DB, interval time.Dur
 
 // CheckIndicators calcola gli indicatori di tutti i tenant, uno per transazione.
 func (s *Service) CheckIndicators(ctx context.Context, d *db.DB) (int, error) {
-	rows, err := d.Owner.Query(ctx, `select id::text from tenants where status = 'active'`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := reportsql.New(d.Owner).ActiveTenantIDs(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -285,33 +277,29 @@ func (s *Service) CheckIndicatorsTenant(ctx context.Context, tx pgx.Tx) (int, er
 	if err != nil {
 		return 0, err
 	}
-	rows, err := tx.Query(ctx, `select `+indicatorCols+` from indicators i where i.enabled order by i.created_at, i.key`)
+	q := reportsql.New(tx)
+	rows, err := q.ListEnabledIndicators(ctx)
 	if err != nil {
 		return 0, err
 	}
 	var list []*IndicatorView
-	for rows.Next() {
-		in, err := scanIndicator(rows)
+	for _, r := range rows {
+		in, err := indicatorFromRow(indicatorRow(r))
 		if err != nil {
-			rows.Close()
 			return 0, err
 		}
 		list = append(list, in)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
 	n := 0
 	for _, in := range list {
 		cur := periodOf(in.Period, c.today)
-		var last *time.Time
-		if err := tx.QueryRow(ctx, `select max(computed_at) from indicator_values where indicator_id::text = $1 and period_start = $2 and breakdown_value is null`, in.ID, cur.Start).Scan(&last); err != nil {
+		last, err := q.LastIndicatorComputation(ctx, reportsql.LastIndicatorComputationParams{IndicatorID: in.ID, PeriodStart: cur.Start})
+		if err != nil {
 			return n, err
 		}
 		if prev, ok := previousPeriod(in.Period, c.today); ok {
-			var pl *time.Time
-			if err := tx.QueryRow(ctx, `select max(computed_at) from indicator_values where indicator_id::text = $1 and period_start = $2 and breakdown_value is null`, in.ID, prev.Start).Scan(&pl); err != nil {
+			pl, err := q.LastIndicatorComputation(ctx, reportsql.LastIndicatorComputationParams{IndicatorID: in.ID, PeriodStart: prev.Start})
+			if err != nil {
 				return n, err
 			}
 			if pl == nil || pl.Before(time.Date(prev.End.Year(), prev.End.Month(), prev.End.Day(), 0, 0, 0, 0, c.loc)) {

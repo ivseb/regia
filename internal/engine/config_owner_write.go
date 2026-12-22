@@ -8,8 +8,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine/internal/controlsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 )
 
 // ConfigOwnerInput è un nuovo incarico di gestore: una persona, un gruppo o un'unità.
@@ -52,13 +54,15 @@ func (in ConfigOwnerInput) validate() error {
 
 // configHolder controlla che il titolare esista e possa tenere l'incarico.
 func configHolder(ctx context.Context, tx pgx.Tx, in ConfigOwnerInput) error {
+	q := controlsql.New(tx)
 	var ok bool
+	var err error
 	switch {
 	case in.GroupID != "":
 		if !IsUUID(in.GroupID) {
 			return NotFound("group_id", "group", "gruppo inesistente")
 		}
-		if err := tx.QueryRow(ctx, `select exists (select 1 from groups where id = $1::uuid)`, in.GroupID).Scan(&ok); err != nil {
+		if ok, err = q.ConfigGroupExists(ctx, in.GroupID); err != nil {
 			return err
 		}
 		if !ok {
@@ -68,8 +72,7 @@ func configHolder(ctx context.Context, tx pgx.Tx, in ConfigOwnerInput) error {
 		if !IsUUID(in.HolderUnitID) {
 			return NotFound("holder_unit_id", "unit", "unità inesistente")
 		}
-		if err := tx.QueryRow(ctx, `select exists (select 1 from org_units where id = $1::uuid and not archived and kind <> 'supplier')`,
-			in.HolderUnitID).Scan(&ok); err != nil {
+		if ok, err = q.ConfigUnitCanHold(ctx, in.HolderUnitID); err != nil {
 			return err
 		}
 		if !ok {
@@ -79,8 +82,7 @@ func configHolder(ctx context.Context, tx pgx.Tx, in ConfigOwnerInput) error {
 		if !IsUUID(in.MemberID) {
 			return NotFound("member_id", "member", "persona inesistente")
 		}
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1::uuid and status = 'active'
-			and member_type not in ('requester', 'service', 'supplier'))`, in.MemberID).Scan(&ok); err != nil {
+		if ok, err = q.ConfigMemberCanHold(ctx, in.MemberID); err != nil {
 			return err
 		}
 		if !ok {
@@ -92,9 +94,7 @@ func configHolder(ctx context.Context, tx pgx.Tx, in ConfigOwnerInput) error {
 
 // configRole: il ruolo «Gestore …» dell'area (o dell'oggetto, se kind non è vuoto).
 func configRole(ctx context.Context, tx pgx.Tx, area, kind string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from roles where config_area = $1 and (scopes @> array['config']) = ($2 <> '')`, area, kind).Scan(&id)
-	return id, err
+	return controlsql.New(tx).ConfigRoleOf(ctx, controlsql.ConfigRoleOfParams{Area: area, Kind: kind})
 }
 
 // AddConfigOwner dà a una persona, a un gruppo o a un'unità l'incarico di gestore di un'area o di un oggetto di
@@ -122,37 +122,31 @@ func AddConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, in ConfigOwnerI
 	if err != nil {
 		return nil, err
 	}
-	var dup bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from config_assignments c where c.area = $1 and c.kind = $2 and c.key = $3
-		and c.member_id is not distinct from nullif($4, '')::uuid and c.group_id is not distinct from nullif($5, '')::uuid
-		and c.holder_unit_id is not distinct from nullif($6, '')::uuid)`,
-		in.Area, in.Kind, in.Key, in.MemberID, in.GroupID, in.HolderUnitID).Scan(&dup); err != nil {
+	dup, err := controlsql.New(tx).ConfigAssignmentExists(ctx, controlsql.ConfigAssignmentExistsParams{
+		Area: in.Area, Kind: in.Kind, Key: in.Key, MemberID: in.MemberID, GroupID: in.GroupID, HolderUnitID: in.HolderUnitID})
+	if err != nil {
 		return nil, err
 	}
 	if dup {
 		return nil, Duplicate("owner", "è già responsabile di questa area o di questo oggetto")
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, member_id, group_id, holder_unit_id,
-		config_kind, config_key, origin, reason, granted_by)
-		values (app_tenant(), $1, $2, nullif($3, '')::uuid, nullif($4, '')::uuid, nullif($5, '')::uuid,
-		nullif($6, ''), nullif($7, ''), 'manual', nullif($8, ''), nullif($9, '')::uuid)`,
-		id, roleID, in.MemberID, in.GroupID, in.HolderUnitID, in.Kind, in.Key, strings.TrimSpace(in.Note), actor.MemberID); err != nil {
+	q := controlsql.New(tx)
+	if err := q.InsertConfigAssignment(ctx, controlsql.InsertConfigAssignmentParams{
+		ID: id, RoleID: roleID, MemberID: in.MemberID, GroupID: in.GroupID, HolderUnitID: in.HolderUnitID,
+		Kind: in.Kind, Key: in.Key, Reason: strings.TrimSpace(in.Note), GrantedBy: actor.MemberID}); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"assignment": id, "area": in.Area, "kind": in.Kind, "key": in.Key,
-		"member": nullStr(in.MemberID), "group": nullStr(in.GroupID), "holder_unit": nullStr(in.HolderUnitID)}
+	payload := configOwnerAudit{Assignment: id, Area: in.Area, Kind: in.Kind, Key: in.Key,
+		Member: sqlval.OptionalString(in.MemberID), Group: sqlval.OptionalString(in.GroupID), HolderUnit: sqlval.OptionalString(in.HolderUnitID)}
 	if err := recordConfigOwner(ctx, tx, actor, "role.assign", roleID, payload); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectConfigOwner+` where o.id = $1::uuid`, id)
+	row, err := q.ConfigOwnerByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	o, err := pgx.CollectOneRow(rows, scanConfigOwner)
-	if err != nil {
-		return nil, err
-	}
+	o := configOwnerFromRow(controlsql.ListConfigOwnersRow(row))
 	o.ObjectName = ConfigObjectName(ctx, tx, o.Kind, o.Key)
 	return &o, nil
 }
@@ -165,36 +159,24 @@ func RemoveConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, id string) e
 	if !IsUUID(id) {
 		return ErrNotFound
 	}
-	var roleID, area, kind, key string
-	var gid, mid, uid *string
-	err := tx.QueryRow(ctx, `select c.area, c.kind, c.key, c.group_id::text, c.member_id::text, c.holder_unit_id::text, ra.role_id::text
-		from config_assignments c join role_assignments ra on ra.tenant_id = c.tenant_id and ra.id = c.id
-		where c.id = $1::uuid for update of ra`, id).Scan(&area, &kind, &key, &gid, &mid, &uid, &roleID)
+	q := controlsql.New(tx)
+	row, err := q.ConfigAssignmentForRemoval(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
-		revoked_by = nullif($2, '')::uuid where id = $1::uuid`, id, actor.MemberID); err != nil {
+	if err := q.RevokeConfigAssignment(ctx, controlsql.RevokeConfigAssignmentParams{ID: id, RevokedBy: actor.MemberID}); err != nil {
 		return err
 	}
-	return recordConfigOwner(ctx, tx, actor, "role.unassign", roleID,
-		map[string]any{"assignment": id, "area": area, "kind": kind, "key": key, "member": mid, "group": gid, "holder_unit": uid})
+	return recordConfigOwner(ctx, tx, actor, "role.unassign", row.RoleID, configOwnerAudit{
+		Assignment: id, Area: sqlval.Deref(row.Area), Kind: sqlval.Deref(row.Kind), Key: sqlval.Deref(row.Key),
+		Member: row.MemberID, Group: row.GroupID, HolderUnit: row.HolderUnitID})
 }
 
-func recordConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, action, roleID string, payload map[string]any) error {
-	if r := ByAdminReasonOf(ctx); r != "" {
-		payload["by_admin_reason"] = r
-	}
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "role", EntityID: roleID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
-}
-
-func nullStr(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
+func recordConfigOwner(ctx context.Context, tx pgx.Tx, actor Actor, action, roleID string, payload configOwnerAudit) error {
+	payload.ByAdminReason = ByAdminReasonOf(ctx)
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "role", EntityID: roleID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }

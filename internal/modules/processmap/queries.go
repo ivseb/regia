@@ -7,6 +7,8 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/processmap/internal/processmapsql"
 )
 
 // ProcessRow è un processo con la sua versione pubblicata.
@@ -38,93 +40,81 @@ type Unpublished struct {
 
 // PublishedProcesses elenca i processi non archiviati con la versione pubblicata.
 func PublishedProcesses(ctx context.Context, tx pgx.Tx) ([]ProcessRow, error) {
-	rows, err := tx.Query(ctx, `select p.key, p.name, et.key, et.name, p.applies_when, v.number, v.definition
-		from process_definitions p
-		join process_versions v on v.process_id = p.id and v.status = 'published'
-		join element_types et on et.id = p.type_id
-		where not p.archived order by et.name, p.priority, p.key`)
+	rows, err := processmapsql.New(tx).PublishedProcesses(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProcessRow, error) {
-		var m ProcessRow
-		err := r.Scan(&m.Key, &m.Name, &m.TypeKey, &m.TypeName, &m.AppliesWhen, &m.Version, &m.Definition)
-		return m, err
-	})
+	out := make([]ProcessRow, len(rows))
+	for i, r := range rows {
+		out[i] = ProcessRow{Key: r.Key, Name: r.Name, TypeKey: r.TypeKey, TypeName: r.TypeName, AppliesWhen: r.AppliesWhen,
+			Version: int(r.Number), Definition: r.Definition}
+	}
+	return out, nil
 }
 
 // ReviewTypes legge i tipi di valutazione, indicizzati per chiave.
 func ReviewTypes(ctx context.Context, tx pgx.Tx) (map[string]ReviewType, error) {
-	rr, err := tx.Query(ctx, `select t.key, t.name, rt.name, t.scope, t.mandatory, t.archived
-		from review_types t join org_units rt on rt.id = t.unit_id`)
+	rows, err := processmapsql.New(tx).ReviewTypes(ctx)
 	if err != nil {
 		return nil, err
 	}
 	reviews := map[string]ReviewType{}
-	var key string
-	var rv ReviewType
-	if _, err := pgx.ForEachRow(rr, []any{&key, &rv.Name, &rv.Team, &rv.Scope, &rv.Mandatory, &rv.Archived}, func() error {
-		reviews[key] = rv
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range rows {
+		reviews[r.Key] = ReviewType{Name: r.Name, Team: r.Team, Scope: r.Scope, Mandatory: r.Mandatory, Archived: r.Archived}
 	}
 	return reviews, nil
 }
 
 // BodyNames legge i nomi degli organi di governo, per identificativo.
 func BodyNames(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
-	bodyNames := map[string]string{}
-	br, err := tx.Query(ctx, `select id::text, name from governance_bodies`)
+	rows, err := processmapsql.New(tx).BodyNames(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var bid, bname string
-	if _, err := pgx.ForEachRow(br, []any{&bid, &bname}, func() error { bodyNames[bid] = bname; return nil }); err != nil {
-		return nil, err
+	bodyNames := map[string]string{}
+	for _, r := range rows {
+		bodyNames[r.ID] = r.Name
 	}
 	return bodyNames, nil
 }
 
 // ActivePolicies legge le politiche di approvazione attive delle fasi (non quelle interne, che iniziano con «@»).
 func ActivePolicies(ctx context.Context, tx pgx.Tx) ([]PolicyRow, error) {
-	pr, err := tx.Query(ctx, `select coalesce(t.key, ''), a.stage, a.rules from approval_policies a
-		left join element_types t on t.id = a.type_id where a.active and a.stage not like '@%' order by a.name`)
+	rows, err := processmapsql.New(tx).ActivePolicies(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []PolicyRow
-	var row PolicyRow
-	if _, err := pgx.ForEachRow(pr, []any{&row.TypeKey, &row.Stage, &row.Rules}, func() error {
-		out = append(out, PolicyRow{TypeKey: row.TypeKey, Stage: row.Stage, Rules: append([]byte(nil), row.Rules...)})
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range rows {
+		out = append(out, PolicyRow{TypeKey: r.TypeKey, Stage: r.Stage, Rules: r.Rules})
 	}
 	return out, nil
 }
 
 // RoleNames legge i nomi dei ruoli dei portatori d'interesse, per chiave.
 func RoleNames(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
-	roleNames := map[string]string{}
-	sr, err := tx.Query(ctx, `select key, name from roles where 'object' = any(scopes)`)
+	rows, err := processmapsql.New(tx).ObjectRoleNames(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var rk, rn string
-	if _, err := pgx.ForEachRow(sr, []any{&rk, &rn}, func() error { roleNames[rk] = rn; return nil }); err != nil {
-		return nil, err
+	roleNames := map[string]string{}
+	for _, r := range rows {
+		if r.Key != nil {
+			roleNames[*r.Key] = r.Name
+		}
 	}
 	return roleNames, nil
 }
 
 // UnpublishedProcesses elenca i processi senza versione pubblicata.
 func UnpublishedProcesses(ctx context.Context, tx pgx.Tx) ([]Unpublished, error) {
-	ur, err := tx.Query(ctx, `select p.key, p.name, et.name from process_definitions p join element_types et on et.id = p.type_id
-		where not p.archived and not exists (select 1 from process_versions v where v.process_id = p.id and v.status = 'published')
-		order by et.name, p.name`)
+	rows, err := processmapsql.New(tx).UnpublishedProcesses(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(ur, pgx.RowToStructByPos[Unpublished])
+	out := make([]Unpublished, len(rows))
+	for i, r := range rows {
+		out[i] = Unpublished(r)
+	}
+	return out, nil
 }

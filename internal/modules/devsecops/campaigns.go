@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/remedysql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -81,15 +81,9 @@ type RecipeInput struct {
 	Notes       string `json:"notes"`
 }
 
-const recipeCols = `r.id::text, r.number, r.package, r.safe_version, r.strategy, r.parent, r.notes, um.display_name, r.updated_at,
-	(select count(*) from vuln_campaigns c where c.tenant_id = r.tenant_id and c.recipe_id = r.id)::int
-	from vuln_recipes r left join members um on um.tenant_id = r.tenant_id and um.id = r.updated_by`
-
-func scanRecipe(row pgx.Row) (Recipe, error) {
-	var r Recipe
-	err := row.Scan(&r.ID, &r.Number, &r.Package, &r.SafeVersion, &r.Strategy, &r.Parent, &r.Notes, &r.UpdatedBy, &r.UpdatedAt, &r.Campaigns)
-	r.Code = fmt.Sprintf("RC-%d", r.Number)
-	return r, err
+func recipeFromRow(r remedysql.RecipeByIDRow) Recipe {
+	return Recipe{ID: r.ID, Number: int(r.Number), Code: fmt.Sprintf("RC-%d", r.Number), Package: r.Package, SafeVersion: r.SafeVersion, Strategy: r.Strategy,
+		Parent: r.Parent, Notes: r.Notes, UpdatedBy: r.UpdatedByName, UpdatedAt: r.UpdatedAt, Campaigns: int(r.Campaigns)}
 }
 
 // ListRecipes elenca le ricette; pkg filtra per pacchetto (le ricette di quel pacchetto prima).
@@ -97,21 +91,15 @@ func (s *Service) ListRecipes(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, "select "+recipeCols+` where $1 = '' or lower(r.package) = lower($1) order by lower(r.package), r.number desc limit 500`, strings.TrimSpace(pkg))
+	rows, err := remedysql.New(tx).ListRecipes(ctx, strings.TrimSpace(pkg))
 	if err != nil {
 		return nil, err
 	}
-	out := []Recipe{}
-	for rows.Next() {
-		r, err := scanRecipe(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out = append(out, r)
+	out := make([]Recipe, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, recipeFromRow(remedysql.RecipeByIDRow(r)))
 	}
-	rows.Close()
-	return out, rows.Err()
+	return out, nil
 }
 
 func (in *RecipeInput) clean() error {
@@ -144,27 +132,27 @@ func (s *Service) SaveRecipe(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 		id = db.NewID()
-		if _, err := tx.Exec(ctx, `insert into vuln_recipes (tenant_id, id, number, package, safe_version, strategy, parent, notes, created_by, created_at, updated_by, updated_at)
-			values (app_tenant(), $1, (select coalesce(max(number), 0) + 1 from vuln_recipes), $2, $3, $4, $5, $6, $7, $8, $7, $8)`,
-			id, in.Package, in.SafeVersion, in.Strategy, in.Parent, in.Notes, sqlval.NullableTrim(actor.MemberID), now); err != nil {
+		if err := remedysql.New(tx).InsertRecipe(ctx, remedysql.InsertRecipeParams{ID: id, Package: in.Package, SafeVersion: in.SafeVersion,
+			Strategy: in.Strategy, Parent: in.Parent, Notes: in.Notes, ActorID: sqlval.OptionalString(actor.MemberID), At: now}); err != nil {
 			return nil, err
 		}
 	} else {
-		tag, err := tx.Exec(ctx, `update vuln_recipes set package = $2, safe_version = $3, strategy = $4, parent = $5, notes = $6, updated_by = $7, updated_at = $8
-			where id::text = $1 or ('RC-' || number) = upper($1)`, id, in.Package, in.SafeVersion, in.Strategy, in.Parent, in.Notes, sqlval.NullableTrim(actor.MemberID), now)
+		n, err := remedysql.New(tx).UpdateRecipe(ctx, remedysql.UpdateRecipeParams{Ref: id, Package: in.Package, SafeVersion: in.SafeVersion,
+			Strategy: in.Strategy, Parent: in.Parent, Notes: in.Notes, ActorID: sqlval.OptionalString(actor.MemberID), At: now})
 		if err != nil {
 			return nil, err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return nil, engine.ErrNotFound
 		}
 	}
-	r, err := scanRecipe(tx.QueryRow(ctx, "select "+recipeCols+" where r.id::text = $1 or ('RC-' || r.number) = upper($1)", id))
+	row, err := remedysql.New(tx).RecipeByRef(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.recipe_save", "vuln_recipe", r.ID, map[string]any{"number": r.Number, "package": r.Package,
-		"strategy": r.Strategy, "safe_version": r.SafeVersion, "parent": r.Parent}); err != nil {
+	r := recipeFromRow(remedysql.RecipeByIDRow(row))
+	if err := remedyAudit(ctx, tx, actor, "devsecops.recipe_save", "vuln_recipe", r.ID, recipeSaveAudit{Number: r.Number, Package: r.Package,
+		Strategy: r.Strategy, SafeVersion: r.SafeVersion, Parent: r.Parent}); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -293,34 +281,15 @@ type CampaignDetail struct {
 	CanManage    bool             `json:"can_manage"`
 }
 
-const campaignCols = `c.id::text, c.number, c.title, c.cve, c.package, c.due_at, c.initial_due_at, c.reference_at, c.reference_due_at, c.reference_rule, c.owner_id::text, om.display_name, c.status, cm.display_name, c.created_at,
-	c.closed_at, xm.display_name, c.close_note, c.recipe_id::text, c.upstream_service_id::text, us.name, c.upstream_package, c.upstream_version
-	from vuln_campaigns c
-	left join members om on om.tenant_id = c.tenant_id and om.id = c.owner_id
-	left join members cm on cm.tenant_id = c.tenant_id and cm.id = c.created_by
-	left join members xm on xm.tenant_id = c.tenant_id and xm.id = c.closed_by
-	left join services us on us.tenant_id = c.tenant_id and us.id = c.upstream_service_id`
-
-func scanCampaign(row pgx.Row) (CampaignItem, *string, error) {
-	var c CampaignItem
-	var recipe *string
-	err := row.Scan(&c.ID, &c.Number, &c.Title, &c.CVE, &c.Package, &c.DueAt, &c.InitialDueAt, &c.ReferenceAt, &c.ReferenceDueAt, &c.ReferenceRule, &c.OwnerID, &c.Owner, &c.Status, &c.CreatedBy, &c.CreatedAt,
-		&c.ClosedAt, &c.ClosedBy, &c.CloseNote, &recipe, &c.UpstreamID, &c.Upstream, &c.UpstreamPackage, &c.UpstreamVersion)
-	c.Code = fmt.Sprintf("CMP-%d", c.Number)
-	return c, recipe, err
+func campaignFromRow(r remedysql.CampaignByRefRow) (CampaignItem, *string) {
+	return CampaignItem{ID: r.ID, Number: int(r.Number), Code: fmt.Sprintf("CMP-%d", r.Number), Title: r.Title, CVE: r.Cve, Package: r.Package, DueAt: r.DueAt,
+		InitialDueAt: r.InitialDueAt, ReferenceAt: r.ReferenceAt, ReferenceDueAt: r.ReferenceDueAt, ReferenceRule: r.ReferenceRule, OwnerID: r.OwnerID, Owner: r.OwnerName,
+		Status: r.Status, CreatedBy: r.CreatedByName, CreatedAt: r.CreatedAt, ClosedAt: r.ClosedAt, ClosedBy: r.ClosedByName, CloseNote: r.CloseNote,
+		UpstreamID: r.UpstreamServiceID, Upstream: r.UpstreamName, UpstreamPackage: r.UpstreamPackage, UpstreamVersion: r.UpstreamVersion}, r.RecipeID
 }
 
-// campaignFindings: i finding della campagna, dal più grave. Contano quelli ancora aperti o
-// esclusi, e quelli chiusi da un mese prima dell'apertura in poi (chi ha già corretto conta).
-const campaignFindingsSQL = `select f.id::text, f.service_id::text, f.stage, f.severity, f.due_at, f.first_seen, coalesce(f.package,'')
-	from findings f
-	where f.service_id is not null and f.severity <> 'info' and f.category = 'vulnerability'
-	  and not exists (select 1 from services sa where sa.tenant_id = f.tenant_id and sa.id = f.service_id and sa.archived_at is not null)
-	  and ($1 = '' or f.cve = $1 or $1 = any(f.aliases))
-	  and ($2 = '' or lower(coalesce(f.package, '')) = lower($2))
-	  and (f.stage in ('open','taken','in_progress','resolved','exception','not_affected')
-	       or f.closed_at >= $3::timestamptz - interval '30 days' or f.first_seen >= $3::timestamptz)`
-
+// I finding della campagna, dal più grave. Contano quelli ancora aperti o esclusi, e quelli chiusi da un
+// mese prima dell'apertura in poi (chi ha già corretto conta).
 type campaignFinding struct {
 	id, service, stage, severity, pkg string
 	first                             time.Time
@@ -328,17 +297,15 @@ type campaignFinding struct {
 }
 
 func loadCampaignFindings(ctx context.Context, tx pgx.Tx, cve, pkg string, since time.Time) ([]campaignFinding, error) {
-	rows, err := tx.Query(ctx, campaignFindingsSQL, cve, pkg, since)
+	rows, err := remedysql.New(tx).CampaignFindings(ctx, remedysql.CampaignFindingsParams{Cve: cve, Package: pkg, Since: since})
 	if err != nil {
 		return nil, err
 	}
-	out := []campaignFinding{}
-	var f campaignFinding
-	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.service, &f.stage, &f.severity, &f.due, &f.first, &f.pkg}, func() error {
-		out = append(out, f)
-		return nil
-	})
-	return out, err
+	out := make([]campaignFinding, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, campaignFinding{id: r.ID, service: r.ServiceID, stage: r.Stage, severity: r.Severity, pkg: r.Package, first: r.FirstSeen, due: r.DueAt})
+	}
+	return out, nil
 }
 
 var fixStatusRank = map[string]int{"proposed": 1, "ready": 2, "merged": 3, "released": 4}
@@ -372,55 +339,16 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if findIDs == nil {
 		findIDs = []string{}
 	}
-	// I servizi con l'applicazione e il team.
-	type svcRow struct {
-		name                     string
-		appID, appKey, app, team *string
-		origin                   string
-	}
-	svcs := map[string]svcRow{}
-	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, sv.application_element_id::text, ae.ref, ae.title, t.name, coalesce(a.origin, 'internal')
-		from services sv
-		left join elements ae on ae.tenant_id = sv.tenant_id and ae.id = sv.application_element_id
-		left join ext_application a on a.tenant_id = sv.tenant_id and a.element_id = sv.application_element_id
-		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where sv.id = any($1::uuid[])`, svcIDs)
+	svcs, err := loadCampaignServices(ctx, tx, svcIDs)
 	if err != nil {
 		return nil, nil, err
 	}
-	var sid string
-	var sr svcRow
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &sr.name, &sr.appID, &sr.appKey, &sr.app, &sr.team, &sr.origin}, func() error {
-		svcs[sid] = sr
-		return nil
-	}); err != nil {
-		return nil, nil, err
-	}
-	// Le correzioni dei servizi che toccano la campagna: dichiarano uno dei suoi finding o la CVE.
-	type fixRow struct {
-		TargetFix
-		service    string
-		version    string
-		strategies []string
-		first      time.Time
-	}
-	fixes := map[string]fixRow{}
-	rows, err = tx.Query(ctx, `select fa.id::text, 'FX-' || fa.number, fa.service_id::text, fa.status, fa.verdict, `+fixPending+`, fa.rejected, fa.url, fa.version,
-		coalesce((select array_agg(distinct ch.strategy) from fix_attempt_changes ch where ch.tenant_id = fa.tenant_id and ch.attempt_id = fa.id and ch.strategy <> 'undeclared'), '{}'),
-		fa.first_at
-		from fix_attempts fa
-		where fa.service_id = any($1::uuid[]) and fa.status not in ('failed','abandoned','withdrawn')
-		  and (exists (select 1 from fix_attempt_findings ff where ff.tenant_id = fa.tenant_id and ff.attempt_id = fa.id and ff.finding_id = any($2::uuid[]))
-		       or ($3 <> '' and $3 = any(fa.fixed)))
-		order by fa.first_at`, svcIDs, findIDs, c.CVE)
+	fixRows, err := loadCampaignFixes(ctx, tx, svcIDs, findIDs, c.CVE)
 	if err != nil {
 		return nil, nil, err
 	}
-	var fr fixRow
-	if _, err := pgx.ForEachRow(rows, []any{&fr.ID, &fr.Code, &fr.service, &fr.Status, &fr.Verdict, &fr.Pending, &fr.Rejected, &fr.URL, &fr.version,
-		&fr.strategies, &fr.first}, func() error {
-		x := fr
-		x.Strategy = ""
+	fixes := map[string]campaignFixRow{}
+	for _, x := range fixRows {
 		for _, st := range x.strategies {
 			if strategyRank(st) > strategyRank(x.Strategy) {
 				x.Strategy = st
@@ -433,52 +361,10 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		if prev, ok := fixes[x.service]; !ok || fixStatusRank[x.Status] >= fixStatusRank[prev.Status] {
 			fixes[x.service] = x
 		}
-		return nil
-	}); err != nil {
-		return nil, nil, err
 	}
-	// Il monte: chi lo usa e se la versione corretta è rilasciata.
-	var up *UpstreamView
-	uses := map[string]bool{}
-	if c.UpstreamID != nil {
-		up = &UpstreamView{ServiceID: *c.UpstreamID, Package: c.UpstreamPackage, Version: c.UpstreamVersion}
-		if c.Upstream != nil {
-			up.Service = *c.Upstream
-		}
-		if up.Package == "" {
-			up.Package = up.Service
-		}
-		rows, err := tx.Query(ctx, `select distinct s.service_id::text from
-			(select distinct on (service_id) service_id, id from sboms where service_id = any($1::uuid[]) order by service_id, received_at desc) s
-			join sbom_components sc on sc.tenant_id = app_tenant() and sc.sbom_id = s.id
-			join components co on co.tenant_id = sc.tenant_id and co.id = sc.component_id
-			where lower(co.name) = lower($2)`, svcIDs, up.Package)
-		if err != nil {
-			return nil, nil, err
-		}
-		dep, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, d := range dep {
-			if d != up.ServiceID {
-				uses[d] = true
-				up.Dependents++
-			}
-		}
-		var rel *time.Time
-		if up.Version != "" {
-			err = tx.QueryRow(ctx, `select min(at) from (
-				select released_at as at from releases where service_id = $1 and lower(version) = lower($2)
-				union all select coalesce(released_at, updated_at) from fix_attempts where service_id = $1 and status = 'released' and lower(version) = lower($2)) x`,
-				up.ServiceID, up.Version).Scan(&rel)
-		} else if f, ok := fixes[up.ServiceID]; ok && f.Status == "released" {
-			err = tx.QueryRow(ctx, "select coalesce(released_at, updated_at) from fix_attempts where id = $1", f.ID).Scan(&rel)
-		}
-		if err != nil {
-			return nil, nil, err
-		}
-		up.Released, up.ReleasedAt = rel != nil, rel
+	up, uses, err := loadCampaignUpstream(ctx, tx, c, svcIDs, fixes)
+	if err != nil {
+		return nil, nil, err
 	}
 	led, err := ledApps(ctx, tx, actor)
 	if err != nil {
@@ -587,11 +473,15 @@ func (s *Service) recipeByID(ctx context.Context, tx pgx.Tx, id *string) (*Recip
 	if id == nil {
 		return nil, nil
 	}
-	r, err := scanRecipe(tx.QueryRow(ctx, "select "+recipeCols+" where r.id::text = $1", *id))
+	row, err := remedysql.New(tx).RecipeByID(ctx, *id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return &r, err
+	if err != nil {
+		return nil, err
+	}
+	r := recipeFromRow(row)
+	return &r, nil
 }
 
 // CampaignFilter filtra l'elenco: Status open (predefinito), closed, all; CVE.
@@ -607,45 +497,40 @@ func (s *Service) ListCampaigns(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	cond := []string{"true"}
-	args := []any{}
+	status := ""
 	switch fl.Status {
 	case "", "open":
-		cond = append(cond, "c.status = 'open'")
+		status = "open"
 	case "closed":
-		cond = append(cond, "c.status = 'closed'")
+		status = "closed"
 	}
-	if cve := strings.ToUpper(strings.TrimSpace(fl.CVE)); cve != "" {
-		args = append(args, cve)
-		cond = append(cond, "c.cve = $"+strconv.Itoa(len(args)))
-	}
-	limit := fl.Limit
-	if limit < 1 || limit > 200 {
+	cve := strings.ToUpper(strings.TrimSpace(fl.CVE))
+	limit := int64(fl.Limit)
+	if fl.Limit < 1 || fl.Limit > 200 {
 		limit = 100
 	}
-	where := " where " + strings.Join(cond, " and ")
-	if err := fl.Page.count(ctx, tx, "from vuln_campaigns c"+where, args...); err != nil {
-		return nil, err
+	q := remedysql.New(tx)
+	offset := int64(0)
+	if fl.Page != nil {
+		total, err := q.CountCampaigns(ctx, remedysql.CountCampaignsParams{Status: status, Cve: cve})
+		if err != nil {
+			return nil, err
+		}
+		fl.Page.Total = int(total)
+		// window porta limite e posizione della pagina entro i valori ammessi.
+		fl.Page.window("")
+		limit, offset = int64(fl.Page.Limit), int64(fl.Page.Offset)
 	}
-	rows, err := tx.Query(ctx, "select "+campaignCols+where+
-		" order by c.status = 'closed', case when c.status = 'open' then c.due_at end, c.closed_at desc nulls last, c.number desc"+fl.Page.window(" limit "+strconv.Itoa(limit)), args...)
+	rows, err := q.ListCampaigns(ctx, remedysql.ListCampaignsParams{Status: status, Cve: cve, RowLimit: limit, RowOffset: offset})
 	if err != nil {
 		return nil, err
 	}
 	var items []CampaignItem
 	var recipes []*string
-	for rows.Next() {
-		c, r, err := scanCampaign(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
+	for _, r := range rows {
+		c, recipe := campaignFromRow(remedysql.CampaignByRefRow(r))
 		items = append(items, c)
-		recipes = append(recipes, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+		recipes = append(recipes, recipe)
 	}
 	out := []CampaignItem{}
 	for i := range items {
@@ -669,13 +554,14 @@ func (s *Service) CampaignDetail(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	c, recipe, err := scanCampaign(tx.QueryRow(ctx, "select "+campaignCols+" where c.id::text = $1 or ('CMP-' || c.number) = upper($1)", strings.TrimSpace(ref)))
+	row, err := remedysql.New(tx).CampaignByRef(ctx, strings.TrimSpace(ref))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	c, recipe := campaignFromRow(row)
 	if c.Recipe, err = s.recipeByID(ctx, tx, recipe); err != nil {
 		return nil, err
 	}
@@ -761,8 +647,8 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if owner == "" {
 		owner = actor.MemberID
 	} else {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from members where id::text = $1)", owner).Scan(&ok); err != nil {
+		ok, err := remedysql.New(tx).MemberExists(ctx, owner)
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
@@ -778,8 +664,7 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		recipeID = &r.ID
 	case strings.TrimSpace(in.RecipeID) != "":
-		var id string
-		err := tx.QueryRow(ctx, "select id::text from vuln_recipes where id::text = $1 or ('RC-' || number) = upper($1)", strings.TrimSpace(in.RecipeID)).Scan(&id)
+		id, err := remedysql.New(tx).RecipeExists(ctx, strings.TrimSpace(in.RecipeID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidValue("recipe_id", "ricetta inesistente")
 		}
@@ -803,22 +688,18 @@ func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	id := db.NewID()
-	var number int
-	if err := tx.QueryRow(ctx, `insert into vuln_campaigns (tenant_id, id, number, title, cve, package, recipe_id, due_at, initial_due_at, reference_at, reference_due_at, reference_rule, owner_id, upstream_service_id,
-		upstream_package, upstream_version, created_by, created_at)
-		values (app_tenant(), $1, (select coalesce(max(number), 0) + 1 from vuln_campaigns), $2, $3, $4, $5, $6, $6, $13, $14, $15, $7, $8, $9, $10, $11, $12) returning number`,
-		id, title, cve, pkg, recipeID, due, sqlval.NullableTrim(owner), upID, clip(in.UpstreamPackage, 300), clip(in.UpstreamVersion, 120), sqlval.NullableTrim(actor.MemberID), now, ref.At, ref.DueAt, ref.Rule).
-		Scan(&number); err != nil {
+	number, err := remedysql.New(tx).InsertCampaign(ctx, remedysql.InsertCampaignParams{ID: id, Title: title, Cve: cve, Package: pkg, RecipeID: recipeID, DueAt: due,
+		ReferenceAt: &ref.At, ReferenceDueAt: &ref.DueAt, ReferenceRule: &ref.Rule, OwnerID: sqlval.OptionalString(owner), UpstreamServiceID: upID,
+		UpstreamPackage: clip(in.UpstreamPackage, 300), UpstreamVersion: clip(in.UpstreamVersion, 120), CreatedBy: sqlval.OptionalString(actor.MemberID), CreatedAt: now})
+	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
-		select app_tenant(), f.id, $1, $2::uuid, 'campaign', f.stage, f.stage, $3 from findings f
-		where f.id = any($4::uuid[]) and f.stage in ('open','taken','in_progress','resolved')`,
-		now, sqlval.NullableTrim(actor.MemberID), fmt.Sprintf("CMP-%d: entra nella campagna «%s»", number, title), findingIDs(finds)); err != nil {
+	if err := remedysql.New(tx).InsertCampaignEvents(ctx, remedysql.InsertCampaignEventsParams{At: now, ActorID: sqlval.OptionalString(actor.MemberID),
+		Note: fmt.Sprintf("CMP-%d: entra nella campagna «%s»", number, title), FindingIds: findingIDs(finds)}); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.campaign_open", "vuln_campaign", id, map[string]any{"number": number, "title": title, "cve": cve,
-		"package": pkg, "due_at": due, "targets": open, "upstream": upID != nil}); err != nil {
+	if err := remedyAudit(ctx, tx, actor, "devsecops.campaign_open", "vuln_campaign", id, campaignOpenAudit{Number: number, Title: title, CVE: cve,
+		Package: pkg, DueAt: due, Targets: open, Upstream: upID != nil}); err != nil {
 		return nil, err
 	}
 	return s.CampaignDetail(ctx, tx, actor, id)
@@ -846,16 +727,99 @@ func (s *Service) CloseCampaign(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	note = clip(note, 2000)
 	if !d.Summary.Complete && note == "" {
-		return nil, engine.InvalidParams("validation.devsecops.campaign_close_note", "note", map[string]any{"count": d.Summary.Total - d.Summary.Done},
+		return nil, engine.InvalidParam("validation.devsecops.campaign_close_note", "note", "count", d.Summary.Total-d.Summary.Done,
 			"%d bersagli non sono ancora chiusi: spiega perché chiudi lo stesso", d.Summary.Total-d.Summary.Done)
 	}
-	if _, err := tx.Exec(ctx, "update vuln_campaigns set status = 'closed', closed_at = $2, closed_by = $3, close_note = $4 where id = $1",
-		d.ID, s.now(), sqlval.NullableTrim(actor.MemberID), note); err != nil {
+	closedAt := s.now()
+	if err := remedysql.New(tx).CloseCampaign(ctx, remedysql.CloseCampaignParams{ID: d.ID, At: &closedAt, ActorID: sqlval.OptionalString(actor.MemberID), Note: note}); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.campaign_close", "vuln_campaign", d.ID, map[string]any{"number": d.Number, "complete": d.Summary.Complete,
-		"done": d.Summary.Done, "total": d.Summary.Total, "note": note}); err != nil {
+	if err := remedyAudit(ctx, tx, actor, "devsecops.campaign_close", "vuln_campaign", d.ID, campaignCloseAudit{Number: d.Number, Complete: d.Summary.Complete,
+		Done: d.Summary.Done, Total: d.Summary.Total, Note: note}); err != nil {
 		return nil, err
 	}
 	return s.CampaignDetail(ctx, tx, actor, d.ID)
+}
+
+// campaignSvcRow è un servizio colpito da una campagna con la sua applicazione e il suo team.
+type campaignSvcRow struct {
+	name                     string
+	appID, appKey, app, team *string
+	origin                   string
+}
+
+// campaignFixRow è una correzione dei servizi che toccano la campagna, con le strade delle librerie mosse.
+type campaignFixRow struct {
+	TargetFix
+	service    string
+	version    string
+	strategies []string
+	first      time.Time
+}
+
+func loadCampaignServices(ctx context.Context, tx pgx.Tx, svcIDs []string) (map[string]campaignSvcRow, error) {
+	rows, err := remedysql.New(tx).CampaignServices(ctx, svcIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]campaignSvcRow, len(rows))
+	for _, r := range rows {
+		out[r.ID] = campaignSvcRow{name: r.Name, appID: r.ApplicationElementID, appKey: r.ApplicationRef, app: r.ApplicationTitle, team: r.TeamName, origin: r.Origin}
+	}
+	return out, nil
+}
+
+// loadCampaignFixes legge le correzioni che dichiarano uno dei finding della campagna o la sua CVE, nell'ordine di arrivo.
+func loadCampaignFixes(ctx context.Context, tx pgx.Tx, svcIDs, findIDs []string, cve string) ([]campaignFixRow, error) {
+	rows, err := remedysql.New(tx).CampaignFixes(ctx, remedysql.CampaignFixesParams{ServiceIds: svcIDs, FindingIds: findIDs, Cve: cve})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]campaignFixRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, campaignFixRow{
+			TargetFix: TargetFix{ID: r.ID, Code: r.Code, Status: r.Status, Verdict: r.Verdict, Pending: r.Pending != nil && *r.Pending, Rejected: r.Rejected, URL: r.Url},
+			service:   r.ServiceID, version: r.Version, strategies: r.Strategies, first: r.FirstAt})
+	}
+	return out, nil
+}
+
+// loadCampaignUpstream calcola il monte: chi lo usa (escluso il monte stesso) e se la versione corretta è rilasciata.
+func loadCampaignUpstream(ctx context.Context, tx pgx.Tx, c *CampaignItem, svcIDs []string, fixes map[string]campaignFixRow) (*UpstreamView, map[string]bool, error) {
+	uses := map[string]bool{}
+	if c.UpstreamID == nil {
+		return nil, uses, nil
+	}
+	q := remedysql.New(tx)
+	up := &UpstreamView{ServiceID: *c.UpstreamID, Package: c.UpstreamPackage, Version: c.UpstreamVersion}
+	if c.Upstream != nil {
+		up.Service = *c.Upstream
+	}
+	if up.Package == "" {
+		up.Package = up.Service
+	}
+	dep, err := q.UpstreamUsers(ctx, remedysql.UpstreamUsersParams{ServiceIds: svcIDs, Package: up.Package})
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, d := range dep {
+		if d != up.ServiceID {
+			uses[d] = true
+			up.Dependents++
+		}
+	}
+	var rel *time.Time
+	if up.Version != "" {
+		rel, err = q.UpstreamReleaseAt(ctx, remedysql.UpstreamReleaseAtParams{ServiceID: up.ServiceID, Version: up.Version})
+	} else if f, ok := fixes[up.ServiceID]; ok && f.Status == "released" {
+		var at time.Time
+		if at, err = q.FixReleasedAt(ctx, f.ID); err == nil {
+			rel = &at
+		}
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	up.Released, up.ReleasedAt = rel != nil, rel
+	return up, uses, nil
 }

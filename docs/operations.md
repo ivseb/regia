@@ -12,6 +12,19 @@ Le variabili, il file TOML facoltativo e i comandi di verifica sono nella [guida
 > Cifra i backup con una passphrase (vedi sotto), oppure tienili dove solo l'amministratore arriva.
 > `regia doctor` controlla che la chiave ci sia e che decifri i segreti del database.
 
+## Configurazione
+
+Le variabili d'ambiente, il file TOML facoltativo, i valori predefiniti e le regole di validazione sono nella [guida alla configurazione](configuration.md): qui non si ripetono. `regia config check` controlla la configurazione senza aprire connessioni e `regia config print` mostra i valori effettivi e la loro origine. Le sole impostazioni che questa pagina commenta sono quelle che cambiano l'esercizio: pool del database, lavori periodici, backup e metriche.
+
+Le sezioni di questa pagina:
+
+- [Cosa c'è nella cartella dati](#cosa-cè-nella-cartella-dati)
+- [PostgreSQL incluso o esterno](#postgresql-incluso-o-esterno) e [servizi gestiti](#postgresql-esterno-e-servizi-gestiti)
+- [Metriche e soglie d'allarme](#metriche-e-soglie-dallarme)
+- [Quando `/readyz` risponde 503](#quando-readyz-risponde-503)
+- [Backup](#backup), [ripristino](#ripristino) e [ritorno alla versione precedente](#copia-di-riserva-ripristino-e-ritorno-indietro-in-breve)
+- [Più istanze: che cosa è protetto](#più-istanze-che-cosa-è-protetto-e-che-cosa-no)
+
 ## Cosa c'è nella cartella dati
 
 | percorso | contenuto | nel backup |
@@ -24,6 +37,33 @@ Le variabili, il file TOML facoltativo e i comandi di verifica sono nella [guida
 | `backups/` | backup, se `REGIA_BACKUP_DIR` non indica altro | no |
 
 Con un Postgres esterno (`DATABASE_URL`) il database non sta in `pg/`, ma chiavi e allegati restano nella cartella dati: il backup li prende da lì.
+
+## PostgreSQL incluso o esterno
+
+**Come si sceglie.** Lo decide una sola variabile: con `DATABASE_URL` vuota Regia usa il PostgreSQL incluso (`Config.Embedded()` in `internal/platform/config/config.go`), con `DATABASE_URL` valorizzata usa quello esterno e non avvia nulla. Non c'è altra opzione.
+
+| | Incluso | Esterno |
+| --- | --- | --- |
+| Chi lo avvia | `regia serve` (pacchetto `internal/platform/embeddedpg`), come processo figlio | l'amministratore del database |
+| Dove sta | `<data>/pg/`; solo socket unix in `<data>/run/`, permessi 0700, nessuna porta TCP | rete, con TLS consigliato (`verify-full`) |
+| Parametri | `max_connections=100`, `shared_buffers=128MB`, fuso UTC | quelli del gestore |
+| Ruoli | `mytrack_owner` e `mytrack_app`, creati da Regia | due ruoli preparati prima (vedi la sezione seguente) |
+| Backup | `pg_dump` dal socket, anche a servizio avviato | `pg_dump` di versione uguale o successiva al server |
+| Quando sceglierlo | una macchina, poco da amministrare | più repliche, servizio gestito, ripristino point-in-time già in uso |
+
+**Versioni.** Il minimo accettato è la 16 (`MinMajor` in `embeddedpg.go`, controllato anche da `regia doctor`); il pacchetto include la 18. La CI prova la 18 con il PostgreSQL incluso e con l'esterno, la 16 con l'esterno e con il catalogo dello schema (`.github/workflows/ci.yml`). `pgvector` è facoltativo: senza, la ricerca semantica resta spenta. Un cluster su disco creato da una versione principale diversa dai binari non parte: vedi «Postgres di un'altra versione principale» più sotto.
+
+**Che cosa controlla l'avvio** (`start` in `cmd/regia/bootstrap.go`, nell'ordine):
+
+1. con il PostgreSQL incluso: crea la cartella dati, verifica che i binari siano almeno della 16, avvia il server (o, se un altro processo lo ha già avviato sulla stessa cartella, si collega) e attende fino a 30 secondi che accetti connessioni;
+2. apre il pool del ruolo di piattaforma (`DATABASE_URL`);
+3. se ci sono migrazioni nuove su un database già in uso, fa il backup automatico; se non riesce, l'avvio si ferma;
+4. applica le migrazioni sotto un blocco consultivo (`pg_advisory_lock`): più repliche che partono insieme le applicano una volta sola;
+5. apre il pool applicativo (`REGIA_APP_DATABASE_URL` con il database esterno, il ruolo `mytrack_app` con quello incluso);
+6. `db.CheckApplicationAccess` rifiuta un ruolo applicativo che sia superutente, abbia `BYPASSRLS`, veda tabelle con `tenant_id` senza sicurezza a livello di riga o abbia privilegi diretti sulle partizioni;
+7. solo dopo, `serve` carica le chiavi, avvia i lavori e apre la porta HTTP.
+
+Finché l'avvio non è completo la porta HTTP non è aperta: un orchestratore vede «connessione rifiutata», non un 503. `regia doctor` fa controlli simili senza avviare il servizio e senza applicare migrazioni (vedi «Controllo dell'istanza»).
 
 ## PostgreSQL esterno e servizi gestiti
 
@@ -277,6 +317,23 @@ Per i pacchetti firmati seguire [Installazione, ritorno e più istanze](upgrades
 - `regia backup` con i binari vecchi, poi `regia restore` in una cartella nuova con quelli nuovi;
 - `pg_upgrade`.
 
+## Copia di riserva, ripristino e ritorno indietro: in breve
+
+Le procedure complete sono nelle sezioni [Backup](#backup), [Ripristino](#ripristino) e [Aggiornamento](#aggiornamento) di questa pagina e in [Installazione, ritorno e più istanze](upgrades.md). Questa tabella dice quale scegliere.
+
+| Situazione | Che cosa fai | Comando |
+| --- | --- | --- |
+| Vuoi un punto di ritorno prima di un intervento | backup manuale (a servizio avviato va bene) | `regia backup --data <dati>` |
+| Un aggiornamento ha cambiato solo il binario, senza migrazioni nuove | rimetti il binario precedente (`regia.prev`, o `regia-installa rollback` per i pacchetti firmati) | — |
+| L'aggiornamento ha applicato migrazioni e il binario vecchio le rifiuta o i dati sono sbagliati | ripristina il backup `auto-…` fatto prima della migrazione, poi avvia il binario precedente | `regia restore --check --in <file>`, poi `regia restore --in <file> --data <cartella nuova>` |
+| Devi tornare indietro sulla stessa cartella dati | ripristino sopra l'istanza esistente: le cartelle attuali vengono spostate, non cancellate | `regia restore --in <file> --data <dati> --force`, a servizio fermo |
+| Database esterno | database vuoto di destinazione, ruolo `mytrack_app` presente, `pg_restore` non più vecchio del `pg_dump` del backup | come sopra con `DATABASE_URL` e `REGIA_APP_DATABASE_URL` puntati alla destinazione |
+
+- **Cosa si perde.** Le scritture fatte dopo il backup restano solo nel database aggiornato: conservalo finché non hai deciso come recuperarle.
+- **Cosa non è nel backup del gestore del database.** Chiavi (`keys/`) e allegati (`files/`): per questo il backup di Regia le contiene.
+- **Con `REGIA_BACKUP_BEFORE_MIGRATE=false`** non c'è il backup automatico: il punto di ritorno diventa il backup del gestore del database (per esempio il ripristino point-in-time), insieme a chiavi e allegati.
+- **Prova il ripristino.** Un backup mai ripristinato non è verificato: almeno dopo ogni cambio di versione principale e una volta l'anno ripristina l'ultimo in una cartella nuova e lancia `regia doctor --data <cartella nuova>` (frequenza suggerita).
+
 ## Controllo dell'istanza: `regia doctor`
 
 ```
@@ -340,6 +397,102 @@ Correggi il ruolo o i privilegi prima di avviare il server. Concedi l'accesso tr
 - **Credenziali del database:**
   - con il Postgres incluso non ce ne sono: si accede solo dal socket unix con permessi 0700;
   - con `DATABASE_URL` si cambiano sul server e nelle due variabili d'ambiente, poi si riavvia.
+
+## Metriche e soglie d'allarme
+
+Con `REGIA_METRICS_ADDR=127.0.0.1:9150` il processo espone `/metrics` in un listener separato, solo su `127.0.0.1`; senza, non apre alcuna porta (dettagli in [observability.md](observability.md)). Le serie esistenti sono queste (`internal/platform/telemetry`):
+
+| Serie | Etichette | Che cosa dice |
+| --- | --- | --- |
+| `regia_http_requests_total` | `method`, `route`, `status_class` (`2xx`, `4xx`, `5xx`…) | richieste concluse |
+| `regia_http_request_duration_seconds` | come sopra | istogramma delle durate |
+| `regia_pool_in_use`, `regia_pool_idle` | `pool` (`app`, `owner`) | connessioni occupate e libere |
+| `regia_pool_waiting` | `pool` | acquisizioni in attesa di una connessione |
+| `regia_pool_wait_seconds_total` | `pool` | tempo cumulato di attesa con il pool vuoto |
+| `regia_job_runs_total`, `regia_job_errors_total`, `regia_job_items_total` | `worker` | giri, giri falliti, elementi trattati di ogni lavoro periodico |
+| `regia_job_duration_seconds` | `worker` | istogramma della durata di un giro |
+| `regia_queue_pending` | `queue` (`email`, `webhook`) | eventi ancora da consegnare (dato del database, uguale su ogni replica) |
+| `regia_queue_scrape_success` | — | 0 se il database non ha risposto entro un secondo: le misure `regia_queue_pending` mancano |
+| `regia_queue_in_flight`, `regia_queue_attempts_total`, `regia_queue_errors_total` | `queue` | consegne in corso, tentativi ed errori di questo processo |
+| `go_goroutines`, `go_memstats_alloc_bytes`, `go_gc_duration_seconds` | — | processo Go |
+
+Le soglie che seguono sono **suggerite**: partono da valori prudenti e vanno tarate sul carico reale dell'istanza dopo qualche settimana di misure.
+
+| Che cosa | Espressione (esempio) | Soglia suggerita | Gravità |
+| --- | --- | --- | --- |
+| Istanza non pronta | sonda su `/readyz` | 503 per più di 1 minuto | allarme |
+| Errori del server | `sum(rate(regia_http_requests_total{status_class="5xx"}[5m])) / sum(rate(regia_http_requests_total[5m]))` | sopra l'1% per 10 minuti | allarme |
+| Lentezza | `histogram_quantile(0.95, sum by (le) (rate(regia_http_request_duration_seconds_bucket[5m])))` | sopra 2 s per 10 minuti | avviso |
+| Pool applicativo saturo | `regia_pool_in_use{pool="app"} / (regia_pool_in_use{pool="app"} + regia_pool_idle{pool="app"})` | sopra 0,9 per 5 minuti | avviso |
+| Richieste in coda per una connessione | `regia_pool_waiting{pool="app"}` | maggiore di 0 per 2 minuti | avviso |
+| Attesa sul pool | `rate(regia_pool_wait_seconds_total{pool="app"}[5m])` | sopra 0,1 per 10 minuti | avviso |
+| Lavoro periodico in errore | `increase(regia_job_errors_total[1h])` per `worker` | maggiore di 3 in un'ora | avviso |
+| Lavoro periodico fermo | `increase(regia_job_runs_total{worker="<nome>"}[1h])` sulla replica che ha i lavori | uguale a 0 (con un intervallo inferiore all'ora) | allarme |
+| Giro troppo lungo | quantile 0,95 di `regia_job_duration_seconds` per `worker` | sopra metà dell'intervallo del lavoro | avviso |
+| Posta o webhook accumulati | `regia_queue_pending` per `queue` | sopra 100 per 15 minuti | avviso |
+| Consegne che falliscono | `rate(regia_queue_errors_total[15m]) / rate(regia_queue_attempts_total[15m])` | sopra 0,5 per 30 minuti | avviso |
+| Misura delle code mancante | `regia_queue_scrape_success` | uguale a 0 per 5 minuti | avviso |
+| Memoria | `go_memstats_alloc_bytes` | sopra l'80% del limite del contenitore | avviso |
+
+Il numero di `regia_job_runs_total` cresce anche per i giri senza lavoro: un lavoro in salute ha giri e nessun errore. Sulle repliche con `REGIA_WORKERS=off` le serie dei lavori non crescono: scrivi le regole sulla replica che li esegue. Altri avvisi utili stanno fuori da Regia: spazio libero della cartella dati e dei backup (`regia doctor` avverte sotto 5 GiB o il 10%) e età dell'ultimo backup (oltre 48 ore).
+
+## Quando `/readyz` risponde 503
+
+`GET /readyz` (`Server.ready` in `internal/api/server.go`) non guarda altro che il database: esegue `DB.Ping` (`internal/platform/db/db.go`), che prova prima il pool applicativo, poi quello di piattaforma. Al primo errore risponde `503` in `application/problem+json` con codice `db.unavailable` e testo «database non raggiungibile»; altrimenti `200` con `ready`. La sonda ignora cookie e token. Nel log le richieste alle sonde stanno a livello `debug`: con il livello normale non si vedono.
+
+Le cause possibili, **nell'ordine in cui il codice le controlla**:
+
+1. **Il pool applicativo non ottiene o non riesce a usare una connessione.**
+   - *Database fermo o irraggiungibile* (rete, DNS, firewall). Prova con `psql` o `regia doctor` dalla stessa macchina. Con il PostgreSQL incluso, cerca nei log del servizio le righe inoltrate da Postgres e controlla che il disco non sia pieno.
+   - *Certificato o TLS non valido*, `sslrootcert` illeggibile dopo un cambio di CA. Il corpo del 503 non riporta l'errore del driver: ripeti la connessione a mano con gli stessi URL (`psql`) per leggerlo.
+   - *Credenziali, `pg_hba.conf` o ruolo cambiati* (password ruotata, ruolo `mytrack_app` rimosso o con `NOLOGIN`): correggi sul server e riavvia con le variabili nuove.
+   - *Connessioni esaurite sul server* (`max_connections`): somma i pool di tutte le repliche (`REGIA_DB_POOL_SIZE` e `REGIA_DB_OWNER_POOL_SIZE`) più gli altri client e confronta con il limite del server.
+   - *Pool saturo*: tutte le connessioni sono occupate e `REGIA_DB_ACQUIRE_TIMEOUT` scade prima di averne una. Lo vedi da `regia_pool_waiting` e `regia_pool_in_use`. Cerca nella stessa finestra richieste lente o transazioni lunghe (`pg_stat_activity`); se è un picco legittimo, alza il pool o la replica.
+2. **Il pool di piattaforma non risponde**, mentre quello applicativo sì. Succede quando le due URL puntano a utenti o server diversi, o quando il ruolo di piattaforma ha il limite di connessioni (`ALTER ROLE … CONNECTION LIMIT`) già raggiunto. Controlla `DATABASE_URL` e il limite del ruolo. Il pool di piattaforma ha 4 connessioni per replica (`REGIA_DB_OWNER_POOL_SIZE`): lavori lunghi o migrazioni possono occuparle.
+
+Che cosa `/readyz` **non** controlla: migrazioni, chiavi (`secrets.key`), spazio su disco, SMTP, i lavori periodici, i connettori. Per questi usa `regia doctor`, i log e le metriche. Un 503 che dura un istante durante un riavvio del database è normale; l'orchestratore deve togliere la replica dal traffico e rimetterla appena torna a 200. `/healthz` risponde `ok` senza consultare il database: serve solo a sapere che il processo vive, e un 503 su `/readyz` non è un motivo per riavviare il processo.
+
+## Più istanze: che cosa è protetto e che cosa no
+
+Più repliche sullo stesso database sono supportate con queste regole, ricavate dal codice (le prove riproducibili sono in [upgrades.md](upgrades.md#prove-riproducibili)). I lavori periodici sono pensati per una replica sola: la protezione per righe e per blocchi evita i doppioni in molti casi, non in tutti.
+
+### Che cosa è protetto
+
+| Che cosa | Come | Dove |
+| --- | --- | --- |
+| Migrazioni | blocco consultivo di sessione `pg_advisory_lock` | `internal/platform/db/migrate.go` |
+| Catena del registro di audit | `pg_advisory_xact_lock` per organizzazione | `internal/platform/audit/internal/auditsql/chain.sql.go` |
+| Scritture concorrenti su più aree (campagne di accesso, brief di progetto, tranche dei fornitori, requisiti, valutazioni, modelli di change, DevSecOps, deleghe) | `pg_advisory_xact_lock` con chiave dell'oggetto | query e moduli con `advisory_xact_lock` |
+| Giro di revisione degli accessi, avvisi di budget, scadenze dei rischi | `pg_try_advisory_xact_lock` per lavoro e organizzazione: chi non lo ottiene salta il giro | `db.TryTenantJob` in `internal/platform/db/jobs.go` |
+| Consegna della posta e dei webhook | righe prese con `for update skip locked`: ogni evento va a una replica sola | `internal/engine/notify`, `internal/engine/webhooks` |
+| Scadenze e promemoria su righe (accessi, deroghe ai requisiti, fine emergenza, vulnerabilità ed eccezioni, promemoria della knowledge e dei report, riorganizzazioni, notifiche degli incidenti, versioni dei processi, scadenze delle approvazioni) | `for update … skip locked` sulle righe da trattare | query dei moduli corrispondenti |
+| Sincronizzazione dei connettori (GitHub, GitLab, Gitea, ServiceNow, ALM, SonarQube) | riga di «lease» per integrazione (`lease_until`) | `internal/modules/devsecops/connectors/*/sync.go` |
+| Sessioni e revoca | le sessioni stanno nel database: una revoca vale su tutte le repliche | `internal/platform/auth` |
+
+### Che cosa è locale a ogni processo
+
+| Che cosa | Effetto con più repliche | Dove |
+| --- | --- | --- |
+| Eventi in tempo reale (SSE) | un browser riceve solo gli eventi delle modifiche passate dal processo a cui è collegato | `internal/api/shared/events.go` (`hub`) |
+| Cache del cruscotto e della roadmap | l'invalidazione è locale: un'altra replica può servire dati vecchi fino a 60 secondi (`swrTTL`) | `internal/api/shared/swr.go` |
+| Cache dei moduli attivi per organizzazione | si azzera subito sul processo che scrive, sugli altri dopo al più 10 secondi (`moduleCacheTTL`) | `internal/api/shared/modules.go` |
+| Limite dei tentativi di accesso e degli endpoint OAuth | contatori in memoria: il limite vale per replica | `internal/platform/auth/limiter.go`, `internal/api/shared/challenge.go` |
+| Stato del login OIDC | cookie firmato: serve la stessa `keys/oidc-state.key` e la stessa configurazione OIDC su tutte le repliche | `cmd/regia/serve.go` |
+| Allegati e chiavi | stanno nella cartella dati: devono essere lo stesso volume condiviso | vedi «File e backup con più repliche» |
+| Importazioni ALM manuali | più transazioni; all'avvio una replica può riprendere un'importazione ancora in corso altrove | vedi [upgrades.md](upgrades.md#due-processi-sullo-stesso-database) |
+| Cache di dati immutabili (versioni dei processi, cataloghi dei requisiti, modelli dei questionari) | chiavi con l'identificativo della versione pubblicata: non diventano vecchie | `internal/engine/workflow.go`, `internal/modules/requirements/catalog.go`, `internal/modules/reviews/reviews.go` |
+
+### Che cosa non è protetto, o non è verificato
+
+- **Lavori periodici senza protezione propria.** Per questi il codice non mostra un blocco né una riga riservata: se due repliche li eseguono insieme possono duplicare un avviso o un calcolo. Per questo la regola resta **una sola replica con `REGIA_WORKERS=on`**. Sono: automazioni dei processi, calcolo degli indicatori, ricalcolo della conformità, metriche DORA, fotografia giornaliera dell'earned value, cadenza dei test di sicurezza, SLA delle valutazioni, promemoria delle condizioni dei test, solleciti della campagna Demand, promemoria delle prenotazioni degli organi, conservazione delle conversazioni AI e aggiornamento delle wiki personali. Per ciascuno l'esito con due repliche è **da verificare** nel modulo.
+- **Pulizia delle sessioni scadute.** Cancella righe già scadute: un doppio giro è innocuo, ma non è stato verificato. **Da verificare.**
+- **Codice di primo avvio** (`keys/setup.code`, `InitialSetup` in `internal/api/shared/initial_setup.go`). Ogni avvio invalida il codice precedente: avviando più repliche insieme su un'istanza vuota solo l'ultimo codice scritto vale. Avvia una replica sola finché l'istanza è vuota. **Da verificare** con repliche concorrenti.
+- **Fuso orario e calendari aziendali in memoria** (`tzCache` in `internal/engine/query_plan.go`, calendari in `internal/platform/calendar`). Se si cambia il fuso o il calendario di un'organizzazione, le altre repliche possono usare il valore vecchio. **Da verificare** per quanto a lungo.
+- **Posta in uscita.** Con SMTP configurato tutte le repliche accodano le email, ma invia solo chi ha i lavori attivi: se nessuna replica li ha, le email restano in attesa (vedi «Lavori periodici»).
+- **Arresto dopo una consegna esterna.** Un arresto fra la consegna di una notifica e la conferma nel database può farla rinviare: i destinatari dei webhook devono riconoscere `X-Regia-Event-Id`.
+- **Pool.** Il conto delle connessioni è per replica (vedi «Limiti dei pool»): con più repliche somma i pool e controlla `max_connections`.
+
+Per la messa in opera più semplice: una replica con i lavori (`REGIA_WORKERS=on`) e le altre solo HTTP (`off`), tutte con lo stesso volume dei dati e dietro un bilanciatore con affinità di sessione, se i browser devono vedere subito le modifiche degli altri.
 
 ## Docker
 

@@ -14,6 +14,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/vulnsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -111,35 +112,29 @@ func (s *Service) ingestBranches(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := lock(ctx, tx, "dso/branches/"+ref.ID); err != nil {
 		return nil, err
 	}
+	q := vulnsql.New(tx)
 	changed := 0
 	refs := make([]string, 0, len(in.Items))
 	for _, b := range in.Items {
 		refs = append(refs, b.Ref)
 		// Un evento più vecchio di ciò che Regia sa già non lo riscrive; una riga dedotta cede sempre.
-		tag, err := tx.Exec(ctx, `insert into branches (tenant_id, service_id, ref, kind, number, title, target, state, origin, commit, ahead, behind,
-				is_default, environment, url, opened_at, last_at, source)
-			values (app_tenant(), $1, $2, $3, nullif($4, 0), $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
-			on conflict (tenant_id, service_id, ref) do update set kind = excluded.kind, number = excluded.number, title = excluded.title, target = excluded.target,
-				state = excluded.state, origin = excluded.origin, commit = coalesce(nullif(excluded.commit, ''), branches.commit), ahead = excluded.ahead, behind = excluded.behind,
-				is_default = excluded.is_default or (branches.is_default and excluded.source <> 'connector'),
-				environment = coalesce(nullif(excluded.environment, ''), branches.environment), url = coalesce(excluded.url, branches.url),
-				opened_at = coalesce(excluded.opened_at, branches.opened_at), last_at = greatest(excluded.last_at, branches.last_at), source = excluded.source, received_at = now()
-			where branches.source = 'seen' or (excluded.last_at >= branches.last_at and (branches.source <> 'event' or excluded.source = 'event'))`,
-			ref.ID, b.Ref, b.Kind, b.Number, clip(b.Title, 300), b.Target, b.State, b.Origin, clip(b.Commit, 80), b.Ahead, b.Behind, b.Default,
-			normEnv(b.Environment), sqlval.NullableTrim(cleanURL(b.URL)), b.OpenedAt, b.At.UTC(), source)
+		params, err := branchUpsertParams(ref.ID, b, source)
 		if err != nil {
 			return nil, err
 		}
-		changed += int(tag.RowsAffected())
+		n, err := q.UpsertBranch(ctx, params)
+		if err != nil {
+			return nil, err
+		}
+		changed += int(n)
 	}
 	closed := 0
 	if in.Complete {
-		tag, err := tx.Exec(ctx, `update branches set state = 'closed', received_at = now()
-			where service_id = $1 and source = $2 and state in ('open', 'draft') and ref <> all($3::text[])`, ref.ID, source, refs)
+		n, err := q.CloseMissingBranches(ctx, vulnsql.CloseMissingBranchesParams{ServiceID: ref.ID, Source: source, Refs: refs})
 		if err != nil {
 			return nil, err
 		}
-		closed = int(tag.RowsAffected())
+		closed = int(n)
 	}
 	return &Receipt{Kind: "branches", ID: ref.ID, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Created: changed > 0, Changed: changed+closed > 0,
 		Summary: fmt.Sprintf("%s: %d rami aggiornati, %d chiusi", ref.Name, changed, closed)}, nil
@@ -156,14 +151,12 @@ func seeBranch(ctx context.Context, tx pgx.Tx, serviceID, branch, target, commit
 	if pr > 0 {
 		kind = "pull_request"
 	}
-	_, err := tx.Exec(ctx, `insert into branches (tenant_id, service_id, ref, kind, number, target, commit, last_at, source)
-		values (app_tenant(), $1, $2, $3, nullif($4, 0), $5, $6, $7, 'seen')
-		on conflict (tenant_id, service_id, ref) do update set last_at = greatest(branches.last_at, excluded.last_at),
-			commit = case when excluded.last_at >= branches.last_at and excluded.commit <> '' then excluded.commit else branches.commit end,
-			target = case when branches.target = '' then excluded.target else branches.target end,
-			number = coalesce(branches.number, excluded.number), kind = case when branches.source = 'seen' and excluded.kind = 'pull_request' then excluded.kind else branches.kind end`,
-		serviceID, ref, kind, max(pr, 0), cleanRef(target), clip(commit, 80), at.UTC())
-	return err
+	number, err := sqlval.Int32(max(pr, 0))
+	if err != nil {
+		return err
+	}
+	return vulnsql.New(tx).SeeBranch(ctx, vulnsql.SeeBranchParams{ServiceID: serviceID, Ref: ref, Kind: kind, Number: number,
+		Target: cleanRef(target), Commit: clip(commit, 80), LastAt: at.UTC()})
 }
 
 // ---------------------------------------------------------------------------
@@ -199,8 +192,9 @@ func (s *Service) ingestActiveRun(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	rc := &Receipt{Kind: "check_run", Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Summary: fmt.Sprintf("%s: pipeline in corso", short(commit))}
 	runID := clip(c.RunID, 120)
-	var done bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from check_runs where service_id = $1 and commit = $2 and run_id = $3)", ref.ID, commit, runID).Scan(&done); err != nil {
+	q := vulnsql.New(tx)
+	done, err := q.CheckRunDone(ctx, vulnsql.CheckRunDoneParams{ServiceID: ref.ID, Commit: commit, RunID: runID})
+	if err != nil {
 		return nil, err
 	}
 	if done {
@@ -208,12 +202,9 @@ func (s *Service) ingestActiveRun(ctx context.Context, tx pgx.Tx, actor engine.A
 		return rc, nil
 	}
 	raw, _ := json.Marshal(checks)
-	err = tx.QueryRow(ctx, `insert into check_runs_active (tenant_id, service_id, commit, run_id, ref, url, status, checks, at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)
-		on conflict (tenant_id, service_id, commit, run_id) do update set ref = excluded.ref, url = coalesce(excluded.url, check_runs_active.url),
-			status = excluded.status, checks = excluded.checks, at = excluded.at, received_at = now()
-		where check_runs_active.at <= excluded.at
-		returning id::text, (xmax = 0)`, ref.ID, commit, runID, clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200), sqlval.NullableTrim(cleanURL(c.URL)), status, raw, at.UTC()).Scan(&rc.ID, &rc.Created)
+	active, err := q.UpsertActiveCheckRun(ctx, vulnsql.UpsertActiveCheckRunParams{ServiceID: ref.ID, Commit: commit, RunID: runID,
+		Ref: clip(strings.TrimPrefix(c.Ref, "refs/heads/"), 200), Url: sqlval.OptionalString(strings.TrimSpace(cleanURL(c.URL))), Status: status, Checks: raw, At: at.UTC()})
+	rc.ID, rc.Created = active.ID, active.Created
 	if errors.Is(err, pgx.ErrNoRows) {
 		return rc, nil // più vecchio di ciò che c'è
 	}
@@ -253,10 +244,39 @@ func (s *Service) PushLifecycle(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	raw, _ := json.Marshal(out)
-	tag, err := tx.Exec(ctx, "update services set stages = $2 where id = $1 and stages <> $2::jsonb", ref.ID, raw)
+	updated, err := vulnsql.New(tx).SetServiceStages(ctx, vulnsql.SetServiceStagesParams{ID: ref.ID, Stages: raw})
 	if err != nil {
 		return nil, err
 	}
-	return &Receipt{Kind: "lifecycle", ID: ref.ID, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Changed: tag.RowsAffected() > 0,
+	return &Receipt{Kind: "lifecycle", ID: ref.ID, Service: ref.Name, ServiceID: ref.ID, Application: ref.AppID, Changed: updated > 0,
 		Summary: fmt.Sprintf("%s: percorso di %d tappe", ref.Name, len(out))}, nil
+}
+
+// branchUpsertParams prepara la riga di un ramo ricevuto. Numero, avanti e indietro arrivano dal chiamante senza un tetto:
+// fuori dall'intervallo di un intero a 32 bit la scrittura fallisce, come faceva il database.
+func branchUpsertParams(serviceID string, b contract.Branch, source string) (vulnsql.UpsertBranchParams, error) {
+	number, err := sqlval.Int32(b.Number)
+	if err != nil {
+		return vulnsql.UpsertBranchParams{}, err
+	}
+	ahead, err := branchCount(b.Ahead)
+	if err != nil {
+		return vulnsql.UpsertBranchParams{}, err
+	}
+	behind, err := branchCount(b.Behind)
+	if err != nil {
+		return vulnsql.UpsertBranchParams{}, err
+	}
+	return vulnsql.UpsertBranchParams{ServiceID: serviceID, Ref: b.Ref, Kind: b.Kind, Number: number, Title: clip(b.Title, 300), Target: b.Target,
+		State: b.State, Origin: b.Origin, Commit: clip(b.Commit, 80), Ahead: ahead, Behind: behind, IsDefault: b.Default,
+		Environment: normEnv(b.Environment), Url: sqlval.OptionalString(cleanURL(b.URL)), OpenedAt: b.OpenedAt, LastAt: b.At.UTC(), Source: source}, nil
+}
+
+// branchCount converte il numero di commit avanti o indietro di un ramo, assente se non dichiarato.
+func branchCount(v *int) (*int32, error) {
+	if v == nil {
+		return nil, nil
+	}
+	n, err := sqlval.Int32(*v)
+	return &n, err
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/engine/approval/internal/approvalsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -25,40 +26,24 @@ import (
 // gruppo (in questo caso firma uno dei suoi membri); è già a posto se una firma viene da lui, e non è atteso
 // se nessuno dei suoi membri può firmare (ha chiesto l'approvazione o ha deciso un altro passo).
 func signersLeft(ctx context.Context, tx pgx.Tx, stepID string) (int, error) {
-	rows, err := tx.Query(ctx, `select coalesce(coalesce(sh.member_id, um.member_id)::text, ''), coalesce(sh.group_id::text, '')
-		from approval_steps st
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
-		cross join lateral signer_assignments(rq.element_id, r.id, coalesce(st.approver_level, 'element'), st.approver_level_unit_id) sh
-		left join unit_members um on um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
-			and (um.valid_to is null or um.valid_to >= current_date)
-		where st.id = $1 and (sh.member_id is not null or sh.group_id is not null or um.member_id is not null)`, stepID)
+	q := approvalsql.New(tx)
+	hs, err := q.SignerHolders(ctx, stepID)
 	if err != nil {
-		return 0, err
-	}
-	type holder struct{ member, group string }
-	var hs []holder
-	var h holder
-	if _, err := pgx.ForEachRow(rows, []any{&h.member, &h.group}, func() error { hs = append(hs, h); return nil }); err != nil {
 		return 0, err
 	}
 	left := 0
 	for _, h := range hs {
-		members := []string{h.member}
-		if h.group != "" {
-			rows, err := tx.Query(ctx, `select m::text from group_effective_members($1::uuid) m`, h.group)
-			if err != nil {
-				return 0, err
-			}
-			if members, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+		members := []string{h.MemberID}
+		if h.GroupID != "" {
+			if members, err = q.GroupMemberIDs(ctx, h.GroupID); err != nil {
 				return 0, err
 			}
 		}
 		if len(members) == 0 {
 			continue
 		}
-		var signed bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from approval_step_signatures where step_id = $1 and member_id::text = any($2))`, stepID, members).Scan(&signed); err != nil {
+		signed, err := q.HasSignedAny(ctx, approvalsql.HasSignedAnyParams{StepID: stepID, Members: members})
+		if err != nil {
 			return 0, err
 		}
 		if signed {
@@ -91,20 +76,20 @@ func (s *Service) sign(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepI
 	}
 	// Una persona dà una sola firma per passo: chi ha firmato per sé non firma anche per chi gli ha delegato,
 	// e viceversa. Altrimenti con una delega due firme «di tutti» verrebbero dalla stessa mano.
-	var already bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_step_signatures
-		where step_id = $1 and coalesce(signed_by, member_id) = $2)`, stepID, actor.MemberID).Scan(&already); err != nil {
+	q := approvalsql.New(tx)
+	already, err := q.HasSignedBy(ctx, approvalsql.HasSignedByParams{StepID: stepID, MemberID: actor.MemberID})
+	if err != nil {
 		return false, err
 	}
 	if already {
 		return false, engine.InvalidCode("validation.approval.already_signed", "decision", "hai già firmato questo passo: mancano le firme delle altre persone")
 	}
-	tag, err := tx.Exec(ctx, `insert into approval_step_signatures (tenant_id, step_id, member_id, decision, comment, conditions, signed_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6) on conflict do nothing`, stepID, signer, in.Decision, sqlval.Nullable(in.Comment), sqlval.Nullable(in.Conditions), actor.MemberID)
+	inserted, err := q.InsertSignature(ctx, approvalsql.InsertSignatureParams{StepID: stepID, MemberID: signer, Decision: in.Decision,
+		Comment: sqlval.OptionalString(in.Comment), Conditions: sqlval.OptionalString(in.Conditions), SignedBy: actor.MemberID})
 	if err != nil {
 		return false, err
 	}
-	if tag.RowsAffected() == 0 {
+	if inserted == 0 {
 		return false, engine.InvalidCode("validation.approval.already_signed", "decision", "hai già firmato questo passo: mancano le firme delle altre persone")
 	}
 	left, err := signersLeft(ctx, tx, stepID)
@@ -113,28 +98,19 @@ func (s *Service) sign(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepI
 	}
 	if left == 0 {
 		// Passo completo: l'esito unisce le firme (una con condizioni basta a dire «con condizioni»).
-		rows, err := tx.Query(ctx, `select decision, coalesce(conditions, '') from approval_step_signatures where step_id = $1 order by signed_at, member_id`, stepID)
+		sigs, err := q.StepSignatures(ctx, stepID)
 		if err != nil {
 			return false, err
 		}
 		var texts []string
 		with := false
-		for rows.Next() {
-			var d, c string
-			if err := rows.Scan(&d, &c); err != nil {
-				rows.Close()
-				return false, err
-			}
-			if d == "approved_with_conditions" {
+		for _, sg := range sigs {
+			if sg.Decision == "approved_with_conditions" {
 				with = true
 			}
-			if c != "" {
-				texts = append(texts, c)
+			if sg.Conditions != "" {
+				texts = append(texts, sg.Conditions)
 			}
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return false, err
 		}
 		if with {
 			in.Decision = "approved_with_conditions"
@@ -145,23 +121,19 @@ func (s *Service) sign(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepI
 	if err := writeConditions(ctx, tx, actor, reqID, stepID, requestedBy, conds); err != nil {
 		return false, err
 	}
-	payload := map[string]any{"request_id": reqID, "step_id": stepID, "decision": in.Decision, "signature": true, "left": left}
-	if onBehalfOf != nil {
-		payload["on_behalf_of"] = *onBehalfOf
-	}
+	payload := signaturePayload{RequestID: reqID, StepID: stepID, Decision: in.Decision, Signature: true, Left: left, OnBehalfOf: onBehalfOf}
 	if elementID != "" {
 		if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "approval", "signature",
-			map[string]any{"decision": in.Decision, "comment": in.Comment, "conditions": in.Conditions, "left": left}, nil); err != nil {
+			signatureActivity{Decision: in.Decision, Comment: in.Comment, Conditions: in.Conditions, Left: left}, nil); err != nil {
 			return false, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "approval.signature", EntityType: "approval_step", EntityID: stepID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.signature", EntityType: "approval_step", EntityID: stepID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return false, err
 	}
 	// Chi ha firmato esce da chi deve ancora decidere il passo.
-	_, err = tx.Exec(ctx, "select approval_refresh_assignees($1)", reqID)
-	return false, err
+	return false, q.RefreshAssignees(ctx, reqID)
 }
 
 // fillSignatures aggiunge ai passi la modalità, chi ha firmato e quante firme mancano.
@@ -173,8 +145,8 @@ func fillSignatures(ctx context.Context, tx pgx.Tx, actor engine.Actor, steps []
 	for i, st := range steps {
 		ids[i] = st.ID
 	}
-	rows, err := tx.Query(ctx, `select st.id::text, coalesce(st.mode, ''), (st.approver_role_key is not null)
-		from approval_steps st where st.id::text = any($1)`, ids)
+	q := approvalsql.New(tx)
+	modes, err := q.StepModes(ctx, ids)
 	if err != nil {
 		return err
 	}
@@ -183,30 +155,20 @@ func fillSignatures(ctx context.Context, tx pgx.Tx, actor engine.Actor, steps []
 		everyone bool
 	}
 	infos := map[string]info{}
-	var id string
-	var in info
-	if _, err := pgx.ForEachRow(rows, []any{&id, &in.mode, &in.everyone}, func() error { infos[id] = in; return nil }); err != nil {
-		return err
+	for _, m := range modes {
+		infos[m.ID] = info{m.Mode, m.Everyone}
 	}
-	rows, err = tx.Query(ctx, `select sg.step_id::text, coalesce(a.display_name,m.display_name), coalesce(sg.signed_by,sg.member_id)::text
-		from approval_step_signatures sg
-		join members m on m.tenant_id = sg.tenant_id and m.id = sg.member_id
-		left join members a on a.tenant_id = sg.tenant_id and a.id = sg.signed_by
-		where sg.step_id::text = any($1) order by sg.signed_at, m.display_name`, ids)
+	sigs, err := q.SignaturesOfSteps(ctx, ids)
 	if err != nil {
 		return err
 	}
 	signed := map[string][]string{}
 	mine := map[string]bool{}
-	var name, member string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &name, &member}, func() error {
-		signed[id] = append(signed[id], name)
-		if member == actor.MemberID {
-			mine[id] = true
+	for _, sg := range sigs {
+		signed[sg.StepID] = append(signed[sg.StepID], sg.Name)
+		if sg.MemberID == actor.MemberID {
+			mine[sg.StepID] = true
 		}
-		return nil
-	}); err != nil {
-		return err
 	}
 	for i := range steps {
 		st := &steps[i]

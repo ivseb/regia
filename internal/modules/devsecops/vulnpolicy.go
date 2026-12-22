@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/coresql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -82,29 +83,23 @@ func DefaultVulnPolicy() VulnPolicy {
 
 func loadVulnPolicy(ctx context.Context, tx pgx.Tx) (VulnPolicy, error) {
 	p := DefaultVulnPolicy()
-	var rawM, rawE []byte
-	var field *string
-	err := tx.QueryRow(ctx, `select matrix, dora_percent, exposed_percent, exposure_field, exposure_values, soon_days, auto_assign,
-		exception_notice_days, max_exception_days, escalation, updated_at from vuln_policy`).
-		Scan(&rawM, &p.DoraPercent, &p.ExposedPercent, &field, &p.ExposureValues, &p.SoonDays, &p.AutoAssign,
-			&p.ExceptionNoticeDays, &p.MaxExceptionDays, &rawE, &p.UpdatedAt)
+	row, err := coresql.New(tx).VulnPolicyRow(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, nil
 	}
 	if err != nil {
 		return p, err
 	}
+	p.DoraPercent, p.ExposedPercent, p.ExposureValues, p.SoonDays, p.AutoAssign = int(row.DoraPercent), int(row.ExposedPercent), row.ExposureValues, int(row.SoonDays), row.AutoAssign
+	p.ExceptionNoticeDays, p.MaxExceptionDays, p.UpdatedAt = int(row.ExceptionNoticeDays), int(row.MaxExceptionDays), &row.UpdatedAt
 	p.Default = false
-	p.ExposureField = ""
-	if field != nil {
-		p.ExposureField = *field
-	}
+	p.ExposureField = sqlval.Deref(row.ExposureField)
 	p.Matrix = nil
-	if err := json.Unmarshal(rawM, &p.Matrix); err != nil {
+	if err := json.Unmarshal(row.Matrix, &p.Matrix); err != nil {
 		return p, err
 	}
 	p.Escalation = []EscStep{}
-	if err := json.Unmarshal(rawE, &p.Escalation); err != nil {
+	if err := json.Unmarshal(row.Escalation, &p.Escalation); err != nil {
 		return p, err
 	}
 	if p.ExposureValues == nil {
@@ -116,6 +111,7 @@ func loadVulnPolicy(ctx context.Context, tx pgx.Tx) (VulnPolicy, error) {
 var groupRe = regexp.MustCompile(`^group:[0-9a-f-]{36}$`)
 
 // validate normalizza e controlla la politica; i gruppi citati devono esistere.
+// I parametri di traduzione degli errori sono mappe per costruzione di engine.InvalidParams.
 func (p *VulnPolicy) validate(ctx context.Context, tx pgx.Tx) error {
 	m := map[string]map[string]*int{}
 	for _, sev := range VulnSeverities {
@@ -146,8 +142,8 @@ func (p *VulnPolicy) validate(ctx context.Context, tx pgx.Tx) error {
 	}
 	p.ExposureField = strings.TrimSpace(p.ExposureField)
 	if p.ExposureField != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from field_defs where key = $1)", p.ExposureField).Scan(&ok); err != nil {
+		ok, err := coresql.New(tx).CustomFieldExists(ctx, p.ExposureField)
+		if err != nil {
 			return err
 		}
 		if !ok {
@@ -187,8 +183,8 @@ func (p *VulnPolicy) validate(ctx context.Context, tx pgx.Tx) error {
 			switch {
 			case to == "assignee" || to == "team" || to == "team_lead" || to == "unit_manager" || to == "parent_manager":
 			case groupRe.MatchString(to):
-				var ok bool
-				if err := tx.QueryRow(ctx, "select exists (select 1 from groups where id::text = $1)", strings.TrimPrefix(to, "group:")).Scan(&ok); err != nil {
+				ok, err := coresql.New(tx).GroupExists(ctx, strings.TrimPrefix(to, "group:"))
+				if err != nil {
 					return err
 				}
 				if !ok {
@@ -228,15 +224,10 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	rawM, _ := json.Marshal(in.Matrix)
 	rawE, _ := json.Marshal(in.Escalation)
-	if _, err := tx.Exec(ctx, `insert into vuln_policy (tenant_id, matrix, dora_percent, exposed_percent, exposure_field, exposure_values, soon_days,
-		auto_assign, exception_notice_days, max_exception_days, escalation, updated_by, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
-		on conflict (tenant_id) do update set matrix = excluded.matrix, dora_percent = excluded.dora_percent, exposed_percent = excluded.exposed_percent,
-		  exposure_field = excluded.exposure_field, exposure_values = excluded.exposure_values, soon_days = excluded.soon_days,
-		  auto_assign = excluded.auto_assign, exception_notice_days = excluded.exception_notice_days, max_exception_days = excluded.max_exception_days,
-		  escalation = excluded.escalation, updated_by = excluded.updated_by, updated_at = now()`,
-		rawM, in.DoraPercent, in.ExposedPercent, sqlval.NullableTrim(in.ExposureField), in.ExposureValues, in.SoonDays, in.AutoAssign,
-		in.ExceptionNoticeDays, in.MaxExceptionDays, rawE, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	// Le soglie sono già state limitate da validate (al più 1095 giorni, 300 per cento).
+	if err := coresql.New(tx).SaveVulnPolicyRow(ctx, coresql.SaveVulnPolicyRowParams{Matrix: rawM, DoraPercent: int32(in.DoraPercent), ExposedPercent: int32(in.ExposedPercent),
+		ExposureField: ingestOptional(in.ExposureField), ExposureValues: in.ExposureValues, SoonDays: int32(in.SoonDays), AutoAssign: in.AutoAssign,
+		ExceptionNoticeDays: int32(in.ExceptionNoticeDays), MaxExceptionDays: int32(in.MaxExceptionDays), Escalation: rawE, UpdatedBy: ingestOptional(actor.MemberID)}); err != nil {
 		return VulnPolicy{}, 0, err
 	}
 	pol, err := loadVulnPolicy(ctx, tx)
@@ -248,13 +239,12 @@ func (s *Service) SaveVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return pol, 0, err
 	}
 	// La politica è cambiata: i passi di escalation già notificati si rivalutano da capo.
-	if _, err := tx.Exec(ctx, "update findings set notice_level = 0 where notice_level > 0"); err != nil {
+	if err := coresql.New(tx).ResetFindingNoticeLevels(ctx); err != nil {
 		return pol, 0, err
 	}
-	return pol, n, auditEvent(ctx, tx, actor, "devsecops.vuln_policy", "vuln_policy", "", map[string]any{"recomputed": n,
-		"dora_percent": pol.DoraPercent, "exposed_percent": pol.ExposedPercent, "steps": len(pol.Escalation),
-		// Il «prima» completo: «Ripristina questi valori» (docs/development/restore-version.md).
-		"before": prev})
+	// «before» è il «prima» completo: «Ripristina questi valori» (docs/development/restore-version.md).
+	return pol, n, auditDeployPayload(ctx, tx, actor, "devsecops.vuln_policy", "vuln_policy", "",
+		vulnPolicyAudit{Recomputed: n, DoraPercent: pol.DoraPercent, ExposedPercent: pol.ExposedPercent, Steps: len(pol.Escalation), Before: prev})
 }
 
 // dueCalc è la tabella dei giorni di SLA per ogni vulnerabilità da correggere. Parametri:
@@ -288,6 +278,8 @@ func (p VulnPolicy) dueArgs(serviceID string, now time.Time) []any {
 
 // recomputeDue calcola scadenza e team delle vulnerabilità da correggere (di un servizio,
 // o di tutti con serviceID vuoto). Restituisce quante righe sono cambiate.
+//
+// Testuale: la tabella dei giorni (dueCalc) e i frammenti dei conteggi sono condivisi con le anteprime.
 func (s *Service) recomputeDue(ctx context.Context, tx pgx.Tx, p VulnPolicy, serviceID string) (int, error) {
 	tag, err := tx.Exec(ctx, dueCalc+`
 		update findings f set sla_days = d.days, due_at = d.due_at,
@@ -306,6 +298,7 @@ func (s *Service) recomputeDue(ctx context.Context, tx pgx.Tx, p VulnPolicy, ser
 // esposizione (campo personalizzato dell'elemento) non passa di qui: lo coglie il giro periodico.
 // Un rilievo a mano non ha servizio: l'identificativo vuoto fa ricalcolare tutto.
 func (s *Service) recomputeDueForApp(ctx context.Context, tx pgx.Tx, appID string) error {
+	// Testuale: le fasi aperte sono un frammento condiviso (openStages).
 	rows, err := tx.Query(ctx, `select distinct coalesce(service_id::text, '') from findings
 		where application_element_id = $1 and stage in `+openStages, appID)
 	if err != nil {
@@ -367,6 +360,7 @@ type PreviewApp struct {
 // Le «info» restano fuori, come nel cruscotto: senza riga nella tabella contavano come «senza SLA»
 // e il totale non tornava con quello delle vulnerabilità da correggere.
 func (s *Service) previewTotals(ctx context.Context, tx pgx.Tx, p VulnPolicy) (map[[2]string]*PreviewCell, PreviewTotals, error) {
+	// Testuale: tabella dei giorni e conteggi sono frammenti condivisi (dueCalc, countVulns).
 	args := p.dueArgs("", s.now())
 	args = append(args, p.SoonDays)
 	rows, err := tx.Query(ctx, dueCalc+`
@@ -425,6 +419,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 		}
 	}
 	// Per applicazione: scadute con la politica proposta e con quella attuale.
+	// Testuale per lo stesso motivo di previewTotals.
 	args := in.dueArgs("", s.now())
 	rows, err := tx.Query(ctx, dueCalc+`
 		select e.ref, e.title, `+countVulns("d.due_at < $8")+`
@@ -444,6 +439,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 		return nil, err
 	}
 	for i := range out.Apps {
+		// Testuale: conteggio e fasi aperte sono frammenti condivisi (countVulns, openStages, findingNotArchived).
 		err := tx.QueryRow(ctx, `select `+countVulns("")+` from findings f join elements e on e.tenant_id = f.tenant_id and e.id = f.application_element_id
 			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
 			where f.stage in `+openStages+findingNotArchived+` and f.due_at < $2 and e.id = element_ref_id($1)`, out.Apps[i].Key, s.now()).Scan(&out.Apps[i].Now)

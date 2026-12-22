@@ -3,6 +3,8 @@ package docplan
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -10,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/docplan/internal/docplansql"
+	"regia/internal/platform/sqlval"
 )
 
 // Versioni del piano documentale (migrazione 0363) e anteprima di «cosa cambia se salvi»: come per «Chi approva»,
@@ -29,7 +33,8 @@ type Version struct {
 // Change è una differenza tra il piano in vigore e quello che si sta per salvare: il codice e i parametri li
 // trasforma in frase l'interfaccia (row_added, row_removed, row_changed, order_changed, settings_changed).
 type Change struct {
-	Code   string         `json:"code"`
+	Code string `json:"code"`
+	// Params dipende dal codice (nome, campi, prima e dopo…): sono dati liberi per la frase dell'interfaccia, restano una mappa.
 	Params map[string]any `json:"params,omitempty"`
 }
 
@@ -71,9 +76,8 @@ func (s *Service) state(ctx context.Context, tx pgx.Tx) (planState, error) {
 }
 
 func (s *Service) currentVersion(ctx context.Context, tx pgx.Tx) (int, error) {
-	var v int
-	err := tx.QueryRow(ctx, `select coalesce(max(version), 0) from document_plan_versions`).Scan(&v)
-	return v, err
+	v, err := docplansql.New(tx).CurrentVersion(ctx)
+	return int(v), err
 }
 
 // recordVersion conserva lo stato dopo un salvataggio. Se non c'è ancora nessuna versione conserva prima il piano di
@@ -86,26 +90,25 @@ func (s *Service) recordVersion(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return err
 	}
+	q := docplansql.New(tx)
 	if cur == 0 {
 		rb, sb := before.json()
-		if _, err := tx.Exec(ctx, `insert into document_plan_versions (tenant_id, version, rows, settings, created_by, created_at)
-			values (app_tenant(), 1, $1, $2, null, null)`, rb, sb); err != nil {
+		if err := q.InsertInitialVersion(ctx, docplansql.InsertInitialVersionParams{Rows: rb, Settings: sb}); err != nil {
 			return err
 		}
 		cur = 1
 	}
 	ra, sa := after.json()
-	var by any
-	if actor.MemberID != "" {
-		by = actor.MemberID
-	}
-	var rf any
+	var rf *int32
 	if restoredFrom > 0 {
-		rf = restoredFrom
+		// restored_from arriva dall'utente: la colonna è a 32 bit, un numero più grande non si salva.
+		if restoredFrom > math.MaxInt32 {
+			return fmt.Errorf("restored_from fuori intervallo: %d", restoredFrom)
+		}
+		v := int32(restoredFrom)
+		rf = &v
 	}
-	_, err = tx.Exec(ctx, `insert into document_plan_versions (tenant_id, version, rows, settings, created_by, created_at, restored_from)
-		values (app_tenant(), $1, $2, $3, $4, now(), $5)`, cur+1, ra, sa, by, rf)
-	return err
+	return q.InsertVersion(ctx, docplansql.InsertVersionParams{Version: int32(cur + 1), Rows: ra, Settings: sa, CreatedBy: sqlval.OptionalString(actor.MemberID), RestoredFrom: rf})
 }
 
 // History: la versione in vigore e le precedenti, dalla più recente.
@@ -114,35 +117,98 @@ func (s *Service) History(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	q, err := tx.Query(ctx, `select v.version, v.created_at, m.display_name, v.restored_from, v.rows, v.settings
-		from document_plan_versions v left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by
-		order by v.version desc`)
+	list, err := docplansql.New(tx).History(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer q.Close()
-	out := []Version{}
-	for q.Next() {
-		var v Version
-		var rows, st []byte
-		if err := q.Scan(&v.Version, &v.At, &v.By, &v.RestoredFrom, &rows, &st); err != nil {
+	out := make([]Version, 0, len(list))
+	for _, r := range list {
+		v := Version{Version: int(r.Version), At: r.CreatedAt, By: r.CreatedBy}
+		if r.RestoredFrom != nil {
+			n := int(*r.RestoredFrom)
+			v.RestoredFrom = &n
+		}
+		if err := json.Unmarshal(r.Rows, &v.Rows); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal(rows, &v.Rows); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(st, &v.Settings); err != nil {
+		if err := json.Unmarshal(r.Settings, &v.Settings); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
-	}
-	if err := q.Err(); err != nil {
-		return nil, err
 	}
 	if len(out) > 0 {
 		out[0].Current = true
 	}
 	return out, nil
+}
+
+// previewRows confronta le righe proposte con quelle in vigore: aggiunte e modifiche vanno in out; restituisce le righe nuove per chiave, quelle toccate e l'ordine proposto.
+func previewRows(out *Preview, byKey map[string]Row, rows []Row) (next map[string]Row, touched, order []string) {
+	next = map[string]Row{}
+	for _, r := range rows {
+		r.Key = strings.TrimSpace(strings.ToLower(r.Key))
+		if r.Key == "" {
+			out.Changes = append(out.Changes, Change{Code: "row_added", Params: map[string]any{"name": r.Name}})
+			continue
+		}
+		next[r.Key] = r
+		if !r.Archived {
+			order = append(order, r.Key)
+		}
+		old, had := byKey[r.Key]
+		if !had {
+			out.Changes = append(out.Changes, Change{Code: "row_added", Params: map[string]any{"name": r.Name}})
+			continue
+		}
+		if f := changedFields(old, r); len(f) > 0 {
+			out.Changes = append(out.Changes, Change{Code: "row_changed", Params: map[string]any{"name": displayName(r), "fields": f}})
+			touched = append(touched, r.Key)
+		}
+	}
+	return next, touched, order
+}
+
+// previewRemoved elenca le righe in vigore che il pacchetto non ha più (si archiviano: i documenti già nati restano) e l'ordine di quelle attive.
+func previewRemoved(out *Preview, current []Row, next map[string]Row, touched []string) (newTouched, oldOrder []string) {
+	for _, r := range current {
+		if r.Archived {
+			continue
+		}
+		oldOrder = append(oldOrder, r.Key)
+		if _, ok := next[r.Key]; !ok {
+			out.Changes = append(out.Changes, Change{Code: "row_removed", Params: map[string]any{"name": displayName(r)}})
+			touched = append(touched, r.Key)
+		}
+	}
+	return touched, oldOrder
+}
+
+// keepKeys tiene, nell'ordine dato, solo le chiavi presenti in entrambe le mappe.
+func keepKeys(keys []string, a, b map[string]Row) []string {
+	var o []string
+	for _, k := range keys {
+		_, inA := a[k]
+		_, inB := b[k]
+		if inA && inB {
+			o = append(o, k)
+		}
+	}
+	return o
+}
+
+// previewSettings aggiunge le differenze tra le impostazioni in vigore e quelle proposte.
+func previewSettings(out *Preview, cur Settings, in *Settings) {
+	space := strings.ToUpper(strings.TrimSpace(in.SpaceKey))
+	if space != cur.SpaceKey {
+		out.Changes = append(out.Changes, Change{Code: "settings_changed", Params: map[string]any{"field": "space", "before": cur.SpaceKey, "after": space}})
+	}
+	gm := in.GateMode
+	if gm == "" {
+		gm = GateBlock
+	}
+	if gm != cur.GateMode {
+		out.Changes = append(out.Changes, Change{Code: "settings_changed", Params: map[string]any{"field": "gate", "before": cur.GateMode, "after": gm}})
+	}
 }
 
 // Preview confronta il piano indicato con quello in vigore. Non scrive niente.
@@ -163,74 +229,21 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	for _, r := range cur.Rows {
 		byKey[r.Key] = r
 	}
-	next := map[string]Row{}
-	var touched, order []string
-	for _, r := range in.Rows {
-		r.Key = strings.TrimSpace(strings.ToLower(r.Key))
-		if r.Key == "" {
-			out.Changes = append(out.Changes, Change{Code: "row_added", Params: map[string]any{"name": r.Name}})
-			continue
-		}
-		next[r.Key] = r
-		if !r.Archived {
-			order = append(order, r.Key)
-		}
-		old, had := byKey[r.Key]
-		if !had {
-			out.Changes = append(out.Changes, Change{Code: "row_added", Params: map[string]any{"name": r.Name}})
-			continue
-		}
-		if f := changedFields(old, r); len(f) > 0 {
-			out.Changes = append(out.Changes, Change{Code: "row_changed", Params: map[string]any{"name": displayName(r), "fields": f}})
-			touched = append(touched, r.Key)
-		}
-	}
-	// Le righe che mancano si archiviano (i documenti già nati restano).
-	var oldOrder []string
-	for _, r := range cur.Rows {
-		if r.Archived {
-			continue
-		}
-		oldOrder = append(oldOrder, r.Key)
-		if _, ok := next[r.Key]; !ok {
-			out.Changes = append(out.Changes, Change{Code: "row_removed", Params: map[string]any{"name": displayName(r)}})
-			touched = append(touched, r.Key)
-		}
-	}
+	next, touched, order := previewRows(out, byKey, in.Rows)
+	touched, oldOrder := previewRemoved(out, cur.Rows, next, touched)
 	// L'ordine si confronta solo tra le righe che c'erano e restano.
-	keep := func(keys []string, a, b map[string]Row) []string {
-		var o []string
-		for _, k := range keys {
-			_, inA := a[k]
-			_, inB := b[k]
-			if inA && inB {
-				o = append(o, k)
-			}
-		}
-		return o
-	}
-	if a, b := keep(oldOrder, byKey, next), keep(order, byKey, next); len(a) > 1 && !slices.Equal(a, b) {
+	if a, b := keepKeys(oldOrder, byKey, next), keepKeys(order, byKey, next); len(a) > 1 && !slices.Equal(a, b) {
 		out.Changes = append(out.Changes, Change{Code: "order_changed"})
 	}
 	if in.Settings != nil {
-		space := strings.ToUpper(strings.TrimSpace(in.Settings.SpaceKey))
-		if space != cur.Settings.SpaceKey {
-			out.Changes = append(out.Changes, Change{Code: "settings_changed", Params: map[string]any{"field": "space", "before": cur.Settings.SpaceKey, "after": space}})
-		}
-		gm := in.Settings.GateMode
-		if gm == "" {
-			gm = GateBlock
-		}
-		if gm != cur.Settings.GateMode {
-			out.Changes = append(out.Changes, Change{Code: "settings_changed", Params: map[string]any{"field": "gate", "before": cur.Settings.GateMode, "after": gm}})
-		}
+		previewSettings(out, cur.Settings, in.Settings)
 	}
 	if len(touched) > 0 {
-		if err := tx.QueryRow(ctx, `select count(*) from ext_deliverable d
-			join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
-			where d.internal and d.status <> 'cancelled' and d.plan_row_key = any($1)`, touched).Scan(&out.Existing); err != nil {
+		n, err := docplansql.New(tx).CountExistingDocs(ctx, touched)
+		if err != nil {
 			return nil, err
 		}
+		out.Existing = int(n)
 	}
 	return out, nil
 }

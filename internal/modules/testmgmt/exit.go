@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -139,8 +140,7 @@ type ExitResult struct {
 // effectiveCriteria compone predefiniti del tipo, predefiniti dell'organizzazione e criteri del ciclo.
 func effectiveCriteria(ctx context.Context, tx pgx.Tx, kind string, own *ExitCriteria) (ExitCriteria, error) {
 	c := DefaultExit(kind)
-	var raw []byte
-	err := tx.QueryRow(ctx, `select exit_defaults -> $1::text from testing_settings`, kind).Scan(&raw)
+	raw, err := testsql.New(tx).OrgExitDefault(ctx, kind)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
@@ -155,16 +155,15 @@ func effectiveCriteria(ctx context.Context, tx pgx.Tx, kind string, own *ExitCri
 
 // CycleExit valuta i criteri di uscita del ciclo sullo stato di adesso.
 func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*ExitResult, error) {
-	var kind *string
-	var rawOwn []byte
-	var origin string
-	err := tx.QueryRow(ctx, `select cycle_kind, exit_criteria, origin from test_sets where id::text = $1`, cycleID).Scan(&kind, &rawOwn, &origin)
+	q := testsql.New(tx)
+	settings, err := q.CycleExitSettings(ctx, cycleID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("cycle", "", "ciclo inesistente")
 	}
 	if err != nil {
 		return nil, err
 	}
+	kind, rawOwn := settings.CycleKind, settings.ExitCriteria
 	var own *ExitCriteria
 	if len(rawOwn) > 0 {
 		own = &ExitCriteria{}
@@ -178,110 +177,119 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 		return nil, err
 	}
 	res := &ExitResult{Kind: k, Criteria: crit, Lines: []ExitLine{}, Met: true}
-	add := func(l ExitLine) {
-		if l.Items == nil {
-			l.Items = []string{}
-		}
-		l.Text = exitText(ctx, l)
-		res.Lines = append(res.Lines, l)
-		if !l.Ok {
-			res.Met = false
-		}
-	}
 	// Casi del ciclo per stato, con le chiavi di quelli che non vanno.
-	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key) || case when i.variant='' then '' else ' · '||i.variant end, i.status from test_set_items i
-		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
-		where i.test_set_id::text = $1 order by i.position, i.test_key`, cycleID)
+	items, err := q.ExitCycleItems(ctx, cycleID)
 	if err != nil {
 		return nil, err
 	}
-	var planned, na, passed, failed, blocked, executed int
-	var failedKeys, blockedKeys, missingKeys []string
-	var key, status string
-	if _, err := pgx.ForEachRow(rows, []any{&key, &status}, func() error {
-		planned++
-		switch status {
-		case "na":
-			na++
-		case "passed":
-			passed++
-			executed++
-		case "failed":
-			failed++
-			executed++
-			failedKeys = append(failedKeys, key)
-		case "blocked":
-			blocked++
-			missingKeys = append(missingKeys, key)
-			blockedKeys = append(blockedKeys, key)
-		default:
-			missingKeys = append(missingKeys, key)
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	base := planned - na
-	if crit.MinExecutedPct != nil {
-		need := (*crit.MinExecutedPct*base + 99) / 100
-		ok := base > 0 && executed >= need
-		add(ExitLine{Key: "executed", Want: *crit.MinExecutedPct, Got: executed, Total: base, Ok: ok, Items: first(missingKeys, 6)})
-	}
-	if crit.MaxFailed != nil {
-		add(ExitLine{Key: "failed", Want: *crit.MaxFailed, Got: failed, Total: base, Ok: failed <= *crit.MaxFailed, Items: first(failedKeys, 6)})
-	}
-	if crit.MaxBlocked != nil {
-		add(ExitLine{Key: "blocked", Want: *crit.MaxBlocked, Got: blocked, Total: base, Ok: blocked <= *crit.MaxBlocked, Items: first(blockedKeys, 6)})
-	}
+	res.addItemLines(ctx, crit, tallyExitItems(items))
 	if d := crit.MaxOpenDefects; d != nil {
-		for _, x := range []struct {
-			sev  string
-			want *int
-		}{{"critical", d.Critical}, {"high", d.High}, {"medium", d.Medium}} {
-			if x.want == nil {
-				continue
-			}
-			rows, err := tx.Query(ctx, `select coalesce(e.ref, d.external_id) from test_defects d
-				left join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id
-				where d.open and d.severity = $2 and $1::uuid = any(d.test_set_ids) order by d.first_seen_at`, cycleID, x.sev)
-			if err != nil {
-				return nil, err
-			}
-			keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
-			if err != nil {
-				return nil, err
-			}
-			add(ExitLine{Key: "defects_" + x.sev, Want: *x.want, Got: len(keys), Ok: len(keys) <= *x.want, Items: first(keys, 6)})
+		if err := res.addDefectLines(ctx, q, cycleID, d); err != nil {
+			return nil, err
 		}
 	}
 	if crit.RequirementsCovered != nil && *crit.RequirementsCovered {
-		// Ogni elemento verificato dai casi del ciclo ha almeno un caso eseguito con esito.
-		rows, err := tx.Query(ctx, `select t.ref, bool_or(i.status in ('passed', 'failed')) as proved
-			from test_set_items i
-			join relations r on r.tenant_id = i.tenant_id and r.source_id = i.test_case_id
-			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-			join elements t on t.tenant_id = r.tenant_id and t.id = r.target_id and t.deleted_at is null
-			where i.test_set_id::text = $1 and i.status <> 'na'
-			group by t.id, t.ref, t.number order by t.number`, cycleID, RelVerifies)
-		if err != nil {
+		if err := res.addRequirementLine(ctx, q, cycleID); err != nil {
 			return nil, err
 		}
-		var total int
-		var missing []string
-		var ref string
-		var proved bool
-		if _, err := pgx.ForEachRow(rows, []any{&ref, &proved}, func() error {
-			total++
-			if !proved {
-				missing = append(missing, ref)
-			}
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-		add(ExitLine{Key: "requirements", Want: 1, Got: total - len(missing), Total: total, Ok: total > 0 && len(missing) == 0, Items: first(missing, 6)})
 	}
 	return res, nil
+}
+
+// add aggiunge una riga con la sua frase e abbassa l'esito complessivo se la riga non è soddisfatta.
+func (res *ExitResult) add(ctx context.Context, l ExitLine) {
+	if l.Items == nil {
+		l.Items = []string{}
+	}
+	l.Text = exitText(ctx, l)
+	res.Lines = append(res.Lines, l)
+	if !l.Ok {
+		res.Met = false
+	}
+}
+
+// exitTally sono i conteggi dei casi del ciclo per stato, con le chiavi dei casi che non vanno.
+type exitTally struct {
+	planned, na, passed, failed, blocked, executed int
+	failedKeys, blockedKeys, missingKeys           []string
+}
+
+// tallyExitItems conta i casi del ciclo per stato.
+func tallyExitItems(items []testsql.ExitCycleItemsRow) exitTally {
+	var t exitTally
+	for _, it := range items {
+		key := it.Key
+		t.planned++
+		switch it.Status {
+		case "na":
+			t.na++
+		case "passed":
+			t.passed++
+			t.executed++
+		case "failed":
+			t.failed++
+			t.executed++
+			t.failedKeys = append(t.failedKeys, key)
+		case "blocked":
+			t.blocked++
+			t.missingKeys = append(t.missingKeys, key)
+			t.blockedKeys = append(t.blockedKeys, key)
+		default:
+			t.missingKeys = append(t.missingKeys, key)
+		}
+	}
+	return t
+}
+
+// addItemLines aggiunge le righe sui casi eseguiti, falliti e bloccati, se il criterio è impostato.
+func (res *ExitResult) addItemLines(ctx context.Context, crit ExitCriteria, t exitTally) {
+	base := t.planned - t.na
+	if crit.MinExecutedPct != nil {
+		need := (*crit.MinExecutedPct*base + 99) / 100
+		ok := base > 0 && t.executed >= need
+		res.add(ctx, ExitLine{Key: "executed", Want: *crit.MinExecutedPct, Got: t.executed, Total: base, Ok: ok, Items: first(t.missingKeys, 6)})
+	}
+	if crit.MaxFailed != nil {
+		res.add(ctx, ExitLine{Key: "failed", Want: *crit.MaxFailed, Got: t.failed, Total: base, Ok: t.failed <= *crit.MaxFailed, Items: first(t.failedKeys, 6)})
+	}
+	if crit.MaxBlocked != nil {
+		res.add(ctx, ExitLine{Key: "blocked", Want: *crit.MaxBlocked, Got: t.blocked, Total: base, Ok: t.blocked <= *crit.MaxBlocked, Items: first(t.blockedKeys, 6)})
+	}
+}
+
+// addDefectLines aggiunge una riga per ogni gravità con un limite di difetti aperti.
+func (res *ExitResult) addDefectLines(ctx context.Context, q *testsql.Queries, cycleID string, d *DefectLimits) error {
+	for _, x := range []struct {
+		sev  string
+		want *int
+	}{{"critical", d.Critical}, {"high", d.High}, {"medium", d.Medium}} {
+		if x.want == nil {
+			continue
+		}
+		keys, err := q.ExitOpenDefectKeys(ctx, testsql.ExitOpenDefectKeysParams{Severity: x.sev, CycleID: cycleID})
+		if err != nil {
+			return err
+		}
+		res.add(ctx, ExitLine{Key: "defects_" + x.sev, Want: *x.want, Got: len(keys), Ok: len(keys) <= *x.want, Items: first(keys, 6)})
+	}
+	return nil
+}
+
+// addRequirementLine verifica che ogni elemento verificato dai casi del ciclo abbia almeno un caso eseguito con esito.
+func (res *ExitResult) addRequirementLine(ctx context.Context, q *testsql.Queries, cycleID string) error {
+	proofs, err := q.ExitRequirementProof(ctx, testsql.ExitRequirementProofParams{Relation: RelVerifies, CycleID: cycleID})
+	if err != nil {
+		return err
+	}
+	total := len(proofs)
+	var missing []string
+	for _, p := range proofs {
+		if !p.Proved {
+			missing = append(missing, p.Ref)
+		}
+	}
+	res.add(ctx, ExitLine{Key: "requirements", Want: 1, Got: total - len(missing), Total: total, Ok: total > 0 && len(missing) == 0, Items: first(missing, 6)})
+	return nil
 }
 
 func first(l []string, n int) []string {

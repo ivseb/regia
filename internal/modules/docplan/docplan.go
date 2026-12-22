@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/docplan/internal/docplansql"
 	"regia/internal/modules/knowledge"
 	"regia/internal/modules/projects"
 )
@@ -29,8 +30,10 @@ const (
 	// FactRequired: documenti richiesti dal piano.
 	FactRequired = "required_documents"
 
+	// GateBlock è la modalità del cancello in cui un documento richiesto e non approvato blocca il passaggio di fase; è quella di partenza.
 	GateBlock = "block"
-	GateWarn  = "warn"
+	// GateWarn è la modalità del cancello in cui un documento mancante avvisa soltanto.
+	GateWarn = "warn"
 )
 
 // Service è il modulo del piano documentale.
@@ -66,10 +69,8 @@ func sysActor(a engine.Actor) engine.Actor {
 
 // counts: documenti richiesti e non approvati del progetto.
 func counts(ctx context.Context, tx pgx.Tx, projectID string) (required, missing int, err error) {
-	err = tx.QueryRow(ctx, `select count(*) filter (where d.status <> 'cancelled'), count(*) filter (where d.status not in ('cancelled', 'accepted'))
-		from ext_deliverable d join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id and e.deleted_at is null
-		where d.internal and d.project_id = $1`, projectID).Scan(&required, &missing)
-	return
+	c, err := docplansql.New(tx).DocCounts(ctx, projectID)
+	return int(c.Required), int(c.Missing), err
 }
 
 func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {

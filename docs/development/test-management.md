@@ -4,10 +4,10 @@ Il test management nativo di Regia, accanto al connettore ALM in lettura ([devse
 
 Codice:
 - `internal/modules/testmgmt`: piano dei test (cartelle, casi, passi, versioni, copertura);
-- `internal/api/testing.go`;
+- `internal/api/testmgmt/testing.go`;
 - migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql`, `0127_strumento_dei_test.sql`, `0128_migrazione_da_alm.sql` e `0129_test_senza_doppioni.sql` (riservate 0125–0139), più `0150_casi_di_test_ai.sql` per i casi proposti dall'AI e `0151_regressione_per_rischio.sql` per la regressione per rischio (con i file cambiati dei commit);
-- casi di test proposti dall'AI per una story: `internal/ai/testcases.go` e `internal/api/testing_ai.go`, descritti in [ai.md](ai.md#casi-di-test-dalla-story-internalaitestcasesgo-internalapitesting_aigo-ondata-a);
-- regressione per rischio: `internal/modules/testmgmt/regression.go`, `internal/api/testing_regression.go`, `internal/modules/devsecops/changes.go`, `internal/ai/regression.go` (sotto, [Regressione per rischio](#regressione-per-rischio-0151));
+- casi di test proposti dall'AI per una story: `internal/ai/testcases.go` e `internal/api/testmgmt/testing_ai.go`, descritti in [ai.md](ai.md#casi-di-test-dalla-story-internalaitestcasesgo-internalapitestmgmttesting_aigo-ondata-a);
+- regressione per rischio: `internal/modules/testmgmt/regression.go`, `internal/api/testmgmt/testing_regression.go`, `internal/modules/devsecops/changes.go`, `internal/ai/regression.go` (sotto, [Regressione per rischio](#regressione-per-rischio-0151));
 - pagine in `web/src/pages/test/`, client `web/src/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
 - dati di esempio `scripts/dev-demo-test.sh` (con i criteri di accettazione delle story verificate) e `scripts/dev-demo-changed-files.sh` (file cambiati dei commit demo, richiamato da `dev-demo-news.sh`).
 
@@ -80,7 +80,7 @@ Codice:
 
 ## Modulo e permessi
 
-- Modulo `testing` in `internal/api/modules.go`, prefisso API `testing`, **spento di default**. Accenderlo chiama `testmgmt.Provision`; `POST /testing/setup` fa lo stesso come riserva. Il modello di avvio banca/assicurazione lo accende (`setup_models.go`).
+- Modulo `testing` in `internal/api/shared/modules.go`, prefisso API `testing`, **spento di default**. Accenderlo chiama `testmgmt.Provision`; `POST /testing/setup` fa lo stesso come riserva. Il modello di avvio banca/assicurazione lo accende (`internal/api/setup/setup_models.go`).
 - Permessi in `internal/platform/rbac/testing.go`: `testing.write`, `testing.execute`, `testing.admin`. Ruoli di sistema `test_manager` (Responsabile dei test) e `tester`. Quest’ultimo esegue le prove e segnala anomalie dal passo senza ottenere `element.write`.
 - [Programmi e collaudo](programs.md) descrive gli incarichi sul portale, le firme per consegna e le riserve. Per eseguire un caso dal portale occorrono sia l’assegnazione puntuale sia un incarico valido nell’area del piano.
 - Lettura: `element.read` e i diritti sullo spazio (`engine.Rights`); gli elementi con visibilità limitata passano da `engine.CanRead`.
@@ -147,7 +147,7 @@ Errori: `validation.testing.*` (testi in `web/src/i18n/{it,en}/errors-testing.ts
 
 Esclusi i casi cancellati, obsoleti (`cancelled`), già nel ciclo o che la persona non legge; gli elementi citati nei motivi che non legge non compaiono. Al massimo `MaxRegression` = 40, per punteggio e chiave.
 
-- **API** (`testing_regression.go`, `testing.write`): il ciclo deve essere nativo (`validation.testing.imported`) e avere l'applicazione (`validation.testing.regression_application`). Il calcolo è in una transazione in sola lettura, la chiamata all'AI fuori, poi `SaveRegression` in un'altra transazione. La risposta ha anche `services` (finestra per servizio: `basis` `release|unreleased`, `commits`), `changed`, `files`, `dependents`, `ai`, `ai_ready`, `ai_error`.
+- **API** (`internal/api/testmgmt/testing_regression.go`, `testing.write`): il ciclo deve essere nativo (`validation.testing.imported`) e avere l'applicazione (`validation.testing.regression_application`). Il calcolo è in una transazione in sola lettura, la chiamata all'AI fuori, poi `SaveRegression` in un'altra transazione. La risposta ha anche `services` (finestra per servizio: `basis` `release|unreleased`, `commits`), `changed`, `files`, `dependents`, `ai`, `ai_ready`, `ai_error`.
 - **Proposte:** `test_regression_proposals` (ciclo, caso, posizione, punteggio, `reasons` jsonb, `ai`, `ai_reason`, stato `proposed|accepted|discarded|superseded|failed`, `error`, autore). Una nuova richiesta della persona per lo stesso ciclo supera le aperte; le legge solo chi le ha create.
 - **Decisione:** ogni caso accettato in una transazione sua con `AddItems` (un caso diventato obsoleto non ferma gli altri: `failed` con il motivo); poi `DecideRegression` e, per le proposte ordinate dall'AI, `ai.RegressionDecided`.
 - **Interfaccia:** `pages/test/RegressionProposals.tsx` nella pagina del ciclo (aperto, a chi scrive), testi in `i18n/{it,en}/ai-regression.ts`.

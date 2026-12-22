@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/gatesql"
 	"regia/internal/platform/i18n"
 )
 
@@ -87,35 +87,28 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 	if planned, err := plannedAcceptance(ctx, tx, g, r, link, numbers); err != nil || planned != nil {
 		return planned, err
 	}
-	var id, name, status string
-	var signedBy *string
-	var signedAt *time.Time
-	err = tx.QueryRow(ctx, `select s.id::text, s.name, s.acceptance_status, m.display_name, s.acceptance_signed_at
-		from test_sets s left join members m on m.tenant_id = s.tenant_id and m.id = s.acceptance_signed_by
-		where s.origin = 'native' and s.cycle_kind = any($1) and s.application_element_id::text = $2
-		  and lower(s.release) = lower($3)
-          and (cardinality($4::text[]) = 0 or s.change_number = '' or s.change_number = any($4))
-        order by (s.change_number = any($4)) desc, s.first_seen_at desc, s.id desc limit 1`, p.kinds(), g.appID, g.in.Version, numbers).
-		Scan(&id, &name, &status, &signedBy, &signedAt)
+	gq := gatesql.New(tx)
+	cycle, err := gq.AcceptanceCycle(ctx, gatesql.AcceptanceCycleParams{Kinds: p.kinds(), AppID: g.appID, Version: g.in.Version, Numbers: numbers})
 	if err == pgx.ErrNoRows {
 		return []GateReason{g.reason(r, "fail", fmt.Sprintf("Manca l'accettazione del business per %s.", what), link)}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	link = s.link("/test/cycles/" + url.PathEscape(id))
+	link = s.link("/test/cycles/" + url.PathEscape(cycle.ID))
+	status := cycle.AcceptanceStatus
 	if status == "signed" {
 		who := "Business"
-		if signedBy != nil {
-			who = *signedBy
+		if cycle.DisplayName != nil {
+			who = *cycle.DisplayName
 		}
 		return []GateReason{g.reason(r, "pass", fmt.Sprintf("UAT di %s firmato da %s.", what, who), link)}, nil
 	}
-	var failed, blocked, noRun int
-	if err := tx.QueryRow(ctx, `select count(*) filter (where status = 'failed'), count(*) filter (where status = 'blocked'),
-			count(*) filter (where status in ('no_run', 'not_completed')) from test_set_items where test_set_id::text = $1`, id).Scan(&failed, &blocked, &noRun); err != nil {
+	counts, err := gq.AcceptanceCaseCounts(ctx, cycle.ID)
+	if err != nil {
 		return nil, err
 	}
+	failed, blocked, noRun := int(counts.Failed), int(counts.Blocked), int(counts.NotRun)
 	var why string
 	switch {
 	case failed+blocked+noRun > 0:
@@ -141,20 +134,14 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r G
 }
 
 func plannedAcceptance(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateRule, link string, numbers []string) ([]GateReason, error) {
-	var exists, valid, residual bool
-	err := tx.QueryRow(ctx, `with plans as (select p.anchor_id,s.change_number from acceptance_plans p join test_sets s on s.id=p.anchor_id
- where s.application_element_id::text=$1 and lower(s.release)=lower($2)),
- matched as (select * from plans where (cardinality($3::text[])=0 or change_number='' or change_number=any($3)))
- select exists(select from plans),exists(select from matched) and not exists(select from matched m where acceptance_uncovered(m.anchor_id)
- or exists(select from acceptance_gaps(m.anchor_id))),exists(select from matched m join acceptance_targets t on t.anchor_id=m.anchor_id
- join acceptance_conditions c on c.cycle_id=t.cycle_id where t.mandatory and c.closed_at is null)`, g.appID, g.in.Version, numbers).Scan(&exists, &valid, &residual)
-	if err != nil || !exists {
+	plan, err := gatesql.New(tx).PlannedAcceptance(ctx, gatesql.PlannedAcceptanceParams{AppID: g.appID, Version: g.in.Version, Numbers: numbers})
+	if err != nil || !plan.PlanExists {
 		return nil, err
 	}
 	status, key := "pass", "programs.clear"
-	if !valid {
+	if !plan.PlanValid {
 		status, key = "fail", "programs.gap"
-	} else if residual {
+	} else if plan.PlanResidual {
 		key = "programs.residual"
 	}
 	return []GateReason{g.reason(r, status, i18n.Tc(ctx, key), link)}, nil

@@ -16,6 +16,7 @@ import (
 
 type uuidStringCodec struct{ pgtype.UUIDCodec }
 
+// PlanEncode sceglie la codifica binaria per le stringhe passate a colonne uuid; per ogni altro valore lascia fare al codec standard.
 func (c uuidStringCodec) PlanEncode(m *pgtype.Map, oid uint32, format int16, value any) pgtype.EncodePlan {
 	if _, ok := value.(string); ok && format == pgtype.BinaryFormatCode {
 		return encodeUUIDString{}
@@ -25,6 +26,7 @@ func (c uuidStringCodec) PlanEncode(m *pgtype.Map, oid uint32, format int16, val
 
 type encodeUUIDString struct{}
 
+// Encode scrive in binario un UUID dato come stringa; una stringa non valida dà errore e pgx ripete l'invio in testo.
 func (encodeUUIDString) Encode(value any, buf []byte) ([]byte, error) {
 	var u pgtype.UUID
 	if err := u.Scan(value.(string)); err != nil {

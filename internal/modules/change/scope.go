@@ -2,16 +2,19 @@ package change
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/audit"
 )
 
+// ScopeTarget è un bersaglio del perimetro di un change: l'applicazione, con servizio, versione e ambiente se noti, a cui l'autorizzazione si riferisce.
 type ScopeTarget struct {
 	Digest      string `json:"digest,omitempty"`
 	Title       string `json:"title,omitempty"`
@@ -21,6 +24,8 @@ type ScopeTarget struct {
 	Environment string `json:"environment,omitempty"`
 	Origin      string `json:"origin,omitempty"`
 }
+
+// ScopeRevision è una revisione passata del perimetro, con chi l'ha presentata e quando, e quando è stata concessa l'autorizzazione.
 type ScopeRevision struct {
 	Admin     bool          `json:"admin,omitempty"`
 	Revision  int           `json:"revision"`
@@ -31,6 +36,10 @@ type ScopeRevision struct {
 	Reason    string        `json:"reason,omitempty"`
 	Targets   []ScopeTarget `json:"targets"`
 }
+
+// Scope è il perimetro dell'autorizzazione di un change: i bersagli correnti e la storia delle revisioni. Review non è vuoto
+// se il perimetro è da riesaminare. MayReset e MayConfirm dicono se chi guarda può riaprire la preparazione o confermare;
+// Stamp cambia a ogni modifica e serve a non decidere su dati superati.
 type Scope struct {
 	Revision   int             `json:"revision"`
 	Review     string          `json:"review,omitempty"`
@@ -43,22 +52,16 @@ type Scope struct {
 }
 
 func beginScope(ctx context.Context, tx pgx.Tx, id, member string) error {
-	_, err := tx.Exec(ctx, `with c as (
- update changes set scope_revision=scope_revision+1,scope_review='',authorized_at=null,
- authorized_by=null,authorized_via=null,authorization_ref=null where id=$1
- returning tenant_id,id,element_id,scope_revision)
- insert into change_scope_revisions(tenant_id,change_id,revision,snapshot,submitted_by)
- select tenant_id,id,scope_revision,change_scope_snapshot(tenant_id,id,element_id),nullif($2,'')::uuid from c`, id, member)
-	return err
+	return changemgmtsql.New(tx).BeginScope(ctx, changemgmtsql.BeginScopeParams{ID: id, Member: member})
 }
 
-// Il controllo vale per ciascuna firma, anche prima del quorum.
+// guardScope rifiuta la firma se il perimetro è cambiato dopo l'invio dell'autorizzazione. Il controllo vale per ciascuna firma, anche prima del quorum.
 func guardScope(ctx context.Context, tx pgx.Tx, element, stage string) error {
 	if stage != PhaseInAuthorization || element == "" {
 		return nil
 	}
-	var stale bool
-	if err := tx.QueryRow(ctx, `select coalesce((select scope_review<>'' from changes where element_id=$1 for update),false)`, element).Scan(&stale); err != nil {
+	stale, err := changemgmtsql.New(tx).ScopeStale(ctx, &element)
+	if err != nil {
 		return err
 	}
 	if stale {
@@ -67,46 +70,27 @@ func guardScope(ctx context.Context, tx pgx.Tx, element, stage string) error {
 	return nil
 }
 
-// La proiezione degli id usa sempre i diritti di oggi, anche per la storia.
+// scope compone il perimetro del change con la storia delle revisioni. La proiezione degli id usa sempre i diritti di oggi, anche per la storia.
 func (s *Service) scope(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engine.Element, id string) (*Scope, error) {
 	v := &Scope{History: []ScopeRevision{}, Targets: []ScopeTarget{}}
-	rows, err := tx.Query(ctx, `with c as (
- select c.*,change_scope_snapshot(tenant_id,id,element_id) as current_scope from changes c where c.id=$1
- ), versions as (
- select 0 as n,false as legacy,now() as at,null::timestamptz as granted,'' as who,false as admin,'' as reason,current_scope as doc from c
- union all
- (select r.revision,r.legacy,r.submitted_at,r.granted_at,coalesce(m.display_name,''),coalesce(r.decision_ref='amministratore',false),coalesce(r.reason,''),r.snapshot
- from change_scope_revisions r left join members m on m.tenant_id=r.tenant_id and m.id=r.granted_by
- where r.change_id=$1 order by r.revision desc limit 20)
- )
- select c.scope_revision,c.scope_review,md5(c.current_scope::text),v.n,v.legacy,v.at,v.granted,v.who,v.admin,v.reason,
- coalesce((select jsonb_agg(jsonb_build_object('title',e.title,'application',coalesce(nullif(a.code,''),e.ref),'service',coalesce(s.name,''),
- 'digest',coalesce(x->>'digest',''),'version',coalesce(x->>'version',''),'environment',coalesce(x->>'env',''),'origin',coalesce(x->>'origin',''))
- order by e.ref,s.name,x->>'env',x->>'version')
- from jsonb_array_elements_text(v.doc->'apps') app
- join elements e on e.tenant_id=c.tenant_id and e.id=app::uuid and e.deleted_at is null
- left join ext_application a on a.tenant_id=c.tenant_id and a.element_id=e.id
- left join lateral jsonb_array_elements(v.doc->'targets') x on x->>'app'=app
- left join services s on s.tenant_id=c.tenant_id and s.id=(x->>'svc')::uuid and s.application_element_id=e.id
- where e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)),'[]')
- from c cross join versions v order by v.n desc`, id)
+	rows, err := changemgmtsql.New(tx).ScopeVersions(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var r ScopeRevision
-		if err := rows.Scan(&v.Revision, &v.Review, &v.Stamp, &r.Revision, &r.Legacy, &r.Submitted, &r.Granted, &r.By, &r.Admin, &r.Reason, &r.Targets); err != nil {
+	for _, row := range rows {
+		r := ScopeRevision{Revision: int(row.Revision), Legacy: row.Legacy, Submitted: row.SubmittedAt, By: row.By, Admin: row.Admin, Reason: row.Reason}
+		if row.GrantedAt.Valid {
+			r.Granted = &row.GrantedAt.Time
+		}
+		if err := json.Unmarshal(row.Targets, &r.Targets); err != nil {
 			return nil, err
 		}
+		v.Revision, v.Review, v.Stamp = int(row.CurrentRevision), row.Review, row.Stamp
 		if r.Revision == 0 {
 			v.Targets = r.Targets
 		} else {
 			v.History = append(v.History, r)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	if v.Review == "" || el.State == PhaseRegistered || el.State == PhaseRejected || el.State == PhaseCancelled {
 		v.Review = ""
@@ -116,7 +100,7 @@ func (s *Service) scope(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engi
 		v.MayConfirm = true
 	}
 	if el.State == PhaseInAuthorization && s.ap != nil {
-		if err := tx.QueryRow(ctx, `select coalesce((select id::text from approval_requests where element_id=$1 and stage=$2 and status='pending' order by requested_at desc limit 1),'')`, el.ID, PolicyStage).Scan(&v.request); err != nil {
+		if v.request, err = changemgmtsql.New(tx).PendingApprovalRequest(ctx, changemgmtsql.PendingApprovalRequestParams{ElementID: &el.ID, Stage: PolicyStage}); err != nil {
 			return nil, err
 		}
 		if v.request != "" {
@@ -130,6 +114,8 @@ func (s *Service) scope(ctx context.Context, tx pgx.Tx, a engine.Actor, el *engi
 	return v, err
 }
 
+// ReviewInput è la richiesta di riesame del perimetro: Revision e Stamp devono essere quelli letti, Reason (al più 500 caratteri) è obbligatoria.
+// Con Confirm l'amministratore conferma l'autorizzazione già data invece di riaprire la preparazione.
 type ReviewInput struct {
 	Revision int    `json:"revision"`
 	Stamp    string `json:"stamp"`
@@ -148,7 +134,7 @@ func (s *Service) Review(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if in.Reason == "" || len([]rune(in.Reason)) > 500 {
 		return nil, engine.Invalid("reason", "Indica la motivazione in un massimo di 500 caratteri.")
 	}
-	if _, err = tx.Exec(ctx, `select 1 from elements e join changes c on c.element_id=e.id where c.id=$1 for update of e,c`, id); err != nil {
+	if err = changemgmtsql.New(tx).LockChangeForReview(ctx, id); err != nil {
 		return nil, err
 	}
 	el, _, err = s.resolve(ctx, tx, a, el.ID)
@@ -180,7 +166,8 @@ func (s *Service) Review(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if err != nil {
 		return nil, err
 	}
-	if err = audit.Append(ctx, tx, audit.Event{Action: "devsecops.change.scope_review", EntityType: TypeKey, EntityID: el.ID, ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: map[string]any{"revision": in.Revision, "reason": in.Reason, "by_admin": in.Confirm, "stamp": cur.Stamp}}); err != nil {
+	if err = audit.AppendPayload(ctx, tx, audit.Event{Action: "devsecops.change.scope_review", EntityType: TypeKey, EntityID: el.ID, ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP},
+		scopeReviewAudit{Revision: in.Revision, Reason: in.Reason, ByAdmin: in.Confirm, Stamp: cur.Stamp}); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, a, el.ID)

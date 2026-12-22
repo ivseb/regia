@@ -8,6 +8,8 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/remedysql"
+	"regia/internal/platform/sqlval"
 )
 
 // Rilettura automatica della configurazione di Renovate: i connettori (GitHub, Gitea) rileggono
@@ -24,8 +26,8 @@ func (s *Service) IngestRenovateConfig(ctx context.Context, tx pgx.Tx, actor eng
 	if name == "" {
 		name = clip(in.Service.Repository, 200)
 	}
-	var id string
-	err := tx.QueryRow(ctx, "select id::text from services where lower(name) = lower($1)", name).Scan(&id)
+	q := remedysql.New(tx)
+	id, err := q.ServiceIDByName(ctx, name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -45,7 +47,12 @@ func (s *Service) IngestRenovateConfig(ctx context.Context, tx pgx.Tx, actor eng
 	if in.OpenPulls == nil || in.At.IsZero() {
 		return nil
 	}
-	_, err = tx.Exec(ctx, `update renovate_proposals set closed_at = $3 where service_id = $1 and closed_at is null and pr_number is not null
-		and not (pr_number = any($2::int[])) and created_at < $4`, id, in.OpenPulls, s.now(), in.At)
-	return err
+	open := make([]int32, len(in.OpenPulls))
+	for i, n := range in.OpenPulls {
+		if open[i], err = sqlval.Int32(n); err != nil {
+			return err
+		}
+	}
+	at := s.now()
+	return q.CloseVanishedProposals(ctx, remedysql.CloseVanishedProposalsParams{ServiceID: id, OpenNumbers: open, At: &at, Before: in.At})
 }

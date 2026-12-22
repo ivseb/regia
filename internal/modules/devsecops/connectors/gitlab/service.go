@@ -25,7 +25,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -33,7 +32,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -41,6 +39,7 @@ import (
 	ghconn "regia/internal/modules/devsecops/connectors/github"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
 	"regia/internal/modules/devsecops/connectors/gitlab/glapi"
+	"regia/internal/modules/devsecops/connectors/gitlab/internal/gitlabsql"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/audit"
@@ -63,9 +62,12 @@ func invalid(field, msg string) error {
 }
 
 var (
-	ErrNotFound        = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrNotFound: l'integrazione GitLab non esiste nell'organizzazione (404).
+	ErrNotFound = &Error{Status: 404, Code: "integration.not_found", Msg: "integrazione inesistente"}
+	// ErrProjectNotFound: il progetto non è tra quelli letti dall'integrazione (404).
 	ErrProjectNotFound = &Error{Status: 404, Code: "project.not_found", Msg: "progetto inesistente"}
-	ErrBusy            = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
+	// ErrBusy: per questa integrazione c'è già una sincronizzazione in corso (409): non se ne avvia una seconda.
+	ErrBusy = &Error{Status: 409, Code: "sync.running", Msg: "una sincronizzazione di questa integrazione è già in corso"}
 )
 
 // Options configura il servizio.
@@ -96,6 +98,7 @@ type Service struct {
 	wg      sync.WaitGroup
 }
 
+// New crea il servizio. Senza indicazioni usa una chiave dei segreti casuale (valida solo per il processo), il log predefinito, 30 s di attesa per risposta e nessuna archiviazione degli oggetti letti.
 func New(o Options) *Service {
 	if o.Box == nil {
 		o.Box = secretbox.Random()
@@ -205,85 +208,6 @@ func splitList(in []string, fold bool) []string {
 	return out
 }
 
-func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
-	in.Name = strings.Join(strings.Fields(in.Name), " ")
-	if in.Name == "" || utf8.RuneCountInString(in.Name) > 80 {
-		return Config{}, prev, invalid("name", "serve un nome (al massimo 80 caratteri)")
-	}
-	c := Config{IntervalMinutes: in.IntervalMinutes, ProfileID: strings.TrimSpace(in.ProfileID), VerdictCheck: strings.TrimSpace(in.VerdictCheck),
-		ReleaseEnvironment: strings.TrimSpace(in.ReleaseEnvironment), PrivateNetwork: in.PrivateNetwork,
-		CACertificate: strings.TrimSpace(in.CACertificate), IncludeArchived: in.IncludeArchived}
-	if c.PrivateNetwork && !s.AllowPrivate() {
-		return c, prev, invalid("private_network", "l'operatore non ha consentito le reti interne ai connettori (REGIA_CONNECTOR_ALLOW_PRIVATE)")
-	}
-	base, err := glapi.NormalizeBaseURL(in.BaseURL, s.policy(c))
-	if err != nil {
-		return c, prev, &Error{Status: 422, Code: "validation", Field: "base_url", Msg: err.Error()}
-	}
-	c.BaseURL = base
-	c.Groups, c.Projects = splitList(in.Groups, false), splitList(in.Projects, false)
-	for _, g := range c.Groups {
-		if len(g) > 400 || !pathRe.MatchString(g) {
-			return c, prev, invalid("groups", "percorso di gruppo non valido: "+g+" (per esempio acme o acme/piattaforma)")
-		}
-	}
-	for _, p := range c.Projects {
-		if len(p) > 400 || !pathRe.MatchString(p) || !strings.Contains(p, "/") {
-			return c, prev, invalid("projects", "percorso di progetto non valido: "+p+" (serve gruppo/progetto)")
-		}
-	}
-	if len(c.Groups)+len(c.Projects) == 0 || len(c.Groups) > 20 || len(c.Projects) > 100 {
-		return c, prev, invalid("groups", "indica da 1 a 20 gruppi, oppure i progetti (fino a 100) per un token di progetto")
-	}
-	if c.IntervalMinutes == 0 {
-		c.IntervalMinutes = 30
-	}
-	if c.IntervalMinutes < 5 || c.IntervalMinutes > 1440 {
-		return c, prev, invalid("interval_minutes", "intervallo tra 5 minuti e 24 ore")
-	}
-	if c.ReleaseEnvironment != "" && !envRe.MatchString(c.ReleaseEnvironment) {
-		return c, prev, invalid("release_environment", "nome di ambiente non valido (minuscole, cifre, - _ .)")
-	}
-	if len(c.VerdictCheck) > 100 {
-		return c, prev, invalid("verdict_check", "nome del job troppo lungo")
-	}
-	c.ArtifactJobs = splitList(in.ArtifactJobs, false)
-	if len(c.ArtifactJobs) > 20 {
-		return c, prev, invalid("artifact_jobs", "al massimo 20 modelli di job")
-	}
-	if c.CACertificate != "" {
-		if len(c.CACertificate) > 20000 {
-			return c, prev, invalid("ca_certificate", "certificato troppo lungo")
-		}
-		if _, err := ghapi.NewHTTPClient(ghapi.Public, c.CACertificate, time.Second); err != nil {
-			return c, prev, invalid("ca_certificate", err.Error())
-		}
-	}
-	if c.ProfileID != "" && !validID(c.ProfileID) {
-		return c, prev, invalid("profile_id", "profilo inesistente")
-	}
-	sec := prev
-	if t := strings.TrimSpace(in.Token); t != "" {
-		if len(t) > 500 || strings.ContainsAny(t, " \n\t") {
-			return c, prev, invalid("token", "token non valido")
-		}
-		sec.Token = t
-	}
-	if sec.Token == "" {
-		return c, prev, invalid("token", "serve il token di gruppo o di progetto (scope read_api)")
-	}
-	if w := in.WebhookSecret; w != "" {
-		if len(w) < 16 || len(w) > 200 {
-			return c, prev, invalid("webhook_secret", "il segreto del webhook va da 16 a 200 caratteri")
-		}
-		sec.WebhookSecret = w
-	}
-	if in.RemoveWebhook {
-		sec.WebhookSecret = ""
-	}
-	return c, sec, nil
-}
-
 // Integration è un'integrazione come appare nella configurazione (mai i segreti).
 type Integration struct {
 	ID               string            `json:"id"`
@@ -312,70 +236,27 @@ type SyncState struct {
 	RateLimit      *ghapi.RateLimit `json:"rate_limit"`
 }
 
-func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id, Payload: payload,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP})
-}
-
-const selectIntegration = `
-	select i.id, i.name, i.active, i.config, i.secret_enc, i.created_at, i.updated_at,
-	  p.name, p.current_version,
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'confirmed'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'suggested'),
-	  (select count(*) from connector_repositories r where r.integration_id = i.id and r.missing_since is null and r.mapping_status = 'ignored'),
-	  st.next_run_at, coalesce(st.lease_until > now(), false), st.last_started_at, st.last_finished_at, st.last_status, st.last_error, st.rate_limit
-	from integrations i
-	left join pipeline_profiles p on p.tenant_id = i.tenant_id and p.id = nullif(i.config->>'profile_id', '')::uuid
-	left join connector_sync_state st on st.tenant_id = i.tenant_id and st.integration_id = i.id
-	where i.kind = 'gitlab'`
-
-func (s *Service) scanIntegration(row pgx.Row) (*Integration, secrets, error) {
-	var it Integration
-	var cfg, sealed, rate []byte
-	err := row.Scan(&it.ID, &it.Name, &it.Active, &cfg, &sealed, &it.CreatedAt, &it.UpdatedAt, &it.ProfileName, &it.ProfileVersion,
-		&it.Projects.Total, &it.Projects.Confirmed, &it.Projects.Suggested, &it.Projects.Ignored,
-		&it.Sync.NextRunAt, &it.Sync.Running, &it.Sync.LastStartedAt, &it.Sync.LastFinishedAt, &it.Sync.LastStatus, &it.Sync.LastError, &rate)
-	if err != nil {
-		return nil, secrets{}, err
-	}
-	_ = json.Unmarshal(cfg, &it.Config)
-	if len(rate) > 0 {
-		var r ghapi.RateLimit
-		if json.Unmarshal(rate, &r) == nil {
-			it.Sync.RateLimit = &r
-		}
-	}
-	var sec secrets
-	if len(sealed) > 0 {
-		plain, err := s.o.Box.Open(sealed, secretContext(it.ID))
-		if err != nil {
-			return nil, secrets{}, fmt.Errorf("segreti dell'integrazione %s: %w", it.ID, err)
-		}
-		_ = json.Unmarshal(plain, &sec)
-	}
-	it.HasToken, it.HasWebhookSecret = sec.Token != "", sec.WebhookSecret != ""
-	it.WebhookPath = "/api/v1/devsecops/gitlab/webhook/" + it.ID
-	return &it, sec, nil
+func audited(ctx context.Context, tx pgx.Tx, a Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
 // List elenca le integrazioni GitLab del tenant.
 func (s *Service) List(ctx context.Context, tenantID string) ([]Integration, error) {
 	out := []Integration{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectIntegration+" order by lower(i.name), i.created_at")
+		rows, err := gitlabsql.New(tx).Integrations(ctx, nil)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			it, _, err := s.scanIntegration(rows)
+		for _, r := range rows {
+			it, _, err := s.integrationFromRow(r)
 			if err != nil {
 				return err
 			}
 			out = append(out, *it)
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }
@@ -395,19 +276,22 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, id string) (*Integration,
 	if !validID(id) {
 		return nil, secrets{}, ErrNotFound
 	}
-	it, sec, err := s.scanIntegration(tx.QueryRow(ctx, selectIntegration+" and i.id = $1", id))
-	if errors.Is(err, pgx.ErrNoRows) {
+	rows, err := gitlabsql.New(tx).Integrations(ctx, &id)
+	if err != nil {
+		return nil, secrets{}, err
+	}
+	if len(rows) == 0 {
 		return nil, secrets{}, ErrNotFound
 	}
-	return it, sec, err
+	return s.integrationFromRow(rows[0])
 }
 
 func (s *Service) checkProfile(ctx context.Context, tx pgx.Tx, id string) error {
 	if id == "" {
 		return nil
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from pipeline_profiles where id = $1)", id).Scan(&ok); err != nil {
+	ok, err := gitlabsql.New(tx).ProfileExists(ctx, id)
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -435,8 +319,9 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 	active := in.Active == nil || *in.Active
 	cfg, _ := json.Marshal(c)
 	err = s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, "select count(*) from integrations where kind = 'gitlab'").Scan(&n); err != nil {
+		q := gitlabsql.New(tx)
+		n, err := q.CountIntegrations(ctx)
+		if err != nil {
 			return err
 		}
 		if n >= 20 {
@@ -445,11 +330,10 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 		if err := s.checkProfile(ctx, tx, c.ProfileID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into integrations (tenant_id, id, kind, name, config, secret_enc, active)
-			values (app_tenant(), $1, 'gitlab', $2, $3, $4, $5)`, id, in.Name, cfg, sealed, active); err != nil {
+		if err := q.InsertIntegration(ctx, gitlabsql.InsertIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into connector_sync_state (tenant_id, integration_id) values (app_tenant(), $1)`, id); err != nil {
+		if err := q.InsertSyncState(ctx, id); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.gitlab.create", "integration", id, auditConfig(c, sec))
@@ -458,11 +342,6 @@ func (s *Service) Create(ctx context.Context, a Actor, in Input) (string, error)
 		return "", err
 	}
 	return id, nil
-}
-
-func auditConfig(c Config, sec secrets) map[string]any {
-	return map[string]any{"base_url": c.BaseURL, "groups": c.Groups, "projects": c.Projects, "interval_minutes": c.IntervalMinutes,
-		"profile_id": c.ProfileID, "private_network": c.PrivateNetwork, "webhook": sec.WebhookSecret != "", "ca": c.CACertificate != ""}
 }
 
 // Update modifica un'integrazione; i segreti non indicati restano.
@@ -488,18 +367,16 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, in Input) erro
 			active = *in.Active
 		}
 		cfg, _ := json.Marshal(c)
-		if _, err := tx.Exec(ctx, `update integrations set name = $2, config = $3, secret_enc = $4, active = $5, updated_at = now() where id = $1`,
-			id, in.Name, cfg, sealed, active); err != nil {
+		q := gitlabsql.New(tx)
+		if err := q.UpdateIntegration(ctx, gitlabsql.UpdateIntegrationParams{ID: id, Name: in.Name, Config: cfg, SecretEnc: sealed, Active: active}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update connector_sync_state set next_run_at = least(next_run_at, now() + make_interval(mins => $2))
-			where integration_id = $1`, id, c.IntervalMinutes); err != nil {
+		// L'intervallo è validato da clean entro i limiti consentiti.
+		if err := q.BringSyncForward(ctx, gitlabsql.BringSyncForwardParams{IntegrationID: id, Minutes: int32(c.IntervalMinutes)}); err != nil {
 			return err
 		}
-		p := auditConfig(c, sec)
-		p["active"] = active
-		p["secrets_changed"] = in.Token != "" || in.WebhookSecret != "" || in.RemoveWebhook
-		return audited(ctx, tx, a, "devsecops.gitlab.update", "integration", id, p)
+		return audited(ctx, tx, a, "devsecops.gitlab.update", "integration", id, auditUpdatePayload{auditConfig(c, sec), active,
+			in.Token != "" || in.WebhookSecret != "" || in.RemoveWebhook})
 	})
 }
 
@@ -510,11 +387,11 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrNotFound
 	}
 	return s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, "delete from integrations where id = $1 and kind = 'gitlab'", id)
+		n, err := gitlabsql.New(tx).DeleteIntegration(ctx, id)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return ErrNotFound
 		}
 		return audited(ctx, tx, a, "devsecops.gitlab.delete", "integration", id, nil)
@@ -536,7 +413,7 @@ func (s *Service) GenerateWebhookSecret(ctx context.Context, a Actor, id string)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "update integrations set secret_enc = $2, updated_at = now() where id = $1", id, sealed); err != nil {
+		if err := gitlabsql.New(tx).SetIntegrationSecret(ctx, gitlabsql.SetIntegrationSecretParams{ID: id, SecretEnc: sealed}); err != nil {
 			return err
 		}
 		return audited(ctx, tx, a, "devsecops.gitlab.webhook_secret", "integration", id, nil)
@@ -573,146 +450,6 @@ func (s *Service) client(c Config, sec secrets) (*glapi.Client, error) {
 	return glapi.New(glapi.Options{BaseURL: c.BaseURL, Token: sec.Token, HTTP: hc, MaxWait: s.o.MaxWait, Sleep: s.o.Sleep, Now: s.o.Now})
 }
 
-// TestResult è l'esito della prova di connessione.
-type TestResult struct {
-	OK        bool             `json:"ok"`
-	Message   string           `json:"message"`
-	Details   []string         `json:"details"`
-	Warnings  []string         `json:"warnings"`
-	Server    string           `json:"server"`
-	Scopes    []string         `json:"scopes"`
-	RateLimit *ghapi.RateLimit `json:"rate_limit,omitempty"`
-}
-
-// scopi che Regia usa: in sola lettura. Tutti gli altri sono in eccesso.
-var (
-	neededScopes  = []string{"read_api"}
-	allowedScopes = []string{"read_api", "read_repository", "read_user", "read_registry", "read_virtual_registry"}
-)
-
-// Test prova la connessione con la configurazione salvata.
-func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, error) {
-	var it *Integration
-	var sec secrets
-	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		var err error
-		it, sec, err = s.load(ctx, tx, id)
-		return err
-	}); err != nil {
-		return nil, err
-	}
-	res := &TestResult{Details: []string{}, Warnings: []string{}, Scopes: []string{}}
-	fail := func(err error) (*TestResult, error) {
-		res.OK = false
-		res.Message = "Connessione non riuscita: " + err.Error()
-		return s.recordTest(ctx, a, id, res)
-	}
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
-	defer cancel()
-	cl, err := s.client(it.Config, sec)
-	if err != nil {
-		return fail(err)
-	}
-	ver, err := cl.Version(ctx)
-	if err != nil {
-		return fail(err)
-	}
-	res.Server = "GitLab " + ver.Version
-	if it.Config.BaseURL == "https://gitlab.com/api/v4" {
-		res.Server = "gitlab.com"
-	}
-	who := "con un token"
-	if t, err := cl.TokenSelf(ctx); err == nil {
-		who = fmt.Sprintf("con il token «%s»", t.Name)
-		res.Scopes = t.Scopes
-		if t.Revoked || (t.Active != nil && !*t.Active) {
-			return fail(errors.New("il token è revocato o non più attivo"))
-		}
-		if len(res.Scopes) == 0 {
-			res.Scopes = []string{}
-		}
-		var missing, extra []string
-		for _, n := range neededScopes {
-			if !slices.Contains(t.Scopes, n) && !slices.Contains(t.Scopes, "api") {
-				missing = append(missing, n)
-			}
-		}
-		for _, sc := range t.Scopes {
-			if !slices.Contains(allowedScopes, sc) {
-				extra = append(extra, sc)
-			}
-		}
-		if len(missing) > 0 {
-			return fail(fmt.Errorf("al token manca lo scope %s: senza non si leggono progetti, pipeline e Release. Crea un token di gruppo (ruolo Reporter) con lo scope read_api", strings.Join(missing, ", ")))
-		}
-		if len(extra) > 0 {
-			res.Warnings = append(res.Warnings, "Il token ha scope che Regia non usa: "+strings.Join(extra, ", ")+
-				". Basta read_api: un token con scope di scrittura è un rischio inutile.")
-		}
-		if t.ExpiresAt != "" {
-			if exp, err := time.Parse("2006-01-02", t.ExpiresAt); err == nil {
-				left := exp.Sub(s.o.Now())
-				switch {
-				case left < 0:
-					return fail(errors.New("il token è scaduto il " + exp.Format("02/01/2006")))
-				case left < 14*24*time.Hour:
-					res.Warnings = append(res.Warnings, fmt.Sprintf("Il token scade il %s: va rinnovato prima, altrimenti la sincronizzazione si ferma.", exp.Format("02/01/2006")))
-				}
-			}
-		} else {
-			res.Details = append(res.Details, "Il token non ha scadenza.")
-		}
-	} else if e := (*glapi.Error)(nil); errors.As(err, &e) && (e.Status == 404 || e.Status == 403) {
-		res.Warnings = append(res.Warnings, "Gli scope del token non si possono verificare (GitLab precedente alla 15.5, o un token che non si può ispezionare): controlla a mano che sia read_api.")
-	} else {
-		return fail(err)
-	}
-	var reached []string
-	for _, g := range it.Config.Groups {
-		gr, err := cl.Group(ctx, g)
-		if err != nil {
-			return fail(fmt.Errorf("gruppo «%s»: %w", g, err))
-		}
-		reached = append(reached, gr.FullPath)
-	}
-	var projects []string
-	for _, p := range it.Config.Projects {
-		pr, err := cl.Project(ctx, p)
-		if err != nil {
-			return fail(fmt.Errorf("progetto «%s»: %w", p, err))
-		}
-		projects = append(projects, pr.PathWithNamespace)
-	}
-	res.OK = true
-	var what []string
-	if len(reached) > 0 {
-		what = append(what, pluralize(len(reached), "Gruppo raggiungibile", "Gruppi raggiungibili")+": "+strings.Join(reached, ", "))
-	}
-	if len(projects) > 0 {
-		what = append(what, pluralize(len(projects), "Progetto raggiungibile", "Progetti raggiungibili")+": "+strings.Join(projects, ", "))
-	}
-	res.Message = fmt.Sprintf("Connessione riuscita con %s %s. %s.", res.Server, who, strings.Join(what, ". "))
-	if r := cl.Rate(); r.Limit > 0 {
-		res.RateLimit = &r
-		res.Details = append(res.Details, fmt.Sprintf("Limite di velocità: %d richieste rimaste su %d.", r.Remaining, r.Limit))
-	}
-	return s.recordTest(ctx, a, id, res)
-}
-
-func pluralize(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
-}
-
-func (s *Service) recordTest(ctx context.Context, a Actor, id string, r *TestResult) (*TestResult, error) {
-	err := s.o.DB.InTenant(context.WithoutCancel(ctx), a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		return audited(ctx, tx, a, "devsecops.gitlab.test", "integration", id, map[string]any{"ok": r.OK})
-	})
-	return r, err
-}
-
 func validID(s string) bool {
 	if len(s) != 36 {
 		return false
@@ -743,20 +480,16 @@ func definitionFor(ctx context.Context, tx pgx.Tx, profileID string) (*profile.D
 	if profileID == "" {
 		return nil, 0, nil
 	}
-	var raw []byte
-	var version int
-	err := tx.QueryRow(ctx, `select v.definition, v.version from pipeline_profiles p
-		join pipeline_profile_versions v on v.tenant_id = p.tenant_id and v.profile_id = p.id and v.version = p.current_version
-		where p.id = $1`, profileID).Scan(&raw, &version)
+	row, err := gitlabsql.New(tx).ProfileDefinition(ctx, profileID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, 0, nil
 	}
 	if err != nil {
 		return nil, 0, err
 	}
-	def, err := profile.Parse(raw)
+	def, err := profile.Parse(row.Definition)
 	if err != nil {
 		return nil, 0, err
 	}
-	return def, version, nil
+	return def, int(row.Version), nil
 }

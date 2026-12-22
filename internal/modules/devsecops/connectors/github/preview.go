@@ -67,13 +67,32 @@ type PreviewOutput struct {
 	Requests    int                   `json:"requests"`
 }
 
-// Preview prova un profilo su un repository senza salvare.
-func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in PreviewInput) (*PreviewOutput, error) {
+// previewPass è lo stato condiviso dai passi dell'anteprima: ciò che si prova e ciò che si è già raccolto.
+type previewPass struct {
+	out  *PreviewOutput
+	it   *Integration
+	def  *profile.Definition
+	repo *repoRow
+	cl   *ghapi.Client
+	svc  contract.Service
+	tag  string
+}
+
+// fail trasforma in errore solo ciò che ferma l'anteprima (limite di velocità, interruzione); il resto è un avviso.
+func (p *previewPass) fail(ctx context.Context, what string, err error) error {
+	if _, ok := ghapi.IsRateLimited(err); ok || ctx.Err() != nil {
+		return &Error{Status: 503, Code: "github.unavailable", Msg: err.Error()}
+	}
+	p.out.Warnings = append(p.out.Warnings, what+": "+err.Error())
+	return nil
+}
+
+// previewLoad legge integrazione, profilo da provare e repository scelto, in sola lettura.
+func (s *Service) previewLoad(ctx context.Context, a Actor, integrationID string, in PreviewInput, out *PreviewOutput) (*Integration, secrets, *profile.Definition, *repoRow, error) {
 	var it *Integration
 	var sec secrets
 	var def *profile.Definition
 	var repo *repoRow
-	out := &PreviewOutput{Assets: []string{}, AssetsRead: []string{}, Deployments: []contract.Deployment{}, GitOps: []contract.Deployment{}, Warnings: []string{}}
 	err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
 		if it, sec, err = s.load(ctx, tx, integrationID); err != nil {
@@ -106,11 +125,7 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 				out.Profile = "nessun profilo: solo i dati base delle Release (tag, data, autore)"
 			}
 		}
-		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.missing_since is null", integrationID)
-		if err != nil {
-			return err
-		}
-		list, err := scanRepos(rows)
+		list, err := liveRepos(ctx, tx, integrationID)
 		if err != nil {
 			return err
 		}
@@ -123,6 +138,13 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 		}
 		return nil
 	})
+	return it, sec, def, repo, err
+}
+
+// Preview prova un profilo su un repository senza salvare.
+func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in PreviewInput) (*PreviewOutput, error) {
+	out := &PreviewOutput{Assets: []string{}, AssetsRead: []string{}, Deployments: []contract.Deployment{}, GitOps: []contract.Deployment{}, Warnings: []string{}}
+	it, sec, def, repo, err := s.previewLoad(ctx, a, integrationID, in, out)
 	if err != nil {
 		return nil, err
 	}
@@ -149,91 +171,115 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 	if !repo.Role.Versions() && in.Tag != "" {
 		return nil, unsupportedVersion(ctx)
 	}
-	fail := func(what string, err error) error {
-		if _, ok := ghapi.IsRateLimited(err); ok || ctx.Err() != nil {
-			return &Error{Status: 503, Code: "github.unavailable", Msg: err.Error()}
-		}
-		out.Warnings = append(out.Warnings, what+": "+err.Error())
-		return nil
+	p := &previewPass{out: out, it: it, def: def, repo: repo, cl: cl, svc: svc, tag: in.Tag}
+	if err := s.previewRelease(ctx, p); err != nil {
+		return nil, err
 	}
+	if err := s.previewDeploymentsAndChecks(ctx, p); err != nil {
+		return nil, err
+	}
+	// Repository GitOps: i deploy di questo servizio.
+	if !repo.Role.Application() {
+		return out, nil
+	}
+	if err := s.previewGitOps(ctx, p); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
-	// Release.
+// previewRelease sceglie la Release da provare e ne mostra gli allegati letti e riassunti.
+func (s *Service) previewRelease(ctx context.Context, p *previewPass) error {
+	rel, err := s.previewPickRelease(ctx, p)
+	if err != nil {
+		return err
+	}
+	if rel == nil && p.tag == "" && p.repo.Role.Versions() {
+		p.out.Warnings = append(p.out.Warnings, "nessuna Release letta dal profilo in questo repository")
+	}
+	if rel != nil {
+		return s.previewReadRelease(ctx, p, rel)
+	}
+	return nil
+}
+
+// previewPickRelease prende la Release del tag richiesto, o l'ultima che il profilo legge.
+func (s *Service) previewPickRelease(ctx context.Context, p *previewPass) (*ghapi.Release, error) {
 	var rel *ghapi.Release
-	if !repo.Role.Versions() && len(def.AssetNames()) == 0 {
-		rel = nil
-	} else if in.Tag != "" {
-		r, err := cl.ReleaseByTag(ctx, repo.FullName, in.Tag)
+	if !p.repo.Role.Versions() && len(p.def.AssetNames()) == 0 {
+		return nil, nil
+	}
+	if p.tag != "" {
+		r, err := p.cl.ReleaseByTag(ctx, p.repo.FullName, p.tag)
 		if err != nil {
-			if e := fail("Release "+in.Tag, err); e != nil {
-				return nil, e
-			}
-		} else {
-			rel = r
+			return nil, p.fail(ctx, "Release "+p.tag, err)
 		}
-	} else if err := cl.Releases(ctx, repo.FullName, 2, func(r ghapi.Release) (bool, error) {
-		if r.Draft || !def.AcceptsRepoTag(repo.FullName, r.TagName, r.Prerelease) {
+		return r, nil
+	}
+	if err := p.cl.Releases(ctx, p.repo.FullName, 2, func(r ghapi.Release) (bool, error) {
+		if r.Draft || !p.def.AcceptsRepoTag(p.repo.FullName, r.TagName, r.Prerelease) {
 			return false, nil
 		}
 		rel = &r
 		return true, nil
 	}); err != nil {
-		if e := fail("Release", err); e != nil {
-			return nil, e
-		}
+		return rel, p.fail(ctx, "Release", err)
 	}
-	if rel == nil && in.Tag == "" && repo.Role.Versions() {
-		out.Warnings = append(out.Warnings, "nessuna Release letta dal profilo in questo repository")
-	}
-	if rel != nil {
-		if repo.Role.Versions() {
-			out.ReleaseTag = rel.TagName
-		}
-		for _, a := range rel.Assets {
-			out.Assets = append(out.Assets, a.Name)
-		}
-		ro, _, err := s.readRelease(ctx, cl, def, svc, repo.FullName, *rel, it.Config.ReleaseEnvironment)
-		if err != nil {
-			if e := fail("Release "+rel.TagName, err); e != nil {
-				return nil, e
-			}
-		} else {
-			r := ro.Release
-			if repo.Role.Versions() {
-				repo.separateVersion(&r)
-				out.Release = &r
-			}
-			out.Warnings = append(out.Warnings, ro.Warnings...)
-			for _, n := range def.AssetNames() {
-				for _, a := range rel.Assets {
-					if a.Name == n {
-						out.AssetsRead = append(out.AssetsRead, n)
-					}
-				}
-			}
-			if ro.SBOM != nil {
-				out.SBOM = &PreviewSBOM{Format: ro.SBOM.Format, Components: profile.SBOMComponents(ro.SBOM.Document), Bytes: len(ro.SBOM.Document)}
-			}
-			if ro.Vulns != nil {
-				pv := &PreviewVulns{Scanner: ro.Vulns.Scanner, Total: len(ro.Vulns.Vulnerabilities), Summary: profile.Summarize(ro.Vulns.Vulnerabilities),
-					Sample: ro.Vulns.Vulnerabilities}
-				if len(pv.Sample) > 10 {
-					pv.Sample = pv.Sample[:10]
-				}
-				if pv.Sample == nil {
-					pv.Sample = []contract.Vulnerability{}
-				}
-				out.Vulns = pv
-			}
-		}
-	}
+	return rel, nil
+}
 
-	// Deployments API e check run, con lo stesso codice della sincronizzazione.
-	in2 := &syncInput{it: it, def: def, verdict: it.Config.VerdictCheck, env: it.Config.ReleaseEnvironment}
-	objs, _, warns, err := s.syncRepo(ctx, cl, in2, repoRow{Repository: repo.Repository}, Scope{Deployments: true, Checks: true, Full: true})
+// previewReadRelease scarica gli allegati della Release e ne riporta rilascio, SBOM e vulnerabilità.
+func (s *Service) previewReadRelease(ctx context.Context, p *previewPass, rel *ghapi.Release) error {
+	out, repo, def := p.out, p.repo, p.def
+	if repo.Role.Versions() {
+		out.ReleaseTag = rel.TagName
+	}
+	for _, a := range rel.Assets {
+		out.Assets = append(out.Assets, a.Name)
+	}
+	ro, _, err := s.readRelease(ctx, p.cl, def, p.svc, repo.FullName, *rel, p.it.Config.ReleaseEnvironment)
+	if err != nil {
+		return p.fail(ctx, "Release "+rel.TagName, err)
+	}
+	r := ro.Release
+	if repo.Role.Versions() {
+		repo.separateVersion(&r)
+		out.Release = &r
+	}
+	out.Warnings = append(out.Warnings, ro.Warnings...)
+	for _, n := range def.AssetNames() {
+		for _, a := range rel.Assets {
+			if a.Name == n {
+				out.AssetsRead = append(out.AssetsRead, n)
+			}
+		}
+	}
+	if ro.SBOM != nil {
+		out.SBOM = &PreviewSBOM{Format: ro.SBOM.Format, Components: profile.SBOMComponents(ro.SBOM.Document), Bytes: len(ro.SBOM.Document)}
+	}
+	if ro.Vulns != nil {
+		pv := &PreviewVulns{Scanner: ro.Vulns.Scanner, Total: len(ro.Vulns.Vulnerabilities), Summary: profile.Summarize(ro.Vulns.Vulnerabilities),
+			Sample: ro.Vulns.Vulnerabilities}
+		if len(pv.Sample) > 10 {
+			pv.Sample = pv.Sample[:10]
+		}
+		if pv.Sample == nil {
+			pv.Sample = []contract.Vulnerability{}
+		}
+		out.Vulns = pv
+	}
+	return nil
+}
+
+// previewDeploymentsAndChecks legge deployment e check run con lo stesso codice della sincronizzazione.
+func (s *Service) previewDeploymentsAndChecks(ctx context.Context, p *previewPass) error {
+	out, it := p.out, p.it
+	in2 := &syncInput{it: it, def: p.def, verdict: it.Config.VerdictCheck, env: it.Config.ReleaseEnvironment}
+	objs, _, warns, err := s.syncRepo(ctx, p.cl, in2, repoRow{Repository: p.repo.Repository}, Scope{Deployments: true, Checks: true, Full: true})
 	out.Warnings = append(out.Warnings, warns...)
 	if err != nil {
-		if e := fail("lettura", err); e != nil {
-			return nil, e
+		if e := p.fail(ctx, "lettura", err); e != nil {
+			return e
 		}
 	}
 	if len(objs.deployments) > 0 {
@@ -248,37 +294,38 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 	} else if err == nil {
 		out.Warnings = append(out.Warnings, "check run dell'ultimo commit non ancora conclusi, o assenti: nessun esito")
 	}
+	return nil
+}
 
-	// Repository GitOps: i deploy di questo servizio.
-	if !repo.Role.Application() {
-		return out, nil
-	}
-	gitRepos := it.Config.GitOpsRepositories
+// previewGitOps legge nei repository GitOps i deploy del servizio provato.
+func (s *Service) previewGitOps(ctx context.Context, p *previewPass) error {
+	out, def := p.out, p.def
+	gitRepos := p.it.Config.GitOpsRepositories
 	if len(gitRepos) == 0 && def != nil && def.GitOps != nil {
 		gitRepos = def.GitOps.Repositories
 	}
 	if len(gitRepos) > 0 && (def == nil || def.GitOps == nil) {
 		out.Warnings = append(out.Warnings, "per leggere i repository GitOps serve un profilo con la sezione gitops")
 	} else if len(gitRepos) > 0 {
-		only := newServiceIndex([]repoRow{{Repository: repo.Repository}})
+		only := newServiceIndex([]repoRow{{Repository: p.repo.Repository}})
 		for _, g := range gitRepos {
-			deps, _, warns, err := s.syncGitOps(ctx, cl, def.GitOps, g, gitopsCursor{}, true, only)
+			deps, _, warns, err := s.syncGitOps(ctx, p.cl, def.GitOps, g, gitopsCursor{}, true, only)
 			for _, w := range warns {
 				if !strings.Contains(w, "senza repository associato") {
 					out.Warnings = append(out.Warnings, g+": "+w)
 				}
 			}
 			if err != nil {
-				if e := fail("GitOps "+g, err); e != nil {
-					return nil, e
+				if e := p.fail(ctx, "GitOps "+g, err); e != nil {
+					return e
 				}
 				continue
 			}
 			out.GitOps = append(out.GitOps, deps...)
 		}
 		if len(out.GitOps) == 0 {
-			out.Warnings = append(out.Warnings, "nessun ambiente del repository GitOps nomina il servizio "+svc.Name)
+			out.Warnings = append(out.Warnings, "nessun ambiente del repository GitOps nomina il servizio "+p.svc.Name)
 		}
 	}
-	return out, nil
+	return nil
 }

@@ -196,99 +196,26 @@ func writeArchive(f *os.File, o Options, m *Manifest, dumpFile string, res *Resu
 	var w io.Writer = bw
 	var enc io.WriteCloser
 	if o.Passphrase != "" {
-		rcp, err := age.NewScryptRecipient(o.Passphrase)
-		if err != nil {
-			return err
-		}
-		if o.WorkFactor > 0 {
-			rcp.SetWorkFactor(o.WorkFactor)
-		}
-		if enc, err = age.Encrypt(bw, rcp); err != nil {
+		var err error
+		if enc, err = newEncryptor(bw, o); err != nil {
 			return err
 		}
 		w = enc
 	}
-	tw := tar.NewWriter(w)
-	var sums []string
-	add := func(name string, r io.Reader, size int64, mtime time.Time) error {
-		hdr := &tar.Header{Name: name, Mode: 0o600, Size: size, ModTime: mtime, Typeflag: tar.TypeReg, Format: tar.FormatPAX}
-		if err := tw.WriteHeader(hdr); err != nil {
-			return err
-		}
-		h := sha256.New()
-		n, err := io.Copy(tw, io.TeeReader(io.LimitReader(r, size), h))
-		if err != nil {
-			return err
-		}
-		if n != size {
-			return fmt.Errorf("%s è cambiato durante il backup (%d byte invece di %d)", name, n, size)
-		}
-		sums = append(sums, hex.EncodeToString(h.Sum(nil))+"  "+name)
-		return nil
-	}
-	addFile := func(name, src string) error {
-		fh, err := os.Open(src)
-		if err != nil {
-			return err
-		}
-		defer fh.Close()
-		fi, err := fh.Stat()
-		if err != nil {
-			return err
-		}
-		return add(name, fh, fi.Size(), fi.ModTime())
-	}
-
-	mb, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		return err
-	}
-	mb = append(mb, '\n')
-	if err := add(manifestName, strings.NewReader(string(mb)), int64(len(mb)), m.CreatedAt); err != nil {
-		return err
-	}
-	if err := addFile(dumpName, dumpFile); err != nil {
+	sink := &tarSink{tw: tar.NewWriter(w)}
+	if err := sink.addManifestAndDump(m, dumpFile); err != nil {
 		return err
 	}
 	for _, sub := range []string{"keys", "files"} {
-		root := filepath.Join(o.DataDir, sub)
-		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				if errors.Is(err, fs.ErrNotExist) && p == root {
-					return nil // cartella non ancora creata: niente da salvare
-				}
-				return err
-			}
-			rel, _ := filepath.Rel(o.DataDir, p)
-			rel = filepath.ToSlash(rel)
-			if d.IsDir() {
-				if rel == "files/tmp" { // caricamenti in corso
-					return fs.SkipDir
-				}
-				return nil
-			}
-			if !d.Type().IsRegular() {
-				return nil
-			}
-			if err := addFile(rel, p); err != nil {
-				return err
-			}
-			if sub == "keys" {
-				res.Keys++
-			} else {
-				res.Files++
-			}
-			return nil
-		})
-		if err != nil {
+		if err := sink.addTree(o.DataDir, sub, res); err != nil {
 			return fmt.Errorf("%s: %w", sub, err)
 		}
 	}
-	body := strings.Join(sums, "\n") + "\n"
-	if err := add(sumsName, strings.NewReader(body), int64(len(body)), m.CreatedAt); err != nil {
+	body := strings.Join(sink.sums, "\n") + "\n"
+	if err := sink.add(sumsName, strings.NewReader(body), int64(len(body)), m.CreatedAt); err != nil {
 		return err
 	}
-	if err := tw.Close(); err != nil {
+	if err := sink.tw.Close(); err != nil {
 		return err
 	}
 	if enc != nil {
@@ -297,6 +224,102 @@ func writeArchive(f *os.File, o Options, m *Manifest, dumpFile string, res *Resu
 		}
 	}
 	return bw.Flush()
+}
+
+// newEncryptor apre il flusso cifrato con la passphrase, con il fattore di lavoro richiesto.
+func newEncryptor(bw io.Writer, o Options) (io.WriteCloser, error) {
+	rcp, err := age.NewScryptRecipient(o.Passphrase)
+	if err != nil {
+		return nil, err
+	}
+	if o.WorkFactor > 0 {
+		rcp.SetWorkFactor(o.WorkFactor)
+	}
+	return age.Encrypt(bw, rcp)
+}
+
+// tarSink scrive le voci dell'archivio e ne accumula le somme di controllo.
+type tarSink struct {
+	tw   *tar.Writer
+	sums []string
+}
+
+// add scrive una voce e ne registra la somma SHA-256, fallendo se la sorgente cambia mentre si legge.
+func (t *tarSink) add(name string, r io.Reader, size int64, mtime time.Time) error {
+	hdr := &tar.Header{Name: name, Mode: 0o600, Size: size, ModTime: mtime, Typeflag: tar.TypeReg, Format: tar.FormatPAX}
+	if err := t.tw.WriteHeader(hdr); err != nil {
+		return err
+	}
+	h := sha256.New()
+	n, err := io.Copy(t.tw, io.TeeReader(io.LimitReader(r, size), h))
+	if err != nil {
+		return err
+	}
+	if n != size {
+		return fmt.Errorf("%s è cambiato durante il backup (%d byte invece di %d)", name, n, size)
+	}
+	t.sums = append(t.sums, hex.EncodeToString(h.Sum(nil))+"  "+name)
+	return nil
+}
+
+// addFile aggiunge un file del disco con la sua dimensione e data; il file si chiude all'uscita.
+func (t *tarSink) addFile(name, src string) error {
+	fh, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer fh.Close()
+	fi, err := fh.Stat()
+	if err != nil {
+		return err
+	}
+	return t.add(name, fh, fi.Size(), fi.ModTime())
+}
+
+// addManifestAndDump scrive per prime le due voci che servono a leggere l'archivio: manifest e dump.
+func (t *tarSink) addManifestAndDump(m *Manifest, dumpFile string) error {
+	mb, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	mb = append(mb, '\n')
+	if err := t.add(manifestName, strings.NewReader(string(mb)), int64(len(mb)), m.CreatedAt); err != nil {
+		return err
+	}
+	return t.addFile(dumpName, dumpFile)
+}
+
+// addTree aggiunge i file regolari di una sottocartella dei dati, saltando i caricamenti in corso.
+func (t *tarSink) addTree(dataDir, sub string, res *Result) error {
+	root := filepath.Join(dataDir, sub)
+	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) && p == root {
+				return nil // cartella non ancora creata: niente da salvare
+			}
+			return err
+		}
+		rel, _ := filepath.Rel(dataDir, p)
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if rel == "files/tmp" { // caricamenti in corso
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		if err := t.addFile(rel, p); err != nil {
+			return err
+		}
+		if sub == "keys" {
+			res.Keys++
+		} else {
+			res.Files++
+		}
+		return nil
+	})
 }
 
 // readDBInfo legge versione del server, migrazioni ed estensioni.

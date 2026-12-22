@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -128,9 +129,8 @@ func (s *Service) StartSubmitAnalysis(ctx context.Context, in SubmitInput) {
 		if err != nil || !st.Enabled || !st.SubmitAnalysis {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `insert into request_ai_intake (tenant_id, request_id, created_by) values (app_tenant(), $1, $2)
-			on conflict do nothing`, in.RequestID, in.Submitter.MemberID)
-		started = err == nil && tag.RowsAffected() == 1
+		n, err := aisql.New(tx).StartIntake(ctx, aisql.StartIntakeParams{RequestID: in.RequestID, CreatedBy: in.Submitter.MemberID})
+		started = err == nil && n == 1
 		return err
 	})
 	if err != nil {
@@ -159,14 +159,13 @@ func (s *Service) submitAnalysis(ctx context.Context, in SubmitInput) {
 		impOutcome, n = s.submitImpacts(ctx, in, reader)
 	}
 	err := s.o.DB.InTenant(ctx, in.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var field, option, status any
+		var field, option, status *string
 		if risk.OptionID != "" {
-			field, option, status = risk.Field, risk.OptionID, "proposed"
+			proposed := "proposed"
+			field, option, status = &risk.Field, &risk.OptionID, &proposed
 		}
-		_, err := tx.Exec(ctx, `update request_ai_intake set state = 'done', risk_outcome = $2, impacts_outcome = $3,
-			risk_field = $4, risk_option_id = $5, risk_reason = $6, risk_status = $7, impacts = $8, finished_at = now()
-			where request_id = $1`, in.RequestID, riskOutcome, impOutcome, field, option, clip.Runes(risk.Reason, 1000), status, n)
-		return err
+		return aisql.New(tx).FinishIntake(ctx, aisql.FinishIntakeParams{RequestID: in.RequestID, RiskOutcome: &riskOutcome, ImpactsOutcome: &impOutcome,
+			RiskField: field, RiskOptionID: option, RiskReason: clip.Runes(risk.Reason, 1000), RiskStatus: status, Impacts: int32(n)})
 	})
 	if err != nil {
 		s.o.Log.Warn("analisi all'invio: esito non salvato", "error", err)
@@ -221,35 +220,13 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 		if target, masker, err = s.cardTarget(ctx, tx, FeatureTriage); err != nil {
 			return err
 		}
-		var driver, unit, deadline string
-		var mandatory bool
-		_ = tx.QueryRow(ctx, `select coalesce(d.driver, ''), d.is_mandatory, coalesce(to_char(d.regulatory_deadline, 'YYYY-MM-DD'), ''), coalesce(u.name, '')
-			from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
-			where d.element_id = $1`, req.ID).Scan(&driver, &mandatory, &deadline, &unit)
-		var b strings.Builder
-		fmt.Fprintf(&b, "titolo: %s\n", clip.Runes(req.Title, 500))
-		if driver != "" {
-			if i := slices.IndexFunc(driverOptions, func(o engine.OptionView) bool { return o.ID == driver }); i >= 0 {
-				driver = driverOptions[i].Name
-			}
-			fmt.Fprintf(&b, "driver: %s\n", driver)
-		}
-		if mandatory {
-			b.WriteString("obbligo normativo: sì")
-			if deadline != "" {
-				b.WriteString(", scadenza " + deadline)
-			}
-			b.WriteString("\n")
-		}
-		if unit != "" {
-			fmt.Fprintf(&b, "unità richiedente: %s\n", unit)
-		}
-		fmt.Fprintf(&b, "descrizione:\n%s", clip.Runes(strings.TrimSpace(req.BodyText), 6000))
+		info, _ := aisql.New(tx).IntakeRequestInfo(ctx, req.ID)
+		b := intakeRiskRequestText(req, info)
 		var cats strings.Builder
 		for _, o := range field.Options {
 			fmt.Fprintf(&cats, "- %s\n", o.Name)
 		}
-		user = tools.Data("request", masker.Mask(b.String())) + "\n\n" + tools.Data("categories", masker.Mask(cats.String()))
+		user = tools.Data("request", masker.Mask(b)) + "\n\n" + tools.Data("categories", masker.Mask(cats.String()))
 		return nil
 	})
 	if err != nil {
@@ -283,6 +260,31 @@ func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine
 	out.Field, out.FieldName, out.OptionID, out.Value = field.Key, field.Name, field.Options[i].ID, field.Options[i].Name
 	out.Reason = clip.Runes(strings.TrimSpace(parsed.Reason), 1000)
 	return IntakeOK
+}
+
+// intakeRiskRequestText descrive la richiesta al modello: titolo, driver, obbligo normativo, unità e descrizione.
+func intakeRiskRequestText(req *engine.Element, info aisql.IntakeRequestInfoRow) string {
+	driver, unit, deadline, mandatory := info.Driver, info.Unit, info.Deadline, info.IsMandatory
+	var b strings.Builder
+	fmt.Fprintf(&b, "titolo: %s\n", clip.Runes(req.Title, 500))
+	if driver != "" {
+		if i := slices.IndexFunc(driverOptions, func(o engine.OptionView) bool { return o.ID == driver }); i >= 0 {
+			driver = driverOptions[i].Name
+		}
+		fmt.Fprintf(&b, "driver: %s\n", driver)
+	}
+	if mandatory {
+		b.WriteString("obbligo normativo: sì")
+		if deadline != "" {
+			b.WriteString(", scadenza " + deadline)
+		}
+		b.WriteString("\n")
+	}
+	if unit != "" {
+		fmt.Fprintf(&b, "unità richiedente: %s\n", unit)
+	}
+	fmt.Fprintf(&b, "descrizione:\n%s", clip.Runes(strings.TrimSpace(req.BodyText), 6000))
+	return b.String()
 }
 
 // submitImpacts chiede le applicazioni impattate e salva le proposte dell'invio.
@@ -320,20 +322,17 @@ func (s *Service) SubmitIntake(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	out := &Intake{}
-	var field, option, status, riskOut, impOut *string
-	var reason string
-	err = tx.QueryRow(ctx, `select state, risk_outcome, impacts_outcome, risk_field, risk_option_id, risk_reason, risk_status, impacts, created_at, finished_at
-		from request_ai_intake where request_id = $1`, req.ID).Scan(&out.State, &riskOut, &impOut, &field, &option, &reason, &status,
-		&out.Impacts, &out.CreatedAt, &out.FinishedAt)
+	row, err := aisql.New(tx).IntakeOfRequest(ctx, req.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	out.RiskOutcome, out.ImpactsOutcome = sqlval.Deref(riskOut), sqlval.Deref(impOut)
-	if field != nil && option != nil && status != nil {
-		if out.Risk, err = s.intakeRisk(ctx, tx, req, *field, *option, *status, reason); err != nil {
+	out.State, out.Impacts, out.CreatedAt, out.FinishedAt = row.State, int(row.Impacts), row.CreatedAt, row.FinishedAt
+	out.RiskOutcome, out.ImpactsOutcome = sqlval.Deref(row.RiskOutcome), sqlval.Deref(row.ImpactsOutcome)
+	if row.RiskField != nil && row.RiskOptionID != nil && row.RiskStatus != nil {
+		if out.Risk, err = s.intakeRisk(ctx, tx, req, *row.RiskField, *row.RiskOptionID, *row.RiskStatus, row.RiskReason); err != nil {
 			return nil, err
 		}
 	}
@@ -396,9 +395,8 @@ func (s *Service) DecideIntakeRisk(ctx context.Context, tenantID string, actor e
 			return err
 		}
 		reqID = req.ID
-		var field, option, status *string
-		err = tx.QueryRow(ctx, `select risk_field, risk_option_id, risk_status from request_ai_intake where request_id = $1 for update`, req.ID).
-			Scan(&field, &option, &status)
+		lock, err := aisql.New(tx).LockIntakeRisk(ctx, req.ID)
+		field, option, status := lock.RiskField, lock.RiskOptionID, lock.RiskStatus
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (field == nil || option == nil)) {
 			return ErrNotFound
 		}
@@ -409,18 +407,7 @@ func (s *Service) DecideIntakeRisk(ctx context.Context, tenantID string, actor e
 			return &Error{Status: 409, Code: "ai.proposal_decided", Msg: "la proposta è già stata decisa"}
 		}
 		if accept {
-			f, err := s.riskField(ctx, tx)
-			if err != nil {
-				return err
-			}
-			if f == nil || f.Key != *field || !slices.ContainsFunc(f.Options, func(o engine.OptionView) bool { return o.ID == *option }) {
-				return invalid("risk", "ai.risk_option_gone", "la categoria proposta non è più fra quelle configurate")
-			}
-			var v any = *option
-			if f.Multi {
-				v = []any{*option}
-			}
-			if _, err := s.o.Tools.Engine.Update(ctx, tx, actor, req.ID, engine.UpdateInput{Version: req.Version, Fields: map[string]any{f.Key: v}}); err != nil {
+			if err := s.applyIntakeRisk(ctx, tx, actor, req, *field, *option); err != nil {
 				return err
 			}
 		}
@@ -428,9 +415,7 @@ func (s *Service) DecideIntakeRisk(ctx context.Context, tenantID string, actor e
 		if accept {
 			st = "accepted"
 		}
-		_, err = tx.Exec(ctx, `update request_ai_intake set risk_status = $2, decided_by = $3, decided_at = now() where request_id = $1`,
-			req.ID, st, actor.MemberID)
-		return err
+		return aisql.New(tx).DecideIntakeRisk(ctx, aisql.DecideIntakeRiskParams{RequestID: req.ID, RiskStatus: &st, DecidedBy: &actor.MemberID})
 	})
 	if err != nil {
 		return nil, err
@@ -448,4 +433,22 @@ func (s *Service) DecideIntakeRisk(ctx context.Context, tenantID string, actor e
 		return err
 	})
 	return out, err
+}
+
+// applyIntakeRisk scrive nella richiesta la categoria proposta, se è ancora fra quelle configurate.
+func (s *Service) applyIntakeRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, req *engine.Element, field, option string) error {
+	f, err := s.riskField(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if f == nil || f.Key != field || !slices.ContainsFunc(f.Options, func(o engine.OptionView) bool { return o.ID == option }) {
+		return invalid("risk", "ai.risk_option_gone", "la categoria proposta non è più fra quelle configurate")
+	}
+	var v any = option
+	if f.Multi {
+		v = []any{option}
+	}
+	// I campi di un elemento sono personalizzabili per tipo: il motore li vuole in una mappa.
+	_, err = s.o.Tools.Engine.Update(ctx, tx, actor, req.ID, engine.UpdateInput{Version: req.Version, Fields: map[string]any{f.Key: v}})
+	return err
 }

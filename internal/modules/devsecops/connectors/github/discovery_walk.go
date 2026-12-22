@@ -10,6 +10,7 @@ import (
 	"strings"
 )
 
+// Reference è il riferimento stabile al passaggio, nella forma repo/percorso@commit#Lriga.
 func (e Evidence) Reference() string {
 	return fmt.Sprintf("%s/%s@%s#L%d", e.Repo, e.Path, e.Commit, e.Line)
 }
@@ -19,7 +20,8 @@ func (e Evidence) Reference() string {
 var importHint = regexp.MustCompile(`(?m)^\s*(?:(?:import|from|using|require|export|include|#include)\b[^\n]{0,180}?["'<]|(?:\w+\s+)?"|(?:from|import|using)\s+)([.a-zA-Z0-9_/-]{3,170})["'>; \t]?`)
 var symbolHint = regexp.MustCompile(`\b[A-Z][a-zA-Z0-9]{4,60}\b`)
 
-func nearbyPaths(file, text string, tree []string) []string {
+// importedPaths estrae dal testo i percorsi che i suggerimenti di import fanno supporre.
+func importedPaths(file, text string) map[string]bool {
 	paths := map[string]bool{}
 	for _, match := range importHint.FindAllStringSubmatch(text, 40) {
 		raw := match[1]
@@ -34,10 +36,41 @@ func nearbyPaths(file, text string, tree []string) []string {
 			paths[strings.ReplaceAll(raw, ".", "/")] = true
 		}
 	}
+	return paths
+}
+
+// mentionedSymbols raccoglie, in minuscolo, i nomi che sembrano simboli citati nel testo.
+func mentionedSymbols(text string) map[string]bool {
 	symbols := map[string]bool{}
 	for _, name := range symbolHint.FindAllString(text, 100) {
 		symbols[strings.ToLower(name)] = true
 	}
+	return symbols
+}
+
+// linkScore dà il peso del legame tra un file dell'albero e i percorsi e i simboli citati (0 = nessun legame).
+func linkScore(f string, paths, symbols map[string]bool) int {
+	stem := strings.TrimSuffix(f, path.Ext(f))
+	dir := path.Dir(f)
+	switch {
+	case paths[stem] || paths[f]:
+		return 6
+	case paths[dir] && dir != ".":
+		return 4
+	case symbols[strings.ToLower(path.Base(stem))]:
+		return 3
+	}
+	for ref := range paths {
+		if len(ref) >= 5 && (strings.HasSuffix(stem, "/"+ref) || strings.HasSuffix(ref, "/"+dir) && dir != "." && strings.Contains(dir, "/")) {
+			return 2
+		}
+	}
+	return 0
+}
+
+func nearbyPaths(file, text string, tree []string) []string {
+	paths := importedPaths(file, text)
+	symbols := mentionedSymbols(text)
 	type link struct {
 		file  string
 		score int
@@ -47,24 +80,7 @@ func nearbyPaths(file, text string, tree []string) []string {
 		if f == file || !safeDiscoveryPath(f) || (path.Ext(f) == ".md" && path.Ext(file) != ".md") {
 			continue
 		}
-		stem := strings.TrimSuffix(f, path.Ext(f))
-		dir := path.Dir(f)
-		score := 0
-		if paths[stem] || paths[f] {
-			score = 6
-		} else if paths[dir] && dir != "." {
-			score = 4
-		} else if symbols[strings.ToLower(path.Base(stem))] {
-			score = 3
-		} else {
-			for ref := range paths {
-				if len(ref) >= 5 && (strings.HasSuffix(stem, "/"+ref) || strings.HasSuffix(ref, "/"+dir) && dir != "." && strings.Contains(dir, "/")) {
-					score = 2
-					break
-				}
-			}
-		}
-		if score > 0 {
+		if score := linkScore(f, paths, symbols); score > 0 {
 			links = append(links, link{f, score})
 		}
 	}
@@ -115,12 +131,11 @@ type candidatePath struct {
 	depth     int
 }
 
-func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, partial bool, read func(string) ([]byte, error)) ([]Evidence, bool, error) {
-	terms = sourceTerms(repo, terms)
-	roots := rankPaths(tree, terms)
+// walkQueue prepara i primi candidati: i percorsi che corrispondono ai termini e, se nessun file è
+// nominato esplicitamente, i punti d'ingresso convenzionali.
+func walkQueue(tree, terms, roots []string) (queue []candidatePath, exact bool) {
 	// A named source file takes precedence over guesses from unrelated paths.
-	exact := len(roots) > 0 && slices.Contains(terms, strings.ToLower(path.Base(roots[0])))
-	var queue []candidatePath
+	exact = len(roots) > 0 && slices.Contains(terms, strings.ToLower(path.Base(roots[0])))
 	for _, f := range roots {
 		if exact && !slices.Contains(terms, strings.ToLower(path.Base(f))) {
 			continue
@@ -138,6 +153,29 @@ func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, p
 			queue = append(queue, candidatePath{file: f})
 		}
 	}
+	return queue, exact
+}
+
+// nextCandidates elenca i file vicini a x ancora da leggere; «via» dice da quale file si è arrivati, se x era rilevante.
+func nextCandidates(x candidatePath, text string, tree []string, seen map[string]bool, relevant bool) []candidatePath {
+	var next []candidatePath
+	for _, f := range nearbyPaths(x.file, text, tree) {
+		if seen[f] {
+			continue
+		}
+		via := ""
+		if relevant {
+			via = x.file
+		}
+		next = append(next, candidatePath{file: f, via: via, depth: x.depth + 1})
+	}
+	return next
+}
+
+func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, partial bool, read func(string) ([]byte, error)) ([]Evidence, bool, error) {
+	terms = sourceTerms(repo, terms)
+	roots := rankPaths(tree, terms)
+	queue, exact := walkQueue(tree, terms, roots)
 	limit := excerptRunes
 	if exact && len(queue) == 1 {
 		limit *= 2
@@ -175,19 +213,8 @@ func walkEvidence(ctx context.Context, repo, sha string, tree, terms []string, p
 		if exact || x.depth >= 2 || len(out) == 3 {
 			continue
 		}
-		var next []candidatePath
-		for _, f := range nearbyPaths(x.file, text, tree) {
-			if seen[f] {
-				continue
-			}
-			via := ""
-			if relevant {
-				via = x.file
-			}
-			next = append(next, candidatePath{file: f, via: via, depth: x.depth + 1})
-		}
 		// Prefer direct matches before inferred references.
-		queue = append(queue, next...)
+		queue = append(queue, nextCandidates(x, text, tree, seen, relevant)...)
 	}
 	out, replaced := addCompanion(out, extra, best, terms)
 	return out, partial || replaced || len(queue) > 0, nil

@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/metricssql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/telemetry"
@@ -24,9 +26,7 @@ type RecomputeReport struct {
 }
 
 func (s *Service) tenantID(ctx context.Context, tx pgx.Tx) (string, error) {
-	var t string
-	err := tx.QueryRow(ctx, "select app_tenant()::text").Scan(&t)
-	return t, err
+	return metricssql.New(tx).TenantID(ctx)
 }
 
 // recompute ricalcola e salva i punti dei periodi (tutta la finestra se full, altrimenti il
@@ -57,7 +57,7 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, full bool) (Recomput
 	rep.Deploys, rep.Incidnt = len(data.deploys), len(data.incidents)
 	pts := data.computePoints(tenant, st, now, full)
 	for _, p := range periods {
-		if _, err := tx.Exec(ctx, `delete from metric_points where metric_key like 'dora.%' and period = $1 and at >= $2`, p, windowFrom(now, p, full)); err != nil {
+		if err := metricssql.New(tx).DoraPointsDelete(ctx, metricssql.DoraPointsDeleteParams{Period: p, FromAt: windowFrom(now, p, full)}); err != nil {
 			return rep, err
 		}
 	}
@@ -69,25 +69,22 @@ func (s *Service) recompute(ctx context.Context, tx pgx.Tx, full bool) (Recomput
 		pts = pts[n:]
 	}
 	rep.Points = 0
-	_ = tx.QueryRow(ctx, `select count(*) from metric_points where metric_key like 'dora.%'`).Scan(&rep.Points)
+	if n, err := metricssql.New(tx).DoraPointsCount(ctx); err == nil {
+		rep.Points = int(n)
+	}
 	return rep, nil
 }
 
 func insertPoints(ctx context.Context, tx pgx.Tx, pts []Point) error {
 	n := len(pts)
 	scope, subj, period, key, dims := make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
-	at, val := make([]time.Time, n), make([]float64, n)
+	at, val := make([]pgtype.Timestamptz, n), make([]float64, n)
 	for i, p := range pts {
-		scope[i], subj[i], period[i], key[i], at[i], val[i] = p.Subject.Scope, p.Subject.ID, p.Period, p.Key, p.At, p.Value
+		scope[i], subj[i], period[i], key[i], at[i], val[i] = p.Subject.Scope, p.Subject.ID, p.Period, p.Key, pgtype.Timestamptz{Time: p.At, Valid: true}, p.Value
 		raw, _ := json.Marshal(p.Dims)
 		dims[i] = string(raw)
 	}
-	_, err := tx.Exec(ctx, `insert into metric_points (tenant_id, metric_key, scope, subject_id, subject_element_id, period, at, value, dims)
-		select app_tenant(), k, sc, sid::uuid, case when sc in ('application', 'asset') then sid::uuid end, pe, t, v, dm::jsonb
-		from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::timestamptz[], $6::float8[], $7::text[]) as x(k, sc, sid, pe, t, v, dm)
-		on conflict (tenant_id, metric_key, scope, period, subject_id, at) do update set value = excluded.value, dims = excluded.dims`,
-		key, scope, subj, period, at, val, dims)
-	return err
+	return metricssql.New(tx).DoraPointsInsert(ctx, metricssql.DoraPointsInsertParams{Keys: key, Scopes: scope, Subjects: subj, Periods: period, Ats: at, Vals: val, Dims: dims})
 }
 
 // Recompute ricalcola i punti (ricalcolo a richiesta: tutta la finestra), con
@@ -121,13 +118,7 @@ func (s *Service) RunDora(ctx context.Context, d *db.DB, interval time.Duration,
 		var failed error
 		defer func() { finish(total, failed) }()
 		full := s.now().Sub(lastFull) >= 23*time.Hour
-		rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from services`)
-		if err != nil {
-			failed = err
-			log.Warn("metriche DORA: elenco dei tenant", "error", err)
-			return
-		}
-		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		tenants, err := metricssql.New(d.Owner).DoraTenants(ctx)
 		if err != nil {
 			failed = err
 			log.Warn("metriche DORA: elenco dei tenant", "error", err)
@@ -237,20 +228,20 @@ type Dashboard struct {
 // subjectName: nome leggibile del soggetto (vuoto se non esiste).
 func subjectName(ctx context.Context, tx pgx.Tx, scope, id string) (string, error) {
 	var name string
-	var q string
+	var err error
+	q := metricssql.New(tx)
 	switch scope {
 	case ScopeTenant:
 		return i18n.Phrase(i18n.Lang(ctx), "Tutta l'organizzazione"), nil
 	case ScopeTeam:
-		q = `select name from org_units where id::text = $1 and kind = 'team'`
+		name, err = q.DoraTeamName(ctx, id)
 	case ScopeService:
-		q = `select name from services where id::text = $1`
+		name, err = q.DoraServiceName(ctx, id)
 	case ScopeApplication, ScopeAsset:
-		q = `select e.ref || ' ' || e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`
+		name, err = q.DoraElementName(ctx, id)
 	default:
 		return "", engine.InvalidValue("scope", "ambito non valido")
 	}
-	err := tx.QueryRow(ctx, q, id).Scan(&name)
 	if err == pgx.ErrNoRows {
 		return "", engine.ErrNotFound
 	}
@@ -271,30 +262,25 @@ func resolveSubject(ctx context.Context, tx pgx.Tx, scope, ref, tenant string) (
 }
 
 func subjectsOf(ctx context.Context, tx pgx.Tx, scope, period string, since time.Time) ([]SubjectRef, error) {
-	var q string
+	q := metricssql.New(tx)
+	out := []SubjectRef{}
 	switch scope {
 	case ScopeTeam:
-		q = `select m.subject_id::text, t.name from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
-			join org_units t on t.tenant_id = app_tenant() and t.id = m.subject_id order by t.name`
+		rows, err := q.DoraTeamSubjects(ctx, metricssql.DoraTeamSubjectsParams{Scope: scope, Period: period, Since: since})
+		for _, r := range rows {
+			out = append(out, SubjectRef{Scope: scope, ID: r.ID, Name: r.Name})
+		}
+		return out, err
 	case ScopeService:
-		q = `select m.subject_id::text, t.name from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
-			join services t on t.tenant_id = app_tenant() and t.id = m.subject_id order by t.name`
-	default:
-		q = `select m.subject_id::text, e.ref || ' ' || e.title from (select distinct subject_id from metric_points where scope = $1 and period = $2 and at >= $3 and metric_key = 'dora.deploy_frequency') m
-			join elements e on e.tenant_id = app_tenant() and e.id = m.subject_id join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id order by e.title`
+		rows, err := q.DoraServiceSubjects(ctx, metricssql.DoraServiceSubjectsParams{Scope: scope, Period: period, Since: since})
+		for _, r := range rows {
+			out = append(out, SubjectRef{Scope: scope, ID: r.ID, Name: r.Name})
+		}
+		return out, err
 	}
-	rows, err := tx.Query(ctx, q, scope, period, since)
-	if err != nil {
-		return nil, err
-	}
-	var out []SubjectRef
-	var r SubjectRef
-	_, err = pgx.ForEachRow(rows, []any{&r.ID, &r.Name}, func() error {
+	rows, err := q.DoraElementSubjects(ctx, metricssql.DoraElementSubjectsParams{Scope: scope, Period: period, Since: since})
+	for _, r := range rows {
 		out = append(out, SubjectRef{Scope: scope, ID: r.ID, Name: r.Name})
-		return nil
-	})
-	if out == nil {
-		out = []SubjectRef{}
 	}
 	return out, err
 }
@@ -303,36 +289,27 @@ type storedPoint struct {
 	key   string
 	at    time.Time
 	value float64
-	dims  map[string]any
+	dims  doraPointDims
 }
 
 func readSeries(ctx context.Context, tx pgx.Tx, scope, subject, period string, since time.Time) (map[time.Time]map[string]storedPoint, error) {
-	rows, err := tx.Query(ctx, `select metric_key, at, value, dims from metric_points
-		where scope = $1 and subject_id::text = $2 and period = $3 and at >= $4 and metric_key like 'dora.%'`, scope, subject, period, since)
+	rows, err := metricssql.New(tx).DoraSeries(ctx, metricssql.DoraSeriesParams{Scope: scope, Subject: subject, Period: period, Since: since})
 	if err != nil {
 		return nil, err
 	}
 	out := map[time.Time]map[string]storedPoint{}
-	var p storedPoint
-	var raw []byte
-	_, err = pgx.ForEachRow(rows, []any{&p.key, &p.at, &p.value, &raw}, func() error {
-		q := p
-		q.at = q.at.UTC()
-		q.key = strings.TrimPrefix(q.key, pointPrefix)
-		_ = json.Unmarshal(raw, &q.dims)
+	for _, r := range rows {
+		q := storedPoint{key: strings.TrimPrefix(r.MetricKey, pointPrefix), at: r.At.UTC(), value: r.Value}
+		_ = json.Unmarshal(r.Dims, &q.dims)
 		if out[q.at] == nil {
 			out[q.at] = map[string]storedPoint{}
 		}
 		out[q.at][q.key] = q
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }
 
-func levelName(dims map[string]any) string {
-	l, _ := dims["level"].(string)
-	return l
-}
+func levelName(dims doraPointDims) string { return dims.Level }
 
 // Dashboard compone la pagina: quattro numeri dell'ultimo periodo concluso con il confronto
 // con il precedente, le serie dei grafici e il confronto tra i soggetti dell'ambito
@@ -394,8 +371,8 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	var computed *time.Time
-	if err := tx.QueryRow(ctx, `select max(at) from metric_points where metric_key = 'dora.deploy_frequency' and period = $1`, period).Scan(&computed); err != nil {
+	computed, err := metricssql.New(tx).DoraComputedAt(ctx, period)
+	if err != nil {
 		return nil, err
 	}
 	dash.Computed = computed != nil
@@ -414,12 +391,12 @@ func (s *Service) Dashboard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		if p, ok := series[last][m.Key]; ok {
 			v := p.value
 			c.Value, c.Level = &v, levelName(p.dims)
-			if n, ok := p.dims["attempts"].(float64); ok && m.Key == MetricFailure {
-				c.N = int(n)
-			} else if n, ok := p.dims["n"].(float64); ok {
-				c.N = int(n)
-			} else if n, ok := p.dims["deploys"].(float64); ok {
-				c.N = int(n)
+			if n := p.dims.Attempts; n != nil && m.Key == MetricFailure {
+				c.N = *n
+			} else if n := p.dims.N; n != nil {
+				c.N = *n
+			} else if n := p.dims.Deploys; n != nil {
+				c.N = *n
 			}
 		}
 		if p, ok := series[prev][m.Key]; ok {
@@ -470,42 +447,36 @@ func (s *Service) compare(ctx context.Context, tx pgx.Tx, scope, period string, 
 	for _, x := range subs {
 		names[x.ID] = x.Name
 	}
-	rows, err := tx.Query(ctx, `select subject_id::text, metric_key, value, dims from metric_points
-		where scope = $1 and period = $2 and at = $3 and metric_key like 'dora.%'`, scope, period, at)
+	points, err := metricssql.New(tx).DoraComparePoints(ctx, metricssql.DoraComparePointsParams{Scope: scope, Period: period, At: at})
 	if err != nil {
 		return nil, err
 	}
 	byID := map[string]*CompareRow{}
-	var id, key string
-	var val float64
-	var raw []byte
-	if _, err := pgx.ForEachRow(rows, []any{&id, &key, &val, &raw}, func() error {
+	for _, p := range points {
+		id := p.ID
 		if names[id] == "" {
-			return nil
+			continue
 		}
 		r := byID[id]
 		if r == nil {
 			r = &CompareRow{ID: id, Name: names[id], Values: map[string]*float64{}, Levels: map[string]string{}}
 			byID[id] = r
 		}
-		var dims map[string]any
-		_ = json.Unmarshal(raw, &dims)
-		key = strings.TrimPrefix(key, pointPrefix)
+		var dims doraPointDims
+		_ = json.Unmarshal(p.Dims, &dims)
+		key := strings.TrimPrefix(p.MetricKey, pointPrefix)
 		if key == metricLevel {
 			r.Level = levelName(dims)
-			return nil
+			continue
 		}
-		v := val
+		v := p.Value
 		r.Values[key], r.Levels[key] = &v, levelName(dims)
-		if n, ok := dims["deploys"].(float64); ok {
-			r.Deploys = int(n)
+		if n := dims.Deploys; n != nil {
+			r.Deploys = *n
 		}
-		if n, ok := dims["attempts"].(float64); ok {
-			r.Attempts = int(n)
+		if n := dims.Attempts; n != nil {
+			r.Attempts = *n
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	out := make([]CompareRow, 0, len(byID))
 	for _, r := range byID {
