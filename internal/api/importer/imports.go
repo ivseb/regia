@@ -51,6 +51,7 @@ func (s *Server) importRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/imports/{id}/rollback", ad(s.rollbackImportRun))
 }
 
+// listImportRuns elenca le ultime importazioni dell'organizzazione, senza analisi ed errori; riservato a chi amministra.
 func (s *Server) listImportRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Importer.Runs(r.Context(), tx, shared.ActorOf(r, p))
@@ -58,12 +59,14 @@ func (s *Server) listImportRuns(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// importCatalog restituisce i dati dell'organizzazione che servono alla mappatura di un'importazione; riservato a chi amministra.
 func (s *Server) importCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*importer.Catalog, error) {
 		return s.Importer.GetCatalog(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// getImportRun restituisce una importazione con il suo stato; riservato a chi amministra.
 func (s *Server) getImportRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*importer.Run, error) {
 		return s.Importer.GetRun(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -136,6 +139,8 @@ func (s *Server) uploadImport(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	}
 }
 
+// connectImport avvia un'importazione leggendo i dati direttamente da un'API esterna, dopo averne verificato le credenziali.
+// Risponde con l'importazione, che resta in verifica finché i dati non sono letti e analizzati.
 func (s *Server) connectImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in importer.Connection
 	if !shared.DecodeJSON(w, r, &in) {
@@ -149,6 +154,8 @@ func (s *Server) connectImport(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusCreated, run)
 }
 
+// saveImportMapping salva la mappatura di un'importazione e ne rifà l'analisi se cambiano i ruoli delle colonne.
+// I problemi della mappatura sono restituiti nella risposta; l'anteprima già calcolata decade.
 func (s *Server) saveImportMapping(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in importer.Mapping
 	if !shared.DecodeJSON(w, r, &in) {
@@ -159,18 +166,21 @@ func (s *Server) saveImportMapping(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// suggestImportMapping ricalcola la mappatura proposta sui dati attuali dell'organizzazione, per esempio dopo aver invitato persone.
 func (s *Server) suggestImportMapping(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*importer.Mapping, error) {
 		return s.Importer.Suggest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// applyImportProfile applica un profilo di mappatura a un'importazione: le voci del profilo prendono il posto di quelle proposte.
 func (s *Server) applyImportProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*importer.MappingResult, error) {
 		return s.Importer.ApplyProfile(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("pid"))
 	})
 }
 
+// previewImportRun calcola il piano completo dell'importazione senza salvare nulla: conteggi, errori e avvisi riga per riga.
 func (s *Server) previewImportRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Now().Add(10 * time.Minute))
@@ -182,6 +192,8 @@ func (s *Server) previewImportRun(w http.ResponseWriter, r *http.Request, p *aut
 	shared.WriteJSON(w, http.StatusOK, run)
 }
 
+// startImportRun avvia in background l'importazione dopo l'anteprima, oppure riprende una interrotta o fallita.
+// Dopo un riavvio per una importazione da API serve inviare di nuovo il token (e l'email).
 func (s *Server) startImportRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in startInput
 	if r.ContentLength != 0 && !shared.DecodeJSON(w, r, &in) {
@@ -215,6 +227,8 @@ func (s *Server) reconnect(r *http.Request, p *auth.Principal, token, email stri
 	return c, err
 }
 
+// rollbackImportRun avvia in background l'annullamento di un'importazione completata o interrotta.
+// Si annulla solo se non c'è un'altra importazione in corso; gli elementi toccati dopo l'importazione restano.
 func (s *Server) rollbackImportRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	run, err := s.Importer.Rollback(r.Context(), p.TenantID, shared.ActorOf(r, p), r.PathValue("id"))
 	if err != nil {
@@ -224,6 +238,7 @@ func (s *Server) rollbackImportRun(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusAccepted, run)
 }
 
+// listWorkImportProfiles elenca i profili di mappatura salvati per le importazioni.
 func (s *Server) listWorkImportProfiles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Importer.Profiles(r.Context(), tx, shared.ActorOf(r, p))
@@ -231,6 +246,7 @@ func (s *Server) listWorkImportProfiles(w http.ResponseWriter, r *http.Request, 
 	})
 }
 
+// saveWorkImportProfile crea un profilo di mappatura (senza identificativo nel percorso) o ne modifica uno esistente.
 func (s *Server) saveWorkImportProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in importer.ProfileInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -245,6 +261,7 @@ func (s *Server) saveWorkImportProfile(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// deleteWorkImportProfile elimina un profilo di mappatura salvato.
 func (s *Server) deleteWorkImportProfile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Importer.DeleteProfile(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("pid"))
