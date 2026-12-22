@@ -2,6 +2,8 @@
 
 Per iniziare da un solo gruppo consulta [Adozione progressiva delle vulnerabilità](cve-adoption.md).
 
+Chi risponde della sicurezza e vuole prima il quadro e le decisioni parte da [Sicurezza in sintesi](security-posture.md).
+
 Il DevSecOps di Regia risponde a sei domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.
 
 | Pagina | A che cosa risponde |

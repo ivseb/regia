@@ -44,7 +44,7 @@ La simulazione usa **48 ore consecutive dalla prima rilevazione**, incluse le ul
 - Gli aperti si suddividono in *in termine*, *in scadenza* e *in ritardo*. **Aperti senza prova recente** seleziona un sottoinsieme già incluso. Manca una produzione nota o la conferma recente dello scanner originario su almeno una versione produttiva.
 - Le deroghe costituiscono un insieme separato. La relativa esposizione può persistere.
 - Per le critiche risolte o chiuse negli ultimi 90 giorni si confrontano gli istanti esatti della prima rilevazione e della chiusura. Apri **Entro 48 h** per il numeratore, **Chiusi o risolti** per il denominatore. Le prove sulle installazioni descrivono la situazione attuale. Una chiusura dichiarata manualmente può lasciare evidenze da verificare.
-- La vista considera i servizi presenti nel pannello. L'elenco completo include anche rilievi manuali privi di servizio. Una segnalazione avverte se il pannello raggiunge il limite di 600 servizi o il dettaglio delle critiche quello di 5.000 rilievi.
+- La vista considera i servizi presenti nel pannello. L'elenco completo include anche rilievi manuali privi di servizio. Una segnalazione avverte se il dettaglio delle critiche raggiunge il limite di 5.000 rilievi.
 
 **Da convalidare con Sicurezza ed Esercizio.** Prima di usare questo confronto come misura aziendale, concordare gravità e ambienti inclusi, evento iniziale, calendario, eventuali sospensioni, mitigazioni, deroghe, riaperture, frequenza minima delle fonti ed evidenza necessaria per fermare il conteggio.
 
@@ -76,6 +76,8 @@ Prima di correggere ci si chiede se la vulnerabilità ci tocca davvero. Da **Cer
 - **Ci riguarda: va corretta**: conferma il triage.
 
 La dichiarazione vale per la CVE su un pacchetto o su tutti, su un'applicazione o su tutte, e **anche per i report che arriveranno**: si scrive una volta. Ha sempre una scadenza, al massimo un anno; scaduta o ritirata, le vulnerabilità tornano da correggere da sole. Se più dichiarazioni si sovrappongono, vince la più specifica.
+
+Se la regola della **seconda persona** è accesa, per i problemi sopra la soglia «non ci riguarda» e «falso positivo» hanno effetto solo dopo la conferma di un'altra persona della sicurezza: vedi [Sicurezza in sintesi](security-posture.md#quanto-essere-severi).
 
 Chi la scrive: chi fa sicurezza (permesso «Gestire le vulnerabilità»), ovunque; il referente del team owner, solo per le applicazioni del suo team.
 

@@ -121,9 +121,10 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 The process shown is the one in the example. In Regia the organisation adapts it to itself, without changing code. For this topic you can change:
 
 - **Fix times (SLA).** In Configuration → Vulnerability rules, the "Deadlines" tab: days by severity and by application criticality, the notice period, automatic assignment to the owning team and escalations (who is told before and after the deadline). Before saving you see how many of today's vulnerabilities would be overdue.
+- **How strict to be.** In the same tab three ready-made levels (Cautious, Balanced, Basic) fill in the rules. You can require a second person to say that a serious problem does not count, and a shorter time for problems already used in attacks. See [Security at a glance](../../security-posture.md) (in Italian).
 - **Exceptions.** In the "Exceptions" tab of the same page: the maximum duration, and who approves depending on the risk level, with one or more steps in sequence. In the example one rule calls for Elena Conti and then Federica Gatti.
 - **Fixes, CI actions and Renovate.** In the other tabs: how fixes are prepared, which actions Regia may start in CI (outside production only, approved by security) and the policy for automatic dependency updates. See [Prepare vulnerabilities](../../vulnerability-prep.md) (in Italian).
-- **Gate and branch rules.** In Configuration → Release gate: for each environment the mode (block, warn, off) and the rules (vulnerabilities, pipeline checks, approved change, release window, requirements, free conditions); and who may approve an override. Branches and environments are described in "Prepare → Environments and branches".
+- **Gate and branch rules.** In Configuration → Release gate: for each environment the mode (block, warn, off) and the rules (vulnerabilities, code findings, pipeline checks, approved change, release window, requirements, free conditions); and who may approve an override. Branches and environments are described in "Prepare → Environments and branches".
 - **DevSecOps policy.** In Configuration → DevSecOps → Policy: which checks every pipeline must run; the "Who follows it" tab says who really runs them. In Configuration → DevSecOps also the certification sections and the closing keywords.
 - **Integrations.** GitHub, GitLab and Gitea to read repositories and pipelines; Sonar for code quality; ServiceNow for changes and incidents; ALM for tests: [GitHub](../../devsecops-github.md), [GitLab](../../devsecops-gitlab.md), [Gitea](../../devsecops-gitea.md), [Sonar](../../devsecops-sonar.md), [ServiceNow](../../devsecops-servicenow.md), [ALM](../../devsecops-alm.md) (all in Italian).
 - **Who configures.** The "Configure DevSecOps" permission (the "DevSecOps lead" role) lets someone change times, gate and policy without being an administrator: [Configuration owners](../../config-owners.md) (in Italian).
@@ -132,6 +133,7 @@ To include change data in the minutes, see [Insert release note](10-documents.md
 
 ## Good to know
 
+- Whoever answers for security can start from **DevSecOps → Security at a glance**: one line for each thing to know or decide, with a report to print. Whoever answers for an application finds their list in **My applications**.
 - Regia runs no scans: if the pipeline sends nothing, there is nothing to see. "Never scanned" does not mean "clean".
 - The numbers refer to the last scan received, and the page shows its date. To see new vulnerabilities right away, have the pipeline scan the installed versions every day.
 - Vulnerabilities with an exception in force are not counted among those to deal with, either in the Dashboard or on the application page. They come back when it expires.

@@ -121,9 +121,10 @@ Giulia Sala, della sicurezza, deve fare tre cose: far correggere la critica entr
 Il processo mostrato è quello dell'esempio. In Regia l'organizzazione lo adatta a sé, senza cambiare il codice. Per questo argomento si può cambiare:
 
 - **Tempi di correzione (SLA).** In Configurazione → Regole delle vulnerabilità, scheda «Scadenze»: giorni per gravità e per criticità dell'applicazione, il preavviso, l'assegnazione automatica al team proprietario e le scalate (chi viene avvisato prima e dopo la scadenza). Prima di salvare si vede quante vulnerabilità di oggi risulterebbero scadute.
+- **Quanto essere severi.** Nella stessa scheda tre livelli pronti (Prudente, Equilibrato, Essenziale) riempiono le regole. Si può chiedere una seconda persona per dire che un problema grave non conta, e un tempo più corto per i problemi già usati in attacchi. Vedi [Sicurezza in sintesi](../security-posture.md).
 - **Eccezioni.** Nella scheda «Eccezioni» della stessa pagina: la durata massima, e chi approva in base al livello di rischio, con uno o più passi in sequenza. Nell'esempio una regola prevede Elena Conti e poi Federica Gatti.
 - **Correzioni, azioni in CI e Renovate.** Nelle altre schede: come si preparano le correzioni, quali azioni Regia può avviare nel CI (solo fuori produzione, approvate dalla sicurezza) e la politica degli aggiornamenti automatici. Vedi [Prepara le vulnerabilità](../vulnerability-prep.md).
-- **Regole del gate e dei rami.** In Configurazione → Gate di rilascio: per ogni ambiente la modalità (blocca, avvisa, spento) e le regole (vulnerabilità, controlli della pipeline, change approvato, finestra di rilascio, requisiti, condizioni libere); chi può approvare un override. Rami e ambienti si descrivono in «Prepara → Ambienti e rami».
+- **Regole del gate e dei rami.** In Configurazione → Gate di rilascio: per ogni ambiente la modalità (blocca, avvisa, spento) e le regole (vulnerabilità, rilievi del codice, controlli della pipeline, change approvato, finestra di rilascio, requisiti, condizioni libere); chi può approvare un override. Rami e ambienti si descrivono in «Prepara → Ambienti e rami».
 - **Politica DevSecOps.** In Configurazione → DevSecOps → Politica: quali controlli deve eseguire ogni pipeline; la scheda «Chi la segue» dice chi li esegue davvero. In Configurazione → DevSecOps anche le sezioni della certificazione e le parole chiave di chiusura.
 - **Integrazioni.** GitHub, GitLab e Gitea per leggere repository e pipeline; Sonar per la qualità del codice; ServiceNow per change e incidenti; ALM per i test: [GitHub](../devsecops-github.md), [GitLab](../devsecops-gitlab.md), [Gitea](../devsecops-gitea.md), [Sonar](../devsecops-sonar.md), [ServiceNow](../devsecops-servicenow.md), [ALM](../devsecops-alm.md).
 - **Chi configura.** Il permesso «Configurare DevSecOps» (ruolo «Responsabile DevSecOps») permette di cambiare tempi, gate e politica senza essere amministratore: [Responsabili della configurazione](../config-owners.md).
@@ -132,6 +133,7 @@ Per allegare al verbale i dati del change, segui [Inserisci nota di rilascio](10
 
 ## Buono a sapersi
 
+- Chi risponde della sicurezza può partire da **DevSecOps → Sicurezza in sintesi**: una riga per ogni cosa da sapere o da decidere, con il report da stampare. Chi risponde di un'applicazione trova il suo elenco in **Le mie applicazioni**.
 - Regia non esegue scansioni: se la pipeline non manda niente, non c'è niente da vedere. «Mai analizzata» non vuol dire «pulita».
 - I numeri valgono per l'ultima analisi ricevuta, e la pagina ne scrive la data. Per vedere subito le vulnerabilità nuove conviene che la pipeline analizzi ogni giorno le versioni installate.
 - Le vulnerabilità con un'eccezione in vigore non si contano tra quelle da affrontare, né nel Cruscotto né nella pagina dell'applicazione. Tornano alla scadenza.

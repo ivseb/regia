@@ -60,6 +60,15 @@ Guida per chi configura in [devsecops-github.md](../devsecops-github.md); migraz
 - **Dati di esempio:** `scripts/dev-demo-gate.sh [url]`, richiamato da `dev-demo-data.sh`.
 - **Prova:** `go test -tags devtools ./internal/itest -run GateRilascio`.
 
+## DevSecOps, sicurezza in sintesi
+
+- **Migrazioni:** `0588_security_asks.sql` (domande a chi risponde, versioni viste, iscrizioni al report del mese) e `0589_security_second_person.sql` (seconda persona, giorni per i problemi già usati in attacchi, `vuln_deadlines`).
+- **Modulo:** `internal/modules/devsecops/posture` legge e compone (query in `internal/posturesql`); le decisioni restano dove sono le regole: deroghe e conferme in `vulns` (`second_person.go`), gate in `gate` (`gate_code_findings.go`). Rotte in `internal/api/devsecops/devsecops_posture.go`.
+- **Seconda persona:** `second_person_needed` decide in SQL dalla gravità, dal KEV e da quando è stata scritta la dichiarazione. `ApplyStatements` applica solo ciò che non aspetta; un falso positivo in attesa sta in `false_positive_requests`. Il gate conta ciò che è aperto, quindi non ha bisogno di sapere della conferma.
+- **Scadenze:** `vuln_deadlines` è l'unico calcolo, per il ricalcolo e per l'anteprima di una proposta.
+- **Interfaccia:** `web/src/pages/posture` (`SecurityPosture.tsx`, `MyApplications.tsx`), regole di lettura in `web/src/lib/posture.ts`, livelli in `web/src/lib/vulnLevels.ts`.
+- **Prova:** `go test -tags devtools ./internal/itest -run 'SecurityPosture|SecondPersonOnClosures|ExploitedDeadline|GateCodeFindings'` e `web/e2e/devsecops/posture.spec.ts`.
+
 ## DevSecOps, metriche DORA delle quattro chiavi (piano, passo 21, fase 5a)
 
 Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops/devsecops_dora.go`, interfaccia in `web/src/pages/risk/Dora.tsx` e `web/src/api/doraApi.ts`.
