@@ -39,25 +39,9 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *GateCtx, r G
 	if err := StrictDecode(r.Params, &p); err != nil {
 		return nil, err
 	}
-	what := g.app.Code
-	if what == "" {
-		what = g.app.Key
-	}
-	if g.in.Version != "" {
-		what += " " + g.in.Version
-	}
-	if when := strings.TrimSpace(p.When); when != "" {
-		cond, err := engine.ParseCondition(when)
-		if err != nil {
-			return nil, err
-		}
-		facts, err := s.sectestFacts(ctx, tx, g)
-		if err != nil {
-			return nil, err
-		}
-		if !cond.Eval(facts) {
-			return []GateReason{g.Reason(r, "pass", fmt.Sprintf("L'UAT non è richiesto: la condizione «%s» non è vera.", when), "")}, nil
-		}
+	what := acceptanceSubject(g)
+	if reasons, err := s.acceptanceNotRequired(ctx, tx, g, r, p.When); err != nil || reasons != nil {
+		return reasons, err
 	}
 	// Un'altra modifica appartenente alla stessa richiesta non è un alias.
 	scope := *g
@@ -71,17 +55,7 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *GateCtx, r G
 	if numbers == nil {
 		numbers = []string{}
 	}
-	// La firma vale per la versione dichiarata. Un change comune non trasferisce
-	// la firma a un'altra versione. Fra prove equivalenti conta il ciclo più recente.
-	change := plan.NormChange(g.in.Change)
-	if change == "" && len(numbers) > 0 {
-		change = numbers[0]
-	}
-	q := url.Values{"status": {"all"}, "app": {g.AppID}, "version": {g.in.Version}, "kind": {p.kinds()[0]}}
-	if change != "" {
-		q.Set("change", change)
-	}
-	link := s.Link("/test/cycles?" + q.Encode())
+	link := s.acceptanceCyclesLink(g, p, numbers)
 	if strings.TrimSpace(g.in.Version) == "" {
 		return []GateReason{g.Reason(r, "fail", "Indica la versione per verificare la firma UAT di "+what+".", link)}, nil
 	}
@@ -109,8 +83,58 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *GateCtx, r G
 	if err != nil {
 		return nil, err
 	}
-	failed, blocked, noRun := int(counts.Failed), int(counts.Blocked), int(counts.NotRun)
-	var why string
+	why := acceptanceUnsignedReason(status, int(counts.Failed), int(counts.Blocked), int(counts.NotRun))
+	return []GateReason{g.Reason(r, "fail", fmt.Sprintf("UAT di %s non firmato: %s.", what, why), link)}, nil
+}
+
+// acceptanceSubject descrive applicazione e versione nei messaggi del gate.
+func acceptanceSubject(g *GateCtx) string {
+	what := g.app.Code
+	if what == "" {
+		what = g.app.Key
+	}
+	if g.in.Version != "" {
+		what += " " + g.in.Version
+	}
+	return what
+}
+
+// acceptanceNotRequired restituisce il motivo «pass» se la condizione della regola non è vera; nil se l'UAT serve.
+func (s *Service) acceptanceNotRequired(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule, rawWhen string) ([]GateReason, error) {
+	when := strings.TrimSpace(rawWhen)
+	if when == "" {
+		return nil, nil
+	}
+	cond, err := engine.ParseCondition(when)
+	if err != nil {
+		return nil, err
+	}
+	facts, err := s.sectestFacts(ctx, tx, g)
+	if err != nil {
+		return nil, err
+	}
+	if !cond.Eval(facts) {
+		return []GateReason{g.Reason(r, "pass", fmt.Sprintf("L'UAT non è richiesto: la condizione «%s» non è vera.", when), "")}, nil
+	}
+	return nil, nil
+}
+
+// acceptanceCyclesLink costruisce il collegamento all'elenco dei cicli.
+func (s *Service) acceptanceCyclesLink(g *GateCtx, p acceptanceParams, numbers []string) string {
+	// La firma vale per la versione dichiarata. Un change comune non trasferisce
+	// la firma a un'altra versione. Fra prove equivalenti conta il ciclo più recente.
+	change := plan.NormChange(g.in.Change)
+	if change == "" && len(numbers) > 0 {
+		change = numbers[0]
+	}
+	q := url.Values{"status": {"all"}, "app": {g.AppID}, "version": {g.in.Version}, "kind": {p.kinds()[0]}}
+	if change != "" {
+		q.Set("change", change)
+	}
+	return s.Link("/test/cycles?" + q.Encode())
+}
+
+func acceptanceUnsignedReason(status string, failed, blocked, noRun int) string {
 	switch {
 	case failed+blocked+noRun > 0:
 		var parts []string
@@ -123,15 +147,14 @@ func (s *Service) ruleAcceptance(ctx context.Context, tx pgx.Tx, g *GateCtx, r G
 		if noRun > 0 {
 			parts = append(parts, countPhrase(noRun, "caso non eseguito", "casi non eseguiti"))
 		}
-		why = "criteri non soddisfatti (" + strings.Join(parts, ", ") + ")"
+		return "criteri non soddisfatti (" + strings.Join(parts, ", ") + ")"
 	case status == "requested":
-		why = "la firma è stata chiesta e aspetta la decisione"
+		return "la firma è stata chiesta e aspetta la decisione"
 	case status == "rejected":
-		why = "la firma è stata respinta"
+		return "la firma è stata respinta"
 	default:
-		why = "la firma non è stata ancora chiesta"
+		return "la firma non è stata ancora chiesta"
 	}
-	return []GateReason{g.Reason(r, "fail", fmt.Sprintf("UAT di %s non firmato: %s.", what, why), link)}, nil
 }
 
 func plannedAcceptance(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule, link string, numbers []string) ([]GateReason, error) {
