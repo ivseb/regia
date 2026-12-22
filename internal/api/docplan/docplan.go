@@ -110,7 +110,8 @@ func (s *Server) docPlanPrint(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
-// docPlanAuthor: «Cambia autore» (chi pianifica il progetto); risponde con la scheda aggiornata.
+// docPlanAuthor cambia l'autore di un documento del piano, una persona (member_id) o un gruppo (group_id), e risponde con la scheda aggiornata.
+// Lo può fare chi pianifica il progetto.
 func (s *Server) docPlanAuthor(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		MemberID string `json:"member_id"`
@@ -124,13 +125,15 @@ func (s *Server) docPlanAuthor(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// docPlanComplete segna come completato un documento del piano senza approvatore: il deliverable passa ad «accettato».
+// Lo fa l'autore, e la pagina deve avere almeno una versione scritta dopo quella del modello.
 func (s *Server) docPlanComplete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*docplan.View, error) {
 		return s.DocumentPlan.Complete(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
-// docPlanRemind: «Sollecita» l'autore di un documento del piano; risponde con la scheda e se era già stato sollecitato.
+// docPlanRemind sollecita l'autore di un documento del piano; risponde con la scheda aggiornata e dice se era già stato sollecitato.
 func (s *Server) docPlanRemind(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (remindResponse, error) {
 		v, already, sent, err := s.DocumentPlan.Remind(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -138,6 +141,7 @@ func (s *Server) docPlanRemind(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// planTemplates elenca i modelli di piano: prima quelli di sistema, poi quelli dell'organizzazione.
 func (s *Server) planTemplates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.PlanTemplates(r.Context(), tx, shared.ActorOf(r, p))
@@ -145,6 +149,8 @@ func (s *Server) planTemplates(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// savePlanTemplate crea o modifica un modello di piano dell'organizzazione, indicato dalla chiave nel percorso; serve amministrare l'organizzazione.
+// I modelli di sistema non si cambiano; un modello archiviato non si offre più per i progetti nuovi, ma quelli già creati con lui restano come sono.
 func (s *Server) savePlanTemplate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.PlanTemplate
 	if !shared.DecodeJSON(w, r, &in) {
