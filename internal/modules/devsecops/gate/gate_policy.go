@@ -81,6 +81,8 @@ const (
 	SNApprovalRequire = "require"
 )
 
+// WindowParams sono i parametri della regola «finestra di rilascio»: giorni e ore consentiti nel fuso
+// indicato, periodi di blocco e le eccezioni per il change autorizzato o di emergenza.
 type WindowParams struct {
 	Days      []int                 `json:"days"` // 1 = lunedì … 7 = domenica; vuoto = tutti
 	From      string                `json:"from"` // HH:MM
@@ -135,6 +137,8 @@ func newRuleID() string {
 	return hex.EncodeToString(b)
 }
 
+// StrictDecode legge i parametri di una regola rifiutando i campi sconosciuti, così un refuso nella
+// configurazione non lascia la regola silenziosamente senza effetto. Parametri vuoti o null valgono «{}».
 func StrictDecode(raw json.RawMessage, dst any) error {
 	if len(raw) == 0 || string(raw) == "null" {
 		raw = []byte("{}")
@@ -369,6 +373,8 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 	return r, nil
 }
 
+// LoadPolicies legge le politiche del cancello di tutti gli ambienti, con le regole già decodificate;
+// senza politiche restituisce un elenco vuoto.
 func LoadPolicies(ctx context.Context, tx pgx.Tx) ([]GatePolicy, error) {
 	rows, err := gatesql.New(tx).Policies(ctx)
 	if err != nil {

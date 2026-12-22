@@ -129,6 +129,8 @@ func (s *Service) recurringReason(g *GateCtx, r GateRule, w plan.WindowSpec, mod
 	return g.Reason(r, "pass", fmt.Sprintf("Dentro la finestra di rilascio (%s).", desc)+extra, "")
 }
 
+// DayIT riscrive una data AAAA-MM-GG nel formato GG/MM/AAAA; se non è una data valida restituisce il testo
+// invariato.
 func DayIT(d string) string {
 	t, err := time.Parse(time.DateOnly, d)
 	if err != nil {

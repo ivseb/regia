@@ -57,6 +57,8 @@ func SysGRC(actor engine.Actor) engine.Actor {
 	return engine.Actor{AccountID: actor.AccountID, MemberID: actor.MemberID, IP: actor.IP, Permissions: []string{"*"}}
 }
 
+// Mapped restituisce, per ogni sorgente di evidenza richiesta, i controlli di conformità mappati su di
+// essa (con la validità in giorni); con «production» tiene solo le mappature valide per la produzione.
 func (s *Service) Mapped(ctx context.Context, tx pgx.Tx, sources []string, production bool) (map[string][]controlMap, error) {
 	out := map[string][]controlMap{}
 	if len(sources) == 0 {
@@ -305,7 +307,8 @@ func (s *Service) SaveEvidenceMap(ctx context.Context, tx pgx.Tx, actor engine.A
 
 const (
 	CollectorCertification = "devsecops.certification"
-	SourceCertification    = "certification"
+	// SourceCertification è la sorgente di evidenza registrata alla generazione della certificazione.
+	SourceCertification = "certification"
 )
 
 // Test del change dalle tabelle generiche dei test (migrazione 0120): test_sets con il numero
@@ -318,7 +321,8 @@ const (
 
 const (
 	CollectorTests = "devsecops.tests"
-	SourceTests    = "tests"
+	// SourceTests è la sorgente di evidenza dei test del change.
+	SourceTests = "tests"
 )
 
 // pendingFixesFor: per il cancello di rilascio, le correzioni di quelle versioni dei servizi

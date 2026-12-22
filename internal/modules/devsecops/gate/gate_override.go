@@ -325,6 +325,8 @@ func gateAuditPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
+// GateDecisionAudit è il dettaglio scritto nel registro quando il cancello decide su una versione:
+// esito calcolato (RawResult), esito applicato (Result) e se una deroga lo ha cambiato.
 type GateDecisionAudit struct {
 	Application string `json:"application"`
 	Request     string `json:"request"`
@@ -339,6 +341,8 @@ type GateDecisionAudit struct {
 	Reasons     int    `json:"reasons"`
 }
 
+// GateOverrideRequestAudit è il dettaglio scritto nel registro alla richiesta di una deroga:
+// ambiente, durata in ore e approvazione collegata.
 type GateOverrideRequestAudit struct {
 	Application string `json:"application"`
 	Environment string `json:"environment"`
@@ -357,6 +361,8 @@ type gateOverrideRevokeAudit struct {
 	Application string `json:"application"`
 }
 
+// GatePolicyAudit è il dettaglio scritto nel registro quando si salva la politica di un ambiente:
+// modo, numero di regole e se la deroga è consentita.
 type GatePolicyAudit struct {
 	Environment string `json:"environment"`
 	Mode        string `json:"mode"`

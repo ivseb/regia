@@ -90,6 +90,8 @@ type OverrideRef struct {
 	DecidedAt   *time.Time `json:"decided_at,omitempty"`
 }
 
+// Link compone l'indirizzo assoluto di un percorso dell'interfaccia con l'URL pubblico
+// dell'istanza; senza URL pubblico restituisce il percorso così com'è.
 func (s *Service) Link(path string) string {
 	if s.PublicURL == "" {
 		return path
@@ -105,6 +107,8 @@ func (s *Service) elementLink(key, tab string) string {
 	return s.Link(p)
 }
 
+// GateCtx è il contesto di una valutazione del cancello: applicazione, richiesta, servizi, ambiente e
+// politica già risolti, condivisi da tutte le regole. Si costruisce una volta per domanda.
 type GateCtx struct {
 	overrideScope string
 	evidence      []string
@@ -286,6 +290,8 @@ func rank(st string) int {
 	return 0
 }
 
+// Reason costruisce l'esito di una regola. Una regola impostata a «avvisa» declassa il fallimento a
+// avviso; senza etichetta propria usa quella del tipo di regola.
 func (g *GateCtx) Reason(r GateRule, status, msg, link string) GateReason {
 	if status == "fail" && r.Level == "warn" {
 		status = "warn"
