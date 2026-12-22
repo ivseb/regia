@@ -217,17 +217,8 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 		App: si.App, Criticality: si.crit(), Class: pol.Classes[si.crit()], Path: RenovatePath, Config: json.RawMessage(bytes.TrimSpace(content)),
 		Content: string(content), Locks: locks, Updates: []devboard.DependencyUpdate{}, Proposals: []RenovateProposal{}}
 	q := remedysql.New(tx)
-	cfg, err := q.RepoConfigOfService(ctx, si.ID)
-	rc := RepoConfig{Path: cfg.Path, Content: cfg.Content, Source: cfg.Source, ReadAt: cfg.ReadAt}
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-	case err != nil:
+	if err := v.loadCurrent(ctx, q, si.ID); err != nil {
 		return nil, err
-	case cfg.Found:
-		v.Current = &rc
-		v.Path = rc.Path
-	default:
-		v.MissingReadAt = &rc.ReadAt
 	}
 	var cur *string
 	if v.Current != nil {
@@ -243,9 +234,40 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 	if v.Updates, err = s.OpenUpdates(ctx, tx, []string{si.ID}); err != nil {
 		return nil, err
 	}
-	props, err := q.RenovateProposals(ctx, si.ID)
-	if err != nil {
+	if err := v.loadProposals(ctx, q, si.ID); err != nil {
 		return nil, err
+	}
+	if err := v.loadPullRequestConnector(ctx, q, si); err != nil {
+		return nil, err
+	}
+	if v.CanPropose, err = mayActOnApp(ctx, tx, actor, si.AppID); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+// loadCurrent legge il file di Renovate del repository, l'ultimo letto.
+func (v *RenovateServiceView) loadCurrent(ctx context.Context, q *remedysql.Queries, serviceID string) error {
+	cfg, err := q.RepoConfigOfService(ctx, serviceID)
+	rc := RepoConfig{Path: cfg.Path, Content: cfg.Content, Source: cfg.Source, ReadAt: cfg.ReadAt}
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return err
+	case cfg.Found:
+		v.Current = &rc
+		v.Path = rc.Path
+	default:
+		v.MissingReadAt = &rc.ReadAt
+	}
+	return nil
+}
+
+// loadProposals legge le pull request di configurazione già proposte.
+func (v *RenovateServiceView) loadProposals(ctx context.Context, q *remedysql.Queries, serviceID string) error {
+	props, err := q.RenovateProposals(ctx, serviceID)
+	if err != nil {
+		return err
 	}
 	for _, p := range props {
 		pr := RenovateProposal{Repository: p.Repository, Path: p.Path, Branch: p.Branch, URL: p.PrUrl, By: p.CreatedByName, At: p.CreatedAt, ClosedAt: p.ClosedAt}
@@ -255,26 +277,28 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 		}
 		v.Proposals = append(v.Proposals, pr)
 	}
-	// Il connettore che può aprire la pull request: un repository GitHub o Gitea attivo con lo
-	// stesso nome; prima quello del provider del servizio, poi GitHub.
-	if si.Repository != nil && *si.Repository != "" {
-		provider := ""
-		if si.Provider != nil {
-			provider = *si.Provider
-		}
-		conn, err := q.PullRequestConnector(ctx, remedysql.PullRequestConnectorParams{Repository: *si.Repository, Provider: provider})
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-		case err != nil:
-			return nil, err
-		default:
-			v.PullRequestRepo, v.PullRequestVia = &conn.FullName, conn.Kind
-		}
+	return nil
+}
+
+// loadPullRequestConnector cerca il connettore che può aprire la pull request: un repository GitHub o Gitea attivo con lo
+// stesso nome; prima quello del provider del servizio, poi GitHub.
+func (v *RenovateServiceView) loadPullRequestConnector(ctx context.Context, q *remedysql.Queries, si *serviceInfo) error {
+	if si.Repository == nil || *si.Repository == "" {
+		return nil
 	}
-	if v.CanPropose, err = mayActOnApp(ctx, tx, actor, si.AppID); err != nil {
-		return nil, err
+	provider := ""
+	if si.Provider != nil {
+		provider = *si.Provider
 	}
-	return v, nil
+	conn, err := q.PullRequestConnector(ctx, remedysql.PullRequestConnectorParams{Repository: *si.Repository, Provider: provider})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return err
+	default:
+		v.PullRequestRepo, v.PullRequestVia = &conn.FullName, conn.Kind
+	}
+	return nil
 }
 
 // mayActOnApp: chi fa sicurezza ovunque; il referente del team owner sulle sue applicazioni.
