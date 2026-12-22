@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
@@ -29,46 +30,30 @@ var roles = []struct{ key, name string }{
 // il ruolo Auditor con grc.read se è ancora quello di sistema. I cataloghi non si caricano
 // qui: il tenant sceglie quali pacchetti di partenza importare. È idempotente.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-	if err := exec(`insert into spaces (tenant_id, id, key, name, kind, lead_id) values (app_tenant(), $1, $2, 'Conformità', 'compliance', $3)
-		on conflict do nothing`, db.NewID(), SpaceKey, adminMemberID); err != nil {
+	q := grcsql.New(tx)
+	if err := q.ProvisionSpace(ctx, grcsql.ProvisionSpaceParams{ID: db.NewID(), Key: SpaceKey, LeadID: &adminMemberID}); err != nil {
 		return err
 	}
-	for _, t := range types {
-		var typeID string
-		err := tx.QueryRow(ctx, "select id from element_types where key = $1", t.key).Scan(&typeID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			typeID = db.NewID()
-			err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, $3, 'grc', $2, true)`,
-				typeID, t.key, t.name)
-		}
-		if err != nil {
-			return err
-		}
-		if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-			select app_tenant(), s.id, $2 from spaces s where s.key = $1 on conflict do nothing`, SpaceKey, typeID); err != nil {
-			return err
-		}
+	if err := provisionTypes(ctx, q); err != nil {
+		return err
 	}
 	for _, r := range roles {
-		if err := exec(`insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, '{}', '{object}') on conflict do nothing`,
-			db.NewID(), r.key, r.name); err != nil {
+		if err := q.ProvisionRole(ctx, grcsql.ProvisionRoleParams{ID: db.NewID(), Key: &r.key, Name: r.name}); err != nil {
 			return err
 		}
 		// Se la chiave esiste già come ruolo di sistema, il ruolo diventa assegnabile anche sugli elementi.
-		if err := exec(`update roles set scopes = array(select distinct unnest(scopes || '{object}')) where key = $1`, r.key); err != nil {
+		if err := q.AllowRoleOnObjects(ctx, &r.key); err != nil {
 			return err
 		}
 	}
-	if err := exec(`insert into groups (tenant_id, id, name) values (app_tenant(), $1, $2) on conflict do nothing`, db.NewID(), GroupCompliance); err != nil {
+	if err := q.ProvisionGroup(ctx, grcsql.ProvisionGroupParams{ID: db.NewID(), Name: GroupCompliance}); err != nil {
 		return err
 	}
-	if err := exec(`insert into grc_settings (tenant_id) values (app_tenant()) on conflict do nothing`); err != nil {
+	if err := q.ProvisionSettings(ctx); err != nil {
 		return err
 	}
 	// Auditor: grc.read in più, solo se il ruolo ha ancora i permessi di sistema.
-	if err := exec(`update roles set permissions = permissions || array['grc.read'] where key = 'auditor'
-		and permissions @> array['element.read','audit.read'] and cardinality(permissions) = 2`); err != nil {
+	if err := q.ExtendAuditorRole(ctx); err != nil {
 		return err
 	}
 	raw, err := starters.ReadFile("starter/control_standard.json")
@@ -79,15 +64,32 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err != nil {
 		return fmt.Errorf("control_standard.json: %w", err)
 	}
-	var has bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where t.key = $1)`, b.Type).Scan(&has); err != nil {
+	has, err := q.ControlProcessExists(ctx, b.Type)
+	if err != nil {
 		return err
 	}
 	if !has {
 		actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
 		if _, problems, err := engine.New().Import(ctx, tx, actor, b, true); err != nil {
 			return fmt.Errorf("processo del controllo: %w %v", err, problems)
+		}
+	}
+	return nil
+}
+
+// provisionTypes crea i tipi di elemento del modulo e li abilita nello spazio GRC.
+func provisionTypes(ctx context.Context, q *grcsql.Queries) error {
+	for _, t := range types {
+		typeID, err := q.ElementTypeID(ctx, t.key)
+		if errors.Is(err, pgx.ErrNoRows) {
+			typeID = db.NewID()
+			err = q.ProvisionElementType(ctx, grcsql.ProvisionElementTypeParams{ID: typeID, Key: t.key, Name: t.name})
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.ProvisionSpaceType(ctx, grcsql.ProvisionSpaceTypeParams{TypeID: typeID, SpaceKey: SpaceKey}); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -104,13 +106,7 @@ func (s *Service) RunRecompute(ctx context.Context, d *db.DB, interval time.Dura
 		total := 0
 		var failed error
 		defer func() { finish(total, failed) }()
-		rows, err := d.Owner.Query(ctx, `select distinct tenant_id::text from grc_applicability_rules where active`)
-		if err != nil {
-			failed = err
-			log.Warn("applicabilità della conformità", "error", err)
-			return
-		}
-		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		tenants, err := grcsql.New(d.Owner).RecomputeTenants(ctx)
 		if err != nil {
 			failed = err
 			log.Warn("applicabilità della conformità", "error", err)

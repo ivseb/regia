@@ -57,7 +57,7 @@ func (s *Server) vulnUpdateCampaign(w http.ResponseWriter, r *http.Request, p *a
 func (s *Server) vulnDeleteRecipe(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		n, err := s.DevSecOps.DeleteRecipe(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]int{"campaigns": n}, err
+		return recipeDeleted{Campaigns: n}, err
 	})
 }
 

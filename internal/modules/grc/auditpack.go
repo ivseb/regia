@@ -18,6 +18,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Pacchetto per l'audit: uno zip con
@@ -236,10 +238,7 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	// Allegati delle evidenze.
 	skipped := 0
 	if files != nil && len(manual) > 0 {
-		rows, err := tx.Query(ctx, `select e.ref, a.name, encode(a.sha256, 'hex'), a.size_bytes
-			from attachments a join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id
-			join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-			where a.element_id = any($1) and a.removed_at is null order by e.number, a.created_at`, manual)
+		rows, err := grcsql.New(tx).PackAttachments(ctx, manual)
 		if err != nil {
 			return err
 		}
@@ -247,10 +246,9 @@ func (s *Service) writeAuditPack(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			key, name, sha string
 			size           int64
 		}
-		var list []att
-		var a att
-		if _, err := pgx.ForEachRow(rows, []any{&a.key, &a.name, &a.sha, &a.size}, func() error { list = append(list, a); return nil }); err != nil {
-			return err
+		list := make([]att, len(rows))
+		for i, r := range rows {
+			list[i] = att{key: sqlval.Deref(r.Ref), name: r.Name, sha: r.Sha, size: r.SizeBytes}
 		}
 		var total int64
 		used := map[string]bool{}

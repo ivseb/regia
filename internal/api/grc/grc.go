@@ -336,7 +336,7 @@ func (s *Server) grcStatus(w http.ResponseWriter, r *http.Request, p *auth.Princ
 func (s *Server) grcMappings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Mappings(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("framework"))
-		return map[string]any{"items": items, "relations": grc.RelationNames}, err
+		return mappingList{Items: items, Relations: grc.RelationNames}, err
 	})
 }
 
@@ -386,7 +386,7 @@ func (s *Server) grcImportMappings(w http.ResponseWriter, r *http.Request, p *au
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"created": res.Mappings, "rows": len(ms)}, nil
+		return mappingImportResult{Created: res.Mappings, Rows: len(ms)}, nil
 	})
 }
 
@@ -440,7 +440,7 @@ func (s *Server) grcPreview(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Preview(r.Context(), tx, shared.ActorOf(r, p), in.Scope, in.Condition)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -463,7 +463,7 @@ func (s *Server) grcScope(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) grcControls(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Controls(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -531,7 +531,7 @@ func (s *Server) grcControlScopes(w http.ResponseWriter, r *http.Request, p *aut
 func (s *Server) grcEvidenceList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.EvidenceList(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("status"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 

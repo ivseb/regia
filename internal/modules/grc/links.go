@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -55,23 +56,12 @@ func (s *Service) RequirementLinks(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	out := &LinksView{Requirement: ElementLink{ID: el.ID, Key: el.Key, Title: el.Title}, Manual: []LinkRef{}, Catalog: []LinkRef{},
 		CanEdit: actor.Has(PermAdmin)}
-	rows, err := tx.Query(ctx, "select framework_key || ':' || ref from grc_requirement_links where requirement_element_id = $1 order by 1", el.ID)
+	q := grcsql.New(tx)
+	manual, err := q.ManualLinkRefs(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	manual, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select r.v from ext_requirement x
-		join requirement_catalogs c on c.tenant_id = x.tenant_id and c.key = x.catalog_key and c.version = x.catalog_version
-		cross join lateral jsonb_array_elements(c.definition -> 'items') it
-		cross join lateral jsonb_array_elements_text(coalesce(it -> 'regulatory', '[]'::jsonb)) r(v)
-		where x.element_id = $1 and x.origin = 'catalog' and it ->> 'key' = x.catalog_item_key`, el.ID)
-	if err != nil {
-		return nil, err
-	}
-	catalog, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	catalog, err := q.CatalogLinkRefs(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -115,8 +105,9 @@ func (s *Service) SetRequirementLinks(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return nil, err
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from ext_requirement where element_id = $1)", el.ID).Scan(&ok); err != nil || !ok {
+	q := grcsql.New(tx)
+	ok, err := q.IsProjectRequirement(ctx, el.ID)
+	if err != nil || !ok {
 		return nil, errors.Join(err, engine.ErrNotFound)
 	}
 	if len(refs) > 50 {
@@ -131,13 +122,13 @@ func (s *Service) SetRequirementLinks(ctx context.Context, tx pgx.Tx, actor engi
 			return nil, engine.NotFound("refs", "requirement", "requisito normativo %q inesistente nelle versioni pubblicate", strings.TrimSpace(r))
 		}
 	}
-	if _, err := tx.Exec(ctx, "delete from grc_requirement_links where requirement_element_id = $1", el.ID); err != nil {
+	if err := q.DeleteRequirementLinks(ctx, el.ID); err != nil {
 		return nil, err
 	}
 	for _, r := range refs {
 		fw, rr, _ := SplitRef(r)
-		if _, err := tx.Exec(ctx, `insert into grc_requirement_links (tenant_id, requirement_element_id, framework_key, ref, created_by)
-			values (app_tenant(), $1, $2, $3, $4) on conflict do nothing`, el.ID, fw, rr, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.InsertRequirementLink(ctx, grcsql.InsertRequirementLinkParams{ElementID: el.ID, FrameworkKey: fw, Ref: rr,
+			CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
 	}

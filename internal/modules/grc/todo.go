@@ -17,5 +17,5 @@ func (s *Service) OpenRequests(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if actor.MemberID == "" || !slices.Contains(actor.Permissions, PermAdmin) {
 		return []Request{}, nil
 	}
-	return s.requests(ctx, tx, actor, "where q.status = 'open' and q.assignee_id is distinct from $1::uuid", actor.MemberID)
+	return s.requests(ctx, tx, actor, requestFilter{onlyOpen: true, otherThanAssignee: actor.MemberID})
 }

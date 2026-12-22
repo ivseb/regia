@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -35,7 +36,8 @@ func (s *Service) UpdateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "select 1 from ext_evidence where element_id = $1 for update", id); err != nil {
+	q := grcsql.New(tx)
+	if err := q.LockEvidence(ctx, id); err != nil {
 		return nil, err
 	}
 	_, r, err := loadSig(ctx, tx, id)
@@ -53,11 +55,7 @@ func (s *Service) UpdateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidCode("validation.grc.evidence_closed_locked", "status", "un'evidenza respinta o revocata non si modifica: caricane una nuova")
 	}
 	// Controlli collegati: quelli di ora e quelli nuovi, se cambiano.
-	rows, err := tx.Query(ctx, `select control_element_id::text from grc_evidence_controls where evidence_element_id = $1`, id)
-	if err != nil {
-		return nil, err
-	}
-	current, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	current, err := q.EvidenceControlIDs(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -207,13 +205,12 @@ func (s *Service) UpdateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidCode("validation.grc.evidence_nothing", "title", "non è cambiato niente")
 	}
 	el2, ou := scopeTargetsOf(scopeKind, target)
-	if _, err := tx.Exec(ctx, `update ext_evidence set url = $2, page_element_id = nullif($3, '')::uuid, scope_kind = $4, target_element_id = $5,
-		target_org_unit_id = $6, valid_from = $7, valid_until = $8 where element_id = $1`,
-		id, sqlval.Nullable(url), page, scopeKind, el2, ou, validFrom, validUntil); err != nil {
+	if err := q.UpdateEvidenceFields(ctx, grcsql.UpdateEvidenceFieldsParams{ElementID: id, Url: sqlval.OptionalString(url), Page: page,
+		ScopeKind: scopeKind, TargetElementID: el2, TargetOrgUnitID: ou, ValidFrom: validFrom, ValidUntil: validUntil}); err != nil {
 		return nil, err
 	}
 	if in.Controls != nil {
-		if _, err := tx.Exec(ctx, `delete from grc_evidence_controls where evidence_element_id = $1 and not (control_element_id::text = any($2))`, id, ids); err != nil {
+		if err := q.UnlinkOtherControls(ctx, grcsql.UnlinkOtherControlsParams{EvidenceID: id, Keep: ids}); err != nil {
 			return nil, err
 		}
 		if err := linkControls(ctx, tx, id, ids); err != nil {
@@ -222,8 +219,7 @@ func (s *Service) UpdateEvidence(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	if expired {
 		// Torna bozza: la firma di prima non copre più il contenuto, serve una nuova validazione.
-		if _, err := tx.Exec(ctx, `update ext_evidence set status = 'draft', signature = null, validated_by = null, validated_at = null,
-			status_note = '' where element_id = $1`, id); err != nil {
+		if err := q.EvidenceBackToDraft(ctx, id); err != nil {
 			return nil, err
 		}
 		changed = append(changed, "back_to_draft")
@@ -243,6 +239,6 @@ func sortedCopy(in []string) []string {
 	return out
 }
 
-func scopeTargetsOf(kind, id string) (el, ou any) {
+func scopeTargetsOf(kind, id string) (el, ou *string) {
 	return scopeTargets(Scope{Kind: kind, ID: id})
 }

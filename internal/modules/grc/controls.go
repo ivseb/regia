@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -109,8 +110,8 @@ func (s *Service) CreateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_control (tenant_id, element_id, owner_id, frequency, control_kind, automation, collectors)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, el.ID, sqlval.Nullable(in.OwnerID), in.Frequency, in.Kind, in.Automation, in.Collectors); err != nil {
+	if err := grcsql.New(tx).InsertControl(ctx, grcsql.InsertControlParams{ElementID: el.ID, OwnerID: sqlval.OptionalString(in.OwnerID),
+		Frequency: in.Frequency, ControlKind: in.Kind, Automation: in.Automation, Collectors: in.Collectors}); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "owner_id", "membro inesistente")
 		}
@@ -144,13 +145,12 @@ func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	var owner *string
-	var freq, kind, auto string
-	var coll []string
-	if err := tx.QueryRow(ctx, "select owner_id::text, frequency, control_kind, automation, collectors from ext_control where element_id = $1 for update", id).
-		Scan(&owner, &freq, &kind, &auto, &coll); err != nil {
+	q := grcsql.New(tx)
+	cur, err := q.LockControl(ctx, id)
+	if err != nil {
 		return nil, err
 	}
+	owner, freq, kind, auto, coll := cur.OwnerID, cur.Frequency, cur.ControlKind, cur.Automation, cur.Collectors
 	if in.Frequency != nil {
 		freq = *in.Frequency
 	}
@@ -176,16 +176,16 @@ func (s *Service) UpdateControl(ctx context.Context, tx pgx.Tx, actor engine.Act
 			newOwner = in.OwnerID
 		}
 	}
-	if _, err := tx.Exec(ctx, `update ext_control set owner_id = $2, frequency = $3, control_kind = $4, automation = $5, collectors = $6
-		where element_id = $1`, id, newOwner, freq, kind, auto, coll); err != nil {
+	if err := q.UpdateControlFields(ctx, grcsql.UpdateControlFieldsParams{ElementID: id, OwnerID: newOwner, Frequency: freq,
+		ControlKind: kind, Automation: auto, Collectors: coll}); err != nil {
 		if strings.Contains(err.Error(), "foreign key") {
 			return nil, engine.InvalidCode("validation.member_not_found", "owner_id", "membro inesistente")
 		}
 		return nil, err
 	}
 	if in.OwnerID != nil && sqlval.Deref(owner) != *in.OwnerID {
-		if _, err := tx.Exec(ctx, `delete from role_assignments where element_id = $1 and role_id = (select id from roles where key = $2)`,
-			id, RoleOwner); err != nil {
+		roleKey := RoleOwner
+		if err := q.ClearControlOwnerRole(ctx, grcsql.ClearControlOwnerRoleParams{ElementID: &id, RoleKey: &roleKey}); err != nil {
 			return nil, err
 		}
 		if *in.OwnerID != "" {
@@ -222,12 +222,14 @@ func (s *Service) Assess(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	var old string
-	if err := tx.QueryRow(ctx, "select effectiveness from ext_control where element_id = $1 for update", id).Scan(&old); err != nil {
+	q := grcsql.New(tx)
+	old, err := q.LockControlEffectiveness(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update ext_control set effectiveness = $2, effectiveness_note = $3, assessed_by = $4, assessed_at = $5
-		where element_id = $1`, id, effectiveness, note, sqlval.Nullable(actor.MemberID), s.Now()); err != nil {
+	assessedAt := s.Now()
+	if err := q.AssessControl(ctx, grcsql.AssessControlParams{ElementID: id, Effectiveness: effectiveness, Note: note,
+		AssessedBy: sqlval.OptionalString(actor.MemberID), AssessedAt: &assessedAt}); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "effectiveness", effectivenessNames[effectiveness], effectivenessNames[old]); err != nil {
@@ -287,8 +289,8 @@ func (s *Service) setMapped(ctx context.Context, tx pgx.Tx, controlID string, it
 	}
 	// Si tolgono le mappature verso le versioni pubblicate; quelle verso versioni superate
 	// (riferimenti spariti nella nuova versione) restano come storia.
-	if _, err := tx.Exec(ctx, `delete from control_requirements cr using requirements r, framework_versions v
-		where cr.control_element_id = $1 and r.id = cr.requirement_id and v.id = r.version_id and v.status = 'published'`, controlID); err != nil {
+	q := grcsql.New(tx)
+	if err := q.DeletePublishedControlMappings(ctx, controlID); err != nil {
 		return err
 	}
 	seen := map[string]bool{}
@@ -304,8 +306,8 @@ func (s *Service) setMapped(ctx context.Context, tx pgx.Tx, controlID string, it
 			continue
 		}
 		seen[r.ID] = true
-		if _, err := tx.Exec(ctx, `insert into control_requirements (tenant_id, control_element_id, requirement_id, coverage, note)
-			values (app_tenant(), $1, $2, $3, $4)`, controlID, r.ID, it.Coverage, sqlval.Nullable(strings.TrimSpace(it.Note))); err != nil {
+		if err := q.InsertControlMapping(ctx, grcsql.InsertControlMappingParams{ControlID: controlID, RequirementID: r.ID, Coverage: it.Coverage,
+			Note: sqlval.OptionalString(strings.TrimSpace(it.Note))}); err != nil {
 			return err
 		}
 	}
@@ -463,16 +465,12 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, err
 	}
-	var owner *string
-	var note, assessedBy string
-	var collectors []string
-	var text string
-	if err := tx.QueryRow(ctx, `select x.owner_id::text, x.effectiveness_note, coalesce(m.display_name, ''), x.collectors, e.body_text
-		from ext_control x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		left join members m on m.tenant_id = x.tenant_id and m.id = x.assessed_by where x.element_id = $1`, id).
-		Scan(&owner, &note, &assessedBy, &collectors, &text); err != nil {
+	q := grcsql.New(tx)
+	row, err := q.ControlDetailRow(ctx, id)
+	if err != nil {
 		return nil, err
 	}
+	owner, note, assessedBy, collectors, text := row.OwnerID, row.EffectivenessNote, row.AssessedBy, row.Collectors, row.BodyText
 	isOwner := owner != nil && *owner == actor.MemberID && actor.MemberID != ""
 	if !CanRead(actor) && !isOwner {
 		return nil, engine.ErrForbidden
@@ -488,22 +486,13 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	v := &ControlView{ControlSummary: m.summary(c), Text: text, EffectivenessNote: note, AssessedBy: assessedBy, Collectors: collectors,
 		Mapped: []MappedReq{}, Scopes: m.decisions(c.rows), Needs: []ScopeNeed{}, Evidence: []EvidenceRef{},
 		Can: ControlCan{Edit: actor.Has(PermAdmin), AddEvidence: actor.Has(PermAdmin) || isOwner, Validate: actor.Has(PermAdmin)}}
-	rows, err := tx.Query(ctx, `select r.id, f.key, f.name, r.ref, r.title, cr.coverage, coalesce(cr.note, ''), v.status = 'published',
-		exists (select 1 from tenant_frameworks tf where tf.framework_version_id = v.id and tf.status = 'active')
-		from control_requirements cr join requirements r on r.id = cr.requirement_id
-		join framework_versions v on v.id = r.version_id join frameworks f on f.id = v.framework_id
-		where cr.control_element_id = $1 order by f.key, r.ordinal`, id)
+	mapped, err := q.ControlMappedRequirements(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	var mr MappedReq
-	if _, err := pgx.ForEachRow(rows, []any{&mr.ID, &mr.Framework, &mr.FrameworkName, &mr.ReqRef, &mr.Title, &mr.Coverage, &mr.Note, &mr.Current, &mr.Enabled}, func() error {
-		x := mr
-		x.Ref = x.Framework + ":" + x.ReqRef
-		v.Mapped = append(v.Mapped, x)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, mr := range mapped {
+		v.Mapped = append(v.Mapped, MappedReq{ID: mr.ID, Ref: mr.FrameworkKey + ":" + mr.Ref, Framework: mr.FrameworkKey, FrameworkName: mr.FrameworkName,
+			ReqRef: mr.Ref, Title: mr.Title, Coverage: mr.Coverage, Note: mr.Note, Current: mr.Current, Enabled: mr.Enabled})
 	}
 	// Perimetri in cui serve: quelli delle coppie dei requisiti coperti.
 	needs := map[string]*ScopeNeed{}
@@ -549,29 +538,14 @@ func (s *Service) Control(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 
 // controlFacts: fatti del controllo per i gate del processo.
 func (s *Service) controlFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var owner, freq, eff string
-	var reqs int
-	var fws []string
-	var valid, expiring int
-	err := tx.QueryRow(ctx, `select coalesce(m.display_name, ''), x.frequency, x.effectiveness,
-		(select count(*) from control_requirements cr join requirements r on r.id = cr.requirement_id
-		   join framework_versions v on v.id = r.version_id and v.status = 'published' where cr.control_element_id = x.element_id),
-		coalesce((select array_agg(distinct f.key) from control_requirements cr join requirements r on r.id = cr.requirement_id
-		   join framework_versions v on v.id = r.version_id and v.status = 'published' join frameworks f on f.id = v.framework_id
-		   where cr.control_element_id = x.element_id), '{}'),
-		(select count(*) from grc_evidence_controls g join ext_evidence ev on ev.element_id = g.evidence_element_id
-		   where g.control_element_id = x.element_id and ev.status = 'valid' and ev.valid_from <= now() and (ev.valid_until is null or ev.valid_until > now())),
-		(select count(*) from grc_evidence_controls g join ext_evidence ev on ev.element_id = g.evidence_element_id
-		   where g.control_element_id = x.element_id and ev.status = 'valid' and ev.valid_until > now()
-		   and ev.valid_until < now() + make_interval(days => coalesce((select expiry_notice_days from grc_settings), 30)))
-		from ext_control x left join members m on m.tenant_id = x.tenant_id and m.id = x.owner_id where x.element_id = $1`, el.ID).
-		Scan(&owner, &freq, &eff, &reqs, &fws, &valid, &expiring)
+	row, err := grcsql.New(tx).ControlFactsRow(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	owner, freq, eff, fws := row.Owner, row.Frequency, row.Effectiveness, row.Frameworks
 	if owner != "" {
 		f.Set("owner", owner)
 	}
@@ -580,27 +554,20 @@ func (s *Service) controlFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 		f.Set("frequency", freq, frequencies[freq].name)
 	}
 	f.Set("effectiveness", eff, effectivenessNames[eff])
-	f.Set("requirements", reqs)
+	f.Set("requirements", int(row.Requirements))
 	vals := make([]any, len(fws))
 	for i, k := range fws {
 		vals[i] = k
 	}
 	f.Set("regulations", vals...)
-	f.Set("valid_evidence", valid)
-	f.Set("expiring_evidence", expiring)
+	f.Set("valid_evidence", int(row.ValidEvidence))
+	f.Set("expiring_evidence", int(row.ExpiringEvidence))
 	return nil
 }
 
 // appFacts: normative a cui l'applicazione è soggetta (righe di applicabilità del perimetro).
 func (s *Service) appFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	rows, err := tx.Query(ctx, `select distinct fw.key from applicability a join requirements r on r.id = a.requirement_id
-		join framework_versions v on v.id = r.version_id and v.status = 'published' join frameworks fw on fw.id = v.framework_id
-		join tenant_frameworks tf on tf.framework_version_id = v.id and tf.status = 'active'
-		where a.target_element_id = $1 and a.scope_kind = 'application' and a.status <> 'not_applicable' order by 1`, el.ID)
-	if err != nil {
-		return err
-	}
-	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	keys, err := grcsql.New(tx).ApplicationRegulations(ctx, &el.ID)
 	if err != nil {
 		return err
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 )
 
 // Mappatura guidata requisito ↔ controllo: i requisiti senza controllo raggruppati per
@@ -101,17 +102,15 @@ func (s *Service) Workbench(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 }
 
 func (s *Service) controlTexts(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
-	rows, err := tx.Query(ctx, `select x.element_id::text, e.body_text from ext_control x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id`)
+	rows, err := grcsql.New(tx).ControlTexts(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]string{}
-	var id, t string
-	_, err = pgx.ForEachRow(rows, []any{&id, &t}, func() error {
-		out[id] = t
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out[r.ElementID] = r.BodyText
+	}
+	return out, nil
 }
 
 func clip(s string, n int) string {
@@ -268,20 +267,13 @@ func (s *Service) MapBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	if err != nil {
 		return nil, engine.NotFound("control", "control", "controllo %q inesistente", in.Control)
 	}
-	rows, err := tx.Query(ctx, `select f.key || ':' || r.ref, cr.coverage, coalesce(cr.note, '')
-		from control_requirements cr join requirements r on r.id = cr.requirement_id
-		join framework_versions v on v.id = r.version_id and v.status = 'published' join frameworks f on f.id = v.framework_id
-		where cr.control_element_id = $1 order by f.key, r.ordinal`, id)
+	rows, err := grcsql.New(tx).PublishedControlMappings(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	var items []MappedInput
-	var mi MappedInput
-	if _, err := pgx.ForEachRow(rows, []any{&mi.Ref, &mi.Coverage, &mi.Note}, func() error {
-		items = append(items, mi)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range rows {
+		items = append(items, MappedInput{Ref: r.Ref, Coverage: r.Coverage, Note: r.Note})
 	}
 	have := map[string]bool{}
 	for _, it := range items {

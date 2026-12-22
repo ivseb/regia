@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -159,11 +160,9 @@ func (s *Service) SetEffectivenessRule(ctx context.Context, tx pgx.Tx, actor eng
 		return nil, err
 	}
 	active := in.Active == nil || *in.Active
-	if _, err := tx.Exec(ctx, `insert into grc_effectiveness_rules (tenant_id, control_element_id, name, effective_when, at_risk_when, sources, active, updated_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)
-		on conflict (tenant_id, control_element_id) do update set name = excluded.name, effective_when = excluded.effective_when,
-		  at_risk_when = excluded.at_risk_when, sources = excluded.sources, active = excluded.active, updated_by = excluded.updated_by, updated_at = now()`,
-		id, in.Name, in.EffectiveWhen, in.AtRiskWhen, in.Sources, active, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := grcsql.New(tx).UpsertEffectivenessRule(ctx, grcsql.UpsertEffectivenessRuleParams{ControlID: id, Name: in.Name,
+		EffectiveWhen: in.EffectiveWhen, AtRiskWhen: in.AtRiskWhen, Sources: in.Sources, Active: active,
+		UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.control.effectiveness_rule", ControlType, id, map[string]any{
@@ -182,7 +181,7 @@ func (s *Service) DeleteEffectivenessRule(ctx context.Context, tx pgx.Tx, actor 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "delete from grc_effectiveness_rules where control_element_id = $1", id); err != nil {
+	if err := grcsql.New(tx).DeleteEffectivenessRule(ctx, id); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, actor, "grc.control.effectiveness_rule.delete", ControlType, id, nil); err != nil {
@@ -192,16 +191,15 @@ func (s *Service) DeleteEffectivenessRule(ctx context.Context, tx pgx.Tx, actor 
 }
 
 func loadRule(ctx context.Context, tx pgx.Tx, id string) (*EffRule, error) {
-	r := &EffRule{}
-	var t time.Time
-	err := tx.QueryRow(ctx, `select x.name, x.effective_when, x.at_risk_when, x.sources, x.active, coalesce(m.display_name, ''), x.updated_at
-		from grc_effectiveness_rules x left join members m on m.tenant_id = x.tenant_id and m.id = x.updated_by
-		where x.control_element_id = $1`, id).Scan(&r.Name, &r.EffectiveWhen, &r.AtRiskWhen, &r.Sources, &r.Active, &r.UpdatedBy, &t)
+	row, err := grcsql.New(tx).LoadEffectivenessRule(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	r.UpdatedAt = &t
-	return r, err
+	if err != nil {
+		return nil, err
+	}
+	return &EffRule{Name: row.Name, EffectiveWhen: row.EffectiveWhen, AtRiskWhen: row.AtRiskWhen, Sources: row.Sources, Active: row.Active,
+		UpdatedBy: row.UpdatedBy, UpdatedAt: &row.UpdatedAt}, nil
 }
 
 // controlApps sono le applicazioni del perimetro del controllo: quelle in cui serve per i
@@ -220,25 +218,25 @@ func (s *Service) controlApps(ctx context.Context, tx pgx.Tx, m *model, c *ctrlM
 			}
 		}
 	}
-	q := `select e.id::text, e.ref from ext_application a
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id`
-	var rows pgx.Rows
+	q := grcsql.New(tx)
+	var rows []grcsql.AllApplicationRefsRow
 	if len(ids) == 0 {
 		everywhere = true
-		rows, err = tx.Query(ctx, q+" order by e.number")
+		rows, err = q.AllApplicationRefs(ctx)
 	} else {
-		rows, err = tx.Query(ctx, q+" where e.id = any($1::uuid[]) order by e.number", ids)
+		var byID []grcsql.ApplicationRefsByIDsRow
+		byID, err = q.ApplicationRefsByIDs(ctx, ids)
+		for _, r := range byID {
+			rows = append(rows, grcsql.AllApplicationRefsRow(r))
+		}
 	}
 	if err != nil {
 		return nil, false, err
 	}
-	var a appRef
-	_, err = pgx.ForEachRow(rows, []any{&a.ID, &a.Key}, func() error {
-		apps = append(apps, a)
-		return nil
-	})
-	return apps, everywhere, err
+	for _, r := range rows {
+		apps = append(apps, appRef{ID: r.ID, Key: sqlval.Deref(r.Ref)})
+	}
+	return apps, everywhere, nil
 }
 
 type appRef struct{ ID, Key string }
@@ -257,35 +255,26 @@ func (s *Service) livingFactValues(ctx context.Context, tx pgx.Tx, m *model, c *
 	now := s.Now()
 	ids := appIDs(apps)
 	out := map[string]float64{}
-	var crit, over int
-	if err := tx.QueryRow(ctx, `select count(*) filter (where severity = 'critical'), count(*) from findings
-		where application_element_id = any($1::uuid[]) and stage in ('open','taken','in_progress') and due_at is not null and due_at < $2
-		and not exists (select 1 from services sa where sa.tenant_id = findings.tenant_id and sa.id = findings.service_id and sa.archived_at is not null)`,
-		ids, now).Scan(&crit, &over); err != nil {
+	q := grcsql.New(tx)
+	over, err := q.OverdueFindingCounts(ctx, grcsql.OverdueFindingCountsParams{AppIds: ids, Now: &now})
+	if err != nil {
 		return nil, err
 	}
-	out["vuln_critical_overdue"], out["vuln_overdue"] = float64(crit), float64(over)
+	out["vuln_critical_overdue"], out["vuln_overdue"] = float64(over.Critical), float64(over.Total)
 	since := now.AddDate(0, 0, -livingWindowDays)
-	var pass, fail int
-	if err := tx.QueryRow(ctx, `select count(*) filter (where outcome = 'pass'), count(*) filter (where outcome = 'fail')
-		from gate_decisions where application_element_id = any($1::uuid[]) and created_at >= $2`, ids, since).Scan(&pass, &fail); err != nil {
+	gates, err := q.GateOutcomeCounts(ctx, grcsql.GateOutcomeCountsParams{AppIds: ids, Since: since})
+	if err != nil {
 		return nil, err
 	}
-	out["gates_passed_90d"], out["gates_failed_90d"] = float64(pass), float64(fail)
-	var appr, noSbom int
-	if err := tx.QueryRow(ctx, `select count(*) filter (where exists (select 1 from release_approvals ap
-		    left join environments ae on ae.tenant_id = ap.tenant_id and ae.id = ap.environment_id
-		    where ap.release_id = r.id and (ap.environment_id is null or ae.is_production))),
-		count(*) filter (where not exists (select 1 from sboms b where b.tenant_id = r.tenant_id and b.service_id = r.service_id and lower(b.version) = lower(r.version)))
-		from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-		where sv.application_element_id = any($1::uuid[]) and exists (select 1 from release_arrivals ra
-		  join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id and en.is_production
-		  where ra.release_id = r.id and ra.arrived_at >= $2)`, ids, since).Scan(&appr, &noSbom); err != nil {
+	out["gates_passed_90d"], out["gates_failed_90d"] = float64(gates.Passed), float64(gates.Failed)
+	rel, err := q.ReleaseCounts(ctx, grcsql.ReleaseCountsParams{AppIds: ids, Since: since})
+	if err != nil {
 		return nil, err
 	}
-	out["releases_approved_90d"], out["releases_without_sbom"] = float64(appr), float64(noSbom)
-	var last *time.Time
-	if err := tx.QueryRow(ctx, `select max(valid_from) from ext_evidence where collector = $1 and status = 'valid'`, collectorAccess).Scan(&last); err != nil {
+	out["releases_approved_90d"], out["releases_without_sbom"] = float64(rel.Approved), float64(rel.WithoutSbom)
+	collector := collectorAccess
+	last, err := q.LastCollectorEvidence(ctx, &collector)
+	if err != nil {
 		return nil, err
 	}
 	if last != nil {
@@ -349,28 +338,18 @@ func (s *Service) proposalFor(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	p.Rule = rule
-	rows, err := tx.Query(ctx, `select d.id::text, d.proposed, d.decision, d.previous, d.resulting, d.note, coalesce(m.display_name, ''), d.decided_at, d.reason
-		from grc_effectiveness_decisions d left join members m on m.tenant_id = d.tenant_id and m.id = d.decided_by
-		where d.control_element_id = $1 order by d.decided_at desc limit 5`, c.ID)
+	decisions, err := grcsql.New(tx).RecentEffectivenessDecisions(ctx, c.ID)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var d ProposalDecision
-		var raw []byte
-		if err := rows.Scan(&d.ID, &d.Proposed, &d.Decision, &d.Previous, &d.Resulting, &d.Note, &d.By, &d.At, &raw); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		_ = json.Unmarshal(raw, &d.Facts)
+	for _, row := range decisions {
+		d := ProposalDecision{ID: row.ID, Proposed: row.Proposed, Decision: row.Decision, Previous: row.Previous, Resulting: row.Resulting,
+			Note: row.Note, By: row.DecidedBy, At: row.DecidedAt}
+		_ = json.Unmarshal(row.Reason, &d.Facts)
 		if d.Facts == nil {
 			d.Facts = []FactValue{}
 		}
 		p.Decisions = append(p.Decisions, d)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	if rule == nil || !rule.Active {
 		return p, nil
@@ -400,9 +379,10 @@ func (s *Service) controlAccess(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if CanRead(actor) {
 		return nil
 	}
-	var mine bool
+	mine := false
 	if actor.MemberID != "" {
-		if err := tx.QueryRow(ctx, "select exists (select 1 from ext_control where element_id = $1 and owner_id = $2)", id, actor.MemberID).Scan(&mine); err != nil {
+		var err error
+		if mine, err = grcsql.New(tx).IsControlOwner(ctx, grcsql.IsControlOwnerParams{ElementID: id, OwnerID: &actor.MemberID}); err != nil {
 			return err
 		}
 	}
@@ -446,11 +426,7 @@ func (s *Service) Proposals(ctx context.Context, tx pgx.Tx, actor engine.Actor) 
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, "select control_element_id::text from grc_effectiveness_rules where active")
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := grcsql.New(tx).ActiveRuleControlIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -537,8 +513,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		result = in.Effectiveness
 	}
 	facts, _ := json.Marshal(p.Facts)
-	if _, err := tx.Exec(ctx, `insert into grc_effectiveness_decisions (tenant_id, control_element_id, proposed, reason, decision, previous, resulting, note, decided_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)`, id, p.State, facts, decision, c.Effectiveness, result, in.Note, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := grcsql.New(tx).InsertEffectivenessDecision(ctx, grcsql.InsertEffectivenessDecisionParams{ControlID: id, Proposed: p.State, Reason: facts,
+		Decision: decision, Previous: c.Effectiveness, Resulting: result, Note: in.Note, DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "grc", "effectiveness_proposal", decision, nil); err != nil {
@@ -566,30 +542,16 @@ func (s *Service) SyncLiving(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	q := "select control_element_id::text, sources from grc_effectiveness_rules where active and cardinality(sources) > 0"
-	args := []any{}
+	var onlyID *string
 	if only != "" {
 		id, err := s.controlRef(ctx, tx, only)
 		if err != nil {
 			return nil, err
 		}
-		q += " and control_element_id = $1"
-		args = append(args, id)
+		onlyID = &id
 	}
-	rows, err := tx.Query(ctx, q, args...)
+	jobs, err := grcsql.New(tx).SyncJobs(ctx, onlyID)
 	if err != nil {
-		return nil, err
-	}
-	type job struct {
-		id      string
-		sources []string
-	}
-	var jobs []job
-	var j job
-	if _, err := pgx.ForEachRow(rows, []any{&j.id, &j.sources}, func() error {
-		jobs = append(jobs, j)
-		return nil
-	}); err != nil {
 		return nil, err
 	}
 	res := &SyncResult{}
@@ -601,7 +563,7 @@ func (s *Service) SyncLiving(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	for _, jb := range jobs {
-		c := m.ctrls[jb.id]
+		c := m.ctrls[jb.ControlID]
 		if c == nil {
 			continue
 		}
@@ -614,7 +576,7 @@ func (s *Service) SyncLiving(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			apps = apps[:syncAppLimit]
 		}
 		days := validityDays(c.Frequency, m.settings)
-		for _, src := range jb.sources {
+		for _, src := range jb.Sources {
 			n, err := s.syncSource(ctx, tx, actor, m, c, src, apps, days)
 			if err != nil {
 				return nil, err
@@ -651,25 +613,7 @@ func (s *Service) syncSource(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	switch src {
 	case "release", "gate", "sbom":
 		for _, a := range apps {
-			var id, label, link string
-			var at time.Time
-			var err error
-			switch src {
-			case "release":
-				err = tx.QueryRow(ctx, `select r.id::text, sv.name || ' ' || r.version, coalesce(r.release_url, ''), ap.approved_at
-					from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-					join release_approvals ap on ap.tenant_id = r.tenant_id and ap.release_id = r.id
-					left join environments ae on ae.tenant_id = ap.tenant_id and ae.id = ap.environment_id
-					where sv.application_element_id = $1 and (ap.environment_id is null or ae.is_production) and exists (select 1 from release_arrivals ra
-					  join environments en on en.tenant_id = ra.tenant_id and en.id = ra.environment_id and en.is_production where ra.release_id = r.id) order by ap.approved_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)
-			case "gate":
-				err = tx.QueryRow(ctx, `select id::text, environment || ' ' || coalesce(version, ''), '', created_at
-					from gate_decisions where application_element_id = $1 and outcome = 'pass' order by created_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)
-			default:
-				err = tx.QueryRow(ctx, `select b.id::text, sv.name || ' ' || b.version, '', b.received_at
-					from sboms b join services sv on sv.tenant_id = b.tenant_id and sv.id = b.service_id
-					where sv.application_element_id = $1 order by b.received_at desc limit 1`, a.ID).Scan(&id, &label, &link, &at)
-			}
+			id, label, link, at, err := latestSource(ctx, grcsql.New(tx), src, a.ID)
 			if errors.Is(err, pgx.ErrNoRows) {
 				continue
 			}
@@ -713,4 +657,25 @@ func (s *Service) syncSource(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	return created, nil
+}
+
+// latestSource legge dal grafo l'ultimo dato dell'applicazione per la sorgente indicata:
+// identificativo, etichetta, indirizzo e data.
+func latestSource(ctx context.Context, q *grcsql.Queries, src, appID string) (id, label, link string, at time.Time, err error) {
+	switch src {
+	case "release":
+		row, e := q.LatestApprovedRelease(ctx, &appID)
+		if e != nil {
+			return "", "", "", at, e
+		}
+		if row.ApprovedAt != nil {
+			at = *row.ApprovedAt
+		}
+		return row.ID, row.Label, row.Link, at, nil
+	case "gate":
+		row, e := q.LatestPassedGate(ctx, appID)
+		return row.ID, row.Label, "", row.CreatedAt, e
+	}
+	row, e := q.LatestSbom(ctx, &appID)
+	return row.ID, row.Label, "", row.ReceivedAt, e
 }

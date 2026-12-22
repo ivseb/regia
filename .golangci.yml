@@ -206,6 +206,7 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/deadlines$ # Il calendario comune mostra le scadenze delle evidenze dei controlli.
+            - regia/internal/modules/grc/internal/grcsql$ # Query di norme, controlli, evidenze e audit.
         importer:
           list-mode: lax
           files: ["${base-path}/internal/modules/importer/*.go"]

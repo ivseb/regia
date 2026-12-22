@@ -26,7 +26,7 @@ func (s *Server) grcLivingRoutes(mux *http.ServeMux) {
 func (s *Server) grcProposals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Proposals(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -97,7 +97,7 @@ func (s *Server) grcSuggest(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.Quiet(r)
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Suggest(r.Context(), tx, shared.ActorOf(r, p), in.Requirements)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 

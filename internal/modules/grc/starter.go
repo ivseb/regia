@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/strictjson"
 )
 
@@ -81,8 +82,8 @@ func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from frameworks where owner_tenant_id = app_tenant() and key = $1)", c.Framework.Key).Scan(&exists); err != nil {
+	exists, err := grcsql.New(tx).OwnFrameworkExists(ctx, c.Framework.Key)
+	if err != nil {
 		return nil, err
 	}
 	if exists {
@@ -99,9 +100,8 @@ func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	if p.Settings != nil {
-		if _, err := tx.Exec(ctx, `insert into grc_settings (tenant_id, expiry_notice_days, default_validity_days, process_types)
-			values (app_tenant(), $1, $2, $3) on conflict do nothing`,
-			p.Settings.ExpiryNoticeDays, p.Settings.DefaultValidityDays, p.Settings.ProcessTypes); err != nil {
+		if err := grcsql.New(tx).InsertStarterSettings(ctx, grcsql.InsertStarterSettingsParams{ExpiryNoticeDays: int32(p.Settings.ExpiryNoticeDays),
+			DefaultValidityDays: int32(p.Settings.DefaultValidityDays), ProcessTypes: p.Settings.ProcessTypes}); err != nil {
 			return nil, err
 		}
 	}

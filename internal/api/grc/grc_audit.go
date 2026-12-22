@@ -48,7 +48,7 @@ func (s *Server) auditHome(w http.ResponseWriter, r *http.Request, p *auth.Princ
 func (s *Server) auditEngagements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.Engagements(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -134,7 +134,7 @@ func (s *Server) auditCreateRequest(w http.ResponseWriter, r *http.Request, p *a
 func (s *Server) auditMyRequests(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.MyRequests(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -199,7 +199,7 @@ func (s *Server) auditComment(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		items, err := s.GRC.AddComment(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 

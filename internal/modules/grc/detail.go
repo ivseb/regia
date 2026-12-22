@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
 )
 
 // DecisionView è una riga di applicabilità di un requisito o di un controllo.
@@ -77,17 +78,15 @@ func (s *Service) Requirement(ctx context.Context, tx pgx.Tx, actor engine.Actor
 				Operational: mp.c.operational(), Coverage: mp.coverage, Effectiveness: mp.c.Effectiveness, Owner: mp.c.Owner})
 		}
 	} else {
-		err := tx.QueryRow(ctx, `select r.id, r.ref, coalesce(p.ref, ''), r.kind, r.title, coalesce(r.body, ''),
-			r.kind not in ('chapter','annex') and not exists (select 1 from requirements c where c.parent_id = r.id), f.key, f.name, v.version
-			from requirements r join framework_versions v on v.id = r.version_id join frameworks f on f.id = v.framework_id
-			left join requirements p on p.id = r.parent_id where r.id = $1`, id).
-			Scan(&d.ID, &d.Ref, &d.Parent, &d.Kind, &d.Title, &d.Summary, &d.Assessable, &d.Framework.Key, &d.Framework.Name, &d.Framework.Version)
+		row, err := grcsql.New(tx).RequirementDetailRow(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.ErrNotFound
 		}
 		if err != nil {
 			return nil, err
 		}
+		d.ID, d.Ref, d.Parent, d.Kind, d.Title, d.Summary, d.Assessable = row.ID, row.Ref, row.Parent, row.Kind, row.Title, row.Summary, row.Assessable
+		d.Framework.Key, d.Framework.Name, d.Framework.Version = row.FrameworkKey, row.FrameworkName, row.FrameworkVersion
 	}
 	rules, err := s.loadRules(ctx, tx)
 	if err != nil {

@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/internal/grcsql"
+	"regia/internal/platform/sqlval"
 )
 
 // Copertura. Per ogni requisito valutabile di una normativa abilitata e per ogni perimetro
@@ -149,53 +151,14 @@ func (s *Service) loadModel(ctx context.Context, tx pgx.Tx) (*model, error) {
 	m := &model{now: now, notice: now.AddDate(0, 0, st.ExpiryNoticeDays), settings: st,
 		reqs: map[string]*reqModel{}, ctrls: map[string]*ctrlModel{}, scopes: map[string]Scope{tenantScope.id(): tenantScope}}
 
-	rows, err := tx.Query(ctx, `select f.id, f.key, f.name, v.id, v.version from tenant_frameworks tf
-		join framework_versions v on v.id = tf.framework_version_id and v.status = 'published'
-		join frameworks f on f.id = v.framework_id
-		where tf.status = 'active' order by f.name`)
+	q := grcsql.New(tx)
+	versions, byVersion, err := m.loadFrameworks(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	byVersion := map[string]*fwModel{}
-	var versions []string
-	for rows.Next() {
-		f := &fwModel{}
-		if err := rows.Scan(&f.ID, &f.Key, &f.Name, &f.VersionID, &f.Version); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		m.fws = append(m.fws, f)
-		byVersion[f.VersionID] = f
-		versions = append(versions, f.VersionID)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	if err := m.loadRequirements(ctx, q, versions, byVersion); err != nil {
 		return nil, err
 	}
-
-	rows, err = tx.Query(ctx, `select r.id, r.version_id, r.ref, r.title, r.kind, coalesce(r.body, ''), coalesce(p.ref, ''),
-		r.kind not in ('chapter','annex') and not exists (select 1 from requirements c where c.parent_id = r.id)
-		from requirements r left join requirements p on p.id = r.parent_id
-		where r.version_id = any($1) order by r.ordinal`, versions)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		r := &reqModel{}
-		var vid string
-		if err := rows.Scan(&r.ID, &vid, &r.Ref, &r.Title, &r.Kind, &r.Summary, &r.Parent, &r.Assessable); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		r.fw = byVersion[vid]
-		r.fw.reqs = append(r.fw.reqs, r)
-		m.reqs[r.ID] = r
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
 	rules, err := s.loadRules(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -210,199 +173,145 @@ func (s *Service) loadModel(ctx context.Context, tx pgx.Tx) (*model, error) {
 			}
 		}
 	}
-
-	// Controlli (anche in bozza o dismessi: il dettaglio li mostra; la copertura no).
-	rows, err = tx.Query(ctx, `select e.id, e.ref, e.title, coalesce(o.name, ''), coalesce(o.category, ''),
-		coalesce(x.owner_id::text, ''), coalesce(mb.display_name, ''), x.frequency, x.effectiveness, x.control_kind, x.automation,
-		x.assessed_at, x.collectors
-		from ext_control x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join members mb on mb.tenant_id = x.tenant_id and mb.id = x.owner_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.number`)
-	if err != nil {
+	if err := m.loadControls(ctx, q); err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		c := &ctrlModel{}
-		if err := rows.Scan(&c.ID, &c.Key, &c.Title, &c.Phase, &c.PhaseCat, &c.OwnerID, &c.Owner, &c.Frequency, &c.Effectiveness,
-			&c.Kind, &c.Automation, &c.AssessedAt, &c.collectors); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		m.ctrls[c.ID] = c
-		m.ctrlOrder = append(m.ctrlOrder, c)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	if err := m.loadApplicability(ctx, q); err != nil {
 		return nil, err
 	}
-
-	rows, err = tx.Query(ctx, `select control_element_id, requirement_id, coverage from control_requirements`)
-	if err != nil {
-		return nil, err
-	}
-	var cid, rid, cov string
-	if _, err := pgx.ForEachRow(rows, []any{&cid, &rid, &cov}, func() error {
-		c, r := m.ctrls[cid], m.reqs[rid]
-		if c != nil && r != nil {
-			r.maps = append(r.maps, ctrlMap{c: c, coverage: cov})
-			c.reqs = append(c.reqs, r)
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-
-	// Applicabilità di requisiti e controlli, con i nomi dei perimetri.
-	rows, err = tx.Query(ctx, `select coalesce(a.requirement_id, a.control_element_id), a.scope_kind,
-		coalesce(a.target_element_id, a.target_org_unit_id)::text, a.status, coalesce(a.rule_key, ''), coalesce(a.justification, ''),
-		coalesce(mb.display_name, ''), a.decided_at,
-		coalesce(e.ref, ou.code, ''), coalesce(e.title, ou.name, '')
-		from applicability a
-		left join members mb on mb.tenant_id = a.tenant_id and mb.id = a.decided_by
-		left join elements e on e.tenant_id = a.tenant_id and e.id = a.target_element_id
-		left join spaces se on se.tenant_id = e.tenant_id and se.id = e.space_id
-		left join org_units ou on ou.tenant_id = a.tenant_id and ou.id = a.target_org_unit_id
-		where a.requirement_element_id is null and (e.id is null or e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))
-		order by a.rule_key nulls last`)
-	if err != nil {
-		return nil, err
-	}
-	var subject, kind string
-	var target *string
-	var ar applRow
-	var skey, sname string
-	if _, err := pgx.ForEachRow(rows, []any{&subject, &kind, &target, &ar.status, &ar.rule, &ar.justification, &ar.decidedBy, &ar.decidedAt,
-		&skey, &sname}, func() error {
-		sc := tenantScope
-		if target != nil {
-			sc = Scope{Kind: kind, ID: *target, Key: skey, Name: sname}
-		}
-		m.scopes[sc.id()] = sc
-		row := ar
-		row.scope = sc.id()
-		if r := m.reqs[subject]; r != nil {
-			r.rows = append(r.rows, row)
-		} else if c := m.ctrls[subject]; c != nil {
-			c.rows = append(c.rows, row)
-		}
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-
 	if err := s.loadEvidence(ctx, tx, m); err != nil {
 		return nil, err
 	}
 	// Peso dei perimetri: la criticità dell'applicazione.
 	m.weights = map[string]int{}
-	rows, err = tx.Query(ctx, `select a.element_id::text, coalesce(a.criticality, '') from ext_application a
-		join elements e on e.tenant_id = a.tenant_id and e.id = a.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`)
+	apps, err := q.ApplicationCriticalities(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var aid, crit string
-	if _, err := pgx.ForEachRow(rows, []any{&aid, &crit}, func() error {
-		if w, ok := criticalityWeight[crit]; ok {
-			m.weights["application:"+aid] = w
+	for _, a := range apps {
+		if w, ok := criticalityWeight[a.Criticality]; ok {
+			m.weights["application:"+a.ElementID] = w
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	return m, nil
+}
+
+func (m *model) loadFrameworks(ctx context.Context, q *grcsql.Queries) ([]string, map[string]*fwModel, error) {
+	rows, err := q.ActiveFrameworks(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	byVersion := map[string]*fwModel{}
+	var versions []string
+	for _, row := range rows {
+		f := &fwModel{ID: row.FrameworkID, Key: row.Key, Name: row.Name, VersionID: row.VersionID, Version: row.Version}
+		m.fws = append(m.fws, f)
+		byVersion[f.VersionID] = f
+		versions = append(versions, f.VersionID)
+	}
+	return versions, byVersion, nil
+}
+
+func (m *model) loadRequirements(ctx context.Context, q *grcsql.Queries, versions []string, byVersion map[string]*fwModel) error {
+	rows, err := q.VersionRequirements(ctx, versions)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		r := &reqModel{ID: row.ID, Ref: row.Ref, Title: row.Title, Kind: row.Kind, Summary: row.Summary, Parent: row.Parent, Assessable: row.Assessable}
+		r.fw = byVersion[row.VersionID]
+		r.fw.reqs = append(r.fw.reqs, r)
+		m.reqs[r.ID] = r
+	}
+	return nil
+}
+
+// loadControls legge i controlli (anche in bozza o dismessi: il dettaglio li mostra; la
+// copertura no) e i requisiti che coprono.
+func (m *model) loadControls(ctx context.Context, q *grcsql.Queries) error {
+	rows, err := q.ModelControls(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		c := &ctrlModel{ID: row.ID, Key: sqlval.Deref(row.Ref), Title: row.Title, Phase: row.Phase, PhaseCat: row.PhaseCategory, OwnerID: row.OwnerID,
+			Owner: row.Owner, Frequency: row.Frequency, Effectiveness: row.Effectiveness, Kind: row.ControlKind, Automation: row.Automation,
+			AssessedAt: row.AssessedAt, collectors: row.Collectors}
+		m.ctrls[c.ID] = c
+		m.ctrlOrder = append(m.ctrlOrder, c)
+	}
+	pairs, err := q.ControlRequirementPairs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range pairs {
+		c, r := m.ctrls[p.ControlElementID], m.reqs[p.RequirementID]
+		if c != nil && r != nil {
+			r.maps = append(r.maps, ctrlMap{c: c, coverage: p.Coverage})
+			c.reqs = append(c.reqs, r)
+		}
+	}
+	return nil
+}
+
+// loadApplicability legge l'applicabilità di requisiti e controlli, con i nomi dei perimetri.
+func (m *model) loadApplicability(ctx context.Context, q *grcsql.Queries) error {
+	rows, err := q.ApplicabilityRows(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		sc := tenantScope
+		if row.Target != nil {
+			sc = Scope{Kind: sqlval.Deref(row.ScopeKind), ID: *row.Target, Key: row.TargetKey, Name: row.TargetName}
+		}
+		m.scopes[sc.id()] = sc
+		ar := applRow{scope: sc.id(), status: row.Status, rule: row.Rule, justification: row.Justification, decidedBy: row.DecidedBy, decidedAt: row.DecidedAt}
+		subject := sqlval.Deref(row.Subject)
+		if r := m.reqs[subject]; r != nil {
+			r.rows = append(r.rows, ar)
+		} else if c := m.ctrls[subject]; c != nil {
+			c.rows = append(c.rows, ar)
+		}
+	}
+	return nil
 }
 
 // loadEvidence legge le evidenze dei controlli e le verifiche dei requisiti di progetto che
 // valgono come evidenze.
 func (s *Service) loadEvidence(ctx context.Context, tx pgx.Tx, m *model) error {
-	rows, err := tx.Query(ctx, `select g.control_element_id, e.id, e.ref, e.title, x.kind, coalesce(x.collector, ''), x.status,
-		x.scope_kind, coalesce(x.target_element_id, x.target_org_unit_id)::text, x.valid_from, x.valid_until,
-		coalesce(mb.display_name, ''), x.validated_at, coalesce(x.signature, ''),
-		coalesce(te.ref, ou.code, ''), coalesce(te.title, ou.name, '')
-		from grc_evidence_controls g
-		join ext_evidence x on x.tenant_id = g.tenant_id and x.element_id = g.evidence_element_id
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join members mb on mb.tenant_id = x.tenant_id and mb.id = x.validated_by
-		left join elements te on te.tenant_id = x.tenant_id and te.id = x.target_element_id
-		left join spaces st on st.tenant_id = te.tenant_id and st.id = te.space_id
-		left join org_units ou on ou.tenant_id = x.tenant_id and ou.id = x.target_org_unit_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by x.valid_from desc`)
+	q := grcsql.New(tx)
+	rows, err := q.ControlEvidenceRows(ctx)
 	if err != nil {
 		return err
 	}
-	var cid, kind, skey, sname string
-	var target *string
-	for rows.Next() {
-		ev := &evModel{}
-		if err := rows.Scan(&cid, &ev.ID, &ev.Key, &ev.Title, &ev.Kind, &ev.Collector, &ev.Status, &kind, &target, &ev.ValidFrom, &ev.ValidUntil,
-			&ev.ValidatedBy, &ev.ValidatedAt, &ev.Signature, &skey, &sname); err != nil {
-			rows.Close()
-			return err
-		}
+	for _, row := range rows {
+		ev := &evModel{ID: row.ID, Key: sqlval.Deref(row.Ref), Title: row.Title, Kind: row.Kind, Collector: row.Collector, Status: row.Status,
+			ValidFrom: row.ValidFrom, ValidUntil: row.ValidUntil, ValidatedBy: row.ValidatedBy, ValidatedAt: row.ValidatedAt, Signature: row.Signature}
 		sc := tenantScope
-		if target != nil {
-			sc = Scope{Kind: kind, ID: *target, Key: skey, Name: sname}
+		if row.Target != nil {
+			sc = Scope{Kind: row.ScopeKind, ID: *row.Target, Key: row.TargetKey, Name: row.TargetName}
 		}
 		m.scopes[sc.id()] = sc
 		ev.Scope = sc.id()
-		if c := m.ctrls[cid]; c != nil {
+		if c := m.ctrls[row.ControlElementID]; c != nil {
 			c.evidence = append(c.evidence, ev)
 		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
 	}
 
 	// Verifiche dei requisiti di progetto collegati a un requisito normativo, a mano
 	// (grc_requirement_links) o dalla voce del catalogo dei requisiti ("regulatory").
-	rows, err = tx.Query(ctx, `with links as (
-		  select l.requirement_element_id as rid, l.framework_key as fk, l.ref from grc_requirement_links l
-		  union
-		  select x.element_id, split_part(r.v, ':', 1), substr(r.v, strpos(r.v, ':') + 1)
-		  from ext_requirement x
-		  join requirement_catalogs c on c.tenant_id = x.tenant_id and c.key = x.catalog_key and c.version = x.catalog_version
-		  cross join lateral jsonb_array_elements(c.definition -> 'items') it
-		  cross join lateral jsonb_array_elements_text(coalesce(it -> 'regulatory', '[]'::jsonb)) r(v)
-		  where x.origin = 'catalog' and it ->> 'key' = x.catalog_item_key and strpos(r.v, ':') > 0
-		),
-		-- Prima le verifiche con la loro applicazione: unita a elements dopo, l'applicazione calcolata
-		-- con coalesce non fa da chiave di join e su molti elementi il planner li incrocia tutti.
-		verified as materialized (
-		  select c.requirement_element_id as rid, coalesce(imp.application_id, wp.application_id) as app,
-		    v.id, v.verified_at, v.verified_by, v.signature
-		  from applicability c
-		  join requirement_verifications v on v.tenant_id = c.tenant_id and v.id = c.last_verification_id and v.outcome = 'verified'
-		  left join ext_impact imp on imp.tenant_id = c.tenant_id and imp.element_id = c.target_element_id
-		  left join ext_work_package wp on wp.tenant_id = c.tenant_id and wp.element_id = c.target_element_id
-		  where c.status = 'applicable' and c.progress = 'verified' and c.last_verification_id is not null
-		)
-		select links.fk, links.ref, v.id, e.ref, e.title, v.app::text,
-		  coalesce(ae.ref, ''), coalesce(ae.title, ''), v.verified_at, coalesce(mb.display_name, ''), v.signature
-		from links
-		join verified v on v.rid = links.rid
-		join elements e on e.id = links.rid and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join elements ae on ae.tenant_id = e.tenant_id and ae.id = v.app
-		join spaces sa on sa.tenant_id = ae.tenant_id and sa.id = ae.space_id
-		left join members mb on mb.tenant_id = ae.tenant_id and mb.id = v.verified_by`)
+	links, err := q.VerifiedRequirementLinks(ctx)
 	if err != nil {
 		return err
 	}
 	byRef := map[string][]verif{}
-	var fk, ref string
-	var v verif
-	if _, err := pgx.ForEachRow(rows, []any{&fk, &ref, &v.id, &v.key, &v.title, &v.app, &v.appKey, &v.appName, &v.at, &v.by, &v.sig}, func() error {
-		k := fk + ":" + ref
+	for _, l := range links {
+		v := verif{id: l.ID, key: sqlval.Deref(l.Key), title: l.Title, app: l.App, appKey: l.AppKey, appName: l.AppName, by: l.VerifiedBy, sig: l.Signature, at: l.VerifiedAt}
+		k := l.Fk + ":" + l.Ref
 		if !containsVerif(byRef[k], v.id) {
 			byRef[k] = append(byRef[k], v)
 		}
-		return nil
-	}); err != nil {
-		return err
 	}
 	if len(byRef) == 0 {
 		return nil
