@@ -24,6 +24,8 @@ func (s *Server) portalDraftFileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/portal/drafts/{id}/files/{file}", shared.InTenant(s.deletePortalDraftFile))
 }
 
+// uploadPortalDraftFile allega un file a una bozza del portale (`multipart/form-data`, campo `file`, un file per richiesta).
+// Risponde 413 se il file supera il limite e 503 se gli allegati non sono disponibili.
 func (s *Server) uploadPortalDraftFile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if s.Collab.Files == nil {
 		shared.WriteProblem(w, r, http.StatusServiceUnavailable, "attachments.unavailable", "allegati non disponibili su questo server")
@@ -93,6 +95,7 @@ func (s *Server) uploadPortalDraftFile(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// deletePortalDraftFile toglie un file allegato a una bozza del portale.
 func (s *Server) deletePortalDraftFile(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Report.RemoveDraftFile(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("file"))

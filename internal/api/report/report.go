@@ -92,6 +92,8 @@ func (s *Server) AskStatusUpdate(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// askRequestClose chiede di chiudere la richiesta, con una motivazione.
+// Il richiedente può farlo dalla presa in carico in poi.
 func (s *Server) askRequestClose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Reason string `json:"reason"`
@@ -104,6 +106,7 @@ func (s *Server) askRequestClose(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// nudgeRequest manda un sollecito a chi segue la richiesta, con una nota facoltativa.
 func (s *Server) nudgeRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note string `json:"note"`
@@ -116,6 +119,8 @@ func (s *Server) nudgeRequest(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// answerRequestClose risponde a una richiesta di chiusura: `close` chiude la richiesta, `decline` risponde senza chiuderla.
+// Risponde chi segue la richiesta; l'amministratore decide d'ufficio, con la motivazione.
 func (s *Server) answerRequestClose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Answer string `json:"answer"` // close | decline
@@ -136,6 +141,8 @@ func (s *Server) listClarifications(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// askClarification chiede un chiarimento al richiedente.
+// Vale in ogni fase aperta della richiesta.
 func (s *Server) askClarification(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Question string `json:"question"`
@@ -148,6 +155,8 @@ func (s *Server) askClarification(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// answerClarification risponde a un chiarimento chiesto da chi segue la richiesta.
+// Risponde il richiedente.
 func (s *Server) answerClarification(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Answer string `json:"answer"`
@@ -160,6 +169,8 @@ func (s *Server) answerClarification(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// answerReturn risponde alla domanda per cui la richiesta è tornata in bozza, prima di reinviarla.
+// La domanda e la risposta restano sulla richiesta anche dopo il reinvio.
 func (s *Server) answerReturn(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Answer string `json:"answer"`
@@ -268,12 +279,15 @@ func (s *Server) ExportStatusReport(w http.ResponseWriter, r *http.Request, p *a
 	_, _ = w.Write([]byte(report.Markdown(rep)))
 }
 
+// getReportSettings restituisce le impostazioni dei report dell'organizzazione e se la persona le può modificare.
 func (s *Server) getReportSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (report.Settings, error) {
 		return s.Report.Settings(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// saveReportSettings salva le impostazioni dei report dell'organizzazione.
+// Serve governare il portafoglio o amministrare l'organizzazione.
 func (s *Server) saveReportSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in report.SettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -288,6 +302,8 @@ func (s *Server) saveReportSettings(w http.ResponseWriter, r *http.Request, p *a
 // questo tempo, poi si rinnova in background (nessuno aspetta il ricalcolo, 0,3-1,6 s su 300.000 elementi).
 const dashboardLag = 2 * time.Second
 
+// portfolioDashboard restituisce il cruscotto del portafoglio, filtrabile per unità (`unit`), driver (`driver`) e periodo (`from`, `to`).
+// Il contenuto dipende dalle unità che la persona può leggere; i dati possono avere un breve ritardo rispetto alle ultime richieste create.
 func (s *Server) portfolioDashboard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := report.Filter{Unit: q.Get("unit"), Driver: q.Get("driver"), From: q.Get("from"), To: q.Get("to")}
@@ -308,6 +324,7 @@ func (s *Server) portfolioDashboard(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// dashboardLayout restituisce i pannelli del cruscotto della persona: quelli salvati, poi i nuovi in coda.
 func (s *Server) dashboardLayout(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Report.Layout(r.Context(), tx, shared.ActorOf(r, p))
@@ -315,6 +332,7 @@ func (s *Server) dashboardLayout(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// saveDashboardLayout salva la disposizione dei pannelli del cruscotto della persona.
 func (s *Server) saveDashboardLayout(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Panels []report.PanelPref `json:"panels"`
@@ -328,12 +346,14 @@ func (s *Server) saveDashboardLayout(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// portal restituisce la pagina iniziale del portale del richiedente: benvenuto, tipi e voci di catalogo disponibili, unità, bozze e richieste della persona.
 func (s *Server) portal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.Portal, error) {
 		return s.Report.Portal(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// portalSimilar cerca tra le richieste aperte che la persona può leggere quelle con parole in comune con il titolo `q`, per evitare duplicati.
 func (s *Server) portalSimilar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Report.Similar(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("q"))
@@ -341,12 +361,14 @@ func (s *Server) portalSimilar(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// portalSettings restituisce la configurazione del portale per l'amministratore, con le scelte possibili.
 func (s *Server) portalSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.PortalSettings, error) {
 		return s.Report.PortalConfig(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// savePortalSettings salva la configurazione del portale.
 func (s *Server) savePortalSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in report.PortalSettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -357,6 +379,7 @@ func (s *Server) savePortalSettings(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// savePortalDraft crea una bozza di richiesta del portale (POST) o ne aggiorna una esistente (PUT).
 func (s *Server) savePortalDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in report.DraftInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -371,12 +394,15 @@ func (s *Server) savePortalDraft(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// deletePortalDraft elimina una bozza di richiesta del portale.
 func (s *Server) deletePortalDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Report.DeleteDraft(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// submitPortalDraft trasforma la bozza in richiesta e la invia.
+// Se un cancello lo impedisce, nulla viene salvato e la bozza resta.
 func (s *Server) submitPortalDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var el *engine.Element
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
@@ -398,6 +424,7 @@ func (s *Server) submitPortalDraft(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusCreated, el)
 }
 
+// portalRequest restituisce una richiesta come la vede chi l'ha aperta.
 func (s *Server) portalRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.PortalRequest, error) {
 		return s.Report.PortalRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))

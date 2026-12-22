@@ -119,6 +119,8 @@ func (s *Server) indicatorMeasures() {
 	})
 }
 
+// listIndicators elenca gli indicatori con valore corrente, andamento e scomposizione.
+// La risposta dice se la persona può configurarli e quante voci del pacchetto di partenza mancano.
 func (s *Server) listIndicators(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		a := shared.ActorOf(r, p)
@@ -147,12 +149,15 @@ func nonNil(l []*report.IndicatorView) []*report.IndicatorView {
 	return l
 }
 
+// getIndicator restituisce un indicatore con valore corrente, andamento e scomposizione.
 func (s *Server) getIndicator(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.IndicatorView, error) {
 		return s.Report.GetIndicator(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// createIndicator crea un indicatore.
+// Serve il permesso di configurare gli indicatori.
 func (s *Server) createIndicator(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in report.IndicatorInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -163,6 +168,8 @@ func (s *Server) createIndicator(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// updateIndicator modifica un indicatore.
+// Serve il permesso di configurare gli indicatori.
 func (s *Server) updateIndicator(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in report.IndicatorInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -173,18 +180,24 @@ func (s *Server) updateIndicator(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// deleteIndicator elimina un indicatore.
+// Serve il permesso di configurare gli indicatori.
 func (s *Server) deleteIndicator(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
 		return struct{}{}, s.Report.DeleteIndicator(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// computeIndicator ricalcola un indicatore a mano: il periodo corrente e, per i periodi di calendario, quello appena chiuso.
+// Serve il permesso di configurare gli indicatori.
 func (s *Server) computeIndicator(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*report.IndicatorView, error) {
 		return s.Report.Compute(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// addIndicatorStarter aggiunge gli indicatori del pacchetto di partenza che mancano e li calcola.
+// Restituisce le chiavi aggiunte e quante ne ha saltate perché già presenti.
 func (s *Server) addIndicatorStarter(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		added, err := s.Report.AddStarter(r.Context(), tx, shared.ActorOf(r, p))
@@ -253,6 +266,8 @@ func (s *Server) indicatorCatalog(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// getQualitySettings restituisce la soglia di blocchi di qualità degli indicatori.
+// Serve il permesso di lettura degli elementi.
 func (s *Server) getQualitySettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		a := shared.ActorOf(r, p)
@@ -264,6 +279,8 @@ func (s *Server) getQualitySettings(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// putQualitySettings imposta la soglia di blocchi di qualità degli indicatori.
+// Serve il permesso di configurare gli indicatori; la modifica è registrata nel registro delle attività.
 func (s *Server) putQualitySettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Max int `json:"quality_blockers_max"`
