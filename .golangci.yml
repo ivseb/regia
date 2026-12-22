@@ -571,3 +571,39 @@ linters:
     rules:
       - path: _test\.go
         linters: [funlen, gocyclo]
+      # Funzioni passate nei sottopacchetti DevSecOps così com'erano: per il confronto sono righe
+      # nuove, ma non sono codice nuovo. L'elenco può solo accorciarsi: una funzione divisa in
+      # passi esce da qui, e nessun nome si aggiunge.
+      - path: internal/modules/devsecops/devsecops\.go
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(SaveSettings)[`'']'
+      - path: internal/modules/devsecops/deploy/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(AppFacts|IngestReleaseAs|ReceiveCheckRun|UpdateChange|UpdateService)[`'']'
+      - path: internal/modules/devsecops/devboard/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(EnvSecurity|Overview|attention|boardScans)[`'']'
+      - path: internal/modules/devsecops/gate/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(Decide|GatePanelPage|evaluate|resolve|ruleAcceptance|ruleChange|ruleChecks|ruleSectest|ruleVulnerabilities|ruleWindow)[`'']'
+      - path: internal/modules/devsecops/metrics/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(Dashboard|Preview|PushFixAttempt)[`'']'
+      - path: internal/modules/devsecops/ops/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(RequestOperation|SaveAction|resolve|resolveBranch)[`'']'
+      - path: internal/modules/devsecops/pipeline/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(DiffPolicy|PushCodeScan|escalate)[`'']'
+      - path: internal/modules/devsecops/plan/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(LoadPlans|Releases)[`'']'
+      - path: internal/modules/devsecops/release/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(ComponentOf|PlanRelease|ReleaseBoardOf|RuleTests|buildGroups|groupOf)[`'']'
+      - path: internal/modules/devsecops/remedy/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(CVEDetail|CompareRenovate|DecisionsOf|RenovateForService|compute|computeTargets|interventions|pushDependencyUpdates)[`'']'
+      - path: internal/modules/devsecops/vulns/
+        linters: [funlen, gocyclo]
+        text: '(of func `(\(\*?\w+\)\.)?|Function '')(CloseByCommit|GroupRemedies|RequestException|ServiceRows|UpdateExceptionPolicy|Where|vulnDashboard)[`'']'
