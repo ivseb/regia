@@ -100,6 +100,7 @@ func (s *Server) portalDocJSON(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// portalDocs elenca i documenti che l'utente può redigere dal portale; senza il piano documentale configurato l'elenco è vuoto.
 func (s *Server) portalDocs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if s.DocumentPlan == nil {
@@ -110,6 +111,7 @@ func (s *Server) portalDocs(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// portalDoc restituisce la pagina di redazione di un documento, con il contenuto e lo stato del blocco di modifica.
 func (s *Server) portalDoc(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if s.DocumentPlan == nil {
 		s.EngineError(w, r, engine.ErrNotFound)
@@ -120,6 +122,7 @@ func (s *Server) portalDoc(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// portalDocSave salva il contenuto di un documento in redazione e restituisce la pagina aggiornata.
 func (s *Server) portalDocSave(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in knowledge.SaveInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -134,6 +137,7 @@ func (s *Server) portalDocSave(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// portalDocLock acquisisce il blocco di modifica di un documento; con `force=true` lo riprende a chi lo teneva.
 func (s *Server) portalDocLock(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if s.DocumentPlan == nil {
 		s.EngineError(w, r, engine.ErrNotFound)
@@ -145,6 +149,7 @@ func (s *Server) portalDocLock(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// portalDocUnlock rilascia il blocco di modifica di un documento e risponde senza contenuto.
 func (s *Server) portalDocUnlock(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if s.DocumentPlan == nil {
 		w.WriteHeader(http.StatusNoContent)
@@ -155,6 +160,7 @@ func (s *Server) portalDocUnlock(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// portalDocReview invia un documento in revisione, con un commento facoltativo.
 func (s *Server) portalDocReview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Comment string `json:"comment"`
@@ -171,6 +177,7 @@ func (s *Server) portalDocReview(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// portalDocComplete segna come completata la redazione di un documento e restituisce la pagina aggiornata.
 func (s *Server) portalDocComplete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if s.DocumentPlan == nil {
 		s.EngineError(w, r, engine.ErrNotFound)
