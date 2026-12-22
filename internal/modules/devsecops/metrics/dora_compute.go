@@ -11,6 +11,15 @@ import (
 // analyze applica le impostazioni ai dati letti: inizio del lead time di ogni deploy e deploy
 // falliti con il motivo. Si può rifare con impostazioni diverse sugli stessi dati (anteprima).
 func (d *doraData) analyze(st DoraSettings) {
+	d.setLeadTimes(st)
+	window := time.Duration(st.FailureWindowHours) * time.Hour
+	d.markSequenceFailures(st, window)
+	d.markLinkedFailures()
+	d.markIncidentFailures(window)
+}
+
+// setLeadTimes sceglie per ogni deploy l'inizio del lead time secondo l'impostazione.
+func (d *doraData) setLeadTimes(st DoraSettings) {
 	// Indici dei candidati: 0 controlli, 1 change, 2 richiesta, 3 primo commit legato a un elemento. In «auto» il commit
 	// viene per primo (è l'inizio vero del lavoro), poi i controlli, poi il change.
 	order := map[string][]int{"auto": {3, 0, 1}, "commit": {3}, "check_run": {0}, "change": {1}, "request": {2}}[st.LeadTimeStart]
@@ -30,16 +39,21 @@ func (d *doraData) analyze(st DoraSettings) {
 			}
 		}
 	}
-	window := time.Duration(st.FailureWindowHours) * time.Hour
-	fail := func(y *DeployRow, r FailReason) {
-		y.Failed = true
-		for _, e := range y.Reasons {
-			if e.Kind == r.Kind && e.Ref == r.Ref {
-				return
-			}
+}
+
+func failDeploy(y *DeployRow, r FailReason) {
+	y.Failed = true
+	for _, e := range y.Reasons {
+		if e.Kind == r.Kind && e.Ref == r.Ref {
+			return
 		}
-		y.Reasons = append(y.Reasons, r)
 	}
+	y.Reasons = append(y.Reasons, r)
+}
+
+// markSequenceFailures segna i deploy falliti per stato o seguiti da un rollback o da un hotfix entro la finestra.
+func (d *doraData) markSequenceFailures(st DoraSettings, window time.Duration) {
+	fail := failDeploy
 	bySvc := map[string][]*DeployRow{}
 	for _, y := range d.deploys {
 		bySvc[y.ServiceID] = append(bySvc[y.ServiceID], y)
@@ -51,30 +65,40 @@ func (d *doraData) analyze(st DoraSettings) {
 				fail(y, FailReason{Kind: "status", Text: map[string]string{"failed": "deploy fallito", "rolled_back": "deploy annullato (rollback)"}[y.Status]})
 			}
 			if y.Status == "succeeded" {
-				for _, n := range list[i+1:] {
-					if n.At.Sub(y.At) > window {
-						break
-					}
-					if n.Status != "succeeded" || n.ID == y.ID {
-						continue
-					}
-					if prev != nil && !strings.EqualFold(prev.Version, y.Version) && strings.EqualFold(n.Version, prev.Version) {
-						fail(y, FailReason{Kind: "rollback", Text: fmt.Sprintf("si è tornati alla versione %s dopo %s", n.Version, humanGap(n.At.Sub(y.At))), Ref: n.Version})
-						continue
-					}
-					if w := hotfixWord(n, st.HotfixWords); w != "" {
-						kind := "hotfix"
-						if w == "rollback" || w == "revert" {
-							kind = "rollback"
-						}
-						fail(y, FailReason{Kind: kind, Text: fmt.Sprintf("seguito da %s (%s) dopo %s", n.Version, w, humanGap(n.At.Sub(y.At))), Ref: n.Version})
-					}
-				}
+				markFollowUps(y, prev, list[i+1:], st, window)
 				prev = y
 			}
 		}
 	}
-	// Collegamento a mano e incidenti dell'applicazione entro la finestra.
+}
+
+// markFollowUps segna y se un deploy successivo entro la finestra ripristina la versione precedente o è un hotfix.
+func markFollowUps(y, prev *DeployRow, next []*DeployRow, st DoraSettings, window time.Duration) {
+	fail := failDeploy
+	for _, n := range next {
+		if n.At.Sub(y.At) > window {
+			break
+		}
+		if n.Status != "succeeded" || n.ID == y.ID {
+			continue
+		}
+		if prev != nil && !strings.EqualFold(prev.Version, y.Version) && strings.EqualFold(n.Version, prev.Version) {
+			fail(y, FailReason{Kind: "rollback", Text: fmt.Sprintf("si è tornati alla versione %s dopo %s", n.Version, humanGap(n.At.Sub(y.At))), Ref: n.Version})
+			continue
+		}
+		if w := hotfixWord(n, st.HotfixWords); w != "" {
+			kind := "hotfix"
+			if w == "rollback" || w == "revert" {
+				kind = "rollback"
+			}
+			fail(y, FailReason{Kind: kind, Text: fmt.Sprintf("seguito da %s (%s) dopo %s", n.Version, w, humanGap(n.At.Sub(y.At))), Ref: n.Version})
+		}
+	}
+}
+
+// markLinkedFailures segna i deploy collegati a mano a un incidente.
+func (d *doraData) markLinkedFailures() {
+	fail := failDeploy
 	keys := map[string]*IncidentRow{}
 	for _, in := range d.incidents {
 		keys[in.ID] = in
@@ -86,6 +110,11 @@ func (d *doraData) analyze(st DoraSettings) {
 			fail(y, FailReason{Kind: "linked", Text: "collegato a mano a un incidente"})
 		}
 	}
+}
+
+// markIncidentFailures segna l'ultimo deploy riuscito di ogni applicazione dell'incidente, se è dentro la finestra.
+func (d *doraData) markIncidentFailures(window time.Duration) {
+	fail := failDeploy
 	for _, in := range d.incidents {
 		for _, app := range in.apps {
 			var last *DeployRow
