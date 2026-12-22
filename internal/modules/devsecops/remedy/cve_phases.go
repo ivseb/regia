@@ -67,14 +67,7 @@ func hours(d time.Duration) float64 {
 // sparisce dai report della produzione.
 func (p phaseRaw) compute(now time.Time) vulns.Phases {
 	var ph vulns.Phases
-	open := slices.Contains([]string{"open", "taken", "in_progress"}, p.stage)
-	end := now
-	if !open && p.stage != "exception" && p.stage != "resolved" && p.closed != nil {
-		end = *p.closed
-		if p.stage == "closed" && p.closedAuto != nil {
-			end = *p.closedAuto
-		}
-	}
+	end := p.endTime(now)
 	decided := earliest(p.taken, p.human)
 	if decided == nil && (p.stage == "not_affected" || p.stage == "false_positive") {
 		decided = p.closed
@@ -112,19 +105,38 @@ func (p phaseRaw) compute(now time.Time) vulns.Phases {
 		}
 		ph.Release = hours(relEnd.Sub(*p.resolved))
 	}
+	ph.Current = p.currentPhase()
+	return ph
+}
+
+// endTime è l'istante fino a cui contare il tempo: adesso, salvo per i finding già chiusi o
+// esclusi, che si fermano alla chiusura (per quelli chiusi da soli, alla chiusura automatica).
+func (p phaseRaw) endTime(now time.Time) time.Time {
+	open := slices.Contains([]string{"open", "taken", "in_progress"}, p.stage)
+	end := now
+	if !open && p.stage != "exception" && p.stage != "resolved" && p.closed != nil {
+		end = *p.closed
+		if p.stage == "closed" && p.closedAuto != nil {
+			end = *p.closedAuto
+		}
+	}
+	return end
+}
+
+// currentPhase dice in che fase si trova un finding già preso in carico.
+func (p phaseRaw) currentPhase() string {
 	switch {
 	case p.stage == "closed":
-		ph.Current = "done"
+		return "done"
 	case p.stage == "resolved":
-		ph.Current = "release"
+		return "release"
 	case p.stage == "exception":
-		ph.Current = "exception"
+		return "exception"
 	case p.pending:
-		ph.Current = "approval"
+		return "approval"
 	default:
-		ph.Current = "fix"
+		return "fix"
 	}
-	return ph
 }
 
 // FindingPhases calcola le fasi di un finding.
