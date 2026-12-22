@@ -29,9 +29,11 @@ import (
 // GRC mappati da Configurazione → Gate di rilascio, con una scadenza.
 
 const (
+	// CollectorRelease identifica le evidenze dei rilasci che superano i controlli in modalità block.
 	CollectorRelease = "devsecops.release"
-	CollectorGate    = "devsecops.gate"
-	sourceGate       = "gate"
+	// CollectorGate identifica le evidenze delle decisioni di cancello superate.
+	CollectorGate = "devsecops.gate"
+	sourceGate    = "gate"
 )
 
 var checkNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._ -]{0,58}$`)
@@ -306,6 +308,7 @@ func (s *Service) SaveEvidenceMap(ctx context.Context, tx pgx.Tx, actor engine.A
 // «certification», registra un'evidenza GRC automatica.
 
 const (
+	// CollectorCertification identifica le evidenze generate con la certificazione del rilascio.
 	CollectorCertification = "devsecops.certification"
 	// SourceCertification è la sorgente di evidenza registrata alla generazione della certificazione.
 	SourceCertification = "certification"
@@ -320,6 +323,7 @@ const (
 // nella copia migrata (test_set_superseded, test_defect_superseded, migrazione 0129).
 
 const (
+	// CollectorTests identifica le evidenze dei test del change.
 	CollectorTests = "devsecops.tests"
 	// SourceTests è la sorgente di evidenza dei test del change.
 	SourceTests = "tests"

@@ -21,12 +21,18 @@ type PolicyValues struct {
 	AutoAssign   bool                       `json:"auto_assign"`
 	MaxException int                        `json:"max_exception_days"`
 }
+
+// PolicyEvidence dà a Discovery la politica delle vulnerabilità in vigore, con i valori di prodotto
+// per il confronto quando l'organizzazione li ha cambiati.
 type PolicyEvidence struct {
 	Default  bool          `json:"using_default"`
 	Current  PolicyValues  `json:"effective"`
 	Baseline *PolicyValues `json:"product_default,omitempty"`
 	Updated  *time.Time    `json:"updated_at,omitempty"`
 }
+
+// GateEvidence riassume il cancello di un ambiente: modalità, regole attive e quelle che
+// restano di solo avviso (in modalità block una regola di livello warn non blocca).
 type GateEvidence struct {
 	Environment string   `json:"environment"`
 	Mode        string   `json:"mode"`
@@ -34,6 +40,9 @@ type GateEvidence struct {
 	WarningOnly []string `json:"warning_only_rules,omitempty"`
 	Override    bool     `json:"override_allowed"`
 }
+
+// DiscoverySettings sono le impostazioni di sicurezza e rilascio che Discovery cita come fonte:
+// politica delle vulnerabilità e, al più, i primi cinque cancelli con il totale configurato.
 type DiscoverySettings struct {
 	Policy    *PolicyEvidence `json:"vulnerabilities,omitempty"`
 	Gates     []GateEvidence  `json:"release_gates,omitempty"`
@@ -44,6 +53,8 @@ func decisionValues(p vulns.VulnPolicy) PolicyValues {
 	return PolicyValues{p.Matrix, p.DoraPercent, p.ExposedPercent, p.SoonDays, p.AutoAssign, p.MaxExceptionDays}
 }
 
+// ReadDiscoverySettings legge solo le parti richieste (vulnerabilità, cancelli); senza permesso di
+// lettura o senza parti richieste restituisce nil, cioè nessuna impostazione da citare.
 func ReadDiscoverySettings(ctx context.Context, tx pgx.Tx, a engine.Actor, vulnerabilities, gates bool) (*DiscoverySettings, error) {
 	if !a.Has(core.PermRead) || (!vulnerabilities && !gates) {
 		return nil, nil

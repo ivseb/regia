@@ -74,6 +74,8 @@ func (s *Service) GatePanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	return s.GatePanelPage(ctx, tx, actor, ref, nil, nil)
 }
 
+// GatePanelPage è GatePanel con le finestre di decisioni (page) e override (overrides) richieste;
+// con nil mostra l'elenco predefinito. Serve il permesso di lettura.
 func (s *Service) GatePanelPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, page *GatePage, overrides *core.HistoryPage) (*GatePanel, error) {
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden

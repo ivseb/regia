@@ -156,11 +156,16 @@ type DecisionView struct {
 	AfterInstall bool `json:"after_install,omitempty"`
 }
 
+// DecisionHistory riassume le decisioni precedenti della stessa consegna, che l'elenco compatto non
+// mostra una per una: quante sono e se una di esse è fallita prima dell'installazione.
 type DecisionHistory struct {
 	Older       int  `json:"older"`
 	PriorFailed bool `json:"prior_failed"`
 }
 
+// GatePage è la finestra dell'elenco delle decisioni: si pagina per consegna, non per evento.
+// Total e Blocks contano le consegne; con Leader l'elenco è quello delle decisioni precedenti di una
+// sola consegna, e Total conta quelle.
 type GatePage struct {
 	Compact bool   `json:"-"`
 	Leader  string `json:"-"`
@@ -170,6 +175,8 @@ type GatePage struct {
 	Total   int `json:"total"`
 }
 
+// DecisionFilter restringe le decisioni a un'applicazione, una richiesta, un change o un esito;
+// con Page si pagina per consegna, altrimenti conta Limit.
 type DecisionFilter struct {
 	Page        *GatePage
 	Application string
@@ -179,6 +186,8 @@ type DecisionFilter struct {
 	Limit       int
 }
 
+// Decisions elenca le decisioni di cancello con l'ultimo override, i permessi di chi legge e le azioni
+// possibili. Serve il permesso di lettura; Limit fuori da 1-200 vale 20.
 func (s *Service) Decisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, f DecisionFilter) ([]DecisionView, error) {
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden
