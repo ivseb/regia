@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/db"
@@ -62,9 +63,8 @@ func (s *Service) ProposeMCP(ctx context.Context, tenantID string, actor engine.
 func (s *Service) PendingMCP(ctx context.Context, tenantID string, actor engine.Actor) ([]ProposalView, error) {
 	var out []ProposalView
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		props, err := queryProposals(ctx, tx, `conversation_id is null and feature is null and member_id = $1 and status = 'pending'
-			order by created_at desc limit 20`, actor.MemberID)
-		for _, p := range props {
+		rows, err := aisql.New(tx).PendingMCPProposals(ctx, actor.MemberID)
+		for _, p := range proposalMap(convertAll(rows, func(r aisql.PendingMCPProposalsRow) aisql.ProposalByIDRow { return aisql.ProposalByIDRow(r) })) {
 			out = append(out, p)
 		}
 		return err

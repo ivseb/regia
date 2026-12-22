@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
@@ -251,7 +252,7 @@ func (s *Service) loadCard(ctx context.Context, tx pgx.Tx, actor engine.Actor, k
 		}
 	}
 	if el.ReporterID != nil {
-		_ = tx.QueryRow(ctx, `select display_name from members where id = $1`, *el.ReporterID).Scan(&c.reporter)
+		c.reporter, _ = aisql.New(tx).MemberDisplayName(ctx, *el.ReporterID)
 	}
 
 	var b strings.Builder
@@ -591,6 +592,7 @@ func (s *Service) Insert(ctx context.Context, tenantID string, actor engine.Acto
 	if in.Text == "" {
 		return nil, invalid("text", "ai.draft_empty", "la bozza è vuota")
 	}
+	// L'input dello strumento è l'argomento libero della chiamata: resta una mappa.
 	var tool string
 	var input map[string]any
 	switch in.Draft {
@@ -649,8 +651,8 @@ func (s *Service) Links(ctx context.Context, tenantID string, actor engine.Actor
 			if err := s.o.Tools.Arch.CiteAsset(ctx, tx, actor, el.ID, asset.ID); err != nil {
 				return err
 			}
-			return audit.Append(ctx, tx, audit.Event{Action: "ai.triage.link", EntityType: "element", EntityID: el.ID,
-				ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"asset_id": asset.ID}})
+			return audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.triage.link", EntityType: "element", EntityID: el.ID,
+				ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, triageLinkAudit{AssetID: asset.ID})
 		})
 		outcome := "accepted_by_user"
 		switch {
@@ -831,29 +833,11 @@ func searchWords(text string, n int) string {
 // persona può leggere.
 func (s *Service) similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, types []string, title, text string, n int) ([]*engine.Element, error) {
 	words := searchWords(title+" "+text, 10)
-	rows, err := tx.Query(ctx, `
-		with q as (select case when $3 = '' then null else (websearch_to_tsquery('simple', unaccent($3)) || websearch_to_tsquery('italian', unaccent($3))) end as ts)
-		select e.id::text, greatest(similarity(e.title, $2), word_similarity($2, e.title),
-			case when q.ts is not null and e.search @@ q.ts then 0.15 + ts_rank(e.search, q.ts) else 0 end,
-			case when length(e.title) >= 3 and strpos(lower($4), lower(e.title)) > 0 then 0.6 else 0 end) as score
-		from elements e cross join q
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where t.key = any($1) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		  and (similarity(e.title, $2) > 0.2 or word_similarity($2, e.title) > 0.4 or (q.ts is not null and e.search @@ q.ts)
-		       or (length(e.title) >= 3 and strpos(lower($4), lower(e.title)) > 0))
-		order by score desc, e.updated_at desc limit $5`, types, title, words, title+" "+text, n*3)
+	rows, err := aisql.New(tx).SimilarElements(ctx, aisql.SimilarElementsParams{Types: types, Title: title, Words: words, Haystack: title + " " + text, MaxRows: int64(n * 3)})
 	if err != nil {
 		return nil, err
 	}
-	ids, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (string, error) {
-		var id string
-		var score float64
-		err := r.Scan(&id, &score)
-		return id, err
-	})
-	if err != nil {
-		return nil, err
-	}
+	ids := convertAll(rows, func(r aisql.SimilarElementsRow) string { return r.ID })
 	var out []*engine.Element
 	for _, id := range ids {
 		el, err := s.o.Tools.Engine.Get(ctx, tx, actor, id)
@@ -905,7 +889,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 		if target, masker, err = s.cardTarget(ctx, tx, FeatureTriage); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `select name from element_types where key = $1`, in.Type).Scan(&typName); errors.Is(err, pgx.ErrNoRows) {
+		if typName, err = aisql.New(tx).ElementTypeName(ctx, in.Type); errors.Is(err, pgx.ErrNoRows) {
 			return invalid("type", "ai.type_invalid", "tipo di elemento sconosciuto")
 		} else if err != nil {
 			return err

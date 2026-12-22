@@ -133,6 +133,12 @@ func (s *Server) aiStatus(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// aiConversationBody è una conversazione con i suoi messaggi.
+type aiConversationBody struct {
+	Conversation *ai.Conversation `json:"conversation"`
+	Messages     []ai.ChatMessage `json:"messages"`
+}
+
 type aiKindView struct {
 	Key         string         `json:"key"`
 	NeedsKey    bool           `json:"needs_key"`
@@ -143,6 +149,22 @@ type aiKindView struct {
 	External    bool           `json:"external"`
 	Tools       bool           `json:"tools"`
 	Proposed    []ai.ModelInfo `json:"proposed"`
+}
+
+// aiSettingsBody è la risposta delle impostazioni AI: le chiavi sono in ordine alfabetico come
+// prima, quando la risposta era una mappa.
+type aiSettingsBody struct {
+	Budget    ai.Budget        `json:"budget"`
+	Dev       bool             `json:"dev"`
+	Features  []ai.Feature     `json:"features"`
+	Kinds     []aiKindView     `json:"kinds"`
+	Providers []ai.ProviderRow `json:"providers"`
+	Settings  ai.Settings      `json:"settings"`
+}
+
+// aiItems è l'elenco racchiuso in «items».
+type aiItems[T any] struct {
+	Items []T `json:"items"`
 }
 
 func (s *Server) aiSettingsView(r *http.Request, tx pgx.Tx) (any, error) {
@@ -167,7 +189,7 @@ func (s *Server) aiSettingsView(r *http.Request, tx pgx.Tx) (any, error) {
 		kinds = append(kinds, aiKindView{Key: k.Key, NeedsKey: k.NeedsKey, NeedsURL: k.NeedsURL, OptionalURL: k.OptionalURL,
 			DefaultURL: k.DefaultURL, Cloud: k.Cloud, External: k.External, Tools: k.Tools, Proposed: prop})
 	}
-	return map[string]any{"settings": st, "providers": provs, "kinds": kinds, "features": ai.Features, "budget": bud, "dev": s.Dev}, nil
+	return aiSettingsBody{Settings: st, Providers: provs, Kinds: kinds, Features: ai.Features, Budget: bud, Dev: s.Dev}, nil
 }
 
 func (s *Server) aiSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -222,7 +244,7 @@ func (s *Server) aiProviderModels(w http.ResponseWriter, r *http.Request, p *aut
 	if list == nil {
 		list = []ai.ModelInfo{}
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": list})
+	shared.WriteJSON(w, http.StatusOK, aiItems[ai.ModelInfo]{Items: list})
 }
 
 // aiTestProvider prova la connessione del fornitore (modelli, credenziali, modelli senza strumenti).
@@ -265,14 +287,14 @@ func (s *Server) aiYield(w http.ResponseWriter, r *http.Request, p *auth.Princip
 func (s *Server) aiConversations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := s.Assistant.Conversations(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": list}, err
+		return aiItems[ai.Conversation]{Items: list}, err
 	})
 }
 
 func (s *Server) aiConversation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.AiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		c, msgs, err := s.Assistant.Messages(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"conversation": c, "messages": msgs}, err
+		return aiConversationBody{Conversation: c, Messages: msgs}, err
 	})
 }
 
@@ -318,7 +340,7 @@ func (s *Server) aiAskStream(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b)
 		_ = rc.Flush()
 	}
-	send("start", map[string]any{})
+	send("start", struct{}{})
 	res, err := s.Assistant.AskStream(r.Context(), p.TenantID, shared.ActorOf(r, p), lang, in, func(ev ai.AskEvent) { send(ev.Type, ev) })
 	if err != nil {
 		rec := httptest.NewRecorder()
@@ -401,7 +423,7 @@ func (s *Server) aiCardLinks(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		s.AiError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": res})
+	shared.WriteJSON(w, http.StatusOK, aiItems[ai.LinkOutcome]{Items: res})
 }
 
 func (s *Server) aiDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal, confirm bool) {

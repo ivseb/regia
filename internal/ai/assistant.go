@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
@@ -114,12 +115,11 @@ type AskResult struct {
 }
 
 func convOwned(ctx context.Context, tx pgx.Tx, member, id string) (*Conversation, error) {
-	var c Conversation
-	err := tx.QueryRow(ctx, `select id::text, title, created_at, updated_at from ai_conversations where id = $1 and member_id = $2`,
-		id, member).Scan(&c.ID, &c.Title, &c.CreatedAt, &c.UpdatedAt)
+	r, err := aisql.New(tx).OwnedConversation(ctx, aisql.OwnedConversationParams{ID: id, MemberID: member})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
+	c := Conversation(r)
 	return &c, err
 }
 
@@ -127,16 +127,11 @@ var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 
 // Conversations sono le conversazioni della persona, le più recenti prima.
 func (s *Service) Conversations(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Conversation, error) {
-	rows, err := tx.Query(ctx, `select id::text, title, created_at, updated_at from ai_conversations
-		where member_id = $1 order by updated_at desc limit 50`, actor.MemberID)
+	rows, err := aisql.New(tx).MemberConversations(ctx, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Conversation])
-	if list == nil {
-		list = []Conversation{}
-	}
-	return list, err
+	return convertAll(rows, func(r aisql.MemberConversationsRow) Conversation { return Conversation(r) }), nil
 }
 
 // Messages sono i messaggi di una conversazione della persona, con le proposte.
@@ -152,18 +147,8 @@ func (s *Service) Messages(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	return c, msgs, err
 }
 
-func loadMessages(ctx context.Context, tx pgx.Tx, convID string, fromSeq int) ([]ChatMessage, error) {
-	rows, err := tx.Query(ctx, `select id::text, role, content, created_at from ai_messages
-		where conversation_id = $1 and seq >= $2 order by seq`, convID, fromSeq)
-	if err != nil {
-		return nil, err
-	}
-	type row struct {
-		ID, Role string
-		Content  []byte
-		At       time.Time
-	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[row])
+func loadMessages(ctx context.Context, tx pgx.Tx, convID string, fromSeq int32) ([]ChatMessage, error) {
+	list, err := aisql.New(tx).ConversationMessages(ctx, aisql.ConversationMessagesParams{ConversationID: convID, Seq: fromSeq})
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +160,7 @@ func loadMessages(ctx context.Context, tx pgx.Tx, convID string, fromSeq int) ([
 	for _, r := range list {
 		var c storedContent
 		_ = json.Unmarshal(r.Content, &c)
-		m := ChatMessage{ID: r.ID, Role: r.Role, Text: c.Text, Refs: c.Refs, Tools: c.Tools, CreatedAt: r.At, Proposals: []ProposalView{}}
+		m := ChatMessage{ID: r.ID, Role: r.Role, Text: c.Text, Refs: c.Refs, Tools: c.Tools, CreatedAt: r.CreatedAt, Proposals: []ProposalView{}}
 		if m.Refs == nil {
 			m.Refs = []tools.Ref{}
 		}
@@ -193,30 +178,22 @@ func loadMessages(ctx context.Context, tx pgx.Tx, convID string, fromSeq int) ([
 }
 
 func proposalsOf(ctx context.Context, tx pgx.Tx, convID string) (map[string]ProposalView, error) {
-	return queryProposals(ctx, tx, `conversation_id = $1`, convID)
+	rows, err := aisql.New(tx).ProposalsOfConversation(ctx, convID)
+	return proposalMap(convertAll(rows, func(r aisql.ProposalsOfConversationRow) aisql.ProposalByIDRow { return aisql.ProposalByIDRow(r) })), err
 }
 
-// queryProposals legge le proposte che soddisfano where (con i suoi argomenti).
-func queryProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) (map[string]ProposalView, error) {
-	rows, err := tx.Query(ctx, `select id::text, tool, summary, status, coalesce(error, ''), coalesce(input->'_refs', '[]'), result, created_at
-		from ai_proposals where `+where, args...)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]ProposalView{}
-	for rows.Next() {
-		var p ProposalView
-		var refs []byte
-		if err := rows.Scan(&p.ID, &p.Tool, &p.Summary, &p.Status, &p.Error, &refs, &p.Result, &p.CreatedAt); err != nil {
-			return nil, err
-		}
-		_ = json.Unmarshal(refs, &p.Refs)
+// proposalMap indicizza per id le proposte lette dal database.
+func proposalMap(rows []aisql.ProposalByIDRow) map[string]ProposalView {
+	out := make(map[string]ProposalView, len(rows))
+	for _, r := range rows {
+		p := ProposalView{ID: r.ID, Tool: r.Tool, Summary: r.Summary, Status: r.Status, Error: r.Error, Result: r.Result, CreatedAt: r.CreatedAt}
+		_ = json.Unmarshal(r.Refs, &p.Refs)
 		if p.Refs == nil {
 			p.Refs = []tools.Ref{}
 		}
 		out[p.ID] = p
 	}
-	return out, rows.Err()
+	return out
 }
 
 // DeleteConversation cancella una conversazione della persona.
@@ -224,11 +201,11 @@ func (s *Service) DeleteConversation(ctx context.Context, tx pgx.Tx, actor engin
 	if !uuidRe.MatchString(id) {
 		return ErrNotFound
 	}
-	tag, err := tx.Exec(ctx, `delete from ai_conversations where id = $1 and member_id = $2`, id, actor.MemberID)
+	n, err := aisql.New(tx).DeleteOwnedConversation(ctx, aisql.DeleteOwnedConversationParams{ID: id, MemberID: actor.MemberID})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return ErrNotFound
 	}
 	return nil
@@ -385,9 +362,7 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 	defer func() {
 		if fresh {
 			_ = s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-				_, err := tx.Exec(ctx, `delete from ai_conversations where id = $1 and not exists
-					(select 1 from ai_messages m where m.conversation_id = $1)`, conv.ID)
-				return err
+				return aisql.New(tx).DeleteEmptyConversation(ctx, conv.ID)
 			})
 		}
 	}()
@@ -395,8 +370,9 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 		fresh = true
 		conv = &Conversation{ID: db.NewID(), Title: clipTitle(in.Question)}
 		if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `insert into ai_conversations (tenant_id, id, member_id, title) values (app_tenant(), $1, $2, $3)
-				returning created_at, updated_at`, conv.ID, actor.MemberID, conv.Title).Scan(&conv.CreatedAt, &conv.UpdatedAt)
+			r, err := aisql.New(tx).CreateConversation(ctx, aisql.CreateConversationParams{ID: conv.ID, MemberID: actor.MemberID, Title: conv.Title})
+			conv.CreatedAt, conv.UpdatedAt = r.CreatedAt, r.UpdatedAt
+			return err
 		}); err != nil {
 			return nil, err
 		}
@@ -482,20 +458,19 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 
 	var out AskResult
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var seq int
-		if err := tx.QueryRow(ctx, `select coalesce(max(seq), 0) from ai_messages where conversation_id = $1`, conv.ID).Scan(&seq); err != nil {
+		q := aisql.New(tx)
+		seq, err := q.LastMessageSeq(ctx, conv.ID)
+		if err != nil {
 			return err
 		}
 		uq, _ := json.Marshal(storedContent{Text: in.Question})
 		ua, _ := json.Marshal(storedContent{Text: answer, Refs: cited, Proposals: proposals, Tools: used})
-		if _, err := tx.Exec(ctx, `insert into ai_messages (tenant_id, conversation_id, seq, role, content) values
-			(app_tenant(), $1, $2, 'user', $3), (app_tenant(), $1, $2 + 1, 'assistant', $4)`, conv.ID, seq+1, uq, ua); err != nil {
+		if err := q.AddExchange(ctx, aisql.AddExchangeParams{ConversationID: conv.ID, Seq: seq + 1, Question: uq, Answer: ua}); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `update ai_conversations set updated_at = now() where id = $1 returning updated_at`, conv.ID).Scan(&conv.UpdatedAt); err != nil {
+		if conv.UpdatedAt, err = q.TouchConversation(ctx, conv.ID); err != nil {
 			return err
 		}
-		var err error
 		if out.Messages, err = loadMessages(ctx, tx, conv.ID, seq+1); err != nil {
 			return err
 		}
@@ -592,12 +567,9 @@ func (s *Service) saveFeatureProposal(ctx context.Context, tenantID string, acto
 }
 
 func (s *Service) saveFeatureProposal0(ctx context.Context, tenantID string, actor engine.Actor, convID, feature, tool string, res *tools.Result) (string, error) {
-	var conv any
-	if convID != "" {
-		conv = convID
-	}
 	id := db.NewID()
-	// Gli elementi citati viaggiano con l'input (chiave «_refs», ignorata da Apply).
+	// Gli elementi citati viaggiano con l'input (chiave «_refs», ignorata da Apply). L'input è
+	// l'argomento libero della chiamata allo strumento: resta una mappa.
 	var input map[string]any
 	_ = json.Unmarshal(res.Input, &input)
 	if input == nil {
@@ -606,9 +578,8 @@ func (s *Service) saveFeatureProposal0(ctx context.Context, tenantID string, act
 	input["_refs"] = res.Refs
 	ij, _ := json.Marshal(input)
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `insert into ai_proposals (tenant_id, id, conversation_id, member_id, tool, input, summary, feature)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, id, conv, actor.MemberID, tool, ij, clip.Runes(res.Summary, 2000), sqlval.Nullable(feature))
-		return err
+		return aisql.New(tx).SaveProposal(ctx, aisql.SaveProposalParams{ID: id, ConversationID: sqlval.OptionalString(convID), MemberID: actor.MemberID,
+			Tool: tool, Input: ij, Summary: clip.Runes(res.Summary, 2000), Feature: sqlval.OptionalString(feature)})
 	})
 	return id, err
 }
@@ -622,19 +593,19 @@ func (s *Service) Decide(ctx context.Context, tenantID string, actor engine.Acto
 	var tool, convID, status, feature string
 	var input []byte
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `select tool, input, coalesce(conversation_id::text, ''), status, coalesce(feature, '') from ai_proposals
-			where id = $1 and member_id = $2 for update`, id, actor.MemberID).Scan(&tool, &input, &convID, &status, &feature)
+		row, err := aisql.New(tx).LockOwnProposal(ctx, aisql.LockOwnProposalParams{ID: id, MemberID: actor.MemberID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
+		tool, input, convID, status, feature = row.Tool, row.Input, row.ConversationID, row.Status, row.Feature
 		if status != "pending" {
 			return &Error{Status: 409, Code: "ai.proposal_decided", Msg: "la proposta è già stata decisa"}
 		}
 		if !confirm {
-			_, err = tx.Exec(ctx, `update ai_proposals set status = 'rejected', decided_at = now() where id = $1`, id)
+			err = aisql.New(tx).RejectProposal(ctx, id)
 		}
 		return err
 	})
@@ -651,16 +622,15 @@ func (s *Service) Decide(ctx context.Context, tenantID string, actor engine.Acto
 		res, aerr := s.o.Tools.Apply(ctx, tools.Env{TenantID: tenantID, Actor: actor}, tool, clean)
 		err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 			if aerr != nil {
-				_, err := tx.Exec(ctx, `update ai_proposals set status = 'failed', error = $2, decided_at = now() where id = $1 and status = 'pending'`,
-					id, clip.Runes(toolError(aerr), 1000))
-				return err
+				msg := clip.Runes(toolError(aerr), 1000)
+				return aisql.New(tx).FailProposal(ctx, aisql.FailProposalParams{ID: id, Error: &msg})
 			}
 			rj, _ := json.Marshal(res.Data)
-			if _, err := tx.Exec(ctx, `update ai_proposals set status = 'applied', result = $2, decided_at = now() where id = $1 and status = 'pending'`, id, rj); err != nil {
+			if err := aisql.New(tx).ApplyProposal(ctx, aisql.ApplyProposalParams{ID: id, Result: rj}); err != nil {
 				return err
 			}
-			return audit.Append(ctx, tx, audit.Event{Action: "ai.proposal.apply", EntityType: "ai_proposal", EntityID: id,
-				ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"tool": tool}})
+			return audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.proposal.apply", EntityType: "ai_proposal", EntityID: id,
+				ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, proposalApplied{Tool: tool})
 		})
 		if err != nil {
 			return nil, err
@@ -683,8 +653,8 @@ func (s *Service) Decide(ctx context.Context, tenantID string, actor engine.Acto
 	s.record(ctx, tenantID, rec)
 	var out *ProposalView
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		props, err := queryProposals(ctx, tx, `id = $1`, id)
-		if p, ok := props[id]; ok {
+		rows, err := aisql.New(tx).ProposalByID(ctx, id)
+		if p, ok := proposalMap(rows)[id]; ok {
 			out = &p
 		}
 		return err
@@ -702,11 +672,7 @@ func (s *Service) Decide(ctx context.Context, tenantID string, actor engine.Acto
 // PurgeExpired cancella in tutti i tenant le conversazioni ferme da più di retention_days
 // giorni (90 se il tenant non ha impostazioni). Restituisce quante ne ha cancellate.
 func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `select tenant_id::text from ai_conversations union select tenant_id::text from ai_proposals where conversation_id is null`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := aisql.New(s.o.DB.Owner).TenantsWithAIData(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -714,16 +680,14 @@ func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 	var errs []error
 	for _, t := range tenants {
 		err := s.o.DB.InTenant(ctx, t, db.TenantOpts{}, func(tx pgx.Tx) error {
-			tag, err := tx.Exec(ctx, `delete from ai_conversations where updated_at < now() - make_interval(days =>
-				coalesce((select retention_days from ai_settings where tenant_id = app_tenant()), 90))`)
+			q := aisql.New(tx)
+			n, err := q.PurgeExpiredConversations(ctx)
 			if err != nil {
 				return err
 			}
-			total += tag.RowsAffected()
+			total += n
 			// Le proposte dei client MCP non hanno conversazione: scadono dalla loro creazione.
-			_, err = tx.Exec(ctx, `delete from ai_proposals where conversation_id is null and created_at < now() - make_interval(days =>
-				coalesce((select retention_days from ai_settings where tenant_id = app_tenant()), 90))`)
-			return err
+			return q.PurgeExpiredMCPProposals(ctx)
 		})
 		if err != nil {
 			errs = append(errs, err)

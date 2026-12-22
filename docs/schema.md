@@ -94,6 +94,8 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |
 | Sessioni, permessi, MFA, identità esterne, token API e OAuth | [authsql](../internal/platform/auth/internal/authsql) |
 | Organizzazioni, account, ruoli iniziali, impostazioni e lingue | [tenantsql](../internal/platform/tenant/internal/tenantsql) |
+| AI: impostazioni, fornitori, budget, chiamate, conversazioni e proposte | [aisql](../internal/ai/internal/aisql) |
+| Wiki personale dell’AI: pagine, revisioni, condivisioni e stato | [wikisql](../internal/ai/wiki/internal/wikisql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

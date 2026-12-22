@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -198,8 +199,7 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 	out.Skipped = len(skipped)
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per la story.
-		if _, err := tx.Exec(ctx, `update test_case_ai_proposals set status = 'superseded', decided_at = now()
-			where story_id = $1 and created_by = $2 and status = 'proposed'`, story.ID, actor.MemberID); err != nil {
+		if err := aisql.New(tx).SupersedeTestCaseProposals(ctx, aisql.SupersedeTestCaseProposalsParams{StoryID: story.ID, CreatedBy: actor.MemberID}); err != nil {
 			return err
 		}
 		for i := range out.Proposals {
@@ -226,40 +226,22 @@ func (s *Service) storyLinks(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		ids      []string
 	)
 	// Elementi collegati alla story, in tutte e due le direzioni; si leggono con i permessi.
-	rows, err := tx.Query(ctx, `select case when r.source_id = $1 then r.target_id else r.source_id end::text, rt.key, r.source_id <> $1
-		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		where r.source_id = $1 or r.target_id = $1 order by r.created_at limit 300`, story.ID)
+	q := aisql.New(tx)
+	links, err := q.StoryLinks(ctx, story.ID)
 	if err != nil {
-		return "", nil, nil, err
-	}
-	type link struct {
-		id, rel string
-		inward  bool
-	}
-	var links []link
-	for rows.Next() {
-		var l link
-		if err := rows.Scan(&l.id, &l.rel, &l.inward); err != nil {
-			rows.Close()
-			return "", nil, nil, err
-		}
-		links = append(links, l)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return "", nil, nil, err
 	}
 	linked := 0
 	for _, l := range links {
-		el, err := s.o.Tools.Engine.Get(ctx, tx, actor, l.id)
+		el, err := s.o.Tools.Engine.Get(ctx, tx, actor, l.ID)
 		if err != nil {
 			continue // non visibile alla persona
 		}
 		switch {
-		case el.TypeKey == "test_case" && l.rel == "verifies" && l.inward && len(existing) < tcExisting:
+		case el.TypeKey == "test_case" && l.Key == "verifies" && l.Inward && len(existing) < tcExisting:
 			c := tcExistingCase{key: el.Key, title: el.Title}
-			var raw []byte
-			if err := tx.QueryRow(ctx, `select coalesce(steps, '[]') from ext_test_case where element_id = $1`, el.ID).Scan(&raw); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			raw, err := q.TestCaseSteps(ctx, el.ID)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return "", nil, nil, err
 			}
 			_ = json.Unmarshal(raw, &c.steps)
@@ -339,9 +321,10 @@ func checkTestCases(raw []tcRaw, existing []string, m *Masker, max int) ([]TestC
 // insertTestCaseProposal salva una proposta (con la sua origine) e ne legge id, stato e data.
 func insertTestCaseProposal(ctx context.Context, tx pgx.Tx, storyID string, pos int, p *TestCaseProposal, memberID string) error {
 	steps, _ := json.Marshal(p.Steps)
-	return tx.QueryRow(ctx, `insert into test_case_ai_proposals (tenant_id, story_id, position, title, preconditions, steps, reason, confidence, origin, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text, status, created_at`,
-		storyID, pos, p.Title, p.Preconditions, steps, p.Reason, p.Confidence, p.Origin, memberID).Scan(&p.ID, &p.Status, &p.CreatedAt)
+	r, err := aisql.New(tx).InsertTestCaseProposal(ctx, aisql.InsertTestCaseProposalParams{StoryID: storyID, Position: int32(pos), Title: p.Title,
+		Preconditions: p.Preconditions, Steps: steps, Reason: p.Reason, Confidence: p.Confidence, Origin: p.Origin, CreatedBy: memberID})
+	p.ID, p.Status, p.CreatedAt = r.ID, r.Status, r.CreatedAt
+	return err
 }
 
 // OpenTestCases sono le proposte ancora aperte della persona per una story (riaprendo la scheda
@@ -355,35 +338,32 @@ func (s *Service) OpenTestCases(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	out := &TestCasesResult{Story: story.Key, StoryID: story.ID, SpaceKey: story.SpaceKey}
-	out.Proposals, err = s.testCaseProposals(ctx, tx, `story_id = $1 and created_by = $2 and status = 'proposed'`, story.ID, actor.MemberID)
+	rows, err := aisql.New(tx).OpenTestCaseProposals(ctx, aisql.OpenTestCaseProposalsParams{StoryID: story.ID, CreatedBy: actor.MemberID})
+	out.Proposals = testCaseProposals(rows)
 	return out, err
 }
 
 // TestCaseProposalsByID sono le proposte aperte della persona per la story, fra quelle indicate.
 func (s *Service) TestCaseProposalsByID(ctx context.Context, tx pgx.Tx, actor engine.Actor, storyID string, ids []string) ([]TestCaseProposal, error) {
-	return s.testCaseProposals(ctx, tx, `story_id = $1 and created_by = $2 and status = 'proposed' and id::text = any($3)`, storyID, actor.MemberID, ids)
+	rows, err := aisql.New(tx).TestCaseProposalsByIDs(ctx, aisql.TestCaseProposalsByIDsParams{StoryID: storyID, MemberID: actor.MemberID, Ids: ids})
+	return testCaseProposals(convertAll(rows, func(r aisql.TestCaseProposalsByIDsRow) aisql.OpenTestCaseProposalsRow {
+		return aisql.OpenTestCaseProposalsRow(r)
+	})), err
 }
 
-func (s *Service) testCaseProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]TestCaseProposal, error) {
-	rows, err := tx.Query(ctx, `select id::text, title, preconditions, steps, reason, confidence, status, origin, case_id::text, coalesce(error, ''), created_at
-		from test_case_ai_proposals where `+where+` order by created_at, position`, args...)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TestCaseProposal, error) {
-		var p TestCaseProposal
-		var steps []byte
-		err := r.Scan(&p.ID, &p.Title, &p.Preconditions, &steps, &p.Reason, &p.Confidence, &p.Status, &p.Origin, &p.CaseID, &p.Error, &p.CreatedAt)
-		_ = json.Unmarshal(steps, &p.Steps)
+// testCaseProposals converte le righe lette dal database nelle proposte da mostrare.
+func testCaseProposals(rows []aisql.OpenTestCaseProposalsRow) []TestCaseProposal {
+	out := make([]TestCaseProposal, len(rows))
+	for i, r := range rows {
+		p := TestCaseProposal{ID: r.ID, Title: r.Title, Preconditions: r.Preconditions, Reason: r.Reason, Confidence: r.Confidence,
+			Status: r.Status, Origin: r.Origin, CaseID: r.CaseID, Error: r.Error, CreatedAt: r.CreatedAt}
+		_ = json.Unmarshal(r.Steps, &p.Steps)
 		if p.Steps == nil {
 			p.Steps = []TestStep{}
 		}
-		return p, err
-	})
-	if out == nil {
-		out = []TestCaseProposal{}
+		out[i] = p
 	}
-	return out, err
+	return out
 }
 
 // TestCaseDecision è l'esito di una proposta decisa dalla persona.
@@ -404,8 +384,8 @@ func (s *Service) TestCasesDecided(ctx context.Context, tenantID string, actor e
 	}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		for _, d := range ds {
-			if _, err := tx.Exec(ctx, `update test_case_ai_proposals set status = $2, case_id = $3, error = $4, decided_at = now()
-				where id = $1 and created_by = $5 and status = 'proposed'`, d.ID, d.Status, sqlval.Nullable(d.CaseID), sqlval.Nullable(clip.Runes(d.Error, 1000)), actor.MemberID); err != nil {
+			if err := aisql.New(tx).DecideTestCaseProposal(ctx, aisql.DecideTestCaseProposalParams{ID: d.ID, Status: d.Status,
+				CaseID: sqlval.OptionalString(d.CaseID), Error: sqlval.OptionalString(clip.Runes(d.Error, 1000)), MemberID: actor.MemberID}); err != nil {
 				return err
 			}
 		}

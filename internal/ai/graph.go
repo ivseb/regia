@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
@@ -85,18 +86,13 @@ EXPLANATION: una frase in %s su come hai letto la domanda`
 // graphCatalog descrive al modello tipi e campi interrogabili del tenant.
 func (s *Service) graphCatalog(ctx context.Context, tx pgx.Tx) (string, error) {
 	var b strings.Builder
-	rows, err := tx.Query(ctx, `select key, name from element_types order by key`)
-	if err != nil {
-		return "", err
-	}
-	type kv struct{ K, V string }
-	types, err := pgx.CollectRows(rows, pgx.RowToStructByPos[kv])
+	types, err := aisql.New(tx).GraphElementTypes(ctx)
 	if err != nil {
 		return "", err
 	}
 	b.WriteString("Tipi di elemento (valori di «tipo»):\n")
 	for _, t := range types {
-		fmt.Fprintf(&b, "- %s (%s)\n", t.K, t.V)
+		fmt.Fprintf(&b, "- %s (%s)\n", t.Key, t.Name)
 	}
 	if s.o.Tools == nil || s.o.Tools.Engine == nil {
 		return b.String(), nil

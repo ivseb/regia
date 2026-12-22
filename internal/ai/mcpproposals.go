@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/db"
@@ -95,13 +96,6 @@ func mcpItems[T any](items json.RawMessage, what string, out *[]T) error {
 	return nil
 }
 
-// supersedeMCP supera le proposte aperte dell'assistente della persona per l'elemento.
-func supersedeMCP(ctx context.Context, tx pgx.Tx, table, column, elementID, memberID string) (int64, error) {
-	tag, err := tx.Exec(ctx, `update `+table+` set status = 'superseded', decided_at = now()
-		where `+column+` = $1 and created_by = $2 and status = 'proposed' and origin = '`+OriginMCP+`'`, elementID, memberID)
-	return tag.RowsAffected(), err
-}
-
 func (s *Service) mcpReady(actor engine.Actor) error {
 	if actor.MemberID == "" || s.o.Tools == nil || s.o.Tools.Engine == nil {
 		return ErrForbidden
@@ -132,11 +126,11 @@ func (s *Service) ProposeTestCasesMCP(ctx context.Context, tenantID string, acto
 		}
 		out.ElementIDs = append([]string{story.ID}, ids...)
 		if replace {
-			if out.Replaced, err = supersedeMCP(ctx, tx, "test_case_ai_proposals", "story_id", story.ID, actor.MemberID); err != nil {
+			if out.Replaced, err = aisql.New(tx).SupersedeMCPTestCaseProposals(ctx, aisql.SupersedeMCPTestCaseProposalsParams{StoryID: story.ID, CreatedBy: actor.MemberID}); err != nil {
 				return err
 			}
 		}
-		open, err := s.testCaseProposals(ctx, tx, `story_id = $1 and created_by = $2 and status = 'proposed'`, story.ID, actor.MemberID)
+		open, err := aisql.New(tx).OpenTestCaseProposals(ctx, aisql.OpenTestCaseProposalsParams{StoryID: story.ID, CreatedBy: actor.MemberID})
 		if err != nil {
 			return err
 		}
@@ -196,11 +190,11 @@ func (s *Service) ProposeStoriesMCP(ctx context.Context, tenantID string, actor 
 		}
 		out.ElementIDs = ids
 		if replace {
-			if out.Replaced, err = supersedeMCP(ctx, tx, "story_ai_proposals", "epic_id", epic.ID, actor.MemberID); err != nil {
+			if out.Replaced, err = aisql.New(tx).SupersedeMCPStoryProposals(ctx, aisql.SupersedeMCPStoryProposalsParams{EpicID: epic.ID, CreatedBy: actor.MemberID}); err != nil {
 				return err
 			}
 		}
-		open, err := s.storyProposals(ctx, tx, `epic_id = $1 and created_by = $2 and status = 'proposed'`, epic.ID, actor.MemberID)
+		open, err := s.storyProposals(ctx, tx, epic.ID, actor.MemberID)
 		if err != nil {
 			return err
 		}
@@ -257,12 +251,12 @@ func (s *Service) ProposeImpactsMCP(ctx context.Context, tenantID string, actor 
 		}
 		out.ElementIDs = ids
 		if replace {
-			if out.Replaced, err = supersedeMCP(ctx, tx, "impact_ai_proposals", "request_id", o.request.ID, actor.MemberID); err != nil {
+			if out.Replaced, err = aisql.New(tx).SupersedeMCPImpactProposals(ctx, aisql.SupersedeMCPImpactProposalsParams{RequestID: o.request.ID, CreatedBy: actor.MemberID}); err != nil {
 				return err
 			}
 		}
 		// Anche quelle dell'analisi all'invio: un'applicazione già proposta non si ripropone.
-		open, err := s.impactProposals(ctx, tx, `p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed'`, o.request.ID, actor.MemberID)
+		open, err := s.impactProposals(ctx, tx, o.request.ID, actor.MemberID)
 		if err != nil {
 			return err
 		}

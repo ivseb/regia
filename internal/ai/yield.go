@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/ai/internal/aisql"
 )
 
 // Resa delle proposte (catena richiesta → test): per ogni funzione, quante
@@ -77,9 +79,12 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		return nil, invalid("days", "ai.yield_days_invalid", "periodo non valido: 30, 90 o 365 giorni")
 	}
 	out := &Yield{Days: days, Features: []YieldRow{}}
-	if err := tx.QueryRow(ctx, `select now() - make_interval(days => $1)`, days).Scan(&out.Since); err != nil {
+	q := aisql.New(tx)
+	since, err := q.YieldSince(ctx, int32(days))
+	if err != nil {
 		return nil, err
 	}
+	out.Since = since
 	rows := map[string]*YieldRow{}
 	get := func(f, origin string) *YieldRow {
 		if origin == OriginRegia {
@@ -95,86 +100,37 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 	}
 	// Proposte conservate, per fonte. Ogni query dà funzione, create, accettate, modificate (-1 =
 	// non noto), scartate, in attesa (-1 = non noto), non riuscite.
-	sources := []string{
-		`select coalesce(nullif(feature, ''), 'assistant'), count(*), count(*) filter (where status = 'applied'), -1::int8,
-			count(*) filter (where status = 'rejected'), count(*) filter (where status = 'pending'), count(*) filter (where status = 'failed'), ''
-		from ai_proposals where created_at >= $1 group by 1`,
-		`select '` + FeatureQuestionnaire + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), 0::int8, ''
-		from questionnaire_ai_proposals where created_at >= $1 and status <> 'superseded' having count(*) > 0`,
-		`select '` + FeatureTestCases + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed'), origin
-		from test_case_ai_proposals where created_at >= $1 and status <> 'superseded' group by origin`,
-		`select '` + FeatureImpacts + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed'), origin
-		from impact_ai_proposals where created_at >= $1 and status <> 'superseded' group by origin`,
-		`select '` + FeatureStories + `', count(*), count(*) filter (where status in ('accepted','edited')), count(*) filter (where status = 'edited'),
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed'), origin
-		from story_ai_proposals where created_at >= $1 and status <> 'superseded' group by origin`,
-		`select '` + FeatureRegression + `', count(*), count(*) filter (where status = 'accepted'), -1::int8,
-			count(*) filter (where status = 'discarded'), count(*) filter (where status = 'proposed'), count(*) filter (where status = 'failed'), ''
-		from test_regression_proposals where created_at >= $1 and ai and status <> 'superseded' having count(*) > 0`,
-		`select feature, count(*), count(*) filter (where outcome = 'accepted_by_user'), -1::int8,
-			count(*) filter (where outcome = 'rejected_by_user'), -1::int8, count(*) filter (where outcome = 'error'), ''
-		from ai_calls where created_at >= $1 and provider = 'regia' and model like 'proposal:%' and feature = any($2) group by 1`,
-	}
-	for i, q := range sources {
-		args := []any{out.Since}
-		if i == len(sources)-1 {
-			args = append(args, decisionOnlyFeatures)
-		}
-		rs, err := tx.Query(ctx, q, args...)
-		if err != nil {
-			return nil, err
-		}
-		for rs.Next() {
-			var f, origin string
-			var created, accepted, edited, discarded, pending, failed int64
-			if err := rs.Scan(&f, &created, &accepted, &edited, &discarded, &pending, &failed, &origin); err != nil {
-				rs.Close()
-				return nil, err
-			}
-			r := get(f, origin)
-			r.Proposes = true
-			r.Created += created
-			r.Accepted += accepted
-			r.Discarded += discarded
-			r.Failed += failed
-			if edited >= 0 {
-				r.Edited = i64(edited + n64(r.Edited))
-			}
-			if pending >= 0 {
-				r.Pending = i64(pending + n64(r.Pending))
-			}
-		}
-		rs.Close()
-		if err := rs.Err(); err != nil {
-			return nil, err
-		}
-	}
-	// Costo per funzione: le chiamate al modello (le decisioni costano zero e non contano).
-	rs, err := tx.Query(ctx, `select feature, count(*) filter (where provider <> 'regia'), coalesce(sum(cost_usd), 0)::float8
-		from ai_calls where created_at >= $1 group by 1`, out.Since)
+	sources, err := yieldSources(ctx, q, out.Since)
 	if err != nil {
 		return nil, err
 	}
-	for rs.Next() {
-		var f string
-		var calls int64
-		var cost float64
-		if err := rs.Scan(&f, &calls, &cost); err != nil {
-			rs.Close()
-			return nil, err
+	for _, list := range sources {
+		for _, r := range list {
+			a := get(r.Feature, r.Origin)
+			a.Proposes = true
+			a.Created += r.Created
+			a.Accepted += r.Accepted
+			a.Discarded += r.Discarded
+			a.Failed += r.Failed
+			if r.Edited >= 0 {
+				a.Edited = i64(r.Edited + n64(a.Edited))
+			}
+			if r.Pending >= 0 {
+				a.Pending = i64(r.Pending + n64(a.Pending))
+			}
 		}
-		if calls == 0 && cost == 0 && rows[f+"\x00"] == nil {
+	}
+	// Costo per funzione: le chiamate al modello (le decisioni costano zero e non contano).
+	costs, err := q.YieldCosts(ctx, out.Since)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range costs {
+		if c.Calls == 0 && c.CostUsd == 0 && rows[c.Feature+"\x00"] == nil {
 			continue
 		}
-		r := get(f, "")
-		r.Calls, r.CostUSD = calls, cost
-	}
-	rs.Close()
-	if err := rs.Err(); err != nil {
-		return nil, err
+		r := get(c.Feature, "")
+		r.Calls, r.CostUSD = c.Calls, c.CostUsd
 	}
 	// Le funzioni che propongono compaiono anche senza dati, nell'ordine di Features.
 	for _, f := range proposingFeatures {
@@ -227,6 +183,50 @@ func (s *Service) Yield(ctx context.Context, tx pgx.Tx, days int) (*Yield, error
 		}
 		return 1
 	})
+	return out, nil
+}
+
+// yieldSources legge le proposte conservate, una query per fonte. Hanno tutte le stesse colonne:
+// le righe generate si convertono nel tipo della prima.
+func yieldSources(ctx context.Context, q *aisql.Queries, since time.Time) ([][]aisql.YieldAssistantRow, error) {
+	var out [][]aisql.YieldAssistantRow
+	add := func(list []aisql.YieldAssistantRow, err error) error {
+		out = append(out, list)
+		return err
+	}
+	if err := add(q.YieldAssistant(ctx, since)); err != nil {
+		return nil, err
+	}
+	qs, err := q.YieldQuestionnaires(ctx, aisql.YieldQuestionnairesParams{Feature: FeatureQuestionnaire, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, convertAll(qs, func(r aisql.YieldQuestionnairesRow) aisql.YieldAssistantRow { return aisql.YieldAssistantRow(r) }))
+	tc, err := q.YieldTestCases(ctx, aisql.YieldTestCasesParams{Feature: FeatureTestCases, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, convertAll(tc, func(r aisql.YieldTestCasesRow) aisql.YieldAssistantRow { return aisql.YieldAssistantRow(r) }))
+	im, err := q.YieldImpacts(ctx, aisql.YieldImpactsParams{Feature: FeatureImpacts, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, convertAll(im, func(r aisql.YieldImpactsRow) aisql.YieldAssistantRow { return aisql.YieldAssistantRow(r) }))
+	st, err := q.YieldStories(ctx, aisql.YieldStoriesParams{Feature: FeatureStories, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, convertAll(st, func(r aisql.YieldStoriesRow) aisql.YieldAssistantRow { return aisql.YieldAssistantRow(r) }))
+	rg, err := q.YieldRegression(ctx, aisql.YieldRegressionParams{Feature: FeatureRegression, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, convertAll(rg, func(r aisql.YieldRegressionRow) aisql.YieldAssistantRow { return aisql.YieldAssistantRow(r) }))
+	dc, err := q.YieldDecisions(ctx, aisql.YieldDecisionsParams{Since: since, Features: decisionOnlyFeatures})
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, convertAll(dc, func(r aisql.YieldDecisionsRow) aisql.YieldAssistantRow { return aisql.YieldAssistantRow(r) }))
 	return out, nil
 }
 

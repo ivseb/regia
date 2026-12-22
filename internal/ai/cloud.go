@@ -121,6 +121,7 @@ func cleanCloud(k Kind, in *ProviderInput, prev *ProviderRow) error {
 			if in.ProjectID == "" {
 				in.ProjectID = sa.ProjectID
 			}
+			// Le credenziali del cloud sono un JSON di forma libera del fornitore: si compatta e basta.
 			var compact map[string]any
 			_ = json.Unmarshal([]byte(raw), &compact)
 			b, _ := json.Marshal(compact)

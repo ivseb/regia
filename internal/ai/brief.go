@@ -107,7 +107,7 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 		in.Apps[i].About = mask.Mask(a.About)
 		in.Apps[i].Code = mask.Mask(a.Code)
 	}
-	data, err := json.Marshal(map[string]any{"sources": in.Sources, "apps": in.Apps})
+	data, err := json.Marshal(briefRequest{Apps: in.Apps, Sources: in.Sources})
 	if err != nil {
 		return nil, err
 	}
@@ -125,12 +125,31 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 	if progress != nil {
 		progress("validating")
 	}
+	// La risposta del modello è JSON libero: resta una mappa.
 	var answer map[string]any
 	if resp.Stop == StopRefusal || parseJSONObject(resp.Message.Text, &answer) != nil || answer["title"] == nil {
 		return nil, &Error{Status: 502, Code: "ai.brief_incomplete", Msg: "Proposta incompleta. Riduci il testo e riprova."}
 	}
-	return map[string]any{"answer": answer, "usage": map[string]any{
-		"input": resp.InputTokens, "output": resp.OutputTokens, "ms": time.Since(start).Milliseconds(),
-		"usd": CostCached(target.Provider, target.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens),
-	}}, nil
+	return briefResult{Answer: answer, Usage: briefUsage{Input: resp.InputTokens, Ms: time.Since(start).Milliseconds(), Output: resp.OutputTokens,
+		USD: CostCached(target.Provider, target.Model, resp.InputTokens, resp.CacheReadTokens, resp.CacheWriteTokens, resp.OutputTokens)}}, nil
+}
+
+// briefRequest è il testo mandato al modello. I campi stanno in ordine alfabetico delle chiavi,
+// come le serializzava la mappa di prima: il testo del messaggio non deve cambiare.
+type briefRequest struct {
+	Apps    []BriefApp    `json:"apps"`
+	Sources []BriefSource `json:"sources"`
+}
+
+// briefResult è la risposta della proposta: il JSON del modello e il consumo.
+type briefResult struct {
+	Answer map[string]any `json:"answer"`
+	Usage  briefUsage     `json:"usage"`
+}
+
+type briefUsage struct {
+	Input  int64   `json:"input"`
+	Ms     int64   `json:"ms"`
+	Output int64   `json:"output"`
+	USD    float64 `json:"usd"`
 }

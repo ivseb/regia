@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"regia/internal/ai/internal/aisql"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -26,11 +28,7 @@ var categoryNames = []struct{ Key, Name string }{
 const maxCatalogTypes = 80
 
 func assistantCatalog(ctx context.Context, tx pgx.Tx) (string, error) {
-	rows, err := tx.Query(ctx, `select t.key, t.name, coalesce(o.category, 'todo'), o.name
-		from element_types t
-		left join options o on o.tenant_id = t.tenant_id and o.option_set_id = t.state_set_id and not o.archived
-		where t.archived_at is null
-		order by t.key, o.ordinal, lower(o.name)`)
+	rows, err := aisql.New(tx).AssistantCatalog(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -39,23 +37,14 @@ func assistantCatalog(ctx context.Context, tx pgx.Tx) (string, error) {
 		phases    map[string][]string
 	}
 	var types []*typeRow
-	for rows.Next() {
-		var key, name, cat string
-		var phase *string
-		if err := rows.Scan(&key, &name, &cat, &phase); err != nil {
-			rows.Close()
-			return "", err
+	for _, r := range rows {
+		if len(types) == 0 || types[len(types)-1].key != r.Key {
+			types = append(types, &typeRow{key: r.Key, name: r.Name, phases: map[string][]string{}})
 		}
-		if len(types) == 0 || types[len(types)-1].key != key {
-			types = append(types, &typeRow{key: key, name: name, phases: map[string][]string{}})
-		}
-		if phase != nil {
+		if r.Phase != nil {
 			t := types[len(types)-1]
-			t.phases[cat] = append(t.phases[cat], *phase)
+			t.phases[r.Category] = append(t.phases[r.Category], *r.Phase)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return "", err
 	}
 	var b strings.Builder
 	b.WriteString("Tipi di elemento (chiave per «tipo:», nome) e fasi per categoria:\n")

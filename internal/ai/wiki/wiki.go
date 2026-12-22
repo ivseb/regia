@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"regexp"
 	"slices"
 	"sort"
@@ -31,8 +32,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/wiki/internal/wikisql"
 	"regia/internal/engine"
 	"regia/internal/modules/knowledge"
+	"regia/internal/platform/sqlval"
 )
 
 // Autori di una modifica.
@@ -142,42 +145,28 @@ type Revision struct {
 // Lettura
 // ---------------------------------------------------------------------
 
-const pageCols = `p.id::text, p.title, p.body, p.version, p.updated_by, p.shared, coalesce(p.promoted_key, ''),
-	p.deleted_at is not null, p.created_at, p.updated_at, p.member_id::text = $1, coalesce(m.display_name, '')`
-
-// scanPage legge le colonne di pageCols, più quelle in extra.
-func scanPage(row pgx.Row, extra ...any) (*Page, error) {
-	var p Page
-	err := row.Scan(append([]any{&p.ID, &p.Title, &p.Body, &p.Version, &p.UpdatedBy, &p.Shared, &p.PromotedKey, &p.Deleted,
-		&p.CreatedAt, &p.UpdatedAt, &p.Mine, &p.Owner}, extra...)...)
+// pageOf trasforma la riga letta nella pagina da mostrare: di chi non è il lettore si vede
+// il nome del proprietario, delle sue pagine no.
+func pageOf[R wikisql.ReadablePageRow | wikisql.LockPageRow | wikisql.PageByTitleRow](r R, err error) (*Page, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	p := Page(r)
 	if p.Mine {
 		p.Owner = ""
 	}
 	return &p, nil
 }
 
-// sharedWithMember è vera se la pagina p è condivisa con il membro $1, direttamente o con un
-// suo gruppo (appartenenza non scaduta). Ripete la politica RLS della migrazione 0160.
-const sharedWithMember = `exists (select 1 from wiki_shares s where s.page_id = p.id and (s.member_id::text = $1
-	or s.group_id in (select g.group_id from group_members g where g.member_id::text = $1
-		and (g.expires_at is null or g.expires_at > now()))))`
-
-// readable: la pagina è della persona, oppure non è tolta ed è condivisa con tutti o con lei.
-const readable = `(p.member_id::text = $1 or (p.deleted_at is null and (p.shared or ` + sharedWithMember + `)))`
-
 // Get legge una pagina della persona o una pagina condivisa da un'altra persona.
 func Get(ctx context.Context, tx pgx.Tx, member, id string) (*Page, error) {
 	if !uuidRe.MatchString(id) {
 		return nil, ErrNotFound
 	}
-	p, err := scanPage(tx.QueryRow(ctx, `select `+pageCols+` from wiki_pages p left join members m on m.id = p.member_id
-		where p.id = $2 and `+readable, member, id))
+	p, err := pageOf(wikisql.New(tx).ReadablePage(ctx, wikisql.ReadablePageParams{Member: member, ID: id}))
 	if err != nil {
 		return nil, err
 	}
@@ -194,8 +183,8 @@ func own(ctx context.Context, tx pgx.Tx, member, id string) (*Page, error) {
 	}
 	// Prima senza blocco: una pagina condivisa da altri si legge (e la modifica si rifiuta con
 	// un errore chiaro), ma la RLS non la lascia bloccare per la modifica.
-	p, err := scanPage(tx.QueryRow(ctx, `select `+pageCols+` from wiki_pages p left join members m on m.id = p.member_id
-		where p.id = $2 and `+readable, member, id))
+	q := wikisql.New(tx)
+	p, err := pageOf(q.ReadablePage(ctx, wikisql.ReadablePageParams{Member: member, ID: id}))
 	if err != nil {
 		return nil, err
 	}
@@ -205,33 +194,29 @@ func own(ctx context.Context, tx pgx.Tx, member, id string) (*Page, error) {
 		}
 		return nil, ErrNotOwner
 	}
-	return scanPage(tx.QueryRow(ctx, `select `+pageCols+` from wiki_pages p left join members m on m.id = p.member_id
-		where p.id = $2 for update of p`, member, id))
+	return pageOf(q.LockPage(ctx, wikisql.LockPageParams{Member: member, ID: id}))
 }
 
 // FindByTitle trova una pagina della persona per titolo (senza badare alle maiuscole).
 func FindByTitle(ctx context.Context, tx pgx.Tx, member, title string) (*Page, error) {
-	return scanPage(tx.QueryRow(ctx, `select `+pageCols+` from wiki_pages p left join members m on m.id = p.member_id
-		where p.member_id::text = $1 and lower(p.title) = lower($2) and p.deleted_at is null`, member, strings.TrimSpace(title)))
+	return pageOf(wikisql.New(tx).PageByTitle(ctx, wikisql.PageByTitleParams{Member: member, Title: strings.TrimSpace(title)}))
 }
 
 // All sono le pagine della persona (non tolte), le più recenti prima.
 func All(ctx context.Context, tx pgx.Tx, member string) ([]Page, error) {
-	rows, err := tx.Query(ctx, `select `+pageCols+` from wiki_pages p left join members m on m.id = p.member_id
-		where p.member_id::text = $1 and p.deleted_at is null order by p.updated_at desc limit $2`, member, MaxPages)
+	rows, err := wikisql.New(tx).MemberPages(ctx, wikisql.MemberPagesParams{Member: member, MaxRows: MaxPages})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []Page
-	for rows.Next() {
-		p, err := scanPage(rows)
-		if err != nil {
-			return nil, err
+	for _, r := range rows {
+		p := Page(r)
+		if p.Mine {
+			p.Owner = ""
 		}
-		out = append(out, *p)
+		out = append(out, p)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // List riassume le pagine della persona.
@@ -241,22 +226,12 @@ func List(ctx context.Context, tx pgx.Tx, member string) ([]Summary, error) {
 		return nil, err
 	}
 	audience := map[string]int{}
-	rows, err := tx.Query(ctx, `select page_id::text, count(*) from wiki_shares where owner_id::text = $1 group by page_id`, member)
+	counts, err := wikisql.New(tx).PageAudience(ctx, member)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var id string
-		var n int
-		if err := rows.Scan(&id, &n); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		audience[id] = n
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, c := range counts {
+		audience[c.PageID] = int(c.Audience)
 	}
 	out := make([]Summary, 0, len(pages))
 	for _, p := range pages {
@@ -276,28 +251,21 @@ const (
 // SharedWithMe sono le pagine che le altre persone hanno condiviso con tutta l'organizzazione
 // o con la persona (direttamente o con un suo gruppo).
 func SharedWithMe(ctx context.Context, tx pgx.Tx, member string) ([]Summary, error) {
-	rows, err := tx.Query(ctx, `select `+pageCols+`, p.shared from wiki_pages p left join members m on m.id = p.member_id
-		where p.member_id::text <> $1 and p.deleted_at is null and (p.shared or `+sharedWithMember+`)
-		order by p.updated_at desc limit 100`, member)
+	rows, err := wikisql.New(tx).PagesSharedWithMember(ctx, member)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Summary{}
-	for rows.Next() {
-		var all bool
-		p, err := scanPage(rows, &all)
-		if err != nil {
-			return nil, err
-		}
-		s := summary(*p)
+	for _, r := range rows {
+		p := Page(r)
+		s := summary(p)
 		s.Scope = ScopeChosen
-		if all {
+		if p.Shared {
 			s.Scope = ScopeOrganization
 		}
 		out = append(out, s)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func summary(p Page) Summary {
@@ -367,8 +335,9 @@ func Save(ctx context.Context, tx pgx.Tx, member string, in SaveInput) (*Page, e
 		return nil, err
 	}
 	if in.ID == "" {
-		var n int
-		if err := tx.QueryRow(ctx, `select count(*) from wiki_pages where member_id::text = $1 and deleted_at is null`, member).Scan(&n); err != nil {
+		q := wikisql.New(tx)
+		n, err := q.CountMemberPages(ctx, member)
+		if err != nil {
 			return nil, err
 		}
 		if n >= MaxPages {
@@ -377,9 +346,8 @@ func Save(ctx context.Context, tx pgx.Tx, member string, in SaveInput) (*Page, e
 		if err := titleFree(ctx, tx, member, in.Title, ""); err != nil {
 			return nil, err
 		}
-		var id string
-		if err := tx.QueryRow(ctx, `insert into wiki_pages (tenant_id, member_id, title, body, updated_by)
-			values (app_tenant(), $1, $2, $3, $4) returning id::text`, member, in.Title, in.Body, in.Author).Scan(&id); err != nil {
+		id, err := q.InsertPage(ctx, wikisql.InsertPageParams{MemberID: member, Title: in.Title, Body: in.Body, UpdatedBy: in.Author})
+		if err != nil {
 			return nil, err
 		}
 		note := in.Note
@@ -416,9 +384,8 @@ func Save(ctx context.Context, tx pgx.Tx, member string, in SaveInput) (*Page, e
 }
 
 func titleFree(ctx context.Context, tx pgx.Tx, member, title, except string) error {
-	var exists bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from wiki_pages where member_id::text = $1 and lower(title) = lower($2)
-		and deleted_at is null and id::text <> $3)`, member, title, except).Scan(&exists); err != nil {
+	exists, err := wikisql.New(tx).TitleTaken(ctx, wikisql.TitleTakenParams{Member: member, Title: title, ExcludedID: except})
+	if err != nil {
 		return err
 	}
 	if exists {
@@ -430,8 +397,7 @@ func titleFree(ctx context.Context, tx pgx.Tx, member, title, except string) err
 // write porta la pagina allo stato nuovo e scrive la revisione.
 func write(ctx context.Context, tx pgx.Tx, member string, p *Page, title, body string, deleted bool, op, author, note string, restored *int) error {
 	v := p.Version + 1
-	if _, err := tx.Exec(ctx, `update wiki_pages set title = $2, body = $3, version = $4, updated_by = $5, updated_at = now(),
-		deleted_at = case when $6 then coalesce(deleted_at, now()) else null end where id = $1`, p.ID, title, body, v, author, deleted); err != nil {
+	if err := wikisql.New(tx).WritePage(ctx, wikisql.WritePageParams{ID: p.ID, Title: title, Body: body, Version: v, UpdatedBy: author, Deleted: deleted}); err != nil {
 		return err
 	}
 	from := p.Body
@@ -448,10 +414,8 @@ func addRevision(ctx context.Context, tx pgx.Tx, member, pageID string, version 
 		to = ""
 	}
 	_, st := knowledge.Diff(from, to)
-	_, err := tx.Exec(ctx, `insert into wiki_revisions (tenant_id, page_id, member_id, version, op, author, title, body, deleted, note,
-		added, removed, restored_version) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		pageID, member, version, op, author, title, body, deleted, note, st.Added+st.Changed, st.Removed+st.Changed, restored)
-	return err
+	return wikisql.New(tx).AddRevision(ctx, wikisql.AddRevisionParams{PageID: pageID, MemberID: member, Version: version, Op: op, Author: author,
+		Title: title, Body: body, Deleted: deleted, Note: note, Added: st.Added + st.Changed, Removed: st.Removed + st.Changed, RestoredVersion: restored})
 }
 
 // Delete toglie una pagina (resta nella storia e si ripristina con «annulla»).
@@ -478,8 +442,8 @@ func Restore(ctx context.Context, tx pgx.Tx, member, id string, version int, op,
 	}
 	title, body, deleted := p.Title, p.Body, true
 	if version > 0 {
-		err := tx.QueryRow(ctx, `select title, body, deleted from wiki_revisions where page_id = $1 and version = $2`, p.ID, version).
-			Scan(&title, &body, &deleted)
+		snap, err := wikisql.New(tx).RevisionSnapshot(ctx, wikisql.RevisionSnapshotParams{PageID: p.ID, Version: version})
+		title, body, deleted = snap.Title, snap.Body, snap.Deleted
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, invalid("version", "wiki.version_invalid", "versione non più conservata")
 		}
@@ -506,10 +470,8 @@ func Undo(ctx context.Context, tx pgx.Tx, member, revisionID, author string) (*P
 	if !uuidRe.MatchString(revisionID) {
 		return nil, ErrNotFound
 	}
-	var pageID string
-	var version, current int
-	err := tx.QueryRow(ctx, `select r.page_id::text, r.version, p.version from wiki_revisions r join wiki_pages p on p.id = r.page_id
-		where r.id = $1`, revisionID).Scan(&pageID, &version, &current)
+	rev, err := wikisql.New(tx).RevisionPage(ctx, revisionID)
+	pageID, version, current := rev.PageID, rev.Version, rev.CurrentVersion
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -531,7 +493,7 @@ func SetShared(ctx context.Context, tx pgx.Tx, member, id string, shared bool) (
 	if p.Deleted {
 		return nil, ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, `update wiki_pages set shared = $2 where id = $1`, p.ID, shared); err != nil {
+	if err := wikisql.New(tx).SetPageShared(ctx, wikisql.SetPageSharedParams{ID: p.ID, Shared: shared}); err != nil {
 		return nil, err
 	}
 	return Get(ctx, tx, member, p.ID)
@@ -555,15 +517,11 @@ func Shares(ctx context.Context, tx pgx.Tx, member, id string) ([]Share, error) 
 	if !uuidRe.MatchString(id) {
 		return nil, ErrNotFound
 	}
-	rows, err := tx.Query(ctx, `select s.id::text, case when s.member_id is null then 'group' else 'member' end,
-			coalesce(s.member_id, s.group_id)::text, coalesce(m.display_name, g.name, ''), s.created_at
-		from wiki_shares s left join members m on m.id = s.member_id left join groups g on g.id = s.group_id
-		where s.page_id = $2 and s.owner_id::text = $1
-		order by 2 desc, lower(coalesce(m.display_name, g.name, '')), s.id`, member, id)
+	rows, err := wikisql.New(tx).PageShares(ctx, wikisql.PageSharesParams{PageID: id, Member: member})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Share])
+	return convertAll(rows, func(r wikisql.PageSharesRow) Share { return Share(r) }), nil
 }
 
 // AddShares condivide una pagina della persona con le persone e i gruppi scelti (chi c'è già
@@ -576,6 +534,7 @@ func AddShares(ctx context.Context, tx pgx.Tx, member, id string, members, group
 	if p.Deleted {
 		return ErrNotFound
 	}
+	q := wikisql.New(tx)
 	if len(members)+len(groups) == 0 {
 		return invalid("members", "wiki.share_empty", "scegli almeno una persona o un gruppo")
 	}
@@ -586,8 +545,8 @@ func AddShares(ctx context.Context, tx pgx.Tx, member, id string, members, group
 		if m == member {
 			return invalid("members", "wiki.share_self", "la pagina è già tua: scegli altre persone")
 		}
-		var kind, status string
-		err := tx.QueryRow(ctx, `select member_type, status from members where id = $1`, m).Scan(&kind, &status)
+		who, err := q.MemberKindAndStatus(ctx, m)
+		kind, status := who.MemberType, who.Status
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && status != "active" {
 			return invalid("members", "wiki.share_member_invalid", "persona inesistente o non attiva")
 		}
@@ -601,7 +560,8 @@ func AddShares(ctx context.Context, tx pgx.Tx, member, id string, members, group
 	for _, g := range groups {
 		var ok bool
 		if uuidRe.MatchString(g) {
-			if err := tx.QueryRow(ctx, `select exists (select 1 from groups where id = $1)`, g).Scan(&ok); err != nil {
+			var err error
+			if ok, err = q.GroupExists(ctx, g); err != nil {
 				return err
 			}
 		}
@@ -610,19 +570,17 @@ func AddShares(ctx context.Context, tx pgx.Tx, member, id string, members, group
 		}
 	}
 	for _, m := range members {
-		if _, err := tx.Exec(ctx, `insert into wiki_shares (tenant_id, page_id, owner_id, member_id) values (app_tenant(), $1, $2, $3)
-			on conflict do nothing`, p.ID, member, m); err != nil {
+		if err := q.ShareWithMember(ctx, wikisql.ShareWithMemberParams{PageID: p.ID, OwnerID: member, MemberID: &m}); err != nil {
 			return err
 		}
 	}
 	for _, g := range groups {
-		if _, err := tx.Exec(ctx, `insert into wiki_shares (tenant_id, page_id, owner_id, group_id) values (app_tenant(), $1, $2, $3)
-			on conflict do nothing`, p.ID, member, g); err != nil {
+		if err := q.ShareWithGroup(ctx, wikisql.ShareWithGroupParams{PageID: p.ID, OwnerID: member, GroupID: &g}); err != nil {
 			return err
 		}
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from wiki_shares where page_id = $1`, p.ID).Scan(&n); err != nil {
+	n, err := q.CountPageShares(ctx, p.ID)
+	if err != nil {
 		return err
 	}
 	if n > MaxShares {
@@ -639,11 +597,11 @@ func RemoveShare(ctx context.Context, tx pgx.Tx, member, id, shareID string) err
 	if !uuidRe.MatchString(shareID) {
 		return ErrNotFound
 	}
-	tag, err := tx.Exec(ctx, `delete from wiki_shares where id = $1 and page_id = $2 and owner_id::text = $3`, shareID, id, member)
+	n, err := wikisql.New(tx).RemovePageShare(ctx, wikisql.RemovePageShareParams{ID: shareID, PageID: id, Member: member})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return ErrNotFound
 	}
 	return nil
@@ -651,29 +609,16 @@ func RemoveShare(ctx context.Context, tx pgx.Tx, member, id, shareID string) err
 
 // SetPromoted ricorda la pagina Knowledge creata dalla pagina.
 func SetPromoted(ctx context.Context, tx pgx.Tx, member, id, key string) error {
-	_, err := tx.Exec(ctx, `update wiki_pages set promoted_key = $3 where id = $1 and member_id::text = $2`, id, member, key)
-	return err
+	return wikisql.New(tx).SetPagePromoted(ctx, wikisql.SetPagePromotedParams{ID: id, MemberID: member, PromotedKey: &key})
 }
 
 // ---------------------------------------------------------------------
 // Storia e registro
 // ---------------------------------------------------------------------
 
-const revCols = `r.id::text, r.page_id::text, p.title, r.version, r.op, r.author, r.title, r.note, r.deleted, r.added, r.removed,
-	r.restored_version, r.created_at, r.version = p.version`
-
-func scanRevisions(rows pgx.Rows) ([]Revision, error) {
-	defer rows.Close()
-	out := []Revision{}
-	for rows.Next() {
-		var r Revision
-		if err := rows.Scan(&r.ID, &r.PageID, &r.PageTitle, &r.Version, &r.Op, &r.Author, &r.Title, &r.Note, &r.Deleted,
-			&r.Added, &r.Removed, &r.RestoredVersion, &r.CreatedAt, &r.Latest); err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
+// revisions converte le righe lette nelle revisioni da mostrare.
+func revisions[R wikisql.PageHistoryRow | wikisql.MemberLogRow | wikisql.PageRevisionRow](rows []R) []Revision {
+	return convertAll(rows, func(r R) Revision { return Revision(r) })
 }
 
 // History è la storia di una pagina della persona, la più recente prima.
@@ -681,16 +626,14 @@ func History(ctx context.Context, tx pgx.Tx, member, id string) ([]Revision, err
 	if !uuidRe.MatchString(id) {
 		return nil, ErrNotFound
 	}
-	rows, err := tx.Query(ctx, `select `+revCols+` from wiki_revisions r join wiki_pages p on p.id = r.page_id
-		where r.page_id = $1 and p.member_id::text = $2 order by r.version desc limit 500`, id, member)
+	rows, err := wikisql.New(tx).PageHistory(ctx, wikisql.PageHistoryParams{PageID: id, Member: member})
 	if err != nil {
 		return nil, err
 	}
-	out, err := scanRevisions(rows)
-	if err == nil && len(out) == 0 {
+	if len(rows) == 0 {
 		return nil, ErrNotFound
 	}
-	return out, err
+	return revisions(rows), nil
 }
 
 // Log è il registro delle modifiche della wiki della persona, le più recenti prima.
@@ -698,12 +641,11 @@ func Log(ctx context.Context, tx pgx.Tx, member string, limit int) ([]Revision, 
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
-	rows, err := tx.Query(ctx, `select `+revCols+` from wiki_revisions r join wiki_pages p on p.id = r.page_id
-		where r.member_id::text = $1 order by r.created_at desc, r.version desc limit $2`, member, limit)
+	rows, err := wikisql.New(tx).MemberLog(ctx, wikisql.MemberLogParams{Member: member, MaxRows: int64(limit)})
 	if err != nil {
 		return nil, err
 	}
-	return scanRevisions(rows)
+	return revisions(rows), nil
 }
 
 // Change è una revisione con il confronto rispetto alla precedente.
@@ -721,28 +663,25 @@ func Diff(ctx context.Context, tx pgx.Tx, member, id string, version int) (*Chan
 	if !uuidRe.MatchString(id) {
 		return nil, ErrNotFound
 	}
-	rows, err := tx.Query(ctx, `select `+revCols+` from wiki_revisions r join wiki_pages p on p.id = r.page_id
-		where r.page_id = $1 and p.member_id::text = $2 and r.version = $3`, id, member, version)
+	q := wikisql.New(tx)
+	rows, err := q.PageRevision(ctx, wikisql.PageRevisionParams{PageID: id, Member: member, Version: version})
 	if err != nil {
 		return nil, err
 	}
-	revs, err := scanRevisions(rows)
-	if err != nil {
-		return nil, err
-	}
+	revs := revisions(rows)
 	if len(revs) == 0 {
 		return nil, ErrNotFound
 	}
-	var body, prevBody, prevTitle string
-	var deleted, prevDeleted bool
-	if err := tx.QueryRow(ctx, `select body, deleted from wiki_revisions where page_id = $1 and version = $2`, id, version).Scan(&body, &deleted); err != nil {
+	cur, err := q.RevisionBody(ctx, wikisql.RevisionBodyParams{PageID: id, Version: version})
+	if err != nil {
 		return nil, err
 	}
-	err = tx.QueryRow(ctx, `select title, body, deleted from wiki_revisions where page_id = $1 and version = $2`, id, version-1).
-		Scan(&prevTitle, &prevBody, &prevDeleted)
+	body, deleted := cur.Body, cur.Deleted
+	prev, err := q.RevisionSnapshot(ctx, wikisql.RevisionSnapshotParams{PageID: id, Version: version - 1})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	prevTitle, prevBody, prevDeleted := prev.Title, prev.Body, prev.Deleted
 	from, to := prevBody, body
 	if prevDeleted {
 		from = ""
@@ -775,26 +714,14 @@ type Source struct {
 
 // AddSource registra una fonte aggiunta a mano.
 func AddSource(ctx context.Context, tx pgx.Tx, member, kind, elementID, pageID, text, note string) error {
-	var el, pg any
-	if elementID != "" {
-		el = elementID
-	}
-	if pageID != "" {
-		pg = pageID
-	}
-	_, err := tx.Exec(ctx, `insert into wiki_sources (tenant_id, member_id, kind, element_id, page_id, text, note)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6)`, member, kind, el, pg, clip(text, MaxText), clip(note, MaxNote))
-	return err
+	return wikisql.New(tx).AddSource(ctx, wikisql.AddSourceParams{MemberID: member, Kind: kind, ElementID: sqlval.OptionalString(elementID),
+		PageID: sqlval.OptionalString(pageID), Text: clip(text, MaxText), Note: clip(note, MaxNote)})
 }
 
 // PendingSources sono le fonti non ancora usate da un aggiornamento (al massimo 20).
 func PendingSources(ctx context.Context, tx pgx.Tx, member string) ([]Source, error) {
-	rows, err := tx.Query(ctx, `select id::text, kind, coalesce(element_id::text, ''), coalesce(page_id::text, ''), text, note, created_at
-		from wiki_sources where member_id::text = $1 and used_at is null order by created_at limit 20`, member)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Source])
+	rows, err := wikisql.New(tx).PendingSources(ctx, member)
+	return convertAll(rows, func(r wikisql.PendingSourcesRow) Source { return Source(r) }), err
 }
 
 // MarkUsed segna le fonti come usate.
@@ -802,8 +729,7 @@ func MarkUsed(ctx context.Context, tx pgx.Tx, member string, ids []string) error
 	if len(ids) == 0 {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `update wiki_sources set used_at = now() where member_id::text = $1 and id::text = any($2)`, member, ids)
-	return err
+	return wikisql.New(tx).MarkSourcesUsed(ctx, wikisql.MarkSourcesUsedParams{Member: member, Ids: ids})
 }
 
 // AddInput è «aggiungi alla wiki»: un elemento (da una scheda) o un testo (una risposta
@@ -913,58 +839,38 @@ type State struct {
 
 // GetState legge lo stato (senza riga: spento, mai aggiornata).
 func GetState(ctx context.Context, tx pgx.Tx, member string) (State, error) {
-	var s State
-	var outcome, errCode *string
-	err := tx.QueryRow(ctx, `select auto, coalesce(running_until > now(), false), requested_at, last_run_at, last_outcome, last_error,
-		last_pages, last_note from wiki_state where member_id::text = $1`, member).
-		Scan(&s.Auto, &s.Running, &s.RequestedAt, &s.LastRunAt, &outcome, &errCode, &s.LastPages, &s.LastNote)
+	row, err := wikisql.New(tx).WikiState(ctx, member)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return State{}, nil
 	}
-	if outcome != nil {
-		s.LastOutcome = *outcome
-	}
-	if errCode != nil {
-		s.LastError = *errCode
-	}
-	return s, err
+	return State{Auto: row.Auto, Running: row.Running, RequestedAt: row.RequestedAt, LastRunAt: row.LastRunAt,
+		LastOutcome: sqlval.Deref(row.LastOutcome), LastError: sqlval.Deref(row.LastError), LastPages: row.LastPages, LastNote: row.LastNote}, err
 }
 
 // SetAuto accende o spegne l'aggiornamento automatico.
 func SetAuto(ctx context.Context, tx pgx.Tx, member string, auto bool) error {
-	_, err := tx.Exec(ctx, `insert into wiki_state (tenant_id, member_id, auto) values (app_tenant(), $1, $2)
-		on conflict (tenant_id, member_id) do update set auto = excluded.auto, updated_at = now()`, member, auto)
-	return err
+	return wikisql.New(tx).SetAutoUpdate(ctx, wikisql.SetAutoUpdateParams{MemberID: member, Auto: auto})
 }
 
 // Claim prende l'aggiornamento della persona per sé (per al massimo ttl): falso se un altro
 // aggiornamento è già in corso.
 func Claim(ctx context.Context, tx pgx.Tx, member string, ttl time.Duration) (bool, error) {
-	tag, err := tx.Exec(ctx, `insert into wiki_state (tenant_id, member_id, running_until) values (app_tenant(), $1, now() + $2::interval)
-		on conflict (tenant_id, member_id) do update set running_until = excluded.running_until, updated_at = now()
-		where wiki_state.running_until is null or wiki_state.running_until < now()`, member, fmt.Sprintf("%d seconds", int(ttl.Seconds())))
+	n, err := wikisql.New(tx).ClaimUpdate(ctx, wikisql.ClaimUpdateParams{MemberID: member, Ttl: fmt.Sprintf("%d seconds", int(ttl.Seconds()))})
 	if err != nil {
 		return false, err
 	}
-	return tag.RowsAffected() == 1, nil
+	return n == 1, nil
 }
 
 // Request chiede un aggiornamento appena possibile («Aggiorna adesso»).
 func Request(ctx context.Context, tx pgx.Tx, member string) error {
-	_, err := tx.Exec(ctx, `insert into wiki_state (tenant_id, member_id, requested_at) values (app_tenant(), $1, now())
-		on conflict (tenant_id, member_id) do update set requested_at = now(), updated_at = now()`, member)
-	return err
+	return wikisql.New(tx).RequestUpdate(ctx, member)
 }
 
 // Finish chiude un aggiornamento con il suo esito.
 func Finish(ctx context.Context, tx pgx.Tx, member, outcome, errCode string, pages int, note string) error {
-	var ec any
-	if errCode != "" {
-		ec = clip(errCode, 80)
-	}
-	_, err := tx.Exec(ctx, `update wiki_state set running_until = null, requested_at = null, last_run_at = now(), last_outcome = $2,
-		last_error = $3, last_pages = $4, last_note = $5, updated_at = now() where member_id::text = $1`, member, outcome, ec, pages, clip(note, 1000))
-	return err
+	return wikisql.New(tx).FinishUpdate(ctx, wikisql.FinishUpdateParams{Member: member, Outcome: &outcome, Error: sqlval.OptionalString(clip(errCode, 80)),
+		Pages: pages, Note: clip(note, 1000)})
 }
 
 // ---------------------------------------------------------------------
@@ -1247,18 +1153,21 @@ func Purge(ctx context.Context, tx pgx.Tx, member string, days int) (int64, erro
 	if days <= 0 {
 		days = 90
 	}
+	q := wikisql.New(tx)
+	d := int32(min(days, math.MaxInt32))
 	var total int64
-	for _, q := range []string{
-		`delete from wiki_pages where member_id::text = $1 and deleted_at < now() - make_interval(days => $2)`,
-		`delete from wiki_revisions r using wiki_pages p where p.id = r.page_id and r.member_id::text = $1
-			and r.created_at < now() - make_interval(days => $2) and r.version < p.version`,
-		`delete from wiki_sources where member_id::text = $1 and used_at < now() - make_interval(days => $2)`,
-	} {
-		tag, err := tx.Exec(ctx, q, member, days)
-		if err != nil {
-			return total, err
-		}
-		total += tag.RowsAffected()
+	n, err := q.PurgeDeletedPages(ctx, wikisql.PurgeDeletedPagesParams{Member: member, Days: d})
+	if err != nil {
+		return total, err
 	}
+	total += n
+	if n, err = q.PurgeOldRevisions(ctx, wikisql.PurgeOldRevisionsParams{Member: member, Days: d}); err != nil {
+		return total, err
+	}
+	total += n
+	if n, err = q.PurgeUsedSources(ctx, wikisql.PurgeUsedSourcesParams{Member: member, Days: d}); err != nil {
+		return total, err
+	}
+	total += n
 	return total, nil
 }

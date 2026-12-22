@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
@@ -344,22 +345,27 @@ func (s *Service) record(ctx context.Context, tenantID string, r callRecord) {
 		ids = ids[:200]
 	}
 	err := s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		q := aisql.New(tx)
 		if r.BillingProvider != "" {
 			// Limita le richieste successive solo con la stessa configurazione.
-			if _, err := tx.Exec(ctx, `update ai_providers set billing_error_at=clock_timestamp()
-     where tenant_id=app_tenant() and id=$1 and updated_at=$2`, r.BillingProvider, r.ProviderUpdated); err != nil {
+			if err := q.PauseProviderBilling(ctx, aisql.PauseProviderBillingParams{ID: r.BillingProvider, UpdatedAt: r.ProviderUpdated}); err != nil {
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `insert into ai_calls (tenant_id, member_id, feature, provider, model, tier, input_tokens, output_tokens,
-			cost_usd, element_ids, prompt_sha256, outcome, error_code, duration_ms, conversation_id, cache_read_tokens, cache_write_tokens)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
-			sqlval.Nullable(r.MemberID), r.Feature, r.Kind, r.Model, sqlval.Nullable(r.Tier), r.In, r.Out, r.Cost, ids, r.PromptHash,
-			r.Outcome, sqlval.Nullable(r.ErrorCode), r.Duration.Milliseconds(), sqlval.Nullable(r.ConversationID), r.CacheRead, r.CacheWrite)
-		return err
+		return q.RecordCall(ctx, callParams(r, ids))
 	})
 	if err != nil {
 		s.o.Log.Warn("registro delle chiamate AI", "error", err, "feature", r.Feature, "outcome", r.Outcome)
+	}
+}
+
+func callParams(r callRecord, ids []string) aisql.RecordCallParams {
+	ms := r.Duration.Milliseconds()
+	return aisql.RecordCallParams{
+		MemberID: sqlval.OptionalString(r.MemberID), Feature: r.Feature, Provider: r.Kind, Model: r.Model, Tier: sqlval.OptionalString(r.Tier),
+		InputTokens: &r.In, OutputTokens: &r.Out, CostUsd: r.Cost, ElementIds: ids, PromptSha256: r.PromptHash,
+		Outcome: &r.Outcome, ErrorCode: sqlval.OptionalString(r.ErrorCode), DurationMs: &ms,
+		ConversationID: sqlval.OptionalString(r.ConversationID), CacheReadTokens: r.CacheRead, CacheWriteTokens: r.CacheWrite,
 	}
 }
 
@@ -372,13 +378,12 @@ func (s *Service) warnBudget(ctx context.Context, meta CallMeta) {
 		if err != nil || b.State == BudgetOK || b.State == BudgetNone {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `update ai_settings set budget_warned_month = $1::date
-			where tenant_id = app_tenant() and (budget_warned_month is null or budget_warned_month < $1::date)`, b.MonthStart)
-		if err != nil || tag.RowsAffected() == 0 {
+		n, err := aisql.New(tx).MarkBudgetWarned(ctx, b.MonthStart)
+		if err != nil || n == 0 {
 			return err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "ai.budget.warning", EntityType: "ai_settings",
-			Payload: map[string]any{"percent": int(b.Percent), "month": b.Month}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.budget.warning", EntityType: "ai_settings"},
+			budgetWarning{Percent: int(b.Percent), Month: b.Month}); err != nil {
 			return err
 		}
 		// Notifica (e email, se attive) a chi amministra l'organizzazione, una volta al mese.
@@ -390,7 +395,7 @@ func (s *Service) warnBudget(ctx context.Context, meta CallMeta) {
 		if err != nil {
 			return err
 		}
-		_, err = notify.EmitDirect(ctx, tx, notify.KindAI, admins, map[string]any{"event": "budget_warning", "percent": int(b.Percent), "month": b.Month})
+		_, err = notify.EmitDirectPayload(ctx, tx, notify.KindAI, admins, budgetWarningNotice{Event: "budget_warning", Percent: int(b.Percent), Month: b.Month})
 		return err
 	})
 	if err != nil {

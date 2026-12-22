@@ -56,9 +56,10 @@ type ToolResult struct {
 
 // ToolSpec descrive uno strumento al modello: nome, descrizione e schema JSON dell'input.
 type ToolSpec struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Schema      map[string]any `json:"schema"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Schema è JSON Schema libero del fornitore: resta una mappa.
+	Schema map[string]any `json:"schema"`
 }
 
 // Request è una richiesta al modello.

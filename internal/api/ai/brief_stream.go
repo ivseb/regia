@@ -64,7 +64,10 @@ func (s *Server) streamBrief(w http.ResponseWriter, r *http.Request, timeout, pu
 		return
 	}
 	if ctx.Err() == context.DeadlineExceeded {
-		send("error", map[string]any{"status": http.StatusGatewayTimeout, "code": "ai.brief_timeout"})
+		send("error", struct {
+			Code   string `json:"code"`
+			Status int    `json:"status"`
+		}{"ai.brief_timeout", http.StatusGatewayTimeout})
 		return
 	}
 	if err != nil {

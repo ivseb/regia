@@ -19,7 +19,9 @@ if [ "$#" -eq 0 ]; then
         incidentsql risksql \
         membersql rolesql idpsql \
         authsql \
-        tenantsql
+        tenantsql \
+        aisql \
+        wikisql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -40,6 +42,8 @@ for name do
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;
+        aisql) dir="internal/ai/internal/$name" ;;
+        wikisql) dir="internal/ai/wiki/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac

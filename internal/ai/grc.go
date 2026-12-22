@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/modules/grc"
@@ -192,32 +193,28 @@ Rispondi solo con un oggetto JSON, senza altro testo:
 
 // controlReqs legge i requisiti coperti dai controlli (riferimento e titolo).
 func controlReqs(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]string, map[string][]string, error) {
-	rows, err := tx.Query(ctx, `select cr.control_element_id::text, f.key || ':' || r.ref, r.title
-		from control_requirements cr join requirements r on r.id = cr.requirement_id
-		join framework_versions v on v.id = r.version_id join frameworks f on f.id = v.framework_id
-		where cr.control_element_id = any($1) order by f.key, r.ordinal`, ids)
+	rows, err := aisql.New(tx).ControlRequirements(ctx, ids)
 	if err != nil {
 		return nil, nil, err
 	}
 	refs, titles := map[string][]string{}, map[string][]string{}
-	var id, ref, title string
-	_, err = pgx.ForEachRow(rows, []any{&id, &ref, &title}, func() error {
-		refs[id] = append(refs[id], ref)
-		titles[id] = append(titles[id], ref+" "+title)
-		return nil
-	})
-	return refs, titles, err
+	for _, r := range rows {
+		refs[r.ControlID] = append(refs[r.ControlID], r.Ref)
+		titles[r.ControlID] = append(titles[r.ControlID], r.Ref+" "+r.Title)
+	}
+	return refs, titles, nil
 }
 
 func bodies(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
-	rows, err := tx.Query(ctx, `select id::text, body_text from elements where id = any($1)`, ids)
+	rows, err := aisql.New(tx).ElementBodies(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
-	var id, body string
-	_, err = pgx.ForEachRow(rows, []any{&id, &body}, func() error { out[id] = body; return nil })
-	return out, err
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.BodyText
+	}
+	return out, nil
 }
 
 // GRCMap propone i collegamenti fra evidenze e controlli (funzione «grc»).
@@ -971,9 +968,9 @@ func (s *Service) GRCSaveDraft(ctx context.Context, tenantID string, actor engin
 				}
 			}
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "ai.grc.draft.save", EntityType: "element", EntityID: pv.Page.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"kind": in.Kind, "source": in.Source, "space": out.Space}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.grc.draft.save", EntityType: "element", EntityID: pv.Page.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			grcDraftAudit{Kind: in.Kind, Source: in.Source, Space: out.Space})
 	})
 	if err != nil {
 		return nil, err

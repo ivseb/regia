@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/engine"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
@@ -110,6 +111,7 @@ type Error struct {
 	Code   string
 	Field  string
 	Msg    string
+	// Params: parametri di traduzione del messaggio, di forma libera.
 	Params map[string]any
 }
 
@@ -181,12 +183,7 @@ type ProviderRow struct {
 
 // regulated: il tenant ha almeno una normativa (regolamento o direttiva) attiva.
 func regulated(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from tenant_frameworks tf
-		join framework_versions v on v.id = tf.framework_version_id
-		join frameworks f on f.id = v.framework_id
-		where tf.tenant_id = app_tenant() and tf.status = 'active' and f.kind in ('regulation','directive'))`).Scan(&ok)
-	return ok, err
+	return aisql.New(tx).HasActiveRegulation(ctx)
 }
 
 // LoadSettings legge le impostazioni; senza riga, i valori di partenza (spenta, 90 giorni,
@@ -197,14 +194,7 @@ func LoadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 		return Settings{}, err
 	}
 	st := Settings{RetentionDays: 90, Routes: map[string]Route{}, Regulated: reg, MaskPersonalData: reg}
-	var fastP, deepP, fastM, deepM *string
-	var fastR, deepR string
-	var routes []byte
-	err = tx.QueryRow(ctx, `select enabled, mask_personal_data, monthly_budget_usd::float8, monthly_token_budget, retention_days,
-		fast_provider_id::text, fast_model, deep_provider_id::text, deep_model, routes, mcp_enabled, fast_reasoning, deep_reasoning,
-		submit_analysis
-		from ai_settings where tenant_id = app_tenant()`).Scan(&st.Enabled, &st.MaskPersonalData, &st.MonthlyBudgetUSD, &st.MonthlyTokenBudget,
-		&st.RetentionDays, &fastP, &fastM, &deepP, &deepM, &routes, &st.MCPEnabled, &fastR, &deepR, &st.SubmitAnalysis)
+	row, err := aisql.New(tx).LoadAISettings(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return st, nil
 	}
@@ -212,10 +202,12 @@ func LoadSettings(ctx context.Context, tx pgx.Tx) (Settings, error) {
 		return Settings{}, err
 	}
 	st.Saved = true
-	st.Fast = TierChoice{ProviderID: sqlval.Deref(fastP), Model: sqlval.Deref(fastM), Reasoning: fastR}
-	st.Deep = TierChoice{ProviderID: sqlval.Deref(deepP), Model: sqlval.Deref(deepM), Reasoning: deepR}
-	if len(routes) > 0 {
-		if err := json.Unmarshal(routes, &st.Routes); err != nil {
+	st.Enabled, st.MaskPersonalData, st.MonthlyBudgetUSD, st.MonthlyTokenBudget = row.Enabled, row.MaskPersonalData, row.MonthlyBudgetUsd, row.MonthlyTokenBudget
+	st.RetentionDays, st.MCPEnabled, st.SubmitAnalysis = int(row.RetentionDays), row.McpEnabled, row.SubmitAnalysis
+	st.Fast = TierChoice{ProviderID: sqlval.Deref(row.FastProviderID), Model: sqlval.Deref(row.FastModel), Reasoning: row.FastReasoning}
+	st.Deep = TierChoice{ProviderID: sqlval.Deref(row.DeepProviderID), Model: sqlval.Deref(row.DeepModel), Reasoning: row.DeepReasoning}
+	if len(row.Routes) > 0 {
+		if err := json.Unmarshal(row.Routes, &st.Routes); err != nil {
 			return Settings{}, err
 		}
 	}
@@ -316,26 +308,19 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 	}
 	rj, _ := json.Marshal(routes)
-	if _, err := tx.Exec(ctx, `insert into ai_settings (tenant_id, enabled, mask_personal_data, monthly_budget_usd, monthly_token_budget,
-			retention_days, fast_provider_id, fast_model, deep_provider_id, deep_model, routes, mcp_enabled, fast_reasoning, deep_reasoning,
-			submit_analysis, updated_at)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now())
-		on conflict (tenant_id) do update set enabled = excluded.enabled, mask_personal_data = excluded.mask_personal_data,
-			monthly_budget_usd = excluded.monthly_budget_usd, monthly_token_budget = excluded.monthly_token_budget,
-			retention_days = excluded.retention_days, fast_provider_id = excluded.fast_provider_id, fast_model = excluded.fast_model,
-			deep_provider_id = excluded.deep_provider_id, deep_model = excluded.deep_model, routes = excluded.routes,
-			mcp_enabled = excluded.mcp_enabled, fast_reasoning = excluded.fast_reasoning, deep_reasoning = excluded.deep_reasoning,
-			submit_analysis = excluded.submit_analysis, updated_at = now()`,
-		in.Enabled, in.MaskPersonalData, in.MonthlyBudgetUSD, in.MonthlyTokenBudget, in.RetentionDays,
-		sqlval.Nullable(in.Fast.ProviderID), sqlval.Nullable(in.Fast.Model), sqlval.Nullable(in.Deep.ProviderID), sqlval.Nullable(in.Deep.Model), rj, in.MCPEnabled,
-		in.Fast.Reasoning, in.Deep.Reasoning, in.SubmitAnalysis); err != nil {
+	if err := aisql.New(tx).SaveAISettings(ctx, aisql.SaveAISettingsParams{
+		Enabled: in.Enabled, MaskPersonalData: in.MaskPersonalData, MonthlyBudgetUsd: in.MonthlyBudgetUSD, MonthlyTokenBudget: in.MonthlyTokenBudget,
+		RetentionDays: int32(in.RetentionDays), FastProviderID: sqlval.OptionalString(in.Fast.ProviderID), FastModel: sqlval.OptionalString(in.Fast.Model),
+		DeepProviderID: sqlval.OptionalString(in.Deep.ProviderID), DeepModel: sqlval.OptionalString(in.Deep.Model), Routes: rj, McpEnabled: in.MCPEnabled,
+		FastReasoning: in.Fast.Reasoning, DeepReasoning: in.Deep.Reasoning, SubmitAnalysis: in.SubmitAnalysis}); err != nil {
 		return Settings{}, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "ai.settings.update", EntityType: "ai_settings",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"enabled": in.Enabled, "mask_personal_data": in.MaskPersonalData, "retention_days": in.RetentionDays,
-			"fast_model": in.Fast.Model, "deep_model": in.Deep.Model, "fast_reasoning": in.Fast.Reasoning, "deep_reasoning": in.Deep.Reasoning, "routes": len(routes), "mcp_enabled": in.MCPEnabled,
-			"submit_analysis": in.SubmitAnalysis, "monthly_budget_usd": in.MonthlyBudgetUSD, "monthly_token_budget": in.MonthlyTokenBudget}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.settings.update", EntityType: "ai_settings",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		settingsAudit{Enabled: in.Enabled, MaskPersonalData: in.MaskPersonalData, RetentionDays: in.RetentionDays,
+			FastModel: in.Fast.Model, DeepModel: in.Deep.Model, FastReasoning: in.Fast.Reasoning, DeepReasoning: in.Deep.Reasoning,
+			Routes: len(routes), MCPEnabled: in.MCPEnabled, SubmitAnalysis: in.SubmitAnalysis,
+			MonthlyBudgetUSD: in.MonthlyBudgetUSD, MonthlyTokenBudget: in.MonthlyTokenBudget}); err != nil {
 		return Settings{}, err
 	}
 	return LoadSettings(ctx, tx)
@@ -348,27 +333,23 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 func secretContext(id string) string { return "ai-provider:" + id }
 
 func (s *Service) listProviders(ctx context.Context, tx pgx.Tx) ([]ProviderRow, error) {
-	rows, err := tx.Query(ctx, `select id::text, kind, name, coalesce(base_url, ''), secret_enc, no_tools_models,
-		price_input_usd::float8, price_output_usd::float8, coalesce(region, ''), coalesce(project_id, ''),
-   coalesce(billing_error_at > now() - interval '5 minutes',false),updated_at
-  from ai_providers order by created_at, name`)
+	rows, err := aisql.New(tx).ListProviders(ctx)
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProviderRow, error) {
-		var p ProviderRow
-		err := r.Scan(&p.ID, &p.Kind, &p.Name, &p.BaseURL, &p.secret, &p.NoToolsModels, &p.PriceInput, &p.PriceOutput, &p.Region, &p.ProjectID, &p.BillingPaused, &p.configuredAt)
+	list := make([]ProviderRow, len(rows))
+	for i, r := range rows {
+		p := ProviderRow{ID: r.ID, Kind: r.Kind, Name: r.Name, BaseURL: r.BaseUrl, secret: r.SecretEnc, NoToolsModels: r.NoToolsModels,
+			PriceInput: r.PriceInputUsd, PriceOutput: r.PriceOutputUsd, Region: r.Region, ProjectID: r.ProjectID,
+			BillingPaused: r.BillingPaused, configuredAt: r.UpdatedAt}
 		p.HasKey = len(p.secret) > 0
 		p.Local = s.isLocal(p)
 		if p.NoToolsModels == nil {
 			p.NoToolsModels = []string{}
 		}
-		return p, err
-	})
-	if list == nil {
-		list = []ProviderRow{}
+		list[i] = p
 	}
-	return list, err
+	return list, nil
 }
 
 // Providers elenca i fornitori del tenant (senza chiavi).
@@ -546,8 +527,8 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if _, err := s.cleanProvider(&in, nil); err != nil {
 		return nil, err
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from ai_providers`).Scan(&n); err != nil {
+	n, err := aisql.New(tx).CountProviders(ctx)
+	if err != nil {
 		return nil, err
 	}
 	if n >= 20 {
@@ -561,15 +542,14 @@ func (s *Service) CreateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into ai_providers (tenant_id, id, kind, name, base_url, secret_enc, no_tools_models, price_input_usd, price_output_usd,
-			region, project_id)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, id, in.Kind, in.Name, sqlval.Nullable(in.BaseURL), sealed, in.NoToolsModels,
-		in.PriceInput, in.PriceOutput, sqlval.Nullable(in.Region), sqlval.Nullable(in.ProjectID)); err != nil {
+	if err := aisql.New(tx).CreateProvider(ctx, aisql.CreateProviderParams{ID: id, Kind: in.Kind, Name: in.Name,
+		BaseUrl: sqlval.OptionalString(in.BaseURL), SecretEnc: sealed, NoToolsModels: in.NoToolsModels, PriceInputUsd: in.PriceInput,
+		PriceOutputUsd: in.PriceOutput, Region: sqlval.OptionalString(in.Region), ProjectID: sqlval.OptionalString(in.ProjectID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "ai.provider.create", EntityType: "ai_provider", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"kind": in.Kind, "base_url": in.BaseURL, "key": in.secret != "", "region": in.Region, "project_id": in.ProjectID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.provider.create", EntityType: "ai_provider", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		providerCreateAudit{Kind: in.Kind, BaseURL: in.BaseURL, Key: in.secret != "", Region: in.Region, ProjectID: in.ProjectID}); err != nil {
 		return nil, err
 	}
 	return s.provider(ctx, tx, id)
@@ -595,14 +575,14 @@ func (s *Service) UpdateProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	case in.RemoveKey:
 		sealed, keyChanged = nil, true
 	}
-	if _, err := tx.Exec(ctx, `update ai_providers set name = $2, base_url = $3, secret_enc = $4, no_tools_models = $5,
-		price_input_usd = $6, price_output_usd = $7, region = $8, project_id = $9,billing_error_at = case when secret_enc is distinct from $4 or base_url is distinct from $3 or project_id is distinct from $9 then null else billing_error_at end, updated_at = now() where id = $1`,
-		id, in.Name, sqlval.Nullable(in.BaseURL), sealed, in.NoToolsModels, in.PriceInput, in.PriceOutput, sqlval.Nullable(in.Region), sqlval.Nullable(in.ProjectID)); err != nil {
+	if err := aisql.New(tx).UpdateProvider(ctx, aisql.UpdateProviderParams{ID: id, Name: in.Name, BaseUrl: sqlval.OptionalString(in.BaseURL),
+		SecretEnc: sealed, NoToolsModels: in.NoToolsModels, PriceInputUsd: in.PriceInput, PriceOutputUsd: in.PriceOutput,
+		Region: sqlval.OptionalString(in.Region), ProjectID: sqlval.OptionalString(in.ProjectID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "ai.provider.update", EntityType: "ai_provider", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"base_url": in.BaseURL, "key_changed": keyChanged, "region": in.Region, "project_id": in.ProjectID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.provider.update", EntityType: "ai_provider", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		providerUpdateAudit{BaseURL: in.BaseURL, KeyChanged: keyChanged, Region: in.Region, ProjectID: in.ProjectID}); err != nil {
 		return nil, err
 	}
 	return s.provider(ctx, tx, id)
@@ -624,7 +604,7 @@ func (s *Service) DeleteProvider(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if used {
 		return &Error{Status: 409, Code: "ai.provider_in_use", Msg: "il fornitore è usato da un livello o da una funzione: cambiali prima di toglierlo"}
 	}
-	if _, err := tx.Exec(ctx, `delete from ai_providers where id = $1`, id); err != nil {
+	if err := aisql.New(tx).DeleteProvider(ctx, id); err != nil {
 		return err
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "ai.provider.delete", EntityType: "ai_provider", EntityID: id,
@@ -758,8 +738,8 @@ func (s *Service) TestProvider(ctx context.Context, tenantID string, actor engin
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// Durante la chiamata un altro amministratore può aver cambiato il
 		// fornitore. Il risultato appartiene solo alla configurazione letta.
-		var updated time.Time
-		err := tx.QueryRow(ctx, "select updated_at from ai_providers where id = $1 for update", id).Scan(&updated)
+		q := aisql.New(tx)
+		updated, err := q.LockProviderVersion(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -770,13 +750,13 @@ func (s *Service) TestProvider(ctx context.Context, tenantID string, actor engin
 			return &Error{Status: 409, Code: "ai.provider_changed", Msg: i18n.Tc(ctx, "ai.provider_changed")}
 		}
 		if len(out.NoTools) > 0 {
-			if _, err := tx.Exec(ctx, `update ai_providers set no_tools_models = $2, updated_at = now() where id = $1`, id, marked); err != nil {
+			if err := q.MarkNoToolsModels(ctx, aisql.MarkNoToolsModelsParams{ID: id, NoToolsModels: marked}); err != nil {
 				return err
 			}
 		}
-		return audit.Append(ctx, tx, audit.Event{Action: "ai.provider.test", EntityType: "ai_provider", EntityID: id,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"models": len(list), "model": out.Model, "no_tools": out.NoTools}})
+		return audit.AppendPayload(ctx, tx, audit.Event{Action: "ai.provider.test", EntityType: "ai_provider", EntityID: id,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			providerTestAudit{Models: len(list), Model: out.Model, NoTools: out.NoTools})
 	})
 	if err != nil {
 		return nil, err

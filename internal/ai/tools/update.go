@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/engine"
 	"regia/internal/modules/projects"
 	"regia/internal/platform/clip"
@@ -360,6 +361,16 @@ var meWords = []string{"me", "io", "me stesso", "me stessa", "myself"}
 
 type person struct{ id, name, email string }
 
+// people legge le righe delle due ricerche di persone, che hanno le stesse colonne.
+func people[T aisql.FindMembersExactRow | aisql.FindMembersLikeRow](rows []T) []person {
+	out := make([]person, len(rows))
+	for i, r := range rows {
+		m := aisql.FindMembersExactRow(r)
+		out[i] = person{id: m.ID, name: m.DisplayName, email: m.Email}
+	}
+	return out
+}
+
 // resolveMember trova un solo membro attivo per id, nome o email (anche un pezzo del nome, se
 // il nome intero non c'è). Nessuno o più di uno: un errore che il modello legge e corregge.
 func resolveMember(ctx context.Context, tx pgx.Tx, env Env, who string) (string, string, error) {
@@ -373,21 +384,14 @@ func resolveMember(ctx context.Context, tx pgx.Tx, env Env, who string) (string,
 	if who == "" || utf8.RuneCountInString(who) > 200 {
 		return "", "", bad("indica la persona con il nome o l'email")
 	}
-	find := func(where string, arg string) ([]person, error) {
-		rows, err := tx.Query(ctx, `select id::text, display_name, coalesce(email, '') from members
-			where status = 'active' and (`+where+`) order by display_name limit 6`, arg)
-		if err != nil {
-			return nil, err
-		}
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (person, error) {
-			var p person
-			return p, r.Scan(&p.id, &p.name, &p.email)
-		})
-	}
-	found, err := find(`id::text = lower($1) or lower(display_name) = lower($1) or lower(email) = lower($1)`, who)
+	q := aisql.New(tx)
+	exact, err := q.FindMembersExact(ctx, who)
+	found := people(exact)
 	if err == nil && len(found) == 0 {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(who) + "%"
-		found, err = find(`display_name ilike $1 or email ilike $1`, like)
+		var rows []aisql.FindMembersLikeRow
+		rows, err = q.FindMembersLike(ctx, like)
+		found = people(rows)
 	}
 	if err != nil {
 		return "", "", err
@@ -417,8 +421,7 @@ func memberName(ctx context.Context, tx pgx.Tx, id string) string {
 	if id == "" {
 		return ""
 	}
-	var name string
-	_ = tx.QueryRow(ctx, `select display_name from members where id::text = $1`, id).Scan(&name)
+	name, _ := aisql.New(tx).MemberDisplayNameByText(ctx, id)
 	return name
 }
 
@@ -467,7 +470,8 @@ func memberFieldsHint(defs []engine.FieldDef) string {
 
 // resolveFields porta le chiavi (o i nomi) dei campi alle chiavi vere del tipo e i valori alla
 // forma del motore: persone e opzioni degli elenchi diventano id. Restituisce anche le righe del
-// riepilogo («Priorità: Alta»). Il resto della validazione è del motore (CheckUpdate).
+// riepilogo («Priorità: Alta»). Il resto della validazione è del motore (CheckUpdate). I valori
+// dipendono dal tipo di elemento (campi personalizzati): per questo restano mappe.
 func resolveFields(ctx context.Context, tx pgx.Tx, env Env, el *engine.Element, defs []engine.FieldDef, in map[string]any) (map[string]any, []string, error) {
 	keys := make([]string, 0, len(in))
 	for k := range in {
@@ -567,23 +571,16 @@ func resolveOne(ctx context.Context, tx pgx.Tx, env Env, d engine.FieldDef, v an
 		if !isText || d.OptionSetID == nil {
 			return nil, "", bad("per «%s» serve il nome di un'opzione", d.Name)
 		}
-		rows, err := tx.Query(ctx, `select id::text, name from options where option_set_id = $1 and not archived order by ordinal, name`, *d.OptionSetID)
-		if err != nil {
-			return nil, "", err
-		}
-		opts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) ([2]string, error) {
-			var o [2]string
-			return o, r.Scan(&o[0], &o[1])
-		})
+		rows, err := aisql.New(tx).EnumOptions(ctx, *d.OptionSetID)
 		if err != nil {
 			return nil, "", err
 		}
 		var names []string
-		for _, o := range opts {
-			if o[0] == strings.ToLower(s) || strings.EqualFold(o[1], s) {
-				return o[0], o[1], nil
+		for _, o := range rows {
+			if o.ID == strings.ToLower(s) || strings.EqualFold(o.Name, s) {
+				return o.ID, o.Name, nil
 			}
-			names = append(names, o[1])
+			names = append(names, o.Name)
 		}
 		return nil, "", bad("«%s» non è un'opzione di «%s»; opzioni: %s", clip.Ellipsis(s, 80), d.Name, strings.Join(names, ", "))
 	case "boolean":

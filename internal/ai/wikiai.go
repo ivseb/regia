@@ -11,12 +11,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/sqlval"
 	"regia/internal/platform/telemetry"
 )
 
@@ -67,6 +69,7 @@ Regole:
 - Alla fine rispondi con una riga sola che dice cosa hai cambiato.
 - Alcuni valori possono essere segnaposto come [persona-1] o [email-2]: usali così come sono.`
 
+// Lo schema dello strumento è JSON Schema libero: resta una mappa.
 var wikiWriteTool = ToolSpec{Name: "wiki_write",
 	Description: "Crea o riscrive tutta una pagina della wiki personale della persona (stesso titolo = la stessa pagina). Testo in Markdown, con le chiavi degli elementi citati.",
 	Schema: map[string]any{"type": "object", "required": []string{"page", "text"}, "properties": map[string]any{
@@ -92,28 +95,20 @@ func (s *Service) MemberActor(ctx context.Context, tenantID, memberID string) (e
 	a := engine.Actor{MemberID: memberID}
 	lang := "it"
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: memberID}, func(tx pgx.Tx) error {
-		var status, locale string
-		err := tx.QueryRow(ctx, `select coalesce(m.account_id::text, ''), m.status, coalesce(m.locale, t.default_locale, 'it')
-			from members m join tenants t on t.id = m.tenant_id where m.id = $1`, memberID).Scan(&a.AccountID, &status, &locale)
+		q := aisql.New(tx)
+		profile, err := q.MemberBackgroundProfile(ctx, memberID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrForbidden
 		}
 		if err != nil {
 			return err
 		}
-		if status != "active" {
+		a.AccountID = profile.AccountID
+		if profile.Status != "active" {
 			return ErrForbidden
 		}
-		lang = locale
-		rows, err := tx.Query(ctx, `select distinct unnest(r.permissions) from role_assignments ra
-			join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-			where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null
-				and assignment_active(ra.valid_from, ra.expires_at)
-				and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1)`, memberID)
-		if err != nil {
-			return err
-		}
-		a.Permissions, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		lang = profile.Locale
+		a.Permissions, err = q.MemberTenantPermissions(ctx, memberID)
 		return err
 	})
 	return a, lang, err
@@ -188,15 +183,8 @@ func (w *wikiSourcesOut) empty() bool {
 // gatherWiki raccoglie le fonti nuove dopo since (nil = le più recenti), con i permessi della persona.
 func (s *Service) gatherWiki(ctx context.Context, tx pgx.Tx, actor engine.Actor, since *time.Time) (*wikiSourcesOut, error) {
 	out := &wikiSourcesOut{}
-	rows, err := tx.Query(ctx, `select e.id::text from elements e
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		  and (e.created_by = $1 or exists (select 1 from watchers w where w.element_id = e.id and w.member_id = $1 and not w.muted))
-		  and ($2::timestamptz is null or e.updated_at > $2)
-		order by e.updated_at desc limit 60`, actor.MemberID, since)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := aisql.New(tx)
+	ids, err := q.WikiSourceElements(ctx, aisql.WikiSourceElementsParams{MemberID: actor.MemberID, Since: timestamptz(since)})
 	if err != nil {
 		return nil, err
 	}
@@ -220,18 +208,7 @@ func (s *Service) gatherWiki(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			clip.Runes(el.Title, 200), el.UpdatedAt.Format("2006-01-02")))
 	}
 	// Conversazioni della persona con l'assistente (solo domanda e risposta, già salvate).
-	crow, err := tx.Query(ctx, `select c.title, m.role, m.content->>'text', m.created_at from ai_conversations c
-		join ai_messages m on m.conversation_id = c.id
-		where c.member_id = $1 and ($2::timestamptz is null or m.created_at > $2)
-		order by m.created_at desc limit 12`, actor.MemberID, since)
-	if err != nil {
-		return nil, err
-	}
-	type msg struct {
-		Title, Role, Text string
-		At                time.Time
-	}
-	msgs, err := pgx.CollectRows(crow, pgx.RowToStructByPos[msg])
+	msgs, err := q.WikiSourceMessages(ctx, aisql.WikiSourceMessagesParams{MemberID: actor.MemberID, Since: timestamptz(since)})
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +218,7 @@ func (s *Service) gatherWiki(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if m.Role == RoleAssistant {
 			who = "Risposta"
 		}
-		out.convs = append(out.convs, fmt.Sprintf("[%s, «%s»] %s: %s", m.At.Format("2006-01-02"), clip.Runes(m.Title, 80), who, clip.Runes(m.Text, 1200)))
+		out.convs = append(out.convs, fmt.Sprintf("[%s, «%s»] %s: %s", m.CreatedAt.Format("2006-01-02"), clip.Runes(m.Title, 80), who, clip.Runes(sqlval.Deref(m.Text), 1200)))
 	}
 	// Aggiunte a mano.
 	srcs, err := wiki.PendingSources(ctx, tx, actor.MemberID)
@@ -301,7 +278,7 @@ func (s *Service) UpdateWiki(ctx context.Context, tenantID, memberID string, for
 			// una volta sola finché un aggiornamento non torna a riuscire (niente avvisi ripetuti
 			// ogni ora con l'aggiornamento automatico).
 			if run.Outcome == "error" && prev.LastOutcome != "error" {
-				_, err := notify.EmitDirect(bg, tx, notify.KindAI, []string{memberID}, map[string]any{"event": "wiki_failed", "code": run.Error})
+				_, err := notify.EmitDirectPayload(bg, tx, notify.KindAI, []string{memberID}, wikiFailedNotice{Event: "wiki_failed", Code: run.Error})
 				return err
 			}
 			return nil
@@ -500,26 +477,15 @@ func (s *Service) wikiWrite(ctx context.Context, tenantID, memberID string, in j
 // l'aggiornamento automatico acceso e non lo ha avuto nell'ultima ora (WikiMinGap). Se dalle
 // fonti non arriva niente di nuovo l'aggiornamento finisce senza chiamare il modello.
 func (s *Service) dueWiki(ctx context.Context) ([][2]string, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `select w.tenant_id::text, w.member_id::text from wiki_state w
-		join ai_settings st on st.tenant_id = w.tenant_id and st.enabled
-		join tenants t on t.id = w.tenant_id and t.status = 'active'
-		join members m on m.tenant_id = w.tenant_id and m.id = w.member_id and m.status = 'active'
-		where (w.running_until is null or w.running_until < now())
-		  and (w.requested_at is not null or (w.auto and (w.last_run_at is null or w.last_run_at < now() - $1::interval)))
-		order by w.requested_at nulls last, w.last_run_at nulls first limit 20`, fmt.Sprintf("%d seconds", int(WikiMinGap.Seconds())))
+	rows, err := aisql.New(s.o.DB.Owner).DueWikiMembers(ctx, fmt.Sprintf("%d seconds", int(WikiMinGap.Seconds())))
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out [][2]string
-	for rows.Next() {
-		var t, m string
-		if err := rows.Scan(&t, &m); err != nil {
-			return nil, err
-		}
-		out = append(out, [2]string{t, m})
+	for _, r := range rows {
+		out = append(out, [2]string{r.TenantID, r.MemberID})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // RunWikiOnce aggiorna le wiki da aggiornare adesso; restituisce quante ha aggiornato.
@@ -582,25 +548,15 @@ func (s *Service) RunWiki(ctx context.Context, interval time.Duration, log *slog
 // PurgeWiki applica la conservazione del tenant alle wiki: pagine tolte, storia e fonti usate
 // più vecchie di retention_days (le pagine restano).
 func (s *Service) PurgeWiki(ctx context.Context) (int64, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `select distinct p.tenant_id::text, p.member_id::text, coalesce(st.retention_days, 90)
-		from (select tenant_id, member_id from wiki_revisions union select tenant_id, member_id from wiki_sources) p
-		left join ai_settings st on st.tenant_id = p.tenant_id`)
-	if err != nil {
-		return 0, err
-	}
-	type row struct {
-		T, M string
-		Days int
-	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[row])
+	list, err := aisql.New(s.o.DB.Owner).WikiRetentionByMember(ctx)
 	if err != nil {
 		return 0, err
 	}
 	var total int64
 	var errs []error
 	for _, r := range list {
-		err := s.WikiTx(ctx, r.T, r.M, false, func(tx pgx.Tx) error {
-			n, err := wiki.Purge(ctx, tx, r.M, r.Days)
+		err := s.WikiTx(ctx, r.TenantID, r.MemberID, false, func(tx pgx.Tx) error {
+			n, err := wiki.Purge(ctx, tx, r.MemberID, int(r.Days))
 			total += n
 			return err
 		})

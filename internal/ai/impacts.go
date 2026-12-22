@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -200,8 +201,7 @@ func (s *Service) Impacts(ctx context.Context, tenantID string, actor engine.Act
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		// La nuova richiesta supera le proposte ancora aperte della persona per la richiesta e quelle
 		// dell'analisi all'invio (che la persona vede: chi chiede le proposte può creare gli impatti).
-		if _, err := tx.Exec(ctx, `update impact_ai_proposals set status = 'superseded', decided_at = now()
-			where request_id = $1 and (created_by = $2 or at_submit) and status = 'proposed'`, o.request.ID, actor.MemberID); err != nil {
+		if err := aisql.New(tx).SupersedeImpactProposals(ctx, aisql.SupersedeImpactProposalsParams{RequestID: o.request.ID, CreatedBy: actor.MemberID}); err != nil {
 			return err
 		}
 		for i := range out.Proposals {
@@ -274,35 +274,23 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	o.keys = map[string]string{}
 
 	// Impatti della richiesta: esclusi (o, nella prova, la verità del confronto).
-	rows, err := tx.Query(ctx, `select x.application_id::text, coalesce(op.category, '') = 'cancelled'
-		from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options op on op.tenant_id = e.tenant_id and op.id = e.state_id
-		where x.request_id = $1 order by e.number`, req.ID)
+	q := aisql.New(tx)
+	impacted, err := q.RequestImpactApplications(ctx, req.ID)
 	if err != nil {
 		return "", nil, nil, err
 	}
-	var app string
-	var cancelled bool
-	if _, err := pgx.ForEachRow(rows, []any{&app, &cancelled}, func() error {
+	for _, r := range impacted {
 		if !backtest {
-			f.impacted[app] = true
-		} else if !cancelled && !slices.Contains(o.truth, app) {
-			o.truth = append(o.truth, app)
+			f.impacted[r.ApplicationID] = true
+		} else if !r.Cancelled && !slices.Contains(o.truth, r.ApplicationID) {
+			o.truth = append(o.truth, r.ApplicationID)
 		}
-		return nil
-	}); err != nil {
-		return "", nil, nil, err
 	}
 
 	// Unità e richiedente.
-	var unit, requester string
-	_ = tx.QueryRow(ctx, `select coalesce(u.name, '') from ext_demand d left join org_units u on u.tenant_id = d.tenant_id and u.id = d.requesting_unit_id
-		where d.element_id = $1`, req.ID).Scan(&unit)
-	var requesterID string
-	_ = tx.QueryRow(ctx, `select m.id::text, m.display_name from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
-		join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		where sh.element_id = $1 limit 1`, req.ID).Scan(&requesterID, &requester)
+	unit, _ := q.RequestingUnitName(ctx, req.ID)
+	rq, _ := q.RequestRequester(ctx, req.ID)
+	requesterID := rq.ID
 
 	// Catalogo: applicazioni non dismesse che la persona può leggere.
 	all, err := s.o.Tools.Arch.Applications(ctx, tx, "")
@@ -333,90 +321,62 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		appIDs = append(appIDs, x.id)
 	}
 	// Capability e dipendenze fra le applicazioni del catalogo.
-	rows, err = tx.Query(ctx, `select r.source_id::text, c.title from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.ea_category = 'capability'
-		join elements c on c.tenant_id = r.tenant_id and c.id = r.target_id and c.deleted_at is null and (c.confidential_root_id is null or conf_viewer_ok(c.confidential_root_id))
-		where r.source_id = any($1::uuid[]) order by c.title`, appIDs)
+	caps, err := q.ApplicationCapabilities(ctx, appIDs)
 	if err != nil {
 		return "", nil, nil, err
 	}
-	var src, name string
-	if _, err := pgx.ForEachRow(rows, []any{&src, &name}, func() error {
-		if a := f.apps[src]; a != nil && len(a.caps) < 8 {
-			a.caps = append(a.caps, name)
+	for _, c := range caps {
+		if a := f.apps[c.SourceID]; a != nil && len(a.caps) < 8 {
+			a.caps = append(a.caps, c.Title)
 		}
-		return nil
-	}); err != nil {
-		return "", nil, nil, err
 	}
-	rows, err = tx.Query(ctx, `select r.source_id::text, r.target_id::text from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and (rt.key = 'depends_on' or rt.ea_category = 'dependency')
-		where r.source_id = any($1::uuid[]) and r.target_id = any($1::uuid[]) and r.source_id <> r.target_id`, appIDs)
+	deps, err := q.ApplicationDependencies(ctx, appIDs)
 	if err != nil {
 		return "", nil, nil, err
 	}
-	var dst string
-	if _, err := pgx.ForEachRow(rows, []any{&src, &dst}, func() error {
-		a, b := f.apps[src], f.apps[dst]
-		if a != nil && b != nil && !slices.Contains(a.deps, dst) {
-			a.deps = append(a.deps, dst)
-			b.users = append(b.users, src)
+	for _, d := range deps {
+		a, b := f.apps[d.SourceID], f.apps[d.TargetID]
+		if a != nil && b != nil && !slices.Contains(a.deps, d.TargetID) {
+			a.deps = append(a.deps, d.TargetID)
+			b.users = append(b.users, d.SourceID)
 		}
-		return nil
-	}); err != nil {
-		return "", nil, nil, err
 	}
 
 	// Asset citati e applicazioni che li compongono o li usano.
 	var ab strings.Builder
-	rows, err = tx.Query(ctx, `select a.id::text, a.title from relations c
-		join relation_types rt on rt.tenant_id = c.tenant_id and rt.id = c.type_id and rt.key = 'concerns'
-		join elements a on a.tenant_id = c.tenant_id and a.id = c.target_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
-		where c.source_id = $1 order by a.title`, req.ID)
+	assets, err := q.RequestAssets(ctx, req.ID)
 	if err != nil {
 		return "", nil, nil, err
 	}
-	type asset struct{ id, name string }
-	var assets []asset
-	var aid, aname string
-	if _, err := pgx.ForEachRow(rows, []any{&aid, &aname}, func() error { assets = append(assets, asset{aid, aname}); return nil }); err != nil {
-		return "", nil, nil, err
-	}
 	for _, as := range assets {
-		if ok, err := s.o.Tools.Engine.CanRead(ctx, tx, actor, as.id); err != nil {
+		if ok, err := s.o.Tools.Engine.CanRead(ctx, tx, actor, as.ID); err != nil {
 			return "", nil, nil, err
 		} else if !ok {
 			continue
 		}
 		o.read.Assets++
-		ids = append(ids, as.id)
-		rows, err := tx.Query(ctx, `select comp.target_id::text, rt.key from relations comp
-			join relation_types rt on rt.tenant_id = comp.tenant_id and rt.id = comp.type_id and rt.key in ('composed_of', 'uses')
-			where comp.source_id = $1`, as.id)
+		ids = append(ids, as.ID)
+		comps, err := q.AssetComponents(ctx, as.ID)
 		if err != nil {
 			return "", nil, nil, err
 		}
 		var parts []string
-		var rel string
-		if _, err := pgx.ForEachRow(rows, []any{&dst, &rel}, func() error {
-			if a := f.apps[dst]; a != nil {
+		for _, c := range comps {
+			if a := f.apps[c.TargetID]; a != nil {
 				what := "la compone"
-				if rel == "uses" {
+				if c.Key == "uses" {
 					what = "la usa"
 				}
 				parts = append(parts, fmt.Sprintf("%s %s (%s)", a.key, a.name, what))
-				if !slices.Contains(f.asset[a.id], as.name) {
-					f.asset[a.id] = append(f.asset[a.id], as.name)
+				if !slices.Contains(f.asset[a.id], as.Title) {
+					f.asset[a.id] = append(f.asset[a.id], as.Title)
 				}
 			}
-			return nil
-		}); err != nil {
-			return "", nil, nil, err
 		}
 		if len(parts) == 0 {
-			fmt.Fprintf(&ab, "- %s: nessuna applicazione collegata\n", as.name)
+			fmt.Fprintf(&ab, "- %s: nessuna applicazione collegata\n", as.Title)
 		} else {
-			fmt.Fprintf(&ab, "- %s → %s\n", as.name, strings.Join(parts, "; "))
+			fmt.Fprintf(&ab, "- %s → %s\n", as.Title, strings.Join(parts, "; "))
 		}
 	}
 	if ab.Len() == 0 {
@@ -445,9 +405,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		sims = append(sims, r)
 	}
 	withImpacts := func(id string) bool {
-		var ok bool
-		_ = tx.QueryRow(ctx, `select exists (select 1 from ext_impact x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			where x.request_id = $1)`, id).Scan(&ok)
+		ok, _ := q.RequestHasImpacts(ctx, id)
 		return ok
 	}
 	texty, err := s.similar(ctx, tx, actor, []string{"business_request"}, req.Title, clip.Runes(req.BodyText, 2000), impSimilar+4)
@@ -459,15 +417,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			addSim(el, "testo simile")
 		}
 	}
-	more := func(why, q string, args ...any) error {
-		rows, err := tx.Query(ctx, q, args...)
-		if err != nil {
-			return err
-		}
-		found, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
+	more := func(why string, found []string) error {
 		for _, id := range found {
 			el, err := s.o.Tools.Engine.Get(ctx, tx, actor, id)
 			if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
@@ -480,20 +430,21 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 		return nil
 	}
-	const hasImpacts = ` and exists (select 1 from ext_impact x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) where x.request_id = e.id)`
 	if requesterID != "" {
-		if err := more("stesso richiedente", `select e.id::text from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
-			join elements e on e.tenant_id = sh.tenant_id and e.id = sh.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-			where sh.member_id = $1 and e.id <> $2`+hasImpacts+` order by e.created_at desc limit 5`, requesterID, req.ID); err != nil {
+		found, err := q.SimilarRequestsOfRequester(ctx, aisql.SimilarRequestsOfRequesterParams{MemberID: requesterID, RequestID: req.ID})
+		if err == nil {
+			err = more("stesso richiedente", found)
+		}
+		if err != nil {
 			return "", nil, nil, err
 		}
 	}
 	if unit != "" {
-		if err := more("stessa unità", `select e.id::text from ext_demand d
-			join ext_demand d2 on d2.tenant_id = d.tenant_id and d2.requesting_unit_id = d.requesting_unit_id and d2.element_id <> d.element_id
-			join elements e on e.tenant_id = d2.tenant_id and e.id = d2.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-			where d.element_id = $1`+hasImpacts+` order by e.created_at desc limit 5`, req.ID); err != nil {
+		found, err := q.SimilarRequestsOfUnit(ctx, req.ID)
+		if err == nil {
+			err = more("stessa unità", found)
+		}
+		if err != nil {
 			return "", nil, nil, err
 		}
 	}
@@ -502,14 +453,7 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	var sb strings.Builder
 	for _, r := range sims {
-		rows, err := tx.Query(ctx, `select x.application_id::text from ext_impact x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			left join options op on op.tenant_id = e.tenant_id and op.id = e.state_id
-			where x.request_id = $1 and coalesce(op.category, '') <> 'cancelled' order by e.number`, r.el.ID)
-		if err != nil {
-			return "", nil, nil, err
-		}
-		apps, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		apps, err := q.SimilarRequestImpactApplications(ctx, r.el.ID)
 		if err != nil {
 			return "", nil, nil, err
 		}
@@ -611,8 +555,8 @@ func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if unit != "" {
 		fmt.Fprintf(&rb, "unità richiedente: %s\n", unit)
 	}
-	if requester != "" {
-		fmt.Fprintf(&rb, "richiedente: %s\n", requester)
+	if rq.DisplayName != "" {
+		fmt.Fprintf(&rb, "richiedente: %s\n", rq.DisplayName)
 	}
 	fmt.Fprintf(&rb, "descrizione:\n  %s\n", indent(clip.Runes(strings.TrimSpace(req.BodyText), impBodyRunes)))
 
@@ -740,7 +684,7 @@ func (s *Service) OpenImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	out := &ImpactsResult{Request: req.Key, RequestID: req.ID}
-	all, err := s.impactProposals(ctx, tx, `p.request_id = $1 and (p.created_by = $2 or p.at_submit) and p.status = 'proposed'`, req.ID, actor.MemberID)
+	all, err := s.impactProposals(ctx, tx, req.ID, actor.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -759,41 +703,32 @@ func (s *Service) OpenImpacts(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return out, nil
 }
 
-func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ImpactProposal, error) {
-	rows, err := tx.Query(ctx, `select p.id::text, p.application_id::text, e.ref, e.title, a.code, t.name,
-			p.change_kind, p.reason, p.confidence, p.sources, p.status, p.origin, p.at_submit, p.impact_id::text, coalesce(p.error, ''), p.created_at
-		from impact_ai_proposals p
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = p.tenant_id and e.id = p.application_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-		where `+where+` order by p.created_at, p.position`, args...)
+func (s *Service) impactProposals(ctx context.Context, tx pgx.Tx, requestID, memberID string) ([]ImpactProposal, error) {
+	rows, err := aisql.New(tx).OpenImpactProposals(ctx, aisql.OpenImpactProposalsParams{RequestID: requestID, CreatedBy: memberID})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ImpactProposal, error) {
-		var p ImpactProposal
-		var src []byte
-		err := r.Scan(&p.ID, &p.ApplicationID, &p.ApplicationKey, &p.Application, &p.Code, &p.Team,
-			&p.ChangeKind, &p.Reason, &p.Confidence, &src, &p.Status, &p.Origin, &p.AtSubmit, &p.ImpactID, &p.Error, &p.CreatedAt)
-		_ = json.Unmarshal(src, &p.Sources)
+	out := make([]ImpactProposal, len(rows))
+	for i, r := range rows {
+		p := ImpactProposal{ID: r.ID, ApplicationID: r.ApplicationID, ApplicationKey: sqlval.Deref(r.Ref), Application: r.Title, Code: r.Code, Team: r.Team,
+			ChangeKind: r.ChangeKind, Reason: r.Reason, Confidence: r.Confidence, Status: r.Status, Origin: r.Origin, AtSubmit: r.AtSubmit,
+			ImpactID: r.ImpactID, Error: r.Error, CreatedAt: r.CreatedAt}
+		_ = json.Unmarshal(r.Sources, &p.Sources)
 		if p.Sources == nil {
 			p.Sources = []ImpactSource{}
 		}
-		return p, err
-	})
-	if out == nil {
-		out = []ImpactProposal{}
+		out[i] = p
 	}
-	return out, err
+	return out, nil
 }
 
 // insertImpactProposal salva una proposta (con la sua origine) e ne legge id, stato e data.
 func insertImpactProposal(ctx context.Context, tx pgx.Tx, requestID string, pos int, p *ImpactProposal, memberID string) error {
 	src, _ := json.Marshal(p.Sources)
-	return tx.QueryRow(ctx, `insert into impact_ai_proposals (tenant_id, request_id, application_id, position, change_kind, reason, confidence, sources, origin, at_submit, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id::text, status, created_at`,
-		requestID, p.ApplicationID, pos, p.ChangeKind, p.Reason, p.Confidence, src, p.Origin, p.AtSubmit, memberID).Scan(&p.ID, &p.Status, &p.CreatedAt)
+	r, err := aisql.New(tx).InsertImpactProposal(ctx, aisql.InsertImpactProposalParams{RequestID: requestID, ApplicationID: p.ApplicationID, Position: int32(pos),
+		ChangeKind: p.ChangeKind, Reason: p.Reason, Confidence: p.Confidence, Sources: src, Origin: p.Origin, AtSubmit: p.AtSubmit, CreatedBy: memberID})
+	p.ID, p.Status, p.CreatedAt = r.ID, r.Status, r.CreatedAt
+	return err
 }
 
 // ImpactDecision è l'esito di una proposta decisa dalla persona.
@@ -814,8 +749,8 @@ func (s *Service) ImpactsDecided(ctx context.Context, tenantID string, actor eng
 	}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		for _, d := range ds {
-			if _, err := tx.Exec(ctx, `update impact_ai_proposals set status = $2, impact_id = $3, error = $4, decided_at = now()
-				where id = $1 and (created_by = $5 or at_submit) and status = 'proposed'`, d.ID, d.Status, sqlval.Nullable(d.ImpactID), sqlval.Nullable(clip.Runes(d.Error, 1000)), actor.MemberID); err != nil {
+			if err := aisql.New(tx).DecideImpactProposal(ctx, aisql.DecideImpactProposalParams{ID: d.ID, Status: d.Status,
+				ImpactID: sqlval.OptionalString(d.ImpactID), Error: sqlval.OptionalString(clip.Runes(d.Error, 1000)), MemberID: actor.MemberID}); err != nil {
 				return err
 			}
 		}
@@ -898,17 +833,7 @@ func (s *Service) BacktestImpacts(ctx context.Context, tenantID string, actor en
 		if _, _, err := s.Resolve(ctx, tx, FeatureImpacts); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select r.id::text from elements r
-			join element_types t on t.tenant_id = r.tenant_id and t.id = r.type_id and t.key = 'business_request'
-			where r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id)) and not r.is_draft and exists (select 1 from ext_impact x
-				join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-				left join options op on op.tenant_id = e.tenant_id and op.id = e.state_id
-				where x.request_id = r.id and coalesce(op.category, '') <> 'cancelled')
-			order by r.created_at desc, r.number desc limit $1`, limit*2)
-		if err != nil {
-			return err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		ids, err := aisql.New(tx).BacktestRequests(ctx, int64(limit*2))
 		if err != nil {
 			return err
 		}
@@ -934,7 +859,12 @@ func (s *Service) BacktestImpacts(ctx context.Context, tenantID string, actor en
 		if err != nil {
 			row := ImpactsBacktestRow{Request: id, Error: errCode(err)}
 			_ = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-				return tx.QueryRow(ctx, `select e.ref, e.title from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = $1`, id).Scan(&row.Request, &row.Title)
+				r, err := aisql.New(tx).ElementRefAndTitle(ctx, id)
+				// Se la richiesta non si legge, o non ha ancora un riferimento, la riga resta identificata dall'id.
+				if err == nil && r.Ref != nil {
+					row.Request, row.Title = *r.Ref, r.Title
+				}
+				return err
 			})
 			out.Rows = append(out.Rows, row)
 			out.WithErrors++
