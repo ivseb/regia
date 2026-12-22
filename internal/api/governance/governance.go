@@ -43,6 +43,7 @@ func govJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// listBodies elenca gli organi di governo, con i tipi ammessi e i gruppi tra cui scegliere i membri; con archived=true include gli archiviati. Sul percorso del CAB restituisce solo i CAB.
 func (s *Server) listBodies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*bodiesOut, error) {
 		items, err := s.GovernanceService.Bodies(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("archived") == "true")
@@ -60,6 +61,7 @@ func (s *Server) listBodies(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// createBody crea un organo di governo.
 func (s *Server) createBody(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.BodyInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -95,6 +97,7 @@ func (s *Server) bodyUsage(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// updateBody modifica un organo di governo.
 func (s *Server) updateBody(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.BodyPatch
 	if !shared.DecodeJSON(w, r, &in) {
@@ -105,6 +108,7 @@ func (s *Server) updateBody(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// listMeetings elenca le sedute degli organi di governo, filtrabili per periodo (from e to, AAAA-MM-GG) e per organo. Sul percorso del CAB restituisce solo le sedute dei CAB.
 func (s *Server) listMeetings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	parse := func(name string) (*time.Time, bool) {
@@ -136,6 +140,7 @@ func (s *Server) listMeetings(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// createMeeting crea una seduta di un organo di governo. Sul percorso del CAB l'organo deve essere un CAB.
 func (s *Server) createMeeting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.MeetingInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -151,12 +156,14 @@ func (s *Server) createMeeting(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// getMeeting restituisce una seduta con l'ordine del giorno, le presenze e il verbale.
 func (s *Server) getMeeting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.GovernanceService.Meeting(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// updateMeeting modifica data, luogo e dati di una seduta.
 func (s *Server) updateMeeting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.MeetingInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -167,6 +174,7 @@ func (s *Server) updateMeeting(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// meetingStatus cambia lo stato di una seduta; per annullarla serve la motivazione.
 func (s *Server) meetingStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Status string `json:"status"`
@@ -180,6 +188,7 @@ func (s *Server) meetingStatus(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// addMeetingItem aggiunge un elemento all'ordine del giorno di una seduta, con lo scopo indicato (predefinito: decisione).
 func (s *Server) addMeetingItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Element string `json:"element"`
@@ -194,12 +203,14 @@ func (s *Server) addMeetingItem(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// removeMeetingItem toglie un elemento dall'ordine del giorno di una seduta.
 func (s *Server) removeMeetingItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.GovernanceService.RemoveItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), r.PathValue("element"))
 	})
 }
 
+// meetingAttendance imposta le presenze dei partecipanti a una seduta.
 func (s *Server) meetingAttendance(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Attendance []governance.Presence `json:"attendance"`
@@ -212,6 +223,7 @@ func (s *Server) meetingAttendance(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// meetingDecision registra la decisione su un punto dell'ordine del giorno. Per un change si indica la versione del fascicolo esaminata (evidence_version) e, sul percorso del CAB, è obbligatoria.
 func (s *Server) meetingDecision(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		governance.DecisionInput
@@ -230,6 +242,7 @@ func (s *Server) meetingDecision(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// saveMinutes salva il testo del verbale di una seduta.
 func (s *Server) saveMinutes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Text string `json:"text"`
@@ -242,6 +255,7 @@ func (s *Server) saveMinutes(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// approveMinutes approva il verbale di una seduta.
 func (s *Server) approveMinutes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	govJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*governance.Meeting, error) {
 		return s.GovernanceService.ApproveMinutes(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))

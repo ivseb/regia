@@ -59,6 +59,7 @@ func (s *Server) cabTasks(ctx context.Context, tx pgx.Tx, a engine.Actor, ref st
 	return out, nil
 }
 
+// cabInbox elenca i compiti del CAB per chi chiama, limitati agli elementi che può leggere.
 func (s *Server) cabInbox(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[cabTask], error) {
 		items, err := s.cabTasks(r.Context(), tx, shared.ActorOf(r, p), "")
@@ -145,12 +146,14 @@ func (s *Server) cabEvidence(ctx context.Context, tx pgx.Tx, a engine.Actor, ref
 	return x, nil
 }
 
+// cabFileView restituisce il fascicolo di un change per il CAB (dettagli del change, rilasci, conflitti di calendario, sedute) con la sua versione.
 func (s *Server) cabFileView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*cabFile, error) {
 		return s.cabEvidence(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// cabFileReview registra che chi chiama ha esaminato il fascicolo di un change nella versione indicata. Se il fascicolo nel frattempo è cambiato la richiesta è rifiutata.
 func (s *Server) cabFileReview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Version string `json:"version"`

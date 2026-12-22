@@ -21,6 +21,7 @@ func (s *Server) comitatiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/approval-conditions/{id}/reopen", shared.InTenant(s.conditionMet(false)))
 }
 
+// meetingCorrection corregge la decisione già presa su un punto dell'ordine del giorno di una seduta.
 func (s *Server) meetingCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.CorrectionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -31,6 +32,7 @@ func (s *Server) meetingCorrection(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// elementConditions elenca le condizioni di approvazione di un elemento.
 func (s *Server) elementConditions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[approval.Condition], error) {
 		actor := shared.ActorOf(r, p)
@@ -46,6 +48,7 @@ func (s *Server) elementConditions(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// updateCondition modifica una condizione di approvazione.
 func (s *Server) updateCondition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in approval.ConditionPatch
 	if !shared.DecodeJSON(w, r, &in) {

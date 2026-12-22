@@ -82,6 +82,7 @@ func (s *Server) listSlots(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// listBodySlots elenca le fasce di un organo in un periodo (from e to, AAAA-MM-GG); con open=1 solo quelle ancora libere.
 func (s *Server) listBodySlots(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	from, to, ok := slotRange(w, r)
 	if !ok {
@@ -92,6 +93,7 @@ func (s *Server) listBodySlots(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// publishSlots pubblica le fasce di un organo. Con anteprima non cambia nulla.
 func (s *Server) publishSlots(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.SlotsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -121,6 +123,7 @@ func (s *Server) moveSlots(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// cancelSlot annulla la fascia di una seduta con una motivazione: le prenotazioni decadono.
 func (s *Server) cancelSlot(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Reason string `json:"reason"`
@@ -146,12 +149,14 @@ func (s *Server) listElementBookings(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// listMeetingBookings elenca le prenotazioni della fascia di una seduta.
 func (s *Server) listMeetingBookings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*governance.MeetingBookings, error) {
 		return s.GovernanceService.MeetingBookings(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// bookWindow prenota la fascia di una seduta per un elemento e lo iscrive all'ordine del giorno.
 func (s *Server) bookWindow(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.BookInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -162,6 +167,7 @@ func (s *Server) bookWindow(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// cancelBooking annulla una prenotazione prima della seduta, con una motivazione; il punto esce dall'ordine del giorno se non è già deciso.
 func (s *Server) cancelBooking(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Reason string `json:"reason"`
@@ -174,6 +180,7 @@ func (s *Server) cancelBooking(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// promiseOutcome dichiara entro quando l'organo darà l'esito di una prenotazione; si può correggere finché l'esito non è consegnato.
 func (s *Server) promiseOutcome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.PromiseInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -184,6 +191,7 @@ func (s *Server) promiseOutcome(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// deliverOutcome consegna l'esito di una prenotazione e ne chiude la scadenza; se arriva dopo la data promessa resta segnato come in ritardo.
 func (s *Server) deliverOutcome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in governance.DeliverInput
 	if !shared.DecodeJSON(w, r, &in) {

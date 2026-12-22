@@ -35,6 +35,7 @@ func (s *Server) CabInit(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/change-models/{ref}/revocation", shared.InTenant(s.revokeChangeModel))
 }
 
+// listChangeModels elenca i modelli di change con le loro condizioni e il loro stato. Può aggiornare i dati: al primo uso prepara il tipo e segna come scaduti i modelli la cui data è passata.
 func (s *Server) listChangeModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// Non è di sola lettura: al primo uso prepara il tipo e mette in «Scaduto» i modelli la cui data è passata.
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (itemsOut[changemodel.ModelView], error) {
@@ -43,6 +44,7 @@ func (s *Server) listChangeModels(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// createChangeModel crea un modello di change.
 func (s *Server) createChangeModel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in changemodel.CreateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -53,12 +55,14 @@ func (s *Server) createChangeModel(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// getChangeModel restituisce un modello di change.
 func (s *Server) getChangeModel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*changemodel.ModelView, error) {
 		return s.ChangeModel.Get(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// updateChangeModel modifica la definizione di un modello di change.
 func (s *Server) updateChangeModel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in changemodel.DefinitionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -69,6 +73,7 @@ func (s *Server) updateChangeModel(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// previewChangeModel mostra quali elementi rispondono a una condizione di modello, sul tipo indicato (predefinito: change), senza salvare nulla.
 func (s *Server) previewChangeModel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Condition string `json:"condition"`
@@ -83,6 +88,7 @@ func (s *Server) previewChangeModel(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// revokeChangeModel propone la revoca di un modello di change; la motivazione è obbligatoria.
 func (s *Server) revokeChangeModel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Reason string `json:"reason"`

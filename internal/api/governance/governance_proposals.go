@@ -26,12 +26,14 @@ func (s *Server) withdrawCommitteeProposal(w http.ResponseWriter, r *http.Reques
 	})
 }
 
+// listCommitteeProposals elenca le proposte di portare una richiesta davanti agli organi.
 func (s *Server) listCommitteeProposals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*governance.ProposalsView, error) {
 		return s.GovernanceService.Proposals(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// createCommitteeProposal propone di portare una richiesta davanti a un organo, con la domanda da porgli.
 func (s *Server) createCommitteeProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		BodyID string `json:"body_id"`
@@ -45,6 +47,7 @@ func (s *Server) createCommitteeProposal(w http.ResponseWriter, r *http.Request,
 	})
 }
 
+// addCommitteeProposal mette una proposta all'ordine del giorno di una seduta e restituisce la seduta.
 func (s *Server) addCommitteeProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		MeetingID string `json:"meeting_id"`
@@ -57,6 +60,7 @@ func (s *Server) addCommitteeProposal(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// declineCommitteeProposal rifiuta una proposta rivolta a un organo, con una nota.
 func (s *Server) declineCommitteeProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note string `json:"note"`

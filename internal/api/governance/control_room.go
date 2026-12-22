@@ -44,6 +44,7 @@ type controlRoomOut struct {
 	Scenarios    []portfolio.Scenario              `json:"scenarios"`
 }
 
+// getCab restituisce la sala di controllo del portafoglio: classifica, date di rilascio, capacità dei team e scenari, per il budget indicato.
 func (s *Server) getCab(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budget, ok := portfoliohttp.BudgetParam(w, r)
 	if !ok {
@@ -165,6 +166,7 @@ func fillControlRoomRows(out *controlRoomOut, rk *portfolio.Ranking, load *plann
 	}
 }
 
+// saveScenario salva uno scenario di portafoglio.
 func (s *Server) saveScenario(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in portfolio.ScenarioInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -175,6 +177,7 @@ func (s *Server) saveScenario(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// deleteScenario elimina uno scenario di portafoglio.
 func (s *Server) deleteScenario(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Portfolio.DeleteScenario(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -251,6 +254,7 @@ func (s *Server) sessionOf(r *http.Request, p *auth.Principal, tx pgx.Tx) (*gove
 	return m, pk, nil
 }
 
+// getSessionPackage restituisce il pacchetto di una seduta del portafoglio con i suoi punti e i requisiti.
 func (s *Server) getSessionPackage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sessionPackage, error) {
 		_, pk, err := s.sessionOf(r, p, tx)
