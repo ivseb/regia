@@ -152,6 +152,9 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 	}
 	err = dsc.InsertSource(ctx, tx, id, in.ID, in.Version+1, in.Title, in.Kind, in.Text, hash, in.Private)
 	result.ID = in.ID
+	if err == nil && in.Version == 0 {
+		err = describeSource(tx, e, h, in)
+	}
 	return nil, !in.Private, err
 }
 

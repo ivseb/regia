@@ -157,6 +157,13 @@ func TestDiscoveryNotebookMaterial(t *testing.T) {
 	note := source(e.owner, map[string]any{"kind": "note", "title": "Dubbio", "text": "Serve un elenco unico?", "consent": true}, 200)
 	source(e.editor, map[string]any{"id": note, "version": 1, "kind": "note", "title": "Dubbio", "text": "Cambiata da altri", "consent": true}, 409)
 	e.entry(e.editor, "material", "material", map[string]any{"source_id": note, "topic_id": topic}, 403)
+	linked := source(e.editor, map[string]any{"kind": "note", "title": "Legata", "text": "Nota legata all'argomento", "consent": true,
+		"notebook": map[string]any{"material": map[string]any{"topic_id": topic}}}, 200)
+	source(e.editor, map[string]any{"kind": "note", "title": "Persa", "text": "Argomento inesistente", "consent": true,
+		"notebook": map[string]any{"material": map[string]any{"topic_id": meeting}}}, 404)
+	if v := e.reader.raw(e.url, 200); !strings.Contains(v, `"source_id":"`+linked+`","topic_id":"`+topic) || strings.Contains(v, "Persa") {
+		t.Fatal("nota e argomento non salvati insieme")
+	}
 	secret := source(e.owner, map[string]any{"kind": "note", "title": "Solo mia", "text": "Parola segretissima", "private": true}, 200)
 	e.entry(e.owner, "material", "material", map[string]any{"source_id": secret, "people": "Nome riservato"}, 200)
 

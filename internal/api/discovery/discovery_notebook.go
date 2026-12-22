@@ -151,6 +151,17 @@ func saveMaterial(tx pgx.Tx, e *discoveryEnv, h discoveryHead, m dsc.Material) (
 	return dsc.SaveMaterial(e.ctx, tx, h.ID, m)
 }
 
+// describeSource salva insieme alla fonte nuova i suoi dati (argomento, quando, con chi, domande), se ci sono.
+func describeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) error {
+	m := in.Notebook.Material
+	if m.TopicID == "" && m.HeldAt == nil && m.People == "" && len(m.Questions) == 0 {
+		return nil
+	}
+	m.SourceID, m.Rev = in.ID, 0
+	_, err := saveMaterial(tx, e, h, m)
+	return err
+}
+
 // writableSource nega la scrittura sulle fonti altrui, tranne gli incontri comuni e l'accesso d'emergenza.
 func writableSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, source string) error {
 	ok, err := dsc.SourceWritable(e.ctx, tx, h.ID, source)
