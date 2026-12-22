@@ -201,21 +201,39 @@ func (b *BoardService) branchDiff(x *boardBranch) BranchDiff {
 func (x *boardBranch) lasting() bool { return x.Default || x.Durable || x.Environment != "" }
 
 func (b *BoardService) attention(x *boardBranch, d BranchDiff, now time.Time) *Attention {
-	update := func() *DependencyUpdate {
-		for i := range b.Updates {
-			if b.Updates[i].Ref == x.Ref && b.Updates[i].State == "open" {
-				return &b.Updates[i]
-			}
-		}
-		return nil
-	}
 	p := x.Pipeline
-	u := update()
+	u := b.openUpdate(x)
 	upID := ""
 	if u != nil {
 		upID = u.ID
 	}
 	bot := x.Origin == "bot" || u != nil
+	if a := attentionPipeline(x, d, now, bot, upID); a != nil {
+		return a
+	}
+	if a := b.attentionUnmerged(x); a != nil {
+		return a
+	}
+	since := x.LastAt
+	if p.At != nil && p.At.After(since) {
+		since = *p.At
+	}
+	return b.attentionIdle(x, d, now, since, bot, upID)
+}
+
+// openUpdate è l'aggiornamento di dipendenze ancora aperto su un ramo.
+func (b *BoardService) openUpdate(x *boardBranch) *DependencyUpdate {
+	for i := range b.Updates {
+		if b.Updates[i].Ref == x.Ref && b.Updates[i].State == "open" {
+			return &b.Updates[i]
+		}
+	}
+	return nil
+}
+
+// attentionPipeline segnala le nuove vulnerabilità e le pipeline fallite di un ramo.
+func attentionPipeline(x *boardBranch, d BranchDiff, now time.Time, bot bool, upID string) *Attention {
+	p := x.Pipeline
 	switch {
 	case d.Analyzed && d.Added > 0 && !x.lasting():
 		return &Attention{Code: "new_vulns", N: d.Added, Action: "open"}
@@ -224,7 +242,11 @@ func (b *BoardService) attention(x *boardBranch, d BranchDiff, now time.Time) *A
 	case p.State == PipelineFailed:
 		return &Attention{Code: "failed", Days: DaysSince(now, *p.At), Name: p.Stage, Action: "rerun"}
 	}
-	// Uscita da un ramo che al principale non è mai tornato.
+	return nil
+}
+
+// attentionUnmerged segnala il ramo da cui è uscita una versione che al principale non è mai tornata.
+func (b *BoardService) attentionUnmerged(x *boardBranch) *Attention {
 	for _, r := range b.Running {
 		if r.Production {
 			if m := b.Unmerged(r.Commit); m != nil && m.ID == x.ID {
@@ -237,10 +259,12 @@ func (b *BoardService) attention(x *boardBranch, d BranchDiff, now time.Time) *A
 			return &Attention{Code: "unmerged", Name: r.Version, N: IntOr(x.Ahead), Action: "open"}
 		}
 	}
-	since := x.LastAt
-	if p.At != nil && p.At.After(since) {
-		since = *p.At
-	}
+	return nil
+}
+
+// attentionIdle segnala i rami fermi: da unire, da rivedere, mai eseguiti o mai analizzati.
+func (b *BoardService) attentionIdle(x *boardBranch, d BranchDiff, now, since time.Time, bot bool, upID string) *Attention {
+	p := x.Pipeline
 	pr := x.Kind == "pull_request" && x.State == "open"
 	switch {
 	case pr && bot && p.State == PipelinePassed && DaysSince(now, since) >= deploy.ReadyDays:
