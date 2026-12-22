@@ -278,41 +278,7 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 		return engine.Invalid("plan", "piano non valido o più di 100 elementi")
 	}
 	if in.Action == "confirm" {
-		if !manager {
-			return engine.ErrForbidden
-		}
-		if reason == "" || len(in.Keys) != 1 {
-			return engine.Invalid("reason", "specifica la prova di inclusione")
-		}
-		d, err := s.ReleaseDetailOf(ctx, tx, a, in.Plan)
-		if err != nil {
-			return err
-		}
-		if d.Release.Voided != nil || d.Plan != nil && d.Plan.Status != "released" {
-			return engine.Invalid("plan", "versione non disponibile")
-		}
-		for _, it := range d.Items {
-			if it.Key != in.Keys[0] || it.Proof == "manifest" || it.Proof == "attested" {
-				continue
-			}
-			if it.Proof == "absent" {
-				if !engine.ActsAsAdmin(a) {
-					return engine.Invalid("reason", "La distinta non comprende questa voce. Richiedi una rettifica o un intervento motivato dell’amministratore.")
-				}
-				if e := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{ElementID: it.ID, Action: "devsecops.release_item.confirm", Reason: reason, NeedReason: true, Extra: map[string]any{"release": d.Release.ID}}); e != nil {
-					return e
-				}
-			}
-			attested, err := releasesql.New(tx).ConfirmItemAttestation(ctx, releasesql.ConfirmItemAttestationParams{ReleaseID: d.Release.ID, ElementID: it.ID, Author: a.MemberID, Reason: reason})
-			if err != nil {
-				return err
-			}
-			if attested != 1 {
-				return engine.Invalid("element", "verifica già aggiornata")
-			}
-			return releaseAuditPayload(ctx, tx, a, "devsecops.release_item.confirm", "release", d.Release.ID, releaseItemConfirmAudit{Key: it.Key, Reason: reason})
-		}
-		return engine.ErrNotFound
+		return s.confirmScopeItem(ctx, tx, a, in, reason, manager)
 	}
 	if in.From != "" && (!engine.IsUUID(in.From) || in.From == in.Plan || in.Action != "move") {
 		return engine.Invalid("from", "scegli un piano diverso")
@@ -320,43 +286,9 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 	if in.Action == "move" && in.From == "" {
 		return engine.Required("from", "scegli il piano da cui spostare")
 	}
-	ids := []string{in.Plan}
-	if in.From != "" {
-		ids = append(ids, in.From)
-	}
-	// Ordine stabile anche per due rinvii in direzioni opposte.
-	p, err := releasesql.New(tx).LockScopePlans(ctx, ids)
+	p, frozen, version, err := s.lockScopePlans(ctx, tx, a, in)
 	if err != nil {
 		return err
-	}
-	if len(p) != len(ids) {
-		return engine.Invalid("plan", "il piano è cambiato, aggiorna la pagina")
-	}
-	frozen := false
-	version := ""
-	for _, v := range p {
-		if v.ID == in.Plan {
-			version = v.Version
-		}
-		frozen = frozen || v.Frozen
-		if v.Space != "" {
-			rights, err := s.Eng.Rights(ctx, tx, a, v.Space)
-			if err != nil {
-				return err
-			}
-			if !rights.Read {
-				return engine.ErrForbidden
-			}
-		}
-		if v.App != "" {
-			ok, err := s.Eng.CanRead(ctx, tx, a, v.App)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				return engine.ErrForbidden
-			}
-		}
 	}
 	if in.Action == "duty" {
 		if !manager {
@@ -368,22 +300,23 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 		if !manager {
 			return engine.ErrForbidden
 		}
-		if in.Action == "freeze" {
-			if frozen {
-				return engine.Invalid("plan", "già consolidato")
-			}
-			if err = releasesql.New(tx).FreezePlanScope(ctx, in.Plan); err != nil {
-				return err
-			}
-			err = releasesql.New(tx).FreezeManualItems(ctx, in.Plan)
-		} else {
-			err = releasesql.New(tx).NamePlan(ctx, releasesql.NamePlanParams{ID: in.Plan, DisplayName: strings.TrimSpace(in.Name)})
-		}
-		if err != nil {
-			return err
-		}
-		return releaseAuditPayload(ctx, tx, a, "devsecops.release_plan."+in.Action, "release_plan", in.Plan, releasePlanNameAudit{Version: version, Name: in.Name})
+		return freezeOrNamePlan(ctx, tx, a, in, frozen, version)
 	}
+	return s.moveScopeItems(ctx, tx, a, in, p, scopeState{manager: manager, frozen: frozen, version: version, reason: reason})
+}
+
+// scopeState raccoglie ciò che SetScope ha già stabilito sul piano e sull'attore.
+type scopeState struct {
+	manager bool
+	frozen  bool
+	version string
+	reason  string
+}
+
+// moveScopeItems sposta, assegna o toglie gli elementi indicati; un piano consolidato si varia solo con
+// motivazione e da chi lo gestisce.
+func (s *Service) moveScopeItems(ctx context.Context, tx pgx.Tx, a engine.Actor, in ScopeInput, p []releasesql.LockScopePlansRow, st scopeState) error {
+	manager, frozen, version, reason := st.manager, st.frozen, st.version, st.reason
 	if len(in.Keys) == 0 || in.Action != "move" && in.Action != "assign" && in.Action != "remove" {
 		return engine.Invalid("keys", "seleziona gli elementi")
 	}
@@ -400,57 +333,186 @@ func (s *Service) SetScope(ctx context.Context, tx pgx.Tx, a engine.Actor, in Sc
 	if in.Action == "remove" {
 		old = in.Plan
 	}
+	mv := scopeMove{s: s, ctx: ctx, tx: tx, a: a, in: in, p: p, manager: manager, reason: reason, old: old}
 	for _, key := range in.Keys {
-		el, err := s.Eng.Get(ctx, tx, a, key)
-		if err != nil {
+		if err := mv.item(key); err != nil {
 			return err
-		}
-		if el.Key == "" {
-			return engine.ErrNotFound
-		}
-		if !manager {
-			for _, v := range p {
-				if v.Space != "" && v.Space != el.SpaceID {
-					return engine.ErrForbidden
-				}
-			}
-			if !a.Has("element.write") {
-				return engine.ErrForbidden
-			}
-			if err = s.Eng.CheckUpdate(ctx, tx, a, el, engine.UpdateInput{}); err != nil {
-				return err
-			}
-			if err = s.Eng.CheckEditable(ctx, tx, el); err != nil {
-				return err
-			}
-		}
-		if old != "" {
-			id, err := releasesql.New(tx).RemoveManualItem(ctx, releasesql.RemoveManualItemParams{RemovedBy: a.MemberID, Reason: reason, PlanID: old, ElementID: el.ID})
-			if errors.Is(err, pgx.ErrNoRows) {
-				return engine.Invalid("keys", "%s non è più nel piano", el.Key)
-			}
-			if err != nil {
-				return err
-			}
-			if err = releaseAuditPayload(ctx, tx, a, "devsecops.release_item.remove", "release_item", id, releaseItemRemoveAudit{Plan: old, Key: el.Key, Reason: reason, Destination: in.Plan}); err != nil {
-				return err
-			}
-		}
-		if in.Action == "remove" {
-			continue
-		}
-		id := db.NewID()
-		added, err := releasesql.New(tx).AddManualItem(ctx, releasesql.AddManualItemParams{ID: id, PlanID: in.Plan, ElementID: el.ID, Reason: reason, AddedBy: a.MemberID})
-		if err != nil {
-			return err
-		}
-		if added > 0 {
-			if err = releaseAuditPayload(ctx, tx, a, "devsecops.release_item.add", "release_item", id, releaseItemAddAudit{Plan: in.Plan, Key: el.Key, Reason: reason, From: old}); err != nil {
-				return err
-			}
 		}
 	}
 	return nil
+}
+
+// confirmScopeItem conferma con una prova motivata la presenza di una voce nella versione rilasciata.
+func (s *Service) confirmScopeItem(ctx context.Context, tx pgx.Tx, a engine.Actor, in ScopeInput, reason string, manager bool) error {
+	if !manager {
+		return engine.ErrForbidden
+	}
+	if reason == "" || len(in.Keys) != 1 {
+		return engine.Invalid("reason", "specifica la prova di inclusione")
+	}
+	d, err := s.ReleaseDetailOf(ctx, tx, a, in.Plan)
+	if err != nil {
+		return err
+	}
+	if d.Release.Voided != nil || d.Plan != nil && d.Plan.Status != "released" {
+		return engine.Invalid("plan", "versione non disponibile")
+	}
+	for _, it := range d.Items {
+		if it.Key != in.Keys[0] || it.Proof == "manifest" || it.Proof == "attested" {
+			continue
+		}
+		if it.Proof == "absent" {
+			if !engine.ActsAsAdmin(a) {
+				return engine.Invalid("reason", "La distinta non comprende questa voce. Richiedi una rettifica o un intervento motivato dell’amministratore.")
+			}
+			if e := engine.RecordByAdmin(ctx, tx, a, engine.ByAdmin{ElementID: it.ID, Action: "devsecops.release_item.confirm", Reason: reason, NeedReason: true, Extra: map[string]any{"release": d.Release.ID}}); e != nil {
+				return e
+			}
+		}
+		attested, err := releasesql.New(tx).ConfirmItemAttestation(ctx, releasesql.ConfirmItemAttestationParams{ReleaseID: d.Release.ID, ElementID: it.ID, Author: a.MemberID, Reason: reason})
+		if err != nil {
+			return err
+		}
+		if attested != 1 {
+			return engine.Invalid("element", "verifica già aggiornata")
+		}
+		return releaseAuditPayload(ctx, tx, a, "devsecops.release_item.confirm", "release", d.Release.ID, releaseItemConfirmAudit{Key: it.Key, Reason: reason})
+	}
+	return engine.ErrNotFound
+}
+
+// lockScopePlans blocca i piani coinvolti e verifica che l'attore li possa leggere; restituisce anche se uno è
+// consolidato e la versione del piano di destinazione.
+func (s *Service) lockScopePlans(ctx context.Context, tx pgx.Tx, a engine.Actor, in ScopeInput) (p []releasesql.LockScopePlansRow, frozen bool, version string, err error) {
+	ids := []string{in.Plan}
+	if in.From != "" {
+		ids = append(ids, in.From)
+	}
+	// Ordine stabile anche per due rinvii in direzioni opposte.
+	p, err = releasesql.New(tx).LockScopePlans(ctx, ids)
+	if err != nil {
+		return nil, false, "", err
+	}
+	if len(p) != len(ids) {
+		return nil, false, "", engine.Invalid("plan", "il piano è cambiato, aggiorna la pagina")
+	}
+	for _, v := range p {
+		if v.ID == in.Plan {
+			version = v.Version
+		}
+		frozen = frozen || v.Frozen
+		if v.Space != "" {
+			rights, err := s.Eng.Rights(ctx, tx, a, v.Space)
+			if err != nil {
+				return nil, false, "", err
+			}
+			if !rights.Read {
+				return nil, false, "", engine.ErrForbidden
+			}
+		}
+		if v.App != "" {
+			ok, err := s.Eng.CanRead(ctx, tx, a, v.App)
+			if err != nil {
+				return nil, false, "", err
+			}
+			if !ok {
+				return nil, false, "", engine.ErrForbidden
+			}
+		}
+	}
+	return p, frozen, version, nil
+}
+
+// freezeOrNamePlan consolida il piano o ne cambia il nome, e lo registra.
+func freezeOrNamePlan(ctx context.Context, tx pgx.Tx, a engine.Actor, in ScopeInput, frozen bool, version string) error {
+	var err error
+	if in.Action == "freeze" {
+		if frozen {
+			return engine.Invalid("plan", "già consolidato")
+		}
+		if err = releasesql.New(tx).FreezePlanScope(ctx, in.Plan); err != nil {
+			return err
+		}
+		err = releasesql.New(tx).FreezeManualItems(ctx, in.Plan)
+	} else {
+		err = releasesql.New(tx).NamePlan(ctx, releasesql.NamePlanParams{ID: in.Plan, DisplayName: strings.TrimSpace(in.Name)})
+	}
+	if err != nil {
+		return err
+	}
+	return releaseAuditPayload(ctx, tx, a, "devsecops.release_plan."+in.Action, "release_plan", in.Plan, releasePlanNameAudit{Version: version, Name: in.Name})
+}
+
+// scopeMove tiene i valori condivisi dai passi che spostano, assegnano o tolgono un elemento dal piano.
+type scopeMove struct {
+	s       *Service
+	ctx     context.Context
+	tx      pgx.Tx
+	a       engine.Actor
+	in      ScopeInput
+	p       []releasesql.LockScopePlansRow
+	manager bool
+	reason  string
+	old     string
+}
+
+// item sposta, assegna o toglie un elemento; chi non gestisce i rilasci deve poter modificarlo.
+func (m scopeMove) item(key string) error {
+	ctx, tx, a, in, reason, old := m.ctx, m.tx, m.a, m.in, m.reason, m.old
+	el, err := m.s.Eng.Get(ctx, tx, a, key)
+	if err != nil {
+		return err
+	}
+	if el.Key == "" {
+		return engine.ErrNotFound
+	}
+	if !m.manager {
+		if err = m.checkEditable(el); err != nil {
+			return err
+		}
+	}
+	if old != "" {
+		id, err := releasesql.New(tx).RemoveManualItem(ctx, releasesql.RemoveManualItemParams{RemovedBy: a.MemberID, Reason: reason, PlanID: old, ElementID: el.ID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return engine.Invalid("keys", "%s non è più nel piano", el.Key)
+		}
+		if err != nil {
+			return err
+		}
+		if err = releaseAuditPayload(ctx, tx, a, "devsecops.release_item.remove", "release_item", id, releaseItemRemoveAudit{Plan: old, Key: el.Key, Reason: reason, Destination: in.Plan}); err != nil {
+			return err
+		}
+	}
+	if in.Action == "remove" {
+		return nil
+	}
+	id := db.NewID()
+	added, err := releasesql.New(tx).AddManualItem(ctx, releasesql.AddManualItemParams{ID: id, PlanID: in.Plan, ElementID: el.ID, Reason: reason, AddedBy: a.MemberID})
+	if err != nil {
+		return err
+	}
+	if added > 0 {
+		if err = releaseAuditPayload(ctx, tx, a, "devsecops.release_item.add", "release_item", id, releaseItemAddAudit{Plan: in.Plan, Key: el.Key, Reason: reason, From: old}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkEditable verifica che chi non gestisce i rilasci possa modificare l'elemento nello spazio del piano.
+func (m scopeMove) checkEditable(el *engine.Element) error {
+	for _, v := range m.p {
+		if v.Space != "" && v.Space != el.SpaceID {
+			return engine.ErrForbidden
+		}
+	}
+	if !m.a.Has("element.write") {
+		return engine.ErrForbidden
+	}
+	if err := m.s.Eng.CheckUpdate(m.ctx, m.tx, m.a, el, engine.UpdateInput{}); err != nil {
+		return err
+	}
+	return m.s.Eng.CheckEditable(m.ctx, m.tx, el)
 }
 
 type ReleaseDuty struct {
