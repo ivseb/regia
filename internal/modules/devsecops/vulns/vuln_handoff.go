@@ -25,6 +25,9 @@ type HandoffInput struct {
 	Change   string `json:"change"`
 	Next     string `json:"next"`
 }
+
+// Handoff è il passaggio di consegne di un rilievo, con i nomi del titolare e del sostituto, se sono
+// ancora attivi e chi lo ha deciso e quando.
 type Handoff struct {
 	HandoffInput
 	OwnerName    string    `json:"owner_name"`
@@ -67,6 +70,9 @@ func ValidExternalRef(ref string) bool {
 	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.RawQuery == "" && u.Fragment == ""
 }
 
+// SetHandoff registra un nuovo passaggio di consegne e assegna il rilievo al titolare, annotando
+// «Incarico N». Titolare e sostituto devono essere diversi e attivi; revisione e assegnatario
+// precedente devono coincidere con quelli attuali, altrimenti si ricarica la scheda. Scrive nel registro.
 func (s *Service) SetHandoff(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in HandoffInput) error {
 	if !CanAct(a) {
 		return engine.ErrForbidden

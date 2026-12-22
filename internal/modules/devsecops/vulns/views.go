@@ -175,6 +175,8 @@ func (s *Service) Panel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 	return s.ProductionPanel(ctx, tx, actor, ref, false)
 }
 
+// ProductionPanel è Panel con l'opzione summary: senza i rilasci raggruppati per change, che si
+// leggono a pagine con PanelChanges.
 func (s *Service) ProductionPanel(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, summary bool) (*Panel, error) {
 	subject, appIDs, err := panelScope(ctx, tx, actor, ref)
 	if err != nil {

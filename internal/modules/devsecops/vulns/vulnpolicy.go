@@ -475,7 +475,7 @@ func (s *Service) PreviewVulnPolicy(ctx context.Context, tx pgx.Tx, actor engine
 	return out, nil
 }
 
-// sevRankOf: punteggio di rischio di una gravità, per le soglie delle approvazioni.
+// sevScore: punteggio di rischio di una gravità, per le soglie delle approvazioni.
 func sevScore(sev string) int {
 	switch sev {
 	case "critical":

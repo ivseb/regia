@@ -505,6 +505,8 @@ func (s *Service) VulnDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.VulnDetailPage(ctx, tx, actor, id, nil)
 }
 
+// VulnDetailPage è VulnDetail con la finestra della cronologia degli eventi richiesta (page);
+// con nil si usa quella predefinita. Serve il permesso di lettura.
 func (s *Service) VulnDetailPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, page *core.HistoryPage) (*VulnDetail, error) {
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden

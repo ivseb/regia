@@ -26,8 +26,10 @@ import (
 // tornano da correggere e l'escalation riparte.
 
 const (
+	// SubjectVulnException è il tipo di soggetto delle approvazioni delle eccezioni sulle vulnerabilità.
 	SubjectVulnException = "vuln_exception"
-	PolicyVulnException  = "@vuln_exception"
+	// PolicyVulnException è la politica di approvazione delle eccezioni, a soglie sulla gravità.
+	PolicyVulnException = "@vuln_exception"
 )
 
 // UseApprovals collega le eccezioni al motore delle approvazioni: la reazione all'esito e la
