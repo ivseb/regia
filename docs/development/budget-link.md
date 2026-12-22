@@ -4,7 +4,7 @@ API: `docs/budget-api.md`, sezione «Budget di progetto».
 
 ## Cosa c'è
 
-- **Campo «Attinge da»** (`web/src/pages/budget/BudgetSource.tsx`, componente `BudgetSource`), in due posti di `web/src/pages/Finance.tsx`:
+- **Campo «Attinge da»** (`web/src/pages/budget/BudgetSource.tsx`, componente `BudgetSource`), in due posti di `web/src/pages/finance/Finance.tsx`:
   - nel dettaglio del budget: scegliendo un nodo si collega subito (`PUT /finance/budgets/{id}/allocation`); «Scollega» chiede conferma;
   - in «Nuovo budget»: il nodo si sceglie prima di creare la bozza (`allocation_id` nella creazione). Le opzioni compaiono quando la chiave dell'elemento è scritta per intero.
 - **Numeri prima dell'invio:** stanziato del nodo, impegnato dagli altri budget approvati, disponibile, quanto il budget ne userebbe (le righe senza mese e quelle dei mesi del periodo del nodo, calcolate sulle righe in modifica) e quanto resterebbe. Se supera il disponibile compare l'avviso `link-exceeds`. Una previsione a finire non impegna e non avvisa. Il controllo vero resta quello del servizio, all'invio e all'approvazione.

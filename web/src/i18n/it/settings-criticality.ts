@@ -1,4 +1,4 @@
-// Configurazione → Applicazioni: i nomi della criticità scelti dall'azienda (pages/CriticalityConfig.tsx).
+// Configurazione → Applicazioni: i nomi della criticità scelti dall'azienda (pages/configuration/CriticalityConfig.tsx).
 import type { Source } from "../types";
 
 export default {

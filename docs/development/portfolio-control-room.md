@@ -2,7 +2,7 @@
 
 > **Dall'accordatura (dicembre 2026):** questa pagina è l'unico «Portafoglio». Nell'interfaccia la parola «Cabina» non compare più; `/ranking` reindirizza a `/control-room` (con `vista`, `unita`, `periodo`) e `Ranking.tsx` non esiste più. La Cabina ha assorbito scorecard, budget simulato, spostamento con motivazione e colonne valore/costo, scadenza e cumulata. Nel codice e nelle API il nome resta «cabina».
 
-Pagina `/control-room` (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari e pacchetto della seduta insieme. Il codice sta in `web/src/pages/ControlRoom.tsx`, `ControlRoomMeeting.tsx` e `control-room-calc.ts` (calcoli puri, provati in `web/test/control-room-calc.test.ts`).
+Pagina `/control-room` (ondata 3, proposta 9): graduatoria, budget, capacità dei team, roadmap, scenari e pacchetto della seduta insieme. Il codice sta in `web/src/pages/governance/ControlRoom.tsx`, `ControlRoomMeeting.tsx` e `control-room-calc.ts` (calcoli puri, provati in `web/test/control-room-calc.test.ts`).
 
 ## Una chiamata sola
 

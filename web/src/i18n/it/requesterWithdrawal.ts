@@ -1,5 +1,5 @@
 // «Non mi serve più» nella pagina della richiesta del portale e la risposta di chi la segue
-// (web/src/pages/Portal.tsx, web/src/pages/TodoSections.tsx).
+// (web/src/pages/portal/Portal.tsx, web/src/pages/todo/TodoSections.tsx).
 import type { Source } from "../types";
 
 export default {

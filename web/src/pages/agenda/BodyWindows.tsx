@@ -1,4 +1,4 @@
-// Le finestre di un organo prenotabile (pages/Governance.tsx, nell'elenco degli organi): chi presiede o
+// Le finestre di un organo prenotabile (pages/committees/Governance.tsx, nell'elenco degli organi): chi presiede o
 // verbalizza le pubblica a ripetizione e vede quelle in arrivo con i posti liberi. A 375 px sono una lista.
 // Le prossime date si leggono già a elenco chiuso; «Cambia giorno o ora» sposta una serie intera con le sue
 // prenotazioni e avvisa gli interessati; la pubblicazione avvisa se una data cade in un giorno di festa.

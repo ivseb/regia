@@ -1,5 +1,5 @@
-// Profilo: account, lingua, aspetto, token API (pages/Profile.tsx, pages/Appearance.tsx,
-// pages/LanguageSettings.tsx). L'autenticazione a due fattori sta in auth.ts.
+// Profilo: account, lingua, aspetto, token API (pages/auth/Profile.tsx, pages/auth/Appearance.tsx,
+// pages/auth/LanguageSettings.tsx). L'autenticazione a due fattori sta in auth.ts.
 import type { Source } from "../types";
 
 export default {

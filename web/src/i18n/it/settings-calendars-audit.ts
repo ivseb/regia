@@ -1,4 +1,4 @@
-// Etichette nel registro delle attività (AuditLog.tsx) dei salvataggi dei calendari (pages/Calendars.tsx).
+// Etichette nel registro delle attività (AuditLog.tsx) dei salvataggi dei calendari (pages/configuration/Calendars.tsx).
 import type { Source } from "../types";
 
 export default {

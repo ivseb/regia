@@ -1,4 +1,4 @@
-// Etichetta nel registro delle attività (AuditLog.tsx) della riassegnazione di un passo di approvazione (pages/ReassignStep.tsx).
+// Etichetta nel registro delle attività (AuditLog.tsx) della riassegnazione di un passo di approvazione (pages/approvals/ReassignStep.tsx).
 import type { Source } from "../types";
 
 export default {

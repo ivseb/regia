@@ -1,5 +1,5 @@
 // «Piano» del progetto: Gantt con fasi, work package, attività e milestone.
-// Si parte dal Gantt della richiesta (pages/Plan.tsx): trascinando una barra la si sposta, dai bordi
+// Si parte dal Gantt della richiesta (pages/projects/Plan.tsx): trascinando una barra la si sposta, dai bordi
 // la si allunga; chi dipende da lei slitta a cascata già durante il trascinamento, con le regole del
 // server (plan-logic.ts). Sul telefono c'è l'elenco per fase: il Gantt si guarda e non si modifica.
 // Con una baseline, sotto ogni barra c'è in trasparenza la sua posizione nella baseline in vigore;

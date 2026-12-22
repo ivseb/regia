@@ -11,7 +11,7 @@ Dalla radice del progetto confronta il codice con quello dell’ultimo collaudo 
 ```bash
 node web/guide/recheck.mjs
 node web/guide/recheck.mjs --base HEAD~1
-node web/guide/recheck.mjs --files web/src/pages/GlobalSearch.tsx
+node web/guide/recheck.mjs --files web/src/pages/search/GlobalSearch.tsx
 ```
 
 Il comando considera anche le modifiche locali e i nuovi sorgenti. Per ogni corrispondenza elenca i capitoli e suggerisce le prove IT ed EN. È un promemoria basato sui nomi dei file. Un cambio di menu condiviso segnala tutte le guide. Se rinomini un componente o cambi un percorso attraverso una configurazione, rivedi anche la mappa in `recheck.mjs`. Aggiorna `verified` solo dopo aver verificato in entrambe le lingue tutti i capitoli interessati dal confronto.

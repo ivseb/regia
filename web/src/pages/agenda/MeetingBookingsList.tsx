@@ -1,4 +1,4 @@
-// Le prenotazioni di una seduta (pages/Governance.tsx, MeetingPage): per ogni punto prenotato chi l'ha
+// Le prenotazioni di una seduta (pages/committees/Governance.tsx, MeetingPage): per ogni punto prenotato chi l'ha
 // prenotato, la nota e gli allegati scaricabili; a seduta svolta chi presiede o verbalizza promette entro
 // quando darà l'esito e, a suo tempo, lo consegna.
 import { useState, type FormEvent } from "react";

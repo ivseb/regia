@@ -1,4 +1,4 @@
-// Calendario dei change (pages/ChangeCalendar.tsx): finestre dei change, blocchi dei rilasci, sedute del CAB e conflitti.
+// Calendario dei change (pages/change/ChangeCalendar.tsx): finestre dei change, blocchi dei rilasci, sedute del CAB e conflitti.
 import type { Source } from "../types";
 
 export default {

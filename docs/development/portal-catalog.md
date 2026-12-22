@@ -24,7 +24,7 @@ instradamento. Si configura in Configurazione → Portale (`/settings/portal`, `
 Nome, descrizione, categoria, icona, gruppo e attivazione valgono subito (`PUT /portal/catalog/{key}`). Il modulo e
 l'instradamento vanno in bozza (stessa chiamata, campo `form`) e si pubblicano con `POST …/publish`; `DELETE …/draft`
 scarta la bozza. L'anteprima (`POST …/preview`) risolve il modulo in modifica nello stesso formato che vede il
-richiedente (`EntryView`): l'editor e il wizard condividono `web/src/pages/PortalForm.tsx`. Chi chiede vede sempre e
+richiedente (`EntryView`): l'editor e il wizard condividono `web/src/pages/portal/PortalForm.tsx`. Chi chiede vede sempre e
 solo la versione pubblicata. Sul telefono l'editor ha due schede, «Modulo» e «Anteprima».
 
 L'invio (`SubmitDraft`) controlla la bozza contro il modulo pubblicato: scarta i campi nascosti dalla condizione, esige

@@ -14,6 +14,6 @@ Pagina `/privacy` (voce di menu «Privacy (DPO)») per chi ha `privacy.read` o `
 
 **API** (`internal/api/privacy/privacy.go`, prefisso `privacy`, spento insieme al modulo «Conformità, rischi e incidenti»): `GET privacy/home`, `GET|POST privacy/treatments`, `GET privacy/treatments.csv`, `GET|PUT|DELETE privacy/treatments/{id}`, `GET|PUT privacy/treatments/{id}/dpia`, `POST …/dpia/transition`, `GET privacy/dpias`, `GET privacy/breaches[?all=1]` (con `incident_managers`, chi apre gli incidenti), `POST privacy/breaches` («Segnala una violazione»: apre l'incidente e lo segna come violazione nella stessa transazione; servono i permessi per segnalare un incidente e `privacy.write`), `GET|PUT privacy/breaches/{id}`, `POST privacy/breaches/{id}/notification`, `GET privacy/flows`.
 
-**Interfaccia**: `web/src/pages/Privacy.tsx` (pagina, home, violazioni, flussi), `PrivacyRegister.tsx` (registro, scheda, DPIA), `privacy-ui.tsx`; testi in `i18n/{it,en}/governance-privacy.ts`, `shell-privacy.ts`, `errors-privacy.ts`. Telefono prima: una colonna, bersagli da 44 px.
+**Interfaccia**: `web/src/pages/privacy/Privacy.tsx` (pagina, home, violazioni, flussi), `PrivacyRegister.tsx` (registro, scheda, DPIA), `privacy-ui.tsx`; testi in `i18n/{it,en}/governance-privacy.ts`, `shell-privacy.ts`, `errors-privacy.ts`. Telefono prima: una colonna, bersagli da 44 px.
 
 **Test**: `internal/itest/dpo_view_test.go` (trattamento, DPIA, violazioni, flussi, CSV, RLS tra tenant) e `web/e2e/governance/dpo-view.spec.ts`.

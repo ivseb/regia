@@ -1,6 +1,6 @@
 // Organi e sedute: finestre con «Cambia giorno o ora», avviso sulle feste,
 // consegne con i ruoli negli organi, assenza di presidente e segretario, «Dove interviene questo organo»,
-// «Riunisci questi organi» e i campi obbligatori del nuovo organo (pages/Governance.tsx, pages/agenda, comitati/).
+// «Riunisci questi organi» e i campi obbligatori del nuovo organo (pages/committees/Governance.tsx, pages/agenda, comitati/).
 import type { Source } from "../types";
 
 export default {

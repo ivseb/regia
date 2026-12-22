@@ -14,7 +14,7 @@ Il modulo serve a chi fa il DPO e a chi tiene la protezione dei dati personali: 
 - Il prefisso `privacy` è nel modulo «Conformità, rischi e incidenti» (`internal/api/shared/modules.go`): con quel modulo spento le rotte rispondono 404.
 - Migrazione: `0064_vista_dpo.sql` (tutte le tabelle, con la sicurezza a livello di riga).
 - Permessi e ruolo: `internal/platform/rbac/privacy.go`.
-- Web: `web/src/pages/Privacy.tsx`, `PrivacyRegister.tsx`, `privacy-ui.tsx`; client `web/src/privacyApi.ts`; testi `web/src/i18n/{it,en}/governance-privacy.ts`, `shell-privacy.ts` (e `errors-privacy.ts`).
+- Web: `web/src/pages/privacy/Privacy.tsx`, `PrivacyRegister.tsx`, `privacy-ui.tsx`; client `web/src/api/privacyApi.ts`; testi `web/src/i18n/{it,en}/governance-privacy.ts`, `shell-privacy.ts` (e `errors-privacy.ts`).
 
 ## Modello
 - `privacy_treatments`: nome, finalità, base giuridica (`consent`, `contract`, `legal_obligation`, `vital_interests`, `public_task`, `legitimate_interests`) con nota, categorie di interessati e di dati, `special_categories`, `large_scale`, `profiling`, `high_risk` (giudizio del DPO), destinatari, trasferimenti extra UE con dettagli, conservazione, responsabile, stato.

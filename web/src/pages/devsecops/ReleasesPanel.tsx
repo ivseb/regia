@@ -5,7 +5,7 @@ import { PlanOverview } from "../../components/Scope";
 // DevSecOps, «Rilasci e certificazioni» (/releases): un rilascio raccoglie i componenti che escono con lo
 // stesso change, anche uno solo (internal/modules/devsecops/release/relboard.go). Approvato e installato sono due
 // momenti. Sotto: il lavoro non ancora rilasciato e le certificazioni firmate. L'elenco di tutti i rilasci,
-// con i filtri, resta in pages/Releases.tsx.
+// con i filtri, resta in pages/devsecops/Releases.tsx.
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";

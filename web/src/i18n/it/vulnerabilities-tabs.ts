@@ -1,4 +1,4 @@
-// Le schede della pagina Vulnerabilità (pages/Vulnerabilities.tsx): cinque schede fisse, «Campagne»
+// Le schede della pagina Vulnerabilità (pages/vulnerabilities/Vulnerabilities.tsx): cinque schede fisse, «Campagne»
 // solo se ce n'è almeno una, «Operazioni» raggiungibile da un collegamento; e il segno sulle righe
 // dell'elenco quando una pull request dei robot delle dipendenze chiude la vulnerabilità.
 import type { Source } from "../types";

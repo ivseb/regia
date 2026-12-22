@@ -16,7 +16,7 @@ export default {
     "A che ora esce non è ancora scritto: la finestra si compila nel change {change}.",
   "releases.finestra.no_change": "A che ora esce non è ancora scritto: indicala con «Modifica il rilascio».",
   "releases.finestra.fill_in_change": "Compila la finestra nel change",
-  // Calendario (pages/ChangeCalendar.tsx).
+  // Calendario (pages/change/ChangeCalendar.tsx).
   "releases.calendario.rilascio": "Rilascio {nome} {versione}",
   "releases.calendario.release_title": "Rilascio {nome} {versione}: {quando}{change}",
   "releases.calendario.nuovo": "Pianifica un rilascio",

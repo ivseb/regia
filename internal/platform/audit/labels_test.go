@@ -10,7 +10,7 @@ import (
 )
 
 // Ogni azione scritta nel registro deve avere l'etichetta in italiano e in inglese: il registro
-// di audit (web/src/pages/AuditLog.tsx) e il riquadro «Ultime modifiche qui» la mostrano al posto
+// di audit (web/src/pages/audit/AuditLog.tsx) e il riquadro «Ultime modifiche qui» la mostrano al posto
 // del codice. Chi aggiunge un'azione nuova aggiunge la chiave
 // `settings.audit.action.<azione>` in un web/src/i18n/{it,en}/settings-*.ts
 // (vedi docs/development/config-log.md).

@@ -6,7 +6,7 @@ Parte della configurazione delegata (terza ondata). Una richiesta, e ciò che ne
 - **Motore:** `internal/engine/visibility/confidentiality.go` (stato, marcatura, filtri), `elements.go` (`CanRead`), `space_access.go` (`SpaceScope.ConfHidden`), `internal/engine/element/query_sort.go` (`VisibleWhere`), `internal/engine/element/links.go`.
 - **Contesto della persona:** `internal/platform/db/db.go` (`WithViewer`, `ViewerOf`, `app.viewer`), `internal/api/shared/middleware.go` (lo imposta per sessione e token), `internal/api/shared/swr.go` (`confClass`, chiave delle cache).
 - **HTTP:** `PUT /api/v1/elements/{id}/confidential` (`internal/api/elements/elements.go`); il dettaglio dell'elemento porta `confidential`.
-- **Interfaccia:** `web/src/pages/Confidentiality.tsx` (sezione «Riservatezza»), `web/src/confidentiality.tsx` (etichetta e segno), `web/src/confidentialityApi.ts`; aree i18n `riservatezza` e `errors-riservatezza`.
+- **Interfaccia:** `web/src/pages/elements/Confidentiality.tsx` (sezione «Riservatezza»), `web/src/components/confidentiality.tsx` (etichetta e segno), `web/src/api/confidentialityApi.ts`; aree i18n `riservatezza` e `errors-riservatezza`.
 - **Test:** `internal/itest/confidentiality_test.go`, `web/e2e/access/confidentiality.spec.ts`.
 - Guida per chi usa Regia: `docs/confidentiality.md`.
 

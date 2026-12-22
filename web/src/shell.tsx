@@ -69,16 +69,16 @@ import { canSimulate, openSimulate, useSimulateOpen } from "./pages/admin/impers
 const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.CommandPalette })));
 // Pannello «?» e dialogo «+ Crea» (keyboard.tsx): si caricano alla prima apertura.
 const KeyboardLayer = lazy(() => import("./keyboard").then((m) => ({ default: m.KeyboardLayer })));
-// Pannello «Assistente» (pages/Assistant.tsx): si carica alla prima apertura.
+// Pannello «Assistente» (pages/ai/Assistant.tsx): si carica alla prima apertura.
 // Motivazione delle azioni d'ufficio dell'amministratore (byAdmin.ts): un dialogo solo per tutte le pagine.
 const ByAdminDialog = lazy(() => import("./pages/admin/ByAdminDialog").then((m) => ({ default: m.ByAdminDialog })));
 const AssistantPanel = lazy(() => import("./pages/ai/Assistant").then((m) => ({ default: m.AssistantPanel })));
-// Visita guidata «La storia di una richiesta» (pages/GuidedTour.tsx): si carica quando si avvia.
+// Visita guidata «La storia di una richiesta» (pages/guided/GuidedTour.tsx): si carica quando si avvia.
 const GuidedTour = lazy(() => import("./pages/guided/GuidedTour").then((m) => ({ default: m.GuidedTour })));
-// Simulare un utente (impersonate.ts, pages/ImpersonateUser.tsx): la finestra di scelta e la barra in basso; si
+// Simulare un utente (impersonate.ts, pages/admin/ImpersonateUser.tsx): la finestra di scelta e la barra in basso; si
 // caricano solo per chi sta simulando o apre la scelta.
 const SimulateLayer = lazy(() => import("./pages/admin/ImpersonateUser").then((m) => ({ default: m.SimulateLayer })));
-// Accesso (pages/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
+// Accesso (pages/auth/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
 const Login = lazy(() => import("./pages/auth/Login").then((m) => ({ default: m.Login })));
 // Portale del fornitore (pages/suppliers/Portal.tsx): un guscio suo, che non chiama le API interne.
 const SupplierShell = lazy(() => import("./pages/suppliers/Portal").then((m) => ({ default: m.SupplierShell })));

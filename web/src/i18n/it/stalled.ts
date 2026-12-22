@@ -1,4 +1,4 @@
-// Approvazioni ferme: l'elenco per chi amministra un iter (internal/engine/approval/stalled.go, pages/StalledApprovals.tsx).
+// Approvazioni ferme: l'elenco per chi amministra un iter (internal/engine/approval/stalled.go, pages/approvals/StalledApprovals.tsx).
 import type { Source } from "../types";
 
 export default {

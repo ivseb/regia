@@ -1,4 +1,4 @@
-// Riassegnare un passo di approvazione fermo, dalla scheda Approvazioni della richiesta (pages/ReassignStep.tsx).
+// Riassegnare un passo di approvazione fermo, dalla scheda Approvazioni della richiesta (pages/approvals/ReassignStep.tsx).
 import type { Source } from "../types";
 
 export default {

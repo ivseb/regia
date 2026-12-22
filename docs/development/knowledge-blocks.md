@@ -6,10 +6,10 @@ Ondata 3. Per chi non scrive Markdown: l'editor delle pagine ha due modi sullo s
 
 Il testo della pagina e della bozza privata resta in Markdown. La [guida a Documenti](knowledge.md) descrive pubblicazione, ricerca ed esportazioni.
 
-- `web/src/kbBlocks.ts` (senza DOM né React) legge il Markdown in una lista piatta di blocchi e lo riscrive. Ogni blocco ricorda il proprio testo originale (`src`) e la distanza dal precedente (`pre`): finché non lo si tocca si riscrive identico, quindi un giro lettura → scrittura non cambia nemmeno uno spazio; un blocco modificato si riscrive in forma canonica. Le voci di un elenco numerato si rinumerano solo quando cambia la numerazione.
+- `web/src/pages/knowledge/kbBlocks.ts` (senza DOM né React) legge il Markdown in una lista piatta di blocchi e lo riscrive. Ogni blocco ricorda il proprio testo originale (`src`) e la distanza dal precedente (`pre`): finché non lo si tocca si riscrive identico, quindi un giro lettura → scrittura non cambia nemmeno uno spazio; un blocco modificato si riscrive in forma canonica. Le voci di un elenco numerato si rinumerano solo quando cambia la numerazione.
 - Quello che l'editor non sa modificare (citazioni o avvisi che contengono elenchi, titoli o altro) diventa un blocco «grezzo», scritto in Markdown dentro il blocco e riscritto tale e quale.
 - `web/test/kbBlocks.test.ts` prova il giro con i modelli di pagina di `templates.go` e con pagine scritte apposta (CRLF, righe vuote in più, codice non chiuso, numerazione `1. 1. 1.`…), la stabilità della forma canonica, spostamento, duplicazione, conversione e rinumerazione.
-- `web/src/kbInline.ts` converte il Markdown in linea di un blocco (grassetto, corsivo, codice, barrato, link) nel DOM modificabile e ritorna. Si creano solo nodi con `createElement`: nessun HTML grezzo.
+- `web/src/pages/knowledge/kbInline.ts` converte il Markdown in linea di un blocco (grassetto, corsivo, codice, barrato, link) nel DOM modificabile e ritorna. Si creano solo nodi con `createElement`: nessun HTML grezzo.
 
 ## Blocchi
 
@@ -31,7 +31,7 @@ La barra dell’editor a blocchi raccoglie formattazione e inserimenti. Ctrl/Cmd
 
 ## Pannello «Questo documento è evidenza di…»
 
-`web/src/pages/KnowledgeEvidence.tsx`, nella lettura della pagina al posto del vecchio «Documenta». Legge i collegamenti già nel grafo (`links.go`, relazione «documenta», `PageDetail.links`) e li raggruppa in controlli, applicazioni, rischi e altri elementi. «Collega» apre un selettore con ricerca (`EntitySelect`, come ovunque); «Scollega» toglie il legame. Non scrive nei moduli GRC e rischi: quei moduli vedono il documento tra i «Documenti collegati» dell'elemento. Il sommario («In questa pagina») sta accanto al testo da 1280 px in su (prima da 1536 px).
+`web/src/pages/knowledge/KnowledgeEvidence.tsx`, nella lettura della pagina al posto del vecchio «Documenta». Legge i collegamenti già nel grafo (`links.go`, relazione «documenta», `PageDetail.links`) e li raggruppa in controlli, applicazioni, rischi e altri elementi. «Collega» apre un selettore con ricerca (`EntitySelect`, come ovunque); «Scollega» toglie il legame. Non scrive nei moduli GRC e rischi: quei moduli vedono il documento tra i «Documenti collegati» dell'elemento. Il sommario («In questa pagina») sta accanto al testo da 1280 px in su (prima da 1536 px).
 
 ## Cosa non c'è
 

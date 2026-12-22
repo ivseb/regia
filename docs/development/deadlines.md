@@ -15,7 +15,7 @@ Il modulo tiene due cose in comune a deroghe ai requisiti, eccezioni sulle vulne
   - `GET /governance/bodies/{id}/to-ratify` (decisioni da ratificare).
 - Migrazione `0335_classi_di_deroga.sql` (`waiver_classes` e i rinnovi contati).
 - Altre sorgenti si registrano da fuori: `internal/modules/grc/core/deadlines.go` (rinnovo evidenza), `internal/modules/risk/overview/deadlines_register.go` (riesame e trattamento dei rischi), `internal/modules/sectest/deadlines.go` (test di sicurezza).
-- Web: `web/src/pages/Deadlines.tsx`, `web/src/pages/WaiverClasses.tsx`, client `web/src/waiversApi.ts`. La coda alimenta anche «Da fare» (`internal/api/todo/todo_sections.go`).
+- Web: `web/src/pages/governance/Deadlines.tsx`, `web/src/pages/devsecops/WaiverClasses.tsx`, client `web/src/api/waiversApi.ts`. La coda alimenta anche «Da fare» (`internal/api/todo/todo_sections.go`).
 - Testi: `web/src/i18n/{it,en}/waivers.ts`, `waivers-plan.ts`, `whoApproves-deadline.ts`.
 
 ## Modello

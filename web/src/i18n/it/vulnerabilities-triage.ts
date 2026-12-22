@@ -1,5 +1,5 @@
 // Vulnerabilità: segni «usata in attacchi nel mondo» ed EPSS, triage (dichiarazioni VEX), vista per CVE
-// e orologio per fase (pages/Vulnerabilities.tsx, pages/vulnerabilities/, internal/modules/devsecops/vulns/vulnvex.go e vulncve.go).
+// e orologio per fase (pages/vulnerabilities/Vulnerabilities.tsx, pages/vulnerabilities/, internal/modules/devsecops/vulns/vulnvex.go e vulncve.go).
 import type { Source } from "../types";
 
 export default {

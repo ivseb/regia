@@ -1,4 +1,4 @@
-// «Chiedi il ritiro o una modifica» per il richiedente, a lavoro avviato (web/src/pages/AskWithdrawal.tsx).
+// «Chiedi il ritiro o una modifica» per il richiedente, a lavoro avviato (web/src/pages/demand/AskWithdrawal.tsx).
 import type { Source } from "../types";
 
 export default {

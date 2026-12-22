@@ -1,5 +1,5 @@
 // Etichetta delle applicazioni con funzione critica: «DORA» se la norma vale per l'organizzazione,
-// altrimenti «Funzione critica» (web/src/regulations.ts).
+// altrimenti «Funzione critica» (web/src/lib/regulations.ts).
 import { useRegulations } from "../lib/regulations";
 
 export function CriticalFunctionLabel({ className = "", title }: { className?: string; title?: string }) {

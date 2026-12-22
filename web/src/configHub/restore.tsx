@@ -1,7 +1,7 @@
 // «Torna a questa versione» (docs/restore-version.md; sviluppo: docs/development/restore-version.md).
 //
 // Tre strade, un solo punto in cui si legge la risposta del salvataggio (`esitoRipristino`):
-//   - processi: «Riporta la vN in bozza» (pages/RestoreVersion.tsx);
+//   - processi: «Riporta la vN in bozza» (pages/processes/RestoreVersion.tsx);
 //   - «Chi approva»: «Torna a questa versione» (pages/whoApproves/WhoApproves.tsx);
 //   - impostazioni senza versioni: «Ripristina questi valori» (RipristinaValori, qui sotto).
 // Ogni ripristino chiama la funzione di salvataggio di sempre: se un salvataggio diventa una

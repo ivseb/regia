@@ -10,12 +10,12 @@ Chi amministra o usa Regia deve vedere subito dove si trova una richiesta, chi �
 - `todo`: prima ciò che tocca a chi guarda (`decide`, `compile_review`, `exam_review`, `advance`, `unblock`, `create_epic`), poi ciò che si aspetta (`wait_approval`, `wait_review`, `wait_team`, `wait_work`), `nothing` se non c'è niente. Il client sceglie il testo dal `kind`; i nomi sono dati del tenant.
 
 **Interfaccia**
-- `web/src/pages/RequestPath.tsx` (`PercorsoPanel`), inserito in `ElementPage.tsx` sopra le schede. Una sola richiesta (`web/src/requestPathApi.ts`).
+- `web/src/pages/demand/RequestPath.tsx` (`PercorsoPanel`), inserito in `ElementPage.tsx` sopra le schede. Una sola richiesta (`web/src/api/requestPathApi.ts`).
 - Sul telefono il pannello è una riga chiusa (fase e cosa tocca a te) che si apre al tocco, così la scheda sotto resta in vista; con spazio è sempre aperto. La linea delle fasi va a capo, nessuno scroll orizzontale.
 - Testi in `i18n/{it,en}/path.ts`, errore in `errors-percorso.ts`.
 
 ## Spiegazione dei termini
-`web/src/help.tsx`: `<Term k="impatto">impatto</Term>` sottolinea la parola e mostra una frase semplice al mouse, al focus da tastiera o al tocco (resta aperta finché non si tocca di nuovo o si preme Esc). È un pulsante, il testo è un `role="tooltip"` collegato con `aria-describedby`, ed è `fixed` e contenuto nello schermo. Il glossario è in `i18n/{it,en}/help.ts` (`help.term.<k>`): richiesta, fase, valutazione, impatto, epic, story, approvazione, regola, processo, versione. Un termine nuovo: aggiungerlo a `TERMS` in `help.tsx`, le frasi e il nome (`help.name.<k>`) nel catalogo e la voce nel glossario di `docs/how-it-works.md`. Accanto alle intestazioni c'è anche il «?» (`TermHint`): vedi [Visita guidata](guided-tour.md).
+`web/src/components/help.tsx`: `<Term k="impatto">impatto</Term>` sottolinea la parola e mostra una frase semplice al mouse, al focus da tastiera o al tocco (resta aperta finché non si tocca di nuovo o si preme Esc). È un pulsante, il testo è un `role="tooltip"` collegato con `aria-describedby`, ed è `fixed` e contenuto nello schermo. Il glossario è in `i18n/{it,en}/help.ts` (`help.term.<k>`): richiesta, fase, valutazione, impatto, epic, story, approvazione, regola, processo, versione. Un termine nuovo: aggiungerlo a `TERMS` in `help.tsx`, le frasi e il nome (`help.name.<k>`) nel catalogo e la voce nel glossario di `docs/how-it-works.md`. Accanto alle intestazioni c'è anche il «?» (`TermHint`): vedi [Visita guidata](guided-tour.md).
 
 ## Ritorno alla richiesta
 

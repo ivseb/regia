@@ -10,7 +10,7 @@ Le configurazioni devono poter passare ai responsabili d'area (sicurezza, archit
 
 **API**: `POST /api/v1/elements/{ref}/correct-phase` con `{to, reason}`; il percorso (`GET /api/v1/elements/{ref}/path`) restituisce `phase_correction` (null se non serve o se chi guarda non amministra i processi). Errori: `validation.element.correct_phase_not_needed`, `validation.element.correct_phase_target`, `reason` obbligatoria.
 
-**Interfaccia**: `web/src/pages/FixRequestStage.tsx` nel pannello Percorso, accanto a «Riprendi» (`RequestPathVersions.tsx`); testi in `path-fix-stage.ts`, etichetta dell'audit in `settings-fix-stage-audit.ts`, riga della storia `work.elementsections.h.stateCorrected`.
+**Interfaccia**: `web/src/pages/demand/FixRequestStage.tsx` nel pannello Percorso, accanto a «Riprendi» (`RequestPathVersions.tsx`); testi in `path-fix-stage.ts`, etichetta dell'audit in `settings-fix-stage-audit.ts`, riga della storia `work.elementsections.h.stateCorrected`.
 
 **Test**: `internal/itest/stage_correction_test.go`, `web/e2e/projects/stage-correction.spec.ts`.
 

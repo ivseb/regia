@@ -515,7 +515,7 @@ export type VersionInfo = {
   published_at: string | null;
   published_by: string | null;
   elements: number;
-  /** Entrata in vigore, fine facoltativa, deprecazione e stato derivato (src/versions.tsx). */
+  /** Entrata in vigore, fine facoltativa, deprecazione e stato derivato (src/pages/processes/versions.tsx). */
   effective_from: string | null;
   effective_to: string | null;
   deprecated_at: string | null;

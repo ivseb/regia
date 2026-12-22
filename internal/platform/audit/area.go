@@ -77,7 +77,7 @@ var prefissiArea = map[string][]string{
 
 // legacyPrefixes: i prefissi italiani delle azioni scritte prima che i codici passassero all'inglese.
 // Le righe del registro non si riscrivono (catena di hash), quindi il filtro per area e AreaOf devono
-// riconoscerle ancora; web/src/auditLabels.ts le mostra con l'etichetta del codice nuovo.
+// riconoscerle ancora; web/src/pages/audit/auditLabels.ts le mostra con l'etichetta del codice nuovo.
 var legacyPrefixes = map[string][]string{
 	AreaProcesses:      {"coinvolgi", "avvio.process", "azione_pronta.campo", "azione_pronta.indietro"},
 	AreaAssessments:    {"azione_pronta.domanda"},

@@ -1,5 +1,5 @@
 // Accesso, accesso unico (SSO), verifica in due passaggi (MFA) e pagine dei link monouso
-// (invito, scelta della password). Pagine: pages/Login.tsx, pages/Mfa.tsx, pages/PublicLinks.tsx.
+// (invito, scelta della password). Pagine: pages/auth/Login.tsx, pages/auth/Mfa.tsx, pages/auth/PublicLinks.tsx.
 import type { Source } from "../types";
 
 export default {

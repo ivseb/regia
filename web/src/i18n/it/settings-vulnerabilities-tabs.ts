@@ -1,4 +1,4 @@
-// Configurazione → Vulnerabilità divisa in schede (pages/VulnerabilityConfig.tsx): nomi delle
+// Configurazione → Vulnerabilità divisa in schede (pages/vulnerabilities/VulnerabilityConfig.tsx): nomi delle
 // schede, la riga «a che punto sei» in cima e l'apertura di ogni scheda (a cosa serve, quando
 // toccarla, chi la tocca), scritte per chi non è del mestiere.
 import type { Source } from "../types";

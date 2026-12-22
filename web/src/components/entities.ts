@@ -1,4 +1,4 @@
-// Elenchi di entità per il selettore (web/src/select.tsx): ricerca sul server con limite e lettura
+// Elenchi di entità per il selettore (web/src/components/select.tsx): ricerca sul server con limite e lettura
 // in blocco dei nomi delle voci già scelte. Un tipo di elemento per volta, stesso comportamento con 60 o 60.000 voci.
 import { useEffect, useSyncExternalStore } from "react";
 import { call } from "../http";

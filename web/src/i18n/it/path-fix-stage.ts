@@ -1,4 +1,4 @@
-// «Correggi la fase» per ogni elemento con processo (web/src/pages/FixRequestStage.tsx).
+// «Correggi la fase» per ogni elemento con processo (web/src/pages/demand/FixRequestStage.tsx).
 import type { Source } from "../types";
 
 export default {

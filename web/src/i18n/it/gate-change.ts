@@ -1,4 +1,4 @@
-// Gate di rilascio, regola «Finestra di rilascio»: finestra del change, emergenze e blocchi condivisi (pages/GateConfig.tsx, WindowFields).
+// Gate di rilascio, regola «Finestra di rilascio»: finestra del change, emergenze e blocchi condivisi (pages/devsecops/GateConfig.tsx, WindowFields).
 import type { Source } from "../types";
 
 export default {

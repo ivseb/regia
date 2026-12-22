@@ -1,4 +1,4 @@
-// «Prenotabile» nel modulo dell'organo (pages/Governance.tsx, BodyForm): l'organo pubblica finestre che chi
+// «Prenotabile» nel modulo dell'organo (pages/committees/Governance.tsx, BodyForm): l'organo pubblica finestre che chi
 // porta un'iniziativa prenota; durata dello spazio di un'iniziativa e giorni proposti per l'esito.
 import type { GovBody } from "../../api";
 import { useT } from "../../i18n/react";

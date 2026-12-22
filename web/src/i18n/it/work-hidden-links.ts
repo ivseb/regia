@@ -1,4 +1,4 @@
-// Collegamenti verso oggetti che chi legge non può vedere (pages/ElementPage.tsx, internal/engine/element/links.go).
+// Collegamenti verso oggetti che chi legge non può vedere (pages/elements/ElementPage.tsx, internal/engine/element/links.go).
 import type { Source } from "../types";
 
 export default {

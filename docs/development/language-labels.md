@@ -22,7 +22,7 @@ condizioni e i processi li citano per **nome**: il nome è canonico e non cambia
 ## Interfaccia
 
 - `localName(name, labels)` in `web/src/i18n/localName.ts`: l'etichetta della lingua corrente o il nome.
-- `useStateName()` in `web/src/stateLabels.ts`: `stateName(el.state)` per le liste (usa `/state-labels`;
+- `useStateName()` in `web/src/lib/stateLabels.ts`: `stateName(el.state)` per le liste (usa `/state-labels`;
   con `labels` esplicite, quelle hanno la precedenza).
 - Usati in: campo di selezione e chip (`fields.tsx`), barra delle fasi `StageGate`, testata dell'elemento,
   richieste, valutazioni, colonna e raggruppamento «Fase» delle liste, colonne e menu della board,

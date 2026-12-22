@@ -177,7 +177,7 @@ Per la colonna, i passi sono questi. L'esempio è `ext_demand.desired_date`, che
 
 5. **Fatti per i processi, se serve.** Un dato che le condizioni devono poter leggere si aggiunge ai fatti del modulo (`s.facts`, registrata con `eng.Facts(TypeKey, s.facts)` in `Register`, e `loadDemandFacts` per l'anteprima) e si descrive per l'editor con `eng.DescribeFacts` nella stessa `Register` (vedi il percorso 3).
 
-6. **Frontend.** I tipi della risposta sono in `web/src/api.ts` (cerca `desired_date`). Le chiamate passano da `call<T>()` di `web/src/http.ts`; quelle di un'area stanno in un file `<area>Api.ts`. Lo stato del server si legge con react-query. In `web/src/pages/DemandData.tsx`:
+6. **Frontend.** I tipi della risposta sono in `web/src/api/index.ts` (cerca `desired_date`). Le chiamate passano da `call<T>()` di `web/src/http.ts`; quelle di un'area stanno in un file `web/src/api/<area>Api.ts`. Lo stato del server si legge con react-query. In `web/src/pages/demand/DemandData.tsx`:
 
    ```ts
    const patchDemand = (id: string, d: DemandPatch) =>
@@ -195,7 +195,7 @@ Per la colonna, i passi sono questi. L'esempio è `ext_demand.desired_date`, che
 
 9. **Documentazione.** Una funzione nuova ha il suo file sotto `docs/development/`; chi unisce aggiorna l'indice in [development.md](development.md).
 
-La specifica OpenAPI generata è in arrivo: oggi il contratto delle rotte è `internal/api/testdata/routes.tsv` e i tipi del frontend sono scritti a mano in `web/src/api.ts`.
+La specifica OpenAPI generata è in arrivo: oggi il contratto delle rotte è `internal/api/testdata/routes.tsv` e i tipi del frontend sono scritti a mano in `web/src/api/index.ts`.
 
 ## Percorso 3: come si aggiunge un passo a un processo
 
@@ -209,7 +209,7 @@ Un processo è un `Workflow` (`internal/engine/core/workflow.go`): fasi, `Transi
 - `internal/engine/process/process_editor.go`, `process_validate.go`, `versions.go`: editor, controlli alla pubblicazione, bozza e versioni;
 - `internal/engine/approval/`: politiche di approvazione, passi, firme, deleghe (`approval.go`, `policies.go`, `signatures.go`).
 
-Le versioni pubblicate non cambiano: le richieste già avviate restano sulla versione con cui sono partite, finché non si migrano (`/api/v1/processes/{ref}/migration`). Le rotte dell'editor sono in `internal/api/processes/routes.go`; l'editor web è in `web/src/pages/Processes.tsx` e `web/src/pages/processEditor/`.
+Le versioni pubblicate non cambiano: le richieste già avviate restano sulla versione con cui sono partite, finché non si migrano (`/api/v1/processes/{ref}/migration`). Le rotte dell'editor sono in `internal/api/processes/routes.go`; l'editor web è in `web/src/pages/processes/Processes.tsx` e `web/src/pages/processEditor/`.
 
 ### Due modi di aggiungere un passo
 

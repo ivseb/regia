@@ -14,7 +14,7 @@ Commenti con menzioni, allegati e osservatori di un elemento, con le notifiche c
   - osservatori scelti da altri (`internal/api/work/work_manageable.go`): `GET|POST /api/v1/elements/{id}/watchers`, `DELETE /elements/{id}/watchers/{member}`;
   - notifiche: `GET /api/v1/notifications`, `/notifications/count`, `POST /notifications/{id}/read`, `/notifications/read-all`.
 - Migrazione: tabelle `comments`, `attachments`, `watchers`, `notifications` in `0001_schema.sql`.
-- Web: `web/src/pages/Collaboration.tsx` (`CommentComposer`, `CommentItem`, `Attachments`, `FollowButton`), usato da `ElementPage.tsx` e da altre pagine; client in `web/src/api.ts` (`comments`, `addComment`, `editComment`, `deleteComment`, `attachments`, caricamento con `XMLHttpRequest` per mostrare l'avanzamento).
+- Web: `web/src/pages/collab/Collaboration.tsx` (`CommentComposer`, `CommentItem`, `Attachments`, `FollowButton`), usato da `ElementPage.tsx` e da altre pagine; client in `web/src/api/index.ts` (`comments`, `addComment`, `editComment`, `deleteComment`, `attachments`, caricamento con `XMLHttpRequest` per mostrare l'avanzamento).
 - Configurazione: `REGIA_MAX_UPLOAD_MB` (predefinito 25) in `internal/platform/config/collab.go`; la cartella dei file è `<dati>/files` (`cmd/regia/serve.go`).
 
 ## Modello

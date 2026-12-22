@@ -1,7 +1,7 @@
 // Simulare un utente (docs/impersonate-user.md): chi amministra entra nei panni di un'altra persona per
 // mostrare che cosa vede e che cosa può fare. Qui stanno l'API e lo stato «finestra aperta», piccoli
 // e caricati subito, così il menu, la barra e Persone e accessi la aprono; la finestra e la barra
-// stanno in pages/ImpersonateUser.tsx, caricato solo quando serve. Rispecchia internal/api/impersonate.go.
+// stanno in pages/admin/ImpersonateUser.tsx, caricato solo quando serve. Rispecchia internal/api/impersonate.go.
 import { useSyncExternalStore } from "react";
 import { call, type Me } from "../../api";
 

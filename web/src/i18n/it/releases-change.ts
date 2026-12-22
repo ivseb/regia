@@ -1,4 +1,4 @@
-// Certificazione del rilascio: fascicolo del change e rilievi del verdetto legati al change (pages/ChangeCertification.tsx).
+// Certificazione del rilascio: fascicolo del change e rilievi del verdetto legati al change (pages/change/ChangeCertification.tsx).
 import type { Source } from "../types";
 
 export default {

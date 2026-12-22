@@ -1,4 +1,4 @@
-// Configurazione → Calendari (pages/Calendars.tsx): giorni lavorativi, chiusure aziendali,
+// Configurazione → Calendari (pages/configuration/Calendars.tsx): giorni lavorativi, chiusure aziendali,
 // santo patrono e calendari per sede, team o persona.
 import type { Source } from "../types";
 

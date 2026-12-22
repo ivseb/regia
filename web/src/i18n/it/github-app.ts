@@ -1,4 +1,4 @@
-// GitHub App con un clic (pages/GitHubApp.tsx): creazione con il manifest, installazione, App «azioni».
+// GitHub App con un clic (pages/devsecops/GitHubApp.tsx): creazione con il manifest, installazione, App «azioni».
 import type { Source } from "../types";
 
 export default {

@@ -1,4 +1,4 @@
-// Parti condivise della pagina delle vulnerabilità (pages/Vulnerabilities.tsx) e delle sue viste
+// Parti condivise della pagina delle vulnerabilità (pages/vulnerabilities/Vulnerabilities.tsx) e delle sue viste
 // per CVE e di triage: gravità, scadenza, segni «usata in attacchi nel mondo» ed EPSS, durate e ambito a parole.
 // Le regole stanno in vulnTriage.ts (funzioni pure, con le prove); qui solo i testi e la forma.
 import { tr } from "../../i18n/core";

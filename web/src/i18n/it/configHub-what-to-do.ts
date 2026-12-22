@@ -1,5 +1,5 @@
 // Configurazione per chi non è tecnico: «Cosa vuoi fare?» (web/src/configHub/questions.ts), sinonimi per la
-// ricerca dell'indice ed etichetta «sola lettura» (web/src/configHub/configIndex.ts, pages/ConfigHome.tsx).
+// ricerca dell'indice ed etichetta «sola lettura» (web/src/configHub/configIndex.ts, pages/configuration/ConfigHome.tsx).
 import type { Source } from "../types";
 
 export default {

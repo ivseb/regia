@@ -1,4 +1,4 @@
-// Vista DPO: pages/Privacy.tsx, PrivacyRegister.tsx, privacy-ui.tsx.
+// Vista DPO: pages/privacy/Privacy.tsx, PrivacyRegister.tsx, privacy-ui.tsx.
 // I riferimenti normativi rimandano al Regolamento (UE) 2016/679 (GDPR).
 import type { Source } from "../types";
 

@@ -1,4 +1,4 @@
-// Regole pure per capire cosa correggere e come (pages/Vulnerabilities.tsx, pages/vulnerabilities/Advisory.tsx
+// Regole pure per capire cosa correggere e come (pages/vulnerabilities/Vulnerabilities.tsx, pages/vulnerabilities/Advisory.tsx
 // e Percorso.tsx). Niente import: le prove
 // (web/test/vuln-remedies.test.ts) le usano così come sono.
 

@@ -1,4 +1,4 @@
-// Sostituti per assenza (pages/Substitutes.tsx, docs/development/substitutes.md): sezione «Quando sei
+// Sostituti per assenza (pages/approvals/Substitutes.tsx, docs/development/substitutes.md): sezione «Quando sei
 // assente» del Profilo e della scheda della persona, casella delle approvazioni, notifiche.
 import type { Source } from "../types";
 

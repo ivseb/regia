@@ -1,4 +1,4 @@
-// Pezzi di «Organi e sedute» (pages/Governance.tsx): l'assenza di chi ha un ruolo nell'organo, «Dove interviene
+// Pezzi di «Organi e sedute» (pages/committees/Governance.tsx): l'assenza di chi ha un ruolo nell'organo, «Dove interviene
 // questo organo» dopo aver salvato, e «Riunisci questi organi» per chi ne ha due dello stesso tipo.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";

@@ -17,7 +17,7 @@ Migrazione `0024_devsecops.sql`; test in `internal/itest/devsecops_test.go`.
 
 ## DevSecOps, fase 2: vulnerabilità governate (piano, passo 21)
 
-Migrazione `0033_vulnerabilita.sql`; codice in `internal/modules/devsecops` (`vuln*.go`), API in `internal/api/devsecops/devsecops_vuln.go`, interfaccia in `web/src/pages/Vulnerabilities.tsx` e `VulnerabilityConfig.tsx`; test `internal/itest/devsecops_vuln_test.go`.
+Migrazione `0033_vulnerabilita.sql`; codice in `internal/modules/devsecops` (`vuln*.go`), API in `internal/api/devsecops/devsecops_vuln.go`, interfaccia in `web/src/pages/vulnerabilities/Vulnerabilities.tsx` e `VulnerabilityConfig.tsx`; test `internal/itest/devsecops_vuln_test.go`.
 
 - **API** (`/api/v1/devsecops/vuln/...`, lettura con `element.read`, azioni con `element.write` o chi configura il catalogo):
   - `GET dashboard` (filtri `team`, `application`, `severity`, `q`, `mine`), `GET items` (più `stage` = open, un singolo stadio, closed, all; `due` = overdue, soon, nosla; `sort`, `limit`, `offset`), `GET items/{id}` con storia ed eccezioni;
@@ -56,13 +56,13 @@ Guida per chi configura in [devsecops-github.md](../devsecops-github.md); migraz
 - **Decisioni:** una riga per chiamata (le identiche entro cinque minuti valgono una), con esito, esito grezzo, modalità, motivi, audit `devsecops.gate` e voce `gate` nella storia dell'applicazione e della richiesta.
 - **Override:** politica di approvazione `@gate_override` (un approvatore per passo, membro o ruolo sull'applicazione), richiesta sull'applicazione, separazione dei compiti. Approvato vale per applicazione, ambiente e versione fino a `expires_at`.
 - **Evidenze GRC:** `gate_evidence_map` («check:<nome>» o «gate» → controllo, validità in giorni, solo produzione). Un rilascio con controlli `block` superati e una decisione superata (non per override) chiamano `grc.RecordAutomatic` (collettori `devsecops.release` e `devsecops.gate`, idempotenti).
-- **Interfaccia:** Configurazione → Gate di rilascio (`web/src/pages/GateConfig.tsx`, anteprima «cosa succederebbe ora» con la bozza non salvata), scheda «Gate di rilascio» dell'applicazione e della richiesta e ultimi esiti in `/devsecops` (`GatePanel.tsx`), API in `web/src/gateApi.ts`.
+- **Interfaccia:** Configurazione → Gate di rilascio (`web/src/pages/devsecops/GateConfig.tsx`, anteprima «cosa succederebbe ora» con la bozza non salvata), scheda «Gate di rilascio» dell'applicazione e della richiesta e ultimi esiti in `/devsecops` (`GatePanel.tsx`), API in `web/src/api/gateApi.ts`.
 - **Dati di esempio:** `scripts/dev-demo-gate.sh [url]`, richiamato da `dev-demo-data.sh`.
 - **Prova:** `go test -tags devtools ./internal/itest -run GateRilascio`.
 
 ## DevSecOps, metriche DORA delle quattro chiavi (piano, passo 21, fase 5a)
 
-Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops/devsecops_dora.go`, interfaccia in `web/src/pages/Dora.tsx` e `web/src/doraApi.ts`.
+Cruscotto `/devsecops/metrics` («Metriche di consegna», in Governo). Migrazione `0036_metriche_dora.sql`; codice in `internal/modules/devsecops/dora*.go`, rotte in `internal/api/devsecops/devsecops_dora.go`, interfaccia in `web/src/pages/risk/Dora.tsx` e `web/src/api/doraApi.ts`.
 
 - **Punti:** in `metric_points` (chiavi `dora.deploy_frequency`, `dora.lead_time_days`, `dora.change_failure_rate`, `dora.mttr_hours`, `dora.level`), con ambito (`tenant`, `team`, `application`, `asset`, `service`), soggetto e periodo (`week`, `month`, `quarter`, di calendario in UTC). La chiave primaria si allarga con `scope`, `subject_id` e `period`.
 - **Ricalcolo:** job `RunDora` ogni ora (periodo in corso e precedente, tutta la finestra una volta al giorno e all'avvio) e `POST /devsecops/dora/recompute` (catalogo o amministratore) per tutta la finestra: 26 settimane, 12 mesi, 8 trimestri.

@@ -1,4 +1,4 @@
-// Metriche di consegna (/devsecops/metrics, web/src/pages/Dora.tsx): che cosa ha contato ogni
+// Metriche di consegna (/devsecops/metrics, web/src/pages/risk/Dora.tsx): che cosa ha contato ogni
 // metrica nel periodo, che cosa manca quando è vuota, e i deploy per ambiente.
 import type { Source } from "../types";
 

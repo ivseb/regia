@@ -48,7 +48,7 @@ import { useNarrow } from "../../components/timeline";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 
-// Editor a blocchi delle pagine. Il formato salvato resta Markdown (src/kbBlocks.ts):
+// Editor a blocchi delle pagine. Il formato salvato resta Markdown (src/pages/knowledge/kbBlocks.ts):
 // qui ci sono solo la modifica e l'interfaccia. Modello d'uso: blocchi con «/» per inserire,
 // maniglia per spostare, barra sulla selezione, Invio e Backspace; scritto da zero, senza
 // librerie (vedi docs/development/knowledge-blocks.md).

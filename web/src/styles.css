@@ -945,7 +945,7 @@
   }
 }
 
-/* Simulazione di un utente (pages/ImpersonateUser.tsx): la barra è fissa in basso; la pagina lascia lo
+/* Simulazione di un utente (pages/admin/ImpersonateUser.tsx): la barra è fissa in basso; la pagina lascia lo
    spazio, così l'ultima riga e i comandi in fondo non restano coperti. */
 html[data-simula] body {
   padding-bottom: 96px;

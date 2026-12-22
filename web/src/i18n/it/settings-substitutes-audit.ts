@@ -1,4 +1,4 @@
-// Etichette nel registro delle attività (AuditLog.tsx) dei sostituti per assenza (pages/Substitutes.tsx).
+// Etichette nel registro delle attività (AuditLog.tsx) dei sostituti per assenza (pages/approvals/Substitutes.tsx).
 import type { Source } from "../types";
 
 export default {

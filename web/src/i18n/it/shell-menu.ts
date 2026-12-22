@@ -1,5 +1,5 @@
 // Menu snello (shell.tsx, nav.ts): voci che riuniscono più pagine, sezioni richiudibili, schede
-// di Portafoglio e Finanza, indice degli Elenchi (pages/ListsIndex.tsx).
+// di Portafoglio e Finanza, indice degli Elenchi (pages/elements/ListsIndex.tsx).
 import type { Source } from "../types";
 
 export default {

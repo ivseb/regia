@@ -1,5 +1,5 @@
-// Separazione dei compiti sui ruoli (pages/RoleSeparation.tsx, organization/AssignDialog.tsx) e avviso di
-// quorum non raggiungibile negli organi (pages/Governance.tsx).
+// Separazione dei compiti sui ruoli (pages/admin/RoleSeparation.tsx, organization/AssignDialog.tsx) e avviso di
+// quorum non raggiungibile negli organi (pages/committees/Governance.tsx).
 import type { Source } from "../types";
 
 export default {

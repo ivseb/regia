@@ -1,4 +1,4 @@
-// Etichetta nel registro delle attività (AuditLog.tsx) della correzione di fase (pages/FixRequestStage.tsx).
+// Etichetta nel registro delle attività (AuditLog.tsx) della correzione di fase (pages/demand/FixRequestStage.tsx).
 import type { Source } from "../types";
 
 export default {

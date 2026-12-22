@@ -2,7 +2,7 @@
 
 Nessuna area aziendale è cablata: ogni azienda dice quale team coinvolgere, quando e cosa fa. La procedura scrive da sola ciò che altrimenti richiederebbe cinque pagine di configurazione.
 
-**Ingressi.** Pulsante «Coinvolgi un team» nella pagina Team (`TeamsPage.tsx`) e nella configurazione delle valutazioni (`ReviewConfig.tsx`); pagina `/settings/involve` (`web/src/pages/InvolveTeam.tsx`, chiamate in `involveTeamApi.ts`).
+**Ingressi.** Pulsante «Coinvolgi un team» nella pagina Team (`TeamsPage.tsx`) e nella configurazione delle valutazioni (`ReviewConfig.tsx`); pagina `/settings/involve` (`web/src/pages/guided/InvolveTeam.tsx`, chiamate in `involveTeamApi.ts`).
 
 **Quattro schermate** (in colonna anche a 375 px)
 1. Quale team: uno esistente (selettore) o uno nuovo, che si crea con il suo spazio di delivery come dalla pagina dei team.

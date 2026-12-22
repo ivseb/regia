@@ -1,4 +1,4 @@
-// Le schede di Configurazione → Vulnerabilità (pages/VulnerabilityConfig.tsx), qui a parte perché
+// Le schede di Configurazione → Vulnerabilità (pages/vulnerabilities/VulnerabilityConfig.tsx), qui a parte perché
 // le usa anche il router (che carica la pagina solo quando serve).
 
 /** Le schede, nell'ordine; la prima è quella che si apre senza scelta. */

@@ -1,5 +1,5 @@
 // Gate di rilascio dove si lavora: pannello dell'applicazione, della richiesta e del change, prova per versione e
-// istante, e pagina delle decisioni (pages/GatePanel.tsx, pages/GateDecisions.tsx).
+// istante, e pagina delle decisioni (pages/devsecops/GatePanel.tsx, pages/devsecops/GateDecisions.tsx).
 import type { Source } from "../types";
 
 export default {

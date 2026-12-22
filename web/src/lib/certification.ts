@@ -1,5 +1,5 @@
 // Logica non visiva della certificazione del rilascio e delle impostazioni dei rilasci
-// (pages/Certification.tsx, pages/ReleaseSettings.tsx): ordine delle sezioni, gruppi degli
+// (pages/change/Certification.tsx, pages/devsecops/ReleaseSettings.tsx): ordine delle sezioni, gruppi degli
 // elementi, numeri dei test, impronta abbreviata, corpo del salvataggio. Solo import di tipo:
 // il modulo si prova con node:test (web/test/certification.test.ts).
 import type {

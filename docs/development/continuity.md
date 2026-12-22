@@ -6,7 +6,7 @@ Codice:
 - `internal/modules/continuity`: modello, incoerenze, BIA, test, fatti, problemi, evidenze;
 - `internal/api/continuity/continuity.go`;
 - migrazione `0110_continuita.sql`;
-- pagine in `web/src/pages/continuity/`, client `web/src/continuityApi.ts`, testi `web/src/i18n/{it,en}/continuity.ts`.
+- pagine in `web/src/pages/continuity/`, client `web/src/api/continuityApi.ts`, testi `web/src/i18n/{it,en}/continuity.ts`.
 
 ## Modello (motore unico + estensioni)
 - **BIA:** elemento di tipo `bia` nello spazio `ARC`, una per capability, con estensione `ext_bia`.

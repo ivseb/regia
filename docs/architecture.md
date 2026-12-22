@@ -225,8 +225,8 @@ I protocolli OAuth, SCIM e MCP mantengono i rispettivi formati interoperabili. I
 
 ## Frontend
 
-- `web/src/router.tsx` definisce le pagine (TanStack Router); le pagine stanno in `web/src/pages`.
-- Le chiamate al server passano da `call<T>()` di `web/src/http.ts`; ogni area ha il suo `<area>Api.ts` con i tipi delle risposte. Lo stato del server si legge con react-query.
+- `web/src/router.tsx` definisce le pagine (TanStack Router); le pagine stanno in `web/src/pages/<area>/`, i pezzi di interfaccia comuni in `web/src/components/`, le funzioni generiche in `web/src/lib/`. Nella radice restano l'ossatura (avvio, router, guscio, sessione) e i fogli di stile.
+- Le chiamate al server passano da `call<T>()` di `web/src/http.ts`; ogni area ha il suo `web/src/api/<area>Api.ts` con i tipi delle risposte. Lo stato del server si legge con react-query.
 - I testi stanno in `web/src/i18n/{it,en}/<area>.ts`; `scripts/gen-i18n.mjs` genera i pacchetti caricati a richiesta. Le chiavi, in inglese, iniziano con il prefisso del file (la parte del nome prima del trattino).
 
 ## Come si aggiunge…

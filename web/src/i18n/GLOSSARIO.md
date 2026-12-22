@@ -36,7 +36,7 @@ Per chi traduce i testi (passo 2 di `replica/lingua.md`). L'italiano è la sorge
 
 Un termine nuovo va aggiunto prima qui e nella tabella di `replica/design.md`, poi usato.
 
-I nomi dei **tipi** (richiesta, rischio, incidente…) non sono testi del prodotto: sono dati del tenant. Si leggono sempre da `useTypeNames()` (`web/src/typesApi.tsx`), che li chiede all'API nella lingua della persona. Non scriverli a mano nel catalogo.
+I nomi dei **tipi** (richiesta, rischio, incidente…) non sono testi del prodotto: sono dati del tenant. Si leggono sempre da `useTypeNames()` (`web/src/api/typesApi.tsx`), che li chiede all'API nella lingua della persona. Non scriverli a mano nel catalogo.
 
 Sigle e nomi propri non si traducono: DORA, NIS2, ISO 27001, GDPR, TOTP, SSO, OIDC, WCAG, Regia, GitHub, GitLab, Story, Epic, WIP, ID.
 

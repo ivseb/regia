@@ -1,5 +1,5 @@
 // Responsabili della configurazione: la pagina di chi amministra (Persone), «Le mie aree» in Impostazioni
-// e la riga «Lo gestisce» nelle schede (pages/OwnersConfig.tsx, pages/OwnersUi.tsx).
+// e la riga «Lo gestisce» nelle schede (pages/configuration/OwnersConfig.tsx, components/OwnersUi.tsx).
 import type { Source } from "../types";
 
 export default {

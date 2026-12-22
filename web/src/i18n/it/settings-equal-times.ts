@@ -1,4 +1,4 @@
-// Tempi di correzione delle vulnerabilità: «uguale per tutte le criticità» (pages/VulnerabilityConfig.tsx).
+// Tempi di correzione delle vulnerabilità: «uguale per tutte le criticità» (pages/vulnerabilities/VulnerabilityConfig.tsx).
 import type { Source } from "../types";
 
 export default {

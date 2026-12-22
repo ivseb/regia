@@ -52,7 +52,8 @@ Queste regole valgono per le persone e per gli agenti (Codex, Claude e altri). L
 
 ## Frontend
 
-- Le chiamate al server passano da `call<T>()` di `web/src/http.ts`, raccolte in un file `<area>Api.ts`; lo stato del server si legge con react-query.
+- Le chiamate al server passano da `call<T>()` di `web/src/http.ts`, raccolte in un file `web/src/api/<area>Api.ts`; lo stato del server si legge con react-query.
+- Nella radice di `web/src` stanno solo l'ossatura dell'applicazione (avvio, router, guscio, sessione, `http.ts`) e i fogli di stile. Una pagina va in `web/src/pages/<area>/`, con accanto i modelli e gli aiuti che servono solo a quell'area; un pezzo di interfaccia usato da più aree in `web/src/components/`; una funzione generica senza interfaccia in `web/src/lib/`.
 - Niente sezioni vuote: una sezione senza contenuto né azioni non si mostra; un dato si modifica dove si legge.
 - Accessibilità: ogni controllo ha un'etichetta; i colori passano il controllo di contrasto dei temi.
 

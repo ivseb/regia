@@ -2,7 +2,7 @@ import { useHistoryPage } from "../../components/HistoryPages";
 // Gate di rilascio (passo 21):
 // - GatePanel: scheda «Gate di rilascio» dell'applicazione e della richiesta, con lo stato per
 //   ambiente adesso, i motivi, lo storico delle decisioni e gli override;
-// - DecisioniGate (pages/GateDecisions.tsx) usa DecisionRow, ReleaseHistory e groupReleases di qui.
+// - DecisioniGate (pages/devsecops/GateDecisions.tsx) usa DecisionRow, ReleaseHistory e groupReleases di qui.
 // La pipeline chiama POST /api/v1/devsecops/gate prima del deploy; qui si vede cosa ha risposto.
 import { useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";

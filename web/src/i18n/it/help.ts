@@ -1,4 +1,4 @@
-// Spiegazione dei termini (web/src/help.tsx): una frase semplice per ogni parola del lessico del prodotto.
+// Spiegazione dei termini (web/src/components/help.tsx): una frase semplice per ogni parola del lessico del prodotto.
 // Le chiavi iniziano con «help.»: vedi web/src/i18n/GLOSSARIO.md.
 import type { Source } from "../types";
 

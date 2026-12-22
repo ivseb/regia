@@ -1,4 +1,4 @@
-// Logica pura del selettore (web/src/select.tsx): ricerca, ordine delle voci, voci in cima
+// Logica pura del selettore (web/src/components/select.tsx): ricerca, ordine delle voci, voci in cima
 // (nessuno, io, recenti, attuale) e movimento con la tastiera. Nessuna dipendenza da React o dal
 // DOM, così si prova con `node --test` (web/test/select.test.ts).
 

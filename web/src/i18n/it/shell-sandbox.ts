@@ -1,4 +1,4 @@
-// Barra «Ambiente di prova» del guscio (shell.tsx, pages/SandboxBar.tsx).
+// Barra «Ambiente di prova» del guscio (shell.tsx, pages/setup/SandboxBar.tsx).
 // Le chiavi iniziano con «shell.»: vedi web/src/i18n/GLOSSARIO.md e docs/development/texts-and-languages.md.
 import type { Source } from "../types";
 

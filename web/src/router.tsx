@@ -1992,7 +1992,7 @@ export const importRoute = createRoute({
 }); // i18n-ok: codice TypeScript letto come testo
 
 // Liste con filtri visuali, viste salvate e tabella generica: impatti, applicazioni, asset,
-// rischi, incidenti, controlli, documenti (piano, passo 16; pages/Lists.tsx).
+// rischi, incidenti, controlli, documenti (piano, passo 16; pages/elements/Lists.tsx).
 // Indice degli elenchi (menu snello): la voce «Elenchi» del menu porta qui.
 const listsIndexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lists", component: ListsIndex }); // i18n-ok: codice TypeScript letto come testo
 export const listRoute = createRoute({

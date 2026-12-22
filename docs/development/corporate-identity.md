@@ -5,7 +5,7 @@ La guida per l'amministratore è in [docs/corporate-identity.md](../corporate-id
 - **Regole:** `internal/platform/admin/idp.go`, `scim.go`, `escalation.go`.
 - **OIDC:** `internal/platform/auth/oidc.go`.
 - **HTTP:** `internal/api/admin/idp.go`, `internal/api/scim/scim.go`.
-- **Interfaccia:** `web/src/pages/AdminIdentity.tsx`.
+- **Interfaccia:** `web/src/pages/admin/AdminIdentity.tsx`.
 
 ## Dati (0102, 0103)
 - **`tenant_idp_settings`**, una riga per organizzazione: `provisioning`, `allowed_domains`, `groups_claim` (predefinito `groups`). Nessuna riga vale «tutto spento».

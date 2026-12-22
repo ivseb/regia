@@ -5,7 +5,7 @@ arrivare a una configurazione semplice. Il modello `solo_person` di «Inizia da 
 passo, in **una transazione**, ed è **idempotente**: riapplicarlo non duplica team, tipi o versioni dei processi.
 
 Codice: `internal/api/setup/setup_person.go` (il passo) e `internal/api/setup/setup_models.go` (catalogo, anteprima,
-applicazione). Interfaccia: `web/src/pages/Setup.tsx`. Testi: `web/src/i18n/{it,en}/settings-solo-model.ts`.
+applicazione). Interfaccia: `web/src/pages/setup/Setup.tsx`. Testi: `web/src/i18n/{it,en}/settings-solo-model.ts`.
 Nessuna migrazione.
 
 ## Cosa fa
@@ -55,6 +55,6 @@ archiviano), campi, processi (una nuova versione ciascuno), team e board.
 
 - Il dialogo «Nuovo elemento» della board ha ancora le schede Story/Attività/Bug/Epic e il campo «Punti» fissi: dopo il
   modello la creazione di una Story fallisce (tipo archiviato). Idea non è nel dialogo. Lo sistema il lavoro su
-  `web/src/pages/Board.tsx` e sul work management.
+  `web/src/pages/work/Board.tsx` e sul work management.
 - `engine.UpdateType` rifiuta ancora di archiviare i tipi di sistema, per questo l'archiviazione è un update diretto.
 - Prova: `internal/itest/model_single_person_test.go` e `web/e2e/access/single-person-model.spec.ts`.

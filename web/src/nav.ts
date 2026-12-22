@@ -150,7 +150,7 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
     { to: "/delivery/board", label: tr("shell.nav.board") },
     { to: "/delivery/backlog", label: tr("shell.nav.backlog") },
     { to: "/delivery/my-work", label: tr("shell.nav.mywork") },
-    // Una sola voce: Timesheet, Report e Team sono schede dentro «Tempo» (pages/tempo-ui.tsx). Il report
+    // Una sola voce: Timesheet, Report e Team sono schede dentro «Tempo» (pages/work/tempo-ui.tsx). Il report
     // conta le ore di tutti: chi legge solo alcune unità e non registra ore non ha la voce.
     ...(has("element.write") || readsAll
       ? [

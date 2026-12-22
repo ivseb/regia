@@ -8,7 +8,7 @@ Codice:
 - migrazioni `0125_casi_di_test.sql`, `0126_cicli_ed_esecuzioni.sql`, `0127_strumento_dei_test.sql`, `0128_migrazione_da_alm.sql` e `0129_test_senza_doppioni.sql` (riservate 0125–0139), più `0150_casi_di_test_ai.sql` per i casi proposti dall'AI e `0151_regressione_per_rischio.sql` per la regressione per rischio (con i file cambiati dei commit);
 - casi di test proposti dall'AI per una story: `internal/ai/testcases.go` e `internal/api/testmgmt/testing_ai.go`, descritti in [ai.md](ai.md#casi-di-test-dalla-story-internalaitestcasesgo-internalapitestmgmttesting_aigo-ondata-a);
 - regressione per rischio: `internal/modules/testmgmt/regression.go`, `internal/api/testmgmt/testing_regression.go`, `internal/modules/devsecops/release/changes.go`, `internal/ai/regression.go` (sotto, [Regressione per rischio](#regressione-per-rischio-0151));
-- pagine in `web/src/pages/test/`, client `web/src/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
+- pagine in `web/src/pages/test/`, client `web/src/api/testingApi.ts`, testi `web/src/i18n/{it,en}/testing.ts` ed `errors-testing.ts`;
 - dati di esempio `scripts/dev-demo-test.sh` (con i criteri di accettazione delle story verificate) e `scripts/dev-demo-changed-files.sh` (file cambiati dei commit demo, richiamato da `dev-demo-news.sh`).
 
 ## Modello

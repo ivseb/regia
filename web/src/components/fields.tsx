@@ -1012,7 +1012,7 @@ export function CustomFields({
                   <dt
                     id={`campo-vista-${f.key}`}
                     className="scroll-mt-24 border-b border-hair py-1.5 pr-2 text-muted"
-                    // «Compila il campo» (pages/Remedy.tsx) porta qui e apre l'editor del campo.
+                    // «Compila il campo» (components/Remedy.tsx) porta qui e apre l'editor del campo.
                     data-rimedio={only == null ? `field:${f.key}` : undefined}
                     data-mancante={only == null && missing ? "" : undefined}
                   >

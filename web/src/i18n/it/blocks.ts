@@ -1,4 +1,4 @@
-// Blocchi per fase dei campi (internal/engine/fields/fields_blocks.go, pages/Blocks.tsx).
+// Blocchi per fase dei campi (internal/engine/fields/fields_blocks.go, components/Blocks.tsx).
 import type { Source } from "../types";
 
 export default {

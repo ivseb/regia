@@ -1,4 +1,4 @@
-// Portale: i documenti da scrivere (pages/PortalDocuments.tsx). Chi il piano documentale indica come autore scrive
+// Portale: i documenti da scrivere (pages/portal/PortalDocuments.tsx). Chi il piano documentale indica come autore scrive
 // la sola pagina del suo documento. Le chiavi iniziano con «portal.»: vedi web/src/i18n/GLOSSARIO.md.
 import type { Source } from "../types";
 

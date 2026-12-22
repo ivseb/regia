@@ -1,4 +1,4 @@
-// Collegamento delle app con OAuth al server MCP (pages/ConnectedApps.tsx): pagina del consenso,
+// Collegamento delle app con OAuth al server MCP (pages/admin/ConnectedApps.tsx): pagina del consenso,
 // «App collegate» nel profilo, sezione dell'organizzazione e dell'istanza.
 import type { Source } from "../types";
 

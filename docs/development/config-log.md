@@ -6,7 +6,7 @@ Quarta ondata della [configurazione delegata](delegated-configuration.md). Guida
 
 Ogni azione scritta nel registro (`audit.Append`, `Action`) ha una frase in italiano e una in inglese: chiave `settings.audit.action.<azione>`, nei file `web/src/i18n/{it,en}/settings-log-*.ts` (l'area i18n è `configurazione`; l'indice lo genera `scripts/gen-i18n.mjs`, una nuova area non richiede altro che il file). Sono frasi brevi al participio: «Politica di approvazione modificata», non «Modifica politica». Le etichette vecchie (persone, ruoli, gruppi, webhook, token) stanno in `settings.ts`.
 
-In `web/src/auditLabels.ts`: `actionLabel(azione)` cerca la chiave e ripiega sul codice; `areaLabel(area)` e `AUDIT_AREAS` per il selettore. `AuditLog.tsx` e `LatestChanges.tsx` usano solo queste.
+In `web/src/pages/audit/auditLabels.ts`: `actionLabel(azione)` cerca la chiave e ripiega sul codice; `areaLabel(area)` e `AUDIT_AREAS` per il selettore. `AuditLog.tsx` e `LatestChanges.tsx` usano solo queste.
 
 ### Il controllo automatico
 

@@ -14,7 +14,7 @@ import (
 // elemento. Un motivo del gate porta alla pagina dove si risolve la cosa: se la scheda chiesta non
 // esiste per quel tipo, la pagina si apre su un'altrasenza dire niente. Per questo ogni
 // link passa da elementLinkOf, che tace la scheda quando il tipo non la ha. La tabella va tenuta
-// uguale a tabsFor di web/src/pages/ElementPage.tsx: lo controlla web/test/gate-link.test.ts.
+// uguale a tabsFor di web/src/pages/elements/ElementPage.tsx: lo controlla web/test/gate-link.test.ts.
 var GateLinkTabs = map[string][]string{
 	"application":      {"gate", "production", "summary"},
 	"business_request": {"gate", "requirements", "plan", "status"},
