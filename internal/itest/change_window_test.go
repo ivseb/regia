@@ -233,7 +233,7 @@ func TestChangeWindowAndGate(t *testing.T) {
 		}
 		return &devsecops.WindowSpec{Days: []int{4}, From: "20:00", To: "23:00", Timezone: "Europe/Rome"}, nil
 	})
-	defer devsecops.SetModelWindow(prev)
+	defer func() { devsecops.SetModelWindow(prev) }()
 	rule(map[string]any{"use_change_window": true})
 	setChange("CHG-W-3", "Standard", "", "", "MCS-1", true)
 	setClock(2026, 12, 10, 21, 0)
