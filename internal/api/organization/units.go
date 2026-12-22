@@ -13,6 +13,7 @@ import (
 	"regia/internal/platform/db"
 )
 
+// listOrgUnits elenca le unità dell'albero gestionale, con ricerca nel nome o nel codice (q), massimo di righe (limit) e restrizione a certi identificativi (ids).
 func (s *Server) listOrgUnits(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var items []demand.OrgUnit
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -28,6 +29,8 @@ func (s *Server) listOrgUnits(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
+// createOrgUnit crea un'unità dell'albero gestionale; solo chi amministra l'organizzazione.
+// Il tipo non indicato vale reparto; i tipi ammessi sono società, divisione, reparto e programma.
 func (s *Server) createOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in demand.OrgUnit
 	if !shared.DecodeJSON(w, r, &in) {
@@ -45,6 +48,8 @@ func (s *Server) createOrgUnit(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusCreated, in)
 }
 
+// listMembers elenca le persone dell'organizzazione per sceglierle in un campo, con ricerca per nome (q), massimo di righe (limit) e restrizione a certi identificativi (ids).
+// L'email la vedono solo i membri standard; il richiedente del portale, senza una ricerca o voci già scelte, vede solo le persone delle sue richieste.
 func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var items []elementshttp.MemberView
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
