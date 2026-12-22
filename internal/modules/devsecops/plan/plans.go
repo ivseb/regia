@@ -103,6 +103,8 @@ const selectPlan = `select p.id::text, p.version, p.application_id::text, ap.ref
 	left join members xm on xm.tenant_id = p.tenant_id and xm.id = p.cancelled_by
 	where `
 
+// LoadPlans legge i piani di rilascio che soddisfano il filtro SQL (scritto da chi chiama,
+// mai con dati dell'utente, che passano in args) e li restituisce con le date in UTC.
 func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]PlanView, error) {
 	rows, err := tx.Query(ctx, selectPlan+where, args...)
 	if err != nil {
@@ -240,6 +242,7 @@ func PlanDate(s string) (any, error) {
 	return t.Format(time.DateOnly), nil
 }
 
+// PlanNote ripulisce la nota di un piano; oltre 2000 caratteri è un errore, non un taglio.
 func PlanNote(s string) (string, error) {
 	note := strings.TrimSpace(s)
 	if len([]rune(note)) > 2000 {
@@ -426,6 +429,8 @@ func PlannedChange(ctx context.Context, tx pgx.Tx, appID string, svcIDs []string
 	return number, err
 }
 
+// CancelPlan annulla il piano e scrive l'annullamento nel registro con il motivo e chi lo
+// ha fatto.
 func CancelPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, reason string) error {
 	if err := plansql.New(tx).CancelPlan(ctx, plansql.CancelPlanParams{ID: id, CancelledBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), Reason: &reason}); err != nil {
 		return err
@@ -507,4 +512,6 @@ func (p PlanView) Unit() string {
 // ---------------------------------------------------------------------------
 // Change
 
+// NormChange porta il numero di un change nella forma canonica: maiuscolo e al più 120
+// caratteri, così lo stesso change non si duplica per una differenza di scrittura.
 func NormChange(s string) string { return strings.ToUpper(core.Clip(s, 120)) }

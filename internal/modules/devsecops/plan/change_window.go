@@ -121,12 +121,16 @@ type ChangeInfo struct {
 	Sched *ChangeSchedule
 }
 
+// Authorized dice se il change è autorizzato; su un change assente vale falso.
 func (c *ChangeInfo) Authorized() bool { return c != nil && c.Auth.Authorized() }
 
+// Emergency dice se il change è autorizzato ed è di classe emergenza.
 func (c *ChangeInfo) Emergency() bool {
 	return c.Authorized() && c.Sched != nil && c.Sched.Class == ChangeClassEmerg
 }
 
+// LoadChangeInfo carica autorizzazione e pianificazione del change dal suo numero. Se il
+// change non esiste restituisce nil senza errore.
 func LoadChangeInfo(ctx context.Context, tx pgx.Tx, number string) (*ChangeInfo, error) {
 	ca, err := ChangeAuthorization(ctx, tx, number)
 	if err != nil || ca == nil {
@@ -307,6 +311,8 @@ func WindowSpanText(start, end time.Time) string {
 	return "dal " + d(start) + " " + start.Format("15:04") + " al " + d(end) + " " + end.Format("15:04")
 }
 
+// RequestByRef risolve la chiave di una richiesta nel suo id; stringa vuota (senza errore)
+// se la richiesta non esiste.
 func RequestByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	id, err := gatesql.New(tx).RequestByRef(ctx, ref)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -315,8 +321,12 @@ func RequestByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	return id, err
 }
 
+// DayNames sono i giorni abbreviati indicizzati come il giorno ISO (1 = lunedì, 7 = domenica);
+// la posizione 0 è vuota.
 var DayNames = []string{"", "lun", "mar", "mer", "gio", "ven", "sab", "dom"}
 
+// BlackoutPeriod è un blocco condiviso nel formato con cui entra nella valutazione della
+// finestra del change: periodo (AAAA-MM-GG) ed etichetta facoltativa.
 type BlackoutPeriod struct {
 	From  string `json:"from"` // AAAA-MM-GG
 	To    string `json:"to"`

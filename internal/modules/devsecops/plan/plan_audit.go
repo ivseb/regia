@@ -24,6 +24,8 @@ type changeRevokedPayload struct {
 	Reason string `json:"reason"`
 }
 
+// BlackoutPayload è il dato scritto nel registro quando si crea o si modifica un blocco dei
+// rilasci: periodo (AAAA-MM-GG), etichetta e ambienti coperti.
 type BlackoutPayload struct {
 	From         string   `json:"from"`
 	To           string   `json:"to"`
@@ -40,6 +42,8 @@ type changeLinkPayload struct {
 	By      string `json:"by"`
 }
 
+// ReleasePlanCreatedPayload è il dato scritto nel registro alla creazione di un piano di
+// rilascio: versione, applicazione, servizio, ambiente, change e data prevista (assente se non fissata).
 type ReleasePlanCreatedPayload struct {
 	Version      string  `json:"version"`
 	Application  string  `json:"application"`
@@ -59,6 +63,8 @@ type releasePlanCancelledPayload struct {
 	Reason string `json:"reason"`
 }
 
+// ReleaseItemAddedPayload è il dato scritto nel registro quando un elemento è collegato a mano
+// a un rilascio, con il motivo dichiarato da chi lo collega.
 type ReleaseItemAddedPayload struct {
 	Release string `json:"release"`
 	Plan    string `json:"plan"`
@@ -67,6 +73,8 @@ type ReleaseItemAddedPayload struct {
 	Reason  string `json:"reason"`
 }
 
+// ReleaseItemRemovedPayload è il dato scritto nel registro quando un elemento collegato a mano
+// è tolto da un rilascio, con il motivo.
 type ReleaseItemRemovedPayload struct {
 	Release string `json:"release"`
 	Plan    string `json:"plan"`
