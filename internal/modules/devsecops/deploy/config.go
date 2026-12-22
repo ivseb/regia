@@ -300,67 +300,84 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if cur != nil || archivedAt != nil {
 			return nil, engine.InvalidValue("service", "il servizio non è più in attesa di associazione")
 		}
-		owner := strings.TrimSpace(*in.IntakeOwner)
-		if owner != "" {
-			ok, err := deploysql.New(tx).ActiveInternalMember(ctx, owner)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.InvalidValue("intake_owner_id", "scegli un referente interno attivo")
-			}
-		}
-		if err := deploysql.New(tx).SetServiceIntakeOwner(ctx, deploysql.SetServiceIntakeOwnerParams{ID: id, Owner: sqlval.OptionalString(owner)}); err != nil {
-			return nil, err
-		}
-		if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.service.intake_owner", "service", id, serviceOwnerAudit{Owner: owner}); err != nil {
+		if err := setServiceIntakeOwner(ctx, tx, actor, id, *in.IntakeOwner); err != nil {
 			return nil, err
 		}
 	}
 	if in.Archived != nil && *in.Archived != (archivedAt != nil) {
-		note := strings.TrimSpace(in.Note)
-		if len([]rune(note)) > 500 {
-			return nil, engine.Invalid("note", "la nota è troppo lunga (massimo 500 caratteri)")
-		}
-		action := "devsecops.service.restore"
-		if *in.Archived {
-			action = "devsecops.service.archive"
-			err := deploysql.New(tx).ArchiveService(ctx, deploysql.ArchiveServiceParams{ID: id, ArchivedNote: sqlval.OptionalString(note)})
-			if err != nil {
-				return nil, err
-			}
-		} else if err := deploysql.New(tx).RestoreService(ctx, id); err != nil {
-			return nil, err
-		}
-		if err := core.AuditDeployPayload(ctx, tx, actor, action, "service", id, serviceNoteAudit{Note: note}); err != nil {
+		if err := setServiceArchived(ctx, tx, actor, id, *in.Archived, in.Note); err != nil {
 			return nil, err
 		}
 	}
 	if in.Application != nil {
-		app := ""
-		if ref := strings.TrimSpace(*in.Application); ref != "" {
-			var err error
-			if app, err = AppByRef(ctx, tx, ref); err != nil {
-				return nil, err
-			}
-			if app == "" {
-				return nil, engine.NotFound("application", "application", "applicazione inesistente: %s", ref)
-			}
-		}
-		if app != sqlval.Deref(cur) {
-			src := sqlval.OptionalString("manual")
-			if app == "" {
-				src = nil
-			}
-			if err := deploysql.New(tx).MapServiceApplication(ctx, deploysql.MapServiceApplicationParams{ID: id, ApplicationID: sqlval.OptionalString(app), Source: src}); err != nil {
-				return nil, err
-			}
-			if err := s.remap(ctx, tx, actor, id, sqlval.Deref(cur), app, "manual"); err != nil {
-				return nil, err
-			}
+		if err := s.mapServiceToApplication(ctx, tx, actor, id, cur, *in.Application); err != nil {
+			return nil, err
 		}
 	}
 	return s.ServiceView(ctx, tx, id)
+}
+
+// setServiceIntakeOwner assegna (o toglie, se vuoto) il referente interno di un servizio in attesa.
+func setServiceIntakeOwner(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, raw string) error {
+	owner := strings.TrimSpace(raw)
+	if owner != "" {
+		ok, err := deploysql.New(tx).ActiveInternalMember(ctx, owner)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return engine.InvalidValue("intake_owner_id", "scegli un referente interno attivo")
+		}
+	}
+	if err := deploysql.New(tx).SetServiceIntakeOwner(ctx, deploysql.SetServiceIntakeOwnerParams{ID: id, Owner: sqlval.OptionalString(owner)}); err != nil {
+		return err
+	}
+	return core.AuditDeployPayload(ctx, tx, actor, "devsecops.service.intake_owner", "service", id, serviceOwnerAudit{Owner: owner})
+}
+
+// setServiceArchived archivia o ripristina il servizio, con una nota facoltativa.
+func setServiceArchived(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, archive bool, rawNote string) error {
+	note := strings.TrimSpace(rawNote)
+	if len([]rune(note)) > 500 {
+		return engine.Invalid("note", "la nota è troppo lunga (massimo 500 caratteri)")
+	}
+	action := "devsecops.service.restore"
+	if archive {
+		action = "devsecops.service.archive"
+		err := deploysql.New(tx).ArchiveService(ctx, deploysql.ArchiveServiceParams{ID: id, ArchivedNote: sqlval.OptionalString(note)})
+		if err != nil {
+			return err
+		}
+	} else if err := deploysql.New(tx).RestoreService(ctx, id); err != nil {
+		return err
+	}
+	return core.AuditDeployPayload(ctx, tx, actor, action, "service", id, serviceNoteAudit{Note: note})
+}
+
+// mapServiceToApplication associa il servizio all'applicazione indicata ("" toglie l'associazione)
+// solo se è diversa da quella corrente.
+func (s *Service) mapServiceToApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, cur *string, appRef string) error {
+	app := ""
+	if ref := strings.TrimSpace(appRef); ref != "" {
+		var err error
+		if app, err = AppByRef(ctx, tx, ref); err != nil {
+			return err
+		}
+		if app == "" {
+			return engine.NotFound("application", "application", "applicazione inesistente: %s", ref)
+		}
+	}
+	if app == sqlval.Deref(cur) {
+		return nil
+	}
+	src := sqlval.OptionalString("manual")
+	if app == "" {
+		src = nil
+	}
+	if err := deploysql.New(tx).MapServiceApplication(ctx, deploysql.MapServiceApplicationParams{ID: id, ApplicationID: sqlval.OptionalString(app), Source: src}); err != nil {
+		return err
+	}
+	return s.remap(ctx, tx, actor, id, sqlval.Deref(cur), app, "manual")
 }
 
 // ChangeInput collega un change a una richiesta o gli dà il numero definitivo (il numero
