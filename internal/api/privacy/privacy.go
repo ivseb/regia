@@ -14,12 +14,14 @@ import (
 	"regia/internal/platform/db"
 )
 
+// privacyHome restituisce la home del DPO, con il quadro del registro dei trattamenti, delle DPIA e delle violazioni. Serve `privacy.read`.
 func (s *Server) privacyHome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*privacy.Home, error) {
 		return s.Privacy.Home(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// privacyTreatments elenca il registro dei trattamenti, con le basi giuridiche tra cui scegliere; con `archived=1` comprende anche i trattamenti archiviati. Serve `privacy.read`.
 func (s *Server) privacyTreatments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Privacy.Treatments(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("archived") == "1")
@@ -46,12 +48,14 @@ func legalBases() []legalBase {
 	return out
 }
 
+// privacyTreatment restituisce un trattamento del registro. Serve `privacy.read`.
 func (s *Server) privacyTreatment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*privacy.Treatment, error) {
 		return s.Privacy.Treatment(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// privacyCreateTreatment aggiunge un trattamento al registro. Serve `privacy.write`.
 func (s *Server) privacyCreateTreatment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in privacy.TreatmentInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -62,6 +66,7 @@ func (s *Server) privacyCreateTreatment(w http.ResponseWriter, r *http.Request, 
 	})
 }
 
+// privacyUpdateTreatment sostituisce i dati di un trattamento. Serve `privacy.write`.
 func (s *Server) privacyUpdateTreatment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in privacy.TreatmentInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -72,12 +77,14 @@ func (s *Server) privacyUpdateTreatment(w http.ResponseWriter, r *http.Request, 
 	})
 }
 
+// privacyDeleteTreatment elimina un trattamento con la sua DPIA. Serve `privacy.write`.
 func (s *Server) privacyDeleteTreatment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Privacy.DeleteTreatment(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// privacyCSV scarica il registro dei trattamenti come file CSV. Serve `privacy.read`.
 func (s *Server) privacyCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var buf bytes.Buffer
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -92,6 +99,7 @@ func (s *Server) privacyCSV(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	_, _ = w.Write(buf.Bytes())
 }
 
+// privacyDPIAs elenca le DPIA, le più recenti per prime. Serve `privacy.read`.
 func (s *Server) privacyDPIAs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Privacy.DPIAs(r.Context(), tx, shared.ActorOf(r, p))
@@ -104,12 +112,14 @@ type dpiasResponse struct {
 	Items []privacy.DPIAItem `json:"items"`
 }
 
+// privacyDPIA restituisce la DPIA di un trattamento; se non esiste ancora risponde 404. Serve `privacy.read`.
 func (s *Server) privacyDPIA(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*privacy.DPIA, error) {
 		return s.Privacy.DPIA(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// privacySaveDPIA crea o sostituisce il contenuto della DPIA di un trattamento. Una DPIA approvata non si modifica: va prima riaperta. Serve `privacy.write`.
 func (s *Server) privacySaveDPIA(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in privacy.DPIAInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -120,6 +130,8 @@ func (s *Server) privacySaveDPIA(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// privacyDPIATransition fa avanzare o tornare indietro la DPIA di un trattamento (`to`).
+// Da bozza a in revisione servono una descrizione e la valutazione dei rischi; da in revisione ad approvata serve il parere del DPO.
 func (s *Server) privacyDPIATransition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		To string `json:"to"`
@@ -132,6 +144,8 @@ func (s *Server) privacyDPIATransition(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// privacyBreaches elenca le violazioni di dati personali segnate dal DPO e gli incidenti da valutare: prima quelle da notificare, per scadenza, poi quelle da valutare; con `all=1` tutti gli incidenti.
+// La risposta dice anche le ore per notificare e chi può aprire gli incidenti. Serve `privacy.read`.
 func (s *Server) privacyBreaches(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Privacy.Breaches(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("all") == "1")
@@ -158,9 +172,8 @@ type reportBreachInput struct {
 	TreatmentIDs []string `json:"treatment_ids"`
 }
 
-// privacyReportBreach: «Segnala una violazione» dalla Vista DPO.
-// Apre l'incidente e lo segna come violazione di dati personali nella stessa transazione: servono
-// i permessi per segnalare un incidente e privacy.write; se ne manca uno non resta nulla a metà.
+// privacyReportBreach apre un incidente e lo segna come violazione di dati personali nella stessa transazione, con una nota e i trattamenti coinvolti.
+// Servono i permessi per segnalare un incidente e `privacy.write`; se ne manca uno non resta niente a metà.
 func (s *Server) privacyReportBreach(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in reportBreachInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -176,12 +189,14 @@ func (s *Server) privacyReportBreach(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// privacyBreach restituisce una violazione, anche se l'incidente non è ancora segnato come violazione di dati personali. Serve `privacy.read`.
 func (s *Server) privacyBreach(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*privacy.Breach, error) {
 		return s.Privacy.Breach(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// privacySetBreach segna un incidente come violazione di dati personali, o ne toglie il segno, e ne collega i trattamenti. Serve `privacy.write`.
 func (s *Server) privacySetBreach(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in privacy.BreachInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -192,6 +207,7 @@ func (s *Server) privacySetBreach(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// privacyNotifyBreach registra la notifica di una violazione all'autorità di controllo, oppure che non è dovuta (con il motivo), oppure la azzera. Segna anche l'incidente come violazione di dati personali. Serve `privacy.write`.
 func (s *Server) privacyNotifyBreach(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in privacy.NotifyInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -202,6 +218,7 @@ func (s *Server) privacyNotifyBreach(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// privacyFlows restituisce i flussi di dati personali. Serve `privacy.read`.
 func (s *Server) privacyFlows(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*privacy.Flows, error) {
 		return s.Privacy.Flows(r.Context(), tx, shared.ActorOf(r, p))
