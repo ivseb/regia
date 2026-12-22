@@ -41,9 +41,6 @@ func matchesAny(globs []string, name string) bool {
 	return slices.ContainsFunc(globs, func(g string) bool { return matchName(g, name) })
 }
 
-// resolveAssets cerca gli allegati del profilo. Restituisce i contenuti per nome del
-// profilo, i nomi di tutti i file visti (per gli avvisi e l'anteprima) e quante cose ha
-// scaricato. missing: gli allegati voluti non trovati.
 type resolved struct {
 	Assets     map[string][]byte
 	Present    []string
@@ -54,6 +51,9 @@ type resolved struct {
 	Incomplete bool // un file presente non si è potuto scaricare: la Release si riprova
 }
 
+// resolveAssets cerca gli allegati del profilo. Restituisce i contenuti per nome del
+// profilo, i nomi di tutti i file visti (per gli avvisi e l'anteprima) e quante cose ha
+// scaricato. missing: gli allegati voluti non trovati.
 func (s *Service) resolveAssets(ctx context.Context, cl *glapi.Client, project int64, rel glapi.Release, def *profile.Definition,
 	jobGlobs []string) (resolved, error) {
 	out := resolved{Assets: map[string][]byte{}}

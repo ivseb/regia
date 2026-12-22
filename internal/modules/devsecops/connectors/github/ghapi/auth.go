@@ -101,7 +101,7 @@ func (c *Client) authorization(ctx context.Context, refresh bool) (string, error
 	return "Bearer " + t, nil
 }
 
-// AppAuthorization è l'intestazione per le chiamate come App (JWT), per la prova di connessione.
+// appAuthorization è l'intestazione per le chiamate come App (JWT), per la prova di connessione.
 func (c *Client) appAuthorization() (string, error) {
 	if c.key == nil {
 		return "", errors.New("non è una GitHub App")
