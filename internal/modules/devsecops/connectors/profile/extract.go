@@ -114,82 +114,127 @@ func (d *Definition) ExtractRelease(in ReleaseInput, defaultEnv string) ReleaseO
 	if spec == nil {
 		return out
 	}
-	warn := func(f string, a ...any) { out.Warnings = append(out.Warnings, fmt.Sprintf(f, a...)) }
-	asset := func(name string) ([]byte, bool) {
-		b, ok := in.Assets[name]
-		if !ok {
-			warn("allegato %s assente nella Release %s", name, in.Tag)
-		}
-		return b, ok
-	}
+	x := &releaseExtraction{spec: spec, in: in, out: &out}
 
 	// Registro di rilascio.
-	var cvesFromRecord *contract.VulnSummary
-	if rec := spec.Record; rec != nil {
-		if raw, ok := asset(rec.Asset); ok {
-			doc, err := decodeJSON(raw)
-			if err != nil {
-				warn("%s non è un JSON valido: %v", rec.Asset, err)
-			} else {
-				cvesFromRecord = applyRecord(&out.Release, rec.Fields, doc, warn)
-			}
-		}
-	}
+	cvesFromRecord := x.readRecord()
 	if out.Release.Environment == "" {
 		out.Release.Environment = env
 	}
-
-	// Esiti dei controlli del commit rilasciato.
-	if cs := spec.Checks; cs != nil {
-		if raw, ok := asset(cs.Asset); ok {
-			doc, err := decodeJSON(raw)
-			if err != nil {
-				warn("%s non è un JSON valido: %v", cs.Asset, err)
-			} else {
-				out.Release.Checks = extractChecks(cs, doc)
-				if len(out.Release.Checks) == 0 {
-					warn("%s non contiene esiti leggibili con le fonti del profilo", cs.Asset)
-				}
-			}
-		}
-	}
-
-	// Vulnerabilità al rilascio.
-	if vs := spec.Vulnerabilities; vs != nil {
-		if raw, ok := asset(vs.Asset); ok {
-			rep, err := ParseVulnReport(raw, vs.Format)
-			if err != nil {
-				warn("%s: %v", vs.Asset, err)
-			} else {
-				rep.Service = in.Service
-				rep.Version = out.Release.Version
-				rep.Digest = out.Release.Digest
-				if rep.ScannedAt.IsZero() {
-					rep.ScannedAt = out.Release.At
-				}
-				out.Vulns = rep
-				sum := Summarize(rep.Vulnerabilities)
-				out.Release.CVEsAtRelease = &sum
-			}
-		}
-	}
+	x.readChecks()
+	x.readVulnerabilities()
 	if out.Release.CVEsAtRelease == nil && cvesFromRecord != nil {
 		out.Release.CVEsAtRelease = cvesFromRecord
 	}
-
-	// SBOM.
-	if ss := spec.SBOM; ss != nil {
-		if raw, ok := asset(ss.Asset); ok {
-			format, err := SBOMFormat(raw, ss.Format)
-			if err != nil {
-				warn("%s: %v", ss.Asset, err)
-			} else {
-				out.SBOM = &contract.SBOM{Service: in.Service, Version: out.Release.Version, Digest: out.Release.Digest, Format: format,
-					Document: json.RawMessage(bytes.TrimSpace(raw))}
-			}
-		}
-	}
+	x.readSBOM()
 	return out
+}
+
+// releaseExtraction è lo stato condiviso dai passi che leggono gli allegati di una Release.
+type releaseExtraction struct {
+	spec *ReleaseSpec
+	in   ReleaseInput
+	out  *ReleaseOutput
+}
+
+// warn aggiunge un avviso al risultato.
+func (x *releaseExtraction) warn(f string, a ...any) {
+	x.out.Warnings = append(x.out.Warnings, fmt.Sprintf(f, a...))
+}
+
+// asset dà il contenuto di un allegato, con un avviso se manca.
+func (x *releaseExtraction) asset(name string) ([]byte, bool) {
+	b, ok := x.in.Assets[name]
+	if !ok {
+		x.warn("allegato %s assente nella Release %s", name, x.in.Tag)
+	}
+	return b, ok
+}
+
+// readRecord applica il registro di rilascio e restituisce le CVE che dichiara, se ci sono.
+func (x *releaseExtraction) readRecord() *contract.VulnSummary {
+	rec := x.spec.Record
+	if rec == nil {
+		return nil
+	}
+	raw, ok := x.asset(rec.Asset)
+	if !ok {
+		return nil
+	}
+	doc, err := decodeJSON(raw)
+	if err != nil {
+		x.warn("%s non è un JSON valido: %v", rec.Asset, err)
+		return nil
+	}
+	return applyRecord(&x.out.Release, rec.Fields, doc, x.warn)
+}
+
+// readChecks legge gli esiti dei controlli del commit rilasciato.
+func (x *releaseExtraction) readChecks() {
+	cs := x.spec.Checks
+	if cs == nil {
+		return
+	}
+	raw, ok := x.asset(cs.Asset)
+	if !ok {
+		return
+	}
+	doc, err := decodeJSON(raw)
+	if err != nil {
+		x.warn("%s non è un JSON valido: %v", cs.Asset, err)
+		return
+	}
+	x.out.Release.Checks = extractChecks(cs, doc)
+	if len(x.out.Release.Checks) == 0 {
+		x.warn("%s non contiene esiti leggibili con le fonti del profilo", cs.Asset)
+	}
+}
+
+// readVulnerabilities legge il rapporto delle vulnerabilità al rilascio e ne riassume le CVE.
+func (x *releaseExtraction) readVulnerabilities() {
+	vs := x.spec.Vulnerabilities
+	if vs == nil {
+		return
+	}
+	raw, ok := x.asset(vs.Asset)
+	if !ok {
+		return
+	}
+	rep, err := ParseVulnReport(raw, vs.Format)
+	if err != nil {
+		x.warn("%s: %v", vs.Asset, err)
+		return
+	}
+	out := x.out
+	rep.Service = x.in.Service
+	rep.Version = out.Release.Version
+	rep.Digest = out.Release.Digest
+	if rep.ScannedAt.IsZero() {
+		rep.ScannedAt = out.Release.At
+	}
+	out.Vulns = rep
+	sum := Summarize(rep.Vulnerabilities)
+	out.Release.CVEsAtRelease = &sum
+}
+
+// readSBOM legge l'SBOM allegato alla Release.
+func (x *releaseExtraction) readSBOM() {
+	ss := x.spec.SBOM
+	if ss == nil {
+		return
+	}
+	raw, ok := x.asset(ss.Asset)
+	if !ok {
+		return
+	}
+	format, err := SBOMFormat(raw, ss.Format)
+	if err != nil {
+		x.warn("%s: %v", ss.Asset, err)
+		return
+	}
+	out := x.out
+	out.SBOM = &contract.SBOM{Service: x.in.Service, Version: out.Release.Version, Digest: out.Release.Digest, Format: format,
+		Document: json.RawMessage(bytes.TrimSpace(raw))}
 }
 
 // applyRecord valorizza la Release con i campi del registro; restituisce il riassunto

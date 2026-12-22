@@ -248,6 +248,118 @@ func (s *Service) policy(c Config) ghapi.Policy {
 	return ghapi.Public
 }
 
+// cleanOwners spezza l'elenco delle organizzazioni, ne controlla i nomi e toglie i doppi (senza badare alle maiuscole).
+func cleanOwners(list []string) ([]string, error) {
+	var owners []string
+	for _, o := range list {
+		for _, part := range strings.FieldsFunc(o, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
+			if !ownerRe.MatchString(part) {
+				return owners, invalid("owners", "nome di organizzazione non valido: "+part)
+			}
+			if !slices.ContainsFunc(owners, func(x string) bool { return strings.EqualFold(x, part) }) {
+				owners = append(owners, part)
+			}
+		}
+	}
+	return owners, nil
+}
+
+// cleanGitOpsRepositories controlla i repository GitOps (organizzazione/nome) e toglie i doppi.
+func cleanGitOpsRepositories(list []string) ([]string, error) {
+	var repos []string
+	for _, r := range list {
+		r = strings.TrimSpace(r)
+		if r == "" {
+			continue
+		}
+		o, n, ok := strings.Cut(r, "/")
+		if !ok || !ownerRe.MatchString(o) || n == "" || strings.ContainsAny(n, "/ ") || len(n) > 100 {
+			return repos, invalid("gitops_repositories", "repository GitOps non valido: "+r+" (serve organizzazione/nome)")
+		}
+		if !slices.Contains(repos, r) {
+			repos = append(repos, r)
+		}
+	}
+	return repos, nil
+}
+
+// cleanSecrets applica ai segreti salvati token, chiave privata e segreto del webhook ricevuti,
+// e controlla che il metodo di autenticazione scelto abbia ciò che gli serve.
+func cleanSecrets(in *Input, c *Config, prev secrets) (secrets, error) {
+	sec := prev
+	if t := strings.TrimSpace(in.Token); t != "" {
+		if len(t) > 500 || strings.ContainsAny(t, " \n\t") {
+			return prev, invalid("token", "token non valido")
+		}
+		sec.Token = t
+	}
+	if k := strings.TrimSpace(in.PrivateKey); k != "" {
+		if len(k) > 20000 {
+			return prev, invalid("private_key", "chiave troppo lunga")
+		}
+		if _, err := ghapi.ParsePrivateKey(k); err != nil {
+			return prev, invalid("private_key", err.Error())
+		}
+		sec.PrivateKey = k + "\n"
+	}
+	if w := in.WebhookSecret; w != "" {
+		if len(w) < 16 || len(w) > 200 {
+			return prev, invalid("webhook_secret", "il segreto del webhook va da 16 a 200 caratteri")
+		}
+		sec.WebhookSecret = w
+	}
+	if in.RemoveWebhook {
+		sec.WebhookSecret = ""
+	}
+	switch c.AuthMode {
+	case "app":
+		if !numRe.MatchString(c.AppID) {
+			return prev, invalid("app_id", "serve l'App ID (un numero, nella pagina della App)")
+		}
+		if !numRe.MatchString(c.InstallationID) && !(in.pendingInstall && c.InstallationID == "") {
+			return prev, invalid("installation_id", "serve l'installation ID (un numero, nell'URL dell'installazione)")
+		}
+		if sec.PrivateKey == "" {
+			return prev, invalid("private_key", "serve la chiave privata della App (file .pem)")
+		}
+		sec.Token = "" // un segreto che non si usa non si conserva
+	case "token":
+		c.AppID, c.InstallationID = "", ""
+		if sec.Token == "" {
+			return prev, invalid("token", "serve il token")
+		}
+		sec.PrivateKey = ""
+	default:
+		return prev, invalid("auth_mode", "scegli GitHub App o token")
+	}
+	return sec, nil
+}
+
+// normalizeInterval imposta l'intervallo predefinito (30 minuti) e rifiuta quelli fuori misura.
+func normalizeInterval(c *Config) error {
+	if c.IntervalMinutes == 0 {
+		c.IntervalMinutes = 30
+	}
+	if c.IntervalMinutes < 5 || c.IntervalMinutes > 1440 {
+		return invalid("interval_minutes", "intervallo tra 5 minuti e 24 ore")
+	}
+	return nil
+}
+
+// checkCACertificate rifiuta un certificato troppo lungo o che il client HTTP non sa usare (vuoto = nessun certificato).
+func checkCACertificate(cert string) error {
+	if cert == "" {
+		return nil
+	}
+	if len(cert) > 20000 {
+		return invalid("ca_certificate", "certificato troppo lungo")
+	}
+	if _, err := ghapi.NewHTTPClient(ghapi.Public, cert, time.Second); err != nil {
+		return invalid("ca_certificate", err.Error())
+	}
+	return nil
+}
+
 // clean valida l'input e prepara configurazione e segreti (prev: quelli salvati).
 func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 	in.Name = strings.Join(strings.Fields(in.Name), " ")
@@ -266,24 +378,14 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 		return c, prev, &Error{Status: 422, Code: "validation", Field: "base_url", Msg: err.Error()}
 	}
 	c.BaseURL = base
-	for _, o := range in.Owners {
-		for _, part := range strings.FieldsFunc(o, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
-			if !ownerRe.MatchString(part) {
-				return c, prev, invalid("owners", "nome di organizzazione non valido: "+part)
-			}
-			if !slices.ContainsFunc(c.Owners, func(x string) bool { return strings.EqualFold(x, part) }) {
-				c.Owners = append(c.Owners, part)
-			}
-		}
+	if c.Owners, err = cleanOwners(in.Owners); err != nil {
+		return c, prev, err
 	}
 	if len(c.Owners) == 0 || len(c.Owners) > 20 {
 		return c, prev, invalid("owners", "indica da 1 a 20 organizzazioni da leggere")
 	}
-	if c.IntervalMinutes == 0 {
-		c.IntervalMinutes = 30
-	}
-	if c.IntervalMinutes < 5 || c.IntervalMinutes > 1440 {
-		return c, prev, invalid("interval_minutes", "intervallo tra 5 minuti e 24 ore")
+	if err = normalizeInterval(&c); err != nil {
+		return c, prev, err
 	}
 	if c.ReleaseEnvironment != "" && !envRe.MatchString(c.ReleaseEnvironment) {
 		return c, prev, invalid("release_environment", "nome di ambiente non valido (minuscole, cifre, - _ .)")
@@ -291,29 +393,14 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 	if len(c.VerdictCheck) > 100 {
 		return c, prev, invalid("verdict_check", "nome del controllo troppo lungo")
 	}
-	for _, r := range in.GitOpsRepositories {
-		r = strings.TrimSpace(r)
-		if r == "" {
-			continue
-		}
-		o, n, ok := strings.Cut(r, "/")
-		if !ok || !ownerRe.MatchString(o) || n == "" || strings.ContainsAny(n, "/ ") || len(n) > 100 {
-			return c, prev, invalid("gitops_repositories", "repository GitOps non valido: "+r+" (serve organizzazione/nome)")
-		}
-		if !slices.Contains(c.GitOpsRepositories, r) {
-			c.GitOpsRepositories = append(c.GitOpsRepositories, r)
-		}
+	if c.GitOpsRepositories, err = cleanGitOpsRepositories(in.GitOpsRepositories); err != nil {
+		return c, prev, err
 	}
 	if len(c.GitOpsRepositories) > 20 {
 		return c, prev, invalid("gitops_repositories", "al massimo 20 repository GitOps")
 	}
-	if c.CACertificate != "" {
-		if len(c.CACertificate) > 20000 {
-			return c, prev, invalid("ca_certificate", "certificato troppo lungo")
-		}
-		if _, err := ghapi.NewHTTPClient(ghapi.Public, c.CACertificate, time.Second); err != nil {
-			return c, prev, invalid("ca_certificate", err.Error())
-		}
+	if err = checkCACertificate(c.CACertificate); err != nil {
+		return c, prev, err
 	}
 	if c.ProfileID != "" && !validID(c.ProfileID) {
 		return c, prev, invalid("profile_id", "profilo inesistente")
@@ -322,51 +409,9 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 		return c, prev, err
 	}
 
-	sec := prev
-	if t := strings.TrimSpace(in.Token); t != "" {
-		if len(t) > 500 || strings.ContainsAny(t, " \n\t") {
-			return c, prev, invalid("token", "token non valido")
-		}
-		sec.Token = t
-	}
-	if k := strings.TrimSpace(in.PrivateKey); k != "" {
-		if len(k) > 20000 {
-			return c, prev, invalid("private_key", "chiave troppo lunga")
-		}
-		if _, err := ghapi.ParsePrivateKey(k); err != nil {
-			return c, prev, invalid("private_key", err.Error())
-		}
-		sec.PrivateKey = k + "\n"
-	}
-	if w := in.WebhookSecret; w != "" {
-		if len(w) < 16 || len(w) > 200 {
-			return c, prev, invalid("webhook_secret", "il segreto del webhook va da 16 a 200 caratteri")
-		}
-		sec.WebhookSecret = w
-	}
-	if in.RemoveWebhook {
-		sec.WebhookSecret = ""
-	}
-	switch c.AuthMode {
-	case "app":
-		if !numRe.MatchString(c.AppID) {
-			return c, prev, invalid("app_id", "serve l'App ID (un numero, nella pagina della App)")
-		}
-		if !numRe.MatchString(c.InstallationID) && !(in.pendingInstall && c.InstallationID == "") {
-			return c, prev, invalid("installation_id", "serve l'installation ID (un numero, nell'URL dell'installazione)")
-		}
-		if sec.PrivateKey == "" {
-			return c, prev, invalid("private_key", "serve la chiave privata della App (file .pem)")
-		}
-		sec.Token = "" // un segreto che non si usa non si conserva
-	case "token":
-		c.AppID, c.InstallationID = "", ""
-		if sec.Token == "" {
-			return c, prev, invalid("token", "serve il token")
-		}
-		sec.PrivateKey = ""
-	default:
-		return c, prev, invalid("auth_mode", "scegli GitHub App o token")
+	sec, err := cleanSecrets(in, &c, prev)
+	if err != nil {
+		return c, prev, err
 	}
 	return c, sec, nil
 }
@@ -713,6 +758,67 @@ type TestResult struct {
 // requiredPermissions sono i permessi minimi (in sola lettura) della GitHub App.
 var requiredPermissions = []string{"contents", "metadata", "deployments", "checks"}
 
+// testApp prova la GitHub App: identità, installazione, permessi (mancanti o di scrittura) e token.
+// Restituisce come ci si presenta nel messaggio di esito.
+func testApp(ctx context.Context, cl *ghapi.Client, it *Integration, res *TestResult) (string, error) {
+	app, err := cl.App(ctx)
+	if err != nil {
+		return "", err
+	}
+	who := fmt.Sprintf("come GitHub App «%s»", app.Name)
+	inst, err := cl.Installation(ctx)
+	if err != nil {
+		return "", fmt.Errorf("installazione %s non trovata: %w", it.Config.InstallationID, err)
+	}
+	res.Details = append(res.Details, fmt.Sprintf("Installazione %d su %s (%s).", inst.ID, inst.Account.Login, selection(inst.RepositorySelection)))
+	var missing []string
+	for _, p := range requiredPermissions {
+		if inst.Permissions[p] == "" {
+			missing = append(missing, p)
+		}
+	}
+	if len(missing) > 0 {
+		res.Warnings = append(res.Warnings, "Permessi mancanti nella App: "+strings.Join(missing, ", ")+" (in sola lettura).")
+	}
+	if ghapi.HasWrite(inst.Permissions) {
+		res.Details = append(res.Details, "Adozione guidata: la App può aprire pull request («Contents» e «Pull requests» in scrittura).")
+	} else {
+		res.Details = append(res.Details, "Adozione guidata: senza i permessi facoltativi «Contents» e «Pull requests» in scrittura i file si scaricano invece di aprire una pull request.")
+	}
+	var write []string
+	for p, v := range inst.Permissions {
+		// «contents» e «pull_requests» in scrittura sono facoltativi: servono all'adozione guidata.
+		if (v == "write" || v == "admin") && !slices.Contains(ghapi.WritePermissions, p) {
+			write = append(write, p)
+		}
+	}
+	slices.Sort(write)
+	if len(write) > 0 {
+		res.Warnings = append(res.Warnings, "La App ha permessi di scrittura che Regia non usa: "+strings.Join(write, ", ")+".")
+	}
+	if err := cl.CheckToken(ctx); err != nil {
+		return "", err
+	}
+	return who, nil
+}
+
+// testProbeChecks prova a leggere i check run di un repository associato: se il token non può, avvisa da dove si leggeranno.
+func testProbeChecks(ctx context.Context, cl *ghapi.Client, probeRepo, probeBranch string, res *TestResult) {
+	if probeRepo == "" || probeBranch == "" {
+		return
+	}
+	if sha, err := cl.BranchHead(ctx, probeRepo, probeBranch); err == nil {
+		if _, err := cl.CheckRuns(ctx, probeRepo, sha); ghapi.IsForbidden(err) {
+			if _, via, ferr := cl.ChecksWithFallback(ctx, probeRepo, sha); ferr == nil {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("Check run non leggibili su %s (403): i controlli si leggeranno da %s.", probeRepo,
+					map[string]string{"actions": "GitHub Actions", "statuses": "stati del commit"}[via]))
+			} else {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("Controlli non leggibili su %s (403): concedi al token «Actions» o «Commit statuses» in lettura.", probeRepo))
+			}
+		}
+	}
+}
+
 // Test prova la connessione con la configurazione salvata.
 func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, error) {
 	var it *Integration
@@ -747,42 +853,7 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 	}
 	who := "con un token"
 	if it.Config.AuthMode == "app" {
-		app, err := cl.App(ctx)
-		if err != nil {
-			return s.recordTest(ctx, a, id, fail(err))
-		}
-		who = fmt.Sprintf("come GitHub App «%s»", app.Name)
-		inst, err := cl.Installation(ctx)
-		if err != nil {
-			return s.recordTest(ctx, a, id, fail(fmt.Errorf("installazione %s non trovata: %w", it.Config.InstallationID, err)))
-		}
-		res.Details = append(res.Details, fmt.Sprintf("Installazione %d su %s (%s).", inst.ID, inst.Account.Login, selection(inst.RepositorySelection)))
-		var missing []string
-		for _, p := range requiredPermissions {
-			if inst.Permissions[p] == "" {
-				missing = append(missing, p)
-			}
-		}
-		if len(missing) > 0 {
-			res.Warnings = append(res.Warnings, "Permessi mancanti nella App: "+strings.Join(missing, ", ")+" (in sola lettura).")
-		}
-		if ghapi.HasWrite(inst.Permissions) {
-			res.Details = append(res.Details, "Adozione guidata: la App può aprire pull request («Contents» e «Pull requests» in scrittura).")
-		} else {
-			res.Details = append(res.Details, "Adozione guidata: senza i permessi facoltativi «Contents» e «Pull requests» in scrittura i file si scaricano invece di aprire una pull request.")
-		}
-		var write []string
-		for p, v := range inst.Permissions {
-			// «contents» e «pull_requests» in scrittura sono facoltativi: servono all'adozione guidata.
-			if (v == "write" || v == "admin") && !slices.Contains(ghapi.WritePermissions, p) {
-				write = append(write, p)
-			}
-		}
-		slices.Sort(write)
-		if len(write) > 0 {
-			res.Warnings = append(res.Warnings, "La App ha permessi di scrittura che Regia non usa: "+strings.Join(write, ", ")+".")
-		}
-		if err := cl.CheckToken(ctx); err != nil {
+		if who, err = testApp(ctx, cl, it, res); err != nil {
 			return s.recordTest(ctx, a, id, fail(err))
 		}
 	}
@@ -811,18 +882,7 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 	if it.Config.AuthMode != "app" && strings.HasPrefix(sec.Token, "github_pat_") {
 		res.Details = append(res.Details, "Token fine-grained: GitHub non offre il permesso «Checks»; i controlli si leggono dalle Actions (permesso «Actions» in lettura) o dagli stati dei commit («Commit statuses»).")
 	}
-	if probeRepo != "" && probeBranch != "" {
-		if sha, err := cl.BranchHead(ctx, probeRepo, probeBranch); err == nil {
-			if _, err := cl.CheckRuns(ctx, probeRepo, sha); ghapi.IsForbidden(err) {
-				if _, via, ferr := cl.ChecksWithFallback(ctx, probeRepo, sha); ferr == nil {
-					res.Warnings = append(res.Warnings, fmt.Sprintf("Check run non leggibili su %s (403): i controlli si leggeranno da %s.", probeRepo,
-						map[string]string{"actions": "GitHub Actions", "statuses": "stati del commit"}[via]))
-				} else {
-					res.Warnings = append(res.Warnings, fmt.Sprintf("Controlli non leggibili su %s (403): concedi al token «Actions» o «Commit statuses» in lettura.", probeRepo))
-				}
-			}
-		}
-	}
+	testProbeChecks(ctx, cl, probeRepo, probeBranch, res)
 	res.OK = true
 	what := "Organizzazione raggiungibile"
 	if len(reached) > 1 {

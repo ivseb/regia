@@ -344,20 +344,23 @@ type prepared struct {
 	appUUID string
 }
 
-// prepare risolve profilo, repository e politica, genera i file e li confronta col repository.
-func (s *Service) prepare(ctx context.Context, tenantID string, in AdoptionInput, needRepo bool) (*prepared, error) {
-	if !validID(in.ApplicationID) {
-		return nil, invalid("application_id", "applicazione non valida")
-	}
-	var spec *profile.AdoptionSpec
-	var pol *devsecops.AppPolicy
-	var it *Integration
-	var sec secrets
-	var repo *AdoptionRepo
-	var profName, service string
+// adoptionLoad è ciò che si legge dal database per preparare un'adozione.
+type adoptionLoad struct {
+	spec     *profile.AdoptionSpec
+	pol      *devsecops.AppPolicy
+	it       *Integration
+	sec      secrets
+	repo     *AdoptionRepo
+	profName string
+	service  string
+}
+
+// loadAdoption risolve in sola lettura politica, repository, integrazione e profilo dell'adozione.
+func (s *Service) loadAdoption(ctx context.Context, tenantID string, in AdoptionInput) (*adoptionLoad, error) {
+	ld := &adoptionLoad{}
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		var err error
-		if pol, err = devsecops.PolicyFor(ctx, tx, in.ApplicationID); err != nil {
+		if ld.pol, err = devsecops.PolicyFor(ctx, tx, in.ApplicationID); err != nil {
 			if errors.Is(err, engine.ErrNotFound) {
 				return invalid("application_id", "applicazione inesistente")
 			}
@@ -372,17 +375,17 @@ func (s *Service) prepare(ctx context.Context, tenantID string, in AdoptionInput
 			if err != nil {
 				return err
 			}
-			service = svc
-			repo = r
+			ld.service = svc
+			ld.repo = r
 			integrationID = r.IntegrationID
 		}
 		profileID := in.ProfileID
 		if integrationID != "" {
-			if it, sec, err = s.load(ctx, tx, integrationID); err != nil {
+			if ld.it, ld.sec, err = s.load(ctx, tx, integrationID); err != nil {
 				return err
 			}
 			if profileID == "" {
-				profileID = it.Config.ProfileID
+				profileID = ld.it.Config.ProfileID
 			}
 		}
 		if profileID == "" {
@@ -401,48 +404,25 @@ func (s *Service) prepare(ctx context.Context, tenantID string, in AdoptionInput
 		if def == nil || def.Adoption == nil || len(def.Adoption.Templates) == 0 {
 			return ErrNoAdoption
 		}
-		spec = def.Adoption
-		profName, err = githubsql.New(tx).PipelineProfileName(ctx, profileID)
+		ld.spec = def.Adoption
+		ld.profName, err = githubsql.New(tx).PipelineProfileName(ctx, profileID)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	if !pol.Configured {
-		return nil, ErrNoPolicy
-	}
-	if needRepo && repo == nil {
-		return nil, ErrNeedRepo
-	}
-	tpls, err := spec.SelectTemplates(in.Templates)
-	if err != nil {
-		return nil, invalid("templates", err.Error())
-	}
-	keys := make([]string, len(tpls))
-	for i, t := range tpls {
-		keys[i] = t.Key
-	}
-	ri := profile.RenderInput{Application: pol.AppKey, Service: pol.AppKey, Class: pol.Class, PolicyVersion: pol.Version, Templates: keys, Params: in.Params, DefaultBranch: "main"}
-	if repo != nil {
-		ri.Repository, ri.DefaultBranch = repo.FullName, repo.DefaultBranch
-		ri.Service = service
-	}
-	for _, c := range pol.Controls {
-		ri.Controls = append(ri.Controls, profile.ControlMode{Key: c.Key, Name: c.Name, Mode: c.Mode})
-	}
-	files, err := spec.Render(ri)
-	if err != nil {
-		return nil, invalid("params", err.Error())
-	}
-	p := &prepared{pol: pol, it: it, sec: sec, appUUID: in.ApplicationID}
-	p.pv = AdoptionPreview{Application: pol.AppKey + " · " + pol.AppName, Class: pol.Class, PolicyVersion: pol.Version, Controls: pol.Controls,
-		Profile: profName, Files: []PreviewFile{}, Warnings: []string{}, Uncovered: []string{}, service: service, profileName: profName}
+	return ld, nil
+}
+
+// uncoveredControls dà i nomi dei controlli richiesti dalla politica che i modelli scelti non coprono.
+func uncoveredControls(spec *profile.AdoptionSpec, tpls []profile.AdoptionTemplate, pol *devsecops.AppPolicy) []string {
 	var required []string
 	for _, c := range pol.Controls {
 		if c.Mode != "off" {
 			required = append(required, c.Key)
 		}
 	}
+	var names []string
 	for _, k := range spec.Uncovered(tpls, required) {
 		name := k
 		for _, c := range pol.Controls {
@@ -450,15 +430,19 @@ func (s *Service) prepare(ctx context.Context, tenantID string, in AdoptionInput
 				name = c.Name
 			}
 		}
-		p.pv.Uncovered = append(p.pv.Uncovered, name)
+		names = append(names, name)
 	}
-	if repo != nil {
-		p.pv.Repository, p.pv.DefaultBranch, p.pv.repoID, p.pv.integrationID = repo.FullName, repo.DefaultBranch, repo.ID, repo.IntegrationID
-	}
-	// Differenza col repository (se lo si può leggere).
+	return names
+}
+
+// diffAdoptionFiles confronta ogni file generato con quello del repository; se una lettura
+// fallisce lo segnala una volta e smette di leggere.
+func (s *Service) diffAdoptionFiles(ctx context.Context, p *prepared, ld *adoptionLoad, files []profile.File) {
+	repo, it := ld.repo, ld.it
 	var cl *ghapi.Client
 	if repo != nil && it != nil {
-		if cl, err = s.client(it.ID, it.Config, sec); err != nil {
+		var err error
+		if cl, err = s.client(it.ID, it.Config, ld.sec); err != nil {
 			p.pv.Warnings = append(p.pv.Warnings, "Il repository non si può leggere: "+err.Error())
 		}
 	}
@@ -483,6 +467,53 @@ func (s *Service) prepare(ctx context.Context, tenantID string, in AdoptionInput
 		pf.Diff, pf.Added, pf.Removed = profile.Diff(old, f.Content)
 		p.pv.Files = append(p.pv.Files, pf)
 	}
+}
+
+// prepare risolve profilo, repository e politica, genera i file e li confronta col repository.
+func (s *Service) prepare(ctx context.Context, tenantID string, in AdoptionInput, needRepo bool) (*prepared, error) {
+	if !validID(in.ApplicationID) {
+		return nil, invalid("application_id", "applicazione non valida")
+	}
+	ld, err := s.loadAdoption(ctx, tenantID, in)
+	if err != nil {
+		return nil, err
+	}
+	pol, it, repo, spec := ld.pol, ld.it, ld.repo, ld.spec
+	if !pol.Configured {
+		return nil, ErrNoPolicy
+	}
+	if needRepo && repo == nil {
+		return nil, ErrNeedRepo
+	}
+	tpls, err := spec.SelectTemplates(in.Templates)
+	if err != nil {
+		return nil, invalid("templates", err.Error())
+	}
+	keys := make([]string, len(tpls))
+	for i, t := range tpls {
+		keys[i] = t.Key
+	}
+	ri := profile.RenderInput{Application: pol.AppKey, Service: pol.AppKey, Class: pol.Class, PolicyVersion: pol.Version, Templates: keys, Params: in.Params, DefaultBranch: "main"}
+	if repo != nil {
+		ri.Repository, ri.DefaultBranch = repo.FullName, repo.DefaultBranch
+		ri.Service = ld.service
+	}
+	for _, c := range pol.Controls {
+		ri.Controls = append(ri.Controls, profile.ControlMode{Key: c.Key, Name: c.Name, Mode: c.Mode})
+	}
+	files, err := spec.Render(ri)
+	if err != nil {
+		return nil, invalid("params", err.Error())
+	}
+	p := &prepared{pol: pol, it: it, sec: ld.sec, appUUID: in.ApplicationID}
+	p.pv = AdoptionPreview{Application: pol.AppKey + " · " + pol.AppName, Class: pol.Class, PolicyVersion: pol.Version, Controls: pol.Controls,
+		Profile: ld.profName, Files: []PreviewFile{}, Warnings: []string{}, Uncovered: []string{}, service: ld.service, profileName: ld.profName}
+	p.pv.Uncovered = append(p.pv.Uncovered, uncoveredControls(spec, tpls, pol)...)
+	if repo != nil {
+		p.pv.Repository, p.pv.DefaultBranch, p.pv.repoID, p.pv.integrationID = repo.FullName, repo.DefaultBranch, repo.ID, repo.IntegrationID
+	}
+	// Differenza col repository (se lo si può leggere).
+	s.diffAdoptionFiles(ctx, p, ld, files)
 	switch {
 	case it == nil || repo == nil:
 		p.pv.CanOpenReason = "Scegli un repository collegato a un'integrazione GitHub per aprire la pull request; altrimenti scarica i file."
@@ -546,6 +577,66 @@ func prBody(p *prepared) string {
 	return b.String()
 }
 
+// ensureNoOpenAdoption rifiuta se il repository ha già una pull request di adozione aperta.
+func (s *Service) ensureNoOpenAdoption(ctx context.Context, tenantID string, p *prepared) error {
+	var open int
+	if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		n, err := githubsql.New(tx).CountOpenAdoptions(ctx, githubsql.CountOpenAdoptionsParams{IntegrationID: &p.it.ID, Repository: p.pv.Repository})
+		open = int(n)
+		return err
+	}); err != nil {
+		return err
+	}
+	if open > 0 {
+		return ErrAdoptionOpen
+	}
+	return nil
+}
+
+// adoptionGitHubError traduce un errore di GitHub in quello restituito a chi apre la pull request.
+func adoptionGitHubError(err error) error {
+	if ghapi.IsNoWrite(err) {
+		return ErrNoWrite
+	}
+	return &Error{Status: 502, Code: "adoption.github", Msg: err.Error()}
+}
+
+// pushAdoption crea il branch, vi scrive i file cambiati e apre la pull request; restituisce
+// la pull request, il nome del branch e il titolo.
+func (s *Service) pushAdoption(ctx context.Context, cl, wc *ghapi.Client, p *prepared, changed []PreviewFile) (*ghapi.Pull, string, string, error) {
+	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	head, err := cl.BranchHead(cctx, p.pv.Repository, p.pv.DefaultBranch)
+	if err != nil {
+		return nil, "", "", adoptionGitHubError(err)
+	}
+	branch := "regia/pipeline-" + s.o.Now().UTC().Format("20060102") + "-" + randHex(2)
+	if err := wc.CreateBranch(cctx, p.pv.Repository, branch, head); err != nil {
+		return nil, "", "", adoptionGitHubError(err)
+	}
+	for _, f := range changed {
+		var sha string
+		if f.Status == "changed" {
+			if _, sha, err = cl.File(cctx, p.pv.Repository, f.Path, p.pv.DefaultBranch); err != nil {
+				return nil, "", "", adoptionGitHubError(err)
+			}
+		}
+		msg := "Regia: aggiunge " + f.Path
+		if f.Status == "changed" {
+			msg = "Regia: aggiorna " + f.Path
+		}
+		if err := wc.PutFile(cctx, p.pv.Repository, branch, f.Path, msg, []byte(f.Content), sha); err != nil {
+			return nil, "", "", adoptionGitHubError(err)
+		}
+	}
+	title := fmt.Sprintf("Pipeline: allinea %s alla politica (classe %s)", p.pol.AppKey, p.pv.Class)
+	pr, err := wc.CreatePull(cctx, p.pv.Repository, title, branch, p.pv.DefaultBranch, prBody(p))
+	if err != nil {
+		return nil, "", "", adoptionGitHubError(err)
+	}
+	return pr, branch, title, nil
+}
+
 // OpenAdoptionPR crea il branch, scrive i file e apre la pull request. Non fa commit sul
 // branch principale e non unisce niente.
 func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput) (*AdoptionPR, error) {
@@ -566,16 +657,8 @@ func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput)
 		return nil, ErrAligned
 	}
 	// Una sola pull request aperta per repository.
-	var open int
-	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		n, err := githubsql.New(tx).CountOpenAdoptions(ctx, githubsql.CountOpenAdoptionsParams{IntegrationID: &p.it.ID, Repository: p.pv.Repository})
-		open = int(n)
-		return err
-	}); err != nil {
+	if err := s.ensureNoOpenAdoption(ctx, a.TenantID, p); err != nil {
 		return nil, err
-	}
-	if open > 0 {
-		return nil, ErrAdoptionOpen
 	}
 	cl, err := s.client(p.it.ID, p.it.Config, p.sec)
 	if err != nil {
@@ -586,41 +669,9 @@ func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput)
 	if err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	defer cancel()
-	wrap := func(err error) error {
-		if ghapi.IsNoWrite(err) {
-			return ErrNoWrite
-		}
-		return &Error{Status: 502, Code: "adoption.github", Msg: err.Error()}
-	}
-	head, err := cl.BranchHead(cctx, p.pv.Repository, p.pv.DefaultBranch)
+	pr, branch, title, err := s.pushAdoption(ctx, cl, wc, p, changed)
 	if err != nil {
-		return nil, wrap(err)
-	}
-	branch := "regia/pipeline-" + s.o.Now().UTC().Format("20060102") + "-" + randHex(2)
-	if err := wc.CreateBranch(cctx, p.pv.Repository, branch, head); err != nil {
-		return nil, wrap(err)
-	}
-	for _, f := range changed {
-		var sha string
-		if f.Status == "changed" {
-			if _, sha, err = cl.File(cctx, p.pv.Repository, f.Path, p.pv.DefaultBranch); err != nil {
-				return nil, wrap(err)
-			}
-		}
-		msg := "Regia: aggiunge " + f.Path
-		if f.Status == "changed" {
-			msg = "Regia: aggiorna " + f.Path
-		}
-		if err := wc.PutFile(cctx, p.pv.Repository, branch, f.Path, msg, []byte(f.Content), sha); err != nil {
-			return nil, wrap(err)
-		}
-	}
-	title := fmt.Sprintf("Pipeline: allinea %s alla politica (classe %s)", p.pol.AppKey, p.pv.Class)
-	pr, err := wc.CreatePull(cctx, p.pv.Repository, title, branch, p.pv.DefaultBranch, prBody(p))
-	if err != nil {
-		return nil, wrap(err)
+		return nil, err
 	}
 	files := make([]AdoptedFile, len(changed))
 	for i, f := range changed {

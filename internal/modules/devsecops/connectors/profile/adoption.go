@@ -139,6 +139,12 @@ func (a *AdoptionSpec) validate(add func(path, msg string)) {
 			add(fmt.Sprintf("adoption.branches[%d]", i), "nome del branch non valido")
 		}
 	}
+	a.validateParams(add)
+	a.validateTemplates(add)
+}
+
+// validateParams controlla i parametri chiesti a chi adotta: chiavi, etichette, opzioni e predefiniti.
+func (a *AdoptionSpec) validateParams(add func(path, msg string)) {
 	params := map[string]bool{"application": true, "service": true, "repository": true, "default_branch": true}
 	for i, p := range a.Params {
 		w := fmt.Sprintf("adoption.params[%d]", i)
@@ -159,6 +165,10 @@ func (a *AdoptionSpec) validate(add func(path, msg string)) {
 			add(w+".default", "il valore predefinito non è tra le opzioni")
 		}
 	}
+}
+
+// validateTemplates controlla i template richiamabili: chiavi, nomi, workflow riusabili, parametri e dipendenze.
+func (a *AdoptionSpec) validateTemplates(add func(path, msg string)) {
 	if len(a.Templates) > 30 {
 		add("adoption.templates", "al massimo 30 template")
 	}
@@ -325,6 +335,11 @@ func (a *AdoptionSpec) Render(in RenderInput) ([]File, error) {
 	for k, v := range params {
 		vars[k] = v
 	}
+	return []File{{Path: a.workflowPath(), Content: a.renderWorkflow(in, tpls, vars)}, {Path: a.configPath(), Content: a.renderConfig(in)}}, nil
+}
+
+// renderWorkflow genera il workflow che richiama i template scelti, con i parametri già sostituiti.
+func (a *AdoptionSpec) renderWorkflow(in RenderInput, tpls []AdoptionTemplate, vars map[string]string) string {
 	branches := a.Branches
 	if len(branches) == 0 {
 		b := in.DefaultBranch
@@ -376,7 +391,11 @@ func (a *AdoptionSpec) Render(in RenderInput) ([]File, error) {
 			w.WriteString("    secrets: inherit\n")
 		}
 	}
+	return w.String()
+}
 
+// renderConfig genera il file di configurazione con la modalità di ogni controllo della politica.
+func (a *AdoptionSpec) renderConfig(in RenderInput) string {
 	var c strings.Builder
 	c.WriteString("# Generato da Regia dalla politica centrale della pipeline.\n")
 	if in.Class != "" {
@@ -395,7 +414,7 @@ func (a *AdoptionSpec) Render(in RenderInput) ([]File, error) {
 		}
 		fmt.Fprintf(&c, "  %s: %s\n", m.Key, mode)
 	}
-	return []File{{Path: a.workflowPath(), Content: w.String()}, {Path: a.configPath(), Content: c.String()}}, nil
+	return c.String()
 }
 
 // Uncovered elenca i controlli richiesti che nessuno dei template scelti dichiara di eseguire

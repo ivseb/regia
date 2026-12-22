@@ -71,6 +71,45 @@ func localName(host string) bool {
 		strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".lan") || strings.HasSuffix(host, ".home.arpa")
 }
 
+// checkBaseURLParts rifiuta schema non ammesso, credenziali, parametri e frammenti nell'URL base.
+func checkBaseURLParts(u *url.URL, p Policy) error {
+	switch u.Scheme {
+	case "https":
+	case "http":
+		if p != Any {
+			return errors.New("serve https: il token viaggerebbe in chiaro")
+		}
+	default:
+		return errors.New("sono ammessi solo URL https")
+	}
+	if u.User != nil {
+		return errors.New("niente credenziali nell'URL: si configurano a parte")
+	}
+	if u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("l'URL non deve avere parametri né frammenti")
+	}
+	return nil
+}
+
+// checkBaseURLHost rifiuta gli indirizzi e i nomi che la politica di rete non consente.
+func checkBaseURLHost(host string, p Policy) error {
+	if p == Public {
+		if ip, err := netip.ParseAddr(host); err == nil {
+			if !p.Allowed(ip) {
+				return fmt.Errorf("%w: indirizzo interno. Per un GitHub Enterprise Server nella rete interna attiva «Rete interna»", ErrBlocked)
+			}
+		} else if localName(host) {
+			return fmt.Errorf("%w: nome di rete locale. Per un GitHub Enterprise Server nella rete interna attiva «Rete interna»", ErrBlocked)
+		}
+	}
+	if p == Private {
+		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
+			return fmt.Errorf("%w: indirizzo link-local o riservato", ErrBlocked)
+		}
+	}
+	return nil
+}
+
 // NormalizeBaseURL valida l'URL base dell'API e lo porta nella forma usata dal client:
 //
 //	https://github.com, https://api.github.com          → https://api.github.com
@@ -91,38 +130,15 @@ func NormalizeBaseURL(raw string, p Policy) (string, error) {
 	if err != nil || u.Host == "" || u.Opaque != "" {
 		return "", errors.New("URL non valido")
 	}
-	switch u.Scheme {
-	case "https":
-	case "http":
-		if p != Any {
-			return "", errors.New("serve https: il token viaggerebbe in chiaro")
-		}
-	default:
-		return "", errors.New("sono ammessi solo URL https")
-	}
-	if u.User != nil {
-		return "", errors.New("niente credenziali nell'URL: si configurano a parte")
-	}
-	if u.RawQuery != "" || u.Fragment != "" {
-		return "", errors.New("l'URL non deve avere parametri né frammenti")
+	if err := checkBaseURLParts(u, p); err != nil {
+		return "", err
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	if host == "github.com" || host == "www.github.com" || host == "api.github.com" {
 		return "https://api.github.com", nil
 	}
-	if p == Public {
-		if ip, err := netip.ParseAddr(host); err == nil {
-			if !p.Allowed(ip) {
-				return "", fmt.Errorf("%w: indirizzo interno. Per un GitHub Enterprise Server nella rete interna attiva «Rete interna»", ErrBlocked)
-			}
-		} else if localName(host) {
-			return "", fmt.Errorf("%w: nome di rete locale. Per un GitHub Enterprise Server nella rete interna attiva «Rete interna»", ErrBlocked)
-		}
-	}
-	if p == Private {
-		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
-			return "", fmt.Errorf("%w: indirizzo link-local o riservato", ErrBlocked)
-		}
+	if err := checkBaseURLHost(host, p); err != nil {
+		return "", err
 	}
 	path := strings.TrimRight(u.Path, "/")
 	if path == "" {

@@ -68,14 +68,34 @@ func expandEvidence(ctx context.Context, src *discoverySource, repo string, file
 		return files, partial, nil
 	}
 	keys := sourceTerms(repo, expansionTerms(files, terms))
-	type match struct {
-		e     Evidence
-		score int
+	hits, partial, err := collectExpansionHits(ctx, src, repo, files, terms, keys, minimum, deep, partial)
+	if err != nil {
+		return files, true, err
 	}
-	var hits []match
+	for _, hit := range hits {
+		if len(files) >= limit {
+			partial = true
+			break
+		}
+		files = append(files, hit.e)
+	}
+	files, trimmed := trimEvidenceWindows(files, limit)
+	return files, partial || trimmed, nil
+}
+
+// expansionHit è un estratto trovato nell'espansione, con il suo punteggio.
+type expansionHit struct {
+	e     Evidence
+	score int
+}
+
+// collectExpansionHits legge i file candidati e raccoglie gli estratti pertinenti, dal migliore.
+// partial diventa vero se un file non si legge o si raggiunge il limite dei file visitati.
+func collectExpansionHits(ctx context.Context, src *discoverySource, repo string, files []Evidence, terms, keys []string, minimum int, deep, partial bool) ([]expansionHit, bool, error) {
+	var hits []expansionHit
 	for _, x := range expansionPaths(src, files, terms, deep) {
 		if ctx.Err() != nil {
-			return files, true, ctx.Err()
+			return nil, true, ctx.Err()
 		}
 		if len(src.visited) >= 12 {
 			partial = true
@@ -91,26 +111,23 @@ func expandEvidence(ctx context.Context, src *discoverySource, repo string, file
 		}
 		text, line, score := passage(string(b), keys, excerptRunes)
 		if score > 0 && (len(files) == 0 || x.via != "" || relatedPassage(text, terms, keys, minimum)) {
-			hits = append(hits, match{Evidence{Repo: repo, Path: x.file, Commit: src.sha, Line: line, Text: text, Via: x.via}, score})
+			hits = append(hits, expansionHit{Evidence{Repo: repo, Path: x.file, Commit: src.sha, Line: line, Text: text, Via: x.via}, score})
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
-	for _, hit := range hits {
-		if len(files) >= limit {
-			partial = true
-			break
-		}
-		files = append(files, hit.e)
-	}
-	// Al massimo sei finestre: il raddoppio di una funzione usa due posti.
+	return hits, partial, nil
+}
+
+// trimEvidenceWindows tiene al massimo «limit» finestre di testo: il raddoppio di una funzione usa due posti.
+func trimEvidenceWindows(files []Evidence, limit int) ([]Evidence, bool) {
 	used := 0
 	for i, f := range files {
 		used += len([]rune(f.Text))
 		if used > limit*excerptRunes {
-			return files[:i], true, nil
+			return files[:i], true
 		}
 	}
-	return files, partial, nil
+	return files, false
 }
 
 // Una sigla condivisa da due domini non basta a giustificare un altro estratto.

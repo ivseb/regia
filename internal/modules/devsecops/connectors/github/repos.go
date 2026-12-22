@@ -246,6 +246,53 @@ func (s *Service) MapRepository(ctx context.Context, a Actor, integrationID, rep
 	return out, err
 }
 
+// confirmRepositoryMapping associa il repository all'applicazione del catalogo, rifiutando un nome di servizio già usato.
+func confirmRepositoryMapping(ctx context.Context, tx pgx.Tx, a Actor, repoID, svcName string, in MapInput, cur repoRow) error {
+	appID := ""
+	if in.ApplicationID != nil {
+		appID = strings.TrimSpace(*in.ApplicationID)
+	} else if cur.Application != nil {
+		appID = cur.Application.ID
+	} else if cur.Suggestion != nil {
+		appID = cur.Suggestion.App.ID
+	}
+	if !validID(appID) {
+		return invalid("application_id", "scegli l'applicazione del catalogo")
+	}
+	q := githubsql.New(tx)
+	exists, err := q.ApplicationExists(ctx, appID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return invalid("application_id", "applicazione inesistente")
+	}
+	dup, err := q.DuplicateServiceName(ctx, githubsql.DuplicateServiceNameParams{ServiceName: svcName, ID: repoID})
+	if err == nil {
+		return invalid("service_name", "il nome del servizio «"+svcName+"» è già usato da "+dup+": scegline un altro")
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if err := q.ConfirmRepositoryMapping(ctx, githubsql.ConfirmRepositoryMappingParams{ID: repoID, ApplicationElementID: &appID, ServiceName: svcName,
+		ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return err
+	}
+	return nil
+}
+
+// mappedServiceName è il nome del servizio dopo l'associazione: quello richiesto, se valido, altrimenti quello attuale.
+func mappedServiceName(cur repoRow, in MapInput) (string, error) {
+	svcName := cur.ServiceName
+	if in.ServiceName != nil {
+		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
+		if svcName == "" || len(svcName) > 100 || strings.ContainsAny(svcName, " /\\") {
+			return "", invalid("service_name", "nome del servizio non valido (minuscole, senza spazi né barre, al massimo 100 caratteri)")
+		}
+	}
+	return svcName, nil
+}
+
 func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID, repoID string, in MapInput) (*Repository, error) {
 	list, err := lockedRepos(ctx, tx, integrationID, repoID)
 	if err != nil {
@@ -258,43 +305,13 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 	if err := initialRole(ctx, tx, cur, in); err != nil {
 		return nil, err
 	}
-	svcName := cur.ServiceName
-	if in.ServiceName != nil {
-		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
-		if svcName == "" || len(svcName) > 100 || strings.ContainsAny(svcName, " /\\") {
-			return nil, invalid("service_name", "nome del servizio non valido (minuscole, senza spazi né barre, al massimo 100 caratteri)")
-		}
+	svcName, err := mappedServiceName(cur, in)
+	if err != nil {
+		return nil, err
 	}
 	switch in.Status {
 	case "confirmed":
-		appID := ""
-		if in.ApplicationID != nil {
-			appID = strings.TrimSpace(*in.ApplicationID)
-		} else if cur.Application != nil {
-			appID = cur.Application.ID
-		} else if cur.Suggestion != nil {
-			appID = cur.Suggestion.App.ID
-		}
-		if !validID(appID) {
-			return nil, invalid("application_id", "scegli l'applicazione del catalogo")
-		}
-		q := githubsql.New(tx)
-		exists, err := q.ApplicationExists(ctx, appID)
-		if err != nil {
-			return nil, err
-		}
-		if !exists {
-			return nil, invalid("application_id", "applicazione inesistente")
-		}
-		dup, err := q.DuplicateServiceName(ctx, githubsql.DuplicateServiceNameParams{ServiceName: svcName, ID: repoID})
-		if err == nil {
-			return nil, invalid("service_name", "il nome del servizio «"+svcName+"» è già usato da "+dup+": scegline un altro")
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		if err := q.ConfirmRepositoryMapping(ctx, githubsql.ConfirmRepositoryMappingParams{ID: repoID, ApplicationElementID: &appID, ServiceName: svcName,
-			ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		if err := confirmRepositoryMapping(ctx, tx, a, repoID, svcName, in, cur); err != nil {
 			return nil, err
 		}
 	case "ignored":

@@ -107,6 +107,50 @@ func core(ts []string) []string {
 	return out
 }
 
+// scoreApp confronta un'applicazione con i token del nome del repository e restituisce il punteggio migliore con la sua ragione.
+func scoreApp(a App, rt []string, rJoined string, rCore []string, rCoreJoined string) (float64, string) {
+	score, reason := 0.0, ""
+	consider := func(sc float64, why string) {
+		if sc > score {
+			score, reason = sc, why
+		}
+	}
+	code := strings.Join(tokens(a.Code), "")
+	if len(code) >= 2 {
+		if code == rJoined {
+			consider(1.0, fmt.Sprintf("il nome coincide con il codice «%s»", a.Code))
+		}
+		for _, t := range rt {
+			if t == code {
+				consider(0.92, fmt.Sprintf("il codice «%s» è nel nome", a.Code))
+			}
+		}
+	}
+	at := tokens(a.Name)
+	if len(at) > 0 {
+		if strings.Join(at, "") == rJoined {
+			consider(0.97, "stesso nome")
+		}
+		aCore := core(at)
+		aCoreJoined := strings.Join(aCore, "")
+		if aCoreJoined == rCoreJoined {
+			consider(0.9, "stesso nome, a meno delle parole tecniche")
+		}
+		if j := jaccard(rCore, aCore); j >= 0.5 {
+			consider(0.6+0.3*j, fmt.Sprintf("parole in comune con «%s»", a.Name))
+		}
+		if len(aCoreJoined) >= 4 && len(rCoreJoined) >= 4 {
+			if r := similarity(aCoreJoined, rCoreJoined); r >= 0.75 {
+				consider(0.6+0.25*(r-0.75)/0.25, fmt.Sprintf("nome simile a «%s» (%.0f%%)", a.Name, r*100))
+			}
+			if strings.Contains(rCoreJoined, aCoreJoined) && len(aCoreJoined) >= 5 {
+				consider(0.75, fmt.Sprintf("il nome contiene «%s»", a.Name))
+			}
+		}
+	}
+	return score, reason
+}
+
 // Suggest propone l'applicazione più vicina a un repository (nil se nessuna supera la soglia).
 func Suggest(repoName string, apps []App) *Suggestion {
 	rt := tokens(repoName)
@@ -119,45 +163,7 @@ func Suggest(repoName string, apps []App) *Suggestion {
 	var best *Suggestion
 	tie := false
 	for _, a := range apps {
-		score, reason := 0.0, ""
-		consider := func(sc float64, why string) {
-			if sc > score {
-				score, reason = sc, why
-			}
-		}
-		code := strings.Join(tokens(a.Code), "")
-		if len(code) >= 2 {
-			if code == rJoined {
-				consider(1.0, fmt.Sprintf("il nome coincide con il codice «%s»", a.Code))
-			}
-			for _, t := range rt {
-				if t == code {
-					consider(0.92, fmt.Sprintf("il codice «%s» è nel nome", a.Code))
-				}
-			}
-		}
-		at := tokens(a.Name)
-		if len(at) > 0 {
-			if strings.Join(at, "") == rJoined {
-				consider(0.97, "stesso nome")
-			}
-			aCore := core(at)
-			aCoreJoined := strings.Join(aCore, "")
-			if aCoreJoined == rCoreJoined {
-				consider(0.9, "stesso nome, a meno delle parole tecniche")
-			}
-			if j := jaccard(rCore, aCore); j >= 0.5 {
-				consider(0.6+0.3*j, fmt.Sprintf("parole in comune con «%s»", a.Name))
-			}
-			if len(aCoreJoined) >= 4 && len(rCoreJoined) >= 4 {
-				if r := similarity(aCoreJoined, rCoreJoined); r >= 0.75 {
-					consider(0.6+0.25*(r-0.75)/0.25, fmt.Sprintf("nome simile a «%s» (%.0f%%)", a.Name, r*100))
-				}
-				if strings.Contains(rCoreJoined, aCoreJoined) && len(aCoreJoined) >= 5 {
-					consider(0.75, fmt.Sprintf("il nome contiene «%s»", a.Name))
-				}
-			}
-		}
+		score, reason := scoreApp(a, rt, rJoined, rCore, rCoreJoined)
 		if score < minScore {
 			continue
 		}
