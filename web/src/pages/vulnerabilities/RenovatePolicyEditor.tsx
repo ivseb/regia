@@ -4,12 +4,12 @@
 // override e blocco dei pacchetti sotto correzione. Da qui Regia genera il renovate.json di ogni servizio.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr, type Key } from "../../i18n/core";
-import { ErrorNote, SectionTitle } from "../../ui";
-import { CRIT_NAME, type FixCrit } from "../../vulnApi";
-import { campaignApi, type RenovatePolicy, type RenovatePolicyView } from "../../vulnCampaignApi";
-import { policyProblems } from "../../vulnCampaign";
+import { ErrorNote, SectionTitle } from "../../components/ui";
+import { CRIT_NAME, type FixCrit } from "../../api/vulnApi";
+import { campaignApi, type RenovatePolicy, type RenovatePolicyView } from "../../api/vulnCampaignApi";
+import { policyProblems } from "./vulnCampaign";
 
 export const UNIONE: Record<string, string> = {
   get none() {

@@ -12,8 +12,8 @@ import {
   type Scorecard,
   type ScorecardDefinition,
 } from "../../api";
-import { OptionSelect, Select } from "../../select";
-import { ErrorNote, ROLE_NAMES, SectionTitle } from "../../ui";
+import { OptionSelect, Select } from "../../components/select";
+import { ErrorNote, ROLE_NAMES, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { AdvancedJson, RowProblems, RowTools, move, problemsOutside, replaceAt } from "./common";

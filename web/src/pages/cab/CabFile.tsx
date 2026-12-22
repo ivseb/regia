@@ -4,10 +4,10 @@ import { useEffect } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
-import type { ChangeView } from "../../changeApi";
+import type { ChangeView } from "../../api/changeApi";
 import { PageHeader, useMe } from "../../shell";
 import { pathOn } from "../../modules";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading } from "../../components/ui";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { reorgApi, type Reorg } from "../../reorgApi";
-import { ErrorNote } from "../../ui";
+import { reorgApi, type Reorg } from "../../api/reorgApi";
+import { ErrorNote } from "../../components/ui";
 import { PageHeader } from "../../shell";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";

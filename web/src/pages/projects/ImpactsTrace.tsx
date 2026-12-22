@@ -3,9 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
 import { call } from "../../api";
-import { Select } from "../../select";
-import { ErrorNote } from "../../ui";
-import { type PlanItem } from "../../projectsApi";
+import { Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
+import { type PlanItem } from "../../api/projectsApi";
 
 type Impact = { key: string; id: string; title: string; note: string; included: boolean; packages: string[] };
 type Trace = { items: Impact[]; minutes: number; actual: number; estimate: number | null; currency: string };

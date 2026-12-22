@@ -4,11 +4,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
-import { SEVERITIES, SEV_NAME, type Detail, type Sev } from "../../vulnApi";
-import { MANUAL_KINDS, findingsApi, type ManualInfo, type ManualKind } from "../../findingsApi";
-import { Select } from "../../select";
-import { ErrorNote } from "../../ui";
-import { Dialog } from "../work-ui";
+import { SEVERITIES, SEV_NAME, type Detail, type Sev } from "../../api/vulnApi";
+import { MANUAL_KINDS, findingsApi, type ManualInfo, type ManualKind } from "../../api/findingsApi";
+import { Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
+import { Dialog } from "../../components/work-ui";
 import { tr } from "../../i18n/core";
 
 const KIND_NAME: Record<string, string> = {

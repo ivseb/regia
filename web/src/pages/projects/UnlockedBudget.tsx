@@ -5,11 +5,11 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
-import { ErrorNote, SectionTitle, date } from "../../ui";
-import { moneyExact } from "../../money";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
+import { moneyExact } from "../../lib/money";
 import { useT } from "../../i18n/react";
-import { projectKeys } from "../../projectsApi";
-import { trancheApi, trancheKeys, type Tranches } from "../../trancheApi";
+import { projectKeys } from "../../api/projectsApi";
+import { trancheApi, trancheKeys, type Tranches } from "../../api/trancheApi";
 
 export function UnlockedBudget({ refKey }: { refKey: string }) {
   const t = useT();

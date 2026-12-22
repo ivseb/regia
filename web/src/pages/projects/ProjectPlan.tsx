@@ -5,12 +5,12 @@
 // Con una baseline, sotto ogni barra c'è in trasparenza la sua posizione nella baseline in vigore;
 // sotto il Gantt, baseline e change request (ProjectBaseline.tsx).
 import { PlanScenario } from "./PlanScenario";
-import { takeRemedy, remedyTarget } from "../Remedy";
+import { takeRemedy, remedyTarget } from "../../components/Remedy";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
-import * as cal from "../../calendar";
+import * as cal from "../../lib/calendar";
 import {
   projectKeys,
   projectsApi,
@@ -18,12 +18,20 @@ import {
   type Phase,
   type PlanItem,
   type ProjectPlan,
-} from "../../projectsApi";
+} from "../../api/projectsApi";
 import { PageHeader } from "../../shell";
-import { EntitySelect } from "../../select";
-import { ErrorNote, Loading } from "../../ui";
+import { EntitySelect } from "../../components/select";
+import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { Markers, NonWorkdays, PX_PER_DAY, TimeHeader, ZoomSwitch, useNarrow, type Zoom } from "../timeline";
+import {
+  Markers,
+  NonWorkdays,
+  PX_PER_DAY,
+  TimeHeader,
+  ZoomSwitch,
+  useNarrow,
+  type Zoom,
+} from "../../components/timeline";
 import { BaselinePanel } from "./ProjectBaseline";
 import { ConfirmStep } from "./ConfirmStep";
 import { CrossDepsPanel, XDepChip } from "./CrossDeps";

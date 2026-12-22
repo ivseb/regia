@@ -1,4 +1,4 @@
-import type { Counts } from "../../testingApi";
+import type { Counts } from "../../api/testingApi";
 
 /** Suggerimento di lettura. Non cambia né il testo originale del caso né il suo esito. */
 export function stepsToRecheck(environment: string, steps: { position: number; action: string; expected: string }[]) {

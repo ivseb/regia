@@ -1,4 +1,4 @@
-import { AiMark } from "../../AiMark";
+import { AiMark } from "../../components/AiMark";
 // Regressione per rischio nella pagina del ciclo: Regia propone i casi da aggiungere con il
 // punteggio e i motivi calcolati (elementi cambiati, file in comune, fallimenti recenti, bug
 // aperti, applicazioni dipendenti); con la funzione «regression» dell'AI pronta, l'ordine e una
@@ -14,8 +14,8 @@ import {
   type RegressionProposal,
   type RegressionView,
   type RiskReason,
-} from "../../testingApi";
-import { ErrorNote, date } from "../../ui";
+} from "../../api/testingApi";
+import { ErrorNote, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
 type T = ReturnType<typeof useT>;

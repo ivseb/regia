@@ -2,16 +2,16 @@ import { useHeaderScope } from "../programs/ScopePicker";
 import { Pages } from "../../components/Pages";
 import { AlreadyStarted } from "./AlreadyStarted";
 // Elenco dei progetti (/projects) e «Nuovo progetto» (/projects/new).
-import { BriefEntry } from "../BriefEntry";
-import { RAG_LABEL, type RAG } from "../../reportApi";
+import { BriefEntry } from "../brief/BriefEntry";
+import { RAG_LABEL, type RAG } from "../../api/reportApi";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, useMe } from "../../shell";
-import { EntitySelect } from "../../select";
-import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading, date, useSingleSubmission } from "../../ui";
-import { plandocApi } from "../../docplanApi";
+import { EntitySelect } from "../../components/select";
+import { EmptyState } from "../../components/emptyState";
+import { ErrorNote, Loading, date, useSingleSubmission } from "../../components/ui";
+import { plandocApi } from "../../api/docplanApi";
 import {
   projectKeys,
   projectsApi,
@@ -19,8 +19,8 @@ import {
   type ProjectSummary,
   type SystemTemplate,
   type Template,
-} from "../../projectsApi";
-import { useTypeNames } from "../../typesApi";
+} from "../../api/projectsApi";
+import { useTypeNames } from "../../api/typesApi";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalName } from "./shared";
 import { PortfolioMap } from "./PortfolioMap";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import type { Definition, ProcessMeta } from "../../api";
 import { ConditionBuilder } from "./ConditionBuilder";
 import { type StepInput } from "./model";

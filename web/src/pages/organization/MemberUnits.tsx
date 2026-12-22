@@ -4,11 +4,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { assignmentsApi } from "../../assignmentsApi";
-import type { AdminMember } from "../../adminApi";
-import { dayText } from "../../substitutesApi";
-import { ErrorNote, SectionTitle } from "../../ui";
-import { Tag } from "../adminUi";
+import { assignmentsApi } from "../../api/assignmentsApi";
+import type { AdminMember } from "../../api/adminApi";
+import { dayText } from "../../api/substitutesApi";
+import { ErrorNote, SectionTitle } from "../../components/ui";
+import { Tag } from "../../components/adminUi";
 import { useT } from "../../i18n/react";
 import { AssignDialog } from "./AssignDialog";
 

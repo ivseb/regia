@@ -2,8 +2,8 @@
 import { useT } from "../../i18n/react";
 import { lookup } from "../../i18n/core";
 import { fmtDate, fmtNumber } from "../../i18n/format";
-import type { IndStatus, IndUnit, IndValue, Indicator, MeasureRef } from "../../indicatorsApi";
-import { RagMark } from "../StatusReports";
+import type { IndStatus, IndUnit, IndValue, Indicator, MeasureRef } from "../../api/indicatorsApi";
+import { RagMark } from "../demand/StatusReports";
 
 type T = ReturnType<typeof useT>;
 /** Testo per una chiave composta a runtime: undefined se il catalogo non l'ha. */

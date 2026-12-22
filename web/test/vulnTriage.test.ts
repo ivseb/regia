@@ -1,4 +1,4 @@
-// Triage delle vulnerabilità e orologio per fase (src/vulnTriage.ts): durate in parole, barra
+// Triage delle vulnerabilità e orologio per fase (src/pages/vulnerabilities/vulnTriage.ts): durate in parole, barra
 // delle fasi, ambito delle dichiarazioni, EPSS, date e controllo del modulo. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ import {
   moreDays,
   stageSegments,
   type Fasi,
-} from "../src/vulnTriage.ts";
+} from "../src/pages/vulnerabilities/vulnTriage.ts";
 
 const fasi = (t: number, f: number, a: number, r: number, current = "done"): Fasi => ({
   triage_hours: t,

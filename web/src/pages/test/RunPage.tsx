@@ -5,17 +5,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
-import { Dialog } from "../work-ui";
-import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } from "../../testingApi";
+import { Dialog } from "../../components/work-ui";
+import { runOutcome, testingApi, type RunStep, type RunView, type StepStatus } from "../../api/testingApi";
 import { AttachmentLinks, OutcomeTag, TestNav } from "./ui";
 import { StartButton } from "./CyclesPage";
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 import { stepsToRecheck } from "./context";
-import { environmentName } from "../../environments";
+import { environmentName } from "../../components/environments";
 
 const BUTTONS: { s: Exclude<StepStatus, "no_run">; cls: string }[] = [
   { s: "passed", cls: "border-ok text-ok" },

@@ -3,9 +3,9 @@
 // chi amministra l'organizzazione. Sta in Configurazione → Change.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { changeApi } from "../../changeApi";
+import { changeApi } from "../../api/changeApi";
 import { useMe } from "../../shell";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
 export function StartChecksList() {

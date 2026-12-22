@@ -2,7 +2,7 @@
 // si sceglie fra i change di Regia (CHG-n); solo se il change vive in un altro sistema si scrive il numero.
 // Il valore è l'id dell'elemento del change oppure il numero esterno: il server li distingue (devsecops/plans.go).
 import { useState } from "react";
-import { EntitySelect } from "../../select";
+import { EntitySelect } from "../../components/select";
 import { useT } from "../../i18n/react";
 
 const isUUID = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);

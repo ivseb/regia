@@ -2,7 +2,7 @@
 // bozza locale che sopravvive a un cambio di pagina, «n modifiche non salvate», «Cosa cambia»
 // (differenze con la versione pubblicata), impatto previsto, Pubblica e Scarta.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ErrorNote } from "../ui";
+import { ErrorNote } from "../components/ui";
 import { useT } from "../i18n/react";
 import type { Change } from "./differences";
 

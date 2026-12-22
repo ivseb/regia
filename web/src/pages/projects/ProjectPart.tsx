@@ -4,14 +4,21 @@
 // Chi può cosa lo dice il server: can_plan (pianifica la parte), can_assign (assegna le quote), can_see_money.
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect } from "../../select";
-import { ErrorNote, SectionTitle, date } from "../../ui";
-import { moneyExact } from "../../money";
+import { EntitySelect } from "../../components/select";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
+import { moneyExact } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import { ItemLink } from "./shared";
 import { QuotaError } from "./UnlockedBudget";
-import { projectKeys, projectsApi, type Part, type Parts, type PlanItem, type PlanItemView } from "../../projectsApi";
-import { roleKeys, rolesApi } from "../../rolesApi";
+import {
+  projectKeys,
+  projectsApi,
+  type Part,
+  type Parts,
+  type PlanItem,
+  type PlanItemView,
+} from "../../api/projectsApi";
+import { roleKeys, rolesApi } from "../../api/rolesApi";
 
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 

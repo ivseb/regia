@@ -1,6 +1,6 @@
-import { bindScopeMember, observeScope } from "./scopeContext";
+import { bindScopeMember, observeScope } from "./lib/scopeContext";
 import { QueryClient } from "@tanstack/react-query";
-import { readMe } from "./authApi";
+import { readMe } from "./api/authApi";
 import { followServerAppearance } from "./appearance";
 import { followServerLanguage } from "./i18n/core";
 

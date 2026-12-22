@@ -1,7 +1,7 @@
 // I valori cancellati si svuotano davvero: prima un campo svuotato restava com'era, senza dirlo,
 // perché il modulo non mandava nulla e il server leggeva il vuoto come «non cambiare». Dove il processo
 // chiede il dato per una fase già raggiunta la pagina dice perché non si può togliere e che cosa fare
-// (internal/engine/lifecycle/clear.go, pages/Blocks.tsx).
+// (internal/engine/lifecycle/clear.go, components/Blocks.tsx).
 import { test, expect } from "@playwright/test";
 import { advance, apiAs, call, login, newRequest, uniq } from "../fixtures";
 

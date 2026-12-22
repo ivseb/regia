@@ -3,10 +3,10 @@
 // restano ferme con il motivo.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { sectestApi, type BulkResult } from "../../sectestApi";
+import { sectestApi, type BulkResult } from "../../api/sectestApi";
 
 type Column = { impact_key: string; application: string };
 

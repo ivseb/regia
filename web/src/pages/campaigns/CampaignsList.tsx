@@ -2,12 +2,12 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader, useMe } from "../../shell";
-import { PortfolioTabs } from "../portfolio-ui";
+import { PortfolioTabs } from "../../components/portfolio-ui";
 import { useT } from "../../i18n/react";
-import { OptionSelect } from "../../select";
-import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading, date, useSingleSubmission } from "../../ui";
-import { campagnaApi } from "../../campagnaApi";
+import { OptionSelect } from "../../components/select";
+import { EmptyState } from "../../components/emptyState";
+import { ErrorNote, Loading, date, useSingleSubmission } from "../../components/ui";
+import { campagnaApi } from "../../api/campagnaApi";
 import { CeilingBar, StatusChip, intervallo } from "./campaign-ui";
 
 // Le campagne di demand: una per esercizio, con la fase corrente e quanto del plafond è già impegnato.

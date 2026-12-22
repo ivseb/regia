@@ -15,7 +15,7 @@ registerHooks({
 });
 
 await setLang("it", false);
-const { actionLabel, adminReviewLabel, currentAction } = await import("../src/auditLabels.ts");
+const { actionLabel, adminReviewLabel, currentAction } = await import("../src/pages/audit/auditLabels.ts");
 
 test("i codici vecchi del registro diventano quelli nuovi", () => {
   assert.equal(currentAction("process.vigore"), "process.validity");

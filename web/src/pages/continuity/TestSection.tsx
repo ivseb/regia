@@ -3,14 +3,21 @@
 // ed evidenza nata entrando in «Eseguito».
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, useModuleDraft } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, useModuleDraft } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { ProblemActions } from "../ProblemActions";
-import { splitMinutes } from "../../continuityModel";
-import { OUTCOMES, continuityApi, withinLimit, type Outcome, type TestInput, type TestView } from "../../continuityApi";
+import { ProblemActions } from "../../components/ProblemActions";
+import { splitMinutes } from "./continuityModel";
+import {
+  OUTCOMES,
+  continuityApi,
+  withinLimit,
+  type Outcome,
+  type TestInput,
+  type TestView,
+} from "../../api/continuityApi";
 import { DurationInput, Minutes, OkMark } from "./ui";
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 
 export function TestSection({ refKey }: { refKey: string }) {
   const q = useQuery({ queryKey: ["continuity", "test", refKey], queryFn: () => continuityApi.test(refKey) });

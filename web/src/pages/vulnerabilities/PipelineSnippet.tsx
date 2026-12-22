@@ -2,7 +2,7 @@
 // `regia-ci scan` (SBOM e vulnerabilità), coerente con gli esempi di ci/ nel repository. L'indirizzo
 // di Regia è già quello della pagina; il token non compare mai: solo il riferimento al segreto.
 import { useEffect, useRef, useState } from "react";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
 
 type Sistema = "github" | "gitea" | "gitlab" | "jenkins" | "azure" | "bitbucket" | "circleci" | "altro" | "curl";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { EntitySelect, Select } from "../../select";
+import { EntitySelect, Select } from "../../components/select";
 import { Picker } from "./Picker";
 import { useD, type Access, type Change, type Desk } from "./model";
 

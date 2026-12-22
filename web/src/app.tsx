@@ -1,7 +1,7 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { router } from "./router";
 import { useLang } from "./i18n/react";
-import { installTabScrolling } from "./tabsScroll";
+import { installTabScrolling } from "./lib/tabsScroll";
 
 installTabScrolling();
 

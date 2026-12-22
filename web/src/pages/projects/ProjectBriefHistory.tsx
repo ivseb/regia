@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { call } from "../../api";
-import type { Passage } from "../../brief";
+import type { Passage } from "../brief/brief";
 import { useT } from "../../i18n/react";
-import { ErrorNote, date } from "../../ui";
-import { BriefEntry } from "../BriefEntry";
+import { ErrorNote, date } from "../../components/ui";
+import { BriefEntry } from "../brief/BriefEntry";
 
 export const kinds = ["br", "analysis", "minutes", "test", "other"] as const;
 export type Row = { ref: number; text: string; test?: string; application?: string; create?: boolean; key?: string };

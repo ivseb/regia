@@ -8,10 +8,10 @@ import { useHistorySearch } from "../../components/HistoryPages";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
-import { Criticality, ErrorNote, SectionTitle, ago } from "../../ui";
-import { Dialog } from "../work-ui";
+import { Criticality, ErrorNote, SectionTitle, ago } from "../../components/ui";
+import { Dialog } from "../../components/work-ui";
 import {
   STAGE_NAME,
   vulnApi,
@@ -22,10 +22,10 @@ import {
   type FixStatus,
   type FixStep,
   type Verdict,
-} from "../../vulnApi";
-import { controlli, copertura, reasonsInOrder, peggiorato, signatureStatus } from "../../vulnFix";
+} from "../../api/vulnApi";
+import { controlli, copertura, reasonsInOrder, peggiorato, signatureStatus } from "./vulnFix";
 import { Due, SevBadge, day, num } from "./parts";
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 
 const PAGE = 25;
 

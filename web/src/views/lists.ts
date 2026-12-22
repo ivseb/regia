@@ -1,5 +1,5 @@
 import { tr } from "../i18n/core";
-import { crumbs } from "../crumbs";
+import { crumbs } from "../lib/crumbs";
 
 // Le liste che usano la stessa barra di filtri, le stesse viste e la stessa tabella
 // (piano, passo 16). La chiave `page` identifica le viste salvate.

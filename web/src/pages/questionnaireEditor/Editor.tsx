@@ -1,12 +1,12 @@
-import { TabRail } from "../../TabRail";
-import { Select } from "../../select";
+import { TabRail } from "../../components/TabRail";
+import { Select } from "../../components/select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, type Problem, type QTemplate, type ReviewOutcome, type TemplateVersion } from "../../api";
-import type { QDefinition } from "../../condition";
-import { reviewsApi } from "../../reviewsApi";
-import { ErrorNote, SectionTitle, date, Loading } from "../../ui";
+import type { QDefinition } from "../../lib/condition";
+import { reviewsApi } from "../../api/reviewsApi";
+import { ErrorNote, SectionTitle, date, Loading } from "../../components/ui";
 import { ScoringPanel, RulesPanel } from "./Scoring";
 import { Preview } from "./Preview";
 import { Field, Structure, type Change } from "./Structure";

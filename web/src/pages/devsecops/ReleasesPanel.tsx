@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DeliveryGuide } from "../change/DeliveryGuide";
 import { usePages } from "../../components/Pages";
-import { PlanOverview } from "../Scope";
+import { PlanOverview } from "../../components/Scope";
 // DevSecOps, «Rilasci e certificazioni» (/releases): un rilascio raccoglie i componenti che escono con lo
 // stesso change, anche uno solo (internal/modules/devsecops/release/relboard.go). Approvato e installato sono due
 // momenti. Sotto: il lavoro non ancora rilasciato e le certificazioni firmate. L'elenco di tutti i rilasci,
@@ -9,13 +9,13 @@ import { PlanOverview } from "../Scope";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { panelsApi, type Componente, type Rilascio } from "../../panelsApi";
-import { releaseName } from "../../releaseNotes";
-import { ErrorNote, Loading } from "../../ui";
+import { panelsApi, type Componente, type Rilascio } from "../../api/panelsApi";
+import { releaseName } from "./releaseNotes";
+import { ErrorNote, Loading } from "../../components/ui";
 import { PlanButton } from "./PlanButton";
 import { useCanCreateChange } from "../change/NewChangeDialog";
-import { GateDelRilascio, GateStatus, useReleaseGate } from "../ReleaseGate";
-import { gateCoverage, releaseChecks, releaseDestinations, type GateCoverage } from "../../releaseGateChecks";
+import { GateDelRilascio, GateStatus, useReleaseGate } from "./ReleaseGate";
+import { gateCoverage, releaseChecks, releaseDestinations, type GateCoverage } from "./releaseGateChecks";
 import { moduleOn, pathOn } from "../../modules";
 import { useMe } from "../../shell";
 import { Azione, Mono, ServiceName, Panel, Sezione, giorno } from "./parts";

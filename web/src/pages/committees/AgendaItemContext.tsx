@@ -1,13 +1,13 @@
 // Il contesto di un punto all'ordine del giorno per chi decide:
 // le decisioni già prese nei passi precedenti, il budget in decisione con quanto resta nell'area e gli avvisi di
 // conflitto d'interesse (internal/modules/governance/context.go).
-import { BudgetInDecision } from "../BudgetInDecision";
+import { BudgetInDecision } from "../budget/BudgetInDecision";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { fmtDate } from "../../i18n/format";
-import { moneyExact } from "../../money";
-import { Markdown } from "../../markdown";
-import type { AgendaItemMore, Conflict } from "../../committeesApi";
+import { moneyExact } from "../../lib/money";
+import { Markdown } from "../../components/markdown";
+import type { AgendaItemMore, Conflict } from "../../api/committeesApi";
 
 const OUTCOME: Record<string, Key> = {
   approved: "work.governance.outcome.approved",

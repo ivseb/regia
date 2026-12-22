@@ -1,13 +1,13 @@
 import { api } from "../../api";
-import { workApi } from "../../workApi";
+import { workApi } from "../../api/workApi";
 import { useMe } from "../../shell";
-import { useStateName } from "../../stateLabels";
-import { Transitions } from "../Transitions";
+import { useStateName } from "../../lib/stateLabels";
+import { Transitions } from "../elements/Transitions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { programsApi, type Defect } from "../../programsApi";
-import { ErrorNote, date } from "../../ui";
+import { programsApi, type Defect } from "../../api/programsApi";
+import { ErrorNote, date } from "../../components/ui";
 import { useLabels, TextField, Choice, grid, Field } from "./Fields";
 
 export function DefectThread({ d }: { d: Defect }) {

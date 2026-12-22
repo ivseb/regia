@@ -3,15 +3,15 @@
 // ambiente); sotto, per l'applicazione, i rami con dove girano. Si aggiorna da sola ogni minuto.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { blocked, perGravita, type InstallationToday } from "../../dashboard";
+import { blocked, perGravita, type InstallationToday } from "../../lib/dashboard";
 import { tr } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
-import { panelsApi, type Ramo } from "../../panelsApi";
-import { ErrorNote, Loading } from "../../ui";
+import { panelsApi, type Ramo } from "../../api/panelsApi";
+import { ErrorNote, Loading } from "../../components/ui";
 import { SeverityBar, Legenda, Lineetta } from "./charts";
 import { Azione, Severe, Mono, ServiceName, Sezione, giorno, gravi, quando } from "./parts";
 import { Difference, PipelineOutcome, DoOnBranch, BranchName } from "./Development";
-import { environmentName, needsProductionLabel } from "../../environments";
+import { environmentName, needsProductionLabel } from "../../components/environments";
 
 const coppia = (c: number, h: number) => `${fmtNumber(c)} / ${fmtNumber(h)}`;
 

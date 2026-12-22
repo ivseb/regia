@@ -7,9 +7,9 @@
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { ErrorNote, ago } from "../../ui";
-import { pulsante } from "../../vulnOps";
-import { opsApi, type RequestInput } from "../../vulnOpsApi";
+import { ErrorNote, ago } from "../../components/ui";
+import { pulsante } from "./vulnOps";
+import { opsApi, type RequestInput } from "../../api/vulnOpsApi";
 import { SPENTO, UnlockWith, OperationStatus } from "./Operations";
 
 /** «Cerca aggiornamenti» sul servizio (id o nome). `nome`: da mostrare quando nella pagina i servizi sono più d'uno. */

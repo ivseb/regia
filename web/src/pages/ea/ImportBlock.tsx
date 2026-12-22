@@ -2,8 +2,8 @@
 // dipendenze, catalogo completo in JSON. Prima una prova senza salvare, poi la conferma.
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote } from "../../ui";
-import { eaApi, type EAImportReport } from "../../eaApi";
+import { ErrorNote } from "../../components/ui";
+import { eaApi, type EAImportReport } from "../../api/eaApi";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 

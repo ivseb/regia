@@ -1,7 +1,7 @@
 // Pezzi comuni di gestione, scheda dell'applicazione e portale del fornitore: lo stato di un
 // affidamento in parole e le date «AAAA-MM-GG» nel giorno locale.
-import type { Assignment } from "../../suppliersApi";
-import { giorno } from "../../suppliersModel";
+import type { Assignment } from "../../api/suppliersApi";
+import { giorno } from "./suppliersModel";
 import { fmtDate } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Config, Settings } from "../../programsApi";
+import type { Config, Settings } from "../../api/programsApi";
 import { Field, useLabels } from "./Fields";
 
 export function ProgramSpaces({

@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { programsApi, type Overview } from "../../programsApi";
-import { ErrorNote, date } from "../../ui";
+import { programsApi, type Overview } from "../../api/programsApi";
+import { ErrorNote, date } from "../../components/ui";
 import { useLabels, TextField, grid, panel } from "./Fields";
 
 export function MyConditions({ items }: { items: Overview["conditions"] }) {

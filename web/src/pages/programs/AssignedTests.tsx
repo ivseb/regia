@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { testingApi, type RunView } from "../../testingApi";
-import type { Overview } from "../../programsApi";
-import { ErrorNote } from "../../ui";
+import { testingApi, type RunView } from "../../api/testingApi";
+import type { Overview } from "../../api/programsApi";
+import { ErrorNote } from "../../components/ui";
 import { useLabels, panel, Field, Choice } from "./Fields";
 
 export function AssignedTests({ tasks }: { tasks: Overview["tasks"] }) {

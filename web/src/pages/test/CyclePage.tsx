@@ -4,19 +4,19 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
-import { Dialog } from "../work-ui";
-import { executedPct, folderPathOf, testingApi, type CycleView } from "../../testingApi";
+import { Dialog } from "../../components/work-ui";
+import { executedPct, folderPathOf, testingApi, type CycleView } from "../../api/testingApi";
 import { CountsBar, KindTag, OutcomeTag, TestNav } from "./ui";
 import { CycleDialog, StartButton } from "./CyclesPage";
 import { AcceptancePlan } from "../programs/AcceptancePlan";
 import { AcceptanceBlock, kindName } from "./Acceptance";
 import { RegressionProposals } from "./RegressionProposals";
-import { Markdown } from "../../markdown";
-import { environmentName } from "../../environments";
+import { Markdown } from "../../components/markdown";
+import { environmentName } from "../../components/environments";
 
 export function CyclePage({ id }: { id: string }) {
   const t = useT();

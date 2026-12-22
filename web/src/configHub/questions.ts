@@ -8,7 +8,7 @@ import type { Me } from "../api";
 import { tr, type Key } from "../i18n/core";
 import { pathVisible } from "../modules";
 import { hasAnyPerm, norm } from "./configIndex";
-import { managesAny, type ConfigArea } from "../ownersModel";
+import { managesAny, type ConfigArea } from "../pages/configuration/ownersModel";
 
 type Def = {
   id: string;

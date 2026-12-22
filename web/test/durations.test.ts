@@ -1,7 +1,7 @@
 // Durate scritte a mano nel foglio ore: `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseMinutes } from "../src/durations.ts";
+import { parseMinutes } from "../src/pages/work/durations.ts";
 
 test("le forme del server restano", () => {
   assert.equal(parseMinutes(""), 0);

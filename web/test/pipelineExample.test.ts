@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { pipelineExample } from "../src/pipelineExample.ts";
+import { pipelineExample } from "../src/pages/devsecops/pipelineExample.ts";
 
 test("CLI e passo GitHub Actions inviano lo stesso JSON a un ricevitore isolato", async () => {
   const results: unknown[] = [];

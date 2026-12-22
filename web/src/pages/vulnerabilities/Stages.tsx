@@ -4,9 +4,9 @@ import { useFilteredPages } from "../../components/Pages";
 // Il tempo si divide in smistamento, correzione, approvazione e rilascio: il confronto tra team
 // non punisce chi aspetta la firma di un altro.
 import { tr } from "../../i18n/core";
-import { SectionTitle } from "../../ui";
-import type { PhaseStats } from "../../vulnApi";
-import { FASI, stageLegend, stageSegments, type Fase, type Fasi } from "../../vulnTriage";
+import { SectionTitle } from "../../components/ui";
+import type { PhaseStats } from "../../api/vulnApi";
+import { FASI, stageLegend, stageSegments, type Fase, type Fasi } from "./vulnTriage";
 import { FASE_NAME, durationText } from "./parts";
 
 const FASE_TONE: Record<Fase, string> = { triage: "bg-fg/25", fix: "bg-fg/50", approval: "bg-fg/75", release: "bg-fg" };

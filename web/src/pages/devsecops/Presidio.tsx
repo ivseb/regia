@@ -3,13 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { tr } from "../../i18n/core";
 import { useMe } from "../../shell";
-import { reads } from "../../reads";
+import { reads } from "../../lib/reads";
 import { call } from "../../api";
-import { gateApi } from "../../gateApi";
-import { polApi } from "../../policyApi";
+import { gateApi } from "../../api/gateApi";
+import { polApi } from "../../api/policyApi";
 import { pathVisible } from "../../modules";
 import { Pages } from "../../components/Pages";
-import { Loading, ErrorNote } from "../../ui";
+import { Loading, ErrorNote } from "../../components/ui";
 import { Panel, Sezione } from "./parts";
 import { useExposure } from "./ExposureBlock";
 

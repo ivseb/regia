@@ -1,9 +1,9 @@
 // Pezzi comuni della campagna di demand: stato, barra del plafond e testi delle date.
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { moneyShort } from "../../money";
-import { date } from "../../ui";
-import type { CampaignStage, CampaignStatus, Scadenza } from "../../campagnaApi";
+import { moneyShort } from "../../lib/money";
+import { date } from "../../components/ui";
+import type { CampaignStage, CampaignStatus, Scadenza } from "../../api/campagnaApi";
 
 const STATI: Record<CampaignStatus, Key> = {
   draft: "campaign.stato.draft",

@@ -4,15 +4,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { projectsApi } from "../../projectsApi";
-import { plandocApi, type PlanTemplate } from "../../docplanApi";
+import { projectsApi } from "../../api/projectsApi";
+import { plandocApi, type PlanTemplate } from "../../api/docplanApi";
 import type { Key } from "../../i18n/core";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { factValueNames, humanFact } from "../processEditor/model";
 import { phrase } from "../../configHub/groups";
-import { useTypeFacts } from "../../configHubApi";
+import { useTypeFacts } from "../../api/configHubApi";
 
 /** Le fasi dei modelli di sistema che hanno una riga di spiegazione. */
 const FASI = [

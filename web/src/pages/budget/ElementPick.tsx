@@ -3,7 +3,7 @@
 // il nome si legge una volta dall'elemento, poi il selettore lavora con gli id come sempre.
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
-import { EntitySelect } from "../../select";
+import { EntitySelect } from "../../components/select";
 
 /** I tipi a cui si legano budget, costi, ore ed earned value. */
 export const FINANCE_TYPES = ["business_request", "project"];

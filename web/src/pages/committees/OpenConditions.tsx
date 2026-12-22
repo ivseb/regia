@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { call } from "../../api";
 import { useT } from "../../i18n/react";
-import { date } from "../../ui";
+import { date } from "../../components/ui";
 
 export type OpenCondition = {
   id: string;

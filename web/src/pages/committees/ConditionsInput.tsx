@@ -1,8 +1,8 @@
 // Le condizioni di un'approvazione una per una: il testo, chi la deve
 // soddisfare e la scadenza. Senza responsabile la condizione va a chi ha chiesto l'approvazione.
-import { EntitySelect } from "../../select";
+import { EntitySelect } from "../../components/select";
 import { useT } from "../../i18n/react";
-import type { ConditionInput } from "../../committeesApi";
+import type { ConditionInput } from "../../api/committeesApi";
 
 export const emptyCondition = (): ConditionInput => ({ text: "" });
 

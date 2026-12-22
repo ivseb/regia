@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { executedPct, stepsToRecheck } from "../src/pages/test/context.ts";
-import { certificateComparison, certificatePath } from "../src/pages/certificateCompare.ts";
+import { certificateComparison, certificatePath } from "../src/pages/change/certificateCompare.ts";
 
 test("Il promemoria distingue riferimenti espliciti all’ambiente da parole generiche", () => {
   const steps = [

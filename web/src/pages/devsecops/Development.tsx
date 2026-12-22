@@ -14,12 +14,12 @@ import {
   type Pipeline,
   type Ramo,
   type ServiceInDevelopment,
-} from "../../panelsApi";
-import { Select } from "../../select";
-import { ErrorNote, Loading } from "../../ui";
-import { Dialog } from "../work-ui";
+} from "../../api/panelsApi";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading } from "../../components/ui";
+import { Dialog } from "../../components/work-ui";
 import { Apri, Azione, Mono, ServiceName, Panel, Scelta, Sezione, giorno, quando } from "./parts";
-import { environmentName } from "../../environments";
+import { environmentName } from "../../components/environments";
 
 export type DevelopmentSearch = { view?: "updates"; app?: string; who?: "people" | "bots"; attention?: boolean };
 

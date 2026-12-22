@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { programsApi, type Plan, type Target } from "../../programsApi";
-import { ErrorNote } from "../../ui";
+import { programsApi, type Plan, type Target } from "../../api/programsApi";
+import { ErrorNote } from "../../components/ui";
 import { useLabels, Choice, grid, panel, Field } from "./Fields";
 import { Conditions } from "./Conditions";
 

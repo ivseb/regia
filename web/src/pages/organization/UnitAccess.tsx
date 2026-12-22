@@ -2,14 +2,14 @@ import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { orgApi, type OrgUnitNode } from "../../api";
-import { adminApi } from "../../adminApi";
-import { programsApi } from "../../programsApi";
-import { ErrorNote, Loading } from "../../ui";
+import { adminApi } from "../../api/adminApi";
+import { programsApi } from "../../api/programsApi";
+import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { Choice, useLabels } from "../programs/Fields";
-import { Dialog } from "../work-ui";
+import { Dialog } from "../../components/work-ui";
 
-const AccountEditor = lazy(() => import("../Admin").then((m) => ({ default: m.AccountEditor })));
+const AccountEditor = lazy(() => import("../admin/Admin").then((m) => ({ default: m.AccountEditor })));
 
 export function UnitAccess({ unit, parents }: { unit: OrgUnitNode; parents: string[] }) {
   const l = useLabels();

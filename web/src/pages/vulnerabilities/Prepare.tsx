@@ -12,10 +12,10 @@ import { UnmappedServices } from "../devsecops/PipelineGuide";
 import { FlowHealth } from "./FlowHealth";
 import { cveOnly, featureOn } from "../../modules";
 import { PageHeader, useMe } from "../../shell";
-import { crumbs } from "../../crumbs";
-import { Select } from "../../select";
+import { crumbs } from "../../lib/crumbs";
+import { Select } from "../../components/select";
 import { tr, type Key } from "../../i18n/core";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import {
   PREP_STEPS,
   integrationPage,
@@ -28,12 +28,12 @@ import {
   type PrepStep,
   type PrepStepKey,
   type PrepView,
-} from "../../prepareApi";
+} from "../../api/prepareApi";
 import { day } from "./parts";
 import { PipelineSnippet } from "./PipelineSnippet";
 import { OP_KIND_NAME } from "./Operations";
 import { EnvironmentsAndBranches, environmentsStatus } from "./EnvironmentsAndBranches";
-import { dsoApi, type Config } from "../../devsecopsApi";
+import { dsoApi, type Config } from "../../api/devsecopsApi";
 
 const STATE_MARK: Record<PrepState, string> = { done: "bg-ok", todo: "bg-flag", na: "bg-hair" };
 

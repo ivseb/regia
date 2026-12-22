@@ -1,4 +1,4 @@
-// Nessun <select> nativo fuori dal selettore comune (src/select.tsx): le tendine senza ricerca sono
+// Nessun <select> nativo fuori dal selettore comune (src/components/select.tsx): le tendine senza ricerca sono
 // scomode con molte voci. Un'eccezione si dichiara con un commento «select-nativo: motivo» sulla
 // riga stessa o su una delle due righe sopra.
 import { test } from "node:test";
@@ -15,10 +15,10 @@ function files(dir: string): string[] {
   });
 }
 
-test("nessun <select> nativo fuori da src/select.tsx, salvo eccezioni commentate", () => {
+test("nessun <select> nativo fuori da src/components/select.tsx, salvo eccezioni commentate", () => {
   const bad: string[] = [];
   for (const f of files(root)) {
-    if (relative(root, f) === "select.tsx") continue;
+    if (relative(root, f) === "components/select.tsx") continue;
     const lines = readFileSync(f, "utf8").split("\n");
     lines.forEach((l, i) => {
       if (!/<select(\s|>|$)/.test(l)) return;
@@ -29,6 +29,6 @@ test("nessun <select> nativo fuori da src/select.tsx, salvo eccezioni commentate
   assert.deepEqual(
     bad,
     [],
-    `<select> nativo non ammesso (usare Select/EntitySelect da src/select.tsx): ${bad.join(", ")}`,
+    `<select> nativo non ammesso (usare Select/EntitySelect da src/components/select.tsx): ${bad.join(", ")}`,
   );
 });

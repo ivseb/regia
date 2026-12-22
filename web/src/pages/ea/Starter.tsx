@@ -1,7 +1,7 @@
 // Stato vuoto delle pagine di lavoro dell'architettura: a cosa serve la pagina, cosa si sblocca
 // compilandola e le due strade per cominciare (a mano o da CSV).
 import type { ReactNode } from "react";
-import { EmptyState } from "../../emptyState";
+import { EmptyState } from "../../components/emptyState";
 import { useT } from "../../i18n/react";
 import { ImportBlock } from "./ImportBlock";
 

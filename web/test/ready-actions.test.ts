@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { setLang } from "../src/i18n/core.ts";
-import type { Me } from "../src/api.ts";
+import type { Me } from "../src/api/index.ts";
 
 registerHooks({
   resolve(specifier, context, next) {
@@ -21,7 +21,7 @@ registerHooks({
 await setLang("it", false);
 const { whatToDo } = await import("../src/configHub/questions.ts");
 const { configEntries } = await import("../src/configHub/configIndex.ts");
-const { AZIONI, isAction } = await import("../src/readyActionsModel.ts");
+const { AZIONI, isAction } = await import("../src/pages/guided/readyActionsModel.ts");
 
 type Config = NonNullable<NonNullable<Me["active_tenant"]>["config"]>;
 const me = (permissions: string[], config?: Config): Me => ({

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { setLang } from "../src/i18n/core.ts";
-import type { Me } from "../src/api.ts";
+import type { Me } from "../src/api/index.ts";
 
 // L'indice guarda i moduli accesi (modules.ts), che importano il client dell'API: qui basta il
 // filtro sui percorsi, quindi «./api» diventa un modulo vuoto e gli import senza estensione

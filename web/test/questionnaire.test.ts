@@ -6,7 +6,7 @@ import { setLang } from "../src/i18n/core.ts";
 
 // Il catalogo si carica prima dei test: i testi dei modelli vengono da lì.
 await setLang("it", false);
-import { evaluate, points, proposedOutcome, type QDefinition } from "../src/condition.ts";
+import { evaluate, points, proposedOutcome, type QDefinition } from "../src/lib/condition.ts";
 import {
   analyze,
   changeType,

@@ -1,4 +1,4 @@
-// Certificazione del rilascio e impostazioni dei rilasci: la logica non visiva (src/certification.ts).
+// Certificazione del rilascio e impostazioni dei rilasci: la logica non visiva (src/lib/certification.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -13,7 +13,7 @@ import {
   spaceKey,
   testTotals,
   visibleSections,
-} from "../src/certification.ts";
+} from "../src/lib/certification.ts";
 
 const ALL = ["change", "releases", "items", "tests", "sonar", "security", "gate"] as const;
 const item = (key: string, group: string) =>

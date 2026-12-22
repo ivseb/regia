@@ -5,12 +5,12 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { releasesApi, type AssetReleaseForm, type AssetReleaseRow } from "../../releasesApi";
-import { ErrorNote, Loading } from "../../ui";
-import { EntitySelect, Select } from "../../select";
+import { releasesApi, type AssetReleaseForm, type AssetReleaseRow } from "../../api/releasesApi";
+import { ErrorNote, Loading } from "../../components/ui";
+import { EntitySelect, Select } from "../../components/select";
 import { Mono } from "./parts";
 import { ChangeField } from "./ChangeField";
-import { environmentName } from "../../environments";
+import { environmentName } from "../../components/environments";
 
 const campo = "flex min-w-0 flex-col gap-1";
 const chiave = (r: AssetReleaseRow) => r.service_id || r.application_id;

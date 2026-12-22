@@ -1,8 +1,8 @@
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type FactInfo } from "../../api";
-import { ErrorNote } from "../../ui";
+import { ErrorNote } from "../../components/ui";
 import {
   OPS,
   conditionError,
@@ -17,7 +17,7 @@ import {
 } from "./model";
 import { Explain } from "./Explain";
 import { completeRows, fromGroups, phrase, toGroups, type CondGroups } from "../../configHub/groups";
-import { homeApi, useTypeFacts, type CondCount } from "../../configHubApi";
+import { homeApi, useTypeFacts, type CondCount } from "../../api/configHubApi";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
 import { tr } from "../../i18n/core";

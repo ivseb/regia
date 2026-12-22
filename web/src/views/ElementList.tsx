@@ -5,17 +5,17 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api, ApiError, queryApi, type Element } from "../api";
-import type { RefLabel } from "../fieldsApi";
+import type { RefLabel } from "../api/fieldsApi";
 import { useHeaderScope } from "../pages/programs/ScopePicker";
 import { PageHeader, useMe } from "../shell";
 import { QueryBar } from "../query";
-import { ErrorNote } from "../ui";
+import { ErrorNote } from "../components/ui";
 import { ElementTable, type Selection, type TitleCell } from "./ElementTable";
 import { FilterChips } from "./FilterChips";
 import { ViewsBar } from "./ViewsBar";
 import type { ListConfig } from "./lists";
 import { viewsApi, type SavedView, type ViewKind, type ViewSettings } from "./viewsApi";
-import { useTypeNames } from "../typesApi";
+import { useTypeNames } from "../api/typesApi";
 import { useT } from "../i18n/react";
 import { hasEmptyState, EmptyList } from "./EmptyList";
 

@@ -1,11 +1,11 @@
-import { roleLabel } from "../RepositoryRoleField";
+import { roleLabel } from "../devsecops/RepositoryRoleField";
 import { DiscoveryText } from "./DiscoveryText";
 import { AIUnavailable, CompanyEvidence, SourceLabel, useEvidence } from "./CompanyEvidence";
 import { createPortal } from "react-dom";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useEffect, useRef, useState } from "react";
-import { AiMark } from "../../AiMark";
-import { ErrorNote } from "../../ui";
+import { AiMark } from "../../components/AiMark";
+import { ErrorNote } from "../../components/ui";
 import { key, send, useD, type Desk, type Kind, type Label, type Proposal } from "./model";
 import type { Draft } from "./Records";
 

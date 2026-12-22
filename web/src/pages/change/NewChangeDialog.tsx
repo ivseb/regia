@@ -5,10 +5,10 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { changeApi, type ChangeClass } from "../../changeApi";
-import { EntitySelect } from "../../select";
+import { changeApi, type ChangeClass } from "../../api/changeApi";
+import { EntitySelect } from "../../components/select";
 import { useMe } from "../../shell";
-import { ErrorNote, useSingleSubmission } from "../../ui";
+import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
 const CLASSES: ChangeClass[] = ["Normale", "Standard", "Emergenza"];

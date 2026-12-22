@@ -2,8 +2,8 @@
 // processo regolato governa: «Sviluppo, 4 di 7» con il suo cancello e chi decide. Lo stato del ciclo di vita
 // («In pianificazione») resta un'etichetta, accanto, e «Avvia l'esecuzione» un'azione secondaria.
 import { usePiano } from "./AreasWork";
-import { type Phase } from "../../projectsApi";
-import { date } from "../../ui";
+import { type Phase } from "../../api/projectsApi";
+import { date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { currentPhase } from "./PhaseControls";
 import { BookNext } from "../agenda/ItemAgenda";

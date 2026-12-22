@@ -1,8 +1,8 @@
-import { scopeHeader } from "./scopeContext";
+import { scopeHeader } from "./lib/scopeContext";
 import type { ChangeEffects, Problem } from "./api";
-import { askByAdminReason, BY_ADMIN_REASON, REASON_HEADER } from "./byAdmin";
+import { askByAdminReason, BY_ADMIN_REASON, REASON_HEADER } from "./lib/byAdmin";
 import { errorText, tr } from "./i18n/core";
-import { withoutField } from "./errorDetail";
+import { withoutField } from "./lib/errorDetail";
 
 export class ApiError extends Error {
   constructor(

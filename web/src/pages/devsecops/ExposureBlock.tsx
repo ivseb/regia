@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { tr } from "../../i18n/core";
 import { call } from "../../api";
 import { Pages, useFilteredPages } from "../../components/Pages";
-import { Loading, ErrorNote } from "../../ui";
+import { Loading, ErrorNote } from "../../components/ui";
 import { Sezione } from "./parts";
 type Supplier = {
   id: string;

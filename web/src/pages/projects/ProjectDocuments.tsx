@@ -5,14 +5,14 @@ import { ProjectBriefHistory } from "./ProjectBriefHistory";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { kb } from "../../knowledgeApi";
-import { projectsApi } from "../../projectsApi";
-import { EmptyState } from "../../emptyState";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
+import { kb } from "../../api/knowledgeApi";
+import { projectsApi } from "../../api/projectsApi";
+import { EmptyState } from "../../components/emptyState";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { DocumentPlanTab } from "./DocumentPlanTab";
-import { plandocApi } from "../../docplanApi";
+import { plandocApi } from "../../api/docplanApi";
 
 export function ProjectDocuments({ refKey }: { refKey: string }) {
   const t = useT();

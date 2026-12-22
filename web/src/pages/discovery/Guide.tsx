@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AiMark } from "../../AiMark";
-import { ErrorNote } from "../../ui";
+import { AiMark } from "../../components/AiMark";
+import { ErrorNote } from "../../components/ui";
 import { CompanyEvidence, useEvidence } from "./CompanyEvidence";
 import { GuideHistory, type Turn, type DraftKind } from "./GuideHistory";
 import { runAnalysis, destination, task } from "./analysis";

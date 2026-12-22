@@ -1,11 +1,11 @@
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useState } from "react";
 import { Recovery, RecoveryHistory } from "./CVERecovery";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
-import { adminApi } from "../../adminApi";
+import { adminApi } from "../../api/adminApi";
 import { useT } from "../../i18n/react";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { cveChoices, type CVEFeature } from "../../modules";
 import { useMe } from "../../shell";
 

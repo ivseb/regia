@@ -3,12 +3,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { GovBody } from "../../api";
-import { CabContext, cabSession } from "../../cabSessionApi";
+import { CabContext, cabSession } from "../../api/cabSessionApi";
 import { PageHeader, useMe } from "../../shell";
-import { ErrorNote, Loading } from "../../ui";
-import { managesAll } from "../../ownersApi";
+import { ErrorNote, Loading } from "../../components/ui";
+import { managesAll } from "../../api/ownersApi";
 import { useT } from "../../i18n/react";
-import { dayTime, BodyForm, DaRatificare, NewMeeting } from "../Governance";
+import { dayTime, BodyForm, DaRatificare, NewMeeting } from "../committees/Governance";
 import { CabInbox } from "./CabFile";
 
 export function CabDesk() {

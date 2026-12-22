@@ -95,7 +95,7 @@ export type View = {
       repository?: string;
       revision?: string;
       catalog_application?: string;
-      role?: import("../../applicationSourcesApi").RepositoryRole;
+      role?: import("../../api/applicationSourcesApi").RepositoryRole;
       versions: boolean;
       application_version: boolean;
     }

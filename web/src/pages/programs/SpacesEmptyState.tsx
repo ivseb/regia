@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { EmptyState } from "../../emptyState";
+import { EmptyState } from "../../components/emptyState";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
 import { useHeaderScope } from "./ScopePicker";

@@ -12,7 +12,7 @@ import {
   type QSection,
   type QType,
   type Question,
-} from "../../condition.ts";
+} from "../../lib/condition.ts";
 import type { FactInfo } from "../../api";
 import { tr } from "../../i18n/core.ts";
 

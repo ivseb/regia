@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { call, login, uniq, expectNoHorizontalScroll } from "../fixtures";
-import type { ImportReport } from "../../src/knowledgeApi";
+import type { ImportReport } from "../../src/api/knowledgeApi";
 
 test("grafico e schizzo restano modificabili dopo il salvataggio e il passaggio da ZIP", async ({ page }) => {
   await login(page, "admin");

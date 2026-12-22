@@ -1,8 +1,8 @@
-import { AssistantScope } from "./assistantScope";
+import { AssistantScope } from "./pages/ai/assistantScope";
 import { sessionQuery } from "./session";
-import { Select } from "./select";
+import { Select } from "./components/select";
 import { ScopePicker } from "./pages/programs/ScopePicker";
-import { OtherOrganization, useTodoElsewhere } from "./otherOrganizations";
+import { OtherOrganization, useTodoElsewhere } from "./components/otherOrganizations";
 import {
   Fragment,
   lazy,
@@ -18,13 +18,13 @@ import {
 } from "react";
 import { Navigate, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { tempoApi } from "./tempoApi";
+import { tempoApi } from "./api/tempoApi";
 import { api, ApiError, collab, type Me } from "./api";
-import { todoApi } from "./todoApi";
-import { AiActivity, AiMark } from "./AiMark";
-import { aiApi } from "./aiApi";
+import { todoApi } from "./api/todoApi";
+import { AiActivity, AiMark } from "./components/AiMark";
+import { aiApi } from "./api/aiApi";
 import { applyTheme, getTheme, type Theme } from "./theme";
-import { ErrorNote } from "./ui";
+import { ErrorNote } from "./components/ui";
 import { useLiveUpdates } from "./live";
 import {
   createKinds,
@@ -50,20 +50,20 @@ import {
   type NavItem,
   type NavSection,
 } from "./nav";
-import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./moduleIcon";
-import { useExplain } from "./tidy";
-import { useTypeNames } from "./typesApi";
+import { Avatar, ModuleChip, uiIconOfPath, uiModuleOfPath } from "./components/moduleIcon";
+import { useExplain } from "./components/tidy";
+import { useTypeNames } from "./api/typesApi";
 import { cveOnly, moduleOfPath, moduleOn, pathAfterSwitch, pathOn, type ModuleKey } from "./modules";
 import { useT } from "./i18n/react";
-import { Logo, SourceLink } from "./brand";
-import { SetupStrip } from "./pages/SetupStrip";
-import { SandboxBar } from "./pages/SandboxBar";
-import { OrganizationSuspended } from "./pages/OrganizationSuspended";
+import { Logo, SourceLink } from "./components/brand";
+import { SetupStrip } from "./pages/setup/SetupStrip";
+import { SandboxBar } from "./pages/setup/SandboxBar";
+import { OrganizationSuspended } from "./pages/admin/OrganizationSuspended";
 import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
-import { startVisita, useVisita } from "./visita";
-import { useCriticalityLabels } from "./criticality";
-import { canSimulate, openSimulate, useSimulateOpen } from "./impersonate";
+import { startVisita, useVisita } from "./pages/guided/visita";
+import { useCriticalityLabels } from "./lib/criticality";
+import { canSimulate, openSimulate, useSimulateOpen } from "./pages/admin/impersonate";
 
 // Palette dei comandi: si carica alla prima apertura (piano, passo 16).
 const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.CommandPalette })));
@@ -71,15 +71,15 @@ const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.
 const KeyboardLayer = lazy(() => import("./keyboard").then((m) => ({ default: m.KeyboardLayer })));
 // Pannello «Assistente» (pages/Assistant.tsx): si carica alla prima apertura.
 // Motivazione delle azioni d'ufficio dell'amministratore (byAdmin.ts): un dialogo solo per tutte le pagine.
-const ByAdminDialog = lazy(() => import("./pages/ByAdminDialog").then((m) => ({ default: m.ByAdminDialog })));
-const AssistantPanel = lazy(() => import("./pages/Assistant").then((m) => ({ default: m.AssistantPanel })));
+const ByAdminDialog = lazy(() => import("./pages/admin/ByAdminDialog").then((m) => ({ default: m.ByAdminDialog })));
+const AssistantPanel = lazy(() => import("./pages/ai/Assistant").then((m) => ({ default: m.AssistantPanel })));
 // Visita guidata «La storia di una richiesta» (pages/GuidedTour.tsx): si carica quando si avvia.
-const GuidedTour = lazy(() => import("./pages/GuidedTour").then((m) => ({ default: m.GuidedTour })));
+const GuidedTour = lazy(() => import("./pages/guided/GuidedTour").then((m) => ({ default: m.GuidedTour })));
 // Simulare un utente (impersonate.ts, pages/ImpersonateUser.tsx): la finestra di scelta e la barra in basso; si
 // caricano solo per chi sta simulando o apre la scelta.
-const SimulateLayer = lazy(() => import("./pages/ImpersonateUser").then((m) => ({ default: m.SimulateLayer })));
+const SimulateLayer = lazy(() => import("./pages/admin/ImpersonateUser").then((m) => ({ default: m.SimulateLayer })));
 // Accesso (pages/Login.tsx, con il secondo passo dell'MFA): si carica solo senza sessione.
-const Login = lazy(() => import("./pages/Login").then((m) => ({ default: m.Login })));
+const Login = lazy(() => import("./pages/auth/Login").then((m) => ({ default: m.Login })));
 // Portale del fornitore (pages/suppliers/Portal.tsx): un guscio suo, che non chiama le API interne.
 const SupplierShell = lazy(() => import("./pages/suppliers/Portal").then((m) => ({ default: m.SupplierShell })));
 

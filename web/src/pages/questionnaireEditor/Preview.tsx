@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import type { FactInfo, ReviewOutcome } from "../../api";
-import { evaluate, type Facts, type QDefinition } from "../../condition";
-import { DerivedList, Questionnaire, ScoreBox } from "../Reviews";
-import { SectionTitle } from "../../ui";
+import { evaluate, type Facts, type QDefinition } from "../../lib/condition";
+import { DerivedList, Questionnaire, ScoreBox } from "../reviews/Reviews";
+import { SectionTitle } from "../../components/ui";
 import { allQuestions, extremeAnswers, usedFacts } from "./model";
 import { useT } from "../../i18n/react";
 

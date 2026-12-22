@@ -2,7 +2,7 @@
 // di ProposeKey in internal/modules/work/teams/spaces.go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOARD_KEY_RE, proposeKey } from "../src/boardKey.ts";
+import { BOARD_KEY_RE, proposeKey } from "../src/pages/work/boardKey.ts";
 
 test("la chiave proposta segue quella del server", () => {
   assert.equal(proposeKey("Web"), "WEB");

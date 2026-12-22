@@ -1,8 +1,8 @@
 import { refreshScope } from "./ScopePicker";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { programsApi, type Mandate } from "../../programsApi";
-import { ErrorNote, Loading } from "../../ui";
+import { programsApi, type Mandate } from "../../api/programsApi";
+import { ErrorNote, Loading } from "../../components/ui";
 import { Choice, TextField, grid, panel, useLabels } from "./Fields";
 
 export function Preparation({ program }: { program: string }) {

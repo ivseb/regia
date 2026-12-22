@@ -1,7 +1,7 @@
-// Lo scorrimento sulla decisione che tiene in vista il titolo (web/src/pages/decisionScroll.ts). `pnpm test`.
+// Lo scorrimento sulla decisione che tiene in vista il titolo (web/src/pages/elements/decisionScroll.ts). `pnpm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decisionScroll } from "../src/pages/decisionScroll.ts";
+import { decisionScroll } from "../src/pages/elements/decisionScroll.ts";
 
 test("decisione già in vista: non si scorre", () => {
   assert.equal(decisionScroll({ scrollY: 0, viewport: 900, titleTop: 60, decisionTop: 400, decisionBottom: 600 }), 0);

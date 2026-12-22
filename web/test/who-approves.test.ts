@@ -17,7 +17,7 @@ import {
   uniqueRoleNames,
   type Fmt,
 } from "../src/pages/whoApproves/model.ts";
-import type { Rule } from "../src/whoApprovesApi.ts";
+import type { Rule } from "../src/api/whoApprovesApi.ts";
 
 // Al posto del catalogo: la chiave con i parametri, così il test vede cosa si chiede.
 const say = (k: string, p?: Record<string, string | number>) =>

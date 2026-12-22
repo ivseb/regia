@@ -1,8 +1,8 @@
-// Messaggi d'errore del server: senza il nome tecnico del campo davanti (web/src/errorDetail.ts).
+// Messaggi d'errore del server: senza il nome tecnico del campo davanti (web/src/lib/errorDetail.ts).
 // `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withoutField } from "../src/errorDetail.ts";
+import { withoutField } from "../src/lib/errorDetail.ts";
 
 test("il prefisso «<field>: » si toglie", () => {
   assert.equal(withoutField("state: la fase non è raggiungibile", "state"), "la fase non è raggiungibile");

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { aiApi } from "../../aiApi";
+import { aiApi } from "../../api/aiApi";
 import { call } from "../../http";
-import { fmt, today } from "../../calendar";
+import { fmt, today } from "../../lib/calendar";
 import { useT } from "../../i18n/react";
-import type { ProjectPlan } from "../../projectsApi";
-import { Select } from "../../select";
-import { ErrorNote } from "../../ui";
-import { AiMark } from "../../AiMark";
+import type { ProjectPlan } from "../../api/projectsApi";
+import { Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
+import { AiMark } from "../../components/AiMark";
 
 type Step = { title: string; effort: number; after: number; milestone: boolean; reason?: string };
 type Suggestion = { steps: Step[]; advice: string };

@@ -1,7 +1,7 @@
 // Stato vuoto delle liste di un'organizzazione senza nemmeno un elemento di quel tipo: una frase e
 // l'azione giusta, al posto della barra della query e della tabella vuota.
 import { Link } from "@tanstack/react-router";
-import { EmptyState } from "../emptyState";
+import { EmptyState } from "../components/emptyState";
 import { useMe } from "../shell";
 import { useT } from "../i18n/react";
 import type { Key } from "../i18n/core";

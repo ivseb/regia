@@ -2,7 +2,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { emergencyApi } from "../../emergencyApi";
+import { emergencyApi } from "../../api/emergencyApi";
 
 export function EmergencyMenuLink({ onOpen }: { onOpen?: () => void }) {
   const t = useT();

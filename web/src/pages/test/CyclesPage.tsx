@@ -5,17 +5,17 @@ import { useState } from "react";
 import { api } from "../../api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
-import { Dialog } from "../work-ui";
-import { testingApi, type CycleBrief, type CycleInput } from "../../testingApi";
+import { Dialog } from "../../components/work-ui";
+import { testingApi, type CycleBrief, type CycleInput } from "../../api/testingApi";
 import { CountsBar, OutcomeTag, RoleNote, TestNav } from "./ui";
 import { KindProjectFields, kindName } from "./Acceptance";
-import { CYCLE_KINDS } from "../../testingApi";
+import { CYCLE_KINDS } from "../../api/testingApi";
 import type { Key } from "../../i18n/core";
-import { environmentName } from "../../environments";
+import { environmentName } from "../../components/environments";
 
 export type CyclesSearch = {
   status?: string;
@@ -386,7 +386,7 @@ export function CycleDialog({
   sourceKey?: string;
   sourceApp?: { id: string; title: string };
   initial?: CycleInput;
-  cycle?: import("../../testingApi").CycleView;
+  cycle?: import("../../api/testingApi").CycleView;
   onClose: () => void;
 }) {
   const t = useT();

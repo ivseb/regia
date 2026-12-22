@@ -1,7 +1,7 @@
 // Il pulsante principale di un elemento è il passaggio in avanti: `pnpm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { primaryFirst } from "../src/transitions.ts";
+import { primaryFirst } from "../src/lib/transitions.ts";
 
 const t = (to: string, forward?: boolean) => ({
   to,

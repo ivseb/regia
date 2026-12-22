@@ -1,4 +1,4 @@
-// Operazioni fuori produzione (src/vulnOps.ts): gruppi degli stati, pulsante acceso, spento o
+// Operazioni fuori produzione (src/pages/vulnerabilities/vulnOps.ts): gruppi degli stati, pulsante acceso, spento o
 // nascosto, stato del tipo nel catalogo, SHA da approvare, limiti, dettagli tecnici. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import {
   pulsante,
   shaBreve,
   typeStatus,
-} from "../src/vulnOps.ts";
+} from "../src/pages/vulnerabilities/vulnOps.ts";
 
 test("gruppi degli stati: in corso, riuscite, fallite, fermate", () => {
   assert.equal(statusGroup("checking"), "active");

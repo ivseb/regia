@@ -5,17 +5,17 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ThirdPartyLabel } from "../../environments";
+import { ThirdPartyLabel } from "../../components/environments";
 import { tr, type Key } from "../../i18n/core";
 import { fmtDate } from "../../i18n/format";
-import { panelsApi } from "../../panelsApi";
-import { ErrorNote } from "../../ui";
-import type { OpKind } from "../../vulnOps";
-import { opsApi, type RequestInput } from "../../vulnOpsApi";
+import { panelsApi } from "../../api/panelsApi";
+import { ErrorNote } from "../../components/ui";
+import type { OpKind } from "../vulnerabilities/vulnOps";
+import { opsApi, type RequestInput } from "../../api/vulnOpsApi";
 import { PageHeader } from "../../shell";
-import { crumbs } from "../../crumbs";
-import { DevsecopsTabs, ReleasesTabs } from "../portfolio-ui";
-import { Dialog } from "../work-ui";
+import { crumbs } from "../../lib/crumbs";
+import { DevsecopsTabs, ReleasesTabs } from "../../components/portfolio-ui";
+import { Dialog } from "../../components/work-ui";
 
 /** La cornice di un pannello: titolo, schede, e il contenuto con il testo dei pannelli. */
 /** `aiuto`: la frase che spiega il pannello, dietro il «?» del titolo (chiusa di partenza, ricordata per persona). */

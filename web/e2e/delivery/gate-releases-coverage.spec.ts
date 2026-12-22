@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { createTenant, login } from "../fixtures";
-import type { Rilascio } from "../../src/panelsApi";
-import type { ReleaseGate, ReleaseGateItem } from "../../src/gateApi";
+import type { Rilascio } from "../../src/api/panelsApi";
+import type { ReleaseGate, ReleaseGateItem } from "../../src/api/gateApi";
 
 // Fotografia sintetica isolata nel browser. Nessuna modifica alle regole del tenant.
 function release(change: string, waiting: string[], installed: string[] = []): Rilascio {

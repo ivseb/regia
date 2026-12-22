@@ -1,12 +1,12 @@
-import { EntitySelect, Select } from "../../select";
+import { EntitySelect, Select } from "../../components/select";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { processEditorApi, type Definition, type ProcessMeta, type Rule, type RuleAction } from "../../api";
-import { homeApi } from "../../configHubApi";
+import { homeApi } from "../../api/configHubApi";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
-import { requirementsApi } from "../../requirementsApi";
-import { reviewsApi } from "../../reviewsApi";
+import { requirementsApi } from "../../api/requirementsApi";
+import { reviewsApi } from "../../api/reviewsApi";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { ConditionBuilder } from "./ConditionBuilder";

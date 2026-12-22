@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setLang } from "../src/i18n/core.ts";
-import { moneyExact, moneyShort, moneyShortRange } from "../src/money.ts";
+import { moneyExact, moneyShort, moneyShortRange } from "../src/lib/money.ts";
 
 // Intl usa lo spazio non separabile prima del simbolo: nei confronti lo si riduce a uno spazio.
 const n = (s: string) => s.replace(/[  ]/g, " ");

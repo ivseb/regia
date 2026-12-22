@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
 import { fmtNumber, loc } from "../../i18n/format";
-import { GROUP_ALWAYS, moneyExact } from "../../money";
+import { GROUP_ALWAYS, moneyExact } from "../../lib/money";
 import { financeApi, type AllocationNode, type BudgetPeriod, type PeriodStatus } from "../../api";
 import { useMe } from "../../shell";
 

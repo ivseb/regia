@@ -4,7 +4,7 @@
 // (internal/modules/governance/open_steps.go), e dopo la decisione si ricorda dove è rimasta.
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
-import type { AgendaItemMore } from "../../committeesApi";
+import type { AgendaItemMore } from "../../api/committeesApi";
 
 export function DoesNotMoveRequest({ it, after }: { it: AgendaItemMore; after?: boolean }) {
   const t = useT();

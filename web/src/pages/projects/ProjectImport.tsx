@@ -2,15 +2,15 @@ import { useState, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ProjectDoc, type Row, Excerpts, PriorDoc, kinds } from "./ProjectBriefHistory";
-import { requirementsApi } from "../../requirementsApi";
-import { projectsApi, projectKeys } from "../../projectsApi";
+import { requirementsApi } from "../../api/requirementsApi";
+import { projectsApi, projectKeys } from "../../api/projectsApi";
 import { call } from "../../api";
-import type { Draft, Packet } from "../../brief";
+import type { Draft, Packet } from "../brief/brief";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
-import { plandocApi } from "../../docplanApi";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote } from "../../ui";
+import { plandocApi } from "../../api/docplanApi";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
 type Props = {

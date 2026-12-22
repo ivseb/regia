@@ -5,10 +5,10 @@ import { useCallback, useEffect, useRef } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
-import { useTypeNames } from "./typesApi";
+import { useTypeNames } from "./api/typesApi";
 import type { Me } from "./api";
 import { isAuditorProfile, moduleOn, pathVisible } from "./modules";
-import { createsRequests, writesWholeOrg } from "./orgReach";
+import { createsRequests, writesWholeOrg } from "./lib/orgReach";
 
 /** Nome di ogni tipo creabile: quello del tenant (Configurazione → Tipi), con un ripiego. */
 export function useKindLabel(): (k: CreateKind) => string {

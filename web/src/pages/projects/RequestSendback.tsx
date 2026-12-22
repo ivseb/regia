@@ -3,12 +3,12 @@
 // della decisione del business»), la storia delle decisioni e la chiusura con restituzione del budget.
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote, SectionTitle, date } from "../../ui";
-import { moneyExact } from "../../money";
+import { Select } from "../../components/select";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
+import { moneyExact } from "../../lib/money";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { returnApi, returnKeys, type ReturnProject, type ReturnRecord } from "../../sendbackApi";
+import { returnApi, returnKeys, type ReturnProject, type ReturnRecord } from "../../api/sendbackApi";
 import { BudgetRefund } from "../budget/BudgetRefund";
 
 const toCents = (s: string): number | null => {

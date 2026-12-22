@@ -1,6 +1,6 @@
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
-import type { Due, Stage } from "../../riskApi";
+import type { Due, Stage } from "../../api/riskApi";
 import { dueAmount, dueOf, dueText, dueUnit, ordered, parseDue, timeline, type DueUnit } from "./model";
 
 // Scadenze delle tappe di notifica di un incidente: ogni termine è una riga «entro N ore/giorni da…»

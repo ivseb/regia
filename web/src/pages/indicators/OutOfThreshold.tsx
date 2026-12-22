@@ -1,7 +1,7 @@
 // Riga del cruscotto: quanti indicatori sono fuori soglia, con il link al monitoraggio. Non compare se nessuno è configurato.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { indicatorsApi } from "../../indicatorsApi";
+import { indicatorsApi } from "../../api/indicatorsApi";
 import { useT } from "../../i18n/react";
 
 export function OutOfThreshold() {

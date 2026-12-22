@@ -1,9 +1,9 @@
 // Pezzi comuni delle schermate del PM: semaforo, barra di avanzamento, link alla voce.
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
-import { useTypeNames } from "../../typesApi";
-import { date } from "../../ui";
-import type { Conflict, Signal } from "../../projectsApi";
+import { useTypeNames } from "../../api/typesApi";
+import { date } from "../../components/ui";
+import type { Conflict, Signal } from "../../api/projectsApi";
 
 /** Semaforo: pieno verde, mezzo pieno giallo, pieno rosso; il nome è sempre scritto accanto. */
 export function SignalMark({ value, size = 10 }: { value: Signal; size?: number }) {

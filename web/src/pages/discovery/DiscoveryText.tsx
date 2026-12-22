@@ -1,4 +1,4 @@
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 
 // Il testo resta modificabile nel formato originale. Le citazioni interattive
 // vengono costruite separatamente dai riferimenti autorizzati del server.

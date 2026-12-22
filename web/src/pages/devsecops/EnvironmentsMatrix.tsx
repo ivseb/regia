@@ -16,10 +16,10 @@ import {
   type MatrixApp,
   type MatrixCell,
   type MatrixService,
-} from "../../environments";
+} from "../../components/environments";
 import { tr } from "../../i18n/core";
-import { ErrorNote, Loading, SectionTitle, ago } from "../../ui";
-import { useNarrow } from "../timeline";
+import { ErrorNote, Loading, SectionTitle, ago } from "../../components/ui";
+import { useNarrow } from "../../components/timeline";
 import { SEV_MARK, day } from "../vulnerabilities/parts";
 import { daysSince } from "../../lib/dates";
 

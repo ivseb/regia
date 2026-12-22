@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { portfolioApi, type BodyAway, type GovBody } from "../../api";
-import { ErrorNote } from "../../ui";
-import { Select } from "../../select";
+import { ErrorNote } from "../../components/ui";
+import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { dayOf } from "../agenda/parts";
-import { Chip } from "../TodoParts";
+import { Chip } from "../todo/TodoParts";
 import type { Key } from "../../i18n/core";
 
 /** dove si applica la regola, come lo dice «Chi approva» (documenti controllati, cancelli di fase, deroghe…). */

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { scegli, apiAs, call, expectNoHorizontalScroll, login, uniq } from "../fixtures";
-import type { Settings } from "../../src/programsApi";
+import type { Settings } from "../../src/api/programsApi";
 
 test("program configuration previews membership before publishing", async ({ page }) => {
   const me = await login(page, "admin");

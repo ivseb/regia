@@ -8,12 +8,12 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { collab } from "../../api";
-import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
-import { Select } from "../../select";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
-import { opensGovernance } from "../../orgReach";
-import { agendaApi, AGENDA_KEYS, type Booking, type Slot, type SlotsBody } from "../../agendaApi";
-import { Chip } from "../TodoParts";
+import { opensGovernance } from "../../lib/orgReach";
+import { agendaApi, AGENDA_KEYS, type Booking, type Slot, type SlotsBody } from "../../api/agendaApi";
+import { Chip } from "../todo/TodoParts";
 import { BookingAttachments, DeadlineOutcome, bytesOf, dayOf, slotWhen } from "./parts";
 
 /** Ci sono organi prenotabili? Serve alla scheda per decidere se mostrarsi. */

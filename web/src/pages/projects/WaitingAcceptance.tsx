@@ -4,9 +4,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKeys, projectsApi } from "../../projectsApi";
-import { todoApi, type SupplierWaiting } from "../../todoApi";
-import { ErrorNote, ago, euro } from "../../ui";
+import { projectKeys, projectsApi } from "../../api/projectsApi";
+import { todoApi, type SupplierWaiting } from "../../api/todoApi";
+import { ErrorNote, ago, euro } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtNumber } from "../../i18n/format";
 

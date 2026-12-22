@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { reorgApi, type PersonChange } from "../../reorgApi";
-import { ErrorNote } from "../../ui";
+import { reorgApi, type PersonChange } from "../../api/reorgApi";
+import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
 // Chi guadagna e chi perde la lettura o la scrittura del lavoro delle unità toccate, prima di programmare.

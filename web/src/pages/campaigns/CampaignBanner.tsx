@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { date } from "../../ui";
-import { campagnaApi } from "../../campagnaApi";
+import { date } from "../../components/ui";
+import { campagnaApi } from "../../api/campagnaApi";
 
 /**
  * La fascia della campagna nel portale: «Campagna 2027: raccolta idee fino al 31/10». Mostra la scadenza del gruppo

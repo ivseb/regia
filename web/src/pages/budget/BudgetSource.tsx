@@ -12,10 +12,10 @@ import {
 } from "../../api";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { OptionSelect } from "../../select";
-import { ErrorNote } from "../../ui";
-import { ConfirmButton } from "../adminUi";
-import { ConfidentialEntry, statusLabel, versionLabel } from "../finance-ui";
+import { OptionSelect } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
+import { ConfirmButton } from "../../components/adminUi";
+import { ConfidentialEntry, statusLabel, versionLabel } from "../../components/finance-ui";
 import { mny } from "./budget-ui";
 
 /** Il nodo con i budget degli altri già inviati ma non ancora decisi (pending_cents, non ancora nel tipo condiviso). */

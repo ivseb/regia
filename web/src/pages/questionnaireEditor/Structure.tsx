@@ -1,7 +1,7 @@
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { reviewsApi } from "../../reviewsApi";
+import { reviewsApi } from "../../api/reviewsApi";
 import type { FactInfo } from "../../api";
 import {
   conditionKeys,
@@ -11,7 +11,7 @@ import {
   type QSection,
   type QType,
   type Question,
-} from "../../condition";
+} from "../../lib/condition";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import {
   SCORABLE,

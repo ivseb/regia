@@ -1,14 +1,14 @@
 // Voci della barra laterale: dai permessi, dai moduli accesi del tenant e dal profilo di menu
 // (revisore) esce l'elenco delle sezioni. La palette ⌘K usa le stesse regole (modules.ts).
 import type { Me } from "./api";
-import { createsRequests, readsWholeOrg, writesWholeOrg } from "./orgReach";
-import { managesAny } from "./ownersModel";
+import { createsRequests, readsWholeOrg, writesWholeOrg } from "./lib/orgReach";
+import { managesAny } from "./pages/configuration/ownersModel";
 import { tr } from "./i18n/core";
 import { pathVisible } from "./modules";
-import { reads, seesRiskArea } from "./reads";
+import { reads, seesRiskArea } from "./lib/reads";
 import { LISTS } from "./views/lists";
-import { newLabel } from "./typesApi";
-import type { IconKey, UiModule } from "./moduleIcon";
+import { newLabel } from "./api/typesApi";
+import type { IconKey, UiModule } from "./components/moduleIcon";
 
 /**
  * `hot`: il numero chiede un'azione (pillola piena nel colore del modulo). `also`: altri percorsi (e i

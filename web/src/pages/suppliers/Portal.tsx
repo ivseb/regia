@@ -10,16 +10,16 @@ import { Suspense, lazy, useEffect, useId, useState, type ReactNode } from "reac
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, type Me, type Notification } from "../../api";
-import { providersApi, type PortalAction, type PortalApp } from "../../suppliersApi";
-import { actionsFor, tempoRimasto } from "../../suppliersModel";
-import type { BulkResult, Item } from "../../vulnApi";
-import { Logo, SourceLink } from "../../brand";
+import { providersApi, type PortalAction, type PortalApp } from "../../api/suppliersApi";
+import { actionsFor, tempoRimasto } from "./suppliersModel";
+import type { BulkResult, Item } from "../../api/vulnApi";
+import { Logo, SourceLink } from "../../components/brand";
 import { ThemeSwitch, useMe } from "../../shell";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import type { Key } from "../../i18n/core";
-import { Describe } from "../Notifications";
+import { Describe } from "../todo/Notifications";
 import { dayText } from "./parts";
 import { SupplierWork } from "./ExternalWork";
 import { AppWork } from "./AppWork";
@@ -27,8 +27,8 @@ import { AppWork } from "./AppWork";
 // Profilo: secondo fattore e lingua (API consentite ai fornitori: /me/mfa, /me/language). Niente sezione
 // «Aspetto»: la sua anteprima legge i nomi delle fasi (/state-labels), fuori dal perimetro; chiaro e
 // scuro si scelgono dal menu.
-const MfaSection = lazy(() => import("../Mfa").then((m) => ({ default: m.MfaSection })));
-const LanguageSection = lazy(() => import("../LanguageSettings").then((m) => ({ default: m.LanguageSection })));
+const MfaSection = lazy(() => import("../auth/Mfa").then((m) => ({ default: m.MfaSection })));
+const LanguageSection = lazy(() => import("../auth/LanguageSettings").then((m) => ({ default: m.LanguageSection })));
 
 const BASE = "/supplier";
 const REFRESH = 120_000;

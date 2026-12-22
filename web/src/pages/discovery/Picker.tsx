@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { call, type Member } from "../../api";
-import { ErrorNote } from "../../ui";
+import { ErrorNote } from "../../components/ui";
 import { useD } from "./model";
 
 export function Picker({

@@ -7,18 +7,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, collab, orgApi, type Element, type TransitionView } from "./api";
-import { searchEntities } from "./entities";
-import { ErrorNote, titleParts } from "./ui";
+import { searchEntities } from "./components/entities";
+import { ErrorNote, titleParts } from "./components/ui";
 import { moduleOn, pathVisible } from "./modules";
-import { createsRequests, opensGovernance, readsWholeOrg, writesWholeOrg } from "./orgReach";
+import { createsRequests, opensGovernance, readsWholeOrg, writesWholeOrg } from "./lib/orgReach";
 import { navPages } from "./nav";
 import { createKinds, useCurrentKey, useKindLabel, type CreateKind, type PaletteStart } from "./shortcuts";
 import { tr } from "./i18n/core";
-import { useTypeNames, useWorkTypes } from "./typesApi";
+import { useTypeNames, useWorkTypes } from "./api/typesApi";
 import { useT } from "./i18n/react";
 import { lookup } from "./i18n/core";
-import { startVisita } from "./visita";
-import { reads, seesRiskArea } from "./reads";
+import { startVisita } from "./pages/guided/visita";
+import { reads, seesRiskArea } from "./lib/reads";
 import { configEntries, entryHref, searchEntries } from "./configHub/configIndex";
 
 import { ALL_TYPES, paletteQuery, useRelatedResults, useSearchTypes } from "./globalSearch";
@@ -161,7 +161,7 @@ function Palette({ onClose, start, notify, onCreate, onHelp }: Omit<PaletteProps
   const vq = dq.trim();
   const vulns = useQuery({
     queryKey: ["palette-vuln", vq],
-    queryFn: () => import("./vulnApi").then((m) => m.vulnApi.items({ q: vq, stage: "all", limit: 6 })),
+    queryFn: () => import("./api/vulnApi").then((m) => m.vulnApi.items({ q: vq, stage: "all", limit: 6 })),
     enabled: canVuln && vq.length >= 3 && /^(cve|ghsa|osv|pysec|rustsec)|^\d{4}-\d/i.test(vq) && !only,
     staleTime: 15_000,
     retry: false,

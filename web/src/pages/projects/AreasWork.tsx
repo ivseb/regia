@@ -1,11 +1,11 @@
-import { GuidedEntry } from "../GuidedEntry";
+import { GuidedEntry } from "../guided/GuidedEntry";
 import { ImpactsTrace } from "./ImpactsTrace";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { projectKeys, projectsApi, type PlanItem } from "../../projectsApi";
+import { projectKeys, projectsApi, type PlanItem } from "../../api/projectsApi";
 import { useT } from "../../i18n/react";
 
 export function usePiano(refKey: string) {

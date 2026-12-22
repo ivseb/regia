@@ -17,14 +17,14 @@ import {
   type TPSplit,
   type TPUpdate,
   type ThirdPartySheet,
-} from "../../devsecopsApi";
+} from "../../api/devsecopsApi";
 import { tr } from "../../i18n/core";
-import { ErrorNote, Loading, SectionTitle, ago } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, ago } from "../../components/ui";
 import { SevBadge } from "../vulnerabilities/parts";
 import { SearchUpdates, AskProposal } from "../vulnerabilities/RenovateActions";
 import { UpdateImpact } from "./UpdateImpact";
 import { GatherProduct } from "./GatherProduct";
-import { environmentName, needsProductionLabel } from "../../environments";
+import { environmentName, needsProductionLabel } from "../../components/environments";
 
 const sum = (s: TPSplit) => s.critical + s.high + s.other;
 

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { OrgUnitNode, UnitVisibility } from "../../api";
-import { assignmentsApi } from "../../assignmentsApi";
-import { OptionSelect } from "../../select";
+import { assignmentsApi } from "../../api/assignmentsApi";
+import { OptionSelect } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { Field } from "../budget/budget-ui";
 

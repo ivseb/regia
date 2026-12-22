@@ -3,9 +3,9 @@
 // segnalazione di un difetto. Dell'assegnatario si vede solo il nome.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supplierWorkApi, type SupplierWorkItem, type SupplierWorkRow } from "../../supplierWorkApi";
-import type { PortalApp } from "../../suppliersApi";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { supplierWorkApi, type SupplierWorkItem, type SupplierWorkRow } from "../../api/supplierWorkApi";
+import type { PortalApp } from "../../api/suppliersApi";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
 const REFRESH = 120_000;

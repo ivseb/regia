@@ -4,11 +4,11 @@ import { useFilteredPages } from "../../components/Pages";
 import { useEffect, useRef } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { useStateName } from "../../stateLabels";
+import { useStateName } from "../../lib/stateLabels";
 import { EaPage } from "../ea/tabs";
-import { continuityApi, type BiaListItem, type Can } from "../../continuityApi";
+import { continuityApi, type BiaListItem, type Can } from "../../api/continuityApi";
 import { ContinuityError, ContinuityNav, Minutes } from "./ui";
 
 export function BiaListPage({ capability }: { capability?: string }) {

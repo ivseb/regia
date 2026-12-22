@@ -9,12 +9,12 @@ import {
   type ProgramProject,
   type ProgramView,
   type RoadmapMilestone,
-} from "../../projectsApi";
+} from "../../api/projectsApi";
 import { XDepChip } from "./CrossDeps";
-import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading, SectionTitle, date, euro } from "../../ui";
+import { EmptyState } from "../../components/emptyState";
+import { ErrorNote, Loading, SectionTitle, date, euro } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import * as cal from "../../calendar";
+import * as cal from "../../lib/calendar";
 import { ItemLink, ProgressBar, SignalMark, SignalName } from "./shared";
 
 export function ProgramOverview({ refKey }: { refKey: string }) {

@@ -1,4 +1,4 @@
-import { PlanSelect } from "./pages/Scope";
+import { PlanSelect } from "./components/Scope";
 // Tastiera e creazione globale: il pannello «?» con l'elenco
 // delle scorciatoie, il dialogo «+ Crea» (un solo punto per creare qualunque tipo permesso, con i
 // campi essenziali) e le azioni sull'elemento aperto (assegna a me, segui, copia il link,
@@ -7,13 +7,13 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, collab, type Element, type Me } from "./api";
-import { workApi } from "./workApi";
-import { kb } from "./knowledgeApi";
-import { riskApi } from "./riskApi";
-import { testingApi } from "./testingApi";
-import { Dialog } from "./pages/work-ui";
-import { Select } from "./select";
-import { ErrorNote, useSingleSubmission } from "./ui";
+import { workApi } from "./api/workApi";
+import { kb } from "./api/knowledgeApi";
+import { riskApi } from "./api/riskApi";
+import { testingApi } from "./api/testingApi";
+import { Dialog } from "./components/work-ui";
+import { Select } from "./components/select";
+import { ErrorNote, useSingleSubmission } from "./components/ui";
 import { useT } from "./i18n/react";
 import { getLang, tr } from "./i18n/core";
 import type { Key } from "./i18n/core";
@@ -26,10 +26,10 @@ import {
   type CreateKind,
   type ItemAction,
 } from "./shortcuts";
-import { useWorkTypes } from "./typesApi";
-import { writesWholeOrg } from "./orgReach";
-import { startVisita, VISITA_STEPS } from "./visita";
-import { DOCS_COME_FUNZIONA } from "./help";
+import { useWorkTypes } from "./api/typesApi";
+import { writesWholeOrg } from "./lib/orgReach";
+import { startVisita, VISITA_STEPS } from "./pages/guided/visita";
+import { DOCS_COME_FUNZIONA } from "./components/help";
 
 // ---------------------------------------------------------------------
 // Pannello «?»

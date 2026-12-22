@@ -1,9 +1,9 @@
 // Pezzi comuni della gestione dei test: navigazione fra le pagine, esito, tipo di caso.
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
-import type { AttachmentLink, Outcome } from "../../testingApi";
+import type { AttachmentLink, Outcome } from "../../api/testingApi";
 import { useMe } from "../../shell";
-import { grantorsText, useGrantors } from "../../chiConcede";
+import { grantorsText, useGrantors } from "../../lib/chiConcede";
 
 /**
  * In testa a «Piano dei test» e «Cicli», per chi può solo consultare: quale ruolo serve e chi lo
@@ -89,7 +89,7 @@ export function KindTag({ kind }: { kind: "manual" | "automated" }) {
 }
 
 /** Barra dei numeri di un ciclo: superati, falliti, bloccati, non completati, non eseguiti. */
-export function CountsBar({ c }: { c: import("../../testingApi").Counts }) {
+export function CountsBar({ c }: { c: import("../../api/testingApi").Counts }) {
   const t = useT();
   const total = Math.max(1, c.planned);
   const parts: [string, number, string][] = [

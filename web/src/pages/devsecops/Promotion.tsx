@@ -5,9 +5,9 @@
 // se toglie senza portare. Il dettaglio sta in un <details>, a elenchi che vanno a capo sul telefono.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { envApi, type PromoComponent, type PromoCVE, type Promotion } from "../../environments";
+import { envApi, type PromoComponent, type PromoCVE, type Promotion } from "../../components/environments";
 import { tr } from "../../i18n/core";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { SevBadge } from "../vulnerabilities/parts";
 
 /** Il limite di voci per elenco del server: se un elenco lo raggiunge, ce ne sono probabilmente altre. */

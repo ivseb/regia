@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { Dialog } from "../work-ui";
+import { Dialog } from "../../components/work-ui";
 import {
   CYCLE_KINDS,
   testingApi,
@@ -16,7 +16,7 @@ import {
   type ExitCriteria,
   type ExitResult,
   type TraceRow,
-} from "../../testingApi";
+} from "../../api/testingApi";
 
 /** Nome del tipo di ciclo; «senza tipo» per i cicli importati o di prima. */
 export function kindName(t: (k: Key) => string, kind: string | null | undefined): string {

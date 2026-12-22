@@ -2,8 +2,8 @@
 // (internal/modules/devsecops/vulns/deppath.go). Lo dice solo il grafo dello SBOM: senza, il percorso non
 // c'è e lo si scrive, con quello che servirebbe. Niente deduzioni.
 import { tr } from "../../i18n/core";
-import type { DepPath } from "../../vulnApi";
-import { packageScope } from "../../vulnRemedies";
+import type { DepPath } from "../../api/vulnApi";
+import { packageScope } from "./vulnRemedies";
 
 const MOTIVO: Record<string, () => string> = {
   no_sbom: () => tr("remedies.percorso.no_sbom"),

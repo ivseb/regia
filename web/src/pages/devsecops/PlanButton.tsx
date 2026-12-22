@@ -2,7 +2,7 @@
 // disattivato e dice chi lo concede, come promette la guida; chi lo ha apre il modulo (con `day`, già
 // con la data scelta nel calendario).
 import { Link } from "@tanstack/react-router";
-import { grantorsText, useGrantors } from "../../chiConcede";
+import { grantorsText, useGrantors } from "../../lib/chiConcede";
 import { tr } from "../../i18n/core";
 
 export function PlanButton({

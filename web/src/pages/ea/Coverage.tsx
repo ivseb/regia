@@ -3,9 +3,9 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { eaApi, type Capability } from "../../eaApi";
-import { Select } from "../../select";
-import { ErrorNote } from "../../ui";
+import { eaApi, type Capability } from "../../api/eaApi";
+import { Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 
 export function Quality() {
   const t = useT(),

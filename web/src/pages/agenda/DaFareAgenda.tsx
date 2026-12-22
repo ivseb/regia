@@ -3,8 +3,8 @@
 // Dati: /todo, campo agenda (internal/api/todo_agenda.go). La voce apre la seduta, dove si promette e si consegna.
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
-import type { AgendaTodo } from "../../agendaApi";
-import { Card, Chip, Section } from "../TodoParts";
+import type { AgendaTodo } from "../../api/agendaApi";
+import { Card, Chip, Section } from "../todo/TodoParts";
 import { dayOf } from "./parts";
 
 export const AGENDA_ID = "da-fare-agenda";

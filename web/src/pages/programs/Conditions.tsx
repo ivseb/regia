@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { programsApi, type Plan } from "../../programsApi";
-import { ErrorNote, date } from "../../ui";
+import { programsApi, type Plan } from "../../api/programsApi";
+import { ErrorNote, date } from "../../components/ui";
 import { useLabels, Choice, grid, TextField } from "./Fields";
 
 export function Conditions({ p, cycle }: { p: Plan; cycle: string }) {

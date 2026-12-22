@@ -8,10 +8,10 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
-import { ErrorNote, ago } from "../../ui";
-import { Dialog } from "../work-ui";
+import { ErrorNote, ago } from "../../components/ui";
+import { Dialog } from "../../components/work-ui";
 import {
   OP_KINDS,
   dettagli,
@@ -22,10 +22,10 @@ import {
   type OpAvailability,
   type OpGroup,
   type OpKind,
-} from "../../vulnOps";
-import { opsApi, type OpItem, type OpsFilters } from "../../vulnOpsApi";
+} from "./vulnOps";
+import { opsApi, type OpItem, type OpsFilters } from "../../api/vulnOpsApi";
 import { day } from "./parts";
-import { environmentName } from "../../environments";
+import { environmentName } from "../../components/environments";
 
 const PAGE = 25;
 

@@ -12,8 +12,8 @@ import {
   type ObservedFamily,
   type ObservedPipelines,
   type ObservedService,
-} from "../../policyApi";
-import { SectionTitle, ago } from "../../ui";
+} from "../../api/policyApi";
+import { SectionTitle, ago } from "../../components/ui";
 import { tr } from "../../i18n/core";
 import type { Key } from "../../i18n/core";
 

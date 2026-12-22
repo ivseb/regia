@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { setLang } from "../src/i18n/core.ts";
 
 await setLang("it", false);
-import { isProposed, kindName, proposalChanges } from "../src/fourEyesModel.ts";
+import { isProposed, kindName, proposalChanges } from "../src/lib/fourEyesModel.ts";
 
 test("una risposta 202 con proposed è una proposta", () => {
   assert.equal(isProposed({ proposed: true, proposal_id: "x" }), true);

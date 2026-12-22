@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
 import { useT } from "../../i18n/react";
-import { EntitySelect } from "../../select";
-import { ErrorNote } from "../../ui";
-import type { Handoff, Item } from "../../vulnApi";
-import { Dialog } from "../work-ui";
+import { EntitySelect } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
+import type { Handoff, Item } from "../../api/vulnApi";
+import { Dialog } from "../../components/work-ui";
 
 function Edit({ item, prior, close }: { item: Item; prior?: Handoff; close: () => void }) {
   const t = useT();

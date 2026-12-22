@@ -5,9 +5,9 @@
 // il modulo per aggiungerne. Le parti che l'attore non legge arrivano senza titolo.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { projectKeys, projectsApi, type CrossDep, type ProjectPlan } from "../../projectsApi";
-import { Select } from "../../select";
-import { SectionTitle, date } from "../../ui";
+import { projectKeys, projectsApi, type CrossDep, type ProjectPlan } from "../../api/projectsApi";
+import { Select } from "../../components/select";
+import { SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { ItemLink } from "./shared";
 

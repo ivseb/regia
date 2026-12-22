@@ -7,9 +7,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
-import { Select, EntitySelect } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
-import { ProgressBar } from "../work-ui";
+import { Select, EntitySelect } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
+import { ProgressBar } from "../../components/work-ui";
 import { useT } from "../../i18n/react";
 import { SupplierPanel } from "./SupplierPanel";
 import { modeLock } from "./plan-logic";
@@ -26,7 +26,7 @@ import {
   type ItemPatch,
   type PlanItemView,
   type ProgressEntry,
-} from "../../projectsApi";
+} from "../../api/projectsApi";
 
 const MODES: DeliveryMode[] = ["agile", "waterfall", "supplier"];
 const DEP_KINDS: DepKind[] = ["fs", "ss", "ff"];

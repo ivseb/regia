@@ -17,11 +17,11 @@ import {
   type MatrixApp,
   type MatrixCell,
   type MatrixService,
-} from "../../environments";
+} from "../../components/environments";
 import { tr } from "../../i18n/core";
-import { ErrorNote, Loading } from "../../ui";
-import { Dialog } from "../work-ui";
-import { useNarrow } from "../timeline";
+import { ErrorNote, Loading } from "../../components/ui";
+import { Dialog } from "../../components/work-ui";
+import { useNarrow } from "../../components/timeline";
 import { InstallationsList } from "./InstallationsList";
 import { Azione, Severe, Mono, ServiceName, Panel, Scelta, Sezione, giorno, quando } from "./parts";
 

@@ -4,7 +4,7 @@
 import { test, expect } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, memberId, newRequest, scegli, uniq } from "../fixtures";
 
-/** La ricerca nel catalogo compare da questo numero di voci in su (pages/Portal.tsx, CATALOG_SEARCH_FROM). */
+/** La ricerca nel catalogo compare da questo numero di voci in su (pages/portal/Portal.tsx, CATALOG_SEARCH_FROM). */
 const SEARCH_FROM = 6;
 
 /** Porta il catalogo del richiedente ad almeno `n` voci (create e pubblicate dall'amministratore). */

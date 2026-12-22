@@ -12,12 +12,12 @@ import {
   type CatalogDefinition,
   type CatalogItem,
   type RequirementConfig,
-} from "../../requirementsApi";
-import { EntitySelect, OptionSelect, Select } from "../../select";
-import { ErrorNote, SectionTitle } from "../../ui";
+} from "../../api/requirementsApi";
+import { EntitySelect, OptionSelect, Select } from "../../components/select";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
-import { type CondCount } from "../../configHubApi";
+import { type CondCount } from "../../api/configHubApi";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { AdvancedJson, RowProblems, RowTools, move, problemsOutside, replaceAt } from "./common";
 import { csvToItems, lastVerifier, mergeItems, type CsvRow } from "./csvEntries";

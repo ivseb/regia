@@ -12,7 +12,7 @@ import {
   ceiling,
   type Arrival,
   type InstallationToday,
-} from "../src/dashboard.ts";
+} from "../src/lib/dashboard.ts";
 
 const x = (o: Partial<InstallationToday> & { c?: number; h?: number; mai?: boolean }): InstallationToday =>
   ({

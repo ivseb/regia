@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { programsApi, type Config, type Settings } from "../../programsApi";
-import { ErrorNote } from "../../ui";
+import { programsApi, type Config, type Settings } from "../../api/programsApi";
+import { ErrorNote } from "../../components/ui";
 import { TextField, panel, useLabels } from "./Fields";
 export function Publication({ program, settings }: { program: Config; settings: Settings }) {
   const l = useLabels();

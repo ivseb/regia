@@ -3,10 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { securityWork, type WorkList, type WorkRecord } from "../../securityWorkApi";
-import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
-import { ConfirmButton } from "../adminUi";
+import { securityWork, type WorkList, type WorkRecord } from "../../api/securityWorkApi";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
+import { ConfirmButton } from "../../components/adminUi";
 
 function useRefresh() {
   const qc = useQueryClient();

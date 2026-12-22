@@ -5,9 +5,9 @@ import { api } from "../../api";
 import { useMe } from "../../shell";
 import { pathOn } from "../../modules";
 import { useT } from "../../i18n/react";
-import { useStateName } from "../../stateLabels";
+import { useStateName } from "../../lib/stateLabels";
 import { Pages, usePages } from "../../components/Pages";
-import { ErrorNote, Loading, date } from "../../ui";
+import { ErrorNote, Loading, date } from "../../components/ui";
 
 export function ChangeRegister({ filter = "open", text = "" }: { filter?: string; text?: string }) {
   const me = useMe().data;

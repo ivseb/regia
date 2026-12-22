@@ -12,11 +12,11 @@ import {
   type Installation,
   type InstallationInput,
   environmentName,
-} from "../../environments";
+} from "../../components/environments";
 import { api } from "../../api";
 import { tr } from "../../i18n/core";
-import { Select } from "../../select";
-import { ErrorNote, Loading } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading } from "../../components/ui";
 import { day } from "../vulnerabilities/parts";
 import { Dettagli, ESPOSIZIONI, exposureText, useRicarica } from "./Installations";
 import { useDebounced } from "../../lib/useDebounced";

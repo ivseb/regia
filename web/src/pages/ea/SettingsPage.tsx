@@ -2,8 +2,8 @@
 // Tipi di relazione fra gli elementi, catalogo delle tecnologie, soglie dell'analisi.
 import { useQuery } from "@tanstack/react-query";
 import { useMe } from "../../shell";
-import { ErrorNote } from "../../ui";
-import { canWriteEA, eaApi } from "../../eaApi";
+import { ErrorNote } from "../../components/ui";
+import { canWriteEA, eaApi } from "../../api/eaApi";
 import { EaPage } from "./tabs";
 import { RelationTypes } from "./DependenciesPage";
 import { SettingsForm, Technologies } from "./RationalizationPage";

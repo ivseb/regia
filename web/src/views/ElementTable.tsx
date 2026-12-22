@@ -3,22 +3,22 @@
 // e da quelli personalizzati, ordinamento dall'intestazione che si riflette nella query,
 // larghezza regolabile, raggruppamento con sezioni comprimibili e conteggi.
 // Sotto i 768 px restano le colonne essenziali.
-import { useStateName } from "../stateLabels";
-import { Select } from "../select";
+import { useStateName } from "../lib/stateLabels";
+import { Select } from "../components/select";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, queryApi, type Element, type QueryField, type State } from "../api";
 import { sortOf, withLabel, withSort } from "../query";
-import { TagChips } from "../tags";
-import { ago, Criticality, date, ElementTitle, euroRange } from "../ui";
-import { COLOR_DOT, fmtDuration, fmtMoney } from "../fields";
-import type { Money, RefLabel } from "../fieldsApi";
+import { TagChips } from "../components/tags";
+import { ago, Criticality, date, ElementTitle, euroRange } from "../components/ui";
+import { COLOR_DOT, fmtDuration, fmtMoney } from "../components/fields";
+import type { Money, RefLabel } from "../api/fieldsApi";
 import { useT } from "../i18n/react";
 import { tr } from "../i18n/core";
 import { loc } from "../i18n/format";
-import { useTypeNames } from "../typesApi";
-import { StageChip, ClockIcon, Persona, Punteggio, Unita } from "../stageChip";
+import { useTypeNames } from "../api/typesApi";
+import { StageChip, ClockIcon, Persona, Punteggio, Unita } from "../components/stageChip";
 
 export type Column = {
   id: string;

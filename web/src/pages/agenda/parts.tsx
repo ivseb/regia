@@ -2,8 +2,8 @@
 import { collab } from "../../api";
 import { fmtDate, fmtTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { Chip } from "../TodoParts";
-import type { BookingFile, Slot } from "../../agendaApi";
+import { Chip } from "../todo/TodoParts";
+import type { BookingFile, Slot } from "../../api/agendaApi";
 
 /** Un giorno AAAA-MM-GG scritto nella lingua di chi guarda, senza lo scarto del fuso. */
 export function dayOf(iso: string | null | undefined, opts?: Intl.DateTimeFormatOptions): string {

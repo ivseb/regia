@@ -1,14 +1,14 @@
 import { DiscoveryText } from "./DiscoveryText";
-import { AssistantScope } from "../../assistantScope";
+import { AssistantScope } from "../ai/assistantScope";
 import { Guide } from "./Guide";
 import { createPortal } from "react-dom";
-import { AiMark } from "../../AiMark";
+import { AiMark } from "../../components/AiMark";
 import { useContext, useLayoutEffect, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { call } from "../../api";
 import { useMe, PageHeader } from "../../shell";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading } from "../../components/ui";
 import {
   key as keyOf,
   useD,

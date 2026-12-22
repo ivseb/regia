@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OrgUnitNode } from "../../api";
 import { ApiError } from "../../http";
-import { assignmentsApi, type Assignment } from "../../assignmentsApi";
-import { dayText } from "../../substitutesApi";
-import { ErrorNote, Loading } from "../../ui";
+import { assignmentsApi, type Assignment } from "../../api/assignmentsApi";
+import { dayText } from "../../api/substitutesApi";
+import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { Dialog } from "../work-ui";
+import { Dialog } from "../../components/work-ui";
 import { AssignDialog } from "./AssignDialog";
 
 // Incarichi dati sull'unità: chi ha quale ruolo, da quando e perché. Assegna e revoca chi

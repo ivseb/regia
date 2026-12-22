@@ -4,15 +4,15 @@
 // versioni precedenti si ripristinano. Si esporta e si importa come pacchetto JSON. Scrive chi amministra l'organizzazione.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { kb } from "../../knowledgeApi";
-import { Select } from "../../select";
+import { kb } from "../../api/knowledgeApi";
+import { Select } from "../../components/select";
 import { PageHeader } from "../../shell";
-import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { EmptyState } from "../../components/emptyState";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import type { Key } from "../../i18n/core";
 import { useT } from "../../i18n/react";
-import { projectsApi } from "../../projectsApi";
-import { accessApi } from "../../accessApi";
+import { projectsApi } from "../../api/projectsApi";
+import { accessApi } from "../../api/accessApi";
 import {
   plandocApi,
   type PlanChange,
@@ -20,11 +20,11 @@ import {
   type PlanRow,
   type PlanSettings,
   type PlanVersion,
-} from "../../docplanApi";
+} from "../../api/docplanApi";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { factValueNames, humanFact } from "../processEditor/model";
 import { phrase } from "../../configHub/groups";
-import { useTypeFacts } from "../../configHubApi";
+import { useTypeFacts } from "../../api/configHubApi";
 import { fmtDateTime } from "../../i18n/format";
 import { useDebounced } from "../../lib/useDebounced";
 

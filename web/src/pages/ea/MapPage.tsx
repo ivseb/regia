@@ -1,17 +1,17 @@
 // Mappa dell'architettura (passo 20): grafo
 // interattivo di applicazioni, asset e capability con filtri, layout automatico, zoom e
 // spostamento anche con il tocco, vicini fino a N livelli e analisi d'impatto esportabile.
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
-import { continuityApi } from "../../continuityApi";
+import { continuityApi } from "../../api/continuityApi";
 import { ContinuityLayer } from "../continuity/MapOverlay";
-import { CatalogId } from "../../catalogId";
-import { CRITICALITY, ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
-import { TIME, canWriteEA, eaApi, type EdgeType, type Graph, type GraphEdge, type GraphNode } from "../../eaApi";
+import { CatalogId } from "./catalogId";
+import { CRITICALITY, ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { TIME, canWriteEA, eaApi, type EdgeType, type Graph, type GraphEdge, type GraphNode } from "../../api/eaApi";
 import { adjacency, forceLayout, layeredLayout, reach, short, type Pos } from "./graphModel";
 import {
   COLOR_MODES,
@@ -29,7 +29,7 @@ import {
 import { EaPage } from "./tabs";
 import { useT } from "../../i18n/react";
 import { loc } from "../../i18n/format";
-import { useRegulations } from "../../regulations";
+import { useRegulations } from "../../lib/regulations";
 
 type Direction = "dependents" | "dependencies" | "both";
 type LayoutKind = "force" | "layers";

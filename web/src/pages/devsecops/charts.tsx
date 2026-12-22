@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { tr } from "../../i18n/core";
 import { fmtDate, fmtNumber } from "../../i18n/format";
-import { ceiling, type Coppia } from "../../dashboard";
+import { ceiling, type Coppia } from "../../lib/dashboard";
 
 export const CRITICA = "var(--g-critica)";
 export const ALTA = "var(--g-alta)";

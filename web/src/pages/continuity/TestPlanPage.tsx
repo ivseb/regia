@@ -4,13 +4,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
-import { Dialog } from "../work-ui";
+import { Dialog } from "../../components/work-ui";
 import { EaPage } from "../ea/tabs";
-import { continuityApi, testMonth, type TestBrief, type TestPlanRow, type TestType } from "../../continuityApi";
+import { continuityApi, testMonth, type TestBrief, type TestPlanRow, type TestType } from "../../api/continuityApi";
 import { ContinuityError, ContinuityNav, Minutes } from "./ui";
 
 export type TestPlanSearch = { year?: number; row?: string };

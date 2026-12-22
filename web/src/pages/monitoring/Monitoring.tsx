@@ -1,13 +1,13 @@
 // Pagina /monitoring: solo ciò che è fuori tolleranza (indicatori in attenzione o allarme, progetti con un semaforo rosso).
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { indicatorsApi, type MonitoredProject } from "../../indicatorsApi";
+import { indicatorsApi, type MonitoredProject } from "../../api/indicatorsApi";
 import { PageHeader } from "../../shell";
-import { DashboardTabs } from "../portfolio-ui";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { DashboardTabs } from "../../components/portfolio-ui";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";
-import { RagMark } from "../StatusReports";
+import { RagMark } from "../demand/StatusReports";
 import { Trend, IndicatorStatus, fmtValue, formulaInParole, objectiveInWords } from "../indicators/shared";
 
 export function MonitoraggioPage() {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { budgetApi, type BudgetPeriod, type ClosureLine } from "../../api";
 import { useT } from "../../i18n/react";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading } from "../../components/ui";
 import { mny } from "./budget-ui";
 
 export function ClosePeriod({ period, cur, onClose }: { period: BudgetPeriod; cur: string; onClose: () => void }) {

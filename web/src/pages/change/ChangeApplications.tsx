@@ -5,11 +5,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { changeApi, type ChangeView } from "../../changeApi";
-import { EntitySelect } from "../../select";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { changeApi, type ChangeView } from "../../api/changeApi";
+import { EntitySelect } from "../../components/select";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { ChangeRequestLink } from "../ChangeRequestLink";
+import { ChangeRequestLink } from "./ChangeRequestLink";
 
 export function ChangeApplications({ c, refKey }: { c: ChangeView; refKey: string }) {
   const t = useT();

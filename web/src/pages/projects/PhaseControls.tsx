@@ -5,11 +5,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ApiError } from "../../api";
-import { projectsApi, type Phase } from "../../projectsApi";
-import { ConfirmButton } from "../adminUi";
-import { ErrorNote, date } from "../../ui";
+import { projectsApi, type Phase } from "../../api/projectsApi";
+import { ConfirmButton } from "../../components/adminUi";
+import { ErrorNote, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { DecisionPath } from "../DecisionPath";
+import { DecisionPath } from "../approvals/DecisionPath";
 import { currentPhase } from "./currentStage";
 import { daysSince } from "../../lib/dates";
 

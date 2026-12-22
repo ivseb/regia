@@ -1,4 +1,4 @@
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useState } from "react";
 import { Invite } from "./Invite";
 import { Picker } from "./Picker";

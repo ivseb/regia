@@ -3,8 +3,8 @@
 // Si disegna sopra archi e nodi della mappa senza toccarne il disegno.
 import { memo } from "react";
 import { tr } from "../../i18n/core";
-import { fmtMinutes, type ContinuityGraph } from "../../continuityApi";
-import type { GraphEdge } from "../../eaApi";
+import { fmtMinutes, type ContinuityGraph } from "../../api/continuityApi";
+import type { GraphEdge } from "../../api/eaApi";
 import type { Pos } from "../ea/graphModel";
 
 const R = 10; // raggio dei nodi della mappa (canvas.tsx, NODE_R)

@@ -3,8 +3,8 @@ import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
-import { Tag } from "../adminUi";
-import { daysTo, type Campaign, type Item, type Outcome } from "../../accessApi";
+import { Tag } from "../../components/adminUi";
+import { daysTo, type Campaign, type Item, type Outcome } from "../../api/accessApi";
 
 export type ReviewsTab = "campaigns" | "applications" | "deadlines";
 

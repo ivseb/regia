@@ -7,11 +7,11 @@ import { useHistoryPage } from "../../components/HistoryPages";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
-import { ErrorNote, ago } from "../../ui";
-import { Dialog } from "../work-ui";
-import { vulnApi, type CVEDetail } from "../../vulnApi";
+import { ErrorNote, ago } from "../../components/ui";
+import { Dialog } from "../../components/work-ui";
+import { vulnApi, type CVEDetail } from "../../api/vulnApi";
 import {
   campaignApi,
   type CampaignDetail,
@@ -19,12 +19,12 @@ import {
   type CampaignItem,
   type CampaignTarget,
   type Recipe,
-} from "../../vulnCampaignApi";
+} from "../../api/vulnCampaignApi";
 import { PrepareFix } from "./Operations";
-import { STRADE, daysToDeadline, sortTargets, percentuale, dataOraLocale } from "../../vulnCampaign";
+import { STRADE, daysToDeadline, sortTargets, percentuale, dataOraLocale } from "./vulnCampaign";
 import { SevBadge, day, dataOra } from "./parts";
 import { VerdictBadge } from "./Fixes";
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 import { EditCampaign, RecipeList } from "./ManageableCampaigns";
 
 export const STATO_BERSAGLIO: Record<string, string> = {

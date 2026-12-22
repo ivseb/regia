@@ -6,10 +6,10 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
-import { EntitySelect } from "../../select";
-import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../ui";
+import { EntitySelect } from "../../components/select";
+import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { useStateName } from "../../stateLabels";
+import { useStateName } from "../../lib/stateLabels";
 import {
   continuityApi,
   withinLimit,
@@ -19,7 +19,7 @@ import {
   type Issue,
   type PlanRef,
   type TestBrief,
-} from "../../continuityApi";
+} from "../../api/continuityApi";
 import { IssueRow, Minutes, OkMark } from "./ui";
 
 export function ContinuityBlock({ kind, refKey }: { kind: "application" | "capability"; refKey: string }) {

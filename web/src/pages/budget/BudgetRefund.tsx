@@ -3,10 +3,10 @@
 // consuntivato) torna al padre con un movimento «return» tracciato.
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, Loading } from "../../ui";
-import { moneyExact, moneyShort } from "../../money";
+import { ErrorNote, Loading } from "../../components/ui";
+import { moneyExact, moneyShort } from "../../lib/money";
 import { useT } from "../../i18n/react";
-import { returnApi, returnKeys } from "../../sendbackApi";
+import { returnApi, returnKeys } from "../../api/sendbackApi";
 
 export function BudgetRefund({ refKey, onDone }: { refKey: string; onDone: () => void }) {
   const t = useT();

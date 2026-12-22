@@ -1,7 +1,7 @@
 // Accettazione del rischio e scadenze degli incidenti: funzioni pure, provate con `pnpm test`.
 // Il formato salvato verso l'API non cambia (passi con approvatori, termini «da + ore/giorni»);
 // il testo grezzo («a + b → c», «detected + 24h») resta solo come vista «Avanzato».
-import type { Approver, Due, PolicyRule, Stage } from "../../riskApi.ts";
+import type { Approver, Due, PolicyRule, Stage } from "../../api/riskApi.ts";
 
 export type Step = { approvers: Approver[] };
 

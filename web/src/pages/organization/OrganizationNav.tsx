@@ -6,7 +6,7 @@ import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
 import { moduleOn } from "../../modules";
 import { useLabels } from "../programs/Fields";
-import type { AdminTab } from "../Admin";
+import type { AdminTab } from "../admin/Admin";
 
 export type OrgPage = "chart" | "programs" | "reorgs" | AdminTab;
 type Section = "structure" | "people" | "roles" | "identity";

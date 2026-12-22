@@ -3,9 +3,9 @@
 // verdetto, chi firma il giallo e se il rosso chiede due firme. Salvare rivaluta le correzioni in corso.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import {
   CRIT_NAME,
   vulnApi,
@@ -14,8 +14,8 @@ import {
   type FixPolicy,
   type FixPolicyView,
   type Verdict,
-} from "../../vulnApi";
-import { missingBoxes } from "../../vulnFix";
+} from "../../api/vulnApi";
+import { missingBoxes } from "./vulnFix";
 import { VERDICT_NAME } from "./Fixes";
 
 const CLASS_NAME: Record<FixClass, { label: string; hint: string }> = {

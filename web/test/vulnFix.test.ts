@@ -1,4 +1,4 @@
-// Correzioni giudicate (src/vulnFix.ts): stato della firma, motivi in ordine di peso, copertura
+// Correzioni giudicate (src/pages/vulnerabilities/vulnFix.ts): stato della firma, motivi in ordine di peso, copertura
 // persa, controlli del correttore e tabella della politica. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ import {
   peggiorato,
   levelWeight,
   signatureStatus,
-} from "../src/vulnFix.ts";
+} from "../src/pages/vulnerabilities/vulnFix.ts";
 
 const fx = (
   p: Partial<{

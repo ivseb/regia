@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
-import { eaApi, type DiagramAction, type DiagramLayout, type DiagramView, type GraphNode } from "../../eaApi";
-import { ErrorNote } from "../../ui";
+import { eaApi, type DiagramAction, type DiagramLayout, type DiagramView, type GraphNode } from "../../api/eaApi";
+import { ErrorNote } from "../../components/ui";
 import { useMe } from "../../shell";
-import { readsWholeOrg } from "../../orgReach";
-import { Select } from "../../select";
+import { readsWholeOrg } from "../../lib/orgReach";
+import { Select } from "../../components/select";
 import type { Pos } from "./graphModel";
 
 export function useDiagramAction(diagram: DiagramView, version: number, reload: () => void) {

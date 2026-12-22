@@ -1,6 +1,6 @@
 // Cosa cambia con l'incarico, prima di salvare: lo calcola il server sull'ambito scelto, con la visibilità di chi
 // assegna. Un incarico che non apre nulla di nuovo lo dice, così non si assegna un ruolo inutile.
-import type { AssignmentCheck } from "../../separationApi";
+import type { AssignmentCheck } from "../../api/separationApi";
 import { useT } from "../../i18n/react";
 
 export function AssignImpact({ impact, unit }: { impact: AssignmentCheck["impact"]; unit: string }) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { scopeHeader, bindScopeMember, observeScope, readScope, selectScope } from "../src/scopeContext.ts";
+import { scopeHeader, bindScopeMember, observeScope, readScope, selectScope } from "../src/lib/scopeContext.ts";
 
 test("workspace follows the active membership and ignores the overview for list requests", () => {
   let changes = 0;

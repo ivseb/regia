@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { OptionSelect } from "../../select";
-import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../ui";
-import { campagnaApi, type CampagnaPagina, type StageInput, type Scadenza } from "../../campagnaApi";
+import { OptionSelect } from "../../components/select";
+import { ErrorNote, SectionTitle, date, useSingleSubmission } from "../../components/ui";
+import { campagnaApi, type CampagnaPagina, type StageInput, type Scadenza } from "../../api/campagnaApi";
 import { intervallo, deadlineStatus } from "./campaign-ui";
 
 // Fasi e scadenze: la linea del tempo delle fasi (si rinominano e si spostano) e le scadenze per gruppo.

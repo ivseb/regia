@@ -5,13 +5,13 @@ import { moduleOn } from "../../modules";
 import { useMemo, useState, type ReactElement } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
-import { Dialog, pickSpace } from "../work-ui";
-import { lastSpace, rememberSpace, workApi } from "../../workApi";
-import { folderChildren, folderPathOf, folderTotal, testingApi, type Folder, type Plan } from "../../testingApi";
+import { Dialog, pickSpace } from "../../components/work-ui";
+import { lastSpace, rememberSpace, workApi } from "../../api/workApi";
+import { folderChildren, folderPathOf, folderTotal, testingApi, type Folder, type Plan } from "../../api/testingApi";
 import { KindTag, OutcomeTag, RoleNote, TestNav } from "./ui";
 
 export type TestPlanSearch = { space?: string; folder?: string; q?: string };

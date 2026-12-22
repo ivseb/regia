@@ -1,7 +1,7 @@
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import type { FactInfo, ReviewOutcome } from "../../api";
-import type { Derivation, QDefinition } from "../../condition";
-import { SectionTitle } from "../../ui";
+import type { Derivation, QDefinition } from "../../lib/condition";
+import { SectionTitle } from "../../components/ui";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { factsBefore, keyFrom, scoreTable, allQuestions, type Finding } from "./model";
 import { Field, Notes, type Change } from "./Structure";

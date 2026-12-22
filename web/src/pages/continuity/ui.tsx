@@ -5,10 +5,10 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { useMe } from "../../shell";
-import { ErrorNote } from "../../ui";
-import { Select } from "../../select";
+import { ErrorNote } from "../../components/ui";
+import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
-import { ProblemActions } from "../ProblemActions";
+import { ProblemActions } from "../../components/ProblemActions";
 import {
   actionLink,
   continuityApi,
@@ -20,7 +20,7 @@ import {
   type Can,
   type DurationUnit,
   type Issue,
-} from "../../continuityApi";
+} from "../../api/continuityApi";
 
 export type ContinuityView = "overview" | "bia" | "test";
 

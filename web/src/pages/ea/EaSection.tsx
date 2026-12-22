@@ -1,12 +1,12 @@
 // Architettura enterprise nel dettaglio dell'elemento (applicazione, asset, capability):
 // capability supportate, dipendenze nei due versi, dipendenti, TIME e tecnologie.
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
-import { ErrorNote, SectionTitle, date } from "../../ui";
-import { TIME, canWriteEA, eaApi, type C4Level, type Profile, type Relation } from "../../eaApi";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
+import { TIME, canWriteEA, eaApi, type C4Level, type Profile, type Relation } from "../../api/eaApi";
 import { NewDependency, attrLabel } from "./DependenciesPage";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";

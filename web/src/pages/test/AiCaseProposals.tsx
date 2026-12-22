@@ -1,4 +1,4 @@
-import { AiMark } from "../../AiMark";
+import { AiMark } from "../../components/AiMark";
 // Casi di test proposti dall'AI nella scheda «Test» di una story (funzione «test_cases»): la
 // persona chiede le proposte, sceglie quali creare (anche cambiando titolo, precondizioni e passi)
 // e scarta le altre.
@@ -9,10 +9,16 @@ import { AiMark } from "../../AiMark";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { aiApi } from "../../aiApi";
-import { testingApi, type AICaseAccept, type AICaseDecided, type AICaseProposal, type Step } from "../../testingApi";
-import { ErrorNote } from "../../ui";
-import { OriginBadge } from "../AiOrigin";
+import { aiApi } from "../../api/aiApi";
+import {
+  testingApi,
+  type AICaseAccept,
+  type AICaseDecided,
+  type AICaseProposal,
+  type Step,
+} from "../../api/testingApi";
+import { ErrorNote } from "../../components/ui";
+import { OriginBadge } from "../ai/AiOrigin";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 

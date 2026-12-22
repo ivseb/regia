@@ -4,7 +4,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { SourceFilter, useSource, environmentName, needsProductionLabel } from "../../environments";
+import { SourceFilter, useSource, environmentName, needsProductionLabel } from "../../components/environments";
 import {
   PERIODI,
   andamento,
@@ -23,12 +23,12 @@ import {
   type Gruppo,
   type InstallationToday,
   type Solo,
-} from "../../dashboard";
+} from "../../lib/dashboard";
 import { tr } from "../../i18n/core";
 import { fmtDate, fmtNumber } from "../../i18n/format";
-import { panelsApi } from "../../panelsApi";
-import { Select } from "../../select";
-import { ErrorNote, Loading } from "../../ui";
+import { panelsApi } from "../../api/panelsApi";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading } from "../../components/ui";
 import { ALTA, CRITICA, Colonne, Legenda, Linea } from "./charts";
 import { Mono, Panel, Scelta, Sezione, giorno } from "./parts";
 import { InstallationsTable } from "./InstallationsStatus";

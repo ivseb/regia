@@ -1,4 +1,4 @@
-import { TabRail } from "../../TabRail";
+import { TabRail } from "../../components/TabRail";
 // Schede dell'area Architettura: un'unica barra, con lo stesso ordine in ogni pagina.
 // «Catalogo» sono le anagrafiche (Applicazioni, Asset logici, Team); «Analisi» segue l'ordine
 // di lavoro: prima si dichiarano dipendenze e capability, poi si guardano mappa e diagrammi.
@@ -7,9 +7,9 @@ import { Link } from "@tanstack/react-router";
 import { PageHeader } from "../../shell";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { crumbs } from "../../crumbs";
+import { crumbs } from "../../lib/crumbs";
 import { useMe } from "../../shell";
-import { canWriteEA } from "../../eaApi";
+import { canWriteEA } from "../../api/eaApi";
 import { moduleOn, type ModuleKey } from "../../modules";
 
 export type EaTab = "map" | "capability" | "dependencies" | "rationalization" | "diagrams" | "continuity";

@@ -14,13 +14,13 @@ import {
   type ChangeRequest,
   type Deviation,
   type ProjectPlan,
-} from "../../projectsApi";
+} from "../../api/projectsApi";
 import { errorText } from "../../i18n/core";
 import { useT } from "../../i18n/react";
-import { ErrorNote, SectionTitle, date, euro } from "../../ui";
+import { ErrorNote, SectionTitle, date, euro } from "../../components/ui";
 import { ItemLink } from "./shared";
 import { ConfirmStep } from "./ConfirmStep";
-import { Lucchetto } from "../Blocks";
+import { Lucchetto } from "../../components/Blocks";
 
 export function BaselinePanel({ plan, refKey }: { plan: ProjectPlan; refKey: string }) {
   const t = useT();

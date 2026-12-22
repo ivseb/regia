@@ -4,13 +4,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { EntitySelect, Select } from "../../select";
-import { Loading, SectionTitle } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { EaPage } from "../ea/tabs";
-import { ISSUE_CODES, continuityApi, groupBySeverity, type Summary } from "../../continuityApi";
+import { ISSUE_CODES, continuityApi, groupBySeverity, type Summary } from "../../api/continuityApi";
 import { ContinuityError, ContinuityNav, IssueRow, NotReady, SeverityLabel } from "./ui";
-import { WhoCanDoIt } from "../WhoCanDoIt";
+import { WhoCanDoIt } from "../../components/WhoCanDoIt";
 
 export type ContinuitySearch = { capability?: string; team?: string; kind?: string };
 

@@ -4,12 +4,12 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
-import { Select } from "../../select";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
-import { accessApi, type ImportResult } from "../../accessApi";
-import { Tag } from "../adminUi";
+import { accessApi, type ImportResult } from "../../api/accessApi";
+import { Tag } from "../../components/adminUi";
 import { ReviewsNav } from "./ui";
 
 export function AppAccountsPage({ app }: { app: string }) {

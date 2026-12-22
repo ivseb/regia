@@ -10,8 +10,8 @@ import {
   type EndPolicy,
 } from "../../api";
 import { useT } from "../../i18n/react";
-import { OptionSelect } from "../../select";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { OptionSelect } from "../../components/select";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { Field, fromInput, toInput } from "./budget-ui";
 
 const GRAN: BudgetGranularity[] = ["year", "semester", "quarter", "month"];

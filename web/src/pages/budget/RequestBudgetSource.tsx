@@ -6,8 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { financeApi, type Budget } from "../../api";
 import { useT } from "../../i18n/react";
 import { useMe } from "../../shell";
-import { ErrorNote } from "../../ui";
-import { statusLabel, versionLabel } from "../finance-ui";
+import { ErrorNote } from "../../components/ui";
+import { statusLabel, versionLabel } from "../../components/finance-ui";
 import { BudgetSource } from "./BudgetSource";
 import { useCurrency } from "./budget-ui";
 

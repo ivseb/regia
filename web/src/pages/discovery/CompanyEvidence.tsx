@@ -3,8 +3,8 @@ import { SourceRevision, useRevision } from "./SourceRevision";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { send, useD, type Desk, type View } from "./model";
-import { ErrorNote } from "../../ui";
-import { Select } from "../../select";
+import { ErrorNote } from "../../components/ui";
+import { Select } from "../../components/select";
 
 export type Preview = {
   snapshot: string;
@@ -27,7 +27,7 @@ export type Preview = {
       branch?: string;
       commit?: string;
       catalog_application?: string;
-      role?: import("../../applicationSourcesApi").RepositoryRole;
+      role?: import("../../api/applicationSourcesApi").RepositoryRole;
       application_version: boolean;
     }[];
     files?: { repo: string; ref?: string; path: string; commit: string; text: string; line: number; via?: string }[];

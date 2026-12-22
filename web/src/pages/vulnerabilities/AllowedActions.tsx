@@ -6,21 +6,13 @@ import { useFilteredPages } from "../../components/Pages";
 // l'azione si ferma finché non lo riapprova. In fondo i limiti di frequenza.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
-import { ErrorNote, SectionTitle, ago } from "../../ui";
-import {
-  OP_KINDS,
-  toApprove2,
-  invalidLimits,
-  shaBreve,
-  type ActionState,
-  type Limits,
-  type OpKind,
-} from "../../vulnOps";
-import { opsApi, type ActionInput, type ActionView, type Catalog } from "../../vulnOpsApi";
+import { ErrorNote, SectionTitle, ago } from "../../components/ui";
+import { OP_KINDS, toApprove2, invalidLimits, shaBreve, type ActionState, type Limits, type OpKind } from "./vulnOps";
+import { opsApi, type ActionInput, type ActionView, type Catalog } from "../../api/vulnOpsApi";
 import { OP_KIND_NAME } from "./Operations";
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 
 export const STATE_NAME: Record<ActionState, string> = {
   get ready() {

@@ -15,7 +15,7 @@ import {
   toMarkdown,
   insertBlocks,
   shortcut,
-} from "../src/kbBlocks.ts";
+} from "../src/pages/knowledge/kbBlocks.ts";
 
 const roundtrip = (md: string) => toMarkdown(parseBlocks(md));
 /** Riscrittura canonica: ogni blocco perde il testo originale e le distanze tornano automatiche. */

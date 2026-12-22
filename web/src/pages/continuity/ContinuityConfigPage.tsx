@@ -8,11 +8,11 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { ApiError } from "../../api";
 import { PageHeader, useMe } from "../../shell";
 import { moduleOn } from "../../modules";
-import { OptionSelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { OptionSelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
-import { grcApi } from "../../grcApi";
+import { grcApi } from "../../api/grcApi";
 import {
   continuityApi,
   fmtMinutes,
@@ -21,7 +21,7 @@ import {
   type Horizon,
   type Settings,
   type TestType,
-} from "../../continuityApi";
+} from "../../api/continuityApi";
 import { ContinuityError, DurationInput, NotReady } from "./ui";
 
 export const TEST_COLLECTOR = "continuity.test";

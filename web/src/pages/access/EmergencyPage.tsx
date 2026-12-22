@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
-import { Select } from "../../select";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { api } from "../../api";
-import { emergencyApi, type EmergencyMe } from "../../emergencyApi";
+import { emergencyApi, type EmergencyMe } from "../../api/emergencyApi";
 
 export function EmergencyPage() {
   const t = useT();

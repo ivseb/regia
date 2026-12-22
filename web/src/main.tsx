@@ -2,9 +2,9 @@ import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { Me } from "./api";
-import { oidcQuery } from "./authApi";
+import { oidcQuery } from "./api/authApi";
 import { ApiError } from "./http";
-import { ErrorNote } from "./ErrorNote";
+import { ErrorNote } from "./components/ErrorNote";
 import { applyTheme, getTheme } from "./theme";
 import { applyAppearance, storedAppearance } from "./appearance";
 import { initLanguage, loadApplicationLanguage, tr } from "./i18n/core";
@@ -56,7 +56,7 @@ async function start() {
     // Configurazione e codice viaggiano in parallelo. Il primo render ha già il modulo
     // corretto (solo SSO, misto o password), senza un fallback Suspense intermedio.
     const [{ Login, safeNext }] = await Promise.all([
-      import("./pages/Login"),
+      import("./pages/auth/Login"),
       language,
       queryClient.prefetchQuery(oidcQuery),
     ]);

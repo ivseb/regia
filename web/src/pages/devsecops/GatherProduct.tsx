@@ -5,10 +5,10 @@ import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Application } from "../../api";
-import { dsoApi } from "../../devsecopsApi";
+import { dsoApi } from "../../api/devsecopsApi";
 import { tr } from "../../i18n/core";
-import { OptionSelect } from "../../select";
-import { ErrorNote } from "../../ui";
+import { OptionSelect } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 
 export function GatherProduct({ refKey, title }: { refKey: string; title: string }) {
   const [open, setOpen] = useState(false);

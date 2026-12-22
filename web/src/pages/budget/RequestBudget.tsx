@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, budgetApi, orgApi, type ElementDetail } from "../../api";
 import { useT } from "../../i18n/react";
-import { OptionSelect } from "../../select";
+import { OptionSelect } from "../../components/select";
 import { useMe } from "../../shell";
-import { ErrorNote } from "../../ui";
-import { useRefreshElement } from "../ElementSections";
+import { ErrorNote } from "../../components/ui";
+import { useRefreshElement } from "../elements/ElementSections";
 import { Field, mny, useCurrency } from "./budget-ui";
 
 /** `hasBudget`: la richiesta ha già un budget in vigore, che mostra il suo «Attinge da»: la proposta non si ripete. */

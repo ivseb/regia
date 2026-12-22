@@ -1,13 +1,13 @@
 // Diagrammi C4 (contesto, container, componenti): il server calcola riquadri e frecce dal
 // grafo a ogni apertura; qui c'è la disposizione a strati, le posizioni scelte dall'utente
 // (salvate col diagramma), la notazione C4 con la legenda e l'export SVG e PNG.
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { useMe } from "../../shell";
-import { ErrorNote, SectionTitle, ago } from "../../ui";
+import { ErrorNote, SectionTitle, ago } from "../../components/ui";
 import {
   canWriteEA,
   eaApi,
@@ -17,7 +17,7 @@ import {
   type C4Node,
   type DiagramLayout,
   type DiagramView,
-} from "../../eaApi";
+} from "../../api/eaApi";
 import { short, type Pos } from "./graphModel";
 import { exportPNG, exportSVG, fileName, useViewport } from "./canvas";
 import { useT } from "../../i18n/react";

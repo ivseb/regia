@@ -3,11 +3,11 @@
 // progetti aperti nello stesso periodo (gli stessi del piano, passo 4). Le voci non leggibili restano con le date.
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { projectKeys, projectsApi, type AppProjects, type AppWork } from "../../projectsApi";
-import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { projectKeys, projectsApi, type AppProjects, type AppWork } from "../../api/projectsApi";
+import { EmptyState } from "../../components/emptyState";
+import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import * as cal from "../../calendar";
+import * as cal from "../../lib/calendar";
 import { ItemLink } from "./shared";
 
 function range(a: string | null, b: string | null, none: string): string {

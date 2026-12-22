@@ -1,4 +1,4 @@
-// Continuità operativa: funzioni pure del modello (web/src/continuityModel.ts). Minuti in forma
+// Continuità operativa: funzioni pure del modello (web/src/pages/continuity/continuityModel.ts). Minuti in forma
 // leggibile, proposta della BIA (stessa regola del backend), frasi delle incoerenze, raggruppamento
 // per gravità, azioni dirette. `pnpm test` (node:test).
 import { test } from "node:test";
@@ -19,7 +19,7 @@ import {
   withinLimit,
   type Config,
   type Issue,
-} from "../src/continuityModel.ts";
+} from "../src/pages/continuity/continuityModel.ts";
 
 test("fmtMinutes: giorni, ore e minuti nella lingua corrente", async () => {
   assert.equal(fmtMinutes(90), "1 h 30 min");

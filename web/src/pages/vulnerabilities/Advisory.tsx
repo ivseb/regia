@@ -2,7 +2,7 @@
 // all'avviso originale. Sta nel dettaglio e in testa al modulo di triage, perché chi decide
 // «ci riguarda?» deve poter leggere di cosa si tratta senza uscire da Regia.
 import { tr } from "../../i18n/core";
-import { cveNotice, type WithAlert } from "../../vulnRemedies";
+import { cveNotice, type WithAlert } from "./vulnRemedies";
 
 export function Advisory({ items }: { items: WithAlert[] }) {
   const a = cveNotice(items);

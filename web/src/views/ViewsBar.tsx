@@ -1,9 +1,9 @@
 // Barra delle viste salvate (piano, passo 16): scelta della vista, "salva come vista",
 // rinomina, condivisione, duplicazione, predefinita e preferiti del menu.
-import { Select } from "../select";
+import { Select } from "../components/select";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote } from "../ui";
+import { ErrorNote } from "../components/ui";
 import { useT } from "../i18n/react";
 import { viewsApi, type SavedView, type ViewKind, type ViewScope, type ViewSettings } from "./viewsApi";
 

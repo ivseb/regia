@@ -2,9 +2,9 @@
 // «Annulla l'accettazione» di un SAL o di un deliverable accettati per errore, con il motivo.
 // «Invita il contatto del fornitore»: una persona nuova entra con il solo ruolo sul work package.
 import { useState } from "react";
-import { date } from "../../ui";
+import { date } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { projectsApi } from "../../projectsApi";
+import { projectsApi } from "../../api/projectsApi";
 
 type Run = (fn: () => Promise<unknown>) => Promise<void>;
 

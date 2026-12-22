@@ -1,5 +1,5 @@
-import { roleLabel } from "../RepositoryRoleField";
-import { RULE_NAMES, type RuleKind } from "../../gateApi";
+import { roleLabel } from "../devsecops/RepositoryRoleField";
+import { RULE_NAMES, type RuleKind } from "../../api/gateApi";
 import { tr } from "../../i18n/core";
 import { useD } from "./model";
 import type { Preview } from "./CompanyEvidence";

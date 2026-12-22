@@ -3,8 +3,8 @@
 // il modulo con data e ora; gli altri leggono a chi spetta e perché non possono.
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { changeApi, type ChangeView } from "../../changeApi";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { changeApi, type ChangeView } from "../../api/changeApi";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 
 /** Un istante ISO nel formato di <input type="datetime-local"> (ora locale). */

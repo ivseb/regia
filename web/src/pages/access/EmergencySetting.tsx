@@ -1,8 +1,8 @@
 // L'impostazione dell'organizzazione: l'accesso d'emergenza è spento finché chi amministra non lo accende.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { emergencyApi } from "../../emergencyApi";
+import { emergencyApi } from "../../api/emergencyApi";
 
 export function EmergencySetting() {
   const t = useT();

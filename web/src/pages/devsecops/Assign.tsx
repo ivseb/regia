@@ -3,11 +3,11 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useMe } from "../../shell";
-import { ErrorNote } from "../../ui";
-import { vulnApi } from "../../vulnApi";
-import { Dialog } from "../work-ui";
+import { ErrorNote } from "../../components/ui";
+import { vulnApi } from "../../api/vulnApi";
+import { Dialog } from "../../components/work-ui";
 
 type Esito = { changed: number; skipped: number; notes: string[]; reserved?: number };
 

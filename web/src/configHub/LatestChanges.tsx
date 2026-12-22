@@ -7,9 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ApiError } from "../api";
-import { adminApi, type ConfigAuditItem } from "../adminApi";
-import { actionLabel } from "../auditLabels";
-import { dateTime } from "../pages/adminUi";
+import { adminApi, type ConfigAuditItem } from "../api/adminApi";
+import { actionLabel } from "../pages/audit/auditLabels";
+import { dateTime } from "../components/adminUi";
 import { useT } from "../i18n/react";
 import { RestoreValues } from "./restore";
 

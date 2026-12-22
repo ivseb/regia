@@ -2,14 +2,14 @@
 // fissate dall'utente e le annotazioni. Nomi, dati e collegamenti arrivano sempre dal
 // grafo: se un'applicazione cambia nome, il diagramma lo mostra. Export SVG e PNG.
 import { nextPosition, Proposal, RecordPanel, useDiagramAction } from "./Proposal";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { useMe } from "../../shell";
-import { CatalogId } from "../../catalogId";
-import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../ui";
+import { CatalogId } from "./catalogId";
+import { ErrorNote, SectionTitle, ago, useSingleSubmission } from "../../components/ui";
 import {
   canWriteEA,
   eaApi,
@@ -19,7 +19,7 @@ import {
   type DiagramView,
   type EdgeType,
   type GraphNode,
-} from "../../eaApi";
+} from "../../api/eaApi";
 import { forceLayout, short, type Pos } from "./graphModel";
 import {
   COLOR_MODES,
@@ -39,7 +39,7 @@ import { C4Editor } from "./c4";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 
 // Etichette lette al momento dell'uso, nella lingua corrente.
 const KINDS = {

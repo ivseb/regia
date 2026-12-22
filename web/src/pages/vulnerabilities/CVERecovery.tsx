@@ -3,8 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
 import { useT } from "../../i18n/react";
-import { Select } from "../../select";
-import { ErrorNote } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 
 type Gap = { id: string; started_at: string; resumed_at: string | null; checked_at?: string };
 type Receipt = { id: string; event_id: string; received_at: string; occurred_at: string; attempts: number };

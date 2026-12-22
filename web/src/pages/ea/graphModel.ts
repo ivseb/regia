@@ -1,7 +1,7 @@
 // Modello del grafo dell'architettura: dipendenze nei due
 // versi, vicini fino a N livelli, layout automatico scritto a mano. Solo funzioni pure,
 // provate con `pnpm test` (test/eaGraph.test.ts). Nessuna libreria.
-import type { EdgeType, GraphEdge, GraphNode } from "../../eaApi";
+import type { EdgeType, GraphEdge, GraphNode } from "../../api/eaApi";
 import { loc } from "../../i18n/format.ts";
 
 export type Pos = { x: number; y: number };

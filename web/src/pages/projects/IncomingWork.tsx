@@ -5,11 +5,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { projectKeys, projectsApi, type IncomingItem } from "../../projectsApi";
+import { projectKeys, projectsApi, type IncomingItem } from "../../api/projectsApi";
 import { useT } from "../../i18n/react";
-import { useTypeNames } from "../../typesApi";
-import { Select } from "../../select";
-import { ErrorNote, date } from "../../ui";
+import { useTypeNames } from "../../api/typesApi";
+import { Select } from "../../components/select";
+import { ErrorNote, date } from "../../components/ui";
 import { ItemLink } from "./shared";
 
 const WEEKS = [4, 8, 12];

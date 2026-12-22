@@ -6,7 +6,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryApi, type QueryField, type Suggestion } from "../api";
 import { useT } from "../i18n/react";
-import { useTypeNames } from "../typesApi";
+import { useTypeNames } from "../api/typesApi";
 import { tr } from "../i18n/core";
 import { addClause, clausesOf, quoteValue, replaceClause, showValue, unquote, type Clause } from "./filters";
 

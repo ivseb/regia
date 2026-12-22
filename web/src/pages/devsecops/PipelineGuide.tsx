@@ -1,17 +1,17 @@
 import { ArtifactEvidence } from "./ArtifactEvidence";
-import { EntitySelect, Select } from "../../select";
+import { EntitySelect, Select } from "../../components/select";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
-import { dsoApi } from "../../devsecopsApi";
+import { dsoApi } from "../../api/devsecopsApi";
 import { useT } from "../../i18n/react";
 import { featureOn } from "../../modules";
-import { panelsApi, type ServiceSignals } from "../../panelsApi";
-import { pipelineExample } from "../../pipelineExample";
-import { prepareApi } from "../../prepareApi";
+import { panelsApi, type ServiceSignals } from "../../api/panelsApi";
+import { pipelineExample } from "./pipelineExample";
+import { prepareApi } from "../../api/prepareApi";
 import { useMe } from "../../shell";
-import { ErrorNote } from "../../ui";
+import { ErrorNote } from "../../components/ui";
 
 type Probe = {
   environment: string;

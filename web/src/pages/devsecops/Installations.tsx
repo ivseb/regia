@@ -12,11 +12,11 @@ import {
   type InstallationInput,
   environmentName,
   needsProductionLabel,
-} from "../../environments";
+} from "../../components/environments";
 import { tr } from "../../i18n/core";
-import { grantorNames, releasesApi, type ReleaseRow } from "../../releasesApi";
-import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { grantorNames, releasesApi, type ReleaseRow } from "../../api/releasesApi";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { day } from "../vulnerabilities/parts";
 
 export const ESPOSIZIONI: ExposureBlock[] = ["", "internal", "internet"];

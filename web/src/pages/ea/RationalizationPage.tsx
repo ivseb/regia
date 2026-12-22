@@ -2,14 +2,14 @@ import { useFilteredPages } from "../../components/Pages";
 // Ciclo di vita e razionalizzazione: valutazione TIME,
 // capability con più applicazioni, fine supporto vicina, applicazioni senza capability,
 // tecnologie con le date di fine supporto e fine vita, impostazioni del tenant.
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
-import { CatalogId } from "../../catalogId";
-import { Criticality, ErrorNote, SectionTitle, date, useSingleSubmission } from "../../ui";
-import { TIME, canWriteEA, eaApi, type RatApp, type Settings, type Technology, type TimeRating } from "../../eaApi";
+import { CatalogId } from "./catalogId";
+import { Criticality, ErrorNote, SectionTitle, date, useSingleSubmission } from "../../components/ui";
+import { TIME, canWriteEA, eaApi, type RatApp, type Settings, type Technology, type TimeRating } from "../../api/eaApi";
 import { EaPage } from "./tabs";
 import { Starter } from "./Starter";
 import { SettingsPointer } from "./SettingsPointer";

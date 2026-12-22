@@ -1,8 +1,15 @@
-// Portale del fornitore e affidamenti (src/suppliersModel.ts): tempo rimasto in parole, azioni per
+// Portale del fornitore e affidamenti (src/pages/suppliers/suppliersModel.ts): tempo rimasto in parole, azioni per
 // stadio e gravità, date nel giorno locale. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionsFor, proposalEnd, giorno, moreMonths, tempoRimasto, ymd } from "../src/suppliersModel.ts";
+import {
+  actionsFor,
+  proposalEnd,
+  giorno,
+  moreMonths,
+  tempoRimasto,
+  ymd,
+} from "../src/pages/suppliers/suppliersModel.ts";
 
 const now = new Date("2026-12-03T12:00:00Z");
 const at = (h: number) => new Date(now.getTime() + h * 3_600_000).toISOString();

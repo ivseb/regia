@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { suggest, template, toggleGoal, type Plan } from "../src/launch.ts";
+import { suggest, template, toggleGoal, type Plan } from "../src/pages/setup/launch.ts";
 
 const p: Plan = { sector: "general", size: "small", level: "basic", access: "local", modules: ["demand"], step: 0 };
 test("La guida propone solo attività richieste e conserva le dipendenze", () => {

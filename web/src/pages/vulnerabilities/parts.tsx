@@ -3,8 +3,8 @@
 // Le regole stanno in vulnTriage.ts (funzioni pure, con le prove); qui solo i testi e la forma.
 import { tr } from "../../i18n/core";
 import { loc } from "../../i18n/format";
-import { SEV_NAME, type Item } from "../../vulnApi";
-import { ambito, durata, epssPercent, type Fase } from "../../vulnTriage";
+import { SEV_NAME, type Item } from "../../api/vulnApi";
+import { ambito, durata, epssPercent, type Fase } from "./vulnTriage";
 
 export const SEV_MARK: Record<string, string> = {
   critical: "bg-danger",

@@ -6,14 +6,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { PageMarkdown } from "../../kbMarkdown";
+import { PageMarkdown } from "../../components/kbMarkdown";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading } from "../../components/ui";
 import { fmtDate } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { plandocApi, type PlanDoc } from "../../docplanApi";
-import { DownloadDialog } from "../KnowledgeTransfer";
-import type { FileKind } from "../../documentFile";
+import { plandocApi, type PlanDoc } from "../../api/docplanApi";
+import { DownloadDialog } from "../knowledge/KnowledgeTransfer";
+import type { FileKind } from "../../lib/documentFile";
 import "../../print.css";
 
 function FileActions({ choose }: { choose: (kind: "print" | FileKind) => void }) {

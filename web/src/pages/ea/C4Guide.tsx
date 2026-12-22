@@ -5,9 +5,9 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
-import { eaApi, type C4Model, type GraphNode, type RelationType } from "../../eaApi";
+import { Select } from "../../components/select";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { eaApi, type C4Model, type GraphNode, type RelationType } from "../../api/eaApi";
 import { useT } from "../../i18n/react";
 
 type Row = {

@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { portfolioApi } from "../../api";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
-import { moneyShort } from "../../money";
-import { EntitySelect, OptionSelect } from "../../select";
-import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
-import { campagnaApi, type CampagnaPagina } from "../../campagnaApi";
+import { moneyShort } from "../../lib/money";
+import { EntitySelect, OptionSelect } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { campagnaApi, type CampagnaPagina } from "../../api/campagnaApi";
 
 // Candidature: le richieste della campagna per gruppo e sottogruppo, chi è stato invitato al portale,
 // le richieste ancora fuori dalla campagna e il workshop (le richieste di un gruppo all'ordine del giorno).

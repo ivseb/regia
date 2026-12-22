@@ -4,10 +4,10 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { agendaApi, AGENDA_KEYS, type Booking } from "../../agendaApi";
-import { Chip } from "../TodoParts";
+import { agendaApi, AGENDA_KEYS, type Booking } from "../../api/agendaApi";
+import { Chip } from "../todo/TodoParts";
 import { BookingAttachments, DeadlineOutcome, dayOf } from "./parts";
 
 export function MeetingBookingsList({ meetingId }: { meetingId: string }) {

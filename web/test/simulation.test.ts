@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { simulate } from "../src/pages/simulation.ts";
-import type { Cabina, RankItem } from "../src/api.ts";
+import { simulate } from "../src/pages/governance/simulation.ts";
+import type { Cabina, RankItem } from "../src/api/index.ts";
 const a = { id: "a", key: "A-1" } as RankItem;
 const b = { id: "b", key: "B-2" } as RankItem;
 const fixture = () =>

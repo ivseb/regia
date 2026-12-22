@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { assignmentsApi, type AssignableRole, type HolderKind } from "../../assignmentsApi";
-import { EntitySelect, OptionSelect } from "../../select";
-import { ErrorNote } from "../../ui";
-import { separationApi } from "../../separationApi";
-import { SeparationWarnings } from "../SeparationWarnings";
+import { assignmentsApi, type AssignableRole, type HolderKind } from "../../api/assignmentsApi";
+import { EntitySelect, OptionSelect } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
+import { separationApi } from "../../api/separationApi";
+import { SeparationWarnings } from "../admin/SeparationWarnings";
 import { useT } from "../../i18n/react";
-import { Dialog } from "../work-ui";
+import { Dialog } from "../../components/work-ui";
 import { AssignImpact } from "./AssignImpact";
 
 type Props = {

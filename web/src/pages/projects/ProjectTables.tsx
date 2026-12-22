@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKeys, projectsApi, type DeliveryMode, type PlanItem, type ProjectPlan } from "../../projectsApi";
-import { EmptyState } from "../../emptyState";
-import { Select } from "../../select";
-import { ErrorNote, Loading, date, useSingleSubmission } from "../../ui";
+import { projectKeys, projectsApi, type DeliveryMode, type PlanItem, type ProjectPlan } from "../../api/projectsApi";
+import { EmptyState } from "../../components/emptyState";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PartsSummary } from "./ProjectPart";
 import { UnlockedBudget } from "./UnlockedBudget";

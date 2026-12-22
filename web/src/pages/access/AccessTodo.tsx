@@ -2,8 +2,8 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { accessApi } from "../../accessApi";
-import { Card, CardRow, Section } from "../TodoParts";
+import { accessApi } from "../../api/accessApi";
+import { Card, CardRow, Section } from "../todo/TodoParts";
 
 export function AccessTodo() {
   const t = useT();

@@ -2,12 +2,12 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
-import { projectKeys, projectsApi } from "../../projectsApi";
-import { plandocApi } from "../../docplanApi";
+import { projectKeys, projectsApi } from "../../api/projectsApi";
+import { plandocApi } from "../../api/docplanApi";
 import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";
-import { Select } from "../../select";
-import { ErrorNote, useSingleSubmission } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote, useSingleSubmission } from "../../components/ui";
 
 type Match = { status: string; key?: string; title?: string };
 

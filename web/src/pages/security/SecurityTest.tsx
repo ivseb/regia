@@ -4,13 +4,13 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PageHeader, useMe } from "../../shell";
 import { featureOn } from "../../modules";
 import { SecureAssignments } from "../suppliers/Assignments";
-import { Transitions } from "../Transitions";
+import { Transitions } from "../elements/Transitions";
 import {
   sectestApi,
   TEST_KINDS,
@@ -20,7 +20,7 @@ import {
   type FindingInput,
   type TestKind,
   type TestView,
-} from "../../sectestApi";
+} from "../../api/sectestApi";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 const METHODS = ["pentest", "audit", "manual", "evidence"] as const;

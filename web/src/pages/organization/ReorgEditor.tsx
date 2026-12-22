@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { reorgApi, type Reorg, type ReorgMove } from "../../reorgApi";
-import { EntitySelect, OptionSelect } from "../../select";
-import { ErrorNote } from "../../ui";
+import { reorgApi, type Reorg, type ReorgMove } from "../../api/reorgApi";
+import { EntitySelect, OptionSelect } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { Dialog } from "../work-ui";
+import { Dialog } from "../../components/work-ui";
 
 type Props = { reorg?: Reorg; onClose: () => void; onSaved: (id: string) => void };
 

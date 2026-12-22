@@ -1,0 +1,90 @@
+// «Elimina» per gli elementi di catalogo rimasti: applicazioni,
+// asset logici, rischi, controlli e fornitori ICT creati per errore o doppi dopo un import.
+// Si elimina solo ciò che non ha storia (GET /elements/{ref}/deletion dice cosa la impedisce);
+// il resto si chiude con il suo processo. internal/api/delete_items.go.
+import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { call, type ElementDetail, q } from "../../api";
+import { ErrorNote, useSingleSubmission } from "../../components/ui";
+import { tr } from "../../i18n/core";
+
+type DeletionCheck = {
+  allowed: boolean;
+  can_delete: boolean;
+  blockers: { code: string; count: number }[];
+  relations: number;
+};
+
+/** L'elenco di provenienza di ogni tipo eliminabile (internal/api/delete_items.go, deletablePerm). */
+function listOf(type: string | undefined) {
+  switch (type) {
+    case "application":
+      return { to: "/architecture", search: { tab: "applications" } } as const;
+    case "logical_asset":
+      return { to: "/architecture", search: { tab: "asset" } } as const;
+    case "risk":
+      return { to: "/risks", search: { tab: "risks" } } as const;
+    case "ict_provider":
+      return { to: "/risks", search: { tab: "providers" } } as const;
+    case "control":
+      return { to: "/compliance", search: { tab: "controls" } } as const;
+    default:
+      return { to: "/" } as const;
+  }
+}
+
+export default function DeleteItem({ refKey }: { refKey: string }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [confirm, setConfirm] = useState(false);
+  const check = useQuery({
+    queryKey: ["element-deletion", refKey],
+    queryFn: () => call<DeletionCheck>("GET", `/elements/${q(refKey)}/deletion`),
+  });
+  const del = useSingleSubmission({
+    mutationFn: () => call<void>("DELETE", `/elements/${q(refKey)}`),
+    onSuccess: () => {
+      // Si torna all'elenco da cui l'elemento viene (il catalogo delle applicazioni per
+      // un'applicazione), al posto della sua pagina: con «indietro» non riappare. La scheda in
+      // memoria si toglie, così nessuna pagina la mostra più come se esistesse.
+      const type = qc.getQueryData<ElementDetail>(["element", refKey])?.element.type;
+      qc.removeQueries({ queryKey: ["element", refKey] });
+      qc.removeQueries({ queryKey: ["element-deletion", refKey] });
+      void navigate({ ...listOf(type), replace: true });
+      void qc.invalidateQueries();
+    },
+  });
+  const c = check.data;
+  // Il pannello compare solo quando l'elemento si può davvero eliminare (fase iniziale, nessun collegamento né
+  // storia, permesso di chi guarda): in tutti gli altri casi non c'è niente da offrire, quindi niente pannello.
+  if (!c?.can_delete) return null;
+  return (
+    <section className="flex flex-col gap-2" data-testid="elimina-elemento">
+      <span className="label border-b-2 border-rule pb-1.5">{tr("summary.deleteItem.titolo")}</span>
+      {confirm ? (
+        <div className="flex flex-col gap-2 text-[12.5px]">
+          <span>{tr("summary.deleteItem.conferma")}</span>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-danger py-1" disabled={del.isPending} onClick={() => del.mutate()}>
+              {tr("summary.deleteItem.elimina")}
+            </button>
+            <button className="btn py-1" onClick={() => setConfirm(false)}>
+              {tr("governance.compliance.annulla")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <span className="text-[12px] text-muted">{tr("summary.deleteItem.aiuto")}</span>
+          <div>
+            <button className="btn py-1" onClick={() => setConfirm(true)}>
+              {tr("summary.deleteItem.elimina")}
+            </button>
+          </div>
+        </>
+      )}
+      <ErrorNote error={del.error} />
+    </section>
+  );
+}

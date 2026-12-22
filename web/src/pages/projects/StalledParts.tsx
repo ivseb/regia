@@ -3,7 +3,7 @@
 // quale fase, e dove si chiede l'approvazione. Compare a progetto in esecuzione: prima, a fermare le parti è l'avvio
 // del progetto.
 import { useQuery } from "@tanstack/react-query";
-import { heldKey, stalledProjectsApi, type HeldParts } from "../../stalledProjectsApi";
+import { heldKey, stalledProjectsApi, type HeldParts } from "../../api/stalledProjectsApi";
 import { useT } from "../../i18n/react";
 import { usePiano } from "./AreasWork";
 import { currentPhase } from "./currentStage";

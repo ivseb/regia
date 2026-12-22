@@ -2,7 +2,7 @@
 // controlli a campione, informazioni, proposte di revoca. Un punto di decisione si decide come sempre; gli
 // altri hanno esiti con il loro nome («confermata», «conforme», «modello revocato»).
 import { Link } from "@tanstack/react-router";
-import { PURPOSES, type Purpose } from "../../cabApi";
+import { PURPOSES, type Purpose } from "../../api/cabApi";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 

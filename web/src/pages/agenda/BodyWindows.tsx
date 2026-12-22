@@ -5,13 +5,13 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
-import { agendaApi, type Slot } from "../../agendaApi";
+import { agendaApi, type Slot } from "../../api/agendaApi";
 import type { GovBody } from "../../api";
-import { Chip } from "../TodoParts";
+import { Chip } from "../todo/TodoParts";
 import { dayOf, slotWhen } from "./parts";
 
 const pad = (n: number) => String(n).padStart(2, "0");

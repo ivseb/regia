@@ -4,9 +4,9 @@
 // compaiono). Modifica chi amministra l'organizzazione.
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { useOrgPlanTemplates } from "./ProjectsList";
 import {
@@ -15,7 +15,7 @@ import {
   type ProjectSettings,
   type SystemTemplate,
   type Template,
-} from "../../projectsApi";
+} from "../../api/projectsApi";
 
 const TEMPLATES: SystemTemplate[] = ["agile", "waterfall", "mixed", "contract"];
 const METHODS: ProjectSettings["progress_method"][] = ["weighted_estimate", "equal"];

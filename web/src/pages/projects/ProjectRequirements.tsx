@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { projectKeys, projectsApi } from "../../projectsApi";
-import { requirementsApi } from "../../requirementsApi";
+import { projectKeys, projectsApi } from "../../api/projectsApi";
+import { requirementsApi } from "../../api/requirementsApi";
 import { useT } from "../../i18n/react";
-import { ErrorNote, Loading } from "../../ui";
-import RequirementsSection, { MATRIX_PAGE } from "../Requirements";
+import { ErrorNote, Loading } from "../../components/ui";
+import RequirementsSection, { MATRIX_PAGE } from "../grc/Requirements";
 
 export default function ProjectRequirements({ refKey }: { refKey: string }) {
   const t = useT();

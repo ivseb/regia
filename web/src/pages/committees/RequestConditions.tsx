@@ -3,11 +3,11 @@
 // responsabile e scadenza.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect } from "../../select";
-import { ErrorNote } from "../../ui";
+import { EntitySelect } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
-import { comitatiApi, type Condition } from "../../committeesApi";
+import { comitatiApi, type Condition } from "../../api/committeesApi";
 
 /** Le condizioni della richiesta di approvazione requestId; niente se non ce ne sono. */
 export function RequestConditions({ elementKey, requestId }: { elementKey: string; requestId: string }) {

@@ -2,11 +2,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { indicatorsApi, type Indicator } from "../../indicatorsApi";
+import { indicatorsApi, type Indicator } from "../../api/indicatorsApi";
 import { PageHeader } from "../../shell";
-import { DashboardTabs } from "../portfolio-ui";
-import { ErrorNote, Loading, useSingleSubmission } from "../../ui";
-import { EmptyState } from "../../emptyState";
+import { DashboardTabs } from "../../components/portfolio-ui";
+import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
+import { EmptyState } from "../../components/emptyState";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
 import { Trend, IndicatorStatus, fmtValue, formulaInParole, reasonWithoutData, objectiveInWords } from "./shared";

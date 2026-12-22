@@ -1,6 +1,6 @@
 // Importazione delle voci di un catalogo da CSV (colonne key,title,text,category,method).
 // Funzioni pure, senza interfaccia: l'anteprima e l'applicazione alla bozza stanno in CatalogEditor.
-import type { CatalogItem } from "../../requirementsApi";
+import type { CatalogItem } from "../../api/requirementsApi";
 
 export type CsvRow = { line: number; item: CatalogItem; error?: "key" | "title" | "method" };
 export const CSV_COLUMNS = ["key", "title", "text", "category", "method"] as const;

@@ -3,7 +3,7 @@
 // Con il modulo DevSecOps spento non compare (e non chiama l'API, che risponderebbe 404).
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { providersApi } from "../../suppliersApi";
+import { providersApi } from "../../api/suppliersApi";
 import { moduleOn } from "../../modules";
 import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";

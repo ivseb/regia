@@ -1,11 +1,17 @@
 // Configurazione → Indicatori: pacchetto di partenza, misure, obiettivi e soglie, e la soglia del semaforo di qualità.
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { indicatorsApi, type Catalog, type Indicator, type IndicatorInput, type MeasureRef } from "../../indicatorsApi";
+import {
+  indicatorsApi,
+  type Catalog,
+  type Indicator,
+  type IndicatorInput,
+  type MeasureRef,
+} from "../../api/indicatorsApi";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
-import { EmptyState } from "../../emptyState";
-import { Select } from "../../select";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { EmptyState } from "../../components/emptyState";
+import { Select } from "../../components/select";
 import { lookup } from "../../i18n/core";
 import { useT } from "../../i18n/react";
 import { IndicatorStatus, fmtValue } from "./shared";

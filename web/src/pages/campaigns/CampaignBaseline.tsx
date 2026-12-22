@@ -3,9 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
-import { moneyExact, moneyShort } from "../../money";
-import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
-import { campagnaApi, type Baseline, type CampagnaPagina } from "../../campagnaApi";
+import { moneyExact, moneyShort } from "../../lib/money";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { campagnaApi, type Baseline, type CampagnaPagina } from "../../api/campagnaApi";
 
 // Baseline: le fotografie del censimento con data e autore. Sono immutabili: se ne scrive una nuova, la vecchia resta.
 

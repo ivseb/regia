@@ -3,14 +3,14 @@
 // parte. E «le parti che segui»: l'elenco delle proprie parti su tutti i progetti aperti.
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle, date } from "../../ui";
-import { moneyExact } from "../../money";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
+import { moneyExact } from "../../lib/money";
 import { useT } from "../../i18n/react";
-import { riskApi } from "../../riskApi";
+import { riskApi } from "../../api/riskApi";
 import { ItemLink, ProgressBar } from "./shared";
 import { ConfirmStep } from "./ConfirmStep";
 import { RiskAdd } from "./ProjectRisks";
-import { projectKeys, projectsApi, type PlanItem, type PlanItemView } from "../../projectsApi";
+import { projectKeys, projectsApi, type PlanItem, type PlanItemView } from "../../api/projectsApi";
 
 const DAY = 86400000;
 const day = (iso: string) => new Date(iso.slice(0, 10) + "T00:00:00Z").getTime();

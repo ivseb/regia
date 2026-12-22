@@ -9,9 +9,9 @@ import { HandoffPanel } from "./Handoff";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
-import { Criticality, ErrorNote, ago } from "../../ui";
+import { Criticality, ErrorNote, ago } from "../../components/ui";
 import {
   STAGE_NAME,
   vulnApi,
@@ -21,8 +21,8 @@ import {
   type Filters,
   type Item,
   type Triage,
-} from "../../vulnApi";
-import { daysTo } from "../../vulnTriage";
+} from "../../api/vulnApi";
+import { daysTo } from "./vulnTriage";
 import { dataOra, Due, Segni, SevBadge, day, epssText } from "./parts";
 import { StatementList, TriageForm } from "./Triage";
 import { PrepareFix } from "./Operations";

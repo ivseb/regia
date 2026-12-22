@@ -4,14 +4,14 @@ import { useHistoryPage, useHistorySearch } from "../../components/HistoryPages"
 // tutte le dichiarazioni. Una dichiarazione vale anche per i report che arriveranno, fino alla scadenza.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
-import { ErrorNote, SectionTitle, ago } from "../../ui";
-import { Dialog } from "../work-ui";
-import { vulnApi, type CVEDetail, type Statement, type StatementResult } from "../../vulnApi";
-import { GIORNI_PREDEFINITI, declarationBody, missingInModule, moreDays, type Modulo } from "../../vulnTriage";
+import { ErrorNote, SectionTitle, ago } from "../../components/ui";
+import { Dialog } from "../../components/work-ui";
+import { vulnApi, type CVEDetail, type Statement, type StatementResult } from "../../api/vulnApi";
+import { GIORNI_PREDEFINITI, declarationBody, missingInModule, moreDays, type Modulo } from "./vulnTriage";
 import { JUSTIFICATION, day, scopeText, answerText } from "./parts";
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 import { Advisory } from "./Advisory";
 
 /** Dopo una modifica: tutte le viste delle vulnerabilità si ricaricano. */

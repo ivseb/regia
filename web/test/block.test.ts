@@ -1,7 +1,7 @@
-// Il motivo di un passaggio bloccato scritto una volta sola (web/src/pages/block.ts). `pnpm test` (node:test).
+// Il motivo di un passaggio bloccato scritto una volta sola (web/src/lib/block.ts). `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { namesPhase, sentence, waitsOnlyProject, withoutBlocked } from "../src/pages/block.ts";
+import { namesPhase, sentence, waitsOnlyProject, withoutBlocked } from "../src/lib/block.ts";
 
 test("un motivo che nomina la fase d'arrivo non vuole il nome del pulsante davanti", () => {
   assert.equal(namesPhase("per passare a «Triage» compila: Classificazione", "Triage"), true);

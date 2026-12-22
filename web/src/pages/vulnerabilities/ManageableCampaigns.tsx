@@ -2,13 +2,13 @@
 // responsabile di una campagna aperta; elenco delle ricette con «Modifica» e «Togli».
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
-import { ErrorNote } from "../../ui";
-import { Dialog } from "../work-ui";
-import { vulnApi } from "../../vulnApi";
-import { campaignApi, type CampaignDetail, type Recipe } from "../../vulnCampaignApi";
-import { STRADE, dataOraLocale } from "../../vulnCampaign";
+import { ErrorNote } from "../../components/ui";
+import { Dialog } from "../../components/work-ui";
+import { vulnApi } from "../../api/vulnApi";
+import { campaignApi, type CampaignDetail, type Recipe } from "../../api/vulnCampaignApi";
+import { STRADE, dataOraLocale } from "./vulnCampaign";
 import { STRADA } from "./VulnCampaigns";
 
 function useRicarica() {

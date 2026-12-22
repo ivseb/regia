@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { changeApi, type ScopeTarget, type ChangeView } from "../../changeApi";
+import { changeApi, type ScopeTarget, type ChangeView } from "../../api/changeApi";
 import { useFilteredPages } from "../../components/Pages";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
-import { ErrorNote } from "../../ui";
+import { ErrorNote } from "../../components/ui";
 
 const key = (r: ScopeTarget) =>
   [r.application, r.title, r.service, r.version, r.digest, r.environment].filter(Boolean).join(" · ");

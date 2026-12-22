@@ -1,4 +1,4 @@
-import type { Config, Settings, Assignment } from "../../programsApi";
+import type { Config, Settings, Assignment } from "../../api/programsApi";
 import { Choice, Field, grid, panel, useLabels } from "./Fields";
 const blank = { member: "", group: "", team: "", until: "", duty: "read" };
 export function Assignments({

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { availableTools, suggestedTools, toolLimit, toolPaths } from "../src/homeTools.ts";
+import { availableTools, suggestedTools, toolLimit, toolPaths } from "../src/pages/todo/homeTools.ts";
 
 test("più incarichi danno precedenza a una destinazione per ruolo", () => {
   assert.deepEqual(suggestedTools(["project_manager", "team"], toolPaths), [

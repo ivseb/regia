@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { budgetApi, type BudgetPeriod } from "../../api";
 import { useT } from "../../i18n/react";
-import { SectionTitle } from "../../ui";
+import { SectionTitle } from "../../components/ui";
 import { NodeBar, mny, useCurrency } from "./budget-ui";
 
 /** Periodi da mostrare: quelli aperti o in chiusura e quelli non chiusi che contengono oggi. */

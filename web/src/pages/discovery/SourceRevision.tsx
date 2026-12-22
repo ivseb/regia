@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDebounced } from "../../lib/useDebounced";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useD, type Label, type View } from "./model";
 
 const modes = {

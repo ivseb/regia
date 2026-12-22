@@ -1,4 +1,4 @@
-// Selettore comune (web/src/select.tsx): ricerca sul server tra molte persone, tastiera, scelta
+// Selettore comune (web/src/components/select.tsx): ricerca sul server tra molte persone, tastiera, scelta
 // multipla a chip, voce «io» e recenti, liste statiche con e senza ricerca, pannello a tutto schermo a 375 px.
 import { test, expect, type Page } from "@playwright/test";
 import { apiAs, call, expectNoHorizontalScroll, login, newRequest, scegli, uniq } from "../fixtures";

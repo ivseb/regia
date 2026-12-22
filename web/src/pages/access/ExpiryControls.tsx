@@ -3,10 +3,10 @@
 // La scadenza è a fine giornata (ora italiana); il giro periodico toglie ciò che è scaduto.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
-import { accessApi } from "../../accessApi";
+import { accessApi } from "../../api/accessApi";
 
 function refresh(qc: ReturnType<typeof useQueryClient>) {
   for (const k of ["admin-members", "admin-member", "access"]) void qc.invalidateQueries({ queryKey: [k] });

@@ -1,8 +1,8 @@
-// Il flusso di correzione (src/vulnRemedies.ts): l'avviso di una CVE, le righe accorpate e
+// Il flusso di correzione (src/pages/vulnerabilities/vulnRemedies.ts): l'avviso di una CVE, le righe accorpate e
 // l'ambito dei pacchetti. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSameCVE, elsewhereGrouped, packageScope, cveNotice } from "../src/vulnRemedies.ts";
+import { mergeSameCVE, elsewhereGrouped, packageScope, cveNotice } from "../src/pages/vulnerabilities/vulnRemedies.ts";
 
 test("avviso: la prima descrizione che c'è e gli indirizzi distinti, solo http(s)", () => {
   assert.deepEqual(cveNotice(null), { description: "", urls: [] });

@@ -6,8 +6,8 @@
 // Chi non ha il permesso d'area la vede in sola lettura. La sintassi testuale resta solo in
 // «Opzioni avanzate», chiuso.
 import { Link } from "@tanstack/react-router";
-import { isProposed } from "../../fourEyesModel";
-import { WaitingProposals } from "../WaitingProposals";
+import { isProposed } from "../../lib/fourEyesModel";
+import { WaitingProposals } from "../../components/WaitingProposals";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,13 +21,13 @@ import {
   type Rules,
   type Step,
   type StepMode,
-} from "../../whoApprovesApi";
+} from "../../api/whoApprovesApi";
 import { lookup } from "../../i18n/core";
-import { moneyExact } from "../../money";
+import { moneyExact } from "../../lib/money";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { EntitySelect, OptionSelect, Select, type Opt } from "../../select";
-import { ErrorNote, Loading, useSingleSubmission } from "../../ui";
+import { EntitySelect, OptionSelect, Select, type Opt } from "../../components/select";
+import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
 import { useDraft } from "../../configHub/Draft";
 import { LatestChanges } from "../../configHub/LatestChanges";
 import { restoreOutcome, RestoreOutcome, type Esito } from "../../configHub/restore";
@@ -37,7 +37,7 @@ import { ConditionBuilder } from "../processEditor/ConditionBuilder";
 import { useCommonFacts } from "./commonFacts";
 import { factValueNames, humanFact } from "../processEditor/model";
 import { phrase } from "../../configHub/groups";
-import { useTypeFacts } from "../../configHubApi";
+import { useTypeFacts } from "../../api/configHubApi";
 import {
   addConditionRule,
   addPhaseRule,

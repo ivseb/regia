@@ -1,13 +1,13 @@
-import { useMeetingApi } from "../../cabSessionApi";
+import { useMeetingApi } from "../../api/cabSessionApi";
 // Le azioni sulla seduta: «Modifica» per data, ora, luogo e collegamento
 // finché è pianificata o convocata; «Inizia la seduta» e «Annulla la seduta…» chiedono conferma, e
 // l'annullamento la motivazione. Ordine del giorno e presenze restano quando la seduta si sposta.
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ErrorNote } from "../../ui";
+import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDate } from "../../i18n/format";
-import { type MeetingMore } from "../../committeesApi";
+import { type MeetingMore } from "../../api/committeesApi";
 import { useMe } from "../../shell";
 
 type Mode = "" | "edit" | "start" | "cancel";

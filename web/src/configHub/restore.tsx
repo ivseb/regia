@@ -9,10 +9,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { adminApi, type RestoreChange } from "../adminApi";
-import { ErrorNote } from "../ui";
+import { adminApi, type RestoreChange } from "../api/adminApi";
+import { ErrorNote } from "../components/ui";
 import { lookup, tr } from "../i18n/core";
-import { isProposed } from "../fourEyesModel";
+import { isProposed } from "../lib/fourEyesModel";
 import { useT } from "../i18n/react";
 
 /** Come è andato il salvataggio di un ripristino: in vigore subito, o proposta da approvare. */

@@ -6,10 +6,10 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote, SectionTitle, date, useModuleDraft } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote, SectionTitle, date, useModuleDraft } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { projectKeys, projectsApi, type Coherence, type Overview } from "../../projectsApi";
+import { projectKeys, projectsApi, type Coherence, type Overview } from "../../api/projectsApi";
 import { ItemLink } from "./shared";
 import { ConfirmStep } from "./ConfirmStep";
 import { OpenConditions } from "../committees/OpenConditions";

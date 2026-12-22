@@ -11,10 +11,10 @@ import {
   type PortfolioProject,
   type Signal,
   type Signals,
-} from "../../projectsApi";
-import { Select } from "../../select";
-import { EmptyState } from "../../emptyState";
-import { ErrorNote, Loading } from "../../ui";
+} from "../../api/projectsApi";
+import { Select } from "../../components/select";
+import { EmptyState } from "../../components/emptyState";
+import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { ItemLink, ProgressBar, SignalMark, SignalName } from "./shared";
 

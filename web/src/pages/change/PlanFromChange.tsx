@@ -2,17 +2,17 @@ import { Pages } from "../../components/Pages";
 // Pianificare dal change (docs/releases.md, «Pianificare dal change»): sulla scheda del change (CHG-n) chi ha il
 // ruolo Release manager pianifica il rilascio con il change già scritto e le applicazioni del change proposte.
 // Sotto, i rilasci già pianificati o arrivati per quel change (server: devsecops/plans.go, change/create.go).
-import { environmentName } from "../../environments";
+import { environmentName } from "../../components/environments";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { releasesApi, type ReleaseRow, type ReleaseStatus } from "../../releasesApi";
-import type { ChangeView } from "../../changeApi";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, date } from "../../ui";
+import { releasesApi, type ReleaseRow, type ReleaseStatus } from "../../api/releasesApi";
+import type { ChangeView } from "../../api/changeApi";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
-import { ManualNote } from "../PlannedRelease";
+import { ManualNote } from "../devsecops/PlannedRelease";
 
 const STATUS_TEXT: Record<ReleaseStatus, Key> = {
   planned: "releases.manage.stato.planned",

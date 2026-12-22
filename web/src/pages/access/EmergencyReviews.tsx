@@ -2,11 +2,11 @@
 // Senza accessi da riesaminare la sezione non si mostra.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle } from "../../ui";
-import { Tag } from "../adminUi";
+import { ErrorNote, SectionTitle } from "../../components/ui";
+import { Tag } from "../../components/adminUi";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
-import { emergencyApi, type EmergencyAccess } from "../../emergencyApi";
+import { emergencyApi, type EmergencyAccess } from "../../api/emergencyApi";
 
 export function useOpenEmergencyReviews() {
   return useQuery({ queryKey: ["emergency", "reviews"], queryFn: () => emergencyApi.reviews("open") });

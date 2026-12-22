@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const go = readFileSync(join(here, "../../internal/modules/devsecops/gate/gate_links.go"), "utf8");
-const page = readFileSync(join(here, "../src/pages/ElementPage.tsx"), "utf8");
+const page = readFileSync(join(here, "../src/pages/elements/ElementPage.tsx"), "utf8");
 
 function serverTable(): Record<string, string[]> {
   const body = go.slice(go.indexOf("var GateLinkTabs"), go.indexOf("}\n\n", go.indexOf("var GateLinkTabs")));

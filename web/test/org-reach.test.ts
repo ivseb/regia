@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createsRequests, opensGovernance, readsWholeOrg, writesWholeOrg } from "../src/orgReach.ts";
-import type { Me } from "../src/api.ts";
+import { createsRequests, opensGovernance, readsWholeOrg, writesWholeOrg } from "../src/lib/orgReach.ts";
+import type { Me } from "../src/api/index.ts";
 
 const me = (permissions: string[], org?: string[]): Me =>
   ({ active_tenant: { permissions, org_permissions: org } }) as unknown as Me;

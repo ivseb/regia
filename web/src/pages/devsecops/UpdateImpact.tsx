@@ -1,9 +1,9 @@
 // L'effetto di un aggiornamento proposto sulle vulnerabilità: il confronto che la pipeline del
 // repository infrastrutturale ha calcolato tra l'immagine che gira e quella proposta. Senza
 // confronto (impact assente) non mostra niente.
-import type { TPImpact, TPSplit } from "../../devsecopsApi";
+import type { TPImpact, TPSplit } from "../../api/devsecopsApi";
 import { tr } from "../../i18n/core";
-import { ago } from "../../ui";
+import { ago } from "../../components/ui";
 
 const somma = (s: TPSplit) => s.critical + s.high + s.other;
 

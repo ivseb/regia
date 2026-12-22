@@ -11,7 +11,7 @@ import {
   pushRecent,
   typeahead,
   type Opt,
-} from "../src/selectLogic.ts";
+} from "../src/components/selectLogic.ts";
 
 const o = (value: string, label: string, extra: Partial<Opt> = {}): Opt => ({ value, label, ...extra });
 const people = [

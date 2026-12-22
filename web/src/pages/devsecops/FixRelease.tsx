@@ -6,9 +6,9 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { releasesApi, type ReleaseDetail } from "../../releasesApi";
-import { EntitySelect } from "../../select";
-import { ErrorNote, useSingleSubmission } from "../../ui";
+import { releasesApi, type ReleaseDetail } from "../../api/releasesApi";
+import { EntitySelect } from "../../components/select";
+import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { fmtDateTime } from "../../i18n/format";
 import { ChangeField } from "./ChangeField";

@@ -1,7 +1,7 @@
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import type { Option } from "../../programsApi";
+import type { Option } from "../../api/programsApi";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 

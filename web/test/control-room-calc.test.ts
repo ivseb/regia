@@ -1,7 +1,7 @@
 // Calcoli della cabina di portafoglio: linea di taglio, sovraccarico dei team, proposta di spostamento.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoCut, evalCut, suggestMove, whyHere } from "../src/pages/control-room-calc.ts";
+import { autoCut, evalCut, suggestMove, whyHere } from "../src/pages/governance/control-room-calc.ts";
 
 const item = (n: number, o: Record<string, unknown> = {}) =>
   ({

@@ -7,13 +7,13 @@
 // in sola lettura.
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ENV_KINDS, dsoApi, type Config, type EnvConfig, type EnvKind, type EnvPatch } from "../../devsecopsApi";
-import { Select } from "../../select";
+import { ENV_KINDS, dsoApi, type Config, type EnvConfig, type EnvKind, type EnvPatch } from "../../api/devsecopsApi";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
 import { Trans } from "../../i18n/Trans";
 import { fmtDate } from "../../i18n/format";
-import { ErrorNote, SectionTitle, ago } from "../../ui";
-import { useNarrow } from "../timeline";
+import { ErrorNote, SectionTitle, ago } from "../../components/ui";
+import { useNarrow } from "../../components/timeline";
 
 /** I rami duraturi predefiniti (envconfig.go, DefaultDurableBranches). */
 const RAMI_PREDEFINITI = ["main", "master", "develop", "release/*", "hotfix/*"];

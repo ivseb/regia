@@ -1,12 +1,12 @@
-import { useMeetingApi } from "../../cabSessionApi";
+import { useMeetingApi } from "../../api/cabSessionApi";
 // Correggere una decisione di comitato registrata per errore. Prima
 // dell'approvazione del verbale la correggono il presidente o il segretario; dopo, il verbale non cambia e
 // il presidente registra una rettifica, un atto nuovo che rimanda alla decisione. In entrambi i casi la
 // richiesta riceve l'esito giusto e la motivazione resta nella storia.
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import type { Key } from "../../i18n/core";
 import { fmtDate } from "../../i18n/format";
@@ -16,7 +16,7 @@ import {
   type ConditionInput,
   type Correction,
   type MeetingMore,
-} from "../../committeesApi";
+} from "../../api/committeesApi";
 import { ConditionsInput, emptyCondition } from "./ConditionsInput";
 
 export const OUTCOME_KEYS: Record<string, Key> = {

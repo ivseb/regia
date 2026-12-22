@@ -3,7 +3,7 @@
 // React: cambia solo l'attributo transform del gruppo, così anche centinaia di nodi
 // restano fluidi.
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import type { Crit, GraphNode, TimeRating } from "../../eaApi";
+import type { Crit, GraphNode, TimeRating } from "../../api/eaApi";
 import { bounds, type Pos } from "./graphModel";
 import { tr } from "../../i18n/core";
 

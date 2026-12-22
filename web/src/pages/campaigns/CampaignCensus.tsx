@@ -2,10 +2,10 @@ import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "../../i18n/react";
-import { moneyExact, moneyShort } from "../../money";
-import { useStateName } from "../../stateLabels";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
-import { campagnaApi, type CampagnaPagina, type InventoryEntry } from "../../campagnaApi";
+import { moneyExact, moneyShort } from "../../lib/money";
+import { useStateName } from "../../lib/stateLabels";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
+import { campagnaApi, type CampagnaPagina, type InventoryEntry } from "../../api/campagnaApi";
 import { deadlineStatus } from "./campaign-ui";
 
 // Censimento: le richieste della campagna nell'ordine della graduatoria (obbligatorie prima), l'importo di ciascuna,

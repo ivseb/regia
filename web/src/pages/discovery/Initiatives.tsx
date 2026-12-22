@@ -1,7 +1,7 @@
-import { EntitySelect, Select } from "../../select";
+import { EntitySelect, Select } from "../../components/select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading } from "../../components/ui";
 import { useD, send, disclosure, type Entry, type Desk, type Connection, type Proposal } from "./model";
 import { RecordCard, RecordBody, type Draft } from "./Records";
 

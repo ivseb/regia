@@ -1,8 +1,8 @@
 import { refreshScope } from "./ScopePicker";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { programsApi, type Program } from "../../programsApi";
-import { ErrorNote, Loading } from "../../ui";
+import { programsApi, type Program } from "../../api/programsApi";
+import { ErrorNote, Loading } from "../../components/ui";
 import { Choice, TextField, grid, panel, useLabels } from "./Fields";
 import { DefectThread } from "./DefectThread";
 

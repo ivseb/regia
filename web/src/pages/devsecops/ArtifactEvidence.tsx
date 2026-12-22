@@ -3,11 +3,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { call } from "../../api";
 import { useT } from "../../i18n/react";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote } from "../../components/ui";
 import { featureOn } from "../../modules";
 import { useMe } from "../../shell";
-import { Dialog } from "../work-ui";
+import { Dialog } from "../../components/work-ui";
 
 const url = "/devsecops/artifact-evidence";
 const categories = ["test", "quality", "security", "sbom", "deployment"] as const;

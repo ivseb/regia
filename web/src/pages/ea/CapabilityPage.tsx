@@ -1,23 +1,23 @@
 import { usePages, useFilteredPages } from "../../components/Pages";
 // Mappa delle capability di business: livelli annidati,
 // colore per copertura applicativa o per criticità, collegamenti con applicazioni e asset.
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
 import { useMe } from "../../shell";
-import { CatalogId } from "../../catalogId";
-import { CRITICALITY, Criticality, ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
-import { useCriticalityLabels } from "../../criticality";
-import { TIME, canWriteEA, eaApi, type Capability } from "../../eaApi";
+import { CatalogId } from "./catalogId";
+import { CRITICALITY, Criticality, ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { useCriticalityLabels } from "../../lib/criticality";
+import { TIME, canWriteEA, eaApi, type Capability } from "../../api/eaApi";
 import { ImportBlock } from "./ImportBlock";
 import { EaPage } from "./tabs";
 import { Starter } from "./Starter";
 import { ContinuityBlock } from "../continuity/ContinuityBlock";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
-import { Markdown } from "../../markdown";
+import { Markdown } from "../../components/markdown";
 
 type Mode = "coverage" | "criticality";
 

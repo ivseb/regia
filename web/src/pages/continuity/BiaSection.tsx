@@ -4,8 +4,8 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useModuleDraft } from "../../ui";
+import { Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date, useModuleDraft } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import {
   continuityApi,
@@ -15,9 +15,9 @@ import {
   type BiaInput,
   type BiaView,
   type Impacts,
-} from "../../continuityApi";
+} from "../../api/continuityApi";
 import { DurationInput, Minutes, OkMark } from "./ui";
-import { WhoCanDoIt } from "../WhoCanDoIt";
+import { WhoCanDoIt } from "../../components/WhoCanDoIt";
 
 export function BiaSection({ refKey }: { refKey: string }) {
   const q = useQuery({ queryKey: ["continuity", "bia", refKey], queryFn: () => continuityApi.bia(refKey) });

@@ -1,8 +1,8 @@
 // «A quali norme è soggetta l'organizzazione»: la scelta che decide se in Regia compare DORA.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle } from "../../ui";
-import { regulationsApi } from "../../regulations";
+import { ErrorNote, SectionTitle } from "../../components/ui";
+import { regulationsApi } from "../../lib/regulations";
 import { useT } from "../../i18n/react";
 
 export function RegulationsEditor() {

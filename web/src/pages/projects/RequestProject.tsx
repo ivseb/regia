@@ -5,11 +5,11 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api";
-import { projectKeys, projectsApi } from "../../projectsApi";
-import { rolesApi } from "../../rolesApi";
-import { EntitySelect } from "../../select";
+import { projectKeys, projectsApi } from "../../api/projectsApi";
+import { rolesApi } from "../../api/rolesApi";
+import { EntitySelect } from "../../components/select";
 import { useMe } from "../../shell";
-import { ErrorNote, useSingleSubmission } from "../../ui";
+import { ErrorNote, useSingleSubmission } from "../../components/ui";
 import { Trans } from "../../i18n/Trans";
 import { useT } from "../../i18n/react";
 

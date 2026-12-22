@@ -14,8 +14,8 @@ import {
 } from "../../api";
 import { fmtDateTime, fmtNumber } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { EntitySelect, OptionSelect } from "../../select";
-import { ErrorNote, Loading, useSingleSubmission } from "../../ui";
+import { EntitySelect, OptionSelect } from "../../components/select";
+import { ErrorNote, Loading, useSingleSubmission } from "../../components/ui";
 import { Field, fromInput, mny, signed, toInput } from "./budget-ui";
 
 const MODES: DistMode[] = ["equal", "percent", "previous", "requests"];

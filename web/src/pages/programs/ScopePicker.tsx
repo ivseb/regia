@@ -1,12 +1,12 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { programsApi } from "../../programsApi";
-import { Select } from "../../select";
+import { programsApi } from "../../api/programsApi";
+import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { useLabels } from "./Fields";
 
-import { observeScope, readScope, selectScope } from "../../scopeContext";
+import { observeScope, readScope, selectScope } from "../../lib/scopeContext";
 
 // Le modifiche ai gruppi e gli incarichi a termine arrivano anche da altre
 // schermate. Ricontrolliamo il perimetro quando si torna alla scheda.

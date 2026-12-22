@@ -1,9 +1,9 @@
 import { DiscoveryText } from "./DiscoveryText";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { call, type Application } from "../../api";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading } from "../../components/ui";
 import {
   useD,
   day,
@@ -58,7 +58,7 @@ export function SourceForm({
     load(true);
     message("");
     try {
-      const { readBrief } = await import("../../brief");
+      const { readBrief } = await import("../brief/brief");
       const doc = await readBrief(file);
       setBody(doc.lines.map((x) => x.text).join("\n"));
       if (!source) setTitle(file.name);
@@ -582,7 +582,7 @@ export function RecordCard({ d, item, edit }: { d: Desk; item: Entry; edit: (dra
           root.append(el);
         }
       }
-      const { downloadFile } = await import("../../documentFile");
+      const { downloadFile } = await import("../../lib/documentFile");
       await downloadFile(root, kind, {
         title: c.title,
         company: "Regia",

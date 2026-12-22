@@ -11,7 +11,7 @@ import {
   type CVEInstall,
   type CriticalCase,
   type Timing,
-} from "../../vulnOperations";
+} from "./vulnOperations";
 import { dataOra, day } from "./parts";
 
 function Installation({ i, now, days }: { i: CVEInstall; now: number; days: number }) {

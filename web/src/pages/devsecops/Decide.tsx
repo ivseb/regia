@@ -7,11 +7,11 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { panelsApi, type Decisione } from "../../panelsApi";
-import { ErrorNote, Loading } from "../../ui";
+import { panelsApi, type Decisione } from "../../api/panelsApi";
+import { ErrorNote, Loading } from "../../components/ui";
 import { AssignFinding } from "./Assign";
 import { Apri, Azione, ServiceName, Panel, Scelta, Sezione, giorno, gravi } from "./parts";
-import { environmentName } from "../../environments";
+import { environmentName } from "../../components/environments";
 
 type Gruppo = "urgenza" | "prodotto" | "responsabile" | "fornitore";
 

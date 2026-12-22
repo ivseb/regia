@@ -1,4 +1,4 @@
-// Campagne con ricette e Renovate governato (src/vulnCampaign.ts): strade, stati dei bersagli,
+// Campagne con ricette e Renovate governato (src/pages/vulnerabilities/vulnCampaign.ts): strade, stati dei bersagli,
 // percentuale, scadenze, ordine degli aggiornamenti e controllo della politica. `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,7 +18,7 @@ import {
   policyProblems,
   dataOraLocale,
   worstRoute,
-} from "../src/vulnCampaign.ts";
+} from "../src/pages/vulnerabilities/vulnCampaign.ts";
 
 test("le strade vanno dalla più leggera alla più invasiva, come nel server", () => {
   assert.ok(routeWeight("lockfile") < routeWeight("direct"));

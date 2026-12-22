@@ -1,8 +1,8 @@
 // Logica pura del Gantt del progetto: cascata, percorso critico, righe per fase.
 // Le regole di slittamento rispecchiano internal/modules/planning/graph.go (earliest, cascade):
 // giorni lavorativi, solo in avanti, voci annullate ferme.
-import * as cal from "../../calendar";
-import type { DepKind, Phase, PlanItem } from "../../projectsApi";
+import * as cal from "../../lib/calendar";
+import type { DepKind, Phase, PlanItem } from "../../api/projectsApi";
 
 export type Span = { s: number; e: number };
 

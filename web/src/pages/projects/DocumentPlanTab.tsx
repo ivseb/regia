@@ -5,11 +5,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle, date } from "../../ui";
-import { EntitySelect } from "../../select";
-import { projectKeys, projectsApi } from "../../projectsApi";
+import { ErrorNote, SectionTitle, date } from "../../components/ui";
+import { EntitySelect } from "../../components/select";
+import { projectKeys, projectsApi } from "../../api/projectsApi";
 import { useT } from "../../i18n/react";
-import { plandocApi, type PlanItem } from "../../docplanApi";
+import { plandocApi, type PlanItem } from "../../api/docplanApi";
 import { BookNext } from "../agenda/ItemAgenda";
 
 export function DocumentPlanTab({ refKey }: { refKey: string }) {

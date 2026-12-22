@@ -1,7 +1,7 @@
 // «Chi approva»: funzioni pure su soglie, passi e cambiamenti, provate con `pnpm test`
 // (web/test/who-approves.test.ts). I testi arrivano dalla funzione `say` (la t della pagina),
 // così qui non si importa il catalogo.
-import type { Approver, Area, PolicyChange, Rule, Step, Thresholds, When } from "../../whoApprovesApi.ts";
+import type { Approver, Area, PolicyChange, Rule, Step, Thresholds, When } from "../../api/whoApprovesApi.ts";
 
 /** Un livello di rischio con nome (deroghe ai requisiti, vulnerabilità): punteggio → nome. */
 export type Level = { score: number; name: string };

@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { featureOn, cveOnly, MODULE_TYPES, moduleOn, pathVisible, type ModuleKey } from "./modules";
 import { type Me } from "./api";
-import { useTypeNames } from "./typesApi";
-import { testingApi } from "./testingApi";
-import { panelsApi } from "./panelsApi";
+import { useTypeNames } from "./api/typesApi";
+import { testingApi } from "./api/testingApi";
+import { panelsApi } from "./api/panelsApi";
 
 // Tipi cercati dalla palette, nell'ordine in cui compaiono i gruppi dei risultati.
 export const ALL_TYPES = [

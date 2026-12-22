@@ -5,8 +5,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../ui";
-import { Select } from "../../select";
+import { ErrorNote, Loading, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { Select } from "../../components/select";
 import { useT } from "../../i18n/react";
 import { fmtDate, fmtDateTime } from "../../i18n/format";
 import { api } from "../../api";
@@ -17,10 +17,10 @@ import {
   type CampaignInput,
   type CampaignKind,
   type Part,
-} from "../../accessApi";
+} from "../../api/accessApi";
 import { DueText, ReviewsNav, StatusChip, type ReviewsTab } from "./ui";
-import { Tag } from "../adminUi";
-import { WhoCanDoIt } from "../WhoCanDoIt";
+import { Tag } from "../../components/adminUi";
+import { WhoCanDoIt } from "../../components/WhoCanDoIt";
 import { EmergencyReviews } from "./EmergencyReviews";
 
 export function ReviewsPage({ tab }: { tab: ReviewsTab }) {

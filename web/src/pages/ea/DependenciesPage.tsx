@@ -1,20 +1,20 @@
 import { Pages, usePages } from "../../components/Pages";
 // Dipendenze tra applicazioni e tipi di relazione configurabili: elenco con attributi (protocollo, criticità, dati scambiati e classificazione),
 // creazione con i soli tipi ammessi, configurazione dei tipi, import ed export.
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../../shell";
-import { CRITICALITY, ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
-import { canWriteEA, eaApi, type AttrField, type GraphNode, type Relation, type RelationType } from "../../eaApi";
+import { CRITICALITY, ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { canWriteEA, eaApi, type AttrField, type GraphNode, type Relation, type RelationType } from "../../api/eaApi";
 import { ImportBlock } from "./ImportBlock";
 import { EaPage } from "./tabs";
 import { Starter } from "./Starter";
 import { SettingsPointer } from "./SettingsPointer";
 import { useT } from "../../i18n/react";
 import { tr } from "../../i18n/core";
-import { useTypeNames } from "../../typesApi";
+import { useTypeNames } from "../../api/typesApi";
 import { useDebounced } from "../../lib/useDebounced";
 
 // Etichette lette al momento dell'uso, nella lingua corrente.

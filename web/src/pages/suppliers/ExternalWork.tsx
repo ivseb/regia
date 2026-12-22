@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { fmtDateTime } from "../../i18n/format";
 import { useT } from "../../i18n/react";
-import { securityWork, type WorkSummary } from "../../securityWorkApi";
-import { ErrorNote, SectionTitle } from "../../ui";
-import { ConfirmButton } from "../adminUi";
+import { securityWork, type WorkSummary } from "../../api/securityWorkApi";
+import { ErrorNote, SectionTitle } from "../../components/ui";
+import { ConfirmButton } from "../../components/adminUi";
 
 export function SupplierWork({ member }: { member: string }) {
   const t = useT();

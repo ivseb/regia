@@ -2,9 +2,9 @@
 // tutte le campagne insieme. Non serve un permesso: vede solo le voci assegnate.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "../../shell";
-import { ErrorNote, Loading } from "../../ui";
+import { ErrorNote, Loading } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { accessApi } from "../../accessApi";
+import { accessApi } from "../../api/accessApi";
 import { ItemRow } from "./CampaignPage";
 import { EmergencyReviews, useOpenEmergencyReviews } from "./EmergencyReviews";
 

@@ -6,13 +6,13 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Select } from "../../select";
+import { Select } from "../../components/select";
 import { tr } from "../../i18n/core";
 import { ApiError } from "../../api";
-import { ErrorNote, SectionTitle, ago } from "../../ui";
-import { CRIT_NAME, type Crit } from "../../vulnApi";
-import { campaignApi, type DependencyUpdate, type RenovateServiceView } from "../../vulnCampaignApi";
-import { toWatch, jsonLeggibile, sortUpdates } from "../../vulnCampaign";
+import { ErrorNote, SectionTitle, ago } from "../../components/ui";
+import { CRIT_NAME, type Crit } from "../../api/vulnApi";
+import { campaignApi, type DependencyUpdate, type RenovateServiceView } from "../../api/vulnCampaignApi";
+import { toWatch, jsonLeggibile, sortUpdates } from "./vulnCampaign";
 import { UNIONE } from "./RenovatePolicyEditor";
 import { SearchUpdates, AskProposal } from "./RenovateActions";
 

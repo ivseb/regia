@@ -220,7 +220,7 @@ export async function expectNoHorizontalScroll(page: Page) {
 }
 
 /**
- * Sceglie una voce dal selettore comune (web/src/select.tsx) al posto di `selectOption`.
+ * Sceglie una voce dal selettore comune (web/src/components/select.tsx) al posto di `selectOption`.
  * `voce`: testo esatto (o espressione) della voce, `{ value }` per il valore, `{ index }` per la posizione.
  * `cerca`: testo da scrivere nel campo di ricerca prima di scegliere (liste lunghe e liste del server).
  */

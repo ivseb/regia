@@ -3,9 +3,9 @@
 // scriverne, il blocco non compare. In una story, chi scrive casi può farsene proporre dall'AI.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { testingApi } from "../../testingApi";
+import { testingApi } from "../../api/testingApi";
 import { KindTag, OutcomeTag } from "./ui";
 import { AiCaseProposals } from "./AiCaseProposals";
 

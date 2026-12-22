@@ -4,11 +4,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
-import { CYCLE_KINDS, testingApi, type CycleKind, type ExitCriteria, type TestSource } from "../../testingApi";
+import { CYCLE_KINDS, testingApi, type CycleKind, type ExitCriteria, type TestSource } from "../../api/testingApi";
 import type { Key } from "../../i18n/core";
 
 const SOURCES: TestSource[] = ["alm", "native", "both"];

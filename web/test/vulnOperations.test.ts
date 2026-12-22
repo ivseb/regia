@@ -8,7 +8,7 @@ import {
   HOUR,
   type CVEInstall,
   type CriticalCase,
-} from "../src/vulnOperations.ts";
+} from "../src/pages/vulnerabilities/vulnOperations.ts";
 
 const t0 = Date.parse("2026-03-28T07:00:00Z");
 const at = (hours: number) => new Date(t0 + hours * HOUR).toISOString();

@@ -3,18 +3,18 @@ import { DependencyPath as OperationalPath } from "./Presidio";
 // ogni ramo, con la sicurezza di oggi (InstallationsStatus.tsx); poi ciò che c'è da fare sulle vulnerabilità e, chiuse, le
 // tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/metrics/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
 import { useMe } from "../../shell";
-import { reads } from "../../reads";
+import { reads } from "../../lib/reads";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { tr } from "../../i18n/core";
-import { panelsApi, type DependencyPath, type Tappa } from "../../panelsApi";
-import { ErrorNote, Loading } from "../../ui";
+import { panelsApi, type DependencyPath, type Tappa } from "../../api/panelsApi";
+import { ErrorNote, Loading } from "../../components/ui";
 import { Cella } from "./Environments";
 import { DoIntervention, interventionDetail, interventionTitle } from "./Interventions";
 import { Mono, Panel, Sezione, giorno, quando } from "./parts";
 import { ApplicationStatus } from "./InstallationsStatus";
 import { Difference, PipelineOutcome, nomeProvider } from "./Development";
-import { environmentName, needsProductionLabel } from "../../environments";
+import { environmentName, needsProductionLabel } from "../../components/environments";
 
 const TIPO: Record<Tappa["kind"], () => string> = {
   branch: () => tr("panels.per.ramo"),

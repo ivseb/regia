@@ -2,10 +2,10 @@
 // dell'applicazione, quanto prima avvisare, e la lista di preparazione di partenza per ogni tipo.
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, Loading, SectionTitle } from "../../ui";
+import { ErrorNote, Loading, SectionTitle } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
-import { sectestApi, TEST_KINDS, type CadenceRow, type SectestConfig } from "../../sectestApi";
+import { sectestApi, TEST_KINDS, type CadenceRow, type SectestConfig } from "../../api/sectestApi";
 
 export function SecurityTestConfig() {
   const t = useT();

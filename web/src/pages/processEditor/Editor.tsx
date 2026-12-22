@@ -1,5 +1,5 @@
-import { EntitySelect, Select } from "../../select";
-import { WaitingProposals } from "../WaitingProposals";
+import { EntitySelect, Select } from "../../components/select";
+import { WaitingProposals } from "../../components/WaitingProposals";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,7 +14,7 @@ import {
   type ProcessMeta,
   type RuleAction,
 } from "../../api";
-import { ErrorNote, SectionTitle } from "../../ui";
+import { ErrorNote, SectionTitle } from "../../components/ui";
 import { ConditionBuilder } from "./ConditionBuilder";
 import { RuleSentence, metaNames, ruleSentence, useRuleRefs } from "./RuleSentence";
 import { MEANING_HELP, MEANING_NAME } from "./meanings";

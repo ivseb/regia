@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toWrite, portalPriority } from "../src/pages/portalPriority.ts";
+import { toWrite, portalPriority } from "../src/pages/portal/portalPriority.ts";
 
 const br = { name: "BR", project: "P-1", author: true, approver: false, page_key: "DOC-1", status: "pending" as const };
 test("Il portale dà precedenza alle azioni di chi legge rispetto alle previsioni generiche", () => {

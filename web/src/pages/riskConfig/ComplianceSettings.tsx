@@ -2,8 +2,8 @@
 // un'evidenza nuova. Si vedono solo a chi può cambiarle (stesso permesso del server: GET/PUT /grc/settings).
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorNote, SectionTitle, useSingleSubmission } from "../../ui";
-import { grcApi } from "../../grcApi";
+import { ErrorNote, SectionTitle, useSingleSubmission } from "../../components/ui";
+import { grcApi } from "../../api/grcApi";
 import { useT } from "../../i18n/react";
 
 export function ComplianceSettings() {

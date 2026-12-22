@@ -6,11 +6,11 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { PageHeader } from "../../shell";
-import { testingApi, type ImportInput, type ImportPreview, type ImportView } from "../../testingApi";
+import { testingApi, type ImportInput, type ImportPreview, type ImportView } from "../../api/testingApi";
 import { TestNav } from "./ui";
 
 const COUNT_KEYS = [

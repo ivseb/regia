@@ -2,7 +2,7 @@
 // «?tab=<scheda>» aprono il gruppo giusto con la scheda giusta.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GRUPPI_PROGETTO, groupOf, group_by } from "../src/pages/tabGroups.ts";
+import { GRUPPI_PROGETTO, groupOf, group_by } from "../src/pages/elements/tabGroups.ts";
 
 const TUTTE = [
   "overview",

@@ -4,13 +4,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EntitySelect, Select } from "../../select";
-import { ErrorNote, Loading, SectionTitle, date } from "../../ui";
+import { EntitySelect, Select } from "../../components/select";
+import { ErrorNote, Loading, SectionTitle, date } from "../../components/ui";
 import { useT } from "../../i18n/react";
-import { cleanSteps, folderPathOf, testingApi, type CaseUpdate, type CaseView, type Step } from "../../testingApi";
+import { cleanSteps, folderPathOf, testingApi, type CaseUpdate, type CaseView, type Step } from "../../api/testingApi";
 import { AttachmentLinks, KindTag, OutcomeTag } from "./ui";
-import { Markdown } from "../../markdown";
-import { environmentName } from "../../environments";
+import { Markdown } from "../../components/markdown";
+import { environmentName } from "../../components/environments";
 
 const EMPTY: Step = { action: "", expected: "", data: "" };
 
