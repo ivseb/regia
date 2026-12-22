@@ -87,6 +87,7 @@ func (s *Server) platformSetStatus(status string) func(http.ResponseWriter, *htt
 	}
 }
 
+// platformTenants elenca tutte le organizzazioni dell'istanza con il numero di membri; riservato al superamministratore.
 func (s *Server) platformTenants(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	rows, err := tenant.List(r.Context(), s.DB)
 	if err != nil {
@@ -108,6 +109,8 @@ type newTenantBody struct {
 	Company *bool `json:"company"`
 }
 
+// platformCreateTenant crea un'organizzazione; chi la crea ne diventa amministratore con il proprio account.
+// Name e slug sono obbligatori, la valuta di base vale EUR se non indicata; con admin_email si invita un'altra persona come amministratore, e se l'invito fallisce l'organizzazione resta creata (invite_error). Uno slug già usato è respinto con conflitto.
 func (s *Server) platformCreateTenant(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in newTenantBody
 	if !shared.DecodeJSON(w, r, &in) {
