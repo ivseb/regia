@@ -77,7 +77,7 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 	if err != nil {
 		return 0, err
 	}
-	c, err := s.clock(ctx, tx)
+	c, err := s.Clock(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
@@ -85,17 +85,17 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 	// tenant non ha disattivato i report).
 	q := reportsql.New(tx)
 	if st.Frequency != "off" {
-		first := addPeriod(c.today, st.Frequency)
-		if err := q.ScheduleRequests(ctx, reportsql.ScheduleRequestsParams{First: first, RequestType: requestType, Phases: st.Phases}); err != nil {
+		first := AddPeriod(c.Today, st.Frequency)
+		if err := q.ScheduleRequests(ctx, reportsql.ScheduleRequestsParams{First: first, RequestType: RequestType, Phases: st.Phases}); err != nil {
 			return 0, err
 		}
 		// Progetti in corso: il report si fa sul progetto.
-		if err := q.ScheduleProjects(ctx, reportsql.ScheduleProjectsParams{First: first, ProjectType: projectType}); err != nil {
+		if err := q.ScheduleProjects(ctx, reportsql.ScheduleProjectsParams{First: first, ProjectType: ProjectType}); err != nil {
 			return 0, err
 		}
 	}
-	list, err := q.DueSchedules(ctx, reportsql.DueSchedulesParams{RequestType: requestType, Phases: st.Phases, ProjectType: projectType,
-		Frequency: st.Frequency, ReminderDays: int32(st.ReminderDays), Today: c.today})
+	list, err := q.DueSchedules(ctx, reportsql.DueSchedulesParams{RequestType: RequestType, Phases: st.Phases, ProjectType: ProjectType,
+		Frequency: st.Frequency, ReminderDays: int32(st.ReminderDays), Today: c.Today})
 	if err != nil {
 		return 0, err
 	}
@@ -106,12 +106,12 @@ func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, err
 			return sent, err
 		}
 		event := "due"
-		if it.NextDue.Before(c.today) {
+		if it.NextDue.Before(c.Today) {
 			event = "overdue"
 		}
 		if len(members)+len(groups) > 0 {
 			if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: it.ElementID, Members: members, Groups: groups},
-				reminderPayload{Event: event, Due: day(*it.NextDue)}); err != nil {
+				ReminderPayload{Event: event, Due: Day(*it.NextDue)}); err != nil {
 				return sent, err
 			}
 			sent++

@@ -77,7 +77,7 @@ func sponsorText(mode string) string {
 
 // activeMember: il membro esiste, è attivo e non è solo del portale (può fare lo sponsor).
 func activeMember(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
-	if !uuidOK(id) {
+	if !UuidOK(id) {
 		return false, nil
 	}
 	return portalsql.New(tx).ActiveStandardMember(ctx, id)
@@ -111,14 +111,14 @@ func (s *Service) applySponsor(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil
 		}
 		unit, _ := data["requesting_unit_id"].(string)
-		if !uuidOK(unit) {
+		if !UuidOK(unit) {
 			u, err := q.RequestingUnit(ctx, el.ID)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
 			unit = sqlval.Deref(u)
 		}
-		if !uuidOK(unit) {
+		if !UuidOK(unit) {
 			return nil
 		}
 		mgr, err := q.UnitManager(ctx, unit)

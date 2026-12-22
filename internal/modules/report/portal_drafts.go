@@ -111,7 +111,7 @@ func storeDraft(ctx context.Context, q *portalsql.Queries, actor engine.Actor, i
 		}
 		return id, nil
 	}
-	if !uuidOK(id) {
+	if !UuidOK(id) {
 		return "", engine.ErrNotFound
 	}
 	n, err := q.UpdateDraft(ctx, portalsql.UpdateDraftParams{ID: id, MemberID: actor.MemberID, EntryKey: in.Entry, TypeKey: in.Type,
@@ -161,7 +161,7 @@ func (s *Service) DeleteDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !canPortal(actor) {
 		return engine.ErrForbidden
 	}
-	if !uuidOK(id) {
+	if !UuidOK(id) {
 		return engine.ErrNotFound
 	}
 	n, err := portalsql.New(tx).DeleteDraft(ctx, portalsql.DeleteDraftParams{ID: id, MemberID: actor.MemberID})
@@ -176,7 +176,7 @@ func (s *Service) DeleteDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 // requireFactsOnSend esige descrizione e unità richiedente se il processo in vigore le chiede all'invio.
 func (s *Service) requireFactsOnSend(ctx context.Context, tx pgx.Tx, entry *Entry, d Draft, pt PortalType, desc string) error {
-	need, err := s.eng.FactsRequiredOnSend(ctx, tx, d.Type)
+	need, err := s.Eng.FactsRequiredOnSend(ctx, tx, d.Type)
 	if err != nil {
 		return err
 	}
@@ -193,7 +193,7 @@ func (s *Service) requireFactsOnSend(ctx context.Context, tx pgx.Tx, entry *Entr
 func (s *Service) createFromDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, dm *demand.Service, d Draft, pt PortalType, fields map[string]any, desc string) (*engine.Element, error) {
 	var el *engine.Element
 	var err error
-	if d.Type == requestType {
+	if d.Type == RequestType {
 		if dm == nil {
 			return nil, errors.New("modulo demand non disponibile")
 		}
@@ -236,7 +236,7 @@ func (s *Service) createFromDraft(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	return s.eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: space, TypeKey: d.Type, Title: d.Title, BodyText: desc, Fields: fields})
+	return s.Eng.Create(ctx, tx, actor, engine.CreateInput{SpaceKey: space, TypeKey: d.Type, Title: d.Title, BodyText: desc, Fields: fields})
 }
 
 // sendFirstTransition invia la richiesta: il primo passaggio disponibile verso una fase non annullata.
@@ -244,11 +244,11 @@ func (s *Service) sendFirstTransition(ctx context.Context, tx pgx.Tx, actor engi
 	if el.StateCategory != "todo" {
 		return el, nil
 	}
-	trs, err := s.eng.Available(ctx, tx, actor, el)
+	trs, err := s.Eng.Available(ctx, tx, actor, el)
 	if err != nil {
 		return nil, err
 	}
-	phases, _, err := s.eng.Phases(ctx, tx, el)
+	phases, _, err := s.Eng.Phases(ctx, tx, el)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +260,7 @@ func (s *Service) sendFirstTransition(ctx context.Context, tx pgx.Tx, actor engi
 		if cat[t.To] == "cancelled" || t.CommentRequired {
 			continue
 		}
-		if el, err = s.eng.Transition(ctx, tx, actor, el.ID, t.To, "", engine.TransitionOpts{}); err != nil {
+		if el, err = s.Eng.Transition(ctx, tx, actor, el.ID, t.To, "", engine.TransitionOpts{}); err != nil {
 			return nil, err
 		}
 		break
@@ -274,7 +274,7 @@ func (s *Service) SubmitDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !canPortal(actor) {
 		return nil, engine.ErrForbidden
 	}
-	if !uuidOK(id) {
+	if !UuidOK(id) {
 		return nil, engine.ErrNotFound
 	}
 	q := portalsql.New(tx)

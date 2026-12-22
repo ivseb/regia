@@ -64,11 +64,11 @@ func (s *Service) request(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if !actor.Has(rbac.ElementRead) {
 		return nil, engine.ErrNotFound
 	}
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if el.TypeKey != requestType && (el.TypeKey != projectType || s.ProjectSnapshot == nil) {
+	if el.TypeKey != RequestType && (el.TypeKey != ProjectType || s.ProjectSnapshot == nil) {
 		return nil, engine.ErrNotFound
 	}
 	return el, nil
@@ -117,14 +117,14 @@ func (s *Service) schedule(ctx context.Context, tx pgx.Tx, el *engine.Element, s
 	if sc.Frequency != nil {
 		sc.EffectiveFreq = *sc.Frequency
 	}
-	sc.NextDue, sc.LastPeriodEnd = dayPtr(next), dayPtr(row.LastPeriodEnd)
+	sc.NextDue, sc.LastPeriodEnd = DayPtr(next), DayPtr(row.LastPeriodEnd)
 	for _, p := range st.Phases {
 		if p == el.State {
 			sc.Expected = el.ResolvedAt == nil
 		}
 	}
 	// Il progetto: il report è atteso mentre è in corso.
-	if el.TypeKey == projectType {
+	if el.TypeKey == ProjectType {
 		sc.Expected = el.ResolvedAt == nil && el.StateCategory == "in_progress"
 	}
 	sc.Overdue = sc.Expected && next != nil && next.Before(today)
@@ -167,7 +167,7 @@ func projectOf(ctx context.Context, tx pgx.Tx, requestID string) (string, error)
 
 // projectLink: il riepilogo del progetto della richiesta, con i limiti di chi legge.
 func (s *Service) projectLink(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (*ProjectLink, error) {
-	ok, err := s.eng.CanRead(ctx, tx, actor, projectID)
+	ok, err := s.Eng.CanRead(ctx, tx, actor, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -180,7 +180,7 @@ func (s *Service) projectLink(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	l.Key, l.Title, l.Submitted = sqlval.Deref(sum.Ref), sum.Title, int(sum.Submitted)
-	r, err := latestSubmittedReport(ctx, tx, projectID)
+	r, err := LatestSubmittedReport(ctx, tx, projectID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, nil
 	}
@@ -225,7 +225,7 @@ func (s *Service) listItems(ctx context.Context, tx pgx.Tx, elementID string, ca
 	}
 	items := []*Report{}
 	for _, row := range rows {
-		r, err := reportFromRow(reportRow(row))
+		r, err := ReportFromRow(ReportRow(row))
 		if err != nil {
 			return nil, err
 		}
@@ -256,11 +256,11 @@ func (s *Service) fillListSchedule(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return err
 	}
-	c, err := s.clock(ctx, tx)
+	c, err := s.Clock(ctx, tx)
 	if err != nil {
 		return err
 	}
-	out.Schedule, err = s.schedule(ctx, tx, el, st, c.today)
+	out.Schedule, err = s.schedule(ctx, tx, el, st, c.Today)
 	if err != nil {
 		return err
 	}
@@ -270,7 +270,7 @@ func (s *Service) fillListSchedule(ctx context.Context, tx pgx.Tx, actor engine.
 	if out.Managers == nil {
 		out.Managers = []string{}
 	}
-	if el.TypeKey == requestType {
+	if el.TypeKey == RequestType {
 		pid, err := projectOf(ctx, tx, el.ID)
 		if err != nil {
 			return err
@@ -288,7 +288,7 @@ func (s *Service) fillListSchedule(ctx context.Context, tx pgx.Tx, actor engine.
 
 // Get legge un report (le bozze solo per chi può scriverle).
 func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Report, error) {
-	if !uuidOK(id) {
+	if !UuidOK(id) {
 		return nil, engine.ErrNotFound
 	}
 	row, err := reportsql.New(tx).ReportByID(ctx, id)
@@ -298,7 +298,7 @@ func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	if err != nil {
 		return nil, err
 	}
-	r, err := reportFromRow(row)
+	r, err := ReportFromRow(row)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,7 @@ func (s *Service) Get(ctx context.Context, tx pgx.Tx, actor engine.Actor, id str
 	return r, s.redactProject(ctx, tx, actor, r)
 }
 
-func uuidOK(s string) bool {
+func UuidOK(s string) bool {
 	if len(s) != 36 {
 		return false
 	}
@@ -368,13 +368,13 @@ func (s *Service) period(ctx context.Context, tx pgx.Tx, el *engine.Element, end
 }
 
 func (s *Service) prefill(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, endS string) (*Prefill, error) {
-	c, err := s.clock(ctx, tx)
+	c, err := s.Clock(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	end := c.today
+	end := c.Today
 	if endS != "" {
-		if end, err = parseDay("period_end", endS); err != nil {
+		if end, err = ParseDay("period_end", endS); err != nil {
 			return nil, err
 		}
 	} else {
@@ -391,7 +391,7 @@ func (s *Service) prefill(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 	if err != nil {
 		return nil, err
 	}
-	sc, err := s.schedule(ctx, tx, el, st, c.today)
+	sc, err := s.schedule(ctx, tx, el, st, c.Today)
 	if err != nil {
 		return nil, err
 	}
@@ -411,7 +411,7 @@ func (s *Service) prefill(ctx context.Context, tx pgx.Tx, actor engine.Actor, el
 	for dim, why := range sn.Suggested.Reasons {
 		sec.Notes[dim] = strings.Join(why, "; ")
 	}
-	return &Prefill{PeriodStart: day(start), PeriodEnd: day(end), Sections: sec, Data: *sn}, nil
+	return &Prefill{PeriodStart: Day(start), PeriodEnd: Day(end), Sections: sec, Data: *sn}, nil
 }
 
 // Preview restituisce la precompilazione senza salvare.
@@ -422,7 +422,7 @@ func (s *Service) Preview(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	}
 	if ok, err := s.canEdit(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
-	} else if !ok && el.TypeKey == projectType {
+	} else if !ok && el.TypeKey == ProjectType {
 		return nil, engine.ErrForbidden // la precompilazione porta i numeri dell'autore
 	}
 	return s.prefill(ctx, tx, actor, el, end)
@@ -440,7 +440,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 		return nil, engine.ErrForbidden
 	}
 	// La richiesta confluita in un progetto non ha report nuovi: li scrive il progetto.
-	if el.TypeKey == requestType {
+	if el.TypeKey == RequestType {
 		if pid, err := projectOf(ctx, tx, el.ID); err != nil {
 			return nil, err
 		} else if pid != "" {
@@ -459,7 +459,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if err != nil {
 		return nil, err
 	}
-	periodEnd, err := parseDay("period_end", p.PeriodEnd)
+	periodEnd, err := ParseDay("period_end", p.PeriodEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -474,7 +474,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	sum, _ := json.Marshal(p.Sections)
 	data, _ := json.Marshal(p.Data)
 	g := p.Data.Suggested
-	periodStart, err := parseOptionalDay(&p.PeriodStart)
+	periodStart, err := ParseOptionalDay(&p.PeriodStart)
 	if err != nil {
 		return nil, err
 	}
@@ -485,7 +485,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.create", EntityType: "status_report", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		reportAudit{Element: el.ID, PeriodEnd: &p.PeriodEnd}); err != nil {
+		ReportAudit{Element: el.ID, PeriodEnd: &p.PeriodEnd}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, tx, actor, id)

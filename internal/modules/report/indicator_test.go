@@ -55,7 +55,7 @@ func TestPeriods(t *testing.T) {
 	if p := periodOf("rolling_30", today); !p.Start.Equal(d(2026, 10, 16)) || !p.Last().Equal(today) {
 		t.Errorf("ultimi 30 giorni: %+v", p)
 	}
-	if p := periodOf("now", today); p.Bounded() || !p.storedEnd().Equal(today) {
+	if p := periodOf("now", today); p.Bounded() || !p.StoredEnd().Equal(today) {
 		t.Errorf("adesso: %+v", p)
 	}
 }

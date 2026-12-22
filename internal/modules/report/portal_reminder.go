@@ -56,11 +56,11 @@ func nudgeInfo(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID str
 
 // Nudge manda il sollecito a chi segue la richiesta, con il messaggio facoltativo.
 func (s *Service) Nudge(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, note string) (*NudgeResult, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if el.TypeKey != requestType {
+	if el.TypeKey != RequestType {
 		return nil, engine.ErrNotFound
 	}
 	mine, err := isRequester(ctx, tx, actor, el.ID)
@@ -74,8 +74,8 @@ func (s *Service) Nudge(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref,
 		return nil, engine.InvalidCode("validation.report.close_already_closed", "element", "la richiesta è già chiusa")
 	}
 	note = strings.TrimSpace(note)
-	if len([]rune(note)) > maxAskNote {
-		return nil, engine.TooLong("note", maxAskNote, "messaggio troppo lungo (massimo %d caratteri)", maxAskNote)
+	if len([]rune(note)) > MaxAskNote {
+		return nil, engine.TooLong("note", MaxAskNote, "messaggio troppo lungo (massimo %d caratteri)", MaxAskNote)
 	}
 	names, members, groups, err := deciders(ctx, tx, el.ID)
 	if err != nil {

@@ -205,7 +205,7 @@ func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.
 	}
 	if pd.NextMilestone != nil && pd.NextMilestone.Date != nil {
 		if d, err := time.Parse(time.DateOnly, *pd.NextMilestone.Date); err == nil {
-			fmt.Fprintf(&b, " Prossima milestone: %s %s, il %s.", pd.NextMilestone.Key, pd.NextMilestone.Title, it(d))
+			fmt.Fprintf(&b, " Prossima milestone: %s %s, il %s.", pd.NextMilestone.Key, pd.NextMilestone.Title, It(d))
 		}
 	}
 	if sn.Cost.ConsumptionPct != nil {
@@ -222,7 +222,7 @@ func (s *Service) prefillProjectText(ctx context.Context, tx pgx.Tx, el *engine.
 	sec.Done = strings.Join(lines, "\n")
 
 	// Prossime: work package e milestone aperti che iniziano o finiscono nel prossimo periodo.
-	next := addPeriod(to, freq)
+	next := AddPeriod(to, freq)
 	if lines, err = q.ProjectNextLines(ctx, reportsql.ProjectNextLinesParams{ProjectID: el.ID, FromAt: &to, ToAt: &next}); err != nil {
 		return sec, err
 	}
@@ -315,7 +315,7 @@ func (s *Service) redactProject(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if ok, done := seen[id]; done {
 			return ok, nil
 		}
-		ok, err := s.eng.CanRead(ctx, tx, actor, id)
+		ok, err := s.Eng.CanRead(ctx, tx, actor, id)
 		seen[id] = ok
 		return ok, err
 	}

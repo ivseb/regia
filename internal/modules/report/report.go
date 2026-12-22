@@ -27,19 +27,19 @@ import (
 )
 
 const (
-	projectType = "project"
-	requestType = "business_request"
-	impactType  = "impact"
-	reviewType  = "review"
+	ProjectType = "project"
+	RequestType = "business_request"
+	ImpactType  = "impact"
+	ReviewType  = "review"
 )
 
 // Service è il modulo degli status report, del cruscotto di portafoglio e del portale del richiedente. I campi
 // funzione sono agganci dei moduli dei progetti, collegati dal server; se mancano, il report resta quello
 // della sola richiesta.
 type Service struct {
-	eng  *engine.Service
-	plan *planning.Service
-	fin  *finance.Service
+	Eng  *engine.Service
+	Plan *planning.Service
+	Fin  *finance.Service
 	// Now è l'orologio (sostituibile nei test).
 	Now func() time.Time
 	// Status report del progetto (projects.md): la fotografia viene dai numeri del
@@ -51,7 +51,7 @@ type Service struct {
 	// modulo dei progetti, collegato dal server: la vista da mostrare e l'id del progetto ("" se non c'è).
 	PortalProject func(ctx context.Context, tx pgx.Tx, requestID string) (view any, projectID string, err error)
 	// Catalogo delle misure degli indicatori (measures.go): si arricchisce con RegisterMeasure.
-	measures *measureCatalog
+	MeasuresList *MeasureCatalog
 }
 
 // Register crea il servizio e registra i campi di query del cruscotto sul motore.
@@ -64,40 +64,40 @@ func Register(eng *engine.Service) *Service {
 
 // New crea il servizio senza registrare nulla (per i job).
 func New(eng *engine.Service) *Service {
-	s := &Service{eng: eng, plan: planning.New(eng), fin: finance.New(eng, nil), Now: time.Now, measures: &measureCatalog{m: map[string]Measure{}}}
-	s.registerBuiltinMeasures()
+	s := &Service{Eng: eng, Plan: planning.New(eng), Fin: finance.New(eng, nil), Now: time.Now, MeasuresList: &MeasureCatalog{M: map[string]Measure{}}}
+	s.RegisterBuiltinMeasures()
 	return s
 }
 
 // ---------------------------------------------------------------------------
 // Data di oggi nel fuso del tenant (lo stesso del linguaggio di query: «oggi»).
 
-type clock struct {
-	today time.Time // mezzanotte UTC del giorno locale: si confronta con le colonne date
-	loc   *time.Location
+type Clock struct {
+	Today time.Time // mezzanotte UTC del giorno locale: si confronta con le colonne date
+	Loc   *time.Location
 }
 
-func (s *Service) clock(ctx context.Context, tx pgx.Tx) (clock, error) {
+func (s *Service) Clock(ctx context.Context, tx pgx.Tx) (Clock, error) {
 	tz, err := reportsql.New(tx).TenantTimezone(ctx)
 	if err != nil {
-		return clock{}, err
+		return Clock{}, err
 	}
 	loc, err := time.LoadLocation(tz)
 	if err != nil {
 		loc, _ = time.LoadLocation("Europe/Rome")
 	}
 	n := s.Now().In(loc)
-	return clock{today: time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC), loc: loc}, nil
+	return Clock{Today: time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC), Loc: loc}, nil
 }
 
-// startOf è l'inizio del giorno d (AAAA-MM-GG) nel fuso del tenant, come «creata: d..» della query.
-func (c clock) startOf(d time.Time) time.Time {
-	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, c.loc)
+// StartOf è l'inizio del giorno d (AAAA-MM-GG) nel fuso del tenant, come «creata: d..» della query.
+func (c Clock) StartOf(d time.Time) time.Time {
+	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, c.Loc)
 }
 
-func day(t time.Time) string { return t.Format(time.DateOnly) }
+func Day(t time.Time) string { return t.Format(time.DateOnly) }
 
-func dayPtr(t *time.Time) *string {
+func DayPtr(t *time.Time) *string {
 	if t == nil {
 		return nil
 	}
@@ -105,7 +105,7 @@ func dayPtr(t *time.Time) *string {
 	return &s
 }
 
-func parseDay(field, v string) (time.Time, error) {
+func ParseDay(field, v string) (time.Time, error) {
 	t, err := time.Parse(time.DateOnly, strings.TrimSpace(v))
 	if err != nil {
 		return time.Time{}, engine.InvalidCode("validation.date_invalid", field, "data non valida (AAAA-MM-GG)")
@@ -116,10 +116,10 @@ func parseDay(field, v string) (time.Time, error) {
 // ---------------------------------------------------------------------------
 // Periodicità
 
-var frequencies = map[string]string{"weekly": "settimanale", "biweekly": "ogni due settimane", "monthly": "mensile", "off": "nessuna"}
+var Frequencies = map[string]string{"weekly": "settimanale", "biweekly": "ogni due settimane", "monthly": "mensile", "off": "nessuna"}
 
-// addPeriod è la data del report successivo.
-func addPeriod(t time.Time, freq string) time.Time {
+// AddPeriod è la data del report successivo.
+func AddPeriod(t time.Time, freq string) time.Time {
 	switch freq {
 	case "weekly":
 		return t.AddDate(0, 0, 7)
@@ -154,8 +154,8 @@ type Settings struct {
 // defaultSettings: il report si fa nelle fasi con significato «approvata» ed «esecuzione» della richiesta.
 func defaultSettings(ctx context.Context, tx pgx.Tx) Settings {
 	return Settings{Frequency: "biweekly", ReminderDays: 2, Phases: []string{
-		engine.PhaseNameByMeaning(ctx, tx, requestType, engine.MeaningApproved, "Pianificazione"),
-		engine.PhaseNameByMeaning(ctx, tx, requestType, engine.MeaningExecution, "In esecuzione")},
+		engine.PhaseNameByMeaning(ctx, tx, RequestType, engine.MeaningApproved, "Pianificazione"),
+		engine.PhaseNameByMeaning(ctx, tx, RequestType, engine.MeaningExecution, "In esecuzione")},
 		Regulatory: []Indicator{{"DORA", "DORA"}, {"NIS2", "NIS2"}}}
 }
 
@@ -216,7 +216,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return st, err
 	}
 	if in.Frequency != nil {
-		if _, ok := frequencies[*in.Frequency]; !ok {
+		if _, ok := Frequencies[*in.Frequency]; !ok {
 			return st, engine.InvalidValue("frequency", "periodicità non ammessa (weekly, biweekly, monthly, off)")
 		}
 		st.Frequency = *in.Frequency
@@ -256,7 +256,7 @@ func (s *Service) UpdateSettings(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // cleanPhases tiene solo le fasi che esistono nel processo delle richieste.
 func (s *Service) cleanPhases(ctx context.Context, tx pgx.Tx, phases []string) ([]string, error) {
-	t, err := engine.LoadType(ctx, tx, requestType)
+	t, err := engine.LoadType(ctx, tx, RequestType)
 	if err != nil {
 		return nil, err
 	}
@@ -290,7 +290,7 @@ func (s *Service) cleanRegulatory(ctx context.Context, tx pgx.Tx, actor engine.A
 			return nil, engine.Required("regulatory", "indicatore %d: etichetta fino a 40 caratteri, query fino a 500", i+1)
 		}
 		// La query deve essere valida nel tenant (campi, valori), non solo nella sintassi.
-		if _, err := s.eng.Search(ctx, tx, actor, "tipo: "+requestType+" "+r.Query, 1, ""); err != nil {
+		if _, err := s.Eng.Search(ctx, tx, actor, "tipo: "+RequestType+" "+r.Query, 1, ""); err != nil {
 			var qe *engine.QueryError
 			if errors.As(err, &qe) {
 				return nil, engine.Required("regulatory", "indicatore «%s»: %s", r.Label, qe.Msg)
@@ -326,7 +326,7 @@ func registerQueryFields(eng *engine.Service) {
 		Kind:   "ref",
 		Types:  []string{"business_request"},
 		Source: `select element_id, md5('driver:' || driver)::uuid as v from ext_demand where driver is not null`,
-		Lookup: `select md5('driver:' || k)::uuid::text, n from (values ` + driverValues + `) x(k, n) where n = any($1)`,
+		Lookup: `select md5('driver:' || k)::uuid::text, n from (values ` + DriverValues + `) x(k, n) where n = any($1)`,
 		Suggest: `select n, 'driver' from (values ('strategico'), ('normativo'), ('operativo'), ('efficienza'), ('rischio')) x(n)
 			where n ilike $1 limit $2`,
 	})
@@ -362,7 +362,7 @@ func registerQueryFields(eng *engine.Service) {
 		Kind:    "ref",
 		Types:   []string{"business_request"},
 		Source:  `select element_id, md5('rag:' || last_overall)::uuid as v from status_report_schedules where last_overall is not null`,
-		Lookup:  `select md5('rag:' || k)::uuid::text, n from (values ` + ragValues + `) x(k, n) where n = any($1)`,
+		Lookup:  `select md5('rag:' || k)::uuid::text, n from (values ` + RagValues + `) x(k, n) where n = any($1)`,
 		Suggest: `select n, 'semaforo' from (values ('verde'), ('giallo'), ('rosso')) x(n) where n ilike $1 limit $2`,
 	})
 	eng.QueryField(engine.QueryField{
@@ -388,18 +388,18 @@ func registerQueryFields(eng *engine.Service) {
 	})
 }
 
-const driverValues = `('strategic', 'strategico'), ('strategic', 'strategic'), ('regulatory', 'normativo'), ('regulatory', 'regulatory'),
+const DriverValues = `('strategic', 'strategico'), ('strategic', 'strategic'), ('regulatory', 'normativo'), ('regulatory', 'regulatory'),
 	('operational', 'operativo'), ('operational', 'operational'), ('efficiency', 'efficienza'), ('efficiency', 'efficiency'),
 	('risk', 'rischio'), ('risk', 'risk')`
 
-const ragValues = `('green', 'verde'), ('green', 'green'), ('amber', 'giallo'), ('amber', 'ambra'), ('amber', 'amber'), ('red', 'rosso'), ('red', 'red')`
+const RagValues = `('green', 'verde'), ('green', 'green'), ('amber', 'giallo'), ('amber', 'ambra'), ('amber', 'amber'), ('red', 'rosso'), ('red', 'red')`
 
-// driverWord è il nome italiano del driver nella query.
-var driverWord = map[string]string{"strategic": "strategico", "regulatory": "normativo", "operational": "operativo", "efficiency": "efficienza", "risk": "rischio"}
+// DriverWord è il nome italiano del driver nella query.
+var DriverWord = map[string]string{"strategic": "strategico", "regulatory": "normativo", "operational": "operativo", "efficiency": "efficienza", "risk": "rischio"}
 
-var driverLabel = map[string]string{"strategic": "Strategico", "regulatory": "Normativo", "operational": "Operativo", "efficiency": "Efficienza", "risk": "Riduzione del rischio"}
+var DriverLabel = map[string]string{"strategic": "Strategico", "regulatory": "Normativo", "operational": "Operativo", "efficiency": "Efficienza", "risk": "Riduzione del rischio"}
 
-// quote mette un valore tra virgolette per la query (le virgolette interne si tolgono).
-func quote(v string) string {
+// Quote mette un valore tra virgolette per la query (le virgolette interne si tolgono).
+func Quote(v string) string {
 	return `"` + strings.ReplaceAll(v, `"`, "") + `"`
 }

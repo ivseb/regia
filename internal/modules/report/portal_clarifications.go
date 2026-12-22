@@ -72,7 +72,7 @@ func requesters(ctx context.Context, tx pgx.Tx, elementID string) (ids, names []
 
 // canAskClarify: chi segue la richiesta (demand manager, PMO, project manager) o l'amministratore.
 func canAskClarify(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element) (asRole bool, ok bool, err error) {
-	if el.TypeKey != requestType || el.StateCategory == "done" || el.StateCategory == "cancelled" {
+	if el.TypeKey != RequestType || el.StateCategory == "done" || el.StateCategory == "cancelled" {
 		return false, false, nil
 	}
 	has, err := engine.HasRole(ctx, tx, el.ID, actor.MemberID, []string{"demand_manager", "pmo", "project_manager"})
@@ -87,11 +87,11 @@ func canAskClarify(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engin
 
 // Clarifications elenca domande e risposte di una richiesta e dice se chi guarda può chiederne un'altra.
 func (s *Service) Clarifications(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ClarifyView, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if el.TypeKey != requestType {
+	if el.TypeKey != RequestType {
 		return nil, engine.ErrNotFound
 	}
 	out := &ClarifyView{}
@@ -123,11 +123,11 @@ func cleanAnswer(field, text, emptyMsg string) (string, error) {
 
 // AskClarification: chi segue la richiesta chiede un chiarimento al richiedente. Va bene in ogni fase aperta.
 func (s *Service) AskClarification(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, question string) (*Clarification, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if el.TypeKey != requestType {
+	if el.TypeKey != RequestType {
 		return nil, engine.ErrNotFound
 	}
 	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
@@ -198,7 +198,7 @@ func (s *Service) AnswerClarification(ctx context.Context, tx pgx.Tx, actor engi
 	if err != nil {
 		return nil, err
 	}
-	el, err := s.eng.Get(ctx, tx, actor, open.ElementID)
+	el, err := s.Eng.Get(ctx, tx, actor, open.ElementID)
 	if err != nil {
 		return nil, err
 	}
@@ -247,11 +247,11 @@ func (s *Service) AnswerClarification(ctx context.Context, tx pgx.Tx, actor engi
 // AnswerReturn: il richiedente risponde alla domanda per cui la richiesta è tornata in bozza, prima di reinviarla.
 // La domanda (il commento del «Rimanda indietro») e la risposta restano sulla richiesta anche dopo il reinvio.
 func (s *Service) AnswerReturn(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, answer string) (*Clarification, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if el.TypeKey != requestType {
+	if el.TypeKey != RequestType {
 		return nil, engine.ErrNotFound
 	}
 	mine, err := isRequester(ctx, tx, actor, el.ID)

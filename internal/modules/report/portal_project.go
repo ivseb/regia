@@ -54,7 +54,7 @@ func (s *Service) portalProject(ctx context.Context, tx pgx.Tx, requestID string
 	case err != nil:
 		return nil, err
 	default:
-		out.Report = &PortalReport{PeriodEnd: day(r.PeriodEnd), SubmittedAt: r.SubmittedAt, Overall: r.Overall, Summary: strings.TrimSpace(sqlval.Deref(r.Summary))}
+		out.Report = &PortalReport{PeriodEnd: Day(r.PeriodEnd), SubmittedAt: r.SubmittedAt, Overall: r.Overall, Summary: strings.TrimSpace(sqlval.Deref(r.Summary))}
 	}
 	return out, nil
 }

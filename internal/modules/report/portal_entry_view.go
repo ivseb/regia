@@ -110,12 +110,12 @@ func (s *Service) entryView(ctx context.Context, tx pgx.Tx, e Entry, f EntryForm
 	v := &EntryView{Key: e.Key, Label: e.Label, Description: e.Description, Category: e.Category, Icon: e.Icon, Type: e.Type,
 		Intro: f.Intro, TitleLabel: f.TitleLabel, DescLabel: f.DescLabel, Steps: []StepView{}, Fields: []engine.FieldView{},
 		Sponsor: f.Sponsor.Mode, SponsorText: sponsorText(f.Sponsor.Mode)}
-	need, err := s.eng.FactsRequiredOnSend(ctx, tx, e.Type)
+	need, err := s.Eng.FactsRequiredOnSend(ctx, tx, e.Type)
 	if err != nil {
 		return nil, err
 	}
 	v.DescRequired = need["description"]
-	views, err := s.eng.TypeFields(ctx, tx, e.Type)
+	views, err := s.Eng.TypeFields(ctx, tx, e.Type)
 	if err != nil && !errors.Is(err, engine.ErrNotFound) {
 		return nil, err
 	}
@@ -144,8 +144,8 @@ func portalChannel(f engine.FieldView) *engine.OptionView {
 	return nil
 }
 
-// draftFacts: i fatti per le condizioni dei campi, come li costruisce il modulo (nomi delle opzioni, tipo, motivazione).
-func draftFacts(views []engine.FieldView, d Draft) engine.Facts {
+// DraftFacts: i fatti per le condizioni dei campi, come li costruisce il modulo (nomi delle opzioni, tipo, motivazione).
+func DraftFacts(views []engine.FieldView, d Draft) engine.Facts {
 	f := engine.Facts{}
 	f.Set("type", d.Type)
 	if v, ok := d.Data["driver"].(string); ok && v != "" {
@@ -198,11 +198,11 @@ func emptyValue(v any) bool {
 // checkEntryData: i campi della bozza devono essere quelli del modulo; quelli nascosti dalla condizione si scartano
 // e i visibili obbligatori vanno compilati. Restituisce i campi da salvare nell'elemento.
 func (s *Service) checkEntryData(ctx context.Context, tx pgx.Tx, e *Entry, d Draft) (map[string]any, error) {
-	views, err := s.eng.TypeFields(ctx, tx, e.Type)
+	views, err := s.Eng.TypeFields(ctx, tx, e.Type)
 	if err != nil && !errors.Is(err, engine.ErrNotFound) {
 		return nil, err
 	}
-	facts := draftFacts(views, d)
+	facts := DraftFacts(views, d)
 	raw, _ := d.Data["fields"].(map[string]any)
 	planned := map[string]FormField{}
 	var order []FormField
@@ -309,7 +309,7 @@ func (s *Service) route(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *
 	if len(routes) == 0 {
 		return nil
 	}
-	facts, err := s.eng.ElementFacts(ctx, tx, el)
+	facts, err := s.Eng.ElementFacts(ctx, tx, el)
 	if err != nil {
 		return err
 	}

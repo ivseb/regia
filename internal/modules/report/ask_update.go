@@ -28,7 +28,7 @@ type AskUpdateResult struct {
 	To []string `json:"to"`
 }
 
-const maxAskNote = 1000
+const MaxAskNote = 1000
 
 // updateRecipients: i PM dell'elemento (o, se mancano, i demand manager), con i loro nomi.
 func updateRecipients(ctx context.Context, tx pgx.Tx, elementID string) (names, members, groups []string, err error) {
@@ -83,8 +83,8 @@ func (s *Service) AskUpdate(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	note = strings.TrimSpace(note)
-	if len([]rune(note)) > maxAskNote {
-		return nil, engine.TooLong("note", maxAskNote, "nota troppo lunga (massimo %d caratteri)", maxAskNote)
+	if len([]rune(note)) > MaxAskNote {
+		return nil, engine.TooLong("note", MaxAskNote, "nota troppo lunga (massimo %d caratteri)", MaxAskNote)
 	}
 	ok, names, err := s.canAskUpdate(ctx, tx, actor, el.ID)
 	if err != nil {
@@ -116,12 +116,12 @@ func (s *Service) AskUpdate(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: el.ID, ActorID: actor.MemberID, Members: members, Groups: groups},
-		updateRequestedPayload{Event: "update_requested", Quote: note}); err != nil {
+		UpdateRequestedPayload{Event: "update_requested", Quote: note}); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.ask_update", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		askUpdateAudit{To: names, Note: note != ""}); err != nil {
+		AskUpdateAudit{To: names, Note: note != ""}); err != nil {
 		return nil, err
 	}
 	return &AskUpdateResult{To: names}, nil

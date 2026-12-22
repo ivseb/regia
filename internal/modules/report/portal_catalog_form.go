@@ -83,7 +83,7 @@ func cleanFormSteps(in *EntryForm, typeKey string, known map[string]bool) error 
 			id := f.Key
 			if f.Std {
 				id = "std:" + f.Key
-				if typeKey != requestType || !standardKnown(f.Key) {
+				if typeKey != RequestType || !standardKnown(f.Key) {
 					return formLimit("validation.portal.form_field_unknown", map[string]any{"field": f.Key}, "il dato «%s» non è disponibile per questo tipo", f.Key)
 				}
 			} else if !known[f.Key] {
@@ -144,7 +144,7 @@ func cleanFormRoutes(ctx context.Context, q *portalsql.Queries, in *EntryForm) e
 				continue
 			}
 			ok := false
-			if uuidOK(t.id) {
+			if UuidOK(t.id) {
 				if ok, err = t.exists(ctx, t.id); err != nil {
 					return err
 				}

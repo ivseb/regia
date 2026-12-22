@@ -112,16 +112,16 @@ func worst(v ...string) string {
 	return out
 }
 
-func round1(v float64) float64 { return math.Round(v*10) / 10 }
+func Round1(v float64) float64 { return math.Round(v*10) / 10 }
 
 // snapshot raccoglie i dati della richiesta alla data asOf.
 func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, asOf time.Time) (*Snapshot, error) {
-	if el.TypeKey == projectType {
+	if el.TypeKey == ProjectType {
 		return s.projectSnapshot(ctx, tx, actor, el, asOf)
 	}
-	sn := &Snapshot{AsOf: day(asOf), Phase: el.State, ReviewsLate: []LateReview{}, ImpactsBlocked: []BlockedImpact{}}
+	sn := &Snapshot{AsOf: Day(asOf), Phase: el.State, ReviewsLate: []LateReview{}, ImpactsBlocked: []BlockedImpact{}}
 	// --- Tempi: il piano della richiesta (Gantt).
-	plan, err := s.plan.GetPlan(ctx, tx, actor, el.ID)
+	plan, err := s.Plan.GetPlan(ctx, tx, actor, el.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -130,14 +130,14 @@ func (s *Service) snapshot(ctx context.Context, tx pgx.Tx, actor engine.Actor, e
 	fillScheduleProgress(sn, plan.Tasks, asOf)
 
 	// --- Costi: i totali aggregati della richiesta ed earned value.
-	tot, err := s.fin.RequestTotals(ctx, tx, actor, el.ID)
+	tot, err := s.Fin.RequestTotals(ctx, tx, actor, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	sn.Cost = CostData{Currency: tot.Currency, ApprovedCents: tot.ApprovedCents, ActualCents: tot.ActualCents,
 		CommittedCents: tot.CommittedCents, ForecastCents: tot.ForecastCents, ConsumptionPct: tot.ConsumptionPct}
 	if sn.Cost.ConsumptionPct != nil {
-		v := round1(*sn.Cost.ConsumptionPct)
+		v := Round1(*sn.Cost.ConsumptionPct)
 		sn.Cost.ConsumptionPct = &v
 	}
 	if err := fillEarnedValue(ctx, tx, el.ID, asOf, &sn.Cost); err != nil {
@@ -168,7 +168,7 @@ func (s *Service) projectSnapshot(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	sn.AsOf, sn.Phase = day(asOf), el.State
+	sn.AsOf, sn.Phase = Day(asOf), el.State
 	if sn.ReviewsLate == nil {
 		sn.ReviewsLate = []LateReview{}
 	}
@@ -227,7 +227,7 @@ func fillScheduleProgress(sn *Snapshot, tasks []planning.Task, asOf time.Time) {
 		}
 	}
 	if totalW > 0 {
-		p, a := round1(plannedW*100/totalW), round1(actualW*100/totalW)
+		p, a := Round1(plannedW*100/totalW), Round1(actualW*100/totalW)
 		sn.Schedule.PlannedPct, sn.Schedule.ActualPct = &p, &a
 	}
 }
@@ -272,7 +272,7 @@ func suggestSchedule(sc ScheduleData, end, deadline, desired *time.Time, add fun
 	switch {
 	case end != nil && deadline != nil && end.After(*deadline):
 		sched = "red"
-		add("schedule", fmt.Sprintf("la fine pianificata (%s) supera la scadenza normativa (%s)", it(*end), it(*deadline)))
+		add("schedule", fmt.Sprintf("la fine pianificata (%s) supera la scadenza normativa (%s)", It(*end), It(*deadline)))
 	case gap > 25:
 		sched = "red"
 		add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
@@ -287,7 +287,7 @@ func suggestSchedule(sc ScheduleData, end, deadline, desired *time.Time, add fun
 			add("schedule", fmt.Sprintf("avanzamento %.0f%% contro %.0f%% atteso", *sc.ActualPct, *sc.PlannedPct))
 		case end != nil && desired != nil && end.After(*desired):
 			sched = "amber"
-			add("schedule", fmt.Sprintf("la fine pianificata (%s) supera la data desiderata (%s)", it(*end), it(*desired)))
+			add("schedule", fmt.Sprintf("la fine pianificata (%s) supera la data desiderata (%s)", It(*end), It(*desired)))
 		case sc.Tasks > sc.TasksScheduled:
 			sched = "amber"
 			add("schedule", fmt.Sprintf("%d %s ancora senza date", sc.Tasks-sc.TasksScheduled, plural(sc.Tasks-sc.TasksScheduled, "impatto", "impatti")))
@@ -321,7 +321,7 @@ func suggestRisk(sn *Snapshot, schedule string, deadline *time.Time, asOf time.T
 		add("risk", fmt.Sprintf("%d %s con esito negativo", negative, plural(negative, "impatto", "impatti")))
 	case soon && schedule != "green":
 		risk = "red"
-		add("risk", fmt.Sprintf("scadenza normativa vicina (%s) con i tempi non in linea", it(*deadline)))
+		add("risk", fmt.Sprintf("scadenza normativa vicina (%s) con i tempi non in linea", It(*deadline)))
 	case len(sn.ReviewsLate) > 0:
 		risk = "amber"
 		add("risk", fmt.Sprintf("%d %s in ritardo", len(sn.ReviewsLate), plural(len(sn.ReviewsLate), "valutazione", "valutazioni")))
@@ -380,7 +380,7 @@ func suggestCostAmber(c CostData, sc ScheduleData, add func(dim, why string)) st
 	return "amber"
 }
 
-func it(t time.Time) string { return t.Format("02/01/2006") }
+func It(t time.Time) string { return t.Format("02/01/2006") }
 
 func plural(n int, one, many string) string {
 	if n == 1 {
@@ -415,7 +415,7 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 	sec.Done = strings.Join(lines, "\n")
 
 	// Prossime: impatti aperti che iniziano o finiscono nel prossimo periodo.
-	next := addPeriod(to, freq)
+	next := AddPeriod(to, freq)
 	if lines, err = q.RequestNextLines(ctx, reportsql.RequestNextLinesParams{RequestID: el.ID, FromAt: &to, ToAt: &next}); err != nil {
 		return sec, err
 	}
@@ -427,7 +427,7 @@ func (s *Service) prefillText(ctx context.Context, tx pgx.Tx, el *engine.Element
 		end := ""
 		if t.End != nil {
 			if d, err := calendar.Parse(*t.End); err == nil {
-				end = " (fine prevista " + it(d) + ")"
+				end = " (fine prevista " + It(d) + ")"
 			}
 		}
 		risks = append(risks, "- "+t.Key+" "+t.Application+": in ritardo"+end)

@@ -209,7 +209,7 @@ func (s *Service) CreateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for _, f := range fields {
 		pt.Fields = append(pt.Fields, f.Key)
 	}
-	if in.Type == requestType {
+	if in.Type == RequestType {
 		for _, f := range StandardFields {
 			pt.Standard = append(pt.Standard, f.Key)
 		}
@@ -289,7 +289,7 @@ func (s *Service) UpdateEntry(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if in.GroupID != nil {
 		group = strings.TrimSpace(*in.GroupID)
 		if group != "" {
-			if !uuidOK(group) {
+			if !UuidOK(group) {
 				return nil, engine.InvalidCode("validation.portal.group_unknown", "group_id", "il gruppo scelto non esiste")
 			}
 			ok, err := portalsql.New(tx).GroupExists(ctx, group)

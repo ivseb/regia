@@ -28,7 +28,7 @@ func fillEarnedValue(ctx context.Context, tx pgx.Tx, elementID string, asOf time
 		cost.SPI = &v
 	}
 	if err == nil {
-		cost.EVAsOf = dayPtr(&ev.PeriodEnd)
+		cost.EVAsOf = DayPtr(&ev.PeriodEnd)
 	}
 	return nil
 }
@@ -41,7 +41,7 @@ func lateReviews(ctx context.Context, tx pgx.Tx, requestID string, asOf time.Tim
 	}
 	out := []LateReview{}
 	for _, r := range rows {
-		out = append(out, LateReview{Key: r.Ref, Title: r.Title, Team: r.Team, Due: day(*r.DueOn),
+		out = append(out, LateReview{Key: r.Ref, Title: r.Title, Team: r.Team, Due: Day(*r.DueOn),
 			LateDays: calendar.Late(*r.DueOn, asOf), Mandatory: r.Mandatory})
 	}
 	return out, nil

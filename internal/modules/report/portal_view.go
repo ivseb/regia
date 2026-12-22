@@ -125,7 +125,7 @@ func (s *Service) Portal(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*P
 }
 
 func (s *Service) typeView(ctx context.Context, tx pgx.Tx, t PortalType) (*PortalTypeView, error) {
-	views, err := s.eng.TypeFields(ctx, tx, t.Type)
+	views, err := s.Eng.TypeFields(ctx, tx, t.Type)
 	if errors.Is(err, engine.ErrNotFound) {
 		return nil, nil
 	}

@@ -122,7 +122,7 @@ func requirePortalEntry(ctx context.Context, tx pgx.Tx, a engine.Actor, key stri
 
 // typeFieldKeys sono i campi personalizzati del tipo, nell'ordine.
 func (s *Service) typeFieldKeys(ctx context.Context, tx pgx.Tx, typeKey string) ([]NamedField, error) {
-	views, err := s.eng.TypeFields(ctx, tx, typeKey)
+	views, err := s.Eng.TypeFields(ctx, tx, typeKey)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (s *Service) loadPortalSettings(ctx context.Context, tx pgx.Tx) (*PortalSet
 				for _, f := range fields {
 					pt.Fields = append(pt.Fields, f.Key)
 				}
-				if kn.Key == requestType {
+				if kn.Key == RequestType {
 					pt.Label = "Nuova richiesta"
 					pt.Description = "Un bisogno dell'unità: un nuovo servizio, una modifica, un adeguamento normativo."
 					for _, f := range StandardFields {
@@ -210,7 +210,7 @@ func (s *Service) PortalConfig(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		ps.Standard = append(ps.Standard, NamedField{Key: f.Key, Name: f.Label})
 	}
 	ps.Phases = []PhaseText{}
-	if t, err := engine.LoadType(ctx, tx, requestType); err == nil {
+	if t, err := engine.LoadType(ctx, tx, RequestType); err == nil {
 		desc, err := phaseDescriptions(ctx, tx, t)
 		if err != nil {
 			return nil, err
@@ -328,7 +328,7 @@ func (s *Service) cleanPortalType(ctx context.Context, tx pgx.Tx, t PortalType) 
 		t.Standard = []string{}
 	}
 	for _, f := range t.Standard {
-		if !standardKnown(f) || t.Type != requestType {
+		if !standardKnown(f) || t.Type != RequestType {
 			return t, engine.InvalidParams("validation.report.portal_data_unavailable", "types", map[string]any{"field": f, "type": t.Type}, "dato «%s» non disponibile per il tipo «%s»", f, t.Type)
 		}
 	}

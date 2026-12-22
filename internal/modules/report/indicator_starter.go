@@ -92,7 +92,7 @@ func (s *Service) AddStarter(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 		}
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "report.indicator.starter", EntityType: "indicator",
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, starterAudit{Added: len(added)}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, StarterAudit{Added: len(added)}); err != nil {
 		return nil, err
 	}
 	return added, nil

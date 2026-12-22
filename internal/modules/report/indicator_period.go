@@ -61,8 +61,8 @@ func previousPeriod(kind string, today time.Time) (Period, bool) {
 	return Period{}, false
 }
 
-// storedEnd è l'ultimo giorno del periodo come lo si registra (period_end è incluso).
-func (p Period) storedEnd() time.Time {
+// StoredEnd è l'ultimo giorno del periodo come lo si registra (period_end è incluso).
+func (p Period) StoredEnd() time.Time {
 	if p.Kind == "now" {
 		return p.Start
 	}

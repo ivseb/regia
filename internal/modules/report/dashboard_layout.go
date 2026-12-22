@@ -80,7 +80,7 @@ func (s *Service) SaveLayout(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	for _, p := range Panels {
 		known[p.Key] = true
 	}
-	clean := []panelChoice{}
+	clean := []PanelChoice{}
 	seen := map[string]bool{}
 	for _, p := range in {
 		if !known[p.Key] {
@@ -90,7 +90,7 @@ func (s *Service) SaveLayout(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			continue
 		}
 		seen[p.Key] = true
-		clean = append(clean, panelChoice{Key: p.Key, Visible: p.Visible})
+		clean = append(clean, PanelChoice{Key: p.Key, Visible: p.Visible})
 	}
 	raw, _ := json.Marshal(clean)
 	if err := reportsql.New(tx).SaveDashboardLayout(ctx, reportsql.SaveDashboardLayoutParams{Name: layoutName, OwnerID: actor.MemberID, Layout: raw}); err != nil {

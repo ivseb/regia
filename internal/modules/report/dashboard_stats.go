@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Service) phases(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE string, args []any, q func(string) string) error {
-	t, err := engine.LoadType(ctx, tx, requestType)
+	t, err := engine.LoadType(ctx, tx, RequestType)
 	if err != nil {
 		return err
 	}
@@ -31,7 +31,7 @@ func (s *Service) phases(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE st
 	for _, st := range t.States {
 		a := get(st.Name)
 		d.Phases = append(d.Phases, PhaseStat{Name: st.Name, Category: st.Category, OffPath: st.OffPath, Count: a.count,
-			Query: q("fase: " + quote(st.Name)), AvgDays: a.avg, Stays: a.stays, WaitDays: a.wait, Median: a.median, P90: a.p90, Reentries: a.reentries})
+			Query: q("fase: " + Quote(st.Name)), AvgDays: a.avg, Stays: a.stays, WaitDays: a.wait, Median: a.median, P90: a.p90, Reentries: a.reentries})
 	}
 	return nil
 }
@@ -63,7 +63,7 @@ func phaseCounts(ctx context.Context, tx pgx.Tx, reqCTE string, args []any, get 
 		a := get(name)
 		a.count = n
 		if wait != nil {
-			v := round1(*wait)
+			v := Round1(*wait)
 			a.wait = &v
 		}
 		return nil
@@ -103,12 +103,12 @@ func phaseStays(ctx context.Context, tx pgx.Tx, reqCTE string, args []any, get f
 		a.stays = n
 		a.reentries = reentries
 		if md != nil && slow != nil {
-			mid, high := round1(*md), round1(*slow)
+			mid, high := Round1(*md), Round1(*slow)
 			a.median = &mid
 			a.p90 = &high
 		}
 		if avg != nil {
-			v := round1(*avg)
+			v := Round1(*avg)
 			a.avg = &v
 		}
 		return nil
@@ -134,7 +134,7 @@ func (s *Service) finance(ctx context.Context, tx pgx.Tx, actor engine.Actor, d 
 		return err
 	}
 	if fs.ApprovedCents > 0 {
-		v := round1(float64(fs.ActualCents) * 100 / float64(fs.ApprovedCents))
+		v := Round1(float64(fs.ActualCents) * 100 / float64(fs.ApprovedCents))
 		fs.ConsumptionPct = &v
 	}
 	if fs.CanSeeDetails {
@@ -191,7 +191,7 @@ func financeDetails(ctx context.Context, tx pgx.Tx, reqCTE string, args []any, f
 		var x RequestFinance
 		err := r.Scan(&x.Key, &x.Title, &x.ApprovedCents, &x.ActualCents, &x.CommittedCents)
 		if x.ApprovedCents > 0 {
-			v := round1(float64(x.ActualCents) * 100 / float64(x.ApprovedCents))
+			v := Round1(float64(x.ActualCents) * 100 / float64(x.ApprovedCents))
 			x.ConsumptionPct = &v
 		}
 		return x, err

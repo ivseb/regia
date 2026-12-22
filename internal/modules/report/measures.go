@@ -76,32 +76,32 @@ type Measure struct {
 	Run     func(ctx context.Context, tx pgx.Tx, env MeasureEnv, params map[string]any) (MeasureResult, error)
 }
 
-type measureCatalog struct {
-	mu sync.RWMutex
-	m  map[string]Measure
+type MeasureCatalog struct {
+	Mu sync.RWMutex
+	M  map[string]Measure
 }
 
 // RegisterMeasure aggiunge una misura al catalogo (o ne sostituisce una con lo stesso nome).
 func (s *Service) RegisterMeasure(m Measure) {
-	s.measures.mu.Lock()
-	defer s.measures.mu.Unlock()
-	s.measures.m[m.Name] = m
+	s.MeasuresList.Mu.Lock()
+	defer s.MeasuresList.Mu.Unlock()
+	s.MeasuresList.M[m.Name] = m
 }
 
 // MeasureByName cerca una misura registrata.
 func (s *Service) MeasureByName(name string) (Measure, bool) {
-	s.measures.mu.RLock()
-	defer s.measures.mu.RUnlock()
-	m, ok := s.measures.m[name]
+	s.MeasuresList.Mu.RLock()
+	defer s.MeasuresList.Mu.RUnlock()
+	m, ok := s.MeasuresList.M[name]
 	return m, ok
 }
 
 // Measures elenca le misure registrate, in ordine di nome.
 func (s *Service) Measures() []Measure {
-	s.measures.mu.RLock()
-	defer s.measures.mu.RUnlock()
-	out := make([]Measure, 0, len(s.measures.m))
-	for _, m := range s.measures.m {
+	s.MeasuresList.Mu.RLock()
+	defer s.MeasuresList.Mu.RUnlock()
+	out := make([]Measure, 0, len(s.MeasuresList.M))
+	for _, m := range s.MeasuresList.M {
 		out = append(out, m)
 	}
 	slices.SortFunc(out, func(a, b Measure) int { return strings.Compare(a.Name, b.Name) })
@@ -142,8 +142,8 @@ func pNum(p map[string]any, k string, def float64) float64 {
 	return def
 }
 
-// pDays legge il parametro «days» (almeno 1) e rifiuta i valori che non entrano in un intero a 32 bit.
-func pDays(raw float64) (int32, error) {
+// PDays legge il parametro «days» (almeno 1) e rifiuta i valori che non entrano in un intero a 32 bit.
+func PDays(raw float64) (int32, error) {
 	d := math.Max(1, raw)
 	if !(d <= math.MaxInt32) {
 		return 0, fmt.Errorf("days: %v fuori dall'intervallo ammesso", d)
@@ -177,8 +177,8 @@ func PList(p map[string]any, k string) []string {
 // misure proprie.
 func MeasureBool(p map[string]any, k string) bool { return pBool(p, k) }
 
-func (s *Service) registerBuiltinMeasures() {
-	reg := func(m Measure) { s.measures.m[m.Name] = m }
+func (s *Service) RegisterBuiltinMeasures() {
+	reg := func(m Measure) { s.MeasuresList.M[m.Name] = m }
 	reg(Measure{
 		Name: "elements", Breakdown: true,
 		Params: []MeasureParam{
@@ -232,8 +232,8 @@ func (s *Service) registerBuiltinMeasures() {
 	})
 }
 
-// periodBounds sono gli estremi in cui limitare un flusso; senza periodo (adesso) nessun limite.
-func (e MeasureEnv) periodBounds() (from, to time.Time) {
+// PeriodBounds sono gli estremi in cui limitare un flusso; senza periodo (adesso) nessun limite.
+func (e MeasureEnv) PeriodBounds() (from, to time.Time) {
 	if !e.Period.Bounded() {
 		return time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC), e.Now.AddDate(100, 0, 0)
 	}
@@ -264,7 +264,7 @@ func (s *Service) measureElements(ctx context.Context, tx pgx.Tx, env MeasureEnv
 	raw := map[string]float64{}
 	cursor := ""
 	for i := 0; i < maxMeasurePages; i++ {
-		pg, err := s.eng.Search(ctx, tx, actor, q, 200, cursor)
+		pg, err := s.Eng.Search(ctx, tx, actor, q, 200, cursor)
 		if err != nil {
 			return res, err
 		}
@@ -342,7 +342,7 @@ func measureRequirementCells(ctx context.Context, tx pgx.Tx, env MeasureEnv, p m
 	if pStr(p, "outcome") == "rejected" {
 		outcome = "rejected"
 	}
-	from, to := env.periodBounds()
+	from, to := env.PeriodBounds()
 	// Rilavorata: prima della verifica positiva ce n'era una respinta, sulla stessa cella.
 	n, err := reportsql.New(tx).CountRequirementCells(ctx, reportsql.CountRequirementCellsParams{Outcome: outcome, FromAt: from, ToAt: to,
 		Reworked: pBool(p, "reworked") && outcome == "verified"})
@@ -352,8 +352,8 @@ func measureRequirementCells(ctx context.Context, tx pgx.Tx, env MeasureEnv, p m
 // --- rilasci in produzione.
 
 func measureProductionReleases(ctx context.Context, tx pgx.Tx, env MeasureEnv, p map[string]any) (MeasureResult, error) {
-	from, to := env.periodBounds()
-	days, err := pDays(pNum(p, "days", 30))
+	from, to := env.PeriodBounds()
+	days, err := PDays(pNum(p, "days", 30))
 	if err != nil {
 		return MeasureResult{}, err
 	}
@@ -381,7 +381,7 @@ func measureApplications(ctx context.Context, tx pgx.Tx, _ MeasureEnv, p map[str
 	if pBool(p, "with_review") {
 		review = pStr(p, "review_type")
 	}
-	days, err := pDays(pNum(p, "days", 365))
+	days, err := PDays(pNum(p, "days", 365))
 	if err != nil {
 		return MeasureResult{}, err
 	}

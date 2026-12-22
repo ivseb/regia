@@ -87,11 +87,11 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return cur
 	}
 	sum, _ := json.Marshal(sec)
-	startAt, err := parseOptionalDay(start)
+	startAt, err := ParseOptionalDay(start)
 	if err != nil {
 		return nil, err
 	}
-	endAt, err := parseDay("period_end", end)
+	endAt, err := ParseDay("period_end", end)
 	if err != nil {
 		return nil, err
 	}
@@ -111,21 +111,21 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 func updatedPeriod(r *Report, in Input) (*string, string, error) {
 	start, end := r.PeriodStart, r.PeriodEnd
 	if in.PeriodEnd != nil {
-		t, err := parseDay("period_end", *in.PeriodEnd)
+		t, err := ParseDay("period_end", *in.PeriodEnd)
 		if err != nil {
 			return nil, "", err
 		}
-		end = day(t)
+		end = Day(t)
 	}
 	if in.PeriodStart != nil {
 		if *in.PeriodStart == "" {
 			start = nil
 		} else {
-			t, err := parseDay("period_start", *in.PeriodStart)
+			t, err := ParseDay("period_start", *in.PeriodStart)
 			if err != nil {
 				return nil, "", err
 			}
-			v := day(t)
+			v := Day(t)
 			start = &v
 		}
 	}
@@ -162,7 +162,7 @@ func (s *Service) Refresh(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 	if err != nil {
 		return nil, err
 	}
-	end, _ := parseDay("period_end", r.PeriodEnd)
+	end, _ := ParseDay("period_end", r.PeriodEnd)
 	sn, err := s.snapshot(ctx, tx, actor, el, end)
 	if err != nil {
 		return nil, err
@@ -184,7 +184,7 @@ func (s *Service) Delete(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return err
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.delete", EntityType: "status_report", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, reportAudit{Element: r.ElementID})
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, ReportAudit{Element: r.ElementID})
 }
 
 // Submit invia il report: da qui è immutabile. Aggiorna la periodicità (prossima
@@ -213,10 +213,10 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if freq != nil {
 		eff = *freq
 	}
-	end, _ := parseDay("period_end", r.PeriodEnd)
+	end, _ := ParseDay("period_end", r.PeriodEnd)
 	var next *time.Time
 	if eff != "off" {
-		next = new(addPeriod(end, eff))
+		next = new(AddPeriod(end, eff))
 	}
 	// La scadenza avanza solo se il report è il più recente.
 	if err := q.RecordSubmission(ctx, reportsql.RecordSubmissionParams{ElementID: r.ElementID, NextDue: next, ReportID: id,
@@ -224,16 +224,16 @@ func (s *Service) Submit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, r.ElementID, actor.MemberID, "report", "submitted",
-		submittedActivity{Overall: r.Overall, PeriodEnd: r.PeriodEnd, Report: id}, nil); err != nil {
+		SubmittedActivity{Overall: r.Overall, PeriodEnd: r.PeriodEnd, Report: id}, nil); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.submit", EntityType: "status_report", EntityID: id,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		reportAudit{Element: r.ElementID, PeriodEnd: &r.PeriodEnd, Overall: &r.Overall}); err != nil {
+		ReportAudit{Element: r.ElementID, PeriodEnd: &r.PeriodEnd, Overall: &r.Overall}); err != nil {
 		return nil, err
 	}
 	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindReport, ElementID: r.ElementID, ActorID: actor.MemberID, Followers: true},
-		submittedPayload{Event: "submitted", Overall: r.Overall, PeriodEnd: r.PeriodEnd}); err != nil {
+		SubmittedPayload{Event: "submitted", Overall: r.Overall, PeriodEnd: r.PeriodEnd}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, tx, actor, id)
@@ -262,7 +262,7 @@ func (s *Service) Acknowledge(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.acknowledge", EntityType: "status_report", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, reportAudit{Element: r.ElementID}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, ReportAudit{Element: r.ElementID}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, tx, actor, id)
@@ -289,14 +289,14 @@ func (s *Service) SetSchedule(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	var freq *string
 	if in.Frequency != nil && *in.Frequency != "" {
-		if _, ok := frequencies[*in.Frequency]; !ok {
+		if _, ok := Frequencies[*in.Frequency]; !ok {
 			return nil, engine.InvalidValue("frequency", "periodicità non ammessa (weekly, biweekly, monthly, off)")
 		}
 		freq = in.Frequency
 	}
 	var next *time.Time
 	if in.NextDue != nil && *in.NextDue != "" {
-		t, err := parseDay("next_due", *in.NextDue)
+		t, err := ParseDay("next_due", *in.NextDue)
 		if err != nil {
 			return nil, err
 		}
@@ -312,7 +312,7 @@ func (s *Service) SetSchedule(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "status_report.schedule", EntityType: el.TypeKey, EntityID: el.ID,
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-		scheduleAudit{Frequency: freq, NextDue: dayPtr(next)}); err != nil {
+		ScheduleAudit{Frequency: freq, NextDue: DayPtr(next)}); err != nil {
 		return nil, err
 	}
 	return s.List(ctx, tx, actor, el.ID)

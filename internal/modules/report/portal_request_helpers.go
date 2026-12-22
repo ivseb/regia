@@ -187,9 +187,9 @@ var askTextsWithDocs = map[string]string{
 	"In esecuzione":  "Se serve un tuo documento o una tua firma, lo trovi sotto «Cosa ti chiederemo»; il resto lo fanno i team.",
 }
 
-// nextAsk dice che cosa serve da chi guarda: prima i documenti del piano che gli toccano (con la fase), poi il
+// NextAsk dice che cosa serve da chi guarda: prima i documenti del piano che gli toccano (con la fase), poi il
 // testo della fase che viene. Una richiesta conclusa non chiede niente.
-func nextAsk(ps *PortalSettings, main []string, cur int, desc map[string]string, asks []DocAsk, category string, draft, readOnly bool) string {
+func NextAsk(ps *PortalSettings, main []string, cur int, desc map[string]string, asks []DocAsk, category string, draft, readOnly bool) string {
 	if category == "done" || category == "cancelled" {
 		return ""
 	}
@@ -296,7 +296,7 @@ func (s *Service) canEditFromPortal(ctx context.Context, tx pgx.Tx, actor engine
 	if !engine.WritesOn(actor, el.UnitID, el.SharedWrite) && (el.ReporterID == nil || *el.ReporterID != actor.MemberID) {
 		return false, false, nil
 	}
-	phases, _, err := s.eng.Phases(ctx, tx, el)
+	phases, _, err := s.Eng.Phases(ctx, tx, el)
 	if err != nil {
 		return false, false, err
 	}
@@ -310,7 +310,7 @@ func (s *Service) canEditFromPortal(ctx context.Context, tx pgx.Tx, actor engine
 				// Inviata: la correzione dal modulo vale se l'organizzazione non blocca il richiedente dopo la bozza
 				// (blocco di fase «richiedente»); altrimenti resta «Segnala una correzione».
 				var ve *engine.ValidationError
-				if err := s.eng.CheckRequesterLock(ctx, tx, actor, el); errors.As(err, &ve) {
+				if err := s.Eng.CheckRequesterLock(ctx, tx, actor, el); errors.As(err, &ve) {
 					return false, false, nil
 				} else if err != nil {
 					return false, false, err
@@ -337,7 +337,7 @@ func (s *Service) portalEdit(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	pt := entry.portalType()
 	data := map[string]any{"description": el.BodyText}
 	q := portalsql.New(tx)
-	if el.TypeKey == requestType {
+	if el.TypeKey == RequestType {
 		dd, err := q.DemandEditData(ctx, el.ID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err

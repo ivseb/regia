@@ -58,7 +58,7 @@ func (s *Service) PrepareDraftUpload(ctx context.Context, tx pgx.Tx, actor engin
 	if !canPortal(actor) {
 		return engine.ErrForbidden
 	}
-	if !uuidOK(draftID) {
+	if !UuidOK(draftID) {
 		return engine.ErrNotFound
 	}
 	state, err := portalsql.New(tx).DraftUploadState(ctx, portalsql.DraftUploadStateParams{DraftID: draftID, MemberID: actor.MemberID})
@@ -100,7 +100,7 @@ func (s *Service) RemoveDraftFile(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !canPortal(actor) {
 		return engine.ErrForbidden
 	}
-	if !uuidOK(draftID) || !uuidOK(fileID) {
+	if !UuidOK(draftID) || !UuidOK(fileID) {
 		return engine.ErrNotFound
 	}
 	n, err := portalsql.New(tx).RemoveDraftFile(ctx, portalsql.RemoveDraftFileParams{ID: fileID, DraftID: draftID, MemberID: actor.MemberID})

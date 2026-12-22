@@ -30,7 +30,7 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 	if !canPortal(actor) {
 		return nil, engine.ErrForbidden
 	}
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func (s *Service) UpdatePortalRequest(ctx context.Context, tx pgx.Tx, actor engi
 			return nil, err
 		}
 	}
-	return s.eng.Get(ctx, tx, actor, el.ID)
+	return s.Eng.Get(ctx, tx, actor, el.ID)
 }
 
 // editableEntry verifica che la richiesta sia di chi la modifica e ancora modificabile, e dà la voce di catalogo del suo tipo.
@@ -112,10 +112,10 @@ func (s *Service) writePortalEdit(ctx context.Context, tx pgx.Tx, actor engine.A
 	if version == 0 {
 		version = el.Version
 	}
-	if _, err := s.eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: version, Title: &title, BodyText: &desc, Fields: fields}); err != nil {
+	if _, err := s.Eng.Update(ctx, tx, actor, el.ID, engine.UpdateInput{Version: version, Title: &title, BodyText: &desc, Fields: fields}); err != nil {
 		return err
 	}
-	if el.TypeKey == requestType && len(pt.Standard) > 0 {
+	if el.TypeKey == RequestType && len(pt.Standard) > 0 {
 		if err := writePortalDemand(ctx, tx, el.ID, pt.Standard, in.Data); err != nil {
 			return err
 		}
@@ -148,11 +148,11 @@ func writePortalDemand(ctx context.Context, tx pgx.Tx, elementID string, keys []
 		return &t, nil
 	}
 	unit := str("requesting_unit_id")
-	if unit != nil && !uuidOK(*unit) {
+	if unit != nil && !UuidOK(*unit) {
 		return engine.NotFound("requesting_unit_id", "", "unità richiedente inesistente")
 	}
 	driver := str("driver")
-	if driver != nil && driverLabel[*driver] == "" {
+	if driver != nil && DriverLabel[*driver] == "" {
 		return engine.InvalidValue("driver", "valore non ammesso (strategic, regulatory, operational, efficiency, risk)")
 	}
 	mandatory, _ := data["is_mandatory"].(bool)
@@ -209,7 +209,7 @@ func (s *Service) standardValues(ctx context.Context, tx pgx.Tx, elementID strin
 			}
 		case "driver":
 			if driver != nil {
-				v = driverLabel[*driver]
+				v = DriverLabel[*driver]
 			}
 		case "is_mandatory":
 			if mandatory {
@@ -217,11 +217,11 @@ func (s *Service) standardValues(ctx context.Context, tx pgx.Tx, elementID strin
 			}
 		case "regulatory_deadline":
 			if deadline != nil {
-				v = it(*deadline)
+				v = It(*deadline)
 			}
 		case "desired_date":
 			if desired != nil {
-				v = it(*desired)
+				v = It(*desired)
 			}
 		}
 		if v != "" {
@@ -254,7 +254,7 @@ func fieldText(f engine.FieldView) string {
 			return string(b)
 		case string:
 			if t, err := time.Parse(time.DateOnly, x); err == nil {
-				return it(t)
+				return It(t)
 			}
 			return x
 		}

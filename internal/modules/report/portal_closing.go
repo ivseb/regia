@@ -130,7 +130,7 @@ func closeAsks(ctx context.Context, tx pgx.Tx, elementID string) (pending, last 
 // withdrawInfo calcola «Non mi serve più» per chi apre la sua richiesta dal portale. Toglie da trs i
 // passaggi verso una fase annullata: il pulsante è uno solo, «Non mi serve più».
 func (s *Service) withdrawInfo(ctx context.Context, tx pgx.Tx, el *engine.Element, trs []engine.TransitionView) (*WithdrawInfo, []engine.TransitionView, error) {
-	if el.TypeKey != requestType || el.StateCategory == "done" || el.StateCategory == "cancelled" {
+	if el.TypeKey != RequestType || el.StateCategory == "done" || el.StateCategory == "cancelled" {
 		return nil, trs, nil
 	}
 	cancelled, err := cancelledStates(ctx, tx, el)
@@ -171,11 +171,11 @@ func isRequester(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID s
 
 // AskClose: il richiedente chiede di chiudere la richiesta (dalla presa in carico in poi).
 func (s *Service) AskClose(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, reason string) (*CloseAsk, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
-	if el.TypeKey != requestType {
+	if el.TypeKey != RequestType {
 		return nil, engine.ErrNotFound
 	}
 	mine, err := isRequester(ctx, tx, actor, el.ID)
@@ -196,7 +196,7 @@ func (s *Service) AskClose(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return nil, engine.TooLong("reason", maxCloseReason, "motivo troppo lungo (massimo %d caratteri)", maxCloseReason)
 	}
 	// Se il processo gliela lascia ritirare da solo, lo fa con il passaggio di fase: niente richiesta.
-	trs, err := s.eng.Available(ctx, tx, actor, el)
+	trs, err := s.Eng.Available(ctx, tx, actor, el)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +268,7 @@ func (s *Service) authorizeCloseAnswer(ctx context.Context, tx pgx.Tx, actor eng
 func (s *Service) applyCloseAnswer(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, open portalsql.OpenCloseRow, answer, note string) error {
 	switch answer {
 	case "close":
-		trs, err := s.eng.Available(ctx, tx, actor, el)
+		trs, err := s.Eng.Available(ctx, tx, actor, el)
 		if err != nil {
 			return err
 		}
@@ -284,7 +284,7 @@ func (s *Service) applyCloseAnswer(ctx context.Context, tx pgx.Tx, actor engine.
 		if note != "" {
 			comment += "\n\n" + note
 		}
-		if _, err := s.eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{}); err != nil {
+		if _, err := s.Eng.Transition(ctx, tx, actor, el.ID, to, comment, engine.TransitionOpts{}); err != nil {
 			return err
 		}
 	case "decline":
@@ -311,7 +311,7 @@ func (s *Service) AnswerClose(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return err
 	}
-	el, err := s.eng.Get(ctx, tx, actor, open.ElementID)
+	el, err := s.Eng.Get(ctx, tx, actor, open.ElementID)
 	if err != nil {
 		return err
 	}

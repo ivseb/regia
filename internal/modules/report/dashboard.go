@@ -195,11 +195,11 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !actor.Has(rbac.ElementRead) {
 		scope = actor.Units[rbac.ElementRead]
 	}
-	c, err := s.clock(ctx, tx)
+	c, err := s.Clock(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	d := &Dashboard{AsOf: day(c.today), Filter: f}
+	d := &Dashboard{AsOf: Day(c.Today), Filter: f}
 	// --- Filtri e query di base.
 	pf, err := portfolioFilter(ctx, tx, c, f)
 	if err != nil {
@@ -216,7 +216,7 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 
 	// --- Conteggi semplici.
-	if err := portfolioCounts(ctx, tx, d, reqCTE, args, c.today, base, q); err != nil {
+	if err := portfolioCounts(ctx, tx, d, reqCTE, args, c.Today, base, q); err != nil {
 		return nil, err
 	}
 
@@ -242,19 +242,19 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 
 	// --- Semafori degli ultimi status report (richieste aperte nel perimetro).
-	if err := s.rag(ctx, tx, d, reqCTE, args, q, c.today); err != nil {
+	if err := s.rag(ctx, tx, d, reqCTE, args, q, c.Today); err != nil {
 		return nil, err
 	}
 
 	// --- Valutazioni in ritardo per team valutatore (tutto il portafoglio).
-	if err := portfolioReviewsLate(ctx, tx, d, reqCTE, append(append([]any{}, args...), c.today, scope)); err != nil {
+	if err := portfolioReviewsLate(ctx, tx, d, reqCTE, append(append([]any{}, args...), c.Today, scope)); err != nil {
 		return nil, err
 	}
 
 	// --- Carico dei team nelle prossime otto settimane (tutto il portafoglio).
 	// È un dato dell'organizzazione: chi legge solo il suo perimetro non lo riceve.
-	lf, lt := c.today, c.today.AddDate(0, 0, 7*8-1)
-	d.LoadFrom, d.LoadTo = day(lf), day(lt)
+	lf, lt := c.Today, c.Today.AddDate(0, 0, 7*8-1)
+	d.LoadFrom, d.LoadTo = Day(lf), Day(lt)
 	d.TeamLoad = []TeamLoadStat{}
 	if scope != nil {
 		return d, nil
@@ -274,8 +274,8 @@ type portfolioFilterState struct {
 }
 
 // portfolioFilter valida unità, driver e periodo, nell'ordine in cui il cruscotto li ha sempre letti.
-func portfolioFilter(ctx context.Context, tx pgx.Tx, c clock, f Filter) (portfolioFilterState, error) {
-	p := portfolioFilterState{f: f, base: "tipo: " + requestType}
+func portfolioFilter(ctx context.Context, tx pgx.Tx, c Clock, f Filter) (portfolioFilterState, error) {
+	p := portfolioFilterState{f: f, base: "tipo: " + RequestType}
 	if p.f.Unit = strings.TrimSpace(p.f.Unit); p.f.Unit != "" {
 		name, err := reportsql.New(tx).UnitNameByRef(ctx, p.f.Unit)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -285,10 +285,10 @@ func portfolioFilter(ctx context.Context, tx pgx.Tx, c clock, f Filter) (portfol
 			return p, err
 		}
 		p.f.Unit, p.unit = name, &name
-		p.base += " unita: " + quote(name)
+		p.base += " unita: " + Quote(name)
 	}
 	if p.f.Driver != "" {
-		w, ok := driverWord[p.f.Driver]
+		w, ok := DriverWord[p.f.Driver]
 		if !ok {
 			return p, engine.InvalidValue("driver", "driver non valido (strategic, regulatory, operational, efficiency, risk)")
 		}
@@ -304,23 +304,23 @@ func portfolioFilter(ctx context.Context, tx pgx.Tx, c clock, f Filter) (portfol
 }
 
 // period legge gli estremi del periodo di creazione e li aggiunge alla query di base.
-func (p *portfolioFilterState) period(c clock) error {
+func (p *portfolioFilterState) period(c Clock) error {
 	var a, b string
 	if p.f.From != "" {
-		t, err := parseDay("from", p.f.From)
+		t, err := ParseDay("from", p.f.From)
 		if err != nil {
 			return err
 		}
-		x := c.startOf(t)
-		p.from, a = &x, day(t)
+		x := c.StartOf(t)
+		p.from, a = &x, Day(t)
 	}
 	if p.f.To != "" {
-		t, err := parseDay("to", p.f.To)
+		t, err := ParseDay("to", p.f.To)
 		if err != nil {
 			return err
 		}
-		x := c.startOf(t.AddDate(0, 0, 1))
-		p.to, b = &x, day(t)
+		x := c.StartOf(t.AddDate(0, 0, 1))
+		p.to, b = &x, Day(t)
 	}
 	if p.from != nil && p.to != nil && !p.from.Before(*p.to) {
 		return engine.InvalidCode("validation.report.period_ends_before_start", "from", "il periodo finisce prima di cominciare")
@@ -386,7 +386,7 @@ func portfolioSlices(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE string
 		if key == "" {
 			sl.Label, sl.Query = "Senza driver", q("fase: aperta driver: vuoto")
 		} else {
-			sl.Label, sl.Query = driverLabel[key], q("fase: aperta driver: "+driverWord[key])
+			sl.Label, sl.Query = DriverLabel[key], q("fase: aperta driver: "+DriverWord[key])
 		}
 		d.ByDriver = append(d.ByDriver, sl)
 		return nil
@@ -401,7 +401,7 @@ func portfolioSlices(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE string
 		return err
 	}
 	if _, err := pgx.ForEachRow(rows, []any{&key, &n}, func() error {
-		sl := Slice{Key: key, Label: key, Count: n, Query: q("fase: aperta unita: " + quote(key))}
+		sl := Slice{Key: key, Label: key, Count: n, Query: q("fase: aperta unita: " + Quote(key))}
 		if key == "" {
 			sl.Label, sl.Query = "Senza unità", q("fase: aperta unita: vuoto")
 		}
@@ -438,24 +438,24 @@ func portfolioReviewsLate(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE s
 	lateTotal := 0
 	if _, err := pgx.ForEachRow(rows, []any{&name, &n}, func() error {
 		d.ReviewsLate = append(d.ReviewsLate, TeamCount{Team: name, Count: n,
-			Query: "tipo: " + reviewType + " valutatore: " + quote(name) + " scadenza_sla: <oggi"})
+			Query: "tipo: " + ReviewType + " valutatore: " + Quote(name) + " scadenza_sla: <oggi"})
 		lateTotal += n
 		return nil
 	}); err != nil {
 		return err
 	}
-	d.ReviewsLateTotal = Number{lateTotal, "tipo: " + reviewType + " scadenza_sla: <oggi"}
+	d.ReviewsLateTotal = Number{lateTotal, "tipo: " + ReviewType + " scadenza_sla: <oggi"}
 	return nil
 }
 
 // portfolioTeamLoad calcola il carico settimanale dei team, in ordine di picco decrescente.
 func (s *Service) portfolioTeamLoad(ctx context.Context, tx pgx.Tx, actor engine.Actor, d *Dashboard, lf, lt time.Time) error {
-	loads, err := s.plan.Load(ctx, tx, actor, day(lf), day(lt))
+	loads, err := s.Plan.Load(ctx, tx, actor, Day(lf), Day(lt))
 	if err != nil {
 		return err
 	}
 	for _, t := range loads {
-		ts := TeamLoadStat{Team: t.Name, Weeks: []float64{}, Query: "tipo: " + impactType + " team: " + quote(t.Name) + " fase: aperta"}
+		ts := TeamLoadStat{Team: t.Name, Weeks: []float64{}, Query: "tipo: " + ImpactType + " team: " + Quote(t.Name) + " fase: aperta"}
 		for _, w := range t.Weeks {
 			ts.CapacityDays += w.Capacity
 			ts.LoadDays += w.Load
@@ -469,7 +469,7 @@ func (s *Service) portfolioTeamLoad(ctx context.Context, tx pgx.Tx, actor engine
 				ts.OverWeeks++
 			}
 		}
-		ts.CapacityDays, ts.LoadDays = round1(ts.CapacityDays), round1(ts.LoadDays)
+		ts.CapacityDays, ts.LoadDays = Round1(ts.CapacityDays), Round1(ts.LoadDays)
 		d.TeamLoad = append(d.TeamLoad, ts)
 	}
 	sort.SliceStable(d.TeamLoad, func(i, j int) bool { return d.TeamLoad[i].PeakPct > d.TeamLoad[j].PeakPct })
@@ -480,7 +480,7 @@ func (s *Service) portfolioTeamLoad(ctx context.Context, tx pgx.Tx, actor engine
 func (s *Service) count(ctx context.Context, tx pgx.Tx, actor engine.Actor, query string, limit int) (int, bool, error) {
 	n, cursor := 0, ""
 	for {
-		page, err := s.eng.Search(ctx, tx, actor, query, 200, cursor)
+		page, err := s.Eng.Search(ctx, tx, actor, query, 200, cursor)
 		if err != nil {
 			return 0, false, err
 		}
@@ -517,7 +517,7 @@ func (s *Service) rag(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE strin
 	// «In ritardo» si limita alle fasi in cui il report è atteso: la query le elenca.
 	phases := make([]string, 0, len(st.Phases))
 	for _, p := range st.Phases {
-		phases = append(phases, quote(p))
+		phases = append(phases, Quote(p))
 	}
 	if len(phases) > 0 {
 		d.RAG.Overdue = Number{overdue, q("fase: " + strings.Join(phases, ", ") + " prossimo_report: <oggi")}
@@ -538,7 +538,7 @@ func (s *Service) rag(ctx context.Context, tx pgx.Tx, d *Dashboard, reqCTE strin
 	var pe time.Time
 	_, err = pgx.ForEachRow(rows, []any{&it.Key, &it.Title, &it.Overall, &it.Schedule, &it.Cost, &it.Scope, &it.Risk, &pe, &it.Overdue}, func() error {
 		x := it
-		x.PeriodEnd = day(pe)
+		x.PeriodEnd = Day(pe)
 		d.RAG.Items = append(d.RAG.Items, x)
 		return nil
 	})

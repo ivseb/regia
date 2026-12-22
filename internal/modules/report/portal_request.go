@@ -71,7 +71,7 @@ func (s *Service) portalAccess(ctx context.Context, tx pgx.Tx, actor engine.Acto
 
 // PortalRequest legge la richiesta come la vede chi l'ha aperta, un passo alla volta nello stesso ordine di letture.
 func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*PortalRequest, error) {
-	el, err := s.eng.Get(ctx, tx, actor, ref)
+	el, err := s.Eng.Get(ctx, tx, actor, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func (s *Service) PortalRequest(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	// Il progetto nato dalla richiesta: chi la segue dal portale ne vede l'avanzamento senza aprirlo.
-	if el.TypeKey == requestType {
+	if el.TypeKey == RequestType {
 		if v.out.Project, err = s.portalProject(ctx, tx, el.ID); err != nil {
 			return nil, err
 		}
@@ -134,7 +134,7 @@ func (v *portalView) begin(ctx context.Context, myRole string) (err error) {
 	v.out = &PortalRequest{ID: el.ID, Key: el.Key, Title: el.Title, Description: el.BodyText, TypeName: el.TypeName,
 		Phase: el.State, Category: el.StateCategory, CreatedAt: el.CreatedAt, UpdatedAt: el.UpdatedAt,
 		Path: []PathStep{}, FollowedBy: []Person{}, Data: []LabelValue{}, Actions: []Action{}, Asks: []DocAsk{}, Clarifications: []Clarification{}, MyRole: myRole}
-	phases, _, err := v.s.eng.Phases(ctx, v.tx, el)
+	phases, _, err := v.s.Eng.Phases(ctx, v.tx, el)
 	if err != nil {
 		return err
 	}
@@ -346,12 +346,12 @@ func (v *portalView) requesterData(ctx context.Context) error {
 	if pt == nil {
 		return nil
 	}
-	if el.TypeKey == requestType {
+	if el.TypeKey == RequestType {
 		if err := v.s.standardValues(ctx, v.tx, el.ID, pt.Standard, &out.Data); err != nil {
 			return err
 		}
 	}
-	views, err := v.s.eng.FieldViews(ctx, v.tx, el)
+	views, err := v.s.Eng.FieldViews(ctx, v.tx, el)
 	if err != nil {
 		return err
 	}
@@ -386,7 +386,7 @@ func (v *portalView) actions(ctx context.Context) (err error) {
 	el, out := v.el, v.out
 	var trs []engine.TransitionView
 	if !v.onlyDecides {
-		if trs, err = v.s.eng.Available(ctx, v.tx, v.actor, el); err != nil {
+		if trs, err = v.s.Eng.Available(ctx, v.tx, v.actor, el); err != nil {
 			return err
 		}
 	}
@@ -410,7 +410,7 @@ func (v *portalView) actions(ctx context.Context) (err error) {
 		}
 		out.Actions = append(out.Actions, a)
 	}
-	if !v.onlyDecides && canPortal(v.actor) && el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" &&
+	if !v.onlyDecides && canPortal(v.actor) && el.TypeKey == RequestType && el.StateCategory != "done" && el.StateCategory != "cancelled" &&
 		!(v.cur == 0 && el.StateCategory == "todo") {
 		if out.Nudge, err = nudgeInfo(ctx, v.tx, v.actor, el.ID); err != nil {
 			return err
@@ -439,8 +439,8 @@ func (v *portalView) tail(ctx context.Context) (err error) {
 		}
 	}
 	draft := v.cur == 0 && el.StateCategory == "todo" && len(v.main) > 1 && el.TypeKey == demand.TypeKey
-	out.NextAsk = nextAsk(v.ps, v.main, v.cur, v.desc, out.Asks, el.StateCategory, draft, v.onlyDecides)
-	if el.TypeKey == requestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
+	out.NextAsk = NextAsk(v.ps, v.main, v.cur, v.desc, out.Asks, el.StateCategory, draft, v.onlyDecides)
+	if el.TypeKey == RequestType && el.StateCategory != "done" && el.StateCategory != "cancelled" {
 		return v.sponsorNote(ctx)
 	}
 	return nil

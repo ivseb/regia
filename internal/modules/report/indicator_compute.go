@@ -120,11 +120,11 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, in *IndicatorView, en
 const NoteNoData = "no_data"
 
 func (s *Service) env(ctx context.Context, tx pgx.Tx, p Period) (MeasureEnv, error) {
-	c, err := s.clock(ctx, tx)
+	c, err := s.Clock(ctx, tx)
 	if err != nil {
 		return MeasureEnv{}, err
 	}
-	return MeasureEnv{Period: p, Loc: c.loc, Now: s.Now()}, nil
+	return MeasureEnv{Period: p, Loc: c.Loc, Now: s.Now()}, nil
 }
 
 // computeFor calcola e registra i valori di un indicatore per un periodo.
@@ -168,7 +168,7 @@ func (s *Service) computeFor(ctx context.Context, tx pgx.Tx, in *IndicatorView, 
 func (s *Service) putValue(ctx context.Context, tx pgx.Tx, id string, p Period, part *string, num, den, val *float64, status, note string, detail map[string]any) error {
 	d, _ := json.Marshal(detail)
 	return reportsql.New(tx).PutIndicatorValue(ctx, reportsql.PutIndicatorValueParams{ID: db.NewID(), IndicatorID: id, PeriodStart: p.Start,
-		PeriodEnd: p.storedEnd(), BreakdownValue: part, Numerator: num, Denominator: den, Value: val, Status: status, Note: note, Detail: d})
+		PeriodEnd: p.StoredEnd(), BreakdownValue: part, Numerator: num, Denominator: den, Value: val, Status: status, Note: note, Detail: d})
 }
 
 // ComputeByID ricalcola il periodo corrente di un indicatore (anche se non è attivo, per la modifica).
@@ -177,11 +177,11 @@ func (s *Service) ComputeByID(ctx context.Context, tx pgx.Tx, id string) error {
 	if err != nil {
 		return err
 	}
-	c, err := s.clock(ctx, tx)
+	c, err := s.Clock(ctx, tx)
 	if err != nil {
 		return err
 	}
-	return s.computeFor(ctx, tx, in, periodOf(in.Period, c.today))
+	return s.computeFor(ctx, tx, in, periodOf(in.Period, c.Today))
 }
 
 // ComputeByKey: come ComputeByID, per chiave.
@@ -198,20 +198,20 @@ func (s *Service) Compute(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.clock(ctx, tx)
+	c, err := s.Clock(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	if prev, ok := previousPeriod(in.Period, c.today); ok {
+	if prev, ok := previousPeriod(in.Period, c.Today); ok {
 		if err := s.computeFor(ctx, tx, in, prev); err != nil {
 			return nil, err
 		}
 	}
-	if err := s.computeFor(ctx, tx, in, periodOf(in.Period, c.today)); err != nil {
+	if err := s.computeFor(ctx, tx, in, periodOf(in.Period, c.Today)); err != nil {
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "report.indicator.compute", EntityType: "indicator", EntityID: in.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, indicatorAudit{Key: in.Key}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, IndicatorAudit{Key: in.Key}); err != nil {
 		return nil, err
 	}
 	return s.GetIndicator(ctx, tx, actor, in.ID)
@@ -273,7 +273,7 @@ func (s *Service) CheckIndicators(ctx context.Context, d *db.DB) (int, error) {
 // CheckIndicatorsTenant calcola nel tenant della transazione gli indicatori attivi che oggi non sono ancora stati
 // calcolati, e chiude il periodo precedente se non è stato calcolato dopo la sua fine. Restituisce quanti.
 func (s *Service) CheckIndicatorsTenant(ctx context.Context, tx pgx.Tx) (int, error) {
-	c, err := s.clock(ctx, tx)
+	c, err := s.Clock(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
@@ -292,17 +292,17 @@ func (s *Service) CheckIndicatorsTenant(ctx context.Context, tx pgx.Tx) (int, er
 	}
 	n := 0
 	for _, in := range list {
-		cur := periodOf(in.Period, c.today)
+		cur := periodOf(in.Period, c.Today)
 		last, err := q.LastIndicatorComputation(ctx, reportsql.LastIndicatorComputationParams{IndicatorID: in.ID, PeriodStart: cur.Start})
 		if err != nil {
 			return n, err
 		}
-		if prev, ok := previousPeriod(in.Period, c.today); ok {
+		if prev, ok := previousPeriod(in.Period, c.Today); ok {
 			pl, err := q.LastIndicatorComputation(ctx, reportsql.LastIndicatorComputationParams{IndicatorID: in.ID, PeriodStart: prev.Start})
 			if err != nil {
 				return n, err
 			}
-			if pl == nil || pl.Before(time.Date(prev.End.Year(), prev.End.Month(), prev.End.Day(), 0, 0, 0, 0, c.loc)) {
+			if pl == nil || pl.Before(time.Date(prev.End.Year(), prev.End.Month(), prev.End.Day(), 0, 0, 0, 0, c.Loc)) {
 				if err := s.computeFor(ctx, tx, in, prev); err != nil {
 					return n, err
 				}

@@ -372,7 +372,7 @@ func (s *Service) checkElementsQuery(ctx context.Context, tx pgx.Tx, field strin
 	if err != nil {
 		return err
 	}
-	_, serr := s.eng.Search(ctx, sp, engine.Actor{Permissions: []string{"*"}}, q, 1, "")
+	_, serr := s.Eng.Search(ctx, sp, engine.Actor{Permissions: []string{"*"}}, q, 1, "")
 	_ = sp.Rollback(ctx)
 	var ve *engine.ValidationError
 	var qe *engine.QueryError
@@ -420,7 +420,7 @@ func (s *Service) CreateIndicator(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "report.indicator.create", EntityType: "indicator", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, indicatorAudit{Key: cur.Key}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, IndicatorAudit{Key: cur.Key}); err != nil {
 		return nil, err
 	}
 	if err := s.ComputeByID(ctx, tx, id); err != nil {
@@ -451,7 +451,7 @@ func (s *Service) UpdateIndicator(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "report.indicator.update", EntityType: "indicator", EntityID: cur.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, indicatorAudit{Key: cur.Key}); err != nil {
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, IndicatorAudit{Key: cur.Key}); err != nil {
 		return nil, err
 	}
 	if err := s.ComputeByID(ctx, tx, cur.ID); err != nil {
@@ -473,5 +473,5 @@ func (s *Service) DeleteIndicator(ctx context.Context, tx pgx.Tx, actor engine.A
 		return err
 	}
 	return audit.AppendPayload(ctx, tx, audit.Event{Action: "report.indicator.delete", EntityType: "indicator", EntityID: cur.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, indicatorAudit{Key: cur.Key})
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, IndicatorAudit{Key: cur.Key})
 }
