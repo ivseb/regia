@@ -345,35 +345,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	// Il filtro della tabella non restringe il perimetro di dichiarazioni,
 	// assegnazioni o campagne. La ricerca è letterale, anche per % e _.
 	scope := vulns.VulnFrom + ` where $1::timestamptz is not null and $2::date is not null and ` + where + ` and f.cve=$3`
-	table := scope
-	params := common
-	if page != nil {
-		page.Total = d.Total
-		if page.Search != "" {
-			params = append(params, vulns.StageNames, page.Search)
-			table += ` and strpos(lower(concat_ws(' ',ae.title,ae.ref,sv.name,f.package,f.installed_version,$` + core.Itoa(len(params)-1) + `::jsonb->>f.stage)),lower($` + core.Itoa(len(params)) + `::text))>0`
-			if err := page.Count(ctx, tx, table, params...); err != nil {
-				return nil, err
-			}
-		}
-	}
-	const order = ` order by case when f.stage in ` + vulns.OpenStages + ` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
-  f.due_at nulls last, ae.title nulls last,f.id`
-	// Testuale: tabella e ordine dipendono dal filtro e dalla pagina scelti dal chiamante.
-	rows, err := tx.Query(ctx, "select "+vulns.VulnCols+table+order+page.Window(""), params...)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		v, err := vulns.ScanVuln(rows, now)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		d.Items = append(d.Items, v)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	if err := d.loadItems(ctx, tx, page, scope, common, now); err != nil {
 		return nil, err
 	}
 	d.CanAssign = vulns.CanAct(actor)
@@ -389,32 +361,14 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if rowsOnly {
 		return d, nil
 	}
-	// Testuale: scoped riusa il perimetro composto a runtime (scope e order).
-	if err = tx.QueryRow(ctx, `with scoped as (
-   select f.aliases,f.summary,f.url,sv.name `+scope+order+`)
-   select array(select distinct a from scoped,unnest(aliases) a where a is not null order by a),
-    array(select distinct name from scoped where name is not null order by name),
-    coalesce((select summary from scoped where btrim(summary)<>'' limit 1),''),
-    array(select distinct btrim(url) from scoped where btrim(url)~*'^https?://' order by 1 limit 3)`, common...).Scan(&d.Aliases, &d.Services, &d.Advisory, &d.URLs); err != nil {
+	if err = d.loadSummary(ctx, tx, scope, common); err != nil {
 		return nil, err
 	}
 	// L'anteprima della campagna ha lo stesso perimetro dell'apertura, anche
 	// quando la tabella mostra solo una pagina o un'applicazione.
 	if vulns.CanSecure(actor) {
-		finds, err := loadCampaignFindings(ctx, tx, cve, "", now)
-		if err != nil {
+		if err := d.loadCampaignReferences(ctx, tx, cve, now); err != nil {
 			return nil, err
-		}
-		d.CampaignReferences = map[string]CampaignReference{"": campaignReference(finds, now)}
-		byPackage := make(map[string][]campaignFinding)
-		for _, f := range finds {
-			key := strings.ToLower(f.pkg)
-			byPackage[key] = append(byPackage[key], f)
-		}
-		for _, pkg := range d.Packages {
-			if pkg != "" {
-				d.CampaignReferences[pkg] = campaignReference(byPackage[strings.ToLower(pkg)], now)
-			}
 		}
 	}
 	if d.Fixes, err = s.fixesOfCVE(ctx, tx, cve); err != nil {
@@ -430,25 +384,100 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	if vulns.CanAct(actor) {
-		led, err := vulns.LedApps(ctx, tx, actor)
-		if err != nil {
+		if err := d.loadDeclarableApps(ctx, tx, actor, scope, common); err != nil {
 			return nil, err
 		}
-		// Testuale: usa il perimetro composto a runtime (scope).
-		apps, err := tx.Query(ctx, `select distinct f.application_element_id::text, coalesce(ae.ref,''),coalesce(ae.title,'') `+scope+` and f.application_element_id is not null`, common...)
-		if err != nil {
-			return nil, err
-		}
-		all, err := pgx.CollectRows(apps, pgx.RowToStructByPos[vulns.IDName])
-		if err != nil {
-			return nil, err
-		}
-		for _, app := range all {
-			if d.CanDeclareAll || slices.Contains(led, app.ID) {
-				d.DeclarableApps = append(d.DeclarableApps, app)
-			}
-		}
-		sort.Slice(d.DeclarableApps, func(i, j int) bool { return d.DeclarableApps[i].Name < d.DeclarableApps[j].Name })
 	}
 	return d, nil
+}
+
+const cveItemsOrder = ` order by case when f.stage in ` + vulns.OpenStages + ` then 0 when f.stage = 'exception' then 1 when f.stage = 'not_affected' then 2 else 3 end,
+  f.due_at nulls last, ae.title nulls last,f.id`
+
+// loadItems legge le righe della tabella della CVE: la pagina scelta e, con la ricerca, il totale.
+func (d *CVEDetail) loadItems(ctx context.Context, tx pgx.Tx, page *core.HistoryPage, scope string, common []any, now time.Time) error {
+	table := scope
+	params := common
+	if page != nil {
+		page.Total = d.Total
+		if page.Search != "" {
+			params = append(params, vulns.StageNames, page.Search)
+			table += ` and strpos(lower(concat_ws(' ',ae.title,ae.ref,sv.name,f.package,f.installed_version,$` + core.Itoa(len(params)-1) + `::jsonb->>f.stage)),lower($` + core.Itoa(len(params)) + `::text))>0`
+			if err := page.Count(ctx, tx, table, params...); err != nil {
+				return err
+			}
+		}
+	}
+	const order = cveItemsOrder
+	// Testuale: tabella e ordine dipendono dal filtro e dalla pagina scelti dal chiamante.
+	rows, err := tx.Query(ctx, "select "+vulns.VulnCols+table+order+page.Window(""), params...)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		v, err := vulns.ScanVuln(rows, now)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		d.Items = append(d.Items, v)
+	}
+	rows.Close()
+	return rows.Err()
+}
+
+// loadSummary legge alias, servizi, avviso e indirizzi della CVE sul perimetro completo.
+func (d *CVEDetail) loadSummary(ctx context.Context, tx pgx.Tx, scope string, common []any) error {
+	const order = cveItemsOrder
+	// Testuale: scoped riusa il perimetro composto a runtime (scope e order).
+	return tx.QueryRow(ctx, `with scoped as (
+   select f.aliases,f.summary,f.url,sv.name `+scope+order+`)
+   select array(select distinct a from scoped,unnest(aliases) a where a is not null order by a),
+    array(select distinct name from scoped where name is not null order by name),
+    coalesce((select summary from scoped where btrim(summary)<>'' limit 1),''),
+    array(select distinct btrim(url) from scoped where btrim(url)~*'^https?://' order by 1 limit 3)`, common...).Scan(&d.Aliases, &d.Services, &d.Advisory, &d.URLs)
+}
+
+// loadCampaignReferences calcola l'anteprima della campagna per la CVE e per ogni pacchetto.
+func (d *CVEDetail) loadCampaignReferences(ctx context.Context, tx pgx.Tx, cve string, now time.Time) error {
+	finds, err := loadCampaignFindings(ctx, tx, cve, "", now)
+	if err != nil {
+		return err
+	}
+	d.CampaignReferences = map[string]CampaignReference{"": campaignReference(finds, now)}
+	byPackage := make(map[string][]campaignFinding)
+	for _, f := range finds {
+		key := strings.ToLower(f.pkg)
+		byPackage[key] = append(byPackage[key], f)
+	}
+	for _, pkg := range d.Packages {
+		if pkg != "" {
+			d.CampaignReferences[pkg] = campaignReference(byPackage[strings.ToLower(pkg)], now)
+		}
+	}
+	return nil
+}
+
+// loadDeclarableApps elenca le applicazioni per cui l'utente può dichiarare.
+func (d *CVEDetail) loadDeclarableApps(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope string, common []any) error {
+	led, err := vulns.LedApps(ctx, tx, actor)
+	if err != nil {
+		return err
+	}
+	// Testuale: usa il perimetro composto a runtime (scope).
+	apps, err := tx.Query(ctx, `select distinct f.application_element_id::text, coalesce(ae.ref,''),coalesce(ae.title,'') `+scope+` and f.application_element_id is not null`, common...)
+	if err != nil {
+		return err
+	}
+	all, err := pgx.CollectRows(apps, pgx.RowToStructByPos[vulns.IDName])
+	if err != nil {
+		return err
+	}
+	for _, app := range all {
+		if d.CanDeclareAll || slices.Contains(led, app.ID) {
+			d.DeclarableApps = append(d.DeclarableApps, app)
+		}
+	}
+	sort.Slice(d.DeclarableApps, func(i, j int) bool { return d.DeclarableApps[i].Name < d.DeclarableApps[j].Name })
+	return nil
 }
