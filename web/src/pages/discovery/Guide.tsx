@@ -5,6 +5,7 @@ import { CompanyEvidence, useEvidence } from "./CompanyEvidence";
 import { GuideHistory, type Turn, type DraftKind } from "./GuideHistory";
 import { runAnalysis, destination, task } from "./analysis";
 import { key, pages, useD, type Desk, type Page } from "./model";
+import { useN } from "./notebook";
 import type { Draft } from "./Records";
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
 };
 export function Guide({ d, go, edit, note, close }: Props) {
   const t = useD();
+  const n = useN();
   const v = d.view;
   const selected = v.sources
     .filter((f) => !f.private)
@@ -163,7 +165,7 @@ export function Guide({ d, go, edit, note, close }: Props) {
                   note("");
                 }}
               >
-                {t("newSource")}
+                {n("note.write")}
               </button>
             )}
             {(["visionGuide", "interviewGuide", "initiativeGuide"] as const).map((label, i) => (

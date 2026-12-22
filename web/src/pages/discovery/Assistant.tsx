@@ -18,33 +18,26 @@ type Evidence = {
   commit?: string;
 };
 type Props = {
-  launch?: string;
-  consume: () => void;
   host: HTMLDivElement | null;
-  evidenceHost: HTMLDivElement | null;
   d: Desk;
   edit: (draft: Draft) => void;
   mode: Mode;
 };
 const modes: Mode[] = ["synthesis", "ask", "interview", "vision", "analysis", "candidate"];
-export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }: Props) {
+export function Assistant({ d, edit, mode, host }: Props) {
   const t = useD(),
     v = d.view;
-  const initial = launch && v.ai ? v.sources.find((f) => key(f) === launch) : undefined;
-  const [job] = useState(initial);
 
-  const [action, choose] = useState<Mode>(job || mode === "ask" ? "synthesis" : mode),
+  const [action, choose] = useState<Mode>(mode === "ask" ? "synthesis" : mode),
     [personal, privacy] = useState(true),
     [selected, select] = useState<string[]>(
-      job
-        ? [key(job)]
-        : v.sources
-            .filter((f) => !f.private)
-            .slice(0, 20)
-            .map(key),
+      v.sources
+        .filter((f) => !f.private)
+        .slice(0, 20)
+        .map(key),
     ),
     [text, set] = useState("");
-  const [ok, accept] = useState(!!job),
+  const [ok, accept] = useState(false),
     [result, display] = useState<Answer>(),
     [busy, run] = useState(false),
     [progress, tick] = useState<number>(),
@@ -66,21 +59,11 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
   const automatic = personal && !useMatch;
   const evidence = useEvidence(d, selected, automatic, text);
   const pendingContext = automatic && !evidence.ready;
-  const started = useRef(false);
   const previous = useRef("");
   useEffect(() => {
     if (previous.current && previous.current !== evidence.snapshot) reset();
     previous.current = evidence.snapshot ?? "";
   }, [evidence.snapshot]);
-  useEffect(() => {
-    if (!job || started.current || pendingContext || !ok || !automatic) return;
-    const timer = setTimeout(() => {
-      started.current = true;
-      consume();
-      void analyse(false);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [job, pendingContext, ok, automatic]);
   const contexts = (["architecture", "knowledge", "repository"] as const).filter((k) => v[k]);
   const source = contexts.includes(ctx) ? ctx : contexts[0];
   const files = v.sources.filter((f) => !f.private || personal);
@@ -171,7 +154,7 @@ export function Assistant({ d, edit, mode, host, evidenceHost, launch, consume }
         <AiMark busy={busy} />
         {t("ai")}
       </h2>
-      {evidenceHost ? createPortal(evidencePanel, evidenceHost) : evidencePanel}
+      {evidencePanel}
       {!!contexts.length && (
         <details className="ds-context">
           <summary>{t("manualSearch")}</summary>

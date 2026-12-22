@@ -164,12 +164,16 @@ const Discovery = lazy(() => import("./pages/discovery/Discovery"));
 const discoveryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/discovery",
-  validateSearch: (q: Record<string, unknown>): { id?: string } => (typeof q.id === "string" ? { id: q.id } : {}),
+  validateSearch: (q: Record<string, unknown>): { id?: string; view?: string; item?: string } => ({
+    id: searchText(q.id),
+    view: searchText(q.view),
+    item: searchText(q.item),
+  }),
   component: function DiscoveryRoute() {
-    const { id } = discoveryRoute.useSearch();
+    const { id, view, item } = discoveryRoute.useSearch();
     return (
       <Suspense fallback={wikiLoading}>
-        <Discovery key={id ?? "index"} id={id} />
+        <Discovery key={id ?? "index"} id={id} view={view} item={item} />
       </Suspense>
     );
   },

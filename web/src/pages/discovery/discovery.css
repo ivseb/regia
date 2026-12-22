@@ -423,3 +423,102 @@
 .ds-guide .ds-inset {
   padding-inline: 12px;
 }
+
+/* Quaderno: righe a tutta larghezza, piste annidate, moduli su una riga che va a capo. */
+.dn-page {
+  max-width: 920px;
+  gap: 26px;
+}
+.ds-stack.dn-tight {
+  gap: 6px;
+}
+.ds .dn-row,
+.dn-do {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+}
+.dn-row > :first-child,
+.dn-do > :first-child {
+  flex: 1 1 260px;
+}
+.dn-do {
+  padding: 10px 3px;
+  border-bottom: 1px solid var(--hair);
+}
+.ds .dn-clip {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.dn-line {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dn-line > input {
+  flex: 1 1 260px;
+}
+.ds .dn-line > .field:not(input) {
+  flex: 0 1 170px;
+  width: auto;
+}
+.ds ul.dn-leads {
+  list-style: none;
+  padding: 0;
+}
+.ds ul.dn-leads:empty {
+  display: none;
+}
+.dn-lead {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.ds .dn-lead ul.dn-leads {
+  margin-top: 10px;
+  padding-inline-start: 18px;
+  border-inline-start: 2px solid var(--hair);
+}
+.dn-lead .dn-lead:last-child {
+  border-bottom: 0;
+}
+.ds .dn-dead {
+  color: var(--muted);
+}
+.dn-scroll {
+  max-height: 260px;
+  overflow: auto;
+}
+.dn-text {
+  max-width: 76ch;
+  line-height: 1.7;
+}
+.ds .dn-month {
+  margin-bottom: 6px;
+}
+.dn-month::first-letter {
+  text-transform: uppercase;
+}
+.dn-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.ds .dn-choice {
+  text-align: start;
+}
+.ds .dn-choice:hover {
+  border-color: var(--accent);
+}
+.dn-meeting {
+  align-items: start;
+  gap: 26px;
+}
+.ds .dn-filters > .field,
+.ds .dn-head > .field {
+  flex: 0 1 230px;
+  width: auto;
+}

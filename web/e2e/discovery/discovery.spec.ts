@@ -49,14 +49,15 @@ test("Discovery · consenso, Vision e due Demand distinti @readability", async (
     .getByLabel("Quale problema")
     .fill("Ridurre i tempi di verifica delle vulnerabilità e migliorare la qualità delle richieste.");
   await button("Crea spazio privato").click();
-  await button(/Aggiungi fonte/)
-    .first()
-    .click();
-  await button("Carica un esempio sintetico").click();
-  await desk.getByLabel(/Condividi con tutti/).check();
-  await button("Salva · Con il gruppo").click();
-  await expect(desk.getByText(/Trascrizione · Regia/).first()).toBeVisible();
-  await button("Vision").click();
+  await button("Aggiungi").first().click();
+  await button(/^Incolla un testo/).click();
+  await desk.getByLabel("Titolo", { exact: true }).fill("Trascrizione · Regia");
+  await desk
+    .getByLabel("Testo", { exact: true })
+    .fill("Le vulnerabilità arrivano due volte e nessuno sa quali applicazioni sono in produzione.");
+  await button("Salva").click();
+  await expect(desk.getByRole("heading", { name: "Trascrizione · Regia" })).toBeVisible();
+  await button("Vision e iniziative").click();
   const aside = desk.locator(".ds-assistant");
   await aside.getByLabel(/Analisi personale con contesto automatico/).uncheck();
   await aside.getByLabel(/Trascrizione · Regia/).check();
@@ -79,7 +80,7 @@ test("Discovery · consenso, Vision e due Demand distinti @readability", async (
     expect(await file.failure()).toBeNull();
     expect(file.suggestedFilename().toLowerCase()).toMatch(new RegExp("[.]" + name.toLowerCase() + "$"));
   }
-  await button(/^Iniziative ·/).click();
+  await button("Iniziative").click();
   for (const [title, body] of [
     ["Vulnerabilità per ambiente", "Riconciliare le segnalazioni e le versioni distribuite."],
     ["BR guidati", "Guidare il business nella raccolta dei requisiti."],
@@ -111,7 +112,6 @@ test("Discovery · consenso, Vision e due Demand distinti @readability", async (
     await requestKey("BR guidati"),
   );
   await page.reload();
-  await button(/^Iniziative ·/).click();
   await expect(desk).toContainText("Sospeso");
   await expect(button("Consolida nel progetto")).toHaveCount(1);
   await shot("07-esiti");
@@ -126,11 +126,12 @@ test("Discovery · consenso, Vision e due Demand distinti @readability", async (
   await button("Consolida nel progetto").click();
   await expect(desk).toContainText("Materiali trasferiti");
   await shot("08-progetto");
-  await button("Panoramica").click();
+  await button("Adesso").click();
   await shot("06-panoramica");
   // L'AI di Discovery segue l'impostazione dell'organizzazione.
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: false });
   await page.reload();
+  await button("Vision e iniziative").click();
   await expect(desk).toContainText("L’AI è disattivata per l’organizzazione");
   await expect(button("Analizza")).toHaveCount(0);
 });
@@ -249,7 +250,7 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
     title: "Riservato",
     text: "Nota segreta sui fornitori 8901.",
   });
-  await page.goto("/discovery?id=" + id);
+  await page.goto("/discovery?view=vision&id=" + id);
   const desk = page.getByTestId("discovery");
   const preview = desk.getByTestId("company-evidence");
   await expect(preview).toContainText("Portale acquisti · storico");
@@ -259,18 +260,16 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: evidence + "/dopo.png", fullPage: true });
   }
-  await desk
-    .getByRole("button", { name: /Aggiungi fonte/ })
-    .first()
-    .click();
-  await desk.getByLabel("Titolo", { exact: true }).fill("Intervista al magazzino");
-  await desk
-    .locator("form textarea")
-    .fill("Gli acquisti da FORN richiedono approvazione. Sugli acquisti urgenti il responsabile chiede un’eccezione.");
-  await desk.getByLabel(/Condividi con tutti/).check();
-  await desk.getByLabel(/Al salvataggio autorizzo/).check();
-  await desk.getByRole("button", { name: "Salva · Con il gruppo" }).click();
-  await expect(desk.getByRole("button", { name: /Prepara con le sole fonti condivise/ })).toBeVisible();
+  await post(target, {
+    action: "source",
+    tenant,
+    rev: 1,
+    kind: "interview",
+    consent: true,
+    title: "Intervista al magazzino",
+    text: "Gli acquisti da FORN richiedono approvazione. Sugli acquisti urgenti il responsabile chiede un’eccezione.",
+  });
+  await page.reload();
   const panel = desk.getByTestId("company-evidence");
   await panel.getByText(/Mostra le fonti e gli estratti/).click();
   await expect(panel).toContainText("FORN");
@@ -329,9 +328,10 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   await expect(chat.getByRole("log")).not.toContainText("Identificare le applicazioni");
   await chat.getByRole("textbox").fill("Verificare il limite con il magazzino");
   await chat.getByRole("button", { name: /Usa il mio messaggio/ }).click();
-  await expect(desk.locator("form textarea")).toHaveValue("Verificare il limite con il magazzino");
-  await expect(desk.getByLabel(/Condividi con tutti/)).not.toBeChecked();
-  await desk.getByRole("button", { name: "Annulla", exact: true }).first().click();
+  const note = desk.getByLabel("Testo della nota");
+  await expect(note).toHaveValue("Verificare il limite con il magazzino");
+  await expect(desk.getByLabel("La vedo solo io")).toBeChecked();
+  await note.fill("");
   const state = await call(api, "GET", "/api/v1/" + target);
   const data = { tenant, rev: state.space.rev, kind: "auto", private: true, selected: [state.sources[0].id + ":1"] };
   const { snapshot } = await post(target + "/assist", { ...data, action: "explore" });
@@ -347,6 +347,7 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   const deep = { provider_id: provider.id, model: "fake-deep" };
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: { drafts: { disabled: true } } });
   await page.reload();
+  await desk.getByRole("button", { name: "Vision e iniziative" }).click();
   await expect(desk).toContainText("La funzione AI Bozze è disattivata");
   await expect(desk.getByRole("button", { name: "Analizza", exact: true })).toHaveCount(0);
   expect(await status(run)).toBe(409);

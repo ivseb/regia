@@ -50,7 +50,8 @@ export default {
   "errors.validation.portal.support_text": "Write a line saying you have the same need.",
   "errors.validation.discovery.file_unreadable":
     "No text could be read from this file. Try a document that is not a scan, or paste the text.",
-  "errors.validation.discovery.file_too_long": "The text in this file is longer than {max} characters. Split it into several files.",
+  "errors.validation.discovery.file_too_long":
+    "The text in this file is longer than {max} characters. Split it into several files.",
   "errors.validation.portal.too_many_files": "At most {max} attachments per request.",
 
   "errors.validation.approval.reassign_reason":

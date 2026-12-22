@@ -1,6 +1,7 @@
 import type it from "../../i18n/it/discovery";
 import { useT } from "../../i18n/react";
 import { call } from "../../api";
+import type { Lead, Material, Topic } from "../../api/discoveryNotebookApi";
 
 type Key = keyof typeof it;
 type Suffix<T> = T extends `discovery.${infer K}` ? K : never;
@@ -45,6 +46,7 @@ export type Source = {
   private: boolean;
   name: string;
   body?: string;
+  excerpt?: string;
   at: string;
   mine: boolean;
 };
@@ -83,6 +85,9 @@ export type View = {
   people: Person[];
   sources: Source[];
   records: Entry[];
+  topics: Topic[];
+  leads: Lead[];
+  materials: Material[];
   links: Connection[];
   ai: boolean;
   ai_reason: "organisation" | "budget" | "billing" | "drafts" | "model" | "service";
@@ -111,15 +116,20 @@ export type View = {
 };
 export type Change = { action: string; [k: string]: unknown };
 export type Result = { id: string; requests?: string[]; duplicate?: boolean; project?: string };
+/** Che cosa si sta aggiungendo; un incontro può nascere da una pista, già con persona e argomento. */
+export type Adding = { kind: "menu" | "meeting" | "file" | "text"; people?: string; topic?: string };
 export type Desk = {
   member: string;
+  /** Quando sono stati letti i dati, in millisecondi. */
+  now: number;
   view: View;
   tenant: string;
   busy: boolean;
   edit: boolean;
   manage: boolean;
   publish: boolean;
-  afterSource: (ref: string) => void;
+  go: (page: Page, item?: string) => void;
+  add: (seed: Adding) => void;
   save: (ch: Change, after?: (r: Result) => void) => void;
 };
 export const url = "/discovery";
@@ -150,3 +160,6 @@ export const isPublish = (r: Access) => r === "publish" || r === "owner" || r ==
 export const disclosure = (c: Proposal) => c.title + "\n\n" + proposalText(c);
 export type Page = "home" | "vision" | "sources" | "questions" | "analysis" | "candidates" | "people";
 export const pages: Page[] = ["home", "vision", "sources", "questions", "analysis", "candidates", "people"];
+/** Le pagine raccolte sotto «Vision e iniziative». */
+export const workPages: Page[] = ["vision", "questions", "analysis", "candidates"];
+export type Session = { tenant: string; member: string };

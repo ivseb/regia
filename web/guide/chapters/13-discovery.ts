@@ -109,15 +109,15 @@ film(F, async (s) => {
   const open = (name: string) => s.click(desk.locator(".ds-tabs").getByRole("button", { name }));
   await opening(s, F);
   await s.step({
-    it: "Dalla panoramica segui il lavoro sui due temi. La Discovery è accessibile solo su invito.",
-    en: "The overview tracks both initiatives. Access to this Discovery is by invitation.",
+    it: "In Adesso trovi le novità del gruppo. La Discovery è accessibile solo su invito.",
+    en: "Now shows the latest updates from the group. Access to this Discovery is by invitation.",
   });
   await s.step(
     {
-      it: "In Fonti distingui i tuoi appunti dal verbale condiviso con il gruppo.",
-      en: "Sources separates your personal notes from shared meeting minutes.",
+      it: "In Incontri e materiale distingui i tuoi appunti dal verbale condiviso con il gruppo.",
+      en: "Meetings and material separates your personal notes from shared meeting minutes.",
     },
-    () => open(t("Sources", "Fonti")),
+    () => open(t("Meetings and material", "Incontri e materiale")),
   );
   await s.step(
     {
@@ -131,7 +131,7 @@ film(F, async (s) => {
       it: "In Vision trovi la sintesi confermata e il riferimento alla versione del verbale.",
       en: "Vision links the reviewed summary to the version of the minutes used.",
     },
-    () => open("Vision"),
+    () => open(t("Vision and initiatives", "Vision e iniziative")),
   );
   await s.step({
     it: "Per una proposta AI devi autorizzare l’invio delle fonti. Puoi lavorare anche a mano, come qui.",
@@ -142,7 +142,7 @@ film(F, async (s) => {
       it: "Iniziative mostra due Demand distinti, uno per ciascun BR.",
       en: "Initiatives shows two separate requests, one for each brief.",
     },
-    () => open(t("Initiatives", "Iniziative")),
+    () => s.click(desk.getByRole("button", { name: t("Initiatives", "Iniziative"), exact: true })),
   );
   await expect(desk).toContainText(t("Deferred", "Sospeso"));
   await s.photo();
