@@ -41,39 +41,79 @@ type rulesPayload struct {
 	Rules []approval.Rule `json:"rules"`
 }
 
-func (s *Server) registerSensitive() {
-	fe := s.FourEyes
-	// nameOf dà il titolo di una voce con il nome letto dal suo modulo; se non lo trova resta la chiave.
-	nameOf := func(look func(ctx context.Context, tx pgx.Tx, key string) (string, error)) func(ctx context.Context, tx pgx.Tx, key string, _ json.RawMessage) string {
-		return func(ctx context.Context, tx pgx.Tx, key string, _ json.RawMessage) string {
-			n, err := look(ctx, tx, key)
-			if err != nil {
-				return key
-			}
-			return n
-		}
-	}
-	fixed := func(name string) func(context.Context, pgx.Tx, string, json.RawMessage) string {
-		return func(context.Context, pgx.Tx, string, json.RawMessage) string { return name }
-	}
-	permOnly := func(perms ...string) func(context.Context, pgx.Tx, engine.Actor, string) (bool, error) {
-		return func(_ context.Context, _ pgx.Tx, a engine.Actor, _ string) (bool, error) {
-			for _, p := range perms {
-				if a.Has(p) {
-					return true, nil
-				}
-			}
-			return false, nil
-		}
-	}
+// policyPayload è il contenuto di una politica di approvazione proposta.
+type policyPayload struct {
+	Version int             `json:"version"`
+	Rules   approval.Policy `json:"rules"`
+}
 
-	// --- Chi approva ---------------------------------------------------------------------
-	type policyPayload struct {
-		Version int             `json:"version"`
-		Rules   approval.Policy `json:"rules"`
+// stagePayload è il contenuto di una politica nuova per una fase.
+type stagePayload struct {
+	Stage string          `json:"stage"`
+	Rules approval.Policy `json:"rules"`
+}
+
+// approversPayload è l'elenco proposto degli approvatori degli override del gate.
+type approversPayload struct {
+	Approvers []devsecops.GateApprover `json:"approvers"`
+}
+
+// evidencePayload è la mappa proposta delle evidenze del gate.
+type evidencePayload struct {
+	Items []devsecops.EvidenceMapItem `json:"items"`
+}
+
+// decisionsPayload è l'elenco proposto delle decisioni di applicabilità.
+type decisionsPayload struct {
+	Items []grc.Decision `json:"items"`
+}
+
+// sensitiveNameOf dà il titolo di una voce con il nome letto dal suo modulo; se non lo trova resta la chiave.
+func sensitiveNameOf(look func(ctx context.Context, tx pgx.Tx, key string) (string, error)) func(ctx context.Context, tx pgx.Tx, key string, _ json.RawMessage) string {
+	return func(ctx context.Context, tx pgx.Tx, key string, _ json.RawMessage) string {
+		n, err := look(ctx, tx, key)
+		if err != nil {
+			return key
+		}
+		return n
 	}
-	approvalPerms := []string{"process.admin", "finance.write", "risk.admin", "devsecops.admin", "requirements.admin"}
-	fe.Register(engine.Sensitive{
+}
+
+// fixedTitle dà un titolo costante alla voce sensibile.
+func fixedTitle(name string) func(context.Context, pgx.Tx, string, json.RawMessage) string {
+	return func(context.Context, pgx.Tx, string, json.RawMessage) string { return name }
+}
+
+// permOnly ammette chi ha almeno uno dei permessi indicati.
+func permOnly(perms ...string) func(context.Context, pgx.Tx, engine.Actor, string) (bool, error) {
+	return func(_ context.Context, _ pgx.Tx, a engine.Actor, _ string) (bool, error) {
+		for _, p := range perms {
+			if a.Has(p) {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+}
+
+func (s *Server) registerSensitive() {
+	s.registerSensitiveApprovals()
+	s.registerSensitiveRulePolicies()
+	s.registerSensitiveGateApprovers()
+	s.registerSensitiveGatePolicies()
+	s.registerSensitiveGateEvidence()
+	s.registerSensitiveRiskMatrix()
+	s.registerSensitiveApplicability()
+	// --- Pubblicazione di un processo con passi di approvazione -----------------------------
+	s.registerProcessPublish()
+}
+
+// approvalPerms sono i permessi di chi amministra un iter di approvazione di una qualunque area.
+var approvalPerms = []string{"process.admin", "finance.write", "risk.admin", "devsecops.admin", "requirements.admin"}
+
+// registerSensitiveApprovals registra le politiche di approvazione e quelle create per fase.
+func (s *Server) registerSensitiveApprovals() {
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VApprovalPolicy, Area: engine.AreaApprovals, ObjectKind: engine.KindApprovalPolicy, Perms: approvalPerms, Default: true,
 		Can: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string) (bool, error) {
 			d, err := s.Approvals.PolicyByID(ctx, tx, a, key)
@@ -82,7 +122,7 @@ func (s *Server) registerSensitive() {
 			}
 			return err == nil && d.CanEdit, err
 		},
-		Title: nameOf(approval.PolicyName),
+		Title: sensitiveNameOf(approval.PolicyName),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
 			if !engine.IsUUID(key) {
 				return nil, engine.ErrNotFound
@@ -112,11 +152,7 @@ func (s *Server) registerSensitive() {
 			return s.Approvals.SavePolicy(ctx, tx, a, key, in.Version, in.Rules)
 		},
 	})
-	type stagePayload struct {
-		Stage string          `json:"stage"`
-		Rules approval.Policy `json:"rules"`
-	}
-	fe.Register(engine.Sensitive{
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VApprovalStage, Area: engine.AreaApprovals, ObjectKind: "", Perms: approvalPerms, Default: true,
 		Can: func(ctx context.Context, tx pgx.Tx, a engine.Actor, key string) (bool, error) {
 			scope, err := engine.LoadConfigScope(ctx, tx, a)
@@ -125,7 +161,7 @@ func (s *Server) registerSensitive() {
 			}
 			return approval.CanAdministerIn(scope, a, "", key, "", ""), nil
 		},
-		Title:   fixed(""),
+		Title:   fixedTitle(""),
 		Current: approval.StageCurrent,
 		Changes: func(_ context.Context, _ pgx.Tx, _ engine.Actor, key string, _ json.RawMessage) ([]engine.SensitiveChange, error) {
 			return []engine.SensitiveChange{{Code: "policy_created", Params: map[string]any{"stage": key}}}, nil
@@ -139,53 +175,58 @@ func (s *Server) registerSensitive() {
 		},
 	})
 
-	// --- Rischi, deroghe, vulnerabilità, gate: politiche con le sole regole -------------------
-	stageKind := func(kind, area, objKind, stage string, perms []string, can func(context.Context, pgx.Tx, engine.Actor, string) (bool, error),
-		title string, apply func(ctx context.Context, tx pgx.Tx, a engine.Actor, rules []approval.Rule) (any, error)) {
-		fe.Register(engine.Sensitive{
-			Kind: kind, Area: area, ObjectKind: objKind, Perms: perms, Default: true, Can: can,
-			Title: fixed(title),
-			Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) {
-				return approval.StageCurrent(ctx, tx, stage)
-			},
-			Changes: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-				in, err := decodeRaw[rulesPayload](raw)
-				if err != nil {
-					return nil, err
-				}
-				return s.stageChanges(ctx, tx, a, stage, in.Rules)
-			},
-			Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) (any, error) {
-				in, err := decodeRaw[rulesPayload](raw)
-				if err != nil {
-					return nil, err
-				}
-				return apply(ctx, tx, a, in.Rules)
-			},
-		})
-	}
-	stageKind(VRiskAcceptance, areaRisk, "", risk.PolicyAcceptance, []string{risk.PermAdmin}, nil, "Accettazione dei rischi",
+}
+
+func (s *Server) registerStageKind(kind, area, objKind, stage string, perms []string, can func(context.Context, pgx.Tx, engine.Actor, string) (bool, error),
+	title string, apply func(ctx context.Context, tx pgx.Tx, a engine.Actor, rules []approval.Rule) (any, error)) {
+	s.FourEyes.Register(engine.Sensitive{
+		Kind: kind, Area: area, ObjectKind: objKind, Perms: perms, Default: true, Can: can,
+		Title: fixedTitle(title),
+		Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) {
+			return approval.StageCurrent(ctx, tx, stage)
+		},
+		Changes: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) ([]engine.SensitiveChange, error) {
+			in, err := decodeRaw[rulesPayload](raw)
+			if err != nil {
+				return nil, err
+			}
+			return s.stageChanges(ctx, tx, a, stage, in.Rules)
+		},
+		Apply: func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ string, raw json.RawMessage) (any, error) {
+			in, err := decodeRaw[rulesPayload](raw)
+			if err != nil {
+				return nil, err
+			}
+			return apply(ctx, tx, a, in.Rules)
+		},
+	})
+}
+
+// registerSensitiveRulePolicies registra le politiche con le sole regole: rischi, deroghe e vulnerabilità.
+func (s *Server) registerSensitiveRulePolicies() {
+	s.registerStageKind(VRiskAcceptance, areaRisk, "", risk.PolicyAcceptance, []string{risk.PermAdmin}, nil, "Accettazione dei rischi",
 		func(ctx context.Context, tx pgx.Tx, a engine.Actor, rules []approval.Rule) (any, error) {
 			return s.Risk.UpdatePolicy(ctx, tx, a, rules)
 		})
-	stageKind(VReqException, engine.AreaRequirements, "", requirements.PolicyException, nil, nil, "Deroghe ai requisiti",
+	s.registerStageKind(VReqException, engine.AreaRequirements, "", requirements.PolicyException, nil, nil, "Deroghe ai requisiti",
 		func(ctx context.Context, tx pgx.Tx, a engine.Actor, rules []approval.Rule) (any, error) {
 			return s.Requirements.UpdatePolicy(ctx, tx, a, rules)
 		})
 	// DevSecOps: i moduli controllano il solo permesso devsecops.admin; chi approva ha lo stesso.
 	dso := permOnly("devsecops.admin")
-	stageKind(VVulnException, engine.AreaDevsecops, "", devsecops.PolicyVulnException, []string{"devsecops.admin"}, dso, "Eccezioni sulle vulnerabilità",
+	s.registerStageKind(VVulnException, engine.AreaDevsecops, "", devsecops.PolicyVulnException, []string{"devsecops.admin"}, dso, "Eccezioni sulle vulnerabilità",
 		func(ctx context.Context, tx pgx.Tx, a engine.Actor, rules []approval.Rule) (any, error) {
 			return s.DevSecOps.UpdateExceptionPolicy(ctx, tx, a, rules)
 		})
 
-	// Approvatori degli override del gate: lo stato è la politica «@gate_override».
-	type approversPayload struct {
-		Approvers []devsecops.GateApprover `json:"approvers"`
-	}
-	fe.Register(engine.Sensitive{
+}
+
+// registerSensitiveGateApprovers registra gli approvatori degli override del gate.
+func (s *Server) registerSensitiveGateApprovers() {
+	dso := permOnly("devsecops.admin")
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VGateApprovers, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
-		Title: fixed("Approvatori degli override del gate"),
+		Title: fixedTitle("Approvatori degli override del gate"),
 		Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) {
 			return approval.StageCurrent(ctx, tx, "@gate_override")
 		},
@@ -224,11 +265,15 @@ func (s *Server) registerSensitive() {
 		},
 	})
 
-	// --- Gate di rilascio --------------------------------------------------------------
+}
+
+// registerSensitiveGatePolicies registra la politica del gate per ambiente e la sua cancellazione.
+func (s *Server) registerSensitiveGatePolicies() {
+	dso := permOnly("devsecops.admin")
 	gateCurrent := func(ctx context.Context, tx pgx.Tx, env string) (any, error) {
 		return s.DevSecOps.GatePolicyOf(ctx, tx, env)
 	}
-	fe.Register(engine.Sensitive{
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VGatePolicy, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
 		Title:   func(_ context.Context, _ pgx.Tx, key string, _ json.RawMessage) string { return key },
 		Current: gateCurrent,
@@ -251,7 +296,7 @@ func (s *Server) registerSensitive() {
 			return s.DevSecOps.SaveGatePolicy(ctx, tx, a, key, in)
 		},
 	})
-	fe.Register(engine.Sensitive{
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VGatePolicyDelete, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
 		Title:   func(_ context.Context, _ pgx.Tx, key string, _ json.RawMessage) string { return key },
 		Current: gateCurrent,
@@ -262,9 +307,11 @@ func (s *Server) registerSensitive() {
 			return nil, s.DevSecOps.DeleteGatePolicy(ctx, tx, a, key)
 		},
 	})
-	type evidencePayload struct {
-		Items []devsecops.EvidenceMapItem `json:"items"`
-	}
+}
+
+// registerSensitiveGateEvidence registra la mappa delle evidenze del gate.
+func (s *Server) registerSensitiveGateEvidence() {
+	dso := permOnly("devsecops.admin")
 	evidenceView := func(items []devsecops.EvidenceMapItem) itemsOut[evidenceRowOut] {
 		out := []evidenceRowOut{}
 		for _, it := range items {
@@ -272,9 +319,9 @@ func (s *Server) registerSensitive() {
 		}
 		return itemsOut[evidenceRowOut]{Items: out}
 	}
-	fe.Register(engine.Sensitive{
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VGateEvidence, Area: engine.AreaDevsecops, Perms: []string{"devsecops.admin"}, Default: true, Can: dso,
-		Title: fixed("Evidenze del gate"),
+		Title: fixedTitle("Evidenze del gate"),
 		Current: func(ctx context.Context, tx pgx.Tx, _ string) (any, error) {
 			items, err := s.DevSecOps.EvidenceItemsOf(ctx, tx)
 			return evidenceView(items), err
@@ -299,7 +346,10 @@ func (s *Server) registerSensitive() {
 		},
 	})
 
-	// --- Matrici dei rischi ------------------------------------------------------------------
+}
+
+// registerSensitiveRiskMatrix registra le matrici dei rischi.
+func (s *Server) registerSensitiveRiskMatrix() {
 	matrixCurrent := func(ctx context.Context, tx pgx.Tx, key string) (*risk.Matrix, error) {
 		ms, err := s.Risk.Matrices(ctx, tx)
 		if err != nil {
@@ -312,9 +362,9 @@ func (s *Server) registerSensitive() {
 		}
 		return nil, nil
 	}
-	fe.Register(engine.Sensitive{
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VRiskMatrix, Area: areaRisk, Perms: []string{risk.PermAdmin}, Default: true,
-		Title: nameOf(risk.MatrixName),
+		Title: sensitiveNameOf(risk.MatrixName),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
 			m, err := matrixCurrent(ctx, tx, key)
 			if m != nil {
@@ -347,47 +397,13 @@ func (s *Server) registerSensitive() {
 		},
 	})
 
-	// --- Applicabilità delle norme -------------------------------------------------------------
-	type decisionsPayload struct {
-		Items []grc.Decision `json:"items"`
-	}
-	// «Cosa cambia» delle decisioni: solo le righe diverse da quelle in vigore, con il nome e la
-	// chiave del perimetro e la motivazione (prima l'approvatore leggeva l'id).
-	decisionChanges := func(ctx context.Context, tx pgx.Tx, current json.RawMessage, raw json.RawMessage) ([]engine.SensitiveChange, error) {
-		in, err := decodeRaw[decisionsPayload](raw)
-		if err != nil {
-			return nil, err
-		}
-		var cur []grc.Decision
-		_ = json.Unmarshal(current, &cur)
-		out := []engine.SensitiveChange{{Code: "decisions_replaced", Params: map[string]any{"before": len(cur), "after": len(in.Items)}}}
-		was := map[string]grc.Decision{}
-		for _, d := range cur {
-			was[decisionKey(d)] = d
-		}
-		now := map[string]bool{}
-		for _, d := range in.Items {
-			now[decisionKey(d)] = true
-			if old, ok := was[decisionKey(d)]; ok && old.Status == d.Status && old.Justification == d.Justification {
-				continue
-			}
-			ref, name := grc.ScopeName(ctx, tx, d.Scope, d.Target)
-			out = append(out, engine.SensitiveChange{Code: "decision", Params: map[string]any{"scope": d.Scope, "target": d.Target,
-				"ref": ref, "name": name, "status": d.Status, "justification": d.Justification}})
-		}
-		for _, d := range cur {
-			if now[decisionKey(d)] {
-				continue
-			}
-			ref, name := grc.ScopeName(ctx, tx, d.Scope, d.Target)
-			out = append(out, engine.SensitiveChange{Code: "decision_removed", Params: map[string]any{"scope": d.Scope, "target": d.Target,
-				"ref": ref, "name": name, "status": d.Status}})
-		}
-		return out, nil
-	}
-	fe.Register(engine.Sensitive{
+}
+
+// registerSensitiveApplicability registra le decisioni di applicabilità di norme e controlli.
+func (s *Server) registerSensitiveApplicability() {
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VReqApplicability, Area: areaGRC, Perms: []string{grc.PermAdmin}, Default: true,
-		Title: nameOf(grc.RequirementLabel),
+		Title: sensitiveNameOf(grc.RequirementLabel),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
 			return grc.RequirementDecisions(ctx, tx, key)
 		},
@@ -416,9 +432,9 @@ func (s *Server) registerSensitive() {
 			return s.GRC.Requirement(ctx, tx, a, key)
 		},
 	})
-	fe.Register(engine.Sensitive{
+	s.FourEyes.Register(engine.Sensitive{
 		Kind: VCtrlApplicability, Area: areaGRC, Perms: []string{grc.PermAdmin}, Default: true,
-		Title: nameOf(grc.ControlTitle),
+		Title: sensitiveNameOf(grc.ControlTitle),
 		Current: func(ctx context.Context, tx pgx.Tx, key string) (any, error) {
 			return grc.ControlDecisions(ctx, tx, key)
 		},
@@ -445,8 +461,41 @@ func (s *Server) registerSensitive() {
 		},
 	})
 
-	// --- Pubblicazione di un processo con passi di approvazione -----------------------------
-	s.registerProcessPublish()
+}
+
+// «Cosa cambia» delle decisioni: solo le righe diverse da quelle in vigore, con il nome e la
+// chiave del perimetro e la motivazione (prima l'approvatore leggeva l'id).
+func decisionChanges(ctx context.Context, tx pgx.Tx, current json.RawMessage, raw json.RawMessage) ([]engine.SensitiveChange, error) {
+	in, err := decodeRaw[decisionsPayload](raw)
+	if err != nil {
+		return nil, err
+	}
+	var cur []grc.Decision
+	_ = json.Unmarshal(current, &cur)
+	out := []engine.SensitiveChange{{Code: "decisions_replaced", Params: map[string]any{"before": len(cur), "after": len(in.Items)}}}
+	was := map[string]grc.Decision{}
+	for _, d := range cur {
+		was[decisionKey(d)] = d
+	}
+	now := map[string]bool{}
+	for _, d := range in.Items {
+		now[decisionKey(d)] = true
+		if old, ok := was[decisionKey(d)]; ok && old.Status == d.Status && old.Justification == d.Justification {
+			continue
+		}
+		ref, name := grc.ScopeName(ctx, tx, d.Scope, d.Target)
+		out = append(out, engine.SensitiveChange{Code: "decision", Params: map[string]any{"scope": d.Scope, "target": d.Target,
+			"ref": ref, "name": name, "status": d.Status, "justification": d.Justification}})
+	}
+	for _, d := range cur {
+		if now[decisionKey(d)] {
+			continue
+		}
+		ref, name := grc.ScopeName(ctx, tx, d.Scope, d.Target)
+		out = append(out, engine.SensitiveChange{Code: "decision_removed", Params: map[string]any{"scope": d.Scope, "target": d.Target,
+			"ref": ref, "name": name, "status": d.Status}})
+	}
+	return out, nil
 }
 
 // decisionKey identifica il perimetro di una decisione (tutta l'organizzazione non ha target).

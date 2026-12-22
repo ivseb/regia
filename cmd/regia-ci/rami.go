@@ -106,17 +106,7 @@ func (a *app) cmdBranch(args []string) int {
 		corpo["complete"] = true
 	}
 	if *file != "" {
-		b, err := leggi(a, *file)
-		if err != nil {
-			return 2
-		}
-		var voci []json.RawMessage
-		if err := json.Unmarshal(b, &voci); err != nil || len(voci) == 0 {
-			a.errore("%s deve essere un array JSON con almeno un ramo.", *file)
-			return 2
-		}
-		corpo["items"] = voci
-		return a.sends("/api/v1/devsecops/branches", corpo, false)
+		return a.sendBranchFile(*file, corpo)
 	}
 	switch *testi["state"] {
 	case "", "open", "draft", "merged", "closed", "deleted":
@@ -124,6 +114,31 @@ func (a *app) cmdBranch(args []string) int {
 		a.errore("--state deve essere open, draft, merged, closed o deleted.")
 		return 2
 	}
+	r, ok := a.branchItem(testi, *numero, *principale, *bot)
+	if !ok {
+		return 2
+	}
+	corpo["items"] = []any{r}
+	return a.sends("/api/v1/devsecops/branches", corpo, false)
+}
+
+// sendBranchFile invia l'elenco di rami già pronto in un file JSON.
+func (a *app) sendBranchFile(file string, corpo map[string]any) int {
+	b, err := leggi(a, file)
+	if err != nil {
+		return 2
+	}
+	var voci []json.RawMessage
+	if err := json.Unmarshal(b, &voci); err != nil || len(voci) == 0 {
+		a.errore("%s deve essere un array JSON con almeno un ramo.", file)
+		return 2
+	}
+	corpo["items"] = voci
+	return a.sends("/api/v1/devsecops/branches", corpo, false)
+}
+
+// branchItem compone la descrizione del ramo o della pull request dai dati della CI e dalle opzioni; ok è false se manca il ramo.
+func (a *app) branchItem(testi map[string]*string, numero int, principale, bot bool) (map[string]any, bool) {
 	r := map[string]any{"kind": "branch", "state": "open", "origin": "person", "at": a.now()}
 	set := func(k, v string) {
 		if v != "" {
@@ -146,8 +161,8 @@ func (a *app) cmdBranch(args []string) int {
 	for k, v := range testi {
 		set(k, *v)
 	}
-	if *numero > 0 {
-		r["number"] = *numero
+	if numero > 0 {
+		r["number"] = numero
 	}
 	if r["number"] != nil {
 		r["kind"] = "pull_request"
@@ -155,16 +170,15 @@ func (a *app) cmdBranch(args []string) int {
 	ramo, _ := r["ref"].(string)
 	if ramo == "" {
 		a.errore("non so quale ramo sia (su un tag non c'è): passa --ref.")
-		return 2
+		return nil, false
 	}
-	if *principale {
+	if principale {
 		r["default"] = true
 	}
-	if *bot || robot(ramo) {
+	if bot || robot(ramo) {
 		r["origin"] = "bot"
 	}
-	corpo["items"] = []any{r}
-	return a.sends("/api/v1/devsecops/branches", corpo, false)
+	return r, true
 }
 
 // --- findings ----------------------------------------------------------------------------

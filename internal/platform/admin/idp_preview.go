@@ -77,49 +77,7 @@ func (s *Service) PreviewGroups(ctx context.Context, tenantID string, in GroupPr
 			return err
 		}
 		for i, key := range []string{in.From, in.To} {
-			if key == "" {
-				continue
-			}
-			kind, id, _ := strings.Cut(key, ":")
-			if !ValidID(id) || slices.Contains(result.Before.Memberships, key) != (i == 0) {
-				return ErrNotFound
-			}
-			switch kind {
-			case "idp":
-				mapped, err := q.IdPGroupMapped(ctx, id)
-				if err != nil {
-					return err
-				}
-				if !mapped {
-					return ErrNotFound
-				}
-			case "local":
-				// Una mappatura effimera riproduce il risultato di una directory ipotetica.
-				// I gruppi reali gestiti da directory si cambiano solo tramite l'origine IdP.
-				valid, err := q.LocalGroupPreviewable(ctx, id)
-				if err != nil {
-					return err
-				}
-				if !valid {
-					return ErrNotFound
-				}
-				temporary := db.NewID()
-				if err := q.InsertPreviewIdPGroup(ctx, idpsql.InsertPreviewIdPGroupParams{ID: temporary, ExternalID: "preview-" + temporary}); err != nil {
-					return err
-				}
-				if err := q.InsertPreviewMapping(ctx, idpsql.InsertPreviewMappingParams{IdpGroupID: temporary, GroupID: id}); err != nil {
-					return err
-				}
-				id = temporary
-			default:
-				return ErrNotFound
-			}
-			if i == 0 {
-				err = q.DeletePreviewMembership(ctx, idpsql.DeletePreviewMembershipParams{IdpGroupID: id, MemberID: in.Member})
-			} else {
-				err = q.InsertPreviewMembership(ctx, idpsql.InsertPreviewMembershipParams{IdpGroupID: id, MemberID: in.Member})
-			}
-			if err != nil {
+			if err := applyPreviewChange(ctx, q, in.Member, i, key, result.Before.Memberships); err != nil {
 				return err
 			}
 		}
@@ -139,4 +97,57 @@ func (s *Service) PreviewGroups(ctx context.Context, tenantID string, in GroupPr
 		return result, nil
 	}
 	return GroupPreview{}, err
+}
+
+// applyPreviewChange simula l'uscita (i == 0) o l'ingresso (i == 1) del membro da un gruppo; una chiave vuota non cambia nulla.
+func applyPreviewChange(ctx context.Context, q *idpsql.Queries, member string, i int, key string, before []string) error {
+	if key == "" {
+		return nil
+	}
+	kind, id, _ := strings.Cut(key, ":")
+	if !ValidID(id) || slices.Contains(before, key) != (i == 0) {
+		return ErrNotFound
+	}
+	switch kind {
+	case "idp":
+		mapped, err := q.IdPGroupMapped(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !mapped {
+			return ErrNotFound
+		}
+	case "local":
+		var err error
+		if id, err = previewLocalMapping(ctx, q, id); err != nil {
+			return err
+		}
+	default:
+		return ErrNotFound
+	}
+	if i == 0 {
+		return q.DeletePreviewMembership(ctx, idpsql.DeletePreviewMembershipParams{IdpGroupID: id, MemberID: member})
+	}
+	return q.InsertPreviewMembership(ctx, idpsql.InsertPreviewMembershipParams{IdpGroupID: id, MemberID: member})
+}
+
+// previewLocalMapping crea una mappatura effimera per un gruppo locale e restituisce l'id del gruppo IdP temporaneo.
+func previewLocalMapping(ctx context.Context, q *idpsql.Queries, id string) (string, error) {
+	// Una mappatura effimera riproduce il risultato di una directory ipotetica.
+	// I gruppi reali gestiti da directory si cambiano solo tramite l'origine IdP.
+	valid, err := q.LocalGroupPreviewable(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if !valid {
+		return "", ErrNotFound
+	}
+	temporary := db.NewID()
+	if err := q.InsertPreviewIdPGroup(ctx, idpsql.InsertPreviewIdPGroupParams{ID: temporary, ExternalID: "preview-" + temporary}); err != nil {
+		return "", err
+	}
+	if err := q.InsertPreviewMapping(ctx, idpsql.InsertPreviewMappingParams{IdpGroupID: temporary, GroupID: id}); err != nil {
+		return "", err
+	}
+	return temporary, nil
 }

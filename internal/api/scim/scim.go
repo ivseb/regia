@@ -245,22 +245,9 @@ func applyUserAttr(u *admin.SCIMUser, path string, v any, remove bool) error {
 			u.DisplayName = str(v)
 		}
 	case "name":
-		if m, ok := v.(map[string]any); ok && !remove {
-			if f := str(m["formatted"]); f != "" {
-				u.DisplayName = f
-			} else if gn := strings.TrimSpace(str(m["givenName"]) + " " + str(m["familyName"])); gn != "" && u.DisplayName == "" {
-				u.DisplayName = gn
-			}
-		}
+		applyNameObject(u, v, remove)
 	case "active":
-		if remove {
-			return nil
-		}
-		b, ok := scimBool(v)
-		if !ok {
-			return &admin.SCIMError{Status: 400, SCIMType: "invalidValue", Detail: "active deve essere vero o falso"}
-		}
-		u.Active = b
+		return applyActiveAttr(u, v, remove)
 	case scimEnterpriseSchema + ":department", "department":
 		u.Department = ""
 		if !remove {
@@ -272,35 +259,69 @@ func applyUserAttr(u *admin.SCIMUser, path string, v any, remove bool) error {
 			u.Department = strings.TrimSpace(str(v))
 		}
 	case "emails":
-		if list, ok := v.([]any); ok && !remove {
-			var first, primary string
-			for _, x := range list {
-				m, _ := x.(map[string]any)
-				val := str(m["value"])
-				if val == "" {
-					continue
-				}
-				if first == "" {
-					first = val
-				}
-				if p, _ := scimBool(m["primary"]); p && primary == "" {
-					primary = val
-				}
-			}
-			if primary != "" {
-				u.Email = primary
-			} else if first != "" {
-				u.Email = first
-			}
-		}
+		applyEmails(u, v, remove)
 	default:
-		// emails[type eq "work"].value e simili
-		if strings.HasPrefix(path, "emails[") && strings.HasSuffix(path, "].value") && !remove && str(v) != "" {
-			u.Email = str(v)
-		}
-		// Altri attributi (title, phoneNumbers, estensione enterprise...) non si usano.
+		applyEmailPath(u, path, v, remove)
 	}
 	return nil
+}
+
+// applyNameObject legge il nome completo, o in mancanza nome e cognome se manca un nome visualizzato.
+func applyNameObject(u *admin.SCIMUser, v any, remove bool) {
+	if m, ok := v.(map[string]any); ok && !remove {
+		if f := str(m["formatted"]); f != "" {
+			u.DisplayName = f
+		} else if gn := strings.TrimSpace(str(m["givenName"]) + " " + str(m["familyName"])); gn != "" && u.DisplayName == "" {
+			u.DisplayName = gn
+		}
+	}
+}
+
+// applyActiveAttr imposta lo stato attivo; un valore che non è vero o falso è un errore SCIM.
+func applyActiveAttr(u *admin.SCIMUser, v any, remove bool) error {
+	if remove {
+		return nil
+	}
+	b, ok := scimBool(v)
+	if !ok {
+		return &admin.SCIMError{Status: 400, SCIMType: "invalidValue", Detail: "active deve essere vero o falso"}
+	}
+	u.Active = b
+	return nil
+}
+
+// applyEmails sceglie l'email principale, o la prima, tra quelle dell'elenco.
+func applyEmails(u *admin.SCIMUser, v any, remove bool) {
+	list, ok := v.([]any)
+	if !ok || remove {
+		return
+	}
+	var first, primary string
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		val := str(m["value"])
+		if val == "" {
+			continue
+		}
+		if first == "" {
+			first = val
+		}
+		if p, _ := scimBool(m["primary"]); p && primary == "" {
+			primary = val
+		}
+	}
+	if primary != "" {
+		u.Email = primary
+	} else if first != "" {
+		u.Email = first
+	}
+}
+
+// applyEmailPath gestisce i percorsi del tipo emails[type eq "work"].value; gli altri attributi non si usano.
+func applyEmailPath(u *admin.SCIMUser, path string, v any, remove bool) {
+	if strings.HasPrefix(path, "emails[") && strings.HasSuffix(path, "].value") && !remove && str(v) != "" {
+		u.Email = str(v)
+	}
 }
 
 // applyEnterprise legge il reparto dall'estensione enterprise: department, e in mancanza costCenter.

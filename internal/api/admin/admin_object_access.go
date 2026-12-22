@@ -120,23 +120,7 @@ func (s *Server) adminObjectAccess(w http.ResponseWriter, r *http.Request, p *au
 }
 
 func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, el *engine.Element, m *objectPerson, scope accessScope) error {
-	m.Sources = []string{}
-	m.Fields = []fieldAccess{}
-	m.Channels = map[string]accessDecision{}
-	for k, reason := range scope.reasons {
-		m.Channels[k] = accessDecision{Reason: reason}
-	}
-	m.Write = accessDecision{Reason: "hidden"}
-	m.Sign = m.Write
-	m.Export = m.Write
-	switch el.TypeKey {
-	case requirements.RequestType, requirements.ProjectType, requirements.WorkPackageType, requirements.ImpactType:
-		if scope.csvOff {
-			m.Export.Reason = "disabled"
-		}
-	default:
-		m.Export.Reason = "na"
-	}
+	initObjectDecisions(el, m, scope)
 	switch {
 	case !m.Active:
 		m.Read.Reason = "inactive"
@@ -156,21 +140,7 @@ func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, 
 	}
 	obj, err := s.Engine.Get(ctx, tx, a, el.ID)
 	if err != nil {
-		var byType *engine.TypeReadError
-		switch {
-		case errors.As(err, &byType):
-			m.Read = accessDecision{Reason: "type", Detail: byType.Perm}
-		case errors.Is(err, engine.ErrNotFound), errors.Is(err, engine.ErrForbidden):
-			m.Read.Reason = "denied"
-			if rights.Restricted && !rights.Read {
-				m.Read.Reason = "restricted"
-			} else if el.Confidential {
-				m.Read.Reason = "confidential"
-			}
-		default:
-			return err
-		}
-		return nil
+		return readDenial(err, el, m, rights)
 	}
 	m.Read = accessDecision{Allowed: true, Reason: "role"}
 	switch {
@@ -181,7 +151,66 @@ func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, 
 	case !a.Has("element.read") || !engine.CanReadType(a, obj.TypeKey):
 		m.Read.Reason = "involved"
 	}
-	err = s.Engine.ManualEditAccess(ctx, tx, a, obj)
+	if err := s.writeDecision(ctx, tx, a, obj, m, rights); err != nil {
+		return err
+	}
+	if err := s.signDecision(ctx, tx, a, obj, m); err != nil {
+		return err
+	}
+	if err := s.exportDecision(ctx, tx, a, obj, m); err != nil {
+		return err
+	}
+	if err := s.channelDecisions(ctx, tx, a, obj, m, scope); err != nil {
+		return err
+	}
+	// Solo le fonti pertinenti all’oggetto, al suo spazio e ai permessi di lettura e modifica.
+	m.Sources, err = admin.ObjectAccessSources(ctx, tx, m.ID, el.SpaceID, el.ID, engine.ReadPermissionOf(el.TypeKey), rights.Restricted && !a.Has("*"))
+	return err
+}
+
+// initObjectDecisions parte da «nascosto» per scrittura, firma ed esportazione e prepara i canali.
+func initObjectDecisions(el *engine.Element, m *objectPerson, scope accessScope) {
+	m.Sources = []string{}
+	m.Fields = []fieldAccess{}
+	m.Channels = map[string]accessDecision{}
+	for k, reason := range scope.reasons {
+		m.Channels[k] = accessDecision{Reason: reason}
+	}
+	m.Write = accessDecision{Reason: "hidden"}
+	m.Sign = m.Write
+	m.Export = m.Write
+	switch el.TypeKey {
+	case requirements.RequestType, requirements.ProjectType, requirements.WorkPackageType, requirements.ImpactType:
+		if scope.csvOff {
+			m.Export.Reason = "disabled"
+		}
+	default:
+		m.Export.Reason = "na"
+	}
+}
+
+// readDenial traduce il rifiuto di lettura nel motivo mostrato; un errore imprevisto torna al chiamante.
+func readDenial(err error, el *engine.Element, m *objectPerson, rights engine.SpaceRights) error {
+	var byType *engine.TypeReadError
+	switch {
+	case errors.As(err, &byType):
+		m.Read = accessDecision{Reason: "type", Detail: byType.Perm}
+	case errors.Is(err, engine.ErrNotFound), errors.Is(err, engine.ErrForbidden):
+		m.Read.Reason = "denied"
+		if rights.Restricted && !rights.Read {
+			m.Read.Reason = "restricted"
+		} else if el.Confidential {
+			m.Read.Reason = "confidential"
+		}
+	default:
+		return err
+	}
+	return nil
+}
+
+// writeDecision decide se la persona può modificare l'oggetto a mano e per quale ragione.
+func (s *Server) writeDecision(ctx context.Context, tx pgx.Tx, a engine.Actor, obj *engine.Element, m *objectPerson, rights engine.SpaceRights) error {
+	err := s.Engine.ManualEditAccess(ctx, tx, a, obj)
 	var invalid *engine.ValidationError
 	switch {
 	case err == nil:
@@ -201,6 +230,11 @@ func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, 
 	default:
 		return err
 	}
+	return nil
+}
+
+// signDecision decide se la persona ha una firma da dare sull'oggetto, scorrendo le approvazioni in corso.
+func (s *Server) signDecision(ctx context.Context, tx pgx.Tx, a engine.Actor, obj *engine.Element, m *objectPerson) error {
 	m.Sign.Reason = "none"
 	approvals, err := s.Approvals.ForElement(ctx, tx, a, obj.ID)
 	if err != nil {
@@ -232,21 +266,22 @@ func (s *Server) objectDecisions(ctx context.Context, tx pgx.Tx, tenant string, 
 			break
 		}
 	}
-	if m.Export.Reason == "hidden" {
-		_, _, err := s.Requirements.MatrixScope(ctx, tx, a, obj.ID)
-		switch {
-		case err == nil:
-			m.Export = accessDecision{Allowed: true, Reason: "matrix"}
-		case errors.Is(err, engine.ErrForbidden), errors.Is(err, engine.ErrNotFound):
-			m.Export.Reason = "denied"
-		default:
-			return err
-		}
+	return nil
+}
+
+// exportDecision decide se la persona può esportare la matrice, quando il tipo lo prevede e l'esportazione non è spenta.
+func (s *Server) exportDecision(ctx context.Context, tx pgx.Tx, a engine.Actor, obj *engine.Element, m *objectPerson) error {
+	if m.Export.Reason != "hidden" {
+		return nil
 	}
-	if err := s.channelDecisions(ctx, tx, a, obj, m, scope); err != nil {
+	_, _, err := s.Requirements.MatrixScope(ctx, tx, a, obj.ID)
+	switch {
+	case err == nil:
+		m.Export = accessDecision{Allowed: true, Reason: "matrix"}
+	case errors.Is(err, engine.ErrForbidden), errors.Is(err, engine.ErrNotFound):
+		m.Export.Reason = "denied"
+	default:
 		return err
 	}
-	// Solo le fonti pertinenti all’oggetto, al suo spazio e ai permessi di lettura e modifica.
-	m.Sources, err = admin.ObjectAccessSources(ctx, tx, m.ID, el.SpaceID, el.ID, engine.ReadPermissionOf(el.TypeKey), rights.Restricted && !a.Has("*"))
-	return err
+	return nil
 }

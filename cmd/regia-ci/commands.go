@@ -227,13 +227,7 @@ func (a *app) cmdScan(args []string) int {
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
-	n := 0
-	for _, s := range []string{*img, *dir, *file, *pronta} {
-		if s != "" {
-			n++
-		}
-	}
-	if n != 1 {
+	if countSources(*img, *dir, *file, *pronta) != 1 {
 		a.errore("scan vuole uno solo tra --image, --dir, --file e --sbom.")
 		return 2
 	}
@@ -244,19 +238,7 @@ func (a *app) cmdScan(args []string) int {
 	if _, err := a.servizio(); err != nil {
 		return 2
 	}
-	var bersaglio string
-	switch {
-	case *img != "":
-		i := *img
-		if !haTag(i) {
-			i += ":" + v
-		}
-		bersaglio = "registry:" + i
-	case *dir != "":
-		bersaglio = "dir:" + *dir
-	case *file != "":
-		bersaglio = "file:" + *file
-	}
+	bersaglio := scanTarget(*img, *dir, *file, v)
 	tmp, err := os.MkdirTemp("", "regia-ci-")
 	if err != nil {
 		a.errore("non riesco a creare la cartella temporanea: %v", err)
@@ -270,34 +252,11 @@ func (a *app) cmdScan(args []string) int {
 	}
 
 	if a.g.dry {
-		if *pronta == "" {
-			fmt.Fprintf(a.out, "[dry-run] syft scan %s -o cyclonedx-json=%s\n", bersaglio, sbom)
-		}
-		fmt.Fprintf(a.out, "[dry-run] grype sbom:%s -o json --file %s\n", sbom, grype)
-		fmt.Fprintln(a.out, "[dry-run] poi si inviano SBOM e vulnerabilità a Regia.")
+		a.scanDryRun(*pronta != "", bersaglio, sbom, grype)
 		return 0
 	}
-	strumenti := []string{"syft", "grype"}
-	if *pronta != "" {
-		strumenti = []string{"grype"}
-	}
-	for _, p := range strumenti {
-		if _, err := a.cerca(p); err != nil {
-			a.errore("%s non è nel PATH. Usa l'immagine ghcr.io/ivseb/regia-ci, che li contiene, oppure lancialo tu e invia i risultati con «regia-ci sbom» e «regia-ci vuln».", p)
-			return 2
-		}
-	}
-	if *pronta == "" {
-		fmt.Fprintf(a.err, "regia-ci: syft scan %s\n", bersaglio)
-		if err := a.esegui("syft", "scan", bersaglio, "-o", "cyclonedx-json="+sbom); err != nil {
-			a.errore("syft è fallito: %v", err)
-			return 2
-		}
-	}
-	fmt.Fprintln(a.err, "regia-ci: grype sbom:"+sbom)
-	if err := a.esegui("grype", "sbom:"+sbom, "-o", "json", "--file", grype); err != nil {
-		a.errore("grype è fallito: %v", err)
-		return 2
+	if u := a.runScanTools(*pronta != "", bersaglio, sbom, grype); u != 0 {
+		return u
 	}
 	doc, err := readJSON(a, sbom)
 	if err != nil {
@@ -323,6 +282,69 @@ func (a *app) cmdScan(args []string) int {
 	return a.sendVuln(rep, "grype", *ramo, *digest)
 }
 
+// countSources conta le sorgenti indicate: scan ne vuole esattamente una.
+func countSources(sources ...string) int {
+	n := 0
+	for _, s := range sources {
+		if s != "" {
+			n++
+		}
+	}
+	return n
+}
+
+// scanTarget dà il bersaglio di syft per immagine, cartella o file; con --sbom resta vuoto.
+func scanTarget(img, dir, file, version string) string {
+	switch {
+	case img != "":
+		if !haTag(img) {
+			img += ":" + version
+		}
+		return "registry:" + img
+	case dir != "":
+		return "dir:" + dir
+	case file != "":
+		return "file:" + file
+	}
+	return ""
+}
+
+// scanDryRun stampa i comandi che scan lancerebbe, senza eseguirli.
+func (a *app) scanDryRun(pronta bool, bersaglio, sbom, grype string) {
+	if !pronta {
+		fmt.Fprintf(a.out, "[dry-run] syft scan %s -o cyclonedx-json=%s\n", bersaglio, sbom)
+	}
+	fmt.Fprintf(a.out, "[dry-run] grype sbom:%s -o json --file %s\n", sbom, grype)
+	fmt.Fprintln(a.out, "[dry-run] poi si inviano SBOM e vulnerabilità a Regia.")
+}
+
+// runScanTools lancia syft (se la SBOM non c'è già) e grype; restituisce 0 o il codice d'uscita.
+func (a *app) runScanTools(pronta bool, bersaglio, sbom, grype string) int {
+	strumenti := []string{"syft", "grype"}
+	if pronta {
+		strumenti = []string{"grype"}
+	}
+	for _, p := range strumenti {
+		if _, err := a.cerca(p); err != nil {
+			a.errore("%s non è nel PATH. Usa l'immagine ghcr.io/ivseb/regia-ci, che li contiene, oppure lancialo tu e invia i risultati con «regia-ci sbom» e «regia-ci vuln».", p)
+			return 2
+		}
+	}
+	if !pronta {
+		fmt.Fprintf(a.err, "regia-ci: syft scan %s\n", bersaglio)
+		if err := a.esegui("syft", "scan", bersaglio, "-o", "cyclonedx-json="+sbom); err != nil {
+			a.errore("syft è fallito: %v", err)
+			return 2
+		}
+	}
+	fmt.Fprintln(a.err, "regia-ci: grype sbom:"+sbom)
+	if err := a.esegui("grype", "sbom:"+sbom, "-o", "json", "--file", grype); err != nil {
+		a.errore("grype è fallito: %v", err)
+		return 2
+	}
+	return 0
+}
+
 // haTag dice se un riferimento a un'immagine ha già tag o digest (l'ultimo segmento, perché
 // un registro può avere la porta: localhost:5000/app).
 func haTag(img string) bool {
@@ -344,35 +366,8 @@ func (a *app) cmdCheck(args []string) int {
 	if ok, u := a.parse(fs, args); !ok {
 		return u
 	}
-	if *duration < 0 || *duration > 2592000000 {
-		a.errore("durata fuori intervallo")
-		return 2
-	}
-	if *stato != "completed" && *stato != "running" && *stato != "queued" {
-		a.errore("--status deve essere queued, running o completed.")
-		return 2
-	}
-	if *stato != "completed" && *esito == "" {
-		*esito = "running"
-	}
-	if *nome == "" {
-		a.errore("manca --name.")
-		return 2
-	}
-	switch *esito {
-	case "passed", "failed", "skipped":
-	case "running":
-		if *stato == "completed" {
-			*stato = "running"
-		}
-	default:
-		a.errore("--outcome deve essere passed, failed, skipped o running.")
-		return 2
-	}
-	switch *modo {
-	case "off", "warn", "block":
-	default:
-		a.errore("--mode deve essere off, warn o block.")
+	if msg := normalizeCheck(nome, esito, modo, stato, *duration); msg != "" {
+		a.errore("%s", msg)
 		return 2
 	}
 	svc, err := a.servizio()
@@ -383,26 +378,62 @@ func (a *app) cmdCheck(args []string) int {
 		a.errore("non so quale commit sia: fuori da una CI riconosciuta serve git nel PATH, nella cartella del repository.")
 		return 2
 	}
-	url := primo(*link, a.amb.Esecuzione)
-	c := map[string]any{"name": *nome, "mode": *modo, "outcome": *esito}
+	return a.sends("/api/v1/devsecops/check-runs", a.checkBody(svc, *nome, *modo, *esito, *link, *fase, *stato, *duration), false)
+}
+
+// normalizeCheck convalida le opzioni di check e completa stato ed esito; restituisce il messaggio d'errore, vuoto se vanno bene.
+func normalizeCheck(nome, esito, modo, stato *string, duration int64) string {
+	if duration < 0 || duration > 2592000000 {
+		return "durata fuori intervallo"
+	}
+	if *stato != "completed" && *stato != "running" && *stato != "queued" {
+		return "--status deve essere queued, running o completed."
+	}
+	if *stato != "completed" && *esito == "" {
+		*esito = "running"
+	}
+	if *nome == "" {
+		return "manca --name."
+	}
+	switch *esito {
+	case "passed", "failed", "skipped":
+	case "running":
+		if *stato == "completed" {
+			*stato = "running"
+		}
+	default:
+		return "--outcome deve essere passed, failed, skipped o running."
+	}
+	switch *modo {
+	case "off", "warn", "block":
+	default:
+		return "--mode deve essere off, warn o block."
+	}
+	return ""
+}
+
+// checkBody compone il corpo dell'esito di un controllo con i dati dell'ambiente riconosciuto.
+func (a *app) checkBody(svc map[string]any, nome, modo, esito, link, fase, stato string, duration int64) map[string]any {
+	url := primo(link, a.amb.Esecuzione)
+	c := map[string]any{"name": nome, "mode": modo, "outcome": esito}
 	if url != "" {
 		c["url"] = url
 	}
-	if *fase != "" {
-		c["stage"] = *fase
+	if fase != "" {
+		c["stage"] = fase
 	}
 	verdetto := "passed"
-	if *esito == "failed" {
+	if esito == "failed" {
 		verdetto = "failed"
 	}
 	corpo := map[string]any{"format": formato, "service": svc, "commit": a.amb.Commit, "verdict": verdetto,
 		"checks": []any{c}, "at": a.now()}
-	if *duration > 0 {
-		corpo["duration_ms"] = *duration
-		c["duration_ms"] = *duration
+	if duration > 0 {
+		corpo["duration_ms"] = duration
+		c["duration_ms"] = duration
 	}
-	if *stato != "completed" {
-		corpo["status"] = *stato
+	if stato != "completed" {
+		corpo["status"] = stato
 	}
 	if a.amb.NumeroPR > 0 {
 		corpo["pull_request"] = a.amb.NumeroPR
@@ -419,7 +450,7 @@ func (a *app) cmdCheck(args []string) int {
 	if a.amb.Esecuzione != "" {
 		corpo["url"] = a.amb.Esecuzione
 	}
-	return a.sends("/api/v1/devsecops/check-runs", corpo, false)
+	return corpo
 }
 
 // --- release e deploy --------------------------------------------------------------------
@@ -899,37 +930,7 @@ func (a *app) cmdInventory(args []string) int {
 	if err != nil {
 		return 2
 	}
-	servizi, visti := []map[string]any{}, map[string]bool{}
-	for _, riga := range strings.Split(string(dati), "\n") {
-		col := strings.Split(riga, "\t")
-		nome := strings.TrimSpace(col[0])
-		if nome == "" || strings.HasPrefix(nome, "#") || visti[strings.ToLower(nome)] {
-			continue
-		}
-		visti[strings.ToLower(nome)] = true
-		s := map[string]any{"name": nome}
-		if a.amb.Repository != "" {
-			s["repository"] = a.amb.Repository
-		}
-		if a.amb.Provider != "" {
-			s["provider"] = a.amb.Provider
-		}
-		if a.amb.RepoURL != "" {
-			s["url"] = a.amb.RepoURL
-		}
-		if a.g.applicazion != "" {
-			s["application"] = a.g.applicazion
-		}
-		if *creaApp {
-			if len(col) > 3 && strings.TrimSpace(col[3]) != "" {
-				s["application_name"] = strings.TrimSpace(col[3])
-			}
-			if len(col) > 4 && strings.TrimSpace(col[4]) != "" {
-				s["application"] = strings.TrimSpace(col[4])
-			}
-		}
-		servizi = append(servizi, s)
-	}
+	servizi := a.inventoryServices(string(dati), *creaApp)
 	// Un elenco vuoto quasi sempre è un file letto male: Regia archivierebbe tutto. Non si invia.
 	if len(servizi) == 0 {
 		a.errore("l'elenco in %s è vuoto: non invio niente, perché Regia archivierebbe tutti i servizi di «%s».", *file, f)
@@ -949,6 +950,48 @@ func (a *app) cmdInventory(args []string) int {
 	if r == nil {
 		return 0
 	}
+	a.printInventoryReport(f, r.Corpo)
+	return 0
+}
+
+// inventoryServices legge le righe del file di inventario saltando vuote, commenti e doppioni.
+func (a *app) inventoryServices(dati string, creaApp bool) []map[string]any {
+	servizi, visti := []map[string]any{}, map[string]bool{}
+	for _, riga := range strings.Split(dati, "\n") {
+		col := strings.Split(riga, "\t")
+		nome := strings.TrimSpace(col[0])
+		if nome == "" || strings.HasPrefix(nome, "#") || visti[strings.ToLower(nome)] {
+			continue
+		}
+		visti[strings.ToLower(nome)] = true
+		s := map[string]any{"name": nome}
+		if a.amb.Repository != "" {
+			s["repository"] = a.amb.Repository
+		}
+		if a.amb.Provider != "" {
+			s["provider"] = a.amb.Provider
+		}
+		if a.amb.RepoURL != "" {
+			s["url"] = a.amb.RepoURL
+		}
+		if a.g.applicazion != "" {
+			s["application"] = a.g.applicazion
+		}
+		if creaApp {
+			if len(col) > 3 && strings.TrimSpace(col[3]) != "" {
+				s["application_name"] = strings.TrimSpace(col[3])
+			}
+			if len(col) > 4 && strings.TrimSpace(col[4]) != "" {
+				s["application"] = strings.TrimSpace(col[4])
+			}
+		}
+		servizi = append(servizi, s)
+	}
+	return servizi
+}
+
+// printInventoryReport stampa l'esito dell'allineamento dell'inventario, una riga per ogni gruppo non vuoto.
+func (a *app) printInventoryReport(f string, corpo []byte) {
 	var d struct {
 		Declared                    int
 		Created, Restored, Archived []string
@@ -956,7 +999,7 @@ func (a *app) cmdInventory(args []string) int {
 		ApplicationsRetired         []string `json:"applications_retired"`
 		ApplicationsRestored        []string `json:"applications_restored"`
 	}
-	_ = json.Unmarshal(r.Corpo, &d)
+	_ = json.Unmarshal(corpo, &d)
 	fmt.Fprintf(a.out, "Regia: inventario «%s», %d servizi dichiarati\n", f, d.Declared)
 	for _, v := range []struct {
 		che  string
@@ -967,5 +1010,4 @@ func (a *app) cmdInventory(args []string) int {
 			fmt.Fprintf(a.out, "  %s: %s\n", v.che, strings.Join(v.nomi, ", "))
 		}
 	}
-	return 0
 }

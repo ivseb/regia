@@ -501,58 +501,85 @@ func SplitStatements(sql string) ([]string, error) {
 		start = end + 1
 	}
 	for i := 0; i < len(sql); i++ {
+		var err error
 		switch c := sql[i]; {
 		case c == '-' && i+1 < len(sql) && sql[i+1] == '-':
-			for i < len(sql) && sql[i] != '\n' {
-				i++
-			}
+			i = skipLineComment(sql, i)
 		case c == '/' && i+1 < len(sql) && sql[i+1] == '*':
-			depth := 1
-			for i += 2; i < len(sql) && depth > 0; i++ {
-				switch {
-				case sql[i] == '/' && i+1 < len(sql) && sql[i+1] == '*':
-					depth++
-					i++
-				case sql[i] == '*' && i+1 < len(sql) && sql[i+1] == '/':
-					depth--
-					i++
-				}
-			}
-			if depth > 0 {
-				return nil, fmt.Errorf("commento /* non chiuso")
-			}
-			i--
+			i, err = skipBlockComment(sql, i)
 		case c == '\'' || c == '"':
-			j := i + 1
-			for ; j < len(sql); j++ {
-				if sql[j] == c {
-					if j+1 < len(sql) && sql[j+1] == c { // '' o "" raddoppiati
-						j++
-						continue
-					}
-					break
-				}
-			}
-			if j >= len(sql) {
-				return nil, fmt.Errorf("stringa %c non chiusa", c)
-			}
-			i = j
+			i, err = skipQuoted(sql, i, c)
 		case c == '$':
-			if tag := dollarTag(sql[i:]); tag != "" {
-				end := strings.Index(sql[i+len(tag):], tag)
-				if end < 0 {
-					return nil, fmt.Errorf("blocco %s non chiuso", tag)
-				}
-				i += len(tag) + end + len(tag) - 1
-			}
+			i, err = skipDollarQuoted(sql, i)
 		case c == ';':
 			flush(i)
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
 	if start < len(sql) {
 		flush(len(sql))
 	}
 	return out, nil
+}
+
+// skipLineComment restituisce la posizione della fine riga che chiude il commento «--».
+func skipLineComment(sql string, i int) int {
+	for i < len(sql) && sql[i] != '\n' {
+		i++
+	}
+	return i
+}
+
+// skipBlockComment salta un commento «/* */» (anche annidato) e restituisce la posizione dell'ultimo carattere consumato.
+func skipBlockComment(sql string, i int) (int, error) {
+	depth := 1
+	for i += 2; i < len(sql) && depth > 0; i++ {
+		switch {
+		case sql[i] == '/' && i+1 < len(sql) && sql[i+1] == '*':
+			depth++
+			i++
+		case sql[i] == '*' && i+1 < len(sql) && sql[i+1] == '/':
+			depth--
+			i++
+		}
+	}
+	if depth > 0 {
+		return i, fmt.Errorf("commento /* non chiuso")
+	}
+	return i - 1, nil
+}
+
+// skipQuoted salta una stringa o un identificatore tra virgolette e restituisce la posizione della virgoletta di chiusura.
+func skipQuoted(sql string, i int, c byte) (int, error) {
+	j := i + 1
+	for ; j < len(sql); j++ {
+		if sql[j] == c {
+			if j+1 < len(sql) && sql[j+1] == c { // '' o "" raddoppiati
+				j++
+				continue
+			}
+			break
+		}
+	}
+	if j >= len(sql) {
+		return i, fmt.Errorf("stringa %c non chiusa", c)
+	}
+	return j, nil
+}
+
+// skipDollarQuoted salta un blocco $tag$ … $tag$; se in i non inizia un blocco restituisce i invariato.
+func skipDollarQuoted(sql string, i int) (int, error) {
+	tag := dollarTag(sql[i:])
+	if tag == "" {
+		return i, nil
+	}
+	end := strings.Index(sql[i+len(tag):], tag)
+	if end < 0 {
+		return i, fmt.Errorf("blocco %s non chiuso", tag)
+	}
+	return i + len(tag) + end + len(tag) - 1, nil
 }
 
 var dollarTagRe = regexp.MustCompile(`^\$[A-Za-z_]?[A-Za-z0-9_]*\$`)

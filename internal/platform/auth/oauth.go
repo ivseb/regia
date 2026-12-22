@@ -214,33 +214,9 @@ func cleanText(s string, n int) string {
 // RegisterOAuthClient registra un client pubblico. Gli errori sono *OAuthError (invalid_redirect_uri,
 // invalid_client_metadata) o ErrOAuthOff; la registrazione spenta è un *OAuthError 403.
 func (s *Service) RegisterOAuthClient(ctx context.Context, in OAuthClientInput, ip netip.Addr) (OAuthClient, error) {
-	if len(in.RedirectURIs) == 0 || len(in.RedirectURIs) > 5 {
-		return OAuthClient{}, oauthErr(400, "invalid_redirect_uri", "servono da 1 a 5 redirect_uris")
-	}
-	uris := []string{}
-	for _, u := range in.RedirectURIs {
-		if !ValidRedirectURI(u) {
-			return OAuthClient{}, oauthErr(400, "invalid_redirect_uri", "redirect_uri non ammesso: solo https oppure http verso 127.0.0.1, [::1] o localhost")
-		}
-		if !slices.Contains(uris, u) {
-			uris = append(uris, u)
-		}
-	}
-	for _, g := range in.GrantTypes {
-		if g != "authorization_code" && g != "refresh_token" {
-			return OAuthClient{}, oauthErr(400, "invalid_client_metadata", "grant_types ammessi: authorization_code e refresh_token")
-		}
-	}
-	for _, rt := range in.ResponseTypes {
-		if rt != "code" {
-			return OAuthClient{}, oauthErr(400, "invalid_client_metadata", "response_types ammesso: code")
-		}
-	}
-	if m := in.TokenEndpointAuthMethod; m != "" && m != "none" && m != "client_secret_post" && m != "client_secret_basic" {
-		return OAuthClient{}, oauthErr(400, "invalid_client_metadata", "token_endpoint_auth_method ammesso: none")
-	}
-	if _, err := parseScope(in.Scope); err != nil {
-		return OAuthClient{}, oauthErr(400, "invalid_client_metadata", "scope ammessi: mcp:read e mcp:write")
+	uris, err := validateClientMetadata(in)
+	if err != nil {
+		return OAuthClient{}, err
 	}
 	c := OAuthClient{Name: cleanText(in.Name, 100), SoftwareID: cleanText(in.SoftwareID, 100), SoftwareVersion: cleanText(in.SoftwareVersion, 40), RedirectURIs: uris}
 	if c.Name == "" {
@@ -251,35 +227,73 @@ func (s *Service) RegisterOAuthClient(ctx context.Context, in OAuthClientInput, 
 			c.ClientURI = cu
 		}
 	}
-	err := s.db.Global(ctx, func(tx pgx.Tx) error {
-		st, err := oauthSettings(ctx, tx)
-		if err != nil {
-			return err
-		}
-		if !st.Enabled {
-			return ErrOAuthOff
-		}
-		if !st.RegistrationEnabled {
-			return oauthErr(403, "access_denied", "la registrazione dinamica dei client è spenta in questa istanza")
-		}
-		q := authsql.New(tx)
-		n, err := q.CountActiveOAuthClients(ctx)
-		if err != nil {
-			return err
-		}
-		if n >= MaxOAuthClients {
-			return oauthErr(503, "temporarily_unavailable", "troppi client registrati: riprova più tardi")
-		}
-		created, err := q.InsertOAuthClient(ctx, authsql.InsertOAuthClientParams{Name: c.Name, ClientUri: c.ClientURI, SoftwareID: c.SoftwareID,
-			SoftwareVersion: c.SoftwareVersion, RedirectUris: c.RedirectURIs, CreatedIp: ipOrNil(ip)})
-		if err != nil {
-			return err
-		}
-		c.ID, c.CreatedAt = created.ID, created.CreatedAt
-		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.client_register", EntityType: "oauth_client", EntityID: c.ID, IP: ip},
-			oauthClientRegisterPayload{RedirectHosts: redirectHosts(c.RedirectURIs), SoftwareID: c.SoftwareID})
+	err = s.db.Global(ctx, func(tx pgx.Tx) error {
+		return insertOAuthClient(ctx, tx, &c, ip)
 	})
 	return c, err
+}
+
+// validateClientMetadata controlla i metadati della registrazione e restituisce i redirect_uri senza doppioni.
+func validateClientMetadata(in OAuthClientInput) ([]string, error) {
+	if len(in.RedirectURIs) == 0 || len(in.RedirectURIs) > 5 {
+		return nil, oauthErr(400, "invalid_redirect_uri", "servono da 1 a 5 redirect_uris")
+	}
+	uris := []string{}
+	for _, u := range in.RedirectURIs {
+		if !ValidRedirectURI(u) {
+			return nil, oauthErr(400, "invalid_redirect_uri", "redirect_uri non ammesso: solo https oppure http verso 127.0.0.1, [::1] o localhost")
+		}
+		if !slices.Contains(uris, u) {
+			uris = append(uris, u)
+		}
+	}
+	for _, g := range in.GrantTypes {
+		if g != "authorization_code" && g != "refresh_token" {
+			return nil, oauthErr(400, "invalid_client_metadata", "grant_types ammessi: authorization_code e refresh_token")
+		}
+	}
+	for _, rt := range in.ResponseTypes {
+		if rt != "code" {
+			return nil, oauthErr(400, "invalid_client_metadata", "response_types ammesso: code")
+		}
+	}
+	if m := in.TokenEndpointAuthMethod; m != "" && m != "none" && m != "client_secret_post" && m != "client_secret_basic" {
+		return nil, oauthErr(400, "invalid_client_metadata", "token_endpoint_auth_method ammesso: none")
+	}
+	if _, err := parseScope(in.Scope); err != nil {
+		return nil, oauthErr(400, "invalid_client_metadata", "scope ammessi: mcp:read e mcp:write")
+	}
+	return uris, nil
+}
+
+// insertOAuthClient scrive il client se la registrazione è accesa e c'è posto, e ne traccia la creazione.
+func insertOAuthClient(ctx context.Context, tx pgx.Tx, c *OAuthClient, ip netip.Addr) error {
+	st, err := oauthSettings(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if !st.Enabled {
+		return ErrOAuthOff
+	}
+	if !st.RegistrationEnabled {
+		return oauthErr(403, "access_denied", "la registrazione dinamica dei client è spenta in questa istanza")
+	}
+	q := authsql.New(tx)
+	n, err := q.CountActiveOAuthClients(ctx)
+	if err != nil {
+		return err
+	}
+	if n >= MaxOAuthClients {
+		return oauthErr(503, "temporarily_unavailable", "troppi client registrati: riprova più tardi")
+	}
+	created, err := q.InsertOAuthClient(ctx, authsql.InsertOAuthClientParams{Name: c.Name, ClientUri: c.ClientURI, SoftwareID: c.SoftwareID,
+		SoftwareVersion: c.SoftwareVersion, RedirectUris: c.RedirectURIs, CreatedIp: ipOrNil(ip)})
+	if err != nil {
+		return err
+	}
+	c.ID, c.CreatedAt = created.ID, created.CreatedAt
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.client_register", EntityType: "oauth_client", EntityID: c.ID, IP: ip},
+		oauthClientRegisterPayload{RedirectHosts: redirectHosts(c.RedirectURIs), SoftwareID: c.SoftwareID})
 }
 
 func redirectHosts(uris []string) []string {

@@ -65,102 +65,35 @@ var ErrInitialized = errors.New("istanza già configurata")
 var ErrSlugTaken = errors.New("esiste già un tenant con questo identificativo")
 
 func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
-	in.Slug = strings.ToLower(strings.TrimSpace(in.Slug))
-	in.AdminEmail = strings.ToLower(strings.TrimSpace(in.AdminEmail))
-	if !slugRe.MatchString(in.Slug) {
-		return Created{}, fmt.Errorf("identificativo non valido %q: minuscole, cifre e trattini, 2-63 caratteri", in.Slug)
-	}
-	if strings.TrimSpace(in.Name) == "" || in.AdminEmail == "" || !strings.Contains(in.AdminEmail, "@") {
-		return Created{}, errors.New("servono nome del tenant ed email dell'amministratore")
-	}
-	if in.AdminName == "" {
-		in.AdminName = in.AdminEmail
-	}
-	if in.BaseCurrency == "" {
-		in.BaseCurrency = "EUR"
-	}
-	if in.Language != "" && !i18n.OK(in.Language) {
-		return Created{}, fmt.Errorf("lingua non supportata %q", in.Language)
+	in, err := normalizeCreateInput(in)
+	if err != nil {
+		return Created{}, err
 	}
 	lang := i18n.Norm(in.Language)
 	out := Created{TenantID: db.NewID(), AdminMemberID: db.NewID()}
 
-	err := pgx.BeginFunc(ctx, d.Owner, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, d.Owner, func(tx pgx.Tx) error {
 		q := tenantsql.New(tx)
 		if in.FirstInstance {
-			// Il blocco di tabella non ha una forma in sqlc: serve a rendere atomico il controllo di istanza vuota.
-			if _, err := tx.Exec(ctx, "lock table tenants, accounts in share row exclusive mode"); err != nil {
+			if err := ensureInstanceEmpty(ctx, tx, q); err != nil {
 				return err
-			}
-			used, err := q.InstanceUsed(ctx)
-			if err != nil {
-				return err
-			}
-			if used {
-				return ErrInitialized
 			}
 		}
-		if err := q.InsertTenant(ctx, tenantsql.InsertTenantParams{ID: out.TenantID, Slug: in.Slug, Name: in.Name, BaseCurrency: in.BaseCurrency}); err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-				return ErrSlugTaken
-			}
+		if err := insertTenantRow(ctx, q, in, out.TenantID); err != nil {
 			return err
 		}
 		// Da qui in poi la transazione è legata al nuovo tenant e soggetta alla RLS (audit compreso).
 		if err := bindTenant(ctx, tx, out.TenantID); err != nil {
 			return err
 		}
-		roleIDs, err := seedRoles(ctx, tx, out.TenantID, lang)
-		if err != nil {
+		if err := seedTenantBase(ctx, tx, q, in, lang, &out); err != nil {
 			return err
 		}
-		allMembers := db.NewID()
-		if err := q.InsertAllMembersGroup(ctx, tenantsql.InsertAllMembersGroupParams{TenantID: out.TenantID, ID: allMembers, Name: i18n.T(lang, "tenant.all_members")}); err != nil {
+		if err := provisionTenant(ctx, tx, in, lang, out.AdminMemberID); err != nil {
 			return err
-		}
-		if in.Language != "" {
-			if err := q.InsertTenantLanguage(ctx, tenantsql.InsertTenantLanguageParams{TenantID: out.TenantID, Locale: lang}); err != nil {
-				return err
-			}
-		}
-		if err := ensureAdminAccount(ctx, q, in, &out); err != nil {
-			return err
-		}
-		if err := seedAdmin(ctx, q, in, out, allMembers, roleIDs["tenant_admin"]); err != nil {
-			return err
-		}
-		// I tipi base di collegamento servono a ogni organizzazione (collegamenti dalla scheda). L'ambiente di prova
-		// nasce vuoto (nessuna configurazione iniziale) e li riceve copiando quelli del principale.
-		if len(in.Provision) > 0 {
-			if err := engine.EnsureBaseRelations(ctx, tx); err != nil {
-				return err
-			}
-		}
-		for _, p := range in.Provision {
-			if err := p(ctx, tx, out.AdminMemberID); err != nil {
-				return fmt.Errorf("configurazione iniziale: %w", err)
-			}
-		}
-		// I tipi secondari standard ricevono il prefisso fisso della chiave (engine/keys.go).
-		if err := engine.EnsureRefPrefixes(ctx, tx, ""); err != nil {
-			return err
-		}
-		if err := Localize(ctx, tx, lang); err != nil {
-			return fmt.Errorf("lingua dei dati di partenza: %w", err)
 		}
 		if in.FirstInstance {
-			if !out.NewAccount {
-				return ErrInitialized
-			}
-			// Il ruolo applicativo non può promuovere un account: si torna al proprietario per la sola promozione.
-			if _, err := tx.Exec(ctx, "reset role"); err != nil {
-				return err
-			}
-			if err := q.MarkPlatformAdmin(ctx, out.AdminAccountID); err != nil {
-				return err
-			}
-			if err := bindTenant(ctx, tx, out.TenantID); err != nil {
+			if err := promoteFirstAdmin(ctx, tx, q, out); err != nil {
 				return err
 			}
 		}
@@ -170,6 +103,116 @@ func Create(ctx context.Context, d *db.DB, in CreateInput) (Created, error) {
 		}, createPayload{Slug: in.Slug, BaseCurrency: in.BaseCurrency, FirstInstance: in.FirstInstance})
 	})
 	return out, err
+}
+
+// normalizeCreateInput ripulisce e convalida i dati di ingresso prima di aprire la transazione.
+func normalizeCreateInput(in CreateInput) (CreateInput, error) {
+	in.Slug = strings.ToLower(strings.TrimSpace(in.Slug))
+	in.AdminEmail = strings.ToLower(strings.TrimSpace(in.AdminEmail))
+	if !slugRe.MatchString(in.Slug) {
+		return in, fmt.Errorf("identificativo non valido %q: minuscole, cifre e trattini, 2-63 caratteri", in.Slug)
+	}
+	if strings.TrimSpace(in.Name) == "" || in.AdminEmail == "" || !strings.Contains(in.AdminEmail, "@") {
+		return in, errors.New("servono nome del tenant ed email dell'amministratore")
+	}
+	if in.AdminName == "" {
+		in.AdminName = in.AdminEmail
+	}
+	if in.BaseCurrency == "" {
+		in.BaseCurrency = "EUR"
+	}
+	if in.Language != "" && !i18n.OK(in.Language) {
+		return in, fmt.Errorf("lingua non supportata %q", in.Language)
+	}
+	return in, nil
+}
+
+// ensureInstanceEmpty rende atomico il controllo di istanza vuota per la prima organizzazione.
+func ensureInstanceEmpty(ctx context.Context, tx pgx.Tx, q *tenantsql.Queries) error {
+	// Il blocco di tabella non ha una forma in sqlc: serve a rendere atomico il controllo di istanza vuota.
+	if _, err := tx.Exec(ctx, "lock table tenants, accounts in share row exclusive mode"); err != nil {
+		return err
+	}
+	used, err := q.InstanceUsed(ctx)
+	if err != nil {
+		return err
+	}
+	if used {
+		return ErrInitialized
+	}
+	return nil
+}
+
+// insertTenantRow scrive la riga del tenant e traduce la collisione di identificativo in ErrSlugTaken.
+func insertTenantRow(ctx context.Context, q *tenantsql.Queries, in CreateInput, tenantID string) error {
+	if err := q.InsertTenant(ctx, tenantsql.InsertTenantParams{ID: tenantID, Slug: in.Slug, Name: in.Name, BaseCurrency: in.BaseCurrency}); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return ErrSlugTaken
+		}
+		return err
+	}
+	return nil
+}
+
+// seedTenantBase crea ruoli, gruppo di tutti i membri, lingua e l'amministratore iniziale.
+func seedTenantBase(ctx context.Context, tx pgx.Tx, q *tenantsql.Queries, in CreateInput, lang string, out *Created) error {
+	roleIDs, err := seedRoles(ctx, tx, out.TenantID, lang)
+	if err != nil {
+		return err
+	}
+	allMembers := db.NewID()
+	if err := q.InsertAllMembersGroup(ctx, tenantsql.InsertAllMembersGroupParams{TenantID: out.TenantID, ID: allMembers, Name: i18n.T(lang, "tenant.all_members")}); err != nil {
+		return err
+	}
+	if in.Language != "" {
+		if err := q.InsertTenantLanguage(ctx, tenantsql.InsertTenantLanguageParams{TenantID: out.TenantID, Locale: lang}); err != nil {
+			return err
+		}
+	}
+	if err := ensureAdminAccount(ctx, q, in, out); err != nil {
+		return err
+	}
+	return seedAdmin(ctx, q, in, *out, allMembers, roleIDs["tenant_admin"])
+}
+
+// provisionTenant applica i tipi base, la configurazione iniziale, i prefissi e la lingua dei dati di partenza.
+func provisionTenant(ctx context.Context, tx pgx.Tx, in CreateInput, lang, adminMemberID string) error {
+	// I tipi base di collegamento servono a ogni organizzazione (collegamenti dalla scheda). L'ambiente di prova
+	// nasce vuoto (nessuna configurazione iniziale) e li riceve copiando quelli del principale.
+	if len(in.Provision) > 0 {
+		if err := engine.EnsureBaseRelations(ctx, tx); err != nil {
+			return err
+		}
+	}
+	for _, p := range in.Provision {
+		if err := p(ctx, tx, adminMemberID); err != nil {
+			return fmt.Errorf("configurazione iniziale: %w", err)
+		}
+	}
+	// I tipi secondari standard ricevono il prefisso fisso della chiave (engine/keys.go).
+	if err := engine.EnsureRefPrefixes(ctx, tx, ""); err != nil {
+		return err
+	}
+	if err := Localize(ctx, tx, lang); err != nil {
+		return fmt.Errorf("lingua dei dati di partenza: %w", err)
+	}
+	return nil
+}
+
+// promoteFirstAdmin promuove ad amministratore di piattaforma l'account della prima istanza.
+func promoteFirstAdmin(ctx context.Context, tx pgx.Tx, q *tenantsql.Queries, out Created) error {
+	if !out.NewAccount {
+		return ErrInitialized
+	}
+	// Il ruolo applicativo non può promuovere un account: si torna al proprietario per la sola promozione.
+	if _, err := tx.Exec(ctx, "reset role"); err != nil {
+		return err
+	}
+	if err := q.MarkPlatformAdmin(ctx, out.AdminAccountID); err != nil {
+		return err
+	}
+	return bindTenant(ctx, tx, out.TenantID)
 }
 
 // seedRoles crea i ruoli di sistema del tenant appena nato e restituisce gli id di quelli

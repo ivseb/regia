@@ -110,64 +110,16 @@ func (c *Calendar) Prepare() error {
 	if len(c.Country) != 0 && len(c.Country) != 2 {
 		return bad("country", "validation.calendar.country", "il paese è un codice di due lettere (per esempio IT)")
 	}
-	var wd [7]bool
-	n := 0
-	for _, d := range c.Week {
-		if d < 1 || d > 7 {
-			return bad("week", "validation.calendar.week", "i giorni della settimana vanno da 1 (lunedì) a 7 (domenica)")
-		}
-		i := d % 7 // 7 = domenica = time.Sunday (0)
-		if !wd[i] {
-			wd[i] = true
-			n++
-		}
-	}
-	if n == 0 {
-		return bad("week", "validation.calendar.week_empty", "scegli almeno un giorno lavorativo della settimana")
-	}
-	c.Week = c.Week[:0:0]
-	for d := 1; d <= 7; d++ {
-		if wd[d%7] {
-			c.Week = append(c.Week, d)
-		}
+	wd, err := c.normalizeWeek()
+	if err != nil {
+		return err
 	}
 	if len(c.Days) > MaxDays {
 		return bad("days", "validation.calendar.days_many", "al massimo %d giorni speciali per calendario", MaxDays)
 	}
 	for i := range c.Days {
-		s := &c.Days[i]
-		s.Name = strings.TrimSpace(s.Name)
-		if s.Name == "" {
-			return bad("days", "validation.calendar.day_name", "ogni giorno speciale ha bisogno di un nome")
-		}
-		if utf8.RuneCountInString(s.Name) > MaxNameLen {
-			return bad("days", "validation.calendar.name_long", "il nome è lungo al massimo %d caratteri", MaxNameLen)
-		}
-		ok := false
-		for _, k := range Kinds {
-			ok = ok || s.Kind == k
-		}
-		if !ok {
-			return bad("days", "validation.calendar.day_kind", "tipo di giorno non valido")
-		}
-		var err error
-		if s.from, err = Parse(s.From); err != nil {
-			return bad("days", "validation.calendar.day_date", "data non valida (AAAA-MM-GG)")
-		}
-		if strings.TrimSpace(s.To) == "" {
-			s.To = s.From
-		}
-		if s.to, err = Parse(s.To); err != nil {
-			return bad("days", "validation.calendar.day_date", "data non valida (AAAA-MM-GG)")
-		}
-		if s.to.Before(s.from) {
-			return bad("days", "validation.calendar.day_order", "la data finale è prima di quella iniziale")
-		}
-		if s.from.Year() < 2000 || s.to.Year() > 2100 {
-			return bad("days", "validation.calendar.day_year", "usa date tra il 2000 e il 2100")
-		}
-		if s.to.Sub(s.from) >= maxSpan*24*time.Hour || (s.Yearly && s.to.Sub(s.from) >= 365*24*time.Hour) {
-			return bad("days", "validation.calendar.day_span", "un periodo dura al massimo un anno")
+		if err := c.Days[i].normalize(); err != nil {
+			return err
 		}
 	}
 	c.wd = [7]bool{}
@@ -179,6 +131,70 @@ func (c *Calendar) Prepare() error {
 		}
 	}
 	c.years = nil
+	return nil
+}
+
+// normalizeWeek convalida i giorni lavorativi, li riordina senza doppioni e restituisce la tabella per giorno.
+func (c *Calendar) normalizeWeek() ([7]bool, error) {
+	var wd [7]bool
+	n := 0
+	for _, d := range c.Week {
+		if d < 1 || d > 7 {
+			return wd, bad("week", "validation.calendar.week", "i giorni della settimana vanno da 1 (lunedì) a 7 (domenica)")
+		}
+		i := d % 7 // 7 = domenica = time.Sunday (0)
+		if !wd[i] {
+			wd[i] = true
+			n++
+		}
+	}
+	if n == 0 {
+		return wd, bad("week", "validation.calendar.week_empty", "scegli almeno un giorno lavorativo della settimana")
+	}
+	c.Week = c.Week[:0:0]
+	for d := 1; d <= 7; d++ {
+		if wd[d%7] {
+			c.Week = append(c.Week, d)
+		}
+	}
+	return wd, nil
+}
+
+// normalize convalida un giorno speciale e ne prepara le date interne.
+func (s *Special) normalize() error {
+	s.Name = strings.TrimSpace(s.Name)
+	if s.Name == "" {
+		return bad("days", "validation.calendar.day_name", "ogni giorno speciale ha bisogno di un nome")
+	}
+	if utf8.RuneCountInString(s.Name) > MaxNameLen {
+		return bad("days", "validation.calendar.name_long", "il nome è lungo al massimo %d caratteri", MaxNameLen)
+	}
+	ok := false
+	for _, k := range Kinds {
+		ok = ok || s.Kind == k
+	}
+	if !ok {
+		return bad("days", "validation.calendar.day_kind", "tipo di giorno non valido")
+	}
+	var err error
+	if s.from, err = Parse(s.From); err != nil {
+		return bad("days", "validation.calendar.day_date", "data non valida (AAAA-MM-GG)")
+	}
+	if strings.TrimSpace(s.To) == "" {
+		s.To = s.From
+	}
+	if s.to, err = Parse(s.To); err != nil {
+		return bad("days", "validation.calendar.day_date", "data non valida (AAAA-MM-GG)")
+	}
+	if s.to.Before(s.from) {
+		return bad("days", "validation.calendar.day_order", "la data finale è prima di quella iniziale")
+	}
+	if s.from.Year() < 2000 || s.to.Year() > 2100 {
+		return bad("days", "validation.calendar.day_year", "usa date tra il 2000 e il 2100")
+	}
+	if s.to.Sub(s.from) >= maxSpan*24*time.Hour || (s.Yearly && s.to.Sub(s.from) >= 365*24*time.Hour) {
+		return bad("days", "validation.calendar.day_span", "un periodo dura al massimo un anno")
+	}
 	return nil
 }
 

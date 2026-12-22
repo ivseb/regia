@@ -97,51 +97,19 @@ func Seed(ctx context.Context, d *db.DB, o SeedOptions, log *slog.Logger) error 
 	if o.Members != 0 && (o.Members < 301 || o.Members > 100_000) {
 		return fmt.Errorf("members deve essere compreso fra 301 e 100000 oppure 0 per il valore predefinito")
 	}
-	var exists bool
-	if err := d.Owner.QueryRow(ctx, "select exists (select 1 from tenants where slug = $1)", o.Slug).Scan(&exists); err != nil {
+	if err := ensureBenchTenant(ctx, d, o); err != nil {
 		return err
-	}
-	if !exists {
-		if _, err := tenant.Create(ctx, d, tenant.CreateInput{
-			Slug: o.Slug, Name: "Benchmark " + o.Slug, AdminEmail: "admin@" + o.Slug + ".test", AdminName: "Admin benchmark",
-			AdminPassword: o.Password, Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision,
-				finance.Provision, reviews.Provision, work.Provision, requirements.Provision},
-		}); err != nil {
-			return err
-		}
 	}
 	x, err := lookup(ctx, d, o.Slug)
 	if err != nil {
 		return err
 	}
-	var already int
-	if err := d.Owner.QueryRow(ctx, "select count(*) from elements where tenant_id = $1", x.tenant).Scan(&already); err != nil {
+	current, people, err := planPeople(ctx, d, o, x)
+	if err != nil {
 		return err
 	}
-	if already > 0 {
-		return fmt.Errorf("il tenant %s contiene già %d elementi: usa un tenant nuovo", o.Slug, already)
-	}
-	var current int
-	if err := d.Owner.QueryRow(ctx, "select count(*) from members where tenant_id=$1", x.tenant).Scan(&current); err != nil {
+	if err := seedProfiles(ctx, d, o, x); err != nil {
 		return err
-	}
-	people := 300
-	if o.Members != 0 {
-		people = o.Members - current
-		if people < 300 {
-			return fmt.Errorf("servono almeno 300 persone aggiuntive, il tenant ha già %d membri", current)
-		}
-	}
-	if o.Profiles < 0 || o.Profiles > people-30 {
-		return fmt.Errorf("account di prova non compatibili con il numero di membri")
-	}
-	for i := 0; i < o.Profiles; i++ {
-		role := profileRole(i)
-		id, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: o.Slug, Email: fmt.Sprintf("bench%03d@%s.test", i, o.Slug), Name: fmt.Sprintf("Prova %s %03d", role, i), Password: o.Password, Roles: []string{role}})
-		if err != nil {
-			return err
-		}
-		x.members = append(x.members, id)
 	}
 	if err := seedPeople(ctx, d, x, people-o.Profiles); err != nil {
 		return err
@@ -160,16 +128,8 @@ func Seed(ctx context.Context, d *db.DB, o SeedOptions, log *slog.Logger) error 
 		}
 	}
 	rnd := rand.New(rand.NewPCG(42, uint64(o.Elements)))
-	start := time.Now()
-	for from := 0; from < nreq; from += o.Batch {
-		n := min(o.Batch, nreq-from)
-		if err := seedBatch(ctx, d, x, rnd, from, n); err != nil {
-			return err
-		}
-		done := from + n
-		el := time.Since(start)
-		log.Info("caricamento", "richieste", done, "di", nreq, "trascorso", el.Round(time.Second),
-			"stima_fine", (time.Duration(float64(el) / float64(done) * float64(nreq-done))).Round(time.Second))
+	if err := seedRequestBatches(ctx, d, o, x, rnd, nreq, log); err != nil {
+		return err
 	}
 	if _, err := d.Owner.Exec(ctx, "update spaces set next_number = $2 where id = $1", x.space, nreq+1); err != nil {
 		return err
@@ -188,6 +148,77 @@ func Seed(ctx context.Context, d *db.DB, o SeedOptions, log *slog.Logger) error 
 	log.Info("statistiche del planner (ANALYZE)")
 	_, err = d.Owner.Exec(ctx, "analyze")
 	return err
+}
+
+// ensureBenchTenant crea il tenant di prova se manca.
+func ensureBenchTenant(ctx context.Context, d *db.DB, o SeedOptions) error {
+	var exists bool
+	if err := d.Owner.QueryRow(ctx, "select exists (select 1 from tenants where slug = $1)", o.Slug).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+	_, err := tenant.Create(ctx, d, tenant.CreateInput{
+		Slug: o.Slug, Name: "Benchmark " + o.Slug, AdminEmail: "admin@" + o.Slug + ".test", AdminName: "Admin benchmark",
+		AdminPassword: o.Password, Provision: []tenant.Provisioner{demand.Provision, architecture.Provision, portfolio.Provision,
+			finance.Provision, reviews.Provision, work.Provision, requirements.Provision},
+	})
+	return err
+}
+
+// planPeople controlla che il tenant sia vuoto e calcola quante persone aggiungere, oltre ai membri già presenti.
+func planPeople(ctx context.Context, d *db.DB, o SeedOptions, x *ids) (current, people int, err error) {
+	var already int
+	if err := d.Owner.QueryRow(ctx, "select count(*) from elements where tenant_id = $1", x.tenant).Scan(&already); err != nil {
+		return 0, 0, err
+	}
+	if already > 0 {
+		return 0, 0, fmt.Errorf("il tenant %s contiene già %d elementi: usa un tenant nuovo", o.Slug, already)
+	}
+	if err := d.Owner.QueryRow(ctx, "select count(*) from members where tenant_id=$1", x.tenant).Scan(&current); err != nil {
+		return 0, 0, err
+	}
+	people = 300
+	if o.Members != 0 {
+		people = o.Members - current
+		if people < 300 {
+			return 0, 0, fmt.Errorf("servono almeno 300 persone aggiuntive, il tenant ha già %d membri", current)
+		}
+	}
+	if o.Profiles < 0 || o.Profiles > people-30 {
+		return 0, 0, fmt.Errorf("account di prova non compatibili con il numero di membri")
+	}
+	return current, people, nil
+}
+
+// seedProfiles crea gli account di prova, uno per profilo, e li aggiunge ai membri.
+func seedProfiles(ctx context.Context, d *db.DB, o SeedOptions, x *ids) error {
+	for i := 0; i < o.Profiles; i++ {
+		role := profileRole(i)
+		id, err := tenant.AddMember(ctx, d, tenant.MemberInput{TenantSlug: o.Slug, Email: fmt.Sprintf("bench%03d@%s.test", i, o.Slug), Name: fmt.Sprintf("Prova %s %03d", role, i), Password: o.Password, Roles: []string{role}})
+		if err != nil {
+			return err
+		}
+		x.members = append(x.members, id)
+	}
+	return nil
+}
+
+// seedRequestBatches carica le richieste a lotti, con la stima della fine nel log.
+func seedRequestBatches(ctx context.Context, d *db.DB, o SeedOptions, x *ids, rnd *rand.Rand, nreq int, log *slog.Logger) error {
+	start := time.Now()
+	for from := 0; from < nreq; from += o.Batch {
+		n := min(o.Batch, nreq-from)
+		if err := seedBatch(ctx, d, x, rnd, from, n); err != nil {
+			return err
+		}
+		done := from + n
+		el := time.Since(start)
+		log.Info("caricamento", "richieste", done, "di", nreq, "trascorso", el.Round(time.Second),
+			"stima_fine", (time.Duration(float64(el) / float64(done) * float64(nreq-done))).Round(time.Second))
+	}
+	return nil
 }
 
 func lookup(ctx context.Context, d *db.DB, slug string) (*ids, error) {
@@ -285,85 +316,99 @@ func pickState(r *rand.Rand) string {
 	return "Chiusa"
 }
 
-func seedBatch(ctx context.Context, d *db.DB, x *ids, r *rand.Rand, from, n int) error {
-	now := time.Now().UTC()
-	var elems, ext, sh, vals, acts, reqs, steps [][]any
+// seedRows sono le righe di un lotto di richieste, una lista per tabella da caricare con COPY.
+type seedRows struct {
+	elems, ext, sh, vals, acts, reqs, steps [][]any
 	// budgeted: le richieste in approvazione o oltre hanno il budget approvato, come vuole il processo di
 	// partenza (la richiesta si approva dopo il budget): id e importo.
-	var budgeted [][2]any
+	budgeted [][2]any
+}
+
+func seedBatch(ctx context.Context, d *db.DB, x *ids, r *rand.Rand, from, n int) error {
+	now := time.Now().UTC()
+	b := &seedRows{}
 	for i := 0; i < n; i++ {
-		num := int64(from + i + 1)
-		id := db.NewID()
-		st := pickState(r)
-		created := now.Add(-time.Duration(r.Int64N(int64(3 * 365 * 24 * time.Hour))))
-		updated := created.Add(time.Duration(r.Int64N(int64(now.Sub(created)) + 1)))
-		var resolved any
-		if c := x.categories[st]; c == "done" || c == "cancelled" {
-			resolved = updated
-		}
-		title := strings.TrimSpace(fmt.Sprintf("%s %s %s", actions[r.IntN(len(actions))], objects[r.IntN(len(objects))], qualifiers[r.IntN(len(qualifiers))]))
-		body := sentences[r.IntN(len(sentences))] + " " + sentences[r.IntN(len(sentences))] + " " + sentences[r.IntN(len(sentences))]
-		reporter := x.members[r.IntN(len(x.members))]
-		urg := x.urgency[r.IntN(len(x.urgency))]
-		fv := map[string]any{"urgenza": urg}
-		users := 1 + r.IntN(1000) // campo personalizzato numerico "utenti" (query con >, <, intervalli)
-		if x.usersField != "" {
-			fv["utenti"] = users
-		}
-		fields, _ := json.Marshal(fv)
-		elems = append(elems, []any{x.tenant, id, x.space, x.typ, num, title, body, x.states[st], reporter, string(fields), reporter, reporter, created, updated, resolved})
+		b.addRequest(x, r, now, int64(from+i+1))
+	}
+	return b.copyAll(ctx, d, x)
+}
 
-		low := int64(r.IntN(500)+5) * 1_000_00 // 5k - 505k €
-		high := low + int64(r.IntN(200))*1_000_00
-		var lowA, highA any
-		if st != "Bozza" && st != "Inviata" && st != "Triage" {
-			lowA, highA = low, high
-		}
-		ext = append(ext, []any{x.tenant, id, x.units[r.IntN(len(x.units))], driversList[r.IntN(len(driversList))], r.IntN(10) == 0, lowA, highA, "EUR"})
+// addRequest genera le righe di una richiesta con numero num, consumando il generatore sempre nello stesso ordine.
+func (b *seedRows) addRequest(x *ids, r *rand.Rand, now time.Time, num int64) {
+	id := db.NewID()
+	st := pickState(r)
+	created := now.Add(-time.Duration(r.Int64N(int64(3 * 365 * 24 * time.Hour))))
+	updated := created.Add(time.Duration(r.Int64N(int64(now.Sub(created)) + 1)))
+	var resolved any
+	if c := x.categories[st]; c == "done" || c == "cancelled" {
+		resolved = updated
+	}
+	title := strings.TrimSpace(fmt.Sprintf("%s %s %s", actions[r.IntN(len(actions))], objects[r.IntN(len(objects))], qualifiers[r.IntN(len(qualifiers))]))
+	body := sentences[r.IntN(len(sentences))] + " " + sentences[r.IntN(len(sentences))] + " " + sentences[r.IntN(len(sentences))]
+	reporter := x.members[r.IntN(len(x.members))]
+	urg := x.urgency[r.IntN(len(x.urgency))]
+	fv := map[string]any{"urgenza": urg}
+	users := 1 + r.IntN(1000) // campo personalizzato numerico "utenti" (query con >, <, intervalli)
+	if x.usersField != "" {
+		fv["utenti"] = users
+	}
+	fields, _ := json.Marshal(fv)
+	b.elems = append(b.elems, []any{x.tenant, id, x.space, x.typ, num, title, body, x.states[st], reporter, string(fields), reporter, reporter, created, updated, resolved})
 
-		sponsor := x.sponsors[r.IntN(len(x.sponsors))]
-		sh = append(sh,
-			[]any{x.tenant, id, x.roles["requester"], reporter, nil},
-			[]any{x.tenant, id, x.roles["sponsor"], sponsor, nil},
-			[]any{x.tenant, id, x.roles["demand_manager"], nil, x.dmGroup},
-			[]any{x.tenant, id, x.roles["pmo"], nil, x.pmoGroup})
-		vals = append(vals, []any{x.tenant, id, x.urgencyField, 0, nil, urg})
-		if x.usersField != "" {
-			vals = append(vals, []any{x.tenant, id, x.usersField, 0, users, nil})
-		}
-		acts = append(acts,
-			[]any{x.tenant, id, reporter, "created", nil, `{"type":"business_request","state":"Bozza"}`, created},
-			[]any{x.tenant, id, reporter, "state", "state", fmt.Sprintf(`{"name":%q}`, st), updated})
+	low := int64(r.IntN(500)+5) * 1_000_00 // 5k - 505k €
+	high := low + int64(r.IntN(200))*1_000_00
+	var lowA, highA any
+	if st != "Bozza" && st != "Inviata" && st != "Triage" {
+		lowA, highA = low, high
+	}
+	b.ext = append(b.ext, []any{x.tenant, id, x.units[r.IntN(len(x.units))], driversList[r.IntN(len(driversList))], r.IntN(10) == 0, lowA, highA, "EUR"})
 
-		// Approvazioni: in corso per lo stato "Approvazione", concluse per gli stati successivi.
-		if st == "Approvazione" || st == "Pianificazione" || st == "In esecuzione" {
-			reqID := db.NewID()
-			status, dec := "approved", "approved"
-			var closed any = updated
-			if st == "Approvazione" {
-				status, dec, closed = "pending", "pending", nil
-			}
-			reqs = append(reqs, []any{x.tenant, reqID, id, x.policy, "Approvazione", "stage_gate", status, highA, reporter, updated, closed})
-			budgeted = append(budgeted, [2]any{id, high})
-			steps = append(steps, []any{x.tenant, db.NewID(), reqID, 1, 1, "sponsor", dec})
-			if high > 5_000_000 {
-				steps = append(steps, []any{x.tenant, db.NewID(), reqID, 2, 2, "pmo", dec})
-			}
+	sponsor := x.sponsors[r.IntN(len(x.sponsors))]
+	b.sh = append(b.sh,
+		[]any{x.tenant, id, x.roles["requester"], reporter, nil},
+		[]any{x.tenant, id, x.roles["sponsor"], sponsor, nil},
+		[]any{x.tenant, id, x.roles["demand_manager"], nil, x.dmGroup},
+		[]any{x.tenant, id, x.roles["pmo"], nil, x.pmoGroup})
+	b.vals = append(b.vals, []any{x.tenant, id, x.urgencyField, 0, nil, urg})
+	if x.usersField != "" {
+		b.vals = append(b.vals, []any{x.tenant, id, x.usersField, 0, users, nil})
+	}
+	b.acts = append(b.acts,
+		[]any{x.tenant, id, reporter, "created", nil, `{"type":"business_request","state":"Bozza"}`, created},
+		[]any{x.tenant, id, reporter, "state", "state", fmt.Sprintf(`{"name":%q}`, st), updated})
+
+	// Approvazioni: in corso per lo stato "Approvazione", concluse per gli stati successivi.
+	if st == "Approvazione" || st == "Pianificazione" || st == "In esecuzione" {
+		reqID := db.NewID()
+		status, dec := "approved", "approved"
+		var closed any = updated
+		if st == "Approvazione" {
+			status, dec, closed = "pending", "pending", nil
+		}
+		b.reqs = append(b.reqs, []any{x.tenant, reqID, id, x.policy, "Approvazione", "stage_gate", status, highA, reporter, updated, closed})
+		b.budgeted = append(b.budgeted, [2]any{id, high})
+		b.steps = append(b.steps, []any{x.tenant, db.NewID(), reqID, 1, 1, "sponsor", dec})
+		if high > 5_000_000 {
+			b.steps = append(b.steps, []any{x.tenant, db.NewID(), reqID, 2, 2, "pmo", dec})
 		}
 	}
+}
+
+// copyAll carica le righe del lotto con COPY in un'unica transazione e scrive i budget delle richieste in approvazione.
+func (b *seedRows) copyAll(ctx context.Context, d *db.DB, x *ids) error {
 	return pgx.BeginFunc(ctx, d.Owner, func(tx pgx.Tx) error {
 		copies := []struct {
 			table string
 			cols  []string
 			rows  [][]any
 		}{
-			{"elements", []string{"tenant_id", "id", "space_id", "type_id", "number", "title", "body_text", "state_id", "reporter_id", "fields", "created_by", "updated_by", "created_at", "updated_at", "resolved_at"}, elems},
-			{"ext_demand", []string{"tenant_id", "element_id", "requesting_unit_id", "driver", "is_mandatory", "estimate_low_cents", "estimate_high_cents", "currency"}, ext},
-			{"role_assignments", []string{"tenant_id", "element_id", "role_id", "member_id", "group_id"}, sh},
-			{"element_values", []string{"tenant_id", "element_id", "field_id", "ord", "v_num", "v_ref"}, vals},
-			{"activities", []string{"tenant_id", "element_id", "actor_id", "kind", "field_key", "added", "created_at"}, acts},
-			{"approval_requests", []string{"tenant_id", "id", "element_id", "policy_id", "stage", "subject", "status", "amount_cents", "requested_by", "requested_at", "closed_at"}, reqs},
-			{"approval_steps", []string{"tenant_id", "id", "request_id", "ordinal", "parallel_group", "approver_role_key", "decision"}, steps},
+			{"elements", []string{"tenant_id", "id", "space_id", "type_id", "number", "title", "body_text", "state_id", "reporter_id", "fields", "created_by", "updated_by", "created_at", "updated_at", "resolved_at"}, b.elems},
+			{"ext_demand", []string{"tenant_id", "element_id", "requesting_unit_id", "driver", "is_mandatory", "estimate_low_cents", "estimate_high_cents", "currency"}, b.ext},
+			{"role_assignments", []string{"tenant_id", "element_id", "role_id", "member_id", "group_id"}, b.sh},
+			{"element_values", []string{"tenant_id", "element_id", "field_id", "ord", "v_num", "v_ref"}, b.vals},
+			{"activities", []string{"tenant_id", "element_id", "actor_id", "kind", "field_key", "added", "created_at"}, b.acts},
+			{"approval_requests", []string{"tenant_id", "id", "element_id", "policy_id", "stage", "subject", "status", "amount_cents", "requested_by", "requested_at", "closed_at"}, b.reqs},
+			{"approval_steps", []string{"tenant_id", "id", "request_id", "ordinal", "parallel_group", "approver_role_key", "decision"}, b.steps},
 		}
 		for _, c := range copies {
 			if len(c.rows) == 0 {
@@ -373,7 +418,7 @@ func seedBatch(ctx context.Context, d *db.DB, x *ids, r *rand.Rand, from, n int)
 				return fmt.Errorf("copy %s: %w", c.table, err)
 			}
 		}
-		return seedBudgets(ctx, tx, x.tenant, budgeted)
+		return seedBudgets(ctx, tx, x.tenant, b.budgeted)
 	})
 }
 

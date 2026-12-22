@@ -188,6 +188,25 @@ func New(o shared.Options) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
+	s.registerAreaRoutes(mux)
+	s.registerGovernanceRoutes(mux)
+	s.registerRemainingRoutes(mux)
+
+	app := s.Base(mux, shared.WithReason(profilehttp.WithBrowserLang(s.WithPrincipal(s.WithPerimeter(s.WithModules(s.Notify(mux)))))))
+	// SCIM (scim.go): token dell'organizzazione, niente sessione né withPrincipal.
+	scimMux := (&scimhttp.Server{State: s.State}).ScimHandler()
+	scim := s.Base(scimMux, scimMux)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == scimhttp.ScimPrefix || strings.HasPrefix(r.URL.Path, scimhttp.ScimPrefix+"/") {
+			scim.ServeHTTP(w, r)
+			return
+		}
+		app.ServeHTTP(w, r)
+	})
+}
+
+// registerAreaRoutes registra le rotte di salute e quelle delle aree funzionali, più il flusso degli eventi.
+func (s *Server) registerAreaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /readyz", s.ready)
 	mux.HandleFunc("GET /api/v1/health", s.health)
@@ -228,7 +247,10 @@ func (s *Server) Handler() http.Handler {
 	collabhttp.Register(mux, s.State)
 	privacyhttp.Register(mux, s.State)
 	mux.HandleFunc("GET /api/v1/events", shared.InTenant(s.StreamEvents))
+}
 
+// registerGovernanceRoutes crea i servizi di portafoglio e governo e registra le rotte che ne dipendono.
+func (s *Server) registerGovernanceRoutes(mux *http.ServeMux) {
 	s.Portfolio = portfolio.New(s.Engine)
 	s.GovernanceService = governance.New(s.Engine, s.Approvals)
 	s.GovernanceService.SetBudgets(governancehttp.GovBudgets{Finance: s.Finance})
@@ -240,6 +262,10 @@ func (s *Server) Handler() http.Handler {
 	governancehttp.RegisterSessions(mux, s.State)
 
 	governancehttp.RegisterMeetings(mux, s.State)
+}
+
+// registerRemainingRoutes registra le rotte delle altre aree, la risposta per i percorsi API inesistenti e l'interfaccia web.
+func (s *Server) registerRemainingRoutes(mux *http.ServeMux) {
 	financehttp.Register(mux, s.State)
 	assignmentshttp.Register(mux, s.State)
 	reorghttp.Register(mux, s.State)
@@ -266,18 +292,6 @@ func (s *Server) Handler() http.Handler {
 		shared.WriteProblem(w, r, http.StatusNotFound, "route.not_found", "percorso API inesistente")
 	})
 	mux.Handle("/", (&spahttp.Server{State: s.State}).Spa())
-
-	app := s.Base(mux, shared.WithReason(profilehttp.WithBrowserLang(s.WithPrincipal(s.WithPerimeter(s.WithModules(s.Notify(mux)))))))
-	// SCIM (scim.go): token dell'organizzazione, niente sessione né withPrincipal.
-	scimMux := (&scimhttp.Server{State: s.State}).ScimHandler()
-	scim := s.Base(scimMux, scimMux)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == scimhttp.ScimPrefix || strings.HasPrefix(r.URL.Path, scimhttp.ScimPrefix+"/") {
-			scim.ServeHTTP(w, r)
-			return
-		}
-		app.ServeHTTP(w, r)
-	})
 }
 
 func (s *Server) ready(w http.ResponseWriter, r *http.Request) {

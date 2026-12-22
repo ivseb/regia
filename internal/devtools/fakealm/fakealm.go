@@ -371,15 +371,7 @@ func (s *Server) collection(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "qccore.operation-forbidden", "Permission denied")
 		return
 	}
-	schema := map[string]bool{}
-	for _, f := range base {
-		schema[f] = true
-	}
-	for _, e := range proj[coll] {
-		for f := range e {
-			schema[f] = true
-		}
-	}
+	schema := collectionSchema(base, proj[coll])
 	q := r.URL.Query()
 	query := strings.TrimSuffix(strings.TrimPrefix(q.Get("query"), "{"), "}")
 	s.Queries[coll] = append(s.Queries[coll], query)
@@ -388,23 +380,70 @@ func (s *Server) collection(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "qccore.general-error", err.Error())
 		return
 	}
-	var fields []string
-	if f := q.Get("fields"); f != "" {
-		fields = strings.Split(f, ",")
-		for _, f := range fields {
-			if !schema[f] {
-				fail(w, http.StatusBadRequest, "qccore.general-error", "Field "+f+" not found for entity "+coll)
-				return
-			}
+	fields, err := requestedFields(q.Get("fields"), schema, coll)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "qccore.general-error", err.Error())
+		return
+	}
+	out := filterEntities(proj[coll], filter)
+	sortEntities(out, q.Get("order-by"))
+	start, _ := strconv.Atoi(q.Get("start-index"))
+	size, _ := strconv.Atoi(q.Get("page-size"))
+	if start < 1 {
+		start = 1
+	}
+	if size <= 0 {
+		size = 100
+	}
+	total := len(out)
+	from := min(start-1, total)
+	page := out[from:min(total, from+size)]
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"entities": entitiesOut(page, fields, coll), "TotalResults": total})
+}
+
+// collectionSchema è l'insieme dei campi noti: quelli di base più quelli presenti nelle entità caricate.
+func collectionSchema(base []string, entities []map[string]string) map[string]bool {
+	schema := map[string]bool{}
+	for _, f := range base {
+		schema[f] = true
+	}
+	for _, e := range entities {
+		for f := range e {
+			schema[f] = true
 		}
 	}
+	return schema
+}
+
+// requestedFields legge l'elenco dei campi chiesti e controlla che esistano; senza elenco restituisce nil.
+func requestedFields(list string, schema map[string]bool, coll string) ([]string, error) {
+	if list == "" {
+		return nil, nil
+	}
+	fields := strings.Split(list, ",")
+	for _, f := range fields {
+		if !schema[f] {
+			return nil, fmt.Errorf("Field %s not found for entity %s", f, coll)
+		}
+	}
+	return fields, nil
+}
+
+// filterEntities tiene le entità che passano il filtro, nell'ordine di caricamento.
+func filterEntities(all []map[string]string, filter func(map[string]string) bool) []map[string]string {
 	var out []map[string]string
-	for _, e := range proj[coll] {
+	for _, e := range all {
 		if filter(e) {
 			out = append(out, e)
 		}
 	}
-	order := strings.TrimSuffix(strings.TrimPrefix(q.Get("order-by"), "{"), "}")
+	return out
+}
+
+// sortEntities ordina secondo order-by (campo[ASC|DESC] separati da «;»), per id crescente se manca.
+func sortEntities(out []map[string]string, orderBy string) {
+	order := strings.TrimSuffix(strings.TrimPrefix(orderBy, "{"), "}")
 	if order == "" {
 		order = "id[ASC]"
 	}
@@ -420,31 +459,28 @@ func (s *Server) collection(w http.ResponseWriter, r *http.Request) {
 			return c
 		})
 	}
-	start, _ := strconv.Atoi(q.Get("start-index"))
-	size, _ := strconv.Atoi(q.Get("page-size"))
-	if start < 1 {
-		start = 1
-	}
-	if size <= 0 {
-		size = 100
-	}
-	total := len(out)
-	from := min(start-1, total)
-	page := out[from:min(total, from+size)]
-	type value struct {
-		Value string `json:"value,omitempty"`
-	}
-	type field struct {
-		Name   string  `json:"Name"`
-		Values []value `json:"values"`
-	}
-	type entity struct {
-		Fields []field `json:"Fields"`
-		Type   string  `json:"Type"`
-	}
-	res := make([]entity, 0, len(page))
+}
+
+// almValue, almField e almEntity sono la forma JSON delle entità nelle risposte di ALM.
+type almValue struct {
+	Value string `json:"value,omitempty"`
+}
+
+type almField struct {
+	Name   string     `json:"Name"`
+	Values []almValue `json:"values"`
+}
+
+type almEntity struct {
+	Fields []almField `json:"Fields"`
+	Type   string     `json:"Type"`
+}
+
+// entitiesOut converte la pagina nella forma di ALM, con i campi chiesti o tutti in ordine alfabetico.
+func entitiesOut(page []map[string]string, fields []string, coll string) []almEntity {
+	res := make([]almEntity, 0, len(page))
 	for _, e := range page {
-		var ent entity
+		var ent almEntity
 		ent.Type = strings.TrimSuffix(coll, "s")
 		names := fields
 		if names == nil {
@@ -454,18 +490,17 @@ func (s *Server) collection(w http.ResponseWriter, r *http.Request) {
 			slices.Sort(names)
 		}
 		for _, f := range names {
-			fl := field{Name: f, Values: []value{}}
+			fl := almField{Name: f, Values: []almValue{}}
 			if v := e[f]; v != "" {
-				fl.Values = append(fl.Values, value{Value: v})
+				fl.Values = append(fl.Values, almValue{Value: v})
 			} else {
-				fl.Values = append(fl.Values, value{}) // come ALM: un valore vuoto
+				fl.Values = append(fl.Values, almValue{}) // come ALM: un valore vuoto
 			}
 			ent.Fields = append(ent.Fields, fl)
 		}
 		res = append(res, ent)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"entities": res, "TotalResults": total})
+	return res
 }
 
 func compare(a, b string) int {
@@ -482,8 +517,7 @@ func compare(a, b string) int {
 // un termine è un valore (uguale), oppure un operatore (>=, <=, >, <, <>, =) e un valore;
 // i valori possono stare tra virgolette doppie o semplici.
 func parseQuery(q string, schema map[string]bool) (func(map[string]string) bool, error) {
-	type cond func(map[string]string) bool
-	var conds []cond
+	var conds []almCond
 	q = strings.TrimSpace(q)
 	for q != "" {
 		open := strings.Index(q, "[")
@@ -500,33 +534,7 @@ func parseQuery(q string, schema map[string]bool) (func(map[string]string) bool,
 		if !schema[field] {
 			return nil, fmt.Errorf("Field %s not found", field)
 		}
-		var terms []cond
-		for _, t := range strings.Split(expr, " or ") {
-			t = strings.TrimSpace(t)
-			op := "="
-			for _, o := range []string{">=", "<=", "<>", ">", "<", "="} {
-				if strings.HasPrefix(t, o) {
-					op, t = o, strings.TrimSpace(t[len(o):])
-					break
-				}
-			}
-			v := strings.Trim(t, `"'`)
-			f := field
-			switch op {
-			case "=":
-				terms = append(terms, func(e map[string]string) bool { return e[f] == v })
-			case "<>":
-				terms = append(terms, func(e map[string]string) bool { return e[f] != v })
-			case ">=":
-				terms = append(terms, func(e map[string]string) bool { return e[f] != "" && compare(e[f], v) >= 0 })
-			case ">":
-				terms = append(terms, func(e map[string]string) bool { return e[f] != "" && compare(e[f], v) > 0 })
-			case "<=":
-				terms = append(terms, func(e map[string]string) bool { return e[f] != "" && compare(e[f], v) <= 0 })
-			case "<":
-				terms = append(terms, func(e map[string]string) bool { return e[f] != "" && compare(e[f], v) < 0 })
-			}
-		}
+		terms := parseTerms(field, expr)
 		conds = append(conds, func(e map[string]string) bool {
 			for _, t := range terms {
 				if t(e) {
@@ -544,6 +552,48 @@ func parseQuery(q string, schema map[string]bool) (func(map[string]string) bool,
 		}
 		return true
 	}, nil
+}
+
+// almCond è una condizione su un'entità.
+type almCond func(map[string]string) bool
+
+// parseTerms traduce l'espressione di un campo: termini uniti da « or », ciascuno con il suo operatore.
+func parseTerms(field, expr string) []almCond {
+	var terms []almCond
+	for _, t := range strings.Split(expr, " or ") {
+		t = strings.TrimSpace(t)
+		op := "="
+		for _, o := range []string{">=", "<=", "<>", ">", "<", "="} {
+			if strings.HasPrefix(t, o) {
+				op, t = o, strings.TrimSpace(t[len(o):])
+				break
+			}
+		}
+		v := strings.Trim(t, `"'`)
+		if c := termCond(op, field, v); c != nil {
+			terms = append(terms, c)
+		}
+	}
+	return terms
+}
+
+// termCond dà la condizione di un operatore su un campo; nil per un operatore sconosciuto.
+func termCond(op, f, v string) almCond {
+	switch op {
+	case "=":
+		return func(e map[string]string) bool { return e[f] == v }
+	case "<>":
+		return func(e map[string]string) bool { return e[f] != v }
+	case ">=":
+		return func(e map[string]string) bool { return e[f] != "" && compare(e[f], v) >= 0 }
+	case ">":
+		return func(e map[string]string) bool { return e[f] != "" && compare(e[f], v) > 0 }
+	case "<=":
+		return func(e map[string]string) bool { return e[f] != "" && compare(e[f], v) <= 0 }
+	case "<":
+		return func(e map[string]string) bool { return e[f] != "" && compare(e[f], v) < 0 }
+	}
+	return nil
 }
 
 // Demo carica dati inventati nel dominio QUALITA: il progetto Ordini_online (due test set del

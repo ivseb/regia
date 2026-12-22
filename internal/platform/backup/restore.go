@@ -289,6 +289,43 @@ func Restore(ctx context.Context, o RestoreOptions) (*Summary, error) {
 		return nil, fmt.Errorf("connessione al database di destinazione: %w", err)
 	}
 	defer conn.Close(context.WithoutCancel(ctx))
+	skip, err := checkRestoreTarget(ctx, conn, m, o)
+	if err != nil {
+		return nil, err
+	}
+
+	// Cartelle di destinazione e area di lavoro sullo stesso disco (i rename sono atomici).
+	for _, sub := range []string{"keys", "files"} {
+		if err := PrepareDir(o.DataDir, sub, o.Force, o.Log); err != nil {
+			return nil, err
+		}
+	}
+	if err := os.MkdirAll(o.DataDir, 0o700); err != nil {
+		return nil, err
+	}
+	stage, err := os.MkdirTemp(o.DataDir, ".restore-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(stage)
+
+	s := &Summary{Manifest: m, Encrypted: enc}
+	if err := extractToStage(a, stage, s); err != nil {
+		return nil, err
+	}
+	o.Log.Info("archivio verificato", "entries", s.Entries, "attachments", s.Files)
+
+	if err := restoreDatabase(ctx, conn, o, pgRestore, stage, skip); err != nil {
+		return nil, err
+	}
+	if err := moveStagedDirs(stage, o.DataDir); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// checkRestoreTarget verifica che la destinazione sia vuota, con le estensioni del backup, e restituisce quelle da saltare.
+func checkRestoreTarget(ctx context.Context, conn *pgx.Conn, m Manifest, o RestoreOptions) ([]string, error) {
 	var tables, serverNum int
 	if err := conn.QueryRow(ctx, `select (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
 		where n.nspname = 'public' and c.relkind in ('r', 'p')), current_setting('server_version_num')::int`).Scan(&tables, &serverNum); err != nil {
@@ -325,24 +362,12 @@ func Restore(ctx context.Context, o RestoreOptions) (*Summary, error) {
 	end $$`); err != nil {
 		return nil, fmt.Errorf("ruolo mytrack_app: %w (in modalità esterna può crearlo l'amministratore del database)", err)
 	}
+	return skip, nil
+}
 
-	// Cartelle di destinazione e area di lavoro sullo stesso disco (i rename sono atomici).
-	for _, sub := range []string{"keys", "files"} {
-		if err := PrepareDir(o.DataDir, sub, o.Force, o.Log); err != nil {
-			return nil, err
-		}
-	}
-	if err := os.MkdirAll(o.DataDir, 0o700); err != nil {
-		return nil, err
-	}
-	stage, err := os.MkdirTemp(o.DataDir, ".restore-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(stage)
-
-	s := &Summary{Manifest: m, Encrypted: enc}
-	err = a.each(func(hdr *tar.Header) error {
+// extractToStage estrae e verifica ogni voce dell'archivio nell'area di lavoro, conteggiandole nel riepilogo.
+func extractToStage(a *archive, stage string, s *Summary) error {
+	return a.each(func(hdr *tar.Header) error {
 		s.Entries++
 		count(s, hdr)
 		dst := filepath.Join(stage, filepath.FromSlash(hdr.Name))
@@ -362,17 +387,16 @@ func Restore(ctx context.Context, o RestoreOptions) (*Summary, error) {
 		}
 		return os.Chtimes(dst, hdr.ModTime, hdr.ModTime)
 	})
-	if err != nil {
-		return nil, err
-	}
-	o.Log.Info("archivio verificato", "entries", s.Entries, "attachments", s.Files)
+}
 
+// restoreDatabase lancia pg_restore in una sola transazione e aggiorna le statistiche.
+func restoreDatabase(ctx context.Context, conn *pgx.Conn, o RestoreOptions, pgRestore, stage string, skip []string) error {
 	dump := filepath.Join(stage, filepath.FromSlash(dumpName))
 	args := []string{"--no-owner", "--exit-on-error", "--single-transaction", "--no-password", "--dbname=" + o.OwnerURL}
 	if len(skip) > 0 {
 		list, err := filteredList(ctx, pgRestore, dump, stage, skip)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		args = append(args, "--use-list="+list)
 	}
@@ -383,24 +407,28 @@ func Restore(ctx context.Context, o RestoreOptions) (*Summary, error) {
 		cmd.Env = pgEnv()
 	}
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("pg_restore: %w\n%s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("pg_restore: %w\n%s", err, strings.TrimSpace(string(out)))
 	}
 	// Le statistiche non sono nel dump: senza, il planner sceglie male fino al primo autovacuum.
 	if _, err := conn.Exec(ctx, "analyze"); err != nil {
-		return nil, err
+		return err
 	}
 	o.Log.Info("database ripristinato", "duration", time.Since(start).Round(time.Millisecond).String())
+	return nil
+}
 
+// moveStagedDirs sposta keys/ e files/ dall'area di lavoro alla destinazione, solo se presenti nell'archivio.
+func moveStagedDirs(stage, dataDir string) error {
 	for _, sub := range []string{"keys", "files"} {
 		src := filepath.Join(stage, sub)
 		if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if err := os.Rename(src, filepath.Join(o.DataDir, sub)); err != nil {
-			return nil, err
+		if err := os.Rename(src, filepath.Join(dataDir, sub)); err != nil {
+			return err
 		}
 	}
-	return s, nil
+	return nil
 }
 
 // PrepareDir verifica che <data>/<sub> non esista o sia vuota; con force la sposta da parte.

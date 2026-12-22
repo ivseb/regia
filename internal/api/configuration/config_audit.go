@@ -3,6 +3,7 @@ package configuration
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -83,99 +84,124 @@ func configAuditAllowed(ctx context.Context, tx pgx.Tx, actor engine.Actor, area
 }
 
 func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	q := r.URL.Query()
+	aq, msg := parseConfigAuditQuery(r.URL.Query())
+	if msg != "" {
+		shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid_param", msg)
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.configAuditItems(r, p, tx, aq)
+	})
+}
+
+// configAuditQuery sono i filtri convalidati del registro di un'area di configurazione.
+type configAuditQuery struct {
+	area, kind, key string
+	limit           int
+	prefissi        []string
+}
+
+// parseConfigAuditQuery convalida i parametri della richiesta; il messaggio è vuoto se vanno bene.
+func parseConfigAuditQuery(q url.Values) (configAuditQuery, string) {
 	area, kind, key := strings.TrimSpace(q.Get("area")), strings.TrimSpace(q.Get("kind")), strings.TrimSpace(q.Get("key"))
 	limit := 5
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 50 {
-			shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid_param", "limit tra 1 e 50")
-			return
+			return configAuditQuery{}, "limit tra 1 e 50"
 		}
 		limit = n
 	}
 	if !audit.AreaValid(area) {
-		shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid_param", "area non riconosciuta")
-		return
+		return configAuditQuery{}, "area non riconosciuta"
 	}
 	if len(key) > 200 || len(kind) > 80 {
-		shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid_param", "kind o key troppo lunghi")
-		return
+		return configAuditQuery{}, "kind o key troppo lunghi"
 	}
 	if key == "" {
 		kind = ""
 	}
 	if kind != "" {
 		if kinds, ok := engine.AreaKinds[area]; !ok || !containsString(kinds, kind) {
-			shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid_param", "kind non ammesso per l'area")
-			return
+			return configAuditQuery{}, "kind non ammesso per l'area"
 		}
 	}
-	// azioni: restringe l'area a certe azioni (elenco separato da virgole), che devono stare nell'area.
+	prefissi, ok := chosenActionPrefixes(area, q.Get("actions"))
+	if !ok {
+		return configAuditQuery{}, "azioni non ammesse per l'area"
+	}
+	return configAuditQuery{area: area, kind: kind, key: key, limit: limit, prefissi: prefissi}, ""
+}
+
+// chosenActionPrefixes restringe l'area alle azioni scelte (elenco separato da virgole), che devono stare nell'area.
+func chosenActionPrefixes(area, actions string) ([]string, bool) {
 	prefissi := audit.PrefissiArea(area)
-	if v := strings.TrimSpace(q.Get("actions")); v != "" {
-		var chosenOnes []string
-		for _, a := range strings.Split(v, ",") {
-			a = strings.TrimSpace(a)
-			inside := false
-			for _, pf := range prefissi {
-				if a == pf || strings.HasPrefix(a, pf+".") {
-					inside = true
-				}
-			}
-			if !inside || len(a) > 80 {
-				shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid_param", "azioni non ammesse per l'area")
-				return
-			}
-			chosenOnes = append(chosenOnes, a)
-		}
-		prefissi = chosenOnes
+	v := strings.TrimSpace(actions)
+	if v == "" {
+		return prefissi, true
 	}
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		ctx := r.Context()
-		ok, err := configAuditAllowed(ctx, tx, shared.ActorOf(r, p), area, kind, key)
+	var chosenOnes []string
+	for _, a := range strings.Split(v, ",") {
+		a = strings.TrimSpace(a)
+		inside := false
+		for _, pf := range prefissi {
+			if a == pf || strings.HasPrefix(a, pf+".") {
+				inside = true
+			}
+		}
+		if !inside || len(a) > 80 {
+			return nil, false
+		}
+		chosenOnes = append(chosenOnes, a)
+	}
+	return chosenOnes, true
+}
+
+// configAuditItems legge le voci del registro dell'area, con i nomi degli autori e se ciascuna si può ripristinare.
+func (s *Server) configAuditItems(r *http.Request, p *auth.Principal, tx pgx.Tx, aq configAuditQuery) (any, error) {
+	ctx := r.Context()
+	ok, err := configAuditAllowed(ctx, tx, shared.ActorOf(r, p), aq.area, aq.kind, aq.key)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, engine.ErrForbidden
+	}
+	var ids, keyArg any
+	if aq.kind != "" {
+		list, err := engine.ConfigObjectEntityIDs(ctx, tx, aq.kind, aq.key)
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
-			return nil, engine.ErrForbidden
+		if len(list) > 0 {
+			ids = list
 		}
-		var ids, keyArg any
-		if kind != "" {
-			list, err := engine.ConfigObjectEntityIDs(ctx, tx, kind, key)
-			if err != nil {
-				return nil, err
+		keyArg = aq.key
+	}
+	entries, err := audit.AreaEntries(ctx, tx, aq.limit, aq.prefissi, ids, keyArg)
+	if err != nil {
+		return nil, err
+	}
+	names, err := audithttp.AuditActors(ctx, tx, entries)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]configAuditItem, 0, len(entries))
+	restorable := map[int64]bool{}
+	for _, seq := range s.restorableSeqs(ctx, tx, shared.ActorOf(r, p), entries) {
+		restorable[seq] = true
+	}
+	for _, e := range entries {
+		it := configAuditItem{AuditEntry: e, Area: audit.AreaOf(e.Action, e.EntityType), Restorable: restorable[e.Seq]}
+		if e.ActorMemberID != nil {
+			if n, ok := names[*e.ActorMemberID]; ok {
+				it.ActorName = &n
 			}
-			if len(list) > 0 {
-				ids = list
-			}
-			keyArg = key
 		}
-		entries, err := audit.AreaEntries(ctx, tx, limit, prefissi, ids, keyArg)
-		if err != nil {
-			return nil, err
-		}
-		names, err := audithttp.AuditActors(ctx, tx, entries)
-		if err != nil {
-			return nil, err
-		}
-		items := make([]configAuditItem, 0, len(entries))
-		restorable := map[int64]bool{}
-		for _, seq := range s.restorableSeqs(ctx, tx, shared.ActorOf(r, p), entries) {
-			restorable[seq] = true
-		}
-		for _, e := range entries {
-			it := configAuditItem{AuditEntry: e, Area: audit.AreaOf(e.Action, e.EntityType), Restorable: restorable[e.Seq]}
-			if e.ActorMemberID != nil {
-				if n, ok := names[*e.ActorMemberID]; ok {
-					it.ActorName = &n
-				}
-			}
-			items = append(items, it)
-		}
-		// can_audit: il link «Vedi tutto nel registro» serve solo a chi può leggerlo.
-		return auditItemsOut{Items: items, CanAudit: p.Can(rbac.AuditRead)}, nil
-	})
+		items = append(items, it)
+	}
+	// can_audit: il link «Vedi tutto nel registro» serve solo a chi può leggerlo.
+	return auditItemsOut{Items: items, CanAudit: p.Can(rbac.AuditRead)}, nil
 }
 
 func containsString(list []string, v string) bool {

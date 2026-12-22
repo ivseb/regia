@@ -146,55 +146,9 @@ func (s *Service) ExchangeOAuthCode(ctx context.Context, in OAuthCodeExchange) (
 	var out *OAuthTokens
 	var reused bool
 	err = s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		q := authsql.New(tx)
-		code, err := q.LockOAuthCode(ctx, h)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errInvalidGrant
-		}
-		if err != nil {
-			return err
-		}
-		grantID, redirectURI, challenge, expires, used := code.GrantID, code.RedirectUri, code.CodeChallenge, code.ExpiresAt, code.UsedAt
-		g, err := loadGrant(ctx, tx, grantID)
-		if err != nil {
-			return err
-		}
-		if subtle.ConstantTimeCompare([]byte(g.ClientID), []byte(in.ClientID)) != 1 {
-			return oauthErr(400, "invalid_grant", "il codice non è stato emesso per questo client")
-		}
-		if used != nil {
-			// Codice riusato: forse rubato. Si revoca il consenso con tutti i suoi token.
-			reused = true
-			if _, err := revokeGrant(ctx, tx, grantID, "code_reuse"); err != nil {
-				return err
-			}
-			return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.code_reuse", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP},
-				oauthClientPayload{ClientID: g.ClientID})
-		}
-		if time.Now().After(expires) {
-			return oauthErr(400, "invalid_grant", "codice scaduto: ripeti l'autorizzazione")
-		}
-		if in.RedirectURI != redirectURI {
-			return oauthErr(400, "invalid_grant", "redirect_uri diverso da quello della richiesta di autorizzazione")
-		}
-		if !pkceOK(in.Verifier, challenge) {
-			return oauthErr(400, "invalid_grant", "code_verifier non corrisponde alla sfida PKCE")
-		}
-		if in.Resource != "" && in.Resource != g.Resource {
-			return oauthErr(400, "invalid_target", "la risorsa non è quella autorizzata")
-		}
-		if !g.Usable {
-			return errInvalidGrant
-		}
-		if err := q.MarkOAuthTokenUsed(ctx, h); err != nil {
-			return err
-		}
-		out, err = issueTokens(ctx, tx, tenantID, g)
-		if err != nil {
-			return err
-		}
-		return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.token_issue", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP},
-			oauthTokenIssuePayload{ClientID: g.ClientID, ReadOnly: g.ReadOnly})
+		var err error
+		out, reused, err = exchangeCodeInTx(ctx, tx, in, h, tenantID)
+		return err
 	})
 	if reused && err == nil {
 		return nil, oauthErr(400, "invalid_grant", "codice già usato: il collegamento è stato revocato")
@@ -204,6 +158,71 @@ func (s *Service) ExchangeOAuthCode(ctx context.Context, in OAuthCodeExchange) (
 	}
 	s.touchClient(ctx, in.ClientID)
 	return out, nil
+}
+
+// exchangeCodeInTx blocca il codice, ne controlla le condizioni e ne emette i token; reused dice che il codice era già usato.
+func exchangeCodeInTx(ctx context.Context, tx pgx.Tx, in OAuthCodeExchange, h []byte, tenantID string) (out *OAuthTokens, reused bool, err error) {
+	q := authsql.New(tx)
+	code, err := q.LockOAuthCode(ctx, h)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, errInvalidGrant
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	grantID, redirectURI, challenge, expires, used := code.GrantID, code.RedirectUri, code.CodeChallenge, code.ExpiresAt, code.UsedAt
+	g, err := loadGrant(ctx, tx, grantID)
+	if err != nil {
+		return nil, false, err
+	}
+	if subtle.ConstantTimeCompare([]byte(g.ClientID), []byte(in.ClientID)) != 1 {
+		return nil, false, oauthErr(400, "invalid_grant", "il codice non è stato emesso per questo client")
+	}
+	if used != nil {
+		// Codice riusato: forse rubato. Si revoca il consenso con tutti i suoi token.
+		return nil, true, revokeReusedGrant(ctx, tx, grantID, "code_reuse", "oauth.code_reuse", g, in.IP)
+	}
+	if err := checkCodeClaims(in, g, redirectURI, challenge, expires); err != nil {
+		return nil, false, err
+	}
+	if err := q.MarkOAuthTokenUsed(ctx, h); err != nil {
+		return nil, false, err
+	}
+	out, err = issueTokens(ctx, tx, tenantID, g)
+	if err != nil {
+		return nil, false, err
+	}
+	return out, false, audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.token_issue", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP},
+		oauthTokenIssuePayload{ClientID: g.ClientID, ReadOnly: g.ReadOnly})
+}
+
+// revokeReusedGrant revoca il consenso di un codice o refresh token riusato e ne lascia traccia.
+func revokeReusedGrant(ctx context.Context, tx pgx.Tx, grantID, reason, action string, g *oauthGrantRow, ip netip.Addr) error {
+	if _, err := revokeGrant(ctx, tx, grantID, reason); err != nil {
+		return err
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: ip},
+		oauthClientPayload{ClientID: g.ClientID})
+}
+
+// checkCodeClaims verifica scadenza, redirect_uri, PKCE, risorsa e validità del consenso, in quest'ordine.
+func checkCodeClaims(in OAuthCodeExchange, g *oauthGrantRow, redirectURI, challenge string, expires time.Time) error {
+	if time.Now().After(expires) {
+		return oauthErr(400, "invalid_grant", "codice scaduto: ripeti l'autorizzazione")
+	}
+	if in.RedirectURI != redirectURI {
+		return oauthErr(400, "invalid_grant", "redirect_uri diverso da quello della richiesta di autorizzazione")
+	}
+	if !pkceOK(in.Verifier, challenge) {
+		return oauthErr(400, "invalid_grant", "code_verifier non corrisponde alla sfida PKCE")
+	}
+	if in.Resource != "" && in.Resource != g.Resource {
+		return oauthErr(400, "invalid_target", "la risorsa non è quella autorizzata")
+	}
+	if !g.Usable {
+		return errInvalidGrant
+	}
+	return nil
 }
 
 func (s *Service) touchClient(ctx context.Context, clientID string) {
@@ -235,49 +254,8 @@ func (s *Service) RefreshOAuth(ctx context.Context, in OAuthRefreshInput) (*OAut
 	var out *OAuthTokens
 	var reused bool
 	err = s.db.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		q := authsql.New(tx)
-		refresh, err := q.LockOAuthRefresh(ctx, h)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errInvalidGrant
-		}
-		if err != nil {
-			return err
-		}
-		grantID, expires, used := refresh.GrantID, refresh.ExpiresAt, refresh.UsedAt
-		g, err := loadGrant(ctx, tx, grantID)
-		if err != nil {
-			return err
-		}
-		if subtle.ConstantTimeCompare([]byte(g.ClientID), []byte(in.ClientID)) != 1 {
-			return oauthErr(400, "invalid_grant", "il refresh token non è stato emesso per questo client")
-		}
-		if used != nil {
-			reused = true
-			if _, err := revokeGrant(ctx, tx, grantID, "reuse"); err != nil {
-				return err
-			}
-			return audit.AppendPayload(ctx, tx, audit.Event{Action: "oauth.refresh_reuse", EntityType: "oauth_grant", EntityID: grantID, ActorMemberID: g.MemberID, IP: in.IP},
-				oauthClientPayload{ClientID: g.ClientID})
-		}
-		if time.Now().After(expires) || !g.Usable {
-			return errInvalidGrant
-		}
-		if in.Resource != "" && in.Resource != g.Resource {
-			return oauthErr(400, "invalid_target", "la risorsa non è quella autorizzata")
-		}
-		if in.Scope != "" {
-			write, err := parseScope(in.Scope)
-			if err != nil {
-				return err
-			}
-			if write && g.ReadOnly {
-				return oauthErr(400, "invalid_scope", "lo scope chiesto è più ampio di quello autorizzato")
-			}
-		}
-		if err := q.MarkOAuthTokenUsed(ctx, h); err != nil {
-			return err
-		}
-		out, err = issueTokens(ctx, tx, tenantID, g)
+		var err error
+		out, reused, err = refreshInTx(ctx, tx, in, h, tenantID)
 		return err
 	})
 	if reused && err == nil {
@@ -288,6 +266,57 @@ func (s *Service) RefreshOAuth(ctx context.Context, in OAuthRefreshInput) (*OAut
 	}
 	s.touchClient(ctx, in.ClientID)
 	return out, nil
+}
+
+// refreshInTx blocca il refresh token, ne controlla le condizioni e ne emette di nuovi; reused dice che era già ruotato.
+func refreshInTx(ctx context.Context, tx pgx.Tx, in OAuthRefreshInput, h []byte, tenantID string) (out *OAuthTokens, reused bool, err error) {
+	q := authsql.New(tx)
+	refresh, err := q.LockOAuthRefresh(ctx, h)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, errInvalidGrant
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	grantID, expires, used := refresh.GrantID, refresh.ExpiresAt, refresh.UsedAt
+	g, err := loadGrant(ctx, tx, grantID)
+	if err != nil {
+		return nil, false, err
+	}
+	if subtle.ConstantTimeCompare([]byte(g.ClientID), []byte(in.ClientID)) != 1 {
+		return nil, false, oauthErr(400, "invalid_grant", "il refresh token non è stato emesso per questo client")
+	}
+	if used != nil {
+		return nil, true, revokeReusedGrant(ctx, tx, grantID, "reuse", "oauth.refresh_reuse", g, in.IP)
+	}
+	if err := checkRefreshClaims(in, g, expires); err != nil {
+		return nil, false, err
+	}
+	if err := q.MarkOAuthTokenUsed(ctx, h); err != nil {
+		return nil, false, err
+	}
+	out, err = issueTokens(ctx, tx, tenantID, g)
+	return out, false, err
+}
+
+// checkRefreshClaims verifica scadenza, validità, risorsa e scope chiesti rispetto al consenso.
+func checkRefreshClaims(in OAuthRefreshInput, g *oauthGrantRow, expires time.Time) error {
+	if time.Now().After(expires) || !g.Usable {
+		return errInvalidGrant
+	}
+	if in.Resource != "" && in.Resource != g.Resource {
+		return oauthErr(400, "invalid_target", "la risorsa non è quella autorizzata")
+	}
+	if in.Scope != "" {
+		write, err := parseScope(in.Scope)
+		if err != nil {
+			return err
+		}
+		if write && g.ReadOnly {
+			return oauthErr(400, "invalid_scope", "lo scope chiesto è più ampio di quello autorizzato")
+		}
+	}
+	return nil
 }
 
 // RevokeOAuthToken revoca un token (RFC 7009): un refresh token revoca il consenso con tutti i

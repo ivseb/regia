@@ -241,8 +241,7 @@ var condRe = regexp.MustCompile(`^([a-z0-9_.]+)(>=|<=|!=|IN|=|>|<)(.*)$`)
 // parse traduce un sottoinsieme delle encoded query: condizioni unite da ^ (e), ^OR (o con
 // la condizione precedente), ORDERBY e ORDERBYDESC.
 func parse(q string) (func(map[string]string) bool, []orderBy, error) {
-	type cond func(map[string]string) bool
-	var groups [][]cond // and di or
+	var groups [][]snCond // and di or
 	var order []orderBy
 	if strings.TrimSpace(q) == "" {
 		return func(map[string]string) bool { return true }, nil, nil
@@ -267,29 +266,11 @@ func parse(q string) (func(map[string]string) bool, []orderBy, error) {
 		if m == nil {
 			return nil, nil, fmt.Errorf("condizione non capita: %s", part)
 		}
-		field, op, val := m[1], m[2], m[3]
-		var c cond
-		switch op {
-		case "=":
-			c = func(r map[string]string) bool { return r[field] == val }
-		case "!=":
-			c = func(r map[string]string) bool { return r[field] != val }
-		case "IN":
-			set := strings.Split(val, ",")
-			c = func(r map[string]string) bool { return slices.Contains(set, r[field]) }
-		case ">=":
-			c = func(r map[string]string) bool { return r[field] >= val }
-		case ">":
-			c = func(r map[string]string) bool { return r[field] > val }
-		case "<=":
-			c = func(r map[string]string) bool { return r[field] != "" && r[field] <= val }
-		case "<":
-			c = func(r map[string]string) bool { return r[field] != "" && r[field] < val }
-		}
+		c := opCond(m[1], m[2], m[3])
 		if or {
 			groups[len(groups)-1] = append(groups[len(groups)-1], c)
 		} else {
-			groups = append(groups, []cond{c})
+			groups = append(groups, []snCond{c})
 		}
 	}
 	return func(r map[string]string) bool {
@@ -307,6 +288,31 @@ func parse(q string) (func(map[string]string) bool, []orderBy, error) {
 		}
 		return true
 	}, order, nil
+}
+
+// snCond è una condizione su un record.
+type snCond func(map[string]string) bool
+
+// opCond dà la condizione di un operatore su un campo; nil per un operatore sconosciuto.
+func opCond(field, op, val string) snCond {
+	switch op {
+	case "=":
+		return func(r map[string]string) bool { return r[field] == val }
+	case "!=":
+		return func(r map[string]string) bool { return r[field] != val }
+	case "IN":
+		set := strings.Split(val, ",")
+		return func(r map[string]string) bool { return slices.Contains(set, r[field]) }
+	case ">=":
+		return func(r map[string]string) bool { return r[field] >= val }
+	case ">":
+		return func(r map[string]string) bool { return r[field] > val }
+	case "<=":
+		return func(r map[string]string) bool { return r[field] != "" && r[field] <= val }
+	case "<":
+		return func(r map[string]string) bool { return r[field] != "" && r[field] < val }
+	}
+	return nil
 }
 
 // Demo carica dati inventati: tre servizi, alcuni incidenti P1-P3 e qualche change.

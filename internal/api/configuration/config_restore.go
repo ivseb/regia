@@ -81,7 +81,23 @@ func hasPerm(perm string) func(context.Context, pgx.Tx, engine.Actor) (bool, err
 // versionato mette il suo `before` nel payload e una riga qui (e le etichette dei campi in
 // web/src/i18n/*/settings-log-*.ts).
 func (s *Server) restoreKinds() map[string]restoreKind {
-	list := []restoreKind{
+	list := append(s.restoreKindsRisk(), s.restoreKindsSettings()...)
+	for i := range list {
+		if list[i].action == "risk_matrix.save" {
+			list[i].fourEyes = VRiskMatrix
+			list[i].fourEyesKey = func(target any) string { return target.(risk.Matrix).Key }
+		}
+	}
+	out := make(map[string]restoreKind, len(list))
+	for _, k := range list {
+		out[k.action] = k
+	}
+	return out
+}
+
+// restoreKindsRisk sono le famiglie ripristinabili di DevSecOps e rischi.
+func (s *Server) restoreKindsRisk() []restoreKind {
+	return []restoreKind{
 		kindOf("devsecops.vuln_policy",
 			func(_ context.Context, _ pgx.Tx, a engine.Actor) (bool, error) { return devsecops.CanConfigure(a), nil },
 			func(ctx context.Context, tx pgx.Tx, a engine.Actor, _ audithttp.AuditEntry, _ devsecops.VulnPolicy) (devsecops.VulnPolicy, error) {
@@ -120,6 +136,12 @@ func (s *Server) restoreKinds() map[string]restoreKind {
 				_, err := s.Risk.UpdateSettings(ctx, tx, a, in)
 				return err
 			}),
+	}
+}
+
+// restoreKindsSettings sono le famiglie ripristinabili delle impostazioni di conformità, requisiti, architettura e finanza.
+func (s *Server) restoreKindsSettings() []restoreKind {
+	return []restoreKind{
 		kindOf("grc.settings.update", hasPerm(grc.PermAdmin),
 			func(ctx context.Context, tx pgx.Tx, _ engine.Actor, _ audithttp.AuditEntry, _ grc.Settings) (grc.Settings, error) {
 				c, err := s.GRC.CurrentSettings(ctx, tx)
@@ -178,17 +200,6 @@ func (s *Server) restoreKinds() map[string]restoreKind {
 				return err
 			}),
 	}
-	for i := range list {
-		if list[i].action == "risk_matrix.save" {
-			list[i].fourEyes = VRiskMatrix
-			list[i].fourEyesKey = func(target any) string { return target.(risk.Matrix).Key }
-		}
-	}
-	out := make(map[string]restoreKind, len(list))
-	for _, k := range list {
-		out[k.action] = k
-	}
-	return out
 }
 
 // canRestore: l'evento è ripristinabile da quell'attore (famiglia nota, «prima» presente, permesso).

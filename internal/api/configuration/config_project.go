@@ -76,84 +76,22 @@ func (s *Server) projectConfig(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		out := &projectView{Templates: []projects.PlanTemplate{}, Roles: []projects.RoleRef{}, Gate: []*approval.PolicyDetail{}, Reviews: []projectReview{},
 			Bodies: []projectBody{}, Documents: projectDocs{Rows: []docplan.Row{}}, Models: []string{}}
-		if s.Projects != nil {
-			st, err := s.Projects.SettingsFor(ctx, tx, a)
-			if err != nil {
-				return nil, err
-			}
-			out.Roles = st.AvailableRoles
-			out.DefaultTemplate, out.AutoFromRequest, out.ToleranceDays, out.TolerancePct = st.DefaultTemplate, st.AutoFromRequest, st.ToleranceDays, st.ToleranceBudgetPct
-			tpls, err := s.Projects.PlanTemplates(ctx, tx, a)
-			if err != nil {
-				return nil, err
-			}
-			for _, t := range tpls {
-				if !t.Archived {
-					out.Templates = append(out.Templates, t)
-				}
-			}
+		if err := s.fillProjectSettings(ctx, tx, a, out); err != nil {
+			return nil, err
 		}
 		models, err := appliedModels(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
 		out.Models = models
-		if s.Approvals != nil {
-			for _, area := range []string{approval.AreaProjectGate, approval.AreaChangeRequest} {
-				list, err := s.Approvals.Policies(ctx, tx, a, approval.PolicyFilter{Area: area})
-				if err != nil {
-					return nil, err
-				}
-				for _, sum := range list {
-					if sum.Area != area {
-						continue
-					}
-					d, err := s.Approvals.PolicyByID(ctx, tx, a, sum.ID)
-					if err != nil {
-						return nil, err
-					}
-					out.Gate = append(out.Gate, d)
-				}
-			}
+		if err := s.fillProjectGate(ctx, tx, a, out); err != nil {
+			return nil, err
 		}
-		if s.DocumentPlan != nil {
-			pk, err := s.DocumentPlan.Config(ctx, tx, a)
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range pk.Rows {
-				if !row.Archived {
-					out.Documents.Rows = append(out.Documents.Rows, row)
-				}
-			}
-			if pk.Settings != nil {
-				out.Documents.GateMode = pk.Settings.GateMode
-			}
-			if slices.Contains(models, "regulated_sdlc") && len(out.Documents.Rows) > 0 {
-				out.Documents.FromModel = "regulated_sdlc"
-			}
+		if err := s.fillProjectDocuments(ctx, tx, a, out, models); err != nil {
+			return nil, err
 		}
-		if s.Reviews != nil {
-			types, err := s.Reviews.Types(ctx, tx, a)
-			if err != nil {
-				return nil, err
-			}
-			for _, t := range types {
-				if t.Archived || (t.Scope != "project" && t.Scope != "work_package") {
-					continue
-				}
-				tpl := ""
-				if t.Template != nil {
-					tpl = *t.Template
-				}
-				out.Reviews = append(out.Reviews, projectReview{Key: t.Key, Name: t.Name, Scope: t.Scope, Mandatory: t.Mandatory, Team: t.Unit, Template: tpl, CanEdit: t.CanEdit})
-			}
-			switch {
-			case slices.Contains(models, "regulated_sdlc") && len(out.Reviews) > 0:
-				out.ReviewsFrom = "regulated_sdlc"
-			case slices.Contains(models, "lean_demand") && len(out.Reviews) > 0:
-				out.ReviewsFrom = "lean_demand"
-			}
+		if err := s.fillProjectReviews(ctx, tx, a, out, models); err != nil {
+			return nil, err
 		}
 		if s.Report != nil {
 			if out.Report, err = s.Report.Settings(ctx, tx, a); err != nil {
@@ -167,6 +105,104 @@ func (s *Server) projectConfig(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		return out, nil
 	})
+}
+
+// fillProjectSettings riempie ruoli, impostazioni e modelli di piano non archiviati del progetto.
+func (s *Server) fillProjectSettings(ctx context.Context, tx pgx.Tx, a engine.Actor, out *projectView) error {
+	if s.Projects == nil {
+		return nil
+	}
+	st, err := s.Projects.SettingsFor(ctx, tx, a)
+	if err != nil {
+		return err
+	}
+	out.Roles = st.AvailableRoles
+	out.DefaultTemplate, out.AutoFromRequest, out.ToleranceDays, out.TolerancePct = st.DefaultTemplate, st.AutoFromRequest, st.ToleranceDays, st.ToleranceBudgetPct
+	tpls, err := s.Projects.PlanTemplates(ctx, tx, a)
+	if err != nil {
+		return err
+	}
+	for _, t := range tpls {
+		if !t.Archived {
+			out.Templates = append(out.Templates, t)
+		}
+	}
+	return nil
+}
+
+// fillProjectGate riempie le politiche del cancello di fase e delle change request.
+func (s *Server) fillProjectGate(ctx context.Context, tx pgx.Tx, a engine.Actor, out *projectView) error {
+	if s.Approvals == nil {
+		return nil
+	}
+	for _, area := range []string{approval.AreaProjectGate, approval.AreaChangeRequest} {
+		list, err := s.Approvals.Policies(ctx, tx, a, approval.PolicyFilter{Area: area})
+		if err != nil {
+			return err
+		}
+		for _, sum := range list {
+			if sum.Area != area {
+				continue
+			}
+			d, err := s.Approvals.PolicyByID(ctx, tx, a, sum.ID)
+			if err != nil {
+				return err
+			}
+			out.Gate = append(out.Gate, d)
+		}
+	}
+	return nil
+}
+
+// fillProjectDocuments riempie il piano dei documenti e l'origine dal modello regolato.
+func (s *Server) fillProjectDocuments(ctx context.Context, tx pgx.Tx, a engine.Actor, out *projectView, models []string) error {
+	if s.DocumentPlan == nil {
+		return nil
+	}
+	pk, err := s.DocumentPlan.Config(ctx, tx, a)
+	if err != nil {
+		return err
+	}
+	for _, row := range pk.Rows {
+		if !row.Archived {
+			out.Documents.Rows = append(out.Documents.Rows, row)
+		}
+	}
+	if pk.Settings != nil {
+		out.Documents.GateMode = pk.Settings.GateMode
+	}
+	if slices.Contains(models, "regulated_sdlc") && len(out.Documents.Rows) > 0 {
+		out.Documents.FromModel = "regulated_sdlc"
+	}
+	return nil
+}
+
+// fillProjectReviews riempie le valutazioni di progetto e di work package e il modello da cui vengono.
+func (s *Server) fillProjectReviews(ctx context.Context, tx pgx.Tx, a engine.Actor, out *projectView, models []string) error {
+	if s.Reviews == nil {
+		return nil
+	}
+	types, err := s.Reviews.Types(ctx, tx, a)
+	if err != nil {
+		return err
+	}
+	for _, t := range types {
+		if t.Archived || (t.Scope != "project" && t.Scope != "work_package") {
+			continue
+		}
+		tpl := ""
+		if t.Template != nil {
+			tpl = *t.Template
+		}
+		out.Reviews = append(out.Reviews, projectReview{Key: t.Key, Name: t.Name, Scope: t.Scope, Mandatory: t.Mandatory, Team: t.Unit, Template: tpl, CanEdit: t.CanEdit})
+	}
+	switch {
+	case slices.Contains(models, "regulated_sdlc") && len(out.Reviews) > 0:
+		out.ReviewsFrom = "regulated_sdlc"
+	case slices.Contains(models, "lean_demand") && len(out.Reviews) > 0:
+		out.ReviewsFrom = "lean_demand"
+	}
+	return nil
 }
 
 // appliedModels: le chiavi dei modelli d'avvio applicati, in ordine di applicazione.
@@ -274,93 +310,149 @@ func (s *Server) configContents(w http.ResponseWriter, r *http.Request, p *auth.
 		}
 		items := []contenuto{}
 		admin := a.Has("tenant.admin")
-		if s.Approvals != nil {
-			list, err := s.Approvals.Policies(ctx, tx, a, approval.PolicyFilter{})
-			if err != nil {
+		steps := []func() error{
+			func() (err error) { items, err = s.policyContents(ctx, tx, a, items); return },
+			func() (err error) { items, err = s.phaseContents(ctx, tx, a, admin, items); return },
+			func() (err error) { items, err = s.documentContents(ctx, tx, a, admin, items); return },
+			func() (err error) { items, err = fieldContents(ctx, tx, admin || a.Has("fields.admin"), items); return },
+			func() (err error) { items, err = s.bodyContents(ctx, tx, a, items); return },
+			func() (err error) { items, err = s.reviewContents(ctx, tx, a, items); return },
+			func() (err error) {
+				items, err = gateContents(ctx, tx, admin || a.Has("devsecops.admin"), items)
+				return
+			},
+		}
+		for _, step := range steps {
+			if err := step(); err != nil {
 				return nil, err
-			}
-			for _, pol := range list {
-				owners := []string{}
-				for _, m := range pol.ManagedBy {
-					owners = append(owners, m.Name)
-				}
-				items = append(items, contenuto{Kind: "policy", ID: pol.ID, Name: pol.Name, Area: pol.Area, Context: pol.Stage, Hash: "chi-approva-" + pol.ID, CanEdit: pol.CanEdit, Owners: owners})
-			}
-		}
-		if s.Projects != nil {
-			tpls, err := s.Projects.PlanTemplates(ctx, tx, a)
-			if err != nil {
-				return nil, err
-			}
-			for _, t := range tpls {
-				if t.Archived {
-					continue
-				}
-				for _, ph := range t.Phases {
-					items = append(items, contenuto{Kind: "phase", ID: t.Key + "/" + ph.Name, Name: ph.Name, Context: t.Name, CanEdit: admin && !t.System, Owners: []string{}})
-				}
-			}
-		}
-		if s.DocumentPlan != nil {
-			pk, err := s.DocumentPlan.Config(ctx, tx, a)
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range pk.Rows {
-				if !row.Archived {
-					items = append(items, contenuto{Kind: "document", ID: row.Key, Name: row.Name, Context: row.Phase, CanEdit: admin, Owners: []string{}})
-				}
-			}
-		}
-		fields, err := engine.CustomFieldNames(ctx, tx)
-		if err != nil {
-			return nil, err
-		}
-		canFields := admin || a.Has("fields.admin")
-		for _, f := range fields {
-			items = append(items, contenuto{Kind: "field", ID: f.Key, Name: f.Name, CanEdit: canFields, Owners: []string{}})
-		}
-		if s.GovernanceService != nil {
-			bodies, err := s.GovernanceService.Bodies(ctx, tx, a, false)
-			if err != nil {
-				return nil, err
-			}
-			for _, b := range bodies {
-				owners, err := ownersOf(ctx, tx, "governance", "governance_body", b.ID)
-				if err != nil {
-					return nil, err
-				}
-				items = append(items, contenuto{Kind: "body", ID: b.ID, Name: b.Name, Context: b.KindName, CanEdit: b.CanEdit, Owners: owners})
-			}
-		}
-		if s.Reviews != nil {
-			types, err := s.Reviews.Types(ctx, tx, a)
-			if err != nil {
-				return nil, err
-			}
-			for _, t := range types {
-				if t.Archived {
-					continue
-				}
-				owners, err := ownersOf(ctx, tx, "reviews", "review_type", t.Key)
-				if err != nil {
-					return nil, err
-				}
-				items = append(items, contenuto{Kind: "review", ID: t.Key, Name: t.Name, Context: t.Scope, CanEdit: t.CanEdit, Owners: owners})
-			}
-		}
-		// Gate di rilascio per ambiente: la pagina è di chi amministra DevSecOps.
-		if admin || a.Has("devsecops.admin") {
-			gates, err := devsecops.GateEnvironments(ctx, tx)
-			if err != nil {
-				return nil, err
-			}
-			for _, g := range gates {
-				items = append(items, contenuto{Kind: "gate", ID: g.ID, Name: g.Environment, CanEdit: true, Owners: []string{}})
 			}
 		}
 		return itemsOut[contenuto]{Items: items}, nil
 	})
+}
+
+// policyContents aggiunge le politiche di approvazione, con i loro responsabili.
+func (s *Server) policyContents(ctx context.Context, tx pgx.Tx, a engine.Actor, items []contenuto) ([]contenuto, error) {
+	if s.Approvals == nil {
+		return items, nil
+	}
+	list, err := s.Approvals.Policies(ctx, tx, a, approval.PolicyFilter{})
+	if err != nil {
+		return nil, err
+	}
+	for _, pol := range list {
+		owners := []string{}
+		for _, m := range pol.ManagedBy {
+			owners = append(owners, m.Name)
+		}
+		items = append(items, contenuto{Kind: "policy", ID: pol.ID, Name: pol.Name, Area: pol.Area, Context: pol.Stage, Hash: "chi-approva-" + pol.ID, CanEdit: pol.CanEdit, Owners: owners})
+	}
+	return items, nil
+}
+
+// phaseContents aggiunge le fasi dei modelli di piano non archiviati.
+func (s *Server) phaseContents(ctx context.Context, tx pgx.Tx, a engine.Actor, admin bool, items []contenuto) ([]contenuto, error) {
+	if s.Projects == nil {
+		return items, nil
+	}
+	tpls, err := s.Projects.PlanTemplates(ctx, tx, a)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tpls {
+		if t.Archived {
+			continue
+		}
+		for _, ph := range t.Phases {
+			items = append(items, contenuto{Kind: "phase", ID: t.Key + "/" + ph.Name, Name: ph.Name, Context: t.Name, CanEdit: admin && !t.System, Owners: []string{}})
+		}
+	}
+	return items, nil
+}
+
+// documentContents aggiunge i documenti del piano non archiviati.
+func (s *Server) documentContents(ctx context.Context, tx pgx.Tx, a engine.Actor, admin bool, items []contenuto) ([]contenuto, error) {
+	if s.DocumentPlan == nil {
+		return items, nil
+	}
+	pk, err := s.DocumentPlan.Config(ctx, tx, a)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range pk.Rows {
+		if !row.Archived {
+			items = append(items, contenuto{Kind: "document", ID: row.Key, Name: row.Name, Context: row.Phase, CanEdit: admin, Owners: []string{}})
+		}
+	}
+	return items, nil
+}
+
+// fieldContents aggiunge i campi personalizzati.
+func fieldContents(ctx context.Context, tx pgx.Tx, canFields bool, items []contenuto) ([]contenuto, error) {
+	fields, err := engine.CustomFieldNames(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range fields {
+		items = append(items, contenuto{Kind: "field", ID: f.Key, Name: f.Name, CanEdit: canFields, Owners: []string{}})
+	}
+	return items, nil
+}
+
+// bodyContents aggiunge gli organi di governo, con i loro responsabili.
+func (s *Server) bodyContents(ctx context.Context, tx pgx.Tx, a engine.Actor, items []contenuto) ([]contenuto, error) {
+	if s.GovernanceService == nil {
+		return items, nil
+	}
+	bodies, err := s.GovernanceService.Bodies(ctx, tx, a, false)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range bodies {
+		owners, err := ownersOf(ctx, tx, "governance", "governance_body", b.ID)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, contenuto{Kind: "body", ID: b.ID, Name: b.Name, Context: b.KindName, CanEdit: b.CanEdit, Owners: owners})
+	}
+	return items, nil
+}
+
+// reviewContents aggiunge i tipi di valutazione non archiviati, con i loro responsabili.
+func (s *Server) reviewContents(ctx context.Context, tx pgx.Tx, a engine.Actor, items []contenuto) ([]contenuto, error) {
+	if s.Reviews == nil {
+		return items, nil
+	}
+	types, err := s.Reviews.Types(ctx, tx, a)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range types {
+		if t.Archived {
+			continue
+		}
+		owners, err := ownersOf(ctx, tx, "reviews", "review_type", t.Key)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, contenuto{Kind: "review", ID: t.Key, Name: t.Name, Context: t.Scope, CanEdit: t.CanEdit, Owners: owners})
+	}
+	return items, nil
+}
+
+// gateContents aggiunge i gate di rilascio per ambiente: la pagina è di chi amministra DevSecOps.
+func gateContents(ctx context.Context, tx pgx.Tx, allowed bool, items []contenuto) ([]contenuto, error) {
+	if !allowed {
+		return items, nil
+	}
+	gates, err := devsecops.GateEnvironments(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range gates {
+		items = append(items, contenuto{Kind: "gate", ID: g.ID, Name: g.Environment, CanEdit: true, Owners: []string{}})
+	}
+	return items, nil
 }
 
 // ownersOf: i responsabili di un oggetto o di tutta l'area (incarichi di gestore), per nome.
