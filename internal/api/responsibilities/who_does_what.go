@@ -120,6 +120,8 @@ func NobodyHasOwn(people []DutyHolder, perm string) bool {
 	return true
 }
 
+// chiFaCosa elenca le azioni dell'organizzazione con chi le può fare oggi, i ruoli che le danno e quante sono le lacune che bloccano il lavoro (azioni che nessuno, amministratori a parte, può fare in un modulo acceso).
+// Con il modulo dei progetti acceso indica anche chi guida i progetti; riservato a chi amministra.
 func (s *Server) chiFaCosa(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	off, err := s.ModulesOff(r.Context(), p.TenantID)
 	if err != nil {
@@ -147,8 +149,8 @@ func (s *Server) chiFaCosa(w http.ResponseWriter, r *http.Request, p *auth.Princ
 // whoCanMax: quanti nomi dire a chi chiede (chi fa l'azione, chi concede il ruolo).
 const whoCanMax = 5
 
-// whoCan risponde a chi si trova davanti un'azione che non può fare: chi la fa oggi (al massimo cinque
-// nomi, escluso chi chiede), con quali ruoli, e chi concede il ruolo (gli amministratori).
+// whoCan dice a chi si trova davanti un'azione che non può fare chi la fa oggi (al massimo cinque nomi, escluso chi chiede), con quali ruoli, e chi concede il ruolo (gli amministratori).
+// Il permesso (perm) deve essere un permesso assegnabile diverso dall'amministrazione dell'organizzazione, altrimenti la richiesta è respinta.
 func (s *Server) whoCan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	perm := r.URL.Query().Get("perm")
 	if perm == "" || !rbac.Assignable(perm) || perm == rbac.TenantAdmin {
