@@ -1,8 +1,8 @@
 name: deploy
 
 # Consegna continua in due tempi:
-# - appena ci (che include unit, integrazione, upgrade, Docker e E2E smoke) è verde su main, il
-#   pacchetto firmato si installa sull'istanza di prova riusando i binari già compilati da ci;
+# - appena ci (frontend, linter, unit, integrazione, schema/query, upgrade, Docker) è verde su main,
+#   il pacchetto firmato si installa sull'istanza di prova riusando i binari già compilati da ci;
 # - appena anche la suite e2e completa è verde sullo stesso commit, si aggiorna la demo pubblica.
 #
 # L'installazione gira su un runner di casa (etichetta regia-casa) che può lanciare un solo comando
@@ -85,7 +85,7 @@ jobs:
           echo "ci.yml su ${sha:0:8}: $esito_ci"
           echo "e2e.yml su ${sha:0:8}: $esito_e2e"
 
-          # Nessun ambiente si aggiorna finché ci (che include lo smoke E2E) non è verde.
+          # Nessun ambiente si aggiorna finché ci non è verde.
           if [ "$esito_ci" != success ]; then
             echo "vai=no" >> "$GITHUB_OUTPUT"
             echo "prova=no" >> "$GITHUB_OUTPUT"

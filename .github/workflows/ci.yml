@@ -1,8 +1,8 @@
 name: ci
 
-# Gli stessi controlli che si usano in locale (Makefile, docs/development/test.md), più uno smoke
-# E2E rapido per dare il via libera all'istanza di prova senza aspettare l'intera suite Playwright.
-# Nessun segreto: l'immagine Docker si costruisce e si prova, ma non si pubblica.
+# Gli stessi controlli che si usano in locale (Makefile, docs/development/test.md). Nessun segreto:
+# l'immagine Docker si costruisce e si prova, ma non si pubblica. Appena ci è verde su main parte
+# il deploy dell'istanza di prova; la demo pubblica aspetta anche la suite completa di e2e.yml.
 
 on:
   push:
@@ -273,18 +273,13 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # Non usa il frontend compilato (internal/webui ha il segnaposto README.txt): parte subito a T=0.
   schema-demandpilot:
     name: Schema e query Demand
-    needs: go-build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: binari-linux-amd64
-          path: bin
-      - run: chmod +x bin/regia-dev
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -299,6 +294,9 @@ jobs:
 
       - name: Catalogo aggiornato rispetto alle migrazioni
         run: make schema-check REGIA_PG_BIN=/usr/lib/postgresql/16/bin
+
+      - name: Binario di sviluppo per i dati sintetici
+        run: CGO_ENABLED=0 go build -tags devtools -o bin/regia-dev ./cmd/regia
 
       - name: Cache di sqlc
         id: sqlc-cache
@@ -357,77 +355,6 @@ jobs:
         run: scripts/test-upgrade.sh "$RELEASE_TAG"
       - name: Pacchetto firmato e ritorno al binario precedente
         run: scripts/test-install-signed.sh
-
-  # Smoke E2E rapido sui percorsi principali: gira in CI usando il binario già compilato così
-  # l'istanza di prova può andare live senza aspettare l'intera suite Playwright.
-  e2e-smoke:
-    name: E2E smoke
-    needs: go-build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: binari-linux-amd64
-          path: bin
-      - run: chmod +x bin/regia-dev
-
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Dipendenze del web
-        working-directory: web
-        run: pnpm install --frozen-lockfile
-
-      - name: Postgres 18
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq postgresql-common
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -yq --no-install-recommends postgresql-18 postgresql-18-pgvector
-          echo "REGIA_PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
-
-      - name: Versione Playwright
-        id: pw
-        working-directory: web
-        run: echo "version=$(node -p 'require("./node_modules/@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
-      - name: Cache browser Chromium
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      # Su ubuntu-latest le librerie di Chromium sono già presenti; install-deps scarica solo font
-      # CJK/Thai (non usati dall'app, che include i propri font) e può rallentare il job di minuti.
-      - name: Scarica Chromium se assente in cache
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        working-directory: web
-        run: pnpm exec playwright install chromium
-
-      - name: Cataloghi i18n generati
-        run: node scripts/gen-i18n.mjs
-
-      - name: Smoke end-to-end
-        working-directory: web
-        run: pnpm e2e:smoke
-        env:
-          E2E_BIN: bin/regia-dev
-          E2E_CHANNEL: chromium
-
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-smoke
-          path: |
-            web/playwright-report
-            web/test-results
-          retention-days: 7
 
   # Le prove d'integrazione non usano il frontend compilato: partono subito in parallelo al resto.
   itest:
