@@ -65,6 +65,9 @@ type RuntimeEOL struct {
 	EndOfSupport string `json:"end_of_support"` // AAAA-MM-GG
 }
 
+// Settings sono le impostazioni DevSecOps dell'organizzazione: ambienti di produzione, giorni dopo cui un
+// dato è vecchio, campo personalizzato del numero di change e fine supporto dei runtime. Default indica
+// che non ne è stata salvata nessuna e valgono i valori predefiniti.
 type Settings struct {
 	ProductionEnvs []string     `json:"production_envs"`
 	StaleDays      int          `json:"stale_days"`

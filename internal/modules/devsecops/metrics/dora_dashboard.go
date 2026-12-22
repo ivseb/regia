@@ -105,7 +105,7 @@ func subjectName(ctx context.Context, tx pgx.Tx, scope, id string) (string, erro
 	return name, err
 }
 
-// ResolveSubject trasforma un riferimento (chiave ARC-3 o id) nell'id del soggetto.
+// resolveSubject trasforma un riferimento (chiave ARC-3 o id) nell'id del soggetto.
 func resolveSubject(ctx context.Context, tx pgx.Tx, scope, ref, tenant string) (string, error) {
 	ref = strings.TrimSpace(ref)
 	if scope == ScopeTenant || ref == "" {

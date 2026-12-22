@@ -159,12 +159,14 @@ func (o *Ops) Engines() []string {
 // restituisce un identificativo locale. L'API lo registra solo in modalità sviluppo.
 type SimulatedEngine struct{}
 
+// FileSHA calcola lo SHA di un contenuto fittizio derivato da workflow, ref e revisione, come farebbe git.
 func (SimulatedEngine) FileSHA(_ context.Context, c OpsCall) (string, error) {
 	content := fmt.Sprintf("# %s (%s), revisione %d\n", c.Workflow, c.Ref, c.Revision)
 	h := sha1.Sum([]byte(fmt.Sprintf("blob %d\x00%s", len(content), content)))
 	return hex.EncodeToString(h[:]), nil
 }
 
+// Dispatch finge l'avvio del workflow: restituisce un identificativo locale derivato dall'operazione.
 func (SimulatedEngine) Dispatch(_ context.Context, c OpsCall) (OpsRun, error) {
 	return OpsRun{ID: "sim-" + c.Inputs["regia_operation"]}, nil
 }

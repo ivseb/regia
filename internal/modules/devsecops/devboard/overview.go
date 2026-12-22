@@ -38,6 +38,9 @@ type TemporaryEnv struct {
 	Forgotten string `json:"forgotten"`
 }
 
+// Overview compone il quadro d'insieme delle vulnerabilità per asset: indicatori, vulnerabilità
+// critiche in produzione e riepiloghi per asset. Conta solo i servizi non archiviati e, per le
+// critiche, solo i nostri. Richiede il permesso di lettura.
 func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*vulns.Overview, error) {
 	if !actor.Has(core.PermRead) {
 		return nil, engine.ErrForbidden

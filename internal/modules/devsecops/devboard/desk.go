@@ -29,6 +29,10 @@ func readDesk(ctx context.Context, tx pgx.Tx, q string, args []any) (json.RawMes
 	return json.RawMessage(raw), nil
 }
 
+// PipelineDesk restituisce, già in JSON, il quadro dei controlli della pipeline: per ogni servizio
+// l'ultimo esito, l'ultimo rilascio in produzione e le statistiche degli ultimi 30 giorni, filtrabile
+// per stato. Con service indicato restituisce invece i check run di quel servizio, a pagine di 20.
+// Un esito più vecchio di 8 giorni è «stale». Richiede il permesso di lettura.
 func (s *Service) PipelineDesk(ctx context.Context, tx pgx.Tx, a engine.Actor, fl MatrixFilter, status, service string, offset int) (json.RawMessage, error) {
 	if !a.Has(core.PermRead) {
 		return nil, engine.ErrForbidden

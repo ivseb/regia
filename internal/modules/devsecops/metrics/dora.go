@@ -60,6 +60,7 @@ type MetricDef struct {
 	Hint         string `json:"hint"`
 }
 
+// Metrics elenca le quattro metriche DORA nell'ordine in cui si calcolano e si mostrano.
 var Metrics = []MetricDef{
 	{MetricFrequency, "Frequenza di rilascio", "rilasci a settimana", true, "Deploy riusciti in produzione"},
 	{MetricLeadTime, "Lead time delle modifiche", "giorni", false, "Dall'inizio della modifica al deploy in produzione (mediana)"},
