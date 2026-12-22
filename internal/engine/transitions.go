@@ -35,17 +35,7 @@ type TransitionOpts struct {
 // o element.write), commento obbligatorio, guardie dei moduli. Poi stato, attività,
 // audit e reazioni dei moduli, tutto nella stessa transazione.
 func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elementID, to, comment string, o TransitionOpts) (*Element, error) {
-	var el *Element
-	var err error
-	if o.Rule {
-		// La lettura riusa il frammento condiviso selectElement e il blocco per aggiornare l'elemento: non è esprimibile come query tipizzata.
-		el, err = scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
-		if errors.Is(err, pgx.ErrNoRows) {
-			err = ErrNotFound
-		}
-	} else {
-		el, err = s.lockForWrite(ctx, tx, actor, elementID)
-	}
+	el, err := s.lockForTransition(ctx, tx, actor, elementID, o)
 	if err != nil {
 		return nil, err
 	}
@@ -62,42 +52,13 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if err != nil {
 		return nil, err
 	}
-	var tr Transition
-	found := false
-	for _, cand := range findIn(list, from, to) {
-		if cand.When != "" {
-			f, err := lf.get(ctx, tx)
-			if err != nil {
-				return nil, err
-			}
-			if !fl.w.cond(cand.When).Eval(f) {
-				continue
-			}
-		}
-		if cand.System && !o.System {
-			continue // una persona non esegue i passaggi di sistema; il motore può eseguire anche gli altri
-		}
-		tr, found = cand, true
-		break
+	tr, err := s.pickTransition(ctx, tx, fl, lf, list, from, to, o)
+	if err != nil {
+		return nil, err
 	}
-	if !found {
-		for _, cand := range findIn(list, from, to) {
-			if cand.System && !o.System {
-				return nil, invalid("to", "il passaggio a %q avviene solo con l'esito dell'approvazione", to)
-			}
-		}
-		return nil, invalid("to", "passaggio da %q a %q non previsto dal processo", from.Name, to)
-	}
-	override := false
-	if !o.System && !o.Rule {
-		allowed, ovr, err := s.mayRun(ctx, tx, actor, el, tr)
-		if err != nil {
-			return nil, err
-		}
-		if !allowed {
-			return nil, ErrForbidden
-		}
-		override = ovr
+	override, err := s.authorizeTransition(ctx, tx, actor, el, tr, o)
+	if err != nil {
+		return nil, err
 	}
 	comment = strings.TrimSpace(comment)
 	if tr.CommentRequired && comment == "" {
@@ -107,145 +68,33 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 	if err != nil {
 		return nil, err
 	}
-	var failed []string
-	for _, g := range gates {
-		if !g.Passed {
-			failed = append(failed, g.Message)
-		}
-	}
+	failed := failedGateMessages(gates)
 	target, ok := findState(fl.states, tr.To)
 	if !ok {
 		return nil, NotFound("to", "", "stato %q inesistente", tr.To)
 	}
-	// Avvisi dei moduli (transition_notices.go): solo per le persone; con la motivazione, se la chiedono.
-	var warnings []TransitionWarning
-	if !o.System && !o.Rule {
-		step := TransitionStep{From: from, To: target, Label: tr.Label, Confirm: confirmOf(fl.w, fl.states, tr)}
-		if warnings, err = s.transitionWarnings(ctx, tx, el, step); err != nil {
-			return nil, err
-		}
-		// I blocchi dei moduli fermano il passaggio come un controllo non superato.
-		var blocks []TransitionWarning
-		warnings, blocks = splitBlocks(warnings)
-		for _, b := range blocks {
-			failed = append(failed, b.Message)
-		}
-		if len(blocks) == 0 && comment == "" && warningsNeedReason(warnings) {
-			return nil, InvalidParams("validation.transition_warning_reason", "comment", map[string]any{"warnings": warningMessages(warnings)},
-				"per procedere scrivi perché: %s", strings.Join(warningMessages(warnings), "; "))
-		}
-		gates = append(gates, warningGates(warnings)...)
-	}
-	// Gate implicito dei campi personalizzati obbligatori nella fase di arrivo (anche per i
-	// passaggi di sistema, come l'esito di un'approvazione: la regola non si aggira).
-	missing, err := s.missingForPhase(ctx, tx, el, fl.states, target, lf)
+	warnings, gates, failed, err := s.personNotices(ctx, tx, el, fl, from, target, tr, comment, gates, failed, o)
 	if err != nil {
 		return nil, err
 	}
-	if len(missing) > 0 {
-		failed = append(failed, requiredMessage(target.Name, missing))
+	if failed, err = s.phaseChecks(ctx, tx, el, fl, tr, target, lf, o, failed); err != nil {
+		return nil, err
 	}
-	if !o.System {
-		msg, err := s.approvalExitMissing(ctx, tx, el, fl, tr, target, lf)
-		if err != nil {
-			return nil, err
-		}
-		if msg != "" {
-			failed = append(failed, msg)
-		}
-	}
-	// Scavalcare i controlli d'ufficio (ufficio.go): solo chi amministra, solo una persona, con la motivazione.
-	var overridden []string
-	if len(failed) > 0 {
-		if !o.Override || o.System || o.Rule || !ActsAsAdmin(actor) {
-			// Il code lascia al client il testo per chi non è tecnico; il detail in italiano elenca i controlli per chi legge l'API.
-			return nil, InvalidParams("validation.transition_gate", "gate", nil, "%s", strings.Join(failed, "; "))
-		}
-		if comment == "" {
-			comment = ByAdminReasonOf(ctx)
-		}
-		if comment == "" {
-			return nil, ErrByAdminReason("")
-		}
-		overridden = failed
+	overridden, comment, err := overriddenChecks(ctx, actor, o, failed, comment)
+	if err != nil {
+		return nil, err
 	}
 	if err := writeState(ctx, tx, el.ID, target, actor.MemberID); err != nil {
 		return nil, err
 	}
-	actorID := actor.MemberID
-	added := map[string]any{"name": target.Name, "comment": comment}
-	if len(warnings) > 0 {
-		added["warnings"] = warningMessages(warnings) // si è proceduto nonostante gli avvisi, con la motivazione
-	}
-	if override {
-		added["override"] = true // forzato da chi amministra: il passaggio spettava a un ruolo che non ha
-	}
-	if override || len(overridden) > 0 {
-		added["by_admin"] = true // d'ufficio (ufficio.go)
-	}
-	if len(overridden) > 0 {
-		added["gates_overridden"] = overridden
-	}
-	if run, ok := RunOf(ctx); ok && o.Rule {
-		added["rule"] = run.Rule.Name // la storia dice che il passaggio l'ha fatto una regola
-	}
-	if err := addActivity(ctx, tx, el.ID, actorID, "state", "state", added, map[string]any{"name": from.Name}); err != nil {
-		return nil, err
-	}
-	payload := map[string]any{"from": from.Name, "to": target.Name}
-	if override {
-		payload["override"] = true
-	}
-	if override || len(overridden) > 0 {
-		payload["by_admin"] = true
-	}
-	if len(overridden) > 0 {
-		payload["gates_overridden"] = overridden
-	}
-	if o.System {
-		payload["system"] = true
-	}
-	if len(gates) > 0 {
-		payload["gates"] = gates
-	}
-	if (len(warnings) > 0 || override || len(overridden) > 0) && comment != "" {
-		payload["reason"] = comment
-	}
-	if o.Rule {
-		payload = withRuleAudit(ctx, payload)
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "element.transition", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
-		return nil, err
-	}
-	// Cancelli scavalcati d'ufficio: chi doveva sbloccarli (le voci dei cancelli, gate_approvers.go) lo sa.
-	if len(overridden) > 0 {
-		if err := notifyGateOverride(ctx, tx, actor, el.ID, gates, comment); err != nil {
-			return nil, err
-		}
-	}
-	// Gli osservatori sanno del cambio di fase (chi lo fa escluso). Categoria della fase di arrivo e
-	// ritorno alla prima fase servono al portale per dire «È tornata da te», «Approvata», «Respinta».
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: el.ID, ActorID: actor.MemberID,
-		Followers: true, Payload: map[string]any{"from": from.Name, "to": target.Name, "to_category": target.Category,
-			"to_first": fl.w != nil && strings.EqualFold(target.Name, fl.w.Initial),
-			"approved": o.System && fl.w != nil && approvalPhase(fl.w, from.Name) && movesForward(fl.states, from, target.Name)}}); err != nil {
+	done := transitionDone{from: from, target: target, comment: comment, warnings: warnings, gates: gates,
+		override: override, overridden: overridden}
+	if err := s.recordTransition(ctx, tx, actor, el, fl, done, o); err != nil {
 		return nil, err
 	}
 	el.State, el.StateID, el.StateCategory = target.Name, &target.ID, target.Category
 	el.Version++
-	if err := s.runRules(ctx, tx, actor, el, fl.w, "exit:"+from.Name); err != nil {
-		return nil, err
-	}
-	if err := s.runRules(ctx, tx, actor, el, fl.w, "enter:"+target.Name); err != nil {
-		return nil, err
-	}
-	// Le regole degli elementi collegati che aspettano questo ingresso (linked.go).
-	if err := s.runLinkedRules(ctx, tx, actor, el, target); err != nil {
-		return nil, err
-	}
-	// Avvisi dell'organizzazione: le regole «quando entra in <fase>, avvisa…» (una query sola).
-	if err := s.NotifyOrgRules(ctx, tx, actor, el, OrgPhaseEnter, target.Name); err != nil {
+	if err := s.reactToTransition(ctx, tx, actor, el, fl, from, target); err != nil {
 		return nil, err
 	}
 	ev := TransitionEvent{Element: el, From: from.Name, To: target.Name, Transition: tr, Actor: actor, Comment: comment, System: o.System,
@@ -255,10 +104,247 @@ func (s *Service) Transition(ctx context.Context, tx pgx.Tx, actor Actor, elemen
 			return nil, err
 		}
 	}
+	return s.readAfterTransition(ctx, tx, actor, el.ID, o)
+}
+
+// readAfterTransition rilegge l'elemento dopo il passaggio: una regola lo legge come sistema, una persona con i suoi permessi.
+func (s *Service) readAfterTransition(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, o TransitionOpts) (*Element, error) {
 	if o.Rule {
-		return s.Get(ctx, tx, SystemReader, el.ID)
+		return s.Get(ctx, tx, SystemReader, elementID)
 	}
-	return s.Get(ctx, tx, readBack(actor), el.ID)
+	return s.Get(ctx, tx, readBack(actor), elementID)
+}
+
+// lockForTransition legge e blocca l'elemento: una regola lo legge come sistema, una persona con i suoi permessi di scrittura.
+func (s *Service) lockForTransition(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, o TransitionOpts) (*Element, error) {
+	if !o.Rule {
+		return s.lockForWrite(ctx, tx, actor, elementID)
+	}
+	// La lettura riusa il frammento condiviso selectElement e il blocco per aggiornare l'elemento: non è esprimibile come query tipizzata.
+	el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return el, err
+}
+
+// pickTransition sceglie il passaggio from→to la cui condizione è vera e che chi agisce può eseguire;
+// se non ce n'è, distingue il passaggio di sola competenza del motore da quello che non esiste.
+func (s *Service) pickTransition(ctx context.Context, tx pgx.Tx, fl *flow, lf *lazyFacts, list []Transition, from State, to string, o TransitionOpts) (Transition, error) {
+	for _, cand := range findIn(list, from, to) {
+		if cand.When != "" {
+			f, err := lf.get(ctx, tx)
+			if err != nil {
+				return Transition{}, err
+			}
+			if !fl.w.cond(cand.When).Eval(f) {
+				continue
+			}
+		}
+		if cand.System && !o.System {
+			continue // una persona non esegue i passaggi di sistema; il motore può eseguire anche gli altri
+		}
+		return cand, nil
+	}
+	for _, cand := range findIn(list, from, to) {
+		if cand.System && !o.System {
+			return Transition{}, invalid("to", "il passaggio a %q avviene solo con l'esito dell'approvazione", to)
+		}
+	}
+	return Transition{}, invalid("to", "passaggio da %q a %q non previsto dal processo", from.Name, to)
+}
+
+// authorizeTransition controlla che chi agisce possa eseguire il passaggio (il motore e le regole hanno
+// la loro autorità) e dice se lo fa forzando un passaggio riservato a un ruolo che non ha.
+func (s *Service) authorizeTransition(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, tr Transition, o TransitionOpts) (override bool, err error) {
+	if o.System || o.Rule {
+		return false, nil
+	}
+	allowed, override, err := s.mayRun(ctx, tx, actor, el, tr)
+	if err != nil {
+		return false, err
+	}
+	if !allowed {
+		return false, ErrForbidden
+	}
+	return override, nil
+}
+
+// failedGateMessages raccoglie i messaggi dei cancelli non superati.
+func failedGateMessages(gates []GateResult) []string {
+	var failed []string
+	for _, g := range gates {
+		if !g.Passed {
+			failed = append(failed, g.Message)
+		}
+	}
+	return failed
+}
+
+// personNotices applica gli avvisi dei moduli (transition_notices.go) al passaggio di una persona (per il motore e le regole non fa niente): i blocchi
+// si aggiungono ai controlli non superati, e se gli avvisi chiedono una ragione senza blocchi la motivazione è obbligatoria.
+func (s *Service) personNotices(ctx context.Context, tx pgx.Tx, el *Element, fl *flow, from, target State, tr Transition, comment string, gates []GateResult, failed []string, o TransitionOpts) ([]TransitionWarning, []GateResult, []string, error) {
+	if o.System || o.Rule {
+		return nil, gates, failed, nil
+	}
+	step := TransitionStep{From: from, To: target, Label: tr.Label, Confirm: confirmOf(fl.w, fl.states, tr)}
+	warnings, err := s.transitionWarnings(ctx, tx, el, step)
+	if err != nil {
+		return nil, gates, failed, err
+	}
+	// I blocchi dei moduli fermano il passaggio come un controllo non superato.
+	var blocks []TransitionWarning
+	warnings, blocks = splitBlocks(warnings)
+	for _, b := range blocks {
+		failed = append(failed, b.Message)
+	}
+	if len(blocks) == 0 && comment == "" && warningsNeedReason(warnings) {
+		return nil, gates, failed, InvalidParams("validation.transition_warning_reason", "comment", map[string]any{"warnings": warningMessages(warnings)},
+			"per procedere scrivi perché: %s", strings.Join(warningMessages(warnings), "; "))
+	}
+	gates = append(gates, warningGates(warnings)...)
+	return warnings, gates, failed, nil
+}
+
+// phaseChecks aggiunge ai controlli non superati i campi obbligatori della fase di arrivo (anche per i
+// passaggi di sistema, come l'esito di un'approvazione: la regola non si aggira) e quelli dell'esito dell'approvazione.
+func (s *Service) phaseChecks(ctx context.Context, tx pgx.Tx, el *Element, fl *flow, tr Transition, target State, lf *lazyFacts, o TransitionOpts, failed []string) ([]string, error) {
+	missing, err := s.missingForPhase(ctx, tx, el, fl.states, target, lf)
+	if err != nil {
+		return failed, err
+	}
+	if len(missing) > 0 {
+		failed = append(failed, requiredMessage(target.Name, missing))
+	}
+	if !o.System {
+		msg, err := s.approvalExitMissing(ctx, tx, el, fl, tr, target, lf)
+		if err != nil {
+			return failed, err
+		}
+		if msg != "" {
+			failed = append(failed, msg)
+		}
+	}
+	return failed, nil
+}
+
+// overriddenChecks decide se i controlli non superati si scavalcano d'ufficio (ufficio.go): solo chi amministra,
+// solo una persona, con la motivazione; restituisce i controlli scavalcati e la motivazione da registrare.
+func overriddenChecks(ctx context.Context, actor Actor, o TransitionOpts, failed []string, comment string) ([]string, string, error) {
+	if len(failed) == 0 {
+		return nil, comment, nil
+	}
+	if !o.Override || o.System || o.Rule || !ActsAsAdmin(actor) {
+		// Il code lascia al client il testo per chi non è tecnico; il detail in italiano elenca i controlli per chi legge l'API.
+		return nil, comment, InvalidParams("validation.transition_gate", "gate", nil, "%s", strings.Join(failed, "; "))
+	}
+	if comment == "" {
+		comment = ByAdminReasonOf(ctx)
+	}
+	if comment == "" {
+		return nil, comment, ErrByAdminReason("")
+	}
+	return failed, comment, nil
+}
+
+// transitionDone raccoglie ciò che il passaggio ha deciso, per scriverlo nella storia e nel registro.
+type transitionDone struct {
+	from, target State
+	comment      string
+	warnings     []TransitionWarning
+	gates        []GateResult
+	override     bool
+	overridden   []string
+}
+
+// recordTransition scrive l'attività, la voce di registro e gli avvisi del cambio di fase, in quest'ordine.
+func (s *Service) recordTransition(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, fl *flow, d transitionDone, o TransitionOpts) error {
+	added := transitionActivityPayload(ctx, d, o)
+	if err := addActivity(ctx, tx, el.ID, actor.MemberID, "state", "state", added, map[string]any{"name": d.from.Name}); err != nil {
+		return err
+	}
+	payload := transitionAuditPayload(ctx, d, o)
+	if err := audit.Append(ctx, tx, audit.Event{Action: "element.transition", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+		return err
+	}
+	// Cancelli scavalcati d'ufficio: chi doveva sbloccarli (le voci dei cancelli, gate_approvers.go) lo sa.
+	if len(d.overridden) > 0 {
+		if err := notifyGateOverride(ctx, tx, actor, el.ID, d.gates, d.comment); err != nil {
+			return err
+		}
+	}
+	// Gli osservatori sanno del cambio di fase (chi lo fa escluso). Categoria della fase di arrivo e
+	// ritorno alla prima fase servono al portale per dire «È tornata da te», «Approvata», «Respinta».
+	_, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: el.ID, ActorID: actor.MemberID,
+		Followers: true, Payload: map[string]any{"from": d.from.Name, "to": d.target.Name, "to_category": d.target.Category,
+			"to_first": fl.w != nil && strings.EqualFold(d.target.Name, fl.w.Initial),
+			"approved": o.System && fl.w != nil && approvalPhase(fl.w, d.from.Name) && movesForward(fl.states, d.from, d.target.Name)}})
+	return err
+}
+
+// transitionActivityPayload compone la voce di storia del cambio di fase.
+func transitionActivityPayload(ctx context.Context, d transitionDone, o TransitionOpts) map[string]any {
+	added := map[string]any{"name": d.target.Name, "comment": d.comment}
+	if len(d.warnings) > 0 {
+		added["warnings"] = warningMessages(d.warnings) // si è proceduto nonostante gli avvisi, con la motivazione
+	}
+	if d.override {
+		added["override"] = true // forzato da chi amministra: il passaggio spettava a un ruolo che non ha
+	}
+	if d.override || len(d.overridden) > 0 {
+		added["by_admin"] = true // d'ufficio (ufficio.go)
+	}
+	if len(d.overridden) > 0 {
+		added["gates_overridden"] = d.overridden
+	}
+	if run, ok := RunOf(ctx); ok && o.Rule {
+		added["rule"] = run.Rule.Name // la storia dice che il passaggio l'ha fatto una regola
+	}
+	return added
+}
+
+// transitionAuditPayload compone il contenuto della voce di registro del cambio di fase.
+func transitionAuditPayload(ctx context.Context, d transitionDone, o TransitionOpts) map[string]any {
+	payload := map[string]any{"from": d.from.Name, "to": d.target.Name}
+	if d.override {
+		payload["override"] = true
+	}
+	if d.override || len(d.overridden) > 0 {
+		payload["by_admin"] = true
+	}
+	if len(d.overridden) > 0 {
+		payload["gates_overridden"] = d.overridden
+	}
+	if o.System {
+		payload["system"] = true
+	}
+	if len(d.gates) > 0 {
+		payload["gates"] = d.gates
+	}
+	if (len(d.warnings) > 0 || d.override || len(d.overridden) > 0) && d.comment != "" {
+		payload["reason"] = d.comment
+	}
+	if o.Rule {
+		payload = withRuleAudit(ctx, payload)
+	}
+	return payload
+}
+
+// reactToTransition esegue le regole di uscita e di ingresso, quelle degli elementi collegati e gli avvisi dell'organizzazione.
+func (s *Service) reactToTransition(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, fl *flow, from, target State) error {
+	if err := s.runRules(ctx, tx, actor, el, fl.w, "exit:"+from.Name); err != nil {
+		return err
+	}
+	if err := s.runRules(ctx, tx, actor, el, fl.w, "enter:"+target.Name); err != nil {
+		return err
+	}
+	// Le regole degli elementi collegati che aspettano questo ingresso (linked.go).
+	if err := s.runLinkedRules(ctx, tx, actor, el, target); err != nil {
+		return err
+	}
+	// Avvisi dell'organizzazione: le regole «quando entra in <fase>, avvisa…» (una query sola).
+	return s.NotifyOrgRules(ctx, tx, actor, el, OrgPhaseEnter, target.Name)
 }
 
 // writeState scrive la fase dell'elemento: la data di chiusura si fissa entrando in una fase finale
@@ -344,59 +430,8 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 	if err != nil {
 		return nil, nil, err
 	}
-	// build prepara il pulsante di un passaggio: gate, avvisi, campi che mancano.
-	build := func(tr Transition) (v TransitionView, err error) {
-		gates, err := s.checkGates(ctx, tx, el, fl.w, tr, lf)
-		if err != nil {
-			return v, err
-		}
-		v = TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
-			Forward: movesForward(fl.states, from, tr.To), Confirm: confirmOf(fl.w, fl.states, tr), Back: tr.Back}
-		if target, ok := findState(fl.states, tr.To); ok {
-			ws, err := s.transitionWarnings(ctx, tx, el, TransitionStep{From: from, To: target, Label: tr.Label, Confirm: v.Confirm})
-			if err != nil {
-				return v, err
-			}
-			v.Gates = append(v.Gates, warningGates(ws)...)
-			warns, blocks := splitBlocks(ws)
-			for _, b := range blocks {
-				v.Blocked = append(v.Blocked, b.Message)
-			}
-			v.CommentRequired = v.CommentRequired || warningsNeedReason(warns)
-		}
-		for _, g := range gates {
-			if !g.Passed {
-				v.Blocked = append(v.Blocked, g.Message)
-			}
-		}
-		if target, ok := findState(fl.states, tr.To); ok {
-			missing, err := s.missingForPhase(ctx, tx, el, fl.states, target, lf)
-			if err != nil {
-				return v, err
-			}
-			if len(missing) > 0 {
-				msg := requiredMessage(target.Name, missing)
-				v.Gates = append(v.Gates, GateResult{Key: "required_fields", Name: "Campi obbligatori", Message: msg})
-				v.Blocked = append(v.Blocked, msg)
-				v.Missing = missing
-			}
-			msg, err := s.approvalExitMissing(ctx, tx, el, fl, tr, target, lf)
-			if err != nil {
-				return v, err
-			}
-			if msg != "" {
-				v.Gates = append(v.Gates, GateResult{Key: "outcome_fields", Name: "Campi della fase dopo l'approvazione", Message: msg})
-				v.Blocked = append(v.Blocked, msg)
-			}
-		}
-		v.CanOverride = len(v.Blocked) > 0 && ActsAsAdmin(actor)
-		return v, nil
-	}
-	type heldTr struct {
-		tr       Transition
-		override bool
-	}
-	var held []heldTr
+	b := viewBuilder{s: s, ctx: ctx, tx: tx, actor: actor, el: el, fl: fl, from: from, lf: lf}
+	var held []heldTransition
 	for _, tr := range list {
 		if tr.System || !tr.startsFrom(from) || seen[strings.ToLower(tr.To)] {
 			continue
@@ -416,11 +451,11 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 		}
 		if !allowed || override {
 			if withReserved && len(tr.Roles) > 0 {
-				held = append(held, heldTr{tr, override})
+				held = append(held, heldTransition{tr, override})
 			}
 			continue
 		}
-		v, err := build(tr)
+		v, err := b.build(tr)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -433,19 +468,105 @@ func (s *Service) available(ctx context.Context, tx pgx.Tx, actor Actor, el *Ele
 			continue
 		}
 		seen[strings.ToLower(h.tr.To)] = true
-		v := TransitionView{To: h.tr.To, Label: h.tr.Label, Gates: []GateResult{}, Blocked: []string{}}
-		if h.override {
-			if v, err = build(h.tr); err != nil {
-				return nil, nil, err
-			}
-			v.Override, v.CommentRequired = true, true
-		}
-		if v.Roles, err = reservedFor(ctx, tx, el.ID, h.tr.Roles); err != nil {
+		v, err := b.reservedView(h)
+		if err != nil {
 			return nil, nil, err
 		}
 		reserved = append(reserved, v)
 	}
 	return out, reserved, nil
+}
+
+// heldTransition è un passaggio riservato a un ruolo che l'attore non ha; override dice se chi amministra può forzarlo.
+type heldTransition struct {
+	tr       Transition
+	override bool
+}
+
+// viewBuilder tiene il contesto con cui si preparano i pulsanti dei passaggi disponibili.
+type viewBuilder struct {
+	s     *Service
+	ctx   context.Context
+	tx    pgx.Tx
+	actor Actor
+	el    *Element
+	fl    *flow
+	from  State
+	lf    *lazyFacts
+}
+
+// reservedView prepara la voce di un passaggio riservato: se chi amministra può forzarlo ha anche gate e blocchi, e sempre i ruoli a cui spetta.
+func (b viewBuilder) reservedView(h heldTransition) (TransitionView, error) {
+	v := TransitionView{To: h.tr.To, Label: h.tr.Label, Gates: []GateResult{}, Blocked: []string{}}
+	var err error
+	if h.override {
+		if v, err = b.build(h.tr); err != nil {
+			return v, err
+		}
+		v.Override, v.CommentRequired = true, true
+	}
+	if v.Roles, err = reservedFor(b.ctx, b.tx, b.el.ID, h.tr.Roles); err != nil {
+		return v, err
+	}
+	return v, nil
+}
+
+// build prepara il pulsante di un passaggio: gate, avvisi, campi che mancano.
+func (b viewBuilder) build(tr Transition) (v TransitionView, err error) {
+	s, ctx, tx, el, fl := b.s, b.ctx, b.tx, b.el, b.fl
+	gates, err := s.checkGates(ctx, tx, el, fl.w, tr, b.lf)
+	if err != nil {
+		return v, err
+	}
+	v = TransitionView{To: tr.To, Label: tr.Label, CommentRequired: tr.CommentRequired, Gates: gates, Blocked: []string{},
+		Forward: movesForward(fl.states, b.from, tr.To), Confirm: confirmOf(fl.w, fl.states, tr), Back: tr.Back}
+	if target, ok := findState(fl.states, tr.To); ok {
+		ws, err := s.transitionWarnings(ctx, tx, el, TransitionStep{From: b.from, To: target, Label: tr.Label, Confirm: v.Confirm})
+		if err != nil {
+			return v, err
+		}
+		v.Gates = append(v.Gates, warningGates(ws)...)
+		warns, blocks := splitBlocks(ws)
+		for _, bl := range blocks {
+			v.Blocked = append(v.Blocked, bl.Message)
+		}
+		v.CommentRequired = v.CommentRequired || warningsNeedReason(warns)
+	}
+	for _, g := range gates {
+		if !g.Passed {
+			v.Blocked = append(v.Blocked, g.Message)
+		}
+	}
+	if target, ok := findState(fl.states, tr.To); ok {
+		if err := b.phaseGates(&v, tr, target); err != nil {
+			return v, err
+		}
+	}
+	v.CanOverride = len(v.Blocked) > 0 && ActsAsAdmin(b.actor)
+	return v, nil
+}
+
+// phaseGates aggiunge al pulsante i campi obbligatori della fase di arrivo e quelli dell'esito dell'approvazione.
+func (b viewBuilder) phaseGates(v *TransitionView, tr Transition, target State) error {
+	missing, err := b.s.missingForPhase(b.ctx, b.tx, b.el, b.fl.states, target, b.lf)
+	if err != nil {
+		return err
+	}
+	if len(missing) > 0 {
+		msg := requiredMessage(target.Name, missing)
+		v.Gates = append(v.Gates, GateResult{Key: "required_fields", Name: "Campi obbligatori", Message: msg})
+		v.Blocked = append(v.Blocked, msg)
+		v.Missing = missing
+	}
+	msg, err := b.s.approvalExitMissing(b.ctx, b.tx, b.el, b.fl, tr, target, b.lf)
+	if err != nil {
+		return err
+	}
+	if msg != "" {
+		v.Gates = append(v.Gates, GateResult{Key: "outcome_fields", Name: "Campi della fase dopo l'approvazione", Message: msg})
+		v.Blocked = append(v.Blocked, msg)
+	}
+	return nil
 }
 
 // Phases restituisce le fasi del processo dell'elemento e il riferimento alla versione.

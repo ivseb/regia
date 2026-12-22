@@ -56,19 +56,8 @@ func (s *Service) ClearNeedOf(ctx context.Context, tx pgx.Tx, el *Element, key, 
 		if to < 0 || to > p.pos || (first >= 0 && to >= first) {
 			continue
 		}
-		for _, k := range tr.Gates {
-			g, ok := gates[k]
-			if !ok || g.Warn || g.Condition == "" {
-				continue
-			}
-			c, err := ParseCondition(g.Condition)
-			if err != nil {
-				continue
-			}
-			if slices.ContainsFunc(c.Keys(), func(f string) bool { return slices.Contains(facts, f) }) {
-				first, by = to, g
-				break
-			}
+		if g, ok := gateNeeding(tr, gates, facts); ok {
+			first, by = to, g
 		}
 	}
 	if first < 0 {
@@ -79,6 +68,24 @@ func (s *Service) ClearNeedOf(ctx context.Context, tx pgx.Tx, el *Element, key, 
 		n.Gate = by.Key
 	}
 	return n, nil
+}
+
+// gateNeeding dà il primo cancello del passaggio, bloccante e con condizione, che cita uno dei fatti indicati.
+func gateNeeding(tr Transition, gates map[string]Gate, facts []string) (Gate, bool) {
+	for _, k := range tr.Gates {
+		g, ok := gates[k]
+		if !ok || g.Warn || g.Condition == "" {
+			continue
+		}
+		c, err := ParseCondition(g.Condition)
+		if err != nil {
+			continue
+		}
+		if slices.ContainsFunc(c.Keys(), func(f string) bool { return slices.Contains(facts, f) }) {
+			return g, true
+		}
+	}
+	return Gate{}, false
 }
 
 // CheckClear rifiuta lo svuotamento del dato «key» (nome «name») se uno dei fatti indicati serve a una

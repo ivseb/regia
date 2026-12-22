@@ -65,16 +65,8 @@ func (s *Service) variantCandidates(ctx context.Context, tx pgx.Tx, typeID strin
 	return out, nil
 }
 
-func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent) error {
-	el := ev.Element
-	if el == nil || el.ProcessVersionID == nil {
-		return nil
-	}
-	cands, err := s.variantCandidates(ctx, tx, el.TypeID)
-	if err != nil || len(cands) < 2 {
-		return err
-	}
-	// Solo se cambia un campo citato da una condizione di applicabilità.
+// variantRelevant dice se è cambiato un campo citato da una condizione di applicabilità delle varianti.
+func variantRelevant(cands []variantCand, changed []string) bool {
 	relevant := false
 	for _, c := range cands {
 		if c.when == "" {
@@ -85,29 +77,25 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 			continue
 		}
 		for _, k := range cond.Keys() {
-			if slices.Contains(ev.Changed, k) {
+			if slices.Contains(changed, k) {
 				relevant = true
 			}
 		}
 	}
-	if !relevant {
-		return nil
-	}
-	curVersion, err := processsql.New(tx).ProcessVariantOfVersion(ctx, *el.ProcessVersionID)
-	if err != nil {
-		return err
-	}
-	curProcess, curName, curNumber := curVersion.ID, curVersion.Name, int(curVersion.Number)
+	return relevant
+}
+
+// chooseVariant sceglie la prima variante senza condizione o con condizione vera; i fatti si leggono solo se servono.
+func (s *Service) chooseVariant(ctx context.Context, tx pgx.Tx, el *Element, cands []variantCand) (*variantCand, error) {
 	var facts Facts
-	var chosen *variantCand
+	var err error
 	for i, c := range cands {
 		if c.when == "" {
-			chosen = &cands[i]
-			break
+			return &cands[i], nil
 		}
 		if facts == nil {
 			if facts, err = s.ElementFacts(ctx, tx, el); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		cond, err := ParseCondition(c.when)
@@ -115,32 +103,18 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 			continue
 		}
 		if cond.Eval(facts) {
-			chosen = &cands[i]
-			break
+			return &cands[i], nil
 		}
 	}
-	if chosen == nil || chosen.id == curProcess {
-		return nil
-	}
-	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
-		return s.variantBlocked(ctx, tx, ev, chosen.name, "finished")
-	}
-	cur, err := s.flowOf(ctx, tx, el)
-	if err != nil {
-		return err
-	}
-	t, err := loadTypeByID(ctx, tx, el.TypeID)
-	if err != nil {
-		return err
-	}
-	w, err := loadVersion(ctx, tx, chosen.versionID)
-	if err != nil {
-		return err
-	}
-	states := phaseStates(w, t.options)
+	return nil, nil
+}
+
+// variantTargetPhase trova nella variante la fase in cui mettere l'elemento: stesso nome, poi fase iniziale
+// (se l'elemento era nella iniziale), infine stessa categoria. by dice con quale criterio.
+func variantTargetPhase(states []State, el *Element, curW, w *Workflow) (State, string, bool) {
 	target, ok := findState(states, el.State)
 	by := "name"
-	if !ok && cur.w != nil && cur.w.Initial != "" && strings.EqualFold(el.State, cur.w.Initial) {
+	if !ok && curW != nil && curW.Initial != "" && strings.EqualFold(el.State, curW.Initial) {
 		target, ok = findState(states, w.Initial)
 		by = "initial"
 	}
@@ -153,9 +127,12 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 			}
 		}
 	}
-	if !ok {
-		return s.variantBlocked(ctx, tx, ev, chosen.name, "no_phase")
-	}
+	return target, by, ok
+}
+
+// moveToVariant sposta l'elemento sulla versione della variante scelta, nella fase trovata, con storia, registro e agganci dei moduli.
+func (s *Service) moveToVariant(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent, chosen *variantCand, w *Workflow, target State, by, curName string, curNumber int) error {
+	el := ev.Element
 	if err := processsql.New(tx).SetElementProcessVersion(ctx, processsql.SetElementProcessVersionParams{ID: el.ID, VersionID: chosen.versionID}); err != nil {
 		return err
 	}
@@ -179,6 +156,55 @@ func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChang
 		}
 	}
 	return nil
+}
+
+func (s *Service) variantOnChange(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent) error {
+	el := ev.Element
+	if el == nil || el.ProcessVersionID == nil {
+		return nil
+	}
+	cands, err := s.variantCandidates(ctx, tx, el.TypeID)
+	if err != nil || len(cands) < 2 {
+		return err
+	}
+	// Solo se cambia un campo citato da una condizione di applicabilità.
+	relevant := variantRelevant(cands, ev.Changed)
+	if !relevant {
+		return nil
+	}
+	curVersion, err := processsql.New(tx).ProcessVariantOfVersion(ctx, *el.ProcessVersionID)
+	if err != nil {
+		return err
+	}
+	curProcess, curName, curNumber := curVersion.ID, curVersion.Name, int(curVersion.Number)
+	chosen, err := s.chooseVariant(ctx, tx, el, cands)
+	if err != nil {
+		return err
+	}
+	if chosen == nil || chosen.id == curProcess {
+		return nil
+	}
+	if el.StateCategory == "done" || el.StateCategory == "cancelled" {
+		return s.variantBlocked(ctx, tx, ev, chosen.name, "finished")
+	}
+	cur, err := s.flowOf(ctx, tx, el)
+	if err != nil {
+		return err
+	}
+	t, err := loadTypeByID(ctx, tx, el.TypeID)
+	if err != nil {
+		return err
+	}
+	w, err := loadVersion(ctx, tx, chosen.versionID)
+	if err != nil {
+		return err
+	}
+	states := phaseStates(w, t.options)
+	target, by, ok := variantTargetPhase(states, el, cur.w, w)
+	if !ok {
+		return s.variantBlocked(ctx, tx, ev, chosen.name, "no_phase")
+	}
+	return s.moveToVariant(ctx, tx, ev, chosen, w, target, by, curName, curNumber)
 }
 
 func (s *Service) variantBlocked(ctx context.Context, tx pgx.Tx, ev FieldsChangedEvent, wanted, reason string) error {

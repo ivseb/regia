@@ -99,36 +99,9 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	}
 	memberID = strings.ToLower(strings.TrimSpace(memberID))
 	q := policysql.New(tx)
-	var name string
-	if engine.IsUUID(memberID) {
-		name, err = q.ReassignTargetName(ctx, memberID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-	}
-	if name == "" {
-		return engine.InvalidCode("validation.approval.reassign_member", "member_id", "scegli una persona attiva dell'organizzazione")
-	}
-	// Chi amministra può prendere il passo su di sé anche se ha chiesto lui l'approvazione: lo decide d'ufficio.
-	toSelf := AdminDecides(actor) && memberID == actor.MemberID
-	if s.separate[st.subject] && st.requestedBy == memberID && !toSelf {
-		return engine.InvalidCode("validation.approval.reassign_requester", "member_id", "chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)")
-	}
-	// Separazione dei passi: chi ha chiesto l'approvazione o ne ha deciso un altro passo non decide questo.
-	if why, err := excludedWhy(ctx, tx, stepID, memberID); err != nil {
+	name, err := s.checkReassignTarget(ctx, tx, q, actor, st, stepID, memberID)
+	if err != nil {
 		return err
-	} else if why != "" && !toSelf {
-		return engine.InvalidCode("validation.approval.reassign_excluded", "member_id",
-			"questa persona ha chiesto l'approvazione o ne ha già deciso un altro passo: scegli un'altra persona")
-	}
-	// SQL testuale: incolla il frammento condiviso candidatesSQL (vedi il commento di approverLabelSQL).
-	var only []string
-	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct c.member_id::text), '{}') from (`+candidatesSQL+`) c(member_id)
-		where c.member_id is not null`, stepID).Scan(&only); err != nil {
-		return err
-	}
-	if len(only) == 1 && only[0] == memberID {
-		return engine.InvalidCode("validation.approval.reassign_same", "member_id", "il passo è già di questa persona")
 	}
 	var from string // testuale per lo stesso motivo
 	if err := tx.QueryRow(ctx, approverLabelSQL, stepID).Scan(&from); err != nil {
@@ -151,24 +124,9 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 
 	// Avviso alla persona nuova (e ai suoi delegati) se tocca a lei adesso; per un passo futuro
 	// l'avviso arriva quando il passo si attiva, come per gli altri.
-	active, err := q.ActiveStepOrdinal(ctx, st.requestID)
+	isActive, err := notifyReassigned(ctx, tx, q, actor, st, memberID)
 	if err != nil {
 		return err
-	}
-	isActive := st.ordinal == int(active)
-	if isActive && st.elementID != "" {
-		who, err := q.ReassignRecipients(ctx, memberID)
-		if err != nil {
-			return err
-		}
-		stage, err := q.RequestStage(ctx, st.requestID)
-		if err != nil {
-			return err
-		}
-		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: st.elementID, ActorID: actor.MemberID,
-			Members: who}, reassignNotice{RequestID: st.requestID, Stage: stage, Reassigned: true}); err != nil {
-			return err
-		}
 	}
 
 	if st.elementID != "" {
@@ -182,6 +140,68 @@ func (s *Service) Reassign(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		reassignAudit{RequestID: st.requestID, ElementID: sqlval.OptionalString(st.elementID), Reason: reason, Active: isActive,
 			Before: reassignBefore{Approver: from, MemberID: st.memberID, BodyID: st.bodyID, RoleKey: st.roleKey, Pool: st.pool},
 			After:  reassignAfter{Approver: name, MemberID: memberID}})
+}
+
+// checkReassignTarget verifica che la persona scelta possa ricevere il passo (esiste, separazione dei compiti, non è già
+// l'unica assegnataria) e ne restituisce il nome.
+func (s *Service) checkReassignTarget(ctx context.Context, tx pgx.Tx, q *policysql.Queries, actor engine.Actor, st stepAdmin, stepID, memberID string) (string, error) {
+	var name string
+	if engine.IsUUID(memberID) {
+		var err error
+		name, err = q.ReassignTargetName(ctx, memberID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return "", err
+		}
+	}
+	if name == "" {
+		return "", engine.InvalidCode("validation.approval.reassign_member", "member_id", "scegli una persona attiva dell'organizzazione")
+	}
+	// Chi amministra può prendere il passo su di sé anche se ha chiesto lui l'approvazione: lo decide d'ufficio.
+	toSelf := AdminDecides(actor) && memberID == actor.MemberID
+	if s.separate[st.subject] && st.requestedBy == memberID && !toSelf {
+		return "", engine.InvalidCode("validation.approval.reassign_requester", "member_id", "chi ha chiesto l'approvazione non può deciderla (separazione dei compiti)")
+	}
+	// Separazione dei passi: chi ha chiesto l'approvazione o ne ha deciso un altro passo non decide questo.
+	if why, err := excludedWhy(ctx, tx, stepID, memberID); err != nil {
+		return "", err
+	} else if why != "" && !toSelf {
+		return "", engine.InvalidCode("validation.approval.reassign_excluded", "member_id",
+			"questa persona ha chiesto l'approvazione o ne ha già deciso un altro passo: scegli un'altra persona")
+	}
+	// SQL testuale: incolla il frammento condiviso candidatesSQL (vedi il commento di approverLabelSQL).
+	var only []string
+	if err := tx.QueryRow(ctx, `select coalesce(array_agg(distinct c.member_id::text), '{}') from (`+candidatesSQL+`) c(member_id)
+		where c.member_id is not null`, stepID).Scan(&only); err != nil {
+		return "", err
+	}
+	if len(only) == 1 && only[0] == memberID {
+		return "", engine.InvalidCode("validation.approval.reassign_same", "member_id", "il passo è già di questa persona")
+	}
+	return name, nil
+}
+
+// notifyReassigned avvisa la persona nuova (e i suoi delegati) se il passo è quello attivo; restituisce se lo è.
+func notifyReassigned(ctx context.Context, tx pgx.Tx, q *policysql.Queries, actor engine.Actor, st stepAdmin, memberID string) (bool, error) {
+	active, err := q.ActiveStepOrdinal(ctx, st.requestID)
+	if err != nil {
+		return false, err
+	}
+	isActive := st.ordinal == int(active)
+	if isActive && st.elementID != "" {
+		who, err := q.ReassignRecipients(ctx, memberID)
+		if err != nil {
+			return false, err
+		}
+		stage, err := q.RequestStage(ctx, st.requestID)
+		if err != nil {
+			return false, err
+		}
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: st.elementID, ActorID: actor.MemberID,
+			Members: who}, reassignNotice{RequestID: st.requestID, Stage: stage, Reassigned: true}); err != nil {
+			return false, err
+		}
+	}
+	return isActive, nil
 }
 
 // fillReassign completa i passi di ForElement con la riassegnazione: chi guarda può riassegnare

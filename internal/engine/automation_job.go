@@ -334,29 +334,41 @@ func (s *Service) occurrences(ctx context.Context, tx pgx.Tx, r *timedRule, loc 
 	if today.Before(low) {
 		return nil, nil
 	}
-	var out []candidate
 	if r.ev.Kind == "every" {
-		day := today
-		if r.ev.Weekday != 0 {
-			// L'ultimo giorno della settimana scelto, non oltre oggi e non prima di low.
-			for isoWeekday(day) != r.ev.Weekday {
-				day = day.AddDate(0, 0, -1)
-			}
-		}
-		if day.Before(low) {
-			return nil, nil
-		}
-		occ := day.Format(time.DateOnly)
-		ids, err := controlsql.New(tx).OpenElementsDueEvery(ctx, controlsql.OpenElementsDueEveryParams{
-			VersionID: r.versionID, ProcessID: r.processID, RuleKey: r.rule.Key, Occurrence: occ, MaxRows: int32(limit)})
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range ids {
-			out = append(out, candidate{r: r, elementID: id, occurrence: occ})
-		}
-		return out, nil
+		return everyOccurrences(ctx, tx, r, today, low, limit)
 	}
+	return s.dateOccurrences(ctx, tx, r, loc, today, low, limit)
+}
+
+// everyOccurrences è il caso delle regole periodiche: l'ultima occorrenza del giorno scelto, non oltre oggi e non prima di low.
+func everyOccurrences(ctx context.Context, tx pgx.Tx, r *timedRule, today, low time.Time, limit int) ([]candidate, error) {
+	var out []candidate
+	day := today
+	if r.ev.Weekday != 0 {
+		// L'ultimo giorno della settimana scelto, non oltre oggi e non prima di low.
+		for isoWeekday(day) != r.ev.Weekday {
+			day = day.AddDate(0, 0, -1)
+		}
+	}
+	if day.Before(low) {
+		return nil, nil
+	}
+	occ := day.Format(time.DateOnly)
+	ids, err := controlsql.New(tx).OpenElementsDueEvery(ctx, controlsql.OpenElementsDueEveryParams{
+		VersionID: r.versionID, ProcessID: r.processID, RuleKey: r.rule.Key, Occurrence: occ, MaxRows: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		out = append(out, candidate{r: r, elementID: id, occurrence: occ})
+	}
+	return out, nil
+}
+
+// dateOccurrences è il caso delle regole legate a una data: gli elementi la cui data, spostata dello scarto, cade
+// nella finestra [low, today] e la cui occorrenza non è già stata eseguita.
+func (s *Service) dateOccurrences(ctx context.Context, tx pgx.Tx, r *timedRule, loc *time.Location, today, low time.Time, limit int) ([]candidate, error) {
+	var out []candidate
 	ds, err := s.DateSources(ctx, tx, r.typeID)
 	if err != nil {
 		return nil, err
@@ -456,28 +468,7 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 		if err != nil {
 			return err
 		}
-		var notes []string
-		failed := ""
-		did := false
-		for _, a := range c.r.rule.Actions {
-			actx := context.WithValue(withRule(ctx, id, automationKinds[a.Kind]), runKey{}, run)
-			note, err := s.runRuleAction(actx, sp, system, el, a)
-			if errors.Is(err, ErrNoEffect) {
-				continue
-			}
-			if err != nil {
-				failed = a.Kind + ": " + err.Error()
-				break
-			}
-			if err := addActivity(ctx, sp, el.ID, "", "rule", c.r.rule.Key, ruleActionRecord{ruleRunRecord: run.record(), Action: a.Kind, Note: note}, nil); err != nil {
-				failed = err.Error()
-				break
-			}
-			did = true
-			if note != "" {
-				notes = append(notes, note)
-			}
-		}
+		notes, did, failed := s.runTimedActions(ctx, sp, system, el, c, run, id)
 		if failed != "" {
 			_ = sp.Rollback(ctx)
 		} else if err := sp.Commit(ctx); err != nil {
@@ -506,6 +497,29 @@ func (s *Service) execute(ctx context.Context, d *db.DB, tenantID string, c cand
 		return finish(status, note)
 	})
 	return ok, err
+}
+
+// runTimedActions esegue le azioni della regola sul savepoint: si ferma al primo errore (restituito in failed);
+// did dice se almeno un'azione ha avuto effetto.
+func (s *Service) runTimedActions(ctx context.Context, sp pgx.Tx, system Actor, el *Element, c candidate, run *RuleRun, id string) (notes []string, did bool, failed string) {
+	for _, a := range c.r.rule.Actions {
+		actx := context.WithValue(withRule(ctx, id, automationKinds[a.Kind]), runKey{}, run)
+		note, err := s.runRuleAction(actx, sp, system, el, a)
+		if errors.Is(err, ErrNoEffect) {
+			continue
+		}
+		if err != nil {
+			return notes, did, a.Kind + ": " + err.Error()
+		}
+		if err := addActivity(ctx, sp, el.ID, "", "rule", c.r.rule.Key, ruleActionRecord{ruleRunRecord: run.record(), Action: a.Kind, Note: note}, nil); err != nil {
+			return notes, did, err.Error()
+		}
+		did = true
+		if note != "" {
+			notes = append(notes, note)
+		}
+	}
+	return notes, did, ""
 }
 
 // --- Esecuzioni di una regola (sola lettura) ---
@@ -588,37 +602,14 @@ func (s *Service) PreviewRule(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 	loc := TenantLocation(ctx, tx)
 	today := dateOnly(time.Now().In(loc))
 	last := today.AddDate(0, 0, days)
-	if ev.Kind == "every" {
-		next := today
-		for ev.Weekday != 0 && isoWeekday(next) != ev.Weekday {
-			next = next.AddDate(0, 0, 1)
-		}
-		out.From, out.To = next.Format(time.DateOnly), next.Format(time.DateOnly)
-	} else {
-		out.From, out.To = today.Format(time.DateOnly), last.Format(time.DateOnly)
+	out.From, out.To = previewWindow(ev, today, last)
+	dates, ok, err := s.previewDates(ctx, tx, t.ID, ev)
+	if err != nil {
+		return nil, err
 	}
-	dates := map[string]time.Time{}
-	if ev.Kind == "at" {
-		ds, err := s.DateSources(ctx, tx, t.ID)
-		if err != nil {
-			return nil, err
-		}
-		src, ok := findDate(ds, ev.Date)
-		if !ok {
-			out.OK, out.Error = false, fmt.Sprintf("data %q non disponibile per il tipo", ev.Date)
-			return out, nil
-		}
-		// SQL testuale: come in occurrences, la sorgente della data arriva dai moduli.
-		rows, err := tx.Query(ctx, `with d as (`+src.sql+`) select d.element_id::text, d.at from d
-			join elements e on e.id = d.element_id where e.type_id = $1`, t.ID)
-		if err != nil {
-			return nil, err
-		}
-		var id string
-		var at time.Time
-		if _, err := pgx.ForEachRow(rows, []any{&id, &at}, func() error { dates[id] = at; return nil }); err != nil {
-			return nil, err
-		}
+	if !ok {
+		out.OK, out.Error = false, fmt.Sprintf("data %q non disponibile per il tipo", ev.Date)
+		return out, nil
 	}
 	ids, err := controlsql.New(tx).OpenElementIDsOfType(ctx, controlsql.OpenElementIDsOfTypeParams{TypeID: t.ID, MaxRows: maxCountElements + 1})
 	if err != nil {
@@ -628,15 +619,8 @@ func (s *Service) PreviewRule(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 		ids, out.Truncated = ids[:maxCountElements], true
 	}
 	for _, id := range ids {
-		if ev.Kind == "at" {
-			at, ok := dates[id]
-			if !ok {
-				continue
-			}
-			occ := tenantDay(at, loc).AddDate(0, 0, ev.Offset)
-			if occ.Before(today) || occ.After(last) {
-				continue
-			}
+		if ev.Kind == "at" && !previewInWindow(dates, id, ev, loc, today, last) {
+			continue
 		}
 		el, err := s.Get(ctx, tx, actor, id)
 		if errors.Is(err, ErrNotFound) {
@@ -646,16 +630,75 @@ func (s *Service) PreviewRule(ctx context.Context, tx pgx.Tx, actor Actor, typeK
 			return nil, err
 		}
 		out.Total++
-		f, err := s.ElementFacts(ctx, tx, el)
-		if err != nil {
+		if err := s.previewMatch(ctx, tx, c, el, out); err != nil {
 			return nil, err
-		}
-		if c.Eval(f) {
-			out.Matched++
-			if len(out.Items) < 5 {
-				out.Items = append(out.Items, ConditionItem{Key: el.Key, Title: el.Title})
-			}
 		}
 	}
 	return out, nil
+}
+
+// previewMatch valuta la condizione sui dati dell'elemento e, se è vera, lo conta tra i corrispondenti (e tra i primi cinque esempi).
+func (s *Service) previewMatch(ctx context.Context, tx pgx.Tx, c Condition, el *Element, out *RulePreview) error {
+	f, err := s.ElementFacts(ctx, tx, el)
+	if err != nil {
+		return err
+	}
+	if c.Eval(f) {
+		out.Matched++
+		if len(out.Items) < 5 {
+			out.Items = append(out.Items, ConditionItem{Key: el.Key, Title: el.Title})
+		}
+	}
+	return nil
+}
+
+// previewWindow dà la finestra dell'anteprima: per le regole periodiche il prossimo giro, per le altre da oggi a last.
+func previewWindow(ev RuleEvent, today, last time.Time) (from, to string) {
+	if ev.Kind == "every" {
+		next := today
+		for ev.Weekday != 0 && isoWeekday(next) != ev.Weekday {
+			next = next.AddDate(0, 0, 1)
+		}
+		return next.Format(time.DateOnly), next.Format(time.DateOnly)
+	}
+	return today.Format(time.DateOnly), last.Format(time.DateOnly)
+}
+
+// previewDates legge la data di ogni elemento del tipo per le regole «at:»; ok = false se la data non è
+// più disponibile per il tipo. Per gli altri eventi non legge niente.
+func (s *Service) previewDates(ctx context.Context, tx pgx.Tx, typeID string, ev RuleEvent) (dates map[string]time.Time, ok bool, err error) {
+	dates = map[string]time.Time{}
+	if ev.Kind != "at" {
+		return dates, true, nil
+	}
+	ds, err := s.DateSources(ctx, tx, typeID)
+	if err != nil {
+		return nil, false, err
+	}
+	src, found := findDate(ds, ev.Date)
+	if !found {
+		return nil, false, nil
+	}
+	// SQL testuale: come in occurrences, la sorgente della data arriva dai moduli.
+	rows, err := tx.Query(ctx, `with d as (`+src.sql+`) select d.element_id::text, d.at from d
+		join elements e on e.id = d.element_id where e.type_id = $1`, typeID)
+	if err != nil {
+		return nil, false, err
+	}
+	var id string
+	var at time.Time
+	if _, err := pgx.ForEachRow(rows, []any{&id, &at}, func() error { dates[id] = at; return nil }); err != nil {
+		return nil, false, err
+	}
+	return dates, true, nil
+}
+
+// previewInWindow dice se l'occorrenza dell'elemento (la sua data spostata dello scarto) cade tra oggi e last.
+func previewInWindow(dates map[string]time.Time, id string, ev RuleEvent, loc *time.Location, today, last time.Time) bool {
+	at, ok := dates[id]
+	if !ok {
+		return false
+	}
+	occ := tenantDay(at, loc).AddDate(0, 0, ev.Offset)
+	return !occ.Before(today) && !occ.After(last)
 }

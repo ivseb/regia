@@ -88,18 +88,26 @@ func checkURL(raw string, allowPrivate bool) (string, error) {
 		return "", invalid("url", "l'URL non deve avere un frammento (#)")
 	}
 	if !allowPrivate {
-		host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-		if ip, err := netip.ParseAddr(host); err == nil {
-			if BlockedIP(ip) {
-				return "", &Error{Status: 422, Code: "webhook.ssrf", Field: "url", Msg: ErrBlockedAddress.Error()}
-			}
-		} else if host == "localhost" || !strings.Contains(host, ".") ||
-			strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") ||
-			strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".lan") || strings.HasSuffix(host, ".home.arpa") {
-			return "", &Error{Status: 422, Code: "webhook.ssrf", Field: "url", Msg: "destinazione non consentita: nome di rete locale"}
+		if err := checkPublicHost(u); err != nil {
+			return "", err
 		}
 	}
 	return u.String(), nil
+}
+
+// checkPublicHost rifiuta gli indirizzi bloccati e i nomi di rete locale.
+func checkPublicHost(u *url.URL) error {
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if ip, err := netip.ParseAddr(host); err == nil {
+		if BlockedIP(ip) {
+			return &Error{Status: 422, Code: "webhook.ssrf", Field: "url", Msg: ErrBlockedAddress.Error()}
+		}
+	} else if host == "localhost" || !strings.Contains(host, ".") ||
+		strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") ||
+		strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".lan") || strings.HasSuffix(host, ".home.arpa") {
+		return &Error{Status: 422, Code: "webhook.ssrf", Field: "url", Msg: "destinazione non consentita: nome di rete locale"}
+	}
+	return nil
 }
 
 // newClient crea il client HTTP delle consegne con il controllo degli indirizzi.

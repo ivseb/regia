@@ -83,13 +83,8 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return err
 	}
-	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede
-		if ok, err := s.eng.CanRead(ctx, tx, actor, w.elementID); err != nil || !ok {
-			if err != nil {
-				return err
-			}
-			return engine.ErrNotFound
-		}
+	if err := s.checkRequestVisible(ctx, tx, actor, w); err != nil {
+		return err
 	}
 	if w.status != "pending" {
 		return ErrNotPending
@@ -123,17 +118,9 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err := q.RefreshAssignees(ctx, w.id); err != nil {
 		return err
 	}
-	back := ""
-	// Il documento in revisione (kb_document) torna alla fase da cui è partito, come il cancello di fase.
-	if w.subject == "stage_gate" && w.elementID != "" {
-		if back, err = s.eng.StepBack(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
-			return err
-		}
-	}
-	if w.subject == "kb_document" && w.elementID != "" {
-		if back, err = s.eng.StepBackNotify(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
-			return err
-		}
+	back, err := s.stepBackWithdrawn(ctx, tx, actor, w, reason)
+	if err != nil {
+		return err
 	}
 	if w.elementID != "" {
 		added := withdrawnActivity{RequestID: w.id, Stage: w.stage, Reason: reason, To: back}
@@ -157,6 +144,22 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		return fn(ctx, tx, actor, w.id, "cancelled", reason)
 	}
 	return nil
+}
+
+// stepBackWithdrawn riporta l'elemento alla fase da cui era partita la richiesta ritirata e restituisce la fase (vuota se non serve).
+func (s *Service) stepBackWithdrawn(ctx context.Context, tx pgx.Tx, actor engine.Actor, w withdrawInfo, reason string) (back string, err error) {
+	// Il documento in revisione (kb_document) torna alla fase da cui è partito, come il cancello di fase.
+	if w.subject == "stage_gate" && w.elementID != "" {
+		if back, err = s.eng.StepBack(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
+			return back, err
+		}
+	}
+	if w.subject == "kb_document" && w.elementID != "" {
+		if back, err = s.eng.StepBackNotify(ctx, tx, actor, w.elementID, w.stage, reason); err != nil {
+			return back, err
+		}
+	}
+	return back, nil
 }
 
 // fillWithdraw dice, per le richieste in attesa, se chi guarda può ritirarle.

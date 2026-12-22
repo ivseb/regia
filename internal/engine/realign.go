@@ -48,26 +48,9 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 	var versionID *string
 	var procName string
 	if len(cands) > 0 {
-		var facts Facts
-		var chosen *variantCand
-		for i, c := range cands {
-			if c.when == "" {
-				chosen = &cands[i]
-				break
-			}
-			if facts == nil {
-				if facts, err = s.ElementFacts(ctx, tx, after); err != nil {
-					return nil, err
-				}
-			}
-			cond, err := ParseCondition(c.when)
-			if err != nil {
-				continue
-			}
-			if cond.Eval(facts) {
-				chosen = &cands[i]
-				break
-			}
+		chosen, err := s.chooseCandidate(ctx, tx, after, cands)
+		if err != nil {
+			return nil, err
 		}
 		if chosen == nil {
 			return nil, invalid("process", "nessun processo si applica a questo elemento: chiedi all'amministratore di processo")
@@ -79,18 +62,7 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 		versionID, procName = &chosen.versionID, chosen.name
 	}
 	// La fase: per nome, poi la iniziale, poi per categoria.
-	target, ok := findState(states, before.State)
-	if !ok && old.w != nil && old.w.Initial != "" && strings.EqualFold(before.State, old.w.Initial) && w != nil {
-		target, ok = findState(states, w.Initial)
-	}
-	if !ok {
-		for _, st := range states {
-			if !st.OffPath && st.Category == before.StateCategory {
-				target, ok = st, true
-				break
-			}
-		}
-	}
+	target, ok := matchingPhase(states, before, old.w, w)
 	if !ok {
 		return nil, InvalidParams("validation.work.no_matching_phase", "phase", map[string]any{"phase": before.State},
 			"il processo di destinazione non ha una fase come «%s»", before.State)
@@ -117,4 +89,45 @@ func (s *Service) RealignProcess(ctx context.Context, tx pgx.Tx, actor Actor, be
 		}
 	}
 	return out, nil
+}
+
+// chooseCandidate sceglie la prima variante senza condizione o con la condizione vera per l'elemento; una
+// condizione che non si legge si salta. I fatti si leggono una volta sola, alla prima condizione.
+func (s *Service) chooseCandidate(ctx context.Context, tx pgx.Tx, after *Element, cands []variantCand) (*variantCand, error) {
+	var facts Facts
+	var err error
+	for i, c := range cands {
+		if c.when == "" {
+			return &cands[i], nil
+		}
+		if facts == nil {
+			if facts, err = s.ElementFacts(ctx, tx, after); err != nil {
+				return nil, err
+			}
+		}
+		cond, err := ParseCondition(c.when)
+		if err != nil {
+			continue
+		}
+		if cond.Eval(facts) {
+			return &cands[i], nil
+		}
+	}
+	return nil, nil
+}
+
+// matchingPhase cerca la fase di destinazione: per nome, poi la iniziale (se prima era nella iniziale), poi per categoria.
+func matchingPhase(states []State, before *Element, oldW, w *Workflow) (State, bool) {
+	target, ok := findState(states, before.State)
+	if !ok && oldW != nil && oldW.Initial != "" && strings.EqualFold(before.State, oldW.Initial) && w != nil {
+		target, ok = findState(states, w.Initial)
+	}
+	if !ok {
+		for _, st := range states {
+			if !st.OffPath && st.Category == before.StateCategory {
+				return st, true
+			}
+		}
+	}
+	return target, ok
 }

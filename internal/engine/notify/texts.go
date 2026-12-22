@@ -6,7 +6,17 @@ import "regia/internal/platform/i18n"
 // nella lingua di chi le riceve. Stile inglese: GLOSSARIO.md (item, request, review team…).
 // Segnaposto {nome}: actor, key, e i campi del payload con lo stesso nome.
 func init() {
-	i18n.Register(map[string]i18n.Msg{
+	i18n.Register(textsMail())
+	i18n.Register(textsWords())
+	i18n.Register(textsMentions())
+	i18n.Register(textsReviews())
+	i18n.Register(textsRequirements())
+	i18n.Register(textsRisks())
+}
+
+// textsMail raccoglie i testi per email.
+func textsMail() map[string]i18n.Msg {
+	return map[string]i18n.Msg{
 		// Email
 		"mail.subject.one":    {It: "[Regia] {text}", En: "[Regia] {text}"},
 		"mail.subject.many":   {It: "[Regia] {count} nuove notifiche", En: "[Regia] {count} new notifications", OneIt: "[Regia] 1 nuova notifica", OneEn: "[Regia] 1 new notification"},
@@ -21,7 +31,12 @@ func init() {
 		"mail.password.body": {
 			It: "Per scegliere la password di Regia ({tenant}) apri questo link entro il {expires}:\n{url}\n\nSe non hai chiesto nulla, ignora il messaggio.\n",
 			En: "To choose your Regia password ({tenant}), open this link by {expires}:\n{url}\n\nIf you didn't ask for this, ignore this message.\n"},
+	}
+}
 
+// textsWords raccoglie i testi per parole di servizio.
+func textsWords() map[string]i18n.Msg {
+	return map[string]i18n.Msg{
 		// Parole di servizio
 		"notify.system":       {It: "Sistema", En: "System"},
 		"notify.an_item":      {It: "un elemento", En: "an item"},
@@ -30,7 +45,12 @@ func init() {
 		"notify.status.green": {It: "verde", En: "green"},
 		"notify.status.amber": {It: "giallo", En: "amber"},
 		"notify.status.red":   {It: "rosso", En: "red"},
+	}
+}
 
+// textsMentions raccoglie i testi per menzioni, commenti, ruoli, fasi e chiarimenti.
+func textsMentions() map[string]i18n.Msg {
+	return map[string]i18n.Msg{
 		// Menzioni, commenti, ruoli, fasi
 		"notify.mention.inline":          {It: "{actor} ti ha menzionato in una discussione su una frase di {key}", En: "{actor} mentioned you in a discussion on a sentence of {key}"},
 		"notify.mention":                 {It: "{actor} ti ha menzionato in {key}", En: "{actor} mentioned you in {key}"},
@@ -57,7 +77,12 @@ func init() {
 		"notify.referent.return_answered":   {It: "{actor} ha risposto a quello che avevi chiesto su {key}: «{quote}»", En: "{actor} replied to what you asked on {key}: “{quote}”"},
 		"notify.referent.request_corrected": {It: "{actor} ha corretto {key} dopo averla inviata", En: "{actor} corrected {key} after sending it"},
 		"notify.referent.estimate_nudge":    {It: "{actor} aspetta la stima dell'impatto {key} (richiesta {request})", En: "{actor} is waiting for the estimate of impact {key} (request {request})"},
+	}
+}
 
+// textsReviews raccoglie i testi per valutazioni e status report.
+func textsReviews() map[string]i18n.Msg {
+	return map[string]i18n.Msg{
 		// Valutazioni
 		"notify.review.opened":            {It: "Nuova valutazione per il team {team}: {key}", En: "New review for the {team} team: {key}"},
 		"notify.review.section":           {It: "{actor} ti ha assegnato la sezione «{section}» di {key}", En: "{actor} assigned you the “{section}” section of {key}"},
@@ -79,7 +104,12 @@ func init() {
 		"notify.report.submitted":        {It: "Nuovo status report di {key} (stato {status})", En: "New status report of {key} (status {status})"},
 		"notify.report.update_requested": {It: "{actor} chiede un aggiornamento dello status report di {key}", En: "{actor} asks for an updated status report of {key}"},
 		"notify.report":                  {It: "Status report di {key}", En: "Status report of {key}"},
+	}
+}
 
+// textsRequirements raccoglie i testi per requisiti, deroghe e documenti.
+func textsRequirements() map[string]i18n.Msg {
+	return map[string]i18n.Msg{
 		// Requisiti e deroghe
 		"notify.requirement.assigned":           {It: "Nuovo requisito da realizzare: {key}", En: "New requirement to implement: {key}"},
 		"notify.requirement.to_verify":          {It: "{key} è pronto per la verifica ({application})", En: "{key} is ready for verification ({application})"},
@@ -103,7 +133,12 @@ func init() {
 		"notify.document.reading_reopened":        {It: "Nuova versione di {key}: conferma di averla letta (versione {version}){due}", En: "New version of {key}: confirm you have read it (version {version}){due}"},
 		"notify.document.reading_overdue_summary": {It: "Campagna di lettura in ritardo su {key}: mancano {missing} conferme", En: "Reading campaign overdue on {key}: {missing} confirmations missing", OneIt: "Campagna di lettura in ritardo su {key}: manca 1 conferma", OneEn: "Reading campaign overdue on {key}: 1 confirmation missing"},
 		"notify.document":                         {It: "Documento {key}", En: "Document {key}"},
+	}
+}
 
+// textsRisks raccoglie i testi per rischi, fornitori, incidenti e vulnerabilità.
+func textsRisks() map[string]i18n.Msg {
+	return map[string]i18n.Msg{
 		// Rischi, fornitori, incidenti
 		"notify.risk.risk_accepted":           {It: "Accettazione del rischio {key} approvata fino al {until}", En: "Acceptance of risk {key} approved until {until}"},
 		"notify.risk.risk_rejected":           {It: "Accettazione del rischio {key} non approvata", En: "Acceptance of risk {key} not approved"},
@@ -126,5 +161,5 @@ func init() {
 		"notify.vuln.vuln_exception_expired":  {It: "Eccezione {exception} su {key} scaduta: le vulnerabilità tornano da correggere", En: "Exception {exception} on {key} expired: the vulnerabilities are to be fixed again"},
 		"notify.vuln":                         {It: "Vulnerabilità su {key}", En: "Vulnerabilities on {key}"},
 		"notify.other":                        {It: "{kind} su {key}", En: "{kind} on {key}"},
-	})
+	}
 }

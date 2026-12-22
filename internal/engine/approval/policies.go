@@ -494,9 +494,13 @@ func ApproverKey(a Approver) string {
 	}
 }
 
-// approverNames: nomi leggibili di ruoli, organi e persone citati dalle regole. Un riferimento
-// che non esiste più resta senza nome (l'interfaccia lo segnala).
-func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]string, error) {
+// approverRefs raccoglie i riferimenti agli approvatori citati dalle regole, divisi per tipo.
+type approverRefs struct {
+	roles, bodies, members, groups []string
+}
+
+// collectApproverRefs elenca ruoli, organi, gruppi e persone citati dalle regole, nell'ordine in cui compaiono.
+func collectApproverRefs(rules [][]Rule) approverRefs {
 	var roles, bodies, members, groups []string
 	for _, rs := range rules {
 		for _, r := range rs {
@@ -516,6 +520,14 @@ func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]
 			}
 		}
 	}
+	return approverRefs{roles: roles, bodies: bodies, members: members, groups: groups}
+}
+
+// approverNames: nomi leggibili di ruoli, organi e persone citati dalle regole. Un riferimento
+// che non esiste più resta senza nome (l'interfaccia lo segnala).
+func approverNames(ctx context.Context, tx pgx.Tx, rules ...[]Rule) (map[string]string, error) {
+	refs := collectApproverRefs(rules)
+	roles, bodies, members, groups := refs.roles, refs.bodies, refs.members, refs.groups
 	out := map[string]string{}
 	q := policysql.New(tx)
 	if len(roles) > 0 {
@@ -656,18 +668,40 @@ func stepNames(steps []Step, names map[string]string) [][]string {
 func diffPolicies(before, after Policy, names map[string]string, outcomes bool) []Change {
 	out := []Change{}
 	if outcomes {
-		for _, o := range []struct{ k, b, a string }{
-			{"approve", before.Outcomes.Approve, after.Outcomes.Approve},
-			{"reject", before.Outcomes.Reject, after.Outcomes.Reject},
-			{"defer", before.Outcomes.Defer, after.Outcomes.Defer},
-		} {
-			if !strings.EqualFold(o.b, o.a) {
-				out = append(out, Change{"outcome_changed", map[string]any{"outcome": o.k, "before": o.b, "after": o.a}})
-			}
+		out = append(out, diffOutcomes(before, after)...)
+	}
+	pair, used := pairRules(before, after)
+	for i, a := range after.Rules {
+		out = append(out, diffRule(before, a, pair[i], names)...)
+	}
+	for j, b := range before.Rules {
+		if !used[j] {
+			out = append(out, Change{"rule_removed", map[string]any{"when": b.When, "steps": stepNames(b.Steps, names)}})
 		}
 	}
-	pair := make([]int, len(after.Rules)) // indice della regola di prima, -1 = nuova
-	used := make([]bool, len(before.Rules))
+	return out
+}
+
+// diffOutcomes elenca gli esiti (approva, respingi, rinvia) che cambiano fase.
+func diffOutcomes(before, after Policy) []Change {
+	out := []Change{}
+	for _, o := range []struct{ k, b, a string }{
+		{"approve", before.Outcomes.Approve, after.Outcomes.Approve},
+		{"reject", before.Outcomes.Reject, after.Outcomes.Reject},
+		{"defer", before.Outcomes.Defer, after.Outcomes.Defer},
+	} {
+		if !strings.EqualFold(o.b, o.a) {
+			out = append(out, Change{"outcome_changed", map[string]any{"outcome": o.k, "before": o.b, "after": o.a}})
+		}
+	}
+	return out
+}
+
+// pairRules appaia ogni regola nuova a una di prima: pair[i] è l'indice della regola di prima, -1 se è nuova;
+// used segna quelle di prima già appaiate.
+func pairRules(before, after Policy) (pair []int, used []bool) {
+	pair = make([]int, len(after.Rules)) // indice della regola di prima, -1 = nuova
+	used = make([]bool, len(before.Rules))
 	for i, a := range after.Rules {
 		pair[i] = -1
 		for j, b := range before.Rules {
@@ -690,40 +724,38 @@ func diffPolicies(before, after Policy, names map[string]string, outcomes bool) 
 			free = free[1:]
 		}
 	}
-	for i, a := range after.Rules {
-		j := pair[i]
-		for k, step := range a.Steps {
-			wasIndependent := j >= 0 && k < len(before.Rules[j].Steps) && before.Rules[j].Steps[k].Independent
-			if wasIndependent != step.Independent {
-				out = append(out, Change{"step_independence_changed", map[string]any{"when": a.When, "step": k + 1, "after": step.Independent}})
-			}
-		}
-		switch {
-		case j < 0:
-			out = append(out, Change{"rule_added", map[string]any{"when": a.When, "steps": stepNames(a.Steps, names)}})
-		case !sameJSON(a.When, before.Rules[j].When):
-			p := map[string]any{"before": before.Rules[j].When, "after": a.When}
-			if !sameJSON(a.Steps, before.Rules[j].Steps) {
-				p["steps_before"], p["steps_after"] = stepNames(before.Rules[j].Steps, names), stepNames(a.Steps, names)
-			}
-			out = append(out, Change{"threshold_changed", p})
-		case !sameJSON(a.Steps, before.Rules[j].Steps):
-			sb, sa := stepNames(before.Rules[j].Steps, names), stepNames(a.Steps, names)
-			if !sameJSON(sb, sa) {
-				out = append(out, Change{"steps_changed", map[string]any{"when": a.When, "steps_before": sb, "steps_after": sa}})
-			}
-			// La scelta «tutti» / «ne basta uno» cambiata su un passo che c'era già.
-			for k := range a.Steps {
-				if k < len(before.Rules[j].Steps) && stepMode(a.Steps[k]) != stepMode(before.Rules[j].Steps[k]) {
-					out = append(out, Change{"step_mode_changed", map[string]any{"when": a.When, "step": k + 1, "names": sa[k],
-						"before": stepMode(before.Rules[j].Steps[k]), "after": stepMode(a.Steps[k])}})
-				}
-			}
+	return pair, used
+}
+
+// diffRule descrive i cambiamenti di una regola nuova rispetto alla sua gemella di prima (j, o -1 se è aggiunta).
+func diffRule(before Policy, a Rule, j int, names map[string]string) []Change {
+	var out []Change
+	for k, step := range a.Steps {
+		wasIndependent := j >= 0 && k < len(before.Rules[j].Steps) && before.Rules[j].Steps[k].Independent
+		if wasIndependent != step.Independent {
+			out = append(out, Change{"step_independence_changed", map[string]any{"when": a.When, "step": k + 1, "after": step.Independent}})
 		}
 	}
-	for j, b := range before.Rules {
-		if !used[j] {
-			out = append(out, Change{"rule_removed", map[string]any{"when": b.When, "steps": stepNames(b.Steps, names)}})
+	switch {
+	case j < 0:
+		out = append(out, Change{"rule_added", map[string]any{"when": a.When, "steps": stepNames(a.Steps, names)}})
+	case !sameJSON(a.When, before.Rules[j].When):
+		p := map[string]any{"before": before.Rules[j].When, "after": a.When}
+		if !sameJSON(a.Steps, before.Rules[j].Steps) {
+			p["steps_before"], p["steps_after"] = stepNames(before.Rules[j].Steps, names), stepNames(a.Steps, names)
+		}
+		out = append(out, Change{"threshold_changed", p})
+	case !sameJSON(a.Steps, before.Rules[j].Steps):
+		sb, sa := stepNames(before.Rules[j].Steps, names), stepNames(a.Steps, names)
+		if !sameJSON(sb, sa) {
+			out = append(out, Change{"steps_changed", map[string]any{"when": a.When, "steps_before": sb, "steps_after": sa}})
+		}
+		// La scelta «tutti» / «ne basta uno» cambiata su un passo che c'era già.
+		for k := range a.Steps {
+			if k < len(before.Rules[j].Steps) && stepMode(a.Steps[k]) != stepMode(before.Rules[j].Steps[k]) {
+				out = append(out, Change{"step_mode_changed", map[string]any{"when": a.When, "step": k + 1, "names": sa[k],
+					"before": stepMode(before.Rules[j].Steps[k]), "after": stepMode(a.Steps[k])}})
+			}
 		}
 	}
 	return out

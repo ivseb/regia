@@ -224,14 +224,11 @@ func checkLinkedPhase(a Action) []string {
 
 // --- Validazione alla pubblicazione ---
 
-// validateLinked controlla ciò che dipende dai dati del tenant: i fatti citati tra graffe nelle
-// condizioni (confronto tra due dati) devono esistere tra i fatti del tipo, e gli eventi e le
-// azioni sugli elementi collegati hanno senso solo per i tipi che ne hanno.
-func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, typeID string) ([]Problem, error) {
-	ps := []Problem{}
-	if typeID == "" {
-		return ps, nil
-	}
+// condRef è il dato citato da una condizione, con il percorso del punto del processo in cui compare.
+type condRef struct{ path, key string }
+
+// workflowRefs raccoglie i dati citati nelle condizioni del processo e dice se le regole usano gli elementi collegati.
+func workflowRefs(w *Workflow) ([]condRef, bool) {
 	type src struct{ path, cond string }
 	var conds []src
 	for i, t := range w.Transitions {
@@ -253,8 +250,7 @@ func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, ty
 			}
 		}
 	}
-	type use struct{ path, key string }
-	var refs []use
+	var refs []condRef
 	for _, c := range conds {
 		if c.cond == "" {
 			continue
@@ -264,9 +260,21 @@ func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, ty
 			continue // già segnalata da Validate
 		}
 		for _, k := range parsed.Refs() {
-			refs = append(refs, use{c.path, k})
+			refs = append(refs, condRef{c.path, k})
 		}
 	}
+	return refs, usesLinked
+}
+
+// validateLinked controlla ciò che dipende dai dati del tenant: i fatti citati tra graffe nelle
+// condizioni (confronto tra due dati) devono esistere tra i fatti del tipo, e gli eventi e le
+// azioni sugli elementi collegati hanno senso solo per i tipi che ne hanno.
+func (s *Service) validateLinked(ctx context.Context, tx pgx.Tx, w *Workflow, typeID string) ([]Problem, error) {
+	ps := []Problem{}
+	if typeID == "" {
+		return ps, nil
+	}
+	refs, usesLinked := workflowRefs(w)
 	if len(refs) == 0 && !usesLinked {
 		return ps, nil
 	}

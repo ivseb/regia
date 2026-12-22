@@ -150,77 +150,99 @@ func normalize(ctx context.Context, tx pgx.Tx, defs []FieldDef, current, in map[
 		if !ok {
 			return nil, nil, NotFound(k, "field", "campo inesistente per questo tipo")
 		}
-		if d.Archived {
-			return nil, nil, invalid(k, "il campo «%s» è archiviato: non si modifica più", d.Name)
-		}
-		if d.DataType == "computed" {
-			if err := computedInput(d, out, v); err != nil {
-				return nil, nil, err
-			}
-			continue
-		}
-		if isEmptyValue(v) {
-			delete(out, k)
-			continue
-		}
-		vals := []any{v}
-		if d.Multi {
-			arr, ok := v.([]any)
-			if !ok {
-				arr = []any{v} // un solo valore per un campo multiplo
-			}
-			vals = arr
-			if len(vals) > 200 {
-				return nil, nil, invalid(k, "troppi valori (massimo 200)")
-			}
-		} else if _, isList := v.([]any); isList {
-			return nil, nil, invalid(k, "il campo «%s» accetta un solo valore", d.Name)
-		}
-		stored := make([]any, 0, len(vals))
-		seen := map[string]bool{}
-		for _, one := range vals {
-			if isEmptyValue(one) {
-				continue
-			}
-			sv, err := nc.normalizeOne(ctx, tx, d, one)
-			if err != nil {
-				return nil, nil, err
-			}
-			if sig := fmt.Sprint(sv); !seen[sig] {
-				seen[sig] = true
-				stored = append(stored, sv)
-			}
-		}
-		switch {
-		case len(stored) == 0:
-			delete(out, k)
-		case d.Multi:
-			out[k] = stored
-		default:
-			out[k] = stored[0]
+		if err := nc.applyInput(ctx, tx, d, k, v, out); err != nil {
+			return nil, nil, err
 		}
 	}
 	// Campi calcolati: dopo i valori scritti, prima dei predefiniti e dell'indice.
 	computeAll(defs, out)
 	if !partial {
-		// Valori predefiniti per i campi non compilati.
-		for _, d := range defs {
-			if _, ok := out[d.Key]; ok || d.Archived || isEmptyValue(d.Default) {
-				continue
-			}
-			if _, given := in[d.Key]; given {
-				continue // svuotato di proposito
-			}
-			out[d.Key] = d.Default
-		}
-		// Gli obbligatori con visibilità condizionale si verificano sui passaggi di fase.
-		for _, d := range defs {
-			if _, ok := out[d.Key]; d.Required && !ok && !d.Archived && d.VisibleWhen == "" {
-				return nil, nil, Required(d.Key, "campo obbligatorio: %s", d.Name)
-			}
+		if err := fillDefaultsAndRequired(defs, in, out); err != nil {
+			return nil, nil, err
 		}
 	}
 	return out, indexRows(defs, out), nil
+}
+
+// applyInput normalizza il valore di un solo campo e lo scrive (o lo toglie) in out.
+func (nc *normCtx) applyInput(ctx context.Context, tx pgx.Tx, d FieldDef, k string, v any, out map[string]any) error {
+	if d.Archived {
+		return invalid(k, "il campo «%s» è archiviato: non si modifica più", d.Name)
+	}
+	if d.DataType == "computed" {
+		return computedInput(d, out, v)
+	}
+	if isEmptyValue(v) {
+		delete(out, k)
+		return nil
+	}
+	vals, err := inputValues(d, k, v)
+	if err != nil {
+		return err
+	}
+	stored := make([]any, 0, len(vals))
+	seen := map[string]bool{}
+	for _, one := range vals {
+		if isEmptyValue(one) {
+			continue
+		}
+		sv, err := nc.normalizeOne(ctx, tx, d, one)
+		if err != nil {
+			return err
+		}
+		if sig := fmt.Sprint(sv); !seen[sig] {
+			seen[sig] = true
+			stored = append(stored, sv)
+		}
+	}
+	switch {
+	case len(stored) == 0:
+		delete(out, k)
+	case d.Multi:
+		out[k] = stored
+	default:
+		out[k] = stored[0]
+	}
+	return nil
+}
+
+// inputValues riduce l'ingresso a un elenco di valori, rifiutando elenchi su campi singoli.
+func inputValues(d FieldDef, k string, v any) ([]any, error) {
+	if !d.Multi {
+		if _, isList := v.([]any); isList {
+			return nil, invalid(k, "il campo «%s» accetta un solo valore", d.Name)
+		}
+		return []any{v}, nil
+	}
+	arr, ok := v.([]any)
+	if !ok {
+		arr = []any{v} // un solo valore per un campo multiplo
+	}
+	if len(arr) > 200 {
+		return nil, invalid(k, "troppi valori (massimo 200)")
+	}
+	return arr, nil
+}
+
+// fillDefaultsAndRequired completa i predefiniti e verifica gli obbligatori negli inserimenti completi.
+func fillDefaultsAndRequired(defs []FieldDef, in, out map[string]any) error {
+	// Valori predefiniti per i campi non compilati.
+	for _, d := range defs {
+		if _, ok := out[d.Key]; ok || d.Archived || isEmptyValue(d.Default) {
+			continue
+		}
+		if _, given := in[d.Key]; given {
+			continue // svuotato di proposito
+		}
+		out[d.Key] = d.Default
+	}
+	// Gli obbligatori con visibilità condizionale si verificano sui passaggi di fase.
+	for _, d := range defs {
+		if _, ok := out[d.Key]; d.Required && !ok && !d.Archived && d.VisibleWhen == "" {
+			return Required(d.Key, "campo obbligatorio: %s", d.Name)
+		}
+	}
+	return nil
 }
 
 // indexRows calcola le righe dell'indice per i campi associati al tipo.
@@ -251,114 +273,19 @@ type normCtx struct {
 
 var currencyRe = regexp.MustCompile(`^[A-Z]{3}$`)
 
+// normalizeOne smista il valore al controllo del suo tipo di dato.
 func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) {
 	switch d.DataType {
 	case "string", "text":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve un testo")
-		}
-		max := 1000
-		if d.DataType == "text" {
-			max = 100_000
-		}
-		if utf8.RuneCountInString(s) > max {
-			return nil, invalid(d.Key, "testo troppo lungo (massimo %d caratteri)", max)
-		}
-		return strings.TrimSpace(s), nil
+		return normText(d, v)
 	case "url":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve un indirizzo web")
-		}
-		s = strings.TrimSpace(s)
-		if len(s) > 2000 {
-			return nil, TooLong(d.Key, 2000, "indirizzo troppo lungo (massimo 2000 caratteri)")
-		}
-		u, err := url.Parse(s)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.ContainsAny(s, " \t\n") {
-			return nil, InvalidValue(d.Key, "indirizzo web non valido: scrivilo per intero, con http:// o https://")
-		}
-		return s, nil
+		return normURL(d, v)
 	case "integer", "decimal":
-		f, err := number(v)
-		if err != nil {
-			return nil, Required(d.Key, "serve un numero")
-		}
-		if d.DataType == "integer" && f != math.Trunc(f) {
-			return nil, Required(d.Key, "serve un numero intero")
-		}
-		if err := d.inRange(f); err != nil {
-			return nil, err
-		}
-		return f, nil
+		return normNumber(d, v)
 	case "duration":
-		var mins float64
-		switch x := v.(type) {
-		case string:
-			m, err := ParseDuration(x, d.Settings.hoursPerDay())
-			if err != nil {
-				return nil, invalid(d.Key, "%v", err)
-			}
-			mins = m
-		default:
-			f, err := number(v)
-			if err != nil || f != math.Trunc(f) {
-				return nil, Required(d.Key, "serve una durata in minuti o come «2g 3h 30m»")
-			}
-			mins = f
-		}
-		if mins < 0 {
-			return nil, InvalidCode("validation.not_negative", d.Key, "la durata non può essere negativa")
-		}
-		if err := d.inRange(mins); err != nil {
-			return nil, err
-		}
-		return mins, nil
+		return normDuration(d, v)
 	case "money":
-		var amount float64
-		currency := ""
-		switch x := v.(type) {
-		case map[string]any:
-			f, err := number(x["amount"])
-			if err != nil {
-				return nil, Required(d.Key, "serve un importo")
-			}
-			amount = f
-			if c, ok := x["currency"].(string); ok {
-				currency = strings.ToUpper(strings.TrimSpace(c))
-			}
-		default:
-			f, err := number(v)
-			if err != nil {
-				return nil, Required(d.Key, "serve un importo")
-			}
-			amount = f
-		}
-		if currency == "" {
-			currency = d.Settings.Currency
-		}
-		if currency == "" {
-			if nc.baseCurrency == "" {
-				cur, err := fieldsql.New(tx).TenantBaseCurrency(ctx)
-				if err != nil {
-					return nil, err
-				}
-				nc.baseCurrency = cur
-			}
-			currency = nc.baseCurrency
-		}
-		if !currencyRe.MatchString(currency) {
-			return nil, InvalidValue(d.Key, "valuta non valida: codice ISO 4217 di tre lettere (es. EUR)")
-		}
-		amount = math.Round(amount*100) / 100
-		if math.Abs(amount) >= 1e13 {
-			return nil, invalid(d.Key, "importo fuori scala")
-		}
-		if err := d.inRange(amount); err != nil {
-			return nil, err
-		}
-		return map[string]any{"amount": amount, "currency": currency}, nil
+		return nc.normMoney(ctx, tx, d, v)
 	case "boolean":
 		b, ok := v.(bool)
 		if !ok {
@@ -366,87 +293,245 @@ func (nc *normCtx) normalizeOne(ctx context.Context, tx pgx.Tx, d FieldDef, v an
 		}
 		return b, nil
 	case "date":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve una data AAAA-MM-GG")
-		}
-		if _, err := time.Parse(time.DateOnly, s); err != nil {
-			return nil, DateInvalid(d.Key, "data non valida, formato AAAA-MM-GG")
-		}
-		return s, nil
+		return normDate(d, v)
 	case "datetime":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve una data e ora")
-		}
-		t, err := time.Parse(time.RFC3339, strings.TrimSpace(s))
-		if err != nil {
-			return nil, invalid(d.Key, "data e ora non valide: formato RFC 3339, es. 2026-11-24T10:30:00+01:00")
-		}
-		return t.UTC().Format(time.RFC3339), nil
+		return normDateTime(d, v)
 	case "enum", "version":
-		s, ok := v.(string)
-		if !ok || d.OptionSetID == nil {
-			return nil, Required(d.Key, "serve il nome di un'opzione")
-		}
-		id, err := fieldsql.New(tx).ActiveOptionByNameOrID(ctx, fieldsql.ActiveOptionByNameOrIDParams{
-			OptionSetID: *d.OptionSetID, Ref: strings.TrimSpace(s)})
-		if err != nil {
-			return nil, NotFound(d.Key, "", "opzione %q inesistente", s)
-		}
-		return id, nil
+		return normOption(ctx, tx, d, v)
 	case "member":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve l'id di un membro")
-		}
-		chk, err := fieldsql.New(tx).MemberRefCheck(ctx, fieldsql.MemberRefCheckParams{Member: s, GroupName: d.Settings.Group})
-		if err != nil {
-			return nil, err
-		}
-		if !chk.Found {
-			return nil, invalidCode("validation.member_not_found", d.Key, "membro inesistente")
-		}
-		if !chk.InGroup {
-			return nil, Required(d.Key, "per «%s» serve un membro del gruppo %s", d.Name, d.Settings.Group)
-		}
-		return s, nil
+		return normMember(ctx, tx, d, v)
 	case "group":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve un gruppo")
-		}
-		grp, err := fieldsql.New(tx).GroupByIDOrName(ctx, strings.TrimSpace(s))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, NotFound(d.Key, "group", "gruppo %q inesistente", s)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if len(d.Settings.Groups) > 0 && !slices.ContainsFunc(d.Settings.Groups, func(g string) bool { return strings.EqualFold(g, grp.Name) }) {
-			return nil, invalid(d.Key, "per «%s» sono ammessi solo i gruppi %s", d.Name, strings.Join(d.Settings.Groups, ", "))
-		}
-		return grp.ID, nil
+		return normGroup(ctx, tx, d, v)
 	case "element":
-		s, ok := v.(string)
-		if !ok {
-			return nil, Required(d.Key, "serve la chiave di un elemento, es. DEM-12")
-		}
-		s = strings.TrimSpace(s)
-		ref, err := lookupElementRef(ctx, tx, d.Key, s)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, NotFound(d.Key, "element", "elemento %s inesistente", s)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if len(d.Settings.Types) > 0 && !slices.Contains(d.Settings.Types, ref.TypeKey) {
-			return nil, invalid(d.Key, "per «%s» sono ammessi solo elementi di tipo %s", d.Name, strings.Join(d.Settings.Types, ", "))
-		}
-		return ref.ID, nil
+		return normElement(ctx, tx, d, v)
 	default:
 		return nil, invalid(d.Key, "tipo di campo %q non supportato per i valori degli elementi", d.DataType)
 	}
+}
+
+// normText controlla lunghezza e tipo dei campi testo.
+func normText(d FieldDef, v any) (any, error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, Required(d.Key, "serve un testo")
+	}
+	max := 1000
+	if d.DataType == "text" {
+		max = 100_000
+	}
+	if utf8.RuneCountInString(s) > max {
+		return nil, invalid(d.Key, "testo troppo lungo (massimo %d caratteri)", max)
+	}
+	return strings.TrimSpace(s), nil
+}
+
+// normURL accetta solo indirizzi http(s) completi.
+func normURL(d FieldDef, v any) (any, error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, Required(d.Key, "serve un indirizzo web")
+	}
+	s = strings.TrimSpace(s)
+	if len(s) > 2000 {
+		return nil, TooLong(d.Key, 2000, "indirizzo troppo lungo (massimo 2000 caratteri)")
+	}
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.ContainsAny(s, " \t\n") {
+		return nil, InvalidValue(d.Key, "indirizzo web non valido: scrivilo per intero, con http:// o https://")
+	}
+	return s, nil
+}
+
+// normNumber controlla i numeri interi e decimali e il loro intervallo.
+func normNumber(d FieldDef, v any) (any, error) {
+	f, err := number(v)
+	if err != nil {
+		return nil, Required(d.Key, "serve un numero")
+	}
+	if d.DataType == "integer" && f != math.Trunc(f) {
+		return nil, Required(d.Key, "serve un numero intero")
+	}
+	if err := d.inRange(f); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// normDuration porta una durata (testo o minuti) in minuti.
+func normDuration(d FieldDef, v any) (any, error) {
+	var mins float64
+	switch x := v.(type) {
+	case string:
+		m, err := ParseDuration(x, d.Settings.hoursPerDay())
+		if err != nil {
+			return nil, invalid(d.Key, "%v", err)
+		}
+		mins = m
+	default:
+		f, err := number(v)
+		if err != nil || f != math.Trunc(f) {
+			return nil, Required(d.Key, "serve una durata in minuti o come «2g 3h 30m»")
+		}
+		mins = f
+	}
+	if mins < 0 {
+		return nil, InvalidCode("validation.not_negative", d.Key, "la durata non può essere negativa")
+	}
+	if err := d.inRange(mins); err != nil {
+		return nil, err
+	}
+	return mins, nil
+}
+
+// moneyInput estrae importo e valuta (eventuale) dal valore grezzo.
+func moneyInput(d FieldDef, v any) (float64, string, error) {
+	switch x := v.(type) {
+	case map[string]any:
+		f, err := number(x["amount"])
+		if err != nil {
+			return 0, "", Required(d.Key, "serve un importo")
+		}
+		currency := ""
+		if c, ok := x["currency"].(string); ok {
+			currency = strings.ToUpper(strings.TrimSpace(c))
+		}
+		return f, currency, nil
+	default:
+		f, err := number(v)
+		if err != nil {
+			return 0, "", Required(d.Key, "serve un importo")
+		}
+		return f, "", nil
+	}
+}
+
+// normMoney controlla importo e valuta; la valuta base del tenant si legge una volta sola.
+func (nc *normCtx) normMoney(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) {
+	amount, currency, err := moneyInput(d, v)
+	if err != nil {
+		return nil, err
+	}
+	if currency == "" {
+		currency = d.Settings.Currency
+	}
+	if currency == "" {
+		if nc.baseCurrency == "" {
+			cur, err := fieldsql.New(tx).TenantBaseCurrency(ctx)
+			if err != nil {
+				return nil, err
+			}
+			nc.baseCurrency = cur
+		}
+		currency = nc.baseCurrency
+	}
+	if !currencyRe.MatchString(currency) {
+		return nil, InvalidValue(d.Key, "valuta non valida: codice ISO 4217 di tre lettere (es. EUR)")
+	}
+	amount = math.Round(amount*100) / 100
+	if math.Abs(amount) >= 1e13 {
+		return nil, invalid(d.Key, "importo fuori scala")
+	}
+	if err := d.inRange(amount); err != nil {
+		return nil, err
+	}
+	return map[string]any{"amount": amount, "currency": currency}, nil
+}
+
+// normDate accetta solo date AAAA-MM-GG.
+func normDate(d FieldDef, v any) (any, error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, Required(d.Key, "serve una data AAAA-MM-GG")
+	}
+	if _, err := time.Parse(time.DateOnly, s); err != nil {
+		return nil, DateInvalid(d.Key, "data non valida, formato AAAA-MM-GG")
+	}
+	return s, nil
+}
+
+// normDateTime accetta data e ora RFC 3339 e le salva in UTC.
+func normDateTime(d FieldDef, v any) (any, error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, Required(d.Key, "serve una data e ora")
+	}
+	t, err := time.Parse(time.RFC3339, strings.TrimSpace(s))
+	if err != nil {
+		return nil, invalid(d.Key, "data e ora non valide: formato RFC 3339, es. 2026-11-24T10:30:00+01:00")
+	}
+	return t.UTC().Format(time.RFC3339), nil
+}
+
+// normOption risolve il nome o l'id di un'opzione attiva dell'insieme del campo.
+func normOption(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) {
+	s, ok := v.(string)
+	if !ok || d.OptionSetID == nil {
+		return nil, Required(d.Key, "serve il nome di un'opzione")
+	}
+	id, err := fieldsql.New(tx).ActiveOptionByNameOrID(ctx, fieldsql.ActiveOptionByNameOrIDParams{
+		OptionSetID: *d.OptionSetID, Ref: strings.TrimSpace(s)})
+	if err != nil {
+		return nil, NotFound(d.Key, "", "opzione %q inesistente", s)
+	}
+	return id, nil
+}
+
+// normMember verifica che il membro esista e, se richiesto, sia nel gruppo del campo.
+func normMember(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, Required(d.Key, "serve l'id di un membro")
+	}
+	chk, err := fieldsql.New(tx).MemberRefCheck(ctx, fieldsql.MemberRefCheckParams{Member: s, GroupName: d.Settings.Group})
+	if err != nil {
+		return nil, err
+	}
+	if !chk.Found {
+		return nil, invalidCode("validation.member_not_found", d.Key, "membro inesistente")
+	}
+	if !chk.InGroup {
+		return nil, Required(d.Key, "per «%s» serve un membro del gruppo %s", d.Name, d.Settings.Group)
+	}
+	return s, nil
+}
+
+// normGroup risolve un gruppo per id o nome e rispetta l'elenco di quelli ammessi.
+func normGroup(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, Required(d.Key, "serve un gruppo")
+	}
+	grp, err := fieldsql.New(tx).GroupByIDOrName(ctx, strings.TrimSpace(s))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, NotFound(d.Key, "group", "gruppo %q inesistente", s)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(d.Settings.Groups) > 0 && !slices.ContainsFunc(d.Settings.Groups, func(g string) bool { return strings.EqualFold(g, grp.Name) }) {
+		return nil, invalid(d.Key, "per «%s» sono ammessi solo i gruppi %s", d.Name, strings.Join(d.Settings.Groups, ", "))
+	}
+	return grp.ID, nil
+}
+
+// normElement risolve la chiave di un elemento e rispetta i tipi ammessi.
+func normElement(ctx context.Context, tx pgx.Tx, d FieldDef, v any) (any, error) {
+	s, ok := v.(string)
+	if !ok {
+		return nil, Required(d.Key, "serve la chiave di un elemento, es. DEM-12")
+	}
+	s = strings.TrimSpace(s)
+	ref, err := lookupElementRef(ctx, tx, d.Key, s)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, NotFound(d.Key, "element", "elemento %s inesistente", s)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(d.Settings.Types) > 0 && !slices.Contains(d.Settings.Types, ref.TypeKey) {
+		return nil, invalid(d.Key, "per «%s» sono ammessi solo elementi di tipo %s", d.Name, strings.Join(d.Settings.Types, ", "))
+	}
+	return ref.ID, nil
 }
 
 func (d FieldDef) inRange(f float64) error {
@@ -533,6 +618,29 @@ func ParseDuration(s string, hoursPerDay float64) (float64, error) {
 	return math.Round(total), nil
 }
 
+// indexComputed indicizza un campo calcolato: numero per le percentuali, testo per le tabelle.
+func indexComputed(r *valueRow, v any) {
+	// Percentuale: numero; tabella: il nome dell'opzione.
+	if f, err := number(v); err == nil {
+		if _, isText := v.(string); !isText {
+			r.num = &f
+			return
+		}
+	}
+	s := fmt.Sprint(v)
+	r.text = &s
+}
+
+// indexPlainText indicizza i valori di testo tagliando quelli molto lunghi.
+func indexPlainText(r *valueRow, d FieldDef, v any) {
+	s := fmt.Sprint(v)
+	if d.DataType == "text" && utf8.RuneCountInString(s) > 500 {
+		// L'indice serve a filtrare e ordinare: per i testi lunghi basta l'inizio.
+		s = string([]rune(s)[:500])
+	}
+	r.text = &s
+}
+
 func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
 	r := valueRow{fieldID: d.ID, ord: ord}
 	switch d.DataType {
@@ -583,22 +691,9 @@ func indexRow(d FieldDef, ord int, v any) (valueRow, bool) {
 		}
 		r.ref = &s
 	case "computed":
-		// Percentuale: numero; tabella: il nome dell'opzione.
-		if f, err := number(v); err == nil {
-			if _, isText := v.(string); !isText {
-				r.num = &f
-				break
-			}
-		}
-		s := fmt.Sprint(v)
-		r.text = &s
+		indexComputed(&r, v)
 	default:
-		s := fmt.Sprint(v)
-		if d.DataType == "text" && utf8.RuneCountInString(s) > 500 {
-			// L'indice serve a filtrare e ordinare: per i testi lunghi basta l'inizio.
-			s = string([]rune(s)[:500])
-		}
-		r.text = &s
+		indexPlainText(&r, d, v)
 	}
 	return r, true
 }

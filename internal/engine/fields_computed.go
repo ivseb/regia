@@ -255,125 +255,172 @@ func validateFormula(ctx context.Context, tx pgx.Tx, own string, in *Formula) (*
 		return nil, invalidCode("validation.fields.formula_required", "settings.formula", "un campo calcolato ha bisogno di una formula")
 	}
 	out := &Formula{Kind: in.Kind}
-	type depRow struct {
-		dataType string
-		multi    bool
-		setID    *string
-		formula  *Formula
-	}
-	load := func(field, key string) (*depRow, error) {
-		def, err := fieldsql.New(tx).FieldDefByKey(ctx, key)
-		if err != nil {
-			return nil, invalidCode("validation.fields.formula_field", field, "il campo «%s» della formula non esiste", key)
-		}
-		var s FieldSettings
-		_ = json.Unmarshal(def.Settings, &s)
-		return &depRow{dataType: def.DataType, multi: def.IsMulti, setID: def.OptionSetID, formula: s.Formula}, nil
-	}
 	switch in.Kind {
 	case "matrix":
-		opts := []string{}
-		for _, o := range in.Options {
-			o = strings.Join(strings.Fields(o), " ")
-			if o == "" || slices.ContainsFunc(opts, func(x string) bool { return strings.EqualFold(x, o) }) {
-				continue
-			}
-			if len([]rune(o)) > 100 {
-				return nil, TooLong("settings.formula.options", 100, "ogni opzione ha un nome di al massimo 100 caratteri")
-			}
-			opts = append(opts, o)
-		}
-		if len(opts) == 0 {
-			return nil, invalidCode("validation.fields.formula_options", "settings.formula.options", "servono le opzioni del risultato (ad esempio le classi)")
-		}
-		if len(opts) > 50 {
-			return nil, invalid("settings.formula.options", "al massimo 50 opzioni")
-		}
-		out.Options = opts
-		sets := [2]map[string]bool{}
-		for i, spec := range []struct{ field, key string }{{"settings.formula.rows", in.Rows}, {"settings.formula.cols", in.Cols}} {
-			r, err := load(spec.field, spec.key)
-			if err != nil {
-				return nil, err
-			}
-			if r.dataType != "enum" || r.multi || r.setID == nil {
-				return nil, invalidCode("validation.fields.formula_enum", spec.field, "il campo «%s» deve essere un elenco a valore singolo", spec.key)
-			}
-			if spec.key == own {
-				return nil, invalidCode("validation.fields.formula_cycle", spec.field, "un campo non può dipendere da se stesso")
-			}
-			ids, err := fieldsql.New(tx).OptionIDsOfSet(ctx, *r.setID)
-			if err != nil {
-				return nil, err
-			}
-			sets[i] = map[string]bool{}
-			for _, id := range ids {
-				sets[i][id] = true
-			}
-		}
-		out.Rows, out.Cols = in.Rows, in.Cols
-		out.Cells = map[string]map[string]string{}
-		for r, cols := range in.Cells {
-			if !sets[0][r] {
-				return nil, invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella ha una riga che non è un'opzione del campo «%s»", in.Rows)
-			}
-			for c, v := range cols {
-				if v = strings.TrimSpace(v); v == "" {
-					continue
-				}
-				if !sets[1][c] {
-					return nil, invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella ha una colonna che non è un'opzione del campo «%s»", in.Cols)
-				}
-				i := slices.IndexFunc(opts, func(o string) bool { return strings.EqualFold(o, v) })
-				if i < 0 {
-					return nil, invalidCode("validation.fields.formula_cell_value", "settings.formula.cells", "il valore «%s» di una cella non è tra le opzioni del risultato", v)
-				}
-				if out.Cells[r] == nil {
-					out.Cells[r] = map[string]string{}
-				}
-				out.Cells[r][c] = opts[i]
-			}
-		}
-	case "percent":
-		numeric := func(dt string) bool {
-			return slices.Contains([]string{"integer", "decimal", "duration", "money", "computed"}, dt)
-		}
-		r, err := load("settings.formula.of", in.Of)
-		if err != nil {
+		if err := validateMatrixFormula(ctx, tx, own, in, out); err != nil {
 			return nil, err
 		}
-		if !numeric(r.dataType) || (r.dataType == "computed" && (r.formula == nil || r.formula.Kind != "percent")) {
-			return nil, invalidCode("validation.fields.formula_numeric", "settings.formula.of", "il campo «%s» non è numerico", in.Of)
-		}
-		out.Of = in.Of
-		switch {
-		case in.RateField != "" && in.Rate != nil:
-			return nil, invalidCode("validation.fields.formula_rate", "settings.formula.rate", "indica la percentuale o il campo che la contiene, non tutti e due")
-		case in.RateField != "":
-			rr, err := load("settings.formula.rate_field", in.RateField)
-			if err != nil {
-				return nil, err
-			}
-			if !numeric(rr.dataType) || rr.dataType == "money" {
-				return nil, invalidCode("validation.fields.formula_numeric", "settings.formula.rate_field", "il campo «%s» non è numerico", in.RateField)
-			}
-			out.RateField = in.RateField
-		case in.Rate != nil:
-			if math.IsNaN(*in.Rate) || *in.Rate < 0 || *in.Rate > 10000 {
-				return nil, OutOfRange("settings.formula.rate", 0, 10000, "la percentuale è tra 0 e 10000")
-			}
-			rate := *in.Rate
-			out.Rate = &rate
-		default:
-			return nil, invalidCode("validation.fields.formula_rate", "settings.formula.rate", "indica la percentuale o il campo che la contiene")
+	case "percent":
+		if err := validatePercentFormula(ctx, tx, in, out); err != nil {
+			return nil, err
 		}
 	default:
 		return nil, invalidCode("validation.fields.formula_kind", "settings.formula.kind", "la formula è una tabella a due entrate (matrix) o una percentuale (percent)")
 	}
-	// Nessun ciclo: da questo campo, seguendo le dipendenze dei campi calcolati, non si deve tornare a lui.
+	if err := checkFormulaCycle(ctx, tx, own, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// formulaDep descrive il campo da cui dipende una formula.
+type formulaDep struct {
+	dataType string
+	multi    bool
+	setID    *string
+	formula  *Formula
+}
+
+// loadFormulaDep legge il campo citato da una formula; se manca segnala il campo della formula che lo cita.
+func loadFormulaDep(ctx context.Context, tx pgx.Tx, field, key string) (*formulaDep, error) {
+	def, err := fieldsql.New(tx).FieldDefByKey(ctx, key)
+	if err != nil {
+		return nil, invalidCode("validation.fields.formula_field", field, "il campo «%s» della formula non esiste", key)
+	}
+	var s FieldSettings
+	_ = json.Unmarshal(def.Settings, &s)
+	return &formulaDep{dataType: def.DataType, multi: def.IsMulti, setID: def.OptionSetID, formula: s.Formula}, nil
+}
+
+// matrixOptions pulisce le opzioni del risultato di una tabella a due entrate.
+func matrixOptions(in *Formula) ([]string, error) {
+	opts := []string{}
+	for _, o := range in.Options {
+		o = strings.Join(strings.Fields(o), " ")
+		if o == "" || slices.ContainsFunc(opts, func(x string) bool { return strings.EqualFold(x, o) }) {
+			continue
+		}
+		if len([]rune(o)) > 100 {
+			return nil, TooLong("settings.formula.options", 100, "ogni opzione ha un nome di al massimo 100 caratteri")
+		}
+		opts = append(opts, o)
+	}
+	if len(opts) == 0 {
+		return nil, invalidCode("validation.fields.formula_options", "settings.formula.options", "servono le opzioni del risultato (ad esempio le classi)")
+	}
+	if len(opts) > 50 {
+		return nil, invalid("settings.formula.options", "al massimo 50 opzioni")
+	}
+	return opts, nil
+}
+
+// matrixAxisSets legge le opzioni ammesse per le righe e per le colonne della tabella.
+func matrixAxisSets(ctx context.Context, tx pgx.Tx, own string, in *Formula) ([2]map[string]bool, error) {
+	sets := [2]map[string]bool{}
+	for i, spec := range []struct{ field, key string }{{"settings.formula.rows", in.Rows}, {"settings.formula.cols", in.Cols}} {
+		r, err := loadFormulaDep(ctx, tx, spec.field, spec.key)
+		if err != nil {
+			return sets, err
+		}
+		if r.dataType != "enum" || r.multi || r.setID == nil {
+			return sets, invalidCode("validation.fields.formula_enum", spec.field, "il campo «%s» deve essere un elenco a valore singolo", spec.key)
+		}
+		if spec.key == own {
+			return sets, invalidCode("validation.fields.formula_cycle", spec.field, "un campo non può dipendere da se stesso")
+		}
+		ids, err := fieldsql.New(tx).OptionIDsOfSet(ctx, *r.setID)
+		if err != nil {
+			return sets, err
+		}
+		sets[i] = map[string]bool{}
+		for _, id := range ids {
+			sets[i][id] = true
+		}
+	}
+	return sets, nil
+}
+
+// validateMatrixFormula controlla la tabella a due entrate e ne copia in out le parti valide.
+func validateMatrixFormula(ctx context.Context, tx pgx.Tx, own string, in, out *Formula) error {
+	opts, err := matrixOptions(in)
+	if err != nil {
+		return err
+	}
+	out.Options = opts
+	sets, err := matrixAxisSets(ctx, tx, own, in)
+	if err != nil {
+		return err
+	}
+	out.Rows, out.Cols = in.Rows, in.Cols
+	out.Cells = map[string]map[string]string{}
+	for r, cols := range in.Cells {
+		if !sets[0][r] {
+			return invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella ha una riga che non è un'opzione del campo «%s»", in.Rows)
+		}
+		for c, v := range cols {
+			if v = strings.TrimSpace(v); v == "" {
+				continue
+			}
+			if !sets[1][c] {
+				return invalidCode("validation.fields.formula_cell", "settings.formula.cells", "la tabella ha una colonna che non è un'opzione del campo «%s»", in.Cols)
+			}
+			i := slices.IndexFunc(opts, func(o string) bool { return strings.EqualFold(o, v) })
+			if i < 0 {
+				return invalidCode("validation.fields.formula_cell_value", "settings.formula.cells", "il valore «%s» di una cella non è tra le opzioni del risultato", v)
+			}
+			if out.Cells[r] == nil {
+				out.Cells[r] = map[string]string{}
+			}
+			out.Cells[r][c] = opts[i]
+		}
+	}
+	return nil
+}
+
+// numericFormulaType dice se un tipo di dato può entrare in una percentuale.
+func numericFormulaType(dt string) bool {
+	return slices.Contains([]string{"integer", "decimal", "duration", "money", "computed"}, dt)
+}
+
+// validatePercentFormula controlla la percentuale di un campo numerico e ne copia in out le parti valide.
+func validatePercentFormula(ctx context.Context, tx pgx.Tx, in, out *Formula) error {
+	r, err := loadFormulaDep(ctx, tx, "settings.formula.of", in.Of)
+	if err != nil {
+		return err
+	}
+	if !numericFormulaType(r.dataType) || (r.dataType == "computed" && (r.formula == nil || r.formula.Kind != "percent")) {
+		return invalidCode("validation.fields.formula_numeric", "settings.formula.of", "il campo «%s» non è numerico", in.Of)
+	}
+	out.Of = in.Of
+	switch {
+	case in.RateField != "" && in.Rate != nil:
+		return invalidCode("validation.fields.formula_rate", "settings.formula.rate", "indica la percentuale o il campo che la contiene, non tutti e due")
+	case in.RateField != "":
+		rr, err := loadFormulaDep(ctx, tx, "settings.formula.rate_field", in.RateField)
+		if err != nil {
+			return err
+		}
+		if !numericFormulaType(rr.dataType) || rr.dataType == "money" {
+			return invalidCode("validation.fields.formula_numeric", "settings.formula.rate_field", "il campo «%s» non è numerico", in.RateField)
+		}
+		out.RateField = in.RateField
+	case in.Rate != nil:
+		if math.IsNaN(*in.Rate) || *in.Rate < 0 || *in.Rate > 10000 {
+			return OutOfRange("settings.formula.rate", 0, 10000, "la percentuale è tra 0 e 10000")
+		}
+		rate := *in.Rate
+		out.Rate = &rate
+	default:
+		return invalidCode("validation.fields.formula_rate", "settings.formula.rate", "indica la percentuale o il campo che la contiene")
+	}
+	return nil
+}
+
+// checkFormulaCycle rifiuta la formula se, seguendo le dipendenze dei campi calcolati, si torna al campo stesso.
+func checkFormulaCycle(ctx context.Context, tx pgx.Tx, own string, out *Formula) error {
 	computed, err := fieldsql.New(tx).ComputedFieldSettings(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	graph := map[string][]string{}
 	for _, c := range computed {
@@ -399,9 +446,9 @@ func validateFormula(ctx context.Context, tx pgx.Tx, own string, in *Formula) (*
 		return false
 	}
 	if visit(own) {
-		return nil, invalidCode("validation.fields.formula_cycle", "settings.formula", "la formula crea un giro tra campi calcolati: un campo finirebbe per dipendere da se stesso")
+		return invalidCode("validation.fields.formula_cycle", "settings.formula", "la formula crea un giro tra campi calcolati: un campo finirebbe per dipendere da se stesso")
 	}
-	return out, nil
+	return nil
 }
 
 // addOverrideActivity scrive nella storia dell'elemento la forzatura di un campo calcolato (con la motivazione)

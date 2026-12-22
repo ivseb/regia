@@ -109,18 +109,7 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 			return nil
 		}
 	}
-	payload := map[string]any{"by_admin": true, "action": b.Action}
-	if b.InPlaceOf != "" {
-		payload["in_place_of"] = b.InPlaceOf
-	}
-	if reason != "" {
-		payload["reason"] = reason
-	}
-	for k, v := range b.Extra {
-		if _, taken := payload[k]; !taken {
-			payload[k] = v
-		}
-	}
+	payload := byAdminPayload(b, reason)
 	if b.ElementID != "" {
 		if err := addActivity(ctx, tx, b.ElementID, actor.MemberID, "by_admin", b.Action, payload, nil); err != nil {
 			return err
@@ -137,12 +126,7 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 	if b.ElementID == "" || len(b.Members) == 0 {
 		return nil
 	}
-	members := make([]string, 0, len(b.Members))
-	for _, m := range b.Members {
-		if m != "" && m != actor.MemberID && IsUUID(m) {
-			members = append(members, m)
-		}
-	}
+	members := byAdminRecipients(b, actor)
 	if len(members) == 0 {
 		return nil
 	}
@@ -150,6 +134,34 @@ func RecordByAdmin(ctx context.Context, tx pgx.Tx, actor Actor, b ByAdmin) error
 	_, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindByAdmin, ElementID: b.ElementID, ActorID: actor.MemberID,
 		Members: members}, np)
 	return err
+}
+
+// byAdminPayload compone il contenuto di storia e registro di un'azione d'ufficio; i dati extra non sostituiscono quelli fissi.
+func byAdminPayload(b ByAdmin, reason string) map[string]any {
+	payload := map[string]any{"by_admin": true, "action": b.Action}
+	if b.InPlaceOf != "" {
+		payload["in_place_of"] = b.InPlaceOf
+	}
+	if reason != "" {
+		payload["reason"] = reason
+	}
+	for k, v := range b.Extra {
+		if _, taken := payload[k]; !taken {
+			payload[k] = v
+		}
+	}
+	return payload
+}
+
+// byAdminRecipients tiene i membri da avvisare: validi e diversi da chi agisce.
+func byAdminRecipients(b ByAdmin, actor Actor) []string {
+	members := make([]string, 0, len(b.Members))
+	for _, m := range b.Members {
+		if m != "" && m != actor.MemberID && IsUUID(m) {
+			members = append(members, m)
+		}
+	}
+	return members
 }
 
 // GroupMembers sono le persone attive di un gruppo (con l'ereditarietà), per avvisare un team scavalcato.

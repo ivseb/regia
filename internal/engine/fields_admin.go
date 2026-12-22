@@ -325,51 +325,19 @@ func assocProblem(t *TypeInfo, a FieldAssoc) string {
 // validateFieldInput controlla nome, alias e vincoli; restituisce le impostazioni pulite.
 func validateSettings(ctx context.Context, tx pgx.Tx, dataType, key string, in FieldSettings) (FieldSettings, error) {
 	out := FieldSettings{}
+	var err error
 	switch dataType {
 	case "element":
-		for _, k := range in.Types {
-			k = strings.TrimSpace(k)
-			if k == "" || slices.Contains(out.Types, k) {
-				continue
-			}
-			ok, err := fieldsql.New(tx).ElementTypeKeyExists(ctx, k)
-			if err != nil {
-				return out, err
-			}
-			if !ok {
-				return out, NotFound("settings.types", "type", "tipo di elemento %q inesistente", k)
-			}
-			out.Types = append(out.Types, k)
-		}
+		err = settingsElementTypes(ctx, tx, in, &out)
 	case "member":
-		if g := strings.TrimSpace(in.Group); g != "" {
-			name, err := fieldsql.New(tx).GroupNameMatching(ctx, g)
-			if err != nil {
-				return out, NotFound("settings.group", "group", "gruppo %q inesistente", g)
-			}
-			out.Group = name
-		}
+		err = settingsMemberGroup(ctx, tx, in, &out)
 	case "group":
-		for _, g := range in.Groups {
-			g = strings.TrimSpace(g)
-			if g == "" {
-				continue
-			}
-			name, err := fieldsql.New(tx).GroupNameMatching(ctx, g)
-			if err != nil {
-				return out, NotFound("settings.groups", "group", "gruppo %q inesistente", g)
-			}
-			if !slices.Contains(out.Groups, name) {
-				out.Groups = append(out.Groups, name)
-			}
-		}
+		err = settingsGroups(ctx, tx, in, &out)
 	case "money":
-		if c := strings.ToUpper(strings.TrimSpace(in.Currency)); c != "" {
-			if !currencyRe.MatchString(c) {
-				return out, InvalidValue("settings.currency", "valuta non valida: codice ISO 4217 di tre lettere (es. EUR)")
-			}
-			out.Currency = c
-		}
+		err = settingsCurrency(in, &out)
+	}
+	if err != nil {
+		return out, err
 	}
 	if dataType == "computed" {
 		f, err := validateFormula(ctx, tx, key, in.Formula)
@@ -378,12 +346,8 @@ func validateSettings(ctx context.Context, tx pgx.Tx, dataType, key string, in F
 		}
 		out.Formula = f
 	}
-	switch dataType {
-	case "integer", "decimal", "money", "duration":
-		out.Min, out.Max = in.Min, in.Max
-		if out.Min != nil && out.Max != nil && *out.Min > *out.Max {
-			return out, invalid("settings.max", "il massimo è minore del minimo")
-		}
+	if err := settingsRange(dataType, in, &out); err != nil {
+		return out, err
 	}
 	if dataType == "text" {
 		out.Markdown = in.Markdown
@@ -395,6 +359,78 @@ func validateSettings(ctx context.Context, tx pgx.Tx, dataType, key string, in F
 		out.HoursPerDay = in.HoursPerDay
 	}
 	return out, nil
+}
+
+// settingsElementTypes verifica che i tipi ammessi per un campo elemento esistano.
+func settingsElementTypes(ctx context.Context, tx pgx.Tx, in FieldSettings, out *FieldSettings) error {
+	for _, k := range in.Types {
+		k = strings.TrimSpace(k)
+		if k == "" || slices.Contains(out.Types, k) {
+			continue
+		}
+		ok, err := fieldsql.New(tx).ElementTypeKeyExists(ctx, k)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return NotFound("settings.types", "type", "tipo di elemento %q inesistente", k)
+		}
+		out.Types = append(out.Types, k)
+	}
+	return nil
+}
+
+// settingsMemberGroup risolve il gruppo a cui limitare un campo membro.
+func settingsMemberGroup(ctx context.Context, tx pgx.Tx, in FieldSettings, out *FieldSettings) error {
+	if g := strings.TrimSpace(in.Group); g != "" {
+		name, err := fieldsql.New(tx).GroupNameMatching(ctx, g)
+		if err != nil {
+			return NotFound("settings.group", "group", "gruppo %q inesistente", g)
+		}
+		out.Group = name
+	}
+	return nil
+}
+
+// settingsGroups risolve i gruppi ammessi per un campo gruppo.
+func settingsGroups(ctx context.Context, tx pgx.Tx, in FieldSettings, out *FieldSettings) error {
+	for _, g := range in.Groups {
+		g = strings.TrimSpace(g)
+		if g == "" {
+			continue
+		}
+		name, err := fieldsql.New(tx).GroupNameMatching(ctx, g)
+		if err != nil {
+			return NotFound("settings.groups", "group", "gruppo %q inesistente", g)
+		}
+		if !slices.Contains(out.Groups, name) {
+			out.Groups = append(out.Groups, name)
+		}
+	}
+	return nil
+}
+
+// settingsCurrency controlla il codice di valuta predefinito di un campo importo.
+func settingsCurrency(in FieldSettings, out *FieldSettings) error {
+	if c := strings.ToUpper(strings.TrimSpace(in.Currency)); c != "" {
+		if !currencyRe.MatchString(c) {
+			return InvalidValue("settings.currency", "valuta non valida: codice ISO 4217 di tre lettere (es. EUR)")
+		}
+		out.Currency = c
+	}
+	return nil
+}
+
+// settingsRange copia minimo e massimo dei campi numerici controllandone la coerenza.
+func settingsRange(dataType string, in FieldSettings, out *FieldSettings) error {
+	switch dataType {
+	case "integer", "decimal", "money", "duration":
+		out.Min, out.Max = in.Min, in.Max
+		if out.Min != nil && out.Max != nil && *out.Min > *out.Max {
+			return invalid("settings.max", "il massimo è minore del minimo")
+		}
+	}
+	return nil
 }
 
 func cleanName(field, s string, max int) (string, error) {
@@ -485,69 +521,82 @@ func cleanOptions(in []OptionInput) ([]OptionInput, error) {
 	return out, nil
 }
 
-// CreateField crea un campo (per i campi a scelta, con il suo insieme di valori o uno esistente).
-func (s *Service) CreateField(ctx context.Context, tx pgx.Tx, actor Actor, in FieldInput) (*FieldConfig, error) {
-	if err := requireFieldsAdmin(actor); err != nil {
-		return nil, err
-	}
-	key := ""
+// validateNewFieldHead controlla chiave, nome, tipo di dato e molteplicità di un campo nuovo.
+func validateNewFieldHead(ctx context.Context, q *fieldsql.Queries, in FieldInput) (key, name string, multi bool, err error) {
 	if in.Key != nil {
 		key = strings.TrimSpace(*in.Key)
 	}
 	if !fieldKeyRe.MatchString(key) {
-		return nil, InvalidValue("key", "chiave non valida: lettere minuscole senza accenti, cifre e _, inizia con una lettera (es. data_go_live)")
+		return "", "", false, InvalidValue("key", "chiave non valida: lettere minuscole senza accenti, cifre e _, inizia con una lettera (es. data_go_live)")
 	}
-	q := fieldsql.New(tx)
 	taken, err := q.FieldKeyTaken(ctx, key)
 	if err != nil {
-		return nil, err
+		return "", "", false, err
 	}
 	if taken {
-		return nil, Duplicate("key", "la chiave %q è già usata da un altro campo", key)
+		return "", "", false, Duplicate("key", "la chiave %q è già usata da un altro campo", key)
 	}
-	name := ""
 	if in.Name != nil {
 		name = *in.Name
 	}
 	name, err = cleanName("name", name, 200)
 	if err != nil {
-		return nil, err
+		return "", "", false, err
 	}
 	if !slices.Contains(FieldDataTypes, in.DataType) {
-		return nil, InvalidValue("data_type", "tipo di dato %q non ammesso", in.DataType)
+		return "", "", false, InvalidValue("data_type", "tipo di dato %q non ammesso", in.DataType)
 	}
-	multi := in.Multi != nil && *in.Multi
+	multi = in.Multi != nil && *in.Multi
 	if multi && !slices.Contains(multiTypes, in.DataType) {
-		return nil, invalid("multi", "il tipo %s non ammette più valori", in.DataType)
+		return "", "", false, invalid("multi", "il tipo %s non ammette più valori", in.DataType)
 	}
-	settings := FieldSettings{}
+	return key, name, multi, nil
+}
+
+// validateNewFieldBody controlla impostazioni, alias e aiuto di un campo nuovo e ne assegna l'id.
+func validateNewFieldBody(ctx context.Context, tx pgx.Tx, in *FieldInput, key string) (settings FieldSettings, id string, aliases []string, help string, err error) {
 	if in.DataType == "computed" && in.Settings == nil {
 		in.Settings = &FieldSettings{}
 	}
 	if in.DataType == "computed" && len(in.Default) > 0 && string(in.Default) != "null" {
-		return nil, invalidCode("validation.fields.computed_readonly", "default", "un campo calcolato non ha un valore predefinito")
+		return settings, "", nil, "", invalidCode("validation.fields.computed_readonly", "default", "un campo calcolato non ha un valore predefinito")
 	}
 	if in.Settings != nil {
 		if settings, err = validateSettings(ctx, tx, in.DataType, key, *in.Settings); err != nil {
-			return nil, err
+			return settings, "", nil, "", err
 		}
 	}
-	id := db.NewID()
-	var aliases []string
+	id = db.NewID()
 	if in.Aliases != nil {
 		if aliases, err = validateAliases(ctx, tx, id, key, *in.Aliases); err != nil {
-			return nil, err
+			return settings, "", nil, "", err
 		}
 	}
 	if aliases == nil {
 		aliases = []string{}
 	}
-	help := ""
 	if in.Help != nil {
 		help = strings.TrimSpace(*in.Help)
 		if utf8.RuneCountInString(help) > 1000 {
-			return nil, TooLong("help", 1000, "aiuto troppo lungo (massimo 1000 caratteri)")
+			return settings, "", nil, "", TooLong("help", 1000, "aiuto troppo lungo (massimo 1000 caratteri)")
 		}
+	}
+	return settings, id, aliases, help, nil
+}
+
+// CreateField crea un campo (per i campi a scelta, con il suo insieme di valori o uno esistente).
+func (s *Service) CreateField(ctx context.Context, tx pgx.Tx, actor Actor, in FieldInput) (*FieldConfig, error) {
+	if err := requireFieldsAdmin(actor); err != nil {
+		return nil, err
+	}
+	q := fieldsql.New(tx)
+	key, name, multi, err := validateNewFieldHead(ctx, q, in)
+	if err != nil {
+		return nil, err
+	}
+	settings, id, aliases, help, err := validateNewFieldBody(ctx, tx, &in, key)
+	if err != nil {
+		return nil, err
 	}
 	var setID *string
 	if choiceType(in.DataType) {
@@ -607,6 +656,91 @@ func createFieldOptionSet(ctx context.Context, q *fieldsql.Queries, in FieldInpu
 	return &sid, nil
 }
 
+// updatedFieldKey calcola la chiave dopo l'aggiornamento e dice se è cambiata.
+func updatedFieldKey(ctx context.Context, tx pgx.Tx, f *fieldRow, in FieldInput, used bool) (string, bool, error) {
+	if in.Key == nil || strings.TrimSpace(*in.Key) == f.key {
+		return f.key, false, nil
+	}
+	key := strings.TrimSpace(*in.Key)
+	if used {
+		return "", false, invalid("key", "la chiave non cambia su un campo con valori: aggiungi un alias")
+	}
+	if f.system {
+		return "", false, invalid("key", "la chiave di un campo di sistema non cambia")
+	}
+	if !fieldKeyRe.MatchString(key) {
+		return "", false, InvalidValue("key", "chiave non valida: lettere minuscole senza accenti, cifre e _")
+	}
+	taken, err := fieldsql.New(tx).FieldKeyTakenByOther(ctx, fieldsql.FieldKeyTakenByOtherParams{ID: f.id, Key: key})
+	if err != nil {
+		return "", false, err
+	}
+	if taken {
+		return "", false, Duplicate("key", "la chiave %q è già usata da un altro campo", key)
+	}
+	return key, true, nil
+}
+
+// updatedFieldMulti calcola la molteplicità dopo l'aggiornamento e dice se è cambiata.
+func updatedFieldMulti(f *fieldRow, in FieldInput, used bool) (bool, bool, error) {
+	if in.Multi == nil || *in.Multi == f.multi {
+		return f.multi, false, nil
+	}
+	if used {
+		return false, false, invalid("multi", "la molteplicità non cambia su un campo con valori")
+	}
+	if *in.Multi && !slices.Contains(multiTypes, f.dataType) {
+		return false, false, invalid("multi", "il tipo %s non ammette più valori", f.dataType)
+	}
+	return *in.Multi, true, nil
+}
+
+// archiveAction dà l'azione del registro per archiviare o ripristinare un campo.
+func archiveAction(archived bool) string {
+	if archived {
+		return "field.archive"
+	}
+	return "field.restore"
+}
+
+// fieldCtx raccoglie i valori già calcolati di un campo in aggiornamento.
+type fieldCtx struct {
+	key      string
+	multi    bool
+	settings FieldSettings
+}
+
+// applyAliasesHelpDefault aggiunge all'aggiornamento alias, aiuto e predefinito, se presenti nell'ingresso.
+func applyAliasesHelpDefault(ctx context.Context, tx pgx.Tx, f *fieldRow, in FieldInput, c fieldCtx, upd *fieldsql.UpdateFieldDefParams, changed *[]string) error {
+	if in.Aliases != nil {
+		aliases, err := validateAliases(ctx, tx, f.id, c.key, *in.Aliases)
+		if err != nil {
+			return err
+		}
+		upd.SetAliases, upd.Aliases = true, aliases
+		*changed = append(*changed, "aliases")
+	}
+	if in.Help != nil {
+		help := strings.TrimSpace(*in.Help)
+		if utf8.RuneCountInString(help) > 1000 {
+			return TooLong("help", 1000, "aiuto troppo lungo (massimo 1000 caratteri)")
+		}
+		upd.SetHelp, upd.Help = true, help
+		*changed = append(*changed, "help")
+	}
+	if len(in.Default) > 0 {
+		d := f.def()
+		d.Key, d.Multi, d.Settings = c.key, c.multi, c.settings
+		def, err := normalizeDefault(ctx, tx, d, in.Default)
+		if err != nil {
+			return err
+		}
+		upd.SetDefault, upd.DefaultValue = true, jsonBytes(def)
+		*changed = append(*changed, "default")
+	}
+	return nil
+}
+
 // UpdateField modifica un campo. Su un campo in uso non cambiano chiave, tipo di dato e
 // molteplicità (i valori salvati non si convertono): si aggiunge un alias o un campo nuovo.
 func (s *Service) UpdateField(ctx context.Context, tx pgx.Tx, actor Actor, ref string, in FieldInput) (*FieldConfig, error) {
@@ -625,25 +759,11 @@ func (s *Service) UpdateField(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	if in.DataType != "" && in.DataType != f.dataType {
 		return nil, invalid("data_type", "il tipo di dato non cambia dopo la creazione: crea un nuovo campo")
 	}
-	key := f.key
-	if in.Key != nil && strings.TrimSpace(*in.Key) != f.key {
-		key = strings.TrimSpace(*in.Key)
-		if used {
-			return nil, invalid("key", "la chiave non cambia su un campo con valori: aggiungi un alias")
-		}
-		if f.system {
-			return nil, invalid("key", "la chiave di un campo di sistema non cambia")
-		}
-		if !fieldKeyRe.MatchString(key) {
-			return nil, InvalidValue("key", "chiave non valida: lettere minuscole senza accenti, cifre e _")
-		}
-		taken, err := fieldsql.New(tx).FieldKeyTakenByOther(ctx, fieldsql.FieldKeyTakenByOtherParams{ID: f.id, Key: key})
-		if err != nil {
-			return nil, err
-		}
-		if taken {
-			return nil, Duplicate("key", "la chiave %q è già usata da un altro campo", key)
-		}
+	key, keyChanged, err := updatedFieldKey(ctx, tx, f, in, used)
+	if err != nil {
+		return nil, err
+	}
+	if keyChanged {
 		changed = append(changed, "key")
 	}
 	name := f.name
@@ -655,15 +775,11 @@ func (s *Service) UpdateField(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 			changed = append(changed, "name")
 		}
 	}
-	multi := f.multi
-	if in.Multi != nil && *in.Multi != f.multi {
-		if used {
-			return nil, invalid("multi", "la molteplicità non cambia su un campo con valori")
-		}
-		if *in.Multi && !slices.Contains(multiTypes, f.dataType) {
-			return nil, invalid("multi", "il tipo %s non ammette più valori", f.dataType)
-		}
-		multi = *in.Multi
+	multi, multiChanged, err := updatedFieldMulti(f, in, used)
+	if err != nil {
+		return nil, err
+	}
+	if multiChanged {
 		changed = append(changed, "multi")
 	}
 	settings := f.settings
@@ -675,40 +791,13 @@ func (s *Service) UpdateField(ctx context.Context, tx pgx.Tx, actor Actor, ref s
 	}
 	upd := fieldsql.UpdateFieldDefParams{ID: f.id, Key: key, Name: name, IsMulti: multi}
 	upd.Settings, _ = json.Marshal(settings)
-	if in.Aliases != nil {
-		aliases, err := validateAliases(ctx, tx, f.id, key, *in.Aliases)
-		if err != nil {
-			return nil, err
-		}
-		upd.SetAliases, upd.Aliases = true, aliases
-		changed = append(changed, "aliases")
-	}
-	if in.Help != nil {
-		help := strings.TrimSpace(*in.Help)
-		if utf8.RuneCountInString(help) > 1000 {
-			return nil, TooLong("help", 1000, "aiuto troppo lungo (massimo 1000 caratteri)")
-		}
-		upd.SetHelp, upd.Help = true, help
-		changed = append(changed, "help")
-	}
-	if len(in.Default) > 0 {
-		d := f.def()
-		d.Key, d.Multi, d.Settings = key, multi, settings
-		def, err := normalizeDefault(ctx, tx, d, in.Default)
-		if err != nil {
-			return nil, err
-		}
-		upd.SetDefault, upd.DefaultValue = true, jsonBytes(def)
-		changed = append(changed, "default")
+	if err := applyAliasesHelpDefault(ctx, tx, f, in, fieldCtx{key: key, multi: multi, settings: settings}, &upd, &changed); err != nil {
+		return nil, err
 	}
 	action := "field.update"
 	if in.Archived != nil && *in.Archived != f.archived {
 		upd.SetArchived, upd.Archived = true, *in.Archived
-		if *in.Archived {
-			action = "field.archive"
-		} else {
-			action = "field.restore"
-		}
+		action = archiveAction(*in.Archived)
 		changed = append(changed, "archived")
 	}
 	if err := fieldsql.New(tx).UpdateFieldDef(ctx, upd); err != nil {
@@ -851,6 +940,47 @@ func dropOptions(ctx context.Context, q *fieldsql.Queries, existing []string, ke
 	return removed, archived, nil
 }
 
+// validateAssocVisibleWhen normalizza e controlla la condizione di visibilità dell'associazione.
+func validateAssocVisibleWhen(in *AssocInput) error {
+	in.VisibleWhen = strings.TrimSpace(in.VisibleWhen)
+	if in.VisibleWhen != "" {
+		if _, err := ParseCondition(in.VisibleWhen); err != nil {
+			return InvalidValue("visible_when", "condizione non valida: %v", err)
+		}
+		if len(in.VisibleWhen) > 2000 {
+			return invalid("visible_when", "condizione troppo lunga")
+		}
+	}
+	return nil
+}
+
+// validateAssocRequiredFrom controlla la fase da cui il campo è obbligatorio e ne fissa le maiuscole.
+func validateAssocRequiredFrom(t *TypeInfo, in *AssocInput) error {
+	in.RequiredFrom = strings.TrimSpace(in.RequiredFrom)
+	if in.RequiredFrom == "" {
+		return nil
+	}
+	idx := mainPathIndex(t.States, in.RequiredFrom)
+	if idx < 0 {
+		var names []string
+		for _, st := range t.States {
+			if !st.OffPath {
+				names = append(names, st.Name)
+			}
+		}
+		if len(names) == 0 {
+			return invalid("required_from", "il tipo %s non ha fasi", t.Name)
+		}
+		return NotFound("required_from", "", "fase %q inesistente nel percorso del tipo (%s)", in.RequiredFrom, strings.Join(names, ", "))
+	}
+	for _, st := range t.States {
+		if strings.EqualFold(st.Name, in.RequiredFrom) {
+			in.RequiredFrom = st.Name // con le maiuscole del processo
+		}
+	}
+	return nil
+}
+
 // AssociateField associa il campo a un tipo di elemento o ne cambia le regole.
 func (s *Service) AssociateField(ctx context.Context, tx pgx.Tx, actor Actor, ref, typeKey string, in AssocInput) (*FieldConfig, error) {
 	if err := requireFieldsAdmin(actor); err != nil {
@@ -867,35 +997,11 @@ func (s *Service) AssociateField(ctx context.Context, tx pgx.Tx, actor Actor, re
 	if err != nil {
 		return nil, err
 	}
-	in.VisibleWhen = strings.TrimSpace(in.VisibleWhen)
-	if in.VisibleWhen != "" {
-		if _, err := ParseCondition(in.VisibleWhen); err != nil {
-			return nil, InvalidValue("visible_when", "condizione non valida: %v", err)
-		}
-		if len(in.VisibleWhen) > 2000 {
-			return nil, invalid("visible_when", "condizione troppo lunga")
-		}
+	if err := validateAssocVisibleWhen(&in); err != nil {
+		return nil, err
 	}
-	in.RequiredFrom = strings.TrimSpace(in.RequiredFrom)
-	if in.RequiredFrom != "" {
-		idx := mainPathIndex(t.States, in.RequiredFrom)
-		if idx < 0 {
-			var names []string
-			for _, st := range t.States {
-				if !st.OffPath {
-					names = append(names, st.Name)
-				}
-			}
-			if len(names) == 0 {
-				return nil, invalid("required_from", "il tipo %s non ha fasi", t.Name)
-			}
-			return nil, NotFound("required_from", "", "fase %q inesistente nel percorso del tipo (%s)", in.RequiredFrom, strings.Join(names, ", "))
-		}
-		for _, st := range t.States {
-			if strings.EqualFold(st.Name, in.RequiredFrom) {
-				in.RequiredFrom = st.Name // con le maiuscole del processo
-			}
-		}
+	if err := validateAssocRequiredFrom(t, &in); err != nil {
+		return nil, err
 	}
 	section := strings.Join(strings.Fields(in.Section), " ")
 	if utf8.RuneCountInString(section) > 60 {

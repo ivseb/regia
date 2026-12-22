@@ -249,19 +249,7 @@ func (b *binder) bindClause(pl *plan, f *qfield, c *QClause) (cond, error) {
 		}
 		return columnCond(sf, refVals(ids, flags), true), nil
 	case qkElement:
-		ids, matched, flags, err := b.elementRefs(c, f, "", false)
-		if err != nil {
-			return cond{}, err
-		}
-		for i, v := range c.Values {
-			if v.Op == "eq" && !matched[i] {
-				if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) {
-					return cond{}, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", v.A)
-				}
-				return cond{}, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
-			}
-		}
-		return columnCond(sf, refVals(ids, flags), true), nil
+		return b.bindElementClause(sf, c, f)
 	case qkDate:
 		vals, err := b.dates(c, f)
 		if err != nil {
@@ -277,18 +265,40 @@ func (b *binder) bindClause(pl *plan, f *qfield, c *QClause) (cond, error) {
 	case qkKey:
 		return b.bindKey(c, f)
 	case qkWatch:
-		ids, flags, err := b.members(c, f)
-		if err != nil {
-			return cond{}, err
-		}
-		if flags.empty || flags.present {
-			return cond{}, b.err(c.Pos, c.End, "per «%s» indica una persona, es. %s: me", c.Name, c.Name)
-		}
-		return watchCond(ids), nil
+		return b.bindWatchClause(c, f)
 	case qkText:
 		return cond{}, b.err(c.Pos, c.End, "«%s» serve solo per ordinare: per cercare nel testo scrivi le parole senza campo", c.Name)
 	}
 	return cond{}, b.err(c.Pos, c.End, "campo «%s» non filtrabile", c.Name)
+}
+
+// bindElementClause risolve i riferimenti a elementi e segnala il primo valore «uguale» che non trova nulla.
+func (b *binder) bindElementClause(sf *sysField, c *QClause, f *qfield) (cond, error) {
+	ids, matched, flags, err := b.elementRefs(c, f, "", false)
+	if err != nil {
+		return cond{}, err
+	}
+	for i, v := range c.Values {
+		if v.Op == "eq" && !matched[i] {
+			if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) {
+				return cond{}, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", v.A)
+			}
+			return cond{}, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
+		}
+	}
+	return columnCond(sf, refVals(ids, flags), true), nil
+}
+
+// bindWatchClause accetta solo persone esplicite: «vuoto» e «presente» non hanno senso per chi segue.
+func (b *binder) bindWatchClause(c *QClause, f *qfield) (cond, error) {
+	ids, flags, err := b.members(c, f)
+	if err != nil {
+		return cond{}, err
+	}
+	if flags.empty || flags.present {
+		return cond{}, b.err(c.Pos, c.End, "per «%s» indica una persona, es. %s: me", c.Name, c.Name)
+	}
+	return watchCond(ids), nil
 }
 
 // bval è un valore già validato.
@@ -502,24 +512,10 @@ func (b *binder) bindState(pl *plan, c *QClause) (cond, error) {
 		}
 	}
 	if len(names) > 0 {
-		m, err := b.lookupNames(`select o.id::text, lower(o.name) from options o
-			join option_sets os on os.tenant_id = o.tenant_id and os.id = o.option_set_id
-			where os.kind = 'state' and lower(o.name) = any($1)`, names)
+		ids, err := b.stateNameIDs(c, names)
 		if err != nil {
 			return cond{}, err
 		}
-		var ids []string
-		for _, v := range c.Values {
-			lv := strings.ToLower(v.A)
-			if v.Op != "eq" || (!v.Quoted && (openWords[lv] || closedWords[lv])) {
-				continue
-			}
-			if len(m[lv]) == 0 {
-				return cond{}, b.err(v.Pos, v.End, "fase «%s» inesistente", v.A)
-			}
-			ids = append(ids, m[lv]...)
-		}
-		ids = uniq(ids)
 		vals = append(vals, bval{op: "in", ids: ids})
 		if !c.Negated && onlyNames && pl.ftsStates == nil {
 			pl.ftsStates = ids
@@ -528,6 +524,33 @@ func (b *binder) bindState(pl *plan, c *QClause) (cond, error) {
 	if !c.Negated && onlyOpen && len(c.Values) == 1 && openFlag != nil {
 		pl.ftsOpen = openFlag
 	}
+	return stateCond(vals), nil
+}
+
+// stateNameIDs risolve i nomi di fase in id e segnala la prima fase inesistente.
+func (b *binder) stateNameIDs(c *QClause, names []string) ([]string, error) {
+	m, err := b.lookupNames(`select o.id::text, lower(o.name) from options o
+			join option_sets os on os.tenant_id = o.tenant_id and os.id = o.option_set_id
+			where os.kind = 'state' and lower(o.name) = any($1)`, names)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, v := range c.Values {
+		lv := strings.ToLower(v.A)
+		if v.Op != "eq" || (!v.Quoted && (openWords[lv] || closedWords[lv])) {
+			continue
+		}
+		if len(m[lv]) == 0 {
+			return nil, b.err(v.Pos, v.End, "fase «%s» inesistente", v.A)
+		}
+		ids = append(ids, m[lv]...)
+	}
+	return uniq(ids), nil
+}
+
+// stateCond compone il predicato sulla fase: i valori sono in «o», le parole aperta/chiusa usano resolved_at.
+func stateCond(vals []bval) cond {
 	return cond{pred: func(sb *sqlb) string {
 		parts := make([]string, 0, len(vals))
 		for _, v := range vals {
@@ -544,7 +567,7 @@ func (b *binder) bindState(pl *plan, c *QClause) (cond, error) {
 			return parts[0]
 		}
 		return "(" + strings.Join(parts, " or ") + ")"
-	}}, nil
+	}}
 }
 
 func (b *binder) bindSpace(pl *plan, c *QClause) (cond, error) {
@@ -792,59 +815,70 @@ func (b *binder) numbers(c *QClause, f *qfield, integer bool) ([]bval, error) {
 	return out, nil
 }
 
-func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
-	// La chiave è salvata (elements.ref, keys.go): «chiave = X» trova l'elemento anche con una
-	// chiave di prima della rinumerazione (alias); confronti e intervalli valgono sul numero della
-	// chiave di oggi, dentro lo stesso prefisso (spazio o tipo).
-	type part struct {
-		prefix string
-		key    string // op «eq»: la chiave intera
-		op     string
-		n1, n2 int64
-		has1   bool
-		has2   bool
+// keyPart è un confronto sulla chiave già validato: il prefisso (spazio o tipo) e i numeri.
+type keyPart struct {
+	prefix string
+	key    string // op «eq»: la chiave intera
+	op     string
+	n1, n2 int64
+	has1   bool
+	has2   bool
+}
+
+// parseKeyRef scompone «PREFISSO-NUMERO» o segnala che non è una chiave.
+func (b *binder) parseKeyRef(s string, v QValue) (string, int64, error) {
+	m := keyRe.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(s)))
+	if m == nil {
+		return "", 0, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", s)
 	}
-	var parts []part
-	prefixes := map[string]bool{}
-	parseKey := func(s string, v QValue) (string, int64, error) {
-		m := keyRe.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(s)))
-		if m == nil {
-			return "", 0, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", s)
+	n, _ := strconv.ParseInt(m[2], 10, 64)
+	return m[1], n, nil
+}
+
+// keyRangePart valida un intervallo di chiavi: gli estremi stanno nello stesso prefisso.
+func (b *binder) keyRangePart(v QValue) (keyPart, error) {
+	p := keyPart{op: "range"}
+	if v.A != "" {
+		sp, n, err := b.parseKeyRef(v.A, v)
+		if err != nil {
+			return p, err
 		}
-		n, _ := strconv.ParseInt(m[2], 10, 64)
-		return m[1], n, nil
+		p.prefix, p.n1, p.has1 = sp, n, true
 	}
+	if v.B != "" {
+		sp, n, err := b.parseKeyRef(v.B, v)
+		if err != nil {
+			return p, err
+		}
+		if p.has1 && sp != p.prefix {
+			return p, b.err(v.Pos, v.End, "un intervallo di chiavi resta nello stesso spazio")
+		}
+		p.prefix, p.n2, p.has2 = sp, n, true
+	}
+	return p, nil
+}
+
+// keyParts valida i valori della clausola «chiave» e raccoglie i prefissi usati.
+func (b *binder) keyParts(c *QClause) ([]keyPart, map[string]bool, error) {
+	var parts []keyPart
+	prefixes := map[string]bool{}
 	for _, v := range c.Values {
 		switch v.Op {
 		case "empty", "present":
-			return cond{}, b.err(v.Pos, v.End, "ogni elemento ha una chiave")
+			return nil, nil, b.err(v.Pos, v.End, "ogni elemento ha una chiave")
 		case "range":
-			p := part{op: "range"}
-			if v.A != "" {
-				sp, n, err := parseKey(v.A, v)
-				if err != nil {
-					return cond{}, err
-				}
-				p.prefix, p.n1, p.has1 = sp, n, true
-			}
-			if v.B != "" {
-				sp, n, err := parseKey(v.B, v)
-				if err != nil {
-					return cond{}, err
-				}
-				if p.has1 && sp != p.prefix {
-					return cond{}, b.err(v.Pos, v.End, "un intervallo di chiavi resta nello stesso spazio")
-				}
-				p.prefix, p.n2, p.has2 = sp, n, true
+			p, err := b.keyRangePart(v)
+			if err != nil {
+				return nil, nil, err
 			}
 			prefixes[p.prefix] = true
 			parts = append(parts, p)
 		default:
-			sp, n, err := parseKey(v.A, v)
+			sp, n, err := b.parseKeyRef(v.A, v)
 			if err != nil {
-				return cond{}, err
+				return nil, nil, err
 			}
-			p := part{prefix: sp, op: v.Op, n1: n, has1: true}
+			p := keyPart{prefix: sp, op: v.Op, n1: n, has1: true}
 			if v.Op == "eq" {
 				p.key = sp + "-" + strconv.FormatInt(n, 10)
 			}
@@ -852,20 +886,11 @@ func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
 			parts = append(parts, p)
 		}
 	}
-	// Il prefisso deve esistere: la chiave di uno spazio o il prefisso fisso di un tipo.
-	list := make([]string, 0, len(prefixes))
-	for k := range prefixes {
-		list = append(list, k)
-	}
-	m, err := b.lookupNames(`select k, k from (select upper(key) k from spaces union select ref_prefix from element_types where ref_prefix is not null) x where k = any($1)`, list)
-	if err != nil {
-		return cond{}, err
-	}
-	for _, k := range list {
-		if len(m[k]) == 0 {
-			return cond{}, b.err(c.Pos, c.End, "spazio «%s» inesistente", k)
-		}
-	}
+	return parts, prefixes, nil
+}
+
+// keyPartsCond costruisce il predicato (e la risoluzione in id) delle parti di chiave.
+func keyPartsCond(parts []keyPart) cond {
 	pred := func(sb *sqlb) string {
 		var ors []string
 		for _, p := range parts {
@@ -883,7 +908,32 @@ func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
 	}
 	return cond{pred: pred, res: func(sb *sqlb) string {
 		return "select e.id from elements e where " + pred(sb) + " and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft"
-	}}, nil
+	}}
+}
+
+func (b *binder) bindKey(c *QClause, f *qfield) (cond, error) {
+	// La chiave è salvata (elements.ref, keys.go): «chiave = X» trova l'elemento anche con una
+	// chiave di prima della rinumerazione (alias); confronti e intervalli valgono sul numero della
+	// chiave di oggi, dentro lo stesso prefisso (spazio o tipo).
+	parts, prefixes, err := b.keyParts(c)
+	if err != nil {
+		return cond{}, err
+	}
+	// Il prefisso deve esistere: la chiave di uno spazio o il prefisso fisso di un tipo.
+	list := make([]string, 0, len(prefixes))
+	for k := range prefixes {
+		list = append(list, k)
+	}
+	m, err := b.lookupNames(`select k, k from (select upper(key) k from spaces union select ref_prefix from element_types where ref_prefix is not null) x where k = any($1)`, list)
+	if err != nil {
+		return cond{}, err
+	}
+	for _, k := range list {
+		if len(m[k]) == 0 {
+			return cond{}, b.err(c.Pos, c.End, "spazio «%s» inesistente", k)
+		}
+	}
+	return keyPartsCond(parts), nil
 }
 
 // watchCond: elementi seguiti (osservatori espliciti, segnalatore e stakeholder, tolti
@@ -913,172 +963,217 @@ func watchCond(ids []string) cond {
 	}
 }
 
+// fieldVals sono i valori validati di una clausola, più i flag «vuoto» e «presente».
+type fieldVals struct {
+	vals           []bval
+	empty, present bool
+}
+
+// flag registra «vuoto» o «presente»; restituisce false per ogni altro valore.
+func (fv *fieldVals) flag(op string) bool {
+	switch op {
+	case "empty":
+		fv.empty = true
+	case "present":
+		fv.present = true
+	default:
+		return false
+	}
+	return true
+}
+
+// customText: i valori di testo restano com'è scritto, gli intervalli hanno estremi opzionali.
+func customText(c *QClause) fieldVals {
+	var fv fieldVals
+	for _, v := range c.Values {
+		switch v.Op {
+		case "empty", "present":
+			fv.flag(v.Op)
+		case "range":
+			fv.vals = append(fv.vals, bval{op: "range", a: v.A, bb: v.B, hasA: v.A != "", hasB: v.B != ""})
+		default:
+			fv.vals = append(fv.vals, bval{op: v.Op, a: v.A})
+		}
+	}
+	return fv
+}
+
+// splitFlags separa i valori già validati dai flag «vuoto» e «presente».
+func splitFlags(in []bval) fieldVals {
+	var fv fieldVals
+	for _, v := range in {
+		if !fv.flag(v.op) {
+			fv.vals = append(fv.vals, v)
+		}
+	}
+	return fv
+}
+
+// customBool accetta solo sì/no (e sinonimi), vuoto e presente.
+func (b *binder) customBool(c *QClause) (fieldVals, error) {
+	var fv fieldVals
+	for _, v := range c.Values {
+		switch v.Op {
+		case "empty", "present":
+			fv.flag(v.Op)
+		case "eq":
+			switch strings.ToLower(v.A) {
+			case "sì", "si", "vero", "yes", "true", "1":
+				fv.vals = append(fv.vals, bval{op: "eq", a: 1.0})
+			case "no", "falso", "false", "0":
+				fv.vals = append(fv.vals, bval{op: "eq", a: 0.0})
+			default:
+				return fv, b.err(v.Pos, v.End, "per «%s» scrivi sì oppure no", c.Name)
+			}
+		default:
+			return fv, b.err(v.Pos, v.End, "per «%s» scrivi sì oppure no", c.Name)
+		}
+	}
+	return fv, nil
+}
+
+// namedIDs risolve per nome i valori «uguale» di una clausola (opzioni, gruppi): query, parametri e messaggio
+// di errore cambiano per tipo di campo, il resto è comune.
+func (b *binder) namedIDs(c *QClause, query, missing string, extra ...any) (fieldVals, error) {
+	var fv fieldVals
+	var names []string
+	for _, v := range c.Values {
+		if err := b.noOps(c, v, true); err != nil {
+			return fv, err
+		}
+		if !fv.flag(v.Op) {
+			names = append(names, strings.ToLower(v.A))
+		}
+	}
+	if len(names) == 0 {
+		return fv, nil
+	}
+	m, err := b.lookupNames(query, append([]any{names}, extra...)...)
+	if err != nil {
+		return fv, err
+	}
+	var ids []string
+	for _, v := range c.Values {
+		if v.Op != "eq" {
+			continue
+		}
+		if len(m[strings.ToLower(v.A)]) == 0 {
+			return fv, b.err(v.Pos, v.End, missing, v.A)
+		}
+		ids = append(ids, m[strings.ToLower(v.A)]...)
+	}
+	fv.vals = append(fv.vals, bval{op: "in", ids: uniq(ids)})
+	return fv, nil
+}
+
+// customEnum risolve le opzioni dell'elenco del campo; il messaggio d'errore nomina il campo.
+func (b *binder) customEnum(c *QClause, cf *customField) (fieldVals, error) {
+	var fv fieldVals
+	var names []string
+	for _, v := range c.Values {
+		if err := b.noOps(c, v, true); err != nil {
+			return fv, err
+		}
+		if !fv.flag(v.Op) {
+			names = append(names, strings.ToLower(v.A))
+		}
+	}
+	if len(names) == 0 {
+		return fv, nil
+	}
+	m, err := b.lookupNames(`select id::text, lower(name) from options where option_set_id = $2::uuid and lower(name) = any($1)`, names, *cf.OptionSetID)
+	if err != nil {
+		return fv, err
+	}
+	var ids []string
+	for _, v := range c.Values {
+		if v.Op != "eq" {
+			continue
+		}
+		if len(m[strings.ToLower(v.A)]) == 0 {
+			return fv, b.err(v.Pos, v.End, "«%s» non è un'opzione di %s", v.A, cf.Name)
+		}
+		ids = append(ids, m[strings.ToLower(v.A)]...)
+	}
+	fv.vals = append(fv.vals, bval{op: "in", ids: uniq(ids)})
+	return fv, nil
+}
+
+// customElement risolve i riferimenti a elementi, limitati al tipo se il campo ne ammette uno solo.
+func (b *binder) customElement(c *QClause, f *qfield, cf *customField) (fieldVals, error) {
+	var fv fieldVals
+	refType := ""
+	if len(cf.Settings.Types) == 1 {
+		refType = cf.Settings.Types[0]
+	}
+	ids, matched, flags, err := b.elementRefs(c, f, refType, false)
+	if err != nil {
+		return fv, err
+	}
+	for i, v := range c.Values {
+		if v.Op == "eq" && !matched[i] {
+			if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) {
+				return fv, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", v.A)
+			}
+			return fv, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
+		}
+	}
+	fv.empty, fv.present = flags.empty, flags.present
+	if len(ids) > 0 || flags.sub {
+		fv.vals = append(fv.vals, bval{op: "in", ids: ids, subs: flags.subs})
+	}
+	return fv, nil
+}
+
+// customVals valida i valori della clausola secondo il tipo del campo personalizzato.
+func (b *binder) customVals(f *qfield, c *QClause) (fieldVals, error) {
+	cf := f.custom
+	switch cf.qkind() {
+	case qkText:
+		return customText(c), nil
+	case qkNumber:
+		nv, err := b.numbers(c, f, false)
+		if err != nil {
+			return fieldVals{}, err
+		}
+		return splitFlags(nv), nil
+	case qkBool:
+		return b.customBool(c)
+	case qkDate:
+		dv, err := b.dates(c, f)
+		if err != nil {
+			return fieldVals{}, err
+		}
+		return splitFlags(dv), nil
+	case qkEnum:
+		return b.customEnum(c, cf)
+	case qkMember:
+		ids, flags, err := b.members(c, f)
+		if err != nil {
+			return fieldVals{}, err
+		}
+		fv := fieldVals{empty: flags.empty, present: flags.present}
+		if len(ids) > 0 {
+			fv.vals = append(fv.vals, bval{op: "in", ids: ids})
+		}
+		return fv, nil
+	case qkGroup:
+		return b.namedIDs(c, `select id::text, lower(name) from groups where lower(name) = any($1)`, "gruppo «%s» inesistente")
+	case qkElement:
+		return b.customElement(c, f, cf)
+	}
+	return fieldVals{}, nil
+}
+
 // bindCustom: campo personalizzato, filtrato sull'indice tipizzato element_values.
 func (b *binder) bindCustom(f *qfield, c *QClause) (cond, error) {
 	cf := f.custom
 	col := "v." + cf.col()
-	var vals []bval
-	var empty, present bool
-	switch cf.qkind() {
-	case qkText:
-		for _, v := range c.Values {
-			switch v.Op {
-			case "empty":
-				empty = true
-			case "present":
-				present = true
-			case "range":
-				bv := bval{op: "range", a: v.A, bb: v.B, hasA: v.A != "", hasB: v.B != ""}
-				vals = append(vals, bv)
-			default:
-				vals = append(vals, bval{op: v.Op, a: v.A})
-			}
-		}
-	case qkNumber:
-		nv, err := b.numbers(c, f, false)
-		if err != nil {
-			return cond{}, err
-		}
-		for _, v := range nv {
-			switch v.op {
-			case "empty":
-				empty = true
-			case "present":
-				present = true
-			default:
-				vals = append(vals, v)
-			}
-		}
-	case qkBool:
-		for _, v := range c.Values {
-			switch v.Op {
-			case "empty":
-				empty = true
-			case "present":
-				present = true
-			case "eq":
-				switch strings.ToLower(v.A) {
-				case "sì", "si", "vero", "yes", "true", "1":
-					vals = append(vals, bval{op: "eq", a: 1.0})
-				case "no", "falso", "false", "0":
-					vals = append(vals, bval{op: "eq", a: 0.0})
-				default:
-					return cond{}, b.err(v.Pos, v.End, "per «%s» scrivi sì oppure no", c.Name)
-				}
-			default:
-				return cond{}, b.err(v.Pos, v.End, "per «%s» scrivi sì oppure no", c.Name)
-			}
-		}
-	case qkDate:
-		dv, err := b.dates(c, f)
-		if err != nil {
-			return cond{}, err
-		}
-		for _, v := range dv {
-			switch v.op {
-			case "empty":
-				empty = true
-			case "present":
-				present = true
-			default:
-				vals = append(vals, v)
-			}
-		}
-	case qkEnum:
-		var names []string
-		for _, v := range c.Values {
-			if err := b.noOps(c, v, true); err != nil {
-				return cond{}, err
-			}
-			switch v.Op {
-			case "empty":
-				empty = true
-			case "present":
-				present = true
-			default:
-				names = append(names, strings.ToLower(v.A))
-			}
-		}
-		if len(names) > 0 {
-			m, err := b.lookupNames(`select id::text, lower(name) from options where option_set_id = $2::uuid and lower(name) = any($1)`, names, *cf.OptionSetID)
-			if err != nil {
-				return cond{}, err
-			}
-			var ids []string
-			for _, v := range c.Values {
-				if v.Op != "eq" {
-					continue
-				}
-				if len(m[strings.ToLower(v.A)]) == 0 {
-					return cond{}, b.err(v.Pos, v.End, "«%s» non è un'opzione di %s", v.A, cf.Name)
-				}
-				ids = append(ids, m[strings.ToLower(v.A)]...)
-			}
-			vals = append(vals, bval{op: "in", ids: uniq(ids)})
-		}
-	case qkMember:
-		ids, flags, err := b.members(c, f)
-		if err != nil {
-			return cond{}, err
-		}
-		empty, present = flags.empty, flags.present
-		if len(ids) > 0 {
-			vals = append(vals, bval{op: "in", ids: ids})
-		}
-	case qkGroup:
-		var names []string
-		for _, v := range c.Values {
-			if err := b.noOps(c, v, true); err != nil {
-				return cond{}, err
-			}
-			switch v.Op {
-			case "empty":
-				empty = true
-			case "present":
-				present = true
-			default:
-				names = append(names, strings.ToLower(v.A))
-			}
-		}
-		if len(names) > 0 {
-			m, err := b.lookupNames(`select id::text, lower(name) from groups where lower(name) = any($1)`, names)
-			if err != nil {
-				return cond{}, err
-			}
-			var ids []string
-			for _, v := range c.Values {
-				if v.Op != "eq" {
-					continue
-				}
-				if len(m[strings.ToLower(v.A)]) == 0 {
-					return cond{}, b.err(v.Pos, v.End, "gruppo «%s» inesistente", v.A)
-				}
-				ids = append(ids, m[strings.ToLower(v.A)]...)
-			}
-			vals = append(vals, bval{op: "in", ids: uniq(ids)})
-		}
-	case qkElement:
-		refType := ""
-		if len(cf.Settings.Types) == 1 {
-			refType = cf.Settings.Types[0]
-		}
-		ids, matched, flags, err := b.elementRefs(c, f, refType, false)
-		if err != nil {
-			return cond{}, err
-		}
-		for i, v := range c.Values {
-			if v.Op == "eq" && !matched[i] {
-				if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) {
-					return cond{}, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12", v.A)
-				}
-				return cond{}, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
-			}
-		}
-		empty, present = flags.empty, flags.present
-		if len(ids) > 0 || flags.sub {
-			vals = append(vals, bval{op: "in", ids: ids, subs: flags.subs})
-		}
+	fv, err := b.customVals(f, c)
+	if err != nil {
+		return cond{}, err
 	}
+	vals, empty, present := fv.vals, fv.empty, fv.present
 	fieldID := cf.ID
 	exists := func(sb *sqlb, inner string) string {
 		s := "exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " + sb.arg(fieldID) + "::uuid"
@@ -1122,77 +1217,90 @@ func (b *binder) bindCustom(f *qfield, c *QClause) (cond, error) {
 	return cd, nil
 }
 
+// moduleDateVals valida le date di un campo di modulo e marca quelle da confrontare con una colonna date.
+func (b *binder) moduleDateVals(f *qfield, c *QClause) (fieldVals, error) {
+	dv, err := b.dates(c, f)
+	if err != nil {
+		return fieldVals{}, err
+	}
+	var fv fieldVals
+	for _, v := range dv {
+		if !fv.flag(v.op) {
+			v.day = f.mod.DateOnly
+			fv.vals = append(fv.vals, v)
+		}
+	}
+	return fv, nil
+}
+
+// moduleRefVals risolve i valori di un campo di modulo per riferimento, titolo o Lookup;
+// ogni valore «uguale» deve corrispondere a qualcosa.
+func (b *binder) moduleRefVals(f *qfield, c *QClause) (fieldVals, error) {
+	mf := f.mod
+	var fv fieldVals
+	var ids []string
+	var flags refFlags
+	matched := make([]bool, len(c.Values))
+	if mf.RefType != "" {
+		var err error
+		ids, matched, flags, err = b.elementRefs(c, f, mf.RefType, mf.RefTitles)
+		if err != nil {
+			return fv, err
+		}
+	} else {
+		for _, v := range c.Values {
+			if err := b.noOps(c, v, true); err != nil {
+				return fv, err
+			}
+			flags.empty = flags.empty || v.Op == "empty"
+			flags.present = flags.present || v.Op == "present"
+		}
+	}
+	fv.empty, fv.present = flags.empty, flags.present
+	if len(flags.subs) > 0 {
+		// Sottoquery annidate (più di SubqueryMaxIDs elementi).
+		fv.vals = append(fv.vals, bval{op: "in", subs: flags.subs})
+	} else if flags.sub && len(ids) == 0 {
+		// La sottoquery non trova niente: la condizione non vale per nessun elemento.
+		fv.vals = append(fv.vals, bval{op: "in", ids: []string{}})
+	}
+	var extra map[string][]string
+	if mf.Lookup != "" {
+		var err error
+		if extra, err = b.lookupNames(mf.Lookup, lowerAll(c.Values)); err != nil {
+			return fv, err
+		}
+	}
+	for i, v := range c.Values {
+		if v.Op != "eq" {
+			continue
+		}
+		got := extra[strings.ToLower(v.A)]
+		ids = append(ids, got...)
+		if len(got) == 0 && !matched[i] {
+			return fv, b.err(v.Pos, v.End, "«%s» non trovato per «%s»", v.A, c.Name)
+		}
+	}
+	if ids = uniq(ids); len(ids) > 0 {
+		fv.vals = append(fv.vals, bval{op: "in", ids: ids})
+	}
+	return fv, nil
+}
+
 // bindModule: campo di un modulo (team, applicazione, asset, richiesta, scadenza).
 func (b *binder) bindModule(f *qfield, c *QClause) (cond, error) {
 	mf := f.mod
-	var vals []bval
-	var empty, present bool
-	switch mf.Kind {
-	case "date":
-		dv, err := b.dates(c, f)
-		if err != nil {
-			return cond{}, err
-		}
-		for _, v := range dv {
-			switch v.op {
-			case "empty":
-				empty = true
-			case "present":
-				present = true
-			default:
-				v.day = mf.DateOnly
-				vals = append(vals, v)
-			}
-		}
-	default:
-		var ids []string
-		var flags refFlags
-		matched := make([]bool, len(c.Values))
-		if mf.RefType != "" {
-			var err error
-			ids, matched, flags, err = b.elementRefs(c, f, mf.RefType, mf.RefTitles)
-			if err != nil {
-				return cond{}, err
-			}
-		} else {
-			for _, v := range c.Values {
-				if err := b.noOps(c, v, true); err != nil {
-					return cond{}, err
-				}
-				flags.empty = flags.empty || v.Op == "empty"
-				flags.present = flags.present || v.Op == "present"
-			}
-		}
-		empty, present = flags.empty, flags.present
-		if len(flags.subs) > 0 {
-			// Sottoquery annidate (più di SubqueryMaxIDs elementi).
-			vals = append(vals, bval{op: "in", subs: flags.subs})
-		} else if flags.sub && len(ids) == 0 {
-			// La sottoquery non trova niente: la condizione non vale per nessun elemento.
-			vals = append(vals, bval{op: "in", ids: []string{}})
-		}
-		var extra map[string][]string
-		if mf.Lookup != "" {
-			var err error
-			if extra, err = b.lookupNames(mf.Lookup, lowerAll(c.Values)); err != nil {
-				return cond{}, err
-			}
-		}
-		// Ogni valore deve corrispondere a qualcosa: per chiave o titolo, oppure con Lookup.
-		for i, v := range c.Values {
-			if v.Op != "eq" {
-				continue
-			}
-			got := extra[strings.ToLower(v.A)]
-			ids = append(ids, got...)
-			if len(got) == 0 && !matched[i] {
-				return cond{}, b.err(v.Pos, v.End, "«%s» non trovato per «%s»", v.A, c.Name)
-			}
-		}
-		if ids = uniq(ids); len(ids) > 0 {
-			vals = append(vals, bval{op: "in", ids: ids})
-		}
+	var fv fieldVals
+	var err error
+	if mf.Kind == "date" {
+		fv, err = b.moduleDateVals(f, c)
+	} else {
+		fv, err = b.moduleRefVals(f, c)
 	}
+	if err != nil {
+		return cond{}, err
+	}
+	vals, empty, present := fv.vals, fv.empty, fv.present
 	src := "(" + mf.Source + ") src"
 	exists := func(sb *sqlb, inner string) string {
 		return "exists (select 1 from " + src + " where src.element_id = e.id and " + inner + " offset 0)"
@@ -1280,66 +1388,20 @@ func (b *binder) bindSort(pl *plan) error {
 	f := b.cat.lookup(s.Name)
 	// Compatibilità con la prima versione: "ordina per: aggiornamento|creazione|numero".
 	if f == nil || !f.sortable() {
-		var hint []string
-		for _, x := range b.cat.fields {
-			if x.sortable() {
-				hint = append(hint, x.name)
-			}
-		}
-		if f == nil {
-			return b.err(s.Pos, s.End, "non si può ordinare per «%s»: usa %s", s.Name, strings.Join(hint, ", "))
-		}
-		return b.err(s.Pos, s.End, "«%s» non è ordinabile: usa %s", s.Name, strings.Join(hint, ", "))
+		return b.unsortableErr(s, f)
 	}
 	asc := s.Asc
 	if !s.Explicit {
 		asc = (f.sys != nil && f.sys.asc) || (f.custom != nil && (f.custom.qkind() == qkText || f.custom.qkind() == qkEnum))
 	}
 	if f.sys != nil {
-		sf := f.sys
-		switch sf.key {
-		case "updated", "created":
-			pl.buckets = []bucket{{expr: sf.col, cast: "::timestamptz", asc: asc}}
-		case "number", "key":
-			pl.buckets = []bucket{{expr: "e.number", cast: "::bigint", asc: asc}}
-		case "title":
-			pl.buckets = []bucket{{expr: "e.title", cast: "::text", asc: asc}}
-		case "resolved", "start", "end":
-			col := sf.col
-			pl.buckets = []bucket{
-				{expr: col, cast: "::timestamptz", asc: asc, extra: &cond{pred: func(*sqlb) string { return col + " is not null" }}},
-				{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(*sqlb) string { return col + " is null" }}},
-			}
-		case "state":
-			return b.stateBuckets(pl, asc)
-		}
-		return nil
+		return b.sysSortBuckets(pl, f.sys, asc)
 	}
 	cf := f.custom
 	fieldID := cf.ID
 	if cf.qkind() == qkEnum {
-		rows, err := b.tx.Query(b.ctx, `select id::text from options where option_set_id = $1 order by ordinal, lower(name)`, *cf.OptionSetID)
-		if err != nil {
+		if err := b.enumSortBuckets(pl, cf, asc); err != nil {
 			return err
-		}
-		opts, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		if !asc {
-			reverse(opts)
-		}
-		for _, o := range opts {
-			o := o
-			pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{
-				pred: func(sb *sqlb) string {
-					return "exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " +
-						sb.arg(fieldID) + "::uuid and v.ord = 0 and v.v_ref = " + sb.arg(o) + "::uuid offset 0)"
-				},
-				res: func(sb *sqlb) string {
-					return "select v.element_id from element_values v where v.field_id = " + sb.arg(fieldID) + "::uuid and v.ord = 0 and v.v_ref = " + sb.arg(o) + "::uuid"
-				},
-			}})
 		}
 	} else {
 		col := "sv." + cf.col()
@@ -1353,6 +1415,70 @@ func (b *binder) bindSort(pl *plan) error {
 	pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(sb *sqlb) string {
 		return "not exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " + sb.arg(fieldID) + "::uuid and v.ord = 0 offset 0)"
 	}}})
+	return nil
+}
+
+// unsortableErr spiega che il campo non si ordina e elenca quelli ordinabili.
+func (b *binder) unsortableErr(s *QSort, f *qfield) error {
+	var hint []string
+	for _, x := range b.cat.fields {
+		if x.sortable() {
+			hint = append(hint, x.name)
+		}
+	}
+	if f == nil {
+		return b.err(s.Pos, s.End, "non si può ordinare per «%s»: usa %s", s.Name, strings.Join(hint, ", "))
+	}
+	return b.err(s.Pos, s.End, "«%s» non è ordinabile: usa %s", s.Name, strings.Join(hint, ", "))
+}
+
+// sysSortBuckets costruisce i gruppi dell'ordinamento per un campo di sistema.
+func (b *binder) sysSortBuckets(pl *plan, sf *sysField, asc bool) error {
+	switch sf.key {
+	case "updated", "created":
+		pl.buckets = []bucket{{expr: sf.col, cast: "::timestamptz", asc: asc}}
+	case "number", "key":
+		pl.buckets = []bucket{{expr: "e.number", cast: "::bigint", asc: asc}}
+	case "title":
+		pl.buckets = []bucket{{expr: "e.title", cast: "::text", asc: asc}}
+	case "resolved", "start", "end":
+		col := sf.col
+		pl.buckets = []bucket{
+			{expr: col, cast: "::timestamptz", asc: asc, extra: &cond{pred: func(*sqlb) string { return col + " is not null" }}},
+			{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{pred: func(*sqlb) string { return col + " is null" }}},
+		}
+	case "state":
+		return b.stateBuckets(pl, asc)
+	}
+	return nil
+}
+
+// enumSortBuckets: un gruppo per opzione dell'elenco, nell'ordine dell'elenco.
+func (b *binder) enumSortBuckets(pl *plan, cf *customField, asc bool) error {
+	fieldID := cf.ID
+	rows, err := b.tx.Query(b.ctx, `select id::text from options where option_set_id = $1 order by ordinal, lower(name)`, *cf.OptionSetID)
+	if err != nil {
+		return err
+	}
+	opts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	if !asc {
+		reverse(opts)
+	}
+	for _, o := range opts {
+		o := o
+		pl.buckets = append(pl.buckets, bucket{expr: "e.updated_at", cast: "::timestamptz", extra: &cond{
+			pred: func(sb *sqlb) string {
+				return "exists (select 1 from element_values v where v.tenant_id = e.tenant_id and v.element_id = e.id and v.field_id = " +
+					sb.arg(fieldID) + "::uuid and v.ord = 0 and v.v_ref = " + sb.arg(o) + "::uuid offset 0)"
+			},
+			res: func(sb *sqlb) string {
+				return "select v.element_id from element_values v where v.field_id = " + sb.arg(fieldID) + "::uuid and v.ord = 0 and v.v_ref = " + sb.arg(o) + "::uuid"
+			},
+		}})
+	}
 	return nil
 }
 

@@ -163,6 +163,44 @@ func (s *Service) addableTypes(ctx context.Context, tx pgx.Tx, el *Element) ([]a
 	return out, nil
 }
 
+// linkTarget risolve l'elemento da collegare, visibile a chi agisce.
+func (s *Service) linkTarget(ctx context.Context, tx pgx.Tx, actor Actor, target string) (*Element, error) {
+	if strings.TrimSpace(target) == "" {
+		return nil, Required("target", "indica l'elemento da collegare")
+	}
+	other, err := s.Get(ctx, tx, actor, strings.TrimSpace(target))
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, NotFound("target", "element", "elemento %q inesistente o non visibile", target)
+		}
+		return nil, err
+	}
+	return other, nil
+}
+
+// findAddable cerca tra i collegamenti ammessi quello per tipo e verso richiesti.
+func findAddable(list []addable, relKey, direction string) *addable {
+	for i := range list {
+		if list[i].add.Key == relKey && list[i].add.Direction == direction {
+			return &list[i]
+		}
+	}
+	return nil
+}
+
+// recordLinkAdded scrive attività dei due elementi e registro per un collegamento appena creato.
+func recordLinkAdded(ctx context.Context, tx pgx.Tx, actor Actor, el, other *Element, relKey, direction, src, dst string) error {
+	if err := AddActivity(ctx, tx, src, actor.MemberID, "relation", relKey, map[string]any{"target": dst}, nil); err != nil {
+		return err
+	}
+	if err := AddActivity(ctx, tx, dst, actor.MemberID, "relation", relKey+".inverse", map[string]any{"source": src}, nil); err != nil {
+		return err
+	}
+	return audit.Append(ctx, tx, audit.Event{Action: "element.link", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+		Payload: map[string]any{"relation": relKey, "direction": direction, "other_id": other.ID}})
+}
+
 // AddLink collega l'elemento a un altro. Serve poter scrivere l'elemento della scheda e poter
 // leggere l'altro (se non lo si vede, è come se non esistesse). Vale anche su un elemento chiuso.
 func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, relKey, direction, target string) (*Links, error) {
@@ -178,14 +216,8 @@ func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, relK
 	} else if !ok {
 		return nil, ErrForbidden
 	}
-	if strings.TrimSpace(target) == "" {
-		return nil, Required("target", "indica l'elemento da collegare")
-	}
-	other, err := s.Get(ctx, tx, actor, strings.TrimSpace(target))
+	other, err := s.linkTarget(ctx, tx, actor, target)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil, NotFound("target", "element", "elemento %q inesistente o non visibile", target)
-		}
 		return nil, err
 	}
 	if other.ID == el.ID {
@@ -198,13 +230,7 @@ func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, relK
 	if err != nil {
 		return nil, err
 	}
-	var a *addable
-	for i := range list {
-		if list[i].add.Key == relKey && list[i].add.Direction == direction {
-			a = &list[i]
-			break
-		}
-	}
+	a := findAddable(list, relKey, direction)
 	if a == nil {
 		return nil, InvalidCode("validation.links.type_not_allowed", "type", "questo collegamento non è ammesso su un elemento di tipo %s", el.TypeKey)
 	}
@@ -237,15 +263,7 @@ func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor Actor, ref, relK
 		return nil, err
 	}
 	if added > 0 {
-		if err := AddActivity(ctx, tx, src, actor.MemberID, "relation", relKey, map[string]any{"target": dst}, nil); err != nil {
-			return nil, err
-		}
-		if err := AddActivity(ctx, tx, dst, actor.MemberID, "relation", relKey+".inverse", map[string]any{"source": src}, nil); err != nil {
-			return nil, err
-		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "element.link", EntityType: el.TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"relation": relKey, "direction": direction, "other_id": other.ID}}); err != nil {
+		if err := recordLinkAdded(ctx, tx, actor, el, other, relKey, direction, src, dst); err != nil {
 			return nil, err
 		}
 	}

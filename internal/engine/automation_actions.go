@@ -420,60 +420,13 @@ func (s *Service) checkAutomation(ctx context.Context, tx pgx.Tx, typeID string,
 	var out []string
 	switch a.Kind {
 	case ActionSetField:
-		key := a.Params["field"]
-		if key != "titolo" && typeID != "" {
-			ok, err := controlsql.New(tx).TypeHasField(ctx, controlsql.TypeHasFieldParams{TypeID: typeID, Key: key})
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				out = append(out, fmt.Sprintf("il campo %q non è del tipo", key))
-			}
-		}
-		switch a.Params["mode"] {
-		case "", "value", "clear":
-		case "today":
-			if d := strings.TrimSpace(a.Params["days"]); d != "" {
-				if _, err := strconv.Atoi(d); err != nil {
-					out = append(out, "giorni non validi")
-				}
-			}
-		default:
-			out = append(out, fmt.Sprintf("modo %q non valido (value, today, clear)", a.Params["mode"]))
-		}
-		if (a.Params["mode"] == "" || a.Params["mode"] == "value") && strings.TrimSpace(a.Params["value"]) == "" {
-			out = append(out, "manca il valore (per svuotare il campo scegli «svuota»)")
-		}
+		return s.checkSetField(ctx, tx, typeID, a)
 	case ActionNotify:
 		if a.Member == "" && a.Group == "" && a.Role == "" && a.Params["followers"] != "true" {
 			out = append(out, "manca il destinatario")
 		}
 	case ActionCreateLinked:
-		checks, err := controlsql.New(tx).LinkedTypeChecks(ctx, controlsql.LinkedTypeChecksParams{TypeKey: a.Params["type"], RelationKey: a.Params["relation"]})
-		if err != nil {
-			return nil, err
-		}
-		typeOK, plain, relOK := checks.TypeOk, checks.Plain, checks.RelationOk
-		if !typeOK {
-			out = append(out, fmt.Sprintf("tipo %q inesistente", a.Params["type"]))
-		} else if !plain {
-			out = append(out, fmt.Sprintf("il tipo %q ha dati propri del modulo: si crea solo dalla sua pagina", a.Params["type"]))
-		}
-		if !relOK {
-			out = append(out, fmt.Sprintf("relazione %q inesistente", a.Params["relation"]))
-		}
-		if d := a.Params["direction"]; d != "" && d != "out" && d != "in" {
-			out = append(out, "verso non valido (out, in)")
-		}
-		if sp := a.Params["space"]; sp != "" {
-			ok, err := controlsql.New(tx).ActiveSpaceExists(ctx, sp)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				out = append(out, fmt.Sprintf("spazio %q inesistente", sp))
-			}
-		}
+		return checkCreateLinked(ctx, tx, a)
 	case ActionSetLinkedPhase:
 		out = append(out, checkLinkedPhase(a)...)
 	case ActionWebhook:
@@ -483,6 +436,67 @@ func (s *Service) checkAutomation(ctx context.Context, tx pgx.Tx, typeID string,
 		}
 		if !ok {
 			out = append(out, fmt.Sprintf("webhook %q inesistente", a.Params["webhook"]))
+		}
+	}
+	return out, nil
+}
+
+// checkSetField controlla l'azione «imposta campo»: campo del tipo, modo, giorni e valore.
+func (s *Service) checkSetField(ctx context.Context, tx pgx.Tx, typeID string, a Action) ([]string, error) {
+	var out []string
+	key := a.Params["field"]
+	if key != "titolo" && typeID != "" {
+		ok, err := controlsql.New(tx).TypeHasField(ctx, controlsql.TypeHasFieldParams{TypeID: typeID, Key: key})
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out = append(out, fmt.Sprintf("il campo %q non è del tipo", key))
+		}
+	}
+	switch a.Params["mode"] {
+	case "", "value", "clear":
+	case "today":
+		if d := strings.TrimSpace(a.Params["days"]); d != "" {
+			if _, err := strconv.Atoi(d); err != nil {
+				out = append(out, "giorni non validi")
+			}
+		}
+	default:
+		out = append(out, fmt.Sprintf("modo %q non valido (value, today, clear)", a.Params["mode"]))
+	}
+	if (a.Params["mode"] == "" || a.Params["mode"] == "value") && strings.TrimSpace(a.Params["value"]) == "" {
+		out = append(out, "manca il valore (per svuotare il campo scegli «svuota»)")
+	}
+	return out, nil
+}
+
+// checkCreateLinked controlla l'azione «crea collegato»: tipo, relazione, verso e spazio.
+func checkCreateLinked(ctx context.Context, tx pgx.Tx, a Action) ([]string, error) {
+	var out []string
+	checks, err := controlsql.New(tx).LinkedTypeChecks(ctx, controlsql.LinkedTypeChecksParams{TypeKey: a.Params["type"], RelationKey: a.Params["relation"]})
+	if err != nil {
+		return nil, err
+	}
+	typeOK, plain, relOK := checks.TypeOk, checks.Plain, checks.RelationOk
+	if !typeOK {
+		out = append(out, fmt.Sprintf("tipo %q inesistente", a.Params["type"]))
+	} else if !plain {
+		out = append(out, fmt.Sprintf("il tipo %q ha dati propri del modulo: si crea solo dalla sua pagina", a.Params["type"]))
+	}
+	if !relOK {
+		out = append(out, fmt.Sprintf("relazione %q inesistente", a.Params["relation"]))
+	}
+	if d := a.Params["direction"]; d != "" && d != "out" && d != "in" {
+		out = append(out, "verso non valido (out, in)")
+	}
+	if sp := a.Params["space"]; sp != "" {
+		ok, err := controlsql.New(tx).ActiveSpaceExists(ctx, sp)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out = append(out, fmt.Sprintf("spazio %q inesistente", sp))
 		}
 	}
 	return out, nil

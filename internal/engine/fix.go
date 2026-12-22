@@ -117,23 +117,7 @@ func (s *Service) PhaseCorrectionOf(ctx context.Context, tx pgx.Tx, actor Actor,
 	if err != nil {
 		return nil, err
 	}
-	c := &PhaseCorrection{Phase: cur.Name, Closed: closed, Targets: []string{}}
-	for i, st := range fl.states {
-		// Mai verso un'altra fase finale: la correzione riporta l'elemento al lavoro.
-		if st.ID == cur.ID || st.Category == "done" || st.Category == "cancelled" {
-			continue
-		}
-		// Da una fase in corso si torna solo indietro nel percorso, non in una fase fuori percorso.
-		if !closed && (i > curAt || st.OffPath) {
-			continue
-		}
-		for _, n := range seen {
-			if strings.EqualFold(n, st.Name) {
-				c.Targets = append(c.Targets, st.Name)
-				break
-			}
-		}
-	}
+	c := &PhaseCorrection{Phase: cur.Name, Closed: closed, Targets: correctionTargets(fl.states, cur, closed, curAt, seen)}
 	if len(c.Targets) == 0 {
 		return nil, nil
 	}
@@ -147,6 +131,29 @@ func (s *Service) PhaseCorrectionOf(ctx context.Context, tx pgx.Tx, actor Actor,
 		return nil, err
 	}
 	return c, nil
+}
+
+// correctionTargets elenca le fasi già attraversate verso cui si può tornare: mai un'altra fase finale; da una fase in
+// corso solo indietro nel percorso.
+func correctionTargets(states []State, cur State, closed bool, curAt int, seen []string) []string {
+	targets := []string{}
+	for i, st := range states {
+		// Mai verso un'altra fase finale: la correzione riporta l'elemento al lavoro.
+		if st.ID == cur.ID || st.Category == "done" || st.Category == "cancelled" {
+			continue
+		}
+		// Da una fase in corso si torna solo indietro nel percorso, non in una fase fuori percorso.
+		if !closed && (i > curAt || st.OffPath) {
+			continue
+		}
+		for _, n := range seen {
+			if strings.EqualFold(n, st.Name) {
+				targets = append(targets, st.Name)
+				break
+			}
+		}
+	}
+	return targets
 }
 
 // CorrectPhase riporta l'elemento in una fase già attraversata (vedi sopra), per chi può correggerla.

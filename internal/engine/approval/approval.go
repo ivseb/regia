@@ -298,32 +298,8 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	q := approvalsql.New(tx)
 	var version *int32
 	if subject == "kb_document" {
-		strict, err := q.HasControlledDocs(ctx)
-		if err != nil {
+		if rule, version, err = controlledDocumentRule(ctx, q, actor, el, rule); err != nil {
 			return "", false, err
-		}
-		if strict {
-			v, e := q.PageVersion(ctx, el.ID)
-			if e != nil {
-				return "", false, e
-			}
-			version = &v
-			var review, sign bool
-			for _, step := range rule.Steps {
-				for _, a := range step.Approvers {
-					if (a.Role == "doc_reviewer" || a.Role == "doc_approver") && step.Mode == ModeAny && len(step.Approvers) > 1 && !engine.ActsAsAdmin(actor) {
-						return "", false, engine.Invalid("rules", "Per i documenti controllati la revisione e la firma devono essere obbligatorie. Chiedi al responsabile dell’iter di separarle dalle alternative.")
-					}
-					review = review || a.Role == "doc_reviewer"
-					sign = sign || a.Role == "doc_approver"
-				}
-			}
-			if !review {
-				rule.Steps = append([]Step{{Approvers: []Approver{{Role: "doc_reviewer"}}}}, rule.Steps...)
-			}
-			if !sign {
-				rule.Steps = append(rule.Steps, Step{Approvers: []Approver{{Role: "doc_approver"}}})
-			}
 		}
 	}
 	if tg.Note == "" {
@@ -337,64 +313,8 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		Stage: stage, Subject: subject, AmountCents: amount, RequestedBy: sqlval.OptionalString(actor.MemberID), Title: looseTitle(el), ControlledVersion: version}); err != nil {
 		return "", false, err
 	}
-	for i, st := range rule.Steps {
-		for _, a := range st.Approvers {
-			var bodyID *string
-			if a.Body != "" {
-				// Un organo preciso o, nelle politiche di prima, il primo organo del tipo (bodies.go).
-				id, err := resolveBody(ctx, tx, a.Body)
-				if err != nil {
-					return "", false, err
-				}
-				if id == "" {
-					if bodyByID(a.Body) {
-						return "", false, engine.InvalidCode("validation.approval.body_gone", "approval",
-							"l'organo che deve decidere è archiviato o non c'è più: cambia chi approva in «Chi approva»")
-					}
-					name := bodyKindName(a.Body)
-					return "", false, engine.InvalidParams("validation.approval.body_not_configured", "approval", map[string]any{"body": name, "body_key": a.Body},
-						"nessun organo «%s» configurato: crealo in Governance o cambia chi approva in «Chi approva»", name)
-				}
-				bodyID = &id
-			}
-			var groupID *string
-			if a.Group != "" {
-				// Un gruppo senza membri attivi lascerebbe la richiesta ferma.
-				grp, err := q.GroupActiveMembers(ctx, a.Group)
-				if errors.Is(err, pgx.ErrNoRows) {
-					return "", false, engine.InvalidCode("validation.approval.group_gone", "approval",
-						"il gruppo che deve decidere non c'è più: cambia chi approva in «Chi approva»")
-				}
-				if err != nil {
-					return "", false, err
-				}
-				if grp.Active == 0 {
-					return "", false, engine.InvalidParams("validation.approval.group_empty", "approval", map[string]any{"group": grp.Name},
-						"il gruppo «%s» non ha membri attivi: aggiungili in «Persone e gruppi» o cambia chi approva in «Chi approva»", grp.Name)
-				}
-				groupID = &a.Group
-			}
-			var level signerLevel
-			if a.Role != "" {
-				var found bool
-				if level, found, err = findSignerLevel(ctx, tx, el.ID, a.Role); err != nil {
-					return "", false, err
-				} else if !found {
-					name, err := roleDisplayName(ctx, tx, a.Role)
-					if err != nil {
-						return "", false, err
-					}
-					// Dice anche dove si rimedia, secondo il tipo di elemento (empty_steps.go).
-					return "", false, roleMissing(el, a.Role, name)
-				}
-			}
-			mode := stepMode(st)
-			if err := q.InsertStep(ctx, approvalsql.InsertStepParams{ID: db.NewID(), RequestID: reqID, Ordinal: int16(i + 1),
-				MemberID: sqlval.OptionalString(a.Member), BodyID: bodyID, RoleKey: sqlval.OptionalString(a.Role), GroupID: groupID, Mode: &mode,
-				Exclusions: st.excluded, Level: sqlval.OptionalString(level.Level), UnitID: sqlval.OptionalString(level.UnitID)}); err != nil {
-				return "", false, err
-			}
-		}
+	if err := insertRuleSteps(ctx, tx, q, el, reqID, rule); err != nil {
+		return "", false, err
 	}
 	if version != nil && !engine.ActsAsAdmin(actor) {
 		if e := checkDocumentSignatures(ctx, tx, reqID); e != nil {
@@ -410,42 +330,13 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return reqID, true, s.markTogether(ctx, tx, actor, el, reqID, stage, tg.Note, len(rule.Steps))
 		}
 	}
-	if err := setDue(ctx, tx, reqID, policyID); err != nil {
+	if err := activateRequest(ctx, tx, q, actor, reqID, policyID); err != nil {
 		return "", false, err
 	}
-	if err := q.RefreshAssignees(ctx, reqID); err != nil {
+	if err := s.runOpenedHooks(ctx, tx, q, actor, el, reqID); err != nil {
 		return "", false, err
 	}
-	if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
-		return "", false, err
-	}
-	if err := notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, 0); err != nil {
-		return "", false, err
-	}
-	if len(s.opened) > 0 && el.ID != "" {
-		bodies, err := q.RequestBodies(ctx, reqID)
-		if err != nil {
-			return "", false, err
-		}
-		if len(bodies) > 0 {
-			for _, fn := range s.opened {
-				if err := fn(ctx, tx, actor, el, reqID, bodies); err != nil {
-					return "", false, err
-				}
-			}
-		}
-	}
-	if el.ID != "" {
-		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", requestedActivity{RequestID: reqID, Stage: stage, Steps: len(rule.Steps)}, nil); err != nil {
-			return "", false, err
-		}
-	}
-	payload := openPayload{ElementID: sqlval.OptionalString(el.ID), Stage: stage, AmountCents: amount}
-	if subject != "stage_gate" {
-		payload.Subject = subject
-	}
-	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.open", EntityType: "approval_request", EntityID: reqID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
+	if err := recordOpened(ctx, tx, actor, el, reqID, stage, subject, amount, len(rule.Steps)); err != nil {
 		return "", false, err
 	}
 	if el.ID == "" {
@@ -458,6 +349,159 @@ func (s *Service) createReq(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	// Avvisi dell'organizzazione: «quando si apre un'approvazione, avvisa…» (solo per le richieste di un processo).
 	return reqID, false, s.eng.NotifyOrgRules(ctx, tx, actor, el, engine.OrgApprovalOpened, stage)
+}
+
+// controlledDocumentRule garantisce che un documento controllato passi sempre da revisione e firma: aggiunge i passi
+// che mancano e rifiuta le alternative che li renderebbero facoltativi. Restituisce la versione controllata.
+func controlledDocumentRule(ctx context.Context, q *approvalsql.Queries, actor engine.Actor, el *engine.Element, rule Rule) (Rule, *int32, error) {
+	strict, err := q.HasControlledDocs(ctx)
+	if err != nil {
+		return rule, nil, err
+	}
+	if !strict {
+		return rule, nil, nil
+	}
+	v, e := q.PageVersion(ctx, el.ID)
+	if e != nil {
+		return rule, nil, e
+	}
+	version := &v
+	var review, sign bool
+	for _, step := range rule.Steps {
+		for _, a := range step.Approvers {
+			if (a.Role == "doc_reviewer" || a.Role == "doc_approver") && step.Mode == ModeAny && len(step.Approvers) > 1 && !engine.ActsAsAdmin(actor) {
+				return rule, nil, engine.Invalid("rules", "Per i documenti controllati la revisione e la firma devono essere obbligatorie. Chiedi al responsabile dell’iter di separarle dalle alternative.")
+			}
+			review = review || a.Role == "doc_reviewer"
+			sign = sign || a.Role == "doc_approver"
+		}
+	}
+	if !review {
+		rule.Steps = append([]Step{{Approvers: []Approver{{Role: "doc_reviewer"}}}}, rule.Steps...)
+	}
+	if !sign {
+		rule.Steps = append(rule.Steps, Step{Approvers: []Approver{{Role: "doc_approver"}}})
+	}
+	return rule, version, nil
+}
+
+// insertRuleSteps scrive un passo per ogni approvatore della regola, risolvendo organo, gruppo e livello di firma.
+func insertRuleSteps(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, el *engine.Element, reqID string, rule Rule) error {
+	for i, st := range rule.Steps {
+		for _, a := range st.Approvers {
+			bodyID, groupID, level, err := resolveApprover(ctx, tx, q, el, a)
+			if err != nil {
+				return err
+			}
+			mode := stepMode(st)
+			if err := q.InsertStep(ctx, approvalsql.InsertStepParams{ID: db.NewID(), RequestID: reqID, Ordinal: int16(i + 1),
+				MemberID: sqlval.OptionalString(a.Member), BodyID: bodyID, RoleKey: sqlval.OptionalString(a.Role), GroupID: groupID, Mode: &mode,
+				Exclusions: st.excluded, Level: sqlval.OptionalString(level.Level), UnitID: sqlval.OptionalString(level.UnitID)}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// resolveApprover traduce un approvatore di regola in organo, gruppo e livello di firma, rifiutando
+// i riferimenti che lascerebbero la richiesta ferma.
+func resolveApprover(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, el *engine.Element, a Approver) (bodyID, groupID *string, level signerLevel, err error) {
+	if a.Body != "" {
+		// Un organo preciso o, nelle politiche di prima, il primo organo del tipo (bodies.go).
+		id, err := resolveBody(ctx, tx, a.Body)
+		if err != nil {
+			return nil, nil, level, err
+		}
+		if id == "" {
+			if bodyByID(a.Body) {
+				return nil, nil, level, engine.InvalidCode("validation.approval.body_gone", "approval",
+					"l'organo che deve decidere è archiviato o non c'è più: cambia chi approva in «Chi approva»")
+			}
+			name := bodyKindName(a.Body)
+			return nil, nil, level, engine.InvalidParams("validation.approval.body_not_configured", "approval", map[string]any{"body": name, "body_key": a.Body},
+				"nessun organo «%s» configurato: crealo in Governance o cambia chi approva in «Chi approva»", name)
+		}
+		bodyID = &id
+	}
+	if a.Group != "" {
+		// Un gruppo senza membri attivi lascerebbe la richiesta ferma.
+		grp, err := q.GroupActiveMembers(ctx, a.Group)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil, level, engine.InvalidCode("validation.approval.group_gone", "approval",
+				"il gruppo che deve decidere non c'è più: cambia chi approva in «Chi approva»")
+		}
+		if err != nil {
+			return nil, nil, level, err
+		}
+		if grp.Active == 0 {
+			return nil, nil, level, engine.InvalidParams("validation.approval.group_empty", "approval", map[string]any{"group": grp.Name},
+				"il gruppo «%s» non ha membri attivi: aggiungili in «Persone e gruppi» o cambia chi approva in «Chi approva»", grp.Name)
+		}
+		groupID = &a.Group
+	}
+	if a.Role != "" {
+		var found bool
+		if level, found, err = findSignerLevel(ctx, tx, el.ID, a.Role); err != nil {
+			return nil, nil, level, err
+		} else if !found {
+			name, err := roleDisplayName(ctx, tx, a.Role)
+			if err != nil {
+				return nil, nil, level, err
+			}
+			// Dice anche dove si rimedia, secondo il tipo di elemento (empty_steps.go).
+			return nil, nil, level, roleMissing(el, a.Role, name)
+		}
+	}
+	return bodyID, groupID, level, nil
+}
+
+// activateRequest fissa la scadenza, assegna i passi, fa salire quelli bloccati e avvisa i primi approvatori.
+func activateRequest(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, actor engine.Actor, reqID, policyID string) error {
+	if err := setDue(ctx, tx, reqID, policyID); err != nil {
+		return err
+	}
+	if err := q.RefreshAssignees(ctx, reqID); err != nil {
+		return err
+	}
+	if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
+		return err
+	}
+	return notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, 0)
+}
+
+// runOpenedHooks avvisa gli ascoltatori dell'apertura quando la richiesta ha organi tra gli approvatori.
+func (s *Service) runOpenedHooks(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, actor engine.Actor, el *engine.Element, reqID string) error {
+	if len(s.opened) == 0 || el.ID == "" {
+		return nil
+	}
+	bodies, err := q.RequestBodies(ctx, reqID)
+	if err != nil {
+		return err
+	}
+	if len(bodies) > 0 {
+		for _, fn := range s.opened {
+			if err := fn(ctx, tx, actor, el, reqID, bodies); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// recordOpened scrive l'apertura nell'attività dell'elemento e nel registro.
+func recordOpened(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, reqID, stage, subject string, amount *int64, steps int) error {
+	if el.ID != "" {
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "approval", "requested", requestedActivity{RequestID: reqID, Stage: stage, Steps: steps}, nil); err != nil {
+			return err
+		}
+	}
+	payload := openPayload{ElementID: sqlval.OptionalString(el.ID), Stage: stage, AmountCents: amount}
+	if subject != "stage_gate" {
+		payload.Subject = subject
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "approval.open", EntityType: "approval_request", EntityID: reqID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // match sceglie la prima regola la cui condizione è vera. I fatti dell'elemento per le condizioni libere (If)
@@ -749,105 +793,21 @@ func (v StepView) Yours() bool { return v.CanDecide && (!v.ByAdmin || v.NotYou !
 
 // Decide registra la decisione e, se il passo chiude la richiesta, fa avanzare lo stato.
 func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID string, in DecideInput) error {
-	in.Comment, in.Conditions = strings.TrimSpace(in.Comment), strings.TrimSpace(in.Conditions)
-	var conds []ConditionInput
-	switch in.Decision {
-	case "approved":
-	case "approved_with_conditions":
-		var err error
-		if conds, err = conditionsFrom(in.ConditionItems, in.Conditions); err != nil {
-			return err
-		}
-		if len(conds) == 0 {
-			return engine.Required("conditions", "indica le condizioni dell'approvazione")
-		}
-		if in.Conditions == "" {
-			in.Conditions = conditionsText(conds)
-		}
-	case "rejected", "deferred":
-		if in.Comment == "" {
-			return engine.InvalidCode("validation.reason_required", "comment", "serve una motivazione")
-		}
-	default:
-		return engine.InvalidValue("decision", "decisione non valida")
+	conds, err := normalizeDecision(&in)
+	if err != nil {
+		return err
 	}
 	q := approvalsql.New(tx)
-	locked, err := q.LockStepForDecision(ctx, stepID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return engine.ErrNotFound
-	}
+	lk, active, err := lockPendingStep(ctx, q, stepID, len(conds))
 	if err != nil {
 		return err
 	}
-	reqID, elementID, reqStatus, stepDecision, policyID := locked.RequestID, locked.ElementID, locked.Status, locked.Decision, locked.PolicyID
-	subject, requestedBy, stage, mode, everyone := locked.Subject, locked.RequestedBy, locked.Stage, locked.Mode, locked.Everyone
-	ordinal := int(locked.Ordinal)
-	if reqStatus != "pending" || stepDecision != "pending" {
-		return ErrNotPending
-	}
-	if elementID == "" && len(conds) > 0 {
-		// Senza un elemento le condizioni non si leggerebbero da nessuna parte.
-		return engine.InvalidCode("validation.approval.no_conditions", "decision", "questa approvazione non si può condizionare: approva, oppure respingi e scrivi perché")
-	}
-	activeOrdinal, err := q.ActiveOrdinal(ctx, reqID)
+	reqID, elementID, policyID := lk.RequestID, lk.ElementID, lk.PolicyID
+	subject, requestedBy, stage, mode, everyone := lk.Subject, lk.RequestedBy, lk.Stage, lk.Mode, lk.Everyone
+	ordinal := int(lk.Ordinal)
+	byAdmin, onBehalfOf, err := s.authorizeDecision(ctx, tx, actor, stepID, &in, lk)
 	if err != nil {
 		return err
-	}
-	active := int(activeOrdinal)
-	if ordinal != active {
-		return ErrNotYourTurn
-	}
-	var ok bool
-	var onBehalfOf *string
-	var why string
-	if in.MeetingID != "" {
-		ok, err = meetingAuthority(ctx, tx, stepID, in.MeetingID, actor.MemberID)
-	} else {
-		ok, onBehalfOf, why, err = mayDecideWhy(ctx, tx, stepID, actor.MemberID)
-	}
-	if err != nil {
-		return err
-	}
-	var denied error
-	switch {
-	case why == ExcludedContributor:
-		denied = fmt.Errorf("%w: la verifica richiede una persona indipendente dal lavoro della fase", engine.ErrForbidden)
-	case why == ExcludedRequested:
-		denied = ErrSelfApproval
-	case why == ExcludedDecided:
-		denied = ErrOtherStep
-	case !ok:
-		denied = engine.ErrForbidden
-	case s.separate[subject] && requestedBy != "" && requestedBy == actor.MemberID:
-		denied = ErrSelfApproval
-	}
-	// Decisione d'ufficio: chi amministra l'organizzazione decide il passo attivo anche se non è tra
-	// chi lo decide e anche su una richiesta sua; anche in seduta, al posto di chi presiede (il modulo delle
-	// sedute registra la decisione d'ufficio sull'organo). Storia e audit lo segnano (by_admin).
-	byAdmin := false
-	if denied != nil {
-		if !AdminDecides(actor) {
-			return denied
-		}
-		if in.Comment == "" {
-			in.Comment = engine.ByAdminReasonOf(ctx)
-		}
-		// La motivazione è obbligatoria e chi avrebbe deciso il passo riceve l'avviso (ufficio.go). Il codice è
-		// quello di ogni azione d'ufficio: il client la chiede nel dialogo unico, da qualunque pagina si decida.
-		if in.Comment == "" {
-			who := ""
-			if why == "" { // se l'attore è tra chi decide, «al posto di …» farebbe il suo nome
-				// SQL testuale: approverLabelSQL è una costante condivisa con il file della riassegnazione.
-				if err := tx.QueryRow(ctx, approverLabelSQL, stepID).Scan(&who); err != nil {
-					return err
-				}
-			}
-			return engine.ErrByAdminReason(who)
-		}
-		byAdmin, onBehalfOf = true, nil
-		if err := notifyByAdmin(ctx, tx, actor, stepID, reqID, elementID, stage, in.Decision, in.Comment); err != nil {
-			return err
-		}
 	}
 	if s.Guard != nil && (in.Decision == "approved" || in.Decision == "approved_with_conditions") {
 		if err := s.Guard(ctx, tx, elementID, stage); err != nil {
@@ -857,15 +817,24 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	// In un passo «devono firmare tutti» con un ruolo, la firma di un titolare non chiude il passo: si
 	// registra e si attendono gli altri titolari (un gruppo titolare firma con uno dei suoi membri). La decisione d'ufficio e quella in seduta chiudono il passo da sole.
 	if mode == ModeAll && everyone && !byAdmin && in.MeetingID == "" && (in.Decision == "approved" || in.Decision == "approved_with_conditions") {
-		done, err := s.sign(ctx, tx, actor, stepID, reqID, elementID, requestedBy, onBehalfOf, &in, conds)
-		if err != nil || !done {
-			if err == nil {
-				// Ha firmato: il suo avviso non serve più (gli altri titolari restano in attesa).
-				err = notify.ResolveApproval(ctx, tx, reqID, actor.MemberID)
-			}
+		if waiting, err := s.signAndWait(ctx, tx, actor, stepID, reqID, elementID, requestedBy, onBehalfOf, &in, conds); waiting {
 			return err
 		}
 	}
+	if err := persistDecision(ctx, tx, q, actor, lk, stepID, &in, conds, byAdmin, onBehalfOf); err != nil {
+		return err
+	}
+	outcome, advanced, err := s.requestOutcome(ctx, tx, q, actor, reqID, stepID, ordinal, active, mode, in.Decision)
+	if err != nil || advanced {
+		return err
+	}
+	return s.closeDecided(ctx, tx, q, actor, reqID, elementID, policyID, subject, outcome, in.Comment)
+}
+
+// persistDecision scrive la decisione, le condizioni, la chiusura degli avvisi, l'attività dell'elemento e il registro.
+func persistDecision(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, actor engine.Actor, lk approvalsql.LockStepForDecisionRow, stepID string,
+	in *DecideInput, conds []ConditionInput, byAdmin bool, onBehalfOf *string) error {
+	reqID, elementID, requestedBy, mode := lk.RequestID, lk.ElementID, lk.RequestedBy, lk.Mode
 	if err := q.RecordDecision(ctx, approvalsql.RecordDecisionParams{StepID: stepID, Decision: in.Decision, Comment: sqlval.OptionalString(in.Comment),
 		Conditions: sqlval.OptionalString(in.Conditions), DecidedBy: &actor.MemberID, MeetingID: sqlval.OptionalString(in.MeetingID)}); err != nil {
 		return err
@@ -899,42 +868,172 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return err
 	}
+	return nil
+}
 
-	// Esito della richiesta.
-	outcome := ""
+// normalizeDecision ripulisce i testi della decisione, ne controlla la forma e restituisce le condizioni.
+func normalizeDecision(in *DecideInput) ([]ConditionInput, error) {
+	in.Comment, in.Conditions = strings.TrimSpace(in.Comment), strings.TrimSpace(in.Conditions)
+	var conds []ConditionInput
 	switch in.Decision {
+	case "approved":
+	case "approved_with_conditions":
+		var err error
+		if conds, err = conditionsFrom(in.ConditionItems, in.Conditions); err != nil {
+			return nil, err
+		}
+		if len(conds) == 0 {
+			return nil, engine.Required("conditions", "indica le condizioni dell'approvazione")
+		}
+		if in.Conditions == "" {
+			in.Conditions = conditionsText(conds)
+		}
 	case "rejected", "deferred":
-		outcome = in.Decision
-		if err := q.SkipPendingSteps(ctx, reqID); err != nil {
-			return err
+		if in.Comment == "" {
+			return nil, engine.InvalidCode("validation.reason_required", "comment", "serve una motivazione")
 		}
 	default:
-		if mode == ModeAny {
-			// «ne basta uno»: la prima firma chiude il passo, gli altri approvatori dello stesso passo non servono più.
-			if err := q.SkipOtherAlternatives(ctx, approvalsql.SkipOtherAlternativesParams{RequestID: reqID, Ordinal: int16(ordinal), StepID: stepID}); err != nil {
-				return err
+		return nil, engine.InvalidValue("decision", "decisione non valida")
+	}
+	return conds, nil
+}
+
+// lockPendingStep blocca il passo e verifica che sia in attesa e che sia il suo turno; restituisce l'ordinale attivo.
+func lockPendingStep(ctx context.Context, q *approvalsql.Queries, stepID string, conditions int) (approvalsql.LockStepForDecisionRow, int, error) {
+	lk, err := q.LockStepForDecision(ctx, stepID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return lk, 0, engine.ErrNotFound
+	}
+	if err != nil {
+		return lk, 0, err
+	}
+	if lk.Status != "pending" || lk.Decision != "pending" {
+		return lk, 0, ErrNotPending
+	}
+	if lk.ElementID == "" && conditions > 0 {
+		// Senza un elemento le condizioni non si leggerebbero da nessuna parte.
+		return lk, 0, engine.InvalidCode("validation.approval.no_conditions", "decision", "questa approvazione non si può condizionare: approva, oppure respingi e scrivi perché")
+	}
+	activeOrdinal, err := q.ActiveOrdinal(ctx, lk.RequestID)
+	if err != nil {
+		return lk, 0, err
+	}
+	if int(lk.Ordinal) != int(activeOrdinal) {
+		return lk, 0, ErrNotYourTurn
+	}
+	return lk, int(activeOrdinal), nil
+}
+
+// authorizeDecision decide se l'attore può decidere il passo, per sé, per delega o d'ufficio; restituisce se la
+// decisione è d'ufficio e per conto di chi si decide.
+func (s *Service) authorizeDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID string, in *DecideInput,
+	lk approvalsql.LockStepForDecisionRow) (bool, *string, error) {
+	var ok bool
+	var onBehalfOf *string
+	var why string
+	var err error
+	if in.MeetingID != "" {
+		ok, err = meetingAuthority(ctx, tx, stepID, in.MeetingID, actor.MemberID)
+	} else {
+		ok, onBehalfOf, why, err = mayDecideWhy(ctx, tx, stepID, actor.MemberID)
+	}
+	if err != nil {
+		return false, nil, err
+	}
+	var denied error
+	switch {
+	case why == ExcludedContributor:
+		denied = fmt.Errorf("%w: la verifica richiede una persona indipendente dal lavoro della fase", engine.ErrForbidden)
+	case why == ExcludedRequested:
+		denied = ErrSelfApproval
+	case why == ExcludedDecided:
+		denied = ErrOtherStep
+	case !ok:
+		denied = engine.ErrForbidden
+	case s.separate[lk.Subject] && lk.RequestedBy != "" && lk.RequestedBy == actor.MemberID:
+		denied = ErrSelfApproval
+	}
+	if denied == nil {
+		return false, onBehalfOf, nil
+	}
+	// Decisione d'ufficio: chi amministra l'organizzazione decide il passo attivo anche se non è tra
+	// chi lo decide e anche su una richiesta sua; anche in seduta, al posto di chi presiede (il modulo delle
+	// sedute registra la decisione d'ufficio sull'organo). Storia e audit lo segnano (by_admin).
+	if !AdminDecides(actor) {
+		return false, nil, denied
+	}
+	if in.Comment == "" {
+		in.Comment = engine.ByAdminReasonOf(ctx)
+	}
+	// La motivazione è obbligatoria e chi avrebbe deciso il passo riceve l'avviso (ufficio.go). Il codice è
+	// quello di ogni azione d'ufficio: il client la chiede nel dialogo unico, da qualunque pagina si decida.
+	if in.Comment == "" {
+		who := ""
+		if why == "" { // se l'attore è tra chi decide, «al posto di …» farebbe il suo nome
+			// SQL testuale: approverLabelSQL è una costante condivisa con il file della riassegnazione.
+			if err := tx.QueryRow(ctx, approverLabelSQL, stepID).Scan(&who); err != nil {
+				return false, nil, err
 			}
 		}
-		tally, err := q.StepTally(ctx, reqID)
-		if err != nil {
-			return err
+		return false, nil, engine.ErrByAdminReason(who)
+	}
+	if err := notifyByAdmin(ctx, tx, actor, stepID, lk.RequestID, lk.ElementID, lk.Stage, in.Decision, in.Comment); err != nil {
+		return false, nil, err
+	}
+	return true, nil, nil
+}
+
+// signAndWait registra la firma di un titolare; waiting è vero quando il passo resta aperto e la decisione si ferma qui.
+func (s *Service) signAndWait(ctx context.Context, tx pgx.Tx, actor engine.Actor, stepID, reqID, elementID, requestedBy string,
+	onBehalfOf *string, in *DecideInput, conds []ConditionInput) (waiting bool, err error) {
+	done, err := s.sign(ctx, tx, actor, stepID, reqID, elementID, requestedBy, onBehalfOf, in, conds)
+	if err != nil || !done {
+		if err == nil {
+			// Ha firmato: il suo avviso non serve più (gli altri titolari restano in attesa).
+			err = notify.ResolveApproval(ctx, tx, reqID, actor.MemberID)
 		}
-		if tally.Pending > 0 {
-			// Se il gruppo di passi corrente è concluso si attiva il successivo, e i suoi
-			// assegnatari ricevono la notifica.
-			if err := q.RefreshAssignees(ctx, reqID); err != nil {
-				return err
-			}
-			if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
-				return err
-			}
-			return notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, active)
-		}
-		outcome = "approved"
-		if tally.WithConditions {
-			outcome = "approved_with_conditions"
+		return true, err
+	}
+	return false, nil
+}
+
+// requestOutcome calcola l'esito della richiesta dopo la decisione; advanced è vero quando restano passi da
+// firmare, già attivati, e la richiesta non si chiude.
+func (s *Service) requestOutcome(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, actor engine.Actor, reqID, stepID string,
+	ordinal, active int, mode, decision string) (outcome string, advanced bool, err error) {
+	switch decision {
+	case "rejected", "deferred":
+		return decision, false, q.SkipPendingSteps(ctx, reqID)
+	}
+	if mode == ModeAny {
+		// «ne basta uno»: la prima firma chiude il passo, gli altri approvatori dello stesso passo non servono più.
+		if err := q.SkipOtherAlternatives(ctx, approvalsql.SkipOtherAlternativesParams{RequestID: reqID, Ordinal: int16(ordinal), StepID: stepID}); err != nil {
+			return "", false, err
 		}
 	}
+	tally, err := q.StepTally(ctx, reqID)
+	if err != nil {
+		return "", false, err
+	}
+	if tally.Pending > 0 {
+		// Se il gruppo di passi corrente è concluso si attiva il successivo, e i suoi
+		// assegnatari ricevono la notifica.
+		if err := q.RefreshAssignees(ctx, reqID); err != nil {
+			return "", false, err
+		}
+		if err := climbBlockedSteps(ctx, tx, actor, reqID); err != nil {
+			return "", false, err
+		}
+		return "", true, notify.ApprovalActive(ctx, tx, actor.MemberID, reqID, active)
+	}
+	if tally.WithConditions {
+		return "approved_with_conditions", false, nil
+	}
+	return "approved", false, nil
+}
+
+// closeDecided chiude la richiesta con l'esito e ne applica le conseguenze.
+func (s *Service) closeDecided(ctx context.Context, tx pgx.Tx, q *approvalsql.Queries, actor engine.Actor, reqID, elementID, policyID, subject, outcome, comment string) error {
 	if err := q.CloseRequest(ctx, approvalsql.CloseRequestParams{ID: reqID, Status: outcome}); err != nil {
 		return err
 	}
@@ -944,7 +1043,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, ste
 	if err := q.RefreshAssignees(ctx, reqID); err != nil {
 		return err
 	}
-	return s.finish(ctx, tx, actor, reqID, elementID, policyID, subject, outcome, in.Comment)
+	return s.finish(ctx, tx, actor, reqID, elementID, policyID, subject, outcome, comment)
 }
 
 // finish applica l'esito di una richiesta già chiusa: la reazione del modulo (budget, trasferimenti…) oppure

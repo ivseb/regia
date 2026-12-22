@@ -197,12 +197,9 @@ type CreateInput struct {
 
 // Create crea un elemento pubblicato (con numero) nello stato iniziale del workflow.
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateInput) (*Element, error) {
-	in.Title = strings.TrimSpace(in.Title)
-	if in.Title == "" {
-		return nil, invalidCode("validation.title_required", "title", "il titolo è obbligatorio")
-	}
-	if len(in.Title) > 500 {
-		return nil, TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
+	var err error
+	if in.Title, err = checkNewTitle(in.Title); err != nil {
+		return nil, err
 	}
 	t, err := LoadType(ctx, tx, in.TypeKey)
 	if err != nil {
@@ -234,13 +231,9 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 	if err != nil {
 		return nil, err
 	}
-	var stateID *string
-	if t.Workflow.Initial != "" {
-		st, ok := t.state(t.Workflow.Initial)
-		if !ok {
-			return nil, fmt.Errorf("workflow del tipo %s: stato iniziale %q inesistente", t.Key, t.Workflow.Initial)
-		}
-		stateID = &st.ID
+	stateID, err := initialStateID(t)
+	if err != nil {
+		return nil, err
 	}
 	defs, err := loadTypeFields(ctx, tx, t.ID)
 	if err != nil {
@@ -283,6 +276,30 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor Actor, in CreateI
 		return el, err
 	}
 	return s.StartProcess(ctx, tx, actor, el)
+}
+
+// checkNewTitle ripulisce il titolo di un elemento nuovo e ne controlla presenza e lunghezza.
+func checkNewTitle(raw string) (string, error) {
+	title := strings.TrimSpace(raw)
+	if title == "" {
+		return "", invalidCode("validation.title_required", "title", "il titolo è obbligatorio")
+	}
+	if len(title) > 500 {
+		return "", TooLong("title", 500, "titolo troppo lungo (massimo 500 caratteri)")
+	}
+	return title, nil
+}
+
+// initialStateID dà lo stato iniziale del workflow del tipo (nessuno se il tipo non ha un workflow).
+func initialStateID(t *TypeInfo) (*string, error) {
+	if t.Workflow.Initial == "" {
+		return nil, nil
+	}
+	st, ok := t.state(t.Workflow.Initial)
+	if !ok {
+		return nil, fmt.Errorf("workflow del tipo %s: stato iniziale %q inesistente", t.Key, t.Workflow.Initial)
+	}
+	return &st.ID, nil
 }
 
 // UpdateInput: solo i campi valorizzati cambiano. Version è obbligatoria (lock ottimistico).
@@ -377,89 +394,22 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 // del processo pubblicato: senza i controlli di lettura e scrittura di chi ha causato l'evento
 // e senza il controllo della versione (la riga è bloccata qui).
 func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, in UpdateInput, byRule bool) (*Element, error) {
-	var el *Element
-	var err error
-	if byRule {
-		// Testuale come in Get: selectElement è il frammento condiviso, con il lock di riga.
-		el, err = scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		if el, err = s.lockForWrite(ctx, tx, actor, elementID); err != nil {
-			return nil, err
-		}
-		if ok, err := s.writeBySpace(ctx, tx, actor, el); err != nil {
-			return nil, err
-		} else if !ok {
-			return nil, ErrForbidden
-		}
-		if el.Version != in.Version {
-			return nil, ErrConflict
-		}
-		if in.Manual {
-			if err := s.checkEditableFor(ctx, tx, actor, el); err != nil {
-				return nil, err
-			}
-		}
-		// Blocco per fase di chi ha aperto l'elemento (fields_blocks.go): dopo l'invio lo modifica solo
-		// quando gli torna indietro.
-		if err := s.CheckRequesterLock(ctx, tx, actor, el); err != nil {
-			return nil, err
-		}
+	el, err := s.lockForUpdate(ctx, tx, actor, elementID, in, byRule)
+	if err != nil {
+		return nil, err
 	}
 	changes := map[string]any{}
-	title, body := el.Title, el.BodyText
-	if in.Title != nil && strings.TrimSpace(*in.Title) != el.Title {
-		title = strings.TrimSpace(*in.Title)
-		if title == "" || len(title) > 500 {
-			return nil, TooLong("title", 500, "titolo obbligatorio, massimo 500 caratteri")
-		}
-		changes["title"] = [2]string{el.Title, title}
-	}
-	if in.BodyText != nil && *in.BodyText != el.BodyText {
-		body = *in.BodyText
-		changes["body"] = true
+	title, body, err := contentChanges(el, in, changes)
+	if err != nil {
+		return nil, err
 	}
 	fields := el.Fields
 	var derived []string
 	var overrides []overrideChange
 	if len(in.Fields) > 0 {
-		defs, err := loadTypeFields(ctx, tx, el.TypeID)
-		if err != nil {
+		if fields, derived, overrides, err = s.updateFields(ctx, tx, actor, el, in, byRule, changes); err != nil {
 			return nil, err
 		}
-		var rows []valueRow
-		fields, rows, err = normalize(ctx, tx, defs, el.Fields, in.Fields, true)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields); err != nil {
-			return nil, err
-		}
-		// Campi bloccati dopo la fase (fields_blocks.go): per tutti tranne chi amministra, che li modifica
-		// d'ufficio (LockedByAdmin); le regole del processo invece scrivono.
-		if !byRule {
-			err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields)))
-			if err := LockedByAdmin(ctx, tx, actor, el, err, false); err != nil {
-				return nil, err
-			}
-		}
-		if err := syncValues(ctx, tx, el.ID, defs, rows); err != nil {
-			return nil, err
-		}
-		for k := range in.Fields {
-			changes["fields."+k] = true
-		}
-		// I campi calcolati che cambiano da soli per il nuovo valore di un campo da cui dipendono.
-		for _, k := range derivedChanges(defs, el.Fields, fields, in.Fields) {
-			changes["fields."+k] = true
-			derived = append(derived, k)
-		}
-		overrides = overrideChanges(el.Fields, fields)
 	}
 	if len(changes) == 0 {
 		return el, nil
@@ -467,32 +417,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 	if err := writeElementContent(ctx, tx, el.ID, actor.MemberID, title, body, fields); err != nil {
 		return nil, err
 	}
-	for k := range changes {
-		var added, removed any
-		if k == "title" {
-			removed, added = el.Title, title
-		} else if strings.HasPrefix(k, "fields.") {
-			f := strings.TrimPrefix(k, "fields.")
-			removed, added = el.Fields[f], fields[f]
-		}
-		if err := addActivity(ctx, tx, el.ID, actor.MemberID, "field", k, added, removed); err != nil {
-			return nil, err
-		}
-	}
-	payload := map[string]any{"changed": keys(changes)}
-	for _, o := range overrides {
-		if err := addOverrideActivity(ctx, tx, el.ID, actor.MemberID, o); err != nil {
-			return nil, err
-		}
-		if o.After != nil {
-			payload["override_"+o.Key] = o.After["reason"]
-		} else {
-			payload["override_removed_"+o.Key] = true
-		}
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "element.update", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: withRuleAudit(ctx, payload)}); err != nil {
+	if err := recordUpdate(ctx, tx, actor, el, title, fields, changes, overrides); err != nil {
 		return nil, err
 	}
 	reader := actor
@@ -518,6 +443,126 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, actor Actor, elementID 
 		return after, nil
 	}
 	return s.Get(ctx, tx, reader, el.ID)
+}
+
+// lockForUpdate legge e blocca l'elemento da modificare: una regola lo legge senza controlli, una persona
+// con permesso di scrittura, versione, modificabilità e blocco per fase di chi ha aperto l'elemento.
+func (s *Service) lockForUpdate(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, in UpdateInput, byRule bool) (*Element, error) {
+	if byRule {
+		// Testuale come in Get: selectElement è il frammento condiviso, con il lock di riga.
+		el, err := scanElement(tx.QueryRow(ctx, selectElement+` where e.id = $1 and e.deleted_at is null for update of e`, elementID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return el, err
+	}
+	el, err := s.lockForWrite(ctx, tx, actor, elementID)
+	if err != nil {
+		return nil, err
+	}
+	if ok, err := s.writeBySpace(ctx, tx, actor, el); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, ErrForbidden
+	}
+	if el.Version != in.Version {
+		return nil, ErrConflict
+	}
+	if in.Manual {
+		if err := s.checkEditableFor(ctx, tx, actor, el); err != nil {
+			return nil, err
+		}
+	}
+	// Blocco per fase di chi ha aperto l'elemento (fields_blocks.go): dopo l'invio lo modifica solo
+	// quando gli torna indietro.
+	if err := s.CheckRequesterLock(ctx, tx, actor, el); err != nil {
+		return nil, err
+	}
+	return el, nil
+}
+
+// contentChanges calcola titolo e corpo dopo la modifica e segna in changes ciò che è cambiato.
+func contentChanges(el *Element, in UpdateInput, changes map[string]any) (title, body string, err error) {
+	title, body = el.Title, el.BodyText
+	if in.Title != nil && strings.TrimSpace(*in.Title) != el.Title {
+		title = strings.TrimSpace(*in.Title)
+		if title == "" || len(title) > 500 {
+			return "", "", TooLong("title", 500, "titolo obbligatorio, massimo 500 caratteri")
+		}
+		changes["title"] = [2]string{el.Title, title}
+	}
+	if in.BodyText != nil && *in.BodyText != el.BodyText {
+		body = *in.BodyText
+		changes["body"] = true
+	}
+	return title, body, nil
+}
+
+// updateFields normalizza e salva i campi personalizzati della modifica, segna in changes quelli toccati
+// e quelli calcolati che cambiano di conseguenza, e restituisce i valori nuovi con le deroghe cambiate.
+func (s *Service) updateFields(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, in UpdateInput, byRule bool, changes map[string]any) (fields map[string]any, derived []string, overrides []overrideChange, err error) {
+	defs, err := loadTypeFields(ctx, tx, el.TypeID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var rows []valueRow
+	fields, rows, err = normalize(ctx, tx, defs, el.Fields, in.Fields, true)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := s.checkRequiredKept(ctx, tx, el, defs, in.Fields, fields); err != nil {
+		return nil, nil, nil, err
+	}
+	// Campi bloccati dopo la fase (fields_blocks.go): per tutti tranne chi amministra, che li modifica
+	// d'ufficio (LockedByAdmin); le regole del processo invece scrivono.
+	if !byRule {
+		err := s.checkFieldLocks(ctx, tx, el, defs, changedFields(el.Fields, fields, keys(in.Fields)))
+		if err := LockedByAdmin(ctx, tx, actor, el, err, false); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	if err := syncValues(ctx, tx, el.ID, defs, rows); err != nil {
+		return nil, nil, nil, err
+	}
+	for k := range in.Fields {
+		changes["fields."+k] = true
+	}
+	// I campi calcolati che cambiano da soli per il nuovo valore di un campo da cui dipendono.
+	for _, k := range derivedChanges(defs, el.Fields, fields, in.Fields) {
+		changes["fields."+k] = true
+		derived = append(derived, k)
+	}
+	return fields, derived, overrideChanges(el.Fields, fields), nil
+}
+
+// recordUpdate scrive nella storia una voce per ogni modifica, poi la voce di registro della modifica.
+func recordUpdate(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, title string, fields map[string]any, changes map[string]any, overrides []overrideChange) error {
+	for k := range changes {
+		var added, removed any
+		if k == "title" {
+			removed, added = el.Title, title
+		} else if strings.HasPrefix(k, "fields.") {
+			f := strings.TrimPrefix(k, "fields.")
+			removed, added = el.Fields[f], fields[f]
+		}
+		if err := addActivity(ctx, tx, el.ID, actor.MemberID, "field", k, added, removed); err != nil {
+			return err
+		}
+	}
+	payload := map[string]any{"changed": keys(changes)}
+	for _, o := range overrides {
+		if err := addOverrideActivity(ctx, tx, el.ID, actor.MemberID, o); err != nil {
+			return err
+		}
+		if o.After != nil {
+			payload["override_"+o.Key] = o.After["reason"]
+		} else {
+			payload["override_removed_"+o.Key] = true
+		}
+	}
+	return audit.Append(ctx, tx, audit.Event{Action: "element.update", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
+		Payload: withRuleAudit(ctx, payload)})
 }
 
 // withRuleAudit aggiunge all'audit di una modifica la regola che l'ha fatta, se c'è.

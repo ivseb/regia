@@ -170,91 +170,133 @@ type hook struct {
 func (s *Service) dispatchTenant(ctx context.Context, tenantID string) error {
 	return s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		q := webhooksql.New(tx)
-		claimed, err := q.ClaimOutbox(ctx)
+		items, err := claimOutboxItems(ctx, q)
 		if err != nil {
 			return err
-		}
-		var items []outboxItem
-		for _, c := range claimed {
-			it := outboxItem{id: c.ID}
-			if json.Unmarshal(c.Payload, &it.ev) == nil {
-				items = append(items, it)
-			}
 		}
 		if len(items) == 0 {
 			return nil
 		}
-		active, err := q.ActiveHooks(ctx)
+		hooks, err := activeHooks(ctx, q)
 		if err != nil {
 			return err
-		}
-		hooks := make([]hook, 0, len(active))
-		for _, h := range active {
-			hooks = append(hooks, hook{id: h.ID, events: h.Events, filter: h.Filter})
 		}
 		// Il worker legge come sistema: vede ogni elemento del tenant (non le bozze, che
 		// hanno un proprietario: l'id nullo non lo è di nessuna).
 		system := engine.Actor{MemberID: "00000000-0000-0000-0000-000000000000", Permissions: []string{"*"}}
 		for _, it := range items {
-			var targets []hook
-			for _, h := range hooks {
-				if it.ev.WebhookID != "" {
-					if h.id == it.ev.WebhookID {
-						targets = append(targets, hook{id: h.id}) // la regola l'ha scelto: niente filtro
-					}
-					continue
-				}
-				for _, e := range h.events {
-					if e == it.ev.Event {
-						targets = append(targets, h)
-						break
-					}
-				}
-			}
+			targets := hooksFor(it, hooks)
 			if len(targets) == 0 {
 				continue
 			}
-			el, err := s.o.Eng.Get(ctx, tx, system, it.ev.ElementID)
-			if errors.Is(err, engine.ErrNotFound) {
-				continue // elemento cancellato o bozza: niente da consegnare
-			}
-			if err != nil {
+			if err := s.queueDeliveries(ctx, tx, q, system, it, targets); err != nil {
 				return err
-			}
-			var facts engine.Facts
-			data := s.eventData(ctx, tx, it.ev)
-			body := ""
-			eventID := ""
-			for _, h := range targets {
-				if h.filter != "" {
-					c, err := engine.ParseCondition(h.filter)
-					if err != nil {
-						continue // filtro diventato non valido: si salta, la configurazione lo mostrerà
-					}
-					if facts == nil {
-						if facts, err = s.o.Eng.ElementFacts(ctx, tx, el); err != nil {
-							return err
-						}
-					}
-					if !c.Eval(facts) {
-						continue
-					}
-				}
-				if body == "" {
-					ev := s.envelope(ctx, tx, it.ev.Event, it.ev.At, it.ev.ActorID, el, data)
-					if body, err = ev.marshal(); err != nil {
-						return err
-					}
-					eventID = ev.ID
-				}
-				if err := q.InsertDelivery(ctx, webhooksql.InsertDeliveryParams{ID: db.NewID(), WebhookID: h.id, EventID: eventID,
-					Event: it.ev.Event, Body: body}); err != nil {
-					return err
-				}
 			}
 		}
 		return nil
 	})
+}
+
+// claimOutboxItems prende gli eventi in coda e scarta quelli con un payload illeggibile.
+func claimOutboxItems(ctx context.Context, q *webhooksql.Queries) ([]outboxItem, error) {
+	claimed, err := q.ClaimOutbox(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var items []outboxItem
+	for _, c := range claimed {
+		it := outboxItem{id: c.ID}
+		if json.Unmarshal(c.Payload, &it.ev) == nil {
+			items = append(items, it)
+		}
+	}
+	return items, nil
+}
+
+// activeHooks legge i webhook attivi del tenant.
+func activeHooks(ctx context.Context, q *webhooksql.Queries) ([]hook, error) {
+	active, err := q.ActiveHooks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hooks := make([]hook, 0, len(active))
+	for _, h := range active {
+		hooks = append(hooks, hook{id: h.ID, events: h.Events, filter: h.Filter})
+	}
+	return hooks, nil
+}
+
+// hooksFor sceglie i webhook a cui va l'evento: quello indicato dalla regola, oppure quelli iscritti all'evento.
+func hooksFor(it outboxItem, hooks []hook) []hook {
+	var targets []hook
+	for _, h := range hooks {
+		if it.ev.WebhookID != "" {
+			if h.id == it.ev.WebhookID {
+				targets = append(targets, hook{id: h.id}) // la regola l'ha scelto: niente filtro
+			}
+			continue
+		}
+		for _, e := range h.events {
+			if e == it.ev.Event {
+				targets = append(targets, h)
+				break
+			}
+		}
+	}
+	return targets
+}
+
+// queueDeliveries accoda una consegna per ogni webhook di destinazione il cui filtro lascia passare l'elemento.
+func (s *Service) queueDeliveries(ctx context.Context, tx pgx.Tx, q *webhooksql.Queries, system engine.Actor, it outboxItem, targets []hook) error {
+	el, err := s.o.Eng.Get(ctx, tx, system, it.ev.ElementID)
+	if errors.Is(err, engine.ErrNotFound) {
+		return nil // elemento cancellato o bozza: niente da consegnare
+	}
+	if err != nil {
+		return err
+	}
+	var facts engine.Facts
+	data := s.eventData(ctx, tx, it.ev)
+	body := ""
+	eventID := ""
+	for _, h := range targets {
+		pass, err := s.passesFilter(ctx, tx, h, el, &facts)
+		if err != nil {
+			return err
+		}
+		if !pass {
+			continue
+		}
+		if body == "" {
+			ev := s.envelope(ctx, tx, it.ev.Event, it.ev.At, it.ev.ActorID, el, data)
+			if body, err = ev.marshal(); err != nil {
+				return err
+			}
+			eventID = ev.ID
+		}
+		if err := q.InsertDelivery(ctx, webhooksql.InsertDeliveryParams{ID: db.NewID(), WebhookID: h.id, EventID: eventID,
+			Event: it.ev.Event, Body: body}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// passesFilter applica il filtro del webhook ai fatti dell'elemento, calcolati una sola volta e riusati (facts).
+func (s *Service) passesFilter(ctx context.Context, tx pgx.Tx, h hook, el *engine.Element, facts *engine.Facts) (bool, error) {
+	if h.filter == "" {
+		return true, nil
+	}
+	c, err := engine.ParseCondition(h.filter)
+	if err != nil {
+		return false, nil // filtro diventato non valido: si salta, la configurazione lo mostrerà
+	}
+	if *facts == nil {
+		if *facts, err = s.o.Eng.ElementFacts(ctx, tx, el); err != nil {
+			return false, err
+		}
+	}
+	return c.Eval(*facts), nil
 }
 
 // eventData costruisce la parte "data" dell'evento dalla voce della storia.

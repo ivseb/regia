@@ -58,15 +58,9 @@ func linkedOfRelation(r elementsql.ListLinkedRelationsRow) LinkedElement {
 		CanRemove: removableRelation(r.RelationKey, r.IsSystem), Manage: manageOf(r.RelationKey)}
 }
 
-// ElementLinks restituisce genitore, figli (al massimo 200) e relazioni nei due versi.
-// Chi non ha element.read (richiedente del portale) vede solo ciò che potrebbe aprire.
-func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (*Links, error) {
-	out := &Links{Children: []LinkedElement{}, Relations: []LinkedElement{}, AddTypes: []AddType{}}
-	// Con spazi riservati o ruoli sugli spazi si controlla ogni collegamento (space_access.go).
-	sc, err := s.scopeOf(ctx, tx, actor)
-	if err != nil {
-		return nil, err
-	}
+// linkVisibility dà il filtro che toglie dai collegati quelli che chi agisce non può leggere
+// e segna come «senza accesso» quelli di tipi con lettura propria.
+func (s *Service) linkVisibility(ctx context.Context, tx pgx.Tx, actor Actor, sc spaceScope) func([]LinkedElement) ([]LinkedElement, error) {
 	// I collegati di un tipo con lettura propria (rischi, incidenti, fornitori) restano in breve: chiave,
 	// titolo e stato si vedono, NoAccess dice che la scheda non si apre.
 	hiddenTypes := HiddenTypes(actor)
@@ -98,6 +92,19 @@ func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *
 		}
 		return brief(keep)
 	}
+	return visible
+}
+
+// ElementLinks restituisce genitore, figli (al massimo 200) e relazioni nei due versi.
+// Chi non ha element.read (richiedente del portale) vede solo ciò che potrebbe aprire.
+func (s *Service) ElementLinks(ctx context.Context, tx pgx.Tx, actor Actor, el *Element) (*Links, error) {
+	out := &Links{Children: []LinkedElement{}, Relations: []LinkedElement{}, AddTypes: []AddType{}}
+	// Con spazi riservati o ruoli sugli spazi si controlla ogni collegamento (space_access.go).
+	sc, err := s.scopeOf(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	visible := s.linkVisibility(ctx, tx, actor, sc)
 	q := elementsql.New(tx)
 	if el.ParentID != nil {
 		var parents []LinkedElement

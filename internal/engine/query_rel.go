@@ -330,58 +330,84 @@ func (e relEnd) typeSQL(sb *sqlb) string {
 	return " and r.type_id = any(" + sb.arg(e.types) + "::uuid[])"
 }
 
-// bindRelation: elementi collegati (nel verso e con i tipi della relazione) a uno degli
-// elementi indicati (chiavi o sottoquery), oppure con o senza collegamenti («presente», «vuoto»).
-func (b *binder) bindRelation(pl *plan, rs *relSpec, c *QClause) (cond, error) {
-	var ids []string
-	var subs []subSQL
-	hasIDs, present, empty := false, false, false
+// relEqIDs risolve una chiave (o un codice del catalogo di architettura) negli id degli
+// elementi leggibili; segnala la chiave malformata o l'elemento inesistente.
+func (b *binder) relEqIDs(c *QClause, v QValue) ([]string, error) {
+	one := QClause{Name: c.Name, Values: []QValue{v}}
+	got, matched, _, err := b.elementRefs(&one, &qfield{}, "", false)
+	if err != nil {
+		return nil, err
+	}
+	if matched[0] {
+		if got, err = b.visibleIDs(got); err != nil {
+			return nil, err
+		}
+	}
+	if len(got) == 0 {
+		// Un codice del catalogo di architettura (APP-MOB) vale come la chiave dell'elemento.
+		if id := b.svc.catalogCodeID(b.ctx, b.tx, refKey(v)); id != "" {
+			if got, err = b.visibleIDs([]string{id}); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if len(got) == 0 {
+		if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) && b.svc.catalogCodeID(b.ctx, b.tx, k) == "" {
+			return nil, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12, oppure una sottoquery come (tipo: risk)", v.A)
+		}
+		return nil, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
+	}
+	return got, nil
+}
+
+// relValues sono i valori validati di una clausola di relazione.
+type relValues struct {
+	ids                    []string
+	subs                   []subSQL
+	hasIDs, present, empty bool
+}
+
+// relationValues valida i valori della clausola: chiavi, sottoquery, «presente», «vuoto».
+func (b *binder) relationValues(c *QClause) (relValues, error) {
+	var rv relValues
 	for _, v := range c.Values {
 		switch v.Op {
 		case "sub":
 			got, err := b.subIDs(v)
 			if err != nil {
-				return cond{}, err
+				return rv, err
 			}
-			ids, hasIDs = append(ids, got.ids...), true
+			rv.ids, rv.hasIDs = append(rv.ids, got.ids...), true
 			if got.sql != nil {
-				subs = append(subs, got.sql)
+				rv.subs = append(rv.subs, got.sql)
 			}
 		case "empty":
-			empty = true
+			rv.empty = true
 		case "present":
-			present = true
+			rv.present = true
 		case "eq":
-			one := QClause{Name: c.Name, Values: []QValue{v}}
-			got, matched, _, err := b.elementRefs(&one, &qfield{}, "", false)
+			got, err := b.relEqIDs(c, v)
 			if err != nil {
-				return cond{}, err
+				return rv, err
 			}
-			if matched[0] {
-				if got, err = b.visibleIDs(got); err != nil {
-					return cond{}, err
-				}
-			}
-			if len(got) == 0 {
-				// Un codice del catalogo di architettura (APP-MOB) vale come la chiave dell'elemento.
-				if id := b.svc.catalogCodeID(b.ctx, b.tx, refKey(v)); id != "" {
-					if got, err = b.visibleIDs([]string{id}); err != nil {
-						return cond{}, err
-					}
-				}
-			}
-			if len(got) == 0 {
-				if k := refKey(v); !keyRe.MatchString(k) && !uuidRe.MatchString(k) && b.svc.catalogCodeID(b.ctx, b.tx, k) == "" {
-					return cond{}, b.err(v.Pos, v.End, "«%s» non è una chiave: scrivi ad esempio DEM-12, oppure una sottoquery come (tipo: risk)", v.A)
-				}
-				return cond{}, b.err(v.Pos, v.End, "elemento «%s» inesistente", v.A)
-			}
-			ids, hasIDs = append(ids, got...), true
+			rv.ids, rv.hasIDs = append(rv.ids, got...), true
 		default:
-			return cond{}, b.err(v.Pos, v.End, "per «%s» indica chiavi, una sottoquery tra parentesi, «presente» o «vuoto»", c.Name)
+			return rv, b.err(v.Pos, v.End, "per «%s» indica chiavi, una sottoquery tra parentesi, «presente» o «vuoto»", c.Name)
 		}
 	}
-	ids = uniq(ids)
+	rv.ids = uniq(rv.ids)
+	return rv, nil
+}
+
+// bindRelation: elementi collegati (nel verso e con i tipi della relazione) a uno degli
+// elementi indicati (chiavi o sottoquery), oppure con o senza collegamenti («presente», «vuoto»).
+func (b *binder) bindRelation(pl *plan, rs *relSpec, c *QClause) (cond, error) {
+	rv, err := b.relationValues(c)
+	if err != nil {
+		return cond{}, err
+	}
+	ids, subs := rv.ids, rv.subs
+	hasIDs, present, empty := rv.hasIDs, rv.present, rv.empty
 	sc, err := b.spaceScope()
 	if err != nil {
 		return cond{}, err

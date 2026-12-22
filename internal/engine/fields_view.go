@@ -150,6 +150,60 @@ func (s *Service) TypeFields(ctx context.Context, tx pgx.Tx, typeKey string) ([]
 	return views, nil
 }
 
+// viewInputs legge fasi e fatti dell'elemento solo se almeno un campo li richiede.
+func (s *Service) viewInputs(ctx context.Context, tx pgx.Tx, el *Element, defs []FieldDef) ([]State, Facts, error) {
+	var states []State
+	var facts Facts
+	var err error
+	for _, d := range defs {
+		if (d.Required || d.RequiredFrom != "") && states == nil {
+			fl, err := s.flowOf(ctx, tx, el)
+			if err != nil {
+				return nil, nil, err
+			}
+			states = fl.states
+			if states == nil {
+				states = []State{}
+			}
+		}
+		if d.VisibleWhen != "" && facts == nil {
+			if facts, err = s.ElementFacts(ctx, tx, el); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	return states, facts, nil
+}
+
+// fillComputedView aggiunge alla vista di un campo calcolato le dipendenze (con il nome) e l'eventuale forzatura.
+func (s *Service) fillComputedView(ctx context.Context, tx pgx.Tx, el *Element, d FieldDef, all []FieldDef, v *FieldView) {
+	// La tabella resta in configurazione: nella scheda servono solo da dove viene il valore e l'eventuale forzatura.
+	f := *d.Settings.Formula
+	f.Cells = nil
+	v.Settings.Formula = &f
+	for _, k := range f.deps() {
+		ref := FieldRef{Key: k, Name: k}
+		found := false
+		for _, o := range all {
+			if o.Key == k {
+				ref.Name, found = o.Name, true
+			}
+		}
+		if !found {
+			// Un campo che il tipo non porta a livello di organizzazione (di un progetto, di uno spazio): il nome è nella definizione.
+			if name, err := fieldsql.New(tx).FieldNameByKey(ctx, k); err == nil && name != "" {
+				ref.Name = name
+			}
+		}
+		v.DependsOn = append(v.DependsOn, ref)
+	}
+	if ov, ok := overridesOf(el.Fields)[d.Key].(map[string]any); ok {
+		reason, _ := ov["reason"].(string)
+		at, _ := ov["at"].(string)
+		v.Override = &FieldOverride{Reason: reason, At: at}
+	}
+}
+
 // FieldViews restituisce i campi dell'elemento con valore, visibilità e obbligatorietà
 // nella fase attuale. I campi archiviati compaiono solo se hanno un valore (in sola lettura).
 func (s *Service) FieldViews(ctx context.Context, tx pgx.Tx, el *Element) ([]FieldView, error) {
@@ -167,55 +221,16 @@ func (s *Service) FieldViews(ctx context.Context, tx pgx.Tx, el *Element) ([]Fie
 	if len(defs) == 0 {
 		return views, nil
 	}
-	var states []State
-	var facts Facts
-	for _, d := range defs {
-		if (d.Required || d.RequiredFrom != "") && states == nil {
-			fl, err := s.flowOf(ctx, tx, el)
-			if err != nil {
-				return nil, err
-			}
-			states = fl.states
-			if states == nil {
-				states = []State{}
-			}
-		}
-		if d.VisibleWhen != "" && facts == nil {
-			if facts, err = s.ElementFacts(ctx, tx, el); err != nil {
-				return nil, err
-			}
-		}
+	states, facts, err := s.viewInputs(ctx, tx, el, defs)
+	if err != nil {
+		return nil, err
 	}
 	var pos *lockPos
 	for i, d := range defs {
 		v := viewOf(d)
 		v.Value = el.Fields[d.Key]
 		if d.DataType == "computed" && d.Settings.Formula != nil {
-			// La tabella resta in configurazione: nella scheda servono solo da dove viene il valore e l'eventuale forzatura.
-			f := *d.Settings.Formula
-			f.Cells = nil
-			v.Settings.Formula = &f
-			for _, k := range f.deps() {
-				ref := FieldRef{Key: k, Name: k}
-				found := false
-				for _, o := range all {
-					if o.Key == k {
-						ref.Name, found = o.Name, true
-					}
-				}
-				if !found {
-					// Un campo che il tipo non porta a livello di organizzazione (di un progetto, di uno spazio): il nome è nella definizione.
-					if name, err := fieldsql.New(tx).FieldNameByKey(ctx, k); err == nil && name != "" {
-						ref.Name = name
-					}
-				}
-				v.DependsOn = append(v.DependsOn, ref)
-			}
-			if ov, ok := overridesOf(el.Fields)[d.Key].(map[string]any); ok {
-				reason, _ := ov["reason"].(string)
-				at, _ := ov["at"].(string)
-				v.Override = &FieldOverride{Reason: reason, At: at}
-			}
+			s.fillComputedView(ctx, tx, el, d, all, &v)
 		}
 		v.Visible = d.visibleWith(facts)
 		v.RequiredNow = v.Visible && (d.Required || d.RequiredFrom != "") && d.requiredIn(states, el.State)
@@ -291,6 +306,45 @@ func stringsOf(v any) []string {
 	return nil
 }
 
+// setMoneyFacts scrive nei fatti importi e valute di un campo importo.
+func setMoneyFacts(f Facts, d FieldDef, vals []any) {
+	var amounts, currencies []any
+	for _, x := range vals {
+		if m, ok := x.(map[string]any); ok {
+			amounts = append(amounts, m["amount"])
+			currencies = append(currencies, m["currency"])
+		}
+	}
+	f.Set(d.Key, amounts...)
+	f.Set(d.Key+".currency", currencies...)
+}
+
+// readableRefValues traduce gli id di un campo a riferimento nei nomi o nelle chiavi leggibili.
+func readableRefValues(d FieldDef, ids []string, opts map[string][]OptionView, labels map[string]map[string]RefLabel) []any {
+	var out []any
+	for _, id := range ids {
+		switch d.DataType {
+		case "enum", "version", "state":
+			if d.OptionSetID != nil {
+				for _, o := range opts[*d.OptionSetID] {
+					if o.ID == id {
+						out = append(out, o.Name)
+					}
+				}
+			}
+		case "element":
+			if l, ok := labels[d.Key][id]; ok {
+				out = append(out, l.Key, l.Label)
+			}
+		default:
+			if l, ok := labels[d.Key][id]; ok {
+				out = append(out, l.Label)
+			}
+		}
+	}
+	return out
+}
+
 // fieldFacts (fields è la mappa dei valori dei campi, di forma libera) aggiunge ai fatti i valori dei campi personalizzati, in forma leggibile:
 // opzioni, persone e gruppi per nome, elementi per chiave e titolo, importi in unità.
 func fieldFacts(ctx context.Context, tx pgx.Tx, defs []FieldDef, fields map[string]any, f Facts) error {
@@ -308,15 +362,7 @@ func fieldFacts(ctx context.Context, tx pgx.Tx, defs []FieldDef, fields map[stri
 		case "enum", "version", "state", "member", "group", "element":
 			refDefs = append(refDefs, d)
 		case "money":
-			var amounts, currencies []any
-			for _, x := range vals {
-				if m, ok := x.(map[string]any); ok {
-					amounts = append(amounts, m["amount"])
-					currencies = append(currencies, m["currency"])
-				}
-			}
-			f.Set(d.Key, amounts...)
-			f.Set(d.Key+".currency", currencies...)
+			setMoneyFacts(f, d, vals)
 		default:
 			f.Set(d.Key, vals...)
 		}
@@ -339,28 +385,7 @@ func fieldFacts(ctx context.Context, tx pgx.Tx, defs []FieldDef, fields map[stri
 		return err
 	}
 	for _, d := range refDefs {
-		var out []any
-		for _, id := range stringsOf(fields[d.Key]) {
-			switch d.DataType {
-			case "enum", "version", "state":
-				if d.OptionSetID != nil {
-					for _, o := range opts[*d.OptionSetID] {
-						if o.ID == id {
-							out = append(out, o.Name)
-						}
-					}
-				}
-			case "element":
-				if l, ok := labels[d.Key][id]; ok {
-					out = append(out, l.Key, l.Label)
-				}
-			default:
-				if l, ok := labels[d.Key][id]; ok {
-					out = append(out, l.Label)
-				}
-			}
-		}
-		f.Set(d.Key, out...)
+		f.Set(d.Key, readableRefValues(d, stringsOf(fields[d.Key]), opts, labels)...)
 	}
 	return nil
 }

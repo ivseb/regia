@@ -339,40 +339,11 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 		return &Submission{Applied: true, Value: v}, err
 	}
 	if actor.Has(permTenantAdminKey) {
-		if ActsAsAdmin(actor) {
-			rules, e := rbac.Governance(ctx, tx)
-			if e != nil {
-				return nil, e
-			}
-			if rules.ConfigReason && ByAdminReasonOf(ctx) == "" {
-				return nil, ErrByAdminReason("")
-			}
-			if e = QueueAdminReview(ctx, tx, actor, "config.change.skipped · "+kind+" · "+key, "", ByAdminReasonOf(ctx)); e != nil {
-				return nil, e
-			}
-		}
-		v, err := h.Apply(ctx, tx, actor, key, raw)
-		if err != nil {
-			return nil, err
-		}
-		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "config.change.skipped", EntityType: "config_change",
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
-			fourEyesSkippedAudit{SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, FourEyes: "skipped", Reason: ByAdminReasonOf(ctx)}); err != nil {
-			return nil, err
-		}
-		return &Submission{Applied: true, Value: v}, nil
+		return f.applySkippingReview(ctx, tx, actor, h, kind, key, raw)
 	}
 	// Una proposta in attesa sullo stesso oggetto: la nuova riparte dal suo contenuto.
-	if h.Rebase != nil {
-		pending, err := controlsql.New(tx).PendingProposalPayload(ctx, controlsql.PendingProposalPayloadParams{SensitiveKind: kind, Key: key})
-		switch {
-		case err == nil:
-			if raw, err = h.Rebase(ctx, tx, key, pending, raw); err != nil {
-				return nil, err
-			}
-		case !errors.Is(err, pgx.ErrNoRows):
-			return nil, err
-		}
+	if raw, err = rebaseOnPending(ctx, tx, h, kind, key, raw); err != nil {
+		return nil, err
 	}
 	// Prova: chi non può, o manda dati sbagliati, lo sa subito.
 	sp, err := tx.Begin(ctx)
@@ -384,6 +355,70 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 	if applyErr != nil {
 		return nil, applyErr
 	}
+	return f.createProposal(ctx, tx, actor, h, kind, key, raw)
+}
+
+// applySkippingReview applica subito la modifica di chi amministra, senza seconda approvazione: se agisce
+// d'ufficio chiede la motivazione e mette la voce in revisione, poi scrive «config.change.skipped».
+func (f *FourEyes) applySkippingReview(ctx context.Context, tx pgx.Tx, actor Actor, h *Sensitive, kind, key string, raw json.RawMessage) (*Submission, error) {
+	if ActsAsAdmin(actor) {
+		rules, e := rbac.Governance(ctx, tx)
+		if e != nil {
+			return nil, e
+		}
+		if rules.ConfigReason && ByAdminReasonOf(ctx) == "" {
+			return nil, ErrByAdminReason("")
+		}
+		if e = QueueAdminReview(ctx, tx, actor, "config.change.skipped · "+kind+" · "+key, "", ByAdminReasonOf(ctx)); e != nil {
+			return nil, e
+		}
+	}
+	v, err := h.Apply(ctx, tx, actor, key, raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "config.change.skipped", EntityType: "config_change",
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		fourEyesSkippedAudit{SensitiveKind: kind, Area: h.Area, Kind: h.ObjectKind, Key: key, FourEyes: "skipped", Reason: ByAdminReasonOf(ctx)}); err != nil {
+		return nil, err
+	}
+	return &Submission{Applied: true, Value: v}, nil
+}
+
+// rebaseOnPending riparte dal contenuto della proposta ancora in attesa sullo stesso oggetto, se il gestore sa farlo.
+func rebaseOnPending(ctx context.Context, tx pgx.Tx, h *Sensitive, kind, key string, raw json.RawMessage) (json.RawMessage, error) {
+	if h.Rebase == nil {
+		return raw, nil
+	}
+	pending, err := controlsql.New(tx).PendingProposalPayload(ctx, controlsql.PendingProposalPayloadParams{SensitiveKind: kind, Key: key})
+	switch {
+	case err == nil:
+		return h.Rebase(ctx, tx, key, pending, raw)
+	case !errors.Is(err, pgx.ErrNoRows):
+		return raw, err
+	}
+	return raw, nil
+}
+
+// proposalTitleOf sceglie il titolo della proposta: quello del gestore, altrimenti la chiave, altrimenti il tipo; al più 300 caratteri.
+func proposalTitleOf(ctx context.Context, tx pgx.Tx, h *Sensitive, kind, key string, raw json.RawMessage) string {
+	title := key
+	if h.Title != nil {
+		if t := h.Title(ctx, tx, key, raw); t != "" {
+			title = t
+		}
+	}
+	if title == "" {
+		title = kind
+	}
+	if len(title) > 300 {
+		title = title[:300]
+	}
+	return title
+}
+
+// createProposal scrive la proposta al posto di quella ancora in attesa sullo stesso oggetto, con l'audit, e avvisa chi approva.
+func (f *FourEyes) createProposal(ctx context.Context, tx pgx.Tx, actor Actor, h *Sensitive, kind, key string, raw json.RawMessage) (*Submission, error) {
 	cur, err := h.Current(ctx, tx, key)
 	if err != nil {
 		return nil, err
@@ -402,18 +437,7 @@ func (f *FourEyes) SubmitOrApply(ctx context.Context, tx pgx.Tx, actor Actor, ki
 		changes = []SensitiveChange{}
 	}
 	chRaw, _ := json.Marshal(changes)
-	title := key
-	if h.Title != nil {
-		if t := h.Title(ctx, tx, key, raw); t != "" {
-			title = t
-		}
-	}
-	if title == "" {
-		title = kind
-	}
-	if len(title) > 300 {
-		title = title[:300]
-	}
+	title := proposalTitleOf(ctx, tx, h, kind, key, raw)
 	// Una proposta nuova prende il posto di quella ancora in attesa sullo stesso oggetto (con Rebase
 	// ne porta con sé il contenuto).
 	q := controlsql.New(tx)

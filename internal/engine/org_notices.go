@@ -96,6 +96,50 @@ type OrgRuleInput struct {
 // ---------------------------------------------------------------------------------------------
 // Esecuzione: una query sola per transizione.
 
+// orgRuleApplies valuta la condizione di una regola sui fatti dell'elemento, letti una sola volta.
+func (s *Service) orgRuleApplies(ctx context.Context, tx pgx.Tx, el *Element, lf **lazyFacts, when string) (bool, error) {
+	if when == "" {
+		return true, nil
+	}
+	c, err := ParseCondition(when)
+	if err != nil {
+		return false, nil // la regola si è scritta con una condizione valida: una illeggibile non è mai vera
+	}
+	if *lf == nil {
+		*lf = &lazyFacts{s: s, el: el}
+	}
+	f, err := (*lf).get(ctx, tx)
+	if err != nil {
+		return false, err
+	}
+	return c.Eval(f), nil
+}
+
+// addOrgRecipients distribuisce i destinatari della regola nell'avviso, risolvendo i ruoli in persone e gruppi.
+func addOrgRecipients(ctx context.Context, tx pgx.Tx, el *Element, n *notify.Notice, recipients []OrgRecipient) error {
+	var roles []string
+	for _, r := range recipients {
+		switch r.Kind {
+		case OrgToGroup:
+			n.Groups = append(n.Groups, r.ID)
+		case OrgToMember:
+			n.Members = append(n.Members, r.ID)
+		case OrgToBody:
+			n.Bodies = append(n.Bodies, r.ID)
+		case OrgToRole:
+			roles = append(roles, r.Key)
+		}
+	}
+	if len(roles) > 0 {
+		ms, gs, err := roleHolders(ctx, tx, el.ID, roles)
+		if err != nil {
+			return err
+		}
+		n.Members, n.Groups = append(n.Members, ms...), append(n.Groups, gs...)
+	}
+	return nil
+}
+
 // NotifyOrgRules avvisa i destinatari delle regole del processo dell'elemento per l'evento. Si
 // chiama dentro la transazione dell'evento. Una regola vale per fase (stage) o per qualunque fase
 // (stage vuoto); `stage` è la fase d'arrivo (phase_enter), quella dell'approvazione
@@ -120,42 +164,14 @@ func (s *Service) NotifyOrgRules(ctx context.Context, tx pgx.Tx, actor Actor, el
 		if err != nil {
 			return err
 		}
-		if d.WhenExpr != "" {
-			c, err := ParseCondition(d.WhenExpr)
-			if err != nil {
-				continue // la regola si è scritta con una condizione valida: una illeggibile non è mai vera
-			}
-			if lf == nil {
-				lf = &lazyFacts{s: s, el: el}
-			}
-			f, err := lf.get(ctx, tx)
-			if err != nil {
-				return err
-			}
-			if !c.Eval(f) {
-				continue
-			}
+		if ok, err := s.orgRuleApplies(ctx, tx, el, &lf, d.WhenExpr); err != nil {
+			return err
+		} else if !ok {
+			continue
 		}
 		n := notify.Notice{Kind: notify.KindOrg, ElementID: el.ID, ActorID: actor.MemberID, NoEmail: !d.Email}
-		var roles []string
-		for _, r := range recipients {
-			switch r.Kind {
-			case OrgToGroup:
-				n.Groups = append(n.Groups, r.ID)
-			case OrgToMember:
-				n.Members = append(n.Members, r.ID)
-			case OrgToBody:
-				n.Bodies = append(n.Bodies, r.ID)
-			case OrgToRole:
-				roles = append(roles, r.Key)
-			}
-		}
-		if len(roles) > 0 {
-			ms, gs, err := roleHolders(ctx, tx, el.ID, roles)
-			if err != nil {
-				return err
-			}
-			n.Members, n.Groups = append(n.Members, ms...), append(n.Groups, gs...)
+		if err := addOrgRecipients(ctx, tx, el, &n, recipients); err != nil {
+			return err
 		}
 		for id := range done {
 			n.Exclude = append(n.Exclude, id)

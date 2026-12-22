@@ -92,12 +92,30 @@ func History(ctx context.Context, tx pgx.Tx, elementID string, after int64, limi
 // storia: le voci vecchie dei documenti collegati portano le chiavi dei due lati («DOC-3»,
 // «PRJ-1») e non gli identificativi, quindi l'altro lato è quello diverso da lui.
 func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, elementID string, items []Activity) error {
-	lang := i18n.Lang(ctx)
-	names := map[string][2]string{}
-	q := elementsql.New(tx)
-	types, err := q.ListRelationTypeNames(ctx)
+	names, err := relationNames(ctx, tx)
 	if err != nil {
 		return err
+	}
+	d := &relationDescriber{s: s, ctx: ctx, tx: tx, actor: actor, q: elementsql.New(tx), names: names, refs: map[string]string{}}
+	for i := range items {
+		a := &items[i]
+		if a.Kind != "relation" || a.FieldKey == nil {
+			continue
+		}
+		if err := d.describe(a, elementID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// relationNames dà, per ogni tipo di relazione, il nome in uscita e quello in entrata, tradotti per le relazioni di sistema.
+func relationNames(ctx context.Context, tx pgx.Tx) (map[string][2]string, error) {
+	lang := i18n.Lang(ctx)
+	names := map[string][2]string{}
+	types, err := elementsql.New(tx).ListRelationTypeNames(ctx)
+	if err != nil {
+		return nil, err
 	}
 	for _, t := range types {
 		out, in := t.OutwardName, t.InwardName
@@ -106,71 +124,84 @@ func (s *Service) Describe(ctx context.Context, tx pgx.Tx, actor Actor, elementI
 		}
 		names[t.Key] = [2]string{out, in}
 	}
-	refs := map[string]string{}
-	byKey := func(id string) (string, error) {
-		if uuidRe.MatchString(id) {
-			return id, nil
-		}
-		found, err := q.ElementRefID(ctx, id)
-		if err != nil || found == nil {
-			return "", err
-		}
-		return *found, nil
+	return names, nil
+}
+
+// relationDescriber risolve i nomi leggibili delle voci di collegamento, tenendo in memoria le etichette già lette.
+type relationDescriber struct {
+	s     *Service
+	ctx   context.Context
+	tx    pgx.Tx
+	actor Actor
+	q     *elementsql.Queries
+	names map[string][2]string
+	refs  map[string]string
+}
+
+// byKey riporta una chiave o un identificativo all'identificativo; vuoto se l'elemento non esiste.
+func (d *relationDescriber) byKey(id string) (string, error) {
+	if uuidRe.MatchString(id) {
+		return id, nil
 	}
-	ref := func(id string) (string, error) {
-		if v, ok := refs[id]; ok {
-			return v, nil
-		}
-		refs[id] = ""
-		if ok, err := s.CanRead(ctx, tx, actor, id); err != nil || !ok {
-			return "", err
-		}
-		v, err := q.ElementRefLabel(ctx, id)
-		if err == pgx.ErrNoRows {
-			return "", nil
-		}
-		refs[id] = v
-		return v, err
+	found, err := d.q.ElementRefID(d.ctx, id)
+	if err != nil || found == nil {
+		return "", err
 	}
-	for i := range items {
-		a := &items[i]
-		if a.Kind != "relation" || a.FieldKey == nil {
-			continue
+	return *found, nil
+}
+
+// ref dà l'etichetta dell'elemento se l'attore può leggerlo, altrimenti vuoto.
+func (d *relationDescriber) ref(id string) (string, error) {
+	if v, ok := d.refs[id]; ok {
+		return v, nil
+	}
+	d.refs[id] = ""
+	if ok, err := d.s.CanRead(d.ctx, d.tx, d.actor, id); err != nil || !ok {
+		return "", err
+	}
+	v, err := d.q.ElementRefLabel(d.ctx, id)
+	if err == pgx.ErrNoRows {
+		return "", nil
+	}
+	d.refs[id] = v
+	return v, err
+}
+
+// describe compila nome della relazione e altro elemento di una voce di collegamento.
+func (d *relationDescriber) describe(a *Activity, elementID string) error {
+	key, inverse := *a.FieldKey, false
+	if k, ok := strings.CutSuffix(key, ".inverse"); ok {
+		key, inverse = k, true
+	}
+	key = strings.TrimSuffix(key, ".attrs")
+	if n, ok := d.names[key]; ok {
+		a.RelationLabel = n[0]
+		if inverse {
+			a.RelationLabel = n[1]
 		}
-		key, inverse := *a.FieldKey, false
-		if k, ok := strings.CutSuffix(key, ".inverse"); ok {
-			key, inverse = k, true
-		}
-		key = strings.TrimSuffix(key, ".attrs")
-		if n, ok := names[key]; ok {
-			a.RelationLabel = n[0]
-			if inverse {
-				a.RelationLabel = n[1]
-			}
-		}
-		for _, side := range []any{a.Added, a.Removed} {
-			m, _ := side.(map[string]any)
-			for _, f := range []string{"target", "source"} {
-				if id, _ := m[f].(string); id != "" && a.Other == "" {
-					id, err := byKey(id)
-					if err != nil {
-						return err
-					}
-					if id == "" {
-						continue
-					}
-					if id == elementID {
-						if n, ok := names[key]; ok && f == "target" {
-							a.RelationLabel = n[1]
-						}
-						continue
-					}
-					other, err := ref(id)
-					if err != nil {
-						return err
-					}
-					a.Other = other
+	}
+	for _, side := range []any{a.Added, a.Removed} {
+		m, _ := side.(map[string]any)
+		for _, f := range []string{"target", "source"} {
+			if id, _ := m[f].(string); id != "" && a.Other == "" {
+				id, err := d.byKey(id)
+				if err != nil {
+					return err
 				}
+				if id == "" {
+					continue
+				}
+				if id == elementID {
+					if n, ok := d.names[key]; ok && f == "target" {
+						a.RelationLabel = n[1]
+					}
+					continue
+				}
+				other, err := d.ref(id)
+				if err != nil {
+					return err
+				}
+				a.Other = other
 			}
 		}
 	}

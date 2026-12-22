@@ -64,26 +64,7 @@ func ParseRuleEvent(on string) (RuleEvent, error) {
 	case "enter", "exit":
 		return RuleEvent{Kind: kind, Phase: rest}, nil
 	case "linked":
-		what, val, ok := strings.Cut(rest, ":")
-		if !ok || what != "enter" || strings.TrimSpace(val) == "" {
-			return RuleEvent{}, fmt.Errorf("serve linked:enter:<fase>, linked:enter:meaning:<key> o linked:enter:category:<category>")
-		}
-		ev := RuleEvent{Kind: kind}
-		switch {
-		case strings.HasPrefix(val, "meaning:"):
-			ev.Meaning = strings.TrimPrefix(val, "meaning:")
-			if !IsMeaning(ev.Meaning) {
-				return RuleEvent{}, fmt.Errorf("significato %q non ammesso (%s)", ev.Meaning, strings.Join(Meanings, ", "))
-			}
-		case strings.HasPrefix(val, "category:"):
-			ev.Category = strings.TrimPrefix(val, "category:")
-			if !categories[ev.Category] {
-				return RuleEvent{}, fmt.Errorf("categoria %q non ammessa (todo, in_progress, done, cancelled)", ev.Category)
-			}
-		default:
-			ev.Phase = val
-		}
-		return ev, nil
+		return parseLinkedEvent(rest)
 	case "review":
 		// review:<tipo di valutazione> oppure review:* (qualunque valutazione conclusa).
 		if rest != "*" && !factKeyRe.MatchString(rest) {
@@ -96,32 +77,66 @@ func ParseRuleEvent(on string) (RuleEvent, error) {
 		}
 		return RuleEvent{Kind: kind, Field: rest}, nil
 	case "at":
-		i := strings.LastIndex(rest, ":")
-		if i <= 0 {
-			return RuleEvent{}, fmt.Errorf("serve at:<data>:<giorni>, es. at:due:-30")
-		}
-		date, off := rest[:i], strings.TrimPrefix(rest[i+1:], "+")
-		n, err := strconv.Atoi(off)
-		if err != nil || n < -maxOffsetDays || n > maxOffsetDays {
-			return RuleEvent{}, fmt.Errorf("giorni %q non validi (da -%d a %d)", rest[i+1:], maxOffsetDays, maxOffsetDays)
-		}
-		if !factKeyRe.MatchString(date) {
-			return RuleEvent{}, fmt.Errorf("data %q non valida", date)
-		}
-		return RuleEvent{Kind: kind, Date: date, Offset: n}, nil
+		return parseAtEvent(rest)
 	case "every":
-		if rest == "day" {
-			return RuleEvent{Kind: kind}, nil
-		}
-		if d, ok := strings.CutPrefix(rest, "week:"); ok {
-			n, err := strconv.Atoi(d)
-			if err == nil && n >= 1 && n <= 7 {
-				return RuleEvent{Kind: kind, Weekday: n}, nil
-			}
-		}
-		return RuleEvent{}, fmt.Errorf("periodicità %q non valida (every:day, every:week:1…7)", rest)
+		return parseEveryEvent(rest)
 	}
 	return RuleEvent{}, fmt.Errorf("evento %q non valido", on)
+}
+
+// parseLinkedEvent analizza «linked:enter:<fase | meaning:<key> | category:<category>>»; rest è ciò che segue «linked:».
+func parseLinkedEvent(rest string) (RuleEvent, error) {
+	what, val, ok := strings.Cut(rest, ":")
+	if !ok || what != "enter" || strings.TrimSpace(val) == "" {
+		return RuleEvent{}, fmt.Errorf("serve linked:enter:<fase>, linked:enter:meaning:<key> o linked:enter:category:<category>")
+	}
+	ev := RuleEvent{Kind: "linked"}
+	switch {
+	case strings.HasPrefix(val, "meaning:"):
+		ev.Meaning = strings.TrimPrefix(val, "meaning:")
+		if !IsMeaning(ev.Meaning) {
+			return RuleEvent{}, fmt.Errorf("significato %q non ammesso (%s)", ev.Meaning, strings.Join(Meanings, ", "))
+		}
+	case strings.HasPrefix(val, "category:"):
+		ev.Category = strings.TrimPrefix(val, "category:")
+		if !categories[ev.Category] {
+			return RuleEvent{}, fmt.Errorf("categoria %q non ammessa (todo, in_progress, done, cancelled)", ev.Category)
+		}
+	default:
+		ev.Phase = val
+	}
+	return ev, nil
+}
+
+// parseAtEvent analizza «at:<data>:<giorni>»; rest è ciò che segue «at:».
+func parseAtEvent(rest string) (RuleEvent, error) {
+	i := strings.LastIndex(rest, ":")
+	if i <= 0 {
+		return RuleEvent{}, fmt.Errorf("serve at:<data>:<giorni>, es. at:due:-30")
+	}
+	date, off := rest[:i], strings.TrimPrefix(rest[i+1:], "+")
+	n, err := strconv.Atoi(off)
+	if err != nil || n < -maxOffsetDays || n > maxOffsetDays {
+		return RuleEvent{}, fmt.Errorf("giorni %q non validi (da -%d a %d)", rest[i+1:], maxOffsetDays, maxOffsetDays)
+	}
+	if !factKeyRe.MatchString(date) {
+		return RuleEvent{}, fmt.Errorf("data %q non valida", date)
+	}
+	return RuleEvent{Kind: "at", Date: date, Offset: n}, nil
+}
+
+// parseEveryEvent analizza «every:day» e «every:week:1…7»; rest è ciò che segue «every:».
+func parseEveryEvent(rest string) (RuleEvent, error) {
+	if rest == "day" {
+		return RuleEvent{Kind: "every"}, nil
+	}
+	if d, ok := strings.CutPrefix(rest, "week:"); ok {
+		n, err := strconv.Atoi(d)
+		if err == nil && n >= 1 && n <= 7 {
+			return RuleEvent{Kind: "every", Weekday: n}, nil
+		}
+	}
+	return RuleEvent{}, fmt.Errorf("periodicità %q non valida (every:day, every:week:1…7)", rest)
 }
 
 var factKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$`)

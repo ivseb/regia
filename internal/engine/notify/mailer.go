@@ -245,24 +245,8 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 		if ex, _ := it.Payload["excerpt"].(string); ex != "" {
 			b.WriteString("\n  " + ex)
 		}
-		if m.baseURL != "" && it.ElementKey != "" {
-			b.WriteString("\n  " + m.baseURL + "/requests?sel=" + it.ElementKey)
-		} else if m.baseURL != "" && it.Kind == KindTimesheet {
-			mem, _ := it.Payload["member_id"].(string)
-			wk, _ := it.Payload["week"].(string)
-			b.WriteString("\n  " + m.baseURL + TimesheetLink(mem, wk))
-		} else if m.baseURL != "" && it.Kind == KindApproval {
-			b.WriteString("\n  " + m.baseURL + "/budget") // un trasferimento tra due aree: si decide lì
-		} else if m.baseURL != "" && it.Kind == KindProgram {
-			b.WriteString("\n  " + m.baseURL + "/portal/programs")
-		} else if m.baseURL != "" && it.Kind == KindAccess {
-			b.WriteString("\n  " + m.baseURL + AccessLink(it.Payload))
-		} else if m.baseURL != "" && it.Kind == KindConfigChange {
-			b.WriteString("\n  " + m.baseURL + ConfigChangeLink(it.Payload))
-		} else if m.baseURL != "" && it.Kind == KindDelegation {
-			b.WriteString("\n  " + m.baseURL + DelegationLink())
-		} else if m.baseURL != "" && it.Kind == KindMeeting {
-			b.WriteString("\n  " + m.baseURL + MeetingLink(it.Payload))
+		if link := m.itemLink(it); link != "" {
+			b.WriteString("\n  " + link)
 		}
 		b.WriteString("\n\n")
 	}
@@ -271,6 +255,31 @@ func (m *Mailer) compose(lang string, items []Item) (subject, body string) {
 	}
 	b.WriteString(i18n.T(lang, "mail.prefs") + "\n")
 	return subject, b.String()
+}
+
+// itemLink è il collegamento da mettere sotto una voce dell'email, o vuoto se non c'è un indirizzo di base o una pagina adatta.
+func (m *Mailer) itemLink(it Item) string {
+	switch {
+	case m.baseURL != "" && it.ElementKey != "":
+		return m.baseURL + "/requests?sel=" + it.ElementKey
+	case m.baseURL != "" && it.Kind == KindTimesheet:
+		mem, _ := it.Payload["member_id"].(string)
+		wk, _ := it.Payload["week"].(string)
+		return m.baseURL + TimesheetLink(mem, wk)
+	case m.baseURL != "" && it.Kind == KindApproval:
+		return m.baseURL + "/budget" // un trasferimento tra due aree: si decide lì
+	case m.baseURL != "" && it.Kind == KindProgram:
+		return m.baseURL + "/portal/programs"
+	case m.baseURL != "" && it.Kind == KindAccess:
+		return m.baseURL + AccessLink(it.Payload)
+	case m.baseURL != "" && it.Kind == KindConfigChange:
+		return m.baseURL + ConfigChangeLink(it.Payload)
+	case m.baseURL != "" && it.Kind == KindDelegation:
+		return m.baseURL + DelegationLink()
+	case m.baseURL != "" && it.Kind == KindMeeting:
+		return m.baseURL + MeetingLink(it.Payload)
+	}
+	return ""
 }
 
 // SMTPSender invia con net/smtp: TLS implicito sulla porta 465, altrimenti STARTTLS

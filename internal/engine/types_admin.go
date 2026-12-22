@@ -329,12 +329,9 @@ type TypeCreate struct {
 	From        string `json:"from"`
 }
 
-// CreateType crea un tipo non di sistema. Con From copia dal modello le fasi (come processo
-// semplice, passaggi liberi tra le fasi), i campi associati e gli spazi in cui si può creare.
-func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in TypeCreate) (*TypeConfig, error) {
-	if err := requireTypesAdmin(actor); err != nil {
-		return nil, err
-	}
+// resolveNewType controlla i dati del tipo da creare e legge il tipo di partenza, se indicato;
+// completa il modulo di in (quello del tipo di partenza oppure work).
+func resolveNewType(ctx context.Context, tx pgx.Tx, in *TypeCreate) (*TypeInfo, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || len([]rune(in.Name)) > 80 {
 		return nil, TooLong("name", 80, "il nome è obbligatorio (massimo 80 caratteri)")
@@ -366,6 +363,42 @@ func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in Typ
 	if !slices.Contains(CreatableModules, in.Module) {
 		return nil, invalid("module", "da qui si creano tipi dei moduli work, knowledge, strategy e core: gli altri richiedono una tabella propria")
 	}
+	return src, nil
+}
+
+// allowWorkType ammette il tipo del lavoro negli spazi dei team e lo porta sulle board già pubblicate
+// con un elenco esplicito di tipi (quelle senza elenco usano i tipi correnti).
+func allowWorkType(ctx context.Context, q *fieldsql.Queries, id, key string) error {
+	if err := q.AllowTypeInTeamSpaces(ctx, id); err != nil {
+		return err
+	}
+	if err := q.AddTypeToBoardViews(ctx, key); err != nil {
+		return err
+	}
+	return q.AddTypeToBoardDrafts(ctx, key)
+}
+
+// copyTypeFrom copia campi, spazi e fasi dal tipo di partenza.
+func (s *Service) copyTypeFrom(ctx context.Context, tx pgx.Tx, actor Actor, q *fieldsql.Queries, id string, in TypeCreate, src *TypeInfo) error {
+	if err := q.CopyTypeFields(ctx, fieldsql.CopyTypeFieldsParams{TypeID: id, SourceID: src.ID}); err != nil {
+		return err
+	}
+	if err := q.CopyTypeSpaces(ctx, fieldsql.CopyTypeSpacesParams{TypeID: id, SourceID: src.ID}); err != nil {
+		return err
+	}
+	return s.copyPhases(ctx, tx, actor, in.Key, in.Name, src)
+}
+
+// CreateType crea un tipo non di sistema. Con From copia dal modello le fasi (come processo
+// semplice, passaggi liberi tra le fasi), i campi associati e gli spazi in cui si può creare.
+func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in TypeCreate) (*TypeConfig, error) {
+	if err := requireTypesAdmin(actor); err != nil {
+		return nil, err
+	}
+	src, err := resolveNewType(ctx, tx, &in)
+	if err != nil {
+		return nil, err
+	}
 	q := fieldsql.New(tx)
 	exists, err := q.ElementTypeKeyExists(ctx, in.Key)
 	if err != nil {
@@ -382,27 +415,13 @@ func (s *Service) CreateType(ctx context.Context, tx pgx.Tx, actor Actor, in Typ
 	}
 	copied := typeCreateAudit{Type: in.Key, Module: in.Module}
 	if in.Module == "work" {
-		// Il tipo del lavoro nasce ammesso negli spazi dei team e arriva sulle board già pubblicate
-		// con un elenco esplicito di tipi (quelle senza elenco usano i tipi correnti).
-		if err := q.AllowTypeInTeamSpaces(ctx, id); err != nil {
-			return nil, err
-		}
-		if err := q.AddTypeToBoardViews(ctx, in.Key); err != nil {
-			return nil, err
-		}
-		if err := q.AddTypeToBoardDrafts(ctx, in.Key); err != nil {
+		if err := allowWorkType(ctx, q, id, in.Key); err != nil {
 			return nil, err
 		}
 	}
 	if src != nil {
 		copied.From = src.Key
-		if err := q.CopyTypeFields(ctx, fieldsql.CopyTypeFieldsParams{TypeID: id, SourceID: src.ID}); err != nil {
-			return nil, err
-		}
-		if err := q.CopyTypeSpaces(ctx, fieldsql.CopyTypeSpacesParams{TypeID: id, SourceID: src.ID}); err != nil {
-			return nil, err
-		}
-		if err := s.copyPhases(ctx, tx, actor, in.Key, in.Name, src); err != nil {
+		if err := s.copyTypeFrom(ctx, tx, actor, q, id, in, src); err != nil {
 			return nil, err
 		}
 	}

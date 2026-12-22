@@ -237,37 +237,39 @@ type ProcessInput struct {
 	CopyFrom string `json:"copy_from"`
 }
 
-// CreateProcess crea un processo con una prima bozza (vuota o copiata).
-func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in ProcessInput, def *Workflow) (*ProcessInfo, error) {
-	if err := requireProcessArea(ctx, tx, actor); err != nil {
-		return nil, err
-	}
+// validateNewProcess controlla chiave, nome, tipo e condizione di un processo nuovo.
+func validateNewProcess(ctx context.Context, tx pgx.Tx, in ProcessInput) (string, *TypeInfo, error) {
 	if !gateKeyRe.MatchString(in.Key) {
-		return nil, InvalidValue("key", "chiave non valida (minuscole, cifre e _, inizia con una lettera)")
+		return "", nil, InvalidValue("key", "chiave non valida (minuscole, cifre e _, inizia con una lettera)")
 	}
 	name := ""
 	if in.Name != nil {
 		name = strings.TrimSpace(*in.Name)
 	}
 	if name == "" {
-		return nil, invalidCode("validation.name_required", "name", "il nome è obbligatorio")
+		return "", nil, invalidCode("validation.name_required", "name", "il nome è obbligatorio")
 	}
 	t, err := LoadType(ctx, tx, in.TypeKey)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	exists, err := processsql.New(tx).ProcessKeyExists(ctx, in.Key)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if exists {
-		return nil, Duplicate("key", "esiste già un processo con chiave %q", in.Key)
+		return "", nil, Duplicate("key", "esiste già un processo con chiave %q", in.Key)
 	}
 	if in.AppliesWhen != nil && *in.AppliesWhen != "" {
 		if _, err := ParseCondition(*in.AppliesWhen); err != nil {
-			return nil, InvalidValue("applies_when", "condizione non valida: %v", err)
+			return "", nil, InvalidValue("applies_when", "condizione non valida: %v", err)
 		}
 	}
+	return name, t, nil
+}
+
+// processDefinitionFor sceglie la definizione di partenza: quella data, la copia di un altro processo o quella base del tipo.
+func processDefinitionFor(ctx context.Context, tx pgx.Tx, in ProcessInput, def *Workflow, t *TypeInfo) (*Workflow, error) {
 	if def == nil && in.CopyFrom != "" {
 		src, _, err := resolveProcess(ctx, tx, in.CopyFrom)
 		if err != nil {
@@ -283,6 +285,21 @@ func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in 
 	}
 	if def == nil {
 		def = starterDefinition(t)
+	}
+	return def, nil
+}
+
+// CreateProcess crea un processo con una prima bozza (vuota o copiata).
+func (s *Service) CreateProcess(ctx context.Context, tx pgx.Tx, actor Actor, in ProcessInput, def *Workflow) (*ProcessInfo, error) {
+	if err := requireProcessArea(ctx, tx, actor); err != nil {
+		return nil, err
+	}
+	name, t, err := validateNewProcess(ctx, tx, in)
+	if err != nil {
+		return nil, err
+	}
+	if def, err = processDefinitionFor(ctx, tx, in, def, t); err != nil {
+		return nil, err
 	}
 	id := db.NewID()
 	desc, when := "", ""

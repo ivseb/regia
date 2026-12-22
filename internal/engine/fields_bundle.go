@@ -134,98 +134,8 @@ func (s *Service) ImportFields(ctx context.Context, tx pgx.Tx, actor Actor, b *F
 	rep := &ImportReport{Created: []string{}, Updated: []string{}, Warnings: []string{}}
 	sets := map[string]string{} // nome dell'insieme → id, per condividerlo tra i campi del file
 	for _, bf := range b.Fields {
-		path := func(msg string) string { return "campo " + bf.Key + ": " + msg }
-		var defRaw json.RawMessage
-		if bf.Default != nil {
-			defRaw, _ = json.Marshal(bf.Default)
-		}
-		settings := bf.Settings
-		if settings.Formula != nil {
-			f, err := formulaToIDs(ctx, tx, settings.Formula)
-			if err != nil {
-				return nil, prefixed(err, path)
-			}
-			settings.Formula = f
-		}
-		aliases := bf.Aliases
-		if aliases == nil {
-			aliases = []string{}
-		}
-		existing, err := loadFieldRow(ctx, tx, bf.Key, false)
-		switch {
-		case errors.Is(err, ErrNotFound):
-			name, help, multi := bf.Name, bf.Help, bf.Multi
-			in := FieldInput{Key: &bf.Key, Name: &name, DataType: bf.DataType, Multi: &multi, Help: &help,
-				Settings: &settings, Aliases: &aliases}
-			if choiceType(bf.DataType) {
-				if id, ok := sets[strings.ToLower(bf.OptionSet)]; ok && bf.OptionSet != "" {
-					in.OptionSetID = &id
-				} else {
-					for _, o := range bf.Options {
-						in.Options = append(in.Options, OptionInput{Name: o.Name, Color: o.Color, Archived: o.Archived, Labels: o.Labels})
-					}
-				}
-			}
-			c, err := s.CreateField(ctx, tx, actor, in)
-			if err != nil {
-				return nil, prefixed(err, path)
-			}
-			if c.OptionSetID != nil && bf.OptionSet != "" {
-				sets[strings.ToLower(bf.OptionSet)] = *c.OptionSetID
-			}
-			if len(defRaw) > 0 || bf.Archived {
-				up := FieldInput{Default: defRaw}
-				if bf.Archived {
-					up.Archived = &bf.Archived
-				}
-				if _, err := s.UpdateField(ctx, tx, actor, c.ID, up); err != nil {
-					return nil, prefixed(err, path)
-				}
-			}
-			rep.Created = append(rep.Created, bf.Key)
-		case err != nil:
+		if err := s.importField(ctx, tx, actor, bf, sets, rep); err != nil {
 			return nil, err
-		default:
-			if existing.dataType != bf.DataType {
-				return nil, invalid("fields", "%s", path("nel tenant è di tipo "+existing.dataType+", nel file "+bf.DataType+": non si converte"))
-			}
-			name, help := bf.Name, bf.Help
-			up := FieldInput{Name: &name, Help: &help, Settings: &settings, Aliases: &aliases, Default: defRaw, Archived: &bf.Archived}
-			if bf.Multi != existing.multi {
-				up.Multi = &bf.Multi
-			}
-			if _, err := s.UpdateField(ctx, tx, actor, existing.id, up); err != nil {
-				return nil, prefixed(err, path)
-			}
-			if existing.optionSetID != nil {
-				if err := mergeOptions(ctx, tx, *existing.optionSetID, bf.Options); err != nil {
-					return nil, prefixed(err, path)
-				}
-				if bf.OptionSet != "" {
-					sets[strings.ToLower(bf.OptionSet)] = *existing.optionSetID
-				}
-			}
-			rep.Updated = append(rep.Updated, bf.Key)
-		}
-		for _, a := range bf.Types {
-			exists, err := fieldsql.New(tx).ElementTypeKeyExists(ctx, a.Type)
-			if err != nil {
-				return nil, err
-			}
-			if !exists {
-				rep.Warnings = append(rep.Warnings, path("tipo «"+a.Type+"» inesistente in questo tenant: associazione saltata"))
-				continue
-			}
-			ord, until := a.Ordinal, a.EditableUntil
-			if bf.Archived {
-				rep.Warnings = append(rep.Warnings, path("archiviato: associazione a «"+a.Type+"» saltata"))
-				continue
-			}
-			if _, err := s.AssociateField(ctx, tx, actor, bf.Key, a.Type, AssocInput{Required: a.Required, RequiredFrom: a.RequiredFrom,
-				EditableUntil: &until, VisibleWhen: a.VisibleWhen, Section: a.Section, Ordinal: &ord}); err != nil {
-				return nil, prefixed(err, path)
-			}
-			rep.Associations++
 		}
 	}
 	if err := auditField(ctx, tx, actor, "fields.import", "", importAudit{Created: rep.Created, Updated: rep.Updated,
@@ -233,6 +143,127 @@ func (s *Service) ImportFields(ctx context.Context, tx pgx.Tx, actor Actor, b *F
 		return nil, err
 	}
 	return rep, nil
+}
+
+// importField crea o aggiorna un campo del file e ne importa le associazioni ai tipi.
+func (s *Service) importField(ctx context.Context, tx pgx.Tx, actor Actor, bf BundleField, sets map[string]string, rep *ImportReport) error {
+	path := func(msg string) string { return "campo " + bf.Key + ": " + msg }
+	var defRaw json.RawMessage
+	if bf.Default != nil {
+		defRaw, _ = json.Marshal(bf.Default)
+	}
+	settings := bf.Settings
+	if settings.Formula != nil {
+		f, err := formulaToIDs(ctx, tx, settings.Formula)
+		if err != nil {
+			return prefixed(err, path)
+		}
+		settings.Formula = f
+	}
+	aliases := bf.Aliases
+	if aliases == nil {
+		aliases = []string{}
+	}
+	existing, err := loadFieldRow(ctx, tx, bf.Key, false)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		if err := s.importCreate(ctx, tx, actor, bf, settings, aliases, defRaw, sets, rep, path); err != nil {
+			return err
+		}
+	case err != nil:
+		return err
+	default:
+		if err := s.importUpdate(ctx, tx, actor, bf, existing, settings, aliases, defRaw, sets, rep, path); err != nil {
+			return err
+		}
+	}
+	return s.importAssociations(ctx, tx, actor, bf, rep, path)
+}
+
+// importCreate crea un campo che nel tenant non esiste, condividendo gli insiemi di opzioni del file.
+func (s *Service) importCreate(ctx context.Context, tx pgx.Tx, actor Actor, bf BundleField, settings FieldSettings, aliases []string,
+	defRaw json.RawMessage, sets map[string]string, rep *ImportReport, path func(string) string) error {
+	name, help, multi := bf.Name, bf.Help, bf.Multi
+	in := FieldInput{Key: &bf.Key, Name: &name, DataType: bf.DataType, Multi: &multi, Help: &help,
+		Settings: &settings, Aliases: &aliases}
+	if choiceType(bf.DataType) {
+		if id, ok := sets[strings.ToLower(bf.OptionSet)]; ok && bf.OptionSet != "" {
+			in.OptionSetID = &id
+		} else {
+			for _, o := range bf.Options {
+				in.Options = append(in.Options, OptionInput{Name: o.Name, Color: o.Color, Archived: o.Archived, Labels: o.Labels})
+			}
+		}
+	}
+	c, err := s.CreateField(ctx, tx, actor, in)
+	if err != nil {
+		return prefixed(err, path)
+	}
+	if c.OptionSetID != nil && bf.OptionSet != "" {
+		sets[strings.ToLower(bf.OptionSet)] = *c.OptionSetID
+	}
+	if len(defRaw) > 0 || bf.Archived {
+		up := FieldInput{Default: defRaw}
+		if bf.Archived {
+			up.Archived = &bf.Archived
+		}
+		if _, err := s.UpdateField(ctx, tx, actor, c.ID, up); err != nil {
+			return prefixed(err, path)
+		}
+	}
+	rep.Created = append(rep.Created, bf.Key)
+	return nil
+}
+
+// importUpdate aggiorna un campo già presente, senza cambiarne il tipo, e unisce le opzioni.
+func (s *Service) importUpdate(ctx context.Context, tx pgx.Tx, actor Actor, bf BundleField, existing *fieldRow, settings FieldSettings, aliases []string,
+	defRaw json.RawMessage, sets map[string]string, rep *ImportReport, path func(string) string) error {
+	if existing.dataType != bf.DataType {
+		return invalid("fields", "%s", path("nel tenant è di tipo "+existing.dataType+", nel file "+bf.DataType+": non si converte"))
+	}
+	name, help := bf.Name, bf.Help
+	up := FieldInput{Name: &name, Help: &help, Settings: &settings, Aliases: &aliases, Default: defRaw, Archived: &bf.Archived}
+	if bf.Multi != existing.multi {
+		up.Multi = &bf.Multi
+	}
+	if _, err := s.UpdateField(ctx, tx, actor, existing.id, up); err != nil {
+		return prefixed(err, path)
+	}
+	if existing.optionSetID != nil {
+		if err := mergeOptions(ctx, tx, *existing.optionSetID, bf.Options); err != nil {
+			return prefixed(err, path)
+		}
+		if bf.OptionSet != "" {
+			sets[strings.ToLower(bf.OptionSet)] = *existing.optionSetID
+		}
+	}
+	rep.Updated = append(rep.Updated, bf.Key)
+	return nil
+}
+
+// importAssociations associa il campo ai tipi del file, saltando con un avviso quelli mancanti.
+func (s *Service) importAssociations(ctx context.Context, tx pgx.Tx, actor Actor, bf BundleField, rep *ImportReport, path func(string) string) error {
+	for _, a := range bf.Types {
+		exists, err := fieldsql.New(tx).ElementTypeKeyExists(ctx, a.Type)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			rep.Warnings = append(rep.Warnings, path("tipo «"+a.Type+"» inesistente in questo tenant: associazione saltata"))
+			continue
+		}
+		ord, until := a.Ordinal, a.EditableUntil
+		if bf.Archived {
+			rep.Warnings = append(rep.Warnings, path("archiviato: associazione a «"+a.Type+"» saltata"))
+			continue
+		}
+		if _, err := s.AssociateField(ctx, tx, actor, bf.Key, a.Type, AssocInput{Required: a.Required, RequiredFrom: a.RequiredFrom,
+			EditableUntil: &until, VisibleWhen: a.VisibleWhen, Section: a.Section, Ordinal: &ord}); err != nil {
+			return prefixed(err, path)
+		}
+		rep.Associations++
+	}
+	return nil
 }
 
 // mergeOptions aggiunge le opzioni mancanti (per nome) e aggiorna colore, ordine e

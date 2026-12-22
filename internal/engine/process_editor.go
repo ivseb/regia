@@ -347,26 +347,51 @@ func (s *Service) availableFacts(ctx context.Context, tx pgx.Tx, actor Actor, t 
 // availableFactsIt elenca i fatti con i nomi nella lingua dei moduli (italiano); availableFacts
 // li porta nella lingua di chi chiama.
 func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, t *TypeInfo, roles []NamedKey) ([]FactInfo, string, error) {
-	out := []FactInfo{}
-	idx := map[string]int{}
-	add := func(f FactInfo) {
-		if i, ok := idx[f.Key]; ok {
-			// Già noto: si completano solo i dati mancanti.
-			if out[i].Example == "" {
-				out[i].Example = f.Example
-			}
-			if len(out[i].Values) == 0 {
-				out[i].Values = f.Values
-			}
-			if len(out[i].ValueNames) == 0 {
-				out[i].ValueNames = f.ValueNames
-			}
-			return
-		}
-		idx[f.Key] = len(out)
-		out = append(out, f)
+	fs := &factSet{idx: map[string]int{}, out: []FactInfo{}}
+	q := processsql.New(tx)
+	if err := s.addBaseFacts(ctx, q, t, fs); err != nil {
+		return nil, "", err
 	}
+	if err := s.addFieldFacts(ctx, tx, t, fs); err != nil {
+		return nil, "", err
+	}
+	if err := addRoleFacts(ctx, q, t, roles, fs); err != nil {
+		return nil, "", err
+	}
+	key, err := s.addSampleFacts(ctx, tx, actor, q, t, fs)
+	if err != nil {
+		return nil, "", err
+	}
+	return fs.out, key, nil
+}
 
+// factSet raccoglie i dati disponibili senza doppioni, completando quelli già noti.
+type factSet struct {
+	out []FactInfo
+	idx map[string]int
+}
+
+// add inserisce un dato; se la chiave c'è già ne completa solo gli esempi e i valori mancanti.
+func (fs *factSet) add(f FactInfo) {
+	if i, ok := fs.idx[f.Key]; ok {
+		// Già noto: si completano solo i dati mancanti.
+		if fs.out[i].Example == "" {
+			fs.out[i].Example = f.Example
+		}
+		if len(fs.out[i].Values) == 0 {
+			fs.out[i].Values = f.Values
+		}
+		if len(fs.out[i].ValueNames) == 0 {
+			fs.out[i].ValueNames = f.ValueNames
+		}
+		return
+	}
+	fs.idx[f.Key] = len(fs.out)
+	fs.out = append(fs.out, f)
+}
+
+// addBaseFacts aggiunge i dati di ogni elemento (tipo, fase, categoria, spazio) e quelli descritti dal modulo.
+func (s *Service) addBaseFacts(ctx context.Context, q *processsql.Queries, t *TypeInfo, fs *factSet) error {
 	phases := make([]string, 0, len(t.options))
 	for _, o := range t.options {
 		phases = append(phases, o.Name)
@@ -375,15 +400,14 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	for _, c := range phaseCategoryNames {
 		cats = append(cats, c.Key)
 	}
-	q := processsql.New(tx)
 	spaces, err := q.ListSpaceKeysOfType(ctx, t.ID)
 	if err != nil {
-		return nil, "", err
+		return err
 	}
-	add(FactInfo{Key: "type", Name: "Tipo di elemento", Kind: "text", Values: []string{t.Name}, Source: "base"})
-	add(FactInfo{Key: "state", Name: "Fase attuale", Kind: "text", Values: phases, Source: "base"})
-	add(FactInfo{Key: "category", Name: "Categoria della fase", Kind: "text", Values: cats, ValueNames: phaseCategoryValueNames(), Source: "base"})
-	add(FactInfo{Key: "space", Name: "Spazio", Kind: "text", Values: spaces, Source: "base"})
+	fs.add(FactInfo{Key: "type", Name: "Tipo di elemento", Kind: "text", Values: []string{t.Name}, Source: "base"})
+	fs.add(FactInfo{Key: "state", Name: "Fase attuale", Kind: "text", Values: phases, Source: "base"})
+	fs.add(FactInfo{Key: "category", Name: "Categoria della fase", Kind: "text", Values: cats, ValueNames: phaseCategoryValueNames(), Source: "base"})
+	fs.add(FactInfo{Key: "space", Name: "Spazio", Kind: "text", Values: spaces, Source: "base"})
 
 	s.editor.mu.RLock()
 	described := slices.Clone(s.editor.facts[t.Key])
@@ -392,28 +416,37 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	}
 	s.editor.mu.RUnlock()
 	for _, f := range described {
-		add(f)
+		fs.add(f)
 	}
+	return nil
+}
 
+// addFieldFacts aggiunge i campi del tipo e quelli dell'elemento genitore (con prefisso).
+func (s *Service) addFieldFacts(ctx context.Context, tx pgx.Tx, t *TypeInfo, fs *factSet) error {
 	defs, err := loadTypeFields(ctx, tx, t.ID)
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 	for _, d := range defs {
 		f, err := fieldFactInfo(ctx, tx, d, "", "")
 		if err != nil {
-			return nil, "", err
+			return err
 		}
-		add(f)
+		fs.add(f)
 	}
 	// Campi di un altro elemento (il progetto del work package), con prefisso.
 	pfs, err := s.parentFactInfos(ctx, tx, t.Key)
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 	for _, f := range pfs {
-		add(f)
+		fs.add(f)
 	}
+	return nil
+}
+
+// addRoleFacts aggiunge un dato di presenza per ogni ruolo, nascondendo come avanzati quelli mai assegnati.
+func addRoleFacts(ctx context.Context, q *processsql.Queries, t *TypeInfo, roles []NamedKey, fs *factSet) error {
 	// Due ruoli con lo stesso nome (es. «Compliance») si distinguono con la chiave.
 	byName := map[string]int{}
 	for _, r := range roles {
@@ -423,7 +456,7 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 	// in uso (tenant nuovo) non si nasconde nulla: sarebbe un menu vuoto.
 	usedKeys, err := q.ListUsedRoleKeysOfType(ctx, t.ID)
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 	used := map[string]bool{}
 	for _, k := range usedKeys {
@@ -434,27 +467,30 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 		if byName[strings.ToLower(r.Name)] > 1 {
 			name += " (" + r.Key + ")"
 		}
-		add(FactInfo{Key: "role." + r.Key, Name: name, Kind: "presence", Source: "role", Advanced: len(used) > 0 && !used[r.Key]})
+		fs.add(FactInfo{Key: "role." + r.Key, Name: name, Kind: "presence", Source: "role", Advanced: len(used) > 0 && !used[r.Key]})
 	}
+	return nil
+}
 
-	// Esempi da un elemento del tipo: il più recente che chi configura può leggere.
+// addSampleFacts aggiunge gli esempi presi dall'elemento più recente del tipo che chi configura può leggere.
+func (s *Service) addSampleFacts(ctx context.Context, tx pgx.Tx, actor Actor, q *processsql.Queries, t *TypeInfo, fs *factSet) (string, error) {
 	sampleID, err := q.LatestSampleElementOfType(ctx, t.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return out, "", nil
+		return "", nil
 	}
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
 	el, err := s.Get(ctx, tx, actor, sampleID)
 	if errors.Is(err, ErrNotFound) {
-		return out, "", nil
+		return "", nil
 	}
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
 	facts, err := s.ElementFacts(ctx, tx, el)
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
 	keys := make([]string, 0, len(facts))
 	for k := range facts {
@@ -473,9 +509,9 @@ func (s *Service) availableFactsIt(ctx context.Context, tx pgx.Tx, actor Actor, 
 		if f.Kind == "text" {
 			f.Values = textValues(vals)
 		}
-		add(f)
+		fs.add(f)
 	}
-	return out, el.Key, nil
+	return el.Key, nil
 }
 
 // factLabel dà un nome leggibile a un fatto che nessun modulo ha descritto: la chiave senza

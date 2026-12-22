@@ -126,13 +126,8 @@ func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err != nil {
 		return nil, err
 	}
-	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede
-		if ok, err := s.eng.CanRead(ctx, tx, actor, w.elementID); err != nil || !ok {
-			if err != nil {
-				return nil, err
-			}
-			return nil, engine.ErrNotFound
-		}
+	if err := s.checkRequestVisible(ctx, tx, actor, w); err != nil {
+		return nil, err
 	}
 	if w.status != "pending" {
 		return nil, ErrNotPending
@@ -177,6 +172,19 @@ func (s *Service) RemindWho(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	return names, nil
+}
+
+// checkRequestVisible (sollecito e ritiro) nasconde la richiesta (come inesistente) a chi non può leggere l'elemento, a meno che l'abbia chiesta lui.
+func (s *Service) checkRequestVisible(ctx context.Context, tx pgx.Tx, actor engine.Actor, w withdrawInfo) error {
+	if w.elementID != "" && !(w.requestedBy != "" && w.requestedBy == actor.MemberID) { // chi l'ha chiesta la vede
+		if ok, err := s.eng.CanRead(ctx, tx, actor, w.elementID); err != nil || !ok {
+			if err != nil {
+				return err
+			}
+			return engine.ErrNotFound
+		}
+	}
+	return nil
 }
 
 // fillRemind dice, per le richieste in attesa, se chi guarda può sollecitarle.

@@ -194,20 +194,30 @@ func (s *Service) SetConfidential(ctx context.Context, tx pgx.Tx, actor Actor, e
 		return nil, err
 	}
 	if !on {
-		if root == nil {
-			return s.ConfidentialityOf(ctx, tx, actor, el)
-		}
-		if err := q.ConfClearVisibility(ctx, el.ID); err != nil {
-			return nil, err
-		}
-		if err := q.ConfUnmarkTree(ctx, el.ID); err != nil {
-			return nil, err
-		}
-		if err := confRecord(ctx, tx, actor, el, "off", nil, nil, oldM, oldG); err != nil {
-			return nil, err
-		}
+		return s.confTurnOff(ctx, tx, actor, el, q, root, oldM, oldG)
+	}
+	return s.confTurnOn(ctx, tx, actor, el, q, root, members, groups, oldM, oldG)
+}
+
+// confTurnOff smarca la richiesta: toglie l'elenco di chi la vede e la radice dai discendenti, e lo registra.
+func (s *Service) confTurnOff(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, q *controlsql.Queries, root *string, oldM, oldG []string) (*Confidentiality, error) {
+	if root == nil {
 		return s.ConfidentialityOf(ctx, tx, actor, el)
 	}
+	if err := q.ConfClearVisibility(ctx, el.ID); err != nil {
+		return nil, err
+	}
+	if err := q.ConfUnmarkTree(ctx, el.ID); err != nil {
+		return nil, err
+	}
+	if err := confRecord(ctx, tx, actor, el, "off", nil, nil, oldM, oldG); err != nil {
+		return nil, err
+	}
+	return s.ConfidentialityOf(ctx, tx, actor, el)
+}
+
+// confTurnOn marca la richiesta (o ne cambia l'elenco) e la propaga ai discendenti; chi marca resta nell'elenco se altrimenti perderebbe la vista.
+func (s *Service) confTurnOn(ctx context.Context, tx pgx.Tx, actor Actor, el *Element, q *controlsql.Queries, root *string, members, groups, oldM, oldG []string) (*Confidentiality, error) {
 	members, groups = dedupe(members), dedupe(groups)
 	if err := confCheckHolders(ctx, tx, members, groups); err != nil {
 		return nil, err
