@@ -95,16 +95,12 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *GateCtx, r Gate
 	}
 	link := s.elementLinkOf("application", g.app.Key, "production")
 	if p.When != "" {
-		cond, err := engine.ParseCondition(p.When)
+		reasons, skipped, err := s.sectestWhen(ctx, tx, g, r, p, link)
 		if err != nil {
 			return nil, err
 		}
-		facts, err := s.sectestFacts(ctx, tx, g)
-		if err != nil {
-			return nil, err
-		}
-		if !cond.Eval(facts) {
-			return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Il test di sicurezza non è richiesto: la condizione «%s» non è vera.", p.When), link)}, nil
+		if skipped {
+			return reasons, nil
 		}
 	}
 	q := gatesql.New(tx)
@@ -112,69 +108,115 @@ func (s *Service) ruleSectest(ctx context.Context, tx pgx.Tx, g *GateCtx, r Gate
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	run := sectestRun{s: s, ctx: ctx, tx: tx, g: g, r: r, p: p, q: q, link: link, crit: crit}
 	var out []GateReason
 	for _, kind := range p.Kinds {
-		txt := sectestKindText[kind]
-		test, testErr := q.LatestConcludedSecurityTest(ctx, gatesql.LatestConcludedSecurityTestParams{Kind: kind, AppID: g.AppID})
-		months := 0
-		if crit != nil {
-			m, err := q.SecurityTestCadenceMonths(ctx, gatesql.SecurityTestCadenceMonthsParams{Kind: kind, Criticality: *crit})
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return nil, err
-			}
-			months = int(m)
-		}
-		limit, unit, n := time.Time{}, "", 0
-		switch {
-		case p.MaxAgeDays > 0:
-			limit, unit, n = g.now.AddDate(0, 0, -p.MaxAgeDays), "giorni", p.MaxAgeDays
-		case months > 0:
-			limit, unit, n = g.now.AddDate(0, -months, 0), "mesi", months
-		}
-		if errors.Is(testErr, pgx.ErrNoRows) {
-			m := fmt.Sprintf("%s per %s.", txt[0], g.app.Key)
-			if n > 0 {
-				m = fmt.Sprintf("%s per %s negli ultimi %d %s.", txt[0], g.app.Key, n, unit)
-			}
-			out = append(out, g.Reason(r, "fail", m, link))
-			continue
-		}
-		if testErr != nil {
-			return nil, testErr
-		}
-		if test.ConcludedAt == nil {
-			return nil, errors.New("test di sicurezza concluso senza data di conclusione")
-		}
-		key, outcome, concluded := test.Ref, test.Outcome, *test.ConcludedAt
-		testLink := s.elementLinkOf("security_test", key, "")
-		day := concluded.In(time.UTC).Format(time.DateOnly)
-		if outcome == "failed" {
-			out = append(out, g.Reason(r, "fail", fmt.Sprintf("%s %s non è superato.", txt[1], key), testLink))
-			continue
-		}
-		if !limit.IsZero() && concluded.Before(limit) {
-			out = append(out, g.Reason(r, "fail", fmt.Sprintf("%s %s è scaduto: concluso il %s, più vecchio di %d %s.", txt[1], key, day, n, unit), testLink))
-			continue
-		}
-		counts, err := sectestOpenCounts(ctx, tx, test.ID, g.AppID, p.BlockOn)
+		reason, err := run.kind(kind)
 		if err != nil {
 			return nil, err
 		}
-		if len(counts) > 0 {
-			var parts []string
-			for _, sv := range []string{"critical", "high", "medium", "low"} {
-				if c := counts[sv]; c == 1 {
-					parts = append(parts, sectestSeverityText[sv][0])
-				} else if c > 1 {
-					parts = append(parts, strings.ReplaceAll(sectestSeverityText[sv][1], "{n}", fmt.Sprint(c)))
-				}
-			}
-			out = append(out, g.Reason(r, "fail", fmt.Sprintf("%s %s ha %s.", txt[1], key, strings.Join(parts, ", ")), testLink))
-			continue
-		}
-		out = append(out, g.Reason(r, "pass", fmt.Sprintf("%s %s è in regola: concluso il %s, esito %s, nessun rilievo bloccante aperto.", txt[1], key, day, sectestOutcomeText[outcome]), testLink))
+		out = append(out, reason)
 	}
 	return out, nil
+}
+
+// sectestWhen valuta la condizione della regola; skipped = la condizione non è vera e la regola passa senza altro.
+func (s *Service) sectestWhen(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule, p sectestParams, link string) (reasons []GateReason, skipped bool, err error) {
+	cond, err := engine.ParseCondition(p.When)
+	if err != nil {
+		return nil, false, err
+	}
+	facts, err := s.sectestFacts(ctx, tx, g)
+	if err != nil {
+		return nil, false, err
+	}
+	if !cond.Eval(facts) {
+		return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Il test di sicurezza non è richiesto: la condizione «%s» non è vera.", p.When), link)}, true, nil
+	}
+	return nil, false, nil
+}
+
+// sectestRun tiene i valori condivisi dai passi di valutazione di un tipo di test.
+type sectestRun struct {
+	s    *Service
+	ctx  context.Context
+	tx   pgx.Tx
+	g    *GateCtx
+	r    GateRule
+	p    sectestParams
+	q    *gatesql.Queries
+	link string
+	crit *string
+}
+
+// limit calcola il limite di età del test e la sua descrizione (unità e numero).
+func (u sectestRun) limit(kind string) (limit time.Time, unit string, n int, err error) {
+	g, p := u.g, u.p
+	months := 0
+	if u.crit != nil {
+		m, err := u.q.SecurityTestCadenceMonths(u.ctx, gatesql.SecurityTestCadenceMonthsParams{Kind: kind, Criticality: *u.crit})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return time.Time{}, "", 0, err
+		}
+		months = int(m)
+	}
+	limit, unit, n = time.Time{}, "", 0
+	switch {
+	case p.MaxAgeDays > 0:
+		limit, unit, n = g.now.AddDate(0, 0, -p.MaxAgeDays), "giorni", p.MaxAgeDays
+	case months > 0:
+		limit, unit, n = g.now.AddDate(0, -months, 0), "mesi", months
+	}
+	return limit, unit, n, nil
+}
+
+// kind valuta l'ultimo test concluso di un tipo e produce il motivo del gate.
+func (u sectestRun) kind(kind string) (GateReason, error) {
+	g, r, link := u.g, u.r, u.link
+	txt := sectestKindText[kind]
+	test, testErr := u.q.LatestConcludedSecurityTest(u.ctx, gatesql.LatestConcludedSecurityTestParams{Kind: kind, AppID: g.AppID})
+	limit, unit, n, err := u.limit(kind)
+	if err != nil {
+		return GateReason{}, err
+	}
+	if errors.Is(testErr, pgx.ErrNoRows) {
+		m := fmt.Sprintf("%s per %s.", txt[0], g.app.Key)
+		if n > 0 {
+			m = fmt.Sprintf("%s per %s negli ultimi %d %s.", txt[0], g.app.Key, n, unit)
+		}
+		return g.Reason(r, "fail", m, link), nil
+	}
+	if testErr != nil {
+		return GateReason{}, testErr
+	}
+	if test.ConcludedAt == nil {
+		return GateReason{}, errors.New("test di sicurezza concluso senza data di conclusione")
+	}
+	key, outcome, concluded := test.Ref, test.Outcome, *test.ConcludedAt
+	testLink := u.s.elementLinkOf("security_test", key, "")
+	day := concluded.In(time.UTC).Format(time.DateOnly)
+	if outcome == "failed" {
+		return g.Reason(r, "fail", fmt.Sprintf("%s %s non è superato.", txt[1], key), testLink), nil
+	}
+	if !limit.IsZero() && concluded.Before(limit) {
+		return g.Reason(r, "fail", fmt.Sprintf("%s %s è scaduto: concluso il %s, più vecchio di %d %s.", txt[1], key, day, n, unit), testLink), nil
+	}
+	counts, err := sectestOpenCounts(u.ctx, u.tx, test.ID, g.AppID, u.p.BlockOn)
+	if err != nil {
+		return GateReason{}, err
+	}
+	if len(counts) > 0 {
+		var parts []string
+		for _, sv := range []string{"critical", "high", "medium", "low"} {
+			if c := counts[sv]; c == 1 {
+				parts = append(parts, sectestSeverityText[sv][0])
+			} else if c > 1 {
+				parts = append(parts, strings.ReplaceAll(sectestSeverityText[sv][1], "{n}", fmt.Sprint(c)))
+			}
+		}
+		return g.Reason(r, "fail", fmt.Sprintf("%s %s ha %s.", txt[1], key, strings.Join(parts, ", ")), testLink), nil
+	}
+	return g.Reason(r, "pass", fmt.Sprintf("%s %s è in regola: concluso il %s, esito %s, nessun rilievo bloccante aperto.", txt[1], key, day, sectestOutcomeText[outcome]), testLink), nil
 }
 
 // sectestOpenCounts conta i rilievi aperti del test, per gravità fra quelle che bloccano. Testuale perché
