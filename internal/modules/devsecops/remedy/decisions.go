@@ -126,17 +126,7 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for _, b := range board {
 		products[productOf(b)] = true
 		ds := decisionsOf(b, now, days, by[b.ID], groups)
-		for _, r := range b.Running {
-			if health[b.ID+"|"+r.EnvID] == "degraded" {
-				ds = append(ds, Decision{Code: "degraded", Env: r.Env, Version: r.Version, Urgent: r.Production, Panel: "environments"})
-			}
-		}
-		for _, t := range temps {
-			if t.ServiceID == b.ID && t.Forgotten != "" {
-				at := t.LastAt
-				ds = append(ds, Decision{Code: "temporary", Name: t.Name, Days: devboard.DaysSince(now, at), Since: &at, Action: "remove_environment", Panel: "environments", EnvID: t.ID, Branch: t.Branch})
-			}
-		}
+		ds = append(ds, runtimeDecisions(b, now, health, temps)...)
 		for i := range ds {
 			d := &ds[i]
 			d.ServiceID, d.Service, d.AppRef, d.App, d.Origin, d.Team, d.Supplier = b.ID, b.Name, b.AppRef, b.App, b.Origin, b.Team, b.Supplier
@@ -144,9 +134,38 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		out.Items = append(out.Items, ds...)
 	}
-	// Un rilascio con più componenti è una cosa sola da decidere.
+	out.Items = dedupReleaseDecisions(out.Items)
+	asks := map[string]bool{}
+	for _, d := range out.Items {
+		asks[productKey(d.AppRef, d.ServiceID)] = true
+	}
+	out.Products, out.Total = len(asks), len(products)
+	sortDecisions(out.Items)
+	return out, nil
+}
+
+// runtimeDecisions sono le decisioni che nascono dall'esercizio: ambienti degradati e ambienti
+// temporanei dimenticati.
+func runtimeDecisions(b *devboard.BoardService, now time.Time, health map[string]string, temps []devboard.TemporaryEnv) []Decision {
+	var ds []Decision
+	for _, r := range b.Running {
+		if health[b.ID+"|"+r.EnvID] == "degraded" {
+			ds = append(ds, Decision{Code: "degraded", Env: r.Env, Version: r.Version, Urgent: r.Production, Panel: "environments"})
+		}
+	}
+	for _, t := range temps {
+		if t.ServiceID == b.ID && t.Forgotten != "" {
+			at := t.LastAt
+			ds = append(ds, Decision{Code: "temporary", Name: t.Name, Days: devboard.DaysSince(now, at), Since: &at, Action: "remove_environment", Panel: "environments", EnvID: t.ID, Branch: t.Branch})
+		}
+	}
+	return ds
+}
+
+// dedupReleaseDecisions: un rilascio con più componenti è una cosa sola da decidere.
+func dedupReleaseDecisions(items []Decision) []Decision {
 	seen := map[string]bool{}
-	out.Items = slices.DeleteFunc(out.Items, func(d Decision) bool {
+	return slices.DeleteFunc(items, func(d Decision) bool {
 		if d.Code != "release" {
 			return false
 		}
@@ -154,12 +173,10 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		seen[d.Release] = true
 		return dup
 	})
-	asks := map[string]bool{}
-	for _, d := range out.Items {
-		asks[productKey(d.AppRef, d.ServiceID)] = true
-	}
-	out.Products, out.Total = len(asks), len(products)
-	slices.SortStableFunc(out.Items, func(a, c Decision) int {
+}
+
+func sortDecisions(items []Decision) {
+	slices.SortStableFunc(items, func(a, c Decision) int {
 		if a.Urgent != c.Urgent {
 			if a.Urgent {
 				return -1
@@ -177,7 +194,6 @@ func (s *Service) DecisionsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		}
 		return decisionRank[a.Code] - decisionRank[c.Code]
 	})
-	return out, nil
 }
 
 var decisionRank = map[string]int{"kev": 0, "secret": 1, "degraded": 2, "late_release": 3, "due": 4, "waiting": 5, "hotfix": 6, "vendor": 7, "release": 8, "failed": 9,
