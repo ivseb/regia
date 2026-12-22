@@ -126,19 +126,19 @@ func (s *Server) chiFaCosa(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		s.EngineError(w, r, err)
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*whoDoesWhatOut, error) {
 		items, err := DutiesCoverage(r.Context(), tx, off)
 		if err != nil {
 			return nil, err
 		}
-		out := map[string]any{"items": items, "blocking_gaps": BlockingGaps(items)}
+		out := &whoDoesWhatOut{Items: items, BlockingGaps: BlockingGaps(items)}
 		// «Guidare un progetto» non è un permesso ma un ruolo sull'oggetto: lo si mostra solo col modulo acceso.
 		if !off["projects"] {
 			pm, err := responsibilities.ProjectManagers(r.Context(), tx)
 			if err != nil {
 				return nil, err
 			}
-			out["project_managers"] = pm
+			out.ProjectManagers = &pm
 		}
 		return out, nil
 	})
@@ -160,7 +160,7 @@ func (s *Server) whoCan(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	if ds := rbac.DutiesFor(perm); len(ds) > 0 {
 		d = ds[0] // le alternative valgono (release.manage o devsecops.admin)
 	}
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*whoCanOut, error) {
 		people, err := LoadDutyHolders(r.Context(), tx)
 		if err != nil {
 			return nil, err
@@ -189,6 +189,23 @@ func (s *Server) whoCan(w http.ResponseWriter, r *http.Request, p *auth.Principa
 		for _, ro := range rolesFor(d, roles) {
 			names = append(names, ro.Name)
 		}
-		return map[string]any{"perm": perm, "roles": names, "holders": holders, "more": total - len(holders), "grantors": grantors}, nil
+		return &whoCanOut{Perm: perm, Roles: names, Holders: holders, More: total - len(holders), Grantors: grantors}, nil
 	})
+}
+
+// whoDoesWhatOut è la risposta di «chi fa cosa»; «project_managers» c'è solo col modulo dei progetti acceso
+// (il puntatore distingue «assente» da «elenco vuoto»).
+type whoDoesWhatOut struct {
+	Items           []dutyCoverage                     `json:"items"`
+	BlockingGaps    int                                `json:"blocking_gaps"`
+	ProjectManagers *[]responsibilities.ProjectManager `json:"project_managers,omitempty"`
+}
+
+// whoCanOut dice chi fa oggi un'azione e chi concede il ruolo.
+type whoCanOut struct {
+	Perm     string   `json:"perm"`
+	Roles    []string `json:"roles"`
+	Holders  []string `json:"holders"`
+	More     int      `json:"more"`
+	Grantors []string `json:"grantors"`
 }

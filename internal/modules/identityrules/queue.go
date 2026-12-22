@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/identityrules/internal/identityrulessql"
 )
 
 // Unplaced è un reparto dell'IdP che non corrisponde a nessuna unità, con le persone che lo portano.
@@ -18,24 +19,15 @@ type Unplaced struct {
 
 // UnplacedQueue elenca i reparti da collocare, raggruppati per valore (senza badare alle maiuscole).
 func UnplacedQueue(ctx context.Context, tx pgx.Tx) ([]Unplaced, error) {
-	rows, err := tx.Query(ctx, `select min(btrim(m.idp_department)), count(*)::int,
-		(array_agg(m.display_name order by m.display_name))[1:5]
-		from members m where m.status = 'active' and m.member_type = 'standard'
-		and btrim(coalesce(m.idp_department, '')) <> '' and idp_match_unit(m.idp_department) is null
-		group by lower(btrim(m.idp_department)) order by 2 desc, 1 limit 500`)
+	rows, err := identityrulessql.New(tx).UnplacedQueue(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []Unplaced{}
-	for rows.Next() {
-		var u Unplaced
-		if err := rows.Scan(&u.Value, &u.Count, &u.People); err != nil {
-			return nil, err
-		}
-		out = append(out, u)
+	out := make([]Unplaced, len(rows))
+	for i, r := range rows {
+		out[i] = Unplaced{Value: r.Value, Count: int(r.PeopleCount), People: r.People}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // Locate aggiunge il reparto agli alias dell'unità e ricolloca tutte le persone che lo portano
@@ -48,31 +40,26 @@ func Locate(ctx context.Context, tx pgx.Tx, a engine.Actor, value, unitID string
 	if value == "" || len(value) > 200 || !engine.IsUUID(unitID) {
 		return 0, engine.InvalidCode("validation.idp_queue.value", "value", "reparto o unità non validi")
 	}
-	var matched *string
-	var okUnit bool
-	if err := tx.QueryRow(ctx, `select idp_match_unit($1)::text,
-		exists (select from org_units where id = $2 and not archived and kind <> 'supplier')`, value, unitID).Scan(&matched, &okUnit); err != nil {
-		return 0, err
-	}
-	if !okUnit {
-		return 0, engine.InvalidCode("validation.idp_queue.unit", "unit_id", "l'unità non c'è o non si può usare")
-	}
-	if matched != nil {
-		return 0, engine.InvalidCode("validation.idp_queue.value", "value", "il reparto ha già un'unità")
-	}
-	if _, err := tx.Exec(ctx, `update org_units set idp_aliases = array_append(idp_aliases, $2) where id = $1`, unitID, value); err != nil {
-		return 0, err
-	}
-	rows, err := tx.Query(ctx, `select id::text from members where lower(btrim(idp_department)) = lower($1)`, value)
+	q := identityrulessql.New(tx)
+	check, err := q.LocateCheck(ctx, identityrulessql.LocateCheckParams{Value: value, UnitID: unitID})
 	if err != nil {
 		return 0, err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if !check.UnitOk {
+		return 0, engine.InvalidCode("validation.idp_queue.unit", "unit_id", "l'unità non c'è o non si può usare")
+	}
+	if check.Matched != nil {
+		return 0, engine.InvalidCode("validation.idp_queue.value", "value", "il reparto ha già un'unità")
+	}
+	if err := q.AddUnitAlias(ctx, identityrulessql.AddUnitAliasParams{UnitID: unitID, Value: value}); err != nil {
+		return 0, err
+	}
+	ids, err := q.MembersOfDepartment(ctx, value)
 	if err != nil {
 		return 0, err
 	}
 	if err := Sync(ctx, tx, ids); err != nil {
 		return 0, err
 	}
-	return len(ids), record(ctx, tx, a, "idp.queue.locate", "org_unit", unitID, map[string]any{"people": len(ids)})
+	return len(ids), record(ctx, tx, a, "idp.queue.locate", "org_unit", unitID, &locateAudit{People: len(ids)})
 }

@@ -45,7 +45,21 @@ if [ "$#" -eq 0 ]; then
         sectestsql \
         continuitysql \
         docplansql \
-        accesssql
+        accesssql \
+        todosql \
+        identityrulessql \
+        assignmentssql \
+        guidedsql \
+        demandprojectsql \
+        viewssql \
+        sendbacksql \
+        handoversql \
+        collabsql \
+        planboardsql \
+        deadlinessql \
+        responsibilitiessql \
+        processmapsql \
+        regulatedsql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -92,6 +106,20 @@ for name do
         continuitysql) dir="internal/modules/continuity/internal/$name" ;;
         docplansql) dir="internal/modules/docplan/internal/$name" ;;
         accesssql) dir="internal/modules/access/internal/$name" ;;
+        todosql) dir="internal/modules/todo/internal/$name" ;;
+        identityrulessql) dir="internal/modules/identityrules/internal/$name" ;;
+        assignmentssql) dir="internal/modules/assignments/internal/$name" ;;
+        guidedsql) dir="internal/modules/guided/internal/$name" ;;
+        demandprojectsql) dir="internal/modules/demandproject/internal/$name" ;;
+        viewssql) dir="internal/modules/views/internal/$name" ;;
+        sendbacksql) dir="internal/modules/sendback/internal/$name" ;;
+        handoversql) dir="internal/modules/handover/internal/$name" ;;
+        collabsql) dir="internal/modules/collab/internal/$name" ;;
+        planboardsql) dir="internal/modules/planning/internal/$name" ;;
+        deadlinessql) dir="internal/modules/deadlines/internal/$name" ;;
+        responsibilitiessql) dir="internal/modules/responsibilities/internal/$name" ;;
+        processmapsql) dir="internal/modules/processmap/internal/$name" ;;
+        regulatedsql) dir="internal/modules/regulated/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac

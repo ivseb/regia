@@ -48,7 +48,7 @@ func (s *Server) bornEpics(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		if items == nil {
 			items = []todo.BornEpic{}
 		}
-		return map[string]any{"items": items}, err
+		return itemsOut[todo.BornEpic]{Items: items}, err
 	})
 }
 

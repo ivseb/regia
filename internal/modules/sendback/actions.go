@@ -13,6 +13,7 @@ import (
 	"regia/internal/engine/notify"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/sendback/internal/sendbacksql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -81,8 +82,8 @@ func summary(alts []Alternative) string {
 }
 
 func (s *Service) notifyProject(ctx context.Context, tx pgx.Tx, a engine.Actor, projectID, from, to, category string) error {
-	_, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: projectID, ActorID: a.MemberID, Followers: true,
-		Payload: map[string]any{"from": from, "to": to, "to_category": category, "return": true}})
+	_, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindPhase, ElementID: projectID, ActorID: a.MemberID, Followers: true},
+		phaseNotice{From: from, To: to, ToCategory: category, Return: true})
 	return err
 }
 
@@ -140,8 +141,9 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if !open(req) {
 		return nil, engine.InvalidCode("validation.sendback.request_closed", "request_id", "la richiesta è già chiusa")
 	}
-	var dup bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from demand_returns where request_id::text = $1 and status = 'open')", req.ID).Scan(&dup); err != nil {
+	q := sendbacksql.New(tx)
+	dup, err := q.OpenReturnExists(ctx, req.ID)
+	if err != nil {
 		return nil, err
 	}
 	if dup {
@@ -149,8 +151,8 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	}
 	var reviewID *string
 	if in.ReviewID != "" {
-		var rid string
-		if err := tx.QueryRow(ctx, "select element_id::text from ext_review where element_id::text = $1 and project_id::text = $2", in.ReviewID, pj.ID).Scan(&rid); err != nil {
+		rid, err := q.ReviewOfProject(ctx, sendbacksql.ReviewOfProjectParams{ReviewID: in.ReviewID, ProjectID: pj.ID})
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.NotFound("review_id", "element", "la valutazione non è di questo progetto")
 			}
@@ -169,24 +171,22 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		}
 	}
 	raw, _ := json.Marshal(alts)
-	var id string
-	if err := tx.QueryRow(ctx, `insert into demand_returns (tenant_id, project_id, request_id, review_id, reason, constraints_text, alternatives, from_phase, to_phase, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text`,
-		pj.ID, req.ID, reviewID, in.Reason, in.Constraints, raw, from, set.Effective, sqlval.Nullable(a.MemberID)).Scan(&id); err != nil {
+	id, err := q.InsertReturn(ctx, sendbacksql.InsertReturnParams{ProjectID: pj.ID, RequestID: req.ID, ReviewID: reviewID, Reason: in.Reason,
+		Constraints: in.Constraints, Alternatives: raw, FromPhase: from, ToPhase: set.Effective, CreatedBy: sqlval.OptionalString(a.MemberID)})
+	if err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"return_id": id, "project": pj.Key, "reason": in.Reason}
-	if err := engine.AddActivity(ctx, tx, req.ID, a.MemberID, "project", "return", payload, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, req.ID, a.MemberID, "project", "return", returnActivity{ReturnID: id, Project: pj.Key, Reason: in.Reason}, nil); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, pj.ID, a.MemberID, "project", "return", map[string]any{"return_id": id, "request": req.Key, "reason": in.Reason}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, pj.ID, a.MemberID, "project", "return", returnProjectActivity{ReturnID: id, Request: req.Key, Reason: in.Reason}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "demand.return", EntityType: RequestType, EntityID: req.ID, ActorAccountID: a.AccountID,
-		ActorMemberID: a.MemberID, IP: a.IP, Payload: map[string]any{"return_id": id, "project_id": pj.ID, "from": from, "to": set.Effective, "alternatives": len(alts)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.return", EntityType: RequestType, EntityID: req.ID, ActorAccountID: a.AccountID,
+		ActorMemberID: a.MemberID, IP: a.IP}, returnAudit{ReturnID: id, ProjectID: pj.ID, From: from, To: set.Effective, Alternatives: len(alts)}); err != nil {
 		return nil, err
 	}
-	rets, err := s.scanReturns(ctx, tx, "where d.id::text = $1", id)
+	rets, err := s.returnByID(ctx, tx, id)
 	if err != nil || len(rets) == 0 {
 		return nil, err
 	}
@@ -212,7 +212,7 @@ func (s *Service) ForRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, ref
 		return nil, err
 	}
 	v := &RequestView{Past: []Return{}}
-	rets, err := s.scanReturns(ctx, tx, "where d.request_id::text = $1 order by d.created_at desc", req.ID)
+	rets, err := s.returnsOfRequest(ctx, tx, req.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -229,6 +229,16 @@ func (s *Service) ForRequest(ctx context.Context, tx pgx.Tx, a engine.Actor, ref
 		}
 	}
 	return v, nil
+}
+
+// chosenIndex porta la posizione dell'alternativa scelta al tipo della colonna: il valore è già stato
+// controllato contro l'elenco delle alternative (al massimo maxAlternatives), quindi sta in int32.
+func chosenIndex(c *int) *int32 {
+	if c == nil {
+		return nil
+	}
+	v := int32(*c)
+	return &v
 }
 
 // DecideInput: la decisione del business.
@@ -251,7 +261,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if err != nil {
 		return nil, err
 	}
-	rets, err := s.scanReturns(ctx, tx, "where d.request_id::text = $1 and d.status = 'open'", req.ID)
+	rets, err := s.openReturnsOfRequest(ctx, tx, req.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +269,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		return nil, engine.InvalidCode("validation.sendback.nothing_to_decide", "request", "la richiesta non aspetta nessuna decisione")
 	}
 	ret := rets[0]
-	if _, err := tx.Exec(ctx, "select 1 from demand_returns where id::text = $1 for update", ret.ID); err != nil {
+	if err := sendbacksql.New(tx).LockReturn(ctx, ret.ID); err != nil {
 		return nil, err
 	}
 	can, byAdmin, err := s.canDecide(ctx, tx, a, req)
@@ -310,10 +320,12 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 		variation = &Variation{ExtraBudgetCents: in.ExtraBudgetCents, ExtraDays: in.ExtraDays, Note: in.Note}
 		var before *int64
 		if in.ExtraBudgetCents > 0 {
-			err := tx.QueryRow(ctx, `update ext_demand set estimate_high_cents = estimate_high_cents + $2 where element_id::text = $1 and estimate_high_cents is not null
-				returning estimate_high_cents - $2`, req.ID, in.ExtraBudgetCents).Scan(&before)
+			b, err := sendbacksql.New(tx).RaiseEstimate(ctx, sendbacksql.RaiseEstimateParams{RequestID: req.ID, ExtraCents: in.ExtraBudgetCents})
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return nil, err
+			}
+			if err == nil {
+				before = &b
 			}
 		}
 		variation.EstimateBefore = before
@@ -348,22 +360,19 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if variation != nil {
 		rawVar, _ = json.Marshal(variation)
 	}
-	if _, err := tx.Exec(ctx, `update demand_returns set status = $2, decided_by = $3, decided_at = now(), decision_note = $4, chosen_alternative = $5, variation = $6
-		where id::text = $1`, ret.ID, status, sqlval.Nullable(a.MemberID), in.Note, chosen, rawVar); err != nil {
+	if err := sendbacksql.New(tx).DecideReturn(ctx, sendbacksql.DecideReturnParams{ID: ret.ID, Status: status, DecidedBy: sqlval.OptionalString(a.MemberID),
+		Note: in.Note, ChosenAlternative: chosenIndex(chosen), Variation: rawVar}); err != nil {
 		return nil, err
 	}
-	added := map[string]any{"return_id": ret.ID, "decision": in.Decision, "note": in.Note}
-	if byAdmin {
-		added["by_admin"] = true
-	}
+	added := decisionPayload{ReturnID: ret.ID, Decision: in.Decision, Note: in.Note, ByAdmin: byAdmin}
 	if err := engine.AddActivity(ctx, tx, req.ID, a.MemberID, "project", "return_decision", added, nil); err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, ret.ProjectID, a.MemberID, "project", "return_decision", added, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "demand.return.decide", EntityType: RequestType, EntityID: req.ID, ActorAccountID: a.AccountID,
-		ActorMemberID: a.MemberID, IP: a.IP, Payload: added}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.return.decide", EntityType: RequestType, EntityID: req.ID, ActorAccountID: a.AccountID,
+		ActorMemberID: a.MemberID, IP: a.IP}, added); err != nil {
 		return nil, err
 	}
 	cat := "in_progress"
@@ -373,7 +382,7 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if err := s.notifyProject(ctx, tx, a, ret.ProjectID, "Decisione del business", map[string]string{DecisionProceed: "Prosegue", DecisionVariation: "Chiede una variazione", DecisionClose: "Chiude"}[in.Decision], cat); err != nil {
 		return nil, err
 	}
-	out, err := s.scanReturns(ctx, tx, "where d.id::text = $1", ret.ID)
+	out, err := s.returnByID(ctx, tx, ret.ID)
 	if err != nil || len(out) == 0 {
 		return nil, err
 	}
@@ -423,7 +432,7 @@ func (s *Service) ClosePreview(ctx context.Context, tx pgx.Tx, a engine.Actor, r
 	for _, r := range reqs {
 		out.Requests = append(out.Requests, RequestRef{ID: r.ID, Key: r.Key, Title: r.Title, Phase: r.State, Open: open(r)})
 	}
-	if err := tx.QueryRow(ctx, "select exists (select 1 from demand_returns where project_id::text = $1 and status = 'open')", pj.ID).Scan(&out.Waiting); err != nil {
+	if out.Waiting, err = sendbacksql.New(tx).OpenReturnOfProjectExists(ctx, pj.ID); err != nil {
 		return nil, err
 	}
 	out.ByAdmin = engine.ActsAsAdmin(a)
@@ -465,7 +474,9 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	}
 	// Con un ritorno aperto decide il business; chi amministra può chiuderlo d'ufficio, con la motivazione.
 	var retID *string
-	if err := tx.QueryRow(ctx, "select id::text from demand_returns where project_id::text = $1 and status = 'open' limit 1", pj.ID).Scan(&retID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if id, err := sendbacksql.New(tx).OpenReturnOfProject(ctx, pj.ID); err == nil {
+		retID = &id
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	if retID != nil && !engine.ActsAsAdmin(a) {
@@ -476,7 +487,7 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		return nil, err
 	}
 	if retID != nil {
-		if _, err := tx.Exec(ctx, `update demand_returns set status = 'closed', decided_by = $2, decided_at = now(), decision_note = $3 where id::text = $1`, *retID, sqlval.Nullable(a.MemberID), "D'ufficio: "+in.Reason); err != nil {
+		if err := sendbacksql.New(tx).CloseReturnByAdmin(ctx, sendbacksql.CloseReturnByAdminParams{ID: *retID, DecidedBy: sqlval.OptionalString(a.MemberID), Note: "D'ufficio: " + in.Reason}); err != nil {
 			return nil, err
 		}
 	}
@@ -546,11 +557,11 @@ func (s *Service) closeProject(ctx context.Context, tx pgx.Tx, a engine.Actor, p
 	if withBudget {
 		res.Budget = br
 	}
-	if err := engine.AddActivity(ctx, tx, pj.ID, a.MemberID, "project", "closed_unfinished", map[string]any{"reason": reason, "returned_cents": br.TotalCents}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, pj.ID, a.MemberID, "project", "closed_unfinished", closedActivity{Reason: reason, ReturnedCents: br.TotalCents}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "project.close_return", EntityType: projects.TypeProject, EntityID: pj.ID, ActorAccountID: a.AccountID,
-		ActorMemberID: a.MemberID, IP: a.IP, Payload: map[string]any{"reason": reason, "return_cents": br.TotalCents, "batch_id": br.BatchID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "project.close_return", EntityType: projects.TypeProject, EntityID: pj.ID, ActorAccountID: a.AccountID,
+		ActorMemberID: a.MemberID, IP: a.IP}, closeAudit{Reason: reason, ReturnCents: br.TotalCents, BatchID: br.BatchID}); err != nil {
 		return nil, err
 	}
 	return res, nil

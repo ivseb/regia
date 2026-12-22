@@ -25,6 +25,7 @@ import (
 	"regia/internal/modules/docplan"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/regulated/internal/regulatedsql"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/modules/sectest"
@@ -91,12 +92,6 @@ func (r *Result) add(kind, key, name string, isNew bool, detail ...int) {
 
 func readFile(name string) ([]byte, error) { return starters.ReadFile("starter/" + name) }
 
-func exists(ctx context.Context, tx pgx.Tx, sql string, args ...any) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, sql, args...).Scan(&ok)
-	return ok, err
-}
-
 // Apply porta il modello nell'organizzazione. Va eseguito dopo le Provision dei moduli e dopo il modello
 // snello (reviews.ApplyLean), di cui riusa i tipi di valutazione e le regole sui work package.
 func Apply(ctx context.Context, tx pgx.Tx, d Deps, adminMemberID string) (*Result, error) {
@@ -139,15 +134,13 @@ func applyFields(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res
 	// Il tipo di intervento: si rinominano le opzioni di sistema, solo se ci sono ancora con il nome di partenza.
 	renamed := 0
 	for _, r := range interventionRenames {
-		tag, err := tx.Exec(ctx, `update options o set name = $2 from field_defs f
-			where f.key = 'tipo_intervento' and o.option_set_id = f.option_set_id and o.name = $1
-			  and not exists (select 1 from options x where x.option_set_id = f.option_set_id and lower(x.name) = lower($2))`, r[0], r[1])
+		n, err := regulatedsql.New(tx).RenameInterventionOption(ctx, regulatedsql.RenameInterventionOptionParams{OldName: r[0], NewName: r[1]})
 		if err != nil {
 			return err
 		}
-		renamed += int(tag.RowsAffected())
+		renamed += int(n)
 	}
-	if ok, err := exists(ctx, tx, `select exists (select 1 from field_defs where key = 'tipo_intervento')`); err != nil {
+	if ok, err := regulatedsql.New(tx).InterventionFieldExists(ctx); err != nil {
 		return err
 	} else if ok {
 		res.add("field", "tipo_intervento", "Tipo di intervento", renamed > 0)
@@ -164,7 +157,7 @@ func applyFields(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res
 	todo := *fb
 	todo.Fields = nil
 	for _, f := range fb.Fields {
-		ok, err := exists(ctx, tx, `select exists (select 1 from field_defs where key = $1)`, f.Key)
+		ok, err := regulatedsql.New(tx).FieldKeyExists(ctx, f.Key)
 		if err != nil {
 			return err
 		}
@@ -190,14 +183,13 @@ var criticalityLabels = []struct{ value, label string }{
 }
 
 func applyCriticality(ctx context.Context, tx pgx.Tx, res *Result) error {
-	ok, err := exists(ctx, tx, `select exists (select 1 from criticality_labels)`)
+	ok, err := regulatedsql.New(tx).CriticalityLabelsExist(ctx)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		for i, c := range criticalityLabels {
-			if _, err := tx.Exec(ctx, `insert into criticality_labels (tenant_id, system_value, label, ordinal) values (app_tenant(), $1, $2, $3)
-				on conflict (tenant_id, system_value) do nothing`, c.value, c.label, i); err != nil {
+			if err := regulatedsql.New(tx).InsertCriticalityLabel(ctx, regulatedsql.InsertCriticalityLabelParams{SystemValue: c.value, Label: c.label, Ordinal: int32(i)}); err != nil {
 				return err
 			}
 		}
@@ -225,7 +217,7 @@ func applyRequirements(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 	if err := json.Unmarshal(p.Catalogs[0].Definition, &def); err != nil {
 		return err
 	}
-	has, err := exists(ctx, tx, `select exists (select 1 from requirement_catalogs where key = $1)`, CatalogKey)
+	has, err := regulatedsql.New(tx).CatalogKeyExists(ctx, CatalogKey)
 	if err != nil {
 		return err
 	}
@@ -256,21 +248,21 @@ func applyReviews(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, re
 	todo.Teams, todo.Templates, todo.Types = nil, nil, nil
 	// Team, questionari e tipi che ci sono già non si toccano.
 	for _, t := range p.Teams {
-		if ok, err := exists(ctx, tx, `select exists (select 1 from org_units where code = $1)`, t.Key); err != nil {
+		if ok, err := regulatedsql.New(tx).UnitCodeExists(ctx, t.Key); err != nil {
 			return err
 		} else if !ok {
 			todo.Teams = append(todo.Teams, t)
 		}
 	}
 	for _, t := range p.Templates {
-		if ok, err := exists(ctx, tx, `select exists (select 1 from questionnaire_templates where key = $1)`, t.Key); err != nil {
+		if ok, err := regulatedsql.New(tx).TemplateKeyExists(ctx, t.Key); err != nil {
 			return err
 		} else if !ok {
 			todo.Templates = append(todo.Templates, t)
 		}
 	}
 	for _, t := range p.Types {
-		ok, err := exists(ctx, tx, `select exists (select 1 from review_types where key = $1)`, t.Key)
+		ok, err := regulatedsql.New(tx).ReviewTypeKeyExists(ctx, t.Key)
 		if err != nil {
 			return err
 		}
@@ -307,7 +299,7 @@ func applyPlans(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res 
 		return err
 	}
 	for _, t := range list {
-		ok, err := exists(ctx, tx, `select exists (select 1 from plan_templates where key = $1)`, t.Key)
+		ok, err := regulatedsql.New(tx).PlanTemplateKeyExists(ctx, t.Key)
 		if err != nil {
 			return err
 		}
@@ -348,7 +340,7 @@ func applyProcesses(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, 
 	if err != nil {
 		return fmt.Errorf("project_corrective.json: %w", err)
 	}
-	ok, err := exists(ctx, tx, `select exists (select 1 from process_definitions where key = $1)`, b.Key)
+	ok, err := regulatedsql.New(tx).ProcessKeyExists(ctx, b.Key)
 	if err != nil {
 		return err
 	}

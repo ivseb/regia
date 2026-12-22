@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/planning/internal/planboardsql"
 	"regia/internal/platform/calendar"
 )
 
@@ -46,9 +47,8 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	from := monday(time.Now())
 	to := from.AddDate(0, 0, 26*7-1)
-	var last *time.Time
-	if err := tx.QueryRow(ctx, `select max(e.due_at) from delivery_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.due_at is not null and x.team_id is not null`).Scan(&last); err != nil {
+	last, err := planboardsql.New(tx).LastPlannedDue(ctx)
+	if err != nil {
 		return nil, err
 	}
 	if last != nil && last.After(to) {
@@ -73,14 +73,7 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 	for i, t := range teams {
 		idx[t.ID] = i
 	}
-	rows, err := tx.Query(ctx, `
-		select x.request_id::text, x.team_id::text, e.start_at, e.due_at, x.estimate_effort_days::float8
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.team_id is not null and e.start_at is not null and e.due_at is not null and x.estimate_effort_days > 0
-		  and x.request_id = any($3::uuid[]) and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and e.start_at <= $2 and e.due_at >= $1`, from, to, requestIDs)
+	rows, err := planboardsql.New(tx).RequestTeamEfforts(ctx, planboardsql.RequestTeamEffortsParams{RequestIds: requestIDs, FromAt: from, ToAt: to})
 	if err != nil {
 		return nil, err
 	}
@@ -89,18 +82,16 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 	for i := range used {
 		used[i] = make([]float64, n)
 	}
-	var reqID, teamID string
-	var st, en time.Time
-	var effort float64
-	if _, err := pgx.ForEachRow(rows, []any{&reqID, &teamID, &st, &en, &effort}, func() error {
+	for _, row := range rows {
+		reqID, teamID, st, en, effort := row.RequestID, row.TeamID, row.StartAt, row.DueAt, row.EffortDays
 		i, ok := idx[teamID]
 		if !ok {
-			return nil
+			continue
 		}
 		cal := teams[i].cal
 		days := cal.Workdays(st, en)
 		if days == 0 {
-			return nil
+			continue
 		}
 		per := effort / float64(days)
 		te := mine[reqID][teamID]
@@ -123,9 +114,6 @@ func (s *Service) PortfolioLoad(ctx context.Context, tx pgx.Tx, actor engine.Act
 			te.Days += per
 			used[i][j] += per
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	r1 := func(v float64) float64 { return math.Round(v*10) / 10 }
 	for rid, byTeam := range mine {

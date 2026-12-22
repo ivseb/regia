@@ -8,12 +8,12 @@ package identityrules
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/platform/audit"
+	"regia/internal/modules/identityrules/internal/identityrulessql"
+	"regia/internal/platform/sqlval"
 )
 
 // Sync ricalcola unità principale e incarichi da regola delle persone indicate. Si registra come
@@ -33,19 +33,17 @@ func Sync(ctx context.Context, tx pgx.Tx, memberIDs []string) error {
 }
 
 func syncMember(ctx context.Context, tx pgx.Tx, memberID string) error {
-	var status, memberType, dept string
-	err := tx.QueryRow(ctx, `select status, member_type, btrim(coalesce(idp_department, '')) from members
-		where id = $1 and status <> 'anonymized'`, memberID).Scan(&status, &memberType, &dept)
+	m, err := identityrulessql.New(tx).MemberForSync(ctx, memberID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	eligible := status == "active" && memberType == "standard"
+	eligible := m.Status == "active" && m.MemberType == "standard"
 	var from, to string
 	if eligible {
-		if from, to, err = place(ctx, tx, memberID, dept); err != nil {
+		if from, to, err = place(ctx, tx, memberID, m.Department); err != nil {
 			return err
 		}
 	}
@@ -63,13 +61,8 @@ func syncMember(ctx context.Context, tx pgx.Tx, memberID string) error {
 }
 
 func primaryUnit(ctx context.Context, tx pgx.Tx, memberID string) (string, error) {
-	var id *string
-	err := tx.QueryRow(ctx, `select (select unit_id::text from unit_members where member_id = $1 and is_primary
-		and (valid_to is null or valid_to >= current_date))`, memberID).Scan(&id)
-	if id == nil {
-		return "", err
-	}
-	return *id, err
+	id, err := identityrulessql.New(tx).PrimaryUnit(ctx, memberID)
+	return sqlval.Deref(id), err
 }
 
 // place porta l'unità principale della persona sull'unità che corrisponde al reparto dell'IdP.
@@ -80,11 +73,11 @@ func place(ctx context.Context, tx pgx.Tx, memberID, dept string) (from, to stri
 	if dept == "" {
 		return "", "", nil
 	}
-	var target, current *string
-	if err := tx.QueryRow(ctx, `select idp_match_unit($1)::text,
-		(select unit_id::text from unit_members where member_id = $2 and is_primary)`, dept, memberID).Scan(&target, &current); err != nil {
+	p, err := identityrulessql.New(tx).PlacementOf(ctx, identityrulessql.PlacementOfParams{Department: dept, MemberID: memberID})
+	if err != nil {
 		return "", "", err
 	}
+	target, current := p.Target, p.Current
 	if current != nil {
 		from = *current
 	}
@@ -97,31 +90,24 @@ func place(ctx context.Context, tx pgx.Tx, memberID, dept string) (from, to stri
 	if err := demotePrimary(ctx, tx, memberID); err != nil {
 		return "", "", err
 	}
-	if _, err := tx.Exec(ctx, `insert into unit_members (tenant_id, unit_id, member_id, is_primary, origin)
-		values (app_tenant(), $1, $2, true, 'idp')
-		on conflict (tenant_id, unit_id, member_id) do update set is_primary = true, valid_to = null`, *target, memberID); err != nil {
+	if err := identityrulessql.New(tx).PlaceIdpPrimary(ctx, identityrulessql.PlaceIdpPrimaryParams{UnitID: *target, MemberID: memberID}); err != nil {
 		return "", "", err
 	}
-	return from, *target, record(ctx, tx, engine.Actor{}, "idp.member.place", "member", memberID,
-		map[string]any{"from": from, "to": *target})
+	return from, *target, record(ctx, tx, engine.Actor{}, "idp.member.place", "member", memberID, &placeAudit{From: from, To: *target})
 }
 
 // demotePrimary toglie la qualifica di principale; se l'aveva data l'IdP chiude anche
 // l'appartenenza (resta nella storia), altrimenti la persona resta nell'unità.
 func demotePrimary(ctx context.Context, tx pgx.Tx, memberID string) error {
-	_, err := tx.Exec(ctx, `update unit_members set is_primary = false,
-		valid_to = case when origin = 'idp' then current_date - 1 else valid_to end
-		where member_id = $1 and is_primary`, memberID)
-	return err
+	return identityrulessql.New(tx).DemotePrimary(ctx, memberID)
 }
 
 func closeIdPPrimary(ctx context.Context, tx pgx.Tx, memberID, from, to string) error {
-	tag, err := tx.Exec(ctx, `update unit_members set is_primary = false, valid_to = current_date - 1
-		where member_id = $1 and is_primary and origin = 'idp'`, memberID)
-	if err != nil || tag.RowsAffected() == 0 {
+	n, err := identityrulessql.New(tx).CloseIdpPrimary(ctx, memberID)
+	if err != nil || n == 0 {
 		return err
 	}
-	return record(ctx, tx, engine.Actor{}, "idp.member.place", "member", memberID, map[string]any{"from": from, "to": to})
+	return record(ctx, tx, engine.Actor{}, "idp.member.place", "member", memberID, &placeAudit{From: from, To: to})
 }
 
 type grant struct {
@@ -133,23 +119,14 @@ func (g grant) key() string { return g.roleID + "|" + g.unitID }
 // desiredGrants: per ogni gruppo IdP della persona, ogni regola a ruolo dà (ruolo, unità principale)
 // o (ruolo, organizzazione, cioè unità vuota). Senza unità principale una regola «primary_unit» non dà nulla.
 func desiredGrants(ctx context.Context, tx pgx.Tx, memberID, primary string) (map[string]grant, error) {
-	rows, err := tx.Query(ctx, `select distinct mp.role_id::text, mp.scope, coalesce(nullif(g.display_name, ''), g.external_id)
-		from idp_group_members igm
-		join idp_group_mappings mp on mp.tenant_id = igm.tenant_id and mp.idp_group_id = igm.idp_group_id and mp.role_id is not null
-		join idp_groups g on g.tenant_id = mp.tenant_id and g.id = mp.idp_group_id
-		where igm.member_id = $1 order by 3`, memberID)
+	rows, err := identityrulessql.New(tx).DesiredGrants(ctx, memberID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := map[string]grant{}
-	for rows.Next() {
-		var g grant
-		var scope string
-		if err := rows.Scan(&g.roleID, &scope, &g.ruleName); err != nil {
-			return nil, err
-		}
-		if scope == "primary_unit" {
+	for _, r := range rows {
+		g := grant{roleID: r.RoleID, ruleName: r.RuleName}
+		if sqlval.Deref(r.Scope) == "primary_unit" {
 			if primary == "" {
 				continue
 			}
@@ -159,7 +136,7 @@ func desiredGrants(ctx context.Context, tx pgx.Tx, memberID, primary string) (ma
 			out[g.key()] = g
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // reconcileRules porta gli incarichi con origine «idp_rule» della persona all'insieme voluto: toglie
@@ -172,34 +149,18 @@ func reconcileRules(ctx context.Context, tx pgx.Tx, memberID string, eligible bo
 			return err
 		}
 	}
-	rows, err := tx.Query(ctx, `select id::text, role_id::text, coalesce(unit_id::text, '') from role_assignments
-		where member_id = $1 and origin = 'idp_rule' and revoked_at is null and element_id is null and space_id is null
-		and (expires_at is null or expires_at > now()) for update`, memberID)
+	have, err := identityrulessql.New(tx).HeldRuleGrants(ctx, memberID)
 	if err != nil {
-		return err
-	}
-	type held struct{ id, roleID, unitID string }
-	var have []held
-	for rows.Next() {
-		var h held
-		if err := rows.Scan(&h.id, &h.roleID, &h.unitID); err != nil {
-			rows.Close()
-			return err
-		}
-		have = append(have, h)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return err
 	}
 	kept := map[string]bool{}
 	for _, h := range have {
-		k := grant{roleID: h.roleID, unitID: h.unitID}.key()
+		k := grant{roleID: h.RoleID, unitID: h.UnitID}.key()
 		if _, ok := desired[k]; ok && !kept[k] {
 			kept[k] = true
 			continue
 		}
-		if err := revokeGrant(ctx, tx, h.id, h.unitID, "idp_rule_ended"); err != nil {
+		if err := revokeGrant(ctx, tx, h.ID, h.UnitID, "idp_rule_ended"); err != nil {
 			return err
 		}
 	}
@@ -215,31 +176,18 @@ func reconcileRules(ctx context.Context, tx pgx.Tx, memberID string, eligible bo
 }
 
 func insertGrant(ctx context.Context, tx pgx.Tx, memberID string, g grant) error {
-	var id string
-	if err := tx.QueryRow(ctx, `insert into role_assignments (tenant_id, role_id, member_id, unit_id, include_sub, origin, reason)
-		values (app_tenant(), $1, $2, nullif($3, '')::uuid, true, 'idp_rule', left($4, 500)) returning id::text`,
-		g.roleID, memberID, g.unitID, g.ruleName).Scan(&id); err != nil {
+	id, err := identityrulessql.New(tx).InsertRuleGrant(ctx, identityrulessql.InsertRuleGrantParams{
+		RoleID: g.roleID, MemberID: memberID, UnitID: g.unitID, Reason: g.ruleName})
+	if err != nil {
 		return err
 	}
 	return record(ctx, tx, engine.Actor{}, "idp.rule.grant", "role_assignment", id,
-		map[string]any{"member_id": memberID, "role_id": g.roleID, "unit_id": g.unitID})
+		&grantAudit{MemberID: memberID, RoleID: g.roleID, UnitID: g.unitID})
 }
 
 func revokeGrant(ctx context.Context, tx pgx.Tx, id, unitID, reason string) error {
-	if _, err := tx.Exec(ctx, `update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
-		revoke_reason = $2 where id = $1`, id, reason); err != nil {
+	if err := identityrulessql.New(tx).RevokeRuleGrant(ctx, identityrulessql.RevokeRuleGrantParams{ID: id, Reason: reason}); err != nil {
 		return err
 	}
-	return record(ctx, tx, engine.Actor{}, "idp.rule.revoke", "role_assignment", id, map[string]any{"unit_id": unitID, "reason": reason})
-}
-
-// record scrive nel registro; chi amministra può aggiungere la motivazione d'ufficio.
-func record(ctx context.Context, tx pgx.Tx, a engine.Actor, action, entityType, id string, payload map[string]any) error {
-	if engine.ActsAsAdmin(a) {
-		if r := strings.TrimSpace(engine.ByAdminReasonOf(ctx)); r != "" {
-			payload["by_admin_reason"] = r
-		}
-	}
-	return audit.Append(ctx, tx, audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP,
-		Action: action, EntityType: entityType, EntityID: id, Payload: payload})
+	return record(ctx, tx, engine.Actor{}, "idp.rule.revoke", "role_assignment", id, &revokeAudit{UnitID: unitID, Reason: reason})
 }

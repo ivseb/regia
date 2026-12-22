@@ -130,9 +130,9 @@ func (s *Server) actionDo(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		// L'audit porta l'input e il risultato; nell'anteprima si annulla insieme al resto.
 		var input any
 		_ = json.Unmarshal(raw, &input)
-		if err := audit.Append(e.ctx, tx, audit.Event{Action: act.audit, EntityType: res.entityType, EntityID: res.entityID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"input": input, "result": res.Data, "needs_approval": res.NeedsApproval, "proposal_id": res.ProposalID}}); err != nil {
+		if err := audit.AppendPayload(e.ctx, tx, audit.Event{Action: act.audit, EntityType: res.entityType, EntityID: res.entityID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			readyActionAudit{Input: input, Result: res.Data, NeedsApproval: res.NeedsApproval, ProposalID: res.ProposalID}); err != nil {
 			return err
 		}
 		if dry {
@@ -480,4 +480,13 @@ func quoteKey(cond, key string) bool {
 		}
 	}
 	return false
+}
+
+// readyActionAudit è il contenuto del registro per un'azione pronta. Input e risultato sono contenuto libero
+// dell'azione (ognuna ha il suo), per questo restano valori generici.
+type readyActionAudit struct {
+	Input         any    `json:"input"`
+	Result        any    `json:"result"`
+	NeedsApproval bool   `json:"needs_approval"`
+	ProposalID    string `json:"proposal_id"`
 }

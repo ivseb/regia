@@ -20,6 +20,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/collab/internal/collabsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -80,39 +81,21 @@ func (s *Service) Comments(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select c.id, c.element_id, c.author_id, coalesce(m.display_name, case when c.author_id is null and c.body->>'rule' is not null then 'Regia (automazione)' else 'Utente rimosso' end), c.body_text, c.body, c.created_at, c.edited_at
-		from comments c left join members m on m.tenant_id = c.tenant_id and m.id = c.author_id
-		where c.element_id = $1 and c.deleted_at is null
-		order by c.created_at, c.id limit 1000`, el.ID)
+	rows, err := collabsql.New(tx).CommentsOfElement(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
 	out := []Comment{}
 	idx := map[string]int{}
-	for rows.Next() {
-		var c Comment
-		var raw []byte
-		if err := rows.Scan(&c.ID, &c.ElementID, &c.AuthorID, &c.AuthorName, &c.Body, &raw, &c.CreatedAt, &c.EditedAt); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		var b commentBody
-		_ = json.Unmarshal(raw, &b)
-		c.Mentions = b.Mentions
-		if c.Mentions == nil {
-			c.Mentions = []Mention{}
-		}
+	for _, r := range rows {
+		c := Comment{ID: r.ID, ElementID: r.ElementID, AuthorID: r.AuthorID, AuthorName: r.AuthorName, Body: r.BodyText, CreatedAt: r.CreatedAt, EditedAt: r.EditedAt}
+		c.Mentions = mentionsOf(r.Body)
 		own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
 		c.CanEdit = (own || engine.ActsAsAdmin(actor)) && canComment(actor, el.UnitID)
 		c.CanDelete = own || actor.Has("*")
 		c.Attachments = []Attachment{}
 		idx[c.ID] = len(out)
 		out = append(out, c)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	atts, err := s.listAttachments(ctx, tx, actor, el.ID)
 	if err != nil {
@@ -126,6 +109,21 @@ func (s *Service) Comments(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 		}
 	}
 	return out, nil
+}
+
+// mentionsOf legge le menzioni dal contenuto del commento; un contenuto illeggibile vale nessuna menzione.
+func mentionsOf(raw []byte) []Mention {
+	var b commentBody
+	_ = json.Unmarshal(raw, &b)
+	if b.Mentions == nil {
+		return []Mention{}
+	}
+	return b.Mentions
+}
+
+// commentJSON è il contenuto salvato di un commento.
+func commentJSON(mentions []Mention) ([]byte, error) {
+	return json.Marshal(commentBody{Format: "markdown", Mentions: mentions})
 }
 
 func cleanBody(body string) (string, error) {
@@ -159,26 +157,29 @@ func (s *Service) AddComment(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into comments (tenant_id, id, element_id, author_id, body, body_text)
-		values (app_tenant(), $1, $2, $3, $4, $5)`, id, el.ID, actor.MemberID, commentBody{Format: "markdown", Mentions: mentions}, body); err != nil {
+	content, err := commentJSON(mentions)
+	if err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "comment", "added", map[string]any{"comment_id": id}, nil); err != nil {
+	if err := collabsql.New(tx).InsertComment(ctx, collabsql.InsertCommentParams{ID: id, ElementID: el.ID, AuthorID: actor.MemberID, Body: content, BodyText: body}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "comment.create", EntityType: "comment", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": el.ID, "mentions": len(mentions)}}); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "comment", "added", commentActivity{CommentID: id}, nil); err != nil {
+		return nil, err
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "comment.create", EntityType: "comment", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		commentAudit{ElementID: el.ID, Mentions: len(mentions)}); err != nil {
 		return nil, err
 	}
 	ids := mentionIDs(mentions)
-	payload := map[string]any{"comment_id": id, "excerpt": Excerpt(body, 160)}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindMention, ElementID: el.ID, ActorID: actor.MemberID,
-		Members: ids, Payload: payload}); err != nil {
+	payload := commentNotice{CommentID: id, Excerpt: Excerpt(body, 160)}
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindMention, ElementID: el.ID, ActorID: actor.MemberID,
+		Members: ids}, payload); err != nil {
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
-		Followers: true, Exclude: ids, Payload: payload}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindComment, ElementID: el.ID, ActorID: actor.MemberID,
+		Followers: true, Exclude: ids}, payload); err != nil {
 		return nil, err
 	}
 	return s.comment(ctx, tx, actor, id)
@@ -214,6 +215,7 @@ func (s *Service) EditComment(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			who = "l'autore del commento, " + c.AuthorName
 		}
 		if err := engine.RecordByAdmin(ctx, tx, actor, engine.ByAdmin{Action: "comment.edit", ElementID: c.ElementID, InPlaceOf: who,
+			// Extra è contenuto libero della traccia d'ufficio del nucleo.
 			Members: author, NeedReason: true, Extra: map[string]any{"comment_id": c.ID}}); err != nil {
 			return nil, err
 		}
@@ -222,16 +224,19 @@ func (s *Service) EditComment(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update comments set body = $2, body_text = $3, edited_at = now() where id = $1`,
-		c.ID, commentBody{Format: "markdown", Mentions: mentions}, body); err != nil {
+	content, err := commentJSON(mentions)
+	if err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, c.ElementID, actor.MemberID, "comment", "edited", map[string]any{"comment_id": c.ID}, nil); err != nil {
+	if err := collabsql.New(tx).UpdateComment(ctx, collabsql.UpdateCommentParams{ID: c.ID, Body: content, BodyText: body}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "comment.update", EntityType: "comment", EntityID: c.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": c.ElementID, "mentions": len(mentions)}}); err != nil {
+	if err := engine.AddActivity(ctx, tx, c.ElementID, actor.MemberID, "comment", "edited", commentActivity{CommentID: c.ID}, nil); err != nil {
+		return nil, err
+	}
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "comment.update", EntityType: "comment", EntityID: c.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		commentAudit{ElementID: c.ElementID, Mentions: len(mentions)}); err != nil {
 		return nil, err
 	}
 	old := map[string]bool{}
@@ -244,8 +249,8 @@ func (s *Service) EditComment(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			added = append(added, m.ID)
 		}
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindMention, ElementID: c.ElementID, ActorID: actor.MemberID,
-		Members: added, Payload: map[string]any{"comment_id": c.ID, "excerpt": Excerpt(body, 160)}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindMention, ElementID: c.ElementID, ActorID: actor.MemberID,
+		Members: added}, commentNotice{CommentID: c.ID, Excerpt: Excerpt(body, 160)}); err != nil {
 		return nil, err
 	}
 	return s.comment(ctx, tx, actor, c.ID)
@@ -260,18 +265,19 @@ func (s *Service) DeleteComment(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !c.CanDelete {
 		return engine.ErrForbidden
 	}
-	if _, err := tx.Exec(ctx, `update comments set deleted_at = now() where id = $1`, c.ID); err != nil {
+	q := collabsql.New(tx)
+	if err := q.DeleteComment(ctx, c.ID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update attachments set removed_at = now() where comment_id = $1 and removed_at is null`, c.ID); err != nil {
+	if err := q.RemoveCommentAttachments(ctx, c.ID); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, c.ElementID, actor.MemberID, "comment", "deleted", map[string]any{"comment_id": c.ID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, c.ElementID, actor.MemberID, "comment", "deleted", commentActivity{CommentID: c.ID}, nil); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "comment.delete", EntityType: "comment", EntityID: c.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": c.ElementID}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "comment.delete", EntityType: "comment", EntityID: c.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		commentDeleteAudit{ElementID: c.ElementID})
 }
 
 // lockComment carica e blocca il commento, verificando che l'elemento sia leggibile.
@@ -279,8 +285,7 @@ func (s *Service) lockComment(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !isUUID(commentID) {
 		return nil, engine.ErrNotFound
 	}
-	var elementID string
-	err := tx.QueryRow(ctx, `select element_id from comments where id = $1 and deleted_at is null for update`, commentID).Scan(&elementID)
+	elementID, err := collabsql.New(tx).LockComment(ctx, commentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -294,30 +299,20 @@ func (s *Service) lockComment(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 func (s *Service) comment(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Comment, error) {
-	var c Comment
-	var raw []byte
-	err := tx.QueryRow(ctx, `
-		select c.id, c.element_id, c.author_id, coalesce(m.display_name, case when c.author_id is null and c.body->>'rule' is not null then 'Regia (automazione)' else 'Utente rimosso' end), c.body_text, c.body, c.created_at, c.edited_at
-		  , (select e.unit_id from elements e where e.id = c.element_id)
-		from comments c left join members m on m.tenant_id = c.tenant_id and m.id = c.author_id
-		where c.id = $1 and c.deleted_at is null`, id).Scan(&c.ID, &c.ElementID, &c.AuthorID, &c.AuthorName, &c.Body, &raw, &c.CreatedAt, &c.EditedAt, &c.unitID)
+	r, err := collabsql.New(tx).CommentByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	var b commentBody
-	_ = json.Unmarshal(raw, &b)
-	c.Mentions = b.Mentions
-	if c.Mentions == nil {
-		c.Mentions = []Mention{}
-	}
+	c := Comment{ID: r.ID, ElementID: r.ElementID, AuthorID: r.AuthorID, AuthorName: r.AuthorName, Body: r.BodyText, CreatedAt: r.CreatedAt,
+		EditedAt: r.EditedAt, unitID: r.UnitID, Mentions: mentionsOf(r.Body)}
 	own := c.AuthorID != nil && *c.AuthorID == actor.MemberID
 	c.CanEdit = (own || engine.ActsAsAdmin(actor)) && canComment(actor, c.unitID)
 	c.CanDelete = own || actor.Has("*")
 	c.Attachments = []Attachment{}
-	atts, err := s.listAttachmentsWhere(ctx, tx, actor, "a.comment_id = $1", id)
+	atts, err := s.attachmentsOfComment(ctx, tx, actor, id)
 	if err != nil {
 		return nil, err
 	}
@@ -352,26 +347,15 @@ func ResolveMentions(ctx context.Context, tx pgx.Tx, body string) ([]Mention, er
 		}
 		occ = append(occ, prefixes)
 	}
-	rows, err := tx.Query(ctx, `select id::text, display_name, lower(display_name) from members
-		where status = 'active' and lower(display_name) = any($1) order by display_name, id`, cands)
+	rows, err := collabsql.New(tx).MembersNamed(ctx, cands)
 	if err != nil {
 		return nil, err
 	}
 	byName := map[string]Mention{}
-	for rows.Next() {
-		var mm Mention
-		var low string
-		if err := rows.Scan(&mm.ID, &mm.Name, &low); err != nil {
-			rows.Close()
-			return nil, err
+	for _, r := range rows {
+		if _, dup := byName[r.LowerName]; !dup { // omonimi: vince il primo, in ordine stabile
+			byName[r.LowerName] = Mention{ID: r.ID, Name: r.DisplayName}
 		}
-		if _, dup := byName[low]; !dup { // omonimi: vince il primo, in ordine stabile
-			byName[low] = mm
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	out := []Mention{}
 	got := map[string]bool{}

@@ -42,10 +42,20 @@ func NewCollab(o shared.Options) *collab.Service {
 	return collab.New(o.Engine, files, limit)
 }
 
+// commentsOut e attachmentsOut sono le risposte delle due liste.
+type commentsOut struct {
+	Items []collab.Comment `json:"items"`
+}
+
+type attachmentsOut struct {
+	Items    []collab.Attachment `json:"items"`
+	MaxBytes int64               `json:"max_bytes"`
+}
+
 func (s *Server) listComments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (commentsOut, error) {
 		items, err := s.Collab.Comments(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return commentsOut{Items: items}, err
 	})
 }
 
@@ -80,9 +90,9 @@ func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request, p *auth.P
 }
 
 func (s *Server) listAttachments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (attachmentsOut, error) {
 		items, err := s.Collab.Attachments(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"items": items, "max_bytes": s.Collab.MaxUpload}, err
+		return attachmentsOut{Items: items, MaxBytes: s.Collab.MaxUpload}, err
 	})
 }
 

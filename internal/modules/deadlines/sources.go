@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/deadlines/internal/deadlinessql"
 	"regia/internal/platform/rbac"
 )
 
@@ -68,38 +69,25 @@ const bodyJoin = `
 	    where st.request_id = %s order by st.ordinal limit 1) bd on true`
 
 func loadWaivers(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error) {
-	rows, err := tx.Query(ctx, `
-		select x.element_id::text, e.ref, re.ref, re.title, x.expires_on, x.stage, x.renewal_count,
-		       coalesce(wc.name, ''), coalesce(wc.key, ''), wc.max_renewals,
-		       coalesce(wc.notice_days, (select expiry_notice_days from requirement_settings limit 1), 14),
-		       coalesce(bd.id, ''), coalesce(bd.name, ''), coalesce(bd.kind, ''),
-		       exists (select 1 from ext_exception n where n.renewal_of = x.element_id and n.stage in ('draft','pending'))
-		from ext_exception x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join elements re on re.tenant_id = x.tenant_id and re.id = x.requirement_id and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
-		left join waiver_classes wc on wc.tenant_id = x.tenant_id and wc.id = x.waiver_class_id`+fmt.Sprintf(bodyJoin, "x.approval_request_id")+`
-		where x.stage in ('approved', 'expired') and x.expires_on >= $1::date - $2::int`, today, LookbackDays)
+	rows, err := deadlinessql.New(tx).WaiverItems(ctx, deadlinessql.WaiverItemsParams{Today: today, LookbackDays: LookbackDays})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []Item
-	for rows.Next() {
-		var it Item
-		var due time.Time
-		var stage string
+	for _, r := range rows {
+		it := Item{ID: r.ID, Key: r.Key, ObjectRef: r.ObjectRef, Object: r.Object, Renewals: int(r.Renewals), Class: r.Class, ClassKey: r.ClassKey,
+			BodyID: r.BodyID, Body: r.Body, BodyKind: r.BodyKind}
 		var maxR *int
-		var notice int
-		var renewing bool
-		if err := rows.Scan(&it.ID, &it.Key, &it.ObjectRef, &it.Object, &due, &stage, &it.Renewals, &it.Class, &it.ClassKey, &maxR, &notice,
-			&it.BodyID, &it.Body, &it.BodyKind, &renewing); err != nil {
-			return nil, err
+		if r.MaxRenewals != nil {
+			m := int(*r.MaxRenewals)
+			maxR = &m
 		}
+		notice := int(r.NoticeDays)
 		it.Kind, it.Ref, it.MaxRenewals = KindWaiver, it.Key, maxPtr(maxR)
 		it.Object = it.ObjectRef + " · " + it.Object
-		fill(&it, due, today, stage == "expired")
+		fill(&it, r.ExpiresOn, today, r.Stage == "expired")
 		it.Actions = []string{ActionOpen}
-		if !renewing && CanRenew(it.DaysLeft, notice, it.Renewals, maxR) {
+		if !r.Renewing && CanRenew(it.DaysLeft, notice, it.Renewals, maxR) {
 			it.Actions = append(it.Actions, ActionRenew)
 		}
 		if it.Status == statusInForce {
@@ -107,7 +95,7 @@ func loadWaivers(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.
 		}
 		out = append(out, it)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func fill(it *Item, due, today time.Time, expired bool) {
@@ -119,6 +107,8 @@ func fill(it *Item, due, today time.Time, expired bool) {
 	}
 }
 
+// loadVuln e loadStages restano in SQL testuale: la condizione di visibilità («del mio team») si compone per
+// attore con TeamExceptionSQL, che serve anche ad altri moduli, e ne cambia il testo e i parametri.
 func loadVuln(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time, kind, itemKind string) ([]Item, error) {
 	// Chi non legge le vulnerabilità rivede solo eccezioni e piani dei team di cui è referente.
 	scope, scopeArgs := vulnScope(actor, "x", 4)
@@ -234,24 +224,14 @@ func loadStages(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.T
 }
 
 func loadOverrides(ctx context.Context, tx pgx.Tx, actor engine.Actor, today time.Time) ([]Item, error) {
-	rows, err := tx.Query(ctx, `
-		select o.id::text, e.ref, e.title, o.environment, o.expires_at, coalesce(bd.id, ''), coalesce(bd.name, ''), coalesce(bd.kind, '')
-		from gate_overrides o
-		join elements e on e.tenant_id = o.tenant_id and e.id = o.application_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`+
-		fmt.Sprintf(bodyJoin, "o.approval_request_id")+`
-		where o.status = 'approved' and o.expires_at is not null and o.expires_at >= $1::date`, today)
+	rows, err := deadlinessql.New(tx).OverrideItems(ctx, today)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []Item
-	for rows.Next() {
-		var it Item
-		var title, env string
-		var exp time.Time
-		if err := rows.Scan(&it.ID, &it.ObjectRef, &title, &env, &exp, &it.BodyID, &it.Body, &it.BodyKind); err != nil {
-			return nil, err
-		}
+	for _, r := range rows {
+		it := Item{ID: r.ID, ObjectRef: r.ObjectRef, BodyID: r.BodyID, Body: r.Body, BodyKind: r.BodyKind}
+		title, env, exp := r.Title, r.Environment, *r.ExpiresAt
 		day := time.Date(exp.UTC().Year(), exp.UTC().Month(), exp.UTC().Day(), 0, 0, 0, 0, time.UTC)
 		it.Kind, it.Key, it.Ref, it.Application = KindOverride, "Override "+it.ObjectRef+" · "+env, it.ObjectRef, it.ObjectRef
 		it.Object = it.ObjectRef + " · " + title + " (" + env + ")"
@@ -259,5 +239,5 @@ func loadOverrides(ctx context.Context, tx pgx.Tx, actor engine.Actor, today tim
 		it.Actions = []string{ActionOpen, ActionRevoke}
 		out = append(out, it)
 	}
-	return out, rows.Err()
+	return out, nil
 }

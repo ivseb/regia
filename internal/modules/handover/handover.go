@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/handover/internal/handoversql"
+	"regia/internal/platform/sqlval"
 )
 
 // Tipi di voce del passaggio di consegne.
@@ -51,110 +53,107 @@ type List struct {
 	Items  []Item `json:"items"`
 }
 
-// queries: una query per tipo; $1 è la persona. Colonne: id, key, title, detail.
-var queries = map[string]string{
-	KindControl: `select x.element_id::text, e.ref, e.title, ''
-		from ext_control x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where x.owner_id = $1 and e.deleted_at is null order by sp.key, e.number`,
-	// Passi in attesa di lei: per nome, o in un insieme o per ruolo (il Security del reparto) di cui è rimasta l'unica.
-	KindApproval: `select st.id::text, coalesce(e.ref, ''), coalesce(e.title, nullif(rq.title, ''), rq.subject), st.ordinal::text
-		from approval_steps st
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		left join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where st.decision = 'pending' and rq.status = 'pending'
-		  and (st.approver_member_id = $1 or (st.approver_pool and not exists (
-		    select 1 from approval_step_members sm where sm.tenant_id = st.tenant_id and sm.step_id = st.id and sm.member_id <> $1)
-		    and exists (select 1 from approval_step_members sm where sm.tenant_id = st.tenant_id and sm.step_id = st.id and sm.member_id = $1))
-		    or (st.approver_role_key is not null
-		      and exists (select 1 from approval_step_assignees a where a.tenant_id = st.tenant_id and a.step_id = st.id and a.member_id = $1)
-		      and not exists (select 1 from approval_step_assignees a where a.tenant_id = st.tenant_id and a.step_id = st.id
-		        and (a.member_id <> $1 or a.group_id is not null))))
-		order by rq.requested_at, st.ordinal`,
-	// Presidente, segretario e membri degli organi (non archiviati): Key è il ruolo, Detail dice se il membro vota.
-	KindBody: `select b.id::text, x.role, b.name, x.detail from governance_bodies b
-		join lateral (
-		  select 'chair' as role, '' as detail, 1 as ord where b.chair_id = $1
-		  union all select 'secretary', '', 2 where b.secretary_id = $1
-		  union all select 'member', case when m.voting then 'voting' else 'nonvoting' end, 3
-		    from governance_body_members m where m.tenant_id = b.tenant_id and m.body_id = b.id and m.member_id = $1
-		) x on true
-		where not b.archived order by lower(b.name), x.ord`,
-	KindTeam:  `select id::text, '', name, '' from org_units where kind = 'team' and manager_id = $1 and not archived order by lower(name)`,
-	KindSpace: `select id::text, key, name, kind from spaces where lead_id = $1 and not archived order by lower(name)`,
-	KindUnit:  `select id::text, coalesce(code, ''), name, kind from org_units where kind <> 'team' and manager_id = $1 and not archived order by lower(name)`,
-	// Incarichi su un'unità dati di persona e ancora validi (non quelli che arrivano dall'IdP: li rifà la sincronizzazione).
-	KindAssignment: `select ra.id::text, '', u.name, r.name from role_assignments ra
-		join org_units u on u.tenant_id = ra.tenant_id and u.id = ra.unit_id
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		where ra.member_id = $1 and ra.revoked_at is null and ra.origin <> 'idp' and assignment_active(ra.valid_from, ra.expires_at)
-		order by lower(u.name), lower(r.name)`,
-	KindConfig: `select id::text, key, case when kind = '' then '' else kind end, area
-		from config_assignments where member_id = $1 order by area, kind, key`,
-	// Sostituzioni in corso o future in cui fa da sostituto: chi la nomina resterebbe scoperto.
-	KindDelegation: `select d.id::text, '', m.display_name, to_char(d.valid_to, 'YYYY-MM-DD')
-		from delegations d join members m on m.tenant_id = d.tenant_id and m.id = d.from_member_id
-		where d.to_member_id = $1 and d.valid_to > now() order by d.valid_from`,
-}
-
 // Load elenca ciò che resta alla persona: i ruoli sugli elementi aperti (non chiusi, non eliminati, non bozze)
 // e, per ogni altro tipo, la query dedicata.
 func Load(ctx context.Context, tx pgx.Tx, memberID string) (*List, error) {
 	if !engine.IsUUID(memberID) {
 		return nil, engine.ErrNotFound
 	}
-	h := &List{Items: []Item{}}
-	if err := tx.QueryRow(ctx, `select display_name from members where id = $1`, memberID).Scan(&h.Member); err != nil {
+	q := handoversql.New(tx)
+	name, err := q.MemberName(ctx, memberID)
+	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, engine.ErrNotFound
 		}
 		return nil, err
 	}
+	h := &List{Member: name, Items: []Item{}}
 	caps, err := engine.RoleCapsOf(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	// Ruoli sugli elementi aperti (non chiusi, non eliminati, non bozze).
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, et.name, r.key, r.name,
-		(select count(*) from role_assignments x where x.tenant_id = s.tenant_id and x.element_id = s.element_id and x.role_id = s.role_id
-		   and x.member_id is distinct from s.member_id)::int
-		from role_assignments s
-		join elements e on e.tenant_id = s.tenant_id and e.id = s.element_id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join element_types et on et.tenant_id = e.tenant_id and et.id = e.type_id
-		join roles r on r.tenant_id = s.tenant_id and r.id = s.role_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where s.member_id = $1 and e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
-		  and not (r.key = 'control_owner' and exists (select 1 from ext_control x where x.element_id = e.id and x.owner_id = $1))
-		order by et.name, sp.key, e.number, r.name`, memberID)
+	roles, err := q.RoleItems(ctx, memberID)
 	if err != nil {
 		return nil, err
 	}
-	var it Item
-	if _, err := pgx.ForEachRow(rows, []any{&it.ID, &it.Key, &it.Title, &it.Detail, &it.Role, &it.RoleName, &it.Others}, func() error {
-		x := it
-		x.Kind = KindRole
-		x.Single = caps[x.Role].Single
-		h.Items = append(h.Items, x)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range roles {
+		role := sqlval.Deref(r.Role)
+		h.Items = append(h.Items, Item{Kind: KindRole, ID: r.ID, Key: r.Key, Title: r.Title, Detail: r.Detail, Role: role,
+			RoleName: r.RoleName, Others: int(r.Others), Single: caps[role].Single})
 	}
 	for _, k := range Kinds[1:] {
-		rows, err := tx.Query(ctx, queries[k], memberID)
+		items, err := loadKind(ctx, q, k, memberID)
 		if err != nil {
 			return nil, err
 		}
-		var it Item
-		if _, err := pgx.ForEachRow(rows, []any{&it.ID, &it.Key, &it.Title, &it.Detail}, func() error {
-			x := it
-			x.Kind = k
-			h.Items = append(h.Items, x)
-			return nil
-		}); err != nil {
-			return nil, err
-		}
+		h.Items = append(h.Items, items...)
 	}
 	return h, nil
+}
+
+// itemOf compone una voce dalle quattro colonne comuni a tutti i tipi.
+func itemOf(kind, id, key, title, detail string) Item {
+	return Item{Kind: kind, ID: id, Key: key, Title: title, Detail: detail}
+}
+
+// loadKind legge le voci di un tipo; ogni tipo ha la sua query, con le stesse quattro colonne (id, chiave, titolo, dettaglio).
+func loadKind(ctx context.Context, q *handoversql.Queries, kind, memberID string) ([]Item, error) {
+	var out []Item
+	switch kind {
+	case KindControl:
+		rows, err := q.ControlItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, r.Key, r.Title, r.Detail))
+		}
+		return out, err
+	case KindApproval:
+		rows, err := q.ApprovalItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, r.Key, r.Title, r.Detail))
+		}
+		return out, err
+	case KindBody:
+		rows, err := q.BodyItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, r.Key, r.Title, r.Detail))
+		}
+		return out, err
+	case KindTeam:
+		rows, err := q.TeamItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, r.Key, r.Title, r.Detail))
+		}
+		return out, err
+	case KindSpace:
+		rows, err := q.SpaceItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, r.Key, r.Title, r.Detail))
+		}
+		return out, err
+	case KindUnit:
+		rows, err := q.UnitItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, r.Key, r.Title, r.Detail))
+		}
+		return out, err
+	case KindAssignment:
+		rows, err := q.AssignmentItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, r.Key, r.Title, r.Detail))
+		}
+		return out, err
+	case KindConfig:
+		rows, err := q.ConfigItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, sqlval.Deref(r.Key), r.Title, sqlval.Deref(r.Detail)))
+		}
+		return out, err
+	case KindDelegation:
+		rows, err := q.DelegationItems(ctx, memberID)
+		for _, r := range rows {
+			out = append(out, itemOf(kind, r.ID, r.Key, r.Title, r.Detail))
+		}
+		return out, err
+	}
+	return nil, nil
 }

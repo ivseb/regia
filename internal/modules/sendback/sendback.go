@@ -24,9 +24,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/engine/notify"
 	"regia/internal/modules/finance"
 	"regia/internal/modules/projects"
+	"regia/internal/modules/sendback/internal/sendbacksql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -95,14 +95,11 @@ func (s *Service) requestPhases(ctx context.Context, tx pgx.Tx) ([]string, error
 
 func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx) (*Settings, error) {
 	st := &Settings{}
-	var p *string
-	if err := tx.QueryRow(ctx, "select return_phase from demand_settings").Scan(&p); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	p, err := sendbacksql.New(tx).ReturnPhase(ctx)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	if p != nil {
-		st.ReturnPhase = *p
-	}
-	var err error
+	st.ReturnPhase = sqlval.Deref(p)
 	if st.Phases, err = s.requestPhases(ctx, tx); err != nil {
 		return nil, err
 	}
@@ -138,17 +135,16 @@ func (s *Service) PutSettings(ctx context.Context, tx pgx.Tx, a engine.Actor, ph
 			return nil, err
 		}
 		if effective(phase, phases) == "" {
+			// I parametri dell'errore sono liberi: li legge il catalogo di traduzione.
 			return nil, engine.InvalidParams("validation.sendback.phase_unknown", "return_phase", map[string]any{"phase": phase},
 				"la fase «%s» non esiste nel processo della richiesta", phase)
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into demand_settings (tenant_id, return_phase, updated_by, updated_at) values (app_tenant(), $1, $2, now())
-		on conflict (tenant_id) do update set return_phase = excluded.return_phase, updated_by = excluded.updated_by, updated_at = now()`,
-		sqlval.Nullable(phase), sqlval.Nullable(a.MemberID)); err != nil {
+	if err := sendbacksql.New(tx).SaveReturnPhase(ctx, sendbacksql.SaveReturnPhaseParams{ReturnPhase: sqlval.OptionalString(phase), UpdatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "demand.settings", EntityType: "demand_settings", EntityID: "",
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: map[string]any{"return_phase": phase}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.settings", EntityType: "demand_settings", EntityID: "",
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, settingsAudit{ReturnPhase: phase}); err != nil {
 		return nil, err
 	}
 	return s.GetSettings(ctx, tx)
@@ -207,67 +203,98 @@ type Return struct {
 	Variation         *Variation    `json:"variation,omitempty"`
 }
 
-const returnSelect = `select d.id::text, d.project_id::text, coalesce(p.ref, ''), p.title, d.request_id::text, coalesce(q.ref, ''), q.title,
-	d.review_id::text, d.outcome, d.reason, d.constraints_text, d.alternatives, d.from_phase, d.to_phase, d.status,
-	coalesce(cm.display_name, ''), d.created_at, coalesce(dm.display_name, ''), d.decided_at, d.decision_note, d.chosen_alternative, d.variation
-	from demand_returns d
-	join elements p on p.tenant_id = d.tenant_id and p.id = d.project_id
-	join elements q on q.tenant_id = d.tenant_id and q.id = d.request_id
-	left join members cm on cm.tenant_id = d.tenant_id and cm.id = d.created_by
-	left join members dm on dm.tenant_id = d.tenant_id and dm.id = d.decided_by`
+// returnOf legge una riga della tabella dei ritorni; l'identificativo della valutazione si risolve a parte.
+func returnOf(r sendbacksql.ReturnByIDRow) (Return, error) {
+	out := Return{ID: r.ID, ProjectID: r.ProjectID, ProjectKey: r.ProjectKey, ProjectTitle: r.ProjectTitle, RequestID: r.RequestID,
+		RequestKey: r.RequestKey, RequestTitle: r.RequestTitle, Outcome: r.Outcome, Reason: r.Reason, Constraints: r.ConstraintsText,
+		FromPhase: r.FromPhase, ToPhase: r.ToPhase, Status: r.Status, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, DecidedBy: r.DecidedBy,
+		DecidedAt: r.DecidedAt, DecisionNote: r.DecisionNote}
+	if r.ChosenAlternative != nil {
+		c := int(*r.ChosenAlternative)
+		out.ChosenAlternative = &c
+	}
+	if err := json.Unmarshal(r.Alternatives, &out.Alternatives); err != nil {
+		return out, err
+	}
+	if out.Alternatives == nil {
+		out.Alternatives = []Alternative{}
+	}
+	if len(r.Variation) > 0 {
+		out.Variation = &Variation{}
+		if err := json.Unmarshal(r.Variation, out.Variation); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
 
-func (s *Service) scanReturns(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]Return, error) {
-	rows, err := tx.Query(ctx, returnSelect+" "+where, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []Return{}
-	var reviewIDs []*string
-	for rows.Next() {
-		var r Return
-		var rev *string
-		var alts, vr []byte
-		if err := rows.Scan(&r.ID, &r.ProjectID, &r.ProjectKey, &r.ProjectTitle, &r.RequestID, &r.RequestKey, &r.RequestTitle, &rev, &r.Outcome, &r.Reason,
-			&r.Constraints, &alts, &r.FromPhase, &r.ToPhase, &r.Status, &r.CreatedBy, &r.CreatedAt, &r.DecidedBy, &r.DecidedAt, &r.DecisionNote,
-			&r.ChosenAlternative, &vr); err != nil {
+// withReviews converte le righe dei ritorni e vi aggiunge la valutazione da cui nascono.
+func (s *Service) withReviews(ctx context.Context, tx pgx.Tx, rows []sendbacksql.ReturnByIDRow) ([]Return, error) {
+	out := make([]Return, len(rows))
+	for i, row := range rows {
+		r, err := returnOf(row)
+		if err != nil {
 			return nil, err
 		}
-		if err := jsonUnmarshal(alts, &r.Alternatives); err != nil {
-			return nil, err
-		}
-		if r.Alternatives == nil {
-			r.Alternatives = []Alternative{}
-		}
-		if len(vr) > 0 {
-			r.Variation = &Variation{}
-			if err := jsonUnmarshal(vr, r.Variation); err != nil {
-				return nil, err
-			}
-		}
-		out = append(out, r)
-		reviewIDs = append(reviewIDs, rev)
+		out[i] = r
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	for i, id := range reviewIDs {
-		if id == nil {
+	q := sendbacksql.New(tx)
+	for i, row := range rows {
+		if row.ReviewID == nil {
 			continue
 		}
-		var rv ReviewRef
-		rv.ID = *id
-		err := tx.QueryRow(ctx, `select coalesce(e.ref, ''), e.title, coalesce(r.outcome_label, ''), r.decision_note
-			from ext_review r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id where r.element_id::text = $1`, *id).
-			Scan(&rv.Key, &rv.Title, &rv.OutcomeLabel, &rv.Note)
+		rv, err := q.ReturnReview(ctx, *row.ReviewID)
 		if err == nil {
-			out[i].Review = &rv
+			out[i].Review = &ReviewRef{ID: *row.ReviewID, Key: rv.Key, Title: rv.Title, OutcomeLabel: rv.OutcomeLabel, Note: rv.DecisionNote}
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+func (s *Service) returnByID(ctx context.Context, tx pgx.Tx, id string) ([]Return, error) {
+	rows, err := sendbacksql.New(tx).ReturnByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.withReviews(ctx, tx, rows)
+}
+
+func (s *Service) returnsOfRequest(ctx context.Context, tx pgx.Tx, requestID string) ([]Return, error) {
+	rows, err := sendbacksql.New(tx).ReturnsOfRequest(ctx, requestID)
+	if err != nil {
+		return nil, err
+	}
+	conv := make([]sendbacksql.ReturnByIDRow, len(rows))
+	for i, r := range rows {
+		conv[i] = sendbacksql.ReturnByIDRow(r)
+	}
+	return s.withReviews(ctx, tx, conv)
+}
+
+func (s *Service) openReturnsOfRequest(ctx context.Context, tx pgx.Tx, requestID string) ([]Return, error) {
+	rows, err := sendbacksql.New(tx).OpenReturnsOfRequest(ctx, requestID)
+	if err != nil {
+		return nil, err
+	}
+	conv := make([]sendbacksql.ReturnByIDRow, len(rows))
+	for i, r := range rows {
+		conv[i] = sendbacksql.ReturnByIDRow(r)
+	}
+	return s.withReviews(ctx, tx, conv)
+}
+
+func (s *Service) returnsOfProject(ctx context.Context, tx pgx.Tx, projectID string) ([]Return, error) {
+	rows, err := sendbacksql.New(tx).ReturnsOfProject(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	conv := make([]sendbacksql.ReturnByIDRow, len(rows))
+	for i, r := range rows {
+		conv[i] = sendbacksql.ReturnByIDRow(r)
+	}
+	return s.withReviews(ctx, tx, conv)
 }
 
 // ---------------------------------------------------------------------
@@ -312,11 +339,7 @@ func (s *Service) project(ctx context.Context, tx pgx.Tx, a engine.Actor, ref st
 
 // requestsOf: le richieste del progetto, come elementi letti dal sistema.
 func (s *Service) requestsOf(ctx context.Context, tx pgx.Tx, projectID string) ([]*engine.Element, error) {
-	rows, err := tx.Query(ctx, "select request_id::text from project_requests where project_id::text = $1 order by created_at", projectID)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := sendbacksql.New(tx).RequestIDsOfProject(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -404,7 +427,7 @@ func (s *Service) State(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		return nil, err
 	}
 	st.Configured, st.ReturnPhase = set.Configured, set.Effective
-	rets, err := s.scanReturns(ctx, tx, "where d.project_id::text = $1 order by d.created_at desc", pj.ID)
+	rets, err := s.returnsOfProject(ctx, tx, pj.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -416,20 +439,12 @@ func (s *Service) State(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 		}
 	}
 	if st.CanReturn || st.CanClose {
-		rows, err := tx.Query(ctx, `select r.element_id::text, coalesce(e.ref, ''), e.title, coalesce(r.outcome_label, ''), r.decision_note, r.work_package_id is not null
-			from ext_review r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id
-			where r.project_id::text = $1 and r.stage = 'concluded' and r.outcome_polarity = 'negative' and r.superseded_by is null
-			  and not exists (select 1 from demand_returns d where d.review_id = r.element_id)
-			order by r.decided_at desc nulls last`, pj.ID)
+		props, err := sendbacksql.New(tx).NegativeReviewProposals(ctx, pj.ID)
 		if err != nil {
 			return nil, err
 		}
-		var p Proposal
-		if _, err := pgx.ForEachRow(rows, []any{&p.ReviewID, &p.Key, &p.Title, &p.OutcomeLabel, &p.Note, &p.WorkPackage}, func() error {
-			st.Proposals = append(st.Proposals, p)
-			return nil
-		}); err != nil {
-			return nil, err
+		for _, p := range props {
+			st.Proposals = append(st.Proposals, Proposal{ReviewID: p.ReviewID, Key: p.Key, Title: p.Title, OutcomeLabel: p.OutcomeLabel, Note: p.DecisionNote, WorkPackage: p.WorkPackage})
 		}
 		if st.CanClose {
 			if st.BudgetReturns, err = s.fin.ProjectReturns(ctx, tx, pj.ID); err != nil {
@@ -439,7 +454,3 @@ func (s *Service) State(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	}
 	return st, nil
 }
-
-func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
-
-var _ = notify.KindPhase

@@ -23,6 +23,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/demandproject/internal/demandprojectsql"
 	"regia/internal/modules/docplan"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/regulated"
@@ -137,12 +138,6 @@ func Apply(ctx context.Context, tx pgx.Tx, d Deps, adminMemberID, lang string) (
 	return res, nil
 }
 
-func exists(ctx context.Context, tx pgx.Tx, sql string, args ...any) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, sql, args...).Scan(&ok)
-	return ok, err
-}
-
 // ---------------------------------------------------------------------
 // La richiesta in portafoglio
 
@@ -163,11 +158,8 @@ func applyFreeze(ctx context.Context, tx pgx.Tx, adminMemberID, lang string, res
 
 func applyRoles(ctx context.Context, tx pgx.Tx, lang string, res *Result) error {
 	// PMO di progetto: coordina il progetto (nei progetti piccoli fa anche il PM); lo nominano gli organi di governo.
-	rows, err := tx.Query(ctx, `select distinct kind from governance_bodies where not archived and kind <> 'other' order by kind`)
-	if err != nil {
-		return err
-	}
-	kinds, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := demandprojectsql.New(tx)
+	kinds, err := q.GovernanceBodyKinds(ctx)
 	if err != nil {
 		return err
 	}
@@ -180,35 +172,29 @@ func applyRoles(ctx context.Context, tx pgx.Tx, lang string, res *Result) error 
 		by = append(by, "body:"+k)
 	}
 	pmoName := pick(lang, "PMO di progetto", "Project PMO")
-	ok, err := exists(ctx, tx, `select exists (select 1 from roles where key = $1 and 'object' = any(scopes))`, roleProjectPMO)
+	ok, err := q.ObjectRoleExists(ctx, roleProjectPMO)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		caps := engine.MarshalRoleCaps(engine.RoleCaps{Plans: true, Single: true, ManagesDocuments: true, AppointedBy: by})
-		if _, err := tx.Exec(ctx, `insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, $4::jsonb, '{object}')
-			on conflict do nothing`,
-			db.NewID(), roleProjectPMO, pmoName, caps); err != nil {
+		if err := q.InsertObjectRole(ctx, demandprojectsql.InsertObjectRoleParams{ID: db.NewID(), Key: roleProjectPMO, Name: pmoName, Capabilities: caps}); err != nil {
 			return err
 		}
 	}
 	res.add("setting", roleProjectPMO, pick(lang, "Ruolo: ", "Role: ")+pmoName, !ok)
 	// È tra i ruoli che l'editor propone sul progetto, dopo quelli che ci sono già.
-	if _, err := tx.Exec(ctx, `insert into project_roles (tenant_id, role_id, required, inherit_from_request, ordinal)
-		select app_tenant(), id, false, false, coalesce((select max(ordinal) + 1 from project_roles), 0) from roles where key = $1
-		on conflict do nothing`, roleProjectPMO); err != nil {
+	if err := q.AddProjectRole(ctx, roleProjectPMO); err != nil {
 		return err
 	}
 	// PM d'area: più persone sullo stesso progetto, ciascuna sul suo work package; lo nomina il referente del team.
 	areaName := pick(lang, "PM d'area", "Area PM")
-	ok, err = exists(ctx, tx, `select exists (select 1 from roles where key = $1 and 'object' = any(scopes))`, roleAreaPM)
+	ok, err = q.ObjectRoleExists(ctx, roleAreaPM)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		if _, err := tx.Exec(ctx, `insert into roles (tenant_id, id, key, name, capabilities, scopes) values (app_tenant(), $1, $2, $3, $4::jsonb, '{object}')
-			on conflict do nothing`,
-			db.NewID(), roleAreaPM, areaName, engine.DefaultCapsJSON(roleAreaPM)); err != nil {
+		if err := q.InsertObjectRole(ctx, demandprojectsql.InsertObjectRoleParams{ID: db.NewID(), Key: roleAreaPM, Name: areaName, Capabilities: engine.DefaultCapsJSON(roleAreaPM)}); err != nil {
 			return err
 		}
 	}
@@ -220,29 +206,26 @@ func applyRoles(ctx context.Context, tx pgx.Tx, lang string, res *Result) error 
 // Campi «cosa si chiede»
 
 func applyFields(ctx context.Context, tx pgx.Tx, res *Result) error {
-	var typeID string
-	if err := tx.QueryRow(ctx, `select id::text from element_types where key = $1`, demand.TypeKey).Scan(&typeID); err != nil {
+	q := demandprojectsql.New(tx)
+	typeID, err := q.ElementTypeID(ctx, demand.TypeKey)
+	if err != nil {
 		return fmt.Errorf("tipo della richiesta: %w", err)
 	}
 	for _, f := range demand.AskFields() {
-		var fieldID string
-		err := tx.QueryRow(ctx, `select id::text from field_defs where key = $1`, f.Key).Scan(&fieldID)
+		fieldID, err := q.FieldDefID(ctx, f.Key)
 		isNew := errors.Is(err, pgx.ErrNoRows)
 		if err != nil && !isNew {
 			return err
 		}
 		if isNew {
 			fieldID = db.NewID()
-			if _, err := tx.Exec(ctx, `insert into field_defs (tenant_id, id, key, name, data_type, help, settings) values (app_tenant(), $1, $2, $3, 'text', $4, '{"markdown": true}'::jsonb)`,
-				fieldID, f.Key, f.Name, f.Help); err != nil {
+			if err := q.InsertMarkdownField(ctx, demandprojectsql.InsertMarkdownFieldParams{ID: fieldID, Key: f.Key, Name: f.Name, Help: f.Help}); err != nil {
 				return err
 			}
-		} else if _, err := tx.Exec(ctx, `update field_defs set settings = settings || '{"markdown": true}'::jsonb where id = $1 and coalesce(settings->>'markdown', '') <> 'true'`, fieldID); err != nil {
+		} else if err := q.MarkFieldMarkdown(ctx, fieldID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into type_fields (tenant_id, id, type_id, field_id, ordinal)
-			select app_tenant(), $1, $2, $3, coalesce((select max(ordinal) + 1 from type_fields where type_id = $2), 0)
-			where not exists (select 1 from type_fields where type_id = $2 and field_id = $3 and space_id is null)`, db.NewID(), typeID, fieldID); err != nil {
+		if err := q.AddTypeField(ctx, demandprojectsql.AddTypeFieldParams{ID: db.NewID(), TypeID: typeID, FieldID: fieldID}); err != nil {
 			return err
 		}
 		res.add("field", f.Key, f.Name, isNew)
@@ -258,7 +241,7 @@ func applySizeField(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, 
 		return err
 	}
 	f := &fb.Fields[0]
-	ok, err := exists(ctx, tx, `select exists (select 1 from field_defs where key = $1)`, f.Key)
+	ok, err := demandprojectsql.New(tx).FieldDefExists(ctx, f.Key)
 	if err != nil {
 		return err
 	}
@@ -280,8 +263,8 @@ func applySizeField(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, 
 // gemella di quella della fase di approvazione di oggi (stesse soglie e stessi approvatori) con gli esiti sulle
 // fasi del nuovo percorso. La politica di prima resta com'è: serve alle richieste già avviate.
 func applyBudgetPolicy(ctx context.Context, tx pgx.Tx, res *Result) error {
-	ok, err := exists(ctx, tx, `select exists (select 1 from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where t.key = $1 and lower(p.stage) = lower($2))`, demand.TypeKey, phaseBudget)
+	q := demandprojectsql.New(tx)
+	ok, err := q.BudgetPolicyExists(ctx, demandprojectsql.BudgetPolicyExistsParams{TypeKey: demand.TypeKey, Stage: phaseBudget})
 	if err != nil {
 		return err
 	}
@@ -291,20 +274,17 @@ func applyBudgetPolicy(ctx context.Context, tx pgx.Tx, res *Result) error {
 	}
 	outcomes := fmt.Sprintf(`{"approve": %q, "reject": "Respinta", "defer": %q}`, phasePortfolio, phaseTuning)
 	// La gemella di quella attiva della fase di approvazione corrente; se manca, la politica di partenza: lo sponsor decide.
-	tag, err := tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, type_id, stage, rules, active)
-		select p.tenant_id, gen_random_uuid(), $3, p.type_id, $4, jsonb_set(p.rules, '{outcomes}', $5::jsonb), true
-		from approval_policies p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where t.key = $1 and p.stage = $2 and p.active order by p.name limit 1`, demand.TypeKey, demand.ApprovalStage, policyName, phaseBudget, outcomes)
+	cloned, err := q.CloneBudgetPolicy(ctx, demandprojectsql.CloneBudgetPolicyParams{TypeKey: demand.TypeKey, SourceStage: demand.ApprovalStage,
+		Name: policyName, NewStage: phaseBudget, Outcomes: []byte(outcomes)})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() > 0 {
+	if cloned > 0 {
 		return nil
 	}
 	rules := fmt.Sprintf(`{"outcomes": %s, "rules": [{"when": {}, "steps": [{"approvers": [{"role": "sponsor"}]}]}]}`, outcomes)
-	_, err = tx.Exec(ctx, `insert into approval_policies (tenant_id, id, name, type_id, stage, rules)
-		select app_tenant(), $3, $4, id, $5, $1::jsonb from element_types where key = $2`, rules, demand.TypeKey, db.NewID(), policyName, phaseBudget)
-	return err
+	return q.InsertDefaultBudgetPolicy(ctx, demandprojectsql.InsertDefaultBudgetPolicyParams{Rules: []byte(rules), TypeKey: demand.TypeKey,
+		ID: db.NewID(), Name: policyName, Stage: phaseBudget})
 }
 
 // ---------------------------------------------------------------------
@@ -379,11 +359,7 @@ func applyRequestProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Ac
 }
 
 func applyProjectProcess(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor, res *Result) error {
-	rows, err := tx.Query(ctx, `select key from review_types where scope = 'work_package' and not archived`)
-	if err != nil {
-		return err
-	}
-	types, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	types, err := demandprojectsql.New(tx).WorkPackageReviewTypes(ctx)
 	if err != nil {
 		return err
 	}
@@ -1046,17 +1022,16 @@ func applyDocumentPlan(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Acto
 	tplName, body := brTemplate(lang)
 	// Il modello di pagina, comune a tutti gli spazi. Un modello con lo stesso nome già c'è: non si tocca, a meno
 	// che sia vuoto.
-	var tplBody *string
-	err := tx.QueryRow(ctx, `select body from kb_templates where key = $1 and space_id is null`, templateKey).Scan(&tplBody)
+	q := demandprojectsql.New(tx)
+	_, err := q.PageTemplateBody(ctx, templateKey)
 	tplNew := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !tplNew {
 		return err
 	}
 	if tplNew {
-		if _, err := tx.Exec(ctx, `insert into kb_templates (tenant_id, id, space_id, key, name, description, body, controlled, ordinal)
-			values (app_tenant(), $1, null, $2, $3, $4, $5, false, (select coalesce(max(ordinal), 0) + 10 from kb_templates where space_id is null))`,
-			db.NewID(), templateKey, tplName, pick(lang, "Il documento dei requisiti di business: parte dai dati della richiesta e si completa nel progetto.",
-				"The business requirements document: it starts from the request data and is completed in the project."), body); err != nil {
+		if err := q.InsertPageTemplate(ctx, demandprojectsql.InsertPageTemplateParams{ID: db.NewID(), Key: templateKey, Name: tplName,
+			Description: pick(lang, "Il documento dei requisiti di business: parte dai dati della richiesta e si completa nel progetto.",
+				"The business requirements document: it starts from the request data and is completed in the project."), Body: body}); err != nil {
 			return err
 		}
 	}
@@ -1110,8 +1085,8 @@ func firstPlanPhase(ctx context.Context, tx pgx.Tx, d Deps, actor engine.Actor) 
 	if d.Proj == nil {
 		return "", nil
 	}
-	var def string
-	if err := tx.QueryRow(ctx, `select default_template from project_settings limit 1`).Scan(&def); err != nil {
+	def, err := demandprojectsql.New(tx).DefaultPlanTemplate(ctx)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", nil
 		}

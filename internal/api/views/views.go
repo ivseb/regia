@@ -34,10 +34,15 @@ func (s *Server) auditView(r *http.Request, tx pgx.Tx, p *auth.Principal, action
 		ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r)})
 }
 
+// itemsOut è l'involucro «items» delle liste.
+type itemsOut[T any] struct {
+	Items []T `json:"items"`
+}
+
 func (s *Server) listViews(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[views.View], error) {
 		items, err := views.List(r.Context(), tx, viewerOf(p), r.URL.Query().Get("page"))
-		return map[string]any{"items": items}, err
+		return itemsOut[views.View]{Items: items}, err
 	})
 }
 
@@ -132,15 +137,15 @@ func (s *Server) defaultView(w http.ResponseWriter, r *http.Request, p *auth.Pri
 }
 
 func (s *Server) viewGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[views.Group], error) {
 		items, err := views.ShareGroups(r.Context(), tx, viewerOf(p))
-		return map[string]any{"items": items}, err
+		return itemsOut[views.Group]{Items: items}, err
 	})
 }
 
 func (s *Server) favoriteViews(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[views.Favorite], error) {
 		items, err := views.Favorites(r.Context(), tx, s.Engine, shared.ActorOf(r, p), viewerOf(p))
-		return map[string]any{"items": items}, err
+		return itemsOut[views.Favorite]{Items: items}, err
 	})
 }

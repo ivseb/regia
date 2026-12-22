@@ -8,6 +8,7 @@ import (
 	"regia/internal/api/shared"
 	"regia/internal/modules/assignments"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/separation"
 )
 
 func (s *Server) assignmentRoutes(mux *http.ServeMux) {
@@ -20,6 +21,16 @@ func (s *Server) assignmentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/elements/{id}/shares/{unit}", shared.InTenant(s.shareElement))
 	mux.HandleFunc("DELETE /api/v1/elements/{id}/shares/{unit}", shared.InTenant(s.unshareElement))
 	mux.HandleFunc("PUT /api/v1/elements/{id}/unit", shared.InTenant(s.setElementUnit))
+}
+
+// assignedOut è la risposta alla creazione di un incarico: identificativo e avvisi di separazione dei compiti.
+type assignedOut struct {
+	ID       string               `json:"id"`
+	Warnings []separation.Warning `json:"warnings"`
+}
+
+type memberAssignmentsOut struct {
+	Items []assignments.Assignment `json:"items"`
 }
 
 type unitAssignmentsOut struct {
@@ -45,9 +56,9 @@ func (s *Server) assignOnUnit(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (*assignedOut, error) {
 		id, warnings, err := assignments.Assign(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
-		return map[string]any{"id": id, "warnings": warnings}, err
+		return &assignedOut{ID: id, Warnings: warnings}, err
 	})
 }
 
@@ -75,9 +86,9 @@ func (s *Server) revokeAssignment(w http.ResponseWriter, r *http.Request, p *aut
 }
 
 func (s *Server) memberAssignments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*memberAssignmentsOut, error) {
 		items, err := assignments.ForMember(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return &memberAssignmentsOut{Items: items}, err
 	})
 }
 

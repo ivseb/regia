@@ -50,5 +50,5 @@ func (s *Server) todoElsewhere(w http.ResponseWriter, r *http.Request, p *auth.P
 		}
 		out = append(out, todoElsewhere{TenantID: m.TenantID, Total: total})
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+	shared.WriteJSON(w, http.StatusOK, itemsOut[todoElsewhere]{Items: out})
 }

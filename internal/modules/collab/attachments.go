@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/collab/internal/collabsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -42,34 +43,47 @@ func (s *Service) Attachments(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 func (s *Service) listAttachments(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string) ([]Attachment, error) {
-	return s.listAttachmentsWhere(ctx, tx, actor, "a.element_id = $1", elementID)
-}
-
-func (s *Service) listAttachmentsWhere(ctx context.Context, tx pgx.Tx, actor engine.Actor, where string, arg string) ([]Attachment, error) {
-	rows, err := tx.Query(ctx, `
-		select a.id, a.element_id, a.comment_id, a.author_id, coalesce(m.display_name, 'Utente rimosso'), a.name, a.mime_type,
-		       a.size_bytes, a.sha256, a.width, a.height, a.created_at
-		from attachments a left join members m on m.tenant_id = a.tenant_id and m.id = a.author_id
-		where `+where+` and a.removed_at is null
-		order by a.created_at, a.id limit 1000`, arg)
+	rows, err := collabsql.New(tx).AttachmentsOfElement(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []Attachment{}
-	for rows.Next() {
-		var a Attachment
-		var sum []byte
-		if err := rows.Scan(&a.ID, &a.ElementID, &a.CommentID, &a.authorID, &a.AuthorName, &a.Name, &a.MimeType,
-			&a.Size, &sum, &a.Width, &a.Height, &a.CreatedAt); err != nil {
-			return nil, err
-		}
-		a.SHA256 = hex.EncodeToString(sum)
-		a.Preview = InlineImage(a.MimeType)
-		a.CanDelete = (a.authorID != nil && *a.authorID == actor.MemberID) || actor.Has("*")
-		out = append(out, a)
+	out := make([]Attachment, len(rows))
+	for i, r := range rows {
+		out[i] = attachmentOf(actor, collabsql.AttachmentByIDRow(r))
 	}
-	return out, rows.Err()
+	return out, nil
+}
+
+func (s *Service) attachmentsOfComment(ctx context.Context, tx pgx.Tx, actor engine.Actor, commentID string) ([]Attachment, error) {
+	rows, err := collabsql.New(tx).AttachmentsOfComment(ctx, commentID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Attachment, len(rows))
+	for i, r := range rows {
+		out[i] = attachmentOf(actor, collabsql.AttachmentByIDRow(r))
+	}
+	return out, nil
+}
+
+func (s *Service) attachmentByID(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) ([]Attachment, error) {
+	rows, err := collabsql.New(tx).AttachmentByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Attachment, len(rows))
+	for i, r := range rows {
+		out[i] = attachmentOf(actor, r)
+	}
+	return out, nil
+}
+
+func attachmentOf(actor engine.Actor, r collabsql.AttachmentByIDRow) Attachment {
+	a := Attachment{ID: r.ID, ElementID: r.ElementID, CommentID: r.CommentID, AuthorName: r.AuthorName, Name: r.Name, MimeType: r.MimeType,
+		Size: r.SizeBytes, SHA256: hex.EncodeToString(r.Sha256), Width: r.Width, Height: r.Height, CreatedAt: r.CreatedAt, authorID: r.AuthorID}
+	a.Preview = InlineImage(a.MimeType)
+	a.CanDelete = (a.authorID != nil && *a.authorID == actor.MemberID) || actor.Has("*")
+	return a
 }
 
 // CanUpload: serve comment.write o element.write, oltre alla lettura dell'elemento; sull'organizzazione
@@ -106,8 +120,7 @@ func (s *Service) SaveAttachment(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if commentID != "" {
 		var ok bool
 		if isUUID(commentID) {
-			if err := tx.QueryRow(ctx, `select exists (select 1 from comments where id = $1 and element_id = $2
-				and author_id = $3 and deleted_at is null)`, commentID, el.ID, actor.MemberID).Scan(&ok); err != nil {
+			if ok, err = collabsql.New(tx).OwnCommentExists(ctx, collabsql.OwnCommentExistsParams{ID: commentID, ElementID: el.ID, AuthorID: actor.MemberID}); err != nil {
 				return nil, err
 			}
 		}
@@ -121,22 +134,20 @@ func (s *Service) SaveAttachment(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	id := db.NewID()
 	name = CleanName(name)
-	if _, err := tx.Exec(ctx, `insert into attachments (tenant_id, id, element_id, comment_id, author_id, name, mime_type,
-		size_bytes, sha256, storage_key, width, height)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		id, el.ID, sqlval.Nullable(commentID), actor.MemberID, name, b.Mime, b.Size, sum, "sha256/"+b.SHA256, b.Width, b.Height); err != nil {
+	if err := collabsql.New(tx).InsertAttachment(ctx, collabsql.InsertAttachmentParams{ID: id, ElementID: el.ID, CommentID: sqlval.OptionalString(commentID),
+		AuthorID: actor.MemberID, Name: name, MimeType: b.Mime, SizeBytes: b.Size, Sha256: sum, StorageKey: "sha256/" + b.SHA256,
+		Width: b.Width, Height: b.Height}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "attachment", "added",
-		map[string]any{"attachment_id": id, "name": name}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "attachment", "added", attachmentActivity{AttachmentID: id, Name: name}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "attachment.create", EntityType: "attachment", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": el.ID, "sha256": b.SHA256, "size": b.Size, "mime": b.Mime}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "attachment.create", EntityType: "attachment", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		attachmentCreateAudit{ElementID: el.ID, SHA256: b.SHA256, Size: b.Size, Mime: b.Mime}); err != nil {
 		return nil, err
 	}
-	atts, err := s.listAttachmentsWhere(ctx, tx, actor, "a.id = $1", id)
+	atts, err := s.attachmentByID(ctx, tx, actor, id)
 	if err != nil || len(atts) == 0 {
 		return nil, errors.Join(err, engine.ErrNotFound)
 	}
@@ -148,7 +159,7 @@ func (s *Service) Download(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if !isUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	atts, err := s.listAttachmentsWhere(ctx, tx, actor, "a.id = $1", id)
+	atts, err := s.attachmentByID(ctx, tx, actor, id)
 	if err != nil {
 		return nil, err
 	}
@@ -170,18 +181,18 @@ func (s *Service) RemoveAttachment(ctx context.Context, tx pgx.Tx, actor engine.
 	if !a.CanDelete {
 		return engine.ErrForbidden
 	}
-	tag, err := tx.Exec(ctx, `update attachments set removed_at = now() where id = $1 and removed_at is null`, a.ID)
+	n, err := collabsql.New(tx).RemoveAttachment(ctx, a.ID)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
 	if err := engine.AddActivity(ctx, tx, a.ElementID, actor.MemberID, "attachment", "removed",
-		map[string]any{"attachment_id": a.ID, "name": a.Name}, nil); err != nil {
+		attachmentActivity{AttachmentID: a.ID, Name: a.Name}, nil); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "attachment.remove", EntityType: "attachment", EntityID: a.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": a.ElementID, "sha256": a.SHA256}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "attachment.remove", EntityType: "attachment", EntityID: a.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		attachmentRemoveAudit{ElementID: a.ElementID, SHA256: a.SHA256})
 }

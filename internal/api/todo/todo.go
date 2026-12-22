@@ -169,7 +169,7 @@ func (s *Server) todoRoutes(mux *http.ServeMux) {
 func (s *Server) projectWaiting(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.WaitingOf(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return waitingOut(items), err
 	})
 }
 
@@ -629,9 +629,9 @@ func unreadMentions(ctx context.Context, tx pgx.Tx, memberID string) ([]notify.I
 }
 
 func (s *Server) listSilenced(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[string], error) {
 		ids, err := notify.Silenced(r.Context(), tx, p.MemberID)
-		return map[string]any{"items": ids}, err
+		return itemsOut[string]{Items: ids}, err
 	})
 }
 

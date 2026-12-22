@@ -172,10 +172,18 @@ func (s *Server) applyHandover(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "member.handover", EntityType: "member", EntityID: from,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"to": to, "to_name": toName, "moved": res.Moved, "reason": reason}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "member.handover", EntityType: "member", EntityID: from,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		handoverAudit{To: to, ToName: toName, Moved: res.Moved, Reason: reason}); err != nil {
 		return nil, err
 	}
 	return res, nil
+}
+
+// handoverAudit è il contenuto del registro per il passaggio di consegne.
+type handoverAudit struct {
+	To     string         `json:"to"`
+	ToName string         `json:"to_name"`
+	Moved  map[string]int `json:"moved"`
+	Reason string         `json:"reason"`
 }

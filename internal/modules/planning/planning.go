@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/planning/internal/planboardsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/sqlval"
@@ -107,66 +108,28 @@ func (s *Service) canPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	return engine.HasRole(ctx, tx, requestID, actor.MemberID, analystRoles)
 }
 
-const windowSelect = `
-	select r.id, r.ref, r.title, coalesce(o.name, ''), coalesce(o.category, ''),
-	       r.start_at, r.due_at, d.desired_date, d.regulatory_deadline, coalesce(d.is_mandatory, false), d.driver,
-	       (select count(*) from delivery_impacts x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
-	          and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) where x.request_id = r.id),
-	       (select count(*) from delivery_impacts x join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id
-	          and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.start_at is not null where x.request_id = r.id),
-	       coalesce(o.ordinal, 0),
-	       exists (select 1 from project_requests pr join elements pe on pe.tenant_id = pr.tenant_id and pe.id = pr.project_id
-	          and pe.deleted_at is null and (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id))
-	          left join options po on po.tenant_id=pe.tenant_id and po.id=pe.state_id
-	          where pr.request_id = r.id and coalesce(po.category,'') <> 'cancelled')
-	from elements r
-	join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id
-	join element_types t on t.tenant_id = r.tenant_id and t.id = r.type_id and t.key = 'business_request'
-	left join options o on o.tenant_id = r.tenant_id and o.id = r.state_id
-	left join ext_demand d on d.tenant_id = r.tenant_id and d.element_id = r.id
-	where r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id)) and not r.is_draft`
-
-func scanWindows(rows pgx.Rows) ([]RequestWindow, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (RequestWindow, error) {
-		var w RequestWindow
-		var start, end, desired, deadline *time.Time
-		err := r.Scan(&w.ID, &w.Key, &w.Title, &w.State, &w.StateCategory, &start, &end, &desired, &deadline,
-			&w.Mandatory, &w.Driver, &w.Impacts, &w.Scheduled, &w.PhaseIndex, &w.InProject)
-		w.Start, w.End, w.DesiredDate, w.RegulatoryDeadline = dateStr(start), dateStr(end), dateStr(desired), dateStr(deadline)
-		return w, err
-	})
+// windowOf compone la finestra di una richiesta dalla riga letta; le tre letture hanno la stessa forma.
+func windowOf(r planboardsql.RequestWindowRow) RequestWindow {
+	return RequestWindow{ID: r.ID, Key: r.Key, Title: r.Title, State: r.State, StateCategory: r.StateCategory,
+		Start: dateStr(r.StartAt), End: dateStr(r.DueAt), DesiredDate: dateStr(r.DesiredDate), RegulatoryDeadline: dateStr(r.RegulatoryDeadline),
+		Mandatory: r.IsMandatory, Driver: r.Driver, Impacts: int(r.Impacts), Scheduled: int(r.Scheduled), PhaseIndex: int(r.PhaseIndex), InProject: r.InProject}
 }
 
 func (s *Service) tasks(ctx context.Context, tx pgx.Tx, requestID string) ([]Task, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id, e.ref, ap.title, x.team_id, t.name, coalesce(o.name, ''), coalesce(o.category, ''),
-		       e.start_at, e.due_at, x.estimate_effort_days::float8,
-		       coalesce((select array_agg(rel.target_id::text order by rel.target_id) from relations rel
-		                 join relation_types rt on rt.tenant_id = rel.tenant_id and rt.id = rel.type_id and rt.key = 'depends_on'
-		                 where rel.source_id = e.id), '{}'),
-		       coalesce(unit_weekly_hours(t.id)::float8 / 8, 0)
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
-		where x.request_id = $1
-		order by e.start_at nulls last, e.number`, requestID)
+	rows, err := planboardsql.New(tx).ImpactTasks(ctx, requestID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Task, error) {
-		var t Task
-		var start, end *time.Time
-		err := r.Scan(&t.ID, &t.Key, &t.Application, &t.TeamID, &t.Team, &t.State, &t.StateCategory, &start, &end,
-			&t.EffortDays, &t.DependsOn, &t.Capacity)
-		t.Start, t.End = dateStr(start), dateStr(end)
+	out := make([]Task, len(rows))
+	for i, r := range rows {
+		t := Task{ID: r.ID, Key: r.Key, Application: r.Application, TeamID: r.TeamID, Team: r.Team, State: r.State, StateCategory: r.StateCategory,
+			Start: dateStr(r.StartAt), End: dateStr(r.DueAt), EffortDays: r.EffortDays, DependsOn: r.DependsOn, Capacity: r.Capacity}
 		if t.Capacity <= 0 {
 			t.Capacity = defaultCapacity
 		}
-		return t, err
-	})
+		out[i] = t
+	}
+	return out, nil
 }
 
 // GetPlan restituisce il piano della richiesta.
@@ -175,18 +138,14 @@ func (s *Service) GetPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, windowSelect+` and r.id = $1`, el.ID)
+	rows, err := planboardsql.New(tx).RequestWindow(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	ws, err := scanWindows(rows)
-	if err != nil {
-		return nil, err
-	}
-	if len(ws) == 0 {
+	if len(rows) == 0 {
 		return nil, engine.ErrNotFound
 	}
-	p := &Plan{Request: ws[0]}
+	p := &Plan{Request: windowOf(rows[0])}
 	if p.Tasks, err = s.tasks(ctx, tx, el.ID); err != nil {
 		return nil, err
 	}
@@ -220,9 +179,7 @@ func (s *Service) Schedule(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 	if end.Sub(start) > 5*365*24*time.Hour {
 		return nil, engine.InvalidCode("validation.planning.duration_too_long", "end", "durata eccessiva (massimo 5 anni)")
 	}
-	var requestID string
-	err := tx.QueryRow(ctx, `select x.request_id from delivery_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		where x.element_id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, impactID).Scan(&requestID)
+	requestID, err := planboardsql.New(tx).RequestOfImpact(ctx, impactID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -357,45 +314,38 @@ func (s *Service) ShiftRequest(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		}
 		return changes, nil
 	}
-	if _, err := tx.Exec(ctx, `update elements set start_at = $2, due_at = $3, updated_by = $4 where id = $1`,
-		el.ID, calendar.Day(start), calendar.Day(end), sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := planboardsql.New(tx).SetRequestWindow(ctx, planboardsql.SetRequestWindowParams{ID: el.ID, StartAt: calendar.Day(start), DueAt: calendar.Day(end),
+		UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "schedule", "window",
-		map[string]any{"start": startS, "end": endS}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "schedule", "window", windowPayload{Start: startS, End: endS}, nil); err != nil {
 		return nil, err
 	}
-	return changes, audit.Append(ctx, tx, audit.Event{Action: "plan.window", EntityType: requestType, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"start": startS, "end": endS}})
+	return changes, audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.window", EntityType: requestType, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, windowPayload{Start: startS, End: endS})
 }
 
 // save scrive le date cambiate, aggiorna la finestra della richiesta (inviluppo degli
 // impatti pianificati) e registra storia e audit.
 func (s *Service) save(ctx context.Context, tx pgx.Tx, actor engine.Actor, requestID string, g *graph, changes []Change) error {
+	q := planboardsql.New(tx)
 	for _, c := range changes {
 		n := g.nodes[c.ID]
-		if _, err := tx.Exec(ctx, `update elements set start_at = $2, due_at = $3, version = version + 1, updated_by = $4 where id = $1`,
-			c.ID, *n.start, *n.end, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.SetImpactDates(ctx, planboardsql.SetImpactDatesParams{ID: c.ID, StartAt: *n.start, DueAt: *n.end, UpdatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return err
 		}
-		if err := engine.AddActivity(ctx, tx, c.ID, actor.MemberID, "schedule", c.Cause,
-			map[string]any{"start": c.Start, "end": c.End}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, c.ID, actor.MemberID, "schedule", c.Cause, windowPayload{Start: c.Start, End: c.End}, nil); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update elements r set start_at = w.s, due_at = w.e from (
-			select min(e.start_at) s, max(e.due_at) e from delivery_impacts x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.start_at is not null
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled') w
-		where r.id = $1 and w.s is not null`, requestID); err != nil {
+	if err := q.FitRequestWindow(ctx, requestID); err != nil {
 		return err
 	}
 	if len(changes) == 0 {
 		return nil
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "plan.update", EntityType: requestType, EntityID: requestID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"changes": changes}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "plan.update", EntityType: requestType, EntityID: requestID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, changesAudit{Changes: changes})
 }
 
 // Roadmap elenca le richieste aperte (o tutte) con finestra, fasi e scadenze.
@@ -404,17 +354,24 @@ func (s *Service) Roadmap(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	if !actor.HasSomewhere("element.read") {
 		return nil, engine.ErrForbidden
 	}
-	q := windowSelect
-	if !includeClosed {
-		q += ` and coalesce(o.category, '') not in ('done', 'cancelled')`
-	}
-	rows, err := tx.Query(ctx, q+` order by coalesce(r.start_at, d.desired_date::timestamptz, d.regulatory_deadline::timestamptz, r.created_at), r.number limit 1000`)
-	if err != nil {
-		return nil, err
-	}
-	list, err := scanWindows(rows)
-	if err != nil {
-		return nil, err
+	pq := planboardsql.New(tx)
+	list := []RequestWindow{}
+	if includeClosed {
+		rows, err := pq.FullRoadmap(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			list = append(list, windowOf(planboardsql.RequestWindowRow(r)))
+		}
+	} else {
+		rows, err := pq.OpenRoadmap(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			list = append(list, windowOf(planboardsql.RequestWindowRow(r)))
+		}
 	}
 	t, err := engine.LoadType(ctx, tx, requestType)
 	if err != nil {
@@ -466,20 +423,16 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 		return nil, engine.DateInvalid("from", "intervallo non valido (AAAA-MM-GG, al massimo 3 anni)")
 	}
 	from, to = monday(from), monday(to).AddDate(0, 0, 6)
-	rows, err := tx.Query(ctx, `select id, name, coalesce(unit_weekly_hours(id)::float8 / 8, 0) from org_units where kind = 'team' and not archived order by name`)
+	teamRows, err := planboardsql.New(tx).TeamsForLoad(ctx)
 	if err != nil {
 		return nil, err
 	}
-	teams, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TeamLoad, error) {
-		var t TeamLoad
-		err := r.Scan(&t.ID, &t.Name, &t.Capacity)
-		if t.Capacity <= 0 {
-			t.Capacity = defaultCapacity
+	teams := make([]TeamLoad, len(teamRows))
+	for i, r := range teamRows {
+		teams[i] = TeamLoad{ID: r.ID, Name: r.Name, Capacity: r.Capacity}
+		if teams[i].Capacity <= 0 {
+			teams[i].Capacity = defaultCapacity
 		}
-		return t, err
-	})
-	if err != nil {
-		return nil, err
 	}
 	// I calendari si leggono una volta sola: ogni team ha il suo (team, sede o predefinito).
 	cals, err := calendar.Load(ctx, tx)
@@ -506,30 +459,22 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 	if err := applyAbsences(ctx, tx, teams, idx, from, to); err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `
-		select x.team_id, e.start_at, e.due_at, x.estimate_effort_days::float8
-		from delivery_impacts x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.team_id is not null and e.start_at is not null and e.due_at is not null and x.estimate_effort_days > 0
-		  and coalesce(o.category, '') not in ('done', 'cancelled') and e.start_at <= $2 and e.due_at >= $1`, from, to)
+	efforts, err := planboardsql.New(tx).TeamEfforts(ctx, planboardsql.TeamEffortsParams{FromAt: from, ToAt: to})
 	if err != nil {
 		return nil, err
 	}
-	var teamID string
-	var st, en time.Time
-	var effort float64
-	_, err = pgx.ForEachRow(rows, []any{&teamID, &st, &en, &effort}, func() error {
-		i, ok := idx[teamID]
+	for _, e := range efforts {
+		i, ok := idx[e.TeamID]
 		if !ok {
-			return nil
+			continue
 		}
 		cal := teams[i].cal
+		st, en := e.StartAt, e.DueAt
 		n := cal.Workdays(st, en)
 		if n == 0 {
-			return nil
+			continue
 		}
-		per := effort / float64(n)
+		per := e.EffortDays / float64(n)
 		for d := calendar.Day(st); !d.After(calendar.Day(en)); d = d.AddDate(0, 0, 1) {
 			if d.Before(from) || d.After(to) || !cal.Workday(d) {
 				continue
@@ -537,14 +482,13 @@ func (s *Service) Load(ctx context.Context, tx pgx.Tx, actor engine.Actor, fromS
 			j := int(monday(d).Sub(from).Hours() / 24 / 7)
 			teams[i].Weeks[j].Load += per
 		}
-		return nil
-	})
+	}
 	for i := range teams {
 		for j := range teams[i].Weeks {
 			teams[i].Weeks[j].Load = math.Round(teams[i].Weeks[j].Load*10) / 10
 		}
 	}
-	return teams, err
+	return teams, nil
 }
 
 func firstErr(err, fallback error) error {

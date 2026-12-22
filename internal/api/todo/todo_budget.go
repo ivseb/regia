@@ -52,8 +52,14 @@ func (s *Server) budgetAsk(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return out, err
 	}
-	sent, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindBudget, ElementID: el.ID, ActorID: actor.MemberID, Members: who,
-		Payload: map[string]any{"event": todo.BudgetAskEvent, "title": el.Title}})
+	sent, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindBudget, ElementID: el.ID, ActorID: actor.MemberID, Members: who},
+		budgetAskNotice{Event: todo.BudgetAskEvent, Title: el.Title})
 	out.Sent = len(sent)
 	return out, err
+}
+
+// budgetAskNotice è il contenuto della notifica ai preparatori del budget.
+type budgetAskNotice struct {
+	Event string `json:"event"`
+	Title string `json:"title"`
 }

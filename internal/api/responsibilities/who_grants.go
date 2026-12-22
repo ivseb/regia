@@ -22,8 +22,12 @@ func (s *Server) grantorRoutes(mux *http.ServeMux) {
 
 func (s *Server) grantors(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	me := shared.ActorOf(r, p).MemberID
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (grantorsOut, error) {
 		names, err := admin.GrantorNames(r.Context(), tx, me)
-		return map[string]any{"names": names}, err
+		return grantorsOut{Names: names}, err
 	})
+}
+
+type grantorsOut struct {
+	Names []string `json:"names"`
 }

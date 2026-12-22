@@ -10,9 +10,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/deadlines/internal/deadlinessql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
+	"regia/internal/platform/sqlval"
 )
 
 // Tipi di richiesta a cui una classe si applica.
@@ -88,6 +90,7 @@ func (c Case) Facts() engine.Facts {
 }
 
 // Extra sono i dati della richiesta per «Chi approva» (approval.Facts.Extra): la classe assegnata e il resto.
+// La mappa è il contenuto libero che il nucleo di «Chi approva» si aspetta (approval.Facts.Extra).
 func (c Case) Extra(class *Class) map[string]any {
 	m := map[string]any{"waiver_type": c.Tipo, "renewal": c.Rinnovo}
 	if c.Gravita != "" {
@@ -99,40 +102,28 @@ func (c Case) Extra(class *Class) map[string]any {
 	return m
 }
 
-const selectClass = `select id::text, key, name, applies_to, condition, max_days, max_renewals, notice_days, body_kind,
-	ratify_in_meeting, source, ordinal, archived from waiver_classes`
-
-func scanClass(row pgx.Row) (*Class, error) {
-	c := &Class{}
-	err := row.Scan(&c.ID, &c.Key, &c.Name, &c.AppliesTo, &c.Condition, &c.MaxDays, &c.MaxRenewals, &c.NoticeDays, &c.BodyKind,
-		&c.RatifyInMeeting, &c.Source, &c.Ordinal, &c.Archived)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.ErrNotFound
-	}
-	return c, err
+func classOf(r deadlinessql.ClassByIDRow) Class {
+	return Class{ID: r.ID, Key: r.Key, Name: r.Name, AppliesTo: r.AppliesTo, Condition: r.Condition, MaxDays: int(r.MaxDays),
+		MaxRenewals: int(r.MaxRenewals), NoticeDays: int(r.NoticeDays), BodyKind: r.BodyKind, RatifyInMeeting: r.RatifyInMeeting,
+		Source: r.Source, Ordinal: int(r.Ordinal), Archived: r.Archived}
 }
 
 // ListClasses elenca le classi in ordine; le archiviate solo se richiesto.
 func ListClasses(ctx context.Context, tx pgx.Tx, archived bool) ([]Class, error) {
-	q := selectClass
-	if !archived {
-		q += " where not archived"
-	}
-	rows, err := tx.Query(ctx, q+" order by ordinal, key")
-	if err != nil {
-		return nil, err
-	}
+	q := deadlinessql.New(tx)
 	out := []Class{}
-	for rows.Next() {
-		c, err := scanClass(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
+	if archived {
+		rows, err := q.ListAllClasses(ctx)
+		for _, r := range rows {
+			out = append(out, classOf(deadlinessql.ClassByIDRow(r)))
 		}
-		out = append(out, *c)
+		return out, err
 	}
-	rows.Close()
-	return out, rows.Err()
+	rows, err := q.ListActiveClasses(ctx)
+	for _, r := range rows {
+		out = append(out, classOf(deadlinessql.ClassByIDRow(r)))
+	}
+	return out, err
 }
 
 // ClassByID legge una classe (anche archiviata); nil se l'id è vuoto.
@@ -140,7 +131,15 @@ func ClassByID(ctx context.Context, tx pgx.Tx, id string) (*Class, error) {
 	if id == "" {
 		return nil, nil
 	}
-	return scanClass(tx.QueryRow(ctx, selectClass+" where id::text = $1", id))
+	r, err := deadlinessql.New(tx).ClassByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	c := classOf(r)
+	return &c, nil
 }
 
 // Assign sceglie la classe del caso: la prima, per ordinale, che vale per il tipo e la cui condizione è vera.
@@ -191,6 +190,7 @@ func (in *ClassInput) check() error {
 		return engine.TooLong("condition", 2000, "la condizione è troppo lunga")
 	}
 	if _, err := engine.ParseCondition(in.Condition); err != nil {
+		// I parametri dell'errore sono liberi: li legge il catalogo di traduzione.
 		return engine.InvalidParams("validation.waivers.condition_invalid", "condition", map[string]any{"error": err.Error()}, "la condizione non è valida: %v", err)
 	}
 	if in.MaxDays < 1 || in.MaxDays > 1095 {
@@ -211,16 +211,9 @@ func (in *ClassInput) check() error {
 	return nil
 }
 
-func auditClass(ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "waiver_class", EntityID: id,
-		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: payload})
-}
-
-func nullText(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
+func auditClass(ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "waiver_class", EntityID: id,
+		ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP}, payload)
 }
 
 // CreateClass crea una classe (chi amministra processi, vulnerabilità o l'organizzazione).
@@ -238,26 +231,33 @@ func CreateClass(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ClassInp
 	if in.NoticeDays != nil {
 		notice = *in.NoticeDays
 	}
-	ord := 0
-	if in.Ordinal != nil {
-		ord = *in.Ordinal
-	} else if err := tx.QueryRow(ctx, "select coalesce(max(ordinal), 0) + 10 from waiver_classes").Scan(&ord); err != nil {
-		return nil, err
+	q := deadlinessql.New(tx)
+	var ord int32
+	if in.Ordinal == nil {
+		var err error
+		if ord, err = q.NextClassOrdinal(ctx); err != nil {
+			return nil, err
+		}
 	}
-	var dup bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from waiver_classes where key = $1)", in.Key).Scan(&dup); err != nil {
+	dup, err := q.ClassKeyExists(ctx, in.Key)
+	if err != nil {
 		return nil, err
 	}
 	if dup {
 		return nil, engine.Duplicate("key", "c'è già una classe con questa chiave")
 	}
+	if in.Ordinal != nil {
+		if ord, err = sqlval.Int32(*in.Ordinal); err != nil {
+			return nil, err
+		}
+	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into waiver_classes (tenant_id, id, key, name, applies_to, condition, max_days, max_renewals, notice_days,
-		body_kind, ratify_in_meeting, source, ordinal) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		id, in.Key, in.Name, in.AppliesTo, in.Condition, in.MaxDays, in.MaxRenewals, notice, nullText(in.BodyKind), in.RatifyInMeeting, in.Source, ord); err != nil {
+	if err := q.InsertClass(ctx, deadlinessql.InsertClassParams{ID: id, Key: in.Key, Name: in.Name, AppliesTo: in.AppliesTo, Condition: in.Condition,
+		MaxDays: int32(in.MaxDays), MaxRenewals: int32(in.MaxRenewals), NoticeDays: int32(notice), BodyKind: sqlval.OptionalString(in.BodyKind),
+		RatifyInMeeting: in.RatifyInMeeting, Source: in.Source, Ordinal: ord}); err != nil {
 		return nil, err
 	}
-	if err := auditClass(ctx, tx, actor, "waiver_class.create", id, map[string]any{"key": in.Key, "max_days": in.MaxDays, "max_renewals": in.MaxRenewals}); err != nil {
+	if err := auditClass(ctx, tx, actor, "waiver_class.create", id, classCreateAudit{Key: in.Key, MaxDays: in.MaxDays, MaxRenewals: in.MaxRenewals}); err != nil {
 		return nil, err
 	}
 	return ClassByID(ctx, tx, id)
@@ -287,12 +287,16 @@ func UpdateClass(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, 
 	if in.Archived != nil {
 		archived = *in.Archived
 	}
-	if _, err := tx.Exec(ctx, `update waiver_classes set name = $2, applies_to = $3, condition = $4, max_days = $5, max_renewals = $6, notice_days = $7,
-		body_kind = $8, ratify_in_meeting = $9, source = $10, ordinal = $11, archived = $12 where id::text = $1`,
-		id, in.Name, in.AppliesTo, in.Condition, in.MaxDays, in.MaxRenewals, notice, nullText(in.BodyKind), in.RatifyInMeeting, in.Source, ord, archived); err != nil {
+	ord32, err := sqlval.Int32(ord)
+	if err != nil {
 		return nil, err
 	}
-	if err := auditClass(ctx, tx, actor, "waiver_class.update", id, map[string]any{"key": cur.Key, "max_days": in.MaxDays, "max_renewals": in.MaxRenewals, "archived": archived}); err != nil {
+	if err := deadlinessql.New(tx).UpdateClass(ctx, deadlinessql.UpdateClassParams{ID: id, Name: in.Name, AppliesTo: in.AppliesTo, Condition: in.Condition,
+		MaxDays: int32(in.MaxDays), MaxRenewals: int32(in.MaxRenewals), NoticeDays: int32(notice), BodyKind: sqlval.OptionalString(in.BodyKind),
+		RatifyInMeeting: in.RatifyInMeeting, Source: in.Source, Ordinal: ord32, Archived: archived}); err != nil {
+		return nil, err
+	}
+	if err := auditClass(ctx, tx, actor, "waiver_class.update", id, classUpdateAudit{Key: cur.Key, MaxDays: in.MaxDays, MaxRenewals: in.MaxRenewals, Archived: archived}); err != nil {
 		return nil, err
 	}
 	return ClassByID(ctx, tx, id)

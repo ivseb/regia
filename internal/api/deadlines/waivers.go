@@ -26,14 +26,25 @@ func (s *Server) waiversRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/governance/bodies/{id}/to-ratify", shared.InTenant((&governancehttp.Server{State: s.State}).BodyToRatify))
 }
 
+// classesOut è la risposta dell'elenco delle classi di deroga, con i tipi di scadenza tra cui sceglierle.
+type classesOut struct {
+	Items []deadlines.Class `json:"items"`
+	Kinds []kindOut         `json:"kinds"`
+}
+
+type kindOut struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+}
+
 func (s *Server) waiverClasses(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := deadlines.ListClasses(r.Context(), tx, r.URL.Query().Get("archived") == "1")
-		kinds := []map[string]string{}
+		kinds := []kindOut{}
 		for _, k := range deadlines.Kinds() {
-			kinds = append(kinds, map[string]string{"kind": k.Kind, "label": k.Label})
+			kinds = append(kinds, kindOut{Kind: k.Kind, Label: k.Label})
 		}
-		return map[string]any{"items": list, "kinds": kinds}, err
+		return classesOut{Items: list, Kinds: kinds}, err
 	})
 }
 

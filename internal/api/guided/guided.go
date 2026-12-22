@@ -70,8 +70,15 @@ func (s *Server) guidedRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+b+"/{id}/suggest", shared.InTenant(s.guidedSuggest))
 }
 
+// guidedAuditPayload è il contenuto dell'evento di registro di una modifica della bozza guidata.
+type guidedAuditPayload struct {
+	Action   string `json:"action"`
+	Revision int    `json:"revision"`
+}
+
 func guidedAudit(ctx context.Context, tx pgx.Tx, a engine.Actor, id, op string, rev int) error {
-	return audit.Append(ctx, tx, audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Action: "demand.guide", EntityType: "guided_draft", EntityID: id, Payload: map[string]any{"action": op, "revision": rev}})
+	return audit.AppendPayload(ctx, tx, audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Action: "demand.guide", EntityType: "guided_draft", EntityID: id},
+		guidedAuditPayload{Action: op, Revision: rev})
 }
 
 func (s *Server) guidedConfigure(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -293,6 +300,7 @@ func (s *Server) guideEdit(ctx context.Context, tx pgx.Tx, a engine.Actor, d *gu
 			if a.MemberID != d.Owner {
 				return nil, engine.ErrForbidden
 			}
+			// Data è il contenuto libero del modulo del portale: le chiavi dipendono dal canale configurato.
 			draft, err := s.Report.SaveDraft(ctx, tx, a, "", report.DraftInput{
 				Entry: in.Entry, Type: demand.TypeKey, Title: title, Data: map[string]any{"description": text},
 			})

@@ -37,7 +37,7 @@ func (s *Server) whereExists(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	key := strings.TrimSpace(r.URL.Query().Get("key"))
 	out := []doveOrg{}
 	if !elementKeyRe.MatchString(key) {
-		shared.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+		shared.WriteJSON(w, http.StatusOK, itemsOut[doveOrg]{Items: out})
 		return
 	}
 	for _, m := range p.Tenants {
@@ -54,5 +54,5 @@ func (s *Server) whereExists(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			out = append(out, doveOrg{TenantID: m.TenantID, Name: m.Name})
 		}
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
+	shared.WriteJSON(w, http.StatusOK, itemsOut[doveOrg]{Items: out})
 }

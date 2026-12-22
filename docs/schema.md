@@ -120,6 +120,20 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Organizzazioni, account, ruoli iniziali, impostazioni e lingue | [tenantsql](../internal/platform/tenant/internal/tenantsql) |
 | AI: impostazioni, fornitori, budget, chiamate, conversazioni e proposte | [aisql](../internal/ai/internal/aisql) |
 | Wiki personale dell’AI: pagine, revisioni, condivisioni e stato | [wikisql](../internal/ai/wiki/internal/wikisql) |
+| Ruoli, campi, politica del budget e modello di pagina del modello di avvio | [demandprojectsql](../internal/modules/demandproject/internal/demandprojectsql) |
+| Modello di avvio SDLC regolato | [regulatedsql](../internal/modules/regulated/internal/regulatedsql) |
+| Ritorni alla richiesta, decisioni del business e proposte dalle valutazioni | [sendbacksql](../internal/modules/sendback/internal/sendbacksql) |
+| Query tipizzate delle voci di «Da fare» | [todosql](../internal/modules/todo/internal/todosql) |
+| Regole, coda dei reparti e incarichi da regola dell'identità aziendale | [identityrulessql](../internal/modules/identityrules/internal/identityrulessql) |
+| Incarichi sulle unità, impatto, condivisioni e unità responsabile | [assignmentssql](../internal/modules/assignments/internal/assignmentssql) |
+| Bozze della guida alla stesura, collaboratori e corrispondenze con il catalogo | [guidedsql](../internal/modules/guided/internal/guidedsql) |
+| Viste salvate, preferiti e predefinite delle liste | [viewssql](../internal/modules/views/internal/viewssql) |
+| Passaggio di consegne di una persona | [handoversql](../internal/modules/handover/internal/handoversql) |
+| Commenti e allegati degli elementi | [collabsql](../internal/modules/collab/internal/collabsql) |
+| Pianificazione delle richieste: finestre, carico dei team, cabina | [planboardsql](../internal/modules/planning/internal/planboardsql) |
+| Scadenze di deroghe, eccezioni e override; classi di deroga | [deadlinessql](../internal/modules/deadlines/internal/deadlinessql) |
+| Pagina Responsabilità: copertura degli incarichi e regole di governo | [responsibilitiessql](../internal/modules/responsibilities/internal/responsibilitiessql) |
+| Mappa d'insieme dei processi | [processmapsql](../internal/modules/processmap/internal/processmapsql) |
 | Visibilità di un elemento e ruoli | [visibilitysql](../internal/engine/internal/visibilitysql) |
 
 Installa sqlc v1.30.0 nel PATH. Imposta `PILOT_URL` con la connessione a un

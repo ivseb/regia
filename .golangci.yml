@@ -57,9 +57,12 @@ linters:
             - "${base-path}/internal/modules/**"
             - "!${base-path}/internal/modules/access/*.go"
             - "!${base-path}/internal/modules/architecture/*.go"
+            - "!${base-path}/internal/modules/assignments/*.go"
             - "!${base-path}/internal/modules/change/*.go"
             - "!${base-path}/internal/modules/changemodel/*.go"
+            - "!${base-path}/internal/modules/collab/*.go"
             - "!${base-path}/internal/modules/continuity/*.go"
+            - "!${base-path}/internal/modules/deadlines/*.go"
             - "!${base-path}/internal/modules/demand/*.go"
             - "!${base-path}/internal/modules/demandproject/*.go"
             - "!${base-path}/internal/modules/devsecops/**"
@@ -69,17 +72,23 @@ linters:
             - "!${base-path}/internal/modules/finance/*.go"
             - "!${base-path}/internal/modules/governance/*.go"
             - "!${base-path}/internal/modules/grc/*.go"
+            - "!${base-path}/internal/modules/guided/*.go"
+            - "!${base-path}/internal/modules/handover/*.go"
+            - "!${base-path}/internal/modules/identityrules/*.go"
             - "!${base-path}/internal/modules/importer/*.go"
             - "!${base-path}/internal/modules/knowledge/*.go"
+            - "!${base-path}/internal/modules/planning/*.go"
             - "!${base-path}/internal/modules/portfolio/*.go"
             - "!${base-path}/internal/modules/privacy/*.go"
             - "!${base-path}/internal/modules/problems/*.go"
+            - "!${base-path}/internal/modules/processmap/*.go"
             - "!${base-path}/internal/modules/programs/*.go"
             - "!${base-path}/internal/modules/projects/*.go"
             - "!${base-path}/internal/modules/regulated/*.go"
             - "!${base-path}/internal/modules/reorg/*.go"
             - "!${base-path}/internal/modules/report/*.go"
             - "!${base-path}/internal/modules/requirements/*.go"
+            - "!${base-path}/internal/modules/responsibilities/*.go"
             - "!${base-path}/internal/modules/reviews/*.go"
             - "!${base-path}/internal/modules/risk/*.go"
             - "!${base-path}/internal/modules/sandbox/*.go"
@@ -89,6 +98,7 @@ linters:
             - "!${base-path}/internal/modules/suppliers/*.go"
             - "!${base-path}/internal/modules/testmgmt/*.go"
             - "!${base-path}/internal/modules/todo/*.go"
+            - "!${base-path}/internal/modules/views/*.go"
             - "!${base-path}/internal/modules/work/*.go"
         access:
           list-mode: lax
@@ -142,6 +152,7 @@ linters:
             - regia/internal/modules/projects$ # La richiesta apre il progetto e ne segue le tranche e l’avanzamento.
             - regia/internal/modules/regulated$ # Il processo verifica il campo di dimensionamento previsto per le richieste regolamentate.
             - regia/internal/modules/reviews$ # Le transizioni aprono le revisioni previste dal processo.
+            - regia/internal/modules/demandproject/internal/demandprojectsql$ # Ruoli, campi, politica del budget e modello di pagina del modello di avvio.
 
         # I connettori e gli scenari usano il proprio modulo. Le dipendenze
         # esterne del pacchetto radice non si estendono ai sottopacchetti.
@@ -282,6 +293,7 @@ linters:
             - regia/internal/modules/reviews$ # La configurazione installa i modelli di revisione del processo.
             - regia/internal/modules/sectest$ # La configurazione stabilisce la frequenza dei test di sicurezza.
             - regia/internal/modules/testmgmt$ # La configurazione imposta i criteri di uscita dal collaudo e i limiti sui difetti.
+            - regia/internal/modules/regulated/internal/regulatedsql$ # Modello di avvio SDLC regolato.
         report:
           list-mode: lax
           files: ["${base-path}/internal/modules/report/*.go"]
@@ -326,6 +338,7 @@ linters:
           allow:
             - regia/internal/modules/finance$ # Il ritorno al proponente mostra l’anteprima e registra gli effetti sul bilancio.
             - regia/internal/modules/projects$ # Il ritorno verifica il tipo di progetto e il permesso di pianificazione.
+            - regia/internal/modules/sendback/internal/sendbacksql$ # Ritorni alla richiesta, decisioni del business e proposte dalle valutazioni.
         testmgmt:
           list-mode: lax
           files: ["${base-path}/internal/modules/testmgmt/*.go"]
@@ -342,6 +355,7 @@ linters:
           allow:
             - regia/internal/modules/demand$ # Le attività di bilancio distinguono le richieste già presentate.
             - regia/internal/modules/report$ # Il contesto delle decisioni usa le impostazioni del portale dei report.
+            - regia/internal/modules/todo/internal/todosql$ # Query tipizzate delle voci di «Da fare».
         work:
           list-mode: lax
           files: ["${base-path}/internal/modules/work/*.go"]
@@ -415,6 +429,66 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/suppliers/internal/vendorsql$ # Fornitori, affidamenti, incarichi di collaudo e lavoro del portale.
+        identityrules:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/identityrules/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/identityrules/internal/identityrulessql$ # Regole, coda dei reparti e incarichi da regola dell'identità aziendale.
+        assignments:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/assignments/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/assignments/internal/assignmentssql$ # Incarichi sulle unità, impatto, condivisioni e unità responsabile.
+        guided:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/guided/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/guided/internal/guidedsql$ # Bozze della guida alla stesura, collaboratori e corrispondenze con il catalogo.
+        views:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/views/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/views/internal/viewssql$ # Viste salvate, preferiti e predefinite delle liste.
+        handover:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/handover/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/handover/internal/handoversql$ # Passaggio di consegne di una persona.
+        collab:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/collab/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/collab/internal/collabsql$ # Commenti e allegati degli elementi.
+        planning:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/planning/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/planning/internal/planboardsql$ # Pianificazione delle richieste: finestre, carico dei team, cabina.
+        deadlines:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/deadlines/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/deadlines/internal/deadlinessql$ # Scadenze di deroghe, eccezioni e override; classi di deroga.
+        responsibilities:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/responsibilities/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/responsibilities/internal/responsibilitiessql$ # Pagina Responsabilità: copertura degli incarichi e regole di governo.
+        processmap:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/processmap/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/processmap/internal/processmapsql$ # Mappa d'insieme dei processi.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.

@@ -74,6 +74,7 @@ func enforce(ctx context.Context, tx pgx.Tx, a engine.Actor, unitID string, in I
 	override := engine.ByAdminReasonOf(ctx)
 	if !engine.ActsAsAdmin(a) || override == "" {
 		roles, members := separation.Names(cs)
+		// I parametri dell'errore sono liberi: li legge il catalogo di traduzione.
 		return nil, "", engine.InvalidParams("validation.separation.blocked", "role_id",
 			map[string]any{"roles": roles, "members": members, "can_override": engine.ActsAsAdmin(a)},
 			"i ruoli %s sono incompatibili per %s: l'organizzazione non consente di assegnarli insieme", roles, members)

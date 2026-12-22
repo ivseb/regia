@@ -50,7 +50,8 @@ func setMandates(ctx context.Context, tx pgx.Tx, a engine.Actor, in mandateInput
 	if in.Note == "" || len([]rune(in.Note)) > 1000 {
 		return engine.Invalid("note", "Indica la motivazione entro 1.000 caratteri")
 	}
-	ev := audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, EntityType: "responsibilities", Payload: map[string]any{"note": in.Note}}
+	ev := audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, EntityType: "responsibilities"}
+	payload := mandateAudit{Note: in.Note}
 	switch in.Action {
 	case "rules":
 		ev.Action = "responsibilities.rules"
@@ -58,8 +59,7 @@ func setMandates(ctx context.Context, tx pgx.Tx, a engine.Actor, in mandateInput
 		if err != nil {
 			return err
 		}
-		ev.Payload["before"] = old
-		ev.Payload["after"] = in.Rules
+		payload.Before, payload.After = &old, &in.Rules
 		changed, err := responsibilities.SaveRules(ctx, tx, in.Rules, in.Revision)
 		if err != nil {
 			return err
@@ -91,5 +91,12 @@ func setMandates(ctx context.Context, tx pgx.Tx, a engine.Actor, in mandateInput
 	default:
 		return engine.Invalid("action", "Operazione non prevista")
 	}
-	return audit.Append(ctx, tx, ev)
+	return audit.AppendPayload(ctx, tx, ev, payload)
+}
+
+// mandateAudit è il contenuto del registro: prima e dopo ci sono solo per le regole.
+type mandateAudit struct {
+	Note   string      `json:"note"`
+	Before *rbac.Rules `json:"before,omitempty"`
+	After  *rbac.Rules `json:"after,omitempty"`
 }
