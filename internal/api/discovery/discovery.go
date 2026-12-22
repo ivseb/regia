@@ -174,16 +174,16 @@ func (e *discoveryEnv) index(tx pgx.Tx, q string, offset int) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]any{"items": items, "create": e.admin || create, "admin": e.admin}
-	if e.admin {
-		out["repositories"] = repos
-		out["creators"], err = dsc.ListCreators(e.ctx, tx)
+	base := indexResponse{Items: items, Create: e.admin || create, Admin: e.admin}
+	if !e.admin {
+		return base, nil
 	}
-	return out, err
+	creators, err := dsc.ListCreators(e.ctx, tx)
+	return adminIndexResponse{indexResponse: base, Repositories: repos, Creators: creators}, err
 }
 
-func (e *discoveryEnv) auditDiscovery(tx pgx.Tx, id, op string, extra map[string]any) error {
-	return audit.Append(e.ctx, tx, audit.Event{ActorAccountID: e.actor.AccountID, ActorMemberID: e.actor.MemberID, IP: e.actor.IP, Action: "discovery." + op, EntityType: "discovery", EntityID: id, Payload: extra})
+func (e *discoveryEnv) auditDiscovery(tx pgx.Tx, id, op string, extra any) error {
+	return audit.AppendPayload(e.ctx, tx, audit.Event{ActorAccountID: e.actor.AccountID, ActorMemberID: e.actor.MemberID, IP: e.actor.IP, Action: "discovery." + op, EntityType: "discovery", EntityID: id}, extra)
 }
 
 func (e *discoveryEnv) member(tx pgx.Tx, id string) error {
@@ -252,7 +252,7 @@ func (e *discoveryEnv) start(tx pgx.Tx, in discoveryRequest) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"id": id}, e.auditDiscovery(tx, id, in.Action, map[string]any{"member": in.Member})
+	return map[string]string{"id": id}, e.auditDiscovery(tx, id, in.Action, startAudit{Member: in.Member})
 }
 
 func (e *discoveryEnv) override(tx pgx.Tx, id, reason string) (any, error) {
@@ -266,7 +266,7 @@ func (e *discoveryEnv) override(tx pgx.Tx, id, reason string) (any, error) {
 	if _, err = e.load(tx, id, false); err != nil {
 		return nil, err
 	}
-	return map[string]string{"id": id}, e.auditDiscovery(tx, id, "override", map[string]any{"reason": reason, "minutes": 15})
+	return map[string]string{"id": id}, e.auditDiscovery(tx, id, "override", overrideAudit{Reason: reason, Minutes: 15})
 }
 
 func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {
@@ -284,7 +284,7 @@ func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {
 	if len(records)+len(sources) == 0 {
 		return nil, engine.ErrNotFound
 	}
-	return map[string]any{"records": records, "sources": sources}, nil
+	return historyResponse{Records: records, Sources: sources}, nil
 }
 
 func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any, error) {
@@ -343,8 +343,9 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"production_scope": live, "release_scope": releases, "space": h, "people": people, "sources": sources, "records": notes, "links": links, "ai": reason == "", "ai_reason": reason, "configure": e.admin, "repositories": repos, "source_targets": targets,
-		"demand": !e.off["demand"] && e.actor.Has("element.write"), "projects": !e.off["projects"] && e.actor.Has("projects.plan"),
-		"knowledge": !e.off["knowledge"], "architecture": !e.off["architecture"] && e.actor.Has("element.read"),
-		"repository": len(repos) > 0, "vulnerability_scope": devsecopshttp.SeesVulns(e.p)}, nil
+	return viewResponse{ProductionScope: live, ReleaseScope: releases, Space: h, People: people, Sources: sources, Records: notes, Links: links,
+		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos, SourceTargets: targets,
+		Demand: !e.off["demand"] && e.actor.Has("element.write"), Projects: !e.off["projects"] && e.actor.Has("projects.plan"),
+		Knowledge: !e.off["knowledge"], Architecture: !e.off["architecture"] && e.actor.Has("element.read"),
+		Repository: len(repos) > 0, VulnerabilityScope: devsecopshttp.SeesVulns(e.p)}, nil
 }

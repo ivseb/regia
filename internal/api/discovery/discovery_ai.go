@@ -12,12 +12,10 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/ai"
-	guidedhttp "regia/internal/api/guided"
 	"regia/internal/api/shared"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/connectors/github"
 	dsc "regia/internal/modules/discovery"
-	"regia/internal/modules/knowledge"
 	"regia/internal/platform/auth"
 )
 
@@ -125,20 +123,17 @@ func (s *Server) discoveryInput(tx pgx.Tx, e *discoveryEnv, id string, in discov
 			return c, x
 		}
 		switch data := item.(type) {
-		case map[string]any:
-			if hits, ok := data["hits"].([]knowledge.SearchHit); ok {
-				for _, hit := range hits {
-					var b strings.Builder
-					for _, seg := range hit.Excerpt {
-						b.WriteString(seg.Text)
-					}
-					c.add(hit.Key+" · "+hit.Title, b.String())
+		case knowledgeHits:
+			for _, hit := range data.Hits {
+				var b strings.Builder
+				for _, seg := range hit.Excerpt {
+					b.WriteString(seg.Text)
 				}
+				c.add(hit.Key+" · "+hit.Title, b.String())
 			}
-			if hits, ok := data["matches"].([]guidedhttp.GuideMatch); ok {
-				for _, hit := range hits {
-					c.add(hit.Key, hit.Code+" "+hit.App+" "+hit.Capability+" "+hit.Via)
-				}
+		case applicationMatches:
+			for _, hit := range data.Matches {
+				c.add(hit.Key, hit.Code+" "+hit.App+" "+hit.Capability+" "+hit.Via)
 			}
 		}
 	}
@@ -290,7 +285,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 					return x
 				}
 				if len(info.Repositories) > 0 {
-					return e.auditDiscovery(tx, id, "repository.read", map[string]any{"files": len(info.Files)})
+					return e.auditDiscovery(tx, id, "repository.read", repositoryFilesAudit{Files: len(info.Files)})
 				}
 				return nil
 			})
@@ -298,7 +293,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 				fail(err)
 				return
 			}
-			shared.WriteJSON(w, 200, map[string]any{"evidence": info, "snapshot": digest})
+			shared.WriteJSON(w, 200, evidenceResponse{Evidence: info, Snapshot: digest})
 			return
 		}
 		if input.Mapping["snapshot"] != digest || info.MissingRef || (input.Mapping["scope"] != "" && (info.Quota || info.Unavailable || len(info.Files) == 0)) {
@@ -316,7 +311,7 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 			if x := recheck(tx); x != nil {
 				return x
 			}
-			return e.auditDiscovery(tx, id, "repository.read", map[string]any{"commit": commit})
+			return e.auditDiscovery(tx, id, "repository.read", repositoryCommitAudit{Commit: commit})
 		})
 		if err != nil {
 			fail(err)
@@ -368,17 +363,17 @@ func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth
 				return x
 			}
 		}
-		return e.auditDiscovery(tx, id, "ai."+in.Task, map[string]any{"tokens": out.Tokens, "sources": len(in.Sources)})
+		return e.auditDiscovery(tx, id, "ai."+in.Task, assistantAudit{Tokens: out.Tokens, Sources: len(in.Sources)})
 	})
 	if err != nil {
 		fail(err)
 		return
 	}
 	if len(missing) > 0 {
-		shared.WriteJSON(w, 200, map[string]any{"remaining": len(missing) - 1, "partial": true, "cost": out.Cost, "tokens": out.Tokens})
+		shared.WriteJSON(w, 200, partialResponse{Remaining: len(missing) - 1, Partial: true, Cost: out.Cost, Tokens: out.Tokens})
 		return
 	}
-	shared.WriteJSON(w, 200, map[string]any{"result": out, "labels": c.Labels, "personal": input.Private, "cost": out.Cost, "tokens": out.Tokens})
+	shared.WriteJSON(w, 200, resultResponse{Result: out, Labels: c.Labels, Personal: input.Private, Cost: out.Cost, Tokens: out.Tokens})
 }
 
 // A role or a membership may be revoked while the provider is working.

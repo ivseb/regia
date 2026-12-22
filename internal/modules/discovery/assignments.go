@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/discovery/internal/discoverysql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -73,35 +74,31 @@ func Assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, discoveryID stri
 	if _, err := closeHeld(ctx, tx, actor, discoveryID, g.Holder, reason); err != nil {
 		return Granted{}, err
 	}
-	var out Granted
-	err := tx.QueryRow(ctx, `insert into role_assignments (tenant_id, role_id, discovery_id, member_id, group_id, holder_unit_id,
-		valid_from, expires_at, origin, reason, granted_by)
-		select app_tenant(), r.id, $2, $3, $4, $5, now(), ($6::text::date + 1)::timestamptz, 'manual', $7, $8
-		from roles r where r.key = $1 and 'discovery' = any(r.scopes)
-		returning id::text, role_id::text`,
-		key, discoveryID, sqlval.Nullable(g.Holder.Member), sqlval.Nullable(g.Holder.Group), sqlval.Nullable(g.Holder.Unit),
-		sqlval.Nullable(g.Until), reason, sqlval.Nullable(actor.MemberID)).Scan(&out.ID, &out.RoleID)
-	return out, err
+	row, err := discoverysql.New(tx).AssignRole(ctx, discoverysql.AssignRoleParams{RoleKey: &key, DiscoveryID: discoveryID,
+		Member: sqlval.OptionalString(g.Holder.Member), Grp: sqlval.OptionalString(g.Holder.Group), Unit: sqlval.OptionalString(g.Holder.Unit),
+		Until: sqlval.OptionalString(g.Until), Reason: &reason, GrantedBy: sqlval.OptionalString(actor.MemberID)})
+	return Granted{ID: row.ID, RoleID: row.RoleID}, err
 }
 
 // checkHolder verifica che il titolare esista e non sia il proprietario, che ha già tutto.
 func checkHolder(ctx context.Context, tx pgx.Tx, discoveryID string, h Holder) error {
 	var ok bool
 	var err error
+	q := discoverysql.New(tx)
 	switch {
 	case h.Member != "":
-		err = tx.QueryRow(ctx, `select exists(select from members where id=$1 and status='active' and member_type='standard')`, h.Member).Scan(&ok)
+		ok, err = q.ActiveStandardMember(ctx, h.Member)
 		if err == nil && ok {
 			var owner bool
-			err = tx.QueryRow(ctx, `select exists(select from discoveries where id=$1 and owner_id=$2)`, discoveryID, h.Member).Scan(&owner)
+			owner, err = q.IsOwner(ctx, discoverysql.IsOwnerParams{DiscoveryID: discoveryID, Member: h.Member})
 			if owner {
 				return engine.ErrConflict
 			}
 		}
 	case h.Group != "":
-		err = tx.QueryRow(ctx, `select exists(select from groups where id=$1)`, h.Group).Scan(&ok)
+		ok, err = q.GroupExists(ctx, h.Group)
 	default:
-		err = tx.QueryRow(ctx, `select exists(select from org_units where id=$1 and not archived and kind <> 'supplier')`, h.Unit).Scan(&ok)
+		ok, err = q.UnitExists(ctx, h.Unit)
 	}
 	if err != nil {
 		return err
@@ -114,12 +111,8 @@ func checkHolder(ctx context.Context, tx pgx.Tx, discoveryID string, h Holder) e
 
 // closeHeld chiude gli incarichi validi del titolare sulla Discovery e restituisce quanti erano.
 func closeHeld(ctx context.Context, tx pgx.Tx, actor engine.Actor, discoveryID string, h Holder, reason string) (int64, error) {
-	tag, err := tx.Exec(ctx, `update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
-		revoked_by = nullif($5, '')::uuid, revoke_reason = $6
-		where discovery_id = $1 and revoked_at is null and (expires_at is null or expires_at > now())
-		and member_id is not distinct from $2::uuid and group_id is not distinct from $3::uuid and holder_unit_id is not distinct from $4::uuid`,
-		discoveryID, sqlval.Nullable(h.Member), sqlval.Nullable(h.Group), sqlval.Nullable(h.Unit), actor.MemberID, reason)
-	return tag.RowsAffected(), err
+	return discoverysql.New(tx).CloseHeld(ctx, discoverysql.CloseHeldParams{DiscoveryID: discoveryID,
+		Member: sqlval.OptionalString(h.Member), Grp: sqlval.OptionalString(h.Group), Unit: sqlval.OptionalString(h.Unit), RevokedBy: actor.MemberID, Reason: &reason})
 }
 
 // Revoked è l'incarico chiuso: di chi era, per scartare le sintesi di chi ha perso l'accesso.
@@ -138,16 +131,12 @@ func Revoke(ctx context.Context, tx pgx.Tx, actor engine.Actor, discoveryID, ass
 		return Revoked{}, engine.InvalidCode("validation.assignment.reason", "reason", "scrivi il motivo dell'incarico")
 	}
 	var out Revoked
-	var member, group, unit *string
-	err := tx.QueryRow(ctx, `update role_assignments set expires_at = greatest(now(), valid_from), revoked_at = now(),
-		revoked_by = nullif($3, '')::uuid, revoke_reason = $4
-		where id = $1 and discovery_id = $2 and revoked_at is null and (expires_at is null or expires_at > now())
-		returning member_id::text, group_id::text, holder_unit_id::text, role_id::text`,
-		assignmentID, discoveryID, actor.MemberID, reason).Scan(&member, &group, &unit, &out.RoleID)
+	r, err := discoverysql.New(tx).RevokeAssignment(ctx, discoverysql.RevokeAssignmentParams{ID: assignmentID, DiscoveryID: discoveryID, RevokedBy: actor.MemberID, Reason: &reason})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, engine.ErrNotFound
 	}
-	out.Holder = Holder{Member: sqlval.Deref(member), Group: sqlval.Deref(group), Unit: sqlval.Deref(unit)}
+	out.RoleID = r.RoleID
+	out.Holder = Holder{Member: sqlval.Deref(r.MemberID), Group: sqlval.Deref(r.GroupID), Unit: sqlval.Deref(r.HolderUnitID)}
 	return out, err
 }
 
@@ -174,6 +163,5 @@ func ForgetSummaries(ctx context.Context, tx pgx.Tx, discoveryID string, h Holde
 	if h.Member != "" {
 		return DeleteMemberSummaries(ctx, tx, discoveryID, h.Member)
 	}
-	_, err := tx.Exec(ctx, `delete from discovery_summaries where discovery_id=$1`, discoveryID)
-	return err
+	return discoverysql.New(tx).DeleteSummaries(ctx, discoveryID)
 }

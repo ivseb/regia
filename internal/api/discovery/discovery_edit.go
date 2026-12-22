@@ -42,9 +42,9 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		return nil, engine.ErrForbidden
 	}
 	touched := true
-	result := map[string]any{"id": id}
+	result := editResult{ID: id}
 	var err error
-	meta := map[string]any{}
+	var meta editAudit
 	switch in.Action {
 	case "archive", "restore":
 		if !managesDiscovery(h) {
@@ -55,7 +55,7 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		if !managesDiscovery(h) {
 			return nil, engine.ErrForbidden
 		}
-		err = s.discoveryAccess(tx, e, h, in, meta)
+		err = s.discoveryAccess(tx, e, h, in, &meta)
 	case "source":
 		if !dsc.Valid(in.Title, 240) || !dsc.Valid(in.Text, 300000) || !slices.Contains([]string{"interview", "note", "document", "minutes"}, in.Kind) {
 			return nil, engine.InvalidValue("source", "Verifica titolo e contenuto della fonte.")
@@ -84,14 +84,14 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		var dupe string
 		dupe, err = dsc.DuplicateSource(ctx, tx, id, hash, in.Private)
 		if err == nil {
-			return map[string]any{"id": dupe, "duplicate": true}, nil
+			return duplicateResult{ID: dupe, Duplicate: true}, nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 		err = dsc.InsertSource(ctx, tx, id, in.ID, in.Version+1, in.Title, in.Kind, in.Text, hash, in.Private)
 		touched = !in.Private
-		result["id"] = in.ID
+		result.ID = in.ID
 	case "note":
 		if !in.Content.Valid(in.Kind) {
 			return nil, engine.InvalidValue("content", "Verifica testo, date, requisiti e titoli delle attività.")
@@ -150,16 +150,12 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 			}
 		}
 		err = dsc.InsertNote(ctx, tx, id, in.ID, in.Version+1, in.Kind, in.Content)
-		result["id"] = in.ID
+		result.ID = in.ID
 	case "publish", "transfer", "project":
 		if !publishesDiscovery(h) || !in.Consent || e.off["demand"] {
 			return nil, engine.ErrForbidden
 		}
-		if in.Action == "publish" {
-			result["requests"], err = s.publishDiscovery(tx, e, h, in)
-		} else {
-			result["project"], err = s.transferDiscovery(tx, e, h, in)
-		}
+		err = s.discoveryHandOver(tx, e, h, in, &result)
 	default:
 		return nil, engine.ErrNotFound
 	}
@@ -172,10 +168,24 @@ func (s *Server) discoveryEdit(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in d
 		}
 	}
 	if in.Action == "source" || in.Action == "note" {
-		meta["entry"] = in.ID
-		meta["version"] = in.Version + 1
+		meta.Entry = in.ID
+		meta.Version = in.Version + 1
 	}
 	return result, e.auditDiscovery(tx, id, in.Action, meta)
+}
+
+// discoveryHandOver pubblica le proposte come richieste oppure trasferisce il contenuto in un progetto, e lo scrive nell'esito.
+func (s *Server) discoveryHandOver(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, result *editResult) (err error) {
+	if in.Action == "publish" {
+		var requests []string
+		requests, err = s.publishDiscovery(tx, e, h, in)
+		result.Requests = &requests
+		return err
+	}
+	var project string
+	project, err = s.transferDiscovery(tx, e, h, in)
+	result.Project = &project
+	return err
 }
 
 func (s *Server) discoveryContext(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest) (any, error) {
@@ -194,7 +204,7 @@ func (s *Server) discoveryContext(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 		if len(hits) > 8 {
 			hits = hits[:8]
 		}
-		return map[string]any{"hits": hits}, nil
+		return knowledgeHits{Hits: hits}, nil
 	case "architecture":
 		if e.off["architecture"] || !e.actor.Has("element.read") {
 			return nil, engine.ErrForbidden
@@ -225,16 +235,16 @@ func (s *Server) discoveryContext(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 			}
 			visible = append(visible, m)
 		}
-		return map[string]any{"matches": visible}, nil
+		return applicationMatches{Matches: visible}, nil
 	}
 	return nil, fmt.Errorf("%w", engine.ErrNotFound)
 }
 
 // discoveryAccess dà o toglie un incarico sulla Discovery: chi lo tiene, il livello, il motivo e le date
 // finiscono nel registro come per gli altri incarichi.
-func (s *Server) discoveryAccess(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, meta map[string]any) error {
+func (s *Server) discoveryAccess(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, meta *editAudit) error {
 	holder := dsc.Holder{Member: in.Member, Group: in.Group, Unit: in.HolderUnit}
-	payload := map[string]any{"discovery_id": h.ID, "reason": strings.TrimSpace(in.Reason)}
+	payload := assignmentAudit{DiscoveryID: h.ID, Reason: strings.TrimSpace(in.Reason)}
 	if in.Action == "revoke" {
 		if in.ID == "" {
 			// Senza un incarico preciso si chiudono tutti quelli del titolare.
@@ -250,8 +260,8 @@ func (s *Server) discoveryAccess(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 				return err
 			}
 			holder = gone.Holder
-			payload["role_id"] = gone.RoleID
-			meta["assignment"] = in.ID
+			payload.RoleID = gone.RoleID
+			meta.Assignment = in.ID
 			if err = e.assignmentRecord(tx, "assignment.revoke", in.ID, holder, payload); err != nil {
 				return err
 			}
@@ -269,19 +279,20 @@ func (s *Server) discoveryAccess(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 		if err != nil {
 			return err
 		}
-		payload["role_id"], payload["until"], payload["origin"] = granted.RoleID, in.Until, "manual"
-		meta["access"], meta["assignment"] = in.Access, granted.ID
+		until := in.Until
+		payload.RoleID, payload.Until, payload.Origin = granted.RoleID, &until, "manual"
+		meta.Access, meta.Assignment = in.Access, granted.ID
 		if err = e.assignmentRecord(tx, "assignment.create", granted.ID, holder, payload); err != nil {
 			return err
 		}
 	}
-	meta["holder"] = map[string]string{"member": holder.Member, "group": holder.Group, "unit": holder.Unit}
-	meta["reason"] = payload["reason"]
+	meta.Holder = &holderAudit{Member: holder.Member, Group: holder.Group, Unit: holder.Unit}
+	meta.Reason = payload.Reason
 	return dsc.ForgetSummaries(e.ctx, tx, h.ID, holder)
 }
 
-func (e *discoveryEnv) assignmentRecord(tx pgx.Tx, action, id string, h dsc.Holder, payload map[string]any) error {
-	payload["member_id"], payload["group_id"], payload["holder_unit_id"] = h.Member, h.Group, h.Unit
-	return audit.Append(e.ctx, tx, audit.Event{ActorAccountID: e.actor.AccountID, ActorMemberID: e.actor.MemberID, IP: e.actor.IP,
-		Action: action, EntityType: "role_assignment", EntityID: id, Payload: payload})
+func (e *discoveryEnv) assignmentRecord(tx pgx.Tx, action, id string, h dsc.Holder, payload assignmentAudit) error {
+	payload.MemberID, payload.GroupID, payload.HolderUnitID = h.Member, h.Group, h.Unit
+	return audit.AppendPayload(e.ctx, tx, audit.Event{ActorAccountID: e.actor.AccountID, ActorMemberID: e.actor.MemberID, IP: e.actor.IP,
+		Action: action, EntityType: "role_assignment", EntityID: id}, payload)
 }

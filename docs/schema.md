@@ -102,6 +102,7 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Accessi d’emergenza, riesami e ruoli marcati | [emergencysql](../internal/modules/emergency/internal/emergencysql) |
 | Modelli di change standard: definizione, finestra e revoca | [changemodelsql](../internal/modules/changemodel/internal/changemodelsql) |
 | Change: anagrafica, verifiche, perimetro e preparazione del tipo | [changemgmtsql](../internal/modules/change/internal/changemgmtsql) |
+| Discovery: aree di lavoro, fonti, note, incarichi e pubblicazioni | [discoverysql](../internal/modules/discovery/internal/discoverysql) |
 | Persone, inviti e link, scadenze, accesso agli oggetti e simulazione | [membersql](../internal/platform/admin/internal/membersql) |
 | Ruoli, ruoli sugli oggetti, gruppi, MFA e separazione dei compiti | [rolesql](../internal/platform/admin/internal/rolesql) |
 | Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |

@@ -92,7 +92,7 @@ func (s *Server) relatedEvidence(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in
 			if err != nil {
 				return err
 			}
-			info.Applications = item.(map[string]any)["matches"].([]guidedhttp.GuideMatch)
+			info.Applications = item.(applicationMatches).Matches
 			for _, m := range info.Applications {
 				c.add(m.Key+" · "+m.App, "Catalog: "+m.Code+" "+m.App+" · capability: "+m.Capability+" · dependency via: "+m.Via)
 			}

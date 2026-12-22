@@ -63,6 +63,7 @@ linters:
             - "!${base-path}/internal/modules/demand/*.go"
             - "!${base-path}/internal/modules/demandproject/*.go"
             - "!${base-path}/internal/modules/devsecops/**"
+            - "!${base-path}/internal/modules/discovery/*.go"
             - "!${base-path}/internal/modules/docplan/*.go"
             - "!${base-path}/internal/modules/emergency/*.go"
             - "!${base-path}/internal/modules/finance/*.go"
@@ -362,6 +363,12 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/reviews/internal/reviewsql$ # Query tipizzate delle valutazioni, dei modelli e dei tipi.
+        discovery:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/discovery/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/discovery/internal/discoverysql$ # Aree di lavoro, fonti, note, incarichi e pubblicazioni.
         emergency:
           list-mode: lax
           files: ["${base-path}/internal/modules/emergency/*.go"]
