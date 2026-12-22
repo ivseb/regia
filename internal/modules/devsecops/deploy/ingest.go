@@ -392,7 +392,20 @@ func (s *Service) ReceiveCheckRun(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	verdict := strings.ToLower(strings.TrimSpace(c.Verdict))
+	verdict, err := checkRunVerdict(c.Verdict, checks)
+	if err != nil {
+		return nil, err
+	}
+	ref, err := s.EnsureService(ctx, tx, actor, c.Service, "pipeline", true)
+	if err != nil {
+		return nil, err
+	}
+	return s.storeCheckRun(ctx, tx, actor, c, ref, commit, checks, verdict)
+}
+
+// checkRunVerdict normalizza l'esito complessivo; se manca lo deduce dai controlli bloccanti falliti.
+func checkRunVerdict(raw string, checks []contract.CheckResult) (string, error) {
+	verdict := strings.ToLower(strings.TrimSpace(raw))
 	if verdict == "" {
 		verdict = "passed"
 		for _, x := range checks {
@@ -402,14 +415,13 @@ func (s *Service) ReceiveCheckRun(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	if o := vulns.Outcomes[verdict]; o == "passed" || o == "failed" {
-		verdict = o
-	} else {
-		return nil, engine.InvalidValue("verdict", "esito complessivo non ammesso (passed, failed)")
+		return o, nil
 	}
-	ref, err := s.EnsureService(ctx, tx, actor, c.Service, "pipeline", true)
-	if err != nil {
-		return nil, err
-	}
+	return "", engine.InvalidValue("verdict", "esito complessivo non ammesso (passed, failed)")
+}
+
+// storeCheckRun scrive l'esito dei controlli di un commit e ne traccia la prima ricezione.
+func (s *Service) storeCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun, ref vulns.SvcRef, commit string, checks []contract.CheckResult, verdict string) (*vulns.Receipt, error) {
 	at := c.At
 	if at.IsZero() {
 		at = s.NowUTC()
