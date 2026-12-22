@@ -404,30 +404,63 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 	if err != nil {
 		return err
 	}
-	svcID, base, version, strategy, status, crit, checksRaw, fixed := fa.ServiceID, fa.BaseVersion, fa.Version, fa.Strategy, fa.Status, fa.Criticality, fa.Checks, fa.Fixed
-	tb, ta, lines, cb, ca := fa.TestsBefore, fa.TestsAfter, fa.CodeLines, fa.CoverageBefore, fa.CoverageAfter
-	level := "green"
-	reasons := []FixReason{}
-	add := func(l, code, text string) {
-		reasons = append(reasons, FixReason{l, code, text})
-		level = maxLevel(level, l)
+	status := fa.Status
+	e := &fixEval{level: "green", reasons: []FixReason{}}
+	e.judgeStrategy(pol, fa)
+	e.judgeMeasures(pol, fa)
+
+	// Ricontrollo indipendente: la scansione e lo SBOM della nuova versione.
+	recheck := "na"
+	if fa.Version != "" {
+		recheck, err = e.recheck(ctx, tx, q, fa, id)
+		if err != nil {
+			return err
+		}
 	}
+	reasonsRaw, _ := json.Marshal(e.reasons)
+	// Serve una firma se il verdetto supera quello già firmato (e non è stata respinta): la
+	// richiesta parte adesso, anche se ne era già stata firmata una a un livello più basso.
+	now := s.NowUTC()
+	return q.FixAttemptVerdictSave(ctx, metricssql.FixAttemptVerdictSaveParams{ID: id, Verdict: e.level, Reasons: reasonsRaw, Recheck: recheck,
+		Active: status != "failed" && status != "abandoned" && status != "withdrawn", Now: &now})
+}
+
+// fixEval accumula i motivi del verdetto e il livello più grave raggiunto.
+type fixEval struct {
+	level   string
+	reasons []FixReason
+}
+
+func (e *fixEval) add(l, code, text string) {
+	e.reasons = append(e.reasons, FixReason{l, code, text})
+	e.level = maxLevel(e.level, l)
+}
+
+// judgeStrategy giudica la strada scelta in rapporto alla criticità dell'applicazione.
+func (e *fixEval) judgeStrategy(pol FixPolicy, fa metricssql.FixAttemptForEvaluationRow) {
+	strategy, crit := fa.Strategy, fa.Criticality
 	c := "medium"
 	if crit != nil && CritName[*crit] != "" {
 		c = *crit
 	}
 	if strategy != "none" {
 		l := pol.Matrix[strategy][c]
-		add(l, "strategy", fmt.Sprintf("Strada: %s, su un'applicazione a criticità %s.", classText[strategy], CritName[c]))
+		e.add(l, "strategy", fmt.Sprintf("Strada: %s, su un'applicazione a criticità %s.", classText[strategy], CritName[c]))
 	} else {
-		add("yellow", "no_changes", "Il resoconto non dice quali librerie ha mosso.")
+		e.add("yellow", "no_changes", "Il resoconto non dice quali librerie ha mosso.")
 	}
+}
+
+// judgeMeasures giudica i controlli prima e dopo, le prove, la copertura e il codice toccato.
+func (e *fixEval) judgeMeasures(pol FixPolicy, fa metricssql.FixAttemptForEvaluationRow) {
+	checksRaw := fa.Checks
+	tb, ta, lines, cb, ca := fa.TestsBefore, fa.TestsAfter, fa.CodeLines, fa.CoverageBefore, fa.CoverageAfter
 	var checks []struct{ Name, Before, After string }
 	_ = json.Unmarshal(checksRaw, &checks)
 	measuredTests := false
 	for _, ch := range checks {
 		if ch.Before == "passed" && ch.After == "failed" {
-			add("red", "regression", fmt.Sprintf("«%s» passava sulla produzione e con la correzione fallisce.", ch.Name))
+			e.add("red", "regression", fmt.Sprintf("«%s» passava sulla produzione e con la correzione fallisce.", ch.Name))
 		}
 		if ch.Name == "test" && ch.Before != "" && ch.After != "" {
 			measuredTests = true
@@ -436,79 +469,84 @@ func (s *Service) evaluateFix(ctx context.Context, tx pgx.Tx, id string) error {
 	if tb != nil && ta != nil {
 		measuredTests = true
 		if *ta < *tb {
-			add("red", "tests_fewer", fmt.Sprintf("Girano meno prove: %d sulla produzione, %d con la correzione.", *tb, *ta))
+			e.add("red", "tests_fewer", fmt.Sprintf("Girano meno prove: %d sulla produzione, %d con la correzione.", *tb, *ta))
 		}
 	}
 	if !measuredTests && pol.RequireTests {
-		add("yellow", "no_tests", "Nessuna prova misurata prima e dopo la correzione.")
+		e.add("yellow", "no_tests", "Nessuna prova misurata prima e dopo la correzione.")
 	}
 	if cb != nil && ca != nil && *cb-*ca > pol.MaxCoverageDrop {
-		add("red", "coverage", fmt.Sprintf("La copertura scende da %.1f%% a %.1f%% (si tollerano %.1f punti).", *cb, *ca, pol.MaxCoverageDrop))
+		e.add("red", "coverage", fmt.Sprintf("La copertura scende da %.1f%% a %.1f%% (si tollerano %.1f punti).", *cb, *ca, pol.MaxCoverageDrop))
 	}
 	if lines != nil && int(*lines) > pol.MaxCodeLinesGreen {
-		add("yellow", "code", fmt.Sprintf("Cambia %d righe di codice dell'applicazione (verde fino a %d).", *lines, pol.MaxCodeLinesGreen))
+		e.add("yellow", "code", fmt.Sprintf("Cambia %d righe di codice dell'applicazione (verde fino a %d).", *lines, pol.MaxCodeLinesGreen))
 	}
+}
 
-	// Ricontrollo indipendente: la scansione e lo SBOM della nuova versione.
-	recheck := "na"
-	if version != "" {
-		recheck = "pending"
-		reportID, err := q.FixReportLatest(ctx, metricssql.FixReportLatestParams{ServiceID: svcID, Version: version})
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			add("green", "recheck_pending", fmt.Sprintf("Ricontrollo in attesa della scansione di %s.", version))
-		case err != nil:
-			return err
-		default:
-			recheck = "ok"
-			still, err := q.FixReportStillPresent(ctx, metricssql.FixReportStillPresentParams{ReportID: reportID, Fixed: fixed})
-			if err != nil {
-				return err
-			}
-			if len(still) > 0 {
-				recheck = "mismatch"
-				add("red", "claim_mismatch", fmt.Sprintf("Dichiarate corrette ma ancora presenti nella scansione di %s: %s.", version, joinFew(still)))
-			}
-			if base != "" {
-				intro, err := q.FixReportIntroduced(ctx, metricssql.FixReportIntroducedParams{ReportID: &reportID, ServiceID: &svcID, BaseVersion: &base})
-				if err != nil {
-					return err
-				}
-				if len(intro) > 0 {
-					recheck = "mismatch"
-					add("red", "introduced", fmt.Sprintf("La nuova versione introduce CVE critiche o alte che la produzione non ha: %s.", joinFew(intro)))
-				}
-			}
-			if recheck == "ok" {
-				add("green", "recheck_ok", fmt.Sprintf("Ricontrollo: la scansione di %s conferma le CVE corrette.", version))
-			}
+// recheck confronta la scansione e lo SBOM della nuova versione con quanto dichiarato e
+// restituisce l'esito del ricontrollo.
+func (e *fixEval) recheck(ctx context.Context, tx pgx.Tx, q *metricssql.Queries, fa metricssql.FixAttemptForEvaluationRow, id string) (string, error) {
+	svcID, base, version, fixed := fa.ServiceID, fa.BaseVersion, fa.Version, fa.Fixed
+	add := e.add
+	recheck := "pending"
+	reportID, err := q.FixReportLatest(ctx, metricssql.FixReportLatestParams{ServiceID: svcID, Version: version})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		add("green", "recheck_pending", fmt.Sprintf("Ricontrollo in attesa della scansione di %s.", version))
+	case err != nil:
+		return "", err
+	default:
+		recheck = "ok"
+		still, err := q.FixReportStillPresent(ctx, metricssql.FixReportStillPresentParams{ReportID: reportID, Fixed: fixed})
+		if err != nil {
+			return "", err
+		}
+		if len(still) > 0 {
+			recheck = "mismatch"
+			add("red", "claim_mismatch", fmt.Sprintf("Dichiarate corrette ma ancora presenti nella scansione di %s: %s.", version, joinFew(still)))
 		}
 		if base != "" {
-			moved, err := sbomMoves(ctx, tx, svcID, base, version)
+			intro, err := q.FixReportIntroduced(ctx, metricssql.FixReportIntroducedParams{ReportID: &reportID, ServiceID: &svcID, BaseVersion: &base})
 			if err != nil {
-				return err
+				return "", err
 			}
-			if moved != nil {
-				declared, err := q.FixAttemptDeclaredPackages(ctx, id)
-				if err != nil {
-					return err
-				}
-				var undeclared []string
-				for _, m := range moved {
-					if !slices.Contains(declared, strings.ToLower(m)) {
-						undeclared = append(undeclared, m)
-					}
-				}
-				if len(undeclared) > 0 {
-					add("yellow", "undeclared", fmt.Sprintf("Lo SBOM mostra %d librerie cambiate che il resoconto non dichiara: %s.", len(undeclared), joinFew(undeclared)))
-				}
+			if len(intro) > 0 {
+				recheck = "mismatch"
+				add("red", "introduced", fmt.Sprintf("La nuova versione introduce CVE critiche o alte che la produzione non ha: %s.", joinFew(intro)))
 			}
 		}
+		if recheck == "ok" {
+			add("green", "recheck_ok", fmt.Sprintf("Ricontrollo: la scansione di %s conferma le CVE corrette.", version))
+		}
 	}
-	reasonsRaw, _ := json.Marshal(reasons)
-	// Serve una firma se il verdetto supera quello già firmato (e non è stata respinta): la
-	// richiesta parte adesso, anche se ne era già stata firmata una a un livello più basso.
-	now := s.NowUTC()
-	return q.FixAttemptVerdictSave(ctx, metricssql.FixAttemptVerdictSaveParams{ID: id, Verdict: level, Reasons: reasonsRaw, Recheck: recheck,
-		Active: status != "failed" && status != "abandoned" && status != "withdrawn", Now: &now})
+	if base != "" {
+		if err := e.judgeSbom(ctx, tx, q, svcID, base, version, id); err != nil {
+			return "", err
+		}
+	}
+	return recheck, nil
+}
+
+// judgeSbom segnala le librerie cambiate nello SBOM che il resoconto non dichiara.
+func (e *fixEval) judgeSbom(ctx context.Context, tx pgx.Tx, q *metricssql.Queries, svcID, base, version, id string) error {
+	moved, err := sbomMoves(ctx, tx, svcID, base, version)
+	if err != nil {
+		return err
+	}
+	if moved != nil {
+		declared, err := q.FixAttemptDeclaredPackages(ctx, id)
+		if err != nil {
+			return err
+		}
+		var undeclared []string
+		for _, m := range moved {
+			if !slices.Contains(declared, strings.ToLower(m)) {
+				undeclared = append(undeclared, m)
+			}
+		}
+		if len(undeclared) > 0 {
+			e.add("yellow", "undeclared", fmt.Sprintf("Lo SBOM mostra %d librerie cambiate che il resoconto non dichiara: %s.", len(undeclared), joinFew(undeclared)))
+		}
+	}
+	return nil
 }
