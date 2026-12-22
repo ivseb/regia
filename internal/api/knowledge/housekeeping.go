@@ -26,6 +26,6 @@ func (s *Server) usabilita4bRoutes(mux *http.ServeMux) {
 func (s *Server) kbArchivedSpaces(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.ArchivedSpaces(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }

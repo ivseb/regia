@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -52,14 +53,7 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if k.approvedVersion != nil || (el.StateCategory != "" && el.StateCategory != "todo") {
 			return nil, engine.InvalidCode("validation.knowledge.controlled_locked", "controlled", "il documento è già stato in revisione o approvato: resta controllato (si può rendere obsoleto)")
 		}
-		if _, err := tx.Exec(ctx, `update kb_pages set controlled = false, review_months = null, next_review = null where element_id = $1`, el.ID); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `update elements set process_version_id = null, state_id = null, version = version + 1 where id = $1`, el.ID); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `delete from role_assignments sh using roles r
-			where r.tenant_id = sh.tenant_id and r.id = sh.role_id and sh.element_id = $1 and r.key in ($2, $3)`, el.ID, RoleReviewer, RoleApprover); err != nil {
+		if err := s.releaseControl(ctx, tx, el.ID); err != nil {
 			return nil, err
 		}
 		if err := s.controlAudit(ctx, tx, actor, el.ID, false); err != nil {
@@ -80,10 +74,11 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 	}
+	q := knowledgesql.New(tx)
 	for _, list := range [][]string{in.Reviewers, in.Approvers} {
 		for _, m := range list {
-			var ok bool
-			if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, m).Scan(&ok); err != nil {
+			ok, err := q.ActiveMemberExists(ctx, m)
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
@@ -91,12 +86,7 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 	}
-	if _, err := tx.Exec(ctx, `update kb_pages set controlled = true, review_months = $2,
-		next_review = case when $2::int is null then null
-		                   when approved_version is not null and review_months is distinct from $2
-		                        then (current_date + make_interval(months => $2::int))::date
-		                   else next_review end
-		where element_id = $1`, el.ID, in.ReviewMonths); err != nil {
+	if err := q.EnableControl(ctx, knowledgesql.EnableControlParams{PageID: el.ID, ReviewMonths: optInt32(in.ReviewMonths)}); err != nil {
 		return nil, err
 	}
 	if el.ProcessVersionID == nil {
@@ -118,17 +108,29 @@ func (s *Service) SetControl(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	return s.GetPage(ctx, tx, actor, el.ID)
 }
 
+// releaseControl riporta la pagina a documento semplice: toglie processo, fase e persone del ciclo di approvazione.
+func (s *Service) releaseControl(ctx context.Context, tx pgx.Tx, pageID string) error {
+	q := knowledgesql.New(tx)
+	if err := q.ClearControl(ctx, pageID); err != nil {
+		return err
+	}
+	if err := q.ResetElementProcess(ctx, pageID); err != nil {
+		return err
+	}
+	return q.DeleteControlRoles(ctx, knowledgesql.DeleteControlRolesParams{ElementID: pageID, ReviewerKey: RoleReviewer, ApproverKey: RoleApprover})
+}
+
 func (s *Service) controlAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, on bool) error {
-	return audit.Append(ctx, tx, audit.Event{Action: "page.control", EntityType: TypePage, EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"controlled": on}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "page.control", EntityType: TypePage, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Controlled bool `json:"controlled"`
+	}{on})
 }
 
 // setPeople allinea i titolari del ruolo alla lista (i nuovi ricevono la notifica del ruolo).
 func setPeople(ctx context.Context, tx pgx.Tx, actor engine.Actor, pageID, role string, members []string) error {
 	members = slices.Compact(slices.Sorted(slices.Values(members)))
-	if _, err := tx.Exec(ctx, `delete from role_assignments sh using roles r
-		where r.tenant_id = sh.tenant_id and r.id = sh.role_id and sh.element_id = $1 and r.key = $2
-		  and (sh.member_id is null or not (sh.member_id::text = any($3)))`, pageID, role, members); err != nil {
+	if err := knowledgesql.New(tx).DeleteRoleHoldersNotIn(ctx, knowledgesql.DeleteRoleHoldersNotInParams{ElementID: pageID, RoleKey: role, Members: members}); err != nil {
 		return err
 	}
 	for _, m := range members {
@@ -148,16 +150,7 @@ func memberCanRead(ctx context.Context, tx pgx.Tx, spaceID, memberID string) (bo
 	if !uuidRe.MatchString(memberID) {
 		return false, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `
-		select exists (select 1 from members where id::text = $2 and status = 'active') and (
-			space_access($1, $2::uuid) && array['*', 'element.read', 'element.write']
-			or (not space_restricted($1) and exists (
-				select 1 from role_assignments ra join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-				where ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null and r.permissions && array['*', 'element.read']
-				  and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $2::uuid))))`,
-		spaceID, memberID).Scan(&ok)
-	return ok, err
+	return knowledgesql.New(tx).MemberCanRead(ctx, knowledgesql.MemberCanReadParams{SpaceID: spaceID, MemberID: memberID})
 }
 
 // ReviewDone registra la revisione periodica senza modifiche: la prossima scadenza si sposta
@@ -177,17 +170,22 @@ func (s *Service) ReviewDone(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if !ok && !sp.Rights.Manage {
 		return nil, engine.ErrForbidden
 	}
-	var next time.Time
-	if err := tx.QueryRow(ctx, `update kb_pages set next_review = (current_date + make_interval(months => review_months))::date, reminded_for = null
-		where element_id = $1 returning next_review`, el.ID).Scan(&next); err != nil {
+	next, err := knowledgesql.New(tx).ScheduleNextReview(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", "reviewed", map[string]any{"next_review": next.Format("2006-01-02"), "note": note}, nil); err != nil {
+	nextReview := next.Format("2006-01-02")
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", "reviewed", struct {
+		NextReview string `json:"next_review"`
+		Note       string `json:"note"`
+	}{nextReview, note}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "page.review", EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"version": k.version, "next_review": next.Format("2006-01-02")}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.review", EntityType: TypePage, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Version    int    `json:"version"`
+		NextReview string `json:"next_review"`
+	}{k.version, nextReview}); err != nil {
 		return nil, err
 	}
 	return s.GetPage(ctx, tx, actor, el.ID)
@@ -228,11 +226,7 @@ func (s *Service) RunReminders(ctx context.Context, d *db.DB, interval time.Dura
 
 // CheckReminders controlla tutti i tenant (solo l'elenco passa dal ruolo di piattaforma).
 func (s *Service) CheckReminders(ctx context.Context, d *db.DB) (int, error) {
-	rows, err := d.Owner.Query(ctx, `select id::text from tenants where status = 'active'`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := knowledgesql.New(d.Owner).ActiveTenants(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -254,64 +248,51 @@ func (s *Service) CheckReminders(ctx context.Context, d *db.DB) (int, error) {
 // CheckRemindersTenant manda i promemoria del tenant della transazione: una volta per
 // scadenza, agli approvatori e al responsabile della pagina (chi l'ha creata).
 func (s *Service) CheckRemindersTenant(ctx context.Context, tx pgx.Tx) (int, error) {
-	rows, err := tx.Query(ctx, `
-		select k.element_id::text, k.next_review, coalesce(e.reporter_id::text, '')
-		from kb_pages k
-		join elements e on e.tenant_id = k.tenant_id and e.id = k.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id and o.category = 'done'
-		where k.controlled and k.next_review is not null and k.next_review - $1::int <= current_date
-		  and k.reminded_for is distinct from k.next_review
-		for update of k skip locked`, reminderDays)
+	q := knowledgesql.New(tx)
+	list, err := q.DueReviews(ctx, reminderDays)
 	if err != nil {
-		return 0, err
-	}
-	type due struct {
-		id, owner string
-		at        time.Time
-	}
-	var list []due
-	var x due
-	if _, err := pgx.ForEachRow(rows, []any{&x.id, &x.at, &x.owner}, func() error { list = append(list, x); return nil }); err != nil {
 		return 0, err
 	}
 	sent := 0
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, it := range list {
-		prow, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, '') from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-			where sh.element_id = $1`, it.id, RoleApprover)
-		if err != nil {
-			return sent, err
-		}
-		var members, groups []string
-		var m, g string
-		if _, err := pgx.ForEachRow(prow, []any{&m, &g}, func() error {
-			if m != "" {
-				members = append(members, m)
-			}
-			if g != "" {
-				groups = append(groups, g)
-			}
-			return nil
-		}); err != nil {
-			return sent, err
-		}
-		if it.owner != "" {
-			members = append(members, it.owner)
-		}
-		event := "review_due"
-		if it.at.Before(today) {
-			event = "review_overdue"
-		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindDocument, ElementID: it.id, Members: members, Groups: groups,
-			Payload: map[string]any{"event": event, "due": it.at.Format("2006-01-02")}}); err != nil {
-			return sent, err
-		}
-		if _, err := tx.Exec(ctx, `update kb_pages set reminded_for = next_review where element_id = $1`, it.id); err != nil {
+		if err := s.remindReview(ctx, tx, q, it, today); err != nil {
 			return sent, err
 		}
 		sent++
 	}
 	n, err := s.checkReadingReminders(ctx, tx)
 	return sent + n, err
+}
+
+// remindReview avvisa approvatori e responsabile di una revisione in scadenza e ricorda di averlo fatto.
+func (s *Service) remindReview(ctx context.Context, tx pgx.Tx, q *knowledgesql.Queries, it knowledgesql.DueReviewsRow, today time.Time) error {
+	holders, err := q.ApproverHolders(ctx, knowledgesql.ApproverHoldersParams{ElementID: it.ElementID, RoleKey: RoleApprover})
+	if err != nil {
+		return err
+	}
+	var members, groups []string
+	for _, h := range holders {
+		if h.MemberID != "" {
+			members = append(members, h.MemberID)
+		}
+		if h.GroupID != "" {
+			groups = append(groups, h.GroupID)
+		}
+	}
+	if owner := it.Owner; owner != "" {
+		members = append(members, owner)
+	}
+	event := "review_due"
+	if it.NextReview.Before(today) {
+		event = "review_overdue"
+	}
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindDocument, ElementID: it.ElementID, Members: members, Groups: groups},
+		struct {
+			Event string `json:"event"`
+			Due   string `json:"due"`
+		}{event, it.NextReview.Format("2006-01-02")}); err != nil {
+		return err
+	}
+	return q.MarkReminded(ctx, it.ElementID)
 }

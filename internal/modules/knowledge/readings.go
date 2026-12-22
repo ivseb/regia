@@ -16,6 +16,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -128,42 +129,12 @@ func (s *Service) readingsView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	out := &Readings{Items: []Campaign{}, CanManage: manage, Version: k.version, ApprovedVersion: k.approvedVersion}
-	rows, err := tx.Query(ctx, `
-		select c.id::text, c.name, c.version, c.due_date, c.status, c.reopen_on_approval, c.renew_days, c.remind_days,
-		       coalesce(u.display_name, ''), c.created_at, c.closed_at, c.manual_reminded_at,
-		       coalesce(c.due_date < current_date, false),
-		       (select count(*) from kb_read_targets t join members m on m.tenant_id = t.tenant_id and m.id = t.member_id and m.status = 'active'
-		         where t.campaign_id = c.id)::int,
-		       (select count(*) from kb_read_targets t join members m on m.tenant_id = t.tenant_id and m.id = t.member_id and m.status = 'active'
-		         where t.campaign_id = c.id and exists (select 1 from kb_read_confirms f where f.campaign_id = c.id and f.member_id = t.member_id and f.version = c.version))::int
-		from kb_read_campaigns c
-		left join members u on u.tenant_id = c.tenant_id and u.id = c.created_by
-		where c.page_id = $1
-		order by (c.status = 'active') desc, c.created_at desc limit $2`, el.ID, maxCampaignsPerPage)
+	rows, err := knowledgesql.New(tx).ListCampaigns(ctx, knowledgesql.ListCampaignsParams{PageID: el.ID, MaxRows: maxCampaignsPerPage})
 	if err != nil {
 		return nil, err
 	}
-	var due *time.Time
-	var late bool
-	for rows.Next() {
-		var c Campaign
-		if err := rows.Scan(&c.ID, &c.Name, &c.Version, &due, &c.Status, &c.ReopenOnApproval, &c.RenewDays, &c.RemindDays,
-			&c.CreatedBy, &c.CreatedAt, &c.ClosedAt, &c.RemindedAt, &late, &c.Total, &c.Confirmed); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if due != nil {
-			d := due.Format(time.DateOnly)
-			c.DueDate = &d
-		}
-		c.Complete = c.Total > 0 && c.Confirmed >= c.Total
-		c.Overdue = c.Status == campaignActive && late && !c.Complete
-		c.Audience, c.People = []AudienceRef{}, []Reader{}
-		out.Items = append(out.Items, c)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, r := range rows {
+		out.Items = append(out.Items, campaignOf(r))
 	}
 	for i := range out.Items {
 		c := &out.Items[i]
@@ -186,43 +157,41 @@ func (s *Service) readingsView(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return out, nil
 }
 
+// campaignOf compone la campagna dalla riga letta; pubblico e persone si aggiungono dopo.
+func campaignOf(r knowledgesql.ListCampaignsRow) Campaign {
+	c := Campaign{ID: r.ID, Name: r.Name, Version: int(r.Version), Status: r.Status, ReopenOnApproval: r.ReopenOnApproval,
+		RenewDays: int(r.RenewDays), RemindDays: int(r.RemindDays), CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, ClosedAt: r.ClosedAt,
+		RemindedAt: r.RemindedAt, Total: int(r.Total), Confirmed: int(r.Confirmed), Audience: []AudienceRef{}, People: []Reader{}}
+	if r.DueDate != nil {
+		d := r.DueDate.Format(time.DateOnly)
+		c.DueDate = &d
+	}
+	c.Complete = c.Total > 0 && c.Confirmed >= c.Total
+	c.Overdue = c.Status == campaignActive && r.Late && !c.Complete
+	return c
+}
+
 func audienceOf(ctx context.Context, tx pgx.Tx, campaignID string) ([]AudienceRef, error) {
-	rows, err := tx.Query(ctx, `
-		select a.kind, a.ref_id::text,
-		       coalesce(case a.kind when 'member' then (select display_name from members where id = a.ref_id)
-		                            when 'group' then (select name from groups where id = a.ref_id)
-		                            else (select name from roles where id = a.ref_id) end, '(eliminato)')
-		from kb_read_audience a where a.campaign_id = $1 order by a.kind, 3`, campaignID)
+	rows, err := knowledgesql.New(tx).CampaignAudience(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[AudienceRef])
-	if out == nil {
-		out = []AudienceRef{}
+	out := make([]AudienceRef, len(rows))
+	for i, r := range rows {
+		out[i] = AudienceRef(r)
 	}
-	return out, err
+	return out, nil
 }
 
 // readersOf: ogni persona del pubblico con lo stato rispetto alla versione da leggere.
 func readersOf(ctx context.Context, tx pgx.Tx, campaignID string, version int) ([]Reader, error) {
-	rows, err := tx.Query(ctx, `
-		select m.id::text, m.display_name,
-		       (select max(f.version) from kb_read_confirms f where f.campaign_id = $1 and f.member_id = m.id),
-		       (select max(f.confirmed_at) from kb_read_confirms f where f.campaign_id = $1 and f.member_id = m.id)
-		from kb_read_targets t
-		join members m on m.tenant_id = t.tenant_id and m.id = t.member_id and m.status = 'active'
-		where t.campaign_id = $1
-		order by m.display_name`, campaignID)
+	rows, err := knowledgesql.New(tx).CampaignReaders(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []Reader{}
-	for rows.Next() {
-		var r Reader
-		if err := rows.Scan(&r.MemberID, &r.Name, &r.ConfirmedVersion, &r.ConfirmedAt); err != nil {
-			return nil, err
-		}
+	out := make([]Reader, len(rows))
+	for i, row := range rows {
+		r := Reader{MemberID: row.MemberID, Name: row.Name, ConfirmedVersion: optInt(row.ConfirmedVersion), ConfirmedAt: row.ConfirmedAt}
 		switch {
 		case r.ConfirmedVersion != nil && *r.ConfirmedVersion >= version:
 			r.State = "confirmed"
@@ -231,9 +200,9 @@ func readersOf(ctx context.Context, tx pgx.Tx, campaignID string, version int) (
 		default:
 			r.State = "pending"
 		}
-		out = append(out, r)
+		out[i] = r
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // resolveAudience trasforma persone, gruppi e ruoli nelle persone attive; chi non può leggere
@@ -251,30 +220,12 @@ func resolveAudience(ctx context.Context, tx pgx.Tx, spaceID string, aud []Audie
 		}
 		kinds, ids = append(kinds, a.Kind), append(ids, a.ID)
 	}
-	rows, err := tx.Query(ctx, `
-		with aud as (select kind, ref_id from unnest($2::text[], $3::uuid[]) as a(kind, ref_id)),
-		people as (
-			select ref_id as member_id from aud where kind = 'member'
-			union
-			select e from aud cross join lateral group_effective_members(aud.ref_id) as e where aud.kind = 'group'
-			union
-			select ra.member_id from aud join role_assignments ra on ra.role_id = aud.ref_id and ((ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null) or ra.space_id = $1)
-			 where aud.kind = 'role' and ra.member_id is not null
-			union
-			select e from aud join role_assignments ra on ra.role_id = aud.ref_id and ((ra.space_id is null and ra.element_id is null and ra.unit_id is null and ra.discovery_id is null and ra.config_kind is null) or ra.space_id = $1)
-			 cross join lateral group_effective_members(ra.group_id) as e where aud.kind = 'role' and ra.group_id is not null
-		)
-		select m.id::text, m.display_name from people p
-		join members m on m.id = p.member_id and m.status = 'active' and m.member_type <> 'requester'
-		order by m.display_name`, spaceID, kinds, ids)
+	all, err := knowledgesql.New(tx).ResolveAudience(ctx, knowledgesql.ResolveAudienceParams{SpaceID: spaceID, Kinds: kinds, RefIds: ids})
 	if err != nil {
 		return nil, err
 	}
-	all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Person])
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range all {
+	for _, r := range all {
+		p := Person(r)
 		ok, err := memberCanRead(ctx, tx, spaceID, p.ID)
 		if err != nil {
 			return nil, err
@@ -316,37 +267,32 @@ func syncTargets(ctx context.Context, tx pgx.Tx, campaignID, spaceID string) ([]
 	for _, p := range res.People {
 		ids = append(ids, p.ID)
 	}
-	rows, err := tx.Query(ctx, `
-		insert into kb_read_targets (tenant_id, campaign_id, member_id)
-		select app_tenant(), $1, m from unnest($2::uuid[]) m
-		on conflict do nothing returning member_id::text`, campaignID, ids)
+	q := knowledgesql.New(tx)
+	added, err := q.AddCampaignTargets(ctx, knowledgesql.AddCampaignTargetsParams{CampaignID: campaignID, MemberIds: ids})
 	if err != nil {
 		return nil, err
 	}
-	added, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(ctx, `delete from kb_read_targets where campaign_id = $1 and not (member_id = any($2::uuid[]))`, campaignID, ids); err != nil {
+	if err := q.DeleteCampaignTargetsNotIn(ctx, knowledgesql.DeleteCampaignTargetsNotInParams{CampaignID: campaignID, MemberIds: ids}); err != nil {
 		return nil, err
 	}
 	return added, nil
 }
 
 func replaceAudience(ctx context.Context, tx pgx.Tx, campaignID string, aud []AudienceRef) error {
-	if _, err := tx.Exec(ctx, `delete from kb_read_audience where campaign_id = $1`, campaignID); err != nil {
+	q := knowledgesql.New(tx)
+	if err := q.ClearCampaignAudience(ctx, campaignID); err != nil {
 		return err
 	}
 	for _, a := range aud {
-		if _, err := tx.Exec(ctx, `insert into kb_read_audience (tenant_id, campaign_id, kind, ref_id) values (app_tenant(), $1, $2, $3) on conflict do nothing`,
-			campaignID, a.Kind, a.ID); err != nil {
+		if err := q.AddCampaignAudience(ctx, knowledgesql.AddCampaignAudienceParams{CampaignID: campaignID, Kind: a.Kind, RefID: a.ID}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func parseDue(p *string) (any, bool, error) {
+// parseDue legge la scadenza indicata: set dice se va scritta (vuota = toglierla).
+func parseDue(p *string) (due *time.Time, set bool, err error) {
 	if p == nil {
 		return nil, false, nil
 	}
@@ -357,7 +303,7 @@ func parseDue(p *string) (any, bool, error) {
 	if err != nil {
 		return nil, false, engine.DateInvalid("due_date", "data non valida (usa AAAA-MM-GG)")
 	}
-	return d.Format(time.DateOnly), true, nil
+	return &d, true, nil
 }
 
 func validateReadingKnobs(in ReadingInput) error {
@@ -404,7 +350,7 @@ func (s *Service) CreateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if due != nil && due.(string) < time.Now().Format(time.DateOnly) {
+	if due != nil && due.Format(time.DateOnly) < time.Now().Format(time.DateOnly) {
 		return nil, engine.InvalidCode("validation.knowledge.reading_due_past", "due_date", "la scadenza è già passata")
 	}
 	name := strings.TrimSpace(in.Name)
@@ -417,8 +363,9 @@ func (s *Service) CreateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if len(in.Audience) == 0 {
 		return nil, engine.Required("audience", "indica chi deve leggere: persone, gruppi o ruoli")
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from kb_read_campaigns where page_id = $1`, el.ID).Scan(&n); err != nil {
+	q := knowledgesql.New(tx)
+	n, err := q.CountCampaigns(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	if n >= maxCampaignsPerPage {
@@ -442,9 +389,8 @@ func (s *Service) CreateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 		remind = *in.RemindDays
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into kb_read_campaigns (tenant_id, id, page_id, name, version, due_date, reopen_on_approval, renew_days, remind_days, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, el.ID, name, version, due, reopen, renew, remind, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.InsertCampaign(ctx, knowledgesql.InsertCampaignParams{ID: id, PageID: el.ID, Name: name, Version: int32(version), DueDate: due,
+		ReopenOnApproval: reopen, RenewDays: int32(renew), RemindDays: int32(remind), CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := replaceAudience(ctx, tx, id, in.Audience); err != nil {
@@ -454,29 +400,56 @@ func (s *Service) CreateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "page.reading.create", EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"campaign_id": id, "version": version, "people": len(added)}}); err != nil {
-		return nil, err
-	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", "reading_opened", map[string]any{"campaign": name, "version": version}, nil); err != nil {
-		return nil, err
-	}
-	if err := emitReading(ctx, tx, el.ID, actor.MemberID, added, "reading_requested", name, version, due); err != nil {
+	if err := recordReadingOpened(ctx, tx, actor, el.ID, id, name, version, due, added); err != nil {
 		return nil, err
 	}
 	return s.readingsView(ctx, tx, actor, el, sp, k)
 }
 
-func emitReading(ctx context.Context, tx pgx.Tx, pageID, actorID string, members []string, event, name string, version int, due any) error {
+// recordReadingOpened scrive registro e storia della campagna aperta e avvisa chi deve leggere.
+func recordReadingOpened(ctx context.Context, tx pgx.Tx, actor engine.Actor, pageID, campaignID, name string, version int, due *time.Time, added []string) error {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.reading.create", EntityType: TypePage, EntityID: pageID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		CampaignID string `json:"campaign_id"`
+		Version    int    `json:"version"`
+		People     int    `json:"people"`
+	}{campaignID, version, len(added)}); err != nil {
+		return err
+	}
+	if err := engine.AddActivity(ctx, tx, pageID, actor.MemberID, "page", "reading_opened", readingActivity{name, version}, nil); err != nil {
+		return err
+	}
+	return emitReading(ctx, tx, pageID, actor.MemberID, added, "reading_requested", name, version, dueText(due))
+}
+
+// readingActivity è il dettaglio nella storia della pagina di una campagna aperta o confermata.
+type readingActivity struct {
+	Campaign string `json:"campaign"`
+	Version  int    `json:"version"`
+}
+
+// readingNotice è il contenuto delle notifiche di una campagna; la scadenza manca se la campagna non ne ha.
+type readingNotice struct {
+	Event   string `json:"event"`
+	Version int    `json:"version"`
+	Name    string `json:"name"`
+	Due     string `json:"due,omitempty"`
+}
+
+// dueText scrive la scadenza come testo, vuoto se non c'è.
+func dueText(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.Format(time.DateOnly)
+}
+
+func emitReading(ctx context.Context, tx pgx.Tx, pageID, actorID string, members []string, event, name string, version int, due string) error {
 	if len(members) == 0 {
 		return nil
 	}
-	p := map[string]any{"event": event, "version": version, "name": name}
-	if d, ok := due.(string); ok && d != "" {
-		p["due"] = d
-	}
-	_, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindDocument, ElementID: pageID, ActorID: actorID, Members: members, Payload: p})
+	_, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindDocument, ElementID: pageID, ActorID: actorID, Members: members},
+		readingNotice{event, version, name, due})
 	return err
 }
 
@@ -491,20 +464,11 @@ func loadCampaign(ctx context.Context, tx pgx.Tx, campaignID string) (*campaignR
 	if !uuidRe.MatchString(campaignID) {
 		return nil, engine.ErrNotFound
 	}
-	var c campaignRow
-	err := tx.QueryRow(ctx, `select id::text, page_id::text, name, status, version, due_date, reopen_on_approval
-		from kb_read_campaigns where id = $1 for update`, campaignID).Scan(&c.id, &c.pageID, &c.name, &c.status, &c.version, &c.due, &c.reopen)
+	r, err := knowledgesql.New(tx).LockCampaign(ctx, campaignID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return &c, err
-}
-
-func dueArg(t *time.Time) any {
-	if t == nil {
-		return nil
-	}
-	return t.Format(time.DateOnly)
+	return &campaignRow{id: r.ID, pageID: r.PageID, name: r.Name, status: r.Status, version: int(r.Version), due: r.DueDate, reopen: r.ReopenOnApproval}, err
 }
 
 // UpdateReading cambia nome, scadenza, pubblico, versione e opzioni di una campagna, o la
@@ -526,12 +490,50 @@ func (s *Service) UpdateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := validateReadingKnobs(in); err != nil {
 		return nil, err
 	}
+	q := knowledgesql.New(tx)
+	changed, err := updateCampaignFields(ctx, q, c, in, k)
+	if err != nil {
+		return nil, err
+	}
+	var added []string
+	if in.Audience != nil {
+		if added, err = changeAudience(ctx, tx, c.id, sp.ID, in.Audience); err != nil {
+			return nil, err
+		}
+		changed = append(changed, "audience")
+	}
+	statusChange, err := changeCampaignStatus(ctx, q, c, in.Status)
+	if err != nil {
+		return nil, err
+	}
+	if statusChange != "" {
+		changed = append(changed, statusChange)
+	}
+	if len(changed) > 0 {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.reading.update", EntityType: TypePage, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+			CampaignID string   `json:"campaign_id"`
+			Changed    []string `json:"changed"`
+		}{c.id, changed}); err != nil {
+			return nil, err
+		}
+	}
+	if len(added) > 0 {
+		if err := emitReading(ctx, tx, el.ID, actor.MemberID, added, "reading_requested", c.name, c.version, dueText(c.due)); err != nil {
+			return nil, err
+		}
+	}
+	return s.readingsView(ctx, tx, actor, el, sp, k)
+}
+
+// updateCampaignFields scrive nome, scadenza, versione e opzioni indicati e restituisce i campi cambiati.
+func updateCampaignFields(ctx context.Context, q *knowledgesql.Queries, c *campaignRow, in ReadingInput, k *kbRow) ([]string, error) {
 	changed := []string{}
 	if n := strings.TrimSpace(in.Name); n != "" && n != c.name {
 		if utf8.RuneCountInString(n) > 200 {
 			return nil, engine.TooLong("name", 200, "nome troppo lungo (massimo 200 caratteri)")
 		}
-		if _, err := tx.Exec(ctx, `update kb_read_campaigns set name = $2 where id = $1`, c.id, n); err != nil {
+		if err := q.RenameCampaign(ctx, knowledgesql.RenameCampaignParams{ID: c.id, Name: n}); err != nil {
 			return nil, err
 		}
 		c.name = n
@@ -540,95 +542,75 @@ func (s *Service) UpdateReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if due, set, err := parseDue(in.DueDate); err != nil {
 		return nil, err
 	} else if set {
-		if _, err := tx.Exec(ctx, `update kb_read_campaigns set due_date = $2, reminded_for = null, overdue_reminded_on = null where id = $1`, c.id, due); err != nil {
+		if err := q.SetCampaignDue(ctx, knowledgesql.SetCampaignDueParams{ID: c.id, DueDate: due}); err != nil {
 			return nil, err
 		}
-		if d, ok := due.(string); ok {
-			t, _ := time.Parse(time.DateOnly, d)
-			c.due = &t
-		} else {
-			c.due = nil
-		}
+		c.due = due
 		changed = append(changed, "due_date")
 	}
 	if in.Version != 0 && in.Version != c.version {
 		if in.Version < 1 || in.Version > k.version {
 			return nil, engine.NotFound("version", "", "la versione %d non esiste", in.Version)
 		}
-		if _, err := tx.Exec(ctx, `update kb_read_campaigns set version = $2 where id = $1`, c.id, in.Version); err != nil {
+		if err := q.SetCampaignVersion(ctx, knowledgesql.SetCampaignVersionParams{ID: c.id, Version: int32(in.Version)}); err != nil {
 			return nil, err
 		}
 		c.version = in.Version
 		changed = append(changed, "version")
 	}
 	if in.ReopenOnApproval != nil {
-		if _, err := tx.Exec(ctx, `update kb_read_campaigns set reopen_on_approval = $2 where id = $1`, c.id, *in.ReopenOnApproval); err != nil {
+		if err := q.SetCampaignReopen(ctx, knowledgesql.SetCampaignReopenParams{ID: c.id, Reopen: *in.ReopenOnApproval}); err != nil {
 			return nil, err
 		}
 		changed = append(changed, "reopen_on_approval")
 	}
 	if in.RenewDays != nil {
-		if _, err := tx.Exec(ctx, `update kb_read_campaigns set renew_days = $2 where id = $1`, c.id, *in.RenewDays); err != nil {
+		if err := q.SetCampaignRenewDays(ctx, knowledgesql.SetCampaignRenewDaysParams{ID: c.id, RenewDays: int32(*in.RenewDays)}); err != nil {
 			return nil, err
 		}
 	}
 	if in.RemindDays != nil {
-		if _, err := tx.Exec(ctx, `update kb_read_campaigns set remind_days = $2, reminded_for = null where id = $1`, c.id, *in.RemindDays); err != nil {
+		if err := q.SetCampaignRemindDays(ctx, knowledgesql.SetCampaignRemindDaysParams{ID: c.id, RemindDays: int32(*in.RemindDays)}); err != nil {
 			return nil, err
 		}
 	}
-	var added []string
-	if in.Audience != nil {
-		if len(in.Audience) == 0 {
-			return nil, engine.Required("audience", "indica chi deve leggere: persone, gruppi o ruoli")
-		}
-		res, err := resolveAudience(ctx, tx, sp.ID, in.Audience)
-		if err != nil {
-			return nil, err
-		}
-		if len(res.People) == 0 {
-			return nil, engine.InvalidCode("validation.knowledge.audience_cannot_read", "audience", "il pubblico scelto non contiene persone che possano leggere lo spazio")
-		}
-		if err := replaceAudience(ctx, tx, c.id, in.Audience); err != nil {
-			return nil, err
-		}
-		if added, err = syncTargets(ctx, tx, c.id, sp.ID); err != nil {
-			return nil, err
-		}
-		changed = append(changed, "audience")
+	return changed, nil
+}
+
+// changeAudience sostituisce il pubblico della campagna e restituisce le persone aggiunte.
+func changeAudience(ctx context.Context, tx pgx.Tx, campaignID, spaceID string, aud []AudienceRef) ([]string, error) {
+	if len(aud) == 0 {
+		return nil, engine.Required("audience", "indica chi deve leggere: persone, gruppi o ruoli")
 	}
-	switch in.Status {
+	res, err := resolveAudience(ctx, tx, spaceID, aud)
+	if err != nil {
+		return nil, err
+	}
+	if len(res.People) == 0 {
+		return nil, engine.InvalidCode("validation.knowledge.audience_cannot_read", "audience", "il pubblico scelto non contiene persone che possano leggere lo spazio")
+	}
+	if err := replaceAudience(ctx, tx, campaignID, aud); err != nil {
+		return nil, err
+	}
+	return syncTargets(ctx, tx, campaignID, spaceID)
+}
+
+// changeCampaignStatus chiude o riapre la campagna e restituisce che cosa è cambiato (vuoto se nulla).
+func changeCampaignStatus(ctx context.Context, q *knowledgesql.Queries, c *campaignRow, status string) (string, error) {
+	switch status {
 	case "":
 	case campaignClosed:
 		if c.status != campaignClosed {
-			if _, err := tx.Exec(ctx, `update kb_read_campaigns set status = 'closed', closed_at = now() where id = $1`, c.id); err != nil {
-				return nil, err
-			}
-			changed = append(changed, "closed")
+			return "closed", q.CloseCampaign(ctx, c.id)
 		}
 	case campaignActive:
 		if c.status != campaignActive {
-			if _, err := tx.Exec(ctx, `update kb_read_campaigns set status = 'active', closed_at = null, reminded_for = null, overdue_reminded_on = null where id = $1`, c.id); err != nil {
-				return nil, err
-			}
-			changed = append(changed, "reopened")
+			return "reopened", q.ReactivateCampaign(ctx, c.id)
 		}
 	default:
-		return nil, engine.InvalidValue("status", "stato non valido")
+		return "", engine.InvalidValue("status", "stato non valido")
 	}
-	if len(changed) > 0 {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "page.reading.update", EntityType: TypePage, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"campaign_id": c.id, "changed": changed}}); err != nil {
-			return nil, err
-		}
-	}
-	if len(added) > 0 {
-		if err := emitReading(ctx, tx, el.ID, actor.MemberID, added, "reading_requested", c.name, c.version, dueArg(c.due)); err != nil {
-			return nil, err
-		}
-	}
-	return s.readingsView(ctx, tx, actor, el, sp, k)
+	return "", nil
 }
 
 // ConfirmReading registra «Ho letto e compreso» sulla versione richiesta dalla campagna.
@@ -644,8 +626,9 @@ func (s *Service) ConfirmReading(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if actor.MemberID == "" {
 		return nil, engine.ErrForbidden
 	}
-	var target bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from kb_read_targets where campaign_id = $1 and member_id = $2)`, c.id, actor.MemberID).Scan(&target); err != nil {
+	q := knowledgesql.New(tx)
+	target, err := q.IsCampaignTarget(ctx, knowledgesql.IsCampaignTargetParams{CampaignID: c.id, MemberID: actor.MemberID})
+	if err != nil {
 		return nil, err
 	}
 	if !target {
@@ -657,18 +640,19 @@ func (s *Service) ConfirmReading(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if version != c.version {
 		return nil, engine.InvalidParams("validation.knowledge.reading_version_stale", "version", map[string]any{"version": c.version}, "la versione da leggere è la %d: ricarica la pagina", c.version)
 	}
-	tag, err := tx.Exec(ctx, `insert into kb_read_confirms (tenant_id, campaign_id, member_id, version) values (app_tenant(), $1, $2, $3) on conflict do nothing`,
-		c.id, actor.MemberID, c.version)
+	created, err := q.ConfirmReading(ctx, knowledgesql.ConfirmReadingParams{CampaignID: c.id, MemberID: actor.MemberID, Version: int32(c.version)})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() > 0 {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "page.reading.confirm", EntityType: TypePage, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"campaign_id": c.id, "version": c.version}}); err != nil {
+	if created > 0 {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.reading.confirm", EntityType: TypePage, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+			CampaignID string `json:"campaign_id"`
+			Version    int    `json:"version"`
+		}{c.id, c.version}); err != nil {
 			return nil, err
 		}
-		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", "reading_confirmed", map[string]any{"campaign": c.name, "version": c.version}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "page", "reading_confirmed", readingActivity{c.name, c.version}, nil); err != nil {
 			return nil, err
 		}
 	}
@@ -677,15 +661,7 @@ func (s *Service) ConfirmReading(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // pendingOf: persone del pubblico che non hanno ancora confermato la versione da leggere.
 func pendingOf(ctx context.Context, tx pgx.Tx, campaignID string, version int) ([]string, error) {
-	rows, err := tx.Query(ctx, `
-		select t.member_id::text from kb_read_targets t
-		join members m on m.tenant_id = t.tenant_id and m.id = t.member_id and m.status = 'active'
-		where t.campaign_id = $1
-		  and not exists (select 1 from kb_read_confirms f where f.campaign_id = $1 and f.member_id = t.member_id and f.version >= $2)`, campaignID, version)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return knowledgesql.New(tx).PendingReaders(ctx, knowledgesql.PendingReadersParams{CampaignID: campaignID, Version: int32(version)})
 }
 
 // RemindReading sollecita subito chi non ha ancora confermato (al più ogni 12 ore).
@@ -706,8 +682,9 @@ func (s *Service) RemindReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if c.status != campaignActive {
 		return nil, engine.InvalidCode("validation.knowledge.campaign_closed", "campaign", "la campagna è chiusa")
 	}
-	var last *time.Time
-	if err := tx.QueryRow(ctx, `select manual_reminded_at from kb_read_campaigns where id = $1`, c.id).Scan(&last); err != nil {
+	q := knowledgesql.New(tx)
+	last, err := q.LastManualReminder(ctx, c.id)
+	if err != nil {
 		return nil, err
 	}
 	if last != nil && time.Since(*last) < manualRemindGap {
@@ -717,15 +694,17 @@ func (s *Service) RemindReading(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update kb_read_campaigns set manual_reminded_at = now() where id = $1`, c.id); err != nil {
+	if err := q.MarkManualReminder(ctx, c.id); err != nil {
 		return nil, err
 	}
-	if err := emitReading(ctx, tx, el.ID, actor.MemberID, pending, "reading_reminder", c.name, c.version, dueArg(c.due)); err != nil {
+	if err := emitReading(ctx, tx, el.ID, actor.MemberID, pending, "reading_reminder", c.name, c.version, dueText(c.due)); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "page.reading.remind", EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"campaign_id": c.id, "people": len(pending)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.reading.remind", EntityType: TypePage, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		CampaignID string `json:"campaign_id"`
+		People     int    `json:"people"`
+	}{c.id, len(pending)}); err != nil {
 		return nil, err
 	}
 	return s.readingsView(ctx, tx, actor, el, sp, k)
@@ -747,50 +726,32 @@ func (s *Service) ReadingCSV(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	} else if !ok {
 		return "", nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `
-		select m.display_name, coalesce(m.email, ''),
-		       (select max(f.confirmed_at) from kb_read_confirms f where f.campaign_id = $1 and f.member_id = m.id and f.version = $2),
-		       coalesce((select string_agg('v' || f.version || ' ' || to_char(f.confirmed_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC', '; ' order by f.version)
-		                 from kb_read_confirms f where f.campaign_id = $1 and f.member_id = m.id and f.version <> $2), '')
-		from kb_read_targets t
-		join members m on m.tenant_id = t.tenant_id and m.id = t.member_id
-		where t.campaign_id = $1 order by m.display_name`, c.id, c.version)
+	rows, err := knowledgesql.New(tx).ReadingExportRows(ctx, knowledgesql.ReadingExportRowsParams{CampaignID: c.id, Version: int32(c.version)})
 	if err != nil {
 		return "", nil, err
 	}
-	defer rows.Close()
 	var b bytes.Buffer
 	b.WriteString("\xEF\xBB\xBF")
 	w := csv.NewWriter(&b)
 	w.Comma = ';'
-	due := ""
-	if c.due != nil {
-		due = c.due.Format(time.DateOnly)
-	}
+	due := dueText(c.due)
 	_ = w.Write([]string{"documento", "titolo", "campagna", "versione da leggere", "scadenza", "persona", "email", "stato", "confermata il (UTC)", "conferme di altre versioni"})
 	late := c.due != nil && c.due.Before(time.Now().Truncate(24*time.Hour))
-	for rows.Next() {
-		var name, email, others string
-		var at *time.Time
-		if err := rows.Scan(&name, &email, &at, &others); err != nil {
-			return "", nil, err
-		}
+	for _, r := range rows {
 		state, when := "da confermare", ""
 		switch {
-		case at != nil:
-			state, when = "confermata", at.UTC().Format("2006-01-02 15:04")
+		case r.ConfirmedAt != nil:
+			state, when = "confermata", r.ConfirmedAt.UTC().Format("2006-01-02 15:04")
 		case late && c.status == campaignActive:
 			state = "in ritardo"
 		}
-		_ = w.Write([]string{csvCell(el.Key), csvCell(el.Title), csvCell(c.name), strconv.Itoa(c.version), due, csvCell(name), csvCell(email), state, when, csvCell(others)})
-	}
-	if err := rows.Err(); err != nil {
-		return "", nil, err
+		_ = w.Write([]string{csvCell(el.Key), csvCell(el.Title), csvCell(c.name), strconv.Itoa(c.version), due, csvCell(r.Name), csvCell(r.Email), state, when, csvCell(r.Others)})
 	}
 	w.Flush()
-	if err := audit.Append(ctx, tx, audit.Event{Action: "page.reading.export", EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"campaign_id": c.id}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.reading.export", EntityType: TypePage, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		CampaignID string `json:"campaign_id"`
+	}{c.id}); err != nil {
 		return "", nil, err
 	}
 	return "letture-" + el.Key + "-v" + strconv.Itoa(c.version) + "-" + time.Now().Format(time.DateOnly) + ".csv", b.Bytes(), nil
@@ -807,40 +768,19 @@ func csvCell(s string) string {
 // reopenCampaigns: una nuova versione approvata riapre le campagne che lo prevedono, sulla
 // versione nuova e con una scadenza nuova; chi doveva leggere ne è avvisato.
 func (s *Service) reopenCampaigns(ctx context.Context, tx pgx.Tx, pageID, spaceID, actorID string, version int) error {
-	rows, err := tx.Query(ctx, `
-		update kb_read_campaigns set version = $2, status = 'active', closed_at = null, reminded_for = null, overdue_reminded_on = null,
-		       due_date = case when due_date is null then null else (current_date + renew_days) end
-		where page_id = $1 and reopen_on_approval and version < $2
-		returning id::text, name, due_date`, pageID, version)
+	list, err := knowledgesql.New(tx).ReopenCampaigns(ctx, knowledgesql.ReopenCampaignsParams{PageID: pageID, Version: int32(version)})
 	if err != nil {
 		return err
 	}
-	type re struct {
-		id, name string
-		due      *time.Time
-	}
-	var list []re
-	for rows.Next() {
-		var r re
-		if err := rows.Scan(&r.id, &r.name, &r.due); err != nil {
-			rows.Close()
-			return err
-		}
-		list = append(list, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
 	for _, r := range list {
-		if _, err := syncTargets(ctx, tx, r.id, spaceID); err != nil {
+		if _, err := syncTargets(ctx, tx, r.ID, spaceID); err != nil {
 			return err
 		}
-		people, err := pendingOf(ctx, tx, r.id, version)
+		people, err := pendingOf(ctx, tx, r.ID, version)
 		if err != nil {
 			return err
 		}
-		if err := emitReading(ctx, tx, pageID, actorID, people, "reading_reopened", r.name, version, dueArg(r.due)); err != nil {
+		if err := emitReading(ctx, tx, pageID, actorID, people, "reading_reopened", r.Name, version, dueText(r.DueDate)); err != nil {
 			return err
 		}
 	}
@@ -853,14 +793,8 @@ func (s *Service) reopenCampaigns(ctx context.Context, tx pgx.Tx, pageID, spaceI
 func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	// «titolo»: il nome del documento, per le condizioni di «Chi approva».
 	f.Set("title", el.Title)
-	var n int
-	if err := tx.QueryRow(ctx, `
-		select count(distinct t.member_id)::int from kb_read_campaigns c
-		join kb_read_targets t on t.tenant_id = c.tenant_id and t.campaign_id = c.id
-		join members m on m.tenant_id = t.tenant_id and m.id = t.member_id and m.status = 'active'
-		where c.page_id = $1 and c.status = 'active'
-		  and not exists (select 1 from kb_read_confirms x where x.campaign_id = c.id and x.member_id = t.member_id and x.version >= c.version)`,
-		el.ID).Scan(&n); err != nil {
+	n, err := knowledgesql.New(tx).MissingReadings(ctx, el.ID)
+	if err != nil {
 		return err
 	}
 	f.Set("missing_readings", float64(n))
@@ -871,75 +805,61 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 // (una volta per scadenza) e, a campagna scaduta, ogni settimana, a chi non ha confermato; a
 // chi l'ha aperta arriva il riepilogo dei ritardi.
 func (s *Service) checkReadingReminders(ctx context.Context, tx pgx.Tx) (int, error) {
-	rows, err := tx.Query(ctx, `
-		select c.id::text, c.page_id::text, c.name, c.version, c.due_date, c.remind_days, c.reminded_for, c.overdue_reminded_on,
-		       coalesce(c.created_by::text, ''), e.space_id::text, c.due_date < current_date
-		from kb_read_campaigns c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where c.status = 'active' and c.due_date is not null
-		  and c.due_date - c.remind_days <= current_date
-		for update of c skip locked`)
+	q := knowledgesql.New(tx)
+	list, err := q.DueCampaigns(ctx)
 	if err != nil {
-		return 0, err
-	}
-	type due struct {
-		id, page, name, creator, space string
-		version, remind                int
-		due                            time.Time
-		remindedFor, overdueOn         *time.Time
-		late                           bool
-	}
-	var list []due
-	for rows.Next() {
-		var d due
-		if err := rows.Scan(&d.id, &d.page, &d.name, &d.version, &d.due, &d.remind, &d.remindedFor, &d.overdueOn, &d.creator, &d.space, &d.late); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		list = append(list, d)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return 0, err
 	}
 	sent := 0
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	for _, d := range list {
-		if _, err := syncTargets(ctx, tx, d.id, d.space); err != nil {
+		if _, err := syncTargets(ctx, tx, d.ID, d.SpaceID); err != nil {
 			return sent, err
 		}
-		pending, err := pendingOf(ctx, tx, d.id, d.version)
+		pending, err := pendingOf(ctx, tx, d.ID, int(d.Version))
 		if err != nil {
 			return sent, err
 		}
 		if len(pending) == 0 {
 			continue
 		}
-		dueStr := d.due.Format(time.DateOnly)
 		switch {
-		case !d.late && (d.remindedFor == nil || !d.remindedFor.Equal(d.due)):
-			if err := emitReading(ctx, tx, d.page, "", pending, "reading_reminder", d.name, d.version, dueStr); err != nil {
+		case !d.Late && (d.RemindedFor == nil || !d.RemindedFor.Equal(d.DueDate)):
+			if err := emitReading(ctx, tx, d.PageID, "", pending, "reading_reminder", d.Name, int(d.Version), d.DueDate.Format(time.DateOnly)); err != nil {
 				return sent, err
 			}
-			if _, err := tx.Exec(ctx, `update kb_read_campaigns set reminded_for = due_date where id = $1`, d.id); err != nil {
+			if err := q.MarkReminderSent(ctx, d.ID); err != nil {
 				return sent, err
 			}
 			sent++
-		case d.late && (d.overdueOn == nil || today.Sub(*d.overdueOn) >= overdueEvery*24*time.Hour):
-			if err := emitReading(ctx, tx, d.page, "", pending, "reading_overdue", d.name, d.version, dueStr); err != nil {
+		case d.Late && (d.OverdueRemindedOn == nil || today.Sub(*d.OverdueRemindedOn) >= overdueEvery*24*time.Hour):
+			if err := remindOverdue(ctx, tx, d, pending); err != nil {
 				return sent, err
 			}
-			if d.creator != "" {
-				if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindDocument, ElementID: d.page, Members: []string{d.creator},
-					Payload: map[string]any{"event": "reading_overdue_summary", "version": d.version, "name": d.name, "due": dueStr, "missing": len(pending)}}); err != nil {
-					return sent, err
-				}
-			}
-			if _, err := tx.Exec(ctx, `update kb_read_campaigns set overdue_reminded_on = current_date where id = $1`, d.id); err != nil {
+			if err := q.MarkOverdueReminded(ctx, d.ID); err != nil {
 				return sent, err
 			}
 			sent++
 		}
 	}
 	return sent, nil
+}
+
+// remindOverdue sollecita chi non ha confermato una campagna scaduta e manda il riepilogo a chi l'ha aperta.
+func remindOverdue(ctx context.Context, tx pgx.Tx, d knowledgesql.DueCampaignsRow, pending []string) error {
+	due := d.DueDate.Format(time.DateOnly)
+	if err := emitReading(ctx, tx, d.PageID, "", pending, "reading_overdue", d.Name, int(d.Version), due); err != nil {
+		return err
+	}
+	if d.Creator == "" {
+		return nil
+	}
+	_, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindDocument, ElementID: d.PageID, Members: []string{d.Creator}}, struct {
+		Event   string `json:"event"`
+		Version int32  `json:"version"`
+		Name    string `json:"name"`
+		Due     string `json:"due"`
+		Missing int    `json:"missing"`
+	}{"reading_overdue_summary", d.Version, d.Name, due, len(pending)})
+	return err
 }

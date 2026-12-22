@@ -222,6 +222,7 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/collab$ # Le pagine e le discussioni risolvono le menzioni e ne preparano gli estratti.
+            - regia/internal/modules/knowledge/internal/knowledgesql$ # Pagine, spazi, versioni, commenti, letture e ricerca.
         privacy:
           list-mode: lax
           files: ["${base-path}/internal/modules/privacy/*.go"]

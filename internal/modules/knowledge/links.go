@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -34,21 +36,26 @@ func (s *Service) Link(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, 
 	if t.ID == el.ID {
 		return nil, engine.InvalidCode("validation.knowledge.page_self_link", "element", "una pagina non documenta sé stessa")
 	}
-	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2
-		on conflict do nothing`, db.NewID(), RelDocuments, el.ID, t.ID, sqlval.Nullable(actor.MemberID))
+	created, err := knowledgesql.New(tx).LinkDocument(ctx, knowledgesql.LinkDocumentParams{ID: db.NewID(), RelationKey: RelDocuments,
+		SourceID: el.ID, TargetID: t.ID, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() > 0 {
-		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "relation", RelDocuments, map[string]any{"target": t.ID}, nil); err != nil {
+	if created > 0 {
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "relation", RelDocuments, struct {
+			Target string `json:"target"`
+		}{t.ID}, nil); err != nil {
 			return nil, err
 		}
-		if err := engine.AddActivity(ctx, tx, t.ID, actor.MemberID, "relation", RelDocuments+".inverse", map[string]any{"source": el.ID}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, t.ID, actor.MemberID, "relation", RelDocuments+".inverse", struct {
+			Source string `json:"source"`
+		}{el.ID}, nil); err != nil {
 			return nil, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "page.link", EntityType: TypePage, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target_id": t.ID}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.link", EntityType: TypePage, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+			TargetID string `json:"target_id"`
+		}{t.ID}); err != nil {
 			return nil, err
 		}
 	}
@@ -64,16 +71,16 @@ func (s *Service) Unlink(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if !sp.Rights.Write {
 		return nil, engine.ErrForbidden
 	}
-	tag, err := tx.Exec(ctx, `delete from relations r using relation_types rt, elements e, spaces sp
-		where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2 and r.source_id = $1
-		  and e.tenant_id = r.tenant_id and e.id = r.target_id and sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		  and (e.id::text = $3 or e.id = element_ref_id($3))`, el.ID, RelDocuments, strings.TrimSpace(target))
+	removed, err := knowledgesql.New(tx).UnlinkDocument(ctx, knowledgesql.UnlinkDocumentParams{RelationKey: RelDocuments, SourceID: el.ID,
+		Target: strings.TrimSpace(target)})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() > 0 {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "page.unlink", EntityType: TypePage, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target": target}}); err != nil {
+	if removed > 0 {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.unlink", EntityType: TypePage, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+			Target string `json:"target"`
+		}{target}); err != nil {
 			return nil, err
 		}
 	}
@@ -123,40 +130,23 @@ func (s *Service) Documents(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `
-		with src as (
-			select r.source_id as page_id, 'link' as via from relations r
-			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-			where r.target_id = $1
-			union all
-			select page_id, 'ref' from kb_refs where target_id = $1
-            union all
-            select page_id,'snapshot' from kb_proof_points where target_id=$1 and decision_id is not null
-		)
-		select distinct on (e.id) e.ref, e.title, s.key, s.name, coalesce(o.name, ''), coalesce(o.category, ''),
-		       coalesce(k.controlled, false), k.approved_version,coalesce((
-              select jsonb_agg(jsonb_build_object('revision',p.revision,'at',p.recorded_at,'decision',p.decision_id is not null,
-                 'changed', p.target_stamp<>proof_target_stamp(p.tenant_id,p.target_id) or p.revision<>k.version) order by p.recorded_at desc)
-                from kb_proof_points p where p.tenant_id=e.tenant_id and p.page_id=e.id and p.target_id=$1
-            ),'[]'::jsonb),src.via, e.updated_at
-		from src
-		join elements e on e.id = src.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
-		where e.space_id = any($3::uuid[])
-		order by e.id, src.via limit 200`, el.ID, RelDocuments, ids)
+	rows, err := knowledgesql.New(tx).DocumentsOf(ctx, knowledgesql.DocumentsOfParams{ElementID: el.ID, RelationKey: RelDocuments, SpaceIds: ids})
 	if err != nil {
 		return nil, err
 	}
-	out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Document])
-	if err != nil {
-		return nil, err
+	for _, r := range rows {
+		d := Document{Key: r.Key, Title: r.Title, SpaceKey: r.SpaceKey, SpaceName: r.SpaceName, State: r.State, StateCategory: r.StateCategory,
+			Controlled: r.Controlled, Via: r.Via, UpdatedAt: r.UpdatedAt}
+		if r.ApprovedVersion != nil {
+			approved := int(*r.ApprovedVersion)
+			d.ApprovedVersion = &approved
+		}
+		if err := json.Unmarshal(r.Points, &d.Points); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
 	}
-	if out == nil {
-		out = []Document{}
-	}
-	return out, err
+	return out, nil
 }
 
 // RefInfo descrive un elemento citato in una pagina, per mostrarne lo stato accanto alla chiave.

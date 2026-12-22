@@ -104,8 +104,7 @@ func (s *Server) wikiHomeView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"pages": pages, "shared": shared, "state": st,
-		"ai": wikiAI{Ready: ready, Masked: status.Masked}, "context_tokens": ai.WikiContextChars / 4}, nil
+	return wikiHome{AI: wikiAI{Ready: ready, Masked: status.Masked}, ContextTokens: ai.WikiContextChars / 4, Pages: pages, Shared: shared, State: st}, nil
 }
 
 func (s *Server) wikiHome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -117,7 +116,7 @@ func (s *Server) wikiHome(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) wikiLog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.wikiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := wiki.Log(r.Context(), tx, p.MemberID, 100)
-		return map[string]any{"items": list}, err
+		return listOf(list), err
 	})
 }
 
@@ -146,15 +145,14 @@ func (s *Server) wikiPageView(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]any{"page": pg, "refs": refs}
-	if pg.Mine {
-		shares, err := wiki.Shares(ctx, tx, actor.MemberID, pg.ID)
-		if err != nil {
-			return nil, err
-		}
-		out["shares"] = shares
+	if !pg.Mine {
+		return wikiPageDetail{Page: pg, Refs: refs}, nil
 	}
-	return out, nil
+	shares, err := wiki.Shares(ctx, tx, actor.MemberID, pg.ID)
+	if err != nil {
+		return nil, err
+	}
+	return wikiOwnPageDetail{Page: pg, Refs: refs, Shares: shares}, nil
 }
 
 func (s *Server) wikiGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -208,7 +206,7 @@ func (s *Server) wikiDelete(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) wikiHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.wikiTx(w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := wiki.History(r.Context(), tx, p.MemberID, r.PathValue("id"))
-		return map[string]any{"items": list}, err
+		return listOf(list), err
 	})
 }
 
@@ -236,7 +234,7 @@ func (s *Server) wikiRestore(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"page": pg}, nil
+		return wikiPageEnvelope{pg}, nil
 	})
 }
 
@@ -246,7 +244,7 @@ func (s *Server) wikiUndo(w http.ResponseWriter, r *http.Request, p *auth.Princi
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"page": pg}, nil
+		return wikiPageEnvelope{pg}, nil
 	})
 }
 
@@ -321,11 +319,13 @@ func (s *Server) wikiPromote(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err := wiki.SetPromoted(ctx, tx, p.MemberID, pg.ID, kp.Page.Key); err != nil {
 			return nil, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "wiki.promote", EntityType: "element", EntityID: kp.Page.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"wiki_page": pg.ID}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "wiki.promote", EntityType: "element", EntityID: kp.Page.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+			WikiPage string `json:"wiki_page"`
+		}{pg.ID}); err != nil {
 			return nil, err
 		}
-		return map[string]any{"key": kp.Page.Key}, nil
+		return wikiPromoted{kp.Page.Key}, nil
 	})
 }
 
@@ -339,7 +339,7 @@ func (s *Server) wikiAdd(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"page": map[string]any{"id": pg.ID, "title": pg.Title, "version": pg.Version}}, nil
+		return wikiAdded{wikiAddedPage{pg.ID, pg.Title, pg.Version}}, nil
 	})
 }
 

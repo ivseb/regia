@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -50,24 +51,12 @@ type Space struct {
 
 var spaceKeyRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,19}$`)
 
-const spaceColumns = `s.id::text, s.key, s.name, coalesce(s.description, ''), coalesce(s.settings->>'access', 'open'), s.lead_id::text,
-	coalesce(m.display_name, ''),
-	(select count(*) from elements e where e.tenant_id = s.tenant_id and e.space_id = s.id and e.type_id = t.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)))::int,
-	(select max(e.updated_at) from elements e where e.tenant_id = s.tenant_id and e.space_id = s.id and e.type_id = t.id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))),
-	space_access(s.id, $1::uuid), s.archived`
-
-const spaceFrom = ` from spaces s
-	join element_types t on t.tenant_id = s.tenant_id and t.key = 'page'
-	left join members m on m.tenant_id = s.tenant_id and m.id = s.lead_id`
-
-func scanSpace(actor engine.Actor, row pgx.Row) (*Space, error) {
-	var sp Space
-	var perms []string
-	if err := row.Scan(&sp.ID, &sp.Key, &sp.Name, &sp.Description, &sp.Access, &sp.LeadID, &sp.Lead, &sp.Pages, &sp.UpdatedAt, &perms, &sp.Archived); err != nil {
-		return nil, err
-	}
-	sp.Rights = rightsOf(actor, sp.Access == "restricted", perms, sp.LeadID)
-	return &sp, nil
+// spaceOf compone lo spazio dalla riga letta; i diritti dipendono dall'attore.
+func spaceOf(actor engine.Actor, r knowledgesql.SpaceByKeyRow) *Space {
+	sp := &Space{ID: r.ID, Key: r.Key, Name: r.Name, Description: r.Description, Access: r.Access, LeadID: r.LeadID, Lead: r.Lead,
+		Pages: int(r.Pages), UpdatedAt: r.UpdatedAt, Archived: r.Archived}
+	sp.Rights = rightsOf(actor, sp.Access == "restricted", r.Permissions, sp.LeadID)
+	return sp
 }
 
 // rightsOf: stessa regola di engine.Rights, più l'amministrazione dello spazio.
@@ -79,21 +68,15 @@ func rightsOf(actor engine.Actor, restricted bool, perms []string, lead *string)
 	return Rights{Read: read, Write: write, Manage: manage}
 }
 
-func memberArg(actor engine.Actor) any { return sqlval.Nullable(actor.MemberID) }
-
 // Spaces elenca gli spazi di documentazione che l'attore può leggere o amministrare.
 func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Space, error) {
-	rows, err := tx.Query(ctx, `select `+spaceColumns+spaceFrom+` where s.kind = 'knowledge' and not s.archived and ((select scope_focus()) is null or (select scope_focus()->'ids') ? s.id::text) order by lower(s.name)`, memberArg(actor))
+	rows, err := knowledgesql.New(tx).ListSpaces(ctx, sqlval.OptionalString(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Space{}
-	for rows.Next() {
-		sp, err := scanSpace(actor, rows)
-		if err != nil {
-			return nil, err
-		}
+	for _, r := range rows {
+		sp := spaceOf(actor, knowledgesql.SpaceByKeyRow(r))
 		if sp.Rights.Read || sp.Rights.Manage {
 			if !sp.Rights.Read {
 				sp.Pages, sp.UpdatedAt = 0, nil
@@ -101,40 +84,36 @@ func (s *Service) Spaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]
 			out = append(out, *sp)
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ArchivedSpaces elenca gli spazi archiviati che l'attore amministra (per ripristinarli).
 func (s *Service) ArchivedSpaces(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]Space, error) {
-	rows, err := tx.Query(ctx, `select `+spaceColumns+spaceFrom+` where s.kind = 'knowledge' and s.archived order by lower(s.name)`, memberArg(actor))
+	rows, err := knowledgesql.New(tx).ArchivedSpaces(ctx, sqlval.OptionalString(actor.MemberID))
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Space{}
-	for rows.Next() {
-		sp, err := scanSpace(actor, rows)
-		if err != nil {
-			return nil, err
-		}
-		if sp.Rights.Manage {
+	for _, r := range rows {
+		if sp := spaceOf(actor, knowledgesql.SpaceByKeyRow(r)); sp.Rights.Manage {
 			out = append(out, *sp)
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // space trova lo spazio per chiave con i diritti dell'attore. Chi non può né leggerlo né
 // amministrarlo riceve ErrNotFound (l'esistenza non si rivela).
 func (s *Service) space(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string) (*Space, error) {
-	sp, err := scanSpace(actor, tx.QueryRow(ctx, `select `+spaceColumns+spaceFrom+` where s.kind = 'knowledge' and s.key = $2`,
-		memberArg(actor), strings.ToUpper(strings.TrimSpace(key))))
+	row, err := knowledgesql.New(tx).SpaceByKey(ctx, knowledgesql.SpaceByKeyParams{MemberID: sqlval.OptionalString(actor.MemberID),
+		Key: strings.ToUpper(strings.TrimSpace(key))})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	sp := spaceOf(actor, row)
 	if !sp.Rights.Read && !sp.Rights.Manage {
 		return nil, engine.ErrNotFound
 	}
@@ -192,9 +171,9 @@ func (s *Service) CreateSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		desc = strings.TrimSpace(*in.Description)
 	}
 	id := db.NewID()
-	_, err := tx.Exec(ctx, `insert into spaces (tenant_id, id, key, name, kind, description, lead_id, settings)
-		values (app_tenant(), $1, $2, $3, 'knowledge', $4, $5, jsonb_build_object('access', $6::text))`,
-		id, key, strings.TrimSpace(*in.Name), desc, sqlval.Nullable(actor.MemberID), access)
+	q := knowledgesql.New(tx)
+	err := q.InsertSpace(ctx, knowledgesql.InsertSpaceParams{ID: id, Key: key, Name: strings.TrimSpace(*in.Name), Description: desc,
+		LeadID: sqlval.OptionalString(actor.MemberID), Access: access})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return nil, engine.Duplicate("key", "la chiave %s è già usata da un altro spazio", key)
@@ -202,19 +181,19 @@ func (s *Service) CreateSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), $1, id from element_types where key = $2`, id, TypePage); err != nil {
+	if err := q.AttachPageType(ctx, knowledgesql.AttachPageTypeParams{SpaceID: id, TypeKey: TypePage}); err != nil {
 		return nil, err
 	}
 	if actor.MemberID != "" {
-		if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, member_id, space_id)
-			select app_tenant(), $1, r.id, $2, $3 from roles r where r.key = 'editor'`, db.NewID(), actor.MemberID, id); err != nil {
+		if err := q.AssignEditor(ctx, knowledgesql.AssignEditorParams{ID: db.NewID(), MemberID: actor.MemberID, SpaceID: id}); err != nil {
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "kb.space.create", EntityType: "space", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"key": key, "access": access}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "kb.space.create", EntityType: "space", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Key    string `json:"key"`
+		Access string `json:"access"`
+	}{key, access}); err != nil {
 		return nil, err
 	}
 	return s.space(ctx, tx, actor, key)
@@ -235,9 +214,10 @@ func (s *Service) UpdateSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if in.Name != nil && strings.TrimSpace(*in.Name) == "" {
 		return nil, engine.InvalidCode("validation.name_required", "name", "il nome è obbligatorio")
 	}
+	q := knowledgesql.New(tx)
 	if in.LeadID != nil && *in.LeadID != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, *in.LeadID).Scan(&ok); err != nil {
+		ok, err := q.ActiveMemberExists(ctx, *in.LeadID)
+		if err != nil {
 			return nil, err
 		}
 		if !ok {
@@ -249,25 +229,25 @@ func (s *Service) UpdateSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		n := strings.TrimSpace(*in.Name)
 		name = &n
 	}
-	if _, err := tx.Exec(ctx, `update spaces set name = coalesce($2, name), description = coalesce($3, description),
-		settings = case when $4::text is null then settings else jsonb_set(settings, '{access}', to_jsonb($4::text)) end,
-		lead_id = case when $5::boolean then nullif($6, '')::uuid else lead_id end,
-		archived = coalesce($7, archived)
-		where id = $1`, sp.ID, name, in.Description, in.Access, in.LeadID != nil, sqlval.Deref(in.LeadID), in.Archived); err != nil {
+	if err := q.UpdateSpace(ctx, knowledgesql.UpdateSpaceParams{ID: sp.ID, Name: name, Description: in.Description, Access: in.Access,
+		SetLead: in.LeadID != nil, LeadID: sqlval.Deref(in.LeadID), Archived: in.Archived}); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{}
-	if in.Access != nil {
-		payload["access"] = *in.Access
-	}
+	payload := spaceUpdatePayload{Access: in.Access}
 	if in.Archived != nil && *in.Archived != sp.Archived {
-		payload["archived"] = *in.Archived
+		payload.Archived = in.Archived
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "kb.space.update", EntityType: "space", EntityID: sp.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "kb.space.update", EntityType: "space", EntityID: sp.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
 	return s.space(ctx, tx, actor, sp.Key)
+}
+
+// spaceUpdatePayload riporta solo ciò che è cambiato: i campi assenti restano fuori dal registro.
+type spaceUpdatePayload struct {
+	Access   *string `json:"access,omitempty"`
+	Archived *bool   `json:"archived,omitempty"`
 }
 
 // AccessEntry è un ruolo assegnato sullo spazio.
@@ -287,24 +267,15 @@ func (s *Service) Access(ctx context.Context, tx pgx.Tx, actor engine.Actor, key
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `
-		select ra.id::text, coalesce(r.key, ''), r.name,
-		       case when r.permissions && array['*', 'element.write'] then 'write'
-		            when r.permissions && array['element.read'] then 'read' else 'none' end,
-		       ra.member_id::text, ra.group_id::text, coalesce(m.display_name, g.name, '')
-		from role_assignments ra
-		join roles r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-		left join members m on m.tenant_id = ra.tenant_id and m.id = ra.member_id
-		left join groups g on g.tenant_id = ra.tenant_id and g.id = ra.group_id
-		where ra.space_id = $1 order by 4, 7`, sp.ID)
+	rows, err := knowledgesql.New(tx).SpaceAccess(ctx, sp.ID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[AccessEntry])
-	if out == nil {
-		out = []AccessEntry{}
+	out := make([]AccessEntry, len(rows))
+	for i, r := range rows {
+		out[i] = AccessEntry(r)
 	}
-	return out, err
+	return out, nil
 }
 
 // GrantInput assegna un ruolo sullo spazio a una persona o a un gruppo.
@@ -326,25 +297,25 @@ func (s *Service) Grant(ctx context.Context, tx pgx.Tx, actor engine.Actor, key 
 	if (in.MemberID == "") == (in.GroupID == "") {
 		return nil, engine.Required("member_id", "indica una persona o un gruppo")
 	}
-	var roleID string
-	var perms []string
-	if err := tx.QueryRow(ctx, `select id::text, permissions from roles where key = $1 or id::text = $1 limit 1`, in.Role).Scan(&roleID, &perms); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidCode("validation.role_not_found", "role", "ruolo inesistente")
-		}
+	q := knowledgesql.New(tx)
+	role, err := q.RoleByRef(ctx, in.Role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.InvalidCode("validation.role_not_found", "role", "ruolo inesistente")
+	}
+	if err != nil {
 		return nil, err
 	}
-	if slices.Contains(perms, "*") {
+	if slices.Contains(role.Permissions, "*") {
 		return nil, engine.InvalidCode("validation.knowledge.role_admin_not_assignable", "role", "il ruolo di amministratore del tenant non si assegna su uno spazio")
 	}
-	if !slices.Contains(perms, "element.read") && !slices.Contains(perms, "element.write") {
+	if !slices.Contains(role.Permissions, "element.read") && !slices.Contains(role.Permissions, "element.write") {
 		return nil, engine.InvalidCode("validation.knowledge.role_no_access", "role", "il ruolo non concede né lettura né scrittura degli elementi")
 	}
 	var ok bool
 	if in.MemberID != "" {
-		err = tx.QueryRow(ctx, `select exists (select 1 from members where id::text = $1 and status = 'active')`, in.MemberID).Scan(&ok)
+		ok, err = q.ActiveMemberExists(ctx, in.MemberID)
 	} else {
-		err = tx.QueryRow(ctx, `select exists (select 1 from groups where id::text = $1)`, in.GroupID).Scan(&ok)
+		ok, err = q.GroupExists(ctx, in.GroupID)
 	}
 	if err != nil {
 		return nil, err
@@ -352,20 +323,23 @@ func (s *Service) Grant(ctx context.Context, tx pgx.Tx, actor engine.Actor, key 
 	if !ok {
 		return nil, engine.NotFound("member_id", "", "persona o gruppo inesistente")
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments where space_id = $1 and role_id = $2
-		and (member_id::text = $3 or group_id::text = $4))`, sp.ID, roleID, in.MemberID, in.GroupID).Scan(&exists); err != nil {
+	exists, err := q.SpaceGrantExists(ctx, knowledgesql.SpaceGrantExistsParams{SpaceID: sp.ID, RoleID: role.ID, MemberID: in.MemberID, GroupID: in.GroupID})
+	if err != nil {
 		return nil, err
 	}
 	if !exists {
 		id := db.NewID()
-		if _, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, id, role_id, member_id, group_id, space_id)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, id, roleID, sqlval.Nullable(in.MemberID), sqlval.Nullable(in.GroupID), sp.ID); err != nil {
+		if err := q.InsertSpaceGrant(ctx, knowledgesql.InsertSpaceGrantParams{ID: id, RoleID: role.ID, MemberID: sqlval.OptionalString(in.MemberID),
+			GroupID: sqlval.OptionalString(in.GroupID), SpaceID: sp.ID}); err != nil {
 			return nil, err
 		}
-		if err := audit.Append(ctx, tx, audit.Event{Action: "kb.space.grant", EntityType: "space", EntityID: sp.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"assignment_id": id, "role_id": roleID, "member_id": in.MemberID, "group_id": in.GroupID}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "kb.space.grant", EntityType: "space", EntityID: sp.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+			AssignmentID string `json:"assignment_id"`
+			RoleID       string `json:"role_id"`
+			MemberID     string `json:"member_id"`
+			GroupID      string `json:"group_id"`
+		}{id, role.ID, in.MemberID, in.GroupID}); err != nil {
 			return nil, err
 		}
 	}
@@ -381,16 +355,17 @@ func (s *Service) Revoke(ctx context.Context, tx pgx.Tx, actor engine.Actor, key
 	if !sp.Rights.Manage {
 		return nil, engine.ErrForbidden
 	}
-	tag, err := tx.Exec(ctx, `delete from role_assignments where id::text = $1 and space_id = $2`, assignmentID, sp.ID)
+	removed, err := knowledgesql.New(tx).RevokeSpaceGrant(ctx, knowledgesql.RevokeSpaceGrantParams{ID: assignmentID, SpaceID: sp.ID})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if removed == 0 {
 		return nil, engine.ErrNotFound
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "kb.space.revoke", EntityType: "space", EntityID: sp.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"assignment_id": assignmentID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "kb.space.revoke", EntityType: "space", EntityID: sp.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		AssignmentID string `json:"assignment_id"`
+	}{assignmentID}); err != nil {
 		return nil, err
 	}
 	return s.Access(ctx, tx, actor, key)

@@ -22,6 +22,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -112,25 +113,23 @@ func (s *Service) afterTransition(ctx context.Context, tx pgx.Tx, ev engine.Tran
 	if el.TypeKey != TypePage || el.StateCategory != "done" {
 		return nil
 	}
-	var version int
-	err := tx.QueryRow(ctx, `update kb_pages set approved_version = version, reminded_for = null,
-			next_review = case when review_months is null then null
-			                   else (current_date + make_interval(months => review_months))::date end
-		where element_id = $1 returning version`, el.ID).Scan(&version)
+	q := knowledgesql.New(tx)
+	version, err := q.ApproveCurrentVersion(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update page_versions set approved_by = $2, approved_at = now() where element_id = $1 and version = $3`,
-		el.ID, sqlval.Nullable(ev.Actor.MemberID), version); err != nil {
+	if err := q.StampApprovedVersion(ctx, knowledgesql.StampApprovedVersionParams{PageID: el.ID, ApprovedBy: sqlval.OptionalString(ev.Actor.MemberID), Version: version}); err != nil {
 		return err
 	}
-	if err := s.reopenCampaigns(ctx, tx, el.ID, el.SpaceID, ev.Actor.MemberID, version); err != nil {
+	if err := s.reopenCampaigns(ctx, tx, el.ID, el.SpaceID, ev.Actor.MemberID, int(version)); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "page.approve", EntityType: TypePage, EntityID: el.ID,
-		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP,
-		Payload: map[string]any{"version": version}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "page.approve", EntityType: TypePage, EntityID: el.ID,
+		ActorAccountID: ev.Actor.AccountID, ActorMemberID: ev.Actor.MemberID, IP: ev.Actor.IP},
+		struct {
+			Version int32 `json:"version"`
+		}{version})
 }

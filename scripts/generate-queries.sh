@@ -18,6 +18,7 @@ if [ "$#" -eq 0 ]; then
         reportsql portalsql \
         incidentsql risksql \
         grcsql \
+        knowledgesql \
         membersql rolesql idpsql \
         authsql \
         tenantsql \
@@ -41,6 +42,7 @@ for name do
         reportsql|portalsql) dir="internal/modules/report/internal/$name" ;;
         incidentsql|risksql) dir="internal/modules/risk/internal/$name" ;;
         grcsql) dir="internal/modules/grc/internal/$name" ;;
+        knowledgesql) dir="internal/modules/knowledge/internal/$name" ;;
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;

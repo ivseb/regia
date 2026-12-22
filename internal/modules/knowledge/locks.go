@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/audit"
 )
 
@@ -26,16 +27,14 @@ type Lock struct {
 
 // activeLock restituisce il blocco non scaduto della pagina (nil se libera).
 func activeLock(ctx context.Context, tx pgx.Tx, pageID, memberID string) (*Lock, error) {
-	var l Lock
-	err := tx.QueryRow(ctx, `select l.member_id::text, coalesce(m.display_name, ''), l.acquired_at, l.expires_at
-		from page_locks l left join members m on m.tenant_id = l.tenant_id and m.id = l.member_id
-		where l.element_id = $1 and l.expires_at > now()`, pageID).Scan(&l.MemberID, &l.Name, &l.AcquiredAt, &l.ExpiresAt)
+	row, err := knowledgesql.New(tx).ActiveLock(ctx, pageID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	l := Lock{MemberID: row.MemberID, Name: row.Name, AcquiredAt: row.AcquiredAt, ExpiresAt: row.ExpiresAt}
 	l.Mine = l.MemberID == memberID
 	return &l, nil
 }
@@ -62,18 +61,15 @@ func (s *Service) AcquireLock(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if cur != nil && !cur.Mine && !force {
 		return &LockResult{Lock: cur}, nil
 	}
-	if _, err := tx.Exec(ctx, `insert into page_locks (tenant_id, element_id, member_id, expires_at, acquired_at)
-		values (app_tenant(), $1, $2, now() + make_interval(secs => $3), now())
-		on conflict (tenant_id, element_id) do update set member_id = excluded.member_id, expires_at = excluded.expires_at,
-			acquired_at = case when page_locks.member_id = excluded.member_id and page_locks.expires_at > now()
-			                   then page_locks.acquired_at else now() end`,
-		el.ID, actor.MemberID, LockTTL.Seconds()); err != nil {
+	if err := knowledgesql.New(tx).TakeLock(ctx, knowledgesql.TakeLockParams{PageID: el.ID, MemberID: actor.MemberID, TtlSeconds: LockTTL.Seconds()}); err != nil {
 		return nil, err
 	}
 	if cur != nil && !cur.Mine {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "page.lock.takeover", EntityType: TypePage, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-			Payload: map[string]any{"previous_member_id": cur.MemberID}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "page.lock.takeover", EntityType: TypePage, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+			struct {
+				PreviousMemberID string `json:"previous_member_id"`
+			}{cur.MemberID}); err != nil {
 			return nil, err
 		}
 	}
@@ -87,6 +83,5 @@ func (s *Service) ReleaseLock(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `delete from page_locks where element_id = $1 and member_id::text = $2`, el.ID, actor.MemberID)
-	return err
+	return knowledgesql.New(tx).ReleaseLock(ctx, knowledgesql.ReleaseLockParams{PageID: el.ID, MemberID: actor.MemberID})
 }

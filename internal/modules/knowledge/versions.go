@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
+	"regia/internal/platform/sqlval"
 )
 
 // Versioni delle pagine (page_versions): ogni salvataggio è una versione con autore, data e
@@ -38,12 +40,11 @@ type VersionView struct {
 	Body string `json:"body"`
 }
 
-const versionColumns = `v.version, v.title, v.note, v.author_id::text, coalesce(a.display_name, ''), v.created_at, v.approved_at,
-	coalesce(p.display_name, ''), length(coalesce(v.body->>'md', ''))`
-
-const versionFrom = ` from page_versions v
-	left join members a on a.tenant_id = v.tenant_id and a.id = v.author_id
-	left join members p on p.tenant_id = v.tenant_id and p.id = v.approved_by`
+// versionInfoOf compone la riga dello storico; chi chiama ne segna la versione corrente e quella in vigore.
+func versionInfoOf(r knowledgesql.ListVersionsRow) VersionInfo {
+	return VersionInfo{Version: int(r.Version), Title: r.Title, Note: r.Note, AuthorID: r.AuthorID, Author: r.Author, CreatedAt: r.CreatedAt,
+		ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, Size: int(r.Size)}
+}
 
 func (k *kbRow) mark(v *VersionInfo) {
 	v.Current = v.Version == k.version
@@ -56,34 +57,32 @@ func (s *Service) Versions(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select `+versionColumns+versionFrom+` where v.element_id = $1 order by v.version desc limit 1000`, el.ID)
+	rows, err := knowledgesql.New(tx).ListVersions(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (VersionInfo, error) {
-		var v VersionInfo
-		err := r.Scan(&v.Version, &v.Title, &v.Note, &v.AuthorID, &v.Author, &v.CreatedAt, &v.ApprovedAt, &v.ApprovedBy, &v.Size)
-		k.mark(&v)
-		return v, err
-	})
-	if out == nil {
-		out = []VersionInfo{}
+	out := make([]VersionInfo, len(rows))
+	for i, r := range rows {
+		out[i] = versionInfoOf(r)
+		k.mark(&out[i])
 	}
-	return out, err
+	return out, nil
 }
 
 func (s *Service) version(ctx context.Context, tx pgx.Tx, pageID string, n int, k *kbRow) (*VersionView, error) {
-	var v VersionView
-	var raw []byte
-	err := tx.QueryRow(ctx, `select `+versionColumns+`, v.body`+versionFrom+` where v.element_id = $1 and v.version = $2`, pageID, n).
-		Scan(&v.Version, &v.Title, &v.Note, &v.AuthorID, &v.Author, &v.CreatedAt, &v.ApprovedAt, &v.ApprovedBy, &v.Size, &raw)
+	version, err := sqlval.Int32(n)
+	if err != nil {
+		return nil, err
+	}
+	r, err := knowledgesql.New(tx).GetVersion(ctx, knowledgesql.GetVersionParams{PageID: pageID, Version: version})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	v.Body = readBody(raw).MD
+	v := VersionView{VersionInfo: versionInfoOf(knowledgesql.ListVersionsRow{Version: r.Version, Title: r.Title, Note: r.Note, AuthorID: r.AuthorID,
+		Author: r.Author, CreatedAt: r.CreatedAt, ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, Size: r.Size}), Body: readBody(r.Body).MD}
 	k.mark(&v.VersionInfo)
 	return &v, nil
 }

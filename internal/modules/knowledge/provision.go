@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 	"regia/internal/platform/db"
 )
 
@@ -23,76 +24,104 @@ import (
 //
 // Gli spazi si creano dall'interfaccia (Documenti → Nuovo spazio) o con l'API.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
-	var typeID string
-	err := tx.QueryRow(ctx, "select id from element_types where key = $1", TypePage).Scan(&typeID)
+	q := knowledgesql.New(tx)
+	typeID, err := q.PageTypeID(ctx, TypePage)
 	if errors.Is(err, pgx.ErrNoRows) {
 		typeID = db.NewID()
-		err = exec(`insert into element_types (tenant_id, id, key, name, module, is_system)
-			values (app_tenant(), $1, $2, 'Documento', 'knowledge', true)`, typeID, TypePage)
+		err = q.InsertPageType(ctx, knowledgesql.InsertPageTypeParams{ID: typeID, Key: TypePage})
 	}
 	if err != nil {
 		return err
 	}
 	for _, r := range []struct{ key, name string }{{RoleReviewer, "Revisore del documento"}, {RoleApprover, "Approvatore del documento"}} {
-		if err := exec(`insert into roles (tenant_id, id, key, name, scopes) values (app_tenant(), $1, $2, $3, '{object}')
-			on conflict do nothing`, db.NewID(), r.key, r.name); err != nil {
+		if err := q.InsertDocumentRole(ctx, knowledgesql.InsertDocumentRoleParams{ID: db.NewID(), Key: &r.key, Name: r.name}); err != nil {
 			return err
 		}
 	}
-	if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
-		values (app_tenant(), $1, $2, 'documenta', 'documentato da', true) on conflict do nothing`, db.NewID(), RelDocuments); err != nil {
+	if err := q.InsertDocumentsRelation(ctx, knowledgesql.InsertDocumentsRelationParams{ID: db.NewID(), Key: RelDocuments}); err != nil {
 		return err
 	}
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), s.id, $1 from spaces s where s.kind = $2 on conflict do nothing`, typeID, SpaceKind); err != nil {
+	if err := q.AllowPageInSpaces(ctx, knowledgesql.AllowPageInSpacesParams{TypeID: typeID, SpaceKind: SpaceKind}); err != nil {
 		return err
 	}
-	var hasPolicy bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from approval_policies where type_id = $1 and lower(stage) = lower($2))`,
-		typeID, ReviewPhase).Scan(&hasPolicy); err != nil {
+	if err := provisionReviewPolicy(ctx, q, typeID); err != nil {
 		return err
 	}
-	if !hasPolicy {
-		policy := map[string]any{
-			"outcomes": map[string]string{"approve": "Approvata", "reject": "Bozza", "defer": "Bozza"},
-			"rules": []map[string]any{{"when": map[string]any{}, "steps": []map[string]any{
-				{"approvers": []map[string]string{{"role": RoleReviewer}}},
-				{"approvers": []map[string]string{{"role": RoleApprover}}},
-			}}},
-		}
-		raw, _ := json.Marshal(policy)
-		if err := exec(`insert into approval_policies (tenant_id, id, name, type_id, stage, rules)
-			values (app_tenant(), $1, 'Approvazione dei documenti controllati', $2, $3, $4)`, db.NewID(), typeID, ReviewPhase, raw); err != nil {
-			return err
-		}
-	}
-	var hasProcess bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions where type_id = $1)`, typeID).Scan(&hasProcess); err != nil {
+	if err := provisionProcess(ctx, tx, q, typeID, adminMemberID); err != nil {
 		return err
-	}
-	if !hasProcess {
-		raw, err := starters.ReadFile("starter/page_controlled.json")
-		if err != nil {
-			return err
-		}
-		b, err := engine.ParseBundle(raw)
-		if err != nil {
-			return err
-		}
-		eng := engine.New()
-		actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
-		if _, problems, err := eng.Import(ctx, tx, actor, b, true); err != nil {
-			return fmt.Errorf("processo dei documenti controllati: %w %v", err, problems)
-		}
 	}
 	for i, t := range starterTemplates {
-		if err := exec(`insert into kb_templates (tenant_id, id, space_id, key, name, description, body, controlled, review_months, ordinal)
-			select app_tenant(), $1, null, $2, $3, $4, $5, $6, $7, $8
-			where not exists (select 1 from kb_templates where space_id is null and key = $2)`,
-			db.NewID(), t.Key, t.Name, t.Description, t.Body, t.Controlled, t.ReviewMonths, (i+1)*10); err != nil {
+		if err := q.InsertStarterTemplate(ctx, knowledgesql.InsertStarterTemplateParams{ID: db.NewID(), Key: t.Key, Name: t.Name,
+			Description: t.Description, Body: t.Body, Controlled: t.Controlled, ReviewMonths: optInt32(t.ReviewMonths),
+			Ordinal: int32((i + 1) * 10)}); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// reviewPolicyRules è la politica di approvazione della fase «In revisione»: prima i revisori, poi gli approvatori.
+type reviewPolicyRules struct {
+	Outcomes reviewPolicyOutcomes `json:"outcomes"`
+	Rules    []reviewPolicyRule   `json:"rules"`
+}
+
+type reviewPolicyOutcomes struct {
+	Approve string `json:"approve"`
+	Reject  string `json:"reject"`
+	Defer   string `json:"defer"`
+}
+
+// reviewPolicyRule vale per ogni documento (condizione vuota).
+type reviewPolicyRule struct {
+	When  struct{}           `json:"when"`
+	Steps []reviewPolicyStep `json:"steps"`
+}
+
+type reviewPolicyStep struct {
+	Approvers []reviewPolicyApprover `json:"approvers"`
+}
+
+type reviewPolicyApprover struct {
+	Role string `json:"role"`
+}
+
+func newReviewPolicyRules() reviewPolicyRules {
+	return reviewPolicyRules{
+		Outcomes: reviewPolicyOutcomes{Approve: "Approvata", Reject: "Bozza", Defer: "Bozza"},
+		Rules: []reviewPolicyRule{{Steps: []reviewPolicyStep{
+			{Approvers: []reviewPolicyApprover{{Role: RoleReviewer}}},
+			{Approvers: []reviewPolicyApprover{{Role: RoleApprover}}},
+		}}},
+	}
+}
+
+func provisionReviewPolicy(ctx context.Context, q *knowledgesql.Queries, typeID string) error {
+	hasPolicy, err := q.HasReviewPolicy(ctx, knowledgesql.HasReviewPolicyParams{TypeID: typeID, Stage: ReviewPhase})
+	if err != nil || hasPolicy {
+		return err
+	}
+	raw, _ := json.Marshal(newReviewPolicyRules())
+	return q.InsertReviewPolicy(ctx, knowledgesql.InsertReviewPolicyParams{ID: db.NewID(), TypeID: typeID, Stage: ReviewPhase, Rules: raw})
+}
+
+func provisionProcess(ctx context.Context, tx pgx.Tx, q *knowledgesql.Queries, typeID, adminMemberID string) error {
+	hasProcess, err := q.HasProcessDefinition(ctx, typeID)
+	if err != nil || hasProcess {
+		return err
+	}
+	raw, err := starters.ReadFile("starter/page_controlled.json")
+	if err != nil {
+		return err
+	}
+	b, err := engine.ParseBundle(raw)
+	if err != nil {
+		return err
+	}
+	eng := engine.New()
+	actor := engine.Actor{MemberID: adminMemberID, Permissions: []string{"*"}}
+	if _, problems, err := eng.Import(ctx, tx, actor, b, true); err != nil {
+		return fmt.Errorf("processo dei documenti controllati: %w %v", err, problems)
 	}
 	return nil
 }

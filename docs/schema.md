@@ -90,6 +90,7 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Incidenti, notifiche normative e bozze | [incidentsql](../internal/modules/risk/internal/incidentsql) |
 | Rischi, fornitori, contratti, entità e scadenze | [risksql](../internal/modules/risk/internal/risksql) |
 | Norme, controlli, evidenze, campagne e audit di conformità | [grcsql](../internal/modules/grc/internal/grcsql) |
+| Pagine, spazi, versioni, bozze, commenti, letture e ricerca della conoscenza | [knowledgesql](../internal/modules/knowledge/internal/knowledgesql) |
 | Persone, inviti e link, scadenze, accesso agli oggetti e simulazione | [membersql](../internal/platform/admin/internal/membersql) |
 | Ruoli, ruoli sugli oggetti, gruppi, MFA e separazione dei compiti | [rolesql](../internal/platform/admin/internal/rolesql) |
 | Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |

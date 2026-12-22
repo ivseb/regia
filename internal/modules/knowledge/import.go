@@ -581,9 +581,8 @@ func (s *Service) ImportZip(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		}
 	}
 	rep.Attachments = stored
-	if err := audit.Append(ctx, tx, audit.Event{Action: "space.import", EntityType: "space", EntityID: sp.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"pages": rep.Pages, "attachments": stored, "parent": parentKey}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "space.import", EntityType: "space", EntityID: sp.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, spaceImportAudit{rep.Pages, stored, parentKey}); err != nil {
 		return nil, err
 	}
 	return rep, nil
@@ -645,10 +644,7 @@ func (s *Service) setImportedBody(ctx context.Context, tx pgx.Tx, pageID, body s
 		return err
 	}
 	pb := pageBody{Format: "markdown", MD: body, Mentions: mentions}
-	if _, err := tx.Exec(ctx, `update elements set body = $2, body_text = $3 where id = $1`, pageID, pb, PlainText(body)); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `update page_versions set body = $2 where element_id = $1 and version = 1`, pageID, pb); err != nil {
+	if err := storeImportedBody(ctx, tx, pageID, pb, PlainText(body)); err != nil {
 		return err
 	}
 	return s.syncRefs(ctx, tx, pageID, body)

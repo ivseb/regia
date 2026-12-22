@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
 )
 
 // Il lavoro di Knowledge per «Da fare»: le prese visione obbligatorie che
@@ -37,46 +38,20 @@ func (s *Service) ToDoOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `
-		select e.ref, e.title, s.key, c.name, c.version, c.due_date::text, coalesce(c.due_date < current_date, false)
-		from kb_read_campaigns c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.page_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join kb_read_targets t on t.tenant_id = c.tenant_id and t.campaign_id = c.id and t.member_id::text = $2
-		where c.status = 'active' and e.space_id = any($1::uuid[])
-		  and not exists (select 1 from kb_read_confirms f where f.campaign_id = c.id and f.member_id = t.member_id and f.version >= c.version)
-		order by c.due_date nulls last, c.created_at limit $3`, ids, actor.MemberID, limit)
+	q := knowledgesql.New(tx)
+	readings, err := q.MyReadings(ctx, knowledgesql.MyReadingsParams{SpaceIds: ids, MemberID: actor.MemberID, MaxRows: int64(limit)})
 	if err != nil {
 		return nil, err
 	}
-	if out.Readings, err = pgx.CollectRows(rows, pgx.RowToStructByPos[MyReading]); err != nil {
-		return nil, err
+	for _, r := range readings {
+		out.Readings = append(out.Readings, myReadingOf(r))
 	}
-	rows, err = tx.Query(ctx, `
-		select e.ref, e.title, s.key, s.name, coalesce(o.name, ''), coalesce(o.category, ''),
-		       coalesce(k.controlled, false), e.updated_at, coalesce(m.display_name, '')
-		from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'page'
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join kb_pages k on k.tenant_id = e.tenant_id and k.element_id = e.id
-		left join members m on m.tenant_id = e.tenant_id and m.id = e.updated_by
-		where e.space_id = any($1::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
-		  and o.category = 'in_progress' and exists (select 1 from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key in ('doc_reviewer', 'doc_approver')
-			where sh.element_id = e.id and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))
-		order by e.updated_at limit $3`, ids, actor.MemberID, limit)
+	review, err := q.ReviewQueue(ctx, knowledgesql.ReviewQueueParams{SpaceIds: ids, MemberID: actor.MemberID, MaxRows: int64(limit)})
 	if err != nil {
 		return nil, err
 	}
-	if out.Review, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Recent]); err != nil {
-		return nil, err
-	}
-	if out.Readings == nil {
-		out.Readings = []MyReading{}
-	}
-	if out.Review == nil {
-		out.Review = []Recent{}
+	for _, r := range review {
+		out.Review = append(out.Review, Recent(r))
 	}
 	return out, nil
 }

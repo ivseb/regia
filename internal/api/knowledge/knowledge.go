@@ -140,7 +140,7 @@ func (s *Server) kbHome(w http.ResponseWriter, r *http.Request, p *auth.Principa
 func (s *Server) kbSpaces(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Spaces(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -190,7 +190,7 @@ func (s *Server) kbUpdateSpace(w http.ResponseWriter, r *http.Request, p *auth.P
 func (s *Server) kbAccess(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Access(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -201,28 +201,28 @@ func (s *Server) kbGrant(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	}
 	KbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Grant(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), in)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
 func (s *Server) kbRevoke(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Revoke(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.PathValue("id"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
 func (s *Server) kbSearch(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Search(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"), r.URL.Query().Get("q"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
 func (s *Server) kbTemplates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Templates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -239,7 +239,7 @@ func (s *Server) kbCreateTemplate(w http.ResponseWriter, r *http.Request, p *aut
 func (s *Server) kbCommonTemplates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.CommonTemplates(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -308,7 +308,7 @@ func (s *Server) kbMovePage(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) kbVersions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Versions(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -420,7 +420,7 @@ func (s *Server) kbUnlink(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) kbDocuments(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Documents(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 
@@ -428,7 +428,7 @@ func (s *Server) kbRefs(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	keys := strings.Split(r.URL.Query().Get("keys"), ",")
 	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Knowledge.Refs(r.Context(), tx, shared.ActorOf(r, p), keys)
-		return map[string]any{"items": items}, err
+		return listOf(items), err
 	})
 }
 

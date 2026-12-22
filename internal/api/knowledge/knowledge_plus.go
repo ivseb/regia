@@ -129,15 +129,13 @@ func (s *Server) kbAudience(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.EngineError(w, r, engine.ErrForbidden)
 		return
 	}
-	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
-		out := map[string]any{}
+	KbJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (audienceChoices, error) {
 		groups, err := knowledge.AudienceGroups(r.Context(), tx)
 		if err != nil {
-			return nil, err
+			return audienceChoices{}, err
 		}
 		roles, err := knowledge.AudienceRoles(r.Context(), tx)
-		out["groups"], out["roles"] = groups, roles
-		return out, err
+		return audienceChoices{Groups: groups, Roles: roles}, err
 	})
 }
 

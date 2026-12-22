@@ -8,7 +8,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+
 	"regia/internal/engine"
+	"regia/internal/modules/knowledge/internal/knowledgesql"
+	"regia/internal/platform/sqlval"
 )
 
 // Draft rimane fuori dal catalogo pubblico. Revision protegge le schede concorrenti,
@@ -27,20 +30,9 @@ type Draft struct {
 	Updated     time.Time `json:"updated_at"`
 }
 
-const draftSelect = `select d.id::text, s.key, coalesce(e.ref,''), d.parent_ref, d.template, d.title, d.note, d.revision, d.base_version,d.updated_at, `
-const draftFrom = ` from kb_private_drafts d
- join spaces s on s.tenant_id=d.tenant_id and s.id=d.space_id
- left join elements e on e.tenant_id=d.tenant_id and e.id=d.page_id
- where d.author_id=$1 and (d.page_id is null or (e.ref is not null and e.deleted_at is null and e.space_id=d.space_id
- and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))))`
-
-func readDraft(row pgx.Row) (Draft, error) {
-	var d Draft
-	err := row.Scan(&d.ID, &d.Space, &d.Page, &d.Parent, &d.Template, &d.Title, &d.Note, &d.Revision, &d.BaseVersion, &d.Updated, &d.Body)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = engine.ErrNotFound
-	}
-	return d, err
+func draftOf(r knowledgesql.GetDraftRow) Draft {
+	return Draft{ID: r.ID, Space: r.Space, Page: r.Page, Parent: r.Parent, Template: r.Template, Title: r.Title, Body: r.Body, Note: r.Note,
+		Revision: int(r.Revision), BaseVersion: int(r.BaseVersion), Updated: r.UpdatedAt}
 }
 
 func (s *Service) Drafts(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Draft, error) {
@@ -54,31 +46,35 @@ func (s *Service) Drafts(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Draf
 			allowed = append(allowed, sp.ID)
 		}
 	}
-	rows, err := tx.Query(ctx, draftSelect+"''"+draftFrom+` and d.space_id=any($2::uuid[]) order by d.updated_at desc`, a.MemberID, allowed)
+	rows, err := knowledgesql.New(tx).ListDrafts(ctx, knowledgesql.ListDraftsParams{MemberID: a.MemberID, SpaceIds: allowed})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	list := []Draft{}
-	for rows.Next() {
-		d, err := readDraft(rows)
-		if err != nil {
-			return nil, err
-		}
-		list = append(list, d)
+	list := make([]Draft, len(rows))
+	for i, r := range rows {
+		list[i] = draftOf(knowledgesql.GetDraftRow(r))
 	}
-	return list, rows.Err()
+	return list, nil
 }
 
 func (s *Service) Draft(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, lock bool) (Draft, error) {
-	q := draftSelect + "d.body" + draftFrom + " and d.id::text=$2"
+	q := knowledgesql.New(tx)
+	var row knowledgesql.GetDraftRow
+	var err error
 	if lock {
-		q += " for update of d"
+		var locked knowledgesql.LockDraftRow
+		locked, err = q.LockDraft(ctx, knowledgesql.LockDraftParams{MemberID: a.MemberID, ID: id})
+		row = knowledgesql.GetDraftRow(locked)
+	} else {
+		row, err = q.GetDraft(ctx, knowledgesql.GetDraftParams{MemberID: a.MemberID, ID: id})
 	}
-	d, err := readDraft(tx.QueryRow(ctx, q, a.MemberID, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = engine.ErrNotFound
+	}
 	if err != nil {
 		return Draft{}, err
 	}
+	d := draftOf(row)
 	sp, err := s.readableSpace(ctx, tx, a, d.Space)
 	if err != nil {
 		return Draft{}, err
@@ -113,7 +109,7 @@ func (s *Service) WriteDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 	if !sp.Rights.Write {
 		return Draft{}, engine.ErrForbidden
 	}
-	var pageID any
+	var pageID *string
 	if id == "" {
 		if in.Page != "" {
 			el, _, k, err := s.loadPage(ctx, tx, a, in.Page, false)
@@ -126,7 +122,7 @@ func (s *Service) WriteDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 			if k.version != in.BaseVersion {
 				return Draft{}, ErrStale
 			}
-			pageID = el.ID
+			pageID = &el.ID
 			in.Parent, in.Template = "", ""
 		} else {
 			in.BaseVersion = 0
@@ -145,8 +141,8 @@ func (s *Service) WriteDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 				if err != nil {
 					return Draft{}, err
 				}
-				var name string
-				if err := tx.QueryRow(ctx, `select display_name from members where id=$1`, a.MemberID).Scan(&name); err != nil {
+				name, err := knowledgesql.New(tx).MemberNameByID(ctx, a.MemberID)
+				if err != nil {
 					return Draft{}, err
 				}
 				in.Body = fill(tpl.Body, strings.TrimSpace(in.Title), name, time.Now())
@@ -156,14 +152,15 @@ func (s *Service) WriteDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 	if _, ok := cleanBody(in.Body); !ok || utf8.RuneCountInString(in.Title) > 500 || utf8.RuneCountInString(in.Note) > 4000 {
 		return Draft{}, engine.InvalidValue("body", "bozza non valida o troppo lunga")
 	}
+	q := knowledgesql.New(tx)
 	if id == "" {
-		err = tx.QueryRow(ctx, `insert into kb_private_drafts(tenant_id,author_id,space_id,page_id,parent_ref,template,title,body,note,base_version)
-    values(app_tenant(),$1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict do nothing returning id::text`, a.MemberID, sp.ID, pageID, in.Parent, in.Template, in.Title, in.Body, in.Note, in.BaseVersion).Scan(&id)
+		id, err = q.InsertDraft(ctx, knowledgesql.InsertDraftParams{AuthorID: a.MemberID, SpaceID: sp.ID, PageID: pageID, ParentRef: in.Parent,
+			Template: in.Template, Title: in.Title, Body: in.Body, Note: in.Note, BaseVersion: int32(in.BaseVersion)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Draft{}, ErrStale
 		}
 	} else {
-		_, err = tx.Exec(ctx, `update kb_private_drafts set title=$1,body=$2,note=$3,revision=revision+1,updated_at=now() where id=$4 and author_id=$5`, in.Title, in.Body, in.Note, id, a.MemberID)
+		err = q.UpdateDraft(ctx, knowledgesql.UpdateDraftParams{Title: in.Title, Body: in.Body, Note: in.Note, ID: id, AuthorID: a.MemberID})
 	}
 	if err != nil {
 		return Draft{}, err
@@ -172,8 +169,12 @@ func (s *Service) WriteDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id 
 }
 
 func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, revision int) error {
-	tag, err := tx.Exec(ctx, `delete from kb_private_drafts where author_id=$1 and id::text=$2 and revision=$3`, a.MemberID, id, revision)
-	if err == nil && tag.RowsAffected() != 1 {
+	rev, err := sqlval.Int32(revision)
+	if err != nil {
+		return err
+	}
+	deleted, err := knowledgesql.New(tx).DeleteDraft(ctx, knowledgesql.DeleteDraftParams{AuthorID: a.MemberID, ID: id, Revision: rev})
+	if err == nil && deleted != 1 {
 		return ErrStale
 	}
 	return err
