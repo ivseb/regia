@@ -10,7 +10,7 @@ GOLANGCI ?= golangci-lint
 # Lunghezza e complessità delle funzioni si controllano solo sul codice cambiato da questo riferimento.
 LINT_BASE ?= origin/main
 
-.PHONY: all web build build-dev e2e test test-race vet lint fmt-check check run seed licenses licenses-report docker doctor backup ci clean schema schema-check
+.PHONY: all web build build-dev e2e test test-race vet lint fmt-check check run seed licenses licenses-report docker doctor backup ci clean schema schema-check openapi openapi-check
 
 all: web build
 
@@ -39,6 +39,13 @@ schema:
 schema-check:
 	go run ./scripts/schema -check
 
+# Descrizione OpenAPI generata dal codice dei gestori (per ora solo l'area Demand).
+openapi:
+	go run ./scripts/openapi
+
+openapi-check:
+	go run ./scripts/openapi -check
+
 vet:
 	go test -count=1 -run ^TestEnvironmentAccess$$ ./internal/platform/config
 	go test -count=1 -run ^TestConfigurationManual$$ ./internal/platform/config/internal/gendoc
@@ -51,7 +58,7 @@ vet:
 
 # Formattazione: gofmt per Go, Prettier per web/ e scripts/.
 fmt-check:
-	@out=$$(gofmt -l ./cmd ./internal ./migrations ./scripts/structure ./scripts/schema); if [ -n "$$out" ]; then echo "Da formattare con gofmt:"; echo "$$out"; exit 1; fi
+	@out=$$(gofmt -l ./cmd ./internal ./migrations ./scripts/structure ./scripts/schema ./scripts/openapi); if [ -n "$$out" ]; then echo "Da formattare con gofmt:"; echo "$$out"; exit 1; fi
 	cd web && pnpm -s format:check
 
 # Linter: tutto il codice Go per i difetti (golangci-lint), il codice cambiato per lunghezza e complessità

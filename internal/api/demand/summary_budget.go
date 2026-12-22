@@ -32,6 +32,7 @@ func (s *Server) budgetTabRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/elements/{ref}/budget-check", shared.InTenant(s.setBudgetCheck))
 }
 
+// setBudgetCheck imposta come il processo controlla il budget della richiesta.
 func (s *Server) setBudgetCheck(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in budgetCheckInput
 	if !shared.DecodeJSON(w, r, &in) {

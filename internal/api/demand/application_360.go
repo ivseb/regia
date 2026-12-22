@@ -161,6 +161,7 @@ type a360Out struct {
 	HasArchitecture bool            `json:"has_architecture"`
 }
 
+// application360 restituisce la vista a 360 gradi di un'applicazione: rischi, incidenti, documenti, conformità, sicurezza e architettura collegati.
 func (s *Server) application360(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true, Finance: p.Can(rbac.FinanceRead), Member: p.MemberID}, func(tx pgx.Tx) error {
 		out, err := s.buildApplication360(r.Context(), p, shared.ActorOf(r, p), tx, r.PathValue("ref"))

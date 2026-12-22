@@ -153,10 +153,12 @@ func FreeKey(base string, exists func(string) (bool, error)) (string, error) {
 	return "", engine.InvalidValue("key", "troppe chiavi simili")
 }
 
+// involvePreview mostra che cosa farebbe il coinvolgimento di un team nel processo della richiesta, senza scrivere nulla.
 func (s *Server) involvePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.involveDo(w, r, p, true)
 }
 
+// involveApply coinvolge un team nel processo della richiesta, con il parere o il lavoro scelti, e restituisce l'esito.
 func (s *Server) involveApply(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.involveDo(w, r, p, false)
 }

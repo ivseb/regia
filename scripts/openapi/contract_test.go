@@ -1,0 +1,146 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// generated rigenera la descrizione di Demand dai sorgenti, come fa make openapi.
+func generated(t *testing.T) map[string]any {
+	t.Helper()
+	data, _, err := generate("../..", "demand")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func operations(doc map[string]any) map[string]map[string]any {
+	out := map[string]map[string]any{}
+	for path, item := range doc["paths"].(map[string]any) {
+		for method, op := range item.(map[string]any) {
+			out[strings.ToUpper(method)+" "+path] = op.(map[string]any)
+		}
+	}
+	return out
+}
+
+func TestContract(t *testing.T) {
+	doc := generated(t)
+	ops := operations(doc)
+	if len(ops) == 0 {
+		t.Fatal("nessuna operazione generata")
+	}
+	ids := map[string]string{}
+	for name, op := range ops {
+		t.Run(name, func(t *testing.T) {
+			id, _ := op["operationId"].(string)
+			if id == "" {
+				t.Fatal("operationId vuoto")
+			}
+			if other, dup := ids[id]; dup {
+				t.Fatalf("operationId %s già usato da %s", id, other)
+			}
+			ids[id] = name
+			if s, _ := op["summary"].(string); strings.TrimSpace(s) == "" {
+				t.Error("summary vuoto")
+			}
+			checkPathParams(t, name, op)
+			checkProblemResponses(t, op)
+		})
+	}
+	checkRefs(t, doc, doc, "")
+}
+
+func checkPathParams(t *testing.T, name string, op map[string]any) {
+	t.Helper()
+	declared := map[string]bool{}
+	params, _ := op["parameters"].([]any)
+	for _, p := range params {
+		param := p.(map[string]any)
+		if param["in"] != "path" {
+			continue
+		}
+		if param["required"] != true {
+			t.Errorf("il parametro di percorso %v non è required", param["name"])
+		}
+		declared[param["name"].(string)] = true
+	}
+	path := name[strings.Index(name, " ")+1:]
+	for _, m := range pathParam.FindAllStringSubmatch(path, -1) {
+		if !declared[m[1]] {
+			t.Errorf("{%s} non è dichiarato in: path", m[1])
+		}
+		delete(declared, m[1])
+	}
+	for extra := range declared {
+		t.Errorf("il parametro %s non è nel percorso", extra)
+	}
+}
+
+func checkProblemResponses(t *testing.T, op map[string]any) {
+	t.Helper()
+	responses := op["responses"].(map[string]any)
+	if _, ok := responses["default"]; !ok {
+		t.Error("manca la risposta default")
+	}
+	for code, r := range responses {
+		if code != "default" && code[0] != '4' && code[0] != '5' {
+			continue
+		}
+		content, _ := r.(map[string]any)["content"].(map[string]any)
+		if _, ok := content["application/problem+json"]; !ok {
+			t.Errorf("la risposta %s non ha application/problem+json", code)
+		}
+	}
+}
+
+// checkRefs verifica che ogni $ref punti a uno schema che esiste.
+func checkRefs(t *testing.T, root map[string]any, v any, where string) {
+	t.Helper()
+	switch x := v.(type) {
+	case map[string]any:
+		for k, item := range x {
+			if s, ok := item.(string); ok && k == "$ref" {
+				name := strings.TrimPrefix(s, refPrefix)
+				schemas := root["components"].(map[string]any)["schemas"].(map[string]any)
+				if name == "" || schemas[name] == nil {
+					t.Errorf("%s: $ref senza schema: %q", where, s)
+				}
+				continue
+			}
+			checkRefs(t, root, item, fmt.Sprintf("%s/%s", where, k))
+		}
+	case []any:
+		for i, item := range x {
+			checkRefs(t, root, item, fmt.Sprintf("%s/%d", where, i))
+		}
+	}
+}
+
+func TestDeterministic(t *testing.T) {
+	a, _, err := generate("../..", "demand")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _, err := generate("../..", "demand")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(a) != string(b) {
+		t.Fatal("due corse danno documenti diversi")
+	}
+}
+
+func TestLineDiff(t *testing.T) {
+	got := lineDiff("a\nb\nc", "a\nx\nc")
+	if got != "- b\n+ x" {
+		t.Fatalf("differenze inattese: %q", got)
+	}
+}

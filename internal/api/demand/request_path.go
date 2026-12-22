@@ -26,6 +26,7 @@ func (s *Server) requestPathRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/elements/{ref}/process-proposals/{key}", shared.InTenant(s.applyProcessProposal))
 }
 
+// processProposals elenca le proposte di aggiornamento del processo di partenza che servono all'elemento nella sua fase.
 func (s *Server) processProposals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) ([]engine.ProcessProposal, error) {
 		actor := shared.ActorOf(r, p)
@@ -37,12 +38,14 @@ func (s *Server) processProposals(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// applyProcessProposal applica una proposta di aggiornamento del processo all'elemento.
 func (s *Server) applyProcessProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.ProposalResult, error) {
 		return s.Engine.ApplyProposal(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("key"))
 	})
 }
 
+// phaseCorrection dice se chi guarda può riportare l'elemento in una fase già attraversata e quali fasi può scegliere.
 func (s *Server) phaseCorrection(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.PhaseCorrection, error) {
 		actor := shared.ActorOf(r, p)
@@ -54,6 +57,7 @@ func (s *Server) phaseCorrection(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// correctPhase riporta l'elemento in una fase già attraversata del processo.
 func (s *Server) correctPhase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.CorrectPhaseInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -64,6 +68,7 @@ func (s *Server) correctPhase(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// enableResume permette di riprendere una richiesta ritirata o annullata.
 func (s *Server) enableResume(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.ResumeResult, error) {
 		return s.Engine.EnableResume(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -190,6 +195,7 @@ type pathOut struct {
 	PhaseCorrection *engine.PhaseCorrection `json:"phase_correction"`
 }
 
+// percorso restituisce il percorso della richiesta o dell'impatto: le fasi del processo, dove si trova e che cosa si può fare.
 func (s *Server) percorso(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*pathOut, error) {
 		return s.buildPath(r.Context(), tx, p, shared.ActorOf(r, p), r.PathValue("ref"))

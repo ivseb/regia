@@ -44,6 +44,7 @@ func (s *Server) estimatesAwaitedRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/elements/{ref}/estimates-awaited/{impact}/nudge", shared.InTenant(s.nudgeEstimate))
 }
 
+// estimatesAwaited elenca gli impatti aperti della richiesta che aspettano ancora una stima, con team e referente.
 func (s *Server) estimatesAwaited(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[awaitedEstimate], error) {
 		items, err := s.awaitedEstimates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -70,6 +71,7 @@ func (s *Server) awaitedEstimates(ctx context.Context, tx pgx.Tx, actor engine.A
 	return items, nil
 }
 
+// nudgeEstimate sollecita il referente di un impatto a dare la stima attesa.
 func (s *Server) nudgeEstimate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (nudgeOut, error) {
 		ctx, actor := r.Context(), shared.ActorOf(r, p)

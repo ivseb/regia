@@ -28,6 +28,7 @@ func (s *Server) ProjectLed(ctx context.Context, tx pgx.Tx, el *engine.Element) 
 	})
 }
 
+// createRequest crea una richiesta di demand.
 func (s *Server) createRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in demand.NewRequest
 	if !shared.DecodeJSON(w, r, &in) {
@@ -49,6 +50,7 @@ func (s *Server) createRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusCreated, el)
 }
 
+// updateRequest modifica i dati di una richiesta; i campi non indicati restano come sono.
 func (s *Server) updateRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in demand.Data
 	if !shared.DecodeJSON(w, r, &in) {

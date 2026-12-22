@@ -159,6 +159,7 @@ type requestSummaryOut struct {
 	BudgetCheck *engine.BudgetCheck `json:"budget_check"`
 }
 
+// requestSummary restituisce la sintesi della richiesta: fase, giorni nella fase, impatti, budget e ciò che manca per proseguire.
 func (s *Server) requestSummary(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	financehttp.BudgetJSON(&financehttp.Server{State: s.State}, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*requestSummaryOut, error) {
 		return s.buildRequestSummary(r, p, tx)

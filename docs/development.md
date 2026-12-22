@@ -92,3 +92,11 @@ Richieste di esempio in varie fasi dello stage-gate: `scripts/dev-demo-data.sh h
 - [Continuità operativa](development/continuity.md): BIA delle capability, RTO e RPO richiesti e dichiarati, incoerenze sul grafo, piani e test di resilienza ([guida](continuity.md)).
 
 Una funzione nuova si documenta in un file nuovo sotto `docs/development/`; l'indice qui sopra lo aggiorna chi unisce.
+
+## Descrizione OpenAPI (prova sull'area Demand)
+
+La descrizione OpenAPI 3.1 dell'area Demand sta in [`docs/openapi/demand.json`](openapi/demand.json). Non si scrive a mano: la genera `scripts/openapi` leggendo il codice dei gestori di `internal/api/demand` (rotte registrate sul mux, tipo del corpo letto con `DecodeJSON`, tipi scritti con `WriteJSON` e `TenantJSON`, parametri di percorso e di query). Il riassunto di ogni operazione è la prima frase del commento di documentazione del gestore, quindi ogni gestore dell'area ne ha uno.
+
+- `make openapi` rigenera il file; `make openapi-check` fallisce, elencando le differenze, se il file non corrisponde al codice. La CI esegue il controllo.
+- Alla fine della corsa il programma stampa l'elenco «Da tipizzare»: i punti in cui il codice non permette uno schema preciso (valori `any` o mappe, stati non costanti, scritture dirette sulla risposta).
+- Per ora copre solo Demand: `-area` accetta altre cartelle di `internal/api`, ma il risultato non è stato verificato sulle altre aree.

@@ -110,6 +110,10 @@ jobs:
         run: make fmt-check
       - name: Prove delle misure di struttura
         run: go test ./scripts/structure
+      - name: Prove del generatore OpenAPI
+        run: go test ./scripts/openapi
+      - name: Descrizione OpenAPI aggiornata
+        run: make openapi-check
       - name: Linter
         run: make lint GOLANGCI=$HOME/go/bin/golangci-lint LINT_BASE=$LINT_BASE
 
