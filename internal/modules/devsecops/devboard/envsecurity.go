@@ -66,6 +66,35 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	fl.Env = ""
 	where, args := fl.Where(1, actor.MemberID, true, s.NowUTC(), 0)
 	out := &EnvSecurity{Envs: []EnvColumn{}, Teams: []EnvTeamRow{}, Summary: []EnvSummary{}, Never: []NeverScanned{}}
+	if err := envSecurityTeams(ctx, tx, where, args, out); err != nil {
+		return nil, err
+	}
+	// Il riepilogo per ambiente, sulle stesse vulnerabilità.
+	byEnv, err := envSecuritySummary(ctx, tx, where, args)
+	if err != nil {
+		return nil, err
+	}
+	// Gli ambienti, le versioni che ci girano e quelle mai analizzate, per i servizi del filtro.
+	if err := envSecurityRunning(ctx, tx, fl, byEnv, out); err != nil {
+		return nil, err
+	}
+	for _, e := range out.Envs {
+		out.Summary = append(out.Summary, byEnv[e.Name])
+	}
+	slices.SortFunc(out.Teams, func(a, b EnvTeamRow) int {
+		if (a.TeamID == "") != (b.TeamID == "") {
+			if a.TeamID == "" {
+				return 1
+			}
+			return -1
+		}
+		return strings.Compare(strings.ToLower(a.Team), strings.ToLower(b.Team))
+	})
+	return out, nil
+}
+
+// envSecurityTeams riempie le righe per team: vulnerabilità critiche e alte di ogni ambiente.
+func envSecurityTeams(ctx context.Context, tx pgx.Tx, where string, args []any, out *EnvSecurity) error {
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
 	rows, err := tx.Query(ctx, `
 		with er as (`+vulns.EnvReportsSQL("")+`)
@@ -78,7 +107,7 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		where `+where+`
 		group by 1, 2, 3`, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	teamAt := map[string]int{}
 	var tid, tname, env string
@@ -96,13 +125,14 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		out.Teams[i].Cells[env] = sc
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
+	return err
+}
 
-	// Il riepilogo per ambiente, sulle stesse vulnerabilità.
+// envSecuritySummary conta, per ambiente, le vulnerabilità del riepilogo sulle stesse analisi delle righe per team.
+func envSecuritySummary(ctx context.Context, tx pgx.Tx, where string, args []any) (map[string]EnvSummary, error) {
+	var env string
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
-	rows, err = tx.Query(ctx, `
+	rows, err := tx.Query(ctx, `
 		with er as (`+vulns.EnvReportsSQL("")+`)
 		select er.name,
 			`+vulns.CountSev("critical", vulns.EnvOpenCond)+`,
@@ -127,19 +157,23 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
+	return byEnv, nil
+}
 
-	// Gli ambienti, le versioni che ci girano e quelle mai analizzate, per i servizi del filtro.
+// envSecurityRunning elenca gli ambienti, le versioni che ci girano e quelle mai analizzate, per i servizi del filtro.
+func envSecurityRunning(ctx context.Context, tx pgx.Tx, fl vulns.VulnFilter, byEnv map[string]EnvSummary, out *EnvSecurity) error {
+	var env string
 	var sargs []any
 	scope := EnvServiceScope(fl.Team, fl.Application, fl.Origin, false, "", "", &sargs)
 	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) e le condizioni sulle vulnerabilità (countSev, envOpenCond) si compongono a runtime.
-	rows, err = tx.Query(ctx, `
+	rows, err := tx.Query(ctx, `
 		with run as (`+vulns.EnvRunningSQL("d.service_id in (select sv.id"+EnvServiceFrom+" where "+scope+")")+`)
 		select run.name, run.is_production, run.service_id::text, sv.name, run.version, run.started_at,
 			exists (select 1 from vuln_reports r where r.service_id = run.service_id and lower(r.version) = lower(run.version))
 		from run join services sv on sv.id = run.service_id
 		order by run.ordinal, run.name, sv.name`, sargs...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var prod, analyzed bool
 	var n NeverScanned
@@ -159,19 +193,7 @@ func (s *Service) EnvSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for _, e := range out.Envs {
-		out.Summary = append(out.Summary, byEnv[e.Name])
-	}
-	slices.SortFunc(out.Teams, func(a, b EnvTeamRow) int {
-		if (a.TeamID == "") != (b.TeamID == "") {
-			if a.TeamID == "" {
-				return 1
-			}
-			return -1
-		}
-		return strings.Compare(strings.ToLower(a.Team), strings.ToLower(b.Team))
-	})
-	return out, nil
+	return nil
 }
