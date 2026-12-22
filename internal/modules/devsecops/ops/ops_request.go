@@ -107,80 +107,22 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 		}
 	}
 	if t.Kind == OpsPrepareFix {
-		fid := strings.TrimSpace(in.Finding)
-		if fid == "" {
-			return nil, engine.Required("finding", "indica la vulnerabilità da correggere")
-		}
-		f, err := opssql.New(tx).FindingForFix(ctx, fid)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.ErrNotFound
-		}
-		if err != nil {
+		var err error
+		if svcRef, err = resolveFinding(ctx, tx, t, svcRef, strings.TrimSpace(in.Finding)); err != nil {
 			return nil, err
 		}
-		svcID, stage := f.ServiceID, f.Stage
-		t.findingID, t.cve, t.pkg = f.ID, sqlval.Deref(f.Cve), f.Package
-		if svcID == "" {
-			// Un rilievo inserito a mano non ha un repository su cui aprire la correzione.
-			return nil, engine.InvalidCode("validation.devsecops.manual_no_fix", "finding", "un rilievo inserito a mano non ha un servizio: la correzione non si prepara da qui")
-		}
-		if svcRef != "" && svcRef != svcID {
-			return nil, engine.InvalidValue("service", "la vulnerabilità è di un altro servizio")
-		}
-		svcRef = svcID
-		if !slices.Contains([]string{"open", "taken", "in_progress"}, stage) {
-			return nil, engine.InvalidCode("validation.devsecops.ops_finding_closed", "finding", "la vulnerabilità non è da correggere")
-		}
-		t.params["finding"], t.params["cve"], t.params["package"] = t.findingID, t.cve, t.pkg
 	}
-	if svcRef == "" {
-		return nil, engine.Required("service", "indica il servizio")
-	}
-	svc, err := opssql.New(tx).ServiceForOps(ctx, svcRef)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.ErrNotFound
-	}
-	if err != nil {
+	if err := resolveService(ctx, tx, actor, scope, t, svcRef); err != nil {
 		return nil, err
 	}
-	t.svc = opsService{ID: svc.ID, Name: svc.Name, Repository: svc.Repository, Provider: svc.Provider, AppID: svc.ApplicationElementID}
-	archived := svc.Archived
-	if archived {
-		return nil, engine.InvalidCode("validation.devsecops.service_archived", "service", "il servizio %s è archiviato: ripristinalo in configurazione per avviare azioni", t.svc.Name)
-	}
-	via, ok, err := mayRun(ctx, tx, actor, scope, t.svc.AppID)
-	if err == nil && slices.Contains(opsGuarded, t.Kind) {
-		via, ok, err = mayMerge(ctx, tx, actor, t.svc.AppID)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		if scope.Supplier {
-			return nil, engine.ErrNotFound
-		}
-		return nil, engine.ErrForbidden
-	}
-	t.via = via
 	t.params["service"] = t.svc.ID
 	if err := o.resolveBranch(ctx, tx, t, strings.TrimSpace(in.Branch), strings.TrimSpace(in.Update)); err != nil {
 		return nil, err
 	}
 	if env := strings.TrimSpace(in.Environment); env != "" {
-		e, err := opssql.New(tx).EnvironmentForOps(ctx, env)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.NotFound("environment", "", "ambiente sconosciuto")
-		}
-		if err != nil {
+		if err := resolveEnvironment(ctx, tx, t, env); err != nil {
 			return nil, err
 		}
-		t.envID, t.envName = e.ID, e.Name
-		st, err := core.LoadSettings(ctx, tx)
-		if err != nil {
-			return nil, err
-		}
-		t.production = e.IsProduction || st.IsProduction(t.envName)
-		t.params["environment"] = t.envID
 	}
 	if t.Kind == OpsRemoveEnv {
 		if t.envID == "" {
@@ -195,6 +137,92 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 			return nil, engine.InvalidCode("validation.devsecops.ops_not_temporary", "environment", "si spengono da qui solo gli ambienti temporanei del servizio")
 		}
 	}
+	t.paramsKey = opsParamsKey(t)
+	return t, nil
+}
+
+// resolveFinding legge la vulnerabilità da correggere e restituisce il servizio a cui appartiene.
+func resolveFinding(ctx context.Context, tx pgx.Tx, t *OpsTarget, svcRef, fid string) (string, error) {
+	if fid == "" {
+		return "", engine.Required("finding", "indica la vulnerabilità da correggere")
+	}
+	f, err := opssql.New(tx).FindingForFix(ctx, fid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", engine.ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	svcID, stage := f.ServiceID, f.Stage
+	t.findingID, t.cve, t.pkg = f.ID, sqlval.Deref(f.Cve), f.Package
+	if svcID == "" {
+		// Un rilievo inserito a mano non ha un repository su cui aprire la correzione.
+		return "", engine.InvalidCode("validation.devsecops.manual_no_fix", "finding", "un rilievo inserito a mano non ha un servizio: la correzione non si prepara da qui")
+	}
+	if svcRef != "" && svcRef != svcID {
+		return "", engine.InvalidValue("service", "la vulnerabilità è di un altro servizio")
+	}
+	svcRef = svcID
+	if !slices.Contains([]string{"open", "taken", "in_progress"}, stage) {
+		return "", engine.InvalidCode("validation.devsecops.ops_finding_closed", "finding", "la vulnerabilità non è da correggere")
+	}
+	t.params["finding"], t.params["cve"], t.params["package"] = t.findingID, t.cve, t.pkg
+	return svcRef, nil
+}
+
+// resolveService carica il servizio e controlla che chi chiede possa muoverlo.
+func resolveService(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, t *OpsTarget, svcRef string) error {
+	if svcRef == "" {
+		return engine.Required("service", "indica il servizio")
+	}
+	svc, err := opssql.New(tx).ServiceForOps(ctx, svcRef)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	t.svc = opsService{ID: svc.ID, Name: svc.Name, Repository: svc.Repository, Provider: svc.Provider, AppID: svc.ApplicationElementID}
+	archived := svc.Archived
+	if archived {
+		return engine.InvalidCode("validation.devsecops.service_archived", "service", "il servizio %s è archiviato: ripristinalo in configurazione per avviare azioni", t.svc.Name)
+	}
+	via, ok, err := mayRun(ctx, tx, actor, scope, t.svc.AppID)
+	if err == nil && slices.Contains(opsGuarded, t.Kind) {
+		via, ok, err = mayMerge(ctx, tx, actor, t.svc.AppID)
+	}
+	if err != nil {
+		return err
+	}
+	if !ok {
+		if scope.Supplier {
+			return engine.ErrNotFound
+		}
+		return engine.ErrForbidden
+	}
+	t.via = via
+	return nil
+}
+
+func resolveEnvironment(ctx context.Context, tx pgx.Tx, t *OpsTarget, env string) error {
+	e, err := opssql.New(tx).EnvironmentForOps(ctx, env)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.NotFound("environment", "", "ambiente sconosciuto")
+	}
+	if err != nil {
+		return err
+	}
+	t.envID, t.envName = e.ID, e.Name
+	st, err := core.LoadSettings(ctx, tx)
+	if err != nil {
+		return err
+	}
+	t.production = e.IsProduction || st.IsProduction(t.envName)
+	t.params["environment"] = t.envID
+	return nil
+}
+
+func opsParamsKey(t *OpsTarget) string {
 	keys := make([]string, 0, len(t.params))
 	for k := range t.params {
 		keys = append(keys, k)
@@ -209,8 +237,7 @@ func (o *Ops) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope 
 		}
 		sb.WriteString(k + "=" + t.params[k] + ";")
 	}
-	t.paramsKey = sb.String()
-	return t, nil
+	return sb.String()
 }
 
 // mayMerge è il permesso a parte: il responsabile del team che ha l'applicazione, chi gestisce i rilasci,
