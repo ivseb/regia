@@ -302,23 +302,7 @@ func envsOf(ctx context.Context, tx pgx.Tx, svcIDs []string) ([]EnvView, error) 
 
 // ServiceRows carica i servizi con lo stato di oggi, gli ambienti, le CVE e i runtime.
 func (s *Service) ServiceRows(ctx context.Context, tx pgx.Tx, where string, st core.Settings, args ...any) ([]ServiceRow, error) {
-	// SQL testuale: la condizione sui servizi arriva dal chiamante e le colonne si leggono nella stessa riga di ServiceRow.
-	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.url, s.application_element_id::text,
-		e.ref, e.title, s.first_seen_at is not null, s.first_seen_at, s.last_seen_at,
-		(select count(*) from releases r where r.service_id = s.id)
-		from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where `+where+` order by (s.first_seen_at is null), s.name`, args...)
-	if err != nil {
-		return nil, err
-	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ServiceRow, error) {
-		var x ServiceRow
-		err := r.Scan(&x.ID, &x.Name, &x.Repository, &x.Provider, &x.URL, &x.ApplicationID, &x.ApplicationKey, &x.Application,
-			&x.OnPipeline, &x.FirstSeen, &x.LastSeen, &x.Releases)
-		x.Envs, x.Runtimes = map[string]EnvCell{}, []RuntimeView{}
-		return x, err
-	})
+	list, err := loadServiceList(ctx, tx, where, args)
 	if err != nil || len(list) == 0 {
 		return list, err
 	}
@@ -333,7 +317,58 @@ func (s *Service) ServiceRows(ctx context.Context, tx pgx.Tx, where string, st c
 	if err != nil {
 		return nil, err
 	}
-	var relIDs, verSvc, verVer []string
+	relIDs, verSvc, verVer := applyServiceStates(states, byID, st, now)
+	if len(relIDs) > 0 {
+		rels, err := LoadReleases(ctx, tx, "r.id = any($1)", relIDs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range rels {
+			byID[rels[i].ServiceID].Release = &rels[i]
+		}
+	}
+	// CVE al rilascio: dichiarate dal rilascio, altrimenti il primo report della versione.
+	first, err := CveCounts(ctx, tx, verSvc, verVer, now.Add(time.Minute), true, allStages)
+	if err != nil {
+		return nil, err
+	}
+	setCVEAtRelease(list, byID, first)
+	rts, err := Runtimes(ctx, tx, verSvc, verVer, st, now)
+	if err != nil {
+		return nil, err
+	}
+	for id, v := range rts {
+		byID[id].Runtimes = v
+	}
+	if err := fillEnvCells(ctx, tx, ids, byID); err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+func loadServiceList(ctx context.Context, tx pgx.Tx, where string, args []any) ([]ServiceRow, error) {
+	// SQL testuale: la condizione sui servizi arriva dal chiamante e le colonne si leggono nella stessa riga di ServiceRow.
+	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository, s.provider, s.url, s.application_element_id::text,
+		e.ref, e.title, s.first_seen_at is not null, s.first_seen_at, s.last_seen_at,
+		(select count(*) from releases r where r.service_id = s.id)
+		from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
+		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+		where `+where+` order by (s.first_seen_at is null), s.name`, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ServiceRow, error) {
+		var x ServiceRow
+		err := r.Scan(&x.ID, &x.Name, &x.Repository, &x.Provider, &x.URL, &x.ApplicationID, &x.ApplicationKey, &x.Application,
+			&x.OnPipeline, &x.FirstSeen, &x.LastSeen, &x.Releases)
+		x.Envs, x.Runtimes = map[string]EnvCell{}, []RuntimeView{}
+		return x, err
+	})
+}
+
+// applyServiceStates copia lo stato di oggi nelle righe e restituisce i rilasci in
+// produzione e le coppie servizio-versione da cercare.
+func applyServiceStates(states map[string]*state, byID map[string]*ServiceRow, st core.Settings, now time.Time) (relIDs, verSvc, verVer []string) {
 	for id, x := range states {
 		r := byID[id]
 		r.ProdVersion, r.ProdSince, r.CVEToday = x.ProdVersion, x.ProdSince, x.CVE
@@ -349,20 +384,10 @@ func (s *Service) ServiceRows(ctx context.Context, tx pgx.Tx, where string, st c
 			verSvc, verVer = append(verSvc, id), append(verVer, x.ProdVersion)
 		}
 	}
-	if len(relIDs) > 0 {
-		rels, err := LoadReleases(ctx, tx, "r.id = any($1)", relIDs)
-		if err != nil {
-			return nil, err
-		}
-		for i := range rels {
-			byID[rels[i].ServiceID].Release = &rels[i]
-		}
-	}
-	// CVE al rilascio: dichiarate dal rilascio, altrimenti il primo report della versione.
-	first, err := CveCounts(ctx, tx, verSvc, verVer, now.Add(time.Minute), true, allStages)
-	if err != nil {
-		return nil, err
-	}
+	return relIDs, verSvc, verVer
+}
+
+func setCVEAtRelease(list []ServiceRow, byID map[string]*ServiceRow, first map[string]*CVECounts) {
 	for _, r := range list {
 		x := byID[r.ID]
 		if x.Release != nil && x.Release.CVEsDeclared != nil {
@@ -373,17 +398,14 @@ func (s *Service) ServiceRows(ctx context.Context, tx pgx.Tx, where string, st c
 			x.CVEAtRelease = c
 		}
 	}
-	rts, err := Runtimes(ctx, tx, verSvc, verVer, st, now)
-	if err != nil {
-		return nil, err
-	}
-	for id, v := range rts {
-		byID[id].Runtimes = v
-	}
-	// Ambienti: l'ultima versione riuscita e l'ultimo tentativo per servizio e ambiente.
+}
+
+// fillEnvCells riempie gli ambienti: l'ultima versione riuscita e l'ultimo tentativo per
+// servizio e ambiente.
+func fillEnvCells(ctx context.Context, tx pgx.Tx, ids []string, byID map[string]*ServiceRow) error {
 	cells, err := vulnsql.New(tx).ServiceEnvironmentCells(ctx, ids)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, x := range cells {
 		c := EnvCell{LastStatus: x.Status, LastAt: x.LastAt}
@@ -392,7 +414,7 @@ func (s *Service) ServiceRows(ctx context.Context, tx pgx.Tx, where string, st c
 		}
 		byID[x.ServiceID].Envs[x.Name] = c
 	}
-	return list, nil
+	return nil
 }
 
 // Kpis: CVE critiche in produzione, servizi con controlli bloccanti falliti o in eccezione,
