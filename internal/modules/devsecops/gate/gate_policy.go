@@ -180,197 +180,240 @@ func normRule(r GateRule, i int, now time.Time) (GateRule, error) {
 	bad := func(format string, a ...any) error {
 		return engine.InvalidParams("validation.devsecops.gate_rule_invalid", field, map[string]any{"rule": i + 1, "detail": fmt.Sprintf(format, a...)}, "regola %d: "+format, append([]any{i + 1}, a...)...)
 	}
-	var out any
-	switch r.Kind {
-	case RuleRequirements:
-		var p struct{}
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		out = p
-	case RuleVulnerabilities:
-		var p vulnParams
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		if p.Severity != "critical" && p.Severity != "high" && p.Severity != "medium" {
-			return r, bad("la gravità è critical (critiche), high (critiche e alte) o medium (critiche, alte e medie)")
-		}
-		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 || len(p.Sources) > 32 {
-			return r, bad("età massima tra 0 e 3650 giorni e fino a 32 fonti")
-		}
-		for i, k := range p.Sources {
-			p.Sources[i] = strings.ToLower(strings.TrimSpace(k))
-			if p.Sources[i] == "" || len(k) > 120 {
-				return r, bad("indica nomi di fonti validi")
-			}
-		}
-		if p.MaxAgeDays > 0 || p.RequireDigest || len(p.Sources) > 0 {
-			p.RequireReport = true
-		}
-		if p.Max < 0 || p.Max > 100000 {
-			return r, bad("il numero tollerato va da 0 a 100000")
-		}
-		out = p
-	case RuleChangeApproved:
-		var p changeParams
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		ph := []string{}
-		for _, x := range p.Phases {
-			if x = core.Clip(x, 100); x != "" && !slices.Contains(ph, x) {
-				ph = append(ph, x)
-			}
-		}
-		switch p.ServiceNow {
-		case "", SNApprovalAccept, SNApprovalRequire:
-		default:
-			return r, bad("l'approvazione di ServiceNow è accept (basta), require (serve) o vuota (non conta)")
-		}
-		// Senza fasi basta l'autorizzazione del change, ma solo se il change è richiesto.
-		if len(ph) == 0 && r.Enabled && p.ServiceNow == "" && !p.RequireChange {
-			return r, bad("scegli almeno una fase in cui il change è approvato, oppure chiedi sempre un change autorizzato")
-		}
-		p.Phases = ph
-		out = p
-	case RuleWindow:
-		var p WindowParams
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		for _, d := range p.Days {
-			if d < 1 || d > 7 {
-				return r, bad("i giorni vanno da 1 (lunedì) a 7 (domenica)")
-			}
-		}
-		slices.Sort(p.Days)
-		p.Days = slices.Compact(p.Days)
-		if p.Days == nil {
-			p.Days = []int{}
-		}
-		for _, hm := range []string{p.From, p.To} {
-			if _, err := time.Parse("15:04", hm); err != nil {
-				return r, bad("gli orari sono nel formato HH:MM")
-			}
-		}
-		if p.Timezone == "" {
-			p.Timezone = "Europe/Rome"
-		}
-		if _, err := time.LoadLocation(p.Timezone); err != nil {
-			return r, bad("fuso orario sconosciuto: %s", p.Timezone)
-		}
-		bo := []plan.BlackoutPeriod{}
-		for _, b := range p.Blackouts {
-			if b.From == "" && b.To == "" {
-				continue
-			}
-			f, e1 := time.Parse(time.DateOnly, b.From)
-			t, e2 := time.Parse(time.DateOnly, b.To)
-			if e1 != nil || e2 != nil || t.Before(f) {
-				return r, bad("un blocco ha date non valide (AAAA-MM-GG, dal non dopo al)")
-			}
-			b.Label = core.Clip(b.Label, 120)
-			bo = append(bo, b)
-		}
-		if len(bo) > 50 {
-			return r, bad("al massimo 50 blocchi")
-		}
-		p.Blackouts = bo
-		out = p
-	case RuleChecks:
-		var p checksParams
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
-			return r, bad("età dei controlli non valida")
-		}
-		names := []string{}
-		for _, n := range p.Names {
-			if n = strings.ToLower(core.Clip(n, 60)); n != "" && !slices.Contains(names, n) {
-				names = append(names, n)
-			}
-		}
-		if len(names) == 0 && r.Enabled {
-			return r, bad("scegli almeno un controllo della pipeline")
-		}
-		p.Names = names
-		out = p
-	case RuleTests:
-		var p TestsParams
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		if p.MaxFailed < 0 || p.MaxFailed > 100000 || p.MaxOpenDefects < 0 || p.MaxOpenDefects > 100000 {
-			return r, bad("i numeri tollerati vanno da 0 a 100000")
-		}
-		if p.MaxBlocked != nil && (*p.MaxBlocked < 0 || *p.MaxBlocked > 100000) {
-			return r, bad("i bloccati tollerati vanno da 0 a 100000")
-		}
-		if p.MinExecutedPct < 0 || p.MinExecutedPct > 100 {
-			return r, bad("la percentuale minima di eseguiti va da 0 a 100")
-		}
-		switch p.DefectsSeverity {
-		case "", "critical", "high", "medium", "low":
-		default:
-			return r, bad("la gravità dei difetti è critical, high, medium, low o vuota (non contano)")
-		}
-		out = p
-	case RuleAcceptance:
-		var p acceptanceParams
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		for _, k := range p.Kinds {
-			if !slices.Contains(acceptanceKinds, k) {
-				return r, bad("tipo di ciclo %q sconosciuto", k)
-			}
-		}
-		p.When = strings.TrimSpace(p.When)
-		if _, err := engine.ParseCondition(p.When); err != nil {
-			return r, bad("condizione non valida: %v", err)
-		}
-		out = p
-	case RuleCodeQuality:
-		var p qualityParams
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
-			return r, bad("l'età massima dell'analisi va da 0 (non conta) a 3650 giorni")
-		}
-		out = p
-	case RuleSectest:
-		p, msg := normSectestParams(r.Params)
-		if msg != "" {
-			return r, bad("%s", msg)
-		}
-		out = p
-	case RuleCondition:
-		var p conditionParams
-		if err := StrictDecode(r.Params, &p); err != nil {
-			return r, bad("parametri non validi")
-		}
-		p.When = strings.TrimSpace(p.When)
-		if p.On == "" {
-			p.On = "application"
-		}
-		if p.On != "application" && p.On != "request" {
-			return r, bad("la condizione vale sull'applicazione o sulla richiesta")
-		}
-		if p.When == "" && r.Enabled {
-			return r, bad("scrivi la condizione")
-		}
-		if _, err := engine.ParseCondition(p.When); err != nil {
-			return r, bad("condizione non valida: %v", err)
-		}
-		out = p
+	out, err := normRuleParams(r, bad)
+	if err != nil {
+		return r, err
 	}
 	raw, _ := json.Marshal(out)
 	r.Params = raw
 	_ = now
 	return r, nil
+}
+
+// ruleBadFunc costruisce l'errore di validazione di una regola.
+type ruleBadFunc func(format string, a ...any) error
+
+// normRuleParams sceglie la normalizzazione dei parametri in base al tipo di regola.
+func normRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	switch r.Kind {
+	case RuleRequirements:
+		var p struct{}
+		if err := StrictDecode(r.Params, &p); err != nil {
+			return nil, bad("parametri non validi")
+		}
+		return p, nil
+	case RuleVulnerabilities:
+		return normVulnRuleParams(r, bad)
+	case RuleChangeApproved:
+		return normChangeRuleParams(r, bad)
+	case RuleWindow:
+		return normWindowRuleParams(r, bad)
+	case RuleChecks:
+		return normChecksRuleParams(r, bad)
+	case RuleTests:
+		return normTestsRuleParams(r, bad)
+	case RuleAcceptance:
+		return normAcceptanceRuleParams(r, bad)
+	case RuleCodeQuality:
+		return normQualityRuleParams(r, bad)
+	case RuleSectest:
+		p, msg := normSectestParams(r.Params)
+		if msg != "" {
+			return nil, bad("%s", msg)
+		}
+		return p, nil
+	case RuleCondition:
+		return normConditionRuleParams(r, bad)
+	}
+	return nil, nil
+}
+
+func normVulnRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	var p vulnParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, bad("parametri non validi")
+	}
+	if p.Severity != "critical" && p.Severity != "high" && p.Severity != "medium" {
+		return nil, bad("la gravità è critical (critiche), high (critiche e alte) o medium (critiche, alte e medie)")
+	}
+	if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 || len(p.Sources) > 32 {
+		return nil, bad("età massima tra 0 e 3650 giorni e fino a 32 fonti")
+	}
+	for i, k := range p.Sources {
+		p.Sources[i] = strings.ToLower(strings.TrimSpace(k))
+		if p.Sources[i] == "" || len(k) > 120 {
+			return nil, bad("indica nomi di fonti validi")
+		}
+	}
+	if p.MaxAgeDays > 0 || p.RequireDigest || len(p.Sources) > 0 {
+		p.RequireReport = true
+	}
+	if p.Max < 0 || p.Max > 100000 {
+		return nil, bad("il numero tollerato va da 0 a 100000")
+	}
+	return p, nil
+}
+
+func normChangeRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	var p changeParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, bad("parametri non validi")
+	}
+	ph := []string{}
+	for _, x := range p.Phases {
+		if x = core.Clip(x, 100); x != "" && !slices.Contains(ph, x) {
+			ph = append(ph, x)
+		}
+	}
+	switch p.ServiceNow {
+	case "", SNApprovalAccept, SNApprovalRequire:
+	default:
+		return nil, bad("l'approvazione di ServiceNow è accept (basta), require (serve) o vuota (non conta)")
+	}
+	// Senza fasi basta l'autorizzazione del change, ma solo se il change è richiesto.
+	if len(ph) == 0 && r.Enabled && p.ServiceNow == "" && !p.RequireChange {
+		return nil, bad("scegli almeno una fase in cui il change è approvato, oppure chiedi sempre un change autorizzato")
+	}
+	p.Phases = ph
+	return p, nil
+}
+
+func normWindowRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	var p WindowParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, bad("parametri non validi")
+	}
+	for _, d := range p.Days {
+		if d < 1 || d > 7 {
+			return nil, bad("i giorni vanno da 1 (lunedì) a 7 (domenica)")
+		}
+	}
+	slices.Sort(p.Days)
+	p.Days = slices.Compact(p.Days)
+	if p.Days == nil {
+		p.Days = []int{}
+	}
+	for _, hm := range []string{p.From, p.To} {
+		if _, err := time.Parse("15:04", hm); err != nil {
+			return nil, bad("gli orari sono nel formato HH:MM")
+		}
+	}
+	if p.Timezone == "" {
+		p.Timezone = "Europe/Rome"
+	}
+	if _, err := time.LoadLocation(p.Timezone); err != nil {
+		return nil, bad("fuso orario sconosciuto: %s", p.Timezone)
+	}
+	bo := []plan.BlackoutPeriod{}
+	for _, b := range p.Blackouts {
+		if b.From == "" && b.To == "" {
+			continue
+		}
+		f, e1 := time.Parse(time.DateOnly, b.From)
+		t, e2 := time.Parse(time.DateOnly, b.To)
+		if e1 != nil || e2 != nil || t.Before(f) {
+			return nil, bad("un blocco ha date non valide (AAAA-MM-GG, dal non dopo al)")
+		}
+		b.Label = core.Clip(b.Label, 120)
+		bo = append(bo, b)
+	}
+	if len(bo) > 50 {
+		return nil, bad("al massimo 50 blocchi")
+	}
+	p.Blackouts = bo
+	return p, nil
+}
+
+func normChecksRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	var p checksParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, bad("parametri non validi")
+	}
+	if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
+		return nil, bad("età dei controlli non valida")
+	}
+	names := []string{}
+	for _, n := range p.Names {
+		if n = strings.ToLower(core.Clip(n, 60)); n != "" && !slices.Contains(names, n) {
+			names = append(names, n)
+		}
+	}
+	if len(names) == 0 && r.Enabled {
+		return nil, bad("scegli almeno un controllo della pipeline")
+	}
+	p.Names = names
+	return p, nil
+}
+
+func normTestsRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	var p TestsParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, bad("parametri non validi")
+	}
+	if p.MaxFailed < 0 || p.MaxFailed > 100000 || p.MaxOpenDefects < 0 || p.MaxOpenDefects > 100000 {
+		return nil, bad("i numeri tollerati vanno da 0 a 100000")
+	}
+	if p.MaxBlocked != nil && (*p.MaxBlocked < 0 || *p.MaxBlocked > 100000) {
+		return nil, bad("i bloccati tollerati vanno da 0 a 100000")
+	}
+	if p.MinExecutedPct < 0 || p.MinExecutedPct > 100 {
+		return nil, bad("la percentuale minima di eseguiti va da 0 a 100")
+	}
+	switch p.DefectsSeverity {
+	case "", "critical", "high", "medium", "low":
+	default:
+		return nil, bad("la gravità dei difetti è critical, high, medium, low o vuota (non contano)")
+	}
+	return p, nil
+}
+
+func normAcceptanceRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	var p acceptanceParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, bad("parametri non validi")
+	}
+	for _, k := range p.Kinds {
+		if !slices.Contains(acceptanceKinds, k) {
+			return nil, bad("tipo di ciclo %q sconosciuto", k)
+		}
+	}
+	p.When = strings.TrimSpace(p.When)
+	if _, err := engine.ParseCondition(p.When); err != nil {
+		return nil, bad("condizione non valida: %v", err)
+	}
+	return p, nil
+}
+
+func normQualityRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	var p qualityParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, bad("parametri non validi")
+	}
+	if p.MaxAgeDays < 0 || p.MaxAgeDays > 3650 {
+		return nil, bad("l'età massima dell'analisi va da 0 (non conta) a 3650 giorni")
+	}
+	return p, nil
+}
+
+func normConditionRuleParams(r GateRule, bad ruleBadFunc) (any, error) {
+	var p conditionParams
+	if err := StrictDecode(r.Params, &p); err != nil {
+		return nil, bad("parametri non validi")
+	}
+	p.When = strings.TrimSpace(p.When)
+	if p.On == "" {
+		p.On = "application"
+	}
+	if p.On != "application" && p.On != "request" {
+		return nil, bad("la condizione vale sull'applicazione o sulla richiesta")
+	}
+	if p.When == "" && r.Enabled {
+		return nil, bad("scrivi la condizione")
+	}
+	if _, err := engine.ParseCondition(p.When); err != nil {
+		return nil, bad("condizione non valida: %v", err)
+	}
+	return p, nil
 }
 
 // LoadPolicies legge le politiche del cancello di tutti gli ambienti, con le regole già decodificate;
