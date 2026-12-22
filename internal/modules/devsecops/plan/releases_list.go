@@ -116,8 +116,23 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if len(out.Items) > limit {
 		out.Items, out.Truncated = out.Items[:limit], true
 	}
+	if err := attachReleaseWindows(ctx, tx, out.Items); err != nil {
+		return nil, err
+	}
+	if err := fillReleaseLookups(ctx, tx, out, st); err != nil {
+		return nil, err
+	}
+	if !out.CanPlan {
+		if out.Grantors, err = Grantors(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func attachReleaseWindows(ctx context.Context, tx pgx.Tx, items []ReleaseRow) error {
 	numbers, planIDs := []string{}, []string{}
-	for _, x := range out.Items {
+	for _, x := range items {
 		if x.ChangeNumber != nil && *x.ChangeNumber != "" {
 			numbers = append(numbers, *x.ChangeNumber)
 		}
@@ -127,10 +142,10 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	}
 	byChange, byPlan, err := Windows(ctx, tx, numbers, planIDs)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for i := range out.Items {
-		x := &out.Items[i]
+	for i := range items {
+		x := &items[i]
 		if x.ChangeNumber != nil {
 			x.ScheduledWindow = byChange[*x.ChangeNumber]
 		}
@@ -138,9 +153,15 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 			x.ScheduledWindow = byPlan[*x.PlanID]
 		}
 	}
+	return nil
+}
+
+// fillReleaseLookups riempie gli elenchi di appoggio dei filtri: ambienti, applicazioni, spazi.
+func fillReleaseLookups(ctx context.Context, tx pgx.Tx, out *ReleaseList, st core.Settings) error {
+	var err error
 	q := plansql.New(tx)
 	if out.Environments, err = q.ReleaseEnvironments(ctx); err != nil {
-		return nil, err
+		return err
 	}
 	for _, e := range st.ProductionEnvs {
 		found := false
@@ -153,7 +174,7 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	}
 	apps, err := q.ReleaseApplications(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	out.Applications = make([]ReleaseApp, 0, len(apps))
 	for _, a := range apps {
@@ -161,18 +182,13 @@ func (s *Service) Releases(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	}
 	spaces, err := q.ProjectSpaces(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	out.Spaces = make([]SpaceRef, 0, len(spaces))
 	for _, sp := range spaces {
 		out.Spaces = append(out.Spaces, SpaceRef(sp))
 	}
-	if !out.CanPlan {
-		if out.Grantors, err = Grantors(ctx, tx); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return nil
 }
 
 // releaseListRowOf converte la riga dell'elenco; la finestra si aggiunge dopo, per l'insieme.
