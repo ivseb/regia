@@ -1,6 +1,6 @@
 import { Priority } from "./Presidio";
 // DevSecOps, «Da decidere» (/devsecops): l'ingresso. Solo ciò che chiede una decisione a qualcuno,
-// una riga per servizio e motivo (internal/modules/devsecops/decisions.go). Chi non chiede niente non
+// una riga per servizio e motivo (internal/modules/devsecops/remedy/decisions.go). Chi non chiede niente non
 // compare. I codici del server diventano frasi qui sotto, in `racconta`.
 import { usePages } from "../../components/Pages";
 import { useMemo, useState, type ReactNode } from "react";

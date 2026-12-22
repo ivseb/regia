@@ -105,7 +105,7 @@ export default {
   "errors.validation.who_approves.if_fact_not_common":
     "Regola {rule}: il dato «{fact}» non c'è in tutti gli elementi su cui si decide. Scegli tra i dati comuni.",
 
-  // Errori e registro del triage delle vulnerabilità (dichiarazioni VEX, internal/modules/devsecops/vulnvex.go).
+  // Errori e registro del triage delle vulnerabilità (dichiarazioni VEX, internal/modules/devsecops/vulns/vulnvex.go).
   "errors.validation.devsecops.vex_cve":
     "Identificativo non valido: scrivi la CVE (es. CVE-2024-3094) o l'avviso (GHSA-…).",
   "errors.validation.devsecops.vex_until_past": "La scadenza della dichiarazione deve essere nel futuro.",

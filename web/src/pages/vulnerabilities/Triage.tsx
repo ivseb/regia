@@ -1,5 +1,5 @@
 import { useHistoryPage, useHistorySearch } from "../../components/HistoryPages";
-// Triage delle vulnerabilità (dichiarazioni VEX; internal/modules/devsecops/vulnvex.go): il modulo
+// Triage delle vulnerabilità (dichiarazioni VEX; internal/modules/devsecops/vulns/vulnvex.go): il modulo
 // «Triage: ci riguarda?», l'elenco delle dichiarazioni di una CVE con il ritiro e il registro di
 // tutte le dichiarazioni. Una dichiarazione vale anche per i report che arriveranno, fino alla scadenza.
 import { useState } from "react";

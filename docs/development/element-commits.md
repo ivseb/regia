@@ -82,7 +82,7 @@ e dal blocco «Codice»). Dal menu apri **Rilasci → Pianificazione** e cerca l
 
 ### Contenuto dichiarato e prove
 
-`withInclusion` in `internal/modules/devsecops/scope.go` completa i candidati con la distinta e le attestazioni visibili per il contenuto corrente. In `contract.Release` il puntatore `IncludedKeys` distingue una lista esplicitamente vuota dall’assenza del campo. Mantieni questa distinzione nelle integrazioni con l’[API di rilascio](../devsecops-api.md).
+`withInclusion` in `internal/modules/devsecops/release/scope.go` completa i candidati con la distinta e le attestazioni visibili per il contenuto corrente. In `contract.Release` il puntatore `IncludedKeys` distingue una lista esplicitamente vuota dall’assenza del campo. Mantieni questa distinzione nelle integrazioni con l’[API di rilascio](../devsecops-api.md).
 
 - `manifest` identifica una chiave dichiarata dalla pipeline. `attested` indica la conferma manuale riferita alla stessa impronta del contenuto.
 - Senza distinta, `commit` indica un candidato e `unknown` un elemento ancora da verificare. Con distinta, `absent` indica una chiave mancante senza conferma.

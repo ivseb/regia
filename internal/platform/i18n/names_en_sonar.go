@@ -1,6 +1,6 @@
 package i18n
 
-// Nomi di sistema del connettore Sonar in sola lettura (internal/modules/devsecops/sonarfacts.go):
+// Nomi di sistema del connettore Sonar in sola lettura (internal/modules/devsecops/core/sonarfacts.go):
 // in un file a parte, così chi lavora su altri moduli non tocca le stesse righe di names_en.go.
 func init() {
 	for it, en := range map[string]string{

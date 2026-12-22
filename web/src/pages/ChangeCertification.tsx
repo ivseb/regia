@@ -1,6 +1,6 @@
 // Certificazione del rilascio: il fascicolo del change in Regia (sezione «Change»). Classe, rischio, modello,
 // finestra, rollback, autorizzazione (chi, per quale via, quando), decisione dell'organo con le condizioni,
-// verifiche dopo il rilascio e consegna. Dati: ChangeFile (internal/modules/devsecops/certification_change.go).
+// verifiche dopo il rilascio e consegna. Dati: ChangeFile (internal/modules/devsecops/release/certification_change.go).
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ChangeFile } from "../releasesApi";

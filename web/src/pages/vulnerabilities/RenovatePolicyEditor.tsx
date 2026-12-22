@@ -1,4 +1,4 @@
-// Configurazione di Renovate governato (DevSecOps, passo 5; internal/modules/devsecops/renovate.go):
+// Configurazione di Renovate governato (DevSecOps, passo 5; internal/modules/devsecops/remedy/renovate.go):
 // per criticità dell'applicazione quanti giorni deve avere una versione prima di proporla e cosa si
 // unisce da sé; poi orari, raggruppamento, approvazione delle versioni principali, divieto degli
 // override e blocco dei pacchetti sotto correzione. Da qui Regia genera il renovate.json di ogni servizio.

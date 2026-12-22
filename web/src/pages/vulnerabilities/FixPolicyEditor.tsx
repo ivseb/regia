@@ -1,4 +1,4 @@
-// Configurazione delle correzioni giudicate (DevSecOps, passo 3; internal/modules/devsecops/fixes.go):
+// Configurazione delle correzioni giudicate (DevSecOps, passo 3; internal/modules/devsecops/metrics/fixpolicy.go):
 // la tabella strada × criticità dell'applicazione (verde, giallo o rosso), le soglie che alzano il
 // verdetto, chi firma il giallo e se il rosso chiede due firme. Salvare rivaluta le correzioni in corso.
 import { useState } from "react";

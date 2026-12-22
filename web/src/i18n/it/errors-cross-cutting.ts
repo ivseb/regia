@@ -18,7 +18,7 @@ export default {
     "Lo stanziamento deve essere il nodo dell'elemento del budget o di un'unità, in un periodo dello stesso esercizio.",
 
   // Errori dei rilasci pianificati e degli elementi collegati a mano
-  // (internal/modules/devsecops/plans.go e certification.go).
+  // (internal/modules/devsecops/plan/plans.go e certification.go).
   "errors.validation.devsecops.service_unknown": "Servizio sconosciuto: {service}.",
   "errors.validation.devsecops.change_other_request": "Il change {change} è già collegato a un'altra richiesta.",
   "errors.validation.devsecops.plan_duplicate": "C'è già un rilascio pianificato {version} in {environment}.",

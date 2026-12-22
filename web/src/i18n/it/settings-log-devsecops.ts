@@ -17,7 +17,7 @@ export default {
   "settings.audit.action.demand.campaign.deadline": "Scadenza della campagna di demand",
   "settings.audit.action.demand.campaign.baseline": "Baseline del portafoglio scritta",
 
-  // Registro di audit: Renovate governato e campagne (internal/modules/devsecops/renovate.go, campaigns.go).
+  // Registro di audit: Renovate governato e campagne (internal/modules/devsecops/remedy/renovate.go, campaigns.go).
   "settings.audit.action.devsecops.campaign_open": "Campagna aperta",
   "settings.audit.action.devsecops.campaign_close": "Campagna chiusa",
   "settings.audit.action.devsecops.recipe_save": "Ricetta salvata",
@@ -152,7 +152,7 @@ export default {
   "settings.audit.action.devsecops.blackout.deleted": "Periodo di blocco dei change eliminato",
   "settings.audit.action.devsecops.vuln_manual.update": "Rilievo inserito a mano corretto",
 
-  // Registro di audit: operazioni fuori produzione (internal/modules/devsecops/ops.go, opsview.go).
+  // Registro di audit: operazioni fuori produzione (internal/modules/devsecops/ops/ops.go, opsview.go).
   "settings.audit.action.devsecops.ops_action": "Azione consentita creata o modificata",
   "settings.audit.action.devsecops.ops_approve": "File di un'azione approvato",
   "settings.audit.action.devsecops.ops_revoke": "Approvazione di un file tolta",

@@ -11,7 +11,7 @@ import (
 )
 
 // DevSecOps, rimedi: le vulnerabilità da correggere raggruppate per intervento
-// (internal/modules/devsecops/remedies.go). Stessi filtri dell'elenco, ambiente compreso.
+// (internal/modules/devsecops/vulns/remedies.go). Stessi filtri dell'elenco, ambiente compreso.
 func (s *Server) remedyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/remedies", shared.Reads(rbac.VulnRead, s.vulnRemedies))
 }

@@ -1,4 +1,4 @@
-// Operazioni fuori produzione (internal/modules/devsecops/ops.go, pages/vulnerabilities/Operations.tsx e
+// Operazioni fuori produzione (internal/modules/devsecops/ops/ops.go, pages/vulnerabilities/Operations.tsx e
 // AllowedActions.tsx), con il motore simulato del server di sviluppo: senza credenziale il
 // pulsante «Prepara la correzione» è spento e dice perché; la sicurezza imposta la credenziale e
 // approva il file in Configurazione → Vulnerabilità; il pulsante si accende, la richiesta parte e

@@ -1,5 +1,5 @@
 // Vulnerabilità: operazioni fuori produzione (pages/vulnerabilities/Operations.tsx e
-// AllowedActions.tsx; internal/modules/devsecops/ops.go e opsview.go).
+// AllowedActions.tsx; internal/modules/devsecops/ops/ops.go e opsview.go).
 import type { Source } from "../types";
 
 export default {

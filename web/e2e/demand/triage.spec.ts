@@ -1,4 +1,4 @@
-// Triage delle vulnerabilità e vista per CVE (internal/modules/devsecops/vulnvex.go e vulncve.go,
+// Triage delle vulnerabilità e vista per CVE (internal/modules/devsecops/vulns/vulnvex.go e vulncve.go,
 // pages/vulnerabilities/): un report di grype porta una CVE usata in attacchi nel mondo (KEV, EPSS 0,9) su due
 // applicazioni; dalla vista per CVE chi fa sicurezza dichiara «non ci riguarda» per una sola
 // applicazione, e quella riga passa a «non ci riguarda» mentre l'altra resta da correggere.

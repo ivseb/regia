@@ -1,4 +1,4 @@
-// Un prodotto di terze parti, più installazioni (internal/modules/devsecops/products.go,
+// Un prodotto di terze parti, più installazioni (internal/modules/devsecops/deploy/products.go,
 // pages/devsecops/GatherProduct.tsx): tre applicazioni create dall'inventario per lo stesso software si
 // riuniscono in una, con l'anteprima; quelle rimaste vuote dicono dove sono finite. Larga e stretta.
 import { test, expect } from "@playwright/test";

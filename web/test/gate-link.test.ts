@@ -1,5 +1,5 @@
 // I link del gate di rilascio chiedono solo schede che esistono: la tabella del server
-// (GateLinkTabs in internal/modules/devsecops/gate_links.go) è confrontata con le schede che tabsFor di
+// (GateLinkTabs in internal/modules/devsecops/gate/gate_links.go) è confrontata con le schede che tabsFor di
 // ElementPage.tsx mette per quel tipo di elemento. Se una scheda sparisce dalla pagina, o il server ne chiede una
 // nuova, la prova lo dice. (Che ogni link emesso passi dalla tabella lo prova l'itest TestGateDoveSiLavora.)
 import { test } from "node:test";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const go = readFileSync(join(here, "../../internal/modules/devsecops/gate_links.go"), "utf8");
+const go = readFileSync(join(here, "../../internal/modules/devsecops/gate/gate_links.go"), "utf8");
 const page = readFileSync(join(here, "../src/pages/ElementPage.tsx"), "utf8");
 
 function serverTable(): Record<string, string[]> {

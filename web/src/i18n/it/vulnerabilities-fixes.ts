@@ -1,5 +1,5 @@
 // Vulnerabilità: correzioni giudicate (pages/vulnerabilities/Fixes.tsx e FixPolicyEditor.tsx,
-// indicatori ed eventi in pages/Vulnerabilities.tsx; internal/modules/devsecops/fixes.go e fixview.go).
+// indicatori ed eventi in pages/Vulnerabilities.tsx; internal/modules/devsecops/metrics/fixes.go e remedy/fixview.go).
 import type { Source } from "../types";
 
 export default {

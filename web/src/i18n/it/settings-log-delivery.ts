@@ -11,7 +11,7 @@ export default {
   "settings.audit.action.devsecops.change.scope_review": "Riesame del perimetro del change",
   "settings.audit.action.devsecops.change.applications": "Applicazioni del change cambiate",
 
-  // Registro di audit: correzioni giudicate (internal/modules/devsecops/fixes.go, fixview.go).
+  // Registro di audit: correzioni giudicate (internal/modules/devsecops/metrics/fixes.go, remedy/fixview.go).
   "settings.audit.action.devsecops.fix_attempt": "Resoconto di una correzione ricevuto",
   "settings.audit.action.devsecops.fix_policy": "Politica delle correzioni modificata",
   "settings.audit.action.devsecops.fix_decision": "Correzione firmata o respinta",

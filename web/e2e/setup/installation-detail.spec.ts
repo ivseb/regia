@@ -1,4 +1,4 @@
-// Installazioni e versioni nella scheda dell'applicazione (internal/modules/devsecops/installations.go,
+// Installazioni e versioni nella scheda dell'applicazione (internal/modules/devsecops/devboard/installations.go,
 // pages/devsecops/Installations.tsx): il deploy porta indirizzo, change e approvazione; il release manager
 // segna l'esposizione, dismette un'installazione con un motivo e ne dichiara una a mano. Larga e stretta.
 import { test, expect } from "@playwright/test";

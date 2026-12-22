@@ -43,7 +43,7 @@ export default {
   "errors.validation.change.verification_remove": "Si toglie solo una voce non ancora decisa.",
   "errors.validation.change.links_closed": "Le applicazioni si cambiano finché il change non è chiuso.",
 
-  // Errori delle correzioni giudicate (internal/modules/devsecops/fixes.go, fixview.go).
+  // Errori delle correzioni giudicate (internal/modules/devsecops/metrics/fixes.go, remedy/fixview.go).
   "errors.validation.devsecops.fix_matrix":
     "La tabella va compilata tutta: verde, giallo o rosso per ogni strada e criticità.",
   "errors.validation.devsecops.fix_too_many": "Al massimo {max} librerie per tentativo di correzione.",
@@ -55,7 +55,7 @@ export default {
   "errors.validation.devsecops.fix_same_person": "Hai già firmato: serve la firma di un'altra persona.",
   "errors.validation.devsecops.fix_not_withdrawable": "La correzione è già chiusa: non si può ritirare.",
 
-  // Errori dei blocchi dei rilasci condivisi (internal/modules/devsecops/change_window.go).
+  // Errori dei blocchi dei rilasci condivisi (internal/modules/devsecops/plan/change_window.go).
   "errors.validation.devsecops.blackout_dates":
     "Un blocco ha date non valide: servono AAAA-MM-GG e la data di inizio non dopo quella di fine.",
   "errors.validation.devsecops.blackout_envs": "Al massimo 20 ambienti per blocco.",
@@ -93,7 +93,7 @@ export default {
     "Il documento non ha un autore da sollecitare: indicalo nelle persone del progetto.",
 
   // Errori della modifica sul posto e della registrazione a mano di un rilascio pianificato
-  // (internal/modules/devsecops/plans_manual.go).
+  // (internal/modules/devsecops/release/plans_manual.go).
   "errors.validation.devsecops.plan_in_asset":
     "Questo rilascio fa parte del rilascio di un asset: si modifica da «Modifica il rilascio» dell'asset.",
   "errors.validation.devsecops.release_manual_future": "La data è nel futuro: si registra un rilascio quando è uscito.",
@@ -106,7 +106,7 @@ export default {
   "errors.validation.devsecops.release_not_manual":
     "Si annulla solo un rilascio registrato a mano: questo è arrivato da una pipeline.",
 
-  // Errori dei rilievi inseriti a mano (internal/modules/devsecops/vulnmanual.go, ops.go).
+  // Errori dei rilievi inseriti a mano (internal/modules/devsecops/vulns/vulnmanual.go, ops.go).
   "errors.validation.devsecops.manual_future": "La data del rilievo non può essere nel futuro.",
   "errors.validation.devsecops.manual_duplicate":
     "Su questa applicazione c'è già un rilievo con questo identificativo.",

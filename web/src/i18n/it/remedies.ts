@@ -1,5 +1,5 @@
 // Il flusso di correzione delle vulnerabilità (pages/vulnerabilities/Rimedi.tsx, Advisory.tsx;
-// internal/modules/devsecops/remedies.go): l'avviso, i rimedi raggruppati, la scheda d'impatto.
+// internal/modules/devsecops/vulns/remedies.go): l'avviso, i rimedi raggruppati, la scheda d'impatto.
 import type { Source } from "../types";
 
 export default {

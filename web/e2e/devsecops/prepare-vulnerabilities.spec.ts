@@ -1,4 +1,4 @@
-// «Prepara le vulnerabilità» (internal/modules/devsecops/prepare.go, pages/vulnerabilities/Prepare.tsx):
+// «Prepara le vulnerabilità» (internal/modules/devsecops/remedy/prepare.go, pages/vulnerabilities/Prepare.tsx):
 // dalla pagina Vulnerabilità si apre la lista di controllo; un'applicazione con un rilascio che ha
 // SBOM e scansione mostra quel passo fatto e la scansione settimanale da fare; il pulsante del
 // passo porta alla pagina dei token; la pagina non ha violazioni gravi di accessibilità.

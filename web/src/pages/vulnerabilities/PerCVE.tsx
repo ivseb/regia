@@ -1,6 +1,6 @@
 import { useHistoryPage } from "../../components/HistoryPages";
 import { useHistorySearch } from "../../components/HistoryPages";
-// Vista per CVE (DevSecOps; internal/modules/devsecops/vulncve.go). Nelle emergenze (una
+// Vista per CVE (DevSecOps; internal/modules/devsecops/remedy/vulncve.go). Nelle emergenze (una
 // libreria usata ovunque, una CVE critica) si ragiona per CVE: quante applicazioni, quante scadute,
 // il triage è fatto? Il dettaglio mostra ogni applicazione colpita, le dichiarazioni e il modulo di triage.
 import { featureOn } from "../../modules";

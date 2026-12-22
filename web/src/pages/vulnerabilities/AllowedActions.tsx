@@ -1,5 +1,5 @@
 import { useFilteredPages } from "../../components/Pages";
-// Configurazione → Vulnerabilità → Azioni consentite (DevSecOps, passo 4; internal/modules/devsecops/ops.go):
+// Configurazione → Vulnerabilità → Azioni consentite (DevSecOps, passo 4; internal/modules/devsecops/ops/ops.go):
 // il catalogo delle azioni che Regia può avviare nel CI, fuori produzione. Per ognuna la sicurezza
 // fissa il motore, il file del workflow e il ramo, imposta la credenziale di avvio (che non torna
 // mai indietro: si vede solo se c'è) e approva il contenuto del file per SHA: se il file cambia,

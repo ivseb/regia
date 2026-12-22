@@ -1,4 +1,4 @@
-// Correzioni giudicate (internal/modules/devsecops/fixes.go e fixview.go, pages/vulnerabilities/Fixes.tsx):
+// Correzioni giudicate (internal/modules/devsecops/metrics/fixes.go e remedy/fixview.go, pages/vulnerabilities/Fixes.tsx):
 // il correttore del CI manda il resoconto di un override su un'applicazione a criticità alta; la
 // politica predefinita lo giudica rosso. Dalla vista «Correzioni» l'amministratore lo vede con i
 // motivi, la linea del tempo e i dettagli tecnici chiusi, lo firma e lo ritrova firmato; la

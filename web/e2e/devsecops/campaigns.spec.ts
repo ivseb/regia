@@ -1,4 +1,4 @@
-// Campagne con ricette e Renovate governato (internal/modules/devsecops/campaigns.go e renovate.go,
+// Campagne con ricette e Renovate governato (internal/modules/devsecops/remedy/campaigns.go e renovate.go,
 // pages/vulnerabilities/VulnCampaigns.tsx, RenovatePolicyEditor.tsx e RenovateService.tsx): la stessa CVE critica
 // su due servizi. Dalla vista per CVE l'amministratore apre una campagna con una ricetta nuova; la
 // campagna parte con due servizi «da fare» e la scadenza di 48 ore. Il correttore manda un override

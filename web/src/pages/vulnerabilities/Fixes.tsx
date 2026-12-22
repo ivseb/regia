@@ -1,6 +1,6 @@
 import { useHistoryPage } from "../../components/HistoryPages";
 import { useHistorySearch } from "../../components/HistoryPages";
-// Correzioni giudicate (DevSecOps, passo 3; internal/modules/devsecops/fixes.go e fixview.go): il
+// Correzioni giudicate (DevSecOps, passo 3; internal/modules/devsecops/metrics/fixes.go e remedy/fixview.go): il
 // correttore del CI manda il resoconto di un tentativo, la politica lo trasforma in un verdetto
 // verde, giallo o rosso con i motivi, Regia ricontrolla sulla scansione e sullo SBOM della nuova
 // versione. Giallo e rosso aspettano la firma; una correzione che rompe si ritira. In fondo gli

@@ -72,7 +72,7 @@ export default {
   "settings.audit.action.governance.proposal.decline": "Proposta all'organo non accolta",
   "settings.audit.action.governance.proposal.withdraw": "Proposta all'organo ritirata",
 
-  // Registro di audit: triage delle vulnerabilità (dichiarazioni VEX, internal/modules/devsecops/vulnvex.go).
+  // Registro di audit: triage delle vulnerabilità (dichiarazioni VEX, internal/modules/devsecops/vulns/vulnvex.go).
   "settings.audit.action.devsecops.vex_create": "Triage di una vulnerabilità dichiarato",
   "settings.audit.action.devsecops.vex_revoke": "Triage di una vulnerabilità ritirato",
 

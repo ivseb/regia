@@ -1,5 +1,5 @@
 import { useFilteredPages } from "../../components/Pages";
-// «Prepara le vulnerabilità» (internal/modules/devsecops/prepare.go): per ogni applicazione con
+// «Prepara le vulnerabilità» (internal/modules/devsecops/remedy/prepare.go): per ogni applicazione con
 // servizi, la lista di controllo dei cinque passi perché Regia veda e governi le sue vulnerabilità
 // (repository collegato, SBOM e scansione al rilascio, scansione settimanale, azioni consentite,
 // Renovate), con lo stato del servizio più indietro, una frase su cosa vuol dire, il pulsante verso

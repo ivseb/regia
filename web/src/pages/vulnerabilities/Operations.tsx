@@ -1,5 +1,5 @@
 import { useHistoryPage } from "../../components/HistoryPages";
-// Operazioni fuori produzione (DevSecOps, passo 4; internal/modules/devsecops/ops.go e opsview.go):
+// Operazioni fuori produzione (DevSecOps, passo 4; internal/modules/devsecops/ops/ops.go e opsview.go):
 // Regia avvia nel CI solo le azioni del catalogo approvate dalla sicurezza («Rilancia l'analisi»,
 // «Prepara la correzione»), mai in produzione. Qui il pulsante che le avvia (nel dettaglio della
 // vulnerabilità, nella vista per CVE e sul servizio) e la cronologia con i filtri.

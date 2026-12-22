@@ -1,4 +1,4 @@
-// API di «Prepara le vulnerabilità» (internal/api/devsecops_prepare.go, internal/modules/devsecops/prepare.go):
+// API di «Prepara le vulnerabilità» (internal/api/devsecops_prepare.go, internal/modules/devsecops/remedy/prepare.go):
 // per ogni applicazione con servizi, lo stato dei cinque passi perché Regia veda e governi le sue
 // vulnerabilità. Le regole stanno nel server; qui i tipi e qualche funzione pura per la pagina.
 import { call } from "./api";

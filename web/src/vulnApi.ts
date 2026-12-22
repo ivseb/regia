@@ -423,7 +423,7 @@ export type StatementBody = {
 export type StatementResult = { statement: Statement; applied: number; ended: number };
 
 // ---------------------------------------------------------------------
-// Correzioni giudicate (passo 3; internal/modules/devsecops/fixes.go e fixview.go)
+// Correzioni giudicate (passo 3; internal/modules/devsecops/metrics/fixes.go e remedy/fixview.go)
 
 export type Verdict = "green" | "yellow" | "red";
 export type FixStatus = "proposed" | "ready" | "merged" | "released" | "failed" | "abandoned" | "withdrawn";

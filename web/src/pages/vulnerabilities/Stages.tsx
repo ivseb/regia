@@ -1,5 +1,5 @@
 import { useFilteredPages } from "../../components/Pages";
-// Orologio per fase (DevSecOps, passo 2; internal/modules/devsecops/vulncve.go): la barra delle
+// Orologio per fase (DevSecOps, passo 2; internal/modules/devsecops/remedy/vulncve.go): la barra delle
 // fasi nel dettaglio di una vulnerabilità e le mediane per fase nel cruscotto, in tutto e per team.
 // Il tempo si divide in smistamento, correzione, approvazione e rilascio: il confronto tra team
 // non punisce chi aspetta la firma di un altro.

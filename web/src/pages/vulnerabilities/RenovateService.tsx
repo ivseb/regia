@@ -1,4 +1,4 @@
-// Renovate nel dettaglio di un'applicazione (DevSecOps, passo 5; internal/modules/devsecops/renovate.go):
+// Renovate nel dettaglio di un'applicazione (DevSecOps, passo 5; internal/modules/devsecops/remedy/renovate.go):
 // per ogni servizio gli aggiornamenti delle dipendenze in attesa (in rosso quelli che toccano un
 // pacchetto bloccato da una correzione o che introducono un override), il confronto tra la
 // configurazione del repository e quella che Regia genera dalla politica, e la proposta della

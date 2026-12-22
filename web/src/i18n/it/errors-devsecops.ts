@@ -40,7 +40,7 @@ export default {
   "errors.validation.campagna.not_a_request": "{key} non è una richiesta.",
   "errors.validation.campagna.meeting_required": "Scegli la seduta.",
 
-  // Errori di Renovate governato e delle campagne (internal/modules/devsecops/renovate.go, campaigns.go;
+  // Errori di Renovate governato e delle campagne (internal/modules/devsecops/remedy/renovate.go, campaigns.go;
   // internal/api/devsecops_campaign.go, connectors/github/renovate.go).
   "errors.validation.devsecops.renovate_classes": "Indica giorni di stabilità e unione da sé per ogni criticità.",
   "errors.validation.devsecops.renovate_days": "I giorni di stabilità vanno da 0 a {max}.",
@@ -88,7 +88,7 @@ export default {
     "L'installazione non appartiene a nessuna App creata da Regia in questa organizzazione.",
   "errors.github_app.conversion": "GitHub non ha consegnato la App: riprova la creazione.",
 
-  // Errori delle operazioni fuori produzione (internal/modules/devsecops/ops.go, opsview.go).
+  // Errori delle operazioni fuori produzione (internal/modules/devsecops/ops/ops.go, opsview.go).
   "errors.validation.devsecops.ops_engine": "Questo motore non è disponibile.",
   "errors.validation.devsecops.ops_workflow":
     "Indica il file del workflow o della pipeline (su GitHub sta in .github/workflows/, su Gitea in .gitea/workflows/ o .github/workflows/, e finisce con .yml).",

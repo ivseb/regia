@@ -1,5 +1,5 @@
 // Rilievi inseriti a mano tra le vulnerabilità: quelli di un penetration test o di un audit,
-// che nessuno scanner trova (internal/modules/devsecops/vulnmanual.go).
+// che nessuno scanner trova (internal/modules/devsecops/vulns/vulnmanual.go).
 import { call } from "./api";
 import type { Detail, Sev } from "./vulnApi";
 

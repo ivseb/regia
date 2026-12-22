@@ -1,6 +1,6 @@
 import { ExposureBlock } from "./ExposureBlock";
 // DevSecOps, «Vulnerabilità» (/devsecops/vulnerabilities): per intervento, cioè per cosa da fare, non per
-// singola segnalazione (internal/modules/devsecops/interventions.go). Ogni vulnerabilità sta in un posto solo:
+// singola segnalazione (internal/modules/devsecops/remedy/interventions.go). Ogni vulnerabilità sta in un posto solo:
 // da fare, già corretta e in attesa del rilascio, senza correzione, decisa. L'elenco delle singole CVE, le
 // correzioni, le eccezioni e le campagne si aprono da qui (pages/Vulnerabilities.tsx).
 import { useState, type ReactNode } from "react";

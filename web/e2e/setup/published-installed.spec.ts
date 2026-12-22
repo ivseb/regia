@@ -1,4 +1,4 @@
-// Pubblicato e installato sono due fatti diversi (migrazione 0300, internal/modules/devsecops/envmatrix.go
+// Pubblicato e installato sono due fatti diversi (migrazione 0300, internal/modules/devsecops/devboard/envmatrix.go
 // e plans.go, pages/devsecops/Environments.tsx, pages/Releases.tsx): un'applicazione ha solo una versione
 // pubblicata e non risulta in nessun ambiente; un'altra è pubblicata e gira in due ambienti, e li mostra
 // entrambi. Larga e stretta, senza scorrere la pagina di lato.

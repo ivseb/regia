@@ -1,7 +1,7 @@
 import { DependencyPath as OperationalPath } from "./Presidio";
 // Il percorso di un'applicazione (/devsecops/applications/$key): in cima che cosa gira in ogni ambiente e a che punto è
 // ogni ramo, con la sicurezza di oggi (InstallationsStatus.tsx); poi ciò che c'è da fare sulle vulnerabilità e, chiuse, le
-// tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
+// tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/metrics/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
 import { useMe } from "../../shell";
 import { reads } from "../../reads";
 import { Link } from "@tanstack/react-router";

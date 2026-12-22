@@ -1,4 +1,4 @@
-// «Pianifica un rilascio» di un asset (internal/modules/devsecops/assetplans.go): le sue applicazioni con un solo
+// «Pianifica un rilascio» di un asset (internal/modules/devsecops/release/assetplans.go): le sue applicazioni con un solo
 // change e una sola data. Regia le elenca con la versione che gira e quella pronta, già spuntate; le altre si
 // aggiungono o restano fuori. Lo stesso modulo modifica un rilascio già pianificato.
 import { useState, type FormEvent } from "react";

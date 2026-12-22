@@ -1,7 +1,7 @@
 // Scheda dell'applicazione: «Installazioni» (un servizio in un ambiente, con indirizzo, esposizione, chi ha
 // autorizzato la versione e la dismissione) e «Versioni» (che cosa è stato pubblicato, e dove gira).
 // Due fatti separati: una versione può non girare da nessuna parte, e la stessa può girare in più posti
-// (internal/modules/devsecops/installations.go).
+// (internal/modules/devsecops/devboard/installations.go).
 import { useId, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

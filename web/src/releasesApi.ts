@@ -456,7 +456,7 @@ export type CertFindingKind =
   | "sonar_failed"
   | "tests_not_run";
 
-/** Il fascicolo del change con elemento (internal/modules/devsecops/certification_change.go); manca nelle certificazioni di prima. */
+/** Il fascicolo del change con elemento (internal/modules/devsecops/release/certification_change.go); manca nelle certificazioni di prima. */
 export type ChangeFile = {
   key: string;
   title: string;

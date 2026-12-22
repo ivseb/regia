@@ -1,4 +1,4 @@
-// Le due richieste a Renovate che partono da Regia (DevSecOps; internal/modules/devsecops/ops.go,
+// Le due richieste a Renovate che partono da Regia (DevSecOps; internal/modules/devsecops/ops/ops.go,
 // tipo di azione «renovate»): «Cerca aggiornamenti» (Renovate rigira adesso sul repository) e
 // «Chiedi la proposta» (per un aggiornamento trovato ma in attesa di approvazione: Renovate apre la
 // pull request). Regia non scrive nel repository: avvia il workflow approvato dalla sicurezza e

@@ -1,6 +1,6 @@
 // Viste per ambiente di DevSecOps: tipi e chiamate della matrice applicazioni × ambienti
 // (GET /devsecops/env-matrix) e il
-// selettore «Stai guardando», ricordato solo per la sessione del browser (internal/modules/devsecops/envmatrix.go).
+// selettore «Stai guardando», ricordato solo per la sessione del browser (internal/modules/devsecops/devboard/envmatrix.go).
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { call, queryString } from "./api";

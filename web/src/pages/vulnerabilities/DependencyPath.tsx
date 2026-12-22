@@ -1,5 +1,5 @@
 // Il percorso di un pacchetto vulnerabile nel servizio: diretta o transitiva, e chi la porta
-// (internal/modules/devsecops/deppath.go). Lo dice solo il grafo dello SBOM: senza, il percorso non
+// (internal/modules/devsecops/vulns/deppath.go). Lo dice solo il grafo dello SBOM: senza, il percorso non
 // c'è e lo si scrive, con quello che servirebbe. Niente deduzioni.
 import { tr } from "../../i18n/core";
 import type { DepPath } from "../../vulnApi";

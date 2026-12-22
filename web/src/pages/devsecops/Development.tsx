@@ -1,6 +1,6 @@
 import { useFilteredPages, usePages } from "../../components/Pages";
 // DevSecOps, «Sviluppo» (/devsecops/development): una riga per ogni ramo o pull request attiva, con la
-// pipeline e il confronto delle vulnerabilità con la destinazione (internal/modules/devsecops/development.go).
+// pipeline e il confronto delle vulnerabilità con la destinazione (internal/modules/devsecops/devboard/development.go).
 // L'altra vista sono gli aggiornamenti proposti dai robot e le immagini da ricostruire. Si seguono i rami,
 // non le persone: l'autore non c'è.
 import { useState } from "react";

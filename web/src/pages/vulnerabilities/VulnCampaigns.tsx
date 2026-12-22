@@ -1,5 +1,5 @@
 import { useHistoryPage } from "../../components/HistoryPages";
-// Campagne con ricette (DevSecOps, passo 5; internal/modules/devsecops/campaigns.go): la stessa CVE
+// Campagne con ricette (DevSecOps, passo 5; internal/modules/devsecops/remedy/campaigns.go): la stessa CVE
 // su più servizi, aperta da chi fa sicurezza dalla vista per CVE, con una scadenza, un responsabile e
 // una ricetta (la strada consigliata). I bersagli e il loro avanzamento si calcolano da soli da
 // vulnerabilità, correzioni e rilasci; chi usa una libreria interna «a monte» aspetta che la versione

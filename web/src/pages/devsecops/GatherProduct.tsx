@@ -1,5 +1,5 @@
 // «È lo stesso prodotto di un'altra applicazione?»: riunisce in questa le altre applicazioni di terze parti
-// che sono copie dello stesso software (internal/modules/devsecops/products.go). Prima della conferma il
+// che sono copie dello stesso software (internal/modules/devsecops/deploy/products.go). Prima della conferma il
 // server dice quali servizi passano e quali dichiarazioni «non ci riguarda» cambiano portata.
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
