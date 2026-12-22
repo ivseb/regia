@@ -24,6 +24,8 @@ type reviewAIOut struct {
 	Result *ai.QuestionnaireResult `json:"result,omitempty"`
 }
 
+// reviewAIPropose chiede all'assistente AI le risposte proposte per una sezione del questionario e le salva come proposte in attesa.
+// Se la funzione AI è spenta o il budget è esaurito risponde con l'errore dell'AI.
 func (s *Server) reviewAIPropose(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in aiProposeIn
 	if !shared.DecodeJSON(w, r, &in) {
@@ -56,6 +58,7 @@ func (s *Server) reviewAIPropose(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// reviewAIDecide accetta o scarta le risposte proposte dall'assistente AI. Accettare equivale a rispondere: valgono i permessi sulla sezione e il controllo del valore.
 func (s *Server) reviewAIDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in aiDecideIn
 	if !shared.DecodeJSON(w, r, &in) {
