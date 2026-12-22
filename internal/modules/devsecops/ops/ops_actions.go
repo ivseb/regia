@@ -92,16 +92,7 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 			return nil, err
 		}
 		id = cur.ID
-		if in.Engine == "" || in.Engine == cur.Engine {
-			in.Engine = cur.Engine
-			if in.IntegrationID == "" && cur.IntegrationID != nil {
-				in.IntegrationID = *cur.IntegrationID
-			}
-		}
-		in.Kind = cmp.Or(strings.TrimSpace(in.Kind), cur.Kind)
-		in.Name = cmp.Or(strings.TrimSpace(in.Name), cur.Name)
-		in.Workflow = cmp.Or(strings.TrimSpace(in.Workflow), cur.Workflow)
-		in.Ref = cmp.Or(strings.TrimSpace(in.Ref), cur.Ref)
+		mergeActionDefaults(cur, &in)
 	}
 	if err := o.cleanAction(ctx, tx, &in); err != nil {
 		return nil, err
@@ -111,62 +102,16 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	created := id == ""
 	if created {
 		id = db.NewID()
-		err := q.InsertOpsAction(ctx, opssql.InsertOpsActionParams{ID: id, Kind: in.Kind, Name: in.Name, Engine: in.Engine,
-			IntegrationID: sqlval.OptionalString(strings.TrimSpace(in.IntegrationID)), Workflow: in.Workflow, Ref: in.Ref,
-			CreatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), At: now})
-		if err != nil {
-			if isUnique(err) {
-				return nil, engine.Duplicate("name", "esiste già un'azione con questo nome")
-			}
-			return nil, err
-		}
-	} else {
-		n, err := q.UpdateOpsAction(ctx, opssql.UpdateOpsActionParams{ID: id, Kind: in.Kind, Name: in.Name, Engine: in.Engine,
-			IntegrationID: sqlval.OptionalString(strings.TrimSpace(in.IntegrationID)), Workflow: in.Workflow, Ref: in.Ref, At: now})
-		if isUnique(err) {
-			return nil, engine.Duplicate("name", "esiste già un'azione con questo nome")
-		}
-		if err != nil {
-			return nil, err
-		}
-		if n == 0 {
-			return nil, engine.ErrNotFound
-		}
 	}
-	if in.Revision != nil {
-		if *in.Revision < 1 || *in.Revision > 1000000 {
-			return nil, engine.OutOfRange("revision", 1, 1000000, "revisione non valida")
-		}
-		// La revisione è già limitata a 1..1000000.
-		if err := q.SetOpsActionRevision(ctx, opssql.SetOpsActionRevisionParams{ID: id, Revision: int32(*in.Revision)}); err != nil {
-			return nil, err
-		}
+	if err := writeAction(ctx, q, actor, id, created, in, now); err != nil {
+		return nil, err
 	}
-	if in.Enabled != nil {
-		if err := q.SetOpsActionEnabled(ctx, opssql.SetOpsActionEnabledParams{ID: id, Enabled: *in.Enabled}); err != nil {
-			return nil, err
-		}
+	if err := saveActionRevisionEnabled(ctx, q, id, in); err != nil {
+		return nil, err
 	}
-	token := ""
-	if in.TriggerToken != nil {
-		token = strings.TrimSpace(*in.TriggerToken)
-	}
-	switch {
-	case in.RemoveTriggerToken:
-		if err := q.ClearOpsActionTrigger(ctx, id); err != nil {
-			return nil, err
-		}
-	case token != "":
-		if len(token) > 4000 {
-			return nil, engine.TooLong("trigger_token", 4000, "credenziale troppo lunga")
-		}
-		sealed, err := o.box.Seal([]byte(token), secretCtx(id))
-		if err != nil {
-			return nil, err
-		}
-		if err := q.SetOpsActionTrigger(ctx, opssql.SetOpsActionTriggerParams{ID: id, TriggerSecretEnc: sealed, TriggerSetAt: &now}); err != nil {
-			return nil, err
-		}
+	token, err := o.saveActionTrigger(ctx, q, id, in, now)
+	if err != nil {
+		return nil, err
 	}
 	// Il registro dice cosa è cambiato, mai la credenziale.
 	payload := OpsActionPayload{Kind: in.Kind, Name: in.Name, Engine: in.Engine, Workflow: in.Workflow, Ref: in.Ref, Created: created,
@@ -181,6 +126,90 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 		return nil, err
 	}
 	return o.actionView(ctx, tx, id)
+}
+
+func mergeActionDefaults(cur *opsAction, in *OpsActionInput) {
+	if in.Engine == "" || in.Engine == cur.Engine {
+		in.Engine = cur.Engine
+		if in.IntegrationID == "" && cur.IntegrationID != nil {
+			in.IntegrationID = *cur.IntegrationID
+		}
+	}
+	in.Kind = cmp.Or(strings.TrimSpace(in.Kind), cur.Kind)
+	in.Name = cmp.Or(strings.TrimSpace(in.Name), cur.Name)
+	in.Workflow = cmp.Or(strings.TrimSpace(in.Workflow), cur.Workflow)
+	in.Ref = cmp.Or(strings.TrimSpace(in.Ref), cur.Ref)
+}
+
+func writeAction(ctx context.Context, q *opssql.Queries, actor engine.Actor, id string, created bool, in OpsActionInput, now time.Time) error {
+	if created {
+		err := q.InsertOpsAction(ctx, opssql.InsertOpsActionParams{ID: id, Kind: in.Kind, Name: in.Name, Engine: in.Engine,
+			IntegrationID: sqlval.OptionalString(strings.TrimSpace(in.IntegrationID)), Workflow: in.Workflow, Ref: in.Ref,
+			CreatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), At: now})
+		if err != nil {
+			if isUnique(err) {
+				return engine.Duplicate("name", "esiste già un'azione con questo nome")
+			}
+			return err
+		}
+		return nil
+	}
+	n, err := q.UpdateOpsAction(ctx, opssql.UpdateOpsActionParams{ID: id, Kind: in.Kind, Name: in.Name, Engine: in.Engine,
+		IntegrationID: sqlval.OptionalString(strings.TrimSpace(in.IntegrationID)), Workflow: in.Workflow, Ref: in.Ref, At: now})
+	if isUnique(err) {
+		return engine.Duplicate("name", "esiste già un'azione con questo nome")
+	}
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return engine.ErrNotFound
+	}
+	return nil
+}
+
+func saveActionRevisionEnabled(ctx context.Context, q *opssql.Queries, id string, in OpsActionInput) error {
+	if in.Revision != nil {
+		if *in.Revision < 1 || *in.Revision > 1000000 {
+			return engine.OutOfRange("revision", 1, 1000000, "revisione non valida")
+		}
+		// La revisione è già limitata a 1..1000000.
+		if err := q.SetOpsActionRevision(ctx, opssql.SetOpsActionRevisionParams{ID: id, Revision: int32(*in.Revision)}); err != nil {
+			return err
+		}
+	}
+	if in.Enabled != nil {
+		if err := q.SetOpsActionEnabled(ctx, opssql.SetOpsActionEnabledParams{ID: id, Enabled: *in.Enabled}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// saveActionTrigger applica la rimozione o il nuovo valore della credenziale e restituisce il testo ripulito.
+func (o *Ops) saveActionTrigger(ctx context.Context, q *opssql.Queries, id string, in OpsActionInput, now time.Time) (string, error) {
+	token := ""
+	if in.TriggerToken != nil {
+		token = strings.TrimSpace(*in.TriggerToken)
+	}
+	switch {
+	case in.RemoveTriggerToken:
+		if err := q.ClearOpsActionTrigger(ctx, id); err != nil {
+			return token, err
+		}
+	case token != "":
+		if len(token) > 4000 {
+			return token, engine.TooLong("trigger_token", 4000, "credenziale troppo lunga")
+		}
+		sealed, err := o.box.Seal([]byte(token), secretCtx(id))
+		if err != nil {
+			return token, err
+		}
+		if err := q.SetOpsActionTrigger(ctx, opssql.SetOpsActionTriggerParams{ID: id, TriggerSecretEnc: sealed, TriggerSetAt: &now}); err != nil {
+			return token, err
+		}
+	}
+	return token, nil
 }
 
 // ApproveSHA approva un contenuto del file (solo la sicurezza).
