@@ -79,56 +79,78 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	rels, err := vulns.LoadReleases(ctx, tx, "r.id = $1", id)
+	rels, linked, err := s.locateRelease(ctx, tx, id)
 	if err != nil {
 		return nil, err
+	}
+	if len(rels) == 0 {
+		out, err := s.planDetail(ctx, tx, actor, linked)
+		if err != nil {
+			return nil, err
+		}
+		return out, s.scopeContext(ctx, tx, actor, out)
+	}
+	out := &ReleaseDetail{Release: rels[0], Items: []plan.ReleaseItem{}, Plan: linked}
+	if err := s.fillReleaseDetail(ctx, tx, actor, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// locateRelease cerca il rilascio dell'id, oppure il piano che lo porta. Se
+// il piano non è ancora agganciato a un rilascio restituisce solo il piano.
+func (s *Service) locateRelease(ctx context.Context, tx pgx.Tx, id string) ([]vulns.ReleaseView, *plan.PlanView, error) {
+	rels, err := vulns.LoadReleases(ctx, tx, "r.id = $1", id)
+	if err != nil {
+		return nil, nil, err
 	}
 	var linked *plan.PlanView
 	if len(rels) == 0 {
 		plans, err := s.LoadPlans(ctx, tx, "p.id = $1", id)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(plans) == 0 {
-			return nil, engine.ErrNotFound
+			return nil, nil, engine.ErrNotFound
 		}
 		linked = &plans[0]
 		if linked.ReleaseID == nil {
-			out, err := s.planDetail(ctx, tx, actor, linked)
-			if err != nil {
-				return nil, err
-			}
-			return out, s.scopeContext(ctx, tx, actor, out)
+			return nil, linked, nil
 		}
 		if rels, err = vulns.LoadReleases(ctx, tx, "r.id = $1", *linked.ReleaseID); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(rels) == 0 {
-			return nil, engine.ErrNotFound
+			return nil, nil, engine.ErrNotFound
 		}
-	} else {
-		plans, err := s.LoadPlans(ctx, tx, "p.release_id = $1", id)
-		if err != nil {
-			return nil, err
-		}
-		if len(plans) > 0 {
-			linked = &plans[0]
-		}
+		return rels, linked, nil
 	}
-	out := &ReleaseDetail{Release: rels[0], Items: []plan.ReleaseItem{}, Plan: linked}
+	plans, err := s.LoadPlans(ctx, tx, "p.release_id = $1", id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(plans) > 0 {
+		linked = &plans[0]
+	}
+	return rels, linked, nil
+}
+
+func (s *Service) fillReleaseDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, out *ReleaseDetail) error {
+	linked := out.Plan
+	var err error
 	if err := s.detailCommon(ctx, tx, actor, out); err != nil {
-		return nil, err
+		return err
 	}
 	out.CanVoid = out.CanManage && out.Release.Manual != nil && out.Release.Voided == nil
 	out.CanSetChange = out.CanManage && out.Release.Voided == nil && (linked == nil || linked.Asset == nil)
 	if linked != nil {
 		if out.Next, err = nextStep(ctx, tx, linked); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	items, w, total, err := s.releaseItems(ctx, tx, actor, out.Release.ID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	out.Window = w
 	out.Commits = total
@@ -140,17 +162,17 @@ func (s *Service) ReleaseDetailOf(ctx context.Context, tx pgx.Tx, actor engine.A
 		out.Items = append(out.Items, it)
 	}
 	if err := s.scopeContext(ctx, tx, actor, out); err != nil {
-		return nil, err
+		return err
 	}
 	if err := releaseSecurity(ctx, tx, out); err != nil {
-		return nil, err
+		return err
 	}
 	if out.Release.ServiceID != "" && out.Release.Version != "" {
 		if out.Changes, err = releaseChanges(ctx, tx, out.Release.ServiceID, out.Release.Version, w); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // detailCommon: permessi di chi guarda, chi concede il ruolo e il change esterno.
