@@ -2,16 +2,18 @@ package risk
 
 import (
 	"fmt"
+
+	"regia/internal/modules/risk/config"
 )
 
 // Il punteggio è probabilità per impatto; la fascia dà il livello e la soglia di attenzione dice
 // se il rischio la supera.
 func ExampleMatrix_Band() {
 	appetite := 6
-	m := &Matrix{
-		Likelihood: []Level{{Value: 1, Name: "raro"}, {Value: 2, Name: "possibile"}, {Value: 3, Name: "probabile"}},
-		Impact:     []Level{{Value: 1, Name: "lieve"}, {Value: 2, Name: "serio"}, {Value: 3, Name: "grave"}},
-		Bands:      []Band{{Key: "low", Name: "Basso", Min: 1, Max: 3}, {Key: "high", Name: "Alto", Min: 4, Max: 9}},
+	m := &config.Matrix{
+		Likelihood: []config.Level{{Value: 1, Name: "raro"}, {Value: 2, Name: "possibile"}, {Value: 3, Name: "probabile"}},
+		Impact:     []config.Level{{Value: 1, Name: "lieve"}, {Value: 2, Name: "serio"}, {Value: 3, Name: "grave"}},
+		Bands:      []config.Band{{Key: "low", Name: "Basso", Min: 1, Max: 3}, {Key: "high", Name: "Alto", Min: 4, Max: 9}},
 		Appetite:   &appetite,
 	}
 	score := 2 * 3

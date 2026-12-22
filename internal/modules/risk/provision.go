@@ -11,6 +11,8 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/risk/config"
+	"regia/internal/modules/risk/core"
 	"regia/internal/modules/risk/internal/risksql"
 	"regia/internal/platform/db"
 )
@@ -21,32 +23,32 @@ var starters embed.FS
 var processFiles = []string{"risk_standard.json", "incident_standard.json", "ict_provider_standard.json"}
 
 var spaces = []struct{ key, name, kind string }{
-	{RiskSpace, "Rischi ICT", "compliance"},
-	{IncidentSpace, "Incidenti", "service"},
-	{ProviderSpace, "Fornitori ICT", "compliance"},
+	{core.RiskSpace, "Rischi ICT", "compliance"},
+	{core.IncidentSpace, "Incidenti", "service"},
+	{core.ProviderSpace, "Fornitori ICT", "compliance"},
 }
 
 var types = []struct{ key, name, ext, space string }{
-	{RiskType, "Rischio ICT", "risk", RiskSpace},
-	{IncidentType, "Incidente", "incident", IncidentSpace},
-	{ProviderType, "Fornitore ICT", "ict_provider", ProviderSpace},
+	{core.RiskType, "Rischio ICT", "risk", core.RiskSpace},
+	{core.IncidentType, "Incidente", "incident", core.IncidentSpace},
+	{core.ProviderType, "Fornitore ICT", "ict_provider", core.ProviderSpace},
 }
 
 var roles = []struct{ key, name string }{
-	{RoleRiskOwner, "Titolare del rischio"},
-	{RoleRiskCommittee, "Comitato rischi"},
-	{RoleIncidentLead, "Responsabile dell'incidente"},
-	{RoleIncidentTeam, "Gestione incidenti"},
-	{RoleProviderOwner, "Referente del fornitore"},
+	{core.RoleRiskOwner, "Titolare del rischio"},
+	{core.RoleRiskCommittee, "Comitato rischi"},
+	{core.RoleIncidentLead, "Responsabile dell'incidente"},
+	{core.RoleIncidentTeam, "Gestione incidenti"},
+	{core.RoleProviderOwner, "Referente del fornitore"},
 }
 
 var relationTypes = []struct{ key, out, in string }{
-	{RelRiskOf, "riguarda", "è esposto al rischio"},
-	{RelMitigates, "mitiga", "è mitigato da"},
-	{RelProvidedBy, "è fornita da", "fornisce"},
-	{RelImpacts, "ha impattato", "è stata impattata da"},
-	{RelMaterializes, "concretizza il rischio", "si è concretizzato in"},
-	{RelCorrective, "azione correttiva di", "ha l'azione correttiva"},
+	{core.RelRiskOf, "riguarda", "è esposto al rischio"},
+	{core.RelMitigates, "mitiga", "è mitigato da"},
+	{core.RelProvidedBy, "è fornita da", "fornisce"},
+	{core.RelImpacts, "ha impattato", "è stata impattata da"},
+	{core.RelMaterializes, "concretizza il rischio", "si è concretizzato in"},
+	{core.RelCorrective, "azione correttiva di", "ha l'azione correttiva"},
 }
 
 // Provision configura il modulo in un tenant. È idempotente e va eseguito dopo
@@ -110,7 +112,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err != nil {
 		return err
 	}
-	p, err := ParsePackage(raw)
+	p, err := config.ParsePackage(raw)
 	if err != nil {
 		return err
 	}
@@ -143,7 +145,7 @@ func provisionStructure(ctx context.Context, q *risksql.Queries, adminMemberID s
 	}
 	// Le azioni correttive senza team stanno nello spazio degli incidenti (se il work
 	// management c'è: altrimenti il tipo task arriva con il suo provisioning successivo).
-	if err := q.LinkSpaceTypeByKey(ctx, risksql.LinkSpaceTypeByKeyParams{SpaceKey: IncidentSpace, TypeKey: TaskType}); err != nil {
+	if err := q.LinkSpaceTypeByKey(ctx, risksql.LinkSpaceTypeByKeyParams{SpaceKey: core.IncidentSpace, TypeKey: core.TaskType}); err != nil {
 		return err
 	}
 	for _, r := range roles {
@@ -155,7 +157,7 @@ func provisionStructure(ctx context.Context, q *risksql.Queries, adminMemberID s
 			return err
 		}
 	}
-	for _, g := range []string{GroupRisk, GroupIncident} {
+	for _, g := range []string{core.GroupRisk, core.GroupIncident} {
 		if err := q.InsertGroup(ctx, risksql.InsertGroupParams{ID: db.NewID(), Name: g}); err != nil {
 			return err
 		}

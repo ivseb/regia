@@ -31,8 +31,8 @@ Guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai
 | `internal/api/knowledge/wiki.go` | rotte `/api/v1/wiki/...` |
 | `internal/ai/grc.go` | GRC assistito: proposte di collegamento (`GRCMap`, `GRCDecide`), bozze di policy e runbook (`GRCDraft`, `GRCSaveDraft`), bozza della notifica DORA (`GRCNotice`, `GRCSaveNotice`) |
 | `internal/modules/grc/evidence/evidence_link.go` | collegamento di un'evidenza esistente a un altro controllo (`LinkEvidence`, `CanLink`) con grado di copertura, nota e origine |
-| `internal/modules/risk/dora_template.go` | modello DORA (campi dell'allegato I del Reg. di esecuzione (UE) 2025/302), precompilato dai dati dell'incidente (`PrefillDora`), Markdown (`DoraMarkdown`) |
-| `internal/modules/risk/notification_drafts.go` | versioni delle bozze delle notifiche normative (`SaveDraftVersion`, `DraftVersions`, `DraftVersionOf`) |
+| `internal/modules/risk/notices/dora_template.go` | modello DORA (campi dell'allegato I del Reg. di esecuzione (UE) 2025/302), precompilato dai dati dell'incidente (`PrefillDora`), Markdown (`DoraMarkdown`) |
+| `internal/modules/risk/notices/notification_drafts.go` | versioni delle bozze delle notifiche normative (`SaveDraftVersion`, `DraftVersions`, `DraftVersionOf`) |
 | `internal/api/ai/ai_grc.go`, `internal/api/risk/risk_drafts.go` | rotte `/api/v1/ai/grc/...` e storia/esportazione delle bozze delle notifiche |
 | `web/src/grcAiApi.ts`, `pages/GrcAssistant.tsx` | riquadro «Assistente per la conformità» (schede di evidenza, controllo e rischio; requisito normativo) e «Bozza DORA con l'assistente» nella notifica |
 | `internal/ai/mcp.go` | pezzi del livello AI per il server MCP: interruttore, registro, proposte senza conversazione |

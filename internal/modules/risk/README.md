@@ -2,6 +2,22 @@
 
 Il modulo `risk` è la parte di GRC dei rischi, delle terze parti e degli incidenti: rischi ICT valutati su una matrice configurabile (inerente e residuo, trattamento, accettazione approvata), fornitori ICT con contratti, applicazioni servite e registro delle informazioni, incidenti con timeline, classificazione per schemi normativi, notifiche normative con scadenze, postmortem e azioni correttive. Nessun contenuto è nel codice: matrici, livelli, schemi e scadenze arrivano da `starter/` e si modificano per organizzazione; i testi delle norme non ci sono, solo riferimenti. Non contiene le violazioni dei dati personali (segno e notifica al Garante: [`privacy`](../privacy/README.md)) né le vulnerabilità (`devsecops`). Guida: [docs/development/grc.md](../../../docs/development/grc.md).
 
+## Come è diviso
+
+La radice è la facciata: `risk.go` registra il modulo sul nucleo (fatti, azioni, pacchetti di partenza), `provision.go` prepara spazi, tipi e ruoli dell'organizzazione, `service.go` riunisce i servizi dei sottopacchetti, `exports.go` riesporta ciò che il resto di Regia usa. Chi sta fuori importa solo `regia/internal/modules/risk`.
+
+| Sottopacchetto | Che cosa contiene |
+|---|---|
+| `core` | servizio di base, costanti dei tipi, ruoli e relazioni, payload dei rischi, query dei quattro occhi e del menu, normative |
+| `providers` | fornitori ICT, contratti, registro delle informazioni, applicazioni servite, entità; impostazioni e colonne del registro |
+| `config` | matrici, schemi di classificazione, impostazioni, pacchetto di configurazione |
+| `incidents` | incidenti, timeline, classificazione, notifiche normative, crisi, azioni correttive |
+| `notices` | modello DORA, precompilazione, bozze con versioni, correzioni degli invii |
+| `risks` | registro dei rischi, valutazione, accettazione, collegamenti |
+| `overview` | cruscotto e scadenze |
+
+`core` non importa gli altri. `providers` e `config` importano `core`; `incidents` importa `core` e `config`; `notices` importa `core`, `providers`, `config` e `incidents`; `risks` importa `core` e `config`; `overview` importa tutti tranne `notices`. Due punti d'innesto all'indietro: `incidents` chiama in avanti `notices` (`VoluntaryOptions`, `AddDraftVersion`) attraverso l'interfaccia `Upstream`, che `newService()` collega al servizio del modulo; `upstream_test.go` prova che ogni suo metodo ha un'implementazione.
+
 ## Entità e tabelle
 
 - Rischio (`elements` di tipo `risk` con `ext_risk`): letto e scritto; matrici (`risk_matrices`) e impostazioni (`risk_settings`).
@@ -12,16 +28,16 @@ Il modulo `risk` è la parte di GRC dei rischi, delle terze parti e degli incide
 - Collegamenti (`relations`, `relation_types`): `provided_by`, `incident_impacts`, `materializes`, `corrective_for`.
 - Ruoli e gruppi (`roles`, `groups`) e `space_types`: letti per le assegnazioni e gli spazi.
 
-Le query sono in `internal/risksql` e `internal/incidentsql`. I modelli di partenza sono in `starter/` (`risk_standard.json`, `risks_standard.json`, `ict_provider_standard.json`, `incident_standard.json`).
+Le query sono in `internal/risksql` e `internal/incidentsql` (dentro la cartella del modulo). I modelli di partenza sono in `starter/` (`risk_standard.json`, `risks_standard.json`, `ict_provider_standard.json`, `incident_standard.json`).
 
 ## Flussi principali
 
-- **Valutare e accettare un rischio:** `internal/api/risk/routes.go` → `internal/api/risk/risk.go` → `risks.go`, `risk_records.go` → `internal/risksql`; l'accettazione passa da `actionAcceptance` (`risk.go`).
-- **Fornitore, contratto, registro delle informazioni:** `internal/api/risk/risk_entities.go` → `providers.go`, `entities.go` → `internal/risksql`.
-- **Incidente e classificazione:** `internal/api/risk/risk.go` → `incidents.go`, `incident_records.go` → `internal/incidentsql`.
-- **Vista di crisi di un incidente:** `internal/api/risk/risk.go` (`incidentCrisis`) → `crisis.go`.
-- **Notifiche normative:** `internal/api/risk/risk_drafts.go` → `notification_drafts.go`, `notification_corrections.go`, `deadlines_register.go` → `internal/incidentsql`.
-- **Scadenze:** `cmd/regia/serve.go` → `deadlines.go` (`RunDeadlines`) → `internal/incidentsql`.
+- **Valutare e accettare un rischio:** `internal/api/risk/routes.go` → `internal/api/risk/risk.go` → `risks/risks.go`, `core/risk_records.go` → `internal/risksql`; l'accettazione passa da `ActionAcceptance` (`risks/risks_acceptance.go`).
+- **Fornitore, contratto, registro delle informazioni:** `internal/api/risk/risk_entities.go` → `providers/providers.go`, `providers/entities.go` → `internal/risksql`.
+- **Incidente e classificazione:** `internal/api/risk/risk.go` → `incidents/incidents.go`, `incidents/incident_records.go` → `internal/incidentsql`.
+- **Vista di crisi di un incidente:** `internal/api/risk/risk.go` (`incidentCrisis`) → `incidents/crisis.go`.
+- **Notifiche normative:** `internal/api/risk/risk_drafts.go` → `notices/notification_drafts.go`, `notices/notification_corrections.go`, `overview/deadlines_register.go` → `internal/incidentsql`.
+- **Scadenze:** `cmd/regia/serve.go` → `overview/deadlines.go` (`RunDeadlines`) → `internal/incidentsql`.
 
 ## Punti d'ingresso
 
@@ -33,7 +49,7 @@ Rotte registrate da `internal/api/risk/routes.go`:
 - Notifiche normative: `/api/v1/regulatory-notifications` (elenco, `{id}` con `draft`, `drafts`, `submit`, `not-required`, `template`); `GET|PUT /api/v1/regulations`.
 - Configurazione: `GET /api/v1/risk-config`, `PUT .../matrices/{key}`, `settings`, `acceptance-policy`, `schemes/{key}`, `POST .../schemes/preview`, `GET .../export`, `POST .../import`.
 
-Aggancio al nucleo (`risk.go`): fatti sui tipi rischio, incidente, fornitore e applicazione; azioni `risk_acceptance` e `incident_stage`. Lavoro periodico: `RunDeadlines` (`deadlines.go`), ogni `REGIA_RISK_INTERVAL` (15 minuti): avvisi una sola volta per contratti ICT in scadenza, revisioni e trattamenti dei rischi, accettazioni scadute (il rischio torna da valutare) e notifiche normative vicine o oltre la scadenza.
+Aggancio al nucleo (`risk.go` della radice): fatti sui tipi rischio, incidente, fornitore e applicazione; azioni `risk_acceptance` e `incident_stage`. Lavoro periodico: `RunDeadlines` (`overview/deadlines.go`), ogni `REGIA_RISK_INTERVAL` (15 minuti): avvisi una sola volta per contratti ICT in scadenza, revisioni e trattamenti dei rischi, accettazioni scadute (il rischio torna da valutare) e notifiche normative vicine o oltre la scadenza.
 
 ## Permessi
 

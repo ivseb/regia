@@ -1,0 +1,410 @@
+package notices
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"regia/internal/engine"
+	"regia/internal/modules/risk/core"
+	"regia/internal/modules/risk/incidents"
+	"regia/internal/modules/risk/providers"
+	"regia/internal/platform/db"
+)
+
+// NoticeTemplate è un modello di notifica: i campi, i nomi delle sezioni e i riferimenti.
+type NoticeTemplate struct {
+	Key       string            `json:"key"`
+	Name      string            `json:"name"`
+	Recipient string            `json:"recipient"`
+	Voluntary bool              `json:"voluntary"`
+	Sections  map[string]string `json:"sections"`
+	Sources   []string          `json:"sources"`
+	// Note: avvertenza mostrata con la bozza.
+	Note   string      `json:"note"`
+	Fields []DoraField `json:"-"`
+}
+
+// NIS2Fields è la struttura nostra della notifica NIS2 (art. 23, par. 4, della direttiva): la
+// sezione 1 si ripete in ogni invio, poi preallarme (2), notifica dell'incidente (3), relazione
+// finale (4). Da verificare sul testo vigente e sui moduli dell'autorità.
+var NIS2Fields = []DoraField{
+	{Num: "1.1", Section: 1, Name: "Tipo di invio", Hint: "preallarme, notifica dell'incidente, relazione intermedia, relazione finale o relazione sui progressi"},
+	{Num: "1.2", Section: 1, Name: "Destinatario", Hint: "CSIRT nazionale o autorità competente (in Italia CSIRT Italia presso l'ACN): da verificare"},
+	{Num: "1.3", Section: 1, Name: "Denominazione del soggetto", Hint: "ragione sociale di chi notifica (registro delle entità o anagrafica societaria)"},
+	{Num: "1.4", Section: 1, Name: "Codice identificativo del soggetto", Hint: "identificativo della registrazione presso l'autorità nazionale, codice fiscale o LEI"},
+	{Num: "1.5", Section: 1, Name: "Categoria del soggetto", Hint: "essenziale o importante, dalla registrazione presso l'autorità nazionale"},
+	{Num: "1.6", Section: 1, Name: "Settore e sottosettore", Hint: "dagli allegati della direttiva e del recepimento nazionale"},
+	{Num: "1.7", Section: 1, Name: "Referente: nome", Hint: "chi segue i rapporti con il CSIRT sull'incidente"},
+	{Num: "1.8", Section: 1, Name: "Referente: email"},
+	{Num: "1.9", Section: 1, Name: "Referente: telefono", Hint: "con il prefisso internazionale; Regia non lo conserva"},
+	{Num: "1.10", Section: 1, Name: "Codice interno dell'incidente"},
+
+	{Num: "2.1", Section: 2, Name: "Data e ora in cui si è venuti a conoscenza dell'incidente"},
+	{Num: "2.2", Section: 2, Name: "Descrizione sintetica", Narrative: true},
+	{Num: "2.3", Section: 2, Name: "Sospetto di atto illegittimo o malevolo", Hint: "sì o no, con gli elementi noti (art. 23, par. 4, lett. a)"},
+	{Num: "2.4", Section: 2, Name: "Possibile impatto transfrontaliero", Hint: "sì o no, con gli Stati membri coinvolti"},
+	{Num: "2.5", Section: 2, Name: "Servizi e sistemi colpiti", Hint: "applicazioni e asset impattati nell'incidente"},
+
+	{Num: "3.1", Section: 3, Name: "Riferimento del preallarme", When: "se il preallarme è stato inviato", Hint: "protocollo registrato all'invio del preallarme"},
+	{Num: "3.2", Section: 3, Name: "Valutazione iniziale: gravità", Hint: "criteri soddisfatti nella classificazione NIS2"},
+	{Num: "3.3", Section: 3, Name: "Valutazione iniziale: impatto", Hint: "clienti, fermo del servizio, perdita di dati, impatto economico"},
+	{Num: "3.4", Section: 3, Name: "Indicatori di compromissione", When: "se disponibili", Hint: "analisi della sicurezza IT (indirizzi, hash, domini)"},
+	{Num: "3.5", Section: 3, Name: "Misure di mitigazione adottate", Narrative: true, Hint: "contenimento e azioni nella timeline"},
+	{Num: "3.6", Section: 3, Name: "Stato dell'incidente", Hint: "in corso, contenuto o risolto"},
+	{Num: "3.7", Section: 3, Name: "Altre notifiche inviate", When: "se ce ne sono", Hint: "per esempio a un'altra autorità o secondo DORA"},
+
+	{Num: "4.1", Section: 4, Name: "Descrizione dettagliata, gravità e impatto", Narrative: true, Hint: "postmortem: sintesi"},
+	{Num: "4.2", Section: 4, Name: "Tipo di minaccia o causa di fondo", Narrative: true, Hint: "postmortem: causa radice"},
+	{Num: "4.3", Section: 4, Name: "Misure di attenuazione applicate e in corso", Hint: "azioni correttive dell'incidente"},
+	{Num: "4.4", Section: 4, Name: "Impatto transfrontaliero", When: "se c'è stato"},
+	{Num: "4.5", Section: 4, Name: "Data e ora della risoluzione"},
+	{Num: "4.6", Section: 4, Name: "Lezioni apprese", Narrative: true, Hint: "postmortem: lezioni apprese"},
+}
+
+// DoraThreatFields è la struttura nostra della notifica volontaria di una minaccia informatica
+// significativa (DORA, art. 19, par. 2). Da verificare sul modulo dell'autorità competente.
+var DoraThreatFields = []DoraField{
+	{Num: "1.1", Section: 1, Name: "Nome dell'entità che notifica", Hint: "entità che tiene il registro o anagrafica societaria"},
+	{Num: "1.2", Section: 1, Name: "Codice LEI dell'entità", Hint: "20 caratteri (ISO 17442)"},
+	{Num: "1.3", Section: 1, Name: "Tipo di entità finanziaria", Hint: "categoria dell'art. 2, par. 1, del Reg. (UE) 2022/2554"},
+	{Num: "1.4", Section: 1, Name: "Autorità competente destinataria", Hint: "dal registro delle entità"},
+	{Num: "1.5", Section: 1, Name: "Referente: nome"},
+	{Num: "1.6", Section: 1, Name: "Referente: email"},
+	{Num: "1.7", Section: 1, Name: "Referente: telefono", Hint: "con il prefisso internazionale; Regia non lo conserva"},
+
+	{Num: "2.1", Section: 2, Name: "Codice interno"},
+	{Num: "2.2", Section: 2, Name: "Data e ora di rilevazione della minaccia"},
+	{Num: "2.3", Section: 2, Name: "Descrizione della minaccia", Narrative: true},
+	{Num: "2.4", Section: 2, Name: "Sistemi, servizi e fornitori potenzialmente esposti", Hint: "applicazioni impattate e fornitore collegato"},
+	{Num: "2.5", Section: 2, Name: "Impatto possibile se la minaccia si concretizzasse", Hint: "criteri di classificazione DORA che risulterebbero soddisfatti"},
+	{Num: "2.6", Section: 2, Name: "Stato della minaccia", Hint: "attiva, contenuta o rientrata"},
+	{Num: "2.7", Section: 2, Name: "Misure adottate o previste", Narrative: true, Hint: "contenimento e azioni nella timeline"},
+	{Num: "2.8", Section: 2, Name: "Indicatori di compromissione", When: "se disponibili", Hint: "analisi della sicurezza IT"},
+	{Num: "2.9", Section: 2, Name: "Informazioni utili ad altre entità finanziarie", Narrative: true, When: "se opportuno"},
+}
+
+// NIS2VoluntaryFields è la struttura nostra della notifica volontaria NIS2 (art. 30 della
+// direttiva): incidenti non significativi, minacce informatiche e quasi incidenti, anche da parte
+// di soggetti non tenuti. Da verificare sulle indicazioni del CSIRT.
+var NIS2VoluntaryFields = []DoraField{
+	{Num: "1.1", Section: 1, Name: "Destinatario", Hint: "CSIRT nazionale o autorità competente (in Italia CSIRT Italia presso l'ACN): da verificare"},
+	{Num: "1.2", Section: 1, Name: "Denominazione del soggetto"},
+	{Num: "1.3", Section: 1, Name: "Codice identificativo del soggetto", Hint: "identificativo della registrazione presso l'autorità nazionale, codice fiscale o LEI"},
+	{Num: "1.4", Section: 1, Name: "Il soggetto rientra nella NIS2", Hint: "essenziale, importante o non soggetto"},
+	{Num: "1.5", Section: 1, Name: "Referente: nome"},
+	{Num: "1.6", Section: 1, Name: "Referente: email"},
+	{Num: "1.7", Section: 1, Name: "Referente: telefono", Hint: "con il prefisso internazionale; Regia non lo conserva"},
+
+	{Num: "2.1", Section: 2, Name: "Oggetto della notifica", Hint: "incidente, minaccia informatica o quasi incidente"},
+	{Num: "2.2", Section: 2, Name: "Codice interno"},
+	{Num: "2.3", Section: 2, Name: "Data e ora di rilevazione"},
+	{Num: "2.4", Section: 2, Name: "Descrizione", Narrative: true},
+	{Num: "2.5", Section: 2, Name: "Servizi e sistemi coinvolti"},
+	{Num: "2.6", Section: 2, Name: "Impatto", When: "se c'è stato"},
+	{Num: "2.7", Section: 2, Name: "Misure adottate", Narrative: true},
+	{Num: "2.8", Section: 2, Name: "Indicatori di compromissione", When: "se disponibili"},
+	{Num: "2.9", Section: 2, Name: "Possibile impatto transfrontaliero"},
+}
+
+var (
+	doraTemplate = NoticeTemplate{Key: "dora", Name: "DORA · segnalazione di incidente grave", Recipient: "autorità competente",
+		Sections: map[string]string{"1": "Informazioni generali", "2": "Notifica iniziale", "3": "Relazione intermedia", "4": "Relazione finale"},
+		Sources:  DoraSources, Fields: DoraFields,
+		Note: "Campi e numeri del modello dell'allegato I del Reg. di esecuzione (UE) 2025/302; nomi italiani e indicazioni nostri."}
+	nis2Template = NoticeTemplate{Key: "nis2", Name: "NIS2 · notifica di incidente significativo", Recipient: "CSIRT",
+		Sections: map[string]string{"1": "Informazioni generali", "2": "Preallarme (entro 24 ore)", "3": "Notifica dell'incidente (entro 72 ore)", "4": "Relazione finale (entro un mese)"},
+		Sources: []string{
+			"Dir. (UE) 2022/2555 (NIS2), art. 23 (obblighi di segnalazione): da verificare",
+			"D.lgs. 4 settembre 2024, n. 138, recepimento italiano: da verificare",
+		},
+		Fields: NIS2Fields,
+		Note:   "Struttura per campi nostra, non un modulo ufficiale: contenuti e termini da verificare sul testo vigente e sulle indicazioni del CSIRT."}
+	doraThreatTemplate = NoticeTemplate{Key: incidents.VoluntaryDORA, Name: "DORA · notifica volontaria di minaccia informatica significativa", Recipient: "autorità competente", Voluntary: true,
+		Sections: map[string]string{"1": "Informazioni generali", "2": "La minaccia"},
+		Sources: []string{
+			"Reg. (UE) 2022/2554 (DORA), art. 19, par. 2 (notifica volontaria delle minacce informatiche significative): da verificare",
+			"Reg. delegato (UE) 2024/1772, criteri per le minacce significative: da verificare",
+		},
+		Fields: DoraThreatFields,
+		Note:   "Notifica volontaria, senza scadenza. Struttura per campi nostra, non un modulo ufficiale: da verificare."}
+	nis2VoluntaryTemplate = NoticeTemplate{Key: incidents.VoluntaryNIS2, Name: "NIS2 · notifica volontaria", Recipient: "CSIRT", Voluntary: true,
+		Sections: map[string]string{"1": "Informazioni generali", "2": "Che cosa si notifica"},
+		Sources: []string{
+			"Dir. (UE) 2022/2555 (NIS2), art. 30 (notifica volontaria di incidenti, minacce informatiche e quasi incidenti): da verificare",
+			"D.lgs. 4 settembre 2024, n. 138, recepimento italiano: da verificare",
+		},
+		Fields: NIS2VoluntaryFields,
+		Note:   "Notifica volontaria, senza scadenza: non comporta obblighi in più per chi la invia (da verificare). Struttura per campi nostra, non un modulo ufficiale."}
+)
+
+// isNIS2 dice se lo schema della notifica obbligatoria segue NIS2.
+func isNIS2(n *incidents.Notification, reference string) bool {
+	if n.SchemeKey == incidents.VoluntaryNIS2 || n.SchemeKey == incidents.VoluntaryDORA {
+		return false
+	}
+	return n.SchemeKey == "nis2" || strings.Contains(reference, "2022/2555")
+}
+
+// templateFor sceglie il modello della notifica; nil se lo schema non ne ha uno.
+func templateFor(n *incidents.Notification, reference string) *NoticeTemplate {
+	switch {
+	case n.SchemeKey == incidents.VoluntaryDORA:
+		return &doraThreatTemplate
+	case n.SchemeKey == incidents.VoluntaryNIS2:
+		return &nis2VoluntaryTemplate
+	case IsDora(n, reference):
+		return &doraTemplate
+	case isNIS2(n, reference):
+		return &nis2Template
+	}
+	return nil
+}
+
+// SourcesFor restituisce i riferimenti del modello della notifica (quelli DORA se non ne ha uno).
+func SourcesFor(n *incidents.Notification) []string {
+	if t := templateFor(n, ""); t != nil {
+		return t.Sources
+	}
+	return DoraSources
+}
+
+// nis2Sections dice fin dove compilare il modello NIS2 secondo la tappa.
+func nis2Sections(stageKey, stageName string, ordinal int) (int, string) {
+	k := strings.ToLower(stageKey + " " + stageName)
+	switch {
+	case strings.Contains(k, "final"):
+		return 4, "relazione finale"
+	case strings.Contains(k, "progress"):
+		return 4, "relazione sui progressi"
+	case strings.Contains(k, "intermed"):
+		return 3, "relazione intermedia"
+	case strings.Contains(k, "preallarm") || strings.Contains(k, "early"):
+		return 2, "preallarme"
+	case strings.Contains(k, "notific"):
+		return 3, "notifica dell'incidente"
+	}
+	n := min(max(ordinal+1, 2), 4)
+	return n, []string{"", "", "preallarme", "notifica dell'incidente", "relazione finale"}[n]
+}
+
+// NoticePrefill è il modello di una notifica precompilato con i dati dell'incidente.
+type NoticePrefill struct {
+	Notification *incidents.Notification `json:"notification"`
+	Template     *NoticeTemplate         `json:"template"`
+	Reference    string                  `json:"reference"`
+	Fields       []PrefilledField        `json:"fields"`
+	// Missing: quanti campi sono ancora da scrivere.
+	Missing int `json:"missing"`
+	// Markdown: la bozza da mettere nel contenuto della notifica.
+	Markdown string `json:"markdown"`
+}
+
+// prefillValues raccoglie i valori dei campi: compilati (dai dati) e da verificare (dedotti).
+type prefillValues struct {
+	values, guesses map[string][2]string
+}
+
+func newPrefill() *prefillValues {
+	return &prefillValues{values: map[string][2]string{}, guesses: map[string][2]string{}}
+}
+
+func (p *prefillValues) set(num, value, source string) {
+	if strings.TrimSpace(value) != "" {
+		p.values[num] = [2]string{strings.TrimSpace(value), source}
+	}
+}
+
+func (p *prefillValues) guess(num, value, source string) {
+	if strings.TrimSpace(value) != "" {
+		p.guesses[num] = [2]string{strings.TrimSpace(value), source}
+	}
+}
+
+func (p *prefillValues) fields(list []DoraField, upTo int) []PrefilledField {
+	out := []PrefilledField{}
+	for _, f := range list {
+		if f.Section > upTo {
+			continue
+		}
+		pf := PrefilledField{DoraField: f, Status: "mancante"}
+		if v, ok := p.values[f.Num]; ok {
+			pf.Value, pf.Source, pf.Status = v[0], v[1], "compilato"
+		} else if v, ok := p.guesses[f.Num]; ok {
+			pf.Value, pf.Source, pf.Status = v[0], v[1], "da_verificare"
+		}
+		out = append(out, pf)
+	}
+	return out
+}
+
+// ultimateParent risale le entità madri del registro fino alla capogruppo (nome e LEI).
+func ultimateParent(holder *providers.Entity, all []providers.Entity) (string, string) {
+	if holder == nil || holder.ParentLEI == nil {
+		return "", ""
+	}
+	byLEI := map[string]*providers.Entity{}
+	for i := range all {
+		byLEI[all[i].LEI] = &all[i]
+	}
+	name, lei := holder.ParentName, *holder.ParentLEI
+	seen := map[string]bool{holder.LEI: true}
+	for !seen[lei] {
+		seen[lei] = true
+		e := byLEI[lei]
+		if e == nil {
+			break
+		}
+		name = e.Name
+		if e.ParentLEI == nil {
+			break
+		}
+		name, lei = e.ParentName, *e.ParentLEI
+	}
+	return name, lei
+}
+
+// NoticeMarkdown scrive la bozza come documento Markdown secondo il modello della notifica.
+func NoticeMarkdown(n *incidents.Notification, fields []incidents.NoticeField, version int, source string, at time.Time) string {
+	tpl := templateFor(n, "")
+	if tpl == nil {
+		tpl = &doraTemplate
+	}
+	return noticeMarkdown(tpl, n, fields, version, source, at)
+}
+
+func noticeMarkdown(tpl *NoticeTemplate, n *incidents.Notification, fields []incidents.NoticeField, version int, source string, at time.Time) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s · %s\n\n", n.SchemeName, n.StageName)
+	fmt.Fprintf(&b, "Incidente: %s · %s\n\n", n.IncidentKey, n.Incident)
+	if version > 0 {
+		who := "salvata a mano"
+		if source == incidents.DraftByAssistant {
+			who = "preparata con l'assistente e rivista dalla persona"
+		}
+		fmt.Fprintf(&b, "Bozza versione %d del %s, %s. Non inviata da Regia.\n\n", version, at.UTC().Format("2006-01-02 15:04 UTC"), who)
+	} else {
+		b.WriteString("Bozza non ancora salvata. Non inviata da Regia.\n\n")
+	}
+	if tpl.Key != "dora" {
+		b.WriteString("Destinatario: " + tpl.Recipient + ". " + tpl.Note + "\n\n")
+	}
+	b.WriteString("Riferimenti: " + strings.Join(tpl.Sources, "; ") + ".\n")
+	section := ""
+	var missing []incidents.NoticeField
+	for _, f := range fields {
+		if sec, _, _ := strings.Cut(f.Num, "."); sec != section {
+			section = sec
+			fmt.Fprintf(&b, "\n## %s\n", tpl.Sections[sec])
+		}
+		fmt.Fprintf(&b, "\n**%s %s**", f.Num, f.Name)
+		switch {
+		case f.Status == "mancante" || strings.TrimSpace(f.Value) == "":
+			b.WriteString(" · *mancante*")
+			if f.Hint != "" {
+				b.WriteString(" (da: " + f.Hint + ")")
+			}
+			b.WriteString("\n")
+			missing = append(missing, f)
+		case f.Status == "da_verificare":
+			fmt.Fprintf(&b, " · *da verificare*\n\n%s\n", f.Value)
+		default:
+			fmt.Fprintf(&b, "\n\n%s\n", f.Value)
+		}
+	}
+	if len(missing) > 0 {
+		fmt.Fprintf(&b, "\n## Campi mancanti (%d)\n\n", len(missing))
+		for _, f := range missing {
+			line := "- " + f.Num + " " + f.Name
+			if f.Hint != "" {
+				line += ": " + f.Hint
+			}
+			b.WriteString(line + "\n")
+		}
+	}
+	return b.String()
+}
+
+var voluntaryTemplates = []*NoticeTemplate{&doraThreatTemplate, &nis2VoluntaryTemplate}
+
+// VoluntaryOptions dice quali notifiche volontarie si possono preparare per l'incidente:
+//   - DORA (minaccia informatica significativa, art. 19, par. 2): se il regime DORA è attivo
+//     (l'organizzazione è un'entità finanziaria) e l'incidente non è grave secondo DORA;
+//   - NIS2 (art. 30): se l'incidente non è significativo secondo NIS2; vale anche per chi non è
+//     soggetto alla direttiva, quindi non serve lo schema attivo.
+func (s *Service) VoluntaryOptions(ctx context.Context, tx pgx.Tx, iv *incidents.IncidentView) ([]incidents.VoluntaryOption, error) {
+	out := []incidents.VoluntaryOption{}
+	for _, t := range voluntaryTemplates {
+		regime := strings.TrimSuffix(t.Key, "_voluntary")
+		o := incidents.VoluntaryOption{Key: t.Key, Regime: regime, Name: t.Name, Reference: t.Sources[0], Available: true}
+		for _, n := range iv.Notifications {
+			if n.SchemeKey == t.Key {
+				o.NotificationID, o.Available, o.Reason = n.ID, false, "exists"
+			}
+		}
+		for _, r := range iv.Classification {
+			ref := map[string]string{"dora": "2022/2554", "nis2": "2022/2555"}[regime]
+			if r.Positive && (r.Key == regime || strings.Contains(r.Reference, ref)) && o.Reason == "" {
+				o.Available, o.Reason = false, "mandatory"
+			}
+		}
+		if regime == "dora" && o.Reason == "" {
+			active, err := s.regimeActive(ctx, tx, "dora")
+			if err != nil {
+				return nil, err
+			}
+			if !active {
+				o.Available, o.Reason = false, "regime_inactive"
+			}
+		}
+		out = append(out, o)
+	}
+	return out, nil
+}
+
+// CreateVoluntary crea la notifica volontaria dell'incidente (incident.manage): senza scadenza,
+// con la tappa unica «Notifica volontaria». key: dora_voluntary o nis2_voluntary.
+func (s *Service) CreateVoluntary(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, key string) (*incidents.Notification, error) {
+	if err := core.RequireIncident(actor); err != nil {
+		return nil, err
+	}
+	iv, err := s.IncidentView(ctx, tx, actor, ref)
+	if err != nil {
+		return nil, err
+	}
+	opts, err := s.VoluntaryOptions(ctx, tx, iv)
+	if err != nil {
+		return nil, err
+	}
+	var opt *incidents.VoluntaryOption
+	for i := range opts {
+		if opts[i].Key == key {
+			opt = &opts[i]
+		}
+	}
+	switch {
+	case opt == nil:
+		return nil, engine.InvalidValue("kind", "notifica volontaria non ammessa (dora_voluntary, nis2_voluntary)")
+	case opt.Reason == "exists":
+		return nil, engine.Duplicate("kind", "la notifica volontaria di questo incidente c'è già")
+	case opt.Reason == "mandatory":
+		return nil, engine.InvalidCode("validation.risk.voluntary_mandatory", "kind", "l'incidente va già notificato per obbligo secondo questo regime")
+	case opt.Reason == "regime_inactive":
+		return nil, engine.InvalidCode("validation.risk.voluntary_regime_inactive", "kind", "il regime DORA non è attivo in questa organizzazione")
+	}
+	tpl := templateFor(&incidents.Notification{SchemeKey: key}, "")
+	id := db.NewID()
+	if err := incidents.InsertVoluntary(ctx, tx, id, iv.Element.ID, key, tpl.Name, incidents.NoticePayload{Hint: tpl.Note, Reference: opt.Reference, Voluntary: true}); err != nil {
+		return nil, err
+	}
+	if err := incidents.AddEvent(ctx, tx, actor, iv.Element.ID, s.NowUTC(), "notification", tpl.Name+": da preparare (volontaria, senza scadenza)", true); err != nil {
+		return nil, err
+	}
+	if err := incidents.AuditedPayload(ctx, tx, actor, "regulatory_notification.voluntary", "regulatory_notification", id, incidents.VoluntaryAudit{Incident: iv.Element.ID, Kind: key}); err != nil {
+		return nil, err
+	}
+	return s.Notification(ctx, tx, id, false)
+}

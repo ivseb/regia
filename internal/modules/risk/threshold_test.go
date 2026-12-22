@@ -1,18 +1,22 @@
 package risk
 
-import "testing"
+import (
+	"testing"
+
+	"regia/internal/modules/risk/risks"
+)
 
 func TestRiskThresholdBasis(t *testing.T) {
-	high, low := &Score{Over: true}, &Score{}
+	high, low := &risks.Score{Over: true}, &risks.Score{}
 	for _, v := range []struct {
-		item  RiskItem
-		want  *Score
+		item  risks.RiskItem
+		want  *risks.Score
 		basis string
 	}{
-		{RiskItem{Inherent: high}, high, "inerente"},
-		{RiskItem{Inherent: high, Residual: low}, low, "residuo"},
-		{RiskItem{Inherent: low, Residual: high}, high, "residuo"},
-		{RiskItem{}, nil, "da valutare"},
+		{risks.RiskItem{Inherent: high}, high, "inerente"},
+		{risks.RiskItem{Inherent: high, Residual: low}, low, "residuo"},
+		{risks.RiskItem{Inherent: low, Residual: high}, high, "residuo"},
+		{risks.RiskItem{}, nil, "da valutare"},
 	} {
 		if score, basis := v.item.CurrentScore(); score != v.want || basis != v.basis {
 			t.Fatal(score, basis)
