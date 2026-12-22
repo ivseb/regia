@@ -85,61 +85,74 @@ func (s *Service) sonarFacts(ctx context.Context, tx pgx.Tx, el *engine.Element,
 	if len(list) == 0 {
 		return nil
 	}
-	failed, passed := 0, true
-	sum := func(get func(q qualityRow) *int) *int {
-		var tot *int
-		for _, q := range list {
-			if v := get(q); v != nil {
-				n := *v
-				if tot != nil {
-					n += *tot
-				}
-				tot = &n
-			}
-		}
-		return tot
+	agg := aggregateQuality(list)
+	f.Set("sonar_gate_passed", agg.passed)
+	f.Set("sonar_gates_failed", agg.failed)
+	f.Set("sonar_bug", intFact(sumQuality(list, func(q qualityRow) *int { return q.bugs })))
+	f.Set("sonar_vulnerabilities", intFact(sumQuality(list, func(q qualityRow) *int { return q.vulns })))
+	f.Set("sonar_hotspots_to_review", intFact(sumQuality(list, func(q qualityRow) *int { return q.hotspots })))
+	f.Set("sonar_code_smell", intFact(sumQuality(list, func(q qualityRow) *int { return q.smells })))
+	f.Set("sonar_coverage", agg.cov)
+	f.Set("sonar_duplications", agg.dup)
+	if agg.worst != "" {
+		f.Set("sonar_security_rating", agg.worst)
 	}
-	var cov, dup *float64
-	worst := ""
-	var oldest *time.Time
-	missing := false
-	for _, q := range list {
-		if q.Gate == "error" {
-			failed++
-		}
-		if q.Gate != "ok" && q.Gate != "warn" {
-			passed = false
-		}
-		if q.coverage != nil && (cov == nil || *q.coverage < *cov) {
-			cov = q.coverage
-		}
-		if q.dup != nil && (dup == nil || *q.dup > *dup) {
-			dup = q.dup
-		}
-		if q.security > worst {
-			worst = q.security
-		}
-		if q.Analysis == nil {
-			missing = true
-		} else if oldest == nil || q.Analysis.Before(*oldest) {
-			oldest = q.Analysis
-		}
-	}
-	f.Set("sonar_gate_passed", passed)
-	f.Set("sonar_gates_failed", failed)
-	f.Set("sonar_bug", intFact(sum(func(q qualityRow) *int { return q.bugs })))
-	f.Set("sonar_vulnerabilities", intFact(sum(func(q qualityRow) *int { return q.vulns })))
-	f.Set("sonar_hotspots_to_review", intFact(sum(func(q qualityRow) *int { return q.hotspots })))
-	f.Set("sonar_code_smell", intFact(sum(func(q qualityRow) *int { return q.smells })))
-	f.Set("sonar_coverage", cov)
-	f.Set("sonar_duplications", dup)
-	if worst != "" {
-		f.Set("sonar_security_rating", worst)
-	}
-	if oldest != nil && !missing {
-		f.Set("sonar_analysis_days", int(s.NowUTC().Sub(*oldest).Hours()/24))
+	if agg.oldest != nil && !agg.missing {
+		f.Set("sonar_analysis_days", int(s.NowUTC().Sub(*agg.oldest).Hours()/24))
 	}
 	return nil
+}
+
+// qualityAggregate raccoglie i valori peggiori tra i progetti Sonar dell'applicazione.
+type qualityAggregate struct {
+	failed  int
+	passed  bool
+	cov     *float64
+	dup     *float64
+	worst   string
+	oldest  *time.Time
+	missing bool
+}
+
+func aggregateQuality(list []qualityRow) qualityAggregate {
+	a := qualityAggregate{passed: true}
+	for _, q := range list {
+		if q.Gate == "error" {
+			a.failed++
+		}
+		if q.Gate != "ok" && q.Gate != "warn" {
+			a.passed = false
+		}
+		if q.coverage != nil && (a.cov == nil || *q.coverage < *a.cov) {
+			a.cov = q.coverage
+		}
+		if q.dup != nil && (a.dup == nil || *q.dup > *a.dup) {
+			a.dup = q.dup
+		}
+		if q.security > a.worst {
+			a.worst = q.security
+		}
+		if q.Analysis == nil {
+			a.missing = true
+		} else if a.oldest == nil || q.Analysis.Before(*a.oldest) {
+			a.oldest = q.Analysis
+		}
+	}
+	return a
+}
+
+func sumQuality(list []qualityRow, get func(q qualityRow) *int) *int {
+	var tot *int
+	for _, q := range list {
+		if v := get(q); v != nil {
+			n := *v
+			if tot != nil {
+				n += *tot
+			}
+			tot = &n
+		}
+	}
+	return tot
 }
 
 func intFact(v *int) any {
