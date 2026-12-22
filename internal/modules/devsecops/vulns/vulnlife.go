@@ -2,6 +2,7 @@ package vulns
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/core"
 	"regia/internal/modules/devsecops/internal/vulnsql"
+	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
@@ -138,6 +140,14 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(reserved, id) })
 		res.Reserved = len(reserved)
 	}
+	locked, err := s.notWritable(ctx, tx, actor, ids, in.Action)
+	if err != nil {
+		return nil, err
+	}
+	if len(locked) > 0 {
+		ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(locked, id) })
+		res.Notes = append(res.Notes, i18n.Tc(ctx, "devsecops.vuln.take_no_write", i18n.P{"count": len(locked)}))
+	}
 	n, err := s.runBulk(ctx, tx, actor, ids, in, note)
 	if err != nil {
 		return nil, err
@@ -163,6 +173,64 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	// Le azioni composte («devsecops.vuln_take», «_false_positive»…) hanno l'etichetta del registro e
 	// sono elencate in azioniDinamiche (internal/platform/audit/labels_test.go).
 	return res, vulnAudit(ctx, tx, actor, "devsecops.vuln_"+in.Action, "finding", "", payload)
+}
+
+// notWritable sono, tra le vulnerabilità indicate, quelle che l'attore non può prendere in carico
+// perché non scrive sulla loro applicazione. Chi fa sicurezza o amministra, e chi agisce senza
+// essere la persona della richiesta (il portale dei fornitori ha il suo perimetro), non ha
+// questo limite; un rilievo senza applicazione resta a chi scrive sull'organizzazione.
+func (s *Service) notWritable(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string, action string) ([]string, error) {
+	if action != "take" || CanSecure(actor) || !actor.Person {
+		return nil, nil
+	}
+	rows, err := vulnsql.New(tx).FindingApplications(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	verdict := map[string]bool{}
+	var out []string
+	for _, r := range rows {
+		app := sqlval.Deref(r.ApplicationID)
+		ok, seen := verdict[app]
+		if !seen {
+			if app == "" {
+				ok = actor.Has("element.write")
+			} else if ok, err = s.canWriteApp(ctx, tx, actor, app); err != nil {
+				return nil, err
+			}
+			verdict[app] = ok
+		}
+		if !ok {
+			out = append(out, r.ID)
+		}
+	}
+	return out, nil
+}
+
+// canWriteApp dice se l'attore può scrivere sull'applicazione, con la regola della modifica
+// manuale (spazio, unità, incarichi). Che l'applicazione sia chiusa o in approvazione non conta
+// qui: non cambia chi può scriverci. Un'applicazione che non esiste o non si legge vale «no».
+func (s *Service) canWriteApp(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID string) (bool, error) {
+	el, err := s.Eng.Get(ctx, tx, actor, appID)
+	if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	err = s.Eng.ManualEditAccess(ctx, tx, actor, el)
+	var ve *engine.ValidationError
+	if err == nil || errors.As(err, &ve) {
+		return true, nil
+	}
+	return false, nilIfForbidden(err)
+}
+
+func nilIfForbidden(err error) error {
+	if errors.Is(err, engine.ErrForbidden) {
+		return nil
+	}
+	return err
 }
 
 // runBulk esegue l'azione sulle vulnerabilità non riservate e dice quante sono cambiate.

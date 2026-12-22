@@ -41,3 +41,6 @@ upd as (update findings f set
   from old where f.id = old.id returning f.id, old.stage as from_stage, f.stage as to_stage)
 insert into vuln_events (tenant_id, finding_id, at, actor_id, kind, from_stage, to_stage, note)
 select app_tenant(), id, sqlc.arg(at)::pg_catalog.timestamptz, sqlc.narg(actor_id)::uuid, 'assign', from_stage, to_stage, sqlc.arg(note)::text from upd;
+
+-- name: FindingApplications :many
+select id::text as id, coalesce(application_element_id::text, '') as application_id from findings where id = any(sqlc.arg(ids)::uuid[]);

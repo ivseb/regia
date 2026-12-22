@@ -92,6 +92,35 @@ func (q *Queries) CountFindings(ctx context.Context, ids []string) (int64, error
 	return count, err
 }
 
+const findingApplications = `-- name: FindingApplications :many
+select id::text as id, coalesce(application_element_id::text, '') as application_id from findings where id = any($1::uuid[])
+`
+
+type FindingApplicationsRow struct {
+	ID            string
+	ApplicationID *string
+}
+
+func (q *Queries) FindingApplications(ctx context.Context, ids []string) ([]FindingApplicationsRow, error) {
+	rows, err := q.db.Query(ctx, findingApplications, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindingApplicationsRow{}
+	for rows.Next() {
+		var i FindingApplicationsRow
+		if err := rows.Scan(&i.ID, &i.ApplicationID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findingsReservedFor = `-- name: FindingsReservedFor :many
 select f.id::text from findings f
 left join ext_application a on a.tenant_id = f.tenant_id and a.element_id = f.application_element_id
