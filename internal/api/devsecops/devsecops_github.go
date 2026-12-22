@@ -87,6 +87,8 @@ func (s *Server) ghError(w http.ResponseWriter, r *http.Request, err error) {
 	shared.WriteProblemDetails(w, r, body)
 }
 
+// ghList elenca le integrazioni con GitHub configurate nell'organizzazione, con le opzioni che valgono per
+// tutte le integrazioni di quel tipo.
 func (s *Server) ghList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.GitHub.List(r.Context(), p.TenantID)
 	if err != nil {
@@ -96,6 +98,7 @@ func (s *Server) ghList(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, storingConnectorsOut{AllowPrivate: s.GitHub.AllowPrivate(), BaseURL: s.Administration.BaseURL, Dev: s.GitHub.Dev(), Items: items, Storing: s.GitHub.Storing()})
 }
 
+// ghGet restituisce una integrazione con GitHub per identificativo.
 func (s *Server) ghGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	it, err := s.GitHub.Get(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -105,6 +108,7 @@ func (s *Server) ghGet(w http.ResponseWriter, r *http.Request, p *auth.Principal
 	shared.WriteJSON(w, http.StatusOK, it)
 }
 
+// ghCreate crea una integrazione con GitHub e ne restituisce l'identificativo.
 func (s *Server) ghCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -118,6 +122,7 @@ func (s *Server) ghCreate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
+// ghUpdate modifica una integrazione con GitHub; risponde 204 senza corpo.
 func (s *Server) ghUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -130,6 +135,7 @@ func (s *Server) ghUpdate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ghDelete elimina una integrazione con GitHub; risponde 204 senza corpo.
 func (s *Server) ghDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.GitHub.Delete(r.Context(), ghActor(r, p), r.PathValue("id")); err != nil {
 		s.ghError(w, r, err)
@@ -138,6 +144,8 @@ func (s *Server) ghDelete(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ghTest prova la connessione di una integrazione con GitHub usando la configurazione salvata e restituisce
+// l'esito.
 func (s *Server) ghTest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.GitHub.Test(r.Context(), ghActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -147,6 +155,8 @@ func (s *Server) ghTest(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// ghWebhookSecret genera un nuovo segreto del webhook di GitHub per l'integrazione e lo restituisce una volta
+// sola, senza metterlo in cache.
 func (s *Server) ghWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	secret, err := s.GitHub.GenerateWebhookSecret(r.Context(), ghActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -157,6 +167,8 @@ func (s *Server) ghWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, secretOut{Secret: secret})
 }
 
+// ghRepos elenca i repository scoperti da una integrazione con GitHub, con lo stato dell'associazione alle
+// applicazioni.
 func (s *Server) ghRepos(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.GitHub.Repositories(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -166,6 +178,8 @@ func (s *Server) ghRepos(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
+// ghDiscover legge da GitHub i repository e aggiorna le proposte di associazione alle applicazioni. Se GitHub
+// risponde con un errore, lo restituisce come errore del servizio remoto.
 func (s *Server) ghDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.GitHub.Discover(r.Context(), ghActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -181,6 +195,7 @@ func (s *Server) ghDiscover(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// ghMapRepo conferma, ignora o annulla l'associazione di il repository all'applicazione indicata.
 func (s *Server) ghMapRepo(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.MapInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -222,6 +237,8 @@ func (s *Server) ghBareTags(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// ghAcceptSuggestions conferma in blocco le associazioni proposte per i repository indicati; restituisce
+// quante ne ha confermate.
 func (s *Server) ghAcceptSuggestions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		IDs []string `json:"ids"`
@@ -237,6 +254,8 @@ func (s *Server) ghAcceptSuggestions(w http.ResponseWriter, r *http.Request, p *
 	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
+// ghSync avvia in background una sincronizzazione con GitHub e restituisce l'identificativo dell'esecuzione
+// (202); con full=true rilegge tutto invece di proseguire dall'ultimo punto.
 func (s *Server) ghSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	full := r.URL.Query().Get("full") == "true"
 	run, err := s.GitHub.SyncNow(r.Context(), ghActor(r, p), r.PathValue("id"), full)
@@ -247,6 +266,7 @@ func (s *Server) ghSync(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
+// ghRuns elenca le ultime sincronizzazioni di una integrazione con GitHub.
 func (s *Server) ghRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.GitHub.Runs(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -256,6 +276,8 @@ func (s *Server) ghRuns(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
+// ghPreview prova un profilo di lettura su il repository senza salvare nulla e mostra che cosa Regia ne
+// ricaverebbe.
 func (s *Server) ghPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.PreviewInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -274,6 +296,8 @@ func (s *Server) ghPreview(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// ghWebhook riceve un evento dal webhook di GitHub. Non richiede sessione né token: vale la verifica del
+// segreto del webhook. Risponde con l'esito della gestione dell'evento.
 func (s *Server) ghWebhook(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, ghconn.MaxWebhookBody))
 	if err != nil {
@@ -284,6 +308,8 @@ func (s *Server) ghWebhook(w http.ResponseWriter, r *http.Request) {
 	shared.WriteWebhookResult(w, r, res.Status, res.Message, res)
 }
 
+// profList elenca i profili di lettura della pipeline dell'organizzazione, con i profili predefiniti e i campi
+// che un profilo può leggere.
 func (s *Server) profList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.GitHub.Profiles(r.Context(), p.TenantID)
 	if err != nil {
@@ -293,6 +319,7 @@ func (s *Server) profList(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, profilesOut{Format: profile.Format, GitOpsFields: profile.GitOpsFields, Items: items, Presets: profile.Presets(), RecordFields: profile.RecordFields})
 }
 
+// profGet restituisce un profilo di lettura della pipeline con l'elenco delle sue versioni.
 func (s *Server) profGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	pr, versions, err := s.GitHub.GetProfile(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -302,6 +329,8 @@ func (s *Server) profGet(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusOK, profileOut{Profile: pr, Versions: versions})
 }
 
+// profVersion restituisce una versione precisa di un profilo di lettura della pipeline; il numero di versione
+// parte da 1.
 func (s *Server) profVersion(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("n"))
 	if err != nil || n < 1 {
@@ -316,6 +345,7 @@ func (s *Server) profVersion(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusOK, v)
 }
 
+// profCreate crea un profilo di lettura della pipeline e ne restituisce l'identificativo.
 func (s *Server) profCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.ProfileInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -329,6 +359,8 @@ func (s *Server) profCreate(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
+// profUpdate modifica un profilo di lettura della pipeline salvando una nuova versione; restituisce il numero
+// della versione.
 func (s *Server) profUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.ProfileInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -342,6 +374,7 @@ func (s *Server) profUpdate(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, versionOut{Version: v})
 }
 
+// profDelete elimina un profilo di lettura della pipeline; risponde 204 senza corpo.
 func (s *Server) profDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.GitHub.DeleteProfile(r.Context(), ghActor(r, p), r.PathValue("id")); err != nil {
 		s.ghError(w, r, err)
@@ -350,6 +383,7 @@ func (s *Server) profDelete(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// profValidate controlla la definizione di un profilo senza salvarla e restituisce i problemi trovati.
 func (s *Server) profValidate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Definition json.RawMessage `json:"definition"`
@@ -364,6 +398,7 @@ func (s *Server) profValidate(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	shared.WriteJSON(w, http.StatusOK, validOut{Problems: ps, Valid: len(ps) == 0})
 }
 
+// profExport scarica un profilo di lettura della pipeline come documento JSON, nella versione corrente.
 func (s *Server) profExport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ex, err := s.GitHub.ExportProfile(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -376,6 +411,7 @@ func (s *Server) profExport(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	_, _ = w.Write(append(b, '\n'))
 }
 
+// profImport importa un profilo di lettura della pipeline da un documento esportato in precedenza.
 func (s *Server) profImport(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Document json.RawMessage `json:"document"`

@@ -60,6 +60,8 @@ func (s *Server) releaseRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/release-items/{id}/remove", shared.InTenant(s.dsoRemoveReleaseItem))
 }
 
+// dsoReleases elenca i rilasci della pipeline e quelli pianificati non ancora agganciati, a pagine, con filtri
+// per testo, change, ambiente, stato e applicazione.
 func (s *Server) dsoReleases(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, offset := shared.PageParams(r)
@@ -72,6 +74,8 @@ func (s *Server) dsoReleases(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// dsoPlanRelease pianifica un rilascio (201). Se la pipeline ha già dichiarato la stessa versione, il piano si
+// aggancia subito.
 func (s *Server) dsoPlanRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.PlanInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -89,6 +93,8 @@ type reasonInput struct {
 	Reason string `json:"reason"`
 }
 
+// dsoCancelPlan annulla un rilascio pianificato non ancora agganciato, con il motivo; l'annullamento resta nel
+// registro.
 func (s *Server) dsoCancelPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in reasonInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -102,6 +108,8 @@ func (s *Server) dsoCancelPlan(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// dsoUpdatePlan modifica un rilascio pianificato finché la pipeline o la registrazione a mano non l'ha portato
+// avanti; la modifica resta nel registro.
 func (s *Server) dsoUpdatePlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.PlanUpdate
 	if !shared.DecodeJSON(w, r, &in) {
@@ -157,6 +165,7 @@ func (s *Server) dsoDeclarePlan(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// dsoAddReleaseItem collega a mano un elemento a un rilascio, della pipeline o pianificato (201).
 func (s *Server) dsoAddReleaseItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.ItemInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -170,6 +179,8 @@ func (s *Server) dsoAddReleaseItem(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// dsoRemoveReleaseItem toglie un elemento collegato a mano a un rilascio, con il motivo; la riga resta, con
+// chi l'ha tolto e perché.
 func (s *Server) dsoRemoveReleaseItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in reasonInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -183,6 +194,8 @@ func (s *Server) dsoRemoveReleaseItem(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// dsoRelease legge un rilascio con gli elementi che contiene; l'identificativo può essere anche quello di un
+// rilascio pianificato.
 func (s *Server) dsoRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if s.DevSecOps == nil {
@@ -206,12 +219,14 @@ func (s *Server) dsoElementProduction(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// dsoReleaseSettings legge le impostazioni dei rilasci.
 func (s *Server) dsoReleaseSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.ReleaseSettingsOf(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// dsoSaveReleaseSettings salva le impostazioni dei rilasci.
 func (s *Server) dsoSaveReleaseSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.ReleaseSettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -222,12 +237,16 @@ func (s *Server) dsoSaveReleaseSettings(w http.ResponseWriter, r *http.Request, 
 	})
 }
 
+// dsoCertification restituisce la certificazione di un change, quella dal vivo o, con version, l'istantanea
+// generata in precedenza.
 func (s *Server) dsoCertification(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.CertificationOf(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("number"), r.URL.Query().Get("version"))
 	})
 }
 
+// dsoGenerateCertification congela i dati dal vivo di un change in una nuova versione della certificazione e
+// registra l'evidenza (201).
 func (s *Server) dsoGenerateCertification(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.GenerateCertification(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("number"))
@@ -273,6 +292,8 @@ func (s *Server) aiReleaseNotes(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// dsoAssetReleaseForm prepara i dati del modulo di rilascio di un'applicazione: per applicazione (asset) e
+// ambiente, oppure per il rilascio da modificare (id).
 func (s *Server) dsoAssetReleaseForm(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -283,6 +304,7 @@ func (s *Server) dsoAssetReleaseForm(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// dsoPlanAssetRelease pianifica il rilascio di un'applicazione (201).
 func (s *Server) dsoPlanAssetRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.AssetReleaseInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -296,6 +318,8 @@ func (s *Server) dsoPlanAssetRelease(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// dsoUpdateAssetRelease cambia data, nota e contenuto di un rilascio di un'applicazione; ciò che è già
+// arrivato dalla pipeline non si tocca.
 func (s *Server) dsoUpdateAssetRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.AssetReleaseInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -309,6 +333,8 @@ func (s *Server) dsoUpdateAssetRelease(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// dsoCancelAssetRelease annulla il rilascio di un'applicazione, con il motivo: ciò che non è ancora arrivato
+// dalla pipeline non è più previsto.
 func (s *Server) dsoCancelAssetRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in reasonInput
 	if !shared.DecodeJSON(w, r, &in) {

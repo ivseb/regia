@@ -23,6 +23,9 @@ func sourceModules(r *http.Request, tx pgx.Tx) (bool, error) {
 	return !off["discovery"], nil
 }
 
+// sourceCandidates cerca i repository GitHub da collegare a un'applicazione come fonte; con scope=readers
+// cerca invece le persone e i gruppi a cui delegare la lettura. I risultati sono limitati e `more` indica se
+// ce ne sono altri.
 func (s *Server) sourceCandidates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		available, err := sourceModules(r, tx)
@@ -41,6 +44,9 @@ func (s *Server) sourceCandidates(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// applicationSources legge (GET) o modifica (PUT) le fonti di codice collegate a un'applicazione e le persone
+// che le possono leggere. Serve una sessione di una persona; la modifica di fonti e lettori richiede che il
+// collegamento a GitHub sia disponibile.
 func (s *Server) applicationSources(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in github.SourceChange
 	read := r.Method == http.MethodGet

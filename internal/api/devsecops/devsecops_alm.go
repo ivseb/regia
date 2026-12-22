@@ -59,6 +59,8 @@ func (s *Server) almRemote(w http.ResponseWriter, r *http.Request, err error) {
 	s.ghError(w, r, err)
 }
 
+// almList elenca le integrazioni con ALM configurate nell'organizzazione, con le opzioni che valgono per tutte
+// le integrazioni di quel tipo.
 func (s *Server) almList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.ALM.List(r.Context(), p.TenantID)
 	if err != nil {
@@ -68,6 +70,7 @@ func (s *Server) almList(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusOK, proxyConnectorsOut{AllowPrivate: s.ALM.AllowPrivate(), Dev: s.ALM.Dev(), Items: items, Proxy: s.ALM.Proxy()})
 }
 
+// almGet restituisce una integrazione con ALM per identificativo.
 func (s *Server) almGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	it, err := s.ALM.Get(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -77,6 +80,7 @@ func (s *Server) almGet(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, it)
 }
 
+// almCreate crea una integrazione con ALM e ne restituisce l'identificativo.
 func (s *Server) almCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in almconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -90,6 +94,7 @@ func (s *Server) almCreate(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
+// almUpdate modifica una integrazione con ALM; risponde 204 senza corpo.
 func (s *Server) almUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in almconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -102,6 +107,7 @@ func (s *Server) almUpdate(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// almDelete elimina una integrazione con ALM; risponde 204 senza corpo.
 func (s *Server) almDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.ALM.Delete(r.Context(), almActor(r, p), r.PathValue("id")); err != nil {
 		s.snError(w, r, err)
@@ -110,6 +116,8 @@ func (s *Server) almDelete(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// almTest prova la connessione di una integrazione con ALM usando la configurazione salvata e restituisce
+// l'esito.
 func (s *Server) almTest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.ALM.Test(r.Context(), almActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -119,6 +127,8 @@ func (s *Server) almTest(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// almUnits elenca le unità (progetti, cartelle del Test Lab o valori di campo) scoperti da una integrazione
+// con ALM, con lo stato dell'associazione alle applicazioni.
 func (s *Server) almUnits(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.ALM.Units(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -128,6 +138,7 @@ func (s *Server) almUnits(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
+// almMapUnit conferma, ignora o annulla l'associazione di l'unità all'applicazione indicata.
 func (s *Server) almMapUnit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in almconn.MapInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -141,6 +152,8 @@ func (s *Server) almMapUnit(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// almAccept conferma in blocco le associazioni proposte per le unità (progetti, cartelle del Test Lab o valori
+// di campo) indicati; restituisce quante ne ha confermate.
 func (s *Server) almAccept(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		IDs []string `json:"ids"`
@@ -156,6 +169,9 @@ func (s *Server) almAccept(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
+// almDiscover legge da ALM le unità (progetti, cartelle del Test Lab o valori di campo) e aggiorna le proposte
+// di associazione alle applicazioni. Se ALM risponde con un errore, lo restituisce come errore del servizio
+// remoto.
 func (s *Server) almDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.ALM.Discover(r.Context(), almActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -165,6 +181,8 @@ func (s *Server) almDiscover(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// almSync avvia in background una sincronizzazione con ALM e restituisce l'identificativo dell'esecuzione
+// (202); con full=true rilegge tutto invece di proseguire dall'ultimo punto.
 func (s *Server) almSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	run, err := s.ALM.SyncNow(r.Context(), almActor(r, p), r.PathValue("id"), r.URL.Query().Get("full") == "true")
 	if err != nil {
@@ -174,6 +192,7 @@ func (s *Server) almSync(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
+// almRuns elenca le ultime sincronizzazioni di una integrazione con ALM.
 func (s *Server) almRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.ALM.Runs(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {

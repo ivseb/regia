@@ -136,12 +136,15 @@ func (s *Server) opsRunner(p *auth.Principal) devsecops.TxRunner {
 	}
 }
 
+// opsCatalog legge il catalogo delle azioni operative consentite (per esempio avviare un workflow di
+// pipeline).
 func (s *Server) opsCatalog(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return o.Catalog(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// opsCreateAction aggiunge un'azione al catalogo delle azioni operative (201). Solo chi cura la sicurezza.
 func (s *Server) opsCreateAction(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.OpsActionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -152,6 +155,7 @@ func (s *Server) opsCreateAction(o *devsecops.Ops, w http.ResponseWriter, r *htt
 	})
 }
 
+// opsUpdateAction modifica un'azione del catalogo delle azioni operative. Solo chi cura la sicurezza.
 func (s *Server) opsUpdateAction(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.OpsActionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -162,6 +166,8 @@ func (s *Server) opsUpdateAction(o *devsecops.Ops, w http.ResponseWriter, r *htt
 	})
 }
 
+// opsCheckAction legge lo SHA attuale del file dell'azione per i servizi su cui vale (al massimo 100) e lo
+// ricorda, così la sicurezza vede quali contenuti approvare. Solo chi cura la sicurezza.
 func (s *Server) opsCheckAction(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	v, err := o.CheckAction(r.Context(), s.opsRunner(p), p.TenantID, shared.ActorOf(r, p), r.PathValue("id"))
 	if err != nil {
@@ -171,6 +177,8 @@ func (s *Server) opsCheckAction(o *devsecops.Ops, w http.ResponseWriter, r *http
 	shared.WriteJSON(w, http.StatusOK, v)
 }
 
+// opsApprove approva uno SHA del file di un'azione: solo il contenuto approvato può essere avviato. Solo chi
+// cura la sicurezza.
 func (s *Server) opsApprove(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		SHA  string `json:"sha"`
@@ -184,6 +192,8 @@ func (s *Server) opsApprove(o *devsecops.Ops, w http.ResponseWriter, r *http.Req
 	})
 }
 
+// opsRevoke toglie l'approvazione di uno SHA di un'azione; le richieste su quel contenuto si bloccano. Solo
+// chi cura la sicurezza.
 func (s *Server) opsRevoke(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		SHA string `json:"sha"`
@@ -196,6 +206,7 @@ func (s *Server) opsRevoke(o *devsecops.Ops, w http.ResponseWriter, r *http.Requ
 	})
 }
 
+// opsSaveSettings salva i limiti delle azioni operative. Solo chi cura la sicurezza.
 func (s *Server) opsSaveSettings(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.OpsSettings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -219,6 +230,8 @@ func opsFilterOf(r *http.Request) devsecops.OpsFilter {
 		Finding: q.Get("finding"), Q: q.Get("q"), Limit: n("limit"), Offset: n("offset")}
 }
 
+// opsAvailability calcola lo stato del pulsante di un'azione operativa per un servizio o una vulnerabilità: se
+// si può chiedere ora e, in caso contrario, perché.
 func (s *Server) opsAvailability(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return o.Availability(r.Context(), tx, shared.ActorOf(r, p), devsecops.OpsScope{}, opsInputOf(r))
@@ -233,12 +246,14 @@ func (s *Server) opsReady(o *devsecops.Ops, w http.ResponseWriter, r *http.Reque
 	})
 }
 
+// opsList elenca le richieste di azioni operative, le più recenti prima, con i filtri indicati nella query.
 func (s *Server) opsList(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return o.List(r.Context(), tx, shared.ActorOf(r, p), opsFilterOf(r))
 	})
 }
 
+// opsGet legge una richiesta di azione operativa per identificativo o numero (OP-n).
 func (s *Server) opsGet(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return o.Get(r.Context(), tx, shared.ActorOf(r, p), devsecops.OpsScope{}, r.PathValue("id"))
@@ -263,6 +278,8 @@ func (s *Server) opsDo(o *devsecops.Ops, w http.ResponseWriter, r *http.Request,
 	shared.WriteJSON(w, status, x)
 }
 
+// opsRequest registra e avvia una richiesta di azione operativa. Risponde 202 se la richiesta è nuova, 200 se
+// la stessa richiesta era già in corso.
 func (s *Server) opsRequest(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.opsDo(o, w, r, p, shared.ActorOf(r, p), devsecops.OpsScope{})
 }
@@ -287,6 +304,8 @@ func (s *Server) supplierOpsScope(r *http.Request, p *auth.Principal) (devsecops
 	return scope, err
 }
 
+// supplierOpsAvailability calcola lo stato del pulsante di un'azione operativa per un fornitore, limitato alle
+// applicazioni che gli sono affidate. Solo per i fornitori.
 func (s *Server) supplierOpsAvailability(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -300,6 +319,8 @@ func (s *Server) supplierOpsAvailability(o *devsecops.Ops, w http.ResponseWriter
 	})
 }
 
+// supplierOpsList elenca le richieste di azioni operative del fornitore, limitate alle applicazioni che gli
+// sono affidate. Solo per i fornitori.
 func (s *Server) supplierOpsList(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return
@@ -315,6 +336,8 @@ func (s *Server) supplierOpsList(o *devsecops.Ops, w http.ResponseWriter, r *htt
 	})
 }
 
+// supplierOpsRequest registra e avvia una richiesta di azione operativa a nome di un fornitore, per le
+// applicazioni che gli sono affidate. Risponde 202 se è nuova, 200 se era già in corso. Solo per i fornitori.
 func (s *Server) supplierOpsRequest(o *devsecops.Ops, w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.OnlySuppliers(w, r, p) {
 		return

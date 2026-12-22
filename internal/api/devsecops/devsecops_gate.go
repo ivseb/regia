@@ -151,12 +151,15 @@ func (s *Server) gateRelease(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// gateConfig legge la configurazione del cancello.
 func (s *Server) gateConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.GateConfig(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
 	})
 }
 
+// gateSavePolicy salva la politica del cancello di un ambiente. Se la voce richiede la doppia firma risponde
+// 202 con l'identificativo della proposta; altrimenti la applica subito.
 func (s *Server) gateSavePolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.GatePolicy
 	if !shared.DecodeJSON(w, r, &in) {
@@ -165,6 +168,8 @@ func (s *Server) gateSavePolicy(w http.ResponseWriter, r *http.Request, p *auth.
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VGatePolicy, gateEnv(r), in, http.StatusOK)
 }
 
+// gatePolicyHistory elenca le versioni della politica del cancello di un ambiente, la più recente prima, a
+// pagine.
 func (s *Server) gatePolicyHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		page := historyPage(r)
@@ -173,10 +178,14 @@ func (s *Server) gatePolicyHistory(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// gateDeletePolicy toglie la politica del cancello di un ambiente; risponde 204, oppure 202 se serve la doppia
+// firma.
 func (s *Server) gateDeletePolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VGatePolicyDelete, gateEnv(r), struct{}{}, http.StatusNoContent)
 }
 
+// gateSaveApprovers salva gli approvatori del cancello; se serve la doppia firma risponde 202 con
+// l'identificativo della proposta.
 func (s *Server) gateSaveApprovers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Approvers []devsecops.GateApprover `json:"approvers"`
@@ -187,6 +196,8 @@ func (s *Server) gateSaveApprovers(w http.ResponseWriter, r *http.Request, p *au
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VGateApprovers, "", in, http.StatusOK)
 }
 
+// gateSaveEvidenceMap salva la mappa delle prove che il cancello richiede; se serve la doppia firma risponde
+// 202 con l'identificativo della proposta.
 func (s *Server) gateSaveEvidenceMap(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Items []devsecops.EvidenceMapItem `json:"items"`
@@ -197,6 +208,8 @@ func (s *Server) gateSaveEvidenceMap(w http.ResponseWriter, r *http.Request, p *
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VGateEvidence, "", in, http.StatusOK)
 }
 
+// gateDecisions elenca le decisioni del cancello con l'ultimo override. Con view=portfolio, summary o history
+// cambia la forma della pagina; history richiede leader, la decisione di cui si vuole la storia.
 func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -221,6 +234,9 @@ func (s *Server) gateDecisions(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// gateRequestOverride chiede un override per una decisione del cancello che è fallita, con motivo e durata in
+// ore. In alternativa parte da una simulazione (test) e registra la decisione di quella domanda prima di
+// chiedere di superarla. Risponde 201.
 func (s *Server) gateRequestOverride(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Decision string `json:"decision"`
@@ -244,12 +260,15 @@ func (s *Server) gateRequestOverride(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// gateRevokeOverride ritira un override in attesa o approvato; risponde 204.
 func (s *Server) gateRevokeOverride(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.DevSecOps.RevokeOverride(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// gatePanel restituisce il cancello di un elemento: le sue decisioni e i suoi override, a pagine se si indica
+// offset.
 func (s *Server) gatePanel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		var page *devsecops.GatePage

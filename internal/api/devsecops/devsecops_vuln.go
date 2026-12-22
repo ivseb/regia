@@ -50,6 +50,8 @@ func VulnFilter(r *http.Request, p *auth.Principal) devsecops.VulnFilter {
 		KEV: q.Get("kev") == "1", CVE: q.Get("cve"), Origin: q.Get("origin"), Category: q.Get("category")}
 }
 
+// vulnDashboard calcola il cruscotto delle vulnerabilità. I filtri su team, applicazione, gravità e testo
+// valgono per tutto; stadio e scadenza no.
 func (s *Server) vulnDashboard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.VulnDashboard(r.Context(), tx, shared.ActorOf(r, p), VulnFilter(r, p))
@@ -61,6 +63,8 @@ func (s *Server) vulnDashboard(w http.ResponseWriter, r *http.Request, p *auth.P
 // dettaglio si apre solo su quelle.
 func SeesVulns(p *auth.Principal) bool { return p.Can(rbac.VulnRead) || p.Can(rbac.TenantAdmin) }
 
+// vulnItems elenca le vulnerabilità filtrate, le più urgenti prima. Chi non legge tutte le vulnerabilità vede
+// solo quelle che segue: le assegnate a sé e quelle dei team di cui è referente.
 func (s *Server) vulnItems(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		fl := VulnFilter(r, p)
@@ -71,6 +75,8 @@ func (s *Server) vulnItems(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// vulnItem legge una vulnerabilità con la cronologia degli eventi. Chi non legge tutte le vulnerabilità la
+// apre solo se è una di quelle che segue.
 func (s *Server) vulnItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if !SeesVulns(p) {
@@ -84,6 +90,8 @@ func (s *Server) vulnItem(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// vulnBulk applica un'azione a più vulnerabilità; quelle in uno stadio che non la ammette si saltano e si
+// contano a parte.
 func (s *Server) vulnBulk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.BulkInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -116,6 +124,8 @@ func (s *Server) vulnManualUpdate(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// vulnExceptions elenca le eccezioni (le più recenti prima), filtrabili per stato. Chi non legge le
+// vulnerabilità vede solo quelle dei team di cui è referente.
 func (s *Server) vulnExceptions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		page := historyPage(r)
@@ -131,6 +141,7 @@ func (s *Server) vulnExceptions(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// vulnRequestException apre un'eccezione per ogni applicazione delle vulnerabilità indicate (201).
 func (s *Server) vulnRequestException(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.ExceptionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -142,6 +153,7 @@ func (s *Server) vulnRequestException(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// vulnExceptionRisk collega un'eccezione a un rischio del registro, o la scollega con risk vuoto.
 func (s *Server) vulnExceptionRisk(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Risk string `json:"risk"`
@@ -154,6 +166,7 @@ func (s *Server) vulnExceptionRisk(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// vulnRevokeException ritira un'eccezione in attesa o in vigore: le vulnerabilità tornano da correggere.
 func (s *Server) vulnRevokeException(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Comment string `json:"comment"`
@@ -166,6 +179,8 @@ func (s *Server) vulnRevokeException(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// vulnRisks elenca i rischi del registro a cui collegare un'eccezione, cercando per testo (q). Serve poter
+// leggere i rischi o agire su DevSecOps.
 func (s *Server) vulnRisks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		// La scelta del rischio a cui legare un'eccezione (chiave e titolo): per chi legge i rischi e per chi le
@@ -178,12 +193,15 @@ func (s *Server) vulnRisks(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// vulnConfig legge la configurazione delle vulnerabilità.
 func (s *Server) vulnConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.VulnConfig(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// vulnSavePolicy salva la politica delle vulnerabilità e ricalcola le scadenze di quelle aperte; restituisce
+// la politica e quante ne ha ricalcolate.
 func (s *Server) vulnSavePolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.VulnPolicy
 	if !shared.DecodeJSON(w, r, &in) {
@@ -195,6 +213,8 @@ func (s *Server) vulnSavePolicy(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// vulnPreviewPolicy calcola l'effetto di una politica proposta sulle vulnerabilità di oggi, senza salvare
+// nulla.
 func (s *Server) vulnPreviewPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.VulnPolicy
 	if !shared.DecodeJSON(w, r, &in) {
@@ -205,6 +225,8 @@ func (s *Server) vulnPreviewPolicy(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// vulnSaveExceptionPolicy salva le regole di approvazione delle eccezioni; se serve la doppia firma risponde
+// 202 con l'identificativo della proposta.
 func (s *Server) vulnSaveExceptionPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Rules []approval.Rule `json:"rules"`
@@ -215,18 +237,23 @@ func (s *Server) vulnSaveExceptionPolicy(w http.ResponseWriter, r *http.Request,
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VVulnException, "", in, http.StatusOK)
 }
 
+// vulnCVEs elenca le vulnerabilità raggruppate per CVE; senza stadio (o «open») le CVE con qualcosa da fare,
+// con «all» anche quelle chiuse. Ordine: sfruttate, scadute, gravità.
 func (s *Server) vulnCVEs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.ListCVEs(r.Context(), tx, shared.ActorOf(r, p), VulnFilter(r, p))
 	})
 }
 
+// vulnCVE legge una CVE, con gli stessi filtri dell'elenco; con rows=1 anche le righe.
 func (s *Server) vulnCVE(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.CVEDetail(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("cve"), VulnFilter(r, p), historyPage(r), r.URL.Query().Get("rows") == "1")
 	})
 }
 
+// vulnStatements elenca le dichiarazioni sulle CVE (le più recenti prima), filtrabili per CVE e stato (active,
+// expired, revoked); con related=1 anche quelle collegate.
 func (s *Server) vulnStatements(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q := r.URL.Query()
@@ -236,6 +263,7 @@ func (s *Server) vulnStatements(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// vulnCreateStatement scrive una dichiarazione su una CVE e la applica subito ai finding (201).
 func (s *Server) vulnCreateStatement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.StatementInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -246,6 +274,7 @@ func (s *Server) vulnCreateStatement(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// vulnRevokeStatement ritira una dichiarazione in vigore: i finding che seguiva tornano da correggere.
 func (s *Server) vulnRevokeStatement(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note string `json:"note"`

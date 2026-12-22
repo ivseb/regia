@@ -168,6 +168,9 @@ func servicePermitted(ctx context.Context, tx pgx.Tx, p *auth.Principal, service
 	return engine.ErrForbidden
 }
 
+// dsoPushService censisce un servizio. Da una sessione di chi può configurare DevSecOps crea un servizio
+// pianificato, non ancora sulla pipeline (201); con il permesso devsecops.write, di norma un token della
+// pipeline, lo registra come fa la pipeline (202). Senza nessuno dei due risponde 403.
 func (s *Server) dsoPushService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Format string `json:"format"`
@@ -208,6 +211,8 @@ func (s *Server) dsoPushCommits(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// dsoPushCheckRun riceve dalla pipeline l'esito dei controlli di un servizio. Risponde 202 se qualcosa è
+// cambiato, 200 se era già stato ricevuto identico.
 func (s *Server) dsoPushCheckRun(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Format string `json:"format"`
@@ -235,6 +240,8 @@ func (s *Server) dsoPushInventory(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// dsoPushRelease riceve dalla pipeline un rilascio pubblicato o installato. Risponde 202 se qualcosa è
+// cambiato, 200 se era già stato ricevuto identico.
 func (s *Server) dsoPushRelease(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Format string `json:"format"`
@@ -248,6 +255,8 @@ func (s *Server) dsoPushRelease(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// dsoPushDeployment riceve dalla pipeline l'esito di un deploy. Risponde 202 se qualcosa è cambiato, 200 se
+// era già stato ricevuto identico.
 func (s *Server) dsoPushDeployment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Format string `json:"format"`
@@ -308,12 +317,16 @@ func (s *Server) dsoPushVulnReport(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// dsoOverview restituisce il quadro d'insieme delle vulnerabilità per applicazione: indicatori, vulnerabilità
+// critiche in produzione e riepiloghi. Serve il permesso di lettura.
 func (s *Server) dsoOverview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.Overview(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
 	})
 }
 
+// dsoPanel restituisce il pannello di produzione di un'applicazione; con summary=1 senza i rilasci raggruppati
+// per change, che si leggono a pagine con section=changes (e group).
 func (s *Server) dsoPanel(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if r.URL.Query().Get("section") == "changes" {
@@ -364,12 +377,15 @@ func (s *Server) dsoElementCommits(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// dsoService legge un servizio e i suoi rilasci, dal più recente, a pagine.
 func (s *Server) dsoService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.ServiceHistory(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), historyPage(r))
 	})
 }
 
+// dsoUpdateService modifica un servizio: assegna il referente di uno in attesa, lo archivia o ripristina, lo
+// associa a un'applicazione. Solo chi configura DevSecOps.
 func (s *Server) dsoUpdateService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.ServiceInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -380,12 +396,15 @@ func (s *Server) dsoUpdateService(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// dsoInstallations elenca le installazioni dei servizi attivi di un'applicazione, le dismesse in fondo.
 func (s *Server) dsoInstallations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.Installations(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// dsoJoinProduct riunisce altre applicazioni di terze parti in quella indicata; con dry_run mostra soltanto
+// che cosa cambierebbe.
 func (s *Server) dsoJoinProduct(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.JoinInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -400,6 +419,7 @@ func (s *Server) dsoJoinProduct(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// dsoNewInstallation registra a mano dove gira un servizio (201): è un deploy riuscito con fonte «manual».
 func (s *Server) dsoNewInstallation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.NewInstallation
 	if !shared.DecodeJSON(w, r, &in) {
@@ -410,6 +430,7 @@ func (s *Server) dsoNewInstallation(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// dsoUpdateInstallation cambia i dettagli di un'installazione, la dismette («qui non gira più») o la riattiva.
 func (s *Server) dsoUpdateInstallation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.InstallationInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -420,6 +441,8 @@ func (s *Server) dsoUpdateInstallation(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// dsoConfig legge la configurazione DevSecOps: impostazioni, ambienti, servizi e change; con summary=1 solo i
+// conteggi, con section la cronologia di quella sezione, a pagine.
 func (s *Server) dsoConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if section := r.URL.Query().Get("section"); section != "" {
@@ -434,6 +457,8 @@ func (s *Server) dsoConfig(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// dsoSaveSettings salva le impostazioni DevSecOps; i nomi degli ambienti di produzione valgono per quelli
+// creati da qui in poi.
 func (s *Server) dsoSaveSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.Settings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -444,6 +469,8 @@ func (s *Server) dsoSaveSettings(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// dsoUpdateEnvironment cambia ordine, tipo, produzione, esclusione e alias di un ambiente; risponde 204. Solo
+// chi configura DevSecOps.
 func (s *Server) dsoUpdateEnvironment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.EnvInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -454,6 +481,8 @@ func (s *Server) dsoUpdateEnvironment(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// dsoUpdateChange modifica un change, indicato anche con il suo numero o un alias. Numero e titolo li cambia
+// solo l'amministratore; la richiesta collegata anche chi lavora su di essa.
 func (s *Server) dsoUpdateChange(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.ChangeInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -506,6 +535,9 @@ func (s *Server) dsoPushLifecycle(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// pipelineCheck verifica nome, repository, applicazione ed eventuale coppia ambiente e versione di un
+// servizio, rifiutando i nomi già usati con un'altra associazione. Con il token della pipeline registra anche
+// la ricevuta; da una sessione si limita a validare.
 func (s *Server) pipelineCheck(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Environment string           `json:"environment"`
@@ -528,6 +560,8 @@ func (s *Server) pipelineCheck(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// pipelineChecks elenca le ricevute delle verifiche di pipeline più recenti, per mostrare se la pipeline ha
+// raggiunto Regia.
 func (s *Server) pipelineChecks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := devsecops.RecentPipelineChecks(r.Context(), tx)

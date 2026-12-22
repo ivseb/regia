@@ -56,12 +56,15 @@ func polJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, status, out)
 }
 
+// polGet legge la politica DevSecOps in vigore (o quella di partenza, se non ne è mai stata salvata una) con i
+// campi selezionabili; con summary=1 senza lo storico delle versioni.
 func (s *Server) polGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.PolicyState(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.URL.Query().Get("summary") != "1")
 	})
 }
 
+// polVersions elenca le versioni salvate della politica DevSecOps, a pagine.
 func (s *Server) polVersions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		page := historyPage(r)
@@ -73,6 +76,8 @@ func (s *Server) polVersions(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// polSave salva una nuova versione della politica DevSecOps se la definizione è diversa dalla corrente. Se non
+// è valida risponde 422 con l'elenco dei problemi.
 func (s *Server) polSave(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.PolicyInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -83,6 +88,8 @@ func (s *Server) polSave(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// polImpact confronta la politica salvata con una bozza (definition) e dice quante applicazioni e servizi
+// cambierebbero stato, senza salvare.
 func (s *Server) polImpact(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Definition devsecops.PolicyDef `json:"definition"`
@@ -95,6 +102,8 @@ func (s *Server) polImpact(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// polDiff confronta due versioni della politica: to è obbligatorio, from è facoltativo (0 o assente: tutto è
+// nuovo).
 func (s *Server) polDiff(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	a, _ := strconv.Atoi(r.URL.Query().Get("from"))
 	b, err := strconv.Atoi(r.URL.Query().Get("to"))
@@ -108,6 +117,7 @@ func (s *Server) polDiff(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// polVersion legge una versione della politica DevSecOps per numero.
 func (s *Server) polVersion(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("n"))
 	if err != nil || n < 1 {
@@ -119,6 +129,7 @@ func (s *Server) polVersion(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// polAdherence calcola l'aderenza del portafoglio alla politica DevSecOps.
 func (s *Server) polAdherence(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	polJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.Adherence(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
@@ -202,6 +213,8 @@ func (s *Server) requireConfigure(w http.ResponseWriter, r *http.Request, p *aut
 	return true
 }
 
+// polAdoptionOptions elenca le fonti, i repository candidati e le pull request di adozione di un'applicazione.
+// Serve poter configurare DevSecOps.
 func (s *Server) polAdoptionOptions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.requireConfigure(w, r, p) {
 		return
@@ -214,6 +227,8 @@ func (s *Server) polAdoptionOptions(w http.ResponseWriter, r *http.Request, p *a
 	shared.WriteJSON(w, http.StatusOK, o)
 }
 
+// polAdoptionSync rilegge da GitHub lo stato delle pull request di adozione di un'applicazione e restituisce
+// le adozioni aggiornate e quante ne ha controllate. Serve poter configurare DevSecOps.
 func (s *Server) polAdoptionSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.requireConfigure(w, r, p) {
 		return
@@ -231,6 +246,8 @@ func (s *Server) polAdoptionSync(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, checkedOut{Adoptions: list.Adoptions[r.PathValue("id")], Checked: n})
 }
 
+// polAdoptionRepos cerca tra i repository scoperti (parametro q) per sceglierne uno non ancora associato
+// all'applicazione. Serve poter configurare DevSecOps.
 func (s *Server) polAdoptionRepos(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !s.requireConfigure(w, r, p) {
 		return
@@ -243,6 +260,8 @@ func (s *Server) polAdoptionRepos(w http.ResponseWriter, r *http.Request, p *aut
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
+// polAdoptionPreview genera i file della pipeline per un repository e ne mostra la differenza con quello che
+// c'è, senza scrivere. Serve poter configurare DevSecOps.
 func (s *Server) polAdoptionPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.AdoptionInput
 	if !shared.DecodeJSON(w, r, &in) || !s.requireConfigure(w, r, p) {
@@ -299,6 +318,8 @@ func safeName(s string) string {
 	}, strings.ToLower(s))
 }
 
+// polAdoptionPR crea un ramo, vi scrive i file della pipeline e apre la pull request di adozione (201). Non fa
+// commit sul ramo principale e non unisce niente. Serve poter configurare DevSecOps.
 func (s *Server) polAdoptionPR(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.AdoptionInput
 	if !shared.DecodeJSON(w, r, &in) || !s.requireConfigure(w, r, p) {

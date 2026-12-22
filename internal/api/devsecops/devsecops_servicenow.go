@@ -103,6 +103,8 @@ func canReportIncident(a engine.Actor) bool {
 	return a.Has(rbac.ElementWrite) || a.Has(risk.PermIncident) || a.Has(rbac.RiskReport)
 }
 
+// snList elenca le integrazioni con ServiceNow configurate nell'organizzazione, con le opzioni che valgono per
+// tutte le integrazioni di quel tipo.
 func (s *Server) snList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.ServiceNow.List(r.Context(), p.TenantID)
 	if err != nil {
@@ -112,6 +114,7 @@ func (s *Server) snList(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, serviceNowConnectorsOut{AllowPrivate: s.ServiceNow.AllowPrivate(), BaseURL: s.Administration.BaseURL, Dev: s.ServiceNow.Dev(), Items: items, Proxy: s.ServiceNow.Proxy()})
 }
 
+// snGet restituisce una integrazione con ServiceNow per identificativo.
 func (s *Server) snGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	it, err := s.ServiceNow.Get(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -121,6 +124,7 @@ func (s *Server) snGet(w http.ResponseWriter, r *http.Request, p *auth.Principal
 	shared.WriteJSON(w, http.StatusOK, it)
 }
 
+// snCreate crea una integrazione con ServiceNow e ne restituisce l'identificativo.
 func (s *Server) snCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in snconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -134,6 +138,7 @@ func (s *Server) snCreate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
+// snUpdate modifica una integrazione con ServiceNow; risponde 204 senza corpo.
 func (s *Server) snUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in snconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -146,6 +151,7 @@ func (s *Server) snUpdate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// snDelete elimina una integrazione con ServiceNow; risponde 204 senza corpo.
 func (s *Server) snDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.ServiceNow.Delete(r.Context(), snActor(r, p), r.PathValue("id")); err != nil {
 		s.snError(w, r, err)
@@ -154,6 +160,8 @@ func (s *Server) snDelete(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// snTest prova la connessione di una integrazione con ServiceNow usando la configurazione salvata e
+// restituisce l'esito.
 func (s *Server) snTest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.ServiceNow.Test(r.Context(), snActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -163,6 +171,8 @@ func (s *Server) snTest(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// snWebhookSecret genera un nuovo segreto del webhook di ServiceNow per l'integrazione e lo restituisce una
+// volta sola, senza metterlo in cache.
 func (s *Server) snWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	secret, err := s.ServiceNow.GenerateWebhookSecret(r.Context(), snActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -173,6 +183,8 @@ func (s *Server) snWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, secretOut{Secret: secret})
 }
 
+// snServices elenca i servizi del CMDB scoperti da una integrazione con ServiceNow, con lo stato
+// dell'associazione alle applicazioni.
 func (s *Server) snServices(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.ServiceNow.Services(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -182,6 +194,7 @@ func (s *Server) snServices(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
+// snMapService conferma, ignora o annulla l'associazione di il servizio all'applicazione indicata.
 func (s *Server) snMapService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in snconn.MapInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -195,6 +208,8 @@ func (s *Server) snMapService(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// snAccept conferma in blocco le associazioni proposte per i servizi del CMDB indicati; restituisce quante ne
+// ha confermate.
 func (s *Server) snAccept(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		IDs []string `json:"ids"`
@@ -210,6 +225,8 @@ func (s *Server) snAccept(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
+// snDiscover legge da ServiceNow i servizi del CMDB e aggiorna le proposte di associazione alle applicazioni.
+// Se ServiceNow risponde con un errore, lo restituisce come errore del servizio remoto.
 func (s *Server) snDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.ServiceNow.Discover(r.Context(), snActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -219,6 +236,8 @@ func (s *Server) snDiscover(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// snSync avvia in background una sincronizzazione con ServiceNow e restituisce l'identificativo
+// dell'esecuzione (202); con full=true rilegge tutto invece di proseguire dall'ultimo punto.
 func (s *Server) snSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	run, err := s.ServiceNow.SyncNow(r.Context(), snActor(r, p), r.PathValue("id"), r.URL.Query().Get("full") == "true")
 	if err != nil {
@@ -228,6 +247,7 @@ func (s *Server) snSync(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
+// snRuns elenca le ultime sincronizzazioni di una integrazione con ServiceNow.
 func (s *Server) snRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.ServiceNow.Runs(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -259,6 +279,8 @@ func (s *Server) snIncidents(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// snChanges elenca i change letti da ServiceNow, filtrabili per integrazione e applicazione. Serve il permesso
+// di lettura degli elementi.
 func (s *Server) snChanges(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !shared.ActorOf(r, p).Has(rbac.ElementRead) {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -272,6 +294,8 @@ func (s *Server) snChanges(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// snProposal prepara la proposta di incidente di Regia a partire da un incidente di ServiceNow. Serve poter
+// segnalare incidenti.
 func (s *Server) snProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if !canReportIncident(shared.ActorOf(r, p)) {
 		s.EngineError(w, r, engine.ErrForbidden)
@@ -334,6 +358,8 @@ func (s *Server) snLink(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
+// snDecide decide se un incidente di ServiceNow conta nelle metriche DORA: counted (conta), excluded (non
+// rilevante) o pending (torna in attesa). Serve poter segnalare incidenti.
 func (s *Server) snDecide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Status string `json:"status"`
@@ -351,6 +377,8 @@ func (s *Server) snDecide(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// snWebhook riceve un evento dal webhook di ServiceNow. Non richiede sessione né token: vale la verifica del
+// segreto del webhook.
 func (s *Server) snWebhook(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, snconn.MaxWebhookBody))
 	if err != nil {

@@ -70,6 +70,8 @@ func (s *Server) gtRemote(w http.ResponseWriter, r *http.Request, err error) {
 	s.ghError(w, r, err)
 }
 
+// gtList elenca le integrazioni con Gitea configurate nell'organizzazione, con le opzioni che valgono per
+// tutte le integrazioni di quel tipo.
 func (s *Server) gtList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Gitea.List(r.Context(), p.TenantID)
 	if err != nil {
@@ -79,6 +81,7 @@ func (s *Server) gtList(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, storingConnectorsOut{AllowPrivate: s.Gitea.AllowPrivate(), BaseURL: s.Administration.BaseURL, Dev: s.Gitea.Dev(), Items: items, Storing: s.Gitea.Storing()})
 }
 
+// gtGet restituisce una integrazione con Gitea per identificativo.
 func (s *Server) gtGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	it, err := s.Gitea.Get(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -88,6 +91,7 @@ func (s *Server) gtGet(w http.ResponseWriter, r *http.Request, p *auth.Principal
 	shared.WriteJSON(w, http.StatusOK, it)
 }
 
+// gtCreate crea una integrazione con Gitea e ne restituisce l'identificativo.
 func (s *Server) gtCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in gtconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -101,6 +105,7 @@ func (s *Server) gtCreate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
+// gtUpdate modifica una integrazione con Gitea; risponde 204 senza corpo.
 func (s *Server) gtUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in gtconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -113,6 +118,7 @@ func (s *Server) gtUpdate(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// gtDelete elimina una integrazione con Gitea; risponde 204 senza corpo.
 func (s *Server) gtDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Gitea.Delete(r.Context(), gtActor(r, p), r.PathValue("id")); err != nil {
 		s.gtError(w, r, err)
@@ -121,6 +127,8 @@ func (s *Server) gtDelete(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// gtTest prova la connessione di una integrazione con Gitea usando la configurazione salvata e restituisce
+// l'esito.
 func (s *Server) gtTest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.Gitea.Test(r.Context(), gtActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -130,6 +138,8 @@ func (s *Server) gtTest(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// gtWebhookSecret genera un nuovo segreto del webhook di Gitea per l'integrazione e lo restituisce una volta
+// sola, senza metterlo in cache.
 func (s *Server) gtWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	secret, err := s.Gitea.GenerateWebhookSecret(r.Context(), gtActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -140,6 +150,8 @@ func (s *Server) gtWebhookSecret(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, secretOut{Secret: secret})
 }
 
+// gtRepos elenca i repository scoperti da una integrazione con Gitea, con lo stato dell'associazione alle
+// applicazioni.
 func (s *Server) gtRepos(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Gitea.Repos(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -149,6 +161,8 @@ func (s *Server) gtRepos(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
+// gtDiscover legge da Gitea i repository e aggiorna le proposte di associazione alle applicazioni. Se Gitea
+// risponde con un errore, lo restituisce come errore del servizio remoto.
 func (s *Server) gtDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.Gitea.Discover(r.Context(), gtActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -158,6 +172,7 @@ func (s *Server) gtDiscover(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// gtMapRepo conferma, ignora o annulla l'associazione di il repository all'applicazione indicata.
 func (s *Server) gtMapRepo(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in gtconn.MapInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -185,6 +200,8 @@ func (s *Server) gtTagFilter(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// gtAccept conferma in blocco le associazioni proposte per i repository indicati; restituisce quante ne ha
+// confermate.
 func (s *Server) gtAccept(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		IDs []string `json:"ids"`
@@ -200,6 +217,8 @@ func (s *Server) gtAccept(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
+// gtSync avvia in background una sincronizzazione con Gitea e restituisce l'identificativo dell'esecuzione
+// (202); con full=true rilegge tutto invece di proseguire dall'ultimo punto.
 func (s *Server) gtSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	run, err := s.Gitea.SyncNow(r.Context(), gtActor(r, p), r.PathValue("id"), r.URL.Query().Get("full") == "true")
 	if err != nil {
@@ -209,6 +228,7 @@ func (s *Server) gtSync(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
+// gtRuns elenca le ultime sincronizzazioni di una integrazione con Gitea.
 func (s *Server) gtRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Gitea.Runs(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -218,6 +238,8 @@ func (s *Server) gtRuns(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
+// gtPreview prova un profilo di lettura su il repository senza salvare nulla e mostra che cosa Regia ne
+// ricaverebbe.
 func (s *Server) gtPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in gtconn.PreviewInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -231,10 +253,13 @@ func (s *Server) gtPreview(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// gtPresets elenca i profili predefiniti di lettura per Gitea.
 func (s *Server) gtPresets(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.WriteJSON(w, http.StatusOK, presetsOut{Presets: gtconn.Presets()})
 }
 
+// gtWebhook riceve un evento dal webhook di Gitea. Non richiede sessione né token: vale la verifica del
+// segreto del webhook. Risponde con l'esito della gestione dell'evento.
 func (s *Server) gtWebhook(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, gtconn.MaxWebhookBody))
 	if err != nil {

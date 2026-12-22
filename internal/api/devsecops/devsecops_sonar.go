@@ -59,6 +59,8 @@ func (s *Server) sonarRemote(w http.ResponseWriter, r *http.Request, err error) 
 	s.ghError(w, r, err)
 }
 
+// sonarList elenca le integrazioni con SonarQube configurate nell'organizzazione, con le opzioni che valgono
+// per tutte le integrazioni di quel tipo.
 func (s *Server) sonarList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Sonar.List(r.Context(), p.TenantID)
 	if err != nil {
@@ -68,6 +70,7 @@ func (s *Server) sonarList(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, proxyConnectorsOut{AllowPrivate: s.Sonar.AllowPrivate(), Dev: s.Sonar.Dev(), Items: items, Proxy: s.Sonar.Proxy()})
 }
 
+// sonarGet restituisce una integrazione con SonarQube per identificativo.
 func (s *Server) sonarGet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	it, err := s.Sonar.Get(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -77,6 +80,7 @@ func (s *Server) sonarGet(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	shared.WriteJSON(w, http.StatusOK, it)
 }
 
+// sonarCreate crea una integrazione con SonarQube e ne restituisce l'identificativo.
 func (s *Server) sonarCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sonarconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -90,6 +94,7 @@ func (s *Server) sonarCreate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusCreated, idOut{ID: id})
 }
 
+// sonarUpdate modifica una integrazione con SonarQube; risponde 204 senza corpo.
 func (s *Server) sonarUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sonarconn.Input
 	if !shared.DecodeJSON(w, r, &in) {
@@ -102,6 +107,7 @@ func (s *Server) sonarUpdate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// sonarDelete elimina una integrazione con SonarQube; risponde 204 senza corpo.
 func (s *Server) sonarDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Sonar.Delete(r.Context(), sonarActor(r, p), r.PathValue("id")); err != nil {
 		s.snError(w, r, err)
@@ -110,6 +116,8 @@ func (s *Server) sonarDelete(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// sonarTest prova la connessione di una integrazione con SonarQube usando la configurazione salvata e
+// restituisce l'esito.
 func (s *Server) sonarTest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.Sonar.Test(r.Context(), sonarActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -119,6 +127,8 @@ func (s *Server) sonarTest(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// sonarProjects elenca i progetti scoperti da una integrazione con SonarQube, con lo stato dell'associazione
+// alle applicazioni.
 func (s *Server) sonarProjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Sonar.Projects(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -128,6 +138,7 @@ func (s *Server) sonarProjects(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, itemsOut{Items: items})
 }
 
+// sonarMapProject conferma, ignora o annulla l'associazione di il progetto all'applicazione indicata.
 func (s *Server) sonarMapProject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sonarconn.MapInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -141,6 +152,8 @@ func (s *Server) sonarMapProject(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// sonarAccept conferma in blocco le associazioni proposte per i progetti indicati; restituisce quante ne ha
+// confermate.
 func (s *Server) sonarAccept(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		IDs []string `json:"ids"`
@@ -156,6 +169,8 @@ func (s *Server) sonarAccept(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusOK, confirmedOut{Confirmed: n})
 }
 
+// sonarDiscover legge da SonarQube i progetti e aggiorna le proposte di associazione alle applicazioni. Se
+// SonarQube risponde con un errore, lo restituisce come errore del servizio remoto.
 func (s *Server) sonarDiscover(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	res, err := s.Sonar.Discover(r.Context(), sonarActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -165,6 +180,8 @@ func (s *Server) sonarDiscover(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, res)
 }
 
+// sonarSync avvia in background una sincronizzazione con SonarQube e restituisce l'identificativo
+// dell'esecuzione (202).
 func (s *Server) sonarSync(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	run, err := s.Sonar.SyncNow(r.Context(), sonarActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -174,6 +191,7 @@ func (s *Server) sonarSync(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	shared.WriteJSON(w, http.StatusAccepted, runOut{RunID: run})
 }
 
+// sonarRuns elenca le ultime sincronizzazioni di una integrazione con SonarQube.
 func (s *Server) sonarRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Sonar.Runs(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {

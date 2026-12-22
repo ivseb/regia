@@ -24,6 +24,8 @@ func (s *Server) githubAppRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+b+"/integrations/{id}/actions-app", shared.AdminSession(s.ghRemoveActionsApp))
 }
 
+// ghManifestStart prepara la creazione guidata di una GitHub App per Regia e restituisce l'indirizzo della
+// pagina che manda il manifest a GitHub.
 func (s *Server) ghManifestStart(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in ghconn.ManifestInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -94,6 +96,8 @@ func (s *Server) ghBackToConfig(w http.ResponseWriter, r *http.Request, integrat
 	http.Redirect(w, r, githubConfigPage+"?"+q.Encode(), http.StatusSeeOther)
 }
 
+// ghManifestCallback completa la creazione della GitHub App: scambia il codice restituito da GitHub, salva le
+// credenziali nell'integrazione e rimanda alla pagina di installazione su GitHub.
 func (s *Server) ghManifestCallback(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	install, id, err := s.GitHub.CompleteManifest(r.Context(), ghActor(r, p), q.Get("state"), q.Get("code"))
@@ -104,6 +108,8 @@ func (s *Server) ghManifestCallback(w http.ResponseWriter, r *http.Request, p *a
 	http.Redirect(w, r, install, http.StatusSeeOther)
 }
 
+// ghManifestSetup registra l'installazione della GitHub App al ritorno da GitHub e rimanda alla pagina di
+// configurazione con l'esito.
 func (s *Server) ghManifestSetup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	id, kind, err := s.GitHub.CompleteInstall(r.Context(), ghActor(r, p), q.Get("state"), q.Get("installation_id"))
@@ -115,6 +121,8 @@ func (s *Server) ghManifestSetup(w http.ResponseWriter, r *http.Request, p *auth
 	http.Redirect(w, r, githubConfigPage+"?"+v.Encode(), http.StatusSeeOther)
 }
 
+// ghRemoveActionsApp scollega la App «azioni» da una integrazione GitHub; la App resta su GitHub e va
+// disinstallata là. Risponde 204 senza corpo.
 func (s *Server) ghRemoveActionsApp(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.GitHub.RemoveActionsApp(r.Context(), ghActor(r, p), r.PathValue("id")); err != nil {
 		s.ghError(w, r, err)

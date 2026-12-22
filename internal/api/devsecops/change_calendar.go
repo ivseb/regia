@@ -27,6 +27,9 @@ func (s *Server) changeCalendarRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/change-blackouts/{id}", shared.InTenant(s.blackoutDelete))
 }
 
+// changeCalendar restituisce il calendario dei change tra le date from e to (AAAA-MM-GG; senza parametri, il
+// mese corrente), con i rilasci pianificati e i blocchi che cadono nell'intervallo. L'intervallo va da un
+// giorno a un anno; serve il permesso di lettura di DevSecOps.
 func (s *Server) changeCalendar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	a := shared.ActorOf(r, p)
 	if !a.Has(devsecops.PermRead) {
@@ -65,6 +68,8 @@ func mustDate(s string) time.Time {
 	return t
 }
 
+// blackoutList elenca i blocchi del calendario dei change (periodi in cui non si rilascia). Serve il permesso
+// di lettura di DevSecOps.
 func (s *Server) blackoutList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if !shared.ActorOf(r, p).Has(devsecops.PermRead) {
@@ -75,6 +80,7 @@ func (s *Server) blackoutList(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// blackoutCreate crea un blocco del calendario dei change e restituisce quello creato (201).
 func (s *Server) blackoutCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.BlackoutInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -85,6 +91,7 @@ func (s *Server) blackoutCreate(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// blackoutUpdate modifica un blocco del calendario dei change e restituisce quello aggiornato.
 func (s *Server) blackoutUpdate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.BlackoutInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -95,6 +102,7 @@ func (s *Server) blackoutUpdate(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// blackoutDelete toglie un blocco del calendario dei change; risponde 204 senza corpo.
 func (s *Server) blackoutDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
 		return struct{}{}, devsecops.DeleteBlackout(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))

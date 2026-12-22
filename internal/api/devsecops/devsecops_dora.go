@@ -22,6 +22,9 @@ func (s *Server) doraRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/devsecops/dora/recompute", shared.InTenant(s.doraRecompute))
 }
 
+// doraDashboard restituisce il cruscotto DORA per periodo (predefinito: mese) e ambito (predefinito:
+// organizzazione): i quattro indicatori dell'ultimo periodo concluso, le serie dei grafici e l'eventuale
+// confronto tra soggetti.
 func (s *Server) doraDashboard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	period, scope := q.Get("period"), q.Get("scope")
@@ -42,6 +45,8 @@ func (s *Server) doraDashboard(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// doraDrilldown ricalcola dal dato grezzo un periodo di un soggetto DORA e ne elenca i deploy e gli incidenti.
+// Richiede il parametro at (data e ora ISO 8601).
 func (s *Server) doraDrilldown(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	at, err := time.Parse(time.RFC3339, q.Get("at"))
@@ -61,12 +66,15 @@ func (s *Server) doraDrilldown(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// doraSettings restituisce le impostazioni DORA dell'organizzazione: soglie, finestra di calcolo e parole che
+// segnalano un fallimento.
 func (s *Server) doraSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.DoraSettings(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
 	})
 }
 
+// doraSaveSettings salva le impostazioni DORA e ricalcola i punti.
 func (s *Server) doraSaveSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.DoraSettings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -77,6 +85,8 @@ func (s *Server) doraSaveSettings(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// doraPreview mostra l'effetto di impostazioni DORA proposte senza salvarle, calcolato sul periodo indicato
+// (predefinito: mese).
 func (s *Server) doraPreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Period   string                 `json:"period"`
@@ -94,6 +104,7 @@ func (s *Server) doraPreview(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// doraRecompute ricalcola a richiesta i punti DORA di tutta la finestra. Serve devsecops.admin o tenant.admin.
 func (s *Server) doraRecompute(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.Recompute(r.Context(), tx, shared.ActorOf(r, p))

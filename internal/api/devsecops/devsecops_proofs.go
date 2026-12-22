@@ -21,6 +21,8 @@ func (s *Server) proofRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/tenant/cve-gaps/{id}", shared.Can(rbac.TenantAdmin, s.getCVEGap))
 }
 
+// vulnHandoff registra un passaggio di consegne su una vulnerabilità: la assegna al titolare indicato, con un
+// sostituto; risponde 204. Titolare e sostituto devono essere diversi e attivi.
 func (s *Server) vulnHandoff(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.HandoffInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -31,6 +33,8 @@ func (s *Server) vulnHandoff(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// artifactProofs restituisce le prove di un artefatto, individuato da servizio, versione, digest e commit; se
+// non individuano un solo rilascio risponde con errore.
 func (s *Server) artifactProofs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	key := devsecops.ArtifactKey{Service: q.Get("service"), Version: q.Get("version"), Digest: q.Get("digest"), Commit: q.Get("commit")}
@@ -39,6 +43,8 @@ func (s *Server) artifactProofs(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// addArtifactProof registra una prova su un artefatto e la scrive nel registro (201). Le prove API le
+// inserisce solo chi cura la sicurezza o l'architettura.
 func (s *Server) addArtifactProof(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.ArtifactInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -50,6 +56,7 @@ func (s *Server) addArtifactProof(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// waiveArtifact concede una deroga a una prova API bloccante (201). Solo chi cura la sicurezza.
 func (s *Server) waiveArtifact(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.ArtifactWaiver
 	if !shared.DecodeJSON(w, r, &in) {
@@ -61,6 +68,8 @@ func (s *Server) waiveArtifact(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// serviceExposure elenca per ambiente l'ultima installazione riuscita di un servizio con le CVE dei rapporti
+// recenti.
 func (s *Server) serviceExposure(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.DevSecOps.ServiceExposures(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("service"))

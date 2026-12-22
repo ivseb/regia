@@ -65,6 +65,8 @@ func (s *Server) dsoRenovateConfig(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusOK, dependencyViewOut{Application: v.AppKey, Comparison: v.Comparison, Config: v.Config, Criticality: v.Criticality, Locks: v.Locks, Path: v.Path, Service: v.Service})
 }
 
+// dsoPushDependencyUpdates riceve dalla pipeline gli aggiornamenti di dipendenze aperti di un servizio.
+// Risponde 202 se qualcosa è cambiato, 200 se erano già noti.
 func (s *Server) dsoPushDependencyUpdates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Format string `json:"format"`
@@ -78,6 +80,8 @@ func (s *Server) dsoPushDependencyUpdates(w http.ResponseWriter, r *http.Request
 	})
 }
 
+// dsoDependencyUpdates elenca gli aggiornamenti di dipendenze aperti di un'applicazione o di un servizio
+// (senza filtri, tutti); con risky=1 solo quelli da guardare.
 func (s *Server) dsoDependencyUpdates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -86,6 +90,9 @@ func (s *Server) dsoDependencyUpdates(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// dsoRenovateService calcola la configurazione di Renovate di un servizio (per identificativo, nome o
+// repository). Se il collegamento per aprire le pull request non è configurato, repository e canale della pull
+// request non compaiono.
 func (s *Server) dsoRenovateService(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		v, err := s.DevSecOps.RenovateForService(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -199,12 +206,14 @@ func (s *Server) dsoRenovatePropose(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// vulnRenovatePolicy legge la politica di Renovate dell'organizzazione.
 func (s *Server) vulnRenovatePolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.GetRenovatePolicy(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// vulnSaveRenovatePolicy salva la politica di Renovate. Solo chi cura la sicurezza.
 func (s *Server) vulnSaveRenovatePolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.RenovatePolicy
 	if !shared.DecodeJSON(w, r, &in) {
@@ -215,6 +224,8 @@ func (s *Server) vulnSaveRenovatePolicy(w http.ResponseWriter, r *http.Request, 
 	})
 }
 
+// vulnCampaigns elenca le campagne di correzione con l'avanzamento, prima quelle aperte per scadenza; filtri
+// per stato e CVE.
 func (s *Server) vulnCampaigns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -227,6 +238,7 @@ func (s *Server) vulnCampaigns(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// vulnOpenCampaign apre una campagna di correzione (201). Solo chi cura la sicurezza.
 func (s *Server) vulnOpenCampaign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.CampaignInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -237,12 +249,15 @@ func (s *Server) vulnOpenCampaign(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// vulnCampaign legge una campagna di correzione per identificativo o numero (CMP-n), con i suoi bersagli.
 func (s *Server) vulnCampaign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.CampaignDetail(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// vulnCloseCampaign chiude una campagna di correzione; se non tutti i bersagli sono chiusi o esclusi serve una
+// nota.
 func (s *Server) vulnCloseCampaign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note string `json:"note"`
@@ -255,6 +270,8 @@ func (s *Server) vulnCloseCampaign(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// vulnRecipes elenca le ricette di correzione e le strategie disponibili; con package le ricette di quel
+// pacchetto vengono prima.
 func (s *Server) vulnRecipes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.DevSecOps.ListRecipes(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("package"))
@@ -262,6 +279,7 @@ func (s *Server) vulnRecipes(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// vulnSaveRecipe crea (POST) o modifica (PUT) una ricetta di correzione. Solo chi cura la sicurezza.
 func (s *Server) vulnSaveRecipe(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.RecipeInput
 	if !shared.DecodeJSON(w, r, &in) {

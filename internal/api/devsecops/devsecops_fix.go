@@ -25,6 +25,8 @@ func (s *Server) devsecopsFixRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/devsecops/vuln/config/fix-policy", shared.InTenant(s.vulnSaveFixPolicy))
 }
 
+// dsoPushFixAttempt riceve dalla pipeline il resoconto di un tentativo di correzione; lo stesso tentativo si
+// aggiorna e il verdetto si ricalcola.
 func (s *Server) dsoPushFixAttempt(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Format string `json:"format"`
@@ -38,6 +40,8 @@ func (s *Server) dsoPushFixAttempt(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// dsoFixLocks elenca i pacchetti delle correzioni in corso di un repository o di un servizio e la regola
+// pronta per Renovate.
 func (s *Server) dsoFixLocks(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		q := r.URL.Query()
@@ -45,6 +49,8 @@ func (s *Server) dsoFixLocks(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// vulnFixes elenca le correzioni, prima quelle che aspettano una firma; filtri per stato, verdetto,
+// applicazione, servizio e testo.
 func (s *Server) vulnFixes(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	n := func(k string) int { v, _ := strconv.Atoi(q.Get(k)); return v }
@@ -55,12 +61,14 @@ func (s *Server) vulnFixes(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// vulnFix legge una correzione per identificativo o numero (FX-n).
 func (s *Server) vulnFix(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.FixDetail(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// vulnDecideFix firma o respinge una correzione gialla o rossa, con una nota.
 func (s *Server) vulnDecideFix(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Decision string `json:"decision"`
@@ -74,6 +82,8 @@ func (s *Server) vulnDecideFix(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// vulnWithdrawFix ritira una correzione che ha rotto qualcosa o che non va più rilasciata; l'orologio delle
+// vulnerabilità non si ferma.
 func (s *Server) vulnWithdrawFix(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note string `json:"note"`
@@ -86,6 +96,7 @@ func (s *Server) vulnWithdrawFix(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// vulnOverrideDebts elenca gli override ancora aperti, i più vecchi prima, a pagine.
 func (s *Server) vulnOverrideDebts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		page := historyPage(r)
@@ -94,12 +105,15 @@ func (s *Server) vulnOverrideDebts(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// vulnFixPolicy legge la politica del verdetto delle correzioni.
 func (s *Server) vulnFixPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		return s.DevSecOps.GetFixPolicy(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// vulnSaveFixPolicy salva la politica del verdetto e rivaluta i tentativi ancora in corso; restituisce la
+// politica e quanti ne ha ricalcolati.
 func (s *Server) vulnSaveFixPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in devsecops.FixPolicy
 	if !shared.DecodeJSON(w, r, &in) {

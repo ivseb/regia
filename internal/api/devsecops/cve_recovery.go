@@ -79,6 +79,9 @@ func inspectGap(ctx context.Context, tx pgx.Tx, id string, lock bool) (*gapStatu
 	return &g, nil
 }
 
+// getCVEGap restituisce un intervallo di sospensione della ricezione delle CVE già ripreso, con le fonti da
+// confrontare e le ricevute arrivate dopo la ripresa; se la verifica è chiusa, il confronto salvato. Riservato
+// agli amministratori.
 func (s *Server) getCVEGap(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) { return inspectGap(r.Context(), tx, r.PathValue("id"), false) })
 }
@@ -221,6 +224,8 @@ func reconcileRecoverySources(sources []sourceRecovery, submitted []recoveryMani
 	return count, nil
 }
 
+// cveRecoveryHistory elenca le ultime verifiche chiuse dopo una sospensione della ricezione delle CVE.
+// Riservato agli amministratori.
 func (s *Server) cveRecoveryHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		list, err := devsecops.CVEGapHistory(r.Context(), tx)
