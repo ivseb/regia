@@ -190,103 +190,133 @@ func productOf(b *BoardService) string { return productKey(b.AppRef, b.ID) }
 
 // decisionsOf sono le cose da decidere di un servizio.
 func decisionsOf(b *BoardService, now time.Time, staleDays int, ivs []Intervention, groups []RelGroup) []Decision {
-	out := []Decision{}
-	soon := now.AddDate(0, 0, decisionSoonDays)
-	isSoon := func(t *time.Time) bool { return t != nil && t.Before(soon) }
-	group := func(key string) *RelGroup {
-		for i := range groups {
-			if groups[i].Key == key {
-				return &groups[i]
-			}
-		}
-		return nil
-	}
+	c := &decisionCollector{b: b, now: now, staleDays: staleDays, ivs: ivs, groups: groups, out: []Decision{}, soon: now.AddDate(0, 0, decisionSoonDays)}
+	c.vulnerabilities()
+	c.waiting()
+	c.branches()
+	c.preparedReleases()
+	c.neverScanned()
+	return c.out
+}
 
-	// Vulnerabilità. Un solo rigo per ciò che si fa in una volta: gli aggiornamenti di un servizio stanno insieme.
+// decisionCollector tiene i dati del servizio e le decisioni raccolte finora: l'ordine dei passi è l'ordine delle voci.
+type decisionCollector struct {
+	b         *BoardService
+	now       time.Time
+	staleDays int
+	ivs       []Intervention
+	groups    []RelGroup
+	soon      time.Time
+	out       []Decision
+}
+
+func (c *decisionCollector) isSoon(t *time.Time) bool { return t != nil && t.Before(c.soon) }
+
+func (c *decisionCollector) group(key string) *RelGroup {
+	for i := range c.groups {
+		if c.groups[i].Key == key {
+			return &c.groups[i]
+		}
+	}
+	return nil
+}
+
+// vulnerabilities produce un solo rigo per ciò che si fa in una volta: gli aggiornamenti di un servizio stanno insieme.
+func (c *decisionCollector) vulnerabilities() {
 	var libs, dues []Intervention
-	waitingSaid := map[string]bool{}
-	for _, it := range ivs {
+	for _, it := range c.ivs {
 		switch {
 		case it.State == InterventionReady:
-			// Corretta, ma la scadenza arriva prima che la versione esca.
-			if it.DueAt == nil || !isSoon(it.DueAt) {
-				continue
-			}
-			g := group(it.Release)
-			if g != nil && g.PlannedFor != nil && g.PlannedFor.After(*it.DueAt) {
-				out = append(out, Decision{Code: "late_release", N: it.Count, Critical: it.Critical, High: it.High, Version: it.Target, DueAt: it.DueAt, PlannedAt: g.PlannedFor,
-					Urgent: true, Panel: "releases", Release: it.Release, Name: g.Title})
-			}
-			waitingSaid[it.Target] = true
+			c.lateRelease(it)
 		case it.State != InterventionTodo:
 		case it.Kind == "secret":
 			d := Decision{Code: "secret", Name: it.Title, DueAt: it.DueAt, Urgent: true, Action: "assign", Panel: "vulnerabilities", Finding: it.ID}
 			if !it.InProgress {
-				out = append(out, d)
+				c.out = append(c.out, d)
 			}
 		case it.Kind == "code" || it.Kind == "config" || it.Kind == "license":
-			if isSoon(it.DueAt) && !it.InProgress {
+			if c.isSoon(it.DueAt) && !it.InProgress {
 				dues = append(dues, it)
 			}
 		case it.Kind == "vendor":
-			code := "vendor"
-			if it.KEV {
-				code = "kev"
-			} else if it.Target == "" && !isSoon(it.DueAt) {
-				continue // nessuna versione nuova da installare: si tiene d'occhio
-			}
-			d := Decision{Code: code, N: it.Count, Critical: it.Critical, High: it.High, Version: it.Target, Current: it.Current, DueAt: it.DueAt, Urgent: it.KEV || isSoon(it.DueAt), Panel: "vulnerabilities"}
-			if it.Update != nil && it.Update.State == "pending_approval" {
-				d.Action, d.Update = "renovate", it.Update.ID
-			} else if it.Update != nil {
-				d.URL = it.Update.URL
-			}
-			out = append(out, d)
+			c.vendor(it)
 		case it.Kind == RemedyImage:
-			out = append(out, Decision{Code: "rebuild", N: it.Count, Critical: it.Critical, High: it.High, DueAt: it.DueAt, Urgent: it.KEV || isSoon(it.DueAt), Action: "rebuild_image", Panel: "vulnerabilities"})
+			c.out = append(c.out, Decision{Code: "rebuild", N: it.Count, Critical: it.Critical, High: it.High, DueAt: it.DueAt, Urgent: it.KEV || c.isSoon(it.DueAt), Action: "rebuild_image", Panel: "vulnerabilities"})
 		default:
 			libs = append(libs, it)
 		}
 	}
-	merge := func(code string, l []Intervention) {
-		if len(l) == 0 {
-			return
-		}
-		d := Decision{Code: code, N: len(l), Panel: "vulnerabilities"}
-		for _, it := range l {
-			d.Count, d.Critical, d.High = d.Count+it.Count, d.Critical+it.Critical, d.High+it.High
-			if it.DueAt != nil && (d.DueAt == nil || it.DueAt.Before(*d.DueAt)) {
-				d.DueAt = it.DueAt
-			}
-			d.Urgent = d.Urgent || it.KEV || isSoon(it.DueAt)
-		}
-		if len(l) == 1 {
-			it := l[0]
-			d.Name, d.Current, d.Version = it.Package, it.Current, it.Target
-			if it.Title != "" {
-				d.Name, d.Finding = it.Title, it.ID
-			}
-			if it.Update != nil && it.Update.State == "pending_approval" {
-				d.Action, d.Update = "renovate", it.Update.ID
-			} else if it.Update != nil {
-				d.URL = it.Update.URL
-			}
-		}
-		out = append(out, d)
-	}
 	// Le librerie contano se c'è qualcosa di critico o alto, o una scadenza: le altre restano nel pannello.
 	libs = slices.DeleteFunc(libs, func(it Intervention) bool {
-		return it.InProgress || it.Critical+it.High == 0 && !isSoon(it.DueAt) && !it.KEV || it.Update != nil && it.Update.State == "open"
+		return it.InProgress || it.Critical+it.High == 0 && !c.isSoon(it.DueAt) && !it.KEV || it.Update != nil && it.Update.State == "open"
 	})
-	merge("updates", libs)
-	merge("due", dues)
+	c.mergeInterventions("updates", libs)
+	c.mergeInterventions("due", dues)
+}
 
-	// Approvata e non installata.
+// lateRelease segnala la correzione pronta la cui scadenza arriva prima che la versione esca.
+func (c *decisionCollector) lateRelease(it Intervention) {
+	if it.DueAt == nil || !c.isSoon(it.DueAt) {
+		return
+	}
+	g := c.group(it.Release)
+	if g != nil && g.PlannedFor != nil && g.PlannedFor.After(*it.DueAt) {
+		c.out = append(c.out, Decision{Code: "late_release", N: it.Count, Critical: it.Critical, High: it.High, Version: it.Target, DueAt: it.DueAt, PlannedAt: g.PlannedFor,
+			Urgent: true, Panel: "releases", Release: it.Release, Name: g.Title})
+	}
+}
+
+func (c *decisionCollector) vendor(it Intervention) {
+	code := "vendor"
+	if it.KEV {
+		code = "kev"
+	} else if it.Target == "" && !c.isSoon(it.DueAt) {
+		return // nessuna versione nuova da installare: si tiene d'occhio
+	}
+	d := Decision{Code: code, N: it.Count, Critical: it.Critical, High: it.High, Version: it.Target, Current: it.Current, DueAt: it.DueAt, Urgent: it.KEV || c.isSoon(it.DueAt), Panel: "vulnerabilities"}
+	if it.Update != nil && it.Update.State == "pending_approval" {
+		d.Action, d.Update = "renovate", it.Update.ID
+	} else if it.Update != nil {
+		d.URL = it.Update.URL
+	}
+	c.out = append(c.out, d)
+}
+
+func (c *decisionCollector) mergeInterventions(code string, l []Intervention) {
+	if len(l) == 0 {
+		return
+	}
+	d := Decision{Code: code, N: len(l), Panel: "vulnerabilities"}
+	for _, it := range l {
+		d.Count, d.Critical, d.High = d.Count+it.Count, d.Critical+it.Critical, d.High+it.High
+		if it.DueAt != nil && (d.DueAt == nil || it.DueAt.Before(*d.DueAt)) {
+			d.DueAt = it.DueAt
+		}
+		d.Urgent = d.Urgent || it.KEV || c.isSoon(it.DueAt)
+	}
+	if len(l) == 1 {
+		it := l[0]
+		d.Name, d.Current, d.Version = it.Package, it.Current, it.Target
+		if it.Title != "" {
+			d.Name, d.Finding = it.Title, it.ID
+		}
+		if it.Update != nil && it.Update.State == "pending_approval" {
+			d.Action, d.Update = "renovate", it.Update.ID
+		} else if it.Update != nil {
+			d.URL = it.Update.URL
+		}
+	}
+	c.out = append(c.out, d)
+}
+
+// waiting raccoglie ciò che è approvato e non installato.
+func (c *decisionCollector) waiting() {
+	b := c.b
 	for _, w := range b.Waiting {
 		if !w.Production {
 			continue
 		}
-		d := Decision{Code: "waiting", Version: w.Version, Env: w.Env, Name: w.Note, Days: DaysSince(now, w.At), Since: &w.At, Panel: "environments"}
+		d := Decision{Code: "waiting", Version: w.Version, Env: w.Env, Name: w.Note, Days: DaysSince(c.now, w.At), Since: &w.At, Panel: "environments"}
 		for _, r := range b.Running {
 			if r.EnvID == w.EnvID {
 				d.Current = r.Version
@@ -298,47 +328,29 @@ func decisionsOf(b *BoardService, now time.Time, staleDays int, ivs []Interventi
 				}
 			}
 		}
-		for _, it := range ivs {
+		for _, it := range c.ivs {
 			if it.State == InterventionReady && strings.EqualFold(it.Target, w.Version) {
 				d.DueAt = it.DueAt
 			}
 		}
-		if w.Note == "" || d.Days >= 7 || isSoon(d.DueAt) { // se c'è scritto perché aspetta, si dice solo quando diventa lunga
-			d.Urgent = isSoon(d.DueAt)
-			out = append(out, d)
+		if w.Note == "" || d.Days >= 7 || c.isSoon(d.DueAt) { // se c'è scritto perché aspetta, si dice solo quando diventa lunga
+			d.Urgent = c.isSoon(d.DueAt)
+			c.out = append(c.out, d)
 		}
 	}
+}
 
-	// Rami.
+func (c *decisionCollector) branches() {
 	var blocked, neverRan, ready []Attention
-	rows, _, _ := b.DevBranches(now, staleDays)
+	rows, _, _ := c.b.DevBranches(c.now, c.staleDays)
 	for _, r := range rows {
 		a := r.Attention
 		if a == nil {
 			continue
 		}
-		at := r.LastAt
-		if r.Pipeline.At != nil {
-			at = *r.Pipeline.At
-		}
 		switch a.Code {
-		case "hotfix":
-			// Se c'è un rilascio in arrivo che non la contiene, va detto prima che esca.
-			urgent := false
-			for _, g := range groups {
-				for _, m := range g.Missing {
-					urgent = urgent || m.Code == "hotfix" && slices.Contains(m.Names, b.Name)
-				}
-			}
-			out = append(out, Decision{Code: "hotfix", Name: r.Ref, Version: a.Name, Urgent: urgent, Panel: "development", Branch: r.Ref, URL: r.URL})
-		case "unmerged":
-			out = append(out, Decision{Code: "unmerged", Name: r.Ref, Version: a.Name, N: a.N, Panel: "development", Branch: r.Ref, URL: r.URL})
-		case "failed":
-			if r.Lasting {
-				out = append(out, Decision{Code: "failed", Name: a.Name, Branch: r.Ref, Days: a.Days, Since: &at, Action: "rerun", Panel: "development", URL: r.URL})
-			}
-		case "new_vulns":
-			out = append(out, Decision{Code: "new_vulns", Name: r.Ref, N: a.N, Branch: r.Ref, Panel: "development", URL: r.URL})
+		case "hotfix", "unmerged", "failed", "new_vulns", "never_scanned":
+			c.branchDecision(r, a)
 		case "blocked":
 			blocked = append(blocked, *a)
 		case "never_ran":
@@ -347,8 +359,6 @@ func decisionsOf(b *BoardService, now time.Time, staleDays int, ivs []Interventi
 			}
 		case "ready":
 			ready = append(ready, *a)
-		case "never_scanned":
-			out = append(out, Decision{Code: "never_scanned", Branch: r.Ref, Action: "rescan", Panel: "development"})
 		}
 	}
 	for code, l := range map[string][]Attention{"blocked": blocked, "never_ran": neverRan, "ready": ready} {
@@ -362,19 +372,50 @@ func decisionsOf(b *BoardService, now time.Time, staleDays int, ivs []Interventi
 		if len(l) == 1 {
 			d.Update = l[0].Update
 		}
-		out = append(out, d)
+		c.out = append(c.out, d)
 	}
+}
 
-	// Rilasci preparati a cui manca qualcosa. Uno solo già detto come «approvato e non installato» non si ripete.
-	for _, g := range groups {
-		if g.Done || !slices.ContainsFunc(g.Components, func(c RelComponent) bool { return c.ServiceID == b.ID }) {
+// branchDecision traduce un ramo che merita attenzione, una decisione per ramo.
+func (c *decisionCollector) branchDecision(r DevBranch, a *Attention) {
+	at := r.LastAt
+	if r.Pipeline.At != nil {
+		at = *r.Pipeline.At
+	}
+	switch a.Code {
+	case "hotfix":
+		// Se c'è un rilascio in arrivo che non la contiene, va detto prima che esca.
+		urgent := false
+		for _, g := range c.groups {
+			for _, m := range g.Missing {
+				urgent = urgent || m.Code == "hotfix" && slices.Contains(m.Names, c.b.Name)
+			}
+		}
+		c.out = append(c.out, Decision{Code: "hotfix", Name: r.Ref, Version: a.Name, Urgent: urgent, Panel: "development", Branch: r.Ref, URL: r.URL})
+	case "unmerged":
+		c.out = append(c.out, Decision{Code: "unmerged", Name: r.Ref, Version: a.Name, N: a.N, Panel: "development", Branch: r.Ref, URL: r.URL})
+	case "failed":
+		if r.Lasting {
+			c.out = append(c.out, Decision{Code: "failed", Name: a.Name, Branch: r.Ref, Days: a.Days, Since: &at, Action: "rerun", Panel: "development", URL: r.URL})
+		}
+	case "new_vulns":
+		c.out = append(c.out, Decision{Code: "new_vulns", Name: r.Ref, N: a.N, Branch: r.Ref, Panel: "development", URL: r.URL})
+	case "never_scanned":
+		c.out = append(c.out, Decision{Code: "never_scanned", Branch: r.Ref, Action: "rescan", Panel: "development"})
+	}
+}
+
+// preparedReleases segnala i rilasci preparati a cui manca qualcosa. Uno solo già detto come «approvato e non installato» non si ripete.
+func (c *decisionCollector) preparedReleases() {
+	for _, g := range c.groups {
+		if g.Done || !slices.ContainsFunc(g.Components, func(rc RelComponent) bool { return rc.ServiceID == c.b.ID }) {
 			continue
 		}
-		if slices.ContainsFunc(g.Components, func(c RelComponent) bool { return len(c.Waiting) > 0 }) {
+		if slices.ContainsFunc(g.Components, func(rc RelComponent) bool { return len(rc.Waiting) > 0 }) {
 			continue
 		}
 		// Una versione solo pubblicata, senza change e senza niente da firmare, non chiede una decisione.
-		if g.Change == "" && !slices.ContainsFunc(g.Components, func(c RelComponent) bool { return c.State != "published" }) {
+		if g.Change == "" && !slices.ContainsFunc(g.Components, func(rc RelComponent) bool { return rc.State != "published" }) {
 			continue
 		}
 		closes := 0
@@ -382,17 +423,19 @@ func decisionsOf(b *BoardService, now time.Time, staleDays int, ivs []Interventi
 			closes = max(0, *g.Before-*g.After)
 		}
 		at := g.At
-		out = append(out, Decision{Code: "release", Name: g.Title, N: len(g.Missing), Count: closes, Since: &at, PlannedAt: g.PlannedFor, Panel: "releases", Release: g.Key})
+		c.out = append(c.out, Decision{Code: "release", Name: g.Title, N: len(g.Missing), Count: closes, Since: &at, PlannedAt: g.PlannedFor, Panel: "releases", Release: g.Key})
 	}
+}
 
-	// Ciò che gira e non è mai stato analizzato.
+// neverScanned segnala ciò che gira e non è mai stato analizzato.
+func (c *decisionCollector) neverScanned() {
+	b := c.b
 	for _, r := range b.Running {
 		if b.Scan(r.Version) == nil && (r.Production || len(b.Running) == 1) {
-			out = append(out, Decision{Code: "never_scanned", Env: r.Env, Version: r.Version, Action: "rescan", Panel: "environments"})
+			c.out = append(c.out, Decision{Code: "never_scanned", Env: r.Env, Version: r.Version, Action: "rescan", Panel: "environments"})
 			break
 		}
 	}
-	return out
 }
 
 // loadHealth è la salute delle installazioni attive, per servizio e ambiente.
