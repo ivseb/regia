@@ -138,54 +138,87 @@ func NormalizeBaseURL(raw string, p ghapi.Policy) (string, error) {
 	if raw == "" {
 		return "https://gitlab.com/api/v4", nil
 	}
-	if len(raw) > 500 {
-		return "", errors.New("URL troppo lungo")
+	u, err := parseBaseURL(raw)
+	if err != nil {
+		return "", err
 	}
-	if !strings.Contains(raw, "://") {
-		raw = "https://" + raw
+	if err := checkBaseScheme(u, p); err != nil {
+		return "", err
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.Opaque != "" {
-		return "", errors.New("URL non valido")
-	}
-	switch u.Scheme {
-	case "https":
-	case "http":
-		if p != ghapi.Any {
-			return "", errors.New("serve https: il token viaggerebbe in chiaro")
-		}
-	default:
-		return "", errors.New("sono ammessi solo URL https")
-	}
-	if u.User != nil {
-		return "", errors.New("niente credenziali nell'URL: si configurano a parte")
-	}
-	if u.RawQuery != "" || u.Fragment != "" {
-		return "", errors.New("l'URL non deve avere parametri né frammenti")
+	if err := checkBaseParts(u); err != nil {
+		return "", err
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	if host == "gitlab.com" || host == "www.gitlab.com" {
 		return "https://gitlab.com/api/v4", nil
 	}
-	switch p {
-	case ghapi.Public:
-		if ip, err := netip.ParseAddr(host); err == nil {
-			if !p.Allowed(ip) {
-				return "", fmt.Errorf("%w: indirizzo interno. Per un GitLab nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
-			}
-		} else if localName(host) {
-			return "", fmt.Errorf("%w: nome di rete locale. Per un GitLab nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
-		}
-	case ghapi.Private:
-		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
-			return "", fmt.Errorf("%w: indirizzo link-local o riservato", ghapi.ErrBlocked)
-		}
+	if err := checkBaseHost(host, p); err != nil {
+		return "", err
 	}
 	path := strings.TrimRight(u.Path, "/")
 	if !strings.HasSuffix(path, "/api/v4") {
 		path += "/api/v4"
 	}
 	return u.Scheme + "://" + u.Host + path, nil
+}
+
+// parseBaseURL controlla la lunghezza e legge l'indirizzo, aggiungendo https se manca lo schema.
+func parseBaseURL(raw string) (*url.URL, error) {
+	if len(raw) > 500 {
+		return nil, errors.New("URL troppo lungo")
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.Opaque != "" {
+		return nil, errors.New("URL non valido")
+	}
+	return u, nil
+}
+
+// checkBaseScheme ammette https e, secondo la politica, http.
+func checkBaseScheme(u *url.URL, p ghapi.Policy) error {
+	switch u.Scheme {
+	case "https":
+	case "http":
+		if p != ghapi.Any {
+			return errors.New("serve https: il token viaggerebbe in chiaro")
+		}
+	default:
+		return errors.New("sono ammessi solo URL https")
+	}
+	return nil
+}
+
+// checkBaseParts rifiuta credenziali, parametri e frammenti nell'indirizzo.
+func checkBaseParts(u *url.URL) error {
+	if u.User != nil {
+		return errors.New("niente credenziali nell'URL: si configurano a parte")
+	}
+	if u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("l'URL non deve avere parametri né frammenti")
+	}
+	return nil
+}
+
+// checkBaseHost applica la politica di rete all'indirizzo o al nome dell'host.
+func checkBaseHost(host string, p ghapi.Policy) error {
+	switch p {
+	case ghapi.Public:
+		if ip, err := netip.ParseAddr(host); err == nil {
+			if !p.Allowed(ip) {
+				return fmt.Errorf("%w: indirizzo interno. Per un GitLab nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
+			}
+		} else if localName(host) {
+			return fmt.Errorf("%w: nome di rete locale. Per un GitLab nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
+		}
+	case ghapi.Private:
+		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
+			return fmt.Errorf("%w: indirizzo link-local o riservato", ghapi.ErrBlocked)
+		}
+	}
+	return nil
 }
 
 func localName(host string) bool {

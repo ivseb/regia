@@ -163,8 +163,29 @@ func NormalizeBaseURL(raw string, p ghapi.Policy) (string, error) {
 	if raw == "" {
 		return "", errors.New("serve l'indirizzo dell'istanza ServiceNow (per esempio https://azienda.service-now.com)")
 	}
+	u, err := parseBaseURL(raw)
+	if err != nil {
+		return "", err
+	}
+	if err := checkBaseScheme(u, p); err != nil {
+		return "", err
+	}
+	if err := checkBaseParts(u); err != nil {
+		return "", err
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if err := checkBaseHost(host, p); err != nil {
+		return "", err
+	}
+	path := strings.TrimRight(u.Path, "/")
+	path = strings.TrimSuffix(path, "/api/now")
+	return u.Scheme + "://" + u.Host + path, nil
+}
+
+// parseBaseURL controlla la lunghezza e legge l'indirizzo, aggiungendo https se manca lo schema.
+func parseBaseURL(raw string) (*url.URL, error) {
 	if len(raw) > 300 {
-		return "", errors.New("URL troppo lungo")
+		return nil, errors.New("URL troppo lungo")
 	}
 	if !strings.Contains(raw, "://") {
 		if !strings.ContainsAny(raw, ".:/") {
@@ -174,41 +195,53 @@ func NormalizeBaseURL(raw string, p ghapi.Policy) (string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.Opaque != "" {
-		return "", errors.New("URL non valido")
+		return nil, errors.New("URL non valido")
 	}
+	return u, nil
+}
+
+// checkBaseScheme ammette https e, secondo la politica, http.
+func checkBaseScheme(u *url.URL, p ghapi.Policy) error {
 	switch u.Scheme {
 	case "https":
 	case "http":
 		if p != ghapi.Any && p != ghapi.Private {
-			return "", errors.New("serve https: le credenziali viaggerebbero in chiaro")
+			return errors.New("serve https: le credenziali viaggerebbero in chiaro")
 		}
 	default:
-		return "", errors.New("sono ammessi solo URL https")
+		return errors.New("sono ammessi solo URL https")
 	}
+	return nil
+}
+
+// checkBaseParts rifiuta credenziali, parametri e frammenti nell'indirizzo.
+func checkBaseParts(u *url.URL) error {
 	if u.User != nil {
-		return "", errors.New("niente credenziali nell'URL: si configurano a parte")
+		return errors.New("niente credenziali nell'URL: si configurano a parte")
 	}
 	if u.RawQuery != "" || u.Fragment != "" {
-		return "", errors.New("l'URL non deve avere parametri né frammenti")
+		return errors.New("l'URL non deve avere parametri né frammenti")
 	}
-	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	return nil
+}
+
+// checkBaseHost applica la politica di rete all'indirizzo o al nome dell'host.
+func checkBaseHost(host string, p ghapi.Policy) error {
 	switch p {
 	case ghapi.Public:
 		if ip, err := netip.ParseAddr(host); err == nil {
 			if !p.Allowed(ip) {
-				return "", fmt.Errorf("%w: indirizzo interno. Per un'istanza nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
+				return fmt.Errorf("%w: indirizzo interno. Per un'istanza nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
 			}
 		} else if localName(host) {
-			return "", fmt.Errorf("%w: nome di rete locale. Per un'istanza nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
+			return fmt.Errorf("%w: nome di rete locale. Per un'istanza nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
 		}
 	case ghapi.Private:
 		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
-			return "", fmt.Errorf("%w: indirizzo link-local o riservato", ghapi.ErrBlocked)
+			return fmt.Errorf("%w: indirizzo link-local o riservato", ghapi.ErrBlocked)
 		}
 	}
-	path := strings.TrimRight(u.Path, "/")
-	path = strings.TrimSuffix(path, "/api/now")
-	return u.Scheme + "://" + u.Host + path, nil
+	return nil
 }
 
 func localName(host string) bool {
@@ -346,38 +379,53 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, dst any) er
 		}
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 		resp.Body.Close()
-		if resp.StatusCode == http.StatusUnauthorized && c.o.Auth == AuthOAuth && attempt == 0 {
-			c.mu.Lock()
-			c.token = "" // token scaduto prima del previsto: se ne chiede uno nuovo
-			c.mu.Unlock()
+		retry, err := c.failureStep(ctx, resp, path, attempt, raw)
+		if retry {
 			continue
 		}
-		if resp.StatusCode == http.StatusTooManyRequests {
-			wait := time.Minute
-			if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s >= 0 {
-				wait = time.Duration(s) * time.Second
-			}
-			if wait <= c.o.MaxWait && attempt < 3 {
-				c.mu.Lock()
-				c.rate.Waited += wait.Seconds()
-				c.mu.Unlock()
-				if err := c.o.Sleep(ctx, wait); err != nil {
-					return err
-				}
-				continue
-			}
-			reset := c.o.Now().Add(wait)
-			return &Error{Status: resp.StatusCode, Path: path, RateLimited: true, Reset: reset,
-				Msg: fmt.Sprintf("limite di velocità di ServiceNow raggiunto (regola di rate limit dell'istanza): si riprende dopo le %s", reset.Local().Format("15:04"))}
-		}
-		if resp.StatusCode >= 500 && attempt < 2 {
-			if err := c.o.Sleep(ctx, time.Duration(attempt+1)*time.Second); err != nil {
-				return err
-			}
-			continue
-		}
-		return c.apiError(resp.StatusCode, path, raw)
+		return err
 	}
+}
+
+// failureStep decide che cosa fare di una risposta non riuscita (il corpo è già letto e chiuso):
+// retry è vero se la richiesta va rifatta, altrimenti err è l'esito definitivo.
+func (c *Client) failureStep(ctx context.Context, resp *http.Response, path string, attempt int, raw []byte) (retry bool, err error) {
+	if resp.StatusCode == http.StatusUnauthorized && c.o.Auth == AuthOAuth && attempt == 0 {
+		c.mu.Lock()
+		c.token = "" // token scaduto prima del previsto: se ne chiede uno nuovo
+		c.mu.Unlock()
+		return true, nil
+	}
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return c.rateLimitStep(ctx, resp, path, attempt)
+	}
+	if resp.StatusCode >= 500 && attempt < 2 {
+		if err := c.o.Sleep(ctx, time.Duration(attempt+1)*time.Second); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	return false, c.apiError(resp.StatusCode, path, raw)
+}
+
+// rateLimitStep attende e riprova se l'attesa è accettabile, altrimenti restituisce l'errore con l'ora di ripresa.
+func (c *Client) rateLimitStep(ctx context.Context, resp *http.Response, path string, attempt int) (bool, error) {
+	wait := time.Minute
+	if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s >= 0 {
+		wait = time.Duration(s) * time.Second
+	}
+	if wait <= c.o.MaxWait && attempt < 3 {
+		c.mu.Lock()
+		c.rate.Waited += wait.Seconds()
+		c.mu.Unlock()
+		if err := c.o.Sleep(ctx, wait); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	reset := c.o.Now().Add(wait)
+	return false, &Error{Status: resp.StatusCode, Path: path, RateLimited: true, Reset: reset,
+		Msg: fmt.Sprintf("limite di velocità di ServiceNow raggiunto (regola di rate limit dell'istanza): si riprende dopo le %s", reset.Local().Format("15:04"))}
 }
 
 func (c *Client) authorize(ctx context.Context, req *http.Request) error {

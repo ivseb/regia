@@ -253,29 +253,32 @@ type glReport struct {
 		} `json:"scanner"`
 		EndTime string `json:"end_time"`
 	} `json:"scan"`
-	Vulnerabilities []struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		Severity    string `json:"severity"`
-		Solution    string `json:"solution"`
-		Identifiers []struct {
-			Type  string `json:"type"`
-			Value string `json:"value"`
-			URL   string `json:"url"`
-		} `json:"identifiers"`
-		Location struct {
-			Image      string `json:"image"`
-			Dependency struct {
-				Package struct {
-					Name string `json:"name"`
-				} `json:"package"`
-				Version string `json:"version"`
-			} `json:"dependency"`
-		} `json:"location"`
-		Links []struct {
-			URL string `json:"url"`
-		} `json:"links"`
-	} `json:"vulnerabilities"`
+	Vulnerabilities []glFinding `json:"vulnerabilities"`
+}
+
+// glFinding è un risultato del report di GitLab.
+type glFinding struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Severity    string `json:"severity"`
+	Solution    string `json:"solution"`
+	Identifiers []struct {
+		Type  string `json:"type"`
+		Value string `json:"value"`
+		URL   string `json:"url"`
+	} `json:"identifiers"`
+	Location struct {
+		Image      string `json:"image"`
+		Dependency struct {
+			Package struct {
+				Name string `json:"name"`
+			} `json:"package"`
+			Version string `json:"version"`
+		} `json:"dependency"`
+	} `json:"location"`
+	Links []struct {
+		URL string `json:"url"`
+	} `json:"links"`
 }
 
 // isGitLabReport riconosce il formato dei report di sicurezza di GitLab.
@@ -290,88 +293,112 @@ func isGitLabReport(raw []byte) bool {
 	return scan && vul && ver
 }
 
+// glVul è una vulnerabilità nel JSON del contratto.
+type glVul struct {
+	ID       string   `json:"id"`
+	Aliases  []string `json:"aliases,omitempty"`
+	Package  string   `json:"package"`
+	Version  string   `json:"version,omitempty"`
+	FixedIn  string   `json:"fixed_in,omitempty"`
+	Severity string   `json:"severity"`
+	Layer    string   `json:"layer,omitempty"`
+	URL      string   `json:"url,omitempty"`
+}
+
 // convertGitLabReport traduce un report di GitLab nel JSON del contratto.
 func convertGitLabReport(raw []byte) ([]byte, error) {
 	var r glReport
 	if err := json.Unmarshal(bytes.TrimSpace(raw), &r); err != nil {
 		return nil, fmt.Errorf("report di GitLab non leggibile: %v", err)
 	}
-	scanner := strings.ToLower(r.Scan.Scanner.ID)
+	out := struct {
+		Scanner         string  `json:"scanner"`
+		ScannedAt       string  `json:"scanned_at,omitempty"`
+		Vulnerabilities []glVul `json:"vulnerabilities"`
+	}{Scanner: glScanner(r.Scan.Scanner.ID), Vulnerabilities: []glVul{}}
+	out.ScannedAt = glScanTime(r.Scan.EndTime)
+	for _, v := range r.Vulnerabilities {
+		if x, ok := convertFinding(v); ok {
+			out.Vulnerabilities = append(out.Vulnerabilities, x)
+		}
+	}
+	return json.Marshal(out)
+}
+
+// glScanner riconduce lo scanner a uno di quelli noti al contratto, o a «other».
+func glScanner(id string) string {
+	scanner := strings.ToLower(id)
 	switch scanner {
 	case "trivy", "grype", "osv":
 	default:
 		scanner = "other"
 	}
-	type vul struct {
-		ID       string   `json:"id"`
-		Aliases  []string `json:"aliases,omitempty"`
-		Package  string   `json:"package"`
-		Version  string   `json:"version,omitempty"`
-		FixedIn  string   `json:"fixed_in,omitempty"`
-		Severity string   `json:"severity"`
-		Layer    string   `json:"layer,omitempty"`
-		URL      string   `json:"url,omitempty"`
+	return scanner
+}
+
+// glScanTime legge la data di fine scansione nei due formati di GitLab; vuota se non si legge.
+func glScanTime(end string) string {
+	if t, err := time.Parse("2006-01-02T15:04:05", end); err == nil {
+		return t.UTC().Format(time.RFC3339)
+	} else if t, err := time.Parse(time.RFC3339, end); err == nil {
+		return t.UTC().Format(time.RFC3339)
 	}
-	out := struct {
-		Scanner         string `json:"scanner"`
-		ScannedAt       string `json:"scanned_at,omitempty"`
-		Vulnerabilities []vul  `json:"vulnerabilities"`
-	}{Scanner: scanner, Vulnerabilities: []vul{}}
-	if t, err := time.Parse("2006-01-02T15:04:05", r.Scan.EndTime); err == nil {
-		out.ScannedAt = t.UTC().Format(time.RFC3339)
-	} else if t, err := time.Parse(time.RFC3339, r.Scan.EndTime); err == nil {
-		out.ScannedAt = t.UTC().Format(time.RFC3339)
+	return ""
+}
+
+// convertFinding traduce un risultato; falso se non ha né identificativi né nome.
+func convertFinding(v glFinding) (glVul, bool) {
+	x := glVul{Package: v.Location.Dependency.Package.Name, Version: v.Location.Dependency.Version, Layer: "app"}
+	if v.Location.Image != "" {
+		x.Layer = "image"
 	}
-	for _, v := range r.Vulnerabilities {
-		x := vul{Package: v.Location.Dependency.Package.Name, Version: v.Location.Dependency.Version, Layer: "app"}
-		if v.Location.Image != "" {
-			x.Layer = "image"
-		}
-		var ids []string
-		for _, id := range v.Identifiers {
-			t := strings.ToLower(id.Type)
-			if (t == "cve" || t == "ghsa" || t == "osv") && id.Value != "" {
-				ids = append(ids, id.Value)
-				if x.URL == "" {
-					x.URL = id.URL
-				}
+	var ids []string
+	for _, id := range v.Identifiers {
+		t := strings.ToLower(id.Type)
+		if (t == "cve" || t == "ghsa" || t == "osv") && id.Value != "" {
+			ids = append(ids, id.Value)
+			if x.URL == "" {
+				x.URL = id.URL
 			}
 		}
-		slices.SortStableFunc(ids, func(a, b string) int { // le CVE prima
-			return boolInt(strings.HasPrefix(b, "CVE-")) - boolInt(strings.HasPrefix(a, "CVE-"))
-		})
-		switch {
-		case len(ids) > 0:
-			x.ID, x.Aliases = ids[0], ids[1:]
-		case v.Name != "":
-			x.ID = v.Name
-		default:
-			continue
-		}
-		if x.Package == "" {
-			x.Package = "sconosciuto"
-		}
-		if x.URL == "" && len(v.Links) > 0 {
-			x.URL = v.Links[0].URL
-		}
-		if m := fixRe.FindStringSubmatch(v.Solution); m != nil {
-			x.FixedIn = strings.TrimRight(m[1], ".")
-		}
-		switch strings.ToLower(v.Severity) {
-		case "critical":
-			x.Severity = "critical"
-		case "high":
-			x.Severity = "high"
-		case "medium":
-			x.Severity = "medium"
-		case "low", "info":
-			x.Severity = "low"
-		default:
-			x.Severity = "unknown"
-		}
-		out.Vulnerabilities = append(out.Vulnerabilities, x)
 	}
-	return json.Marshal(out)
+	slices.SortStableFunc(ids, func(a, b string) int { // le CVE prima
+		return boolInt(strings.HasPrefix(b, "CVE-")) - boolInt(strings.HasPrefix(a, "CVE-"))
+	})
+	switch {
+	case len(ids) > 0:
+		x.ID, x.Aliases = ids[0], ids[1:]
+	case v.Name != "":
+		x.ID = v.Name
+	default:
+		return x, false
+	}
+	if x.Package == "" {
+		x.Package = "sconosciuto"
+	}
+	if x.URL == "" && len(v.Links) > 0 {
+		x.URL = v.Links[0].URL
+	}
+	if m := fixRe.FindStringSubmatch(v.Solution); m != nil {
+		x.FixedIn = strings.TrimRight(m[1], ".")
+	}
+	x.Severity = glSeverity(v.Severity)
+	return x, true
+}
+
+// glSeverity porta la gravità di GitLab alle quattro del contratto più «unknown».
+func glSeverity(s string) string {
+	switch strings.ToLower(s) {
+	case "critical":
+		return "critical"
+	case "high":
+		return "high"
+	case "medium":
+		return "medium"
+	case "low", "info":
+		return "low"
+	}
+	return "unknown"
 }
 
 func boolInt(b bool) int {

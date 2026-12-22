@@ -206,45 +206,19 @@ func NormalizeBaseURL(raw string, p ghapi.Policy) (string, error) {
 	if raw == "" {
 		return "", errors.New("serve l'indirizzo di ALM (per esempio https://alm.azienda.it/qcbin)")
 	}
-	if len(raw) > 300 {
-		return "", errors.New("URL troppo lungo")
+	u, err := parseBaseURL(raw)
+	if err != nil {
+		return "", err
 	}
-	if !strings.Contains(raw, "://") {
-		raw = "https://" + raw
+	if err := checkBaseScheme(u, p); err != nil {
+		return "", err
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.Opaque != "" {
-		return "", errors.New("URL non valido")
-	}
-	switch u.Scheme {
-	case "https":
-	case "http":
-		if p != ghapi.Any && p != ghapi.Private {
-			return "", errors.New("serve https: le credenziali viaggerebbero in chiaro")
-		}
-	default:
-		return "", errors.New("sono ammessi solo URL https")
-	}
-	if u.User != nil {
-		return "", errors.New("niente credenziali nell'URL: si configurano a parte")
-	}
-	if u.RawQuery != "" || u.Fragment != "" {
-		return "", errors.New("l'URL non deve avere parametri né frammenti")
+	if err := checkBaseParts(u); err != nil {
+		return "", err
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-	switch p {
-	case ghapi.Public:
-		if ip, err := netip.ParseAddr(host); err == nil {
-			if !p.Allowed(ip) {
-				return "", fmt.Errorf("%w: indirizzo interno. Per un ALM nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
-			}
-		} else if localName(host) {
-			return "", fmt.Errorf("%w: nome di rete locale. Per un ALM nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
-		}
-	case ghapi.Private:
-		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
-			return "", fmt.Errorf("%w: indirizzo link-local o riservato", ghapi.ErrBlocked)
-		}
+	if err := checkBaseHost(host, p); err != nil {
+		return "", err
 	}
 	path := strings.TrimRight(u.Path, "/")
 	for _, suf := range []string{"/rest", "/authentication-point"} {
@@ -254,6 +228,65 @@ func NormalizeBaseURL(raw string, p ghapi.Policy) (string, error) {
 		path += "/qcbin"
 	}
 	return u.Scheme + "://" + u.Host + path, nil
+}
+
+// parseBaseURL controlla la lunghezza e legge l'indirizzo, aggiungendo https se manca lo schema.
+func parseBaseURL(raw string) (*url.URL, error) {
+	if len(raw) > 300 {
+		return nil, errors.New("URL troppo lungo")
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.Opaque != "" {
+		return nil, errors.New("URL non valido")
+	}
+	return u, nil
+}
+
+// checkBaseScheme ammette https e, secondo la politica, http.
+func checkBaseScheme(u *url.URL, p ghapi.Policy) error {
+	switch u.Scheme {
+	case "https":
+	case "http":
+		if p != ghapi.Any && p != ghapi.Private {
+			return errors.New("serve https: le credenziali viaggerebbero in chiaro")
+		}
+	default:
+		return errors.New("sono ammessi solo URL https")
+	}
+	return nil
+}
+
+// checkBaseParts rifiuta credenziali, parametri e frammenti nell'indirizzo.
+func checkBaseParts(u *url.URL) error {
+	if u.User != nil {
+		return errors.New("niente credenziali nell'URL: si configurano a parte")
+	}
+	if u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("l'URL non deve avere parametri né frammenti")
+	}
+	return nil
+}
+
+// checkBaseHost applica la politica di rete all'indirizzo o al nome dell'host.
+func checkBaseHost(host string, p ghapi.Policy) error {
+	switch p {
+	case ghapi.Public:
+		if ip, err := netip.ParseAddr(host); err == nil {
+			if !p.Allowed(ip) {
+				return fmt.Errorf("%w: indirizzo interno. Per un ALM nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
+			}
+		} else if localName(host) {
+			return fmt.Errorf("%w: nome di rete locale. Per un ALM nella rete interna attiva «Rete interna»", ghapi.ErrBlocked)
+		}
+	case ghapi.Private:
+		if ip, err := netip.ParseAddr(host); err == nil && !p.Allowed(ip) {
+			return fmt.Errorf("%w: indirizzo link-local o riservato", ghapi.ErrBlocked)
+		}
+	}
+	return nil
 }
 
 func localName(host string) bool {
@@ -426,42 +459,57 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, dst any) er
 		}
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 		resp.Body.Close()
-		if resp.StatusCode == http.StatusUnauthorized && attempt == 0 {
-			// Sessione scaduta (REST_SESSION_MAX_IDLE_TIME): si rientra una volta.
-			c.mu.Lock()
-			c.session = false
-			c.mu.Unlock()
-			if err := c.Login(ctx); err != nil {
-				return err
-			}
+		retry, err := c.failureStep(ctx, resp, path, attempt, raw)
+		if retry {
 			continue
 		}
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable && resp.Header.Get("Retry-After") != "" {
-			wait := time.Minute
-			if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s >= 0 {
-				wait = time.Duration(s) * time.Second
-			}
-			if wait <= c.o.MaxWait && attempt < 3 {
-				c.mu.Lock()
-				c.rate.Waited += wait.Seconds()
-				c.mu.Unlock()
-				if err := c.o.Sleep(ctx, wait); err != nil {
-					return err
-				}
-				continue
-			}
-			reset := c.o.Now().Add(wait)
-			return &Error{Status: resp.StatusCode, Path: path, RateLimited: true, Reset: reset,
-				Msg: fmt.Sprintf("ALM chiede di rallentare (%d): si riprende dopo le %s", resp.StatusCode, reset.Local().Format("15:04"))}
-		}
-		if resp.StatusCode >= 500 && attempt < 2 {
-			if err := c.o.Sleep(ctx, time.Duration(attempt+1)*time.Second); err != nil {
-				return err
-			}
-			continue
-		}
-		return apiError(resp.StatusCode, path, raw)
+		return err
 	}
+}
+
+// failureStep decide che cosa fare di una risposta non riuscita (il corpo è già letto e chiuso):
+// retry è vero se la richiesta va rifatta, altrimenti err è l'esito definitivo.
+func (c *Client) failureStep(ctx context.Context, resp *http.Response, path string, attempt int, raw []byte) (retry bool, err error) {
+	if resp.StatusCode == http.StatusUnauthorized && attempt == 0 {
+		// Sessione scaduta (REST_SESSION_MAX_IDLE_TIME): si rientra una volta.
+		c.mu.Lock()
+		c.session = false
+		c.mu.Unlock()
+		if err := c.Login(ctx); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable && resp.Header.Get("Retry-After") != "" {
+		return c.rateLimitStep(ctx, resp, path, attempt)
+	}
+	if resp.StatusCode >= 500 && attempt < 2 {
+		if err := c.o.Sleep(ctx, time.Duration(attempt+1)*time.Second); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	return false, apiError(resp.StatusCode, path, raw)
+}
+
+// rateLimitStep attende e riprova se l'attesa è accettabile, altrimenti restituisce l'errore con l'ora di ripresa.
+func (c *Client) rateLimitStep(ctx context.Context, resp *http.Response, path string, attempt int) (bool, error) {
+	wait := time.Minute
+	if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s >= 0 {
+		wait = time.Duration(s) * time.Second
+	}
+	if wait <= c.o.MaxWait && attempt < 3 {
+		c.mu.Lock()
+		c.rate.Waited += wait.Seconds()
+		c.mu.Unlock()
+		if err := c.o.Sleep(ctx, wait); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	reset := c.o.Now().Add(wait)
+	return false, &Error{Status: resp.StatusCode, Path: path, RateLimited: true, Reset: reset,
+		Msg: fmt.Sprintf("ALM chiede di rallentare (%d): si riprende dopo le %s", resp.StatusCode, reset.Local().Format("15:04"))}
 }
 
 // detailOf estrae il titolo di un errore di ALM (JSON o XML QCRestException).

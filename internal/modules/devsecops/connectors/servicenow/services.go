@@ -281,24 +281,8 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 	var appID string
 	switch in.Status {
 	case "confirmed":
-		if in.ApplicationID != nil {
-			appID = strings.TrimSpace(*in.ApplicationID)
-		} else if cur.Application != nil {
-			appID = cur.Application.ID
-		} else if cur.Suggestion != nil {
-			appID = cur.Suggestion.App.ID
-		}
-		if !validID(appID) {
-			return nil, invalid("application_id", "scegli l'applicazione del catalogo")
-		}
-		exists, err := q.ApplicationExists(ctx, appID)
-		if err != nil {
-			return nil, err
-		}
-		if !exists {
-			return nil, invalid("application_id", "applicazione inesistente")
-		}
-		if err := q.ConfirmService(ctx, servicenowsql.ConfirmServiceParams{ID: serviceID, ApplicationID: &appID, ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		var err error
+		if appID, err = confirmService(ctx, q, a, serviceID, in, cur); err != nil {
 			return nil, err
 		}
 	case "ignored":
@@ -334,6 +318,32 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 	}
 	out := serviceFromRow(servicenowsql.ServicesRow(list[0])).CMDBService
 	return &out, nil
+}
+
+// confirmService associa il servizio a un'applicazione esistente e ne restituisce l'identificativo.
+func confirmService(ctx context.Context, q *servicenowsql.Queries, a Actor, serviceID string, in MapInput, cur svcRow) (string, error) {
+	var appID string
+	if in.ApplicationID != nil {
+		appID = strings.TrimSpace(*in.ApplicationID)
+	} else if cur.Application != nil {
+		appID = cur.Application.ID
+	} else if cur.Suggestion != nil {
+		appID = cur.Suggestion.App.ID
+	}
+	if !validID(appID) {
+		return "", invalid("application_id", "scegli l'applicazione del catalogo")
+	}
+	exists, err := q.ApplicationExists(ctx, appID)
+	if err != nil {
+		return "", err
+	}
+	if !exists {
+		return "", invalid("application_id", "applicazione inesistente")
+	}
+	if err := q.ConfirmService(ctx, servicenowsql.ConfirmServiceParams{ID: serviceID, ApplicationID: &appID, ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return "", err
+	}
+	return appID, nil
 }
 
 // serviceMapPayload è la decisione sull'associazione come finisce nel registro.

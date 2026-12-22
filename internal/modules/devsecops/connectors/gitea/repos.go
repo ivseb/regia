@@ -234,42 +234,13 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		return nil, ErrRepoNotFound
 	}
 	cur := repoRowOf(giteasql.ReposRow(locked[0]))
-	svcName := cur.ServiceName
-	if in.ServiceName != nil {
-		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
-		if svcName == "" || len(svcName) > 100 || strings.ContainsAny(svcName, " /\\") {
-			return nil, invalid("service_name", "nome del servizio non valido (minuscole, senza spazi né barre, al massimo 100 caratteri)")
-		}
+	svcName, err := mapServiceName(in, cur.ServiceName)
+	if err != nil {
+		return nil, err
 	}
 	switch in.Status {
 	case "confirmed":
-		appID := ""
-		if in.ApplicationID != nil {
-			appID = strings.TrimSpace(*in.ApplicationID)
-		} else if cur.Application != nil {
-			appID = cur.Application.ID
-		} else if cur.Suggestion != nil {
-			appID = cur.Suggestion.App.ID
-		}
-		if !validID(appID) {
-			return nil, invalid("application_id", "scegli l'applicazione del catalogo")
-		}
-		exists, err := q.ApplicationExists(ctx, appID)
-		if err != nil {
-			return nil, err
-		}
-		if !exists {
-			return nil, invalid("application_id", "applicazione inesistente")
-		}
-		dup, err := q.ServiceNameOwner(ctx, giteasql.ServiceNameOwnerParams{ServiceName: svcName, ID: repoID})
-		if err == nil {
-			return nil, invalid("service_name", "il nome del servizio «"+svcName+"» è già usato da "+dup+": scegline un altro")
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		if err := q.ConfirmRepo(ctx, giteasql.ConfirmRepoParams{ID: repoID, Application: appID, ServiceName: svcName,
-			ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		if err := confirmRepo(ctx, q, a, repoID, svcName, in, cur); err != nil {
 			return nil, err
 		}
 	case "ignored":
@@ -303,6 +274,52 @@ func (s *Service) mapOne(ctx context.Context, tx pgx.Tx, a Actor, integrationID,
 		}
 	}
 	return &out, nil
+}
+
+// mapServiceName restituisce il nome del servizio: quello indicato, se valido, oppure l'attuale.
+func mapServiceName(in MapInput, current string) (string, error) {
+	svcName := current
+	if in.ServiceName != nil {
+		svcName = strings.ToLower(strings.TrimSpace(*in.ServiceName))
+		if svcName == "" || len(svcName) > 100 || strings.ContainsAny(svcName, " /\\") {
+			return "", invalid("service_name", "nome del servizio non valido (minuscole, senza spazi né barre, al massimo 100 caratteri)")
+		}
+	}
+	return svcName, nil
+}
+
+// confirmRepo associa il repository a un'applicazione, controllando che esista e che il nome del servizio sia libero.
+func confirmRepo(ctx context.Context, q *giteasql.Queries, a Actor, repoID, svcName string, in MapInput, cur repoRow) error {
+	appID := ""
+	if in.ApplicationID != nil {
+		appID = strings.TrimSpace(*in.ApplicationID)
+	} else if cur.Application != nil {
+		appID = cur.Application.ID
+	} else if cur.Suggestion != nil {
+		appID = cur.Suggestion.App.ID
+	}
+	if !validID(appID) {
+		return invalid("application_id", "scegli l'applicazione del catalogo")
+	}
+	exists, err := q.ApplicationExists(ctx, appID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return invalid("application_id", "applicazione inesistente")
+	}
+	dup, err := q.ServiceNameOwner(ctx, giteasql.ServiceNameOwnerParams{ServiceName: svcName, ID: repoID})
+	if err == nil {
+		return invalid("service_name", "il nome del servizio «"+svcName+"» è già usato da "+dup+": scegline un altro")
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if err := q.ConfirmRepo(ctx, giteasql.ConfirmRepoParams{ID: repoID, Application: appID, ServiceName: svcName,
+		ConfirmedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return err
+	}
+	return nil
 }
 
 // AcceptSuggestions conferma in blocco le proposte dei repository indicati.
