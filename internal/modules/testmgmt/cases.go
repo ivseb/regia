@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"regia/internal/engine"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -114,9 +114,7 @@ func (s *Service) caseElement(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // appOf risolve un'applicazione del catalogo per chiave, id o codice (ORD).
 func (s *Service) appOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*engine.Element, error) {
 	ref = strings.TrimSpace(ref)
-	var id string
-	if err := tx.QueryRow(ctx, `select x.element_id from ext_application x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and upper(x.code) = upper($1) limit 1`, ref).Scan(&id); err == nil {
+	if id, err := testsql.New(tx).FindApplicationByCode(ctx, ref); err == nil {
 		ref = id
 	}
 	el, err := s.eng.Get(ctx, tx, actor, ref)
@@ -141,7 +139,8 @@ func casePerson(ctx context.Context, tx pgx.Tx, id string) (*CasePerson, error) 
 		return nil, nil
 	}
 	p := &CasePerson{ID: id}
-	err := tx.QueryRow(ctx, `select display_name from members where id = $1`, id).Scan(&p.Name)
+	name, err := testsql.New(tx).MemberName(ctx, id)
+	p.Name = name
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -161,25 +160,22 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 	}
 	v := &CaseView{CaseBrief: CaseBrief{ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, StateCategory: el.StateCategory},
 		SpaceKey: el.SpaceKey, Verifies: []Cover{}, StepList: []Step{}}
-	var raw []byte
-	var appID, appKey, appTitle *string
+	q := testsql.New(tx)
+	var raw, links []byte
 	var source string
-	var links []byte
-	err = tx.QueryRow(ctx, `select x.kind, x.folder_id, x.automation_key, x.preconditions, x.steps, x.steps_version, x.source_key, x.links,
-			a.id::text, a.ref, a.title
-		from ext_test_case x
-		left join elements a on a.tenant_id = x.tenant_id and a.id = x.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
-		left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-		where x.element_id = $1`, el.ID).Scan(&v.Kind, &v.FolderID, &v.AutomationKey, &v.Preconditions, &raw, &v.StepsVersion, &source, &links,
-		&appID, &appKey, &appTitle)
+	var appID, appKey, appTitle *string
+	ext, err := q.GetCaseExt(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Caso creato dall'interfaccia generica («Nuovo elemento»): l'estensione nasce vuota.
-		if _, err := tx.Exec(ctx, `insert into ext_test_case (tenant_id, element_id) values (app_tenant(), $1) on conflict do nothing`, el.ID); err != nil {
+		if err := q.InsertEmptyCaseExt(ctx, el.ID); err != nil {
 			return nil, err
 		}
 		v.Kind, v.StepsVersion, raw, links = KindManual, 1, []byte("[]"), []byte("[]")
 	} else if err != nil {
 		return nil, err
+	} else {
+		v.Kind, v.FolderID, v.AutomationKey, v.Preconditions, v.StepsVersion = ext.Kind, ext.FolderID, ext.AutomationKey, ext.Preconditions, int(ext.StepsVersion)
+		raw, links, source, appID, appKey, appTitle = ext.Steps, ext.Links, ext.SourceKey, ext.AppID, ext.AppKey, ext.AppTitle
 	}
 	v.Imported = source != ""
 	v.Links = []Link{}
@@ -195,8 +191,8 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	if v.FolderID != nil {
-		var f Folder
-		if err := tx.QueryRow(ctx, `select id, parent_id, name, position from test_folders where id = $1`, *v.FolderID).Scan(&f.ID, &f.ParentID, &f.Name, &f.Position); err == nil {
+		if row, err := q.GetFolder(ctx, *v.FolderID); err == nil {
+			f := Folder{ID: row.ID, ParentID: row.ParentID, Name: row.Name, Position: int(row.Position)}
 			v.Folder = &f
 			v.FolderPath, err = folderPath(ctx, tx, f.ID)
 			if err != nil {
@@ -227,38 +223,23 @@ func (s *Service) Case(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 
 // folderPath è il percorso «A / B / C» della cartella.
 func folderPath(ctx context.Context, tx pgx.Tx, id string) (string, error) {
-	var path string
-	err := tx.QueryRow(ctx, `with recursive up as (
-			select id, parent_id, name, 1 as d from test_folders where id = $1
-			union all select f.id, f.parent_id, f.name, up.d + 1 from test_folders f join up on f.id = up.parent_id where up.d < 50)
-		select string_agg(name, ' / ' order by d desc) from up`, id).Scan(&path)
-	return path, err
+	return testsql.New(tx).FolderPath(ctx, id)
 }
 
 // verifies: gli elementi che il caso verifica e che l'attore legge.
 func (s *Service) verifies(ctx context.Context, tx pgx.Tx, actor engine.Actor, caseID string) ([]Cover, error) {
-	rows, err := tx.Query(ctx, `select e.id, e.ref, e.title, t.key, t.name, coalesce(o.name, ''), coalesce(o.category, '')
-		from relations r join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.number is not null
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where rt.key = $1 and r.source_id = $2 order by sp.key, e.number`, RelVerifies, caseID)
+	rows, err := testsql.New(tx).ListVerifies(ctx, testsql.ListVerifiesParams{Relation: RelVerifies, CaseID: caseID})
 	if err != nil {
 		return nil, err
 	}
-	return s.readableCovers(ctx, tx, actor, rows)
+	all := make([]Cover, len(rows))
+	for i, r := range rows {
+		all[i] = Cover{ID: r.ID, Key: sqlval.Deref(r.Ref), Title: r.Title, Type: r.Key, TypeName: r.Name, State: r.State, StateCategory: r.StateCategory}
+	}
+	return s.readableCovers(ctx, tx, actor, all)
 }
 
-func (s *Service) readableCovers(ctx context.Context, tx pgx.Tx, actor engine.Actor, rows pgx.Rows) ([]Cover, error) {
-	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Cover, error) {
-		var c Cover
-		err := r.Scan(&c.ID, &c.Key, &c.Title, &c.Type, &c.TypeName, &c.State, &c.StateCategory)
-		return c, err
-	})
-	if err != nil {
-		return nil, err
-	}
+func (s *Service) readableCovers(ctx context.Context, tx pgx.Tx, actor engine.Actor, all []Cover) ([]Cover, error) {
 	out := []Cover{}
 	for _, c := range all {
 		ok, err := s.eng.CanRead(ctx, tx, actor, c.ID)
@@ -304,6 +285,28 @@ func automationErr(err error) error {
 	return err
 }
 
+// caseTargets risolve cartella e applicazione indicate per un caso nuovo (nil = nessuna).
+func (s *Service) caseTargets(ctx context.Context, tx pgx.Tx, actor engine.Actor, sp SpaceInfo, in CaseInput) (folder, appID *string, err error) {
+	if in.FolderID != "" {
+		fsp, err := folderSpace(ctx, tx, in.FolderID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if fsp != sp.ID {
+			return nil, nil, engine.InvalidCode("validation.testing.folder_parent", "folder_id", "la cartella è di un altro spazio")
+		}
+		folder = &in.FolderID
+	}
+	if strings.TrimSpace(in.Application) != "" {
+		app, err := s.appOf(ctx, tx, actor, in.Application)
+		if err != nil {
+			return nil, nil, err
+		}
+		appID = &app.ID
+	}
+	return folder, appID, nil
+}
+
 // CreateCase crea un caso di test nello spazio (testing.write e scrittura sullo spazio).
 func (s *Service) CreateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CaseInput) (*CaseView, error) {
 	if !actor.Has(PermWrite) {
@@ -335,24 +338,9 @@ func (s *Service) CreateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if len(auto) > 500 {
 		return nil, engine.TooLong("automation_key", 500, "identificativo troppo lungo")
 	}
-	var folder any
-	if in.FolderID != "" {
-		fsp, err := folderSpace(ctx, tx, in.FolderID)
-		if err != nil {
-			return nil, err
-		}
-		if fsp != sp.ID {
-			return nil, engine.InvalidCode("validation.testing.folder_parent", "folder_id", "la cartella è di un altro spazio")
-		}
-		folder = in.FolderID
-	}
-	var appID any
-	if strings.TrimSpace(in.Application) != "" {
-		app, err := s.appOf(ctx, tx, actor, in.Application)
-		if err != nil {
-			return nil, err
-		}
-		appID = app.ID
+	folder, appID, err := s.caseTargets(ctx, tx, actor, sp, in)
+	if err != nil {
+		return nil, err
 	}
 	if err := ensureCaseType(ctx, tx, sp.ID); err != nil {
 		return nil, err
@@ -365,8 +353,8 @@ func (s *Service) CreateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_test_case (tenant_id, element_id, folder_id, application_id, kind, automation_key, preconditions, steps)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7)`, el.ID, folder, appID, kind, auto, pre, raw); err != nil {
+	if err := testsql.New(tx).InsertCaseExt(ctx, testsql.InsertCaseExtParams{ID: el.ID, FolderID: folder, ApplicationID: appID, Kind: kind,
+		AutomationKey: auto, Preconditions: pre, Steps: raw}); err != nil {
 		return nil, automationErr(err)
 	}
 	if err := saveVersion(ctx, tx, el.ID, 1, pre, raw, actor.MemberID); err != nil {
@@ -380,17 +368,19 @@ func (s *Service) CreateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.case.create", EntityType: CaseType, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"space": sp.Key, "steps": len(steps)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.case.create", EntityType: CaseType, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Space string `json:"space"`
+		Steps int    `json:"steps"`
+	}{sp.Key, len(steps)}); err != nil {
 		return nil, err
 	}
 	return s.Case(ctx, tx, actor, el.ID)
 }
 
 func saveVersion(ctx context.Context, tx pgx.Tx, caseID string, version int, pre string, steps []byte, member string) error {
-	_, err := tx.Exec(ctx, `insert into test_case_versions (tenant_id, case_id, version, preconditions, steps, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5) on conflict do nothing`, caseID, version, pre, steps, sqlval.Nullable(member))
-	return err
+	return testsql.New(tx).InsertCaseVersion(ctx, testsql.InsertCaseVersionParams{CaseID: caseID, Version: int32(version), Preconditions: pre, Steps: steps,
+		CreatedBy: sqlval.OptionalString(member)})
 }
 
 // CaseUpdate sono i campi del caso propri della gestione dei test (titolo, descrizione e fase
@@ -405,154 +395,6 @@ type CaseUpdate struct {
 	Assignee      *string `json:"assignee"` // "" = nessuno
 	// StepsVersion: la versione su cui si è lavorato; se nel frattempo è cambiata, conflitto.
 	StepsVersion int `json:"steps_version"`
-}
-
-// UpdateCase modifica il caso; passi o precondizioni nuovi fanno una versione nuova.
-func (s *Service) UpdateCase(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in CaseUpdate) (*CaseView, error) {
-	if !actor.Has(PermWrite) {
-		return nil, engine.ErrForbidden
-	}
-	cur, err := s.Case(ctx, tx, actor, ref)
-	if err != nil {
-		return nil, err
-	}
-	if !cur.Can.Edit {
-		return nil, engine.ErrForbidden
-	}
-	if _, err := tx.Exec(ctx, `select 1 from ext_test_case where element_id = $1 for update`, cur.ID); err != nil {
-		return nil, err
-	}
-	var version int
-	var curRaw []byte
-	if err := tx.QueryRow(ctx, `select steps_version, steps from ext_test_case where element_id = $1`, cur.ID).Scan(&version, &curRaw); err != nil {
-		return nil, err
-	}
-	changes := map[string]any{}
-	pre, steps := cur.Preconditions, cur.StepList
-	newVersion := false
-	if in.Preconditions != nil || in.Steps != nil {
-		if in.StepsVersion != 0 && in.StepsVersion != version {
-			return nil, engine.InvalidCode("validation.testing.version_conflict", "steps", "qualcuno ha cambiato i passi nel frattempo: ricarica e riprova")
-		}
-		if in.Preconditions != nil {
-			pre = strings.TrimSpace(*in.Preconditions)
-			if len(pre) > maxPrecond {
-				return nil, engine.TooLong("preconditions", maxPrecond, "precondizioni troppo lunghe")
-			}
-		}
-		if in.Steps != nil {
-			if steps, err = cleanSteps(*in.Steps); err != nil {
-				return nil, err
-			}
-		}
-		newVersion = pre != cur.Preconditions || !slices.Equal(steps, cur.StepList)
-	}
-	if newVersion {
-		raw, err := json.Marshal(steps)
-		if err != nil {
-			return nil, err
-		}
-		version++
-		if _, err := tx.Exec(ctx, `update ext_test_case set preconditions = $2, steps = $3, steps_version = $4 where element_id = $1`, cur.ID, pre, raw, version); err != nil {
-			return nil, err
-		}
-		if err := saveVersion(ctx, tx, cur.ID, version, pre, raw, actor.MemberID); err != nil {
-			return nil, err
-		}
-		changes["steps_version"] = version
-	}
-	if in.FolderID != nil {
-		var folder any
-		if *in.FolderID != "" {
-			fsp, err := folderSpace(ctx, tx, *in.FolderID)
-			if err != nil {
-				return nil, err
-			}
-			var spaceID string
-			if err := tx.QueryRow(ctx, `select space_id from elements where id = $1`, cur.ID).Scan(&spaceID); err != nil {
-				return nil, err
-			}
-			if fsp != spaceID {
-				return nil, engine.InvalidCode("validation.testing.folder_parent", "folder_id", "la cartella è di un altro spazio")
-			}
-			folder = *in.FolderID
-		}
-		if _, err := tx.Exec(ctx, `update ext_test_case set folder_id = $2 where element_id = $1`, cur.ID, folder); err != nil {
-			return nil, err
-		}
-		changes["folder"] = *in.FolderID
-	}
-	if in.Kind != nil {
-		k, err := checkKind(*in.Kind)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `update ext_test_case set kind = $2 where element_id = $1`, cur.ID, k); err != nil {
-			return nil, err
-		}
-		changes["kind"] = k
-	}
-	if in.Application != nil {
-		var appID any
-		if strings.TrimSpace(*in.Application) != "" {
-			app, err := s.appOf(ctx, tx, actor, *in.Application)
-			if err != nil {
-				return nil, err
-			}
-			appID = app.ID
-		}
-		if _, err := tx.Exec(ctx, `update ext_test_case set application_id = $2 where element_id = $1`, cur.ID, appID); err != nil {
-			return nil, automationErr(err)
-		}
-		changes["application"] = *in.Application
-	}
-	if in.AutomationKey != nil {
-		a := strings.TrimSpace(*in.AutomationKey)
-		if len(a) > 500 {
-			return nil, engine.TooLong("automation_key", 500, "identificativo troppo lungo")
-		}
-		if _, err := tx.Exec(ctx, `update ext_test_case set automation_key = $2 where element_id = $1`, cur.ID, a); err != nil {
-			return nil, automationErr(err)
-		}
-		changes["automation_key"] = a
-	}
-	if in.Assignee != nil {
-		was := ""
-		if cur.Assignee != nil {
-			was = cur.Assignee.ID
-		}
-		if *in.Assignee != was {
-			var ok bool
-			if err := tx.QueryRow(ctx, `select $1 = '' or exists (select 1 from members where id::text = $1 and status = 'active')`, *in.Assignee).Scan(&ok); err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, engine.InvalidCode("validation.member_not_found", "member_id", "membro inesistente o non attivo")
-			}
-			if _, err := tx.Exec(ctx, `update elements set assignee_id = $2 where id = $1`, cur.ID, sqlval.Nullable(*in.Assignee)); err != nil {
-				return nil, err
-			}
-			now, err := casePerson(ctx, tx, *in.Assignee)
-			if err != nil {
-				return nil, err
-			}
-			if err := engine.AddActivity(ctx, tx, cur.ID, actor.MemberID, "work", "assignee", personRef(now), personRef(cur.Assignee)); err != nil {
-				return nil, err
-			}
-			changes["assignee_id"] = *in.Assignee
-		}
-	}
-	if len(changes) == 0 {
-		return cur, nil
-	}
-	if _, err := tx.Exec(ctx, `update elements set version = version + 1, updated_at = now(), updated_by = $2 where id = $1`, cur.ID, sqlval.Nullable(actor.MemberID)); err != nil {
-		return nil, err
-	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.case.update", EntityType: CaseType, EntityID: cur.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: changes}); err != nil {
-		return nil, err
-	}
-	return s.Case(ctx, tx, actor, cur.ID)
 }
 
 // CaseVersion è una versione dei passi.
@@ -573,21 +415,18 @@ func (s *Service) Versions(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select v.version, v.preconditions, v.steps, coalesce(m.display_name, ''), v.created_at
-		from test_case_versions v left join members m on m.tenant_id = v.tenant_id and m.id = v.created_by
-		where v.case_id = $1 order by v.version desc limit 200`, el.ID)
+	rows, err := testsql.New(tx).ListCaseVersions(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (CaseVersion, error) {
-		var v CaseVersion
-		var raw []byte
-		if err := r.Scan(&v.Version, &v.Preconditions, &raw, &v.CreatedBy, &v.CreatedAt); err != nil {
-			return v, err
+	out := make([]CaseVersion, len(rows))
+	for i, r := range rows {
+		out[i] = CaseVersion{Version: int(r.Version), Preconditions: r.Preconditions, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Steps: []Step{}}
+		if err := json.Unmarshal(r.Steps, &out[i].Steps); err != nil {
+			return nil, err
 		}
-		v.Steps = []Step{}
-		return v, json.Unmarshal(raw, &v.Steps)
-	})
+	}
+	return out, nil
 }
 
 // Link collega il caso a un elemento che verifica (relazione «verifies»).
@@ -606,13 +445,12 @@ func (s *Service) Link(ctx context.Context, tx pgx.Tx, actor engine.Actor, caseR
 	if t.TypeKey == CaseType || t.ID == c.ID {
 		return nil, engine.InvalidCode("validation.testing.cover_target", "target", "un caso verifica una story, un'epic, un bug o un requisito, non un altro caso")
 	}
-	if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
-		select app_tenant(), id, $2, $3, $4 from relation_types where key = $1
-		on conflict do nothing`, RelVerifies, c.ID, t.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := testsql.New(tx).LinkCaseToTarget(ctx, testsql.LinkCaseToTargetParams{Relation: RelVerifies, SourceID: c.ID, TargetID: t.ID,
+		MemberID: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.case.link", EntityType: CaseType, EntityID: c.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target": t.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.case.link", EntityType: CaseType, EntityID: c.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, targetPayload{Target: t.Key}); err != nil {
 		return nil, err
 	}
 	return &Cover{ID: t.ID, Key: t.Key, Title: t.Title, Type: t.TypeKey, TypeName: t.TypeName, State: t.State, StateCategory: t.StateCategory}, nil
@@ -631,10 +469,14 @@ func (s *Service) Unlink(ctx context.Context, tx pgx.Tx, actor engine.Actor, cas
 	if err != nil {
 		return engine.NotFound("target", "", "elemento %q inesistente", targetRef)
 	}
-	if _, err := tx.Exec(ctx, `delete from relations r using relation_types rt
-		where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $1 and r.source_id = $2 and r.target_id = $3`, RelVerifies, c.ID, t.ID); err != nil {
+	if err := testsql.New(tx).DeleteVerifiesRelation(ctx, testsql.DeleteVerifiesRelationParams{Relation: RelVerifies, SourceID: c.ID, TargetID: t.ID}); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "testing.case.unlink", EntityType: CaseType, EntityID: c.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"target": t.Key}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.case.unlink", EntityType: CaseType, EntityID: c.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, targetPayload{Target: t.Key})
+}
+
+// targetPayload è il dettaglio del registro quando un caso si collega a un elemento o se ne stacca.
+type targetPayload struct {
+	Target string `json:"target"`
 }

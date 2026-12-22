@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
@@ -18,38 +19,32 @@ import (
 // Provision configura il modulo in un tenant (idempotente): tipo «test_case» negli spazi di
 // lavoro che hanno le story, relazione «verifies», ruoli e processo di partenza.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
-	exec := func(sql string, args ...any) error { _, err := tx.Exec(ctx, sql, args...); return err }
+	q := testsql.New(tx)
 	lang, err := i18n.TenantLang(ctx, tx)
 	if err != nil {
 		return err
 	}
-	var typeID string
-	err = tx.QueryRow(ctx, "select id from element_types where key = $1", CaseType).Scan(&typeID)
+	typeID, err := q.CaseTypeID(ctx, CaseType)
 	if errors.Is(err, pgx.ErrNoRows) {
 		typeID = db.NewID()
-		err = exec(`insert into element_types (tenant_id, id, key, name, module, extension, is_system) values (app_tenant(), $1, $2, $3, 'devsecops', 'test_case', true)`,
-			typeID, CaseType, i18n.Name(lang, "Caso di test"))
+		err = q.InsertCaseType(ctx, testsql.InsertCaseTypeParams{ID: typeID, Key: CaseType, Name: i18n.Name(lang, "Caso di test")})
 	}
 	if err != nil {
 		return err
 	}
 	// Negli spazi di lavoro dove ci sono le story: i casi stanno accanto a ciò che verificano.
-	if err := exec(`insert into space_types (tenant_id, space_id, type_id)
-		select app_tenant(), st.space_id, $1 from space_types st join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
-		where t.key = 'story' on conflict do nothing`, typeID); err != nil {
+	if err := q.AddCaseTypeToStorySpaces(ctx, typeID); err != nil {
 		return err
 	}
-	if err := exec(`insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system, impact_direction, source_type_ids)
-		values (app_tenant(), $1, $2, $3, $4, true, 'none', array[$5::uuid])
-		on conflict do nothing`, db.NewID(), RelVerifies, i18n.Name(lang, "verifica"), i18n.Name(lang, "è verificato da"), typeID); err != nil {
+	if err := q.InsertVerifiesRelation(ctx, testsql.InsertVerifiesRelationParams{ID: db.NewID(), Key: RelVerifies,
+		OutwardName: i18n.Name(lang, "verifica"), InwardName: i18n.Name(lang, "è verificato da"), TypeID: typeID}); err != nil {
 		return err
 	}
 	for _, r := range rbac.SystemRoles {
 		if r.Key != "test_manager" && r.Key != "tester" {
 			continue
 		}
-		if err := exec(`insert into roles (tenant_id, id, key, name, permissions) values (app_tenant(), $1, $2, $3, $4)
-			on conflict (tenant_id, key) where key is not null do nothing`, db.NewID(), r.Key, i18n.Name(lang, r.Name), r.Permissions); err != nil {
+		if err := q.InsertTestRole(ctx, testsql.InsertTestRoleParams{ID: db.NewID(), Key: &r.Key, Name: i18n.Name(lang, r.Name), Permissions: r.Permissions}); err != nil {
 			return err
 		}
 	}
@@ -68,9 +63,8 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", f, err)
 		}
-		var has bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from process_definitions p join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-			where t.key = $1)`, b.Type).Scan(&has); err != nil {
+		has, err := q.HasProcessForType(ctx, b.Type)
+		if err != nil {
 			return err
 		}
 		if has {
@@ -83,8 +77,13 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	return nil
 }
 
+// SetupResult è la risposta della preparazione del modulo.
+type SetupResult struct {
+	Ready bool `json:"ready"`
+}
+
 // Setup prepara il modulo in un tenant esistente (testing.admin o tenant.admin).
-func (s *Service) Setup(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[string]bool, error) {
+func (s *Service) Setup(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*SetupResult, error) {
 	if !can(actor).Admin {
 		return nil, engine.ErrForbidden
 	}
@@ -95,5 +94,5 @@ func (s *Service) Setup(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map
 		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}); err != nil {
 		return nil, err
 	}
-	return map[string]bool{"ready": true}, nil
+	return &SetupResult{Ready: true}, nil
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
@@ -155,6 +156,18 @@ func truncate(s string, n int) string {
 	return string(r)
 }
 
+// junitDuration porta la durata letta dal file nel parametro nullo della query.
+func junitDuration(d *int) (*int32, error) {
+	if d == nil {
+		return nil, nil
+	}
+	v, err := sqlval.Int32(*d)
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
 // JUnitInput dice dove vanno i risultati.
 type JUnitInput struct {
 	Application string
@@ -234,15 +247,13 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 
 	// Ciclo automatico: chiave stabile per applicazione, versione, ambiente, change e nome.
 	setKey := truncate("junit:"+app.ID+":"+version+":"+env+":"+change+":"+name, 300)
-	var setID string
-	err = tx.QueryRow(ctx, `select id from test_sets where origin = 'native' and source_key = $1`, setKey).Scan(&setID)
+	q := testsql.New(tx)
+	setID, err := q.FindAutomaticCycle(ctx, setKey)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = tx.QueryRow(ctx, `insert into test_sets (tenant_id, id, origin, source_key, name, status, release, environment, change_number,
-				application_element_id, automated, created_by, starts_on)
-			values (app_tenant(), gen_random_uuid(), 'native', $1, $2, 'open', $3, $4, $5, $6, true, $7, current_date) returning id`,
-			setKey, truncate(name, 300), version, env, change, app.ID, sqlval.Nullable(actor.MemberID)).Scan(&setID)
+		setID, err = q.InsertAutomaticCycle(ctx, testsql.InsertAutomaticCycleParams{SourceKey: setKey, Name: truncate(name, 300), Release: version,
+			Environment: env, ChangeNumber: change, ApplicationID: app.ID, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 		if err == nil {
-			_, err = tx.Exec(ctx, `update test_sets set url = '/test/cycles/' || id where id = $1`, setID)
+			err = q.SetCycleURL(ctx, setID)
 		}
 	}
 	if err != nil {
@@ -255,19 +266,14 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for _, r := range results {
 		keys = append(keys, r.Key)
 	}
-	rows, err := tx.Query(ctx, `select x.automation_key, e.id, e.ref, e.title from ext_test_case x
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where x.application_id = $1 and x.automation_key = any($2)`, app.ID, keys)
+	found, err := q.KnownAutomationCases(ctx, testsql.KnownAutomationCasesParams{ApplicationID: app.ID, Keys: keys})
 	if err != nil {
 		return nil, err
 	}
 	type caseRef struct{ id, key, title string }
 	known := map[string]caseRef{}
-	var k string
-	var c caseRef
-	if _, err := pgx.ForEachRow(rows, []any{&k, &c.id, &c.key, &c.title}, func() error { known[k] = c; return nil }); err != nil {
-		return nil, err
+	for _, f := range found {
+		known[f.AutomationKey] = caseRef{id: f.ID, key: sqlval.Deref(f.Ref), title: f.Title}
 	}
 	folders := map[string]string{}
 	for i, r := range results {
@@ -281,8 +287,7 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			if err != nil {
 				return nil, err
 			}
-			if _, err := tx.Exec(ctx, `insert into ext_test_case (tenant_id, element_id, folder_id, application_id, kind, automation_key)
-				values (app_tenant(), $1, $2, $3, 'automated', $4)`, el.ID, folder, app.ID, r.Key); err != nil {
+			if err := q.InsertAutomatedCase(ctx, testsql.InsertAutomatedCaseParams{ElementID: el.ID, FolderID: folder, ApplicationID: app.ID, AutomationKey: r.Key}); err != nil {
 				return nil, err
 			}
 			if err := saveVersion(ctx, tx, el.ID, 1, "", []byte("[]"), ""); err != nil {
@@ -300,25 +305,22 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			at = *r.At
 		}
 		// Caso pianificato nel ciclo: l'esito è quello dell'esecuzione più recente.
-		var itemID string
-		if err := tx.QueryRow(ctx, `insert into test_set_items (tenant_id, id, test_set_id, source_key, test_case_id, test_key, test_name, status, raw_status, last_run_at, position)
-			values (app_tenant(), gen_random_uuid(), $1, $2::text, $2::uuid, $3, left($4, 300), $5, $5, $6, $7)
-			on conflict (tenant_id, test_set_id, source_key) do update set
-				status = case when test_set_items.last_run_at is null or excluded.last_run_at >= test_set_items.last_run_at then excluded.status else test_set_items.status end,
-				raw_status = case when test_set_items.last_run_at is null or excluded.last_run_at >= test_set_items.last_run_at then excluded.raw_status else test_set_items.raw_status end,
-				last_run_at = greatest(test_set_items.last_run_at, excluded.last_run_at), updated_at = now()
-			returning id`, setID, cr.id, cr.key, cr.title, r.Status, at, i+1).Scan(&itemID); err != nil {
-			return nil, err
-		}
-		tag, err := tx.Exec(ctx, `insert into test_runs (tenant_id, id, origin, source_key, test_set_id, item_id, test_case_id, case_version, test_key, name,
-				status, raw_status, executed_at, started_at, completed_at, duration_seconds, environment, tester_member_id, notes)
-			values (app_tenant(), gen_random_uuid(), 'native', $1, $2, $3, $4, 1, $5, left($6, 300), $7, $7, $8, $8, now(), $9, $10, $11, $12)
-			on conflict (tenant_id, origin, source_key) do nothing`,
-			fmt.Sprintf("junit:%s:%d", fileKey, i), setID, itemID, cr.id, cr.key, cr.title, r.Status, at, r.Duration, env, sqlval.Nullable(actor.MemberID), r.Message)
+		itemID, err := q.UpsertJunitItem(ctx, testsql.UpsertJunitItemParams{CycleID: setID, CaseID: cr.id, TestKey: cr.key, TestName: cr.title,
+			Status: r.Status, At: at, Position: int32(i + 1)})
 		if err != nil {
 			return nil, err
 		}
-		if tag.RowsAffected() == 0 {
+		dur, err := junitDuration(r.Duration)
+		if err != nil {
+			return nil, err
+		}
+		inserted, err := q.InsertJunitRun(ctx, testsql.InsertJunitRunParams{SourceKey: fmt.Sprintf("junit:%s:%d", fileKey, i), CycleID: setID, ItemID: itemID,
+			CaseID: cr.id, TestKey: cr.key, TestName: cr.title, Status: r.Status, At: at, Duration: dur, Environment: env,
+			MemberID: sqlval.OptionalString(actor.MemberID), Notes: r.Message})
+		if err != nil {
+			return nil, err
+		}
+		if inserted == 0 {
 			rep.Duplicate = true
 		}
 		switch r.Status {
@@ -334,9 +336,14 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		// Un file già ricevuto non cambia nulla; la risposta lo dice.
 		return rep, nil
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.junit", EntityType: "test_cycle", EntityID: setID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"tests": rep.Tests, "failed": rep.Failed, "created": rep.CasesCreated, "file": fileKey}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.junit", EntityType: "test_cycle", EntityID: setID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			Created int    `json:"created"`
+			Failed  int    `json:"failed"`
+			File    string `json:"file"`
+			Tests   int    `json:"tests"`
+		}{rep.CasesCreated, rep.Failed, fileKey, rep.Tests}); err != nil {
 		return nil, err
 	}
 	return rep, nil
@@ -346,14 +353,7 @@ func (s *Service) ImportJUnit(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // poi quello dei casi già esistenti dell'applicazione, poi il primo spazio di lavoro con le story.
 func (s *Service) junitSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, appID string) (SpaceInfo, error) {
 	if strings.TrimSpace(ref) == "" {
-		var id *string
-		err := tx.QueryRow(ctx, `select coalesce(
-				(select junit_space_id from testing_settings),
-				(select e.space_id from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-				 where x.application_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) group by e.space_id order by count(*) desc limit 1),
-				(select sp.id from spaces sp join space_types st on st.tenant_id = sp.tenant_id and st.space_id = sp.id
-				 join element_types t on t.tenant_id = st.tenant_id and t.id = st.type_id
-				 where t.key = 'story' and sp.kind = 'project' and not sp.archived order by sp.created_at limit 1))::text`, appID).Scan(&id)
+		id, err := testsql.New(tx).DefaultJunitSpace(ctx, appID)
 		if err != nil {
 			return SpaceInfo{}, err
 		}
@@ -370,15 +370,12 @@ func (s *Service) junitSpace(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 }
 
 // junitFolder: «Automatici / <suite>» nello spazio, creata se manca.
-func (s *Service) junitFolder(ctx context.Context, tx pgx.Tx, space SpaceInfo, rootName, suite string, cache map[string]string) (any, error) {
+func (s *Service) junitFolder(ctx context.Context, tx pgx.Tx, space SpaceInfo, rootName, suite string, cache map[string]string) (string, error) {
+	q := testsql.New(tx)
 	ensure := func(parent *string, name string) (string, error) {
-		var id string
-		err := tx.QueryRow(ctx, `select id from test_folders where space_id = $1 and parent_id is not distinct from $2 and lower(name) = lower($3)`,
-			space.ID, parent, name).Scan(&id)
+		id, err := q.FindFolderByName(ctx, testsql.FindFolderByNameParams{SpaceID: space.ID, ParentID: parent, Name: name})
 		if errors.Is(err, pgx.ErrNoRows) {
-			err = tx.QueryRow(ctx, `insert into test_folders (tenant_id, space_id, parent_id, name, position) values (app_tenant(), $1, $2, $3,
-				(select coalesce(max(position) + 1, 0) from test_folders where space_id = $1 and parent_id is not distinct from $2)) returning id`,
-				space.ID, parent, name).Scan(&id)
+			id, err = q.InsertFolderLast(ctx, testsql.InsertFolderLastParams{SpaceID: space.ID, ParentID: parent, Name: name})
 		}
 		return id, err
 	}
@@ -391,7 +388,7 @@ func (s *Service) junitFolder(ctx context.Context, tx pgx.Tx, space SpaceInfo, r
 	if !ok {
 		var err error
 		if root, err = ensure(nil, rootName); err != nil {
-			return nil, err
+			return "", err
 		}
 		cache["\x00"] = root
 	}
@@ -400,7 +397,7 @@ func (s *Service) junitFolder(ctx context.Context, tx pgx.Tx, space SpaceInfo, r
 	}
 	id, err := ensure(&root, truncate(suite, maxFolderLen))
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	cache[ck] = id
 	return id, nil

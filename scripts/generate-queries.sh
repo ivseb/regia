@@ -21,6 +21,7 @@ if [ "$#" -eq 0 ]; then
         knowledgesql \
         importsql \
         sandboxsql \
+        testsql \
         membersql rolesql idpsql \
         authsql \
         tenantsql \
@@ -47,6 +48,7 @@ for name do
         knowledgesql) dir="internal/modules/knowledge/internal/$name" ;;
         importsql) dir="internal/modules/importer/internal/$name" ;;
         sandboxsql) dir="internal/modules/sandbox/internal/$name" ;;
+        testsql) dir="internal/modules/testmgmt/internal/$name" ;;
         membersql|rolesql|idpsql) dir="internal/platform/admin/internal/$name" ;;
         authsql) dir="internal/platform/auth/internal/$name" ;;
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;

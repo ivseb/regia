@@ -74,7 +74,7 @@ func (s *Server) tmTraceabilityCSV(w http.ResponseWriter, r *http.Request, p *au
 
 // approvalStepSign: ciò che si firma, per chi deve decidere il passo (approval.StepRequest), senza element.read.
 func (s *Server) approvalStepSign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var out map[string]any
+	var out any
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 		actor := shared.ActorOf(r, p)
 		reqID, subject, ok, err := s.Approvals.StepRequest(r.Context(), tx, actor, r.PathValue("id"))
@@ -99,14 +99,14 @@ func (s *Server) approvalStepSign(w http.ResponseWriter, r *http.Request, p *aut
 			if err != nil {
 				return err
 			}
-			out = map[string]any{"kind": "test_acceptance", "review": rv, "decided": decided, "asked": asked}
+			out = acceptanceSignDTO{Kind: "test_acceptance", Review: rv, Decided: decided, Asked: asked}
 			return nil
 		}
 		var pg *knowledge.PageToSign
 		if pg, err = s.Knowledge.PageForApproval(r.Context(), tx, reqID); err != nil {
 			return err
 		}
-		out = map[string]any{"kind": "page", "page": pg, "decided": decided, "asked": asked}
+		out = pageSignDTO{Kind: "page", Page: pg, Decided: decided, Asked: asked}
 		return nil
 	})
 	if err != nil {

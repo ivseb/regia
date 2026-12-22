@@ -83,7 +83,7 @@ func (s *Server) testingRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) tmSetup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]bool, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.SetupResult, error) {
 		return s.TestManagement.Setup(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p))
 	})
 }
@@ -91,7 +91,7 @@ func (s *Server) tmSetup(w http.ResponseWriter, r *http.Request, p *auth.Princip
 func (s *Server) tmSpaces(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Spaces(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsDTO[testmgmt.SpaceInfo]{Items: items}, err
 	})
 }
 
@@ -162,7 +162,7 @@ func (s *Server) tmUpdateCase(w http.ResponseWriter, r *http.Request, p *auth.Pr
 func (s *Server) tmVersions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Versions(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemsDTO[testmgmt.CaseVersion]{Items: items}, err
 	})
 }
 
@@ -193,7 +193,7 @@ func (s *Server) tmCoverage(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) tmCaseRuns(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.CaseRuns(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return itemsDTO[testmgmt.CaseRun]{Items: items}, err
 	})
 }
 
@@ -202,7 +202,7 @@ func (s *Server) tmCycles(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	f := testmgmt.CycleFilter{Application: q.Get("application"), Status: q.Get("status"), Mine: q.Get("mine") == "true", Q: q.Get("q"), Kind: q.Get("kind"), Project: q.Get("project")}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Cycles(r.Context(), tx, shared.ActorOf(r, p), f)
-		return map[string]any{"items": items}, err
+		return itemsDTO[testmgmt.CycleBrief]{Items: items}, err
 	})
 }
 
@@ -237,7 +237,7 @@ func (s *Server) tmAddItems(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]int, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*testmgmt.AddItemsResult, error) {
 		return s.TestManagement.AddItems(shared.LangCtx(r.Context(), tx, p), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
@@ -269,7 +269,7 @@ func (s *Server) tmStartRun(w http.ResponseWriter, r *http.Request, p *auth.Prin
 func (s *Server) tmMine(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Mine(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsDTO[testmgmt.MyItem]{Items: items}, err
 	})
 }
 
@@ -437,14 +437,14 @@ func (s *Server) tmJUnit(w http.ResponseWriter, r *http.Request, p *auth.Princip
 func (s *Server) tmImports(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.Imports(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsDTO[testmgmt.ImportView]{Items: items}, err
 	})
 }
 
 func (s *Server) tmImportSources(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.TestManagement.ImportSources(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsDTO[testmgmt.ImportSource]{Items: items}, err
 	})
 }
 

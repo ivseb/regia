@@ -17,6 +17,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/rbac"
 )
 
@@ -87,9 +88,7 @@ func canRead(a engine.Actor) bool { return a.Has(rbac.ElementRead) }
 
 // isReady dice se il modulo è stato preparato nel tenant.
 func isReady(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from element_types where key = $1)`, CaseType).Scan(&ok)
-	return ok, err
+	return testsql.New(tx).ModuleReady(ctx, CaseType)
 }
 
 func requireReady(ctx context.Context, tx pgx.Tx) error {

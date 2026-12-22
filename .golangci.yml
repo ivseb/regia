@@ -315,6 +315,7 @@ linters:
             - regia/internal/modules/deadlines$ # Le condizioni di collaudo in scadenza entrano nel calendario comune.
             - regia/internal/modules/devsecops/connectors/alm$ # L’importazione dei collaudi riusa la configurazione e la normalizzazione degli stati ALM.
             - regia/internal/modules/devsecops/connectors/alm/almapi$ # La lettura delle prove ALM usa il client e le sue interrogazioni per identificativo.
+            - regia/internal/modules/testmgmt/internal/testsql$ # Query tipizzate dei piani di collaudo, delle esecuzioni e dei difetti.
         todo:
           list-mode: lax
           files: ["${base-path}/internal/modules/todo/*.go"]

@@ -20,6 +20,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/connectors/alm"
 	"regia/internal/modules/devsecops/connectors/alm/almapi"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -112,29 +113,17 @@ type ImportView struct {
 	FinishedAt  *time.Time     `json:"finished_at"`
 }
 
-const importCols = `i.id, i.integration_id, i.domain, i.project, sp.key, a.id::text, a.ref, a.title, i.options, i.status, i.phase,
-	i.counts, i.error, coalesce(m.display_name, ''), i.created_at, i.started_at, i.finished_at`
-
-const importFrom = ` from alm_imports i join spaces sp on sp.tenant_id = i.tenant_id and sp.id = i.space_id
-	left join elements a on a.tenant_id = i.tenant_id and a.id = i.application_id
-	left join spaces sa on sa.tenant_id = a.tenant_id and sa.id = a.space_id
-	left join members m on m.tenant_id = i.tenant_id and m.id = i.created_by`
-
-func scanImport(row pgx.Row) (ImportView, error) {
-	var v ImportView
-	var appID, appKey, appTitle *string
-	var opts, counts []byte
-	if err := row.Scan(&v.ID, &v.Integration, &v.Domain, &v.Project, &v.Space, &appID, &appKey, &appTitle, &opts, &v.Status, &v.Phase,
-		&counts, &v.Error, &v.CreatedBy, &v.CreatedAt, &v.StartedAt, &v.FinishedAt); err != nil {
-		return v, err
-	}
-	if appID != nil {
-		v.Application = &Ref{ID: *appID, Key: sqlval.Deref(appKey), Title: sqlval.Deref(appTitle)}
+// importOf compone la migrazione dalla riga della query.
+func importOf(r testsql.ListImportsRow) ImportView {
+	v := ImportView{ID: r.ID, Integration: r.IntegrationID, Domain: r.Domain, Project: r.Project, Space: r.SpaceKey, Status: r.Status, Phase: r.Phase,
+		Error: r.Error, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
+	if r.AppID != nil {
+		v.Application = &Ref{ID: *r.AppID, Key: sqlval.Deref(r.AppKey), Title: sqlval.Deref(r.AppTitle)}
 	}
 	v.Counts = map[string]int{}
-	_ = json.Unmarshal(opts, &v.Options)
-	_ = json.Unmarshal(counts, &v.Counts)
-	return v, nil
+	_ = json.Unmarshal(r.Options, &v.Options)
+	_ = json.Unmarshal(r.Counts, &v.Counts)
+	return v
 }
 
 // Imports elenca le migrazioni, dalla più recente.
@@ -142,11 +131,15 @@ func (s *Service) Imports(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([
 	if !canImport(actor) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select `+importCols+importFrom+` order by i.created_at desc limit 100`)
+	rows, err := testsql.New(tx).ListImports(ctx, "")
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ImportView, error) { return scanImport(r) })
+	out := make([]ImportView, len(rows))
+	for i, r := range rows {
+		out[i] = importOf(r)
+	}
+	return out, nil
 }
 
 // Import restituisce una migrazione.
@@ -154,11 +147,15 @@ func (s *Service) Import(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 	if !canImport(actor) {
 		return nil, engine.ErrForbidden
 	}
-	v, err := scanImport(tx.QueryRow(ctx, `select `+importCols+importFrom+` where i.id::text = $1`, id))
-	if errors.Is(err, pgx.ErrNoRows) {
+	rows, err := testsql.New(tx).ListImports(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
 		return nil, engine.NotFound("import", "", "migrazione inesistente")
 	}
-	return &v, err
+	v := importOf(rows[0])
+	return &v, nil
 }
 
 // ImportSource è un'integrazione ALM con i suoi progetti, per scegliere cosa migrare.
@@ -173,24 +170,20 @@ func (s *Service) ImportSources(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !canImport(actor) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `select id, name, config from integrations where kind = 'alm' order by name`)
+	rows, err := testsql.New(tx).ListAlmIntegrations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := []ImportSource{}
-	var x ImportSource
-	var raw []byte
-	_, err = pgx.ForEachRow(rows, []any{&x.ID, &x.Name, &raw}, func() error {
+	out := make([]ImportSource, len(rows))
+	for i, r := range rows {
 		var c alm.Config
-		_ = json.Unmarshal(raw, &c)
-		y := ImportSource{ID: x.ID, Name: x.Name, Projects: []string{}}
+		_ = json.Unmarshal(r.Config, &c)
+		out[i] = ImportSource{ID: r.ID, Name: r.Name, Projects: []string{}}
 		for _, p := range c.Projects {
-			y.Projects = append(y.Projects, p.Domain+"/"+p.Project)
+			out[i].Projects = append(out[i].Projects, p.Domain+"/"+p.Project)
 		}
-		out = append(out, y)
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }
 
 func splitProject(p string) (string, string, error) {
@@ -203,8 +196,7 @@ func splitProject(p string) (string, string, error) {
 
 // checkProject: l'integrazione esiste nel tenant e il progetto è tra i suoi.
 func checkProject(ctx context.Context, tx pgx.Tx, integration, domain, project string) error {
-	var raw []byte
-	err := tx.QueryRow(ctx, `select config from integrations where kind = 'alm' and id::text = $1`, integration).Scan(&raw)
+	raw, err := testsql.New(tx).AlmIntegrationConfig(ctx, integration)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.NotFound("integration", "", "integrazione ALM inesistente")
 	}
@@ -285,14 +277,12 @@ func (s *Service) PreviewImport(ctx context.Context, tenantID string, actor engi
 		})
 	prefix := sourcePrefix(in.Integration, dom, proj)
 	err = s.imp.db.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		q := testsql.New(tx)
 		for login, n := range owners {
 			u := PreviewUser{Login: login, Runs: n}
-			var id, name string
-			err := tx.QueryRow(ctx, `select m.id, m.display_name from members m left join accounts a on a.id = m.account_id
-				where lower(split_part(coalesce(a.email, ''), '@', 1)) = lower($1) or lower(m.display_name) = lower($1)
-				   or lower(m.display_name) = lower(replace(replace($1, '.', ' '), '_', ' ')) limit 1`, login).Scan(&id, &name)
+			m, err := q.MatchMemberByLogin(ctx, login)
 			if err == nil {
-				u.Member, u.MemberSug = &id, name
+				u.Member, u.MemberSug = &m.ID, m.DisplayName
 			} else if !errors.Is(err, pgx.ErrNoRows) {
 				return err
 			}
@@ -301,12 +291,12 @@ func (s *Service) PreviewImport(ctx context.Context, tenantID string, actor engi
 		sort.Slice(p.Users, func(i, j int) bool {
 			return p.Users[i].Runs > p.Users[j].Runs || p.Users[i].Runs == p.Users[j].Runs && p.Users[i].Login < p.Users[j].Login
 		})
-		var cases, runs int
-		if err := tx.QueryRow(ctx, `select (select count(*) from ext_test_case where source_key like $1 || '%'),
-				(select count(*) from test_runs where origin = 'import' and source_key like $1 || '%')`, prefix).Scan(&cases, &runs); err != nil {
+		have, err := q.ImportedCounts(ctx, prefix)
+		if err != nil {
 			return err
 		}
-		p.Existing["cases"], p.Existing["runs"] = cases, runs
+		cases, runs := have.Cases, have.Runs
+		p.Existing["cases"], p.Existing["runs"] = int(cases), int(runs)
 		return nil
 	})
 	return p, err
@@ -351,13 +341,13 @@ func (s *Service) StartImport(ctx context.Context, tx pgx.Tx, tenantID string, a
 	if err := ensureCaseType(ctx, tx, sp.ID); err != nil {
 		return nil, err
 	}
-	var app any
+	var app *string
 	if strings.TrimSpace(in.Application) != "" {
 		a, err := s.appOf(ctx, tx, actor, in.Application)
 		if err != nil {
 			return nil, err
 		}
-		app = a.ID
+		app = &a.ID
 	}
 	if in.Options.HistoryFrom != "" {
 		if _, err := time.Parse(time.DateOnly, in.Options.HistoryFrom); err != nil {
@@ -373,9 +363,9 @@ func (s *Service) StartImport(ctx context.Context, tx pgx.Tx, tenantID string, a
 			return nil, err
 		}
 	}
-	var busy bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from alm_imports where integration_id::text = $1 and lower(domain) = lower($2) and lower(project) = lower($3)
-		and status in ('queued', 'running'))`, in.Integration, dom, proj).Scan(&busy); err != nil {
+	q := testsql.New(tx)
+	busy, err := q.ImportBusy(ctx, testsql.ImportBusyParams{Integration: in.Integration, Domain: dom, Project: proj})
+	if err != nil {
 		return nil, err
 	}
 	if busy {
@@ -385,13 +375,16 @@ func (s *Service) StartImport(ctx context.Context, tx pgx.Tx, tenantID string, a
 	if err != nil {
 		return nil, err
 	}
-	var id string
-	if err := tx.QueryRow(ctx, `insert into alm_imports (tenant_id, integration_id, domain, project, space_id, application_id, options, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7) returning id`, in.Integration, dom, proj, sp.ID, app, opts, sqlval.Nullable(actor.MemberID)).Scan(&id); err != nil {
+	id, err := q.InsertImport(ctx, testsql.InsertImportParams{IntegrationID: in.Integration, Domain: dom, Project: proj, SpaceID: sp.ID,
+		ApplicationID: app, Options: opts, CreatedBy: sqlval.OptionalString(actor.MemberID)})
+	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.alm_import.start", EntityType: "alm_import", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"project": dom + "/" + proj, "space": sp.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.alm_import.start", EntityType: "alm_import", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Project string `json:"project"`
+		Space   string `json:"space"`
+	}{dom + "/" + proj, sp.Key}); err != nil {
 		return nil, err
 	}
 	v, err := s.Import(ctx, tx, actor, id)
@@ -424,8 +417,9 @@ func (s *Service) launch(tenantID, id, member string) {
 		ctx := context.Background()
 		for range 50 {
 			var ok bool
-			_ = im.db.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-				return tx.QueryRow(ctx, `select exists (select 1 from alm_imports where id = $1 and status in ('queued', 'running'))`, id).Scan(&ok)
+			_ = im.db.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) (err error) {
+				ok, err = testsql.New(tx).ImportIsPending(ctx, id)
+				return err
 			})
 			if ok {
 				break
@@ -443,22 +437,13 @@ func (s *Service) ResumeImports(ctx context.Context) {
 	if s.imp == nil || s.imp.db == nil {
 		return
 	}
-	rows, err := s.imp.db.Owner.Query(ctx, `select tenant_id::text, id::text, coalesce(created_by::text, '') from alm_imports where status in ('queued', 'running')`)
+	jobs, err := testsql.New(s.imp.db.Owner).ListPendingImports(ctx)
 	if err != nil {
 		s.imp.log.Warn("migrazioni da ALM da riprendere", "errore", err)
 		return
 	}
-	type job struct{ tenant, id, member string }
-	jobs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (job, error) {
-		var j job
-		err := r.Scan(&j.tenant, &j.id, &j.member)
-		return j, err
-	})
-	if err != nil {
-		return
-	}
 	for _, j := range jobs {
-		s.launch(j.tenant, j.id, j.member)
+		s.launch(j.TenantID, j.ID, j.Member)
 	}
 }
 
@@ -471,7 +456,7 @@ func (s *Service) CancelImport(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if v.Status != "queued" && v.Status != "running" {
 		return nil, engine.InvalidCode("validation.testing.alm_not_running", "import", "la migrazione non è in corso")
 	}
-	if _, err := tx.Exec(ctx, `update alm_imports set status = 'cancelled', finished_at = now() where id = $1`, v.ID); err != nil {
+	if err := testsql.New(tx).CancelImport(ctx, v.ID); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.alm_import.cancel", EntityType: "alm_import", EntityID: v.ID,
@@ -493,7 +478,7 @@ func (s *Service) RetryImport(ctx context.Context, tx pgx.Tx, tenantID string, a
 	if v.Status == "queued" || v.Status == "running" {
 		return nil, engine.InvalidCode("validation.testing.alm_busy", "import", "la migrazione è già in corso")
 	}
-	if _, err := tx.Exec(ctx, `update alm_imports set status = 'queued', phase = '', error = '', started_at = null, finished_at = null where id = $1`, v.ID); err != nil {
+	if err := testsql.New(tx).RequeueImport(ctx, v.ID); err != nil {
 		return nil, err
 	}
 	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.alm_import.retry", EntityType: "alm_import", EntityID: v.ID,
@@ -502,6 +487,16 @@ func (s *Service) RetryImport(ctx context.Context, tx pgx.Tx, tenantID string, a
 	}
 	s.launch(tenantID, v.ID, actor.MemberID)
 	return s.Import(ctx, tx, actor, v.ID)
+}
+
+// rollbackRemoved conta ciò che l'annullamento di una migrazione ha tolto, per il registro.
+type rollbackRemoved struct {
+	Bugs    int64 `json:"bugs"`
+	Defects int64 `json:"defects"`
+	Runs    int64 `json:"runs"`
+	Sets    int64 `json:"sets"`
+	Cases   int64 `json:"cases"`
+	Folders int64 `json:"folders"`
 }
 
 // RollbackImport toglie tutto ciò che la migrazione del progetto ha scritto: esecuzioni, test
@@ -516,31 +511,31 @@ func (s *Service) RollbackImport(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, engine.InvalidCode("validation.testing.alm_busy", "import", "ferma prima la migrazione in corso")
 	}
 	prefix := sourcePrefix(v.Integration, v.Domain, v.Project)
-	removed := map[string]int64{}
-	for _, q := range []struct{ k, sql string }{
-		{"bugs", `update elements e set deleted_at = now() from test_defects d where d.element_id = e.id and d.origin = 'import' and d.source_key like $1 || '%' and e.deleted_at is null`},
-		{"defects", `delete from test_defects where origin = 'import' and source_key like $1 || '%'`},
-		{"runs", `delete from test_runs where origin = 'import' and source_key like $1 || '%'`},
-		{"sets", `delete from test_sets where origin = 'import' and source_key like $1 || '%'`},
-		{"cases", `update elements e set deleted_at = now() from ext_test_case x where x.element_id = e.id and x.source_key like $1 || '%' and e.deleted_at is null`},
-		{"folders", `delete from test_folders where source_key like $1 || '%'`},
+	q := testsql.New(tx)
+	var removed rollbackRemoved
+	for _, st := range []struct {
+		dst *int64
+		run func(context.Context, string) (int64, error)
+	}{
+		{&removed.Bugs, q.RollbackBugs}, {&removed.Defects, q.RollbackDefects}, {&removed.Runs, q.RollbackRuns},
+		{&removed.Sets, q.RollbackSets}, {&removed.Cases, q.RollbackCases}, {&removed.Folders, q.RollbackFolders},
 	} {
-		tag, err := tx.Exec(ctx, q.sql, prefix)
+		n, err := st.run(ctx, prefix)
 		if err != nil {
 			return nil, err
 		}
-		removed[q.k] = tag.RowsAffected()
+		*st.dst = n
 	}
-	if _, err := tx.Exec(ctx, `update ext_test_case set source_key = '' where source_key like $1 || '%'`, prefix); err != nil {
+	if err := q.ClearCaseSourceKeys(ctx, prefix); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update alm_imports set status = 'rolled_back', finished_at = now()
-		where integration_id::text = $1 and lower(domain) = lower($2) and lower(project) = lower($3) and status not in ('queued', 'running')`,
-		v.Integration, v.Domain, v.Project); err != nil {
+	if err := q.MarkImportsRolledBack(ctx, testsql.MarkImportsRolledBackParams{Integration: v.Integration, Domain: v.Domain, Project: v.Project}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "testing.alm_import.rollback", EntityType: "alm_import", EntityID: v.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"removed": removed}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "testing.alm_import.rollback", EntityType: "alm_import", EntityID: v.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Removed rollbackRemoved `json:"removed"`
+	}{removed}); err != nil {
 		return nil, err
 	}
 	return s.Import(ctx, tx, actor, v.ID)
@@ -592,8 +587,9 @@ var errCancelled = errors.New("migrazione annullata")
 func (j *job) progress(ctx context.Context, phase string) error {
 	raw, _ := json.Marshal(j.counts)
 	var status string
-	if err := j.tx(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `update alm_imports set phase = $2, counts = $3 where id = $1 returning status`, j.id, phase, raw).Scan(&status)
+	if err := j.tx(ctx, func(tx pgx.Tx) (err error) {
+		status, err = testsql.New(tx).SaveImportProgress(ctx, testsql.SaveImportProgressParams{ID: j.id, Phase: phase, Counts: raw})
+		return err
 	}); err != nil {
 		return err
 	}
@@ -610,11 +606,11 @@ func (s *Service) runImport(ctx context.Context, tenantID, id, member string) er
 	var spaceID string
 	var raw []byte
 	if err := j.tx(ctx, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `update alm_imports set status = 'running', started_at = coalesce(started_at, now()) where id = $1 and status in ('queued', 'running')
-			returning integration_id, domain, project, space_id, application_id::text, options`, id).Scan(&integration, &j.dom, &j.proj, &spaceID, &j.app, &raw)
+		row, err := testsql.New(tx).StartImportRun(ctx, id)
 		if err != nil {
 			return err
 		}
+		integration, j.dom, j.proj, spaceID, j.app, raw = row.IntegrationID, row.Domain, row.Project, row.SpaceID, row.ApplicationID, row.Options
 		j.actor = engine.Actor{MemberID: member, Permissions: []string{rbac.ElementRead, rbac.ElementWrite, PermWrite, PermExecute}}
 		j.space, _, err = s.spaceOf(ctx, tx, engine.Actor{MemberID: member, Permissions: []string{"*"}}, spaceID)
 		return err
@@ -626,9 +622,7 @@ func (s *Service) runImport(ctx context.Context, tenantID, id, member string) er
 	finish := func(status, msg string) error {
 		raw, _ := json.Marshal(j.counts)
 		return j.tx(context.WithoutCancel(ctx), func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `update alm_imports set status = case when status = 'cancelled' then 'cancelled' else $2 end, error = left($3, 2000), counts = $4,
-				phase = '', finished_at = now() where id = $1`, id, status, msg, raw)
-			return err
+			return testsql.New(tx).FinishImport(ctx, testsql.FinishImportParams{ID: id, Status: status, Message: msg, Counts: raw})
 		})
 	}
 	cl, cfg, err := s.imp.src.Session(ctx, tenantID, integration)
@@ -762,18 +756,15 @@ func (j *job) importFolders(ctx context.Context) error {
 		}
 		name = truncate(name, maxFolderLen)
 		key := j.key("test-folders", e["id"])
-		var id string
-		err := tx.QueryRow(ctx, `select id from test_folders where source_key = $1`, key).Scan(&id)
+		q := testsql.New(tx)
+		id, err := q.ImportedFolderByKey(ctx, key)
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Una cartella di Regia con lo stesso nome nello stesso punto si adotta.
-			err = tx.QueryRow(ctx, `select id from test_folders where space_id = $1 and parent_id is not distinct from $2 and lower(name) = lower($3)`,
-				j.space.ID, parent, name).Scan(&id)
+			id, err = q.FolderByNameAt(ctx, testsql.FolderByNameAtParams{SpaceID: j.space.ID, ParentID: parent, Name: name})
 			if err == nil {
-				_, err = tx.Exec(ctx, `update test_folders set source_key = $2 where id = $1 and source_key = ''`, id, key)
+				err = q.AdoptFolder(ctx, testsql.AdoptFolderParams{ID: id, SourceKey: key})
 			} else if errors.Is(err, pgx.ErrNoRows) {
-				err = tx.QueryRow(ctx, `insert into test_folders (tenant_id, space_id, parent_id, name, position, source_key)
-					values (app_tenant(), $1, $2, $3, (select coalesce(max(position) + 1, 0) from test_folders where space_id = $1 and parent_id is not distinct from $2), $4)
-					returning id`, j.space.ID, parent, name, key).Scan(&id)
+				id, err = q.InsertImportedFolder(ctx, testsql.InsertImportedFolderParams{SpaceID: j.space.ID, ParentID: parent, Name: name, SourceKey: key})
 				j.counts["folders"]++
 			}
 		}
@@ -794,12 +785,11 @@ func (j *job) importCases(ctx context.Context) error {
 	}
 	return j.batches(ctx, "cases", list, func(tx pgx.Tx, e almapi.Entity) error {
 		key := j.key("tests", e["id"])
-		var c caseRow
-		err := tx.QueryRow(ctx, `select e.id, e.ref, e.title from ext_test_case x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-			join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where x.source_key = $1 and e.deleted_at is null`, key).Scan(&c.id, &c.key, &c.title)
+		q := testsql.New(tx)
+		row, err := q.ImportedCaseByKey(ctx, key)
 		if err == nil {
 			// Già importato: dopo la migrazione il caso si cura in Regia, non si sovrascrive.
-			j.cases[e["id"]] = c
+			j.cases[e["id"]] = caseRow{id: row.ID, key: sqlval.Deref(row.Ref), title: row.Title}
 			j.counts["cases_existing"]++
 			return nil
 		}
@@ -818,12 +808,11 @@ func (j *job) importCases(ctx context.Context) error {
 		if sub := strings.ToUpper(strings.TrimSpace(e["subtype-id"])); sub != "" && sub != "MANUAL" {
 			kind = KindAutomated
 		}
-		var folder any
+		var folder *string
 		if f, ok := j.folders[e["parent-id"]]; ok {
-			folder = f
+			folder = &f
 		}
-		if _, err := tx.Exec(ctx, `insert into ext_test_case (tenant_id, element_id, folder_id, application_id, kind, source_key)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, el.ID, folder, j.app, kind, key); err != nil {
+		if err := q.InsertImportedCaseExt(ctx, testsql.InsertImportedCaseExtParams{ID: el.ID, FolderID: folder, ApplicationID: j.app, Kind: kind, SourceKey: key}); err != nil {
 			return err
 		}
 		if _, err := j.s.eng.StartProcess(ctx, tx, j.actor, el); err != nil {
@@ -838,14 +827,14 @@ func (j *job) importCases(ctx context.Context) error {
 			to = "In revisione"
 		}
 		if to != "" {
-			if _, err := tx.Exec(ctx, `savepoint fase`); err != nil {
+			if err := q.SavepointPhase(ctx); err != nil {
 				return err
 			}
 			if _, err := j.s.eng.Transition(ctx, tx, j.actor, el.ID, to, "", engine.TransitionOpts{System: true}); err != nil {
-				if _, err := tx.Exec(ctx, `rollback to savepoint fase`); err != nil {
+				if err := q.RollbackToPhase(ctx); err != nil {
 					return err
 				}
-			} else if _, err := tx.Exec(ctx, `release savepoint fase`); err != nil {
+			} else if err := q.ReleasePhase(ctx); err != nil {
 				return err
 			}
 		}
@@ -874,12 +863,12 @@ func (j *job) importDesignSteps(ctx context.Context) error {
 	sort.Slice(tests, func(a, b int) bool { return tests[a]["id"] < tests[b]["id"] })
 	return j.batches(ctx, "steps", tests, func(tx pgx.Tx, t almapi.Entity) error {
 		c := j.cases[t["id"]]
-		var cur []byte
-		var version int
-		var source string
-		if err := tx.QueryRow(ctx, `select steps, steps_version, source_key from ext_test_case where element_id = $1`, c.id).Scan(&cur, &version, &source); err != nil {
+		q := testsql.New(tx)
+		state, err := q.CaseStepsState(ctx, c.id)
+		if err != nil {
 			return err
 		}
+		cur, version := state.Steps, state.StepsVersion
 		if string(cur) != "[]" && version > 1 {
 			return nil // già scritti o cambiati in Regia: non si toccano
 		}
@@ -904,12 +893,10 @@ func (j *job) importDesignSteps(ctx context.Context) error {
 		if string(raw) == string(cur) {
 			return nil
 		}
-		if _, err := tx.Exec(ctx, `update ext_test_case set steps = $2 where element_id = $1`, c.id, raw); err != nil {
+		if err := q.SetCaseStepsRaw(ctx, testsql.SetCaseStepsRawParams{ID: c.id, Steps: raw}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into test_case_versions (tenant_id, case_id, version, preconditions, steps, created_by)
-			values (app_tenant(), $1, $2, '', $3, $4) on conflict (tenant_id, case_id, version) do update set steps = excluded.steps`,
-			c.id, version, raw, sqlval.Nullable(j.member)); err != nil {
+		if err := q.UpsertCaseVersionSteps(ctx, testsql.UpsertCaseVersionStepsParams{CaseID: c.id, Version: version, Steps: raw, CreatedBy: sqlval.OptionalString(j.member)}); err != nil {
 			return err
 		}
 		j.counts["steps"] += len(steps)
@@ -968,14 +955,10 @@ func (j *job) importSets(ctx context.Context) error {
 		if name == "" {
 			name = "ALM " + e["id"]
 		}
-		var id string
-		if err := tx.QueryRow(ctx, `insert into test_sets (tenant_id, id, origin, source_key, external_id, project, name, folder, status, change_number,
-				application_element_id, url, source_updated_at)
-			values (app_tenant(), gen_random_uuid(), 'import', $1, $2, $3, $4, left($5, 500), 'closed', $6, $7, $8, now())
-			on conflict (tenant_id, origin, source_key) do update set name = excluded.name, folder = excluded.folder, change_number = excluded.change_number,
-				application_element_id = coalesce(excluded.application_element_id, test_sets.application_element_id), updated_at = now()
-			returning id`, j.key("test-sets", e["id"]), e["id"], j.dom+"/"+j.proj, name, path(e["parent-id"]), change, j.app,
-			j.link("TestLabModule-000000004243046514", "test-set", e["id"])).Scan(&id); err != nil {
+		id, err := testsql.New(tx).UpsertImportedSet(ctx, testsql.UpsertImportedSetParams{SourceKey: j.key("test-sets", e["id"]), ExternalID: e["id"],
+			Project: j.dom + "/" + j.proj, Name: name, Folder: path(e["parent-id"]), ChangeNumber: change, ApplicationID: j.app,
+			Url: j.link("TestLabModule-000000004243046514", "test-set", e["id"])})
+		if err != nil {
 			return err
 		}
 		j.sets[e["id"]] = setRow{id: id, change: change}
@@ -1004,21 +987,19 @@ func (j *job) importItems(ctx context.Context) error {
 			return nil
 		}
 		c, hasCase := j.cases[e["test-id"]]
-		var caseID any
+		var caseID *string
 		testKey, testName := "ALM "+e["test-id"], ""
 		if hasCase {
-			caseID, testKey, testName = c.id, c.key, c.title
+			caseID, testKey, testName = &c.id, c.key, c.title
 		}
 		var last *time.Time
 		if e["exec-date"] != "" {
 			last = j.cl.ParseTime(strings.TrimSpace(e["exec-date"] + " " + e["exec-time"]))
 		}
-		var id string
-		if err := tx.QueryRow(ctx, `insert into test_set_items (tenant_id, id, test_set_id, source_key, test_case_id, test_key, test_name, status, raw_status, last_run_at, position)
-			values (app_tenant(), gen_random_uuid(), $1, $2, $3, $4, left($5, 300), $6, left($7, 60), $8, $9)
-			on conflict (tenant_id, test_set_id, source_key) do update set status = excluded.status, raw_status = excluded.raw_status,
-				last_run_at = excluded.last_run_at, test_case_id = coalesce(excluded.test_case_id, test_set_items.test_case_id), updated_at = now()
-			returning id`, set.id, j.key("test-instances", e["id"]), caseID, testKey, testName, alm.NormStatus(e["status"]), e["status"], last, atoi(e["id"])).Scan(&id); err != nil {
+		q := testsql.New(tx)
+		id, err := q.UpsertImportedItem(ctx, testsql.UpsertImportedItemParams{TestSetID: set.id, SourceKey: j.key("test-instances", e["id"]), TestCaseID: caseID,
+			TestKey: testKey, TestName: testName, Status: alm.NormStatus(e["status"]), RawStatus: e["status"], LastRunAt: last, Position: int32(atoi(e["id"]))})
+		if err != nil {
 			return err
 		}
 		j.items[e["id"]] = id
@@ -1026,7 +1007,7 @@ func (j *job) importItems(ctx context.Context) error {
 		j.counts["items"]++
 		if rc := e["assign-rcyc"]; rc != "" && setCycle[set.id] == "" {
 			setCycle[set.id] = rc
-			if _, err := tx.Exec(ctx, `update test_sets set cycle = left($2, 200), release = left($3, 200) where id = $1`, set.id, cycles[rc], releases[cycleRel[rc]]); err != nil {
+			if err := q.SetSetCycle(ctx, testsql.SetSetCycleParams{ID: set.id, Cycle: cycles[rc], Release: releases[cycleRel[rc]]}); err != nil {
 				return err
 			}
 		}
@@ -1043,37 +1024,38 @@ func (j *job) importRuns(ctx context.Context) error {
 		return err
 	}
 	return j.batches(ctx, "runs", list, func(tx pgx.Tx, e almapi.Entity) error {
-		var setID, itemID, caseID any
+		var setID, itemID, caseID *string
 		if s, ok := j.sets[e["cycle-id"]]; ok {
-			setID = s.id
+			setID = &s.id
 			j.runSet[e["id"]] = s.id
 		}
 		if it, ok := j.items[e["testcycl-id"]]; ok {
-			itemID = it
+			itemID = &it
 		}
 		testKey, name := "ALM "+e["test-id"], e["name"]
 		if c, ok := j.cases[e["test-id"]]; ok {
-			caseID, testKey, name = c.id, c.key, c.title
+			caseID, testKey, name = &c.id, c.key, c.title
 		}
 		at := j.cl.ParseTime(strings.TrimSpace(e["execution-date"] + " " + e["execution-time"]))
-		var dur *int
+		var dur *int32
 		if d, err := strconv.Atoi(strings.TrimSpace(e["duration"])); err == nil && d >= 0 {
-			dur = &d
+			d32, err := sqlval.Int32(d)
+			if err != nil {
+				return err
+			}
+			dur = &d32
 		}
 		owner := strings.TrimSpace(e["owner"])
-		var member, tester any
+		var member, tester *string
 		if m, ok := j.opts.Users[owner]; ok && m != "" {
-			member = m
+			member = &m
 		} else if owner != "" {
-			tester = truncate(owner, 120)
+			t := truncate(owner, 120)
+			tester = &t
 		}
-		if _, err := tx.Exec(ctx, `insert into test_runs (tenant_id, id, origin, source_key, test_set_id, item_id, test_case_id, test_key, name, status, raw_status,
-				executed_at, completed_at, duration_seconds, tester, tester_member_id, url, source_updated_at)
-			values (app_tenant(), gen_random_uuid(), 'import', $1, $2, $3, $4, $5, left($6, 300), $7, left($8, 60), $9, $9, $10, $11, $12, $13, now())
-			on conflict (tenant_id, origin, source_key) do update set status = excluded.status, raw_status = excluded.raw_status, executed_at = excluded.executed_at,
-				completed_at = excluded.completed_at, tester = excluded.tester, tester_member_id = excluded.tester_member_id, updated_at = now()`,
-			j.key("runs", e["id"]), setID, itemID, caseID, testKey, name, alm.NormStatus(e["status"]), e["status"], at, dur, tester, member,
-			j.link("TestLabModule-000000004243046514", "run", e["id"])); err != nil {
+		if err := testsql.New(tx).UpsertImportedRun(ctx, testsql.UpsertImportedRunParams{SourceKey: j.key("runs", e["id"]), TestSetID: setID, ItemID: itemID,
+			TestCaseID: caseID, TestKey: testKey, Name: name, Status: alm.NormStatus(e["status"]), RawStatus: e["status"], At: at, Duration: dur, Tester: tester,
+			MemberID: member, Url: j.link("TestLabModule-000000004243046514", "run", e["id"])}); err != nil {
 			return err
 		}
 		j.counts["runs"]++
@@ -1084,13 +1066,9 @@ func (j *job) importRuns(ctx context.Context) error {
 func (j *job) importRunSteps(ctx context.Context) error {
 	// I passi si leggono per gruppi di esecuzioni importate: tutti i passi del progetto
 	// potrebbero essere milioni.
-	ids := make([]string, 0, len(j.runSet))
-	if err := j.tx(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `select substring(source_key from length($1) + 6) from test_runs where origin = 'import' and source_key like $1 || 'runs/%'`, j.prefix)
-		if err != nil {
-			return err
-		}
-		ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	var ids []string
+	if err := j.tx(ctx, func(tx pgx.Tx) (err error) {
+		ids, err = testsql.New(tx).ImportedRunIDs(ctx, j.prefix)
 		return err
 	}); err != nil {
 		return err
@@ -1110,23 +1088,23 @@ func (j *job) importRunSteps(ctx context.Context) error {
 		}
 		if err := j.tx(ctx, func(tx pgx.Tx) error {
 			for runID, list := range byRun {
-				var rid string
-				if err := tx.QueryRow(ctx, `select id from test_runs where origin = 'import' and source_key = $1`, j.key("runs", runID)).Scan(&rid); err != nil {
-					if errors.Is(err, pgx.ErrNoRows) {
-						continue
-					}
+				q := testsql.New(tx)
+				rid, err := q.ImportedRunByKey(ctx, j.key("runs", runID))
+				if errors.Is(err, pgx.ErrNoRows) {
+					continue
+				}
+				if err != nil {
 					return err
 				}
-				if _, err := tx.Exec(ctx, `delete from test_run_steps where run_id = $1`, rid); err != nil {
+				if err := q.DeleteRunSteps(ctx, rid); err != nil {
 					return err
 				}
 				sort.SliceStable(list, func(a, b int) bool { return atoi(list[a]["step-order"]) < atoi(list[b]["step-order"]) })
 				for n, st := range list {
 					status := stepStatusOf(st["status"])
 					at := j.cl.ParseTime(strings.TrimSpace(st["execution-date"] + " " + st["execution-time"]))
-					if _, err := tx.Exec(ctx, `insert into test_run_steps (tenant_id, run_id, position, action, expected, data, status, actual, executed_at)
-						values (app_tenant(), $1, $2, $3, $4, '', $5, $6, $7)`, rid, n+1, truncate(htmlText(st["description"]), maxStepText),
-						truncate(htmlText(st["expected"]), maxStepText), status, truncate(htmlText(st["actual"]), 20000), at); err != nil {
+					if err := q.InsertImportedRunStep(ctx, testsql.InsertImportedRunStepParams{RunID: rid, Position: int32(n + 1), Action: truncate(htmlText(st["description"]), maxStepText),
+						Expected: truncate(htmlText(st["expected"]), maxStepText), Status: status, Actual: truncate(htmlText(st["actual"]), 20000), At: at}); err != nil {
 						return err
 					}
 					j.counts["run_steps"]++
@@ -1213,9 +1191,10 @@ func (j *job) importDefects(ctx context.Context) error {
 		open := !closed[strings.ToLower(strings.TrimSpace(e["status"]))]
 		sev := alm.NormSeverity(e["severity"])
 		key := j.key("defects", e["id"])
+		q := testsql.New(tx)
 		var elementID *string
-		var existing *string
-		_ = tx.QueryRow(ctx, `select element_id::text from test_defects where origin = 'import' and source_key = $1`, key).Scan(&existing)
+		// Senza riga già importata (o senza errore leggibile) il difetto si tratta come nuovo.
+		existing, _ := q.ImportedDefectElement(ctx, key)
 		if open && existing == nil {
 			// Un difetto ancora aperto continua in Regia come bug.
 			fields := map[string]any{}
@@ -1245,23 +1224,15 @@ func (j *job) importDefects(ctx context.Context) error {
 		} else if existing != nil {
 			elementID = existing
 		}
-		if _, err := tx.Exec(ctx, `insert into test_defects (tenant_id, id, origin, source_key, external_id, project, summary, status, open, severity, raw_severity,
-				test_set_ids, change_numbers, element_id, url, source_updated_at)
-			values (app_tenant(), gen_random_uuid(), 'import', $1, $2, $3, left($4, 300), left($5, 60), $6, $7, left($8, 60), $9, $10, $11::uuid, $12, now())
-			on conflict (tenant_id, origin, source_key) do update set summary = excluded.summary, status = excluded.status,
-				open = case when test_defects.element_id is null then excluded.open else test_defects.open end,
-				severity = excluded.severity, raw_severity = excluded.raw_severity, test_set_ids = excluded.test_set_ids,
-				change_numbers = excluded.change_numbers, element_id = coalesce(test_defects.element_id, excluded.element_id), updated_at = now()`,
-			key, e["id"], j.dom+"/"+j.proj, e["name"], e["status"], open, sev, e["severity"], uuids(sets), changes, elementID,
-			j.link("DefectsModule-000000003649890581", "defect", e["id"])); err != nil {
+		if err := q.UpsertImportedDefect(ctx, testsql.UpsertImportedDefectParams{SourceKey: key, ExternalID: e["id"], Project: j.dom + "/" + j.proj, Summary: e["name"],
+			Status: e["status"], Open: open, Severity: sev, RawSeverity: e["severity"], TestSetIds: uuids(sets), ChangeNumbers: changes, ElementID: elementID,
+			Url: j.link("DefectsModule-000000003649890581", "defect", e["id"])}); err != nil {
 			return err
 		}
 		if elementID != nil && len(sets) > 0 {
 			// Il bug è verificato dai casi delle esecuzioni che l'hanno trovato.
-			if _, err := tx.Exec(ctx, `insert into relations (tenant_id, type_id, source_id, target_id, created_by)
-				select distinct app_tenant(), rt.id, r.test_case_id, $2::uuid, $3::uuid from test_runs r, relation_types rt
-				where rt.key = $1 and r.test_set_id = any($4::uuid[]) and r.test_case_id is not null and r.status = 'failed'
-				on conflict do nothing`, RelVerifies, *elementID, sqlval.Nullable(j.member), uuids(sets)); err != nil {
+			if err := q.LinkDefectToFailedCases(ctx, testsql.LinkDefectToFailedCasesParams{Relation: RelVerifies, BugID: *elementID,
+				MemberID: sqlval.OptionalString(j.member), TestSetIds: uuids(sets)}); err != nil {
 				return err
 			}
 		}
@@ -1319,23 +1290,24 @@ func (j *job) importAttachments(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		var tag interface{ RowsAffected() int64 }
+		var n int64
+		q := testsql.New(tx)
 		switch typ {
 		case "test":
 			c, ok := j.cases[id]
 			if !ok {
 				return nil
 			}
-			tag, err = tx.Exec(ctx, `update ext_test_case set links = $2 where element_id = $1`, c.id, raw)
+			n, err = q.SetCaseLinks(ctx, testsql.SetCaseLinksParams{ID: c.id, Links: raw})
 		case "run":
-			tag, err = tx.Exec(ctx, `update test_runs set links = $2 where origin = 'import' and source_key = $1`, j.key("runs", id), raw)
+			n, err = q.SetRunLinks(ctx, testsql.SetRunLinksParams{SourceKey: j.key("runs", id), Links: raw})
 		default:
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() > 0 {
+		if n > 0 {
 			j.counts["attachments"] += len(byParent[e["k"]])
 		}
 		return nil

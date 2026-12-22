@@ -25,7 +25,7 @@ func (s *Server) PreparationRoutes(m *http.ServeMux) {
 		}
 		shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
 			id, err := s.TestManagement.Prepare(r.Context(), tx, shared.ActorOf(r, p), in)
-			return map[string]string{"id": id}, err
+			return idDTO{ID: id}, err
 		})
 	}))
 	m.HandleFunc("POST "+path+"/{id}/submit", s.SessionOnly(func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {

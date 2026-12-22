@@ -2,6 +2,7 @@ package testmgmt
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/testmgmt/internal/testsql"
 )
 
 type Preparation struct {
@@ -44,49 +46,23 @@ type Mandate struct {
 	Space   string          `json:"-"`
 }
 
-// La preparazione è un incarico su una sola applicazione. Il portale usa il titolo
-// condiviso del progetto. Ogni richiesta ripete gli stessi controlli della lista.
-const delegationScope = `with scope as (
- select distinct w.id program,w.name,app.id application,app.title,pr.id project,
- coalesce(nullif(p.headline,''),pr.title) project_name,sp.key space,sp.id space_id,w.manager_id as owner_id,o.display_name
- from program_applications x join org_units w on w.id=x.program_id
- join members o on o.id=w.manager_id and o.status='active' and (o.access_until is null or o.access_until>now())
- join members actor on actor.id=x.planner_id and actor.member_type<>'supplier'
- join org_units t on t.id=x.team_id and not t.archived
- join spaces sp on sp.id=t.space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted'
- join elements app on app.id=x.application_id and app.deleted_at is null and app.confidential_root_id is null
- join program_publications p on p.program_id=w.id or exists(select from program_participants ap where ap.element_id=p.element_id and ap.program_id=w.id)
- join elements pr on pr.id=p.element_id and pr.deleted_at is null and pr.confidential_root_id is null
- join element_types et on et.id=pr.type_id and et.key='project'
- join spaces ps on ps.id=pr.space_id and not ps.archived and coalesce(ps.settings->>'access','')<>'restricted'
- where x.planner_id=$1 and o.id<>$1 and exists(select from program_duties($1) a
- where a.program_id=w.id and a.duty in ('business','test','coordinate'))
- and (actor.member_type='standard' or p.published)
-) `
-
 func Mandates(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Mandate, error) {
-	rows, err := tx.Query(ctx, delegationScope+`select s.program,s.name,s.application,s.title,s.project,s.project_name,s.space,s.owner_id,s.display_name,
- coalesce((select jsonb_agg(z order by z->>'name') from (select jsonb_build_object('id',m.id,'name',m.display_name) z from members m
- where m.member_type<>'supplier' and exists(select from program_duties(m.id) d where d.program_id=s.program and d.duty in ('business','test','coordinate'))
-  ) names),'[]'::jsonb),
- coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'version',c.release,'status',c.acceptance_status,
- 'ready',c.status='open' and c.acceptance_status in ('none','rejected') and exists(select from test_set_items i where i.test_set_id=c.id)
- and not exists(select from test_set_items i where i.test_set_id=c.id and i.status not in ('passed','na'))) order by c.updated_at desc)
- from test_sets c join acceptance_plans p on p.anchor_id=c.id and p.delegated
- join acceptance_targets t on t.anchor_id=c.id and t.program_id=s.program and t.signer_id=s.owner_id
- where c.application_element_id=s.application and c.project_element_id=s.project and c.created_by=$1
- and not exists(select from test_set_items it join elements tc on tc.id=it.test_case_id
- where it.test_set_id=c.id and (tc.space_id<>s.space_id or tc.created_by is distinct from $1 or tc.deleted_at is not null or tc.confidential_root_id is not null))
- ), '[]'::jsonb)
- from scope s order by s.name,s.title,s.project_name`, a.MemberID)
+	rows, err := testsql.New(tx).ListMandates(ctx, a.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Mandate, error) {
-		var m Mandate
-		err := row.Scan(&m.Program.ID, &m.Program.Name, &m.App.ID, &m.App.Name, &m.Project.ID, &m.Project.Name, &m.Space, &m.Signer.ID, &m.Signer.Name, &m.Testers, &m.Cycles)
-		return m, err
-	})
+	out := make([]Mandate, len(rows))
+	for i, r := range rows {
+		out[i] = Mandate{Program: Candidate{r.Program, r.Name}, App: Candidate{r.Application, r.Title},
+			Project: Candidate{r.Project, r.ProjectName}, Signer: Candidate{r.OwnerID, r.DisplayName}, Space: r.Space}
+		if err := json.Unmarshal(r.Testers, &out[i].Testers); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(r.Cycles, &out[i].Cycles); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // Il motore riceve i permessi solo dopo aver identificato un progetto pubblicato,
@@ -142,18 +118,20 @@ func (s *Service) prepareCycle(ctx context.Context, tx pgx.Tx, a engine.Actor, m
 	if err != nil {
 		return "", err
 	}
-	if result["added"] < 1 {
+	if result.Added < 1 {
 		return "", planError(ctx)
 	}
 	p := AcceptancePlan{Targets: []Target{{Program: in.Program, Cycle: v.ID, Mandatory: true, Signer: m.Signer.ID}}}
 	if err = s.SavePlan(ctx, tx, a, v.ID, p); err != nil {
 		return "", err
 	}
-	if _, err = tx.Exec(ctx, "update acceptance_plans set delegated=true where anchor_id=$1", v.ID); err != nil {
+	if err = testsql.New(tx).MarkPlanDelegated(ctx, v.ID); err != nil {
 		return "", err
 	}
 	if in.Tester != a.MemberID {
-		_, err = notify.EmitDirect(ctx, tx, notify.KindProgram, []string{in.Tester}, map[string]any{"_test": v.ID})
+		_, err = notify.EmitDirectPayload(ctx, tx, notify.KindProgram, []string{in.Tester}, struct {
+			Test string `json:"_test"`
+		}{v.ID})
 	}
 	return v.ID, err
 }

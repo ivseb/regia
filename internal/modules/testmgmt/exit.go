@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/testmgmt/internal/testsql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
 )
@@ -139,8 +140,7 @@ type ExitResult struct {
 // effectiveCriteria compone predefiniti del tipo, predefiniti dell'organizzazione e criteri del ciclo.
 func effectiveCriteria(ctx context.Context, tx pgx.Tx, kind string, own *ExitCriteria) (ExitCriteria, error) {
 	c := DefaultExit(kind)
-	var raw []byte
-	err := tx.QueryRow(ctx, `select exit_defaults -> $1::text from testing_settings`, kind).Scan(&raw)
+	raw, err := testsql.New(tx).OrgExitDefault(ctx, kind)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return c, err
 	}
@@ -155,16 +155,15 @@ func effectiveCriteria(ctx context.Context, tx pgx.Tx, kind string, own *ExitCri
 
 // CycleExit valuta i criteri di uscita del ciclo sullo stato di adesso.
 func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*ExitResult, error) {
-	var kind *string
-	var rawOwn []byte
-	var origin string
-	err := tx.QueryRow(ctx, `select cycle_kind, exit_criteria, origin from test_sets where id::text = $1`, cycleID).Scan(&kind, &rawOwn, &origin)
+	q := testsql.New(tx)
+	settings, err := q.CycleExitSettings(ctx, cycleID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("cycle", "", "ciclo inesistente")
 	}
 	if err != nil {
 		return nil, err
 	}
+	kind, rawOwn := settings.CycleKind, settings.ExitCriteria
 	var own *ExitCriteria
 	if len(rawOwn) > 0 {
 		own = &ExitCriteria{}
@@ -189,18 +188,16 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 		}
 	}
 	// Casi del ciclo per stato, con le chiavi di quelli che non vanno.
-	rows, err := tx.Query(ctx, `select coalesce(c.ref, i.test_key) || case when i.variant='' then '' else ' · '||i.variant end, i.status from test_set_items i
-		left join elements c on c.tenant_id = i.tenant_id and c.id = i.test_case_id
-		where i.test_set_id::text = $1 order by i.position, i.test_key`, cycleID)
+	items, err := q.ExitCycleItems(ctx, cycleID)
 	if err != nil {
 		return nil, err
 	}
 	var planned, na, passed, failed, blocked, executed int
 	var failedKeys, blockedKeys, missingKeys []string
-	var key, status string
-	if _, err := pgx.ForEachRow(rows, []any{&key, &status}, func() error {
+	for _, it := range items {
+		key := it.Key
 		planned++
-		switch status {
+		switch it.Status {
 		case "na":
 			na++
 		case "passed":
@@ -217,9 +214,6 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 		default:
 			missingKeys = append(missingKeys, key)
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	base := planned - na
 	if crit.MinExecutedPct != nil {
@@ -241,13 +235,7 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 			if x.want == nil {
 				continue
 			}
-			rows, err := tx.Query(ctx, `select coalesce(e.ref, d.external_id) from test_defects d
-				left join elements e on e.tenant_id = d.tenant_id and e.id = d.element_id
-				where d.open and d.severity = $2 and $1::uuid = any(d.test_set_ids) order by d.first_seen_at`, cycleID, x.sev)
-			if err != nil {
-				return nil, err
-			}
-			keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			keys, err := q.ExitOpenDefectKeys(ctx, testsql.ExitOpenDefectKeysParams{Severity: x.sev, CycleID: cycleID})
 			if err != nil {
 				return nil, err
 			}
@@ -256,28 +244,16 @@ func (s *Service) CycleExit(ctx context.Context, tx pgx.Tx, cycleID string) (*Ex
 	}
 	if crit.RequirementsCovered != nil && *crit.RequirementsCovered {
 		// Ogni elemento verificato dai casi del ciclo ha almeno un caso eseguito con esito.
-		rows, err := tx.Query(ctx, `select t.ref, bool_or(i.status in ('passed', 'failed')) as proved
-			from test_set_items i
-			join relations r on r.tenant_id = i.tenant_id and r.source_id = i.test_case_id
-			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-			join elements t on t.tenant_id = r.tenant_id and t.id = r.target_id and t.deleted_at is null
-			where i.test_set_id::text = $1 and i.status <> 'na'
-			group by t.id, t.ref, t.number order by t.number`, cycleID, RelVerifies)
+		proofs, err := q.ExitRequirementProof(ctx, testsql.ExitRequirementProofParams{Relation: RelVerifies, CycleID: cycleID})
 		if err != nil {
 			return nil, err
 		}
-		var total int
+		total := len(proofs)
 		var missing []string
-		var ref string
-		var proved bool
-		if _, err := pgx.ForEachRow(rows, []any{&ref, &proved}, func() error {
-			total++
-			if !proved {
-				missing = append(missing, ref)
+		for _, p := range proofs {
+			if !p.Proved {
+				missing = append(missing, p.Ref)
 			}
-			return nil
-		}); err != nil {
-			return nil, err
 		}
 		add(ExitLine{Key: "requirements", Want: 1, Got: total - len(missing), Total: total, Ok: total > 0 && len(missing) == 0, Items: first(missing, 6)})
 	}
