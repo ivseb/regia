@@ -349,6 +349,37 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 	if err != nil {
 		return nil, err
 	}
+	wanted, err := wantedAssetItems(rows, in)
+	if err != nil {
+		return nil, err
+	}
+	plans, err := s.LoadPlans(ctx, tx, "p.asset_release_id = $1 and p.status <> 'cancelled' order by p.created_at", ar.id)
+	if err != nil {
+		return nil, err
+	}
+	if len(wanted) == 0 && !slices.ContainsFunc(plans, func(p plan.PlanView) bool { return p.Status == "released" }) {
+		return nil, engine.InvalidCode("validation.devsecops.asset_release_empty", "items", "scegli almeno un'applicazione che esce")
+	}
+	have, err := s.syncAssetPlans(ctx, tx, actor, plans, rows, wanted, plannedFor, in)
+	if err != nil {
+		return nil, err
+	}
+	excluded, err := s.openAssetPlans(ctx, tx, actor, ar, rows, wanted, have, plannedFor)
+	if err != nil {
+		return nil, err
+	}
+	if err := releasesql.New(tx).SaveAssetRelease(ctx, releasesql.SaveAssetReleaseParams{ID: ar.id, PlannedFor: releasePlannedDate(plannedFor), Note: note, Excluded: excluded}); err != nil {
+		return nil, err
+	}
+	if err := releaseAuditPayload(ctx, tx, actor, action, "asset_release", ar.id, AssetReleaseSaveAudit{Asset: ar.asset, Change: ar.number, Environment: ar.env,
+		PlannedFor: releasePlannedDate(plannedFor), Items: len(wanted), Excluded: len(excluded)}); err != nil {
+		return nil, err
+	}
+	return s.AssetReleaseFormOf(ctx, tx, actor, "", "", ar.id)
+}
+
+// wantedAssetItems associa le voci chieste alle righe dell'asset e dà la versione voluta per ciascuna.
+func wantedAssetItems(rows []AssetReleaseRow, in AssetReleaseInput) (map[string]string, error) {
 	if len(in.Items) > maxAssetItems {
 		return nil, engine.InvalidValue("items", "troppe voci (al massimo %d)", maxAssetItems)
 	}
@@ -373,13 +404,11 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 		}
 		wanted[rows[i].unit()] = v
 	}
-	plans, err := s.LoadPlans(ctx, tx, "p.asset_release_id = $1 and p.status <> 'cancelled' order by p.created_at", ar.id)
-	if err != nil {
-		return nil, err
-	}
-	if len(wanted) == 0 && !slices.ContainsFunc(plans, func(p plan.PlanView) bool { return p.Status == "released" }) {
-		return nil, engine.InvalidCode("validation.devsecops.asset_release_empty", "items", "scegli almeno un'applicazione che esce")
-	}
+	return wanted, nil
+}
+
+// syncAssetPlans allinea i piani già aperti del rilascio alle voci chieste: toglie quelle tolte, aggiorna la versione delle altre.
+func (s *Service) syncAssetPlans(ctx context.Context, tx pgx.Tx, actor engine.Actor, plans []plan.PlanView, rows []AssetReleaseRow, wanted map[string]string, plannedFor any, in AssetReleaseInput) (map[string]bool, error) {
 	have := map[string]bool{}
 	reason := core.Clip(strings.TrimSpace(in.Reason), 1000)
 	if reason == "" {
@@ -410,6 +439,11 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 			}
 		}
 	}
+	return have, nil
+}
+
+// openAssetPlans apre il piano delle righe volute che non ne hanno ancora uno e dà le righe che restano fuori dal rilascio.
+func (s *Service) openAssetPlans(ctx context.Context, tx pgx.Tx, actor engine.Actor, ar assetRelease, rows []AssetReleaseRow, wanted map[string]string, have map[string]bool, plannedFor any) ([]string, error) {
 	excluded := []string{}
 	for _, r := range rows {
 		u := r.unit()
@@ -424,14 +458,7 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 			excluded = append(excluded, u)
 		}
 	}
-	if err := releasesql.New(tx).SaveAssetRelease(ctx, releasesql.SaveAssetReleaseParams{ID: ar.id, PlannedFor: releasePlannedDate(plannedFor), Note: note, Excluded: excluded}); err != nil {
-		return nil, err
-	}
-	if err := releaseAuditPayload(ctx, tx, actor, action, "asset_release", ar.id, AssetReleaseSaveAudit{Asset: ar.asset, Change: ar.number, Environment: ar.env,
-		PlannedFor: releasePlannedDate(plannedFor), Items: len(wanted), Excluded: len(excluded)}); err != nil {
-		return nil, err
-	}
-	return s.AssetReleaseFormOf(ctx, tx, actor, "", "", ar.id)
+	return excluded, nil
 }
 
 // openAssetPlan apre il piano di una riga. Se qualcuno l'aveva già pianificata da sola, con lo stesso change o senza, entra nel rilascio.
