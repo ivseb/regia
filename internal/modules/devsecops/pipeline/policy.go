@@ -128,100 +128,24 @@ func cleanList(in []string, lower bool) []string {
 // Normalize pulisce la definizione e restituisce i problemi trovati (vuoto = valida). Ogni
 // classe ha una modalità per ogni controllo (assente = off).
 func (d *PolicyDef) Normalize() []PolicyProblem {
-	var ps []PolicyProblem
-	add := func(path, msg string, a ...any) {
-		ps = append(ps, PolicyProblem{Path: path, Message: fmt.Sprintf(msg, a...)})
-	}
+	n := &policyNormalizer{keys: map[string]bool{}}
 	d.Format = PolicyFormat
 	d.ExposureField = strings.TrimSpace(d.ExposureField)
 	if len(d.Controls) == 0 || len(d.Controls) > 30 {
-		add("controls", "servono da 1 a 30 controlli")
+		n.add("controls", "servono da 1 a 30 controlli")
 	}
-	keys := map[string]bool{}
-	names := map[string]string{} // nome di un controllo (chiave o alias) → controllo
-	for i := range d.Controls {
-		c := &d.Controls[i]
-		c.Key, c.Name, c.Help = strings.ToLower(strings.TrimSpace(c.Key)), core.Clip(c.Name, 80), core.Clip(c.Help, 300)
-		w := fmt.Sprintf("controls[%d]", i)
-		switch {
-		case !keyRe.MatchString(c.Key):
-			add(w+".key", "la chiave va da 1 a 40 caratteri: lettere minuscole, cifre e «_», cominciando da una lettera")
-			continue
-		case keys[c.Key]:
-			add(w+".key", "la chiave %q è ripetuta", c.Key)
-			continue
-		case c.Name == "":
-			add(w+".name", "serve il nome")
-		}
-		keys[c.Key] = true
-		c.Aliases = cleanList(c.Aliases, true)
-		if len(c.Aliases) > 12 {
-			add(w+".aliases", "al massimo 12 nomi alternativi")
-		}
-		for _, n := range append([]string{c.Key}, c.Aliases...) {
-			if prev, ok := names[n]; ok && prev != c.Key {
-				add(w+".aliases", "il nome %q è già di %q", n, prev)
-			}
-			names[n] = c.Key
-		}
-	}
+	n.controls(d.Controls)
 	if d.ExposureField != "" && !keyRe.MatchString(d.ExposureField) {
-		add("exposure_field", "chiave del campo non valida")
-	}
-	check := func(c *Class, w string, fallback bool) {
-		c.Key, c.Name = strings.ToLower(strings.TrimSpace(c.Key)), core.Clip(c.Name, 80)
-		if !classKey.MatchString(c.Key) {
-			add(w+".key", "la chiave della classe non è valida")
-		}
-		if c.Name == "" {
-			add(w+".name", "serve il nome della classe")
-		}
-		if fallback {
-			c.Criticality, c.CriticalFunction, c.Data, c.Exposure = nil, "", nil, nil
-		} else {
-			c.Criticality = cleanList(c.Criticality, true)
-			for _, v := range c.Criticality {
-				if !slices.Contains(critLevel, v) {
-					add(w+".criticality", "criticità sconosciuta: %q", v)
-				}
-			}
-			switch c.CriticalFunction = strings.ToLower(strings.TrimSpace(c.CriticalFunction)); c.CriticalFunction {
-			case "", "yes", "no":
-			default:
-				add(w+".critical_function", "ammessi yes, no o vuoto")
-			}
-			c.Data, c.Exposure = cleanList(c.Data, true), cleanList(c.Exposure, true)
-			if len(c.Data) > 20 || len(c.Exposure) > 20 {
-				add(w, "al massimo 20 valori per condizione")
-			}
-		}
-		modes := map[string]string{}
-		for k, m := range c.Modes {
-			if !keys[k] {
-				add(w+".modes."+k, "controllo sconosciuto")
-				continue
-			}
-			if _, ok := modeRank[m]; !ok {
-				add(w+".modes."+k, "modalità non ammessa (off, warn, block)")
-				continue
-			}
-			modes[k] = m
-		}
-		for k := range keys {
-			if modes[k] == "" {
-				modes[k] = "off"
-			}
-		}
-		c.Modes = modes
+		n.add("exposure_field", "chiave del campo non valida")
 	}
 	if len(d.Classes) > 12 {
-		add("classes", "al massimo 12 classi")
+		n.add("classes", "al massimo 12 classi")
 	}
 	seen := map[string]bool{}
 	for i := range d.Classes {
-		check(&d.Classes[i], fmt.Sprintf("classes[%d]", i), false)
+		n.class(&d.Classes[i], fmt.Sprintf("classes[%d]", i), false)
 		if seen[d.Classes[i].Key] {
-			add(fmt.Sprintf("classes[%d].key", i), "la chiave %q è ripetuta", d.Classes[i].Key)
+			n.add(fmt.Sprintf("classes[%d].key", i), "la chiave %q è ripetuta", d.Classes[i].Key)
 		}
 		seen[d.Classes[i].Key] = true
 	}
@@ -231,11 +155,108 @@ func (d *PolicyDef) Normalize() []PolicyProblem {
 	if d.Fallback.Name == "" {
 		d.Fallback.Name = "Tutte le altre"
 	}
-	check(&d.Fallback, "fallback", true)
+	n.class(&d.Fallback, "fallback", true)
 	if seen[d.Fallback.Key] {
-		add("fallback.key", "la chiave %q è già di una classe", d.Fallback.Key)
+		n.add("fallback.key", "la chiave %q è già di una classe", d.Fallback.Key)
 	}
-	return ps
+	return n.ps
+}
+
+// policyNormalizer accumula i problemi e le chiavi dei controlli valide mentre si normalizza.
+type policyNormalizer struct {
+	ps   []PolicyProblem
+	keys map[string]bool
+}
+
+func (n *policyNormalizer) add(path, msg string, a ...any) {
+	n.ps = append(n.ps, PolicyProblem{Path: path, Message: fmt.Sprintf(msg, a...)})
+}
+
+func (n *policyNormalizer) controls(controls []Control) {
+	names := map[string]string{} // nome di un controllo (chiave o alias) → controllo
+	for i := range controls {
+		n.control(&controls[i], i, names)
+	}
+}
+
+func (n *policyNormalizer) control(c *Control, i int, names map[string]string) {
+	keys := n.keys
+	c.Key, c.Name, c.Help = strings.ToLower(strings.TrimSpace(c.Key)), core.Clip(c.Name, 80), core.Clip(c.Help, 300)
+	w := fmt.Sprintf("controls[%d]", i)
+	switch {
+	case !keyRe.MatchString(c.Key):
+		n.add(w+".key", "la chiave va da 1 a 40 caratteri: lettere minuscole, cifre e «_», cominciando da una lettera")
+		return
+	case keys[c.Key]:
+		n.add(w+".key", "la chiave %q è ripetuta", c.Key)
+		return
+	case c.Name == "":
+		n.add(w+".name", "serve il nome")
+	}
+	keys[c.Key] = true
+	c.Aliases = cleanList(c.Aliases, true)
+	if len(c.Aliases) > 12 {
+		n.add(w+".aliases", "al massimo 12 nomi alternativi")
+	}
+	for _, name := range append([]string{c.Key}, c.Aliases...) {
+		if prev, ok := names[name]; ok && prev != c.Key {
+			n.add(w+".aliases", "il nome %q è già di %q", name, prev)
+		}
+		names[name] = c.Key
+	}
+}
+
+func (n *policyNormalizer) class(c *Class, w string, fallback bool) {
+	keys := n.keys
+	c.Key, c.Name = strings.ToLower(strings.TrimSpace(c.Key)), core.Clip(c.Name, 80)
+	if !classKey.MatchString(c.Key) {
+		n.add(w+".key", "la chiave della classe non è valida")
+	}
+	if c.Name == "" {
+		n.add(w+".name", "serve il nome della classe")
+	}
+	if fallback {
+		c.Criticality, c.CriticalFunction, c.Data, c.Exposure = nil, "", nil, nil
+	} else {
+		n.classConditions(c, w)
+	}
+	modes := map[string]string{}
+	for k, m := range c.Modes {
+		if !keys[k] {
+			n.add(w+".modes."+k, "controllo sconosciuto")
+			continue
+		}
+		if _, ok := modeRank[m]; !ok {
+			n.add(w+".modes."+k, "modalità non ammessa (off, warn, block)")
+			continue
+		}
+		modes[k] = m
+	}
+	for k := range keys {
+		if modes[k] == "" {
+			modes[k] = "off"
+		}
+	}
+	c.Modes = modes
+}
+
+// classConditions pulisce le condizioni con cui una classe riconosce un'applicazione.
+func (n *policyNormalizer) classConditions(c *Class, w string) {
+	c.Criticality = cleanList(c.Criticality, true)
+	for _, v := range c.Criticality {
+		if !slices.Contains(critLevel, v) {
+			n.add(w+".criticality", "criticità sconosciuta: %q", v)
+		}
+	}
+	switch c.CriticalFunction = strings.ToLower(strings.TrimSpace(c.CriticalFunction)); c.CriticalFunction {
+	case "", "yes", "no":
+	default:
+		n.add(w+".critical_function", "ammessi yes, no o vuoto")
+	}
+	c.Data, c.Exposure = cleanList(c.Data, true), cleanList(c.Exposure, true)
+	if len(c.Data) > 20 || len(c.Exposure) > 20 {
+		n.add(w, "al massimo 20 valori per condizione")
+	}
 }
 
 // canonical è la forma con cui si confrontano due definizioni.
