@@ -442,6 +442,7 @@ func (s *Server) grcValidate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// grcEvidenceStatus cambia lo stato di un'evidenza (rifiutata o revocata, secondo la rotta) con una nota facoltativa.
 func (s *Server) grcEvidenceStatus(status string) func(http.ResponseWriter, *http.Request, *auth.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 		var in struct {
