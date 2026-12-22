@@ -76,7 +76,23 @@ func Read(ctx context.Context, src Source, svc contract.Service, cur Cursor, ful
 	if full || prSince.IsZero() || prSince.Before(floor) {
 		prSince = floor
 	}
+	if err := readCommits(ctx, src, svc, cur, since, &res); err != nil {
+		return Result{Next: cur}, fmt.Errorf("commit: %w", err)
+	}
+	if err := readClosedPulls(ctx, src, svc, cur, prSince, &res); err != nil {
+		return Result{Next: cur}, fmt.Errorf("pull request: %w", err)
+	}
+	if fs, ok := src.(FileSource); ok {
+		if err := readFiles(ctx, fs, &res); err != nil {
+			return Result{Next: cur}, err
+		}
+	}
+	return res, nil
+}
 
+// readCommits legge i commit da since: tutti nel registro, quelli con una chiave anche fra i commit da collegare.
+// Il più recente fa avanzare il cursore; oltre MaxCommits si ferma e lo segnala fra gli avvisi.
+func readCommits(ctx context.Context, src Source, svc contract.Service, cur Cursor, since time.Time, res *Result) error {
 	first := true
 	truncated := false
 	err := src.Commits(ctx, since, func(c ghapi.Commit) (bool, error) {
@@ -100,15 +116,20 @@ func Read(ctx context.Context, src Source, svc contract.Service, cur Cursor, ful
 		return false, nil
 	})
 	if err != nil {
-		return Result{Next: cur}, fmt.Errorf("commit: %w", err)
+		return err
 	}
 	if truncated {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("più di %d commit dall'ultima lettura: i più vecchi non si leggono", MaxCommits))
 	}
+	return nil
+}
 
+// readClosedPulls legge le pull request chiuse modificate da prSince e tiene quelle unite che citano una chiave
+// nel titolo o nel ramo. La più recente fa avanzare il cursore delle pull request; si ferma a MaxPulls.
+func readClosedPulls(ctx context.Context, src Source, svc contract.Service, cur Cursor, prSince time.Time, res *Result) error {
 	firstPR := true
 	n := 0
-	err = src.ClosedPulls(ctx, func(p ghapi.PullRequest) (bool, error) {
+	return src.ClosedPulls(ctx, func(p ghapi.PullRequest) (bool, error) {
 		if p.UpdatedAt.Before(prSince) {
 			return true, nil // sono in ordine di modifica: il resto è storia nota
 		}
@@ -128,15 +149,6 @@ func Read(ctx context.Context, src Source, svc contract.Service, cur Cursor, ful
 		}
 		return n >= MaxPulls, nil
 	})
-	if err != nil {
-		return Result{Next: cur}, fmt.Errorf("pull request: %w", err)
-	}
-	if fs, ok := src.(FileSource); ok {
-		if err := readFiles(ctx, fs, &res); err != nil {
-			return Result{Next: cur}, err
-		}
-	}
-	return res, nil
 }
 
 // readFiles aggiunge i file cambiati ai commit che citano una chiave. Un errore del fornitore
