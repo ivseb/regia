@@ -13,6 +13,7 @@ import (
 	"regia/internal/modules/devsecops/core"
 	"regia/internal/modules/devsecops/internal/releasesql"
 	"regia/internal/modules/devsecops/plan"
+	"regia/internal/modules/devsecops/vulns"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -76,21 +77,8 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 			return e
 		}
 	}
-	if ch != nil && ch.ElementID != nil {
-		ok, e := s.Eng.CanRead(ctx, tx, a, *ch.ElementID)
-		if e != nil {
-			return e
-		}
-		if ok {
-			_, d.ChangeManagers, e = engine.RoleHolders(ctx, tx, *ch.ElementID, []string{"change_manager"})
-			if e != nil {
-				return e
-			}
-			_, d.Operations, e = engine.RoleHolders(ctx, tx, *ch.ElementID, []string{"operations_owner"})
-			if e != nil {
-				return e
-			}
-		}
+	if e := s.scopeChangeRoles(ctx, tx, a, d, ch); e != nil {
+		return e
 	}
 	if d.Plan != nil {
 		removed, err := releasesql.New(tx).PlanRemovedItems(ctx, d.Plan.ID)
@@ -119,6 +107,27 @@ func (s *Service) scopeContext(ctx context.Context, tx pgx.Tx, a engine.Actor, d
 	if len(ids) == 0 || d.Release.ApplicationID == nil {
 		return nil
 	}
+	return s.scopeTestCounts(ctx, tx, a, d, ids, pos)
+}
+
+// scopeChangeRoles dice chi gestisce il change e chi lo esegue, a chi il change lo può leggere.
+func (s *Service) scopeChangeRoles(ctx context.Context, tx pgx.Tx, a engine.Actor, d *ReleaseDetail, ch *vulns.ChangeRef) error {
+	if ch == nil || ch.ElementID == nil {
+		return nil
+	}
+	ok, e := s.Eng.CanRead(ctx, tx, a, *ch.ElementID)
+	if e != nil || !ok {
+		return e
+	}
+	if _, d.ChangeManagers, e = engine.RoleHolders(ctx, tx, *ch.ElementID, []string{"change_manager"}); e != nil {
+		return e
+	}
+	_, d.Operations, e = engine.RoleHolders(ctx, tx, *ch.ElementID, []string{"operations_owner"})
+	return e
+}
+
+// scopeTestCounts conta per ogni elemento del perimetro i casi di test che lo verificano.
+func (s *Service) scopeTestCounts(ctx context.Context, tx pgx.Tx, a engine.Actor, d *ReleaseDetail, ids []string, pos map[string]int) error {
 	// Soltanto casi visibili che verificano l'elemento sulla stessa applicazione e versione.
 	list, err := releasesql.New(tx).ScopeTestResults(ctx, releasesql.ScopeTestResultsParams{TargetIds: ids, ApplicationID: *d.Release.ApplicationID, Version: d.Release.Version})
 	if err != nil {
