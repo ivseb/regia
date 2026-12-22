@@ -44,7 +44,7 @@ func govJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.P
 }
 
 func (s *Server) listBodies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*bodiesOut, error) {
 		items, err := s.GovernanceService.Bodies(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("archived") == "true")
 		if err != nil {
 			return nil, err
@@ -56,7 +56,7 @@ func (s *Server) listBodies(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			items = slices.DeleteFunc(items, func(b governance.Body) bool { return !slices.Contains(cabKinds, b.Kind) })
 			kinds = map[string]string{"cab": governance.KindName("cab"), "cab_emergency": governance.KindName("cab_emergency")}
 		}
-		return map[string]any{"items": items, "kinds": kinds, "groups": groups}, err
+		return &bodiesOut{Items: items, Kinds: kinds, Groups: groups}, err
 	})
 }
 
@@ -127,12 +127,12 @@ func (s *Server) listMeetings(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	if !ok {
 		return
 	}
-	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	govJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[governance.Summary], error) {
 		items, err := s.GovernanceService.Meetings(r.Context(), tx, shared.ActorOf(r, p), from, to, q.Get("body"))
 		if cabPath(r) {
 			items = slices.DeleteFunc(items, func(m governance.Summary) bool { return !slices.Contains(cabKinds, m.BodyKind) })
 		}
-		return map[string]any{"items": items}, err
+		return itemsOut[governance.Summary]{items}, err
 	})
 }
 

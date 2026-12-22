@@ -7,6 +7,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/governance/internal/govsql"
 	"regia/internal/platform/rbac"
 )
 
@@ -41,44 +42,24 @@ func (s *Service) Usage(ctx context.Context, tx pgx.Tx, actor engine.Actor, id s
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	var kind string
-	var n int
-	if err := tx.QueryRow(ctx, `select b.kind, (select count(*)::int from governance_bodies x where x.kind = b.kind and not x.archived)
-		from governance_bodies b where b.id = $1`, id).Scan(&kind, &n); err != nil {
+	q := govsql.New(tx)
+	body, err := q.BodyKindCount(ctx, id)
+	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, engine.ErrNotFound
 		}
 		return nil, err
 	}
 	out := &BodyUsage{Policies: []BodyUse{}}
-	rows, err := tx.Query(ctx, `select p.id::text, p.name, coalesce(t.name, ''), p.stage, coalesce(t.key, ''),
-			not jsonb_path_exists(p.rules, '$.rules[*].steps[*].approvers[*] ? (@.body == $v)', jsonb_build_object('v', $1::text))
-		from approval_policies p left join element_types t on t.tenant_id = p.tenant_id and t.id = p.type_id
-		where p.active and (
-			jsonb_path_exists(p.rules, '$.rules[*].steps[*].approvers[*] ? (@.body == $v)', jsonb_build_object('v', $1::text))
-			or jsonb_path_exists(p.rules, '$.rules[*].steps[*].approvers[*] ? (@.body == $k)', jsonb_build_object('k', $2::text)))
-		order by coalesce(t.name, ''), p.stage, p.name`, id, kind)
+	rows, err := q.BodyPolicies(ctx, govsql.BodyPoliciesParams{BodyID: id, Kind: body.Kind})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var u BodyUse
-		var typeKey string
-		if err := rows.Scan(&u.PolicyID, &u.Name, &u.Type, &u.Stage, &typeKey, &u.ByKind); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		u.Area = approval.AreaOf(u.Stage, typeKey)
-		u.Ambiguous = u.ByKind && n > 1
-		out.Policies = append(out.Policies, u)
+	for _, r := range rows {
+		out.Policies = append(out.Policies, BodyUse{PolicyID: r.PolicyID, Name: r.Name, Type: r.TypeName, Stage: r.Stage,
+			Area: approval.AreaOf(r.Stage, r.TypeKey), ByKind: r.ByKind, Ambiguous: r.ByKind && body.SameKind > 1})
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	err = tx.QueryRow(ctx, `select count(distinct coalesce(rq.element_id, rq.id))::int from approval_step_assignees a
-		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-		where a.body_id = $1`, id).Scan(&out.OpenSteps)
+	steps, err := q.BodyOpenSteps(ctx, &id)
+	out.OpenSteps = int(steps)
 	return out, err
 }

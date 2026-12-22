@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -64,17 +65,17 @@ func (s *Service) seedVerifications(ctx context.Context, tx pgx.Tx, ev engine.Tr
 	if err != nil {
 		return err
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `select count(*) from change_verifications where change_id = $1`, id).Scan(&n); err != nil || n > 0 {
+	q := changemgmtsql.New(tx)
+	n, err := q.CountVerifications(ctx, id)
+	if err != nil || n > 0 {
 		return err
 	}
-	var tmpl []string
-	if err := tx.QueryRow(ctx, `select coalesce(verification_template, '{}') from change_settings`).Scan(&tmpl); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	tmpl, err := q.VerificationTemplate(ctx)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
 	for i, item := range tmpl {
-		if _, err := tx.Exec(ctx, `insert into change_verifications (tenant_id, id, change_id, ordinal, item) values (app_tenant(), $1, $2, $3, $4)`,
-			db.NewID(), id, i+1, clip.Runes(strings.TrimSpace(item), 300)); err != nil {
+		if err := q.InsertVerification(ctx, changemgmtsql.InsertVerificationParams{ID: db.NewID(), ChangeID: id, Ordinal: int32(i + 1), Item: clip.Runes(strings.TrimSpace(item), 300)}); err != nil {
 			return err
 		}
 	}
@@ -87,8 +88,7 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	el, err := s.eng.Get(ctx, tx, actor, ref)
 	if errors.Is(err, engine.ErrNotFound) {
 		// Il numero dell'anagrafica (anche esterno) o un alias.
-		var elementID *string
-		qerr := tx.QueryRow(ctx, `select element_id::text from changes where kind = 'change' and (number = upper($1) or upper($1) = any(aliases)) limit 1`, ref).Scan(&elementID)
+		elementID, qerr := changemgmtsql.New(tx).ElementByNumber(ctx, ref)
 		if qerr == nil && elementID != nil {
 			el, err = s.eng.Get(ctx, tx, actor, *elementID)
 		}
@@ -121,19 +121,13 @@ func (s *Service) Verifications(ctx context.Context, tx pgx.Tx, actor engine.Act
 }
 
 func (s *Service) verificationsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, id string) (*Verifications, error) {
-	rows, err := tx.Query(ctx, `select v.id::text, v.ordinal, v.item, v.outcome, v.note, m.display_name, v.decided_at
-		from change_verifications v left join members m on m.tenant_id = v.tenant_id and m.id = v.decided_by
-		where v.change_id = $1 order by v.ordinal`, id)
+	rows, err := changemgmtsql.New(tx).VerificationRows(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Verification, error) {
-		var v Verification
-		err := r.Scan(&v.ID, &v.Ordinal, &v.Item, &v.Outcome, &v.Note, &v.By, &v.At)
-		return v, err
-	})
-	if err != nil {
-		return nil, err
+	items := make([]Verification, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, Verification{ID: r.ID, Ordinal: int(r.Ordinal), Item: r.Item, Outcome: r.Outcome, Note: r.Note, By: r.By, At: r.At})
 	}
 	out := &Verifications{Change: el.Key, State: el.State, Items: items, Delivered: el.State == PhaseHandedOver || el.State == PhaseClosed}
 	for _, v := range items {
@@ -182,6 +176,7 @@ func (s *Service) SaveVerifications(ctx context.Context, tx pgx.Tx, actor engine
 		}
 	}
 	changed := 0
+	q := changemgmtsql.New(tx)
 	for _, x := range in {
 		switch {
 		case x.ID == "" && !x.Remove:
@@ -196,39 +191,33 @@ func (s *Service) SaveVerifications(ctx context.Context, tx pgx.Tx, actor engine
 			if x.Outcome != nil {
 				outcome = *x.Outcome
 			}
-			if _, err := tx.Exec(ctx, `insert into change_verifications (tenant_id, id, change_id, ordinal, item, outcome, note, decided_by, decided_at)
-				select app_tenant(), $1, $2, coalesce(max(ordinal), 0) + 1, $3, $4, $5, case when $4 = 'todo' then null else $6::uuid end,
-				       case when $4 = 'todo' then null else now() end
-				from change_verifications where change_id = $2`, db.NewID(), id, item, outcome, deref2(x.Note), sqlval.Nullable(actor.MemberID)); err != nil {
+			if err := q.AddVerification(ctx, changemgmtsql.AddVerificationParams{ID: db.NewID(), ChangeID: id, Item: item, Outcome: outcome,
+				Note: deref2(x.Note), DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 				return nil, err
 			}
 		case x.Remove:
-			tag, err := tx.Exec(ctx, `delete from change_verifications where id::text = $1 and change_id = $2 and outcome = 'todo'`, x.ID, id)
+			n, err := q.RemoveVerification(ctx, changemgmtsql.RemoveVerificationParams{ID: x.ID, ChangeID: id})
 			if err != nil {
 				return nil, err
 			}
-			if tag.RowsAffected() == 0 {
+			if n == 0 {
 				return nil, engine.InvalidCode("validation.change.verification_remove", "id", "si toglie solo una voce non ancora decisa")
 			}
 		default:
-			tag, err := tx.Exec(ctx, `update change_verifications set
-					outcome = coalesce($3, outcome),
-					note = coalesce($4, note),
-					decided_by = case when coalesce($3, outcome) = 'todo' then null else coalesce($5::uuid, decided_by) end,
-					decided_at = case when coalesce($3, outcome) = 'todo' then null else case when $3 is not null then now() else coalesce(decided_at, now()) end end
-				where id::text = $1 and change_id = $2`, x.ID, id, x.Outcome, x.Note, sqlval.Nullable(actor.MemberID))
+			n, err := q.DecideVerification(ctx, changemgmtsql.DecideVerificationParams{ID: x.ID, ChangeID: id, Outcome: x.Outcome, Note: x.Note,
+				DecidedBy: sqlval.OptionalString(actor.MemberID)})
 			if err != nil {
 				return nil, err
 			}
-			if tag.RowsAffected() == 0 {
+			if n == 0 {
 				return nil, engine.NotFound("id", "", "voce inesistente")
 			}
 		}
 		changed++
 	}
 	if changed > 0 {
-		if err := audit.Append(ctx, tx, audit.Event{Action: "devsecops.change.verifications", EntityType: TypeKey, EntityID: el.ID,
-			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"items": changed}}); err != nil {
+		if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "devsecops.change.verifications", EntityType: TypeKey, EntityID: el.ID,
+			ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, itemsAudit{Items: changed}); err != nil {
 			return nil, err
 		}
 	}
@@ -256,8 +245,12 @@ func (s *Service) GetSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		return nil, err
 	}
 	out := &Settings{VerificationTemplate: []string{}}
-	if err := tx.QueryRow(ctx, `select coalesce(verification_template, '{}') from change_settings`).Scan(&out.VerificationTemplate); err != nil {
+	tmpl, err := changemgmtsql.New(tx).VerificationTemplateForSettings(ctx)
+	if err != nil {
 		return nil, err
+	}
+	if tmpl != nil {
+		out.VerificationTemplate = tmpl
 	}
 	return out, nil
 }
@@ -284,15 +277,16 @@ func (s *Service) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if len(clean) > 30 {
 		return nil, engine.InvalidValue("verification_template", "al massimo 30 voci")
 	}
-	if _, err := tx.Exec(ctx, `update change_settings set verification_template = $1, updated_at = now()`, clean); err != nil {
+	q := changemgmtsql.New(tx)
+	if err := q.SetVerificationTemplate(ctx, clean); err != nil {
 		return nil, err
 	}
-	var tid string
-	if err := tx.QueryRow(ctx, `select app_tenant()::text`).Scan(&tid); err != nil {
+	tid, err := q.CurrentTenant(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "devsecops.change.settings", EntityType: "tenant", EntityID: tid,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"verifications": len(clean)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "devsecops.change.settings", EntityType: "tenant", EntityID: tid,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, settingsAudit{Verifications: len(clean)}); err != nil {
 		return nil, err
 	}
 	return &Settings{VerificationTemplate: clean}, nil

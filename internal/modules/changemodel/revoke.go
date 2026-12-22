@@ -9,9 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/changemodel/internal/changemodelsql"
 	"regia/internal/modules/governance"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 )
 
 func init() {
@@ -24,9 +26,7 @@ func init() {
 
 // EnsureRelation crea la relazione «causato dal change» se manca (organizzazioni nate prima del modulo).
 func EnsureRelation(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
-		values (app_tenant(), $1, $2, 'causato dal change', 'ha causato l''incidente', true) on conflict do nothing`, db.NewID(), RelCausedByChange)
-	return err
+	return changemodelsql.New(tx).InsertCausedByRelation(ctx, changemodelsql.InsertCausedByRelationParams{ID: db.NewID(), Key: RelCausedByChange})
 }
 
 // ProposeRevocation propone la revoca di un modello approvato: da quel momento non vale per i change nuovi
@@ -44,51 +44,41 @@ func (s *Service) ProposeRevocation(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return false, err
 	}
-	var cat string
-	var key string
-	if err := tx.QueryRow(ctx, `select coalesce(o.category, ''), coalesce(e.ref, '') from elements e left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.id::text = $1`, id).Scan(&cat, &key); err != nil {
+	q := changemodelsql.New(tx)
+	m, err := q.ModelCategory(ctx, id)
+	if err != nil {
 		return false, err
 	}
-	if cat != approvedCategory {
+	if m.Category != approvedCategory {
 		return false, nil
 	}
-	var incident any
-	if incidentID != "" {
-		incident = incidentID
-	}
-	var proposer any
-	if actor.MemberID != "" {
-		proposer = actor.MemberID
-	}
-	tag, err := tx.Exec(ctx, `update ext_change_model set revoke_proposed_at = now(), revoke_reason = $2, revoke_incident_id = $3, revoke_proposed_by = $4
-		where element_id::text = $1 and revoke_proposed_at is null`, id, reason, incident, proposer)
-	if err != nil || tag.RowsAffected() == 0 {
+	n, err := q.ProposeRevoke(ctx, changemodelsql.ProposeRevokeParams{ElementID: id, RevokeReason: &reason,
+		IncidentID: sqlval.OptionalString(incidentID), ProposedBy: sqlval.OptionalString(actor.MemberID)})
+	if err != nil || n == 0 {
 		return false, err
 	}
-	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "change_model", "revoke_proposed", map[string]any{"reason": reason, "incident": incidentID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, id, actor.MemberID, "change_model", "revoke_proposed", revokeProposedActivity{Reason: reason, Incident: incidentID}, nil); err != nil {
 		return false, err
 	}
-	return true, s.audited(ctx, tx, actor, "change_model.revoke_proposed", id, map[string]any{"key": key, "incident_id": incidentID})
+	return true, s.audited(ctx, tx, actor, "change_model.revoke_proposed", id, revokeProposedAudit{Key: m.Key, IncidentID: incidentID})
 }
 
 // OnIncidentLinked: un incidente è stato collegato a un change. Se il change era standard, il suo modello
 // riceve la proposta di revoca con l'incidente come motivo. Si chiama dal collegamento degli incidenti.
 func (s *Service) OnIncidentLinked(ctx context.Context, tx pgx.Tx, actor engine.Actor, incidentID, changeElementID string) error {
-	var ref *string
-	err := tx.QueryRow(ctx, `select authorization_ref from changes where element_id::text = $1 and authorized_via = 'standard'`, changeElementID).Scan(&ref)
+	q := changemodelsql.New(tx)
+	ref, err := q.StandardAuthorization(ctx, changeElementID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (ref == nil || *ref == "")) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	var incKey, chgKey string
-	if err := tx.QueryRow(ctx, `select coalesce((select ref from elements where id::text = $1), ''), coalesce((select ref from elements where id::text = $2), '')`,
-		incidentID, changeElementID).Scan(&incKey, &chgKey); err != nil {
+	keys, err := q.ElementKeys(ctx, changemodelsql.ElementKeysParams{IncidentID: incidentID, ChangeID: changeElementID})
+	if err != nil {
 		return err
 	}
-	_, err = s.ProposeRevocation(ctx, tx, actor, *ref, fmt.Sprintf("L'incidente %s è stato collegato al change %s, autorizzato con questo modello.", incKey, chgKey), incidentID)
+	_, err = s.ProposeRevocation(ctx, tx, actor, *ref, fmt.Sprintf("L'incidente %s è stato collegato al change %s, autorizzato con questo modello.", keys.IncidentKey, keys.ChangeKey), incidentID)
 	if err != nil && noModel(err) {
 		return nil // il numero di riferimento non era un modello (autorizzazione di altro tipo)
 	}
@@ -113,9 +103,8 @@ func (s *Service) RevokeProposal(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // onRevokeDecision: il CAB ha deciso su una proposta di revoca. «Approvata» revoca il modello; «respinta» lo
 // mantiene e chiude la proposta, con la nota; «rinviata» lascia tutto com'è.
 func (s *Service) onRevokeDecision(ctx context.Context, tx pgx.Tx, actor engine.Actor, d governance.ItemDecision) error {
-	var cat string
-	if err := tx.QueryRow(ctx, `select coalesce(o.category, '') from elements e left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.id::text = $1`, d.ElementID).Scan(&cat); err != nil {
+	cat, err := changemodelsql.New(tx).ElementCategory(ctx, d.ElementID)
+	if err != nil {
 		return err
 	}
 	switch d.Outcome {
@@ -131,16 +120,15 @@ func (s *Service) onRevokeDecision(ctx context.Context, tx pgx.Tx, actor engine.
 		if _, err := s.eng.Transition(ctx, tx, sys, d.ElementID, "Revocato", reason, engine.TransitionOpts{System: true}); err != nil {
 			return err
 		}
-		return s.audited(ctx, tx, actor, "change_model.revoked", d.ElementID, map[string]any{"meeting_id": d.MeetingID})
+		return s.audited(ctx, tx, actor, "change_model.revoked", d.ElementID, meetingAudit{MeetingID: d.MeetingID})
 	case "rejected":
-		if _, err := tx.Exec(ctx, `update ext_change_model set revoke_proposed_at = null, revoke_reason = null, revoke_incident_id = null, revoke_proposed_by = null
-			where element_id::text = $1`, d.ElementID); err != nil {
+		if err := changemodelsql.New(tx).ClearRevokeProposal(ctx, d.ElementID); err != nil {
 			return err
 		}
-		if err := engine.AddActivity(ctx, tx, d.ElementID, actor.MemberID, "change_model", "revoke_dismissed", map[string]any{"note": d.Note, "meeting_id": d.MeetingID}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, d.ElementID, actor.MemberID, "change_model", "revoke_dismissed", revokeDismissedActivity{Note: d.Note, MeetingID: d.MeetingID}, nil); err != nil {
 			return err
 		}
-		return s.audited(ctx, tx, actor, "change_model.revoke_dismissed", d.ElementID, map[string]any{"meeting_id": d.MeetingID})
+		return s.audited(ctx, tx, actor, "change_model.revoke_dismissed", d.ElementID, meetingAudit{MeetingID: d.MeetingID})
 	}
 	return nil
 }

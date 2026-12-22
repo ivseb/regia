@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/changemodel/internal/changemodelsql"
 	"regia/internal/platform/i18n"
 )
 
@@ -49,11 +50,11 @@ func CheckAt(ctx context.Context, tx pgx.Tx, modelKey string, facts map[string]a
 	if err != nil {
 		return false, "", err
 	}
-	var key, state, cat string
-	if err := tx.QueryRow(ctx, `select coalesce(e.ref, ''), coalesce(o.name, ''), coalesce(o.category, '') from elements e
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id where e.id::text = $1`, id).Scan(&key, &state, &cat); err != nil {
+	m, err := changemodelsql.New(tx).ModelState(ctx, id)
+	if err != nil {
 		return false, "", err
 	}
+	key, state, cat := m.Key, m.State, m.Category
 	d, err := readDefinition(ctx, tx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, fmt.Sprintf("Il modello %s non ha una condizione: non si può applicare.", key), nil

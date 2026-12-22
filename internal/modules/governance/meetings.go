@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/governance/internal/govsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -62,22 +63,16 @@ func (s *Service) Meetings(ctx context.Context, tx pgx.Tx, actor engine.Actor, f
 	if !actor.Has(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, `
-		select m.id, b.id, b.name, b.kind, m.title, m.scheduled_at, m.location, m.link, m.status,
-		       (select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id),
-		       (select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id and i.outcome is not null)
-		from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
-		where ($1::timestamptz is null or m.scheduled_at >= $1) and ($2::timestamptz is null or m.scheduled_at < $2)
-		  and ($3 = '' or m.body_id::text = $3)
-		order by m.scheduled_at, m.id limit 500`, from, to, bodyID)
+	rows, err := govsql.New(tx).ListMeetings(ctx, govsql.ListMeetingsParams{FromAt: from, ToAt: to, BodyID: bodyID})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Summary])
-	if out == nil {
-		out = []Summary{}
+	out := make([]Summary, len(rows))
+	for i, r := range rows {
+		out[i] = Summary{ID: r.ID, BodyID: r.BodyID, Body: r.Body, BodyKind: r.BodyKind, Title: r.Title, ScheduledAt: r.ScheduledAt, Location: r.Location,
+			Link: r.Link, Status: r.Status, Items: int(r.Items), Decided: int(r.Decided)}
 	}
-	return out, err
+	return out, nil
 }
 
 // Item è un punto dell'ordine del giorno.
@@ -215,28 +210,21 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	if !uuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
-	q := `select m.id, b.id, b.name, b.kind, m.title, m.scheduled_at, m.location, m.link, m.status, m.convened_at, m.held_at,
-		       b.chair_id, c.display_name, b.secretary_id, sec.display_name, m.minutes_text, m.minutes_approved_at, ma.display_name,
-		       m.minutes_hash, b.quorum, (m.scheduled_at at time zone coalesce((select t.default_timezone from tenants t where t.id = m.tenant_id), 'Europe/Rome')),
-		       m.cancel_reason, m.cancelled_at, cb.display_name
-		from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
-		left join members c on c.tenant_id = b.tenant_id and c.id = b.chair_id
-		left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
-		left join members ma on ma.tenant_id = m.tenant_id and ma.id = m.minutes_approved_by
-		left join members cb on cb.tenant_id = m.tenant_id and cb.id = m.cancelled_by
-		where m.id = $1`
-	if lock {
-		q += " for update of m"
-	}
-	m := &Meeting{actor: actor}
-	err := tx.QueryRow(ctx, q, id).Scan(&m.ID, &m.BodyID, &m.Body, &m.BodyKind, &m.Title, &m.ScheduledAt, &m.Location, &m.Link, &m.Status,
-		&m.ConvenedAt, &m.HeldAt, &m.ChairID, &m.Chair, &m.SecretaryID, &m.Secretary, &m.Minutes, &m.MinutesApprovedAt, &m.MinutesApprovedBy,
-		&m.MinutesHash, &m.quorumSetting, &m.localTime, &m.CancelReason, &m.CancelledAt, &m.CancelledBy)
+	q := govsql.New(tx)
+	r, err := readHead(ctx, q, id, lock)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	m := &Meeting{actor: actor, ID: r.ID, BodyID: r.BodyID, Body: r.Body, BodyKind: r.BodyKind, Title: r.Title, ScheduledAt: r.ScheduledAt, Location: r.Location,
+		Link: r.Link, Status: r.Status, ConvenedAt: r.ConvenedAt, HeldAt: r.HeldAt, ChairID: r.ChairID, Chair: r.Chair, SecretaryID: r.SecretaryID,
+		Secretary: r.Secretary, Minutes: r.MinutesText, MinutesApprovedAt: r.MinutesApprovedAt, MinutesApprovedBy: r.MinutesApprovedBy,
+		MinutesHash: r.MinutesHash, localTime: r.LocalTime.Time, CancelReason: r.CancelReason, CancelledAt: r.CancelledAt, CancelledBy: r.CancelledBy}
+	if r.Quorum != nil {
+		quorum := int(*r.Quorum)
+		m.quorumSetting = &quorum
 	}
 	officer := (m.ChairID != nil && *m.ChairID == actor.MemberID) || (m.SecretaryID != nil && *m.SecretaryID == actor.MemberID)
 	chair := m.ChairID != nil && *m.ChairID == actor.MemberID
@@ -260,6 +248,15 @@ func (s *Service) head(ctx context.Context, tx pgx.Tx, actor engine.Actor, id st
 	return m, nil
 }
 
+// readHead legge la testata della seduta, con il blocco di riga se serve scriverla.
+func readHead(ctx context.Context, q *govsql.Queries, id string, lock bool) (govsql.MeetingHeadRow, error) {
+	if !lock {
+		return q.MeetingHead(ctx, id)
+	}
+	locked, err := q.MeetingHeadLocked(ctx, id)
+	return govsql.MeetingHeadRow(locked), err
+}
+
 // Meeting restituisce il dettaglio: ordine del giorno, proposte, presenze, quorum, verbale.
 func (s *Service) Meeting(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string) (*Meeting, error) {
 	m, err := s.head(ctx, tx, actor, id, false)
@@ -273,34 +270,17 @@ func (s *Service) Meeting(ctx context.Context, tx pgx.Tx, actor engine.Actor, id
 }
 
 func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
-	rows, err := tx.Query(ctx, `
-		select i.ordinal, e.id, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(o.category, ''),
-		       coalesce(d.is_mandatory, false), coalesce(
-		         (select rq.amount_cents from approval_requests rq where rq.tenant_id = e.tenant_id and rq.element_id = e.id
-		            order by rq.requested_at desc limit 1), d.estimate_high_cents),
-		       d.score, i.proposed,
-		       exists (select 1 from approval_step_assignees a
-		         join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
-		         join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-		         where a.tenant_id = e.tenant_id and a.body_id = $2 and rq.element_id = e.id),
-		       i.outcome, i.note, i.conditions, dm.display_name, i.decided_at, i.purpose, t.key, t.name,
-		       coalesce(i.ask, ''), left(coalesce(e.body_text, ''), 300)
-		from meeting_items i
-		join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = i.tenant_id and e.id = i.element_id
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
-		left join members dm on dm.tenant_id = i.tenant_id and dm.id = i.decided_by
-		where i.meeting_id = $1 order by i.ordinal, e.number`, m.ID, m.BodyID)
+	q := govsql.New(tx)
+	items, err := q.MeetingItems(ctx, govsql.MeetingItemsParams{BodyID: m.BodyID, MeetingID: m.ID})
 	if err != nil {
 		return err
 	}
-	if m.Items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Item]); err != nil {
-		return err
-	}
-	if m.Items == nil {
-		m.Items = []Item{}
+	m.Items = make([]Item, len(items))
+	for i, r := range items {
+		m.Items[i] = Item{Ordinal: int(r.Ordinal), ElementID: r.ElementID, Key: r.Key, Title: r.Title, State: r.State, StateCategory: r.StateCategory,
+			IsMandatory: r.IsMandatory, AmountCents: r.AmountCents, Score: r.Score, Proposed: r.Proposed, StepActive: r.StepActive, Outcome: r.Outcome,
+			Note: r.Note, Conditions: r.Conditions, DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt, Purpose: r.Purpose, TypeKey: r.TypeKey,
+			TypeName: r.TypeName, Ask: r.Ask, Summary: r.Summary}
 	}
 	for i := range m.Items {
 		m.Items[i].PurposeName = Purposes[m.Items[i].Purpose]
@@ -321,17 +301,13 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 		}
 	}
 	// Chi è sospeso non fa numero: non vota, anche se era tra i convocati.
-	rows, err = tx.Query(ctx, `select a.member_id, mb.display_name, a.voting and mb.status = 'active', a.present from meeting_attendance a
-		join members mb on mb.tenant_id = a.tenant_id and mb.id = a.member_id
-		where a.meeting_id = $1 order by mb.display_name`, m.ID)
+	att, err := q.MeetingAttendance(ctx, m.ID)
 	if err != nil {
 		return err
 	}
-	if m.Attendance, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Attendee]); err != nil {
-		return err
-	}
-	if m.Attendance == nil {
-		m.Attendance = []Attendee{}
+	m.Attendance = make([]Attendee, len(att))
+	for i, r := range att {
+		m.Attendance[i] = Attendee{MemberID: r.MemberID, Name: r.DisplayName, Voting: r.Voting, Present: r.Present}
 	}
 	for _, a := range m.Attendance {
 		if a.Voting {
@@ -354,31 +330,16 @@ func (s *Service) fill(ctx context.Context, tx pgx.Tx, m *Meeting) error {
 // proposals: richieste con un passo di approvazione attivo assegnato all'organo, non
 // ancora all'ordine del giorno di questa seduta né in attesa in un'altra seduta aperta.
 func proposals(ctx context.Context, tx pgx.Tx, bodyID, meetingID string) ([]Proposal, error) {
-	rows, err := tx.Query(ctx, `
-		select e.id, coalesce(e.ref, ''), e.title, coalesce(o.name, ''), coalesce(d.is_mandatory, false),
-		       rq.amount_cents, d.score, rq.requested_at, t.key, t.name
-		from approval_step_assignees a
-		join approval_steps st on st.tenant_id = a.tenant_id and st.id = a.step_id and st.decision = 'pending'
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join ext_demand d on d.tenant_id = e.tenant_id and d.element_id = e.id
-		where a.body_id = $1
-		  and not exists (select 1 from meeting_items i where i.tenant_id = e.tenant_id and i.meeting_id = $2 and i.element_id = e.id)
-		  and not exists (select 1 from meeting_items i join meetings om on om.tenant_id = i.tenant_id and om.id = i.meeting_id
-		                  where i.tenant_id = e.tenant_id and i.element_id = e.id and i.outcome is null and om.id <> $2
-		                    and om.status in ('planned','convened','held'))
-		order by coalesce(d.is_mandatory, false) desc, d.score desc nulls last, rq.requested_at`, bodyID, meetingID)
+	rows, err := govsql.New(tx).BodyProposals(ctx, govsql.BodyProposalsParams{BodyID: bodyID, MeetingID: meetingID})
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Proposal])
-	if out == nil {
-		out = []Proposal{}
+	out := make([]Proposal, len(rows))
+	for i, r := range rows {
+		out[i] = Proposal{ElementID: r.ElementID, Key: r.Key, Title: r.Title, State: r.State, IsMandatory: r.IsMandatory, AmountCents: r.AmountCents,
+			Score: r.Score, RequestedAt: r.RequestedAt, TypeKey: r.TypeKey, TypeName: r.TypeName}
 	}
-	return out, err
+	return out, nil
 }
 
 // describeProposals aggiunge a ogni proposta i campi compilati del suo tipo (al massimo sei): la proposta
@@ -507,13 +468,12 @@ func (s *Service) CreateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 		in.Title = "Seduta del " + b.Name
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into meetings (tenant_id, id, body_id, scheduled_at, status, title, location, link, created_by)
-		values (app_tenant(), $1, $2, $3, 'planned', $4, $5, $6, $7)`, id, b.ID, at, in.Title, in.Location, in.Link, sqlval.Nullable(actor.MemberID)); err != nil {
+	q := govsql.New(tx)
+	if err := q.InsertMeeting(ctx, govsql.InsertMeetingParams{ID: id, BodyID: b.ID, ScheduledAt: at, Title: in.Title, Location: in.Location,
+		Link: in.Link, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into meeting_attendance (tenant_id, meeting_id, member_id, voting, present)
-		select app_tenant(), $1, e.member_id, e.voting, false from body_effective_members($2) e
-		join members m on m.id = e.member_id and m.status = 'active'`, id, b.ID); err != nil {
+	if err := q.SeedAttendance(ctx, govsql.SeedAttendanceParams{MeetingID: id, BodyID: b.ID}); err != nil {
 		return nil, err
 	}
 	added := 0
@@ -529,9 +489,13 @@ func (s *Service) CreateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 			added++
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.create", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"body_id": b.ID, "scheduled_at": at, "proposed_items": added}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.create", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			BodyID        string    `json:"body_id"`
+			ScheduledAt   time.Time `json:"scheduled_at"`
+			ProposedItems int       `json:"proposed_items"`
+		}{b.ID, at, added}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -556,8 +520,7 @@ func (s *Service) UpdateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if in.Title == "" {
 		in.Title = m.Title
 	}
-	if _, err := tx.Exec(ctx, `update meetings set scheduled_at = $2, title = $3, location = $4, link = $5 where id = $1`,
-		id, at, in.Title, in.Location, in.Link); err != nil {
+	if err := govsql.New(tx).UpdateMeeting(ctx, govsql.UpdateMeetingParams{ID: id, ScheduledAt: at, Title: in.Title, Location: in.Location, Link: in.Link}); err != nil {
 		return nil, err
 	}
 	// Una seduta spostata: l'ordine del giorno e le presenze restano; la storia delle richieste lo dice
@@ -575,9 +538,15 @@ func (s *Service) UpdateMeeting(ctx context.Context, tx pgx.Tx, actor engine.Act
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.update", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{
-			"scheduled_at": at, "scheduled_before": m.ScheduledAt, "location": in.Location, "location_before": m.Location, "moved": moved}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.update", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			ScheduledAt     time.Time `json:"scheduled_at"`
+			ScheduledBefore time.Time `json:"scheduled_before"`
+			Location        string    `json:"location"`
+			LocationBefore  string    `json:"location_before"`
+			Moved           bool      `json:"moved"`
+		}{at, m.ScheduledAt, in.Location, m.Location, moved}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -625,20 +594,15 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `update meetings set status = $2,
-		convened_at = case when $2 = 'convened' then now() else convened_at end,
-		held_at = case when $2 = 'held' then now() else held_at end,
-		cancel_reason = case when $2 = 'cancelled' then $3 else cancel_reason end,
-		cancelled_at = case when $2 = 'cancelled' then now() else cancelled_at end,
-		cancelled_by = case when $2 = 'cancelled' then $4::uuid else cancelled_by end
-		where id = $1`, id, to, sqlval.Nullable(reason), sqlval.Nullable(actor.MemberID)); err != nil {
+	q := govsql.New(tx)
+	if err := q.SetMeetingStatus(ctx, govsql.SetMeetingStatusParams{ID: id, Status: to, Reason: sqlval.OptionalString(reason),
+		CancelledBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	// Chi inizia la seduta c'è: se siede nell'organo risulta presente,
 	// senza doversi segnare a mano prima di contare il quorum.
 	if to == Held && actor.MemberID != "" {
-		if _, err := tx.Exec(ctx, `update meeting_attendance set present = true where meeting_id = $1 and member_id = $2 and not present`,
-			id, actor.MemberID); err != nil {
+		if err := q.MarkPresent(ctx, govsql.MarkPresentParams{MeetingID: id, MemberID: actor.MemberID}); err != nil {
 			return nil, err
 		}
 	}
@@ -654,12 +618,12 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			return nil, err
 		}
 	}
-	payload := map[string]any{"from": m.Status, "to": to}
+	payload := statusAudit{From: m.Status, To: to}
 	if to == Cancelled {
-		payload["reason"] = reason
+		payload.Reason = reason
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.status", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.status", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -668,15 +632,11 @@ func (s *Service) SetStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // refreshAttendance riallinea l'elenco dei presenti ai membri effettivi dell'organo: aggiunge
 // chi è entrato, toglie chi è uscito (se non era segnato presente) e aggiorna il diritto di voto.
 func refreshAttendance(ctx context.Context, tx pgx.Tx, meetingID, bodyID string) error {
-	if _, err := tx.Exec(ctx, `insert into meeting_attendance (tenant_id, meeting_id, member_id, voting, present)
-		select app_tenant(), $1, e.member_id, e.voting, false from body_effective_members($2) e
-		join members m on m.id = e.member_id and m.status = 'active'
-		on conflict (tenant_id, meeting_id, member_id) do update set voting = excluded.voting`, meetingID, bodyID); err != nil {
+	q := govsql.New(tx)
+	if err := q.RefreshAttendance(ctx, govsql.RefreshAttendanceParams{MeetingID: meetingID, BodyID: bodyID}); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `delete from meeting_attendance a where a.meeting_id = $1 and not a.present
-		and a.member_id not in (select e.member_id from body_effective_members($2) e)`, meetingID, bodyID)
-	return err
+	return q.PruneAttendance(ctx, govsql.PruneAttendanceParams{MeetingID: meetingID, BodyID: bodyID})
 }
 
 func or(a, b string) string {
@@ -687,13 +647,11 @@ func or(a, b string) string {
 }
 
 func (s *Service) addItem(ctx context.Context, tx pgx.Tx, actor engine.Actor, meetingID, body string, at time.Time, elementID string, proposed bool, purpose string) error {
-	if _, err := tx.Exec(ctx, `insert into meeting_items (tenant_id, meeting_id, element_id, ordinal, proposed, purpose)
-		values (app_tenant(), $1, $2, coalesce((select max(ordinal) from meeting_items where meeting_id = $1), 0) + 1, $3, $4)`,
-		meetingID, elementID, proposed, purpose); err != nil {
+	if err := govsql.New(tx).AddItem(ctx, govsql.AddItemParams{MeetingID: meetingID, ElementID: elementID, Proposed: proposed, Purpose: purpose}); err != nil {
 		return err
 	}
 	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "meeting", "agenda",
-		map[string]any{"meeting_id": meetingID, "body": body, "scheduled_at": at}, nil)
+		meetingFact{MeetingID: meetingID, Body: body, ScheduledAt: at}, nil)
 }
 
 // AddItem iscrive un elemento all'ordine del giorno, per una decisione.
@@ -723,8 +681,8 @@ func (s *Service) AddItemFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from meeting_items where meeting_id = $1 and element_id = $2)", id, el.ID).Scan(&exists); err != nil {
+	exists, err := govsql.New(tx).ElementOnAgenda(ctx, govsql.ElementOnAgendaParams{MeetingID: id, ElementID: el.ID})
+	if err != nil {
 		return nil, err
 	}
 	if exists {
@@ -733,8 +691,11 @@ func (s *Service) AddItemFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := s.addItem(ctx, tx, actor, id, m.Body, m.ScheduledAt, el.ID, false, purpose); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.item_add", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID, "purpose": purpose}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.item_add", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		ElementID string `json:"element_id"`
+		Purpose   string `json:"purpose"`
+	}{el.ID, purpose}); err != nil {
 		return nil, err
 	}
 	// A seduta già convocata i membri sanno che l'ordine del giorno è cambiato; prima della convocazione
@@ -776,18 +737,20 @@ func (s *Service) RemoveItem(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err != nil {
 		return nil, err
 	}
-	tag, err := tx.Exec(ctx, "delete from meeting_items where meeting_id = $1 and element_id = $2 and outcome is null", id, el.ID)
+	removed, err := govsql.New(tx).RemoveUndecidedItem(ctx, govsql.RemoveUndecidedItemParams{MeetingID: id, ElementID: el.ID})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
+	if removed == 0 {
 		return nil, engine.InvalidParams("validation.governance.agenda_item_missing", "element", map[string]any{"key": el.Key}, "%s non è all'ordine del giorno o è già stato deciso", el.Key)
 	}
 	if err := s.bookingRemoved(ctx, tx, actor, m, el.ID); err != nil { // un punto prenotato tolto annulla la prenotazione
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.item_remove", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": el.ID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.item_remove", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		ElementID string `json:"element_id"`
+	}{el.ID}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -812,20 +775,24 @@ func (s *Service) SetAttendance(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.InvalidParams("validation.governance.attendance_locked", "status", map[string]any{"status": StatusNames[m.Status]}, "la seduta è %s: le presenze non si cambiano più", StatusNames[m.Status])
 	}
 	for _, p := range list {
-		tag, err := tx.Exec(ctx, "update meeting_attendance set present = $3 where meeting_id = $1 and member_id::text = $2", id, p.MemberID, p.Present)
+		n, err := govsql.New(tx).SetPresence(ctx, govsql.SetPresenceParams{MeetingID: id, MemberID: p.MemberID, Present: p.Present})
 		if err != nil {
 			return nil, err
 		}
-		if tag.RowsAffected() == 0 {
+		if n == 0 {
 			return nil, engine.InvalidCode("validation.governance.attendee_not_member", "attendance", "il membro non fa parte dell'organo")
 		}
 	}
 	if err := s.fill(ctx, tx, m); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.attendance", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"present": m.Quorum.Present, "required": m.Quorum.Required, "reached": m.Quorum.Reached}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.attendance", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			Present  int  `json:"present"`
+			Required int  `json:"required"`
+			Reached  bool `json:"reached"`
+		}{m.Quorum.Present, m.Quorum.Required, m.Quorum.Reached}); err != nil {
 		return nil, err
 	}
 	return m, nil
@@ -894,15 +861,15 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 		}
 		ctx = engine.WithByAdminReason(ctx, reason)
 	}
-	var decided bool
-	var purpose string
-	err = tx.QueryRow(ctx, "select outcome is not null, purpose from meeting_items where meeting_id = $1 and element_id = $2 for update", id, el.ID).Scan(&decided, &purpose)
+	q := govsql.New(tx)
+	item, err := q.LockItem(ctx, govsql.LockItemParams{MeetingID: id, ElementID: el.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidParams("validation.governance.agenda_item_absent", "element", map[string]any{"key": el.Key}, "%s non è all'ordine del giorno", el.Key)
 	}
 	if err != nil {
 		return nil, err
 	}
+	decided, purpose := item.Decided, item.Purpose
 	if decided {
 		return nil, approval.ErrNotPending
 	}
@@ -913,12 +880,12 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	// Il passo dell'organo sulla richiesta (il primo ancora da decidere): solo per i punti di decisione.
 	var stepID *string
 	if purpose == PurposeDecision {
-		err = tx.QueryRow(ctx, `select st.id from approval_steps st
-			join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-			where rq.element_id = $1 and st.approver_body_id = $2 and st.decision = 'pending'
-			order by st.ordinal limit 1`, el.ID, m.BodyID).Scan(&stepID)
+		step, err := q.OpenBodyStep(ctx, govsql.OpenBodyStepParams{ElementID: &el.ID, BodyID: &m.BodyID})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
+		}
+		if err == nil {
+			stepID = &step
 		}
 	}
 	if stepID != nil && in.Decision != "informational" {
@@ -931,22 +898,22 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	if in.Decision == "informational" {
 		stepID = nil
 	}
-	if _, err := tx.Exec(ctx, `update meeting_items set outcome = $3, note = $4, conditions = $5, decided_by = $6, decided_at = now(), step_id = $7
-		where meeting_id = $1 and element_id = $2`, id, el.ID, in.Decision, sqlval.Nullable(in.Note), sqlval.Nullable(in.Conditions), actor.MemberID, stepID); err != nil {
+	if err := q.SetItemDecision(ctx, govsql.SetItemDecisionParams{MeetingID: id, ElementID: el.ID, Outcome: &in.Decision, Note: sqlval.OptionalString(in.Note),
+		Conditions: sqlval.OptionalString(in.Conditions), DecidedBy: actor.MemberID, StepID: stepID}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "meeting", "decision",
-		map[string]any{"meeting_id": id, "body": m.Body, "scheduled_at": m.ScheduledAt, "decision": in.Decision, "note": in.Note, "conditions": in.Conditions, "purpose": purpose}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "meeting", "decision", decisionFact{MeetingID: id, Body: m.Body, ScheduledAt: m.ScheduledAt,
+		Decision: in.Decision, Note: in.Note, Conditions: in.Conditions, Purpose: purpose}, nil); err != nil {
 		return nil, err
 	}
 	if err := s.afterDecision(ctx, tx, actor, ItemDecision{MeetingID: id, BodyID: m.BodyID, BodyKind: m.BodyKind, ElementID: el.ID, Purpose: purpose,
 		Outcome: in.Decision, Note: in.Note}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.meeting.decision", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": el.ID, "decision": in.Decision, "step_id": stepID, "present": m.Quorum.Present, "required": m.Quorum.Required,
-			"conflicts": conflictsOf(m, el.ID), "conflict_confirmed": in.ConflictConfirmed}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.meeting.decision", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		decisionAudit{ElementID: el.ID, Decision: in.Decision, StepID: stepID, Present: m.Quorum.Present, Required: m.Quorum.Required,
+			Conflicts: conflictsOf(m, el.ID), ConflictConfirmed: in.ConflictConfirmed}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -971,11 +938,13 @@ func (s *Service) SaveMinutes(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if len(text) > 100_000 {
 		return nil, engine.InvalidCode("validation.governance.text_too_long", "text", "verbale troppo lungo")
 	}
-	if _, err := tx.Exec(ctx, "update meetings set minutes_text = $2 where id = $1", id, sqlval.Nullable(text)); err != nil {
+	if err := govsql.New(tx).SaveMinutesText(ctx, govsql.SaveMinutesTextParams{ID: id, Text: sqlval.OptionalString(text)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.minutes.draft", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"length": len(text)}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.minutes.draft", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		Length int `json:"length"`
+	}{len(text)}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
@@ -1021,8 +990,7 @@ func (s *Service) ApproveMinutes(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	sum := sha256.Sum256([]byte(text))
 	hash := hex.EncodeToString(sum[:])
-	if _, err := tx.Exec(ctx, `update meetings set status = 'minuted', minutes_text = $2, minutes_hash = $3,
-		minutes_approved_at = now(), minutes_approved_by = $4 where id = $1`, id, text, hash, actor.MemberID); err != nil {
+	if err := govsql.New(tx).ApproveMinutesText(ctx, govsql.ApproveMinutesTextParams{ID: id, Text: text, Hash: hash, ApprovedBy: actor.MemberID}); err != nil {
 		return nil, err
 	}
 	for _, it := range m.Items {
@@ -1030,13 +998,18 @@ func (s *Service) ApproveMinutes(ctx context.Context, tx pgx.Tx, actor engine.Ac
 			continue
 		}
 		if err := engine.AddActivity(ctx, tx, it.ElementID, actor.MemberID, "meeting", "minutes",
-			map[string]any{"meeting_id": id, "body": m.Body, "scheduled_at": m.ScheduledAt}, nil); err != nil {
+			meetingFact{MeetingID: id, Body: m.Body, ScheduledAt: m.ScheduledAt}, nil); err != nil {
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.minutes.approve", EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"sha256": hash, "items": len(m.Items), "present": m.Quorum.Present, "quorum_reached": m.Quorum.Reached}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.minutes.approve", EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		struct {
+			SHA256        string `json:"sha256"`
+			Items         int    `json:"items"`
+			Present       int    `json:"present"`
+			QuorumReached bool   `json:"quorum_reached"`
+		}{hash, len(m.Items), m.Quorum.Present, m.Quorum.Reached}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)

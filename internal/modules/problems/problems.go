@@ -17,13 +17,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/problems/internal/problemsql"
 	"regia/internal/modules/work"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
 )
 
 // Tipi di problema.
@@ -151,11 +151,8 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, ki
 	sub := &subject{extra: map[string]string{}}
 	switch kind {
 	case KindFinding:
-		var app, team *string
-		var cve, sev, pkg, ver, fixed string
-		var due *time.Time
-		err := tx.QueryRow(ctx, `select f.application_element_id::text, f.team_id::text, coalesce(f.cve, f.rule_ref, ''), f.severity, coalesce(f.package, ''),
-			coalesce(f.installed_version, ''), coalesce(f.fixed_in, ''), f.due_at from findings f where f.id::text = $1`, ref).Scan(&app, &team, &cve, &sev, &pkg, &ver, &fixed, &due)
+		f, err := problemsql.New(tx).FindingSubject(ctx, ref)
+		app, team, cve, sev, pkg, ver, fixed, due := f.ApplicationElementID, f.TeamID, f.Cve, f.Severity, f.Package, f.InstalledVersion, f.FixedIn, f.DueAt
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.NotFound("ref", "", "vulnerabilità inesistente")
 		}
@@ -179,12 +176,8 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, ki
 		sub.extra["fixed_in"] = fixed
 		sub.extra["package"], sub.extra["version"] = pkg, ver
 	case KindGate:
-		var app string
-		var req *string
-		var env, version, outcome string
-		var reasons []byte
-		err := tx.QueryRow(ctx, `select application_element_id::text, request_element_id::text, environment, coalesce(version, ''), outcome, reasons
-			from gate_decisions where id::text = $1`, ref).Scan(&app, &req, &env, &version, &outcome, &reasons)
+		g, err := problemsql.New(tx).GateSubject(ctx, ref)
+		app, env, version, outcome := g.ApplicationElementID, g.Environment, g.Version, g.Outcome
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.NotFound("ref", "", "decisione inesistente")
 		}
@@ -205,8 +198,7 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, ki
 		if err != nil {
 			return nil, err
 		}
-		var impact *string
-		err = tx.QueryRow(ctx, `select impact_id::text from ext_requirement where element_id = $1`, el.ID).Scan(&impact)
+		impact, err := problemsql.New(tx).RequirementImpact(ctx, el.ID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.NotFound("ref", "", "requisito inesistente")
 		}
@@ -217,12 +209,13 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, ki
 		sub.element = el.ID
 		sub.extra["key"], sub.extra["title"] = el.Key, el.Title
 		if impact != nil {
-			var team *string
-			if err := tx.QueryRow(ctx, `select application_id::text, team_id::text from ext_impact where element_id = $1`, *impact).Scan(&sub.app, &team); err != nil {
+			ia, err := problemsql.New(tx).ImpactApplication(ctx, *impact)
+			if err != nil {
 				return nil, err
 			}
-			if team != nil {
-				sub.team = *team
+			sub.app = ia.ApplicationID
+			if ia.TeamID != nil {
+				sub.team = *ia.TeamID
 			}
 		}
 	case KindAdherence:
@@ -248,32 +241,28 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, ki
 		}
 	}
 	if sub.app != "" && sub.team == "" {
-		_ = tx.QueryRow(ctx, `select owner_team_id::text from ext_application where element_id = $1`, sub.app).Scan(&sub.team)
+		// L'errore si ignora: senza squadra proprietaria la proposta resta vuota.
+		if team, err := problemsql.New(tx).ApplicationOwnerTeam(ctx, sub.app); err == nil && team != nil {
+			sub.team = *team
+		}
 	}
 	return sub, nil
 }
 
 func gateMessages(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select coalesce(r->>'label', r->>'rule', ''), coalesce(r->>'message', '')
-		from gate_decisions d, jsonb_array_elements(d.reasons) r
-		where d.id::text = $1 and r->>'status' in ('fail', 'warn')`, id)
+	rows, err := problemsql.New(tx).GateMessages(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []string
-	for rows.Next() {
-		var label, msg string
-		if err := rows.Scan(&label, &msg); err != nil {
-			return nil, err
-		}
-		if msg != "" {
-			out = append(out, msg)
+	for _, r := range rows {
+		if r.Message != "" {
+			out = append(out, r.Message)
 		} else {
-			out = append(out, label)
+			out = append(out, r.Label)
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // compose riempie i testi proposti, nella lingua di chi agisce.
@@ -312,31 +301,28 @@ func (s *Service) appRef(ctx context.Context, tx pgx.Tx, id string) (*AppRef, er
 	if id == "" {
 		return nil, nil
 	}
-	var a AppRef
-	err := tx.QueryRow(ctx, `select e.id::text, coalesce(e.ref, ''), e.title from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where e.id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))`, id).Scan(&a.ID, &a.Key, &a.Title)
+	a, err := problemsql.New(tx).AppRef(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &a, nil
+	return &AppRef{ID: a.ID, Key: a.Key, Title: a.Title}, nil
 }
 
 func teamRef(ctx context.Context, tx pgx.Tx, id string) (*TeamRef, error) {
 	if id == "" {
 		return nil, nil
 	}
-	var t TeamRef
-	err := tx.QueryRow(ctx, `select id::text, name, space_id is not null from org_units where kind = 'team' and id::text = $1 and not archived`, id).Scan(&t.ID, &t.Name, &t.HasSpace)
+	t, err := problemsql.New(tx).TeamRef(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &t, nil
+	return &TeamRef{ID: t.ID, Name: t.Name, HasSpace: t.HasSpace}, nil
 }
 
 // Context propone le azioni su un problema e ne elenca i collegamenti.
@@ -398,9 +384,7 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if teamID == "" {
 		return nil, engine.Required("team_id", "scegli il team a cui va il lavoro")
 	}
-	var spaceKey *string
-	err = tx.QueryRow(ctx, `select s.key from org_units t left join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id
-		where t.id::text = $1 and not t.archived`, teamID).Scan(&spaceKey)
+	spaceKey, err := problemsql.New(tx).TeamSpaceKey(ctx, teamID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidCode("validation.team_not_found", "team_id", "team inesistente")
 	}
@@ -412,8 +396,8 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		if _, err := work.EnsureTeamSpace(ctx, tx, actor, work.SpaceInput{TeamID: teamID}); err != nil {
 			return nil, err
 		}
-		var key string
-		if err := tx.QueryRow(ctx, `select s.key from org_units t join spaces s on s.tenant_id = t.tenant_id and s.id = t.space_id where t.id::text = $1`, teamID).Scan(&key); err != nil {
+		key, err := problemsql.New(tx).TeamSpaceKeyAfterEnsure(ctx, teamID)
+		if err != nil {
 			return nil, err
 		}
 		spaceKey = &key
@@ -441,7 +425,7 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	if due != nil {
-		if _, err := tx.Exec(ctx, "update elements set due_at = $2 where id = $1", task.ID, due); err != nil {
+		if err := problemsql.New(tx).SetDue(ctx, problemsql.SetDueParams{ID: task.ID, DueAt: due}); err != nil {
 			return nil, err
 		}
 	}
@@ -457,13 +441,11 @@ func (s *Service) CreateWork(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		}
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into problem_links (tenant_id, id, source_kind, source_ref, source_label, application_id, action, target_element_id, target_ref, target_label, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, 'work_item', $6, $7, $8, $9)`,
-		id, in.Kind, strings.TrimSpace(in.Ref), clip.TrimmedRunes(sub.label, 300), sqlval.NullableTrim(sub.app), task.ID, task.Key, clip.TrimmedRunes(task.Title, 500), sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := insertWorkLink(ctx, tx, actor, id, in.Kind, in.Ref, sub, task); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "problem.work_item", EntityType: "element", EntityID: task.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"kind": in.Kind, "ref": in.Ref}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "problem.work_item", EntityType: "element", EntityID: task.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, problemAudit{Kind: in.Kind, Ref: in.Ref}); err != nil {
 		return nil, err
 	}
 	now := s.Now()
@@ -496,9 +478,9 @@ func (s *Service) AddLink(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 		return nil, err
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into problem_links (tenant_id, id, source_kind, source_ref, source_label, application_id, action, target_ref, target_label, note, created_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		id, in.Kind, strings.TrimSpace(in.Ref), clip.TrimmedRunes(sub.label, 300), sqlval.NullableTrim(sub.app), in.Action, clip.TrimmedRunes(in.Target, 500), clip.TrimmedRunes(in.Label, 500), clip.TrimmedRunes(in.Note, 2000), sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := problemsql.New(tx).InsertLink(ctx, problemsql.InsertLinkParams{ID: id, SourceKind: in.Kind, SourceRef: strings.TrimSpace(in.Ref),
+		SourceLabel: clip.TrimmedRunes(sub.label, 300), ApplicationID: optionalTrim(sub.app), Action: in.Action, TargetRef: clip.TrimmedRunes(in.Target, 500),
+		TargetLabel: clip.TrimmedRunes(in.Label, 500), Note: clip.TrimmedRunes(in.Note, 2000), CreatedBy: optionalTrim(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	now := s.Now()
@@ -513,57 +495,38 @@ func urlOf(ref string) string {
 }
 
 func (s *Service) ensureRelation(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `insert into relation_types (tenant_id, id, key, outward_name, inward_name, is_system)
-		values (app_tenant(), $1, $2, 'nasce da', 'ha generato', true) on conflict do nothing`, db.NewID(), RelRaisedFrom)
-	return err
+	return problemsql.New(tx).EnsureRelation(ctx, problemsql.EnsureRelationParams{ID: db.NewID(), Key: RelRaisedFrom})
 }
 
 func relate(ctx context.Context, tx pgx.Tx, actor engine.Actor, sourceID, targetID string) error {
-	tag, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-		select app_tenant(), $1, rt.id, $3, $4, $5 from relation_types rt where rt.key = $2 on conflict do nothing`,
-		db.NewID(), RelRaisedFrom, sourceID, targetID, sqlval.NullableTrim(actor.MemberID))
+	n, err := problemsql.New(tx).Relate(ctx, problemsql.RelateParams{ID: db.NewID(), Key: RelRaisedFrom, SourceID: sourceID, TargetID: targetID, CreatedBy: optionalTrim(actor.MemberID)})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return nil
 	}
-	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", RelRaisedFrom, map[string]any{"target": targetID}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, sourceID, actor.MemberID, "relation", RelRaisedFrom, relationTarget{Target: targetID}, nil); err != nil {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", RelRaisedFrom+".inverse", map[string]any{"source": sourceID}, nil)
+	return engine.AddActivity(ctx, tx, targetID, actor.MemberID, "relation", RelRaisedFrom+".inverse", relationSource{Source: sourceID}, nil)
 }
 
 // Links elenca ciò che è stato fatto a partire dal problema: il lavoro creato da qui e, letti dagli
 // altri moduli, eccezioni, deroghe, override e pull request di adozione.
 func (s *Service) Links(ctx context.Context, tx pgx.Tx, kind, ref, appID string) ([]Link, error) {
 	out := []Link{}
-	rows, err := tx.Query(ctx, `select l.id::text, l.action, l.target_ref, l.target_label, coalesce(o.name, ''), coalesce(e.ref, ''), l.created_at, m.display_name
-		from problem_links l
-		left join elements e on e.tenant_id = l.tenant_id and e.id = l.target_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join members m on m.tenant_id = l.tenant_id and m.id = l.created_by
-		where l.source_kind = $1 and l.source_ref = $2 order by l.created_at`, kind, ref)
+	rows, err := problemsql.New(tx).RegisteredLinks(ctx, problemsql.RegisteredLinksParams{Kind: kind, Ref: ref})
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var l Link
-		var key string
-		if err := rows.Scan(&l.ID, &l.Action, &l.Ref, &l.Label, &l.Status, &key, &l.At, &l.By); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if key != "" {
-			l.Element, l.Ref = key, key
+	for _, r := range rows {
+		l := Link{ID: r.ID, Action: r.Action, Ref: r.TargetRef, Label: r.TargetLabel, Status: r.Status, At: &r.CreatedAt, By: r.DisplayName}
+		if r.ElementKey != "" {
+			l.Element, l.Ref = r.ElementKey, r.ElementKey
 		}
 		l.URL = urlOf(l.Ref)
 		out = append(out, l)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	derived, err := s.derived(ctx, tx, kind, ref, appID)
 	if err != nil {
@@ -590,59 +553,48 @@ func (s *Service) Links(ctx context.Context, tx pgx.Tx, kind, ref, appID string)
 }
 
 func (s *Service) derived(ctx context.Context, tx pgx.Tx, kind, ref, appID string) ([]Link, error) {
-	var q string
-	var args []any
+	q := problemsql.New(tx)
+	var rows []derivedRow
+	var err error
 	switch kind {
 	case KindFinding:
-		q = `select x.id::text, 'exception', 'EV-' || x.number, x.reason, x.status, '', x.requested_at, m.display_name
-			from vuln_exceptions x join vuln_exception_findings vf on vf.tenant_id = x.tenant_id and vf.exception_id = x.id
-			left join members m on m.tenant_id = x.tenant_id and m.id = x.requested_by
-			where vf.finding_id::text = $1`
-		args = []any{ref}
+		rows, err = q.FindingDerivedLinks(ctx, ref)
 	case KindGate:
-		q = `select o.id::text, 'override', 'override', o.reason, o.status, '', o.requested_at, m.display_name
-			from gate_overrides o left join members m on m.tenant_id = o.tenant_id and m.id = o.requested_by
-			where o.decision_id::text = $1`
-		args = []any{ref}
+		var r []problemsql.GateDerivedLinksRow
+		r, err = q.GateDerivedLinks(ctx, ref)
+		for _, x := range r {
+			rows = append(rows, derivedRow(x))
+		}
 	case KindRequirement:
-		q = `select e.element_id::text, 'exception', coalesce(el.ref, ''), el.title, e.stage, '', e.created_at, m.display_name
-			from ext_exception e join elements el on el.tenant_id = e.tenant_id and el.id = e.element_id and el.deleted_at is null and (el.confidential_root_id is null or conf_viewer_ok(el.confidential_root_id))
-			join spaces sp on sp.tenant_id = el.tenant_id and sp.id = el.space_id
-			left join members m on m.tenant_id = e.tenant_id and m.id = e.requested_by
-			join elements rq on (rq.confidential_root_id is null or conf_viewer_ok(rq.confidential_root_id)) and rq.tenant_id = e.tenant_id and rq.id = e.requirement_id
-			join spaces rs on rs.tenant_id = rq.tenant_id and rs.id = rq.space_id
-			where rq.id = element_ref_id($1) or rq.id::text = $1`
-		args = []any{ref}
+		var r []problemsql.RequirementDerivedLinksRow
+		r, err = q.RequirementDerivedLinks(ctx, ref)
+		for _, x := range r {
+			rows = append(rows, derivedRow(x))
+		}
 	case KindAdherence:
 		if appID == "" {
 			return nil, nil
 		}
-		q = `select a.id::text, 'adoption_pr', a.pr_url, a.title, a.state, a.pr_url, a.created_at, m.display_name
-			from pipeline_adoptions a left join members m on m.tenant_id = a.tenant_id and m.id = a.created_by
-			where a.application_element_id::text = $1`
-		args = []any{appID}
+		var r []problemsql.AdherenceDerivedLinksRow
+		r, err = q.AdherenceDerivedLinks(ctx, appID)
+		for _, x := range r {
+			rows = append(rows, derivedRow(x))
+		}
 	default:
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []Link
-	for rows.Next() {
-		l := Link{Derived: true}
-		var key string
-		if err := rows.Scan(&l.ID, &l.Action, &key, &l.Label, &l.Status, &l.URL, &l.At, &l.By); err != nil {
-			return nil, err
-		}
-		l.Ref = key
+	for _, r := range rows {
+		l := Link{Derived: true, ID: r.ID, Action: r.Action, Label: r.Label, Status: r.Status, URL: r.Url, At: &r.At, By: r.By, Ref: r.Ref}
 		if kind == KindRequirement {
-			l.Element = key
+			l.Element = r.Ref
 		}
 		out = append(out, l)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ElementLinks elenca i collegamenti dal lato del lavoro: da quali problemi nasce l'elemento.
@@ -666,27 +618,17 @@ func (s *Service) Origins(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select l.id::text, l.source_kind, l.source_ref, l.source_label, l.created_at, m.display_name,
-		a.id::text, coalesce(a.ref, ''), a.title
-		from problem_links l left join members m on m.tenant_id = l.tenant_id and m.id = l.created_by
-		left join elements a on a.tenant_id = l.tenant_id and a.id = l.application_id and a.deleted_at is null and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
-		left join spaces sp on sp.tenant_id = a.tenant_id and sp.id = a.space_id
-		where l.target_element_id = $1 order by l.created_at`, el.ID)
+	rows, err := problemsql.New(tx).LinkOrigins(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Origin{}
-	for rows.Next() {
-		var o Origin
-		var aid, akey, atitle *string
-		if err := rows.Scan(&o.ID, &o.Kind, &o.Ref, &o.Label, &o.At, &o.By, &aid, &akey, &atitle); err != nil {
-			return nil, err
-		}
-		if aid != nil {
-			o.Application = &AppRef{ID: *aid, Key: *akey, Title: *atitle}
+	for _, r := range rows {
+		o := Origin{ID: r.ID, Kind: r.SourceKind, Ref: r.SourceRef, Label: r.SourceLabel, At: &r.CreatedAt, By: r.DisplayName}
+		if r.AppID != nil {
+			o.Application = &AppRef{ID: *r.AppID, Key: r.AppKey, Title: *r.AppTitle}
 		}
 		out = append(out, o)
 	}
-	return out, rows.Err()
+	return out, nil
 }

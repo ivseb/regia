@@ -9,6 +9,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/governance/internal/govsql"
 	"regia/internal/platform/audit"
 )
 
@@ -52,48 +53,26 @@ type RatifyItem struct {
 // OffSessionToRatify elenca, per elemento, le decisioni prese dall'organo fuori seduta (meeting_id nullo) e non
 // ancora ratificate. Vuoto se l'organo non ratifica (ratify_offsession spento) o non c'è nulla.
 func OffSessionToRatify(ctx context.Context, tx pgx.Tx, bodyID string) ([]RatifyItem, error) {
-	rows, err := tx.Query(ctx, `
-		select st.id::text, rq.id::text, rq.element_id::text, e.ref, e.title, rq.subject, rq.stage,
-		       st.decision, coalesce(st.comment, ''), st.decided_at, coalesce(m.display_name, ''),
-		       coalesce((select 'EV-' || x.number from vuln_exceptions x where x.tenant_id = rq.tenant_id and x.approval_request_id = rq.id),
-		                (select de.ref from ext_exception ex join elements de on de.tenant_id = ex.tenant_id and de.id = ex.element_id
-		                   where ex.tenant_id = rq.tenant_id and ex.approval_request_id = rq.id), '')
-		from governance_bodies b
-		join approval_steps st on st.tenant_id = b.tenant_id and st.approver_body_id = b.id
-		join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id
-		join elements e on e.tenant_id = rq.tenant_id and e.id = rq.element_id and e.deleted_at is null
-		left join members m on m.tenant_id = st.tenant_id and m.id = st.decided_by
-		where b.id::text = $1 and b.ratify_offsession and st.meeting_id is null and st.ratification_outcome is null
-		  and st.decision in ('approved', 'approved_with_conditions', 'rejected') and st.decided_by is not null
-		  and (b.ratify_offsession_from is null or st.decided_at >= b.ratify_offsession_from)
-		order by st.decided_at, st.ordinal`, bodyID)
+	rows, err := govsql.New(tx).OffSessionSteps(ctx, bodyID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []RatifyItem
 	idx := map[string]int{}
-	for rows.Next() {
-		var el RatifyItem
-		var st RatifyStep
-		if err := rows.Scan(&st.StepID, &st.RequestID, &el.ElementID, &el.ElementKey, &el.ElementTitle, &el.Subject, &st.Label,
-			&st.Decision, &st.Comment, &st.DecidedAt, &st.DecidedBy, &st.Key); err != nil {
-			return nil, err
-		}
-		i, ok := idx[el.ElementID]
+	for _, r := range rows {
+		st := RatifyStep{StepID: r.StepID, RequestID: r.RequestID, Key: r.ExceptionKey, Label: r.Stage, Decision: r.Decision,
+			Comment: r.Comment, DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt}
+		i, ok := idx[r.ElementID]
 		if !ok {
-			el.Numbers, el.Steps = []string{}, []RatifyStep{}
-			out = append(out, el)
+			out = append(out, RatifyItem{ElementID: r.ElementID, ElementKey: r.ElementKey, ElementTitle: r.ElementTitle, Subject: r.Subject,
+				Numbers: []string{}, Steps: []RatifyStep{}})
 			i = len(out) - 1
-			idx[el.ElementID] = i
+			idx[r.ElementID] = i
 		}
 		if st.Key != "" && !slices.Contains(out[i].Numbers, st.Key) {
 			out[i].Numbers = append(out[i].Numbers, st.Key)
 		}
 		out[i].Steps = append(out[i].Steps, st)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	if out == nil {
 		out = []RatifyItem{}
@@ -109,41 +88,17 @@ func RecordRatification(ctx context.Context, tx pgx.Tx, actor engine.Actor, meet
 	if outcome != Ratified && outcome != NotRatified {
 		return engine.InvalidValue("outcome", "l'esito della ratifica è «ratificata» o «non ratificata»")
 	}
-	var bodyID, bodyName string
-	err := tx.QueryRow(ctx, `select m.body_id::text, b.name from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
-		where m.id::text = $1`, meetingID).Scan(&bodyID, &bodyName)
+	q := govsql.New(tx)
+	meeting, err := q.MeetingBody(ctx, meetingID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return engine.ErrNotFound
 		}
 		return err
 	}
-	rows, err := tx.Query(ctx, `
-		update approval_steps st set ratified_meeting_id = $1::uuid, ratified_at = now(), ratification_outcome = $4
-		from approval_requests rq
-		where rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.element_id::text = $2
-		  and st.approver_body_id::text = $3 and st.meeting_id is null and st.ratification_outcome is null
-		  and st.decision in ('approved', 'approved_with_conditions', 'rejected') and st.decided_by is not null
-		returning st.id::text, rq.requested_by::text, rq.stage`, meetingID, elementID, bodyID, outcome)
+	bodyName := meeting.Name
+	list, err := q.RatifySteps(ctx, govsql.RatifyStepsParams{MeetingID: meetingID, Outcome: &outcome, ElementID: elementID, BodyID: meeting.BodyID})
 	if err != nil {
-		return err
-	}
-	type done struct {
-		step      string
-		requester *string
-		label     string
-	}
-	var list []done
-	for rows.Next() {
-		var d done
-		if err := rows.Scan(&d.step, &d.requester, &d.label); err != nil {
-			rows.Close()
-			return err
-		}
-		list = append(list, d)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return err
 	}
 	if len(list) == 0 {
@@ -153,26 +108,51 @@ func RecordRatification(ctx context.Context, tx pgx.Tx, actor engine.Actor, meet
 	var members []string
 	label := ""
 	for i, d := range list {
-		steps[i], label = d.step, d.label
-		if d.requester != nil && !slices.Contains(members, *d.requester) {
-			members = append(members, *d.requester)
+		steps[i], label = d.StepID, d.Stage
+		if d.RequestedBy != nil && !slices.Contains(members, *d.RequestedBy) {
+			members = append(members, *d.RequestedBy)
 		}
 	}
 	if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "ratification", outcome,
-		map[string]any{"meeting_id": meetingID, "body": bodyName, "steps": len(list), "note": note}, nil); err != nil {
+		ratifyActivity{MeetingID: meetingID, Body: bodyName, Steps: len(list), Note: note}, nil); err != nil {
 		return err
 	}
 	event := "ratified"
 	if outcome == NotRatified {
 		event = "not_ratified"
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: elementID, ActorID: actor.MemberID, Members: members,
-		Payload: map[string]any{"event": event, "stage": label, "body": bodyName, "meeting_id": meetingID, "note": note}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindApproval, ElementID: elementID, ActorID: actor.MemberID, Members: members},
+		ratifyNotice{Event: event, Stage: label, Body: bodyName, MeetingID: meetingID, Note: note}); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "governance.ratification." + outcome, EntityType: "meeting", EntityID: meetingID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": elementID, "outcome": outcome, "steps": steps, "note": note}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.ratification." + outcome, EntityType: "meeting", EntityID: meetingID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		ratifyAudit{ElementID: elementID, Outcome: outcome, Steps: steps, Note: note})
+}
+
+// ratifyActivity è il fatto che compare nella storia dell'elemento ratificato.
+type ratifyActivity struct {
+	MeetingID string `json:"meeting_id"`
+	Body      string `json:"body"`
+	Steps     int    `json:"steps"`
+	Note      string `json:"note"`
+}
+
+// ratifyNotice è il contenuto dell'avviso a chi aveva chiesto la decisione.
+type ratifyNotice struct {
+	Event     string `json:"event"`
+	Stage     string `json:"stage"`
+	Body      string `json:"body"`
+	MeetingID string `json:"meeting_id"`
+	Note      string `json:"note"`
+}
+
+// ratifyAudit è ciò che il registro conserva della ratifica.
+type ratifyAudit struct {
+	ElementID string   `json:"element_id"`
+	Outcome   string   `json:"outcome"`
+	Steps     []string `json:"steps"`
+	Note      string   `json:"note"`
 }
 
 // composeRatify è il compositore dell'ordine del giorno per la ratifica: alla convocazione di una seduta di un organo
@@ -180,8 +160,8 @@ func RecordRatification(ctx context.Context, tx pgx.Tx, actor engine.Actor, meet
 // ratificate. Un elemento che è già all'ordine del giorno della seduta (per esempio da decidere) non ne ha un secondo:
 // la seduta lo vede comunque, e la ratifica resta per la seduta successiva.
 func (s *Service) composeRatify(ctx context.Context, tx pgx.Tx, _ engine.Actor, c ComposeContext) ([]AgendaPoint, error) {
-	var on bool
-	if err := tx.QueryRow(ctx, `select ratify_offsession from governance_bodies where id::text = $1`, c.BodyID).Scan(&on); err != nil || !on {
+	on, err := govsql.New(tx).BodyRatifies(ctx, c.BodyID)
+	if err != nil || !on {
 		return nil, err
 	}
 	items, err := OffSessionToRatify(ctx, tx, c.BodyID)

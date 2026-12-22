@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 )
 
@@ -151,10 +152,11 @@ func (s *Service) facts(ctx context.Context, tx pgx.Tx, el *engine.Element, f en
 	}
 	var open, ko int
 	if ca != nil {
-		if err := tx.QueryRow(ctx, `select count(*) filter (where outcome = 'todo'), count(*) filter (where outcome = 'ko')
-			from change_verifications where change_id = $1`, ca.ID).Scan(&open, &ko); err != nil {
+		counts, err := changemgmtsql.New(tx).VerificationCounts(ctx, ca.ID)
+		if err != nil {
 			return err
 		}
+		open, ko = int(counts.Open), int(counts.Failed)
 	}
 	f.Set("open_verifications", open)
 	f.Set("failed_verifications", ko)
@@ -176,11 +178,7 @@ func (s *Service) productionAt(ctx context.Context, tx pgx.Tx, ca *devsecops.Cha
 	if ca == nil {
 		return nil, nil
 	}
-	var at *time.Time
-	err := tx.QueryRow(ctx, `select max(d.started_at) from deployments_live d
-		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		where d.change_id = $1 and e.is_production and d.status = 'succeeded'`, ca.ID).Scan(&at)
-	return at, err
+	return changemgmtsql.New(tx).ProductionAt(ctx, &ca.ID)
 }
 
 // observeDays: i giorni di osservazione del change (3 se il campo non c'è).

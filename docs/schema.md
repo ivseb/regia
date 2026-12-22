@@ -94,9 +94,14 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Importazioni: esecuzioni, profili, chiavi d’origine, scrittura degli elementi e annullamento | [importsql](../internal/modules/importer/internal/importsql) |
 | Ambienti di prova: collegamento, copia, confronto e promozione della configurazione | [sandboxsql](../internal/modules/sandbox/internal/sandboxsql) |
 | Piani di collaudo, casi, esecuzioni, difetti e importazioni dei risultati | [testsql](../internal/modules/testmgmt/internal/testsql) |
+| Organi, sedute, ordine del giorno, proposte, ratifiche e agenda prenotabile | [govsql](../internal/modules/governance/internal/govsql) |
 | Cataloghi dei requisiti, matrice, celle, verifiche e deroghe | [reqsql](../internal/modules/requirements/internal/reqsql) |
 | Applicazioni, capacità, relazioni, impatti, diagrammi e tecnologie | [archsql](../internal/modules/architecture/internal/archsql) |
 | Valutazioni, modelli e tipi di verifica | [reviewsql](../internal/modules/reviews/internal/reviewsql) |
+| Problemi, collegamenti e lavoro creato a partire da essi | [problemsql](../internal/modules/problems/internal/problemsql) |
+| Accessi d’emergenza, riesami e ruoli marcati | [emergencysql](../internal/modules/emergency/internal/emergencysql) |
+| Modelli di change standard: definizione, finestra e revoca | [changemodelsql](../internal/modules/changemodel/internal/changemodelsql) |
+| Change: anagrafica, verifiche, perimetro e preparazione del tipo | [changemgmtsql](../internal/modules/change/internal/changemgmtsql) |
 | Persone, inviti e link, scadenze, accesso agli oggetti e simulazione | [membersql](../internal/platform/admin/internal/membersql) |
 | Ruoli, ruoli sugli oggetti, gruppi, MFA e separazione dei compiti | [rolesql](../internal/platform/admin/internal/rolesql) |
 | Identità aziendale, accesso OIDC, mappature dei gruppi e SCIM | [idpsql](../internal/platform/admin/internal/idpsql) |

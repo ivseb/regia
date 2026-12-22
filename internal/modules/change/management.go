@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/audit"
 )
@@ -90,17 +91,14 @@ func (s *Service) SetApplications(ctx context.Context, tx pgx.Tx, actor engine.A
 	}
 	removed := int64(0)
 	if len(rem) > 0 {
-		tag, err := tx.Exec(ctx, `delete from relations r using relation_types rt
-			where rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $3
-			  and r.source_id = $1 and r.target_id::text = any($2)`, el.ID, rem, RelConcerns)
+		removed, err = changemgmtsql.New(tx).RemoveConcerns(ctx, changemgmtsql.RemoveConcernsParams{SourceID: el.ID, Targets: rem, RelationKey: RelConcerns})
 		if err != nil {
 			return nil, err
 		}
-		removed = tag.RowsAffected()
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "devsecops.change.applications", EntityType: TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"added": len(add), "removed": removed, "change": el.Key}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "devsecops.change.applications", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		applicationsAudit{Added: len(add), Removed: removed, Change: el.Key}); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)

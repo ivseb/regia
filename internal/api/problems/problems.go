@@ -65,6 +65,10 @@ func (s *Server) problemLink(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) problemOrigins(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Problems.Origins(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
-		return map[string]any{"items": items}, err
+		return originsResponse{Items: items}, err
 	})
+}
+
+type originsResponse struct {
+	Items []problems.Origin `json:"items"`
 }

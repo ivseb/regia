@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/governance/internal/govsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -79,41 +80,25 @@ func (s *Service) Proposals(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if out.CanPropose, err = canPropose(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
+	q := govsql.New(tx)
 	if out.CanPropose {
-		rows, err := tx.Query(ctx, `select b.id::text, b.name, coalesce(sec.display_name, ch.display_name, ''),
-			case when b.secretary_id is not null then 'secretary' else 'chair' end, nm.id::text, nm.scheduled_at
-			from governance_bodies b
-			left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
-			left join members ch on ch.tenant_id = b.tenant_id and ch.id = b.chair_id
-			join lateral (select m.id, m.scheduled_at from meetings m where m.tenant_id = b.tenant_id and m.body_id = b.id
-				and m.status in ('planned', 'convened') and m.scheduled_at >= now() order by m.scheduled_at limit 1) nm on true
-			where not b.archived order by b.name`)
+		bodies, err := q.ProposalBodies(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if out.Bodies, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ProposalBody]); err != nil {
-			return nil, err
+		for _, r := range bodies {
+			out.Bodies = append(out.Bodies, ProposalBody{ID: r.ID, Name: r.Name, Decider: r.Decider, DeciderRole: r.DeciderRole,
+				NextMeetingID: &r.NextMeetingID, NextMeetingAt: &r.NextMeetingAt})
 		}
 	}
-	rows, err := tx.Query(ctx, `select p.id::text, p.body_id::text, b.name, p.ask, p.status, coalesce(pb.display_name, ''), p.created_at,
-		       coalesce(sec.display_name, ch.display_name, ''), case when b.secretary_id is not null then 'secretary' else 'chair' end, p.meeting_id::text, m.scheduled_at,
-		       coalesce(rb.display_name, ''), p.resolved_at, p.resolved_note, coalesce(p.proposed_by::text, ''), false
-		from meeting_proposals p
-		join governance_bodies b on b.tenant_id = p.tenant_id and b.id = p.body_id
-		left join members pb on pb.tenant_id = p.tenant_id and pb.id = p.proposed_by
-		left join members sec on sec.tenant_id = b.tenant_id and sec.id = b.secretary_id
-		left join members ch on ch.tenant_id = b.tenant_id and ch.id = b.chair_id
-		left join meetings m on m.tenant_id = p.tenant_id and m.id = p.meeting_id
-		left join members rb on rb.tenant_id = p.tenant_id and rb.id = p.resolved_by
-		where p.element_id = $1 order by (p.status = 'open') desc, p.created_at desc`, el.ID)
+	rows, err := q.ElementProposals(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	if out.Proposals, err = pgx.CollectRows(rows, pgx.RowToStructByPos[CommitteeProposal]); err != nil {
-		return nil, err
-	}
-	if out.Proposals == nil {
-		out.Proposals = []CommitteeProposal{}
+	for _, r := range rows {
+		out.Proposals = append(out.Proposals, CommitteeProposal{ID: r.ID, BodyID: r.BodyID, Body: r.Body, Ask: r.Ask, Status: r.Status,
+			ProposedBy: r.ProposedBy, CreatedAt: r.CreatedAt, Decider: r.Decider, DeciderRole: r.DeciderRole, MeetingID: r.MeetingID,
+			MeetingAt: r.MeetingAt, ResolvedBy: r.ResolvedBy, ResolvedAt: r.ResolvedAt, ResolvedNote: r.ResolvedNote, ProposedByID: r.ProposedByID})
 	}
 	for i := range out.Proposals {
 		p := &out.Proposals[i]
@@ -145,35 +130,32 @@ func (s *Service) Propose(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 	if !uuidRe.MatchString(bodyID) {
 		return nil, engine.Required("body_id", "scegli il comitato")
 	}
-	var name string
-	var secretary, chair *string
-	var archived bool
-	err = tx.QueryRow(ctx, `select name, secretary_id::text, chair_id::text, archived from governance_bodies where id = $1`, bodyID).Scan(&name, &secretary, &chair, &archived)
-	if errors.Is(err, pgx.ErrNoRows) || archived {
+	q := govsql.New(tx)
+	body, err := q.ProposalBody(ctx, bodyID)
+	if errors.Is(err, pgx.ErrNoRows) || body.Archived {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	decider := secretary
+	name := body.Name
+	decider := body.SecretaryID
 	if decider == nil {
-		decider = chair
+		decider = body.ChairID
 	}
 	if decider == nil {
 		return nil, engine.InvalidParams("validation.governance.proposal_no_officer", "body_id", map[string]any{"body": name},
 			"«%s» non ha né segretario né presidente: indicalo nella configurazione dell'organo", name)
 	}
-	var upcoming bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from meetings where body_id = $1 and status in ('planned', 'convened') and scheduled_at >= now())`, bodyID).Scan(&upcoming); err != nil {
+	upcoming, err := q.BodyHasUpcomingMeeting(ctx, bodyID)
+	if err != nil {
 		return nil, err
 	}
 	if !upcoming {
 		return nil, engine.InvalidParams("validation.governance.proposal_no_meeting", "body_id", map[string]any{"body": name},
 			"«%s» non ha sedute in programma", name)
 	}
-	var id string
-	err = tx.QueryRow(ctx, `insert into meeting_proposals (tenant_id, element_id, body_id, proposed_by, ask)
-		values (app_tenant(), $1, $2, $3::uuid, $4) returning id::text`, el.ID, bodyID, sqlval.Nullable(actor.MemberID), ask).Scan(&id)
+	id, err := q.CreateProposal(ctx, govsql.CreateProposalParams{ElementID: el.ID, BodyID: bodyID, ProposedBy: sqlval.OptionalString(actor.MemberID), Ask: ask})
 	if err != nil {
 		if strings.Contains(err.Error(), "meeting_proposals_open_uq") {
 			return nil, engine.InvalidParams("validation.governance.proposal_open", "body_id", map[string]any{"body": name},
@@ -181,12 +163,20 @@ func (s *Service) Propose(ctx context.Context, tx pgx.Tx, actor engine.Actor, re
 		}
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindMeeting, ElementID: el.ID, ActorID: actor.MemberID, Members: []string{*decider},
-		Payload: map[string]any{"event": "proposal", "proposal_id": id, "body": name, "ask": ask}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindMeeting, ElementID: el.ID, ActorID: actor.MemberID, Members: []string{*decider}},
+		struct {
+			Event      string `json:"event"`
+			ProposalID string `json:"proposal_id"`
+			Body       string `json:"body"`
+			Ask        string `json:"ask"`
+		}{"proposal", id, name, ask}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.proposal.create", EntityType: el.TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"body_id": bodyID, "proposal_id": id}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.proposal.create", EntityType: el.TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		BodyID     string `json:"body_id"`
+		ProposalID string `json:"proposal_id"`
+	}{bodyID, id}); err != nil {
 		return nil, err
 	}
 	return s.Proposals(ctx, tx, actor, el.ID)
@@ -203,10 +193,9 @@ func (s *Service) lockProposal(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !uuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
-	var p proposalRow
-	err := tx.QueryRow(ctx, `select p.id::text, p.element_id::text, p.body_id::text, b.name, p.ask, p.status, p.proposed_by::text, b.secretary_id::text, b.chair_id::text
-		from meeting_proposals p join governance_bodies b on b.tenant_id = p.tenant_id and b.id = p.body_id
-		where p.id = $1 for update of p`, id).Scan(&p.id, &p.elementID, &p.bodyID, &p.body, &p.ask, &p.status, &p.proposedBy, &p.secretary, &p.chair)
+	r, err := govsql.New(tx).LockProposal(ctx, id)
+	p := proposalRow{id: r.ID, elementID: r.ElementID, bodyID: r.BodyID, body: r.Body, ask: r.Ask, status: r.Status,
+		proposedBy: r.ProposedBy, secretary: r.SecretaryID, chair: r.ChairID}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -230,9 +219,9 @@ func (s *Service) AddProposal(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
+	q := govsql.New(tx)
 	if meetingID == "" {
-		err := tx.QueryRow(ctx, `select id::text from meetings where body_id = $1 and status in ('planned', 'convened') and scheduled_at >= now()
-			order by scheduled_at limit 1`, p.bodyID).Scan(&meetingID)
+		meetingID, err = q.NextBodyMeeting(ctx, p.bodyID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidParams("validation.governance.proposal_no_meeting", "meeting", map[string]any{"body": p.body},
 				"«%s» non ha sedute in programma: fissane una dal calendario degli organi", p.body)
@@ -241,8 +230,8 @@ func (s *Service) AddProposal(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			return nil, err
 		}
 	}
-	var already bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from meeting_items where meeting_id = $1 and element_id = $2)`, meetingID, p.elementID).Scan(&already); err != nil {
+	already, err := q.ElementOnAgenda(ctx, govsql.ElementOnAgendaParams{MeetingID: meetingID, ElementID: p.elementID})
+	if err != nil {
 		return nil, err
 	}
 	var m *Meeting
@@ -256,11 +245,10 @@ func (s *Service) AddProposal(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if m.BodyID != p.bodyID {
 		return nil, engine.InvalidValue("meeting", "la seduta non è dell'organo a cui è stata proposta")
 	}
-	if _, err := tx.Exec(ctx, `update meeting_items set ask = $3 where meeting_id = $1 and element_id = $2`, meetingID, p.elementID, p.ask); err != nil {
+	if err := q.SetItemAsk(ctx, govsql.SetItemAskParams{MeetingID: meetingID, ElementID: p.elementID, Ask: &p.ask}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update meeting_proposals set status = 'added', meeting_id = $2, resolved_by = $3::uuid, resolved_at = now() where id = $1`,
-		id, meetingID, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.ProposalAdded(ctx, govsql.ProposalAddedParams{ID: id, MeetingID: &meetingID, ResolvedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	if p.proposedBy != nil {
@@ -268,13 +256,23 @@ func (s *Service) AddProposal(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err != nil {
 			return nil, err
 		}
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindMeeting, ElementID: p.elementID, ActorID: actor.MemberID, Members: []string{*p.proposedBy},
-			Payload: map[string]any{"event": "proposal_added", "meeting_id": meetingID, "body": p.body, "title": m.Title, "date": day, "time": hour}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindMeeting, ElementID: p.elementID, ActorID: actor.MemberID, Members: []string{*p.proposedBy}},
+			struct {
+				Event     string `json:"event"`
+				MeetingID string `json:"meeting_id"`
+				Body      string `json:"body"`
+				Title     string `json:"title"`
+				Date      string `json:"date"`
+				Time      string `json:"time"`
+			}{"proposal_added", meetingID, p.body, m.Title, day, hour}); err != nil {
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.proposal.add", EntityType: "meeting", EntityID: meetingID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"proposal_id": id, "element_id": p.elementID}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.proposal.add", EntityType: "meeting", EntityID: meetingID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		ProposalID string `json:"proposal_id"`
+		ElementID  string `json:"element_id"`
+	}{id, p.elementID}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, meetingID)
@@ -293,18 +291,23 @@ func (s *Service) DeclineProposal(ctx context.Context, tx pgx.Tx, actor engine.A
 	if len([]rune(note)) > 2000 {
 		return engine.TooLong("note", 2000, "motivazione troppo lunga")
 	}
-	if _, err := tx.Exec(ctx, `update meeting_proposals set status = 'declined', resolved_by = $2::uuid, resolved_at = now(), resolved_note = $3 where id = $1`,
-		id, sqlval.Nullable(actor.MemberID), note); err != nil {
+	if err := govsql.New(tx).ProposalDeclined(ctx, govsql.ProposalDeclinedParams{ID: id, ResolvedBy: sqlval.OptionalString(actor.MemberID), Note: note}); err != nil {
 		return err
 	}
 	if p.proposedBy != nil {
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindMeeting, ElementID: p.elementID, ActorID: actor.MemberID, Members: []string{*p.proposedBy},
-			Payload: map[string]any{"event": "proposal_declined", "body": p.body, "reason": note}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindMeeting, ElementID: p.elementID, ActorID: actor.MemberID, Members: []string{*p.proposedBy}},
+			struct {
+				Event  string `json:"event"`
+				Body   string `json:"body"`
+				Reason string `json:"reason"`
+			}{"proposal_declined", p.body, note}); err != nil {
 			return err
 		}
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "governance.proposal.decline", EntityType: "meeting_proposal", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"element_id": p.elementID}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.proposal.decline", EntityType: "meeting_proposal", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		ElementID string `json:"element_id"`
+	}{p.elementID})
 }
 
 // WithdrawProposal: chi ha fatto la proposta (o chi amministra) la ritira finché è in attesa; il segretario
@@ -313,12 +316,10 @@ func (s *Service) WithdrawProposal(ctx context.Context, tx pgx.Tx, actor engine.
 	if !uuidRe.MatchString(id) {
 		return nil, engine.ErrNotFound
 	}
-	var elementID, bodyID, body, status, ref string
-	var proposedBy, secretary, chair *string
-	err := tx.QueryRow(ctx, `select p.element_id::text, p.body_id::text, b.name, p.status, e.ref, p.proposed_by::text, b.secretary_id::text, b.chair_id::text
-		from meeting_proposals p join governance_bodies b on b.tenant_id = p.tenant_id and b.id = p.body_id
-		join elements e on e.tenant_id = p.tenant_id and e.id = p.element_id
-		where p.id = $1 for update of p`, id).Scan(&elementID, &bodyID, &body, &status, &ref, &proposedBy, &secretary, &chair)
+	q := govsql.New(tx)
+	r, err := q.LockProposalWithdraw(ctx, id)
+	elementID, bodyID, body, status := r.ElementID, r.BodyID, r.Body, r.Status
+	proposedBy, secretary, chair := r.ProposedBy, r.SecretaryID, r.ChairID
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -332,8 +333,7 @@ func (s *Service) WithdrawProposal(ctx context.Context, tx pgx.Tx, actor engine.
 	if status != "open" {
 		return nil, engine.InvalidCode("validation.governance.proposal_closed", "id", "la proposta è già stata trattata")
 	}
-	if _, err := tx.Exec(ctx, `update meeting_proposals set status = 'withdrawn', resolved_by = $2::uuid, resolved_at = now() where id = $1`,
-		id, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.ProposalWithdrawn(ctx, govsql.ProposalWithdrawnParams{ID: id, ResolvedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	decider := secretary
@@ -341,14 +341,20 @@ func (s *Service) WithdrawProposal(ctx context.Context, tx pgx.Tx, actor engine.
 		decider = chair
 	}
 	if decider != nil && *decider != actor.MemberID {
-		if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindMeeting, ElementID: elementID, ActorID: actor.MemberID, Members: []string{*decider},
-			Payload: map[string]any{"event": "proposal_withdrawn", "body": body}}); err != nil {
+		if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindMeeting, ElementID: elementID, ActorID: actor.MemberID, Members: []string{*decider}},
+			struct {
+				Event string `json:"event"`
+				Body  string `json:"body"`
+			}{"proposal_withdrawn", body}); err != nil {
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "governance.proposal.withdraw", EntityType: "meeting_proposal", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": elementID, "body_id": bodyID, "by_proposer": mine}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "governance.proposal.withdraw", EntityType: "meeting_proposal", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, struct {
+		ElementID  string `json:"element_id"`
+		BodyID     string `json:"body_id"`
+		ByProposer bool   `json:"by_proposer"`
+	}{elementID, bodyID, mine}); err != nil {
 		return nil, err
 	}
 	return s.Proposals(ctx, tx, actor, elementID)

@@ -37,9 +37,9 @@ func (s *Server) CabInit(mux *http.ServeMux) {
 
 func (s *Server) listChangeModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	// Non è di sola lettura: al primo uso prepara il tipo e mette in «Scaduto» i modelli la cui data è passata.
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (itemsOut[changemodel.ModelView], error) {
 		items, err := s.ChangeModel.List(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsOut[changemodel.ModelView]{items}, err
 	})
 }
 

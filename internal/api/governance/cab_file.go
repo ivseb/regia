@@ -60,9 +60,9 @@ func (s *Server) cabTasks(ctx context.Context, tx pgx.Tx, a engine.Actor, ref st
 }
 
 func (s *Server) cabInbox(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[cabTask], error) {
 		items, err := s.cabTasks(r.Context(), tx, shared.ActorOf(r, p), "")
-		return map[string]any{"items": items}, err
+		return itemsOut[cabTask]{items}, err
 	})
 }
 
@@ -112,14 +112,17 @@ func (s *Server) cabEvidence(ctx context.Context, tx pgx.Tx, a engine.Actor, ref
 	}
 	// L'impronta è indipendente dai comandi disponibili al lettore. Il riepilogo
 	// dei riferimenti esterni è riservato ai profili autorizzati a leggere le CVE.
-	for key, value := range map[string]any{
-		"change":   []any{c.Key, c.Number, c.Title, c.Class, c.State, c.Model, c.Impact, c.Exposure, c.Risk, c.Applications, c.Scope.Revision, c.Scope.Review},
-		"window":   []any{c.WindowStart, c.WindowEnd, c.Rollback, x.Conflicts},
-		"owners":   []any{c.ChangeManager, c.AppOwner, c.OpsOwner, c.Conditions},
-		"releases": []any{x.Releases, c.Scope.Stamp},
-		"checks":   []any{c.Verifications, c.Outcome, c.Authorization, c.HandedOver, c.Decisions},
+	for _, section := range []struct {
+		key   string
+		value []any
+	}{
+		{"change", []any{c.Key, c.Number, c.Title, c.Class, c.State, c.Model, c.Impact, c.Exposure, c.Risk, c.Applications, c.Scope.Revision, c.Scope.Review}},
+		{"window", []any{c.WindowStart, c.WindowEnd, c.Rollback, x.Conflicts}},
+		{"owners", []any{c.ChangeManager, c.AppOwner, c.OpsOwner, c.Conditions}},
+		{"releases", []any{x.Releases, c.Scope.Stamp}},
+		{"checks", []any{c.Verifications, c.Outcome, c.Authorization, c.HandedOver, c.Decisions}},
 	} {
-		if x.sections[key], err = sectionHash(value); err != nil {
+		if x.sections[section.key], err = sectionHash(section.value); err != nil {
 			return nil, err
 		}
 	}

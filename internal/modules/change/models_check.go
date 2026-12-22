@@ -2,6 +2,7 @@ package change
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/changemodel"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/governance"
@@ -51,6 +53,7 @@ func (s *Service) checkModel(ctx context.Context, tx pgx.Tx, el *engine.Element)
 	if err != nil {
 		return false, "", err
 	}
+	// changemodel.Check riceve i fatti come mappa per chiave: i nomi sono quelli scritti nelle condizioni.
 	facts := make(map[string]any, len(f))
 	for k, v := range f {
 		facts[k] = v
@@ -86,37 +89,25 @@ func (s *Service) condFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, 
 // applicazione toccata), open_blocking_cves, open_waivers, green_pipeline_controls, post_review.
 // tipo_intervento è un campo del change e arriva con gli altri campi.
 func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, set func(key string, vals ...any)) error {
-	rows, err := tx.Query(ctx, `select r.target_id::text, coalesce(a.criticality, '') from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where r.source_id::text = $1 order by 1`, el.ID, RelConcerns)
+	q := changemgmtsql.New(tx)
+	apps, err := q.ConcernedApplicationFacts(ctx, changemgmtsql.ConcernedApplicationFactsParams{SourceID: el.ID, RelationKey: RelConcerns})
 	if err != nil {
 		return err
 	}
 	var crit []any
 	var appIDs []string
-	for rows.Next() {
-		var id, c string
-		if err := rows.Scan(&id, &c); err != nil {
-			rows.Close()
-			return err
+	for _, a := range apps {
+		appIDs = append(appIDs, a.ID)
+		if a.Criticality != "" {
+			crit = append(crit, a.Criticality)
 		}
-		appIDs = append(appIDs, id)
-		if c != "" {
-			crit = append(crit, c)
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
 	}
 	set("application.criticality", crit...)
-	var expField *string
-	var expValues []string
-	if err := tx.QueryRow(ctx, `select exposure_field, exposure_values from vuln_policy`).Scan(&expField, &expValues); err != nil && err != pgx.ErrNoRows {
+	policy, err := q.ExposurePolicy(ctx)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
+	expField, expValues := policy.ExposureField, policy.ExposureValues
 	var expo []any
 	for _, id := range appIDs {
 		v := "internal"
@@ -136,22 +127,18 @@ func (s *Service) conditionFacts(ctx context.Context, tx pgx.Tx, el *engine.Elem
 		expo = append(expo, v)
 	}
 	set("application.exposure", expo...)
-	var cves, waivers int
-	if err := tx.QueryRow(ctx, `select
-		(select count(*) from findings where application_element_id::text = any($1) and status = 'open' and severity in ('critical', 'high')),
-		(select count(*) from vuln_exceptions where application_id::text = any($1) and status in ('pending', 'approved'))`, appIDs).Scan(&cves, &waivers); err != nil {
+	blocking, err := q.BlockingCounts(ctx, appIDs)
+	if err != nil {
 		return err
 	}
-	set("open_blocking_cves", cves)
-	set("open_waivers", waivers)
+	set("open_blocking_cves", int(blocking.Cves))
+	set("open_waivers", int(blocking.Waivers))
 	// Controlli della pipeline: l'ultimo esito di ogni servizio delle applicazioni è «passed» (ce n'è almeno uno).
-	var tot, green int
-	if err := tx.QueryRow(ctx, `select count(*), count(*) filter (where verdict = 'passed') from (
-			select distinct on (sv.id) c.verdict from services sv join check_runs c on c.tenant_id = sv.tenant_id and c.service_id = sv.id
-			where sv.application_element_id::text = any($1) order by sv.id, c.at desc) x`, appIDs).Scan(&tot, &green); err != nil {
+	checks, err := q.PipelineChecks(ctx, appIDs)
+	if err != nil {
 		return err
 	}
-	set("green_pipeline_controls", tot > 0 && tot == green)
+	set("green_pipeline_controls", checks.Total > 0 && checks.Total == checks.Green)
 	st, err := governance.PostReviewState(ctx, tx, el.ID)
 	if err != nil {
 		return err

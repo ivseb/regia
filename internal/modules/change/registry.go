@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/clip"
@@ -22,16 +23,15 @@ var sysActor = engine.Actor{Permissions: []string{"*"}}
 // prima il tipo se l'organizzazione non l'ha (primo uso). Un guasto non ferma il rilascio che lo ha
 // portato: si registra e si riprova al prossimo evento.
 func (s *Service) onNoted(ctx context.Context, tx pgx.Tx, changeID string) error {
-	var kind string
-	var element *string
-	err := tx.QueryRow(ctx, `select kind, element_id::text from changes where id = $1`, changeID).Scan(&kind, &element)
+	row, err := changemgmtsql.New(tx).ChangeKindElement(ctx, changeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if kind != "change" {
+	element := row.ElementID
+	if row.Kind != "change" {
 		return nil
 	}
 	if element != nil {
@@ -40,12 +40,13 @@ func (s *Service) onNoted(ctx context.Context, tx pgx.Tx, changeID string) error
 			if err := s.linkApplications(ctx, sp, *element, changeID); err != nil {
 				return err
 			}
-			var noted bool
-			if err := sp.QueryRow(ctx, `select exists (select 1 from activities where element_id = $1 and kind = 'release')`, *element).Scan(&noted); err != nil || noted {
+			q := changemgmtsql.New(sp)
+			noted, err := q.ReleaseNoted(ctx, *element)
+			if err != nil || noted {
 				return err
 			}
-			var number string
-			if err := sp.QueryRow(ctx, `select number from changes where id = $1`, changeID).Scan(&number); err != nil {
+			number, err := q.ChangeNumber(ctx, changeID)
+			if err != nil {
 				return err
 			}
 			return s.noteOrigin(ctx, sp, *element, changeID, number)
@@ -69,20 +70,14 @@ func (s *Service) onNoted(ctx context.Context, tx pgx.Tx, changeID string) error
 // il collegamento, così l'azione di registrazione trova la riga e non ne crea un'altra. Con closeIfProd (la
 // migrazione dei change esistenti) un change con rilasci in produzione nasce già Chiuso.
 func (s *Service) giveElement(ctx context.Context, tx pgx.Tx, changeID string, closeIfProd bool) error {
-	var number, title string
-	var has, prod bool
-	err := tx.QueryRow(ctx, `select c.number, c.title, c.element_id is not null,
-			exists (select 1 from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-			        where d.change_id = c.id and e.is_production and d.status = 'succeeded')
-			or exists (select 1 from releases r join environments e on e.tenant_id = r.tenant_id and e.id = r.environment_id
-			        where r.change_id = c.id and e.is_production and r.withdrawn_at is null)
-		from changes c where c.id = $1 and c.kind = 'change' for update of c`, changeID).Scan(&number, &title, &has, &prod)
-	if errors.Is(err, pgx.ErrNoRows) || has {
+	c, err := changemgmtsql.New(tx).ChangeToGive(ctx, changeID)
+	if errors.Is(err, pgx.ErrNoRows) || c.HasElement {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
+	number, title, prod := c.Number, c.Title, c.InProduction
 	if strings.TrimSpace(title) == "" {
 		title = number
 	}
@@ -90,7 +85,7 @@ func (s *Service) giveElement(ctx context.Context, tx pgx.Tx, changeID string, c
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update changes set element_id = $2, updated_at = now() where id = $1`, changeID, el.ID); err != nil {
+	if err := changemgmtsql.New(tx).SetChangeElement(ctx, changemgmtsql.SetChangeElementParams{ID: changeID, ElementID: &el.ID}); err != nil {
 		return err
 	}
 	if _, err := s.eng.StartProcess(ctx, tx, sysActor, el); err != nil {
@@ -113,15 +108,7 @@ func (s *Service) giveElement(ctx context.Context, tx pgx.Tx, changeID string, c
 // linkApplications collega il change alle applicazioni dei suoi rilasci e deploy («riguarda») e ne copia
 // il responsabile dell'applicazione, se l'applicazione ne ha uno.
 func (s *Service) linkApplications(ctx context.Context, tx pgx.Tx, elementID, changeID string) error {
-	rows, err := tx.Query(ctx, `select distinct application_element_id::text from (
-			select d.application_element_id from deployments d where d.change_id = $1
-			union all
-			select sv.application_element_id from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id where r.change_id = $1) x
-		where application_element_id is not null`, changeID)
-	if err != nil {
-		return err
-	}
-	apps, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	apps, err := changemgmtsql.New(tx).ChangeApplications(ctx, &changeID)
 	if err != nil {
 		return err
 	}
@@ -133,27 +120,17 @@ func (s *Service) attachApplications(ctx context.Context, tx pgx.Tx, elementID s
 	if len(apps) == 0 {
 		return nil
 	}
-	if _, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id)
-		select app_tenant(), gen_random_uuid(), rt.id, $1, a.id from relation_types rt, elements a
-		where rt.key = $3 and a.id::text = any($2) and a.deleted_at is null
-		  and not exists (select 1 from relations x where x.type_id = rt.id and x.source_id = $1 and x.target_id = a.id)`,
-		elementID, apps, RelConcerns); err != nil {
+	q := changemgmtsql.New(tx)
+	if err := q.RelateApplications(ctx, changemgmtsql.RelateApplicationsParams{ElementID: elementID, Apps: apps, RelationKey: RelConcerns}); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id, holder_unit_id)
-		select app_tenant(), $1, sh.role_id, sh.member_id, sh.group_id, sh.holder_unit_id from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $3
-		where sh.element_id::text = any($2) on conflict do nothing`, elementID, apps, RoleApplicationOwn)
-	return err
+	role := RoleApplicationOwn
+	return q.CopyApplicationOwners(ctx, changemgmtsql.CopyApplicationOwnersParams{ElementID: elementID, Apps: apps, RoleKey: &role})
 }
 
 // noteOrigin scrive nella storia da quale rilascio è nato l'elemento, se ce n'è uno.
 func (s *Service) noteOrigin(ctx context.Context, tx pgx.Tx, elementID, changeID, number string) error {
-	var service, version, env string
-	err := tx.QueryRow(ctx, `select sv.name, r.version, coalesce(en.name, '') from releases r
-		join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-		left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-		where r.change_id = $1 order by r.released_at limit 1`, changeID).Scan(&service, &version, &env)
+	rel, err := changemgmtsql.New(tx).FirstRelease(ctx, &changeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -161,7 +138,7 @@ func (s *Service) noteOrigin(ctx context.Context, tx pgx.Tx, elementID, changeID
 		return err
 	}
 	return engine.AddActivity(ctx, tx, elementID, "", "release", "devsecops",
-		map[string]any{"service": service, "version": version, "environment": env, "change": number}, nil)
+		releaseOrigin{Service: rel.Name, Version: rel.Version, Environment: rel.Environment, Change: number}, nil)
 }
 
 // actionRegister è l'azione «change_register» (regola alla creazione): iscrive nell'anagrafica un change
@@ -173,8 +150,7 @@ func (s *Service) actionRegister(ctx context.Context, tx pgx.Tx, _ engine.Actor,
 
 // rowFor trova o crea la riga dell'anagrafica del change: il numero è la chiave dell'elemento (CHG-12).
 func (s *Service) rowFor(ctx context.Context, tx pgx.Tx, el *engine.Element) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from changes where element_id = $1`, el.ID).Scan(&id)
+	id, err := changemgmtsql.New(tx).ChangeRowByElement(ctx, &el.ID)
 	if err == nil {
 		return id, nil
 	}
@@ -193,19 +169,18 @@ func (s *Service) newRow(ctx context.Context, tx pgx.Tx, el *engine.Element, num
 	if number != strings.ToUpper(el.Key) {
 		aliases = append(aliases, strings.ToUpper(el.Key))
 	}
-	var id string
-	var taken *string
-	err := tx.QueryRow(ctx, `select id::text, element_id::text from changes where number = $1 or $1 = any(aliases) order by number = $1 desc limit 1`, number).Scan(&id, &taken)
+	q := changemgmtsql.New(tx)
+	found, err := q.ChangeByNumber(ctx, number)
+	id, taken := found.ID, found.ElementID
 	switch {
 	case err == nil && taken != nil:
+		// I parametri di traduzione dell'errore sono una mappa per chiave: lo vuole l'errore del nucleo.
 		return "", engine.InvalidParams("validation.change.number_taken", "number", map[string]any{"number": number},
 			"il numero %s è già di un altro change", number)
 	case err == nil:
 		// La pipeline lo conosce già: l'elemento diventa il suo.
-		if _, err := tx.Exec(ctx, `update changes set element_id = $2, updated_at = now(),
-				aliases = case when $3::text <> '' and not ($3 = any(aliases)) and not exists (select 1 from changes o where o.id <> changes.id and ($3 = o.number or $3 = any(o.aliases)))
-				               then aliases || $3::text else aliases end
-			where id = $1`, id, el.ID, strings.Join(aliases, "")); err != nil {
+		alias := strings.Join(aliases, "")
+		if err := q.AdoptChangeRow(ctx, changemgmtsql.AdoptChangeRowParams{ID: &id, ElementID: &el.ID, Alias: &alias}); err != nil {
 			return "", err
 		}
 		return id, nil
@@ -214,8 +189,8 @@ func (s *Service) newRow(ctx context.Context, tx pgx.Tx, el *engine.Element, num
 	}
 	// La chiave dell'elemento come alias solo se nessun altro change la usa.
 	if len(aliases) > 0 {
-		var used bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from changes where number = $1 or $1 = any(aliases))`, aliases[0]).Scan(&used); err != nil {
+		used, err := q.NumberUsed(ctx, aliases[0])
+		if err != nil {
 			return "", err
 		}
 		if used {
@@ -223,19 +198,17 @@ func (s *Service) newRow(ctx context.Context, tx pgx.Tx, el *engine.Element, num
 		}
 	}
 	id = db.NewID()
-	if _, err := tx.Exec(ctx, `insert into changes (tenant_id, id, number, aliases, title, element_id) values (app_tenant(), $1, $2, $3, $4, $5)`,
-		id, number, aliases, clip.Runes(title, 300), el.ID); err != nil {
+	if err := q.InsertChange(ctx, changemgmtsql.InsertChangeParams{ID: id, Number: number, Aliases: aliases, Title: clip.Runes(title, 300), ElementID: &el.ID}); err != nil {
 		return "", err
 	}
-	return id, audit.Append(ctx, tx, audit.Event{Action: "devsecops.change.create", EntityType: "change", EntityID: id,
-		Payload: map[string]any{"number": number, "aliases": aliases, "element": el.Key}})
+	return id, audit.AppendPayload(ctx, tx, audit.Event{Action: "devsecops.change.create", EntityType: "change", EntityID: id},
+		changeCreateAudit{Number: number, Aliases: aliases, Element: el.Key})
 }
 
 // onInProduction: un rilascio o un deploy è riuscito in produzione con questo change. Autorizzato →
 // In attuazione → In osservazione, come azione di sistema; negli altri stati non si cambia nulla.
 func (s *Service) onInProduction(ctx context.Context, tx pgx.Tx, changeID string) error {
-	var elementID *string
-	err := tx.QueryRow(ctx, `select element_id::text from changes where id = $1 and kind = 'change'`, changeID).Scan(&elementID)
+	elementID, err := changemgmtsql.New(tx).ChangeElementIfChange(ctx, changeID)
 	if errors.Is(err, pgx.ErrNoRows) || elementID == nil {
 		return nil
 	}
@@ -246,8 +219,8 @@ func (s *Service) onInProduction(ctx context.Context, tx pgx.Tx, changeID string
 	if err != nil {
 		return err
 	}
-	var review bool
-	if err := tx.QueryRow(ctx, `select scope_review<>'' from changes where id=$1`, changeID).Scan(&review); err != nil || review {
+	review, err := changemgmtsql.New(tx).ChangeScopeReview(ctx, changeID)
+	if err != nil || review {
 		return err
 	}
 	const why = "Rilascio in produzione riuscito"

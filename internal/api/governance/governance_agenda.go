@@ -140,9 +140,9 @@ func (s *Server) listElementBookings(w http.ResponseWriter, r *http.Request, p *
 		shared.WriteProblem(w, r, http.StatusBadRequest, "request.invalid_param", "manca element: la chiave o l'id dell'elemento")
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[governance.Booking], error) {
 		items, err := s.GovernanceService.ElementBookings(r.Context(), tx, shared.ActorOf(r, p), ref)
-		return map[string]any{"items": items}, err
+		return itemsOut[governance.Booking]{items}, err
 	})
 }
 

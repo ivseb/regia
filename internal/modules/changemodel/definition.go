@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/changemodel/internal/changemodelsql"
 	"regia/internal/platform/audit"
 )
 
@@ -38,15 +39,13 @@ type Definition struct {
 }
 
 func readDefinition(ctx context.Context, tx pgx.Tx, elementID string) (*Definition, error) {
-	var d Definition
-	var win []byte
-	err := tx.QueryRow(ctx, `select condition, window_spec, to_char(valid_until, 'YYYY-MM-DD'), sample_rate, revoke_proposed_at, revoke_reason,
-		revoke_incident_id::text, revoke_proposed_by::text from ext_change_model where element_id::text = $1`, elementID).Scan(
-		&d.Condition, &win, &d.ValidUntil, &d.SampleRate, &d.RevokeProposedAt, &d.RevokeReason, &d.RevokeIncidentID, &d.RevokeProposedBy)
+	r, err := changemodelsql.New(tx).ReadDefinition(ctx, elementID)
 	if err != nil {
 		return nil, err
 	}
-	if len(win) > 0 && string(win) != "null" {
+	d := Definition{Condition: r.Condition, ValidUntil: r.ValidUntil, SampleRate: int(r.SampleRate), RevokeProposedAt: r.RevokeProposedAt,
+		RevokeReason: r.RevokeReason, RevokeIncidentID: r.RevokeIncidentID, RevokeProposedBy: r.RevokeProposedBy}
+	if win := r.WindowSpec; len(win) > 0 && string(win) != "null" {
 		d.Window = &ModelWindow{}
 		if err := json.Unmarshal(win, d.Window); err != nil {
 			return nil, err
@@ -225,13 +224,7 @@ func (s *Service) PreviewCondition(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, err
 	}
 	p.OK = true
-	rows, err := tx.Query(ctx, `select e.id::text from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		where t.key = $1 and e.deleted_at is null and not e.is_draft and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		order by e.number desc limit $2`, typeKey, previewCap+1)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := changemodelsql.New(tx).PreviewElementIDs(ctx, changemodelsql.PreviewElementIDsParams{Key: typeKey, MaxRows: previewCap + 1})
 	if err != nil {
 		return nil, err
 	}
@@ -267,13 +260,13 @@ func (s *Service) writeDefinition(ctx context.Context, tx pgx.Tx, actor engine.A
 		if _, err := s.ValidateCondition(ctx, tx, actor, *in.Condition); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update ext_change_model set condition = $2 where element_id::text = $1`, elementID, strings.TrimSpace(*in.Condition)); err != nil {
+		if err := changemodelsql.New(tx).SetCondition(ctx, changemodelsql.SetConditionParams{ElementID: elementID, Condition: strings.TrimSpace(*in.Condition)}); err != nil {
 			return err
 		}
 	}
 	switch {
 	case in.ClearWin:
-		if _, err := tx.Exec(ctx, `update ext_change_model set window_spec = null where element_id::text = $1`, elementID); err != nil {
+		if err := changemodelsql.New(tx).ClearWindow(ctx, elementID); err != nil {
 			return err
 		}
 	case in.Window != nil:
@@ -282,7 +275,7 @@ func (s *Service) writeDefinition(ctx context.Context, tx pgx.Tx, actor engine.A
 			return err
 		}
 		raw, _ := json.Marshal(w)
-		if _, err := tx.Exec(ctx, `update ext_change_model set window_spec = $2::jsonb where element_id::text = $1`, elementID, string(raw)); err != nil {
+		if err := changemodelsql.New(tx).SetWindow(ctx, changemodelsql.SetWindowParams{ElementID: elementID, WindowSpec: raw}); err != nil {
 			return err
 		}
 	}
@@ -293,7 +286,7 @@ func (s *Service) writeDefinition(ctx context.Context, tx pgx.Tx, actor engine.A
 				return engine.DateInvalid("valid_until", "la scadenza non è una data (AAAA-MM-GG)")
 			}
 		}
-		if _, err := tx.Exec(ctx, `update ext_change_model set valid_until = nullif($2, '')::date where element_id::text = $1`, elementID, v); err != nil {
+		if err := changemodelsql.New(tx).SetValidUntil(ctx, changemodelsql.SetValidUntilParams{ElementID: elementID, ValidUntil: v}); err != nil {
 			return err
 		}
 	}
@@ -301,16 +294,16 @@ func (s *Service) writeDefinition(ctx context.Context, tx pgx.Tx, actor engine.A
 		if *in.SampleRate < 0 || *in.SampleRate > 100 {
 			return engine.OutOfRange("sample_rate", 0, 100, "la percentuale a campione va da 0 a 100")
 		}
-		if _, err := tx.Exec(ctx, `update ext_change_model set sample_rate = $2 where element_id::text = $1`, elementID, *in.SampleRate); err != nil {
+		if err := changemodelsql.New(tx).SetSampleRate(ctx, changemodelsql.SetSampleRateParams{ElementID: elementID, SampleRate: int32(*in.SampleRate)}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Service) audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "change_model", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+func (s *Service) audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "change_model", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // Window è la finestra del modello, per chi la deve far rispettare altrove (il cancello di rilascio): giorni

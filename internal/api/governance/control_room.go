@@ -399,8 +399,8 @@ func (s *Server) generateMinutes(w http.ResponseWriter, r *http.Request, p *auth
 				return nil, err
 			}
 			out.Key, out.Created = pv.Page.Key, true
-			if err := audit.Append(ctx, tx, audit.Event{Action: "portfolio.minutes.generate", EntityType: "meeting", EntityID: m.ID,
-				ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"page": pv.Page.Key, "decisions": decided}}); err != nil {
+			if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "portfolio.minutes.generate", EntityType: "meeting", EntityID: m.ID,
+				ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, minutesAudit{Page: pv.Page.Key, Decisions: decided}); err != nil {
 				return nil, err
 			}
 		}

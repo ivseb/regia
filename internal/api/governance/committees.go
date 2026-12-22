@@ -32,17 +32,17 @@ func (s *Server) meetingCorrection(w http.ResponseWriter, r *http.Request, p *au
 }
 
 func (s *Server) elementConditions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[approval.Condition], error) {
 		actor := shared.ActorOf(r, p)
 		el, err := s.Engine.Get(r.Context(), tx, actor, r.PathValue("ref"))
 		if err != nil {
-			return nil, err
+			return itemsOut[approval.Condition]{}, err
 		}
 		items, err := s.Approvals.ConditionsForElement(r.Context(), tx, actor, el.ID)
 		if err != nil {
-			return nil, err
+			return itemsOut[approval.Condition]{}, err
 		}
-		return map[string]any{"items": items}, nil
+		return itemsOut[approval.Condition]{items}, nil
 	})
 }
 

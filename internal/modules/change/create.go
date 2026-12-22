@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/change/internal/changemgmtsql"
 	"regia/internal/modules/devsecops"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -59,6 +60,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 		}
 		apps = append(apps, a.ID)
 	}
+	// Campi personalizzati: chiavi e tipi li decide la configurazione dell'organizzazione.
 	fields := map[string]any{}
 	for k, v := range in.Fields {
 		fields[k] = v
@@ -157,37 +159,28 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		return nil, err
 	}
 	v := &View{ID: id, Releases: []ReleaseRef{}}
-	var reqKey, reqTitle, reqState *string
-	if err := tx.QueryRow(ctx, `select c.number, c.aliases, re.ref, re.title, ro.name from changes c
-		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
-		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
-		where c.id = $1`, id).Scan(&v.Number, &v.Aliases, &reqKey, &reqTitle, &reqState); err != nil {
+	q := changemgmtsql.New(tx)
+	head, err := q.ChangeHeader(ctx, id)
+	if err != nil {
 		return nil, err
 	}
+	v.Number, v.Aliases = head.Number, head.Aliases
 	if v.Aliases == nil {
 		v.Aliases = []string{}
 	}
-	if reqKey != nil {
-		v.Request = &devsecops.Ref{Key: *reqKey, Title: sqlval.Deref(reqTitle), State: sqlval.Deref(reqState)}
+	if head.RequestKey != nil {
+		v.Request = &devsecops.Ref{Key: *head.RequestKey, Title: sqlval.Deref(head.RequestTitle), State: sqlval.Deref(head.RequestState)}
 	}
 	if v.ChangeFile, err = devsecops.LoadChangeFile(ctx, tx, id); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select sv.name, d.version, en.name, en.is_production, d.status, d.started_at
-		from deployments d join environments en on en.tenant_id = d.tenant_id and en.id = d.environment_id
-		left join services sv on sv.tenant_id = d.tenant_id and sv.id = d.service_id
-		where d.change_id = $1 order by d.started_at desc limit 50`, id)
+	deployments, err := q.ChangeDeployments(ctx, &id)
 	if err != nil {
 		return nil, err
 	}
-	if v.Releases, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseRef, error) {
-		var x ReleaseRef
-		var svc *string
-		err := r.Scan(&svc, &x.Version, &x.Environment, &x.Production, &x.Status, &x.At)
-		x.Service = sqlval.Deref(svc)
-		return x, err
-	}); err != nil {
-		return nil, err
+	for _, d := range deployments {
+		v.Releases = append(v.Releases, ReleaseRef{Service: sqlval.Deref(d.Service), Version: d.Version, Environment: d.Environment,
+			Production: d.Production, Status: d.Status, At: d.At})
 	}
 	ca, err := devsecops.ChangeAuthorizationByElement(ctx, tx, el.ID)
 	if err != nil {
@@ -201,20 +194,13 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 		v.ObservationUntil = &end
 	}
 	v.CanPlanRelease = devsecops.CanManageReleases(actor)
-	apps, err := tx.Query(ctx, `select e.ref, coalesce(a.code, ''), e.title from relations r
-		join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key = $2
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.target_id and e.deleted_at is null
-		  and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where r.source_id = $1 order by lower(e.title), e.id`, el.ID, RelConcerns)
+	apps, err := q.ConcernedApplications(ctx, changemgmtsql.ConcernedApplicationsParams{SourceID: el.ID, RelationKey: RelConcerns})
 	if err != nil {
 		return nil, err
 	}
-	if v.Applications, err = pgx.CollectRows(apps, pgx.RowToStructByPos[AppRef]); err != nil {
-		return nil, err
-	}
-	if v.Applications == nil {
-		v.Applications = []AppRef{}
+	v.Applications = []AppRef{}
+	for _, a := range apps {
+		v.Applications = append(v.Applications, AppRef(a))
 	}
 	if v.Checks, err = s.verificationsOf(ctx, tx, actor, el, id); err != nil {
 		return nil, err

@@ -64,7 +64,9 @@ linters:
             - "!${base-path}/internal/modules/demandproject/*.go"
             - "!${base-path}/internal/modules/devsecops/**"
             - "!${base-path}/internal/modules/docplan/*.go"
+            - "!${base-path}/internal/modules/emergency/*.go"
             - "!${base-path}/internal/modules/finance/*.go"
+            - "!${base-path}/internal/modules/governance/*.go"
             - "!${base-path}/internal/modules/grc/*.go"
             - "!${base-path}/internal/modules/importer/*.go"
             - "!${base-path}/internal/modules/knowledge/*.go"
@@ -97,12 +99,14 @@ linters:
             - regia/internal/modules/changemodel$ # Il cambio deve rispettare le condizioni e la finestra del modello.
             - regia/internal/modules/devsecops$ # Il piano collega rilasci e autorizzazioni al fascicolo del cambio.
             - regia/internal/modules/governance$ # La chiusura del cambio verifica lo stato del riesame successivo.
+            - regia/internal/modules/change/internal/changemgmtsql$ # Anagrafica dei change, verifiche, perimetro e preparazione del tipo.
         changemodel:
           list-mode: lax
           files: ["${base-path}/internal/modules/changemodel/*.go"]
           deny: *moduleImports
           allow:
             - regia/internal/modules/governance$ # Le revoche dei modelli entrano nell’ordine del giorno e ne ricevono la decisione.
+            - regia/internal/modules/changemodel/internal/changemodelsql$ # Definizione, finestra e revoca dei modelli di change standard.
         continuity:
           list-mode: lax
           files: ["${base-path}/internal/modules/continuity/*.go"]
@@ -239,6 +243,7 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/work$ # Le azioni correttive hanno bisogno dello spazio di lavoro della squadra.
+            - regia/internal/modules/problems/internal/problemsql$ # Problemi, collegamenti e lavoro creato a partire da essi.
         projects:
           list-mode: lax
           files: ["${base-path}/internal/modules/projects/*.go"]
@@ -339,6 +344,12 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/sandbox/internal/sandboxsql$ # Collegamento, copia, confronto e promozione della configurazione.
+        governance:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/governance/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/governance/internal/govsql$ # Organi, sedute, ordine del giorno, proposte, ratifiche e agenda prenotabile.
         architecture:
           list-mode: lax
           files: ["${base-path}/internal/modules/architecture/*.go"]
@@ -351,6 +362,12 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/reviews/internal/reviewsql$ # Query tipizzate delle valutazioni, dei modelli e dei tipi.
+        emergency:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/emergency/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/emergency/internal/emergencysql$ # Accessi d’emergenza, riesami e ruoli marcati.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.

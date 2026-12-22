@@ -8,6 +8,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/governance/internal/govsql"
 )
 
 // Avviso ai partecipanti di una seduta spostata, annullata o con un altro luogo (prima si scriveva solo nella storia
@@ -17,10 +18,8 @@ import (
 
 // localDay scrive un istante nel fuso dell'organizzazione: giorno (AAAA-MM-GG) e ora (HH:MM).
 func localDay(ctx context.Context, tx pgx.Tx, at time.Time) (string, string, error) {
-	var day, hour string
-	err := tx.QueryRow(ctx, `select to_char(x, 'YYYY-MM-DD'), to_char(x, 'HH24:MI') from (select $1::timestamptz at time zone
-		coalesce((select t.default_timezone from tenants t where t.id = app_tenant()), 'Europe/Rome') as x) s`, at).Scan(&day, &hour)
-	return day, hour, err
+	r, err := govsql.New(tx).LocalDay(ctx, at)
+	return r.Day, r.Hour, err
 }
 
 // notifyParticipants avvisa i partecipanti. at è quando la seduta si tiene (dopo lo spostamento); per

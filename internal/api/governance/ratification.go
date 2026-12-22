@@ -13,19 +13,19 @@ import (
 
 // BodyToRatify: le decisioni prese dall'organo fuori seduta e non ancora ratificate (sola lettura).
 func (s *Server) BodyToRatify(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (itemsOut[governance.RatifyItem], error) {
 		if cabPath(r) {
 			if err := requireCAB(r.Context(), tx, r.PathValue("id"), true); err != nil {
-				return nil, err
+				return itemsOut[governance.RatifyItem]{}, err
 			}
 		}
 		a := shared.ActorOf(r, p)
 		if _, err := s.GovernanceService.Bodies(r.Context(), tx, a, true); err != nil {
-			return nil, err
+			return itemsOut[governance.RatifyItem]{}, err
 		}
 		all, err := governance.OffSessionToRatify(r.Context(), tx, r.PathValue("id"))
 		if err != nil {
-			return nil, err
+			return itemsOut[governance.RatifyItem]{}, err
 		}
 		// Qui si guarda soltanto: un elemento che chi legge non può aprire non si nomina. Nell'ordine del giorno della
 		// seduta entra comunque, perché va ratificato (governance/agenda.go).
@@ -34,7 +34,7 @@ func (s *Server) BodyToRatify(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			if cabPath(r) {
 				cabItem, err := devsecops.IsChangeSubject(r.Context(), tx, it.ElementID)
 				if err != nil {
-					return nil, err
+					return itemsOut[governance.RatifyItem]{}, err
 				}
 				if !cabItem {
 					continue
@@ -42,12 +42,12 @@ func (s *Server) BodyToRatify(w http.ResponseWriter, r *http.Request, p *auth.Pr
 			}
 			ok, err := s.Engine.CanRead(r.Context(), tx, a, it.ElementID)
 			if err != nil {
-				return nil, err
+				return itemsOut[governance.RatifyItem]{}, err
 			}
 			if ok {
 				items = append(items, it)
 			}
 		}
-		return map[string]any{"items": items}, nil
+		return itemsOut[governance.RatifyItem]{items}, nil
 	})
 }

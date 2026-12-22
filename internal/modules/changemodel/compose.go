@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/changemodel/internal/changemodelsql"
 	"regia/internal/modules/governance"
 )
 
@@ -32,13 +33,7 @@ func (s *Service) composeAgenda(ctx context.Context, tx pgx.Tx, actor engine.Act
 
 // revocations: le proposte di revoca dei modelli approvati.
 func (s *Service) revocations(ctx context.Context, tx pgx.Tx) ([]governance.AgendaPoint, error) {
-	rows, err := tx.Query(ctx, `select e.id::text from ext_change_model x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id
-		join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where e.deleted_at is null and o.category = 'done' and x.revoke_proposed_at is not null order by x.revoke_proposed_at`)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	ids, err := changemodelsql.New(tx).RevocationElementIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -55,15 +50,8 @@ func (s *Service) revocations(ctx context.Context, tx pgx.Tx) ([]governance.Agen
 // revisione, per la revisione a posteriori. Stanno nell'anagrafica dei rilasci (changes): il tipo del change
 // non serve a questo pacchetto.
 func (s *Service) changePoints(ctx context.Context, tx pgx.Tx, c governance.ComposeContext) ([]governance.AgendaPoint, error) {
-	rows, err := tx.Query(ctx, `select ch.element_id::text from changes ch
-		where ch.element_id is not null and ch.authorized_via = 'standard'
-		  and exists (select 1 from deployments_live d join environments en on en.tenant_id = d.tenant_id and en.id = d.environment_id
-		              where d.change_id = ch.id and en.is_production and d.status = 'succeeded' and ($1::timestamptz is null or d.started_at > $1))
-		order by md5(ch.element_id::text || $2)`, c.Since, c.MeetingID)
-	if err != nil {
-		return nil, err
-	}
-	std, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := changemodelsql.New(tx)
+	std, err := q.StandardChangePoints(ctx, changemodelsql.StandardChangePointsParams{Since: c.Since, MeetingID: c.MeetingID})
 	if err != nil {
 		return nil, err
 	}
@@ -75,15 +63,7 @@ func (s *Service) changePoints(ctx context.Context, tx pgx.Tx, c governance.Comp
 		}
 		out = append(out, governance.AgendaPoint{ElementID: id, Purpose: purpose})
 	}
-	rows, err = tx.Query(ctx, `select ch.element_id::text from changes ch
-		where ch.element_id is not null and ch.authorized_via = 'restricted_cab'
-		  and not exists (select 1 from meeting_items i join meetings m on m.tenant_id = i.tenant_id and m.id = i.meeting_id
-		                  where i.element_id = ch.element_id and i.purpose = 'retrospective_review' and i.outcome in ('approved', 'rejected') and m.status <> 'cancelled')
-		order by ch.authorized_at`)
-	if err != nil {
-		return nil, err
-	}
-	emerg, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	emerg, err := q.EmergencyChangePoints(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -52,7 +52,7 @@ func (s *Server) emReviews(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := emergency.List(r.Context(), tx, shared.ActorOf(r, p), status)
-		return map[string]any{"items": items}, err
+		return accessList{Items: items}, err
 	})
 }
 
@@ -69,7 +69,7 @@ func (s *Server) emReview(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) emSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		on, err := emergency.Enabled(r.Context(), tx)
-		return map[string]any{"enabled": on, "hours": emergency.MaxHours}, err
+		return settings{Enabled: on, Hours: emergency.MaxHours}, err
 	})
 }
 
@@ -95,4 +95,13 @@ func (s *Server) emMarkRole(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
 		return struct{}{}, emergency.SetRoleMark(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Emergency)
 	})
+}
+
+type accessList struct {
+	Items []emergency.Access `json:"items"`
+}
+
+type settings struct {
+	Enabled bool `json:"enabled"`
+	Hours   int  `json:"hours"`
 }

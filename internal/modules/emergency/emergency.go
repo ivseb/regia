@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/emergency/internal/emergencysql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -26,15 +27,14 @@ const MaxHours = 4
 
 func invalid(code, field, msg string) error { return engine.InvalidCode(code, field, "%s", msg) }
 
-func appendAudit(ctx context.Context, tx pgx.Tx, a engine.Actor, action, entity, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP,
-		Action: action, EntityType: entity, EntityID: id, Payload: payload})
+func appendAudit(ctx context.Context, tx pgx.Tx, a engine.Actor, action, entity, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP,
+		Action: action, EntityType: entity, EntityID: id}, payload)
 }
 
 // Enabled dice se l'organizzazione ha acceso l'accesso d'emergenza.
 func Enabled(ctx context.Context, tx pgx.Tx) (bool, error) {
-	var on bool
-	err := tx.QueryRow(ctx, `select enabled from tenant_emergency`).Scan(&on)
+	on, err := emergencysql.New(tx).Enabled(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -50,12 +50,10 @@ func SetEnabled(ctx context.Context, tx pgx.Tx, a engine.Actor, on bool) error {
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `insert into tenant_emergency (tenant_id, enabled, updated_at, updated_by) values (app_tenant(), $1, now(), $2)
-		on conflict (tenant_id) do update set enabled = excluded.enabled, updated_at = now(), updated_by = excluded.updated_by`,
-		on, sqlval.Nullable(a.MemberID)); err != nil {
+	if err := emergencysql.New(tx).SetEnabled(ctx, emergencysql.SetEnabledParams{Enabled: on, UpdatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return err
 	}
-	return appendAudit(ctx, tx, a, "emergency.settings", "tenant", a.MemberID, map[string]any{"enabled": on, "from": before})
+	return appendAudit(ctx, tx, a, "emergency.settings", "tenant", a.MemberID, settingsAudit{Enabled: on, From: before})
 }
 
 // SetRoleMark marca o smarca un ruolo come «può chiedere accesso d'emergenza». Solo i ruoli senza permessi
@@ -67,24 +65,24 @@ func SetRoleMark(ctx context.Context, tx pgx.Tx, a engine.Actor, roleID string, 
 	if !engine.IsUUID(roleID) {
 		return engine.ErrNotFound
 	}
-	var perms []string
-	var scopes []string
-	if err := tx.QueryRow(ctx, `select permissions, scopes from roles where id = $1 for update`, roleID).Scan(&perms, &scopes); err != nil {
+	role, err := emergencysql.New(tx).RoleForUpdate(ctx, roleID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return engine.ErrNotFound
 		}
 		return err
 	}
+	perms, scopes := role.Permissions, role.Scopes
 	if on && !rbac.EmergencyEligible(perms) {
 		return invalid("validation.emergency.role_admin", "emergency", "un ruolo con permessi d'amministrazione o di configurazione non può dare l'accesso d'emergenza")
 	}
 	if on && !hasScope(scopes, "unit", "object") {
 		return invalid("validation.emergency.role_scope", "emergency", "il ruolo deve potersi dare su un'unità o su un oggetto")
 	}
-	if _, err := tx.Exec(ctx, `update roles set emergency = $2 where id = $1`, roleID, on); err != nil {
+	if err := emergencysql.New(tx).SetRoleEmergency(ctx, emergencysql.SetRoleEmergencyParams{ID: roleID, Emergency: on}); err != nil {
 		return err
 	}
-	return appendAudit(ctx, tx, a, "role.emergency", "role", roleID, map[string]any{"emergency": on})
+	return appendAudit(ctx, tx, a, "role.emergency", "role", roleID, roleAudit{Emergency: on})
 }
 
 func hasScope(scopes []string, any ...string) bool {
@@ -116,18 +114,15 @@ type Me struct {
 
 // heldEmergencyRoles sono i ruoli marcati che la persona ha già attivi (non quelli ottenuti in emergenza).
 func heldEmergencyRoles(ctx context.Context, tx pgx.Tx, memberID string) ([]RoleRef, error) {
-	rows, err := tx.Query(ctx, `select r.id::text, r.name, r.scopes from roles r
-		where r.emergency and exists (select 1 from role_assignments ra where ra.role_id = r.id and ra.revoked_at is null
-			and ra.origin <> 'emergency' and assignment_active(ra.valid_from, ra.expires_at)
-			and assignment_held(ra.member_id, ra.group_id, ra.holder_unit_id, $1::uuid))
-		order by lower(r.name)`, memberID)
+	rows, err := emergencysql.New(tx).HeldEmergencyRoles(ctx, memberID)
 	if err != nil {
 		return nil, err
 	}
 	out := []RoleRef{}
-	var r RoleRef
-	_, err = pgx.ForEachRow(rows, []any{&r.ID, &r.Name, &r.Scopes}, func() error { out = append(out, r); return nil })
-	return out, err
+	for _, r := range rows {
+		out = append(out, RoleRef(r))
+	}
+	return out, nil
 }
 
 // Mine dice alla persona se può chiedere l'accesso d'emergenza e con quali ruoli.

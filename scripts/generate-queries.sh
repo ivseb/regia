@@ -22,6 +22,7 @@ if [ "$#" -eq 0 ]; then
         importsql \
         sandboxsql \
         testsql \
+        govsql \
         reqsql \
         archsql \
         reviewsql \
@@ -29,7 +30,11 @@ if [ "$#" -eq 0 ]; then
         authsql \
         tenantsql \
         aisql \
-        wikisql
+        wikisql \
+        problemsql \
+        emergencysql \
+        changemodelsql \
+        changemgmtsql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -52,6 +57,7 @@ for name do
         importsql) dir="internal/modules/importer/internal/$name" ;;
         sandboxsql) dir="internal/modules/sandbox/internal/$name" ;;
         testsql) dir="internal/modules/testmgmt/internal/$name" ;;
+        govsql) dir="internal/modules/governance/internal/$name" ;;
         reqsql) dir="internal/modules/requirements/internal/$name" ;;
         archsql) dir="internal/modules/architecture/internal/$name" ;;
         reviewsql) dir="internal/modules/reviews/internal/$name" ;;
@@ -60,6 +66,10 @@ for name do
         tenantsql) dir="internal/platform/tenant/internal/$name" ;;
         aisql) dir="internal/ai/internal/$name" ;;
         wikisql) dir="internal/ai/wiki/internal/$name" ;;
+        problemsql) dir="internal/modules/problems/internal/$name" ;;
+        emergencysql) dir="internal/modules/emergency/internal/$name" ;;
+        changemodelsql) dir="internal/modules/changemodel/internal/$name" ;;
+        changemgmtsql) dir="internal/modules/change/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac

@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
+	"regia/internal/modules/governance/internal/govsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
@@ -45,22 +46,14 @@ type Correction struct {
 
 // fillCorrections aggiunge ai punti le loro correzioni e rettifiche.
 func fillCorrections(ctx context.Context, tx pgx.Tx, m *Meeting) error {
-	rows, err := tx.Query(ctx, `select c.element_id::text, c.kind, c.from_outcome, c.from_note, c.from_conditions, c.outcome, c.note, c.conditions,
-		c.reason, mb.display_name, c.created_at
-		from meeting_decision_corrections c left join members mb on mb.tenant_id = c.tenant_id and mb.id = c.created_by
-		where c.meeting_id = $1 order by c.created_at, c.id`, m.ID)
+	rows, err := govsql.New(tx).ItemCorrections(ctx, m.ID)
 	if err != nil {
 		return err
 	}
 	byElement := map[string][]Correction{}
-	var el string
-	var c Correction
-	if _, err := pgx.ForEachRow(rows, []any{&el, &c.Kind, &c.FromOutcome, &c.FromNote, &c.FromConditions, &c.Outcome, &c.Note, &c.Conditions,
-		&c.Reason, &c.By, &c.At}, func() error {
-		byElement[el] = append(byElement[el], c)
-		return nil
-	}); err != nil {
-		return err
+	for _, r := range rows {
+		byElement[r.ElementID] = append(byElement[r.ElementID], Correction{Kind: r.Kind, FromOutcome: r.FromOutcome, FromNote: r.FromNote,
+			FromConditions: r.FromConditions, Outcome: r.Outcome, Note: r.Note, Conditions: r.Conditions, Reason: r.Reason, By: r.By, At: r.At})
 	}
 	for i := range m.Items {
 		m.Items[i].Corrections = byElement[m.Items[i].ElementID]
@@ -156,10 +149,9 @@ func (s *Service) CorrectDecision(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err != nil {
 		return nil, err
 	}
-	var outcome, note, conditions *string
-	var stepID *string
-	err = tx.QueryRow(ctx, `select outcome, note, conditions, step_id::text from meeting_items where meeting_id = $1 and element_id = $2 for update`,
-		id, el.ID).Scan(&outcome, &note, &conditions, &stepID)
+	q := govsql.New(tx)
+	locked, err := q.LockItemDecision(ctx, govsql.LockItemDecisionParams{MeetingID: id, ElementID: el.ID})
+	outcome, note, conditions, stepID := locked.Outcome, locked.Note, locked.Conditions, locked.StepID
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidParams("validation.governance.agenda_item_absent", "element", map[string]any{"key": el.Key}, "%s non è all'ordine del giorno", el.Key)
 	}
@@ -177,8 +169,7 @@ func (s *Service) CorrectDecision(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 		last := it.Corrections[len(it.Corrections)-1]
 		outcome, note, conditions = &last.Outcome, last.Note, last.Conditions
-		if err := tx.QueryRow(ctx, `select step_id::text from meeting_decision_corrections where meeting_id = $1 and element_id = $2
-			order by created_at desc, id desc limit 1`, id, el.ID).Scan(&stepID); err != nil {
+		if stepID, err = q.LastCorrectionStep(ctx, govsql.LastCorrectionStepParams{MeetingID: id, ElementID: el.ID}); err != nil {
 			return nil, err
 		}
 	}
@@ -194,12 +185,12 @@ func (s *Service) CorrectDecision(ctx context.Context, tx pgx.Tx, actor engine.A
 	// La decisione giusta chiude il passo dell'organo, come una decisione in seduta.
 	var newStep *string
 	if in.Decision != "informational" {
-		err = tx.QueryRow(ctx, `select st.id::text from approval_steps st
-			join approval_requests rq on rq.tenant_id = st.tenant_id and rq.id = st.request_id and rq.status = 'pending'
-			where rq.element_id = $1 and st.approver_body_id = $2 and st.decision = 'pending'
-			order by st.ordinal limit 1`, el.ID, m.BodyID).Scan(&newStep)
+		step, err := q.OpenBodyStep(ctx, govsql.OpenBodyStepParams{ElementID: &el.ID, BodyID: &m.BodyID})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
+		}
+		if err == nil {
+			newStep = &step
 		}
 		if newStep != nil {
 			if err := s.approvals.Decide(ctx, tx, actor, *newStep, approval.DecideInput{
@@ -210,15 +201,14 @@ func (s *Service) CorrectDecision(ctx context.Context, tx pgx.Tx, actor engine.A
 		}
 	}
 	if kind == "correction" {
-		if _, err := tx.Exec(ctx, `update meeting_items set outcome = $3, note = $4, conditions = $5, decided_by = $6, decided_at = now(), step_id = $7
-			where meeting_id = $1 and element_id = $2`, id, el.ID, in.Decision, sqlval.Nullable(in.Note), sqlval.Nullable(in.Conditions), actor.MemberID, newStep); err != nil {
+		if err := q.SetItemDecision(ctx, govsql.SetItemDecisionParams{MeetingID: id, ElementID: el.ID, Outcome: &in.Decision,
+			Note: sqlval.OptionalString(in.Note), Conditions: sqlval.OptionalString(in.Conditions), DecidedBy: actor.MemberID, StepID: newStep}); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `insert into meeting_decision_corrections (tenant_id, meeting_id, element_id, kind, from_outcome, from_note, from_conditions,
-		outcome, note, conditions, reason, step_id, created_by) values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-		id, el.ID, kind, *outcome, note, conditions, in.Decision, sqlval.Nullable(in.Note), sqlval.Nullable(in.Conditions), in.Reason, newStep,
-		sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.AddCorrection(ctx, govsql.AddCorrectionParams{MeetingID: id, ElementID: el.ID, Kind: kind, FromOutcome: *outcome,
+		FromNote: note, FromConditions: conditions, Outcome: in.Decision, Note: sqlval.OptionalString(in.Note),
+		Conditions: sqlval.OptionalString(in.Conditions), Reason: in.Reason, StepID: newStep, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	field := "corrected"
@@ -226,35 +216,66 @@ func (s *Service) CorrectDecision(ctx context.Context, tx pgx.Tx, actor engine.A
 	if kind == "rectification" {
 		field, action = "rectified", "governance.minutes.rectify"
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "meeting", field, map[string]any{"meeting_id": id, "body": m.Body,
-		"scheduled_at": m.ScheduledAt, "decision": in.Decision, "from": *outcome, "reason": in.Reason, "conditions": in.Conditions}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "meeting", field, correctionActivity{MeetingID: id, Body: m.Body,
+		ScheduledAt: m.ScheduledAt, Decision: in.Decision, From: *outcome, Reason: in.Reason, Conditions: in.Conditions}, nil); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: action, EntityType: "meeting", EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"element_id": el.ID, "from": *outcome, "decision": in.Decision, "reason": in.Reason,
-			"step_reopened": stepID, "step_decided": newStep}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: "meeting", EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP},
+		correctionAudit{ElementID: el.ID, From: *outcome, Decision: in.Decision, Reason: in.Reason, StepReopened: stepID, StepDecided: newStep}); err != nil {
 		return nil, err
 	}
 	return s.Meeting(ctx, tx, actor, id)
 }
 
+// correctionActivity è il fatto che compare nella storia dell'elemento corretto o rettificato.
+type correctionActivity struct {
+	MeetingID   string    `json:"meeting_id"`
+	Body        string    `json:"body"`
+	ScheduledAt time.Time `json:"scheduled_at"`
+	Decision    string    `json:"decision"`
+	From        string    `json:"from"`
+	Reason      string    `json:"reason"`
+	Conditions  string    `json:"conditions"`
+}
+
+// correctionAudit è ciò che il registro conserva della correzione.
+type correctionAudit struct {
+	ElementID    string  `json:"element_id"`
+	From         string  `json:"from"`
+	Decision     string  `json:"decision"`
+	Reason       string  `json:"reason"`
+	StepReopened *string `json:"step_reopened"`
+	StepDecided  *string `json:"step_decided"`
+}
+
+// meetingMoved e meetingCancelled sono i fatti che le richieste all'ordine del giorno ricevono nella storia.
+type meetingMoved struct {
+	MeetingID   string    `json:"meeting_id"`
+	Body        string    `json:"body"`
+	ScheduledAt time.Time `json:"scheduled_at"`
+	Before      time.Time `json:"before"`
+}
+
+type meetingCancelled struct {
+	MeetingID   string    `json:"meeting_id"`
+	Body        string    `json:"body"`
+	ScheduledAt time.Time `json:"scheduled_at"`
+	Reason      string    `json:"reason"`
+}
+
 // agendaMoved: la seduta è stata spostata, le richieste all'ordine del giorno lo dicono nella storia.
 func (s *Service) agendaMoved(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, at time.Time) error {
-	return s.agendaNote(ctx, tx, actor, m, "moved", map[string]any{"meeting_id": m.ID, "body": m.Body, "scheduled_at": at, "before": m.ScheduledAt})
+	return s.agendaNote(ctx, tx, actor, m, "moved", meetingMoved{MeetingID: m.ID, Body: m.Body, ScheduledAt: at, Before: m.ScheduledAt})
 }
 
 // agendaCancelled: la seduta è stata annullata, con il perché.
 func (s *Service) agendaCancelled(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, reason string) error {
-	return s.agendaNote(ctx, tx, actor, m, "cancelled", map[string]any{"meeting_id": m.ID, "body": m.Body, "scheduled_at": m.ScheduledAt, "reason": reason})
+	return s.agendaNote(ctx, tx, actor, m, "cancelled", meetingCancelled{MeetingID: m.ID, Body: m.Body, ScheduledAt: m.ScheduledAt, Reason: reason})
 }
 
-func (s *Service) agendaNote(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, field string, added map[string]any) error {
-	rows, err := tx.Query(ctx, `select element_id::text from meeting_items where meeting_id = $1 and outcome is null`, m.ID)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+func (s *Service) agendaNote(ctx context.Context, tx pgx.Tx, actor engine.Actor, m *Meeting, field string, added any) error {
+	ids, err := govsql.New(tx).UndecidedItemElements(ctx, m.ID)
 	if err != nil {
 		return err
 	}
