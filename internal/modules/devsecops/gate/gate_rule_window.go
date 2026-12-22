@@ -44,7 +44,22 @@ func (s *Service) ruleWindow(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateR
 	if err != nil {
 		return nil, err
 	}
-	extra := ""
+	blocked, extra := blackoutReason(g, r, p, ci, shared, today)
+	if blocked != nil {
+		return blocked, nil
+	}
+	if ci.Authorized() {
+		out, err := s.changeWindowReason(ctx, tx, g, r, p, ci, loc, now, extra)
+		if out != nil || err != nil {
+			return out, err
+		}
+	}
+	return []GateReason{s.recurringReason(g, r, plan.WindowSpec{Days: p.Days, From: p.From, To: p.To, Timezone: p.Timezone}, "", now, extra)}, nil
+}
+
+// blackoutReason boccia il rilascio se oggi cade in un blocco. Per un'emergenza
+// che ignora i blocchi restituisce invece la nota da aggiungere al motivo finale.
+func blackoutReason(g *GateCtx, r GateRule, p WindowParams, ci *plan.ChangeInfo, shared []plan.BlackoutPeriod, today string) (blocked []GateReason, extra string) {
 	for _, b := range append(slices.Clone(p.Blackouts), shared...) {
 		if today >= b.From && today <= b.To {
 			l := b.Label
@@ -55,39 +70,43 @@ func (s *Service) ruleWindow(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateR
 				extra = fmt.Sprintf(" Il blocco dei rilasci (%s) non vale per l'emergenza.", l)
 				continue
 			}
-			return []GateReason{g.Reason(r, "fail", fmt.Sprintf("Oggi c'è un blocco dei rilasci: %s (dal %s al %s).", l, DayIT(b.From), DayIT(b.To)), "")}, nil
+			return []GateReason{g.Reason(r, "fail", fmt.Sprintf("Oggi c'è un blocco dei rilasci: %s (dal %s al %s).", l, DayIT(b.From), DayIT(b.To)), "")}, extra
 		}
 	}
-	if ci.Authorized() {
-		url := ""
-		if ci.Auth.ElementID != nil {
-			if ref, err := s.elementRefByID(ctx, tx, *ci.Auth.ElementID); err == nil {
-				url = ref.URL
-			}
-		}
-		if p.EmergencyIgnoresWindow && ci.Emergency() {
-			return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Il change %s è un'emergenza autorizzata: la finestra di rilascio non si applica.", ci.Auth.Number)+extra, url)}, nil
-		}
-		if p.UseChangeWindow && ci.Sched.HasWindow() {
-			win := plan.WindowSpanText(ci.Sched.Start.In(loc), ci.Sched.End.In(loc))
-			at := g.now
-			if !at.Before(*ci.Sched.Start) && at.Before(*ci.Sched.End) {
-				return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Dentro la finestra autorizzata del change %s (%s).", ci.Auth.Number, win)+extra, url)}, nil
-			}
-			return []GateReason{g.Reason(r, "fail", fmt.Sprintf("Fuori dalla finestra autorizzata del change %s (%s): sono le %s.", ci.Auth.Number, win, now.Format("15:04")), url)}, nil
-		}
-		// Un change standard senza finestra propria segue quella del suo modello, se il modello ne ha una.
-		if p.UseChangeWindow && ci.Sched.Class == plan.ChangeClassStandard && ci.Sched.Model != "" && plan.ModelWindow != nil {
-			spec, err := plan.ModelWindow(ctx, tx, ci.Sched.Model)
-			if err != nil {
-				return nil, err
-			}
-			if spec != nil {
-				return []GateReason{s.recurringReason(g, r, *spec, ci.Sched.Model, now, extra)}, nil
-			}
+	return nil, extra
+}
+
+// changeWindowReason valuta la finestra del change autorizzato (o del suo modello
+// standard); nil se il change non decide e vale la finestra della regola.
+func (s *Service) changeWindowReason(ctx context.Context, tx pgx.Tx, g *GateCtx, r GateRule, p WindowParams, ci *plan.ChangeInfo, loc *time.Location, now time.Time, extra string) ([]GateReason, error) {
+	url := ""
+	if ci.Auth.ElementID != nil {
+		if ref, err := s.elementRefByID(ctx, tx, *ci.Auth.ElementID); err == nil {
+			url = ref.URL
 		}
 	}
-	return []GateReason{s.recurringReason(g, r, plan.WindowSpec{Days: p.Days, From: p.From, To: p.To, Timezone: p.Timezone}, "", now, extra)}, nil
+	if p.EmergencyIgnoresWindow && ci.Emergency() {
+		return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Il change %s è un'emergenza autorizzata: la finestra di rilascio non si applica.", ci.Auth.Number)+extra, url)}, nil
+	}
+	if p.UseChangeWindow && ci.Sched.HasWindow() {
+		win := plan.WindowSpanText(ci.Sched.Start.In(loc), ci.Sched.End.In(loc))
+		at := g.now
+		if !at.Before(*ci.Sched.Start) && at.Before(*ci.Sched.End) {
+			return []GateReason{g.Reason(r, "pass", fmt.Sprintf("Dentro la finestra autorizzata del change %s (%s).", ci.Auth.Number, win)+extra, url)}, nil
+		}
+		return []GateReason{g.Reason(r, "fail", fmt.Sprintf("Fuori dalla finestra autorizzata del change %s (%s): sono le %s.", ci.Auth.Number, win, now.Format("15:04")), url)}, nil
+	}
+	// Un change standard senza finestra propria segue quella del suo modello, se il modello ne ha una.
+	if p.UseChangeWindow && ci.Sched.Class == plan.ChangeClassStandard && ci.Sched.Model != "" && plan.ModelWindow != nil {
+		spec, err := plan.ModelWindow(ctx, tx, ci.Sched.Model)
+		if err != nil {
+			return nil, err
+		}
+		if spec != nil {
+			return []GateReason{s.recurringReason(g, r, *spec, ci.Sched.Model, now, extra)}, nil
+		}
+	}
+	return nil, nil
 }
 
 // recurringReason valuta una finestra ricorrente (giorni e ore) sull'istante dato, già nel fuso della finestra.
