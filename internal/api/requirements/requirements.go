@@ -2,7 +2,6 @@ package requirements
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -13,7 +12,6 @@ import (
 	configurationhttp "regia/internal/api/configuration"
 	"regia/internal/api/shared"
 	"regia/internal/engine"
-	"regia/internal/engine/approval"
 	"regia/internal/modules/requirements"
 	"regia/internal/modules/reviews"
 	"regia/internal/platform/auth"
@@ -76,9 +74,9 @@ func ReqJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *auth.P
 
 func (s *Server) requirementInbox(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	limit, _ := shared.PageParams(r)
-	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (inboxResponse, error) {
 		items, more, err := s.Requirements.InboxN(r.Context(), tx, shared.ActorOf(r, p), limit)
-		return map[string]any{"items": items, "more": more}, err
+		return inboxResponse{Items: items, More: more}, err
 	})
 }
 
@@ -130,15 +128,13 @@ func (s *Server) createRequirement(w http.ResponseWriter, r *http.Request, p *au
 }
 
 func (s *Server) applyBaseline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Catalog string `json:"catalog"`
-	}
+	var in applyBaselineRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	ReqJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	ReqJSON(s, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (applyBaselineResponse, error) {
 		keys, err := s.Requirements.ApplyBaselines(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in.Catalog)
-		return map[string]any{"created": keys}, err
+		return applyBaselineResponse{Created: keys}, err
 	})
 }
 
@@ -214,7 +210,7 @@ func (s *Server) releaseGate(w http.ResponseWriter, r *http.Request, p *auth.Pri
 }
 
 func (s *Server) requirementConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*configResponse, error) {
 		ctx, a := r.Context(), shared.ActorOf(r, p)
 		catalogs, err := s.Requirements.Catalogs(ctx, tx, a)
 		if err != nil {
@@ -250,8 +246,8 @@ func (s *Server) requirementConfig(w http.ResponseWriter, r *http.Request, p *au
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"catalogs": catalogs, "settings": settings, "policy": policy, "teams": teams, "roles": roles,
-			"statuses": requirements.StatusLabels, "can_edit": canEdit, "checks": checks}, nil
+		return &configResponse{Catalogs: catalogs, Settings: settings, Policy: policy, Teams: teams, Roles: roles,
+			Statuses: requirements.StatusLabels, CanEdit: canEdit, Checks: checks}, nil
 	})
 }
 
@@ -266,9 +262,7 @@ func (s *Server) updateRequirementSettings(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) updateExceptionPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Rules []approval.Rule `json:"rules"`
-	}
+	var in updateExceptionPolicyRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -299,31 +293,26 @@ func (s *Server) importRequirements(w http.ResponseWriter, r *http.Request, p *a
 }
 
 func (s *Server) previewBaseline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Condition string `json:"condition"`
-		Scope     string `json:"scope"`
-	}
+	var in previewBaselineRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (previewBaselineResponse, error) {
 		items, err := s.Requirements.PreviewCondition(r.Context(), tx, shared.ActorOf(r, p), in.Condition, in.Scope)
-		return map[string]any{"items": items}, err
+		return previewBaselineResponse{Items: items}, err
 	})
 }
 
 func (s *Server) validateCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Definition json.RawMessage `json:"definition"`
-	}
+	var in validateCatalogRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
 	// È una lettura fatta in POST: non si avvisano le pagine aperte (events.go).
 	shared.Quiet(r)
-	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+	ReqJSON(s, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (validateCatalogResponse, error) {
 		ps, err := s.Requirements.ValidateDefinition(r.Context(), tx, shared.ActorOf(r, p), in.Definition)
-		return map[string]any{"problems": ps}, err
+		return validateCatalogResponse{Problems: ps}, err
 	})
 }
 
@@ -334,10 +323,7 @@ func (s *Server) getCatalog(w http.ResponseWriter, r *http.Request, p *auth.Prin
 }
 
 func (s *Server) saveCatalogDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Definition json.RawMessage `json:"definition"`
-		Notes      string          `json:"notes"`
-	}
+	var in saveCatalogDraftRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -353,9 +339,7 @@ func (s *Server) discardCatalogDraft(w http.ResponseWriter, r *http.Request, p *
 }
 
 func (s *Server) publishCatalog(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	var in struct {
-		Notes string `json:"notes"`
-	}
+	var in publishCatalogRequest
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}

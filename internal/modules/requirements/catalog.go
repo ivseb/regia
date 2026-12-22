@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/requirements/internal/reqsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -184,11 +185,12 @@ func (d *Definition) Validate() []engine.Problem {
 // checkRefs controlla i riferimenti ai dati del tenant: team valutatori e ruoli.
 func (d *Definition) checkRefs(ctx context.Context, tx pgx.Tx) ([]engine.Problem, error) {
 	ps := []engine.Problem{}
+	q := reqsql.New(tx)
 	for i, it := range d.Items {
 		p := fmt.Sprintf("items[%d].verification", i)
 		if it.Verification.Team != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from org_units where (code = $1 or id::text = $1) and kind <> 'supplier' and not archived)", it.Verification.Team).Scan(&ok); err != nil {
+			ok, err := q.VerifierTeamExists(ctx, it.Verification.Team)
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
@@ -196,8 +198,8 @@ func (d *Definition) checkRefs(ctx context.Context, tx pgx.Tx) ([]engine.Problem
 			}
 		}
 		if it.Verification.Role != "" {
-			var ok bool
-			if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", it.Verification.Role).Scan(&ok); err != nil {
+			ok, err := q.ObjectRoleExists(ctx, it.Verification.Role)
+			if err != nil {
 				return nil, err
 			}
 			if !ok {
@@ -258,20 +260,39 @@ type CatalogVersion struct {
 	PublishedBy *string     `json:"published_by"`
 }
 
-const selectCatalog = `
-	select c.id::text, c.key, c.version, c.status, c.name, c.description, c.definition, c.notes, c.created_at, c.published_at, m.display_name
-	from requirement_catalogs c left join members m on m.tenant_id = c.tenant_id and m.id = c.published_by`
+// catalogVersion costruisce la versione da una riga di lettura (gli elenchi hanno le stesse colonne).
+func catalogVersion(r reqsql.CatalogVersionsByKeyRow) (*CatalogVersion, error) {
+	v := &CatalogVersion{ID: r.ID, Key: r.Key, Version: int(r.Version), Status: r.Status, Name: r.Name, Description: r.Description, Notes: r.Notes,
+		CreatedAt: r.CreatedAt, PublishedAt: r.PublishedAt, PublishedBy: r.DisplayName, Definition: &Definition{}}
+	return v, json.Unmarshal(r.Definition, v.Definition)
+}
 
-func scanCatalogs(rows pgx.Rows) ([]*CatalogVersion, error) {
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (*CatalogVersion, error) {
-		v := &CatalogVersion{}
-		var raw []byte
-		if err := r.Scan(&v.ID, &v.Key, &v.Version, &v.Status, &v.Name, &v.Description, &raw, &v.Notes, &v.CreatedAt, &v.PublishedAt, &v.PublishedBy); err != nil {
+func activeCatalogs(ctx context.Context, tx pgx.Tx) ([]*CatalogVersion, error) {
+	rows, err := reqsql.New(tx).ActiveCatalogVersions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*CatalogVersion, len(rows))
+	for i, r := range rows {
+		if out[i], err = catalogVersion(reqsql.CatalogVersionsByKeyRow(r)); err != nil {
 			return nil, err
 		}
-		v.Definition = &Definition{}
-		return v, json.Unmarshal(raw, v.Definition)
-	})
+	}
+	return out, nil
+}
+
+func catalogsByKey(ctx context.Context, tx pgx.Tx, key string) ([]*CatalogVersion, error) {
+	rows, err := reqsql.New(tx).CatalogVersionsByKey(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*CatalogVersion, len(rows))
+	for i, r := range rows {
+		if out[i], err = catalogVersion(r); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // CatalogSummary è un catalogo nell'elenco.
@@ -298,11 +319,7 @@ func (s *Service) Catalogs(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectCatalog+` where c.status in ('draft','published') order by c.key, c.version`)
-	if err != nil {
-		return nil, err
-	}
-	vs, err := scanCatalogs(rows)
+	vs, err := activeCatalogs(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -347,11 +364,7 @@ func (s *Service) GetCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := requireRead(actor); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, selectCatalog+` where c.key = $1 order by c.version desc`, key)
-	if err != nil {
-		return nil, err
-	}
-	vs, err := scanCatalogs(rows)
+	vs, err := catalogsByKey(ctx, tx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -381,9 +394,11 @@ func (s *Service) GetCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				Notes: v.Notes, CreatedAt: v.CreatedAt, PublishedAt: v.PublishedAt, PublishedBy: v.PublishedBy})
 		}
 	}
-	if err := tx.QueryRow(ctx, "select count(*)::int from ext_requirement where catalog_key = $1", key).Scan(&c.Requirements); err != nil {
+	n, err := reqsql.New(tx).CountCatalogRequirements(ctx, key)
+	if err != nil {
 		return nil, err
 	}
+	c.Requirements = int(n)
 	return c, nil
 }
 
@@ -430,19 +445,19 @@ func saveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, d
 	if name == "" {
 		name = key
 	}
-	tag, err := tx.Exec(ctx, `update requirement_catalogs set definition = $2, name = $3, description = $4, notes = $5, created_by = $6, created_at = now()
-		where key = $1 and status = 'draft'`, key, def, name, d.Description, notes, sqlval.Nullable(actor.MemberID))
+	q := reqsql.New(tx)
+	updated, err := q.UpdateCatalogDraft(ctx, reqsql.UpdateCatalogDraftParams{Key: key, Definition: def, Name: name, Description: d.Description,
+		Notes: notes, CreatedBy: sqlval.OptionalString(actor.MemberID)})
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		if _, err := tx.Exec(ctx, `insert into requirement_catalogs (tenant_id, id, key, version, status, name, description, definition, notes, created_by)
-			values (app_tenant(), $1, $2, (select coalesce(max(version), 0) + 1 from requirement_catalogs where key = $2), 'draft', $3, $4, $5, $6, $7)`,
-			db.NewID(), key, name, d.Description, def, notes, sqlval.Nullable(actor.MemberID)); err != nil {
+	if updated == 0 {
+		if err := q.InsertCatalogDraft(ctx, reqsql.InsertCatalogDraftParams{ID: db.NewID(), Key: key, Name: name, Description: d.Description,
+			Definition: def, Notes: notes, CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return err
 		}
 	}
-	return audited(ctx, tx, actor, "requirement_catalog.draft", "requirement_catalog", "", map[string]any{"key": key})
+	return audited(ctx, tx, actor, "requirement_catalog.draft", "requirement_catalog", "", catalogKeyAudit{Key: key})
 }
 
 // DiscardDraft scarta la bozza.
@@ -450,14 +465,14 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := requireCatalog(ctx, tx, actor, key); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from requirement_catalogs where key = $1 and status = 'draft'", key)
+	deleted, err := reqsql.New(tx).DeleteCatalogDraft(ctx, key)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if deleted == 0 {
 		return engine.ErrNotFound
 	}
-	return audited(ctx, tx, actor, "requirement_catalog.discard", "requirement_catalog", "", map[string]any{"key": key})
+	return audited(ctx, tx, actor, "requirement_catalog.discard", "requirement_catalog", "", catalogKeyAudit{Key: key})
 }
 
 // Publish pubblica la bozza: le baseline applicate da ora usano questa versione; i
@@ -466,17 +481,15 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, ke
 	if err := requireCatalog(ctx, tx, actor, key); err != nil {
 		return nil, err
 	}
-	var id string
-	var version int
-	var raw []byte
-	err := tx.QueryRow(ctx, "select id, version, definition from requirement_catalogs where key = $1 and status = 'draft' for update", key).Scan(&id, &version, &raw)
+	q := reqsql.New(tx)
+	draft, err := q.LockCatalogDraft(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidCode("validation.no_draft", "draft", "non c'è una bozza da pubblicare")
 	}
 	if err != nil {
 		return nil, err
 	}
-	d, err := DecodeDefinition(raw)
+	d, err := DecodeDefinition(draft.Definition)
 	if err != nil {
 		return nil, err
 	}
@@ -488,19 +501,18 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, ke
 	if ps = append(ps, refs...); hasErrors(ps) {
 		return nil, &InvalidDefinition{Problems: ps}
 	}
-	if _, err := tx.Exec(ctx, "update requirement_catalogs set status = 'superseded' where key = $1 and status = 'published'", key); err != nil {
+	if err := q.SupersedeCatalog(ctx, key); err != nil {
 		return nil, err
 	}
 	if notes != "" {
-		if _, err := tx.Exec(ctx, "update requirement_catalogs set notes = $2 where id = $1", id, notes); err != nil {
+		if err := q.SetCatalogNotes(ctx, reqsql.SetCatalogNotesParams{ID: draft.ID, Notes: notes}); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update requirement_catalogs set status = 'published', published_by = $2, published_at = now() where id = $1",
-		id, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.PublishCatalog(ctx, reqsql.PublishCatalogParams{ID: draft.ID, PublishedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "requirement_catalog.publish", "requirement_catalog", id, map[string]any{"key": key, "version": version}); err != nil {
+	if err := audited(ctx, tx, actor, "requirement_catalog.publish", "requirement_catalog", draft.ID, catalogPublishAudit{Key: key, Version: draft.Version}); err != nil {
 		return nil, err
 	}
 	return s.GetCatalog(ctx, tx, actor, key)
@@ -515,8 +527,8 @@ var catalogCache sync.Map // id della versione pubblicata → cachedCatalog (imm
 
 // currentCatalog legge la versione corrente di un catalogo; nil se non c'è.
 func currentCatalog(ctx context.Context, tx pgx.Tx, key string) (*Definition, int, error) {
-	var id string
-	err := tx.QueryRow(ctx, "select id::text from requirement_catalogs where key = $1 and status = 'published'", key).Scan(&id)
+	q := reqsql.New(tx)
+	id, err := q.PublishedCatalogID(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, 0, nil
 	}
@@ -527,17 +539,16 @@ func currentCatalog(ctx context.Context, tx pgx.Tx, key string) (*Definition, in
 		e := c.(cachedCatalog)
 		return e.def, e.version, nil
 	}
-	var raw []byte
-	var version int
-	if err := tx.QueryRow(ctx, "select definition, version from requirement_catalogs where id = $1", id).Scan(&raw, &version); err != nil {
+	cur, err := q.CatalogDefinition(ctx, id)
+	if err != nil {
 		return nil, 0, err
 	}
 	d := &Definition{}
-	if err := json.Unmarshal(raw, d); err != nil {
+	if err := json.Unmarshal(cur.Definition, d); err != nil {
 		return nil, 0, err
 	}
-	catalogCache.Store(id, cachedCatalog{d, version})
-	return d, version, nil
+	catalogCache.Store(id, cachedCatalog{d, int(cur.Version)})
+	return d, int(cur.Version), nil
 }
 
 // ---------------------------------------------------------------------------
@@ -611,15 +622,14 @@ func (s *Service) applyCatalogTo(ctx context.Context, tx pgx.Tx, actor engine.Ac
 
 // originRequest è la prima richiesta confluita nel progetto (nil se non ne ha).
 func (s *Service) originRequest(ctx context.Context, tx pgx.Tx, sys engine.Actor, projectID string) (*engine.Element, error) {
-	var id *string
-	if err := tx.QueryRow(ctx, `select pr.request_id::text from project_requests pr where pr.project_id = $1 order by pr.created_at, pr.request_id limit 1`,
-		projectID).Scan(&id); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
-	if id == nil {
+	id, err := reqsql.New(tx).OriginRequest(ctx, projectID)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return s.eng.Get(ctx, tx, sys, *id)
+	if err != nil {
+		return nil, err
+	}
+	return s.eng.Get(ctx, tx, sys, id)
 }
 
 func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, catalog string, opt baselineOpts) ([]string, error) {
@@ -636,14 +646,7 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	switch el.TypeKey {
 	case RequestType:
 		top = &subject{req: el}
-		rows, err := tx.Query(ctx, `select x.element_id::text from scope_impacts x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		ids, err := reqsql.New(tx).ActiveImpactIDs(ctx, el.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -666,14 +669,7 @@ func (s *Service) applyCatalog(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 		top = &subject{proj: el, req: origin}
-		rows, err := tx.Query(ctx, `select x.element_id::text from ext_work_package x
-			join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`, el.ID)
-		if err != nil {
-			return nil, err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		ids, err := reqsql.New(tx).ActiveWorkPackageIDs(ctx, el.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -833,7 +829,7 @@ func (s *Service) ApplyBaselines(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if keys == nil {
 		keys = []string{}
 	}
-	return keys, audited(ctx, tx, actor, "requirement.baseline", el.TypeKey, el.ID, map[string]any{"catalog": catalog, "created": len(keys)})
+	return keys, audited(ctx, tx, actor, "requirement.baseline", el.TypeKey, el.ID, baselineAudit{Catalog: catalog, Created: len(keys)})
 }
 
 // PreviewItem è un'applicazione (o una richiesta) con l'esito della condizione.

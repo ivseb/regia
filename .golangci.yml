@@ -282,6 +282,7 @@ linters:
           allow:
             - regia/internal/modules/deadlines$ # Le deroghe sui requisiti usano classi, scadenze e rinnovi.
             - regia/internal/modules/reviews$ # L’inizializzazione dei requisiti registra le revisioni necessarie al processo.
+            - regia/internal/modules/requirements/internal/reqsql$ # Cataloghi, matrice, celle, verifiche e deroghe dei requisiti.
         risk:
           list-mode: lax
           files: ["${base-path}/internal/modules/risk/*.go"]

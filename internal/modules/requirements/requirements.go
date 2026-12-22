@@ -25,6 +25,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/requirements/internal/reqsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -179,17 +180,15 @@ func reader(memberID string) engine.Actor {
 	return engine.Actor{MemberID: memberID, Permissions: []string{"element.read"}}
 }
 
-func audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity, id string, payload map[string]any) error {
-	return audit.Append(ctx, tx, audit.Event{Action: action, EntityType: entity, EntityID: id,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP, Payload: payload})
+func audited(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entity, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entity, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
 }
 
 // typeExists dice se il tenant ha il tipo (il modulo può essere registrato sul motore anche
 // in tenant non ancora configurati: lì non fa nulla).
 func typeExists(ctx context.Context, tx pgx.Tx, key string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, "select exists (select 1 from element_types where key = $1)", key).Scan(&ok)
-	return ok, err
+	return reqsql.New(tx).ElementTypeExists(ctx, key)
 }
 
 // setRole assegna un ruolo sull'elemento senza la notifica generica dei ruoli.
@@ -197,13 +196,12 @@ func setRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role
 	if memberID == "" && groupID == "" {
 		return nil
 	}
-	tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, member_id, group_id)
-		select app_tenant(), $1, r.id, $3, $4 from roles r where r.key = $2 on conflict do nothing`,
-		elementID, role, sqlval.Nullable(memberID), sqlval.Nullable(groupID))
-	if err != nil || tag.RowsAffected() == 0 {
+	added, err := reqsql.New(tx).AddMemberRole(ctx, reqsql.AddMemberRoleParams{ElementID: elementID, RoleKey: role,
+		MemberID: sqlval.OptionalString(memberID), GroupID: sqlval.OptionalString(groupID)})
+	if err != nil || added == 0 {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, map[string]any{"member_id": memberID, "group_id": groupID}, nil)
+	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, stakeholderActivity{MemberID: memberID, GroupID: groupID}, nil)
 }
 
 // holder è un titolare di ruolo: una persona, un gruppo o un'unità (con le sue persone, per gli avvisi).
@@ -222,20 +220,16 @@ func (h holder) assign(ctx context.Context, tx pgx.Tx, actor engine.Actor, eleme
 
 // verifierUnit cerca l'unità che verifica per codice o id.
 func verifierUnit(ctx context.Context, tx pgx.Tx, ref string, active bool) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from org_units where (code = $1 or id::text = $1) and kind <> 'supplier'
-		and (not $2 or not archived)`, ref, active).Scan(&id)
-	return id, err
+	return reqsql.New(tx).VerifierUnit(ctx, reqsql.VerifierUnitParams{Ref: ref, Active: active})
 }
 
 // setUnitRole assegna un ruolo sull'elemento a un'unità: ne fanno parte i suoi membri.
 func setUnitRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role, unitID string) error {
-	tag, err := tx.Exec(ctx, `insert into role_assignments (tenant_id, element_id, role_id, holder_unit_id)
-		select app_tenant(), $1, r.id, $3 from roles r where r.key = $2 on conflict do nothing`, elementID, role, unitID)
-	if err != nil || tag.RowsAffected() == 0 {
+	added, err := reqsql.New(tx).AddUnitRole(ctx, reqsql.AddUnitRoleParams{ElementID: elementID, RoleKey: role, UnitID: unitID})
+	if err != nil || added == 0 {
 		return err
 	}
-	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, map[string]any{"unit_id": unitID}, nil)
+	return engine.AddActivity(ctx, tx, elementID, actor.MemberID, "stakeholder", role, unitStakeholderActivity{UnitID: unitID}, nil)
 }
 
 // holdersOf: i titolari del primo ruolo presente, cercando negli elementi nell'ordine.
@@ -245,23 +239,13 @@ func holdersOf(ctx context.Context, tx pgx.Tx, roles []string, elements ...strin
 			if id == "" {
 				continue
 			}
-			rows, err := tx.Query(ctx, `select coalesce(sh.member_id::text, ''), coalesce(sh.group_id::text, ''), coalesce(sh.holder_unit_id::text, ''),
-					coalesce((select array_agg(um.member_id::text) from unit_members um where um.tenant_id = sh.tenant_id and um.unit_id = sh.holder_unit_id
-					  and (um.valid_to is null or um.valid_to >= current_date)), '{}')
-				from role_assignments sh
-				join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-				where sh.element_id = $1 and r.key = $2`, id, role)
+			rows, err := reqsql.New(tx).RoleHolders(ctx, reqsql.RoleHoldersParams{ElementID: id, RoleKey: role})
 			if err != nil {
 				return nil, err
 			}
-			var hs []holder
-			var m, g, u string
-			var people []string
-			if _, err := pgx.ForEachRow(rows, []any{&m, &g, &u, &people}, func() error {
-				hs = append(hs, holder{member: m, group: g, unit: u, people: people})
-				return nil
-			}); err != nil {
-				return nil, err
+			hs := make([]holder, len(rows))
+			for i, r := range rows {
+				hs[i] = holder{member: r.Member, group: r.Grp, unit: r.Unit, people: r.People}
 			}
 			if len(hs) > 0 {
 				return hs, nil
@@ -279,28 +263,26 @@ func (s *Service) actionStage(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if el.TypeKey != TypeKey {
 		return "requirement_stage vale solo sui requisiti", nil
 	}
-	var prev string
-	if err := tx.QueryRow(ctx, "select stage from ext_requirement where element_id = $1 for update", el.ID).Scan(&prev); err != nil {
+	q := reqsql.New(tx)
+	prev, err := q.RequirementStageForUpdate(ctx, el.ID)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", engine.ErrNoEffect
 		}
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, "update ext_requirement set stage = $2 where element_id = $1", el.ID, a.Ref); err != nil {
+	if err := q.SetRequirementStage(ctx, reqsql.SetRequirementStageParams{ElementID: el.ID, Stage: a.Ref}); err != nil {
 		return "", err
 	}
 	switch {
 	case a.Ref == StageNotApplicable:
 		// Non applicabile: tutte le celle escono dalla matrice, con la motivazione del passaggio.
-		if _, err := tx.Exec(ctx, `update applicability set status = 'not_applicable', decided_by = $2, decided_at = now(), updated_at = now(),
-			justification = coalesce((select nullif(a.added->>'comment', '') from activities a where a.element_id = $1 and a.kind = 'state' order by a.id desc limit 1), justification)
-			where requirement_element_id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.ExcludeRequirementCells(ctx, reqsql.ExcludeRequirementCellsParams{ElementID: el.ID, DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return "", err
 		}
 	case prev == StageNotApplicable:
 		// Riaperto: le celle tornano applicabili e da realizzare.
-		if _, err := tx.Exec(ctx, `update applicability set status = 'applicable', progress = case when progress = 'verified' then progress else 'open' end,
-			decided_by = $2, decided_at = now(), updated_at = now() where requirement_element_id = $1`, el.ID, sqlval.Nullable(actor.MemberID)); err != nil {
+		if err := q.ReopenRequirementCells(ctx, reqsql.ReopenRequirementCellsParams{ElementID: el.ID, DecidedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return "", err
 		}
 	}
@@ -321,17 +303,14 @@ func (s *Service) onReviewConcluded(ctx context.Context, tx pgx.Tx, ev engine.Tr
 	if ok, err := typeExists(ctx, tx, TypeKey); err != nil || !ok {
 		return err
 	}
-	var polarity, teamID string
-	var requestID, impactID *string
-	err := tx.QueryRow(ctx, `select coalesce(outcome_polarity, ''), request_id::text, impact_id::text, unit_id::text
-		from ext_review where element_id = $1`, ev.Element.ID).Scan(&polarity, &requestID, &impactID, &teamID)
+	outcome, err := reqsql.New(tx).ReviewOutcome(ctx, ev.Element.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if polarity != "conditional" && polarity != "positive" {
+	if outcome.Polarity != "conditional" && outcome.Polarity != "positive" {
 		return nil // non favorevole: nessun requisito (né da prescrizioni né dalle regole)
 	}
 	_, err = s.FromReview(ctx, tx, ev.Actor, ev.Element.ID)
@@ -346,16 +325,14 @@ func (s *Service) onReviewConcluded(ctx context.Context, tx pgx.Tx, ev engine.Tr
 // di progetto o di work package li mette sul progetto, con le celle della matrice sul work package
 // (sul progetto: una cella per ogni work package).
 func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor, reviewID string) ([]string, error) {
-	var teamID, reviewKey string
-	var requestIDp, impactID, projectID, wpID *string
-	if err := tx.QueryRow(ctx, `select x.request_id::text, x.impact_id::text, x.project_id::text, x.work_package_id::text, x.unit_id::text, e.ref
-		from ext_review x join elements e on (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.tenant_id = x.tenant_id and e.id = x.element_id
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id where x.element_id = $1`, reviewID).
-		Scan(&requestIDp, &impactID, &projectID, &wpID, &teamID, &reviewKey); err != nil {
+	q := reqsql.New(tx)
+	scope, err := q.ReviewScope(ctx, reviewID)
+	if err != nil {
 		return nil, err
 	}
-	var polarity string
-	if err := tx.QueryRow(ctx, "select coalesce(outcome_polarity, '') from ext_review where element_id = $1", reviewID).Scan(&polarity); err != nil {
+	teamID, reviewKey, requestIDp, impactID, projectID, wpID := scope.TeamID, scope.Ref, scope.RequestID, scope.ImpactID, scope.ProjectID, scope.WorkPackageID
+	polarity, err := q.ReviewPolarity(ctx, reviewID)
+	if err != nil {
 		return nil, err
 	}
 	if polarity == "negative" {
@@ -365,7 +342,6 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	var sub subject
 	switch {
 	case projectID != nil:
-		var err error
 		if sub.proj, err = s.eng.Get(ctx, tx, sys, *projectID); err != nil {
 			return nil, err
 		}
@@ -375,18 +351,10 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			}
 		}
 		// La richiesta d'origine (la prima confluita nel progetto), se c'è: serve a chi guarda le deroghe e i ruoli.
-		var origin *string
-		if err := tx.QueryRow(ctx, `select pr.request_id::text from project_requests pr where pr.project_id = $1 order by pr.created_at, pr.request_id limit 1`,
-			*projectID).Scan(&origin); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if sub.req, err = s.originRequest(ctx, tx, sys, *projectID); err != nil {
 			return nil, err
 		}
-		if origin != nil {
-			if sub.req, err = s.eng.Get(ctx, tx, sys, *origin); err != nil {
-				return nil, err
-			}
-		}
 	case requestIDp != nil:
-		var err error
 		if sub.req, err = s.eng.Get(ctx, tx, sys, *requestIDp); err != nil {
 			return nil, err
 		}
@@ -398,40 +366,15 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	default:
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `select p.id::text, p.text, p.category from review_prescriptions p
-		where p.review_id = $1 and p.status = 'accepted' and $2 = 'conditional'
-		  and not exists (select 1 from ext_requirement r where r.prescription_id = p.id)
-		order by p.source desc, p.created_at, p.id`, reviewID, polarity)
+	list, err := q.AcceptedPrescriptions(ctx, reqsql.AcceptedPrescriptionsParams{ReviewID: reviewID, Polarity: polarity})
 	if err != nil {
 		return nil, err
 	}
-	type presc struct{ ID, Text, Category string }
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[presc])
+	props, err := q.ReviewRequirementProposals(ctx, reviewID)
 	if err != nil {
 		return nil, err
 	}
-	rows, err = tx.Query(ctx, `select p.rule_key, p.title, p.text, p.category, p.method, coalesce(p.check_key, '') from review_requirement_proposals p
-		where p.review_id = $1
-		  and not exists (select 1 from ext_requirement r where r.review_id = p.review_id and r.origin = 'questionnaire' and r.rule_key = p.rule_key)
-		order by p.created_at, p.rule_key`, reviewID)
-	if err != nil {
-		return nil, err
-	}
-	type prop struct{ RuleKey, Title, Text, Category, Method, Check string }
-	props, err := pgx.CollectRows(rows, pgx.RowToStructByPos[prop])
-	if err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select p.catalog_key, p.baselines, p.items from review_catalog_proposals p
-		where p.review_id = $1 order by p.created_at, p.rule_key`, reviewID)
-	if err != nil {
-		return nil, err
-	}
-	type lit struct {
-		Catalog          string
-		Baselines, Items []string
-	}
-	lits, err := pgx.CollectRows(rows, pgx.RowToStructByPos[lit])
+	lits, err := q.ReviewCatalogProposals(ctx, reviewID)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +397,7 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			title = titleOf(p.Text)
 		}
 		in := NewRequirement{Title: title, Text: p.Text, Category: p.Category, Origin: "questionnaire",
-			ReviewID: reviewID, RuleKey: p.RuleKey, Method: p.Method, Check: p.Check, VerifierTeamID: teamID,
+			ReviewID: reviewID, RuleKey: p.RuleKey, Method: p.Method, Check: p.CheckKey, VerifierTeamID: teamID,
 			Criterion: "Verifica del team che ha derivato il requisito dal questionario (" + reviewKey + ")."}
 		el, err := s.create(ctx, tx, actor, sub, in)
 		if err != nil {
@@ -467,7 +410,7 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	// Le voci del catalogo accese dalle risposte: requisiti con origine catalogo, una volta sola anche
 	// se più regole accendono la stessa voce (lo garantisce create).
 	for _, l := range lits {
-		created, err := s.applyCatalogTo(ctx, tx, actor, sub.target(), l.Catalog, l.Baselines, l.Items, reviewID)
+		created, err := s.applyCatalogTo(ctx, tx, actor, sub.target(), l.CatalogKey, l.Baselines, l.Items, reviewID)
 		if err != nil {
 			return nil, err
 		}
@@ -475,7 +418,7 @@ func (s *Service) FromReview(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if len(keys) > 0 {
 		if err := engine.AddActivity(ctx, tx, reviewID, actor.MemberID, "requirement", "created",
-			map[string]any{"requirements": keys}, nil); err != nil {
+			requirementsCreatedActivity{Requirements: keys}, nil); err != nil {
 			return nil, err
 		}
 	}
@@ -567,38 +510,26 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	}
 	parent := sub.parent()
 	target := sub.target().ID
-	var impID, wpID, projID, reqID any
+	var impID, wpID, projID, reqID *string
 	switch {
 	case sub.wp != nil:
-		wpID, projID = sub.wp.ID, sub.proj.ID
+		wpID, projID = &sub.wp.ID, &sub.proj.ID
 	case sub.proj != nil:
-		projID = sub.proj.ID
+		projID = &sub.proj.ID
 	case sub.imp != nil:
-		impID = sub.imp.ID
+		impID = &sub.imp.ID
 	}
 	if sub.req != nil {
-		reqID = sub.req.ID
+		reqID = &sub.req.ID
 	}
+	q := reqsql.New(tx)
 	// Una sola creazione alla volta per oggetto (le regole possono scattare in parallelo).
-	if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended($1, 11))", "req/"+target); err != nil {
+	if err := q.LockRequirementTarget(ctx, "req/"+target); err != nil {
 		return nil, err
 	}
-	var exists bool
-	switch in.Origin {
-	case "catalog":
-		if err := tx.QueryRow(ctx, `select exists (select 1 from ext_requirement where origin = 'catalog' and coalesce(work_package_id, impact_id, project_id, request_id) = $1
-			and catalog_key = $2 and catalog_item_key = $3)`, target, in.CatalogKey, in.CatalogItemKey).Scan(&exists); err != nil {
-			return nil, err
-		}
-	case "prescription":
-		if err := tx.QueryRow(ctx, "select exists (select 1 from ext_requirement where prescription_id = $1)", in.PrescriptionID).Scan(&exists); err != nil {
-			return nil, err
-		}
-	case "questionnaire":
-		if err := tx.QueryRow(ctx, "select exists (select 1 from ext_requirement where origin = 'questionnaire' and review_id = $1 and rule_key = $2)",
-			in.ReviewID, in.RuleKey).Scan(&exists); err != nil {
-			return nil, err
-		}
+	exists, err := requirementExists(ctx, q, target, in)
+	if err != nil {
+		return nil, err
 	}
 	if exists {
 		return nil, nil
@@ -619,14 +550,14 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `insert into ext_requirement (tenant_id, element_id, request_id, impact_id, project_id, work_package_id, scope, origin, review_id, prescription_id,
-		catalog_key, catalog_version, catalog_item_key, baseline_key, category, verification_method, verification_check, verification_criterion,
-		verifier_unit_id, verifier_role, rule_key)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
-		el.ID, reqID, impID, projID, wpID, scope, in.Origin, sqlval.Nullable(in.ReviewID), sqlval.Nullable(in.PrescriptionID),
-		sqlval.Nullable(in.CatalogKey), nullableInt(in.CatalogVersion), sqlval.Nullable(in.CatalogItemKey), sqlval.Nullable(in.BaselineKey),
-		strings.TrimSpace(in.Category), in.Method, sqlval.Nullable(in.Check), strings.TrimSpace(in.Criterion),
-		sqlval.Nullable(in.VerifierTeamID), sqlval.Nullable(in.VerifierRole), sqlval.Nullable(in.RuleKey)); err != nil {
+	if err := q.InsertRequirement(ctx, reqsql.InsertRequirementParams{ElementID: el.ID, RequestID: reqID, ImpactID: impID, ProjectID: projID,
+		WorkPackageID: wpID, Scope: scope, Origin: in.Origin, ReviewID: sqlval.OptionalString(in.ReviewID),
+		PrescriptionID: sqlval.OptionalString(in.PrescriptionID), CatalogKey: sqlval.OptionalString(in.CatalogKey),
+		CatalogVersion: optionalInt32(in.CatalogVersion), CatalogItemKey: sqlval.OptionalString(in.CatalogItemKey),
+		BaselineKey: sqlval.OptionalString(in.BaselineKey), Category: strings.TrimSpace(in.Category), VerificationMethod: in.Method,
+		VerificationCheck: sqlval.OptionalString(in.Check), VerificationCriterion: strings.TrimSpace(in.Criterion),
+		VerifierUnitID: sqlval.OptionalString(in.VerifierTeamID), VerifierRole: sqlval.OptionalString(in.VerifierRole),
+		RuleKey: sqlval.OptionalString(in.RuleKey)}); err != nil {
 		return nil, err
 	}
 	// Celle: l'impatto o il work package del requisito, oppure ogni impatto attivo della richiesta o
@@ -641,21 +572,11 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 			return nil, err
 		}
 	case sub.proj != nil:
-		if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, project_id, target_element_id, status, progress)
-			select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
-			from ext_work_package x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where x.project_id = $2 and coalesce(o.category, '') <> 'cancelled'
-			on conflict do nothing`, el.ID, sub.proj.ID); err != nil {
+		if err := q.AddProjectCells(ctx, reqsql.AddProjectCellsParams{RequirementID: el.ID, ProjectID: sub.proj.ID}); err != nil {
 			return nil, err
 		}
 	default:
-		if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
-			select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
-			from scope_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-			left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-			where x.request_id = $2 and coalesce(o.category, '') <> 'cancelled'
-			on conflict do nothing`, el.ID, sub.req.ID); err != nil {
+		if err := q.AddRequestCells(ctx, reqsql.AddRequestCellsParams{RequirementID: el.ID, RequestID: sub.req.ID}); err != nil {
 			return nil, err
 		}
 	}
@@ -677,8 +598,8 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 			return nil, err
 		}
 		if st.OwnerFrom == OwnerFromCatalogTeam {
-			var lead *string
-			if err := tx.QueryRow(ctx, "select manager_id::text from org_units where id = $1", in.VerifierTeamID).Scan(&lead); err != nil {
+			lead, err := q.UnitManager(ctx, in.VerifierTeamID)
+			if err != nil {
 				return nil, err
 			}
 			if lead != nil {
@@ -708,12 +629,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 		if err := setUnitRole(ctx, tx, actor, el.ID, RoleOwner, ownerUnit); err != nil {
 			return nil, err
 		}
-		rows, err := tx.Query(ctx, `select member_id::text from unit_members where unit_id = $1
-			and (valid_to is null or valid_to >= current_date)`, ownerUnit)
-		if err != nil {
-			return nil, err
-		}
-		people, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		people, err := q.UnitPeople(ctx, ownerUnit)
 		if err != nil {
 			return nil, err
 		}
@@ -735,16 +651,15 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 		}
 	}
 	if in.ReviewID != "" {
-		if _, err := tx.Exec(ctx, `insert into relations (tenant_id, id, type_id, source_id, target_id, created_by)
-			select app_tenant(), gen_random_uuid(), t.id, $1, $2, $3 from relation_types t where t.key = $4 on conflict do nothing`,
-			el.ID, in.ReviewID, sqlval.Nullable(actor.MemberID), RelOrigin); err != nil {
+		if err := q.AddOriginRelation(ctx, reqsql.AddOriginRelationParams{SourceID: el.ID, TargetID: in.ReviewID,
+			CreatedBy: sqlval.OptionalString(actor.MemberID), Key: RelOrigin}); err != nil {
 			return nil, err
 		}
 	}
 	if el, err = s.eng.StartProcess(ctx, tx, actor, el); err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"requirement": el.Key, "title": el.Title, "origin": in.Origin, "scope": scope}
+	payload := requirementCreatedActivity{Requirement: el.Key, Title: el.Title, Origin: in.Origin, Scope: scope}
 	for _, id := range []string{mainRef, subRef} {
 		if id == "" {
 			continue
@@ -753,45 +668,54 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, actor engine.Actor, sub
 			return nil, err
 		}
 	}
-	auditPayload := map[string]any{"origin": in.Origin, "scope": scope, "request": sub.main().Key}
+	auditPayload := requirementCreateAudit{Origin: in.Origin, Scope: scope, Request: sub.main().Key}
 	if sub.proj != nil {
-		auditPayload["project"] = sub.proj.Key
+		auditPayload.Project = sub.proj.Key
 	}
 	if in.PrescriptionID != "" {
-		auditPayload["prescription"] = in.PrescriptionID
-		auditPayload["review"] = in.ReviewID
+		auditPayload.prescriptionOrigin = &prescriptionOrigin{Prescription: in.PrescriptionID, Review: in.ReviewID}
 	}
 	if in.CatalogKey != "" {
-		auditPayload["catalog"] = in.CatalogKey
-		auditPayload["catalog_version"] = in.CatalogVersion
-		auditPayload["item"] = in.CatalogItemKey
-		auditPayload["baseline"] = in.BaselineKey
+		auditPayload.catalogOrigin = &catalogOrigin{Catalog: in.CatalogKey, CatalogVersion: in.CatalogVersion, Item: in.CatalogItemKey, Baseline: in.BaselineKey}
 	}
 	if err := audited(ctx, tx, actor, "requirement.create", TypeKey, el.ID, auditPayload); err != nil {
 		return nil, err
 	}
-	if _, err := notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: el.ID, ActorID: actor.MemberID,
-		Members: ownerMembers, Groups: ownerGroups, Payload: map[string]any{"event": "assigned", "origin": in.Origin}}); err != nil {
+	if _, err := notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: el.ID, ActorID: actor.MemberID,
+		Members: ownerMembers, Groups: ownerGroups}, requirementAssignedNotice{Event: "assigned", Origin: in.Origin}); err != nil {
 		return nil, err
 	}
 	return el, nil
 }
 
-func nullableInt(n int) any {
+// optionalInt32 passa NULL al database al posto dello zero.
+func optionalInt32(n int) *int32 {
 	if n == 0 {
 		return nil
 	}
-	return n
+	v := int32(n)
+	return &v
+}
+
+// requirementExists dice se il requisito che nasce da una voce di catalogo, da una prescrizione o dal
+// questionario c'è già: non si ripete.
+func requirementExists(ctx context.Context, q *reqsql.Queries, target string, in NewRequirement) (bool, error) {
+	switch in.Origin {
+	case "catalog":
+		return q.CatalogRequirementExists(ctx, reqsql.CatalogRequirementExistsParams{Target: target, CatalogKey: in.CatalogKey, ItemKey: in.CatalogItemKey})
+	case "prescription":
+		return q.PrescriptionRequirementExists(ctx, in.PrescriptionID)
+	case "questionnaire":
+		return q.QuestionnaireRequirementExists(ctx, reqsql.QuestionnaireRequirementExistsParams{ReviewID: in.ReviewID, RuleKey: in.RuleKey})
+	}
+	return false, nil
 }
 
 // addCell aggiunge la cella del requisito su un impatto (con la richiesta) o su un work package (con il
 // progetto): l'oggetto principale è la richiesta oppure il progetto, l'altro resta vuoto.
 func addCell(ctx context.Context, tx pgx.Tx, requirementID, requestID, projectID, targetID string) error {
-	_, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, project_id, target_element_id, status, progress)
-		select app_tenant(), $1, $2, $3, $4, $5, case when r.stage = 'not_applicable' then 'not_applicable' else 'applicable' end, 'open'
-		from ext_requirement r where r.element_id = $2
-		on conflict do nothing`, db.NewID(), requirementID, sqlval.Nullable(requestID), sqlval.Nullable(projectID), targetID)
-	return err
+	return reqsql.New(tx).AddCell(ctx, reqsql.AddCellParams{ID: db.NewID(), RequirementID: requirementID, RequestID: sqlval.OptionalString(requestID),
+		ProjectID: sqlval.OptionalString(projectID), TargetID: targetID})
 }
 
 // actionSync: un impatto nuovo riceve le celle dei requisiti di progetto della richiesta e
@@ -803,12 +727,7 @@ func (s *Service) actionSync(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if ok, err := typeExists(ctx, tx, TypeKey); err != nil || !ok {
 		return "", err
 	}
-	tag, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
-		select app_tenant(), gen_random_uuid(), r.element_id, r.request_id, $1,
-		       case when r.stage = 'not_applicable' then 'not_applicable' else 'applicable' end, 'open'
-		from ext_requirement r join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where r.request_id = $2 and r.scope = 'project' and r.project_id is null
-		on conflict do nothing`, el.ID, *el.ParentID)
+	added, err := reqsql.New(tx).SyncImpactCells(ctx, reqsql.SyncImpactCellsParams{ImpactID: el.ID, RequestID: *el.ParentID})
 	if err != nil {
 		return "", err
 	}
@@ -821,10 +740,10 @@ func (s *Service) actionSync(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return "", err
 		}
 	}
-	if tag.RowsAffected() == 0 {
+	if added == 0 {
 		return "", engine.ErrNoEffect
 	}
-	return fmt.Sprintf("%d requisiti di progetto", tag.RowsAffected()), nil
+	return fmt.Sprintf("%d requisiti di progetto", added), nil
 }
 
 // ---------------------------------------------------------------------------
@@ -841,8 +760,8 @@ func (s *Service) phaseFor(ctx context.Context, tx pgx.Tx, el *engine.Element, k
 	if m, ok := phaseStages.Load(*el.ProcessVersionID); ok {
 		return m.(map[string]string)[kind+"/"+stage], nil
 	}
-	var raw []byte
-	if err := tx.QueryRow(ctx, "select definition from process_versions where id = $1", *el.ProcessVersionID).Scan(&raw); err != nil {
+	raw, err := reqsql.New(tx).ProcessVersionDefinition(ctx, *el.ProcessVersionID)
+	if err != nil {
 		return "", err
 	}
 	var w struct {
@@ -874,8 +793,8 @@ func (s *Service) phaseFor(ctx context.Context, tx pgx.Tx, el *engine.Element, k
 // verificare → da verificare; con celle da realizzare un requisito già avanzato torna in
 // realizzazione. Il passaggio è di sistema; se il processo non lo prevede si lascia stare.
 func (s *Service) syncPhase(ctx context.Context, tx pgx.Tx, actor engine.Actor, requirementID string) error {
-	var stage string
-	if err := tx.QueryRow(ctx, "select stage from ext_requirement where element_id = $1", requirementID).Scan(&stage); err != nil {
+	stage, err := reqsql.New(tx).RequirementStage(ctx, requirementID)
+	if err != nil {
 		return err
 	}
 	if stage == StageNotApplicable {

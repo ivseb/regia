@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/requirements/internal/reqsql"
 	"regia/internal/platform/db"
 )
 
@@ -52,35 +53,8 @@ func (s *Service) VerifyFromEvidence(ctx context.Context, tx pgx.Tx, actor engin
 	if ev.Collector == "" {
 		ev.Collector = "devsecops"
 	}
-	rows, err := tx.Query(ctx, `
-		select x.element_id::text, re.ref, c.target_element_id::text, ie.ref, x.verification_check
-		from ext_requirement x
-		join elements re on re.tenant_id = x.tenant_id and re.id = x.element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
-		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-		join applicability c on c.tenant_id = x.tenant_id and c.requirement_element_id = x.element_id
-		left join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
-		left join ext_work_package xw on xw.tenant_id = c.tenant_id and xw.element_id = c.target_element_id
-		join elements ie on ie.tenant_id = c.tenant_id and ie.id = c.target_element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
-		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
-		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		where x.verification_method = 'evidence' and lower(x.verification_check) = any($1)
-		  and coalesce(xi.application_id, xw.application_id) = $2
-		  and ($3 = '' or xi.request_id::text = $3
-		       or exists (select 1 from project_requests pr where pr.project_id = xw.project_id and pr.request_id::text = $3))
-		  and x.stage not in ('proposed', 'not_applicable')
-		  and coalesce(c.status, '') <> 'not_applicable' and c.progress in ('open', 'to_verify')
-		  and coalesce(io.category, '') not in ('done', 'cancelled')
-		order by re.number, ie.number
-		for update of c`, ev.Checks, ev.ApplicationID, ev.RequestID)
-	if err != nil {
-		return nil, err
-	}
-	type cell struct{ reqID, reqKey, impID, impKey, check string }
-	cells, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (cell, error) {
-		var c cell
-		err := r.Scan(&c.reqID, &c.reqKey, &c.impID, &c.impKey, &c.check)
-		return c, err
-	})
+	q := reqsql.New(tx)
+	cells, err := q.EvidenceCells(ctx, reqsql.EvidenceCellsParams{Checks: ev.Checks, ApplicationID: ev.ApplicationID, RequestID: ev.RequestID})
 	if err != nil {
 		return nil, err
 	}
@@ -99,37 +73,36 @@ func (s *Service) VerifyFromEvidence(ctx context.Context, tx pgx.Tx, actor engin
 	for _, c := range cells {
 		id := db.NewID()
 		at := s.Now().UTC().Truncate(time.Microsecond)
-		signed, _ := json.Marshal(map[string]any{"verification": id, "requirement": c.reqID, "impact": c.impID, "outcome": "verified",
-			"method": "automatic", "collector": ev.Collector, "check": c.check, "evidence": ev.Ref, "note": note, "links": links,
+		// Mappa di proposito: la firma è l'hash del JSON con le chiavi in ordine alfabetico, e quell'ordine non va cambiato.
+		signed, _ := json.Marshal(map[string]any{"verification": id, "requirement": c.RequirementID, "impact": c.ImpactID, "outcome": "verified",
+			"method": "automatic", "collector": ev.Collector, "check": c.Check, "evidence": ev.Ref, "note": note, "links": links,
 			"at": at.Format(time.RFC3339Nano)})
 		sum := sha256.Sum256(signed)
 		signature := hex.EncodeToString(sum[:])
-		if _, err := tx.Exec(ctx, `insert into requirement_verifications (tenant_id, id, requirement_id, impact_id, outcome, method, collector,
-			note, links, verified_at, signature)
-			values (app_tenant(), $1, $2, $3, 'verified', 'automatic', $4, $5, $6, $7, $8)`,
-			id, c.reqID, c.impID, ev.Collector, note, links, at, signature); err != nil {
+		if err := q.InsertAutomaticVerification(ctx, reqsql.InsertAutomaticVerificationParams{ID: id, RequirementID: c.RequirementID, ImpactID: c.ImpactID,
+			Collector: ev.Collector, Note: note, Links: links, VerifiedAt: at, Signature: signature}); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `update applicability set progress = 'verified', verified_by = null, verified_at = $3, last_verification_id = $4, updated_at = now()
-			where requirement_element_id = $1 and target_element_id = $2`, c.reqID, c.impID, at, id); err != nil {
+		if err := q.MarkCellVerifiedAutomatically(ctx, reqsql.MarkCellVerifiedAutomaticallyParams{RequirementID: c.RequirementID, ImpactID: c.ImpactID,
+			VerifiedAt: at, VerificationID: id}); err != nil {
 			return nil, err
 		}
-		if err := engine.AddActivity(ctx, tx, c.reqID, actor.MemberID, "verification", "verified",
-			map[string]any{"impact": c.impKey, "signature": signature, "method": "automatic", "check": c.check, "links": len(links)}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, c.RequirementID, actor.MemberID, "verification", "verified",
+			automaticVerificationActivity{Impact: c.ImpactKey, Signature: signature, Method: "automatic", Check: c.Check, Links: len(links)}, nil); err != nil {
 			return nil, err
 		}
-		if err := audited(ctx, tx, actor, "requirement.verify", TypeKey, c.reqID, map[string]any{"verification": id, "impact": c.impID,
-			"outcome": "verified", "method": "automatic", "collector": ev.Collector, "check": c.check, "evidence": ev.Ref, "signature": signature}); err != nil {
+		if err := audited(ctx, tx, actor, "requirement.verify", TypeKey, c.RequirementID, automaticVerificationAudit{Verification: id, Impact: c.ImpactID,
+			Outcome: "verified", Method: "automatic", Collector: ev.Collector, Check: c.Check, Evidence: ev.Ref, Signature: signature}); err != nil {
 			return nil, err
 		}
-		touched[c.reqID] = true
-		out = append(out, AutoVerified{RequirementKey: c.reqKey, ImpactKey: c.impKey, Check: c.check, VerificationID: id})
+		touched[c.RequirementID] = true
+		out = append(out, AutoVerified{RequirementKey: c.RequirementKey, ImpactKey: c.ImpactKey, Check: c.Check, VerificationID: id})
 	}
 	for reqID := range touched {
 		if err := s.syncPhase(ctx, tx, actor, reqID); err != nil {
 			return nil, err
 		}
-		if err := s.notifyRole(ctx, tx, actor, reqID, RoleOwner, map[string]any{"event": "verified", "method": "automatic"}); err != nil {
+		if err := s.notifyRole(ctx, tx, actor, reqID, RoleOwner, automaticVerifiedNotice{Event: "verified", Method: "automatic"}); err != nil {
 			return nil, err
 		}
 	}

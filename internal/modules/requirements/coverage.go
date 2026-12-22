@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/requirements/internal/reqsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -77,12 +78,16 @@ func (s *Service) loadCells(ctx context.Context, tx pgx.Tx, where string, args .
 	// il pianificatore stima una riga per tabella e può annidare elementi × requisiti × celle: decine di secondi e il
 	// timeout. Partendo dalla cella (c.target_element_id) decide lui.
 	if !strings.HasPrefix(where, "c.") {
-		var prev string
-		if err := tx.QueryRow(ctx, `select current_setting('join_collapse_limit'), set_config('join_collapse_limit', '1', true)`).Scan(&prev, new(string)); err != nil {
+		q := reqsql.New(tx)
+		limited, err := q.LimitJoinReordering(ctx)
+		if err != nil {
 			return nil, err
 		}
-		defer tx.Exec(context.WithoutCancel(ctx), `select set_config('join_collapse_limit', $1, true)`, prev) //nolint:errcheck
+		defer q.RestoreJoinReordering(context.WithoutCancel(ctx), limited.Previous) //nolint:errcheck
 	}
+	// Il frammento where è scelto da un insieme chiuso (per requisito, per richiesta, per progetto, per impatto) e
+	// il resto della select è comune: sqlc non compone i frammenti, e una sola query con filtri facoltativi
+	// cambierebbe il piano che qui si guida a mano con l'ordine dei join.
 	rows, err := tx.Query(ctx, selectCells+" where "+where+" order by x.scope desc, re.number, ie.number", args...)
 	if err != nil {
 		return nil, err
@@ -341,20 +346,18 @@ func (s *Service) impactFacts(ctx context.Context, tx pgx.Tx, el *engine.Element
 var originNames = map[string]string{"prescription": "prescrizione", "catalog": "catalogo", "manual": "manuale", "questionnaire": "questionario"}
 
 func (s *Service) requirementFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
-	var stage, scope, origin, category, method string
-	err := tx.QueryRow(ctx, `select stage, scope, origin, category, verification_method from ext_requirement where element_id = $1`, el.ID).
-		Scan(&stage, &scope, &origin, &category, &method)
+	r, err := reqsql.New(tx).RequirementFacts(ctx, el.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	f.Set("stage", stage)
-	f.Set("scope", scope, map[string]string{"project": "progetto", "application": "applicazione"}[scope])
-	f.Set("origin", origin, originNames[origin])
-	f.Set("category", category)
-	f.Set("verification", method, map[string]string{"manual": "manuale", "evidence": "evidenza", "pentest": "pentest", "audit": "audit"}[method])
+	f.Set("stage", r.Stage)
+	f.Set("scope", r.Scope, map[string]string{"project": "progetto", "application": "applicazione"}[r.Scope])
+	f.Set("origin", r.Origin, originNames[r.Origin])
+	f.Set("category", r.Category)
+	f.Set("verification", r.VerificationMethod, map[string]string{"manual": "manuale", "evidence": "evidenza", "pentest": "pentest", "audit": "audit"}[r.VerificationMethod])
 	return nil
 }
 
@@ -493,27 +496,7 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	// Colonne: gli impatti attivi della richiesta, oppure i work package attivi del progetto (anche
 	// senza requisiti), nell'ordine.
-	colSQL := `select e.id::text, e.ref, ap.title, coalesce(t.name, ''), coalesce(o.name, '')
-		from scope_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
-		where x.request_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
-	if req.TypeKey == ProjectType {
-		colSQL = `select e.id::text, e.ref, coalesce(ap.title, e.title), coalesce(t.name, ''), coalesce(o.name, '')
-		from ext_work_package x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		left join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = x.tenant_id and ap.id = x.application_id
-		left join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
-		where x.project_id = $1 and coalesce(o.category, '') <> 'cancelled' order by e.number`
-	}
-	crows, err := tx.Query(ctx, colSQL, req.ID)
-	if err != nil {
-		return nil, err
-	}
-	all, err := pgx.CollectRows(crows, pgx.RowToStructByPos[MatrixColumn])
+	all, err := s.matrixColumns(ctx, tx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -623,6 +606,26 @@ func (s *Service) Matrix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	return m, err
 }
 
+// matrixColumns sono gli impatti attivi della richiesta, oppure i work package attivi del progetto (anche
+// senza requisiti), nell'ordine.
+func (s *Service) matrixColumns(ctx context.Context, tx pgx.Tx, req *engine.Element) ([]MatrixColumn, error) {
+	q := reqsql.New(tx)
+	if req.TypeKey == ProjectType {
+		rows, err := q.MatrixWorkPackageColumns(ctx, req.ID)
+		out := make([]MatrixColumn, len(rows))
+		for i, r := range rows {
+			out[i] = MatrixColumn(r)
+		}
+		return out, err
+	}
+	rows, err := q.MatrixImpactColumns(ctx, req.ID)
+	out := make([]MatrixColumn, len(rows))
+	for i, r := range rows {
+		out[i] = MatrixColumn(r)
+	}
+	return out, err
+}
+
 func rowHasStatus(r *MatrixRow, status string) bool {
 	if r.Status == status {
 		return true
@@ -684,18 +687,21 @@ type GateImpact struct {
 	Summary    Summary `json:"summary"`
 }
 
+// GateApplication è l'applicazione di cui il gate valuta il rilascio.
+type GateApplication struct {
+	ID    string `json:"id"`
+	Key   string `json:"key"`
+	Code  string `json:"code"`
+	Title string `json:"title"`
+}
+
 // GateResult è la risposta del gate di rilascio.
 type GateResult struct {
-	Allowed     bool `json:"allowed"`
-	Application struct {
-		ID    string `json:"id"`
-		Key   string `json:"key"`
-		Code  string `json:"code"`
-		Title string `json:"title"`
-	} `json:"application"`
-	Impacts   []GateImpact `json:"impacts"`
-	Reasons   []string     `json:"reasons"`
-	CheckedAt time.Time    `json:"checked_at"`
+	Allowed     bool            `json:"allowed"`
+	Application GateApplication `json:"application"`
+	Impacts     []GateImpact    `json:"impacts"`
+	Reasons     []string        `json:"reasons"`
+	CheckedAt   time.Time       `json:"checked_at"`
 }
 
 // ReleaseGate dice se un'applicazione può andare in produzione: per la richiesta indicata,
@@ -713,8 +719,8 @@ func (s *Service) ReleaseGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		impacts[i] = g.Impact
 		missing += len(g.Summary.Missing)
 	}
-	if err := audited(ctx, tx, actor, "release_gate.check", "application", res.Application.ID, map[string]any{
-		"allowed": res.Allowed, "request": request, "impacts": impacts, "missing": missing}); err != nil {
+	if err := audited(ctx, tx, actor, "release_gate.check", "application", res.Application.ID,
+		releaseGateAudit{Allowed: res.Allowed, Request: request, Impacts: impacts, Missing: missing}); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -724,14 +730,8 @@ func (s *Service) ReleaseGate(ctx context.Context, tx pgx.Tx, actor engine.Actor
 // sono collegati a nessun impatto: il gate non li può verificare (deroghe e «non applicabile»
 // esclusi). Succede quando la richiesta non ha impatti, come nel modello «Demand snello».
 func (s *Service) UnappliedCount(ctx context.Context, tx pgx.Tx, requestID string) (int, error) {
-	var n int
-	err := tx.QueryRow(ctx, `select count(*) from ext_requirement r
-		join elements e on e.tenant_id = r.tenant_id and e.id = r.element_id and e.deleted_at is null
-		where (r.request_id = $1 or r.project_id in (select pr.project_id from project_requests pr where pr.request_id = $1))
-		  and r.stage not in ('waived', 'not_applicable')
-		  and not exists (select 1 from applicability a where a.tenant_id = r.tenant_id and a.requirement_element_id = r.element_id)`,
-		requestID).Scan(&n)
-	return n, err
+	n, err := reqsql.New(tx).UnappliedRequirements(ctx, requestID)
+	return int(n), err
 }
 
 // GateCheck è la valutazione del gate dei requisiti senza scrivere nell'audit: la usa il gate
@@ -742,38 +742,21 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, engine.Required("application", "indica l'applicazione (codice del catalogo, chiave o id)")
 	}
 	res := &GateResult{Impacts: []GateImpact{}, Reasons: []string{}, CheckedAt: s.Now().UTC().Truncate(time.Second)}
-	err := tx.QueryRow(ctx, `select e.id::text, e.ref, coalesce(a.code, ''), e.title
-		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'application'
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (lower(a.code) = lower($1) or e.id::text = $1 or e.id = element_ref_id($1))
-		limit 1`, application).Scan(&res.Application.ID, &res.Application.Key, &res.Application.Code, &res.Application.Title)
+	q := reqsql.New(tx)
+	app, err := q.GateApplication(ctx, application)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	q := `select ie.id::text from scope_impacts x
-		join elements ie on ie.tenant_id = x.tenant_id and ie.id = x.element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
-		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		join elements re on re.tenant_id = x.tenant_id and re.id = x.request_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
-		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
-		where x.application_id = $1 and coalesce(io.category, '') <> 'cancelled'`
-	args := []any{res.Application.ID}
+	res.Application = GateApplication(app)
+	var ids []string
 	if request != "" {
-		q += ` and (re.id::text = $2 or re.id = element_ref_id($2))`
-		args = append(args, request)
+		ids, err = q.GateImpactsOfRequest(ctx, reqsql.GateImpactsOfRequestParams{ApplicationID: res.Application.ID, Request: request})
 	} else {
-		q += ` and coalesce(io.category, '') <> 'done' and coalesce(ro.category, '') not in ('done', 'cancelled')`
+		ids, err = q.GateImpactsInProgress(ctx, res.Application.ID)
 	}
-	q += ` order by re.number, ie.number`
-	irows, err := tx.Query(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(irows, pgx.RowTo[string])
 	if err != nil {
 		return nil, err
 	}
@@ -835,30 +818,9 @@ func (s *Service) GateCheck(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // legati alla richiesta indicata oppure (senza richiesta) dei progetti in corso. Così il gate vede i
 // requisiti che stanno solo sul progetto, senza nessun impatto sulla richiesta.
 func (s *Service) gateWorkPackages(ctx context.Context, tx pgx.Tx, applicationID, request string) ([]string, error) {
-	q := `select w.element_id::text from ext_work_package w
-		join elements we on we.tenant_id = w.tenant_id and we.id = w.element_id and we.deleted_at is null and (we.confidential_root_id is null or conf_viewer_ok(we.confidential_root_id))
-		join spaces ws on ws.tenant_id = we.tenant_id and ws.id = we.space_id
-		left join options wo on wo.tenant_id = we.tenant_id and wo.id = we.state_id
-		join elements pe on pe.tenant_id = w.tenant_id and pe.id = w.project_id and pe.deleted_at is null and (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id))
-		left join options po on po.tenant_id = pe.tenant_id and po.id = pe.state_id
-		where w.application_id = $1 and coalesce(wo.category, '') <> 'cancelled'
-		  and exists (select 1 from applicability c where c.tenant_id = w.tenant_id and c.target_element_id = w.element_id and c.requirement_element_id is not null)`
-	args := []any{applicationID}
+	q := reqsql.New(tx)
 	if request != "" {
-		q += ` and exists (select 1 from project_requests pr join elements re on re.tenant_id = pr.tenant_id and re.id = pr.request_id
-			where pr.project_id = w.project_id and (re.id::text = $2 or re.id = element_ref_id($2)))`
-		args = append(args, request)
-	} else {
-		// Senza richiesta il gate non sa che cosa contiene il rilascio: conta il lavoro iniziato e non chiuso.
-		// Un work package ancora da pianificare o proposto non può avere codice nel rilascio: un
-		// progetto ancora in pianificazione non blocca, per esempio, la correzione d'emergenza della stessa
-		// applicazione.
-		q += ` and coalesce(wo.category, '') not in ('done', 'todo') and coalesce(po.category, '') not in ('done', 'cancelled')`
+		return q.GateWorkPackagesOfRequest(ctx, reqsql.GateWorkPackagesOfRequestParams{ApplicationID: applicationID, Request: request})
 	}
-	q += ` order by pe.number, we.number`
-	rows, err := tx.Query(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return q.GateWorkPackagesInProgress(ctx, applicationID)
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/requirements/internal/reqsql"
 )
 
 // Matrice a pagine (benchmark 2026-11-24, 300 requisiti × 30 impatti = 9.000 celle: 681 ms e
@@ -16,17 +17,11 @@ import (
 // 9.000), con le stesse regole di cellRow.status e di summarize; il dettaglio delle celle si
 // legge solo per i requisiti della pagina. Il riepilogo riguarda sempre tutta la matrice.
 
-// reqAgg è un requisito con lo stato aggregato delle sue celle.
-type reqAgg struct {
-	ID, Key, Title, Scope, Category, Stage, Phase, Origin, Method string
-	// Celle visibili (impatto tra le colonne) non «non applicabili»: quante e peggior grado.
-	Visible, Worst int
-	// Stati presenti tra le celle visibili (anche «non applicabili»), per il filtro per stato.
-	Present []string
-	// Celle pertinenti al riepilogo: quante, peggior grado, se una ha la deroga scaduta.
-	Cells, WorstCell int
-	Expired          bool
-}
+// reqAgg è un requisito con lo stato aggregato delle sue celle: sulle celle visibili (impatto tra le colonne)
+// non «non applicabili» contano Visible e il peggior grado Worst, Present sono gli stati presenti (anche «non
+// applicabili», per il filtro per stato); sulle celle pertinenti al riepilogo Cells, WorstCell e Expired (una
+// deroga scaduta).
+type reqAgg = reqsql.RequirementAggregatesRow
 
 // MatrixMissing: requisiti mancanti elencati nel riepilogo della matrice a pagine.
 const MatrixMissing = 25
@@ -34,54 +29,13 @@ const MatrixMissing = 25
 // statusByRank: i gradi di stato (statusRank) in ordine.
 var statusByRank = []string{"proposed", "open", "to_verify", "waived", "verified"}
 
-// Le espressioni ripetono cellRow.status, hasCell, relevant ed exceptionExpired. $2 è il giorno.
-// Le celle si leggono solo sugli impatti vivi della richiesta ($3: gli id delle colonne senza il
-// filtro per team, già letti da Matrix): non annullati e non cancellati, quindi senza un join
-// per cella su impatto, stato, ext_impact e team (9.000 celle: da 40 a 20 ms).
-const (
-	aggStatus = `case when c.status = 'not_applicable' or x.stage = 'not_applicable' then 'not_applicable'
-		when c.progress = 'verified' then 'verified'
-		when c.progress = 'waived' and ex.stage = 'approved' and ex.expires_on >= $2::date then 'waived'
-		when c.progress = 'to_verify' then 'to_verify'
-		when x.stage = 'proposed' then 'proposed' else 'open' end`
-	aggRelevant = `(c.id is not null and coalesce(c.status, '') <> 'not_applicable' and x.stage <> 'not_applicable')`
-	// Visibile: l'impatto è una colonna della matrice dopo il filtro per team ($4).
-	aggVisible = `(c.id is not null and c.target_element_id = any($4::uuid[]))`
-	aggExpired = `(c.exception_id is not null and coalesce(c.progress, '') <> 'verified' and (ex.stage = 'expired'
-		or (ex.stage = 'approved' and ex.expires_on is not null and ex.expires_on < $2::date)))`
-)
-
 func (s *Service) loadAggs(ctx context.Context, tx pgx.Tx, requestID string, today time.Time, live, visible []string) ([]reqAgg, error) {
 	// L'aggregazione sulle celle gira su poche colonne (ordinare 9.000 righe larghe costava 16 ms);
-	// requisito, chiave e fase si uniscono dopo, sulle 300 righe già aggregate.
-	rows, err := tx.Query(ctx, `
-		select g.rid::text, re.ref, re.title, g.scope, g.category, g.stage, coalesce(ro.name, ''), g.origin, g.method,
-		       g.visible, g.worst, g.present, g.cells, g.worst_cell, g.expired
-		from (
-			select x.tenant_id, x.element_id as rid, x.scope, x.category, x.stage, x.origin, x.verification_method as method,
-			       count(*) filter (where `+aggVisible+` and a.st <> 'not_applicable')::int as visible,
-			       coalesce(min(b.rk) filter (where `+aggVisible+` and a.st <> 'not_applicable'), -1)::int as worst,
-			       coalesce(array_agg(distinct a.st) filter (where `+aggVisible+`), '{}') as present,
-			       count(*) filter (where `+aggRelevant+`)::int as cells,
-			       coalesce(min(b.rk) filter (where `+aggRelevant+`), -1)::int as worst_cell,
-			       coalesce(bool_or(`+aggExpired+`) filter (where `+aggRelevant+`), false) as expired
-			from ext_requirement x
-			left join applicability c on c.tenant_id = x.tenant_id and c.requirement_element_id = x.element_id
-			                         and c.target_element_id = any($3::uuid[])
-			left join ext_exception ex on ex.tenant_id = c.tenant_id and ex.element_id = c.exception_id
-			cross join lateral (select `+aggStatus+` as st) a
-			cross join lateral (select case a.st when 'proposed' then 0 when 'open' then 1 when 'to_verify' then 2 when 'waived' then 3 when 'verified' then 4 else 5 end as rk) b
-			where x.request_id = $1 and x.project_id is null
-			group by x.tenant_id, x.element_id
-		) g
-		join elements re on re.tenant_id = g.tenant_id and re.id = g.rid and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
-		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
-		order by g.scope desc, re.number`, requestID, today.Format(time.DateOnly), live, visible)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[reqAgg])
+	// requisito, chiave e fase si uniscono dopo, sulle 300 righe già aggregate. Le celle si leggono solo
+	// sugli impatti vivi della richiesta (live: gli id delle colonne senza il filtro per team, già letti da
+	// Matrix): non annullati e non cancellati, quindi senza un join per cella su impatto, stato, ext_impact
+	// e team (9.000 celle: da 40 a 20 ms).
+	return reqsql.New(tx).RequirementAggregates(ctx, reqsql.RequirementAggregatesParams{RequestID: requestID, Today: today, LiveIds: live, VisibleIds: visible})
 }
 
 // matrixPage è Matrix con le righe a pagine: m ha già colonne e team, colIdx le colonne per impatto.

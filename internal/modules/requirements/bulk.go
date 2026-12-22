@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/requirements/internal/reqsql"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -51,12 +52,13 @@ type BulkApplicationCount struct {
 
 // BulkResult è l'esito di un'azione in blocco (o la sua anteprima).
 type BulkResult struct {
-	DryRun       bool                   `json:"dry_run"`
-	Action       string                 `json:"action,omitempty"`
-	Done         []BulkLine             `json:"done"`
-	Verified     []BulkLine             `json:"verified"`
-	Rejected     []BulkLine             `json:"rejected"`
-	Skipped      []BulkLine             `json:"skipped"`
+	DryRun   bool       `json:"dry_run"`
+	Action   string     `json:"action,omitempty"`
+	Done     []BulkLine `json:"done"`
+	Verified []BulkLine `json:"verified"`
+	Rejected []BulkLine `json:"rejected"`
+	Skipped  []BulkLine `json:"skipped"`
+	// Counts: le chiavi dipendono dall'azione (done e requirements; verified, rejected e requirements), quindi resta una mappa.
 	Counts       map[string]int         `json:"counts"`
 	Applications []BulkApplicationCount `json:"applications"`
 	Message      string                 `json:"message"`
@@ -98,8 +100,7 @@ func (s *Service) resolveIDs(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		var id string
 		var err error
 		if app {
-			err = tx.QueryRow(ctx, `select e.id::text from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-				where e.deleted_at is null and (lower(a.code) = lower($1) or e.id = element_ref_id($1) or e.id::text = $1) limit 1`, r).Scan(&id)
+			id, err = reqsql.New(tx).ResolveApplication(ctx, r)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, engine.NotFound("applications", "application", "l'applicazione %q non è nel catalogo", r)
 			}
@@ -293,12 +294,12 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 				continue
 			}
 			if !in.DryRun {
-				tag, err := tx.Exec(ctx, `update applicability set progress = 'to_verify', implemented_by = $3, implemented_at = now(), implementation_note = $4, updated_at = now()
-					where requirement_element_id = $1 and target_element_id = $2 and progress = 'open'`, r.ReqID, r.ImpactID, sqlval.Nullable(actor.MemberID), in.Note)
+				n, err := reqsql.New(tx).MarkOpenCellReady(ctx, reqsql.MarkOpenCellReadyParams{RequirementID: r.ReqID, ImpactID: r.ImpactID,
+					ImplementedBy: sqlval.OptionalString(actor.MemberID), Note: in.Note})
 				if err != nil {
 					return nil, err
 				}
-				if tag.RowsAffected() == 0 {
+				if n == 0 {
 					skip(r, SkipNotAllowed)
 					continue
 				}
@@ -323,10 +324,10 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	res.Counts["requirements"] = len(reqs)
 	res.Message = i18n.T(lang, "requirements.bulk."+in.Action+boolWord(in.DryRun), i18n.P{"done": len(res.Done), "skipped": len(res.Skipped)})
 	if !in.DryRun && len(res.Done) > 0 {
-		if err := audited(ctx, tx, actor, "requirement.bulk_"+in.Action, "element", el.ID, map[string]any{"done": len(res.Done), "skipped": len(res.Skipped), "note": in.Note}); err != nil {
+		if err := audited(ctx, tx, actor, "requirement.bulk_"+in.Action, "element", el.ID, bulkAudit{Done: len(res.Done), Skipped: len(res.Skipped), Note: in.Note}); err != nil {
 			return nil, err
 		}
-		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "bulk_"+in.Action, map[string]any{"done": len(res.Done), "skipped": len(res.Skipped)}, nil); err != nil {
+		if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "bulk_"+in.Action, bulkActivity{Done: len(res.Done), Skipped: len(res.Skipped)}, nil); err != nil {
 			return nil, err
 		}
 	}

@@ -275,6 +275,7 @@ func generatedQueries(pkg string, src []byte) bool {
 		"internal/platform/admin/internal/membersql",
 		"internal/platform/admin/internal/rolesql",
 		"internal/platform/admin/internal/idpsql",
+		"internal/modules/requirements/internal/reqsql",
 		"internal/modules/testmgmt/internal/testsql",
 		"internal/modules/sandbox/internal/sandboxsql",
 		"internal/modules/importer/internal/importsql",

@@ -58,8 +58,8 @@ func TestCheckIn(t *testing.T) {
 }
 
 func TestSmallHelpers(t *testing.T) {
-	if nullableInt(0) != nil || nullableInt(3) != 3 {
-		t.Error("nullableInt")
+	if v := optionalInt32(3); optionalInt32(0) != nil || v == nil || *v != 3 {
+		t.Error("optionalInt32")
 	}
 	if r := reader(""); r.MemberID != "00000000-0000-0000-0000-000000000000" || !r.Has("element.read") || r.Has("element.write") {
 		t.Errorf("reader senza id: %+v", r)

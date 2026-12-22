@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +18,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
+	"regia/internal/modules/requirements/internal/reqsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -54,16 +54,7 @@ func implementer(ctx context.Context, tx pgx.Tx, impactID, memberID string, impl
 	if implementedBy != nil && *implementedBy == memberID {
 		return true, nil
 	}
-	var ok bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from scope_impacts x join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
-			where x.element_id = $1 and (t.manager_id = $2 or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $2)))
-		or exists (select 1 from ext_work_package x join org_units t on t.tenant_id = x.tenant_id and t.id = x.team_id
-			where x.element_id = $1 and (t.manager_id = $2 or exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $2)))
-		or exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-			where sh.element_id = $1 and r.key = 'team_lead'
-			  and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2))`,
-		impactID, memberID).Scan(&ok)
-	return ok, err
+	return reqsql.New(tx).IsImplementer(ctx, reqsql.IsImplementerParams{ImpactID: impactID, MemberID: memberID})
 }
 
 // ---------------------------------------------------------------------------
@@ -90,7 +81,7 @@ type Info struct {
 	Prescription  *string `json:"prescription"`
 	CatalogKey    *string `json:"catalog_key"`
 	CatalogName   *string `json:"catalog_name"`
-	CatalogVer    *int    `json:"catalog_version"`
+	CatalogVer    *int32  `json:"catalog_version"`
 	CatalogItem   *string `json:"catalog_item"`
 	BaselineKey   *string `json:"baseline_key"`
 	Method        string  `json:"verification_method"`
@@ -109,40 +100,16 @@ type Info struct {
 	WorkPackageKey *string `json:"work_package_key"`
 }
 
-const selectInfo = `
-	select x.element_id::text, e.ref, e.title, e.body_text, x.scope, x.origin, x.category, x.stage, coalesce(o.name, ''),
-	       coalesce(x.request_id::text, ''), coalesce(re.ref, ''), coalesce(re.title, ''),
-	       (select ie.ref from elements ie join spaces ss on ss.tenant_id = ie.tenant_id and ss.id = ie.space_id where (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.id = coalesce(x.work_package_id, x.impact_id)),
-	       (select ap.title from elements ap where (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.id =
-	         coalesce((select xi.application_id from ext_impact xi where xi.element_id = x.impact_id), (select xw.application_id from ext_work_package xw where xw.element_id = x.work_package_id))),
-	       (select ve.ref from elements ve join spaces ss on ss.tenant_id = ve.tenant_id and ss.id = ve.space_id where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
-	       (select ve.title from elements ve where (ve.confidential_root_id is null or conf_viewer_ok(ve.confidential_root_id)) and ve.id = x.review_id),
-	       (select p.text from review_prescriptions p where p.id = x.prescription_id),
-	       x.catalog_key, (select c.name from requirement_catalogs c where c.key = x.catalog_key and c.version = x.catalog_version),
-	       x.catalog_version, x.catalog_item_key, x.baseline_key,
-	       x.verification_method, x.verification_check, x.verification_criterion,
-	       t.name, coalesce(t.code, t.id::text), x.verifier_role, (select r.name from roles r where r.key = x.verifier_role),
-	       to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
-	       x.project_id::text, pe.ref, pe.title, (select we.ref from elements we where we.id = x.work_package_id)
-	from ext_requirement x
-	join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-	join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-	left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-	left join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = x.request_id
-	left join elements pe on (pe.confidential_root_id is null or conf_viewer_ok(pe.confidential_root_id)) and pe.tenant_id = x.tenant_id and pe.id = x.project_id
-	left join org_units t on t.tenant_id = x.tenant_id and t.id = x.verifier_unit_id
-	where x.element_id = $1`
-
 func loadInfo(ctx context.Context, tx pgx.Tx, id string) (*Info, error) {
-	rows, err := tx.Query(ctx, selectInfo, id)
-	if err != nil {
-		return nil, err
-	}
-	in, err := pgx.CollectOneRow(rows, pgx.RowToAddrOfStructByPos[Info])
+	row, err := reqsql.New(tx).RequirementInfo(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return in, err
+	if err != nil {
+		return nil, err
+	}
+	info := Info(row)
+	return &info, nil
 }
 
 // CellCan sono le azioni dell'attore su una cella.
@@ -195,7 +162,7 @@ type VerificationView struct {
 type Evidence struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
-	SHA256 string `json:"sha256"`
+	Sha256 string `json:"sha256"`
 }
 
 // ExceptionSummary è una deroga del requisito.
@@ -321,19 +288,7 @@ func (s *Service) View(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref s
 
 // verifierNames: i nomi di chi ha il ruolo di verificatore sull'elemento (persone e gruppi).
 func verifierNames(ctx context.Context, tx pgx.Tx, elementID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `select coalesce(m.display_name, g.name, '') from role_assignments sh
-		join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 order by 1`, elementID, RoleVerifier)
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if out == nil {
-		out = []string{}
-	}
-	return out, err
+	return reqsql.New(tx).VerifierNames(ctx, reqsql.VerifierNamesParams{ElementID: elementID, RoleKey: RoleVerifier})
 }
 
 // AlignVerifier riallinea il team verificatore del requisito dopo un cambio del ruolo dalla scheda
@@ -341,49 +296,30 @@ func verifierNames(ctx context.Context, tx pgx.Tx, elementID string) ([]string, 
 // il verificatore del requisito, così modifica e card dicono lo stesso. Negli altri casi (persone
 // scelte a mano) la card legge comunque chi ha il ruolo.
 func AlignVerifier(ctx context.Context, tx pgx.Tx, elementID string) error {
-	_, err := tx.Exec(ctx, `update ext_requirement x set verifier_unit_id = t.id, verifier_role = null
-		from org_units t
-		where x.element_id = $1 and t.tenant_id = x.tenant_id
-		  and (select count(*) from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-		       where sh.element_id = $1) = 1
-		  and t.id = (select sh.holder_unit_id from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-		       where sh.element_id = $1 and sh.holder_unit_id is not null limit 1)
-		  and x.verifier_unit_id is distinct from t.id`, elementID, RoleVerifier)
-	return err
+	return reqsql.New(tx).AlignVerifier(ctx, reqsql.AlignVerifierParams{ElementID: elementID, RoleKey: RoleVerifier})
 }
 
 func verifications(ctx context.Context, tx pgx.Tx, requirementID string) ([]VerificationView, error) {
-	rows, err := tx.Query(ctx, `select v.id::text, ie.ref, v.outcome, v.method, v.collector, v.note, v.links, v.attachment_ids::text[],
-		(select ee.ref from elements ee join spaces ss on ss.tenant_id = ee.tenant_id and ss.id = ee.space_id where (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.id = v.evidence_element_id),
-		(select ee.title from elements ee where (ee.confidential_root_id is null or conf_viewer_ok(ee.confidential_root_id)) and ee.id = v.evidence_element_id),
-		m.display_name, v.verified_at, v.signature
-		from requirement_verifications v
-		join elements ie on (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id)) and ie.tenant_id = v.tenant_id and ie.id = v.impact_id
-		join spaces s on s.tenant_id = ie.tenant_id and s.id = ie.space_id
-		left join members m on m.tenant_id = v.tenant_id and m.id = v.verified_by
-		where v.requirement_id = $1 order by v.verified_at desc, v.id`, requirementID)
+	q := reqsql.New(tx)
+	rows, err := q.Verifications(ctx, requirementID)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (VerificationView, error) {
-		var v VerificationView
-		err := r.Scan(&v.ID, &v.ImpactKey, &v.Outcome, &v.Method, &v.Collector, &v.Note, &v.Links, &v.AttIDs, &v.EvidenceKey, &v.EvidenceTtl, &v.By, &v.At, &v.Signature)
-		return v, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	for i := range out {
-		out[i].Attachments = []Evidence{}
-		if len(out[i].AttIDs) == 0 {
+	out := make([]VerificationView, len(rows))
+	for i, r := range rows {
+		out[i] = VerificationView{ID: r.ID, ImpactKey: r.ImpactKey, Outcome: r.Outcome, Method: r.Method, Collector: r.Collector, Note: r.Note,
+			Links: r.Links, Attachments: []Evidence{}, EvidenceKey: r.EvidenceKey, EvidenceTtl: r.EvidenceTitle, By: r.By, At: r.At,
+			Signature: r.Signature, AttIDs: r.AttIds}
+		if len(r.AttIds) == 0 {
 			continue
 		}
-		rows, err := tx.Query(ctx, `select id::text, name, encode(sha256, 'hex') from attachments where id = any($1::uuid[]) order by name`, out[i].AttIDs)
+		atts, err := q.AttachmentsByIDs(ctx, r.AttIds)
 		if err != nil {
 			return nil, err
 		}
-		if out[i].Attachments, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Evidence]); err != nil {
-			return nil, err
+		out[i].Attachments = make([]Evidence, len(atts))
+		for k, a := range atts {
+			out[i].Attachments[k] = Evidence(a)
 		}
 	}
 	return out, nil
@@ -418,8 +354,8 @@ func (in *CreateInput) verifier(ctx context.Context, tx pgx.Tx) (string, error) 
 		return "", engine.InvalidParams("validation.requirements.verification_error", "verification", map[string]any{"detail": msgs[0]}, "%s", msgs[0])
 	}
 	if in.VerifierRole != "" {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", in.VerifierRole).Scan(&ok); err != nil {
+		ok, err := reqsql.New(tx).ObjectRoleExists(ctx, in.VerifierRole)
+		if err != nil {
 			return "", err
 		}
 		if !ok {
@@ -597,44 +533,52 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	}
 	category := info.Category
 	set(&category, in.Category)
-	if _, err := tx.Exec(ctx, `update ext_requirement set category = $2, verification_method = $3, verification_check = $4, verification_criterion = $5,
-		verifier_unit_id = $6, verifier_role = $7 where element_id = $1`,
-		el.ID, category, ci.Method, sqlval.Nullable(ci.Check), ci.Criterion, sqlval.Nullable(teamID), sqlval.Nullable(ci.VerifierRole)); err != nil {
+	q := reqsql.New(tx)
+	if err := q.UpdateRequirementCriterion(ctx, reqsql.UpdateRequirementCriterionParams{ElementID: el.ID, Category: category, VerificationMethod: ci.Method,
+		VerificationCheck: sqlval.OptionalString(ci.Check), VerificationCriterion: ci.Criterion, VerifierUnitID: sqlval.OptionalString(teamID),
+		VerifierRole: sqlval.OptionalString(ci.VerifierRole)}); err != nil {
 		return nil, err
 	}
 	// Chi verifica cambia: si riassegna il ruolo.
 	if in.VerifierTeam != nil || in.VerifierRole != nil {
-		if _, err := tx.Exec(ctx, `delete from role_assignments where element_id = $1 and role_id = (select id from roles where key = $2)`, el.ID, RoleVerifier); err != nil {
+		if err := reassignVerifiers(ctx, tx, actor, el.ID, teamID, ci.VerifierRole, cmp.Or(info.RequestID, sqlval.Deref(info.ProjectID))); err != nil {
 			return nil, err
-		}
-		if teamID != "" {
-			if err := setUnitRole(ctx, tx, actor, el.ID, RoleVerifier, teamID); err != nil {
-				return nil, err
-			}
-		} else {
-			var impID *string
-			if err := tx.QueryRow(ctx, "select coalesce(work_package_id, impact_id)::text from ext_requirement where element_id = $1", el.ID).Scan(&impID); err != nil {
-				return nil, err
-			}
-			hs, err := holdersOf(ctx, tx, []string{ci.VerifierRole}, sqlval.Deref(impID), cmp.Or(info.RequestID, sqlval.Deref(info.ProjectID)))
-			if err != nil {
-				return nil, err
-			}
-			for _, h := range hs {
-				if err := h.assign(ctx, tx, actor, el.ID, RoleVerifier); err != nil {
-					return nil, err
-				}
-			}
 		}
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "criterion",
-		map[string]any{"category": category, "method": ci.Method, "criterion": ci.Criterion}, nil); err != nil {
+		criterionActivity{Category: category, Method: ci.Method, Criterion: ci.Criterion}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "requirement.update", TypeKey, el.ID, map[string]any{"method": ci.Method, "verifier_team": teamID, "verifier_role": ci.VerifierRole, "scope": scopeNow}); err != nil {
+	if err := audited(ctx, tx, actor, "requirement.update", TypeKey, el.ID, requirementUpdateAudit{Method: ci.Method, VerifierTeam: teamID, VerifierRole: ci.VerifierRole, Scope: scopeNow}); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
+}
+
+// reassignVerifiers toglie i verificatori del requisito e dà il ruolo al team scelto o ai titolari del ruolo indicato
+// sulla cella (o, in mancanza, sull'oggetto principale).
+func reassignVerifiers(ctx context.Context, tx pgx.Tx, actor engine.Actor, requirementID, teamID, role, mainID string) error {
+	q := reqsql.New(tx)
+	if err := q.DeleteRoleAssignments(ctx, reqsql.DeleteRoleAssignmentsParams{ElementID: requirementID, RoleKey: RoleVerifier}); err != nil {
+		return err
+	}
+	if teamID != "" {
+		return setUnitRole(ctx, tx, actor, requirementID, RoleVerifier, teamID)
+	}
+	impID, err := q.CellImpactOrWorkPackage(ctx, requirementID)
+	if err != nil {
+		return err
+	}
+	hs, err := holdersOf(ctx, tx, []string{role}, sqlval.Deref(impID), mainID)
+	if err != nil {
+		return err
+	}
+	for _, h := range hs {
+		if err := h.assign(ctx, tx, actor, requirementID, RoleVerifier); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // changeScope cambia l'ambito di un requisito di richiesta, ancora proposto o accettato: da «tutta la richiesta» a
@@ -650,8 +594,9 @@ func (s *Service) changeScope(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if scope != "project" && scope != "application" {
 		return "", engine.InvalidValue("scope", "ambito non ammesso (project, application)")
 	}
-	var cur *string
-	if err := tx.QueryRow(ctx, "select impact_id::text from ext_requirement where element_id = $1 for update", el.ID).Scan(&cur); err != nil {
+	q := reqsql.New(tx)
+	cur, err := q.RequirementImpactForUpdate(ctx, el.ID)
+	if err != nil {
 		return "", err
 	}
 	impID := ""
@@ -679,53 +624,42 @@ func (s *Service) changeScope(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		newParent = impID
 	}
 	// Il requisito si sposta sotto un altro elemento: la riservatezza dev'essere la stessa (altrimenti si cambierebbe chi lo vede).
-	var sameConf bool
-	if err := tx.QueryRow(ctx, `select e.confidential_root_id is not distinct from p.confidential_root_id
-		from elements e, elements p where e.id = $1 and p.id = $2::uuid`, el.ID, newParent).Scan(&sameConf); err != nil {
+	sameConf, err := q.SameConfidentiality(ctx, reqsql.SameConfidentialityParams{ElementID: el.ID, ParentID: newParent})
+	if err != nil {
 		return "", err
 	}
 	if !sameConf {
 		return "", engine.InvalidCode("validation.requirements.scope_confidential", "scope", "il nuovo ambito ha una riservatezza diversa: l'ambito non si cambia")
 	}
 	if scope == "application" {
-		var worked int
-		if err := tx.QueryRow(ctx, `select count(*)::int from applicability a
-			where a.requirement_element_id = $1 and a.target_element_id <> $2::uuid
-			  and (a.progress <> 'open' or a.status <> 'applicable' or a.exception_id is not null or a.implemented_by is not null
-			       or a.last_verification_id is not null
-			       or exists (select 1 from requirement_verifications v where v.requirement_id = a.requirement_element_id and v.impact_id = a.target_element_id))`,
-			el.ID, impID).Scan(&worked); err != nil {
+		worked, err := q.CountWorkedCells(ctx, reqsql.CountWorkedCellsParams{RequirementID: el.ID, ImpactID: impID})
+		if err != nil {
 			return "", err
 		}
 		if worked > 0 {
 			return "", engine.InvalidParams("validation.requirements.scope_cells_worked", "scope", map[string]any{"count": worked},
 				"%d celle sono già lavorate (realizzate, verificate o coperte da deroga) e non si perdono: l'ambito non si restringe", worked)
 		}
-		if _, err := tx.Exec(ctx, "delete from applicability where requirement_element_id = $1 and target_element_id <> $2::uuid", el.ID, impID); err != nil {
+		if err := q.DeleteOtherCells(ctx, reqsql.DeleteOtherCellsParams{RequirementID: el.ID, ImpactID: impID}); err != nil {
 			return "", err
 		}
 		if err := addCell(ctx, tx, el.ID, info.RequestID, "", impID); err != nil {
 			return "", err
 		}
-	} else if _, err := tx.Exec(ctx, `insert into applicability (tenant_id, id, requirement_element_id, request_id, target_element_id, status, progress)
-		select app_tenant(), gen_random_uuid(), $1, $2, x.element_id, 'applicable', 'open'
-		from scope_impacts x join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-		where x.request_id = $2 and coalesce(o.category, '') <> 'cancelled'
-		on conflict do nothing`, el.ID, info.RequestID); err != nil {
+	} else if err := q.AddRequestCells(ctx, reqsql.AddRequestCellsParams{RequirementID: el.ID, RequestID: info.RequestID}); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, "update ext_requirement set scope = $2, impact_id = $3::uuid where element_id = $1", el.ID, scope, sqlval.Nullable(impID)); err != nil {
+	if err := q.SetRequirementScope(ctx, reqsql.SetRequirementScopeParams{ElementID: el.ID, Scope: scope, ImpactID: sqlval.OptionalString(impID)}); err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && pe.Code == "23505" {
 			return "", engine.InvalidCode("validation.requirements.scope_duplicate", "scope", "c'è già lo stesso requisito di catalogo sul nuovo ambito")
 		}
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, "update elements set parent_id = $2::uuid where id = $1", el.ID, newParent); err != nil {
+	if err := q.SetElementParent(ctx, reqsql.SetElementParentParams{ElementID: el.ID, ParentID: newParent}); err != nil {
 		return "", err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "scope", map[string]any{"scope": scope}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "scope", scopeActivity{Scope: scope}, nil); err != nil {
 		return "", err
 	}
 	return scope, nil
@@ -744,7 +678,7 @@ func (s *Service) cell(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, 
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := tx.Exec(ctx, "select 1 from applicability where requirement_element_id = $1 and target_element_id = $2 for update", el.ID, imp.ID); err != nil {
+	if err := reqsql.New(tx).LockCell(ctx, reqsql.LockCellParams{RequirementID: el.ID, ImpactID: imp.ID}); err != nil {
 		return nil, nil, err
 	}
 	rows, err := s.loadCells(ctx, tx, "x.element_id = $1 and c.target_element_id = $2", el.ID, imp.ID)
@@ -790,20 +724,20 @@ func (s *Service) Ready(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref,
 	if len(note) > 5000 {
 		return nil, engine.InvalidCode("validation.note_too_long", "note", "nota troppo lunga")
 	}
-	if _, err := tx.Exec(ctx, `update applicability set progress = 'to_verify', implemented_by = $3, implemented_at = now(), implementation_note = $4, updated_at = now()
-		where requirement_element_id = $1 and target_element_id = $2`, el.ID, c.ImpactID, sqlval.Nullable(actor.MemberID), note); err != nil {
+	if err := reqsql.New(tx).MarkCellReady(ctx, reqsql.MarkCellReadyParams{RequirementID: el.ID, ImpactID: c.ImpactID,
+		ImplementedBy: sqlval.OptionalString(actor.MemberID), Note: note}); err != nil {
 		return nil, err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "ready", map[string]any{"impact": c.ImpactKey, "note": note}, nil); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "requirement", "ready", readyActivity{Impact: c.ImpactKey, Note: note}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "requirement.ready", TypeKey, el.ID, map[string]any{"impact": c.ImpactID}); err != nil {
+	if err := audited(ctx, tx, actor, "requirement.ready", TypeKey, el.ID, readyAudit{Impact: c.ImpactID}); err != nil {
 		return nil, err
 	}
 	if err := s.syncPhase(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
-	if err := s.notifyRole(ctx, tx, actor, el.ID, RoleVerifier, map[string]any{"event": "to_verify", "impact": c.ImpactKey, "application": c.Application}); err != nil {
+	if err := s.notifyRole(ctx, tx, actor, el.ID, RoleVerifier, toVerifyNotice{Event: "to_verify", Impact: c.ImpactKey, Application: c.Application}); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -886,16 +820,11 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	if len(links) > 20 || len(in.Attachments) > 20 {
 		return nil, engine.InvalidCode("validation.requirements.evidence_too_many", "evidence", "al massimo 20 link e 20 allegati per verifica")
 	}
-	type att struct{ id, sha string }
-	var atts []att
+	q := reqsql.New(tx)
+	var atts []reqsql.RequirementAttachmentsRow
 	if len(in.Attachments) > 0 {
-		rows, err := tx.Query(ctx, `select id::text, encode(sha256, 'hex') from attachments
-			where element_id = $1 and id::text = any($2) and removed_at is null order by id`, el.ID, in.Attachments)
-		if err != nil {
-			return nil, err
-		}
-		var id, sha string
-		if _, err := pgx.ForEachRow(rows, []any{&id, &sha}, func() error { atts = append(atts, att{id, sha}); return nil }); err != nil {
+		var err error
+		if atts, err = q.RequirementAttachments(ctx, reqsql.RequirementAttachmentsParams{ElementID: el.ID, Ids: in.Attachments}); err != nil {
 			return nil, err
 		}
 		if len(atts) != len(slices.Compact(slices.Sorted(slices.Values(in.Attachments)))) {
@@ -918,42 +847,41 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 	// Firma: SHA-256 del contenuto verificato, di chi lo firma e del momento.
 	attIDs, attSHA := make([]string, len(atts)), make([]string, len(atts))
 	for i, a := range atts {
-		attIDs[i], attSHA[i] = a.id, a.sha
+		attIDs[i], attSHA[i] = a.ID, a.Sha256
 	}
+	// Mappa di proposito: la firma è l'hash del JSON con le chiavi in ordine alfabetico, e quell'ordine non va cambiato.
 	signed, _ := json.Marshal(map[string]any{"verification": id, "requirement": el.ID, "impact": c.ImpactID, "outcome": in.Outcome,
 		"note": in.Note, "links": links, "attachments": attSHA, "evidence": evidenceID, "verifier": actor.MemberID,
 		"at": at.Format(time.RFC3339Nano)})
 	sum := sha256.Sum256(signed)
 	signature := hex.EncodeToString(sum[:])
-	if _, err := tx.Exec(ctx, `insert into requirement_verifications (tenant_id, id, requirement_id, impact_id, outcome, method, note, links,
-		attachment_ids, evidence_element_id, verified_by, verified_at, signature)
-		values (app_tenant(), $1, $2, $3, $4, 'manual', $5, $6, $7::uuid[], $8, $9, $10, $11)`,
-		id, el.ID, c.ImpactID, in.Outcome, in.Note, links, attIDs, sqlval.Nullable(evidenceID), sqlval.Nullable(actor.MemberID), at, signature); err != nil {
+	if err := q.InsertVerification(ctx, reqsql.InsertVerificationParams{ID: id, RequirementID: el.ID, ImpactID: c.ImpactID, Outcome: in.Outcome,
+		Note: in.Note, Links: links, AttachmentIds: attIDs, EvidenceElementID: sqlval.OptionalString(evidenceID),
+		VerifiedBy: sqlval.OptionalString(actor.MemberID), VerifiedAt: at, Signature: signature}); err != nil {
 		return nil, err
 	}
 	if in.Outcome == "verified" {
-		_, err = tx.Exec(ctx, `update applicability set progress = 'verified', verified_by = $3, verified_at = $4, last_verification_id = $5, updated_at = now()
-			where requirement_element_id = $1 and target_element_id = $2`, el.ID, c.ImpactID, sqlval.Nullable(actor.MemberID), at, id)
+		err = q.MarkCellVerified(ctx, reqsql.MarkCellVerifiedParams{RequirementID: el.ID, ImpactID: c.ImpactID,
+			VerifiedBy: sqlval.OptionalString(actor.MemberID), VerifiedAt: at, VerificationID: id})
 	} else {
-		_, err = tx.Exec(ctx, `update applicability set progress = 'open', last_verification_id = $3, updated_at = now()
-			where requirement_element_id = $1 and target_element_id = $2`, el.ID, c.ImpactID, id)
+		err = q.MarkCellRejected(ctx, reqsql.MarkCellRejectedParams{RequirementID: el.ID, ImpactID: c.ImpactID, VerificationID: id})
 	}
 	if err != nil {
 		return nil, err
 	}
 	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "verification", in.Outcome,
-		map[string]any{"impact": c.ImpactKey, "signature": signature, "links": len(links), "attachments": len(atts)}, nil); err != nil {
+		verificationActivity{Impact: c.ImpactKey, Signature: signature, Links: len(links), Attachments: len(atts)}, nil); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, actor, "requirement.verify", TypeKey, el.ID, map[string]any{"verification": id, "impact": c.ImpactID,
-		"outcome": in.Outcome, "signature": signature, "attachments": attSHA, "evidence": evidenceID}); err != nil {
+	if err := audited(ctx, tx, actor, "requirement.verify", TypeKey, el.ID, verificationAudit{Verification: id, Impact: c.ImpactID,
+		Outcome: in.Outcome, Signature: signature, Attachments: attSHA, Evidence: evidenceID}); err != nil {
 		return nil, err
 	}
 	if err := s.syncPhase(ctx, tx, actor, el.ID); err != nil {
 		return nil, err
 	}
 	members := []string{sqlval.Deref(c.ImplementedByID)}
-	if err := s.notifyRole(ctx, tx, actor, el.ID, RoleOwner, map[string]any{"event": in.Outcome, "impact": c.ImpactKey}, members...); err != nil {
+	if err := s.notifyRole(ctx, tx, actor, el.ID, RoleOwner, verifiedNotice{Event: in.Outcome, Impact: c.ImpactKey}, members...); err != nil {
 		return nil, err
 	}
 	return s.View(ctx, tx, actor, el.ID)
@@ -963,7 +891,7 @@ func (s *Service) Verify(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref
 var errSoD = fmt.Errorf("%w: separazione dei compiti, chi realizza il requisito (o fa parte del team dell'impatto) non lo verifica", engine.ErrForbidden)
 
 // notifyRole avvisa i titolari di un ruolo sull'elemento (più i membri indicati).
-func (s *Service) notifyRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role string, payload map[string]any, members ...string) error {
+func (s *Service) notifyRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID, role string, payload any, members ...string) error {
 	hs, err := holdersOf(ctx, tx, []string{role}, elementID)
 	if err != nil {
 		return err
@@ -972,8 +900,8 @@ func (s *Service) notifyRole(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	for _, h := range hs {
 		members, groups = append(append(members, h.member), h.people...), append(groups, h.group)
 	}
-	_, err = notify.Emit(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: elementID, ActorID: actor.MemberID,
-		Members: members, Groups: groups, Payload: payload})
+	_, err = notify.EmitPayload(ctx, tx, notify.Notice{Kind: notify.KindRequirement, ElementID: elementID, ActorID: actor.MemberID,
+		Members: members, Groups: groups}, payload)
 	return err
 }
 
@@ -1020,67 +948,32 @@ func (s *Service) InboxN(ctx context.Context, tx pgx.Tx, actor engine.Actor, lim
 	// paga il join a 13 tabelle.
 	// Il ruolo si risolve prima: con il join Postgres leggeva tutte le assegnazioni dell'attore
 	// (243.000 nel benchmark, 50 ms) invece di partire dall'indice (tenant, ruolo, persona).
-	var roleID string
-	if err := tx.QueryRow(ctx, `select id::text from roles where key = $1`, RoleVerifier).Scan(&roleID); err != nil {
+	q := reqsql.New(tx)
+	roleID, err := q.VerifierRoleID(ctx, RoleVerifier)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return []InboxItem{}, false, nil
 		}
 		return nil, false, err
 	}
-	var verifier bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from role_assignments sh where sh.role_id = $2::uuid and sh.element_id is not null and sh.member_id = $1)
-			or exists (select 1 from role_assignments sh where sh.role_id = $2::uuid and sh.element_id is not null
-			           and sh.group_id in (select gm.group_id from group_members gm where gm.member_id = $1))
-			or exists (select 1 from role_assignments sh where sh.role_id = $2::uuid and sh.element_id is not null
-			           and sh.holder_unit_id in (select member_unit_ids($1)))`,
-		actor.MemberID, roleID).Scan(&verifier); err != nil {
+	verifier, err := q.IsVerifierAnywhere(ctx, reqsql.IsVerifierAnywhereParams{RoleID: roleID, MemberID: actor.MemberID})
+	if err != nil {
 		return nil, false, err
 	}
 	if !verifier {
 		return []InboxItem{}, false, nil
 	}
-	rows, err := tx.Query(ctx, `
-		with mine as (
-			select sh.element_id from role_assignments sh
-			join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = $2
-			where assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1)
-		)
-		select x.element_id::text, e.ref, e.title, x.category, x.scope, ie.ref, ap.title, coalesce(t.name, ''),
-		       re.ref, re.title, im.display_name, coalesce(c.implemented_at, c.updated_at)
-		from applicability c
-		join mine on mine.element_id = c.requirement_element_id
-		join ext_requirement x on x.tenant_id = c.tenant_id and x.element_id = c.requirement_element_id and x.stage <> 'not_applicable'
-		join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join elements ie on ie.tenant_id = c.tenant_id and ie.id = c.target_element_id and ie.deleted_at is null and (ie.confidential_root_id is null or conf_viewer_ok(ie.confidential_root_id))
-		join spaces isp on isp.tenant_id = ie.tenant_id and isp.id = ie.space_id
-		left join options io on io.tenant_id = ie.tenant_id and io.id = ie.state_id
-		left join ext_impact xi on xi.tenant_id = c.tenant_id and xi.element_id = c.target_element_id
-		left join ext_work_package xw on xw.tenant_id = c.tenant_id and xw.element_id = c.target_element_id
-		join elements ap on (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id)) and ap.tenant_id = c.tenant_id and ap.id = coalesce(xi.application_id, xw.application_id)
-		left join org_units t on t.tenant_id = c.tenant_id and t.id = coalesce(xi.team_id, xw.team_id)
-		join elements re on (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) and re.tenant_id = x.tenant_id and re.id = coalesce(x.request_id, x.project_id)
-		join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
-		left join members im on im.tenant_id = c.tenant_id and im.id = c.implemented_by
-		where c.progress = 'to_verify' and c.status = 'applicable' and coalesce(io.category, '') <> 'cancelled'
-		  and c.implemented_by is distinct from $1
-		  and not (t.manager_id is not distinct from $1::uuid)
-		  and not exists (select 1 from unit_members tm where tm.tenant_id = t.tenant_id and tm.unit_id = t.id and tm.member_id = $1)
-		  and not exists (select 1 from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'team_lead'
-		                  where sh.element_id = c.target_element_id
-		                    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $1))
-		order by coalesce(c.implemented_at, c.updated_at), e.number
-		limit `+strconv.Itoa(limit+1), actor.MemberID, RoleVerifier)
+	rows, err := q.VerificationInbox(ctx, reqsql.VerificationInboxParams{RoleKey: RoleVerifier, MemberID: actor.MemberID, RowLimit: int64(limit) + 1})
 	if err != nil {
 		return nil, false, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[InboxItem])
-	if out == nil {
-		out = []InboxItem{}
+	out := make([]InboxItem, len(rows))
+	for i, r := range rows {
+		out[i] = InboxItem(r)
 	}
 	more := len(out) > limit
 	if more {
 		out = out[:limit]
 	}
-	return out, more, err
+	return out, more, nil
 }
