@@ -14,7 +14,7 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/deadlines/i
 - **Definire le classi:** `internal/api/deadlines/waivers.go` (`createWaiverClass`, `updateWaiverClass`), `internal/modules/deadlines/classes.go` (`CreateClass`, `UpdateClass`).
 - **Assegnare la classe a una richiesta:** `internal/modules/deadlines/classes.go` (`Assign`, `Case.Facts`), chiamato dai moduli che aprono una deroga.
 - **Leggere la coda:** `internal/api/deadlines/waivers.go` (`deadlinesQueue`), `internal/modules/deadlines/queue.go` (`List`, `Source`), `sources.go`.
-- **Aggiungere una sorgente:** `internal/modules/deadlines/queue.go` (`Register`); esempi in `internal/modules/grc/deadlines.go` e `internal/modules/risk/deadlines_register.go`.
+- **Aggiungere una sorgente:** `internal/modules/deadlines/queue.go` (`Register`); esempi in `internal/modules/grc/core/deadlines.go` e `internal/modules/risk/deadlines_register.go`.
 
 ## Punti d'ingresso
 

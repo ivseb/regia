@@ -3,45 +3,29 @@ package grc
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/catalog"
+	"regia/internal/modules/grc/core"
+	"regia/internal/modules/grc/coverage"
 	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/strictjson"
 )
 
-// StarterKeys sono i cataloghi dei pacchetti di partenza, nell'ordine in cui si offrono.
-var StarterKeys = []string{"dora", "nis2", "iso27001", "gdpr", "agid_acn"}
-
-func StarterCatalog(key string) (*CatalogFile, error) {
-	if !slices.Contains(StarterKeys, key) {
-		return nil, engine.ErrNotFound
-	}
-	raw, err := Starters.ReadFile("starter/catalogs/" + key + ".json")
-	if err != nil {
-		return nil, err
-	}
-	c, err := DecodeCatalog(raw)
-	if err != nil {
-		return nil, fmt.Errorf("pacchetto %s: %w", key, err)
-	}
-	return c, c.Validate()
-}
-
 // Package è la configurazione della conformità in JSON (regia.grc/v1): impostazioni,
 // regole di applicabilità, corrispondenze tra normative e, nell'export, i cataloghi.
 type Package struct {
-	Format      string         `json:"format"`
-	Name        string         `json:"name,omitempty"`
-	Description string         `json:"description,omitempty"`
-	ExportedAt  string         `json:"exported_at,omitempty"`
-	Settings    *Settings      `json:"settings,omitempty"`
-	Catalogs    []*CatalogFile `json:"catalogs,omitempty"`
-	Rules       []RuleInput    `json:"rules,omitempty"`
-	Mappings    []MappingInput `json:"mappings,omitempty"`
+	Format      string                 `json:"format"`
+	Name        string                 `json:"name,omitempty"`
+	Description string                 `json:"description,omitempty"`
+	ExportedAt  string                 `json:"exported_at,omitempty"`
+	Settings    *core.Settings         `json:"settings,omitempty"`
+	Catalogs    []*catalog.CatalogFile `json:"catalogs,omitempty"`
+	Rules       []coverage.RuleInput   `json:"rules,omitempty"`
+	Mappings    []catalog.MappingInput `json:"mappings,omitempty"`
 }
 
 // ParsePackage legge un pacchetto rifiutando i campi sconosciuti.
@@ -50,14 +34,14 @@ func ParsePackage(raw []byte) (*Package, error) {
 	if err := strictjson.Unmarshal(raw, p); err != nil {
 		return nil, engine.InvalidValue("package", "JSON non valido: %v", err)
 	}
-	if p.Format != PackageFormat {
-		return nil, engine.InvalidValue("format", "formato %q non riconosciuto (atteso %s)", p.Format, PackageFormat)
+	if p.Format != core.PackageFormat {
+		return nil, engine.InvalidValue("format", "formato %q non riconosciuto (atteso %s)", p.Format, core.PackageFormat)
 	}
 	return p, nil
 }
 
 func starterPackage() (*Package, error) {
-	raw, err := Starters.ReadFile("starter/compliance_standard.json")
+	raw, err := starters.ReadFile("starter/compliance_standard.json")
 	if err != nil {
 		return nil, err
 	}
@@ -66,19 +50,19 @@ func starterPackage() (*Package, error) {
 
 // StarterResult dice cosa ha portato un pacchetto di partenza.
 type StarterResult struct {
-	Framework *FrameworkInfo `json:"framework"`
-	Rules     []string       `json:"rules"`
-	Mappings  int            `json:"mappings"`
+	Framework *catalog.FrameworkInfo `json:"framework"`
+	Rules     []string               `json:"rules"`
+	Mappings  int                    `json:"mappings"`
 }
 
 // ImportStarter importa il catalogo di un pacchetto di partenza (pubblicato, se ha
 // requisiti; altrimenti resta in bozza da completare), con le regole di applicabilità che
 // lo riguardano e le corrispondenze verso le normative già presenti.
 func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Actor, key string, enable bool) (*StarterResult, error) {
-	if err := RequireAdmin(actor); err != nil {
+	if err := core.RequireAdmin(actor); err != nil {
 		return nil, err
 	}
-	c, err := StarterCatalog(key)
+	c, err := catalog.StarterCatalog(key)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +74,7 @@ func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, engine.Duplicate("key", "%s c'è già: per aggiornarla importa una nuova versione", c.Framework.Key)
 	}
 	publish := len(c.Assessable()) > 0
-	fw, err := s.ImportCatalog(ctx, tx, actor, c, ImportOptions{Publish: publish, Enable: enable && publish, Starter: key})
+	fw, err := s.ImportCatalog(ctx, tx, actor, c, catalog.ImportOptions{Publish: publish, Enable: enable && publish, Starter: key})
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +90,7 @@ func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	if publish {
-		var mine []RuleInput
+		var mine []coverage.RuleInput
 		for _, r := range p.Rules {
 			if r.Framework == c.Framework.Key {
 				mine = append(mine, r)
@@ -128,15 +112,15 @@ func (s *Service) ImportStarter(ctx context.Context, tx pgx.Tx, actor engine.Act
 // ExportPackage restituisce la configurazione della conformità: cataloghi del tenant (versione
 // corrente, o la bozza se non c'è), regole, corrispondenze del tenant e impostazioni.
 func (s *Service) ExportPackage(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*Package, error) {
-	if err := RequireRead(actor); err != nil {
+	if err := core.RequireRead(actor); err != nil {
 		return nil, err
 	}
-	st, err := LoadSettings(ctx, tx)
+	st, err := core.LoadSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	st.RecomputedAt = nil
-	p := &Package{Format: PackageFormat, ExportedAt: s.Now().UTC().Format(time.RFC3339), Settings: st, Catalogs: []*CatalogFile{}}
+	p := &Package{Format: core.PackageFormat, ExportedAt: s.Now().UTC().Format(time.RFC3339), Settings: st, Catalogs: []*catalog.CatalogFile{}}
 	fs, err := s.LoadFrameworks(ctx, tx, "")
 	if err != nil {
 		return nil, err
@@ -149,7 +133,7 @@ func (s *Service) ExportPackage(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if f.System || v == nil {
 			continue
 		}
-		c, err := CatalogFromDB(ctx, tx, f, v)
+		c, err := catalog.CatalogFromDB(ctx, tx, f, v)
 		if err != nil {
 			return nil, err
 		}
@@ -168,7 +152,7 @@ func (s *Service) ExportPackage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	for _, m := range ms {
 		if !m.System {
-			p.Mappings = append(p.Mappings, MappingInput{From: m.From, To: m.To, Relation: m.Relation, Source: m.Source})
+			p.Mappings = append(p.Mappings, catalog.MappingInput{From: m.From, To: m.To, Relation: m.Relation, Source: m.Source})
 		}
 	}
 	return p, nil
@@ -186,7 +170,7 @@ type ImportResult struct {
 // bozza se publish è falso), impostazioni, regole (sostituite se hanno la stessa chiave) e
 // corrispondenze (quelle con normative mancanti si saltano).
 func (s *Service) ImportPackage(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Package, publish bool) (*ImportResult, error) {
-	if err := RequireAdmin(actor); err != nil {
+	if err := core.RequireAdmin(actor); err != nil {
 		return nil, err
 	}
 	res := &ImportResult{Catalogs: []string{}, Rules: []string{}}
@@ -198,9 +182,9 @@ func (s *Service) ImportPackage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	for _, c := range p.Catalogs {
 		if c.Format == "" {
-			c.Format = CatalogFormat
+			c.Format = core.CatalogFormat
 		}
-		if _, err := s.ImportCatalog(ctx, tx, actor, c, ImportOptions{Publish: publish && len(c.Assessable()) > 0}); err != nil {
+		if _, err := s.ImportCatalog(ctx, tx, actor, c, catalog.ImportOptions{Publish: publish && len(c.Assessable()) > 0}); err != nil {
 			return nil, fmt.Errorf("catalogo %s: %w", c.Framework.Key, err)
 		}
 		res.Catalogs = append(res.Catalogs, c.Framework.Key)
@@ -215,6 +199,6 @@ func (s *Service) ImportPackage(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if _, err := s.Recompute(ctx, tx, actor); err != nil {
 		return nil, err
 	}
-	return res, Audited(ctx, tx, actor, "grc.package.import", "grc", "", map[string]any{
+	return res, core.Audited(ctx, tx, actor, "grc.package.import", "grc", "", map[string]any{
 		"catalogs": res.Catalogs, "rules": res.Rules, "mappings": res.Mappings})
 }

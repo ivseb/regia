@@ -71,7 +71,7 @@ linters:
             - "!${base-path}/internal/modules/emergency/*.go"
             - "!${base-path}/internal/modules/finance/*.go"
             - "!${base-path}/internal/modules/governance/*.go"
-            - "!${base-path}/internal/modules/grc/*.go"
+            - "!${base-path}/internal/modules/grc/**"
             - "!${base-path}/internal/modules/guided/*.go"
             - "!${base-path}/internal/modules/handover/*.go"
             - "!${base-path}/internal/modules/identityrules/*.go"
@@ -294,13 +294,59 @@ linters:
             - regia/internal/modules/finance/internal/budgetsql$ # Budget, trasferimenti, chiusure e restituzioni.
             - regia/internal/modules/finance/internal/structuresql$ # Impostazioni, esercizi, categorie, unità e importazioni.
             - regia/internal/modules/work$ # L’importazione delle ore interpreta le durate e verifica che la giornata sia aperta.
+        # La radice registra il modulo sul motore e riesporta i sottopacchetti, che non importano
+        # la radice e dichiarano ciascuno le aree esterne che usano.
         grc:
           list-mode: lax
           files: ["${base-path}/internal/modules/grc/*.go"]
           deny: *moduleImports
           allow:
+            - regia/internal/modules/grc$
+            - regia/internal/modules/grc/
+            - regia/internal/modules/grc/internal/grcsql$ # Il provisioning del pacchetto di partenza scrive norme, regole e impostazioni.
+        grc-core:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/grc/core/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/grc/
             - regia/internal/modules/deadlines$ # Il calendario comune mostra le scadenze delle evidenze dei controlli.
-            - regia/internal/modules/grc/internal/grcsql$ # Query di norme, controlli, evidenze e audit.
+            - regia/internal/modules/grc/internal/grcsql$ # Impostazioni e fatti dei controlli.
+        grc-catalog:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/grc/catalog/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/grc/
+            - regia/internal/modules/grc/internal/grcsql$ # Norme, versioni, requisiti e corrispondenze.
+        grc-coverage:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/grc/coverage/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/grc/
+            - regia/internal/modules/grc/internal/grcsql$ # Applicabilità, regole e fotografia della copertura.
+        grc-evidence:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/grc/evidence/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/grc/
+            - regia/internal/modules/grc/internal/grcsql$ # Evidenze, validazioni e collegamenti ai controlli.
+        grc-controls:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/grc/controls/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/grc/
+            - regia/internal/modules/grc/internal/grcsql$ # Controlli, controlli vivi e rischi collegati.
+        grc-audit:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/grc/audit/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/grc/
+            - regia/internal/modules/grc/internal/grcsql$ # Richieste, rilievi, campioni e pacchetto per l’auditor.
         importer:
           list-mode: lax
           files: ["${base-path}/internal/modules/importer/*.go"]

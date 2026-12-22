@@ -14,7 +14,7 @@ linguaggio di condizioni del motore con il costruttore unico (`ConditionBuilder`
 - `sources`: quali dati del grafo diventano evidenze automatiche (`release`, `gate`, `sbom`, `rule`).
 
 Fatti calcolati sul perimetro del controllo (le applicazioni in cui serve per i requisiti che copre; se
-non ce n'è nessuna, tutte le applicazioni), in `internal/modules/grc/living.go`:
+non ce n'è nessuna, tutte le applicazioni), in `internal/modules/grc/controls/living.go`:
 
 | Fatto | Da dove |
 | --- | --- |

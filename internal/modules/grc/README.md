@@ -2,6 +2,21 @@
 
 L'area gestisce cataloghi normativi con versioni, requisiti, controlli, applicabilità, evidenze (manuali e automatiche), controlli «vivi» calcolati dai fatti della piattaforma, mappature tra norme e lo spazio dell'auditor (incarichi, campioni, richieste di evidenza, rilievi). Non contiene i rischi, i fornitori ICT e gli incidenti (`internal/modules/risk`), i requisiti di progetto (`internal/modules/requirements`), né il motore delle approvazioni. Note di sviluppo: [docs/development/grc.md](../../../docs/development/grc.md), [docs/development/living-controls.md](../../../docs/development/living-controls.md), [docs/development/auditor-space.md](../../../docs/development/auditor-space.md).
 
+## Come è diviso
+
+La radice è la facciata: `grc.go` registra il modulo sul motore (`Register`), `service.go` riunisce i servizi dei sottopacchetti, `exports.go` riesporta ciò che il resto di Regia usa, `provision.go` e `starter.go` applicano i pacchetti di partenza e il ricalcolo periodico. Chi sta fuori importa solo `regia/internal/modules/grc`.
+
+| Sottopacchetto | Che cosa contiene |
+|---|---|
+| `core` | servizio di base, permessi, impostazioni, scadenze, registro, forme di chiavi e riferimenti, nomi mostrati |
+| `catalog` | cataloghi: bozza, pubblicazione, import ed export (JSON, CSV, OSCAL), corrispondenze, collegamenti; cataloghi di partenza incorporati (`catalog/starter/catalogs/`) |
+| `coverage` | applicabilità, regole, ricalcolo, cruscotto e viste di copertura, dettaglio del requisito |
+| `evidence` | evidenze manuali e automatiche, validazione, collegamenti ai controlli |
+| `controls` | controlli, controlli vivi, rischi collegati, banco di lavoro |
+| `audit` | spazio dell'auditor: incarichi, campioni, richieste, rilievi, pacchetto, attività da fare |
+
+`core` non importa gli altri; `catalog` importa `core`; `coverage` importa `core` e `catalog`; `evidence` importa anche `coverage`; `controls` importa tutti e quattro; `audit` importa `core`, `catalog`, `coverage` e `evidence`. Un solo punto d'innesto: alla pubblicazione `catalog` chiede il ricalcolo a `coverage` attraverso `catalog.Upstream`, che il servizio del modulo collega in `newService` (la prova `upstream_test.go` controlla che ogni metodo sia implementato).
+
 ## Entità e tabelle
 
 Schema in `migrations/0000_baseline.sql`; query in `internal/modules/grc/internal/grcsql/*.sql`.
@@ -16,10 +31,10 @@ Schema in `migrations/0000_baseline.sql`; query in `internal/modules/grc/interna
 
 ## Flussi principali
 
-- **Importare e pubblicare un catalogo:** `internal/api/grc/grc.go` (`/api/v1/grc/frameworks/…`), `internal/modules/grc/catalog.go`, `catalog_publish.go`, `csv.go`, `starter.go`.
-- **Controlli, applicabilità ed evidenze:** `internal/api/grc/grc.go`, `internal/modules/grc/controls.go`, `applicability.go`, `evidence.go`, `evidence_edit.go`.
-- **Controlli vivi e proposte:** `internal/api/grc/grc_living.go`, `internal/modules/grc/living.go`, `mappings.go`, `workbench.go` (mappatura assistita).
-- **Spazio dell'auditor:** `internal/api/grc/grc_audit.go`, `internal/modules/grc/audit.go`, `audit_home.go`, `audit_work.go`, `auditpack.go`.
+- **Importare e pubblicare un catalogo:** `internal/api/grc/grc.go` (`/api/v1/grc/frameworks/…`), `internal/modules/grc/catalog/catalog.go`, `catalog_publish.go`, `csv.go`, `starter.go`.
+- **Controlli, applicabilità ed evidenze:** `internal/api/grc/grc.go`, `internal/modules/grc/controls/controls.go`, `coverage/applicability.go`, `evidence/evidence.go`, `evidence_edit.go`.
+- **Controlli vivi e proposte:** `internal/api/grc/grc_living.go`, `internal/modules/grc/controls/living.go`, `catalog/mappings.go`, `controls/workbench.go` (mappatura assistita).
+- **Spazio dell'auditor:** `internal/api/grc/grc_audit.go`, `internal/modules/grc/audit/audit.go`, `audit_home.go`, `audit_work.go`, `auditpack.go`.
 
 ## Punti d'ingresso
 
@@ -30,7 +45,7 @@ Rotte in `internal/api/grc/`:
 - `grc_living.go`: `GET /api/v1/grc/proposals`, `POST /api/v1/grc/living/sync`, `…/controls/{ref}/proposal` (con `rule` e `decision`), `/api/v1/grc/mapping/{workbench,suggestions,bulk}`.
 - `compliance_manageable.go`: `PATCH /api/v1/grc/evidence/{ref}`, `PATCH /api/v1/grc/audit/{engagements,requests,findings}/{id}` (nello stesso file stanno anche rotte di altre aree).
 
-Lavoro periodico: `RunRecompute` (`provision.go`), avviato da `cmd/regia/serve.go` con `intervals.GRC`: ricalcola l'applicabilità delle regole per ogni organizzazione. Agganci in `Register` (`grc.go`): fatti del controllo e dell'applicazione (`eng.Facts`), date per le automazioni (`eng.DescribeDate`), processo di partenza del controllo (`eng.Starter`), sorgente di scadenze «Rinnovo evidenza» (`registerDeadlines`).
+Lavoro periodico: `RunRecompute` (`provision.go`), avviato da `cmd/regia/serve.go` con `intervals.GRC`: ricalcola l'applicabilità delle regole per ogni organizzazione. Agganci in `Register` (`grc.go`): fatti del controllo e dell'applicazione (`eng.Facts`), date per le automazioni (`eng.DescribeDate`), processo di partenza del controllo (`eng.Starter`), sorgente di scadenze «Rinnovo evidenza» (`core.RegisterDeadlines`).
 
 ## Permessi
 

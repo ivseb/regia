@@ -10,19 +10,20 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/grc/core"
 	"regia/internal/modules/grc/internal/grcsql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
 
 var types = []struct{ key, name string }{
-	{ControlType, "Controllo"},
-	{EvidenceType, "Evidenza"},
+	{core.ControlType, "Controllo"},
+	{core.EvidenceType, "Evidenza"},
 }
 
 var roles = []struct{ key, name string }{
-	{RoleOwner, "Responsabile del controllo"},
-	{RoleReviewer, "Compliance"},
+	{core.RoleOwner, "Responsabile del controllo"},
+	{core.RoleReviewer, "Compliance"},
 }
 
 // Provision configura il modulo in un tenant: spazio GRC, tipi "control" ed "evidence",
@@ -31,7 +32,7 @@ var roles = []struct{ key, name string }{
 // qui: il tenant sceglie quali pacchetti di partenza importare. È idempotente.
 func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	q := grcsql.New(tx)
-	if err := q.ProvisionSpace(ctx, grcsql.ProvisionSpaceParams{ID: db.NewID(), Key: SpaceKey, LeadID: &adminMemberID}); err != nil {
+	if err := q.ProvisionSpace(ctx, grcsql.ProvisionSpaceParams{ID: db.NewID(), Key: core.SpaceKey, LeadID: &adminMemberID}); err != nil {
 		return err
 	}
 	if err := provisionTypes(ctx, q); err != nil {
@@ -46,7 +47,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 			return err
 		}
 	}
-	if err := q.ProvisionGroup(ctx, grcsql.ProvisionGroupParams{ID: db.NewID(), Name: GroupCompliance}); err != nil {
+	if err := q.ProvisionGroup(ctx, grcsql.ProvisionGroupParams{ID: db.NewID(), Name: core.GroupCompliance}); err != nil {
 		return err
 	}
 	if err := q.ProvisionSettings(ctx); err != nil {
@@ -56,7 +57,7 @@ func Provision(ctx context.Context, tx pgx.Tx, adminMemberID string) error {
 	if err := q.ExtendAuditorRole(ctx); err != nil {
 		return err
 	}
-	raw, err := Starters.ReadFile("starter/control_standard.json")
+	raw, err := starters.ReadFile("starter/control_standard.json")
 	if err != nil {
 		return err
 	}
@@ -88,7 +89,7 @@ func provisionTypes(ctx context.Context, q *grcsql.Queries) error {
 		if err != nil {
 			return err
 		}
-		if err := q.ProvisionSpaceType(ctx, grcsql.ProvisionSpaceTypeParams{TypeID: typeID, SpaceKey: SpaceKey}); err != nil {
+		if err := q.ProvisionSpaceType(ctx, grcsql.ProvisionSpaceTypeParams{TypeID: typeID, SpaceKey: core.SpaceKey}); err != nil {
 			return err
 		}
 	}
