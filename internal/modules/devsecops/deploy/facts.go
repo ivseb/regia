@@ -16,6 +16,8 @@ import (
 // Fatti per le condizioni dei processi (es. "production_critical_cves: 0" in un gate, o una
 // regola che apre un rischio se "runtime_out_of_support: sì").
 
+// AppFacts calcola i fatti dell'applicazione (DORA, tappe di rimedio in ritardo, runtime fuori
+// supporto, ratifiche negate) che le condizioni dei processi leggono. Solo lettura.
 func (s *Service) AppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	// Metriche DORA dell'applicazione (dora_store.go).
 	if err := s.DoraFacts(ctx, tx, el.ID, f); err != nil {
@@ -94,6 +96,8 @@ func (s *Service) AppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	return nil
 }
 
+// RequestFacts calcola i fatti di rilascio di una richiesta: quanti rilasci e quanti in
+// produzione, l'ultimo, i change e i servizi rilasciati. Solo lettura.
 func (s *Service) RequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f engine.Facts) error {
 	rel, err := deploysql.New(tx).RequestReleaseFacts(ctx, &el.ID)
 	if err != nil {
@@ -108,6 +112,7 @@ func (s *Service) RequestFacts(ctx context.Context, tx pgx.Tx, el *engine.Elemen
 	return nil
 }
 
+// ToAny converte un elenco di stringhe nel formato variadico che accettano i fatti.
 func ToAny(ss []string) []any {
 	out := make([]any, len(ss))
 	for i, s := range ss {

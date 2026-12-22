@@ -79,6 +79,8 @@ func DurableBranches(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	return bs, err
 }
 
+// BranchIsDurable dice se il ramo è duraturo: confronta il nome (senza il prefisso refs/heads/)
+// con i modelli glob e, in alternativa, a parità di nome ignorando le maiuscole.
 func BranchIsDurable(patterns []string, branch string) bool {
 	b := strings.TrimPrefix(strings.TrimSpace(branch), "refs/heads/")
 	for _, p := range patterns {
@@ -187,7 +189,11 @@ func (s *Service) DeclareFromReport(ctx context.Context, tx pgx.Tx, ref vulns.Sv
 }
 
 const (
+	// DefaultBranchDays sono i giorni di inattività dopo cui un ramo esce dalla vista, finché
+	// il tenant non ne sceglie altri.
 	DefaultBranchDays = 30
-	ReadyDays         = 2 // una proposta pronta e non unita si segnala dopo due giorni
-	ReviewDays        = 3 // una pull request che aspetta la revisione, dopo tre
+	// ReadyDays: una proposta automatica con la pipeline verde e non unita si segnala dopo due giorni.
+	ReadyDays = 2
+	// ReviewDays: una pull request con la pipeline verde che aspetta la revisione, dopo tre.
+	ReviewDays = 3
 )

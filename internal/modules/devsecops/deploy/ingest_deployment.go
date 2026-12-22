@@ -35,6 +35,8 @@ func (s *Service) IngestDeployment(ctx context.Context, tx pgx.Tx, actor engine.
 	return err
 }
 
+// ReceiveDeployment salva un deploy come IngestDeployment e restituisce anche il riepilogo
+// per la risposta dell'API di push.
 func (s *Service) ReceiveDeployment(ctx context.Context, tx pgx.Tx, actor engine.Actor, d contract.Deployment) (*vulns.Receipt, error) {
 	r := &deployReceipt{s: s, tx: tx, actor: actor, d: d}
 	if err := r.validate(); err != nil {
@@ -282,6 +284,8 @@ func (s *Service) RefreshFindings(ctx context.Context, tx pgx.Tx, serviceID stri
 	return s.SyncVulnLifecycle(ctx, tx, serviceID)
 }
 
+// RefreshStatus riallinea lo stato dei finding del servizio alla versione seguita, senza
+// toccare il ciclo di vita, le scadenze e il team (per questi c'è RefreshFindings).
 func (s *Service) RefreshStatus(ctx context.Context, tx pgx.Tx, serviceID string) error {
 	v, err := TrackedVersion(ctx, tx, serviceID, s.NowUTC().Add(time.Minute))
 	if err != nil || v == "" {

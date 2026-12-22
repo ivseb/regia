@@ -8,17 +8,23 @@ type serviceCreateAudit struct {
 	Source      string `json:"source"`
 }
 
+// ServiceMapAudit registra il collegamento di un servizio a un'applicazione: da quale
+// applicazione (From) a quale (To) e da quale fonte arriva la scelta.
 type ServiceMapAudit struct {
 	From   string `json:"from"`
 	To     string `json:"to"`
 	Source string `json:"source"`
 }
 
+// ChangeCreateAudit registra la creazione di un change con il suo numero e gli alias
+// con cui gli altri strumenti lo chiamano.
 type ChangeCreateAudit struct {
 	Number  string   `json:"number"`
 	Aliases []string `json:"aliases"`
 }
 
+// ChangeRenumberAudit registra il cambio di numero di un change: quello nuovo e quello
+// che aveva prima.
 type ChangeRenumberAudit struct {
 	Number   string `json:"number"`
 	Previous string `json:"previous"`
@@ -37,6 +43,8 @@ type checkRunAudit struct {
 	Checks  int    `json:"checks"`
 }
 
+// ReleaseAudit registra la ricezione di un rilascio: servizio, ambiente (assente per una
+// versione solo pubblicata), change e richiesta collegati, se è nuovo e quanti controlli porta.
 type ReleaseAudit struct {
 	Service     string  `json:"service"`
 	Environment *string `json:"environment"`
@@ -46,6 +54,8 @@ type ReleaseAudit struct {
 	Checks      int     `json:"checks"`
 }
 
+// DeploymentAudit registra un deploy ricevuto con il suo stato; Change è assente se il
+// deploy non è legato a un change.
 type DeploymentAudit struct {
 	Service     string  `json:"service"`
 	Environment string  `json:"environment"`
@@ -53,6 +63,8 @@ type DeploymentAudit struct {
 	Change      *string `json:"change"`
 }
 
+// EnvironmentUpdateAudit registra la modifica di un ambiente: i campi lasciati nil non sono
+// stati toccati, gli alias sono quelli salvati.
 type EnvironmentUpdateAudit struct {
 	Production *bool    `json:"production"`
 	Ordinal    *int     `json:"ordinal"`
@@ -106,6 +118,8 @@ type releaseWithdrawnAudit struct {
 	Version string `json:"version"`
 }
 
+// ReleaseCandidateAudit registra un cambio di stato di una versione candidata al rilascio;
+// Change è assente se non è ancora legata a un change.
 type ReleaseCandidateAudit struct {
 	Service string  `json:"service"`
 	Version string  `json:"version"`

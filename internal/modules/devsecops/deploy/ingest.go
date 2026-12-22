@@ -371,6 +371,8 @@ func (s *Service) IngestCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return err
 }
 
+// ReceiveCheckRun salva l'esito dei controlli come IngestCheckRun e restituisce anche il
+// riepilogo per la risposta dell'API di push.
 func (s *Service) ReceiveCheckRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, c contract.CheckRun) (*vulns.Receipt, error) {
 	if c.DurationMS < 0 || c.DurationMS > 2592000000 {
 		return nil, engine.InvalidValue("duration_ms", "durata non valida")

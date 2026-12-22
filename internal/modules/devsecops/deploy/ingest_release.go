@@ -31,6 +31,8 @@ func (s *Service) IngestRelease(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return err
 }
 
+// ReceiveRelease salva un rilascio come IngestRelease e restituisce anche il riepilogo per
+// la risposta dell'API di push.
 func (s *Service) ReceiveRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor, r contract.Release) (*vulns.Receipt, error) {
 	return s.IngestReleaseAs(ctx, tx, actor, r, false)
 }
@@ -293,6 +295,8 @@ var checkAliases = map[string][]string{
 	"cves":    {"sca_block", "sca"}, "sca": {"sca_block"}, "dependencies": {"sca_block"},
 }
 
+// BlockPassed elenca i nomi dei controlli in modalità «block» superati e non saltati: sono
+// quelli che valgono come evidenza dei requisiti del rilascio.
 func BlockPassed(checks []contract.CheckResult) []string {
 	out := []string{}
 	for _, c := range checks {
