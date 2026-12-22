@@ -210,6 +210,8 @@ type assetReleaseChangeAudit struct {
 	To    string `json:"to"`
 }
 
+// AssetReleaseSaveAudit è il dettaglio scritto nel registro al salvataggio del rilascio di
+// un'applicazione: change, ambiente, data pianificata e quante voci includono o escludono.
 type AssetReleaseSaveAudit struct {
 	Asset       string  `json:"asset"`
 	Change      string  `json:"change"`
@@ -226,6 +228,8 @@ type assetReleaseCancelAudit struct {
 	Plans  int    `json:"plans"`
 }
 
+// CertificationAudit è il dettaglio scritto nel registro alla generazione della certificazione di un
+// change: versione del documento, impronta SHA-256 e numero di rilasci e di voci.
 type CertificationAudit struct {
 	Change   string `json:"change"`
 	Version  int    `json:"version"`
@@ -234,6 +238,8 @@ type CertificationAudit struct {
 	Items    int    `json:"items"`
 }
 
+// ReleaseManualAudit è il dettaglio scritto nel registro quando un rilascio viene registrato a mano:
+// motivo, cancello e decisione presi, e se è stato fatto da amministratore o ha creato il piano.
 type ReleaseManualAudit struct {
 	Plan        string    `json:"plan"`
 	Service     string    `json:"service"`
@@ -260,6 +266,8 @@ type releaseChangeAudit struct {
 	Environment string `json:"environment"`
 }
 
+// ReleaseVoidAudit è il dettaglio scritto nel registro quando un rilascio registrato viene
+// annullato, con il motivo.
 type ReleaseVoidAudit struct {
 	Plan        string `json:"plan"`
 	Version     string `json:"version"`

@@ -307,6 +307,9 @@ func comingVersions(b *devboard.BoardService, now time.Time) []devboard.BoardVer
 	return out
 }
 
+// ComponentOf compone la riga di una versione nel rilascio: da quale versione si parte, dove è già
+// installata, in attesa o altrove, e quali installazioni di produzione sostituisce. Con «tests» legge
+// anche lo stato dei test.
 func ComponentOf(b *devboard.BoardService, v devboard.BoardVersion, tests bool) RelComponent {
 	c := RelComponent{ServiceID: b.ID, Service: b.Name, AppRef: b.AppRef, App: b.App, ReleaseID: v.ID, To: v.Version, State: v.State,
 		Installed: []string{}, Waiting: []string{}, Elsewhere: []string{}}

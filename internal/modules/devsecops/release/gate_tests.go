@@ -34,6 +34,8 @@ func severitiesFrom(sev string) []string {
 
 var sevLabel = map[string]string{"critical": "critici", "high": "critici o alti", "medium": "di gravità media o superiore", "low": "di qualunque gravità"}
 
+// RuleTests valuta la regola «test» del cancello sui test dei change collegati alla richiesta;
+// fallisce se mancano risultati quando la regola li richiede.
 func (s *Service) RuleTests(ctx context.Context, tx pgx.Tx, g *gate.GateCtx, r gate.GateRule) ([]gate.GateReason, error) {
 	var p gate.TestsParams
 	if err := gate.StrictDecode(r.Params, &p); err != nil {
