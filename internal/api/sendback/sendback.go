@@ -54,6 +54,7 @@ func (s *Server) demandSettingsOf(ctx context.Context, tx pgx.Tx) (*demandSettin
 	return out, err
 }
 
+// demandSettings restituisce le impostazioni del demand: la fase di ritorno (configurata e in vigore), le fasi tra cui sceglierla e se la richiesta si ferma una volta in portafoglio.
 func (s *Server) demandSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*demandSettingsOut, error) {
 		return s.demandSettingsOf(r.Context(), tx)
@@ -90,12 +91,14 @@ func (s *Server) saveDemandSettings(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// projectReturn restituisce lo stato del ritorno di un progetto: richieste collegate, ritorno in attesa e storico, proposte dalle valutazioni negative e, per chi può chiudere, i ritorni di budget.
 func (s *Server) projectReturn(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sendback.ProjectState, error) {
 		return s.Sendback.State(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// createReturn riporta la richiesta di un progetto al business («non fattibile così»).
 func (s *Server) createReturn(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sendback.CreateInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -106,12 +109,15 @@ func (s *Server) createReturn(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// projectClosePreview mostra che cosa succede chiudendo un progetto (richieste coinvolte, ritorno in attesa del business, budget non impegnato che tornerebbe) senza scrivere nulla.
+// Chi non può chiudere il progetto riceve «vietato».
 func (s *Server) projectClosePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sendback.ClosePreview, error) {
 		return s.Sendback.ClosePreview(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// closeReturn chiude un progetto: il progetto si annulla, la richiesta si chiude e il budget non impegnato torna al padre.
 func (s *Server) closeReturn(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sendback.CloseInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -122,12 +128,15 @@ func (s *Server) closeReturn(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// requestReturn restituisce il ritorno di una richiesta visto dal business: il ritorno aperto, o l'ultimo deciso, e le decisioni passate.
 func (s *Server) requestReturn(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*sendback.RequestView, error) {
 		return s.Sendback.ForRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// decideReturn registra la decisione del business sul ritorno aperto di una richiesta: proceed (si prosegue, anche con un'alternativa), variation (si prosegue con più budget o più giorni) o close (si chiude).
+// Serve essere decisori della richiesta o amministratori; la motivazione è obbligatoria per chi decide da amministratore e per la chiusura.
 func (s *Server) decideReturn(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in sendback.DecideInput
 	if !shared.DecodeJSON(w, r, &in) {
