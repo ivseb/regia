@@ -214,20 +214,9 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if !slices.Contains(CodeCategories, in.Category) {
 		return nil, engine.InvalidValue("category", "categoria non ammessa (%s)", strings.Join(CodeCategories, ", "))
 	}
-	list := in.Findings
-	prints := make([]string, len(list))
-	if len(in.Report) > 0 && string(in.Report) != "null" {
-		tool, fs, ps, err := parseSARIF(in.Category, in.Report)
-		if err != nil {
-			return nil, engine.InvalidValue("report", "%s", err.Error())
-		}
-		list, prints = append(list, fs...), append(prints, ps...)
-		if in.Scanner == "" {
-			in.Scanner = tool
-		}
-	}
-	if len(list) > maxCodeFindings {
-		return nil, engine.InvalidValue("findings", "al massimo %d rilievi per analisi", maxCodeFindings)
+	list, prints, err := collectCodeFindings(&in)
+	if err != nil {
+		return nil, err
 	}
 	scanner := strings.ToLower(core.Clip(strings.TrimSpace(in.Scanner), 60))
 	if scanner == "" {
@@ -249,24 +238,9 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := core.Lock(ctx, tx, "dso/vuln/"+ref.ID); err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
-	rows, fps := []codeRow{}, []string{}
-	for i, f := range list {
-		f.Rule, f.File = core.Clip(strings.TrimSpace(f.Rule), 200), core.Clip(strings.TrimSpace(f.File), 500)
-		if f.Rule == "" {
-			return nil, engine.InvalidValue("findings", "rilievo %d: serve la regola", i+1)
-		}
-		f.Severity, f.Summary, f.URL = codeSeverity(in.Category, f.Severity), core.Clip(strings.TrimSpace(f.Summary), 300), vulns.CleanURL(f.URL)
-		key := prints[i]
-		if key == "" {
-			key = strconv.Itoa(f.Line)
-		}
-		h := sha256.Sum256([]byte(ref.ID + "|" + in.Category + "|" + f.Rule + "|" + f.File + "|" + key))
-		fp := hex.EncodeToString(h[:])
-		if !seen[fp] {
-			seen[fp] = true
-			rows, fps = append(rows, codeRow{fp, f}), append(fps, fp)
-		}
+	rows, fps, err := dedupCodeRows(in.Category, ref.ID, list, prints)
+	if err != nil {
+		return nil, err
 	}
 	q := pipelinesql.New(tx)
 	id, err := q.CodeScanUpsert(ctx, pipelinesql.CodeScanUpsertParams{ServiceID: ref.ID, Category: in.Category, Scanner: scanner, Branch: branch,
@@ -284,29 +258,9 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	lasting := version != ""
-	if !lasting {
-		if lasting, err = lastingBranch(ctx, tx, ref.ID, branch); err != nil {
-			return nil, err
-		}
-	}
-	if lasting {
-		for _, r := range rows {
-			details, _ := json.Marshal(codeFindingDetails{File: r.File, Line: r.Line})
-			title := r.Summary
-			if title == "" {
-				title = r.Rule
-			}
-			pkg := core.Clip(title, 200)
-			if err := q.CodeFindingUpsert(ctx, pipelinesql.CodeFindingUpsertParams{Fingerprint: r.fp, Source: scanner, Category: in.Category, Rule: &r.Rule,
-				Severity: r.Severity, ApplicationElementID: sqlval.OptionalString(ref.AppID), SeenAt: at, ServiceID: &ref.ID, Package: &pkg,
-				Url: sqlval.OptionalString(r.URL), Summary: sqlval.OptionalString(r.Summary), Details: details}); err != nil {
-				return nil, err
-			}
-		}
-		if err := s.refreshCodeFindings(ctx, tx, ref.ID); err != nil {
-			return nil, err
-		}
+	scan := codeScanStore{in: in, scanner: scanner, branch: branch, version: version, at: at, ref: ref, rows: rows}
+	if err := s.storeCodeFindings(ctx, tx, q, scan); err != nil {
+		return nil, err
 	}
 	rc.ID, rc.Created, rc.Changed = id, true, true
 	rc.Counts = map[string]int{"total": len(rows)}
@@ -315,6 +269,93 @@ func (s *Service) PushCodeScan(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	rc.Summary = fmt.Sprintf("%s, %s: %d rilievi", ref.Name, in.Category, len(rows))
 	return rc, core.AuditEvent(ctx, tx, actor, "devsecops.findings", "code_scan", id, map[string]any{"service": ref.ID, "category": in.Category, "scanner": scanner, "total": len(rows)})
+}
+
+// collectCodeFindings unisce i rilievi dell'elenco e quelli del report SARIF, con le loro
+// impronte; se manca lo strumento prende quello del report.
+func collectCodeFindings(in *contract.CodeScan) ([]contract.CodeFinding, []string, error) {
+	list := in.Findings
+	prints := make([]string, len(list))
+	if len(in.Report) > 0 && string(in.Report) != "null" {
+		tool, fs, ps, err := parseSARIF(in.Category, in.Report)
+		if err != nil {
+			return nil, nil, engine.InvalidValue("report", "%s", err.Error())
+		}
+		list, prints = append(list, fs...), append(prints, ps...)
+		if in.Scanner == "" {
+			in.Scanner = tool
+		}
+	}
+	if len(list) > maxCodeFindings {
+		return nil, nil, engine.InvalidValue("findings", "al massimo %d rilievi per analisi", maxCodeFindings)
+	}
+	return list, prints, nil
+}
+
+// dedupCodeRows normalizza i rilievi e calcola l'impronta di ciascuno, tenendo il primo
+// di quelli con la stessa impronta.
+func dedupCodeRows(category, serviceID string, list []contract.CodeFinding, prints []string) ([]codeRow, []string, error) {
+	seen := map[string]bool{}
+	rows, fps := []codeRow{}, []string{}
+	for i, f := range list {
+		f.Rule, f.File = core.Clip(strings.TrimSpace(f.Rule), 200), core.Clip(strings.TrimSpace(f.File), 500)
+		if f.Rule == "" {
+			return nil, nil, engine.InvalidValue("findings", "rilievo %d: serve la regola", i+1)
+		}
+		f.Severity, f.Summary, f.URL = codeSeverity(category, f.Severity), core.Clip(strings.TrimSpace(f.Summary), 300), vulns.CleanURL(f.URL)
+		key := prints[i]
+		if key == "" {
+			key = strconv.Itoa(f.Line)
+		}
+		h := sha256.Sum256([]byte(serviceID + "|" + category + "|" + f.Rule + "|" + f.File + "|" + key))
+		fp := hex.EncodeToString(h[:])
+		if !seen[fp] {
+			seen[fp] = true
+			rows, fps = append(rows, codeRow{fp, f}), append(fps, fp)
+		}
+	}
+	return rows, fps, nil
+}
+
+// codeScanStore raccoglie ciò che serve a registrare i rilievi di un'analisi già salvata.
+type codeScanStore struct {
+	in      contract.CodeScan
+	scanner string
+	branch  string
+	version string
+	at      time.Time
+	ref     vulns.SvcRef
+	rows    []codeRow
+}
+
+// storeCodeFindings registra i rilievi solo se l'analisi riguarda una versione o un ramo duraturo,
+// poi riallinea quelli aperti.
+func (s *Service) storeCodeFindings(ctx context.Context, tx pgx.Tx, q *pipelinesql.Queries, scan codeScanStore) error {
+	in, scanner, branch, version, at, ref, rows := scan.in, scan.scanner, scan.branch, scan.version, scan.at, scan.ref, scan.rows
+	var err error
+	lasting := version != ""
+	if !lasting {
+		if lasting, err = lastingBranch(ctx, tx, ref.ID, branch); err != nil {
+			return err
+		}
+	}
+	if !lasting {
+		return nil
+	}
+	for _, r := range rows {
+		details, _ := json.Marshal(codeFindingDetails{File: r.File, Line: r.Line})
+		title := r.Summary
+		if title == "" {
+			title = r.Rule
+		}
+		pkg := core.Clip(title, 200)
+		if err := q.CodeFindingUpsert(ctx, pipelinesql.CodeFindingUpsertParams{Fingerprint: r.fp, Source: scanner, Category: in.Category, Rule: &r.Rule,
+			Severity: r.Severity, ApplicationElementID: sqlval.OptionalString(ref.AppID), SeenAt: at, ServiceID: &ref.ID, Package: &pkg,
+			Url: sqlval.OptionalString(r.URL), Summary: sqlval.OptionalString(r.Summary), Details: details}); err != nil {
+			return err
+		}
+	}
+	return s.refreshCodeFindings(ctx, tx, ref.ID)
 }
 
 // codeFindingDetails è il dettaglio salvato con un rilievo del codice (colonna details).
