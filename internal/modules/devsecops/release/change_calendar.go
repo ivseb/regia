@@ -233,9 +233,20 @@ func (s *Service) calendarConflicts(ctx context.Context, tx pgx.Tx, cal *Calenda
 			live = append(live, c)
 		}
 	}
+	out = append(out, blackoutConflicts(live, cal.Blackouts, loc)...)
+	out = append(out, overlapConflicts(live)...)
+	missing, err := missingCabConflicts(ctx, tx, live)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, missing...), nil
+}
+
+func blackoutConflicts(live []CalendarChange, blackouts []CalendarBlackout, loc *time.Location) []CalendarConflict {
+	var out []CalendarConflict
 	day := func(t time.Time) string { return t.In(loc).Format(time.DateOnly) }
 	for _, c := range live {
-		for _, b := range cal.Blackouts {
+		for _, b := range blackouts {
 			if day(c.Start) <= b.To && day(c.End) >= b.From {
 				l := b.Label
 				if l == "" {
@@ -247,6 +258,11 @@ func (s *Service) calendarConflicts(ctx context.Context, tx pgx.Tx, cal *Calenda
 			}
 		}
 	}
+	return out
+}
+
+func overlapConflicts(live []CalendarChange) []CalendarConflict {
+	var out []CalendarConflict
 	for i := range live {
 		for j := i + 1; j < len(live); j++ {
 			a, b := live[i], live[j]
@@ -270,6 +286,11 @@ func (s *Service) calendarConflicts(ctx context.Context, tx pgx.Tx, cal *Calenda
 			}
 		}
 	}
+	return out
+}
+
+func missingCabConflicts(ctx context.Context, tx pgx.Tx, live []CalendarChange) ([]CalendarConflict, error) {
+	var out []CalendarConflict
 	for _, c := range live {
 		if c.Class != plan.ChangeClassNormal || c.Authorized {
 			continue
