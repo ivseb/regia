@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/releasesql"
 )
 
 // Cosa cambia in un'applicazione per una versione, per la regressione per rischio
@@ -49,30 +51,21 @@ const maxChangedElements = 1000
 // (vuota: solo il lavoro non ancora in produzione).
 func (s *Service) ChangesOf(ctx context.Context, tx pgx.Tx, appID, version string, now time.Time) (*AppChanges, error) {
 	out := &AppChanges{Services: []ServiceChanges{}, Files: map[string]int{}}
-	rows, err := tx.Query(ctx, `select id::text, name from application_release_services where archived_at is null and application_element_id = $1 order by name`, appID)
+	q := releasesql.New(tx)
+	services, err := q.ApplicationActiveServices(ctx, appID)
 	if err != nil {
 		return nil, err
 	}
-	var svcs []ServiceChanges
-	for rows.Next() {
-		var sc ServiceChanges
-		if err := rows.Scan(&sc.ServiceID, &sc.Service); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		svcs = append(svcs, sc)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	svcs := make([]ServiceChanges, len(services))
+	for i, sv := range services {
+		svcs[i] = ServiceChanges{ServiceID: sv.ID, Service: sv.Name}
 	}
 	seen := map[string]bool{}
 	for _, sc := range svcs {
 		var relID string
 		err := pgx.ErrNoRows
 		if version != "" {
-			err = tx.QueryRow(ctx, `select id::text from releases where service_id = $1 and lower(version) = lower($2) order by released_at desc limit 1`,
-				sc.ServiceID, version).Scan(&relID)
+			relID, err = q.LatestReleaseOfVersion(ctx, releasesql.LatestReleaseOfVersionParams{ServiceID: sc.ServiceID, Version: version})
 		}
 		switch {
 		case err == nil:
@@ -82,35 +75,21 @@ func (s *Service) ChangesOf(ctx context.Context, tx pgx.Tx, appID, version strin
 			}
 			sc.Basis, sc.From, sc.To = ChangesRelease, w.From, w.To
 		case errors.Is(err, pgx.ErrNoRows):
-			var last *time.Time
-			if err := tx.QueryRow(ctx, `select max(x.at) from (
-					select d.started_at as at from deployments d
-					join environments en on en.tenant_id = d.tenant_id and en.id = d.environment_id and en.is_production
-					where d.service_id = $1 and d.status = 'succeeded'
-					union all
-					select r.released_at from releases r
-					join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id and en.is_production
-					where r.service_id = $1) x`, sc.ServiceID).Scan(&last); err != nil {
+			last, err := q.LastProductionAt(ctx, sc.ServiceID)
+			if err != nil {
 				return nil, err
 			}
 			sc.Basis, sc.From, sc.To = ChangesUnreleased, last, now.UTC()
 		default:
 			return nil, err
 		}
-		var from any
-		if sc.From != nil {
-			from = *sc.From
-		}
-		if err := tx.QueryRow(ctx, `select count(distinct sha) from element_commits where service_id = $1
-			and ($2::timestamptz is null or committed_at > $2) and committed_at <= $3`, sc.ServiceID, from, sc.To).Scan(&sc.Commits); err != nil {
-			return nil, err
-		}
-		els, err := tx.Query(ctx, `select distinct element_id::text from element_commits where service_id = $1
-			and ($2::timestamptz is null or committed_at > $2) and committed_at <= $3 limit $4`, sc.ServiceID, from, sc.To, maxChangedElements)
+		window := releasesql.WindowCommitCountParams{ServiceID: sc.ServiceID, FromAt: sc.From, ToAt: sc.To}
+		commits, err := q.WindowCommitCount(ctx, window)
 		if err != nil {
 			return nil, err
 		}
-		ids, err := pgx.CollectRows(els, pgx.RowTo[string])
+		sc.Commits = int(commits)
+		ids, err := q.WindowElementIDs(ctx, releasesql.WindowElementIDsParams{ServiceID: sc.ServiceID, FromAt: sc.From, ToAt: sc.To, MaxRows: maxChangedElements})
 		if err != nil {
 			return nil, err
 		}
@@ -120,25 +99,12 @@ func (s *Service) ChangesOf(ctx context.Context, tx pgx.Tx, appID, version strin
 				out.Elements = append(out.Elements, id)
 			}
 		}
-		fr, err := tx.Query(ctx, `select f.path, count(distinct f.sha)::int from element_commit_files f
-			where f.service_id = $1 and f.sha in (select sha from element_commits where service_id = $1
-				and ($2::timestamptz is null or committed_at > $2) and committed_at <= $3)
-			group by f.path order by 2 desc, 1 limit 2000`, sc.ServiceID, from, sc.To)
+		files, err := q.WindowChangedFiles(ctx, releasesql.WindowChangedFilesParams(window))
 		if err != nil {
 			return nil, err
 		}
-		for fr.Next() {
-			var p string
-			var n int
-			if err := fr.Scan(&p, &n); err != nil {
-				fr.Close()
-				return nil, err
-			}
-			out.Files[p] += n
-		}
-		fr.Close()
-		if err := fr.Err(); err != nil {
-			return nil, err
+		for _, f := range files {
+			out.Files[f.Path] += int(f.Commits)
 		}
 		out.Services = append(out.Services, sc)
 	}

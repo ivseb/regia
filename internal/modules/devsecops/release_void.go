@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/releasesql"
+	"regia/internal/platform/audit"
 	"regia/internal/platform/sqlval"
 )
 
@@ -37,18 +40,12 @@ func releaseRowOf(ctx context.Context, tx pgx.Tx, id string) (*relRow, error) {
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	r := &relRow{}
-	err := tx.QueryRow(ctx, `select r.id::text, r.service_id::text, r.version, coalesce(en.name, ''), coalesce(sv.application_element_id::text, ''),
-			r.change_id::text, coalesce(en.is_production, false), r.withdrawn_reason is not null, r.manual_at is not null
-		from releases r join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id
-		left join environments en on en.tenant_id = r.tenant_id and en.id = r.environment_id
-		where r.id = $1 or r.id = (select p.release_id from release_plans p where p.id = $1)
-		order by (r.id = $1) desc limit 1`, id).
-		Scan(&r.id, &r.serviceID, &r.version, &r.env, &r.appID, &r.changeID, &r.production, &r.voided, &r.manual)
+	row, err := releasesql.New(tx).ReleaseRowOf(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return r, err
+	return &relRow{id: row.RID, serviceID: row.ServiceID, version: row.Version, env: row.Environment, appID: row.ApplicationID, changeID: row.ChangeID,
+		production: row.Production, voided: row.Voided, manual: row.Manual}, err
 }
 
 // SetReleaseChange scrive il change (e la richiesta) di un rilascio già uscito.
@@ -66,8 +63,8 @@ func (s *Service) SetReleaseChange(ctx context.Context, tx pgx.Tx, actor engine.
 	if rel.voided {
 		return nil, engine.InvalidCode("validation.devsecops.release_voided", "release", "la registrazione di questo rilascio è stata annullata")
 	}
-	var inAsset bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from release_plans where release_id = $1 and asset_release_id is not null)`, rel.id).Scan(&inAsset); err != nil {
+	inAsset, err := releasesql.New(tx).ReleaseInAsset(ctx, rel.id)
+	if err != nil {
 		return nil, err
 	}
 	if inAsset {
@@ -87,25 +84,25 @@ func (s *Service) SetReleaseChange(ctx context.Context, tx pgx.Tx, actor engine.
 	}
 	var before string
 	if rel.changeID != nil {
-		_ = tx.QueryRow(ctx, `select number from changes where id = $1`, *rel.changeID).Scan(&before)
+		// Un numero che non si legge non impedisce di scrivere il nuovo change.
+		before, _ = releasesql.New(tx).ChangeNumberOf(ctx, *rel.changeID)
 	}
 	if rel.changeID != nil && *rel.changeID == changeID {
 		return s.ReleaseDetailOf(ctx, tx, actor, id)
 	}
-	if _, err := tx.Exec(ctx, `update releases set change_id = $2, change_number = $3 where id = $1`, rel.id, changeID, number); err != nil {
+	q := releasesql.New(tx)
+	if err := q.SetReleaseChange(ctx, releasesql.SetReleaseChangeParams{ID: rel.id, ChangeID: changeID, ChangeNumber: number}); err != nil {
 		return nil, err
 	}
 	// I deploy della stessa versione portano lo stesso change (release_changes legge anche quelli).
-	if _, err := tx.Exec(ctx, `update deployments d set change_id = $2 from releases r
-		where r.id = $1 and d.tenant_id = r.tenant_id and d.service_id = r.service_id and lower(d.version) = lower(r.version)
-		  and (r.environment_id is null or r.environment_id = d.environment_id)`, rel.id, changeID); err != nil {
+	if err := q.SetReleaseDeploymentsChange(ctx, releasesql.SetReleaseDeploymentsChangeParams{ReleaseID: rel.id, ChangeID: changeID}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update release_plans set change_id = $2, updated_at = now() where release_id = $1`, rel.id, changeID); err != nil {
+	if err := q.SetReleasePlansChange(ctx, releasesql.SetReleasePlansChangeParams{ReleaseID: rel.id, ChangeID: changeID}); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release.change", "release", rel.id,
-		map[string]any{"from": before, "to": number, "version": rel.version, "environment": rel.env}); err != nil {
+	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.release.change", "release", rel.id,
+		releaseChangeAudit{From: before, To: number, Version: rel.version, Environment: rel.env}); err != nil {
 		return nil, err
 	}
 	// Il rilascio ora c'è: l'elemento del change annota l'origine e, se è in produzione, il change va avanti.
@@ -149,30 +146,152 @@ func (s *Service) VoidRelease(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	}
 	number := ""
 	if rel.changeID != nil {
-		_ = tx.QueryRow(ctx, `select number from changes where id = $1`, *rel.changeID).Scan(&number)
+		number, _ = releasesql.New(tx).ChangeNumberOf(ctx, *rel.changeID)
 	}
-	if _, err := tx.Exec(ctx, `update releases set withdrawn_at = now(), withdrawn_by = $2, withdrawn_reason = $3 where id = $1`,
-		rel.id, sqlval.NullableTrim(actor.MemberID), reason); err != nil {
+	q := releasesql.New(tx)
+	if err := q.WithdrawRelease(ctx, releasesql.WithdrawReleaseParams{ID: rel.id, WithdrawnBy: sqlval.OptionalString(actor.MemberID), Reason: reason}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `delete from deployments where release_id = $1 and source = 'release'`, rel.id); err != nil {
+	if err := q.DeleteReleaseDeployments(ctx, rel.id); err != nil {
 		return nil, err
 	}
 	var planID *string
-	err = tx.QueryRow(ctx, `update release_plans set status = 'planned', release_id = null, attached_at = null, updated_at = now()
-		where release_id = $1 returning id::text`, rel.id).Scan(&planID)
+	reopened, err := q.ReopenReleasePlan(ctx, rel.id)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
+	}
+	if err == nil {
+		planID = &reopened
 	}
 	if err := s.refreshFindings(ctx, tx, rel.serviceID); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.release.void", "release", rel.id,
-		map[string]any{"plan": sqlval.Deref(planID), "version": rel.version, "environment": rel.env, "change": number, "reason": reason}); err != nil {
+	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.release.void", "release", rel.id,
+		releaseVoidAudit{Plan: sqlval.Deref(planID), Version: rel.version, Environment: rel.env, Change: number, Reason: reason}); err != nil {
 		return nil, err
 	}
 	if planID != nil {
 		return s.ReleaseDetailOf(ctx, tx, actor, *planID)
 	}
 	return s.ReleaseDetailOf(ctx, tx, actor, rel.id)
+}
+
+// ---------------------------------------------------------------------------
+// Dati tipizzati degli eventi di registro dei rilasci
+
+// releaseAuditPayload registra nel registro un evento con i dati tipizzati dell'azione. Le chiavi dei tipi
+// qui sotto sono quelle lette dalle schermate della storia: non cambiano.
+func releaseAuditPayload(ctx context.Context, tx pgx.Tx, actor engine.Actor, action, entityType, id string, payload any) error {
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: action, EntityType: entityType, EntityID: id,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, payload)
+}
+
+type artifactProofAudit struct {
+	Service string `json:"service"`
+	Version string `json:"version"`
+	Kind    string `json:"kind"`
+	Rule    string `json:"rule"`
+	Spec    string `json:"spec"`
+	Outcome string `json:"outcome"`
+}
+
+type artifactExceptionAudit struct {
+	Exception string    `json:"exception"`
+	Owner     string    `json:"owner"`
+	Until     time.Time `json:"until"`
+	Authority string    `json:"authority"`
+}
+
+type assetReleaseChangeAudit struct {
+	Asset string `json:"asset"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+}
+
+type assetReleaseSaveAudit struct {
+	Asset       string  `json:"asset"`
+	Change      string  `json:"change"`
+	Environment string  `json:"environment"`
+	PlannedFor  *string `json:"planned_for"`
+	Items       int     `json:"items"`
+	Excluded    int     `json:"excluded"`
+}
+
+type assetReleaseCancelAudit struct {
+	Asset  string `json:"asset"`
+	Change string `json:"change"`
+	Reason string `json:"reason"`
+	Plans  int    `json:"plans"`
+}
+
+type certificationAudit struct {
+	Change   string `json:"change"`
+	Version  int    `json:"version"`
+	SHA256   string `json:"sha256"`
+	Releases int    `json:"releases"`
+	Items    int    `json:"items"`
+}
+
+type releaseManualAudit struct {
+	Plan        string    `json:"plan"`
+	Service     string    `json:"service"`
+	Version     string    `json:"version"`
+	Environment string    `json:"environment"`
+	Change      string    `json:"change"`
+	At          time.Time `json:"at"`
+	Reason      string    `json:"reason"`
+	Gate        string    `json:"gate"`
+	Decision    string    `json:"decision"`
+	ByAdmin     bool      `json:"by_admin"`
+	Created     bool      `json:"created"`
+}
+
+type releasesPrunedAudit struct {
+	Service  string `json:"service"`
+	Releases int    `json:"releases"`
+}
+
+type releaseChangeAudit struct {
+	From        string `json:"from"`
+	To          string `json:"to"`
+	Version     string `json:"version"`
+	Environment string `json:"environment"`
+}
+
+type releaseVoidAudit struct {
+	Plan        string `json:"plan"`
+	Version     string `json:"version"`
+	Environment string `json:"environment"`
+	Change      string `json:"change"`
+	Reason      string `json:"reason"`
+}
+
+type releaseItemConfirmAudit struct {
+	Key    string `json:"key"`
+	Reason string `json:"reason"`
+}
+
+type releasePlanNameAudit struct {
+	Version string `json:"version"`
+	Name    string `json:"name"`
+}
+
+type releaseItemRemoveAudit struct {
+	Plan        string `json:"plan"`
+	Key         string `json:"key"`
+	Reason      string `json:"reason"`
+	Destination string `json:"destination"`
+}
+
+type releaseItemAddAudit struct {
+	Plan   string `json:"plan"`
+	Key    string `json:"key"`
+	Reason string `json:"reason"`
+	From   string `json:"from"`
+}
+
+type releaseDutyAudit struct {
+	Duty   string `json:"duty"`
+	Member string `json:"member"`
+	Backup string `json:"backup"`
 }

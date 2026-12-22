@@ -2,6 +2,7 @@ package devsecops
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/releasesql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -160,62 +162,45 @@ type relChange struct {
 }
 
 func loadRelChanges(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*relChange, error) {
-	rows, err := tx.Query(ctx, `select c.id::text, c.number, c.title, c.provisional, c.kind = 'version', c.aliases, re.ref, re.title, coalesce(ro.name, ''),
-			(select max(rc.generated_at) from release_certifications rc where rc.change_id = c.id),
-			(select m.display_name from release_certifications rc join members m on m.tenant_id = rc.tenant_id and m.id = rc.generated_by
-				where rc.change_id = c.id order by rc.version desc limit 1)
-		from changes c
-		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
-		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id
-		where c.id = any($1::uuid[])`, ids)
+	q := releasesql.New(tx)
+	rows, err := q.RelChanges(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]*relChange{}
-	for rows.Next() {
-		c := &relChange{}
-		var key, title *string
-		var state string
-		if err := rows.Scan(&c.id, &c.number, &c.title, &c.provisional, &c.own, &c.aliases, &key, &title, &state, &c.certified, &c.certifiedBy); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if key != nil {
-			c.request = &Ref{Key: *key, Title: sqlval.Deref(title), State: state}
+	for _, r := range rows {
+		c := &relChange{id: r.CID, number: r.Number, title: r.Title, provisional: r.Provisional, own: r.Own, aliases: r.Aliases, certified: r.CertifiedAt, certifiedBy: r.CertifiedBy}
+		if r.RequestKey != nil {
+			c.request = &Ref{Key: *r.RequestKey, Title: sqlval.Deref(r.RequestTitle), State: r.RequestState}
 		}
 		out[c.id] = c
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
 	// Le versioni coperte dall'ultima certificazione di ciascun change.
-	crows, err := tx.Query(ctx, `select distinct on (rc.change_id) rc.change_id::text,
-			coalesce((select jsonb_agg(jsonb_build_object('s', x->>'service', 'v', x->>'version')) from jsonb_array_elements(coalesce(rc.snapshot->'releases', '[]'::jsonb)) x), '[]'::jsonb),
-			coalesce((select jsonb_agg(x->>'version') from jsonb_array_elements(coalesce(rc.snapshot->'plans', '[]'::jsonb)) x), '[]'::jsonb)
-		from release_certifications rc where rc.change_id = any($1::uuid[]) order by rc.change_id, rc.version desc`, ids)
+	certified, err := q.RelCertifiedVersions(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	defer crows.Close()
-	for crows.Next() {
-		var id string
+	for _, r := range certified {
 		var rel []struct {
 			S string `json:"s"`
 			V string `json:"v"`
 		}
 		var plans []string
-		if err := crows.Scan(&id, &rel, &plans); err != nil {
+		if err := json.Unmarshal(r.Releases, &rel); err != nil {
 			return nil, err
 		}
-		if c := out[id]; c != nil {
+		if err := json.Unmarshal(r.Plans, &plans); err != nil {
+			return nil, err
+		}
+		if c := out[r.ChangeID]; c != nil {
 			c.certSnapshot = true
-			for _, r := range rel {
-				c.certItems = append(c.certItems, CertedItem{Service: r.S, Version: r.V})
+			for _, x := range rel {
+				c.certItems = append(c.certItems, CertedItem{Service: x.S, Version: x.V})
 			}
 			c.certPlanned = plans
 		}
 	}
-	return out, crows.Err()
+	return out, nil
 }
 
 func isReviewCheck(name string) bool {
@@ -642,21 +627,13 @@ func (s *Service) relGroups(ctx context.Context, tx pgx.Tx, board []*boardServic
 	}
 	// Solo i risultati completi e positivi della stessa versione sostengono
 	// il riepilogo. La politica del gate resta indipendente da questa vista.
-	rows, err := tx.Query(ctx, `select c.id::text,s.application_element_id::text,s.release from changes c
-		join test_sets s on s.tenant_id = c.tenant_id and (s.change_number = c.number or s.change_number = any(c.aliases))
-		left join test_set_items i on i.tenant_id=s.tenant_id and i.test_set_id=s.id
-   where c.id = any($1::uuid[]) and s.application_element_id is not null and s.release<>''
-    and test_origin_counts(s.origin,s.application_element_id) and not test_set_superseded(s.origin,s.source_key)
-   group by c.id,s.application_element_id,s.release
-   having bool_and(i.id is not null and i.status in ('passed','na') and s.acceptance_status in ('none','signed'))
-       and bool_or(i.status='passed')`, ids)
+	tested, err := releasesql.New(tx).RelTestedVersions(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	tests := map[string]bool{}
-	var cid, app, version string
-	if _, err := pgx.ForEachRow(rows, []any{&cid, &app, &version}, func() error { tests[cid+"|"+app+"|"+version] = true; return nil }); err != nil {
-		return nil, err
+	for _, t := range tested {
+		tests[t.ChangeID+"|"+t.ApplicationID+"|"+t.Release] = true
 	}
 	return buildGroups(board, changes, tests, plans, s.now()), nil
 }
@@ -714,44 +691,28 @@ func (s *Service) ReleaseBoardOf(ctx context.Context, tx pgx.Tx, actor engine.Ac
 }
 
 func (s *Service) recentCerts(ctx context.Context, tx pgx.Tx, visible map[string]bool, filtered bool) ([]RelCert, error) {
-	rows, err := tx.Query(ctx, `select distinct on (rc.change_id) c.id::text, c.number, c.title, c.kind = 'version', rc.version, rc.generated_at, m.display_name
-		from release_certifications rc join changes c on c.tenant_id = rc.tenant_id and c.id = rc.change_id
-		left join members m on m.tenant_id = rc.tenant_id and m.id = rc.generated_by
-		order by rc.change_id, rc.version desc`)
+	q := releasesql.New(tx)
+	recent, err := q.RecentCertifications(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := []RelCert{}
 	pos := map[string]int{}
 	ids := []string{}
-	for rows.Next() {
-		var id string
-		c := RelCert{Components: []CertedItem{}}
-		if err := rows.Scan(&id, &c.Change, &c.Title, &c.OwnVersion, &c.Version, &c.At, &c.By); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		c.At, c.Path = c.At.UTC(), certPath(c.Change)+"?version="+url.QueryEscape(itoa(c.Version))
-		pos[id] = len(out)
-		ids = append(ids, id)
+	for _, r := range recent {
+		c := RelCert{Components: []CertedItem{}, Change: r.Number, Title: r.Title, OwnVersion: r.OwnVersion, Version: int(r.Version), At: r.GeneratedAt.UTC(), By: r.DisplayName}
+		c.Path = certPath(c.Change) + "?version=" + url.QueryEscape(itoa(c.Version))
+		pos[r.CID] = len(out)
+		ids = append(ids, r.CID)
 		out = append(out, c)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows, err = tx.Query(ctx, `select distinct rc.change_id::text, sv.name, r.version from release_changes rc join releases r on r.id = rc.release_id
-		join services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id where rc.change_id = any($1::uuid[]) order by 2, 3`, ids)
+	components, err := q.CertifiedComponents(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var id string
-	var it CertedItem
-	if _, err := pgx.ForEachRow(rows, []any{&id, &it.Service, &it.Version}, func() error {
-		c := &out[pos[id]]
-		c.Components = append(c.Components, it)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, x := range components {
+		c := &out[pos[x.ChangeID]]
+		c.Components = append(c.Components, CertedItem{Service: x.Name, Version: x.Version})
 	}
 	out = slices.DeleteFunc(out, func(c RelCert) bool {
 		seen := slices.ContainsFunc(c.Components, func(i CertedItem) bool { return visible[i.Service] })
@@ -793,26 +754,24 @@ func (s *Service) CertifyRelease(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if !canCertify(actor) {
 		return nil, engine.ErrForbidden
 	}
-	var svcID, service, version string
-	var number *string
-	err := tx.QueryRow(ctx, `select sv.id::text, sv.name, r.version, (select c.number from release_changes rc join changes c on c.id = rc.change_id where rc.release_id = r.id order by (c.kind = 'change') desc, c.created_at desc limit 1)
-		from releases r join application_release_services sv on sv.tenant_id = r.tenant_id and sv.id = r.service_id where r.id::text = $1`, releaseID).Scan(&svcID, &service, &version, &number)
+	info, err := releasesql.New(tx).CertifyReleaseInfo(ctx, releaseID)
 	if err == pgx.ErrNoRows {
 		return nil, engine.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
+	svcID, service, version, number := info.ServiceID, info.Name, info.Version, info.ChangeNumber
 	if number == nil {
 		n := normChange(service + "@" + version)
 		id, _, err := s.ensureChange(ctx, tx, actor, n, service+" "+version, nil, Settings{})
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "update changes set kind = 'version' where id = $1", id); err != nil {
+		if err := releasesql.New(tx).MarkChangeAsVersion(ctx, id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, "update releases set change_id = $1 where service_id = $2 and lower(version) = lower($3) and change_id is null", id, svcID, version); err != nil {
+		if err := releasesql.New(tx).AttachVersionChange(ctx, releasesql.AttachVersionChangeParams{ChangeID: id, ServiceID: svcID, Version: version}); err != nil {
 			return nil, err
 		}
 		number = &n

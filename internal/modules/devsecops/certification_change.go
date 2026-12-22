@@ -6,6 +6,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/releasesql"
+	"regia/internal/platform/sqlval"
 )
 
 // Il fascicolo del change: la sezione «Change» della certificazione e la scheda del change.
@@ -129,169 +132,118 @@ func changeViaText(via, ref string) string {
 
 // LoadChangeFile legge il fascicolo del change di un elemento; nil se l'elemento non è un change dell'anagrafica.
 func LoadChangeFile(ctx context.Context, tx pgx.Tx, changeID string) (*ChangeFile, error) {
-	var elementID *string
-	if err := tx.QueryRow(ctx, `select element_id::text from changes where id = $1`, changeID).Scan(&elementID); err != nil || elementID == nil {
+	q := releasesql.New(tx)
+	elementID, err := q.ChangeElementID(ctx, changeID)
+	if err != nil || elementID == nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err
 	}
 	f := &ChangeFile{Decisions: []ChangeFileRequest{}, Meetings: []ChangeFileMeeting{}, Conditions: []ChangeFileCond{}, Verifications: []ChangeFileCheck{}}
-	var days *int
-	err := tx.QueryRow(ctx, `select coalesce(e.ref, ''), e.title, coalesce(so.name, ''),
-			coalesce((select name from options where id::text = e.fields->>'classe_change'), ''),
-			coalesce((select name from options where id::text = e.fields->>'impatto_change'), ''),
-			coalesce((select name from options where id::text = e.fields->>'esposizione_change'), ''),
-			coalesce(e.fields->>'rischio_change', ''), coalesce(e.fields->>'modello_standard', ''),
-			coalesce(e.fields->>'finestra_inizio', ''), coalesce(e.fields->>'finestra_fine', ''), coalesce(e.fields->>'strategia_rollback', ''),
-			case when e.fields->>'giorni_osservazione' ~ '^[0-9]+$' then (e.fields->>'giorni_osservazione')::int end,
-			coalesce((select name from options where id::text = e.fields->>'esito_change'), '')
-		from elements e left join options so on so.tenant_id = e.tenant_id and so.id = e.state_id
-		where e.id = $1`, *elementID).Scan(&f.Key, &f.Title, &f.State, &f.Class, &f.Impact, &f.Exposure, &f.Risk, &f.Model,
-		&f.WindowStart, &f.WindowEnd, &f.Rollback, &days, &f.Outcome)
+	if err := loadChangeFileCard(ctx, q, *elementID, f); err != nil {
+		return nil, err
+	}
+	if err := loadChangeFileRoles(ctx, q, *elementID, f); err != nil {
+		return nil, err
+	}
+	auth, err := q.ChangeFileAuthorization(ctx, changeID)
 	if err != nil {
 		return nil, err
 	}
-	f.ObserveDays = days
-	f.RolledBack = f.State == "Rollback eseguito"
-
-	// Ruoli.
-	rows, err := tx.Query(ctx, `select r.key, string_agg(coalesce(m.display_name, g.name, ''), ', ' order by coalesce(m.display_name, g.name, ''))
-		from role_assignments sh join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-		left join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-		left join groups g on g.tenant_id = sh.tenant_id and g.id = sh.group_id
-		where sh.element_id = $1 and r.key in ('change_manager', 'application_owner', 'operations_owner') group by r.key`, *elementID)
+	if auth.AuthorizedAt != nil {
+		f.Authorization = &ChangeFileAuth{Via: auth.Via, ViaText: changeViaText(auth.Via, auth.Ref), By: auth.AuthorizedBy, At: auth.AuthorizedAt, Ref: auth.Ref}
+	}
+	if err := loadChangeFileRequests(ctx, q, *elementID, f); err != nil {
+		return nil, err
+	}
+	meetings, err := q.ChangeFileMeetings(ctx, *elementID)
 	if err != nil {
 		return nil, err
 	}
-	var key, who string
-	if _, err := pgx.ForEachRow(rows, []any{&key, &who}, func() error {
-		switch key {
-		case "change_manager":
-			f.ChangeManager = who
-		case "application_owner":
-			f.AppOwner = who
-		case "operations_owner":
-			f.OpsOwner = who
-		}
-		return nil
-	}); err != nil {
-		return nil, err
+	f.Meetings = make([]ChangeFileMeeting, len(meetings))
+	for i, m := range meetings {
+		f.Meetings[i] = ChangeFileMeeting{Body: m.Name, At: m.ScheduledAt, Outcome: m.Outcome, Note: m.Note, Conditions: m.Conditions}
 	}
-
-	// Autorizzazione.
-	var at *time.Time
-	var by, via, ref string
-	if err := tx.QueryRow(ctx, `select c.authorized_at, coalesce(m.display_name, ''), coalesce(c.authorized_via, ''), coalesce(c.authorization_ref, '')
-		from changes c left join members m on m.tenant_id = c.tenant_id and m.id = c.authorized_by where c.id = $1`, changeID).Scan(&at, &by, &via, &ref); err != nil {
-		return nil, err
-	}
-	if at != nil {
-		f.Authorization = &ChangeFileAuth{Via: via, ViaText: changeViaText(via, ref), By: by, At: at, Ref: ref}
-	}
-
-	// Richieste di autorizzazione e decisioni dei passi.
-	rq, err := tx.Query(ctx, `select rq.id::text, rq.stage, rq.status, coalesce(m.display_name, ''), rq.requested_at, rq.closed_at
-		from approval_requests rq left join members m on m.tenant_id = rq.tenant_id and m.id = rq.requested_by
-		where rq.element_id = $1 and rq.subject = 'stage_gate' order by rq.requested_at`, *elementID)
+	checks, err := q.ChangeFileVerifications(ctx, changeID)
 	if err != nil {
 		return nil, err
 	}
-	type reqRow struct {
-		id string
-		r  ChangeFileRequest
+	f.Verifications = make([]ChangeFileCheck, len(checks))
+	for i, v := range checks {
+		f.Verifications[i] = ChangeFileCheck{Item: v.Item, Outcome: v.Outcome, Note: v.Note, By: v.DecidedBy, At: v.DecidedAt}
 	}
-	reqs, err := pgx.CollectRows(rq, func(r pgx.CollectableRow) (reqRow, error) {
-		var x reqRow
-		x.r.Steps = []ChangeFileStep{}
-		err := r.Scan(&x.id, &x.r.Stage, &x.r.Status, &x.r.RequestedBy, &x.r.RequestedAt, &x.r.ClosedAt)
-		return x, err
-	})
-	if err != nil {
-		return nil, err
-	}
-	for _, x := range reqs {
-		steps, err := tx.Query(ctx, `select coalesce(m.display_name, b.name, r.name, st.approver_role_key, ''), st.decision, coalesce(d.display_name, ''), st.decided_at,
-				coalesce(st.comment, ''), coalesce(st.conditions, ''), mt.scheduled_at
-			from approval_steps st
-			left join members m on m.tenant_id = st.tenant_id and m.id = st.approver_member_id
-			left join governance_bodies b on b.tenant_id = st.tenant_id and b.id = st.approver_body_id
-			left join roles r on r.tenant_id = st.tenant_id and r.key = st.approver_role_key
-			left join members d on d.tenant_id = st.tenant_id and d.id = st.decided_by
-			left join meetings mt on mt.tenant_id = st.tenant_id and mt.id = st.meeting_id
-			where st.request_id = $1 order by st.ordinal, st.id`, x.id)
-		if err != nil {
-			return nil, err
-		}
-		x.r.Steps, err = pgx.CollectRows(steps, func(r pgx.CollectableRow) (ChangeFileStep, error) {
-			var s ChangeFileStep
-			err := r.Scan(&s.Approver, &s.Decision, &s.DecidedBy, &s.DecidedAt, &s.Comment, &s.Conditions, &s.MeetingAt)
-			return s, err
-		})
-		if err != nil {
-			return nil, err
-		}
-		f.Decisions = append(f.Decisions, x.r)
-		conds, err := tx.Query(ctx, `select c.text, coalesce(o.display_name, ''), c.due_date::text, c.status, c.met_at
-			from approval_conditions c left join members o on o.tenant_id = c.tenant_id and o.id = c.owner_id
-			where c.request_id = $1 order by c.ordinal`, x.id)
-		if err != nil {
-			return nil, err
-		}
-		list, err := pgx.CollectRows(conds, func(r pgx.CollectableRow) (ChangeFileCond, error) {
-			var c ChangeFileCond
-			err := r.Scan(&c.Text, &c.Owner, &c.Due, &c.Status, &c.MetAt)
-			return c, err
-		})
-		if err != nil {
-			return nil, err
-		}
-		f.Conditions = append(f.Conditions, list...)
-	}
-
-	// Sedute: le voci dell'elemento nell'ordine del giorno.
-	ms, err := tx.Query(ctx, `select b.name, m.scheduled_at, coalesce(mi.outcome, ''), coalesce(mi.note, ''), coalesce(mi.conditions, '')
-		from meeting_items mi join meetings m on m.tenant_id = mi.tenant_id and m.id = mi.meeting_id
-		join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
-		where mi.element_id = $1 order by m.scheduled_at`, *elementID)
-	if err != nil {
-		return nil, err
-	}
-	if f.Meetings, err = pgx.CollectRows(ms, func(r pgx.CollectableRow) (ChangeFileMeeting, error) {
-		var x ChangeFileMeeting
-		err := r.Scan(&x.Body, &x.At, &x.Outcome, &x.Note, &x.Conditions)
-		return x, err
-	}); err != nil {
-		return nil, err
-	}
-
-	// Verifiche dopo il rilascio.
-	vs, err := tx.Query(ctx, `select v.item, v.outcome, v.note, coalesce(m.display_name, ''), v.decided_at
-		from change_verifications v left join members m on m.tenant_id = v.tenant_id and m.id = v.decided_by
-		where v.change_id = $1 order by v.ordinal`, changeID)
-	if err != nil {
-		return nil, err
-	}
-	if f.Verifications, err = pgx.CollectRows(vs, func(r pgx.CollectableRow) (ChangeFileCheck, error) {
-		var x ChangeFileCheck
-		err := r.Scan(&x.Item, &x.Outcome, &x.Note, &x.By, &x.At)
-		return x, err
-	}); err != nil {
-		return nil, err
-	}
-
 	// Consegna all'esercizio: l'ultimo passaggio in quella fase.
-	var h ChangeFileHandover
-	err = tx.QueryRow(ctx, `select coalesce(m.display_name, ''), a.created_at from activities a
-		left join members m on m.tenant_id = a.tenant_id and m.id = a.actor_id
-		where a.element_id = $1 and a.kind = 'state' and a.field_key = 'state' and a.added->>'name' = 'Consegnato all''esercizio'
-		order by a.id desc limit 1`, *elementID).Scan(&h.By, &h.At)
+	handover, err := q.ChangeFileHandover(ctx, *elementID)
 	switch {
 	case err == nil:
-		h.At = h.At.UTC()
-		f.HandedOver = &h
+		f.HandedOver = &ChangeFileHandover{By: handover.HandedBy, At: handover.CreatedAt.UTC()}
 	case !errors.Is(err, pgx.ErrNoRows):
 		return nil, err
 	}
 	return f, nil
+}
+
+// loadChangeFileCard legge la scheda dell'elemento: stato, classificazione, finestra e rollback.
+func loadChangeFileCard(ctx context.Context, q *releasesql.Queries, elementID string, f *ChangeFile) error {
+	card, err := q.ChangeFileCard(ctx, elementID)
+	if err != nil {
+		return err
+	}
+	f.Key, f.Title, f.State, f.Class, f.Impact, f.Exposure, f.Risk, f.Model = card.Ref, card.Title, card.State, card.Class, card.Impact, card.Exposure, card.Risk, card.Model
+	f.WindowStart, f.WindowEnd, f.Rollback, f.Outcome = card.WindowStart, card.WindowEnd, card.Rollback, card.Outcome
+	if card.ObservationDays != nil {
+		days := int(*card.ObservationDays)
+		f.ObserveDays = &days
+	}
+	f.RolledBack = f.State == "Rollback eseguito"
+	return nil
+}
+
+// loadChangeFileRoles legge chi ricopre i ruoli del change.
+func loadChangeFileRoles(ctx context.Context, q *releasesql.Queries, elementID string, f *ChangeFile) error {
+	roles, err := q.ChangeFileRoles(ctx, elementID)
+	if err != nil {
+		return err
+	}
+	for _, r := range roles {
+		switch sqlval.Deref(r.Key) {
+		case "change_manager":
+			f.ChangeManager = r.Holders
+		case "application_owner":
+			f.AppOwner = r.Holders
+		case "operations_owner":
+			f.OpsOwner = r.Holders
+		}
+	}
+	return nil
+}
+
+// loadChangeFileRequests legge le richieste di autorizzazione con le decisioni dei passi e le condizioni.
+func loadChangeFileRequests(ctx context.Context, q *releasesql.Queries, elementID string, f *ChangeFile) error {
+	reqs, err := q.ChangeFileRequests(ctx, elementID)
+	if err != nil {
+		return err
+	}
+	for _, rq := range reqs {
+		req := ChangeFileRequest{Stage: rq.Stage, Status: rq.Status, RequestedBy: rq.RequestedBy, RequestedAt: rq.RequestedAt, ClosedAt: rq.ClosedAt}
+		steps, err := q.ChangeFileSteps(ctx, rq.RqID)
+		if err != nil {
+			return err
+		}
+		req.Steps = make([]ChangeFileStep, len(steps))
+		for i, st := range steps {
+			req.Steps[i] = ChangeFileStep{Approver: st.Approver, Decision: st.Decision, DecidedBy: st.DecidedBy, DecidedAt: st.DecidedAt, Comment: st.Comment,
+				Conditions: st.Conditions, MeetingAt: st.ScheduledAt}
+		}
+		f.Decisions = append(f.Decisions, req)
+		conds, err := q.ChangeFileConditions(ctx, rq.RqID)
+		if err != nil {
+			return err
+		}
+		for _, c := range conds {
+			f.Conditions = append(f.Conditions, ChangeFileCond{Text: c.Text, Owner: c.Owner, Due: c.Due, Status: c.Status, MetAt: c.MetAt})
+		}
+	}
+	return nil
 }

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/releasesql"
 )
 
 // «Cosa è stato rilasciato»: i commit del rilascio (anche senza la chiave di un elemento), le
@@ -122,40 +124,33 @@ func releaseChanges(ctx context.Context, tx pgx.Tx, serviceID, version string, w
 }
 
 func releaseLog(ctx context.Context, tx pgx.Tx, serviceID string, w ReleaseWindow, out *ReleaseLog) error {
-	var n int
-	var oldest *time.Time
-	if err := tx.QueryRow(ctx, `select count(*)::int, min(committed_at) from service_commits where service_id = $1`, serviceID).Scan(&n, &oldest); err != nil {
+	q := releasesql.New(tx)
+	stats, err := q.ServiceCommitStats(ctx, serviceID)
+	if err != nil {
 		return err
 	}
-	if n == 0 {
+	if stats.Commits == 0 {
 		out.Reason = ReasonNoLog
 		return nil
 	}
 	out.Available = true
 	// Il registro parte dalla prima lettura (al massimo 90 giorni): se il rilascio precedente è
 	// più vecchio, o non c'è, l'elenco può non essere completo.
-	out.Partial = w.From == nil || (oldest != nil && oldest.After(*w.From))
-	var from any
-	if w.From != nil {
-		from = *w.From
-	}
-	if err := tx.QueryRow(ctx, `select count(*)::int from service_commits where service_id = $1
-		and ($2::timestamptz is null or committed_at > $2) and committed_at <= $3`, serviceID, from, w.To).Scan(&out.Total); err != nil {
-		return err
-	}
-	rows, err := tx.Query(ctx, `select sha, title, author, committed_at, url from service_commits where service_id = $1
-		and ($2::timestamptz is null or committed_at > $2) and committed_at <= $3
-		order by committed_at desc, sha limit $4`, serviceID, from, w.To, maxReleaseCommits)
+	out.Partial = w.From == nil || (stats.Oldest != nil && stats.Oldest.After(*w.From))
+	total, err := q.ReleaseCommitCount(ctx, releasesql.ReleaseCommitCountParams{ServiceID: serviceID, FromAt: w.From, ToAt: w.To})
 	if err != nil {
 		return err
 	}
-	out.Commits, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReleaseCommit, error) {
-		var c ReleaseCommit
-		err := r.Scan(&c.SHA, &c.Title, &c.Author, &c.At, &c.URL)
-		c.At = c.At.UTC()
-		return c, err
-	})
-	return err
+	out.Total = int(total)
+	rows, err := q.ReleaseCommits(ctx, releasesql.ReleaseCommitsParams{ServiceID: serviceID, FromAt: w.From, ToAt: w.To, MaxRows: maxReleaseCommits})
+	if err != nil {
+		return err
+	}
+	out.Commits = make([]ReleaseCommit, len(rows))
+	for i, r := range rows {
+		out.Commits[i] = ReleaseCommit{SHA: r.Sha, Title: r.Title, Author: r.Author, At: r.CommittedAt.UTC(), URL: r.Url}
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -164,34 +159,25 @@ func releaseLog(ctx context.Context, tx pgx.Tx, serviceID string, w ReleaseWindo
 // versionFindings: le CVE ancora da decidere nell'ultima analisi per scanner della versione;
 // analyzed è falso se la versione non ha mai avuto un'analisi.
 func versionFindings(ctx context.Context, tx pgx.Tx, serviceID, version string) (map[string]CVEChange, bool, error) {
-	var reports int
-	if err := tx.QueryRow(ctx, `select count(*)::int from vuln_reports where service_id = $1 and lower(version) = lower($2)`, serviceID, version).Scan(&reports); err != nil {
+	q := releasesql.New(tx)
+	reports, err := q.VulnReportCount(ctx, releasesql.VulnReportCountParams{ServiceID: serviceID, Version: version})
+	if err != nil {
 		return nil, false, err
 	}
 	if reports == 0 {
 		return nil, false, nil
 	}
-	rows, err := tx.Query(ctx, `
-		with rep as (
-			select distinct on (r.scanner) r.id from vuln_reports r
-			where r.service_id = $1 and lower(r.version) = lower($2)
-			order by r.scanner, r.scanned_at desc
-		)
-		select distinct on (f.id) coalesce(f.cve, f.rule_ref, ''), coalesce(f.package, ''), f.severity, coalesce(f.installed_version, ''), coalesce(f.fixed_in, '')
-		from rep join vuln_report_findings l on l.report_id = rep.id
-		join findings f on f.id = l.finding_id and f.severity <> 'info' and `+envOpenCond, serviceID, version)
+	// Le CVE ancora aperte: stessa condizione di envOpenCond (vulnview.go).
+	rows, err := q.VersionOpenFindings(ctx, releasesql.VersionOpenFindingsParams{ServiceID: serviceID, Version: version})
 	if err != nil {
 		return nil, false, err
 	}
 	out := map[string]CVEChange{}
-	for rows.Next() {
-		var c CVEChange
-		if err := rows.Scan(&c.CVE, &c.Package, &c.Severity, &c.Installed, &c.FixedIn); err != nil {
-			return nil, false, err
-		}
+	for _, r := range rows {
+		c := CVEChange{CVE: r.Cve, Package: r.Package, Severity: r.Severity, Installed: r.Installed, FixedIn: r.FixedIn}
 		out[strings.ToLower(c.CVE)+"|"+strings.ToLower(c.Package)] = c
 	}
-	return out, true, rows.Err()
+	return out, true, nil
 }
 
 var relSeverityRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -263,31 +249,24 @@ func relCVEDiff(ctx context.Context, tx pgx.Tx, serviceID, version, previous str
 // sbomPackages: i pacchetti dell'ultima SBOM della versione per chiave (tipo e nome); ok è
 // falso se non c'è nessuna SBOM.
 func sbomPackages(ctx context.Context, tx pgx.Tx, serviceID, version string) (map[string]PackageChange, bool, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select id::text from sboms where service_id = $1 and lower(version) = lower($2)
-		order by received_at desc limit 1`, serviceID, version).Scan(&id)
+	q := releasesql.New(tx)
+	id, err := q.LatestSbomID(ctx, releasesql.LatestSbomIDParams{ServiceID: serviceID, Version: version})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, err
 	}
-	rows, err := tx.Query(ctx, `select c.purl, c.name, coalesce(c.version, '') from sbom_components sc
-		join components c on c.tenant_id = sc.tenant_id and c.id = sc.component_id where sc.sbom_id = $1`, id)
+	rows, err := q.SbomPackages(ctx, id)
 	if err != nil {
 		return nil, false, err
 	}
-	defer rows.Close()
 	out := map[string]PackageChange{}
-	for rows.Next() {
-		var purl, name, ver string
-		if err := rows.Scan(&purl, &name, &ver); err != nil {
-			return nil, false, err
-		}
-		t := purlType(purl)
-		out[t+"|"+strings.ToLower(name)] = PackageChange{Name: name, Type: t, To: ver}
+	for _, r := range rows {
+		t := purlType(r.Purl)
+		out[t+"|"+strings.ToLower(r.Name)] = PackageChange{Name: r.Name, Type: t, To: r.Version}
 	}
-	return out, true, rows.Err()
+	return out, true, nil
 }
 
 func capPackages(in []PackageChange) []PackageChange {

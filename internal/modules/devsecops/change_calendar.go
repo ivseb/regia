@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/releasesql"
+	"regia/internal/platform/sqlval"
 )
 
 // Calendario dei change: in un intervallo di date i blocchi dei rilasci, le sedute del CAB e i
@@ -150,22 +153,13 @@ func (s *Service) ChangeCalendar(ctx context.Context, tx pgx.Tx, from, to string
 	}
 	sort.SliceStable(cal.Blackouts, func(i, j int) bool { return cal.Blackouts[i].From < cal.Blackouts[j].From })
 
-	rows, err := tx.Query(ctx, `select m.id::text, b.id::text, b.name, b.kind, m.scheduled_at, m.status,
-			(select count(*) from meeting_items i where i.tenant_id = m.tenant_id and i.meeting_id = m.id)
-		from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
-		where b.kind = any($1) and m.status <> 'cancelled' and m.scheduled_at >= $2 and m.scheduled_at < $3
-		order by m.scheduled_at`, cabKinds, start, end)
+	meetings, err := releasesql.New(tx).CalendarMeetings(ctx, releasesql.CalendarMeetingsParams{Kinds: cabKinds, RangeStart: start, RangeEnd: end})
 	if err != nil {
 		return nil, err
 	}
-	cal.Meetings, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (CalendarMeeting, error) {
-		var m CalendarMeeting
-		err := r.Scan(&m.ID, &m.BodyID, &m.Body, &m.Kind, &m.ScheduledAt, &m.Status, &m.Items)
-		m.Emergency = m.Kind != "cab"
-		return m, err
-	})
-	if err != nil {
-		return nil, err
+	cal.Meetings = make([]CalendarMeeting, len(meetings))
+	for i, m := range meetings {
+		cal.Meetings[i] = CalendarMeeting{ID: m.MID, BodyID: m.BodyID, Body: m.Name, Kind: m.Kind, Emergency: m.Kind != "cab", ScheduledAt: m.ScheduledAt, Status: m.Status, Items: int(m.Items)}
 	}
 
 	if cal.Changes, err = calendarChanges(ctx, tx, start, end); err != nil {
@@ -179,17 +173,7 @@ func (s *Service) ChangeCalendar(ctx context.Context, tx pgx.Tx, from, to string
 
 // calendarChanges legge i change (elementi di tipo «change») con una finestra che tocca l'intervallo.
 func calendarChanges(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]CalendarChange, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, e.title, coalesce(st.name, ''), coalesce(o.name, e.fields->>'`+FieldChangeClass+`', ''),
-			coalesce(e.fields->>'`+FieldChangeStart+`', ''), coalesce(e.fields->>'`+FieldChangeEnd+`', ''),
-			coalesce(c.number, ''), c.authorized_at is not null, coalesce(c.authorized_via, '')
-		from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'change'
-		left join options st on st.tenant_id = e.tenant_id and st.id = e.state_id
-		left join options o on o.tenant_id = e.tenant_id and o.id::text = e.fields->>'`+FieldChangeClass+`'
-		left join changes c on c.tenant_id = e.tenant_id and c.element_id = e.id
-		where e.deleted_at is null and e.fields ? '`+FieldChangeStart+`'
-			and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		order by e.fields->>'`+FieldChangeStart+`', e.ref`)
+	rows, err := releasesql.New(tx).CalendarChangeElements(ctx, releasesql.CalendarChangeElementsParams{ClassKey: FieldChangeClass, StartKey: FieldChangeStart, EndKey: FieldChangeEnd})
 	if err != nil {
 		return nil, err
 	}
@@ -197,13 +181,10 @@ func calendarChanges(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]Ca
 		CalendarChange
 		class, st, en string
 	}
-	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (raw, error) {
-		var x raw
-		err := r.Scan(&x.ID, &x.Key, &x.Title, &x.Phase, &x.class, &x.st, &x.en, &x.Number, &x.Authorized, &x.Via)
-		return x, err
-	})
-	if err != nil {
-		return nil, err
+	all := make([]raw, len(rows))
+	for i, r := range rows {
+		all[i] = raw{CalendarChange: CalendarChange{ID: r.EID, Key: sqlval.Deref(r.Ref), Title: r.Title, Phase: r.Phase, Number: r.Number, Authorized: r.Authorized, Via: r.Via},
+			class: r.Class, st: r.WindowStart, en: r.WindowEnd}
 	}
 	out := []CalendarChange{}
 	ids := []string{}
@@ -226,21 +207,13 @@ func calendarChanges(ctx context.Context, tx pgx.Tx, start, end time.Time) ([]Ca
 	if len(out) == 0 {
 		return out, nil
 	}
-	arows, err := tx.Query(ctx, `select distinct r.source_id::text, a.element_id::text, coalesce(a.code, ''), ae.title
-		from relations r join ext_application a on a.tenant_id = r.tenant_id and a.element_id = r.target_id
-		join elements ae on ae.tenant_id = a.tenant_id and ae.id = a.element_id
-		where r.source_id::text = any($1) order by 3`, ids)
+	appRows, err := releasesql.New(tx).CalendarApplications(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	apps := map[string][]CalendarApp{}
-	var src string
-	var a CalendarApp
-	if _, err := pgx.ForEachRow(arows, []any{&src, &a.ID, &a.Code, &a.Name}, func() error {
-		apps[src] = append(apps[src], a)
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range appRows {
+		apps[r.ChangeID] = append(apps[r.ChangeID], CalendarApp{ID: r.ApplicationID, Code: r.Code, Name: r.Title})
 	}
 	for i := range out {
 		if l := apps[out[i].ID]; l != nil {
@@ -299,17 +272,11 @@ func (s *Service) calendarConflicts(ctx context.Context, tx pgx.Tx, cal *Calenda
 		if c.Class != ChangeClassNormal || c.Authorized {
 			continue
 		}
-		var ok bool
-		err := tx.QueryRow(ctx, `select exists (select 1 from meeting_items i join meetings m on m.tenant_id = i.tenant_id and m.id = i.meeting_id
-				join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
-				where i.element_id::text = $1 and m.status <> 'cancelled' and b.kind = any($2))
-			or exists (select 1 from meetings m join governance_bodies b on b.tenant_id = m.tenant_id and b.id = m.body_id
-				where b.kind = any($2) and m.status = 'planned' and m.scheduled_at >= now() and m.scheduled_at <= $3)`,
-			c.ID, cabKinds, c.Start).Scan(&ok)
+		covered, err := releasesql.New(tx).CabMeetingBefore(ctx, releasesql.CabMeetingBeforeParams{ChangeID: c.ID, Kinds: cabKinds, WindowStart: c.Start})
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
+		if !covered {
 			out = append(out, CalendarConflict{Kind: ConflictNoMeet, Changes: []string{c.Key},
 				Message: fmt.Sprintf("Il change normale %s non è autorizzato e non c'è una seduta del CAB prima della sua finestra.", c.Key)})
 		}

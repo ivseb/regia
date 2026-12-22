@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/releasesql"
 	"regia/internal/modules/grc"
 )
 
@@ -60,94 +61,71 @@ func (c testCounts) outcome() string {
 	return "passed"
 }
 
-const countCols = `count(i.id), count(i.id) filter (where i.status = 'passed'), count(i.id) filter (where i.status = 'failed'),
-	count(i.id) filter (where i.status = 'blocked'), count(i.id) filter (where i.status = 'not_completed'),
-	count(i.id) filter (where i.status = 'no_run'), count(i.id) filter (where i.status = 'na')`
-
 func intp(n int) *int { return &n }
 
 // certTests legge i test set dei numeri del change, uno per riga, con i numeri per stato.
 func certTests(ctx context.Context, tx pgx.Tx, numbers []string) ([]TestRun, error) {
-	rows, err := tx.Query(ctx, `select s.origin, s.project, s.name, s.folder, s.cycle, s.release, s.url, coalesce(e.title, ''), coalesce(e.id::text,''),s.id::text,s.acceptance_status, `+countCols+`
-		from test_sets s
-		left join test_set_items i on i.tenant_id = s.tenant_id and i.test_set_id = s.id
-		left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where s.change_number = any($1) and test_origin_counts(s.origin, s.application_element_id) and not test_set_superseded(s.origin, s.source_key)
-		group by s.tenant_id, s.id, e.title, e.id order by coalesce(e.title, s.project), s.release, s.cycle, s.name, s.id`, numbers)
+	sets, err := releasesql.New(tx).CertTestSets(ctx, numbers)
 	if err != nil {
 		return nil, err
 	}
 	out := []TestRun{}
-	var appID, cycleID, acceptance, origin, project, name, folder, cycle, release, url, app string
-	var c testCounts
-	_, err = pgx.ForEachRow(rows, []any{&origin, &project, &name, &folder, &cycle, &release, &url, &app, &appID, &cycleID, &acceptance,
-		&c.planned, &c.passed, &c.failed, &c.blocked, &c.notCompleted, &c.noRun, &c.na}, func() error {
-		svc := app
+	for _, r := range sets {
+		c := testCounts{planned: int(r.Planned), passed: int(r.Passed), failed: int(r.Failed), blocked: int(r.Blocked), notCompleted: int(r.NotCompleted), noRun: int(r.NoRun), na: int(r.Na)}
+		svc := r.Application
 		if svc == "" {
-			svc = project
+			svc = r.Project
 		}
-		ver := cycle
-		if ver == "" || origin == "native" {
-			ver = release
+		ver := r.Cycle
+		if ver == "" || r.Origin == "native" {
+			ver = r.Release
 		}
 		parts := []string{}
-		for _, p := range []string{project, release, cycle, folder} {
+		for _, p := range []string{r.Project, r.Release, r.Cycle, r.Folder} {
 			if p != "" {
 				parts = append(parts, p)
 			}
 		}
-		t := TestRun{Origin: origin, Service: svc, Version: ver, Name: name, Outcome: c.outcome(), URL: url, Detail: strings.Join(parts, " · "),
+		t := TestRun{Origin: r.Origin, Service: svc, Version: ver, Name: r.Name, Outcome: c.outcome(), URL: r.Url, Detail: strings.Join(parts, " · "),
 			Planned: intp(c.planned), Executed: intp(c.executed()), Passed: intp(c.passed), Failed: intp(c.failed), Skipped: intp(c.na),
 			Blocked: intp(c.blocked), NotRun: intp(c.noRun + c.notCompleted)}
-		if origin == "native" {
-			t.ApplicationID = appID
-			t.CycleID = cycleID
-			t.Acceptance = acceptance
+		if r.Origin == "native" {
+			t.ApplicationID = r.ApplicationID
+			t.CycleID = r.CycleID
+			t.Acceptance = r.AcceptanceStatus
 		}
 		t.Summary = fmt.Sprintf("%d test: %d superati, %d falliti, %d bloccati, %d non eseguiti", c.planned, c.passed, c.failed, c.blocked, c.noRun)
 		if c.notCompleted > 0 {
 			t.Summary += fmt.Sprintf(", %d non completati", c.notCompleted)
 		}
 		out = append(out, t)
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }
-
-// severityRank ordina le gravità: critical prima.
-const severityRank = `case severity when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 4 end`
 
 // certDefects legge i difetti aperti dei numeri del change.
 func certDefects(ctx context.Context, tx pgx.Tx, numbers []string) (*CertDefects, error) {
 	d := &CertDefects{BySeverity: map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0}, Items: []CertDefect{}}
-	rows, err := tx.Query(ctx, `select coalesce(nullif(severity, ''), 'unknown'), count(*) from test_defects
-		where open and change_numbers && $1::text[] and test_defect_counts(origin, test_set_ids) and not test_defect_superseded(origin, source_key) group by 1`, numbers)
+	q := releasesql.New(tx)
+	counts, err := q.CertDefectCounts(ctx, numbers)
 	if err != nil {
 		return nil, err
 	}
-	var sev string
-	var n int
-	if _, err := pgx.ForEachRow(rows, []any{&sev, &n}, func() error {
-		d.BySeverity[sev] += n
-		d.Open += n
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, c := range counts {
+		d.BySeverity[c.Severity] += int(c.Open)
+		d.Open += int(c.Open)
 	}
 	if d.Open == 0 {
 		return d, nil
 	}
-	rows, err = tx.Query(ctx, `select external_id, summary, severity, raw_severity, status, project, url from test_defects
-		where open and change_numbers && $1::text[] and test_defect_counts(origin, test_set_ids) and not test_defect_superseded(origin, source_key) order by `+severityRank+`, project, external_id limit 50`, numbers)
+	items, err := q.CertDefectItems(ctx, numbers)
 	if err != nil {
 		return nil, err
 	}
-	var x CertDefect
-	_, err = pgx.ForEachRow(rows, []any{&x.Key, &x.Summary, &x.Severity, &x.RawSeverity, &x.Status, &x.Project, &x.URL}, func() error {
-		d.Items = append(d.Items, x)
-		return nil
-	})
-	return d, err
+	for _, x := range items {
+		d.Items = append(d.Items, CertDefect{Key: x.ExternalID, Summary: x.Summary, Severity: x.Severity, RawSeverity: x.RawSeverity, Status: x.Status, Project: x.Project, URL: x.Url})
+	}
+	return d, nil
 }
 
 // certTestsEvidence registra l'evidenza GRC dell'esito dei test del change sui controlli mappati

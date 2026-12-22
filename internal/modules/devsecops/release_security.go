@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/releasesql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -92,13 +93,10 @@ func releaseSecurity(ctx context.Context, tx pgx.Tx, out *ReleaseDetail) error {
 	if sec.Today, err = versionScan(ctx, tx, r.ServiceID, r.Version, nil); err != nil {
 		return err
 	}
-	var sb SBOMRef
-	err = tx.QueryRow(ctx, `select format, components, received_at from sboms
-		where service_id = $1 and lower(version) = lower($2) order by received_at desc limit 1`, r.ServiceID, r.Version).
-		Scan(&sb.Format, &sb.Components, &sb.ReceivedAt)
+	sb, err := releasesql.New(tx).LatestSbomSummary(ctx, releasesql.LatestSbomSummaryParams{ServiceID: r.ServiceID, Version: r.Version})
 	switch {
 	case err == nil:
-		sec.SBOM = &sb
+		sec.SBOM = &SBOMRef{Format: sb.Format, Components: int(sb.Components), ReceivedAt: sb.ReceivedAt}
 	case !errors.Is(err, pgx.ErrNoRows):
 		return err
 	}
@@ -112,6 +110,7 @@ func releaseSecurity(ctx context.Context, tx pgx.Tx, out *ReleaseDetail) error {
 func versionScan(ctx context.Context, tx pgx.Tx, serviceID, version string, until *time.Time) (VersionScan, error) {
 	var v VersionScan
 	var n int
+	// Testuale: i conteggi per gravità (countSev, countVulns) sono frammenti SQL condivisi con altri file.
 	err := tx.QueryRow(ctx, `
 		with rep as (
 			select distinct on (r.scanner) r.id, r.scanner, r.scanned_at from vuln_reports r
@@ -138,46 +137,21 @@ func changedArtifact(digest1, digest2, commit1, commit2 string) bool {
 	return digest1 != "" && digest2 != "" && digest1 != digest2 || commit1 != "" && commit2 != "" && commit1 != commit2
 }
 func versionArrived(ctx context.Context, tx pgx.Tx, serviceID, version, digest, commit string) ([]ArrivedEnv, error) {
-	rows, err := tx.Query(ctx, `
-		with run as (select distinct on (d.environment_id) d.environment_id,d.started_at,d.version,coalesce(nullif(d.digest,''),r.digest,'') as digest,coalesce(r.commit,'') as sha
-         from deployments_live d join environments e on e.id=d.environment_id and e.tenant_id=d.tenant_id
-         left join releases r on r.tenant_id=d.tenant_id and r.id=d.release_id
-         where d.service_id=$1 and d.status='succeeded' and not e.ignored and not e.temporary
-         order by d.environment_id,d.started_at desc,d.id desc)
-		select e.name, e.is_production, min(d.started_at),
-			(select r.release_id::text from release_arrivals r where r.service_id = $1 and r.environment_id = e.id and r.version = $2
-			 order by r.arrived_at limit 1),
-			run.version, run.started_at, coalesce(run.digest,''),coalesce(run.sha,''), i.retired_at,
-			(array_agg(c.number order by d.started_at desc) filter (where c.number is not null))[1],
-			(array_agg(d.approved_by order by d.started_at desc) filter (where d.approved_by is not null))[1], max(d.approved_at)
-		from deployments d
-		left join changes c on c.tenant_id = d.tenant_id and c.id = d.change_id
-		join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-		left join run on run.environment_id = e.id
-		left join installations i on i.tenant_id = d.tenant_id and i.service_id = d.service_id and i.environment_id = d.environment_id
-		where d.service_id = $1 and d.version=$2 and d.status = 'succeeded'
-        and ($3='' or coalesce(d.digest,'')='' or d.digest=$3)
-		group by e.id, e.name, e.is_production, e.ordinal, run.version, run.started_at,run.digest,run.sha,i.retired_at
-		order by e.ordinal, min(d.started_at), e.name`, serviceID, version, digest)
+	rows, err := releasesql.New(tx).VersionArrivals(ctx, releasesql.VersionArrivalsParams{ServiceID: serviceID, Version: version, Digest: digest})
 	if err != nil {
 		return nil, err
 	}
 	out := []ArrivedEnv{}
-	var a ArrivedEnv
-	var runV *string
-	var runDigest, runCommit string
-	var runAt *time.Time
-	_, err = pgx.ForEachRow(rows, []any{&a.Environment, &a.Production, &a.At, &a.ReleaseID, &runV, &runAt, &runDigest, &runCommit, &a.RetiredAt, &a.Change, &a.ApprovedBy, &a.ApprovedAt}, func() error {
-		x := a
-		x.At = x.At.UTC()
-		x.ArtifactChanged = runV != nil && *runV == version && changedArtifact(digest, runDigest, commit, runCommit)
+	for _, r := range rows {
+		x := ArrivedEnv{Environment: r.Name, Production: r.IsProduction, At: r.ArrivedAt.UTC(), ReleaseID: r.ReleaseID, RetiredAt: r.RetiredAt, Change: r.ChangeNumber,
+			ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt}
+		runV := r.RunningVersion
+		x.ArtifactChanged = runV != nil && *runV == version && changedArtifact(digest, r.RunningDigest, commit, r.RunningCommit)
 		x.Current = runV != nil && *runV == version && !x.ArtifactChanged
 		if runV != nil && !x.Current {
-			x.ReplacedBy, x.ReplacedAt = runV, runAt
+			x.ReplacedBy, x.ReplacedAt = runV, r.RunningSince
 		}
 		out = append(out, x)
-		a = ArrivedEnv{}
-		return nil
-	})
-	return out, err
+	}
+	return out, nil
 }

@@ -2,6 +2,7 @@ package devsecops
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -10,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
-	"regia/internal/modules/architecture"
+	"regia/internal/modules/devsecops/internal/releasesql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -88,34 +89,24 @@ func assetByRef(ctx context.Context, tx pgx.Tx, ref string) (id string, r Ref, e
 	if ref == "" {
 		return "", r, engine.Required("asset", "scegli l'asset da rilasciare")
 	}
-	err = tx.QueryRow(ctx, `select e.id::text, e.ref, e.title from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id = element_ref_id($1) or e.id::text = $1) limit 1`, ref).
-		Scan(&id, &r.Key, &r.Title)
+	row, err := releasesql.New(tx).AssetByRef(ctx, ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = engine.NotFound("asset", "asset", "asset inesistente: %s", ref)
 	}
-	return id, r, err
+	return row.EID, Ref{Key: sqlval.Deref(row.Ref), Title: row.Title}, err
 }
 
 // assetRows sono le righe dell'asset: un'applicazione con più servizi ne ha una per servizio, perché ognuno ha la sua versione.
 func assetRows(ctx context.Context, tx pgx.Tx, assetID string) ([]AssetReleaseRow, error) {
-	rows, err := tx.Query(ctx, `select e.id::text, e.ref, a.code, e.title, coalesce(sv.id::text, ''), coalesce(sv.name, ''), not c.composed
-		from (select r.target_id, r.tenant_id, bool_or(rt.key = '`+architecture.RelComposedOf+`') as composed from relations r
-			join relation_types rt on rt.tenant_id = r.tenant_id and rt.id = r.type_id and rt.key in ('`+architecture.RelComposedOf+`', '`+architecture.RelUses+`')
-			where r.source_id = $1 group by 1, 2) c
-		join elements e on e.tenant_id = c.tenant_id and e.id = c.target_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id
-		left join application_release_services sv on sv.tenant_id = e.tenant_id and sv.application_element_id = e.id
-			and (select count(*) from application_release_services s2 where s2.tenant_id = e.tenant_id and s2.application_element_id = e.id) > 1
-		order by not c.composed, lower(e.title), e.id, lower(sv.name)`, assetID)
+	rows, err := releasesql.New(tx).AssetRows(ctx, assetID)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (AssetReleaseRow, error) {
-		var x AssetReleaseRow
-		err := r.Scan(&x.ApplicationID, &x.Key, &x.Code, &x.Name, &x.ServiceID, &x.Service, &x.Shared)
-		return x, err
-	})
+	out := make([]AssetReleaseRow, len(rows))
+	for i, r := range rows {
+		out[i] = AssetReleaseRow{ApplicationID: r.ApplicationID, Key: sqlval.Deref(r.Ref), Code: r.Code, Name: r.Title, ServiceID: r.ServiceID, Service: r.Service, Shared: r.Shared}
+	}
+	return out, nil
 }
 
 // unit è ciò che identifica una riga: il servizio o l'applicazione.
@@ -159,13 +150,11 @@ func (s *Service) AssetReleaseFormOf(ctx context.Context, tx pgx.Tx, actor engin
 		}
 		out.ID, out.Change, out.ChangeID, out.PlannedFor, out.Note = ar.id, ar.number, ar.change, ar.plannedFor, ar.note
 		asset, env = ar.asset, ar.env
-		var rk, rt *string
-		if err := tx.QueryRow(ctx, `select re.ref, re.title from changes c
-			left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null
-			  and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id)) where c.id = $1`, ar.change).Scan(&rk, &rt); err != nil {
+		request, err := releasesql.New(tx).ChangeRequestOf(ctx, ar.change)
+		if err != nil {
 			return nil, err
 		}
-		out.Request, out.RequestTitle = sqlval.Deref(rk), sqlval.Deref(rt)
+		out.Request, out.RequestTitle = sqlval.Deref(request.Ref), sqlval.Deref(request.Title)
 		if out.ChangeLocked, err = assetReleaseOut(ctx, tx, ar.id); err != nil {
 			return nil, err
 		}
@@ -224,15 +213,11 @@ func loadAssetRelease(ctx context.Context, tx pgx.Tx, id string) (*assetRelease,
 	if !engine.IsUUID(id) {
 		return nil, engine.ErrNotFound
 	}
-	ar := &assetRelease{id: id}
-	err := tx.QueryRow(ctx, `select ar.asset_id::text, ar.change_id::text, c.number, ar.environment, ar.note, to_char(ar.planned_for, 'YYYY-MM-DD')
-		from asset_releases ar join changes c on c.tenant_id = ar.tenant_id and c.id = ar.change_id
-		join elements e on e.tenant_id = ar.tenant_id and e.id = ar.asset_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where ar.id = $1 and ar.cancelled_at is null`, id).Scan(&ar.asset, &ar.change, &ar.number, &ar.env, &ar.note, &ar.plannedFor)
+	row, err := releasesql.New(tx).LoadAssetRelease(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
-	return ar, err
+	return &assetRelease{id: id, asset: row.ArAssetID, change: row.ArChangeID, number: row.Number, env: row.Environment, note: row.Note, plannedFor: row.PlannedFor}, err
 }
 
 // PlanAssetRelease pianifica il rilascio di un asset.
@@ -262,8 +247,8 @@ func (s *Service) PlanAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 	if err := lock(ctx, tx, "dso/asset-release/"+assetID); err != nil {
 		return nil, err
 	}
-	var dup bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from asset_releases where asset_id = $1 and change_id = $2 and environment = $3 and cancelled_at is null)", assetID, changeID, env).Scan(&dup); err != nil {
+	dup, err := releasesql.New(tx).AssetReleaseExists(ctx, releasesql.AssetReleaseExistsParams{AssetID: assetID, ChangeID: changeID, Environment: env})
+	if err != nil {
 		return nil, err
 	}
 	if dup {
@@ -271,8 +256,8 @@ func (s *Service) PlanAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 			"%s ha già un rilascio con il change %s: modifica quello", ref.Title, number)
 	}
 	ar := assetRelease{id: db.NewID(), asset: assetID, change: changeID, number: number, env: env}
-	if _, err := tx.Exec(ctx, `insert into asset_releases (tenant_id, id, asset_id, change_id, environment, created_by) values (app_tenant(), $1, $2, $3, $4, $5)`,
-		ar.id, assetID, changeID, env, sqlval.NullableTrim(actor.MemberID)); err != nil {
+	if err := releasesql.New(tx).InsertAssetRelease(ctx, releasesql.InsertAssetReleaseParams{ID: ar.id, AssetID: assetID, ChangeID: changeID, Environment: env,
+		CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
 	return s.saveAssetRelease(ctx, tx, actor, ar, in, "devsecops.asset_release.create")
@@ -298,11 +283,15 @@ func (s *Service) UpdateAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 	return s.saveAssetRelease(ctx, tx, actor, *ar, in, "devsecops.asset_release.update")
 }
 
+// releasePlannedDate porta la data prevista letta da planDate (testo AAAA-MM-GG o nil) al parametro di una query.
+func releasePlannedDate(v any) *string {
+	d, _ := v.(string)
+	return sqlval.OptionalString(d)
+}
+
 // assetReleaseOut dice se almeno una voce del rilascio dell'asset è già uscita (agganciata a un rilascio).
 func assetReleaseOut(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
-	var out bool
-	err := tx.QueryRow(ctx, `select exists (select 1 from release_plans where asset_release_id = $1 and status = 'released')`, id).Scan(&out)
-	return out, err
+	return releasesql.New(tx).AssetReleaseOut(ctx, id)
 }
 
 // changeAssetRelease cambia il change (e la richiesta) del rilascio di un asset, finché nessuna voce è uscita.
@@ -330,24 +319,23 @@ func (s *Service) changeAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 		return engine.InvalidCode("validation.devsecops.asset_release_out", "change",
 			"una parte del rilascio è già uscita: il change non si cambia più")
 	}
-	var dup bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from asset_releases where asset_id = $1 and change_id = $2 and environment = $3 and cancelled_at is null and id <> $4)",
-		ar.asset, changeID, ar.env, ar.id).Scan(&dup); err != nil {
+	dup, err := releasesql.New(tx).AssetReleaseOtherExists(ctx, releasesql.AssetReleaseOtherExistsParams{AssetID: ar.asset, ChangeID: changeID, Environment: ar.env, ID: ar.id})
+	if err != nil {
 		return err
 	}
 	if dup {
-		var title string
-		_ = tx.QueryRow(ctx, `select title from elements where id = $1`, ar.asset).Scan(&title)
+		// Un titolo che non si legge non impedisce di segnalare il doppione.
+		title, _ := releasesql.New(tx).ElementTitle(ctx, ar.asset)
 		return engine.InvalidParams("validation.devsecops.asset_release_duplicate", "change", map[string]any{"asset": title, "change": number},
 			"%s ha già un rilascio con il change %s: modifica quello", title, number)
 	}
-	if _, err := tx.Exec(ctx, "update asset_releases set change_id = $2, updated_at = now() where id = $1", ar.id, changeID); err != nil {
+	if err := releasesql.New(tx).SetAssetReleaseChange(ctx, releasesql.SetAssetReleaseChangeParams{ID: ar.id, ChangeID: changeID}); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, "update release_plans set change_id = $2, updated_at = now() where asset_release_id = $1 and status = 'planned'", ar.id, changeID); err != nil {
+	if err := releasesql.New(tx).SetAssetPlansChange(ctx, releasesql.SetAssetPlansChangeParams{AssetReleaseID: ar.id, ChangeID: changeID}); err != nil {
 		return err
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.asset_release.change", "asset_release", ar.id, map[string]any{"asset": ar.asset, "from": ar.number, "to": number}); err != nil {
+	if err := releaseAuditPayload(ctx, tx, actor, "devsecops.asset_release.change", "asset_release", ar.id, assetReleaseChangeAudit{Asset: ar.asset, From: ar.number, To: number}); err != nil {
 		return err
 	}
 	ar.change, ar.number = changeID, number
@@ -418,7 +406,7 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 			}
 		default:
 			have[u] = true
-			if _, err := tx.Exec(ctx, "update release_plans set version = $2, planned_for = $3::date, updated_at = now() where id = $1", p.ID, v, plannedFor); err != nil {
+			if err := releasesql.New(tx).SetAssetPlanVersion(ctx, releasesql.SetAssetPlanVersionParams{ID: p.ID, Version: v, PlannedFor: releasePlannedDate(plannedFor)}); err != nil {
 				return nil, err
 			}
 			if !strings.EqualFold(v, p.Version) {
@@ -442,11 +430,11 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 			excluded = append(excluded, u)
 		}
 	}
-	if _, err := tx.Exec(ctx, "update asset_releases set planned_for = $2::date, note = $3, excluded = $4::uuid[], updated_at = now() where id = $1", ar.id, plannedFor, note, excluded); err != nil {
+	if err := releasesql.New(tx).SaveAssetRelease(ctx, releasesql.SaveAssetReleaseParams{ID: ar.id, PlannedFor: releasePlannedDate(plannedFor), Note: note, Excluded: excluded}); err != nil {
 		return nil, err
 	}
-	if err := auditEvent(ctx, tx, actor, action, "asset_release", ar.id, map[string]any{"asset": ar.asset, "change": ar.number, "environment": ar.env,
-		"planned_for": plannedFor, "items": len(wanted), "excluded": len(excluded)}); err != nil {
+	if err := releaseAuditPayload(ctx, tx, actor, action, "asset_release", ar.id, assetReleaseSaveAudit{Asset: ar.asset, Change: ar.number, Environment: ar.env,
+		PlannedFor: releasePlannedDate(plannedFor), Items: len(wanted), Excluded: len(excluded)}); err != nil {
 		return nil, err
 	}
 	return s.AssetReleaseFormOf(ctx, tx, actor, "", "", ar.id)
@@ -454,10 +442,9 @@ func (s *Service) saveAssetRelease(ctx context.Context, tx pgx.Tx, actor engine.
 
 // openAssetPlan apre il piano di una riga. Se qualcuno l'aveva già pianificata da sola, con lo stesso change o senza, entra nel rilascio.
 func (s *Service) openAssetPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, ar assetRelease, r AssetReleaseRow, version string, plannedFor any) error {
-	tag, err := tx.Exec(ctx, `update release_plans set asset_release_id = $1, change_id = $2, planned_for = $3::date, updated_at = now()
-		where status = 'planned' and asset_release_id is null and lower(version) = lower($4) and environment = $5 and application_id = $6
-		  and coalesce(service_id::text, '') = $7 and (change_id is null or change_id = $2)`, ar.id, ar.change, plannedFor, version, ar.env, r.ApplicationID, r.ServiceID)
-	if err != nil || tag.RowsAffected() > 0 {
+	adopted, err := releasesql.New(tx).AdoptAssetPlan(ctx, releasesql.AdoptAssetPlanParams{AssetReleaseID: ar.id, ChangeID: ar.change, PlannedFor: releasePlannedDate(plannedFor),
+		Version: version, Environment: ar.env, ApplicationID: r.ApplicationID, ServiceID: r.ServiceID})
+	if err != nil || adopted > 0 {
 		return err
 	}
 	_, err = s.openPlan(ctx, tx, actor, newPlan{version: version, app: r.ApplicationID, service: r.ServiceID, env: ar.env, change: ar.change, number: ar.number, asset: ar.id, plannedFor: plannedFor})
@@ -489,10 +476,10 @@ func (s *Service) CancelAssetRelease(ctx context.Context, tx pgx.Tx, actor engin
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update asset_releases set cancelled_by = $2, cancelled_at = now(), cancel_reason = $3, updated_at = now() where id = $1", id, sqlval.NullableTrim(actor.MemberID), reason); err != nil {
+	if err := releasesql.New(tx).CancelAssetRelease(ctx, releasesql.CancelAssetReleaseParams{ID: id, CancelledBy: sqlval.OptionalString(actor.MemberID), CancelReason: &reason}); err != nil {
 		return err
 	}
-	return auditEvent(ctx, tx, actor, "devsecops.asset_release.cancel", "asset_release", id, map[string]any{"asset": ar.asset, "change": ar.number, "reason": reason, "plans": len(plans)})
+	return releaseAuditPayload(ctx, tx, actor, "devsecops.asset_release.cancel", "asset_release", id, assetReleaseCancelAudit{Asset: ar.asset, Change: ar.number, Reason: reason, Plans: len(plans)})
 }
 
 // ---------------------------------------------------------------------------
@@ -548,6 +535,7 @@ func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error
 	for i, p := range out.open {
 		ids[i] = p.ID
 	}
+	// Testuale: la vista delle versioni in esercizio (envRunningSQL) è un frammento SQL composto a runtime e condiviso con altri file.
 	run, err := tx.Query(ctx, `select p.id::text, run.version from release_plans p
 		join application_release_services sv on sv.tenant_id = p.tenant_id and (sv.id = p.service_id or p.service_id is null and sv.application_element_id = p.application_id)
 		join (`+envRunningSQL("")+`) run on run.service_id = sv.id and lower(run.name) = p.environment
@@ -560,25 +548,22 @@ func (s *Service) loadRelPlans(ctx context.Context, tx pgx.Tx) (*relPlans, error
 	if _, err := pgx.ForEachRow(run, []any{&plan, &version}, func() error { out.running[plan] = version; return nil }); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select ar.id::text, e.ref, e.title, ar.environment, ar.planned_for::timestamptz, ar.created_at, ar.change_id::text,
-			coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'application_ref', x.ref) order by lower(x.name)) from (
-				select a.title as name, a.ref from elements a where a.tenant_id = ar.tenant_id and a.id = any(ar.excluded) and a.deleted_at is null
-					and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
-				union all
-				select sv.name, a.ref from application_release_services sv join elements a on a.tenant_id = sv.tenant_id and a.id = sv.application_element_id and a.deleted_at is null
-					and (a.confidential_root_id is null or conf_viewer_ok(a.confidential_root_id))
-				where sv.tenant_id = ar.tenant_id and sv.id = any(ar.excluded)) x), '[]')
-		from asset_releases ar
-		join elements e on e.tenant_id = ar.tenant_id and e.id = ar.asset_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		where ar.cancelled_at is null order by ar.created_at`)
+	assets, err := releasesql.New(tx).RelAssets(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out.assets, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (*RelAsset, error) {
-		a := &RelAsset{}
-		return a, r.Scan(&a.ID, &a.Key, &a.Title, &a.Env, &a.PlannedFor, &a.createdAt, &a.change, &a.Excluded)
-	})
-	return out, err
+	out.assets = make([]*RelAsset, len(assets))
+	for i, r := range assets {
+		a := &RelAsset{ID: r.ArID, Key: sqlval.Deref(r.Ref), Title: r.Title, Env: r.Environment, createdAt: r.CreatedAt, change: r.ArChangeID}
+		if r.PlannedFor.Valid {
+			a.PlannedFor = &r.PlannedFor.Time
+		}
+		if err := json.Unmarshal(r.Excluded, &a.Excluded); err != nil {
+			return nil, err
+		}
+		out.assets[i] = a
+	}
+	return out, nil
 }
 
 // changeOf è il change previsto per la versione di un servizio che non ne ha dichiarato uno.
