@@ -225,16 +225,11 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 	}
 	av := &OpsAvailability{Kind: in.Kind, State: "none"}
 	t, err := o.resolve(ctx, tx, actor, scope, in)
-	var ve *engine.ValidationError
-	switch {
-	case errors.Is(err, engine.ErrForbidden):
-		av.State = "forbidden"
-		return av, nil
-	case errors.As(err, &ve) && (ve.Code == "validation.devsecops.ops_finding_closed" || ve.Code == "validation.devsecops.ops_update_closed" || ve.Code == "validation.devsecops.ops_update_not_pending" ||
-		ve.Code == "validation.devsecops.ops_checks_not_passed" || ve.Code == "validation.devsecops.ops_no_pull" || ve.Code == "validation.devsecops.ops_not_temporary"):
-		av.State = "closed"
-		return av, nil
-	case err != nil:
+	if err != nil {
+		if state, ok := unavailableState(err); ok {
+			av.State = state
+			return av, nil
+		}
 		return nil, err
 	}
 	av.Service = t.svc.Name
@@ -247,35 +242,64 @@ func (o *Ops) Availability(ctx context.Context, tx pgx.Tx, actor engine.Actor, s
 		return nil, err
 	}
 	av.ActionID, av.Action, av.Engine = &a.ID, a.Name, a.Engine
+	if av.State, err = buttonState(ctx, tx, a, t); err != nil {
+		return nil, err
+	}
+	if err := o.attachLastRequest(ctx, tx, av, t); err != nil {
+		return nil, err
+	}
+	return av, nil
+}
+
+// unavailableState traduce gli errori di risoluzione che non sono guasti ma dicono perché il pulsante non c'è.
+func unavailableState(err error) (string, bool) {
+	var ve *engine.ValidationError
+	switch {
+	case errors.Is(err, engine.ErrForbidden):
+		return "forbidden", true
+	case errors.As(err, &ve) && (ve.Code == "validation.devsecops.ops_finding_closed" || ve.Code == "validation.devsecops.ops_update_closed" || ve.Code == "validation.devsecops.ops_update_not_pending" ||
+		ve.Code == "validation.devsecops.ops_checks_not_passed" || ve.Code == "validation.devsecops.ops_no_pull" || ve.Code == "validation.devsecops.ops_not_temporary"):
+		return "closed", true
+	}
+	return "", false
+}
+
+// buttonState dice se l'azione si può avviare sul servizio: credenziale, approvazione e file cambiato.
+func buttonState(ctx context.Context, tx pgx.Tx, a *opsAction, t *OpsTarget) (string, error) {
 	q := opssql.New(tx)
 	switch {
 	case !a.canTrigger():
-		av.State = "read_only"
+		return "read_only", nil
 	case len(a.Approved) == 0:
-		av.State = "unapproved"
-	default:
-		av.State = "ready"
-		sha, err := q.OpsFileStateSHA(ctx, opssql.OpsFileStateSHAParams{ActionID: a.ID, ServiceID: t.svc.ID})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-		if sha != "" && !slices.Contains(a.Approved, sha) {
-			av.State = "blocked"
-		}
+		return "unapproved", nil
 	}
+	state := "ready"
+	sha, err := q.OpsFileStateSHA(ctx, opssql.OpsFileStateSHAParams{ActionID: a.ID, ServiceID: t.svc.ID})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	if sha != "" && !slices.Contains(a.Approved, sha) {
+		state = "blocked"
+	}
+	return state, nil
+}
+
+// attachLastRequest aggiunge l'ultima richiesta con gli stessi parametri e, se è ancora in corso, la segna come in corso.
+func (o *Ops) attachLastRequest(ctx context.Context, tx pgx.Tx, av *OpsAvailability, t *OpsTarget) error {
+	q := opssql.New(tx)
 	lastID, err := q.LastOpsRequest(ctx, opssql.LastOpsRequestParams{ServiceID: t.svc.ID, Kind: t.Kind, ParamsKey: t.paramsKey})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
+		return err
 	}
 	if lastID != "" {
 		if av.Last, err = o.item(ctx, tx, lastID); err != nil {
-			return nil, err
+			return err
 		}
 		if (av.Last.Status == "running" || av.Last.Status == "checking") && !av.Last.Stale {
 			av.Running = av.Last
 		}
 	}
-	return av, nil
+	return nil
 }
 
 // ---------------------------------------------------------------------------
