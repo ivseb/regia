@@ -199,56 +199,19 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 	if in.Ordinal != nil && (*in.Ordinal < 0 || *in.Ordinal > 1000) {
 		return engine.OutOfRange("ordinal", 0, 1000, "ordine fuori scala (0-1000)")
 	}
-	if in.Kind != nil {
-		k := strings.TrimSpace(*in.Kind)
-		if k != "" && !slices.Contains(EnvKinds, k) {
-			return engine.InvalidValue("kind", "tipo di ambiente non ammesso")
-		}
-		in.Kind = &k
-		if in.Production == nil {
-			p := k == "production"
-			in.Production = &p
-		}
+	if err := normalizeEnvKind(&in); err != nil {
+		return err
 	}
-	if in.Production != nil && in.Kind == nil {
-		cur, err := deploysql.New(tx).EnvironmentKind(ctx, id)
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return engine.ErrNotFound
-			}
-			return err
-		}
-		k := cur
-		if *in.Production {
-			k = "production"
-		} else if cur == "production" {
-			k = ""
-		}
-		in.Kind = &k
+	if err := inferEnvKind(ctx, tx, id, &in); err != nil {
+		return err
 	}
 	if in.Ignored != nil && *in.Ignored {
 		f := false
 		in.Production = &f
 	}
-	var aliases []string
-	if in.Aliases != nil {
-		aliases = []string{}
-		for _, a := range *in.Aliases {
-			a = core.NormEnv(strings.TrimSpace(a))
-			if a != "" && !slices.Contains(aliases, a) {
-				aliases = append(aliases, a)
-			}
-		}
-		if len(aliases) > 20 {
-			return engine.OutOfRange("aliases", 0, 20, "al massimo 20 alias")
-		}
-		clash, err := deploysql.New(tx).EnvironmentAliasClash(ctx, deploysql.EnvironmentAliasClashParams{ID: id, Aliases: aliases})
-		if err != nil {
-			return err
-		}
-		if clash != "" {
-			return engine.InvalidValue("aliases", "già usato da un altro ambiente: %s", clash)
-		}
+	aliases, err := checkedEnvAliases(ctx, tx, id, in)
+	if err != nil {
+		return err
 	}
 	update := deploysql.UpdateEnvironmentParams{ID: id, Production: in.Production, Kind: in.Kind, Ignored: in.Ignored, Aliases: aliases}
 	if in.Ordinal != nil {
@@ -274,6 +237,71 @@ func (s *Service) UpdateEnvironment(ctx context.Context, tx pgx.Tx, actor engine
 	}
 	return core.AuditDeployPayload(ctx, tx, actor, "devsecops.environment.update", "environment", id,
 		EnvironmentUpdateAudit{Production: in.Production, Ordinal: in.Ordinal, Kind: in.Kind, Ignored: in.Ignored, Aliases: aliases})
+}
+
+// normalizeEnvKind valida il tipo indicato e, se manca, ne deriva il flag production.
+func normalizeEnvKind(in *EnvInput) error {
+	if in.Kind == nil {
+		return nil
+	}
+	k := strings.TrimSpace(*in.Kind)
+	if k != "" && !slices.Contains(EnvKinds, k) {
+		return engine.InvalidValue("kind", "tipo di ambiente non ammesso")
+	}
+	in.Kind = &k
+	if in.Production == nil {
+		p := k == "production"
+		in.Production = &p
+	}
+	return nil
+}
+
+// inferEnvKind deriva il tipo dal flag production quando arriva solo quello.
+func inferEnvKind(ctx context.Context, tx pgx.Tx, id string, in *EnvInput) error {
+	if in.Production == nil || in.Kind != nil {
+		return nil
+	}
+	cur, err := deploysql.New(tx).EnvironmentKind(ctx, id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return engine.ErrNotFound
+		}
+		return err
+	}
+	k := cur
+	if *in.Production {
+		k = "production"
+	} else if cur == "production" {
+		k = ""
+	}
+	in.Kind = &k
+	return nil
+}
+
+// checkedEnvAliases normalizza gli alias e verifica limite e collisioni con altri ambienti.
+func checkedEnvAliases(ctx context.Context, tx pgx.Tx, id string, in EnvInput) ([]string, error) {
+	var aliases []string
+	if in.Aliases == nil {
+		return aliases, nil
+	}
+	aliases = []string{}
+	for _, a := range *in.Aliases {
+		a = core.NormEnv(strings.TrimSpace(a))
+		if a != "" && !slices.Contains(aliases, a) {
+			aliases = append(aliases, a)
+		}
+	}
+	if len(aliases) > 20 {
+		return aliases, engine.OutOfRange("aliases", 0, 20, "al massimo 20 alias")
+	}
+	clash, err := deploysql.New(tx).EnvironmentAliasClash(ctx, deploysql.EnvironmentAliasClashParams{ID: id, Aliases: aliases})
+	if err != nil {
+		return aliases, err
+	}
+	if clash != "" {
+		return aliases, engine.InvalidValue("aliases", "già usato da un altro ambiente: %s", clash)
+	}
+	return aliases, nil
 }
 
 // ServiceInput associa un servizio a un'applicazione (vuoto = nessuna) e lo archivia o lo ripristina.
