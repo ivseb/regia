@@ -43,46 +43,18 @@ func (s *Service) UpdateCampaign(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	changed := CampaignUpdateAudit{Number: d.Number}
 	if in.Title != nil {
-		t := core.Clip(*in.Title, 200)
-		if t == "" {
-			return nil, engine.Required("title", "il titolo non può essere vuoto")
-		}
-		if t != d.Title {
-			if err := remedysql.New(tx).SetCampaignTitle(ctx, remedysql.SetCampaignTitleParams{ID: d.ID, Title: t}); err != nil {
-				return nil, err
-			}
-			changed.Title = true
+		if err := updateCampaignTitle(ctx, tx, d, *in.Title, &changed); err != nil {
+			return nil, err
 		}
 	}
 	if in.DueAt != nil {
-		due, now := in.DueAt.UTC(), s.NowUTC()
-		if due.Before(now.Add(-time.Hour)) || due.After(now.AddDate(1, 0, 1)) {
-			return nil, engine.InvalidCode("validation.devsecops.campaign_due", "due_at", "la scadenza va da oggi a un anno")
-		}
-		if !due.Equal(d.DueAt) {
-			if err := remedysql.New(tx).SetCampaignDue(ctx, remedysql.SetCampaignDueParams{ID: d.ID, DueAt: due}); err != nil {
-				return nil, err
-			}
-			changed.DueAt = &due
+		if err := s.updateCampaignDue(ctx, tx, d, *in.DueAt, &changed); err != nil {
+			return nil, err
 		}
 	}
 	if in.Owner != nil {
-		owner := strings.TrimSpace(*in.Owner)
-		if owner == "" {
-			return nil, engine.Required("owner", "indica il responsabile")
-		}
-		id, err := remedysql.New(tx).MemberIDByText(ctx, owner)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidValue("owner", "responsabile non valido")
-		}
-		if err != nil {
+		if err := updateCampaignOwner(ctx, tx, d, *in.Owner, &changed); err != nil {
 			return nil, err
-		}
-		if d.OwnerID == nil || *d.OwnerID != id {
-			if err := remedysql.New(tx).SetCampaignOwner(ctx, remedysql.SetCampaignOwnerParams{ID: d.ID, OwnerID: &id}); err != nil {
-				return nil, err
-			}
-			changed.Owner = id
 		}
 	}
 	if changed.Changed() {
@@ -91,6 +63,55 @@ func (s *Service) UpdateCampaign(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		}
 	}
 	return s.CampaignDetail(ctx, tx, actor, d.ID)
+}
+
+func updateCampaignTitle(ctx context.Context, tx pgx.Tx, d *CampaignDetail, title string, changed *CampaignUpdateAudit) error {
+	t := core.Clip(title, 200)
+	if t == "" {
+		return engine.Required("title", "il titolo non può essere vuoto")
+	}
+	if t != d.Title {
+		if err := remedysql.New(tx).SetCampaignTitle(ctx, remedysql.SetCampaignTitleParams{ID: d.ID, Title: t}); err != nil {
+			return err
+		}
+		changed.Title = true
+	}
+	return nil
+}
+
+func (s *Service) updateCampaignDue(ctx context.Context, tx pgx.Tx, d *CampaignDetail, dueAt time.Time, changed *CampaignUpdateAudit) error {
+	due, now := dueAt.UTC(), s.NowUTC()
+	if due.Before(now.Add(-time.Hour)) || due.After(now.AddDate(1, 0, 1)) {
+		return engine.InvalidCode("validation.devsecops.campaign_due", "due_at", "la scadenza va da oggi a un anno")
+	}
+	if !due.Equal(d.DueAt) {
+		if err := remedysql.New(tx).SetCampaignDue(ctx, remedysql.SetCampaignDueParams{ID: d.ID, DueAt: due}); err != nil {
+			return err
+		}
+		changed.DueAt = &due
+	}
+	return nil
+}
+
+func updateCampaignOwner(ctx context.Context, tx pgx.Tx, d *CampaignDetail, ownerText string, changed *CampaignUpdateAudit) error {
+	owner := strings.TrimSpace(ownerText)
+	if owner == "" {
+		return engine.Required("owner", "indica il responsabile")
+	}
+	id, err := remedysql.New(tx).MemberIDByText(ctx, owner)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return engine.InvalidValue("owner", "responsabile non valido")
+	}
+	if err != nil {
+		return err
+	}
+	if d.OwnerID == nil || *d.OwnerID != id {
+		if err := remedysql.New(tx).SetCampaignOwner(ctx, remedysql.SetCampaignOwnerParams{ID: d.ID, OwnerID: &id}); err != nil {
+			return err
+		}
+		changed.Owner = id
+	}
+	return nil
 }
 
 // DeleteRecipe toglie una ricetta. Le campagne che la usavano restano, senza ricetta (la
