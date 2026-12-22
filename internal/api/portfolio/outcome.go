@@ -37,6 +37,8 @@ type outcomeInput struct {
 	Decision   string   `json:"decision"`
 }
 
+// outcome legge (GET) o aggiorna (POST) il piano e la verifica del beneficio di una richiesta.
+// Con POST il campo action sceglie tra plan (piano del beneficio, solo amministratore o sponsor), measure (misurazione) e decide (decisione dello sponsor).
 func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	a := shared.ActorOf(r, p)
@@ -220,6 +222,7 @@ func (s *Server) saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 	return appendOutcomeAudit(ctx, tx, a, id, in)
 }
 
+// myCheckpoints elenca le verifiche del beneficio in scadenza per la persona che chiama, limitate alle richieste che può leggere.
 func (s *Server) myCheckpoints(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	a := shared.ActorOf(r, p)

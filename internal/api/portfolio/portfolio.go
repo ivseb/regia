@@ -28,6 +28,7 @@ func (s *Server) portfolioError(w http.ResponseWriter, r *http.Request, err erro
 	s.EngineError(w, r, err)
 }
 
+// listScorecards elenca le scorecard di valutazione delle richieste.
 func (s *Server) listScorecards(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Portfolio.Scorecards(r.Context(), tx, shared.ActorOf(r, p))
@@ -35,12 +36,15 @@ func (s *Server) listScorecards(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// getScorecard restituisce una scorecard per chiave, con la versione corrente e l'eventuale bozza.
 func (s *Server) getScorecard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*portfolio.Scorecard, error) {
 		return s.Portfolio.Scorecard(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
 	})
 }
 
+// saveScorecardDraft crea o sostituisce la bozza di una scorecard; con una chiave nuova crea una nuova scorecard per il tipo indicato.
+// La definizione non valida è respinta con l'elenco dei problemi.
 func (s *Server) saveScorecardDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Definition portfolio.Definition `json:"definition"`
@@ -63,12 +67,15 @@ func (s *Server) saveScorecardDraft(w http.ResponseWriter, r *http.Request, p *a
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// discardScorecardDraft scarta la bozza di una scorecard.
 func (s *Server) discardScorecardDraft(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Portfolio.DiscardDraft(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("key"))
 	})
 }
 
+// publishScorecard pubblica la bozza di una scorecard: diventa la versione corrente e la precedente passa a «precedente».
+// I punteggi già dati restano legati alla loro versione.
 func (s *Server) publishScorecard(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Notes string `json:"notes"`
@@ -89,12 +96,15 @@ func (s *Server) publishScorecard(w http.ResponseWriter, r *http.Request, p *aut
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// getEvaluation restituisce la valutazione di una richiesta: scorecard, punteggio corrente, proposte e storia.
 func (s *Server) getEvaluation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*portfolio.Evaluation, error) {
 		return s.Portfolio.Evaluation(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// scoreRequest registra una nuova valutazione di una richiesta e ne aggiorna il punteggio corrente.
+// Se la richiesta è in approvazione o chiusa la valutazione non si cambia.
 func (s *Server) scoreRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in portfolio.ScoreInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -186,6 +196,7 @@ func (s *Server) RankingScopedIn(r *http.Request, p *auth.Principal, tx pgx.Tx, 
 	return rk, nil
 }
 
+// getRanking restituisce la graduatoria delle richieste, ristretta con i parametri unit e period; budget_cents simula un budget diverso da quello salvato.
 func (s *Server) getRanking(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budget, ok := BudgetParam(w, r)
 	if !ok {
@@ -196,6 +207,7 @@ func (s *Server) getRanking(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	})
 }
 
+// rankingCSV esporta la graduatoria in CSV, con gli stessi parametri di getRanking.
 func (s *Server) rankingCSV(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	budget, ok := BudgetParam(w, r)
 	if !ok {
@@ -218,6 +230,7 @@ func (s *Server) rankingCSV(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	_, _ = w.Write(buf.Bytes())
 }
 
+// updatePortfolioSettings salva le impostazioni della graduatoria; serve il permesso di amministrazione del portafoglio.
 func (s *Server) updatePortfolioSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in portfolio.SettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -228,6 +241,8 @@ func (s *Server) updatePortfolioSettings(w http.ResponseWriter, r *http.Request,
 	})
 }
 
+// moveInRanking forza la posizione di una richiesta in graduatoria; la motivazione è obbligatoria e resta nella storia della richiesta.
+// Se gli obblighi normativi stanno in testa, la richiesta si sposta solo dentro il proprio gruppo.
 func (s *Server) moveInRanking(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in portfolio.MoveInput
 	if !shared.DecodeJSON(w, r, &in) {
