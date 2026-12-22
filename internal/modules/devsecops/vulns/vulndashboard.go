@@ -153,10 +153,56 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return nil, err
 	}
 	common := append([]any{now, pol.SoonDays}, args...)
-	prodArg := "$" + strconv.Itoa(len(common)+1)
-	openish := fl.OpenCond()
+	run := &dashboardRun{s: s, tx: tx, actor: actor, fl: fl, pol: pol, now: now, where: where, common: common,
+		prodArg: "$" + strconv.Itoa(len(common)+1), openish: fl.OpenCond(), d: d}
 
-	err = tx.QueryRow(ctx, `select `+CountVulns(openish)+`,
+	if err := run.kpis(ctx, prodIDs); err != nil {
+		return nil, err
+	}
+	if kpiOnly {
+		return d, nil
+	}
+	if err := run.thirdParty(ctx); err != nil {
+		return nil, err
+	}
+	if err := run.aging(ctx); err != nil {
+		return nil, err
+	}
+	if err := run.groups(ctx); err != nil {
+		return nil, err
+	}
+	d.PhaseDays = PhaseDays
+	if d.Phases, d.PhaseTeams, err = s.PhaseStats(ctx, tx, actor, fl); err != nil {
+		return nil, err
+	}
+	if d.Fixes, err = s.FixStats(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := run.trend(ctx); err != nil {
+		return nil, err
+	}
+	return run.filters(ctx)
+}
+
+// dashboardRun tiene i valori condivisi dai passi che compongono il cruscotto.
+type dashboardRun struct {
+	s       *Service
+	tx      pgx.Tx
+	actor   engine.Actor
+	fl      VulnFilter
+	pol     VulnPolicy
+	now     time.Time
+	where   string
+	common  []any
+	prodArg string
+	openish string
+	d       *VulnDashboard
+}
+
+// kpis calcola i conteggi di testa, poi le eccezioni in vigore e in attesa.
+func (r *dashboardRun) kpis(ctx context.Context, prodIDs []string) error {
+	s, tx, d, where, openish, prodArg := r.s, r.tx, r.d, r.where, r.openish, r.prodArg
+	err := tx.QueryRow(ctx, `select `+CountVulns(openish)+`,
 		`+CountVulns(openish+` and f.due_at < $1::timestamptz`)+`,
 		`+CountVulns(openish+` and f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'`)+`,
 		`+CountVulns(openish+` and f.due_at is null`)+`,
@@ -169,165 +215,183 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 		`+CountVulns(openish+` and f.application_element_id is not null and a.owner_team_id is null`)+`,
 		`+CountVulns(openish+` and f.statement_id is null`)+`,
 		`+CountVulns(`f.stage = 'not_affected'`)+`
-		`+VulnFrom+` where `+where, append(slices.Clone(common), prodIDs)...).
+		`+VulnFrom+` where `+where, append(slices.Clone(r.common), prodIDs)...).
 		Scan(&d.KPIs.Open, &d.KPIs.Overdue, &d.KPIs.Soon, &d.KPIs.NoSLA, &d.KPIs.CriticalOpen, &d.KPIs.CriticalProd, &d.KPIs.Resolved30, &d.KPIs.MTTRDays, &d.KPIs.AvgAgeDays,
 			&d.KPIs.KEVOpen, &d.KPIs.Ownerless, &d.KPIs.Untriaged, &d.KPIs.NotAffected)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// Eccezioni: in vigore e in attesa, per le applicazioni del filtro.
-	exCounts, err := vulnsql.New(tx).ExceptionCountsForDashboard(ctx, vulnsql.ExceptionCountsForDashboardParams{Today: s.Today(), Application: sqlval.OptionalString(fl.Application)})
+	exCounts, err := vulnsql.New(tx).ExceptionCountsForDashboard(ctx, vulnsql.ExceptionCountsForDashboardParams{Today: s.Today(), Application: sqlval.OptionalString(r.fl.Application)})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	d.KPIs.Exceptions, d.KPIs.Pending = int(exCounts.Approved), int(exCounts.Pending)
 
-	if kpiOnly {
-		return d, nil
-	}
+	return nil
+}
+
+// thirdParty conta le vulnerabilità di terze parti.
+func (r *dashboardRun) thirdParty(ctx context.Context) error {
+	openish := r.openish
 	// Le terze parti, senza il filtro di origine: gli altri filtri restano.
-	flTP := fl
+	flTP := r.fl
 	flTP.Origin = "third_party"
-	whereTP, argsTP := flTP.Where(3, actor.MemberID, true, now, pol.SoonDays)
-	if err := tx.QueryRow(ctx, `select `+CountVulns(openish)+`,
+	whereTP, argsTP := flTP.Where(3, r.actor.MemberID, true, r.now, r.pol.SoonDays)
+	if err := r.tx.QueryRow(ctx, `select `+CountVulns(openish)+`,
 		`+CountVulns(openish+` and f.severity = 'critical'`)+`,
 		`+CountVulns(openish+` and f.severity = 'high'`)+`
-		`+VulnFrom+` where `+whereTP+` and $1::timestamptz is not null and $2::int is not null`, append([]any{now, pol.SoonDays}, argsTP...)...).
-		Scan(&d.ThirdParty.Open, &d.ThirdParty.Critical, &d.ThirdParty.High); err != nil {
-		return nil, err
+		`+VulnFrom+` where `+whereTP+` and $1::timestamptz is not null and $2::int is not null`, append([]any{r.now, r.pol.SoonDays}, argsTP...)...).
+		Scan(&r.d.ThirdParty.Open, &r.d.ThirdParty.Critical, &r.d.ThirdParty.High); err != nil {
+		return err
 	}
-	// Età delle vulnerabilità da correggere per gravità.
-	rows, err := tx.Query(ctx, `select f.severity,
+	return nil
+}
+
+// aging conta per gravità l'età delle vulnerabilità da correggere.
+func (r *dashboardRun) aging(ctx context.Context) error {
+	where, openish := r.where, r.openish
+	rows, err := r.tx.Query(ctx, `select f.severity,
 		`+CountVulns(`$1::timestamptz - f.first_seen < interval '8 days'`)+`,
 		`+CountVulns(`$1::timestamptz - f.first_seen >= interval '8 days' and $1::timestamptz - f.first_seen < interval '31 days'`)+`,
 		`+CountVulns(`$1::timestamptz - f.first_seen >= interval '31 days' and $1::timestamptz - f.first_seen < interval '91 days'`)+`,
 		`+CountVulns(`$1::timestamptz - f.first_seen >= interval '91 days'`)+`,
 		`+CountVulns(`f.due_at < $1::timestamptz`)+`, `+CountVulns("")+`
-		`+VulnFrom+` where `+where+` and `+openish+` and $2::int is not null group by 1`, common...)
+		`+VulnFrom+` where `+where+` and `+openish+` and $2::int is not null group by 1`, r.common...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	bySev := map[string]AgingRow{}
 	for rows.Next() {
-		var r AgingRow
-		if err := rows.Scan(&r.Severity, &r.Buckets[0], &r.Buckets[1], &r.Buckets[2], &r.Buckets[3], &r.Overdue, &r.Total); err != nil {
+		var row AgingRow
+		if err := rows.Scan(&row.Severity, &row.Buckets[0], &row.Buckets[1], &row.Buckets[2], &row.Buckets[3], &row.Overdue, &row.Total); err != nil {
 			rows.Close()
-			return nil, err
+			return err
 		}
-		bySev[r.Severity] = r
+		bySev[row.Severity] = row
 	}
 	rows.Close()
 	for _, sev := range VulnSeverities {
-		r, ok := bySev[sev]
+		row, ok := bySev[sev]
 		if !ok {
-			r = AgingRow{Severity: sev}
+			row = AgingRow{Severity: sev}
 		}
-		d.Aging = append(d.Aging, r)
+		r.d.Aging = append(r.d.Aging, row)
 	}
 
-	// Per team e per applicazione.
-	group := func(sel, from, groupBy, order string, limit int) ([]GroupRow, error) {
-		rows, err := tx.Query(ctx, `select `+sel+`,
+	return nil
+}
+
+// groupRows legge un elenco di righe aggregate per le vulnerabilità da correggere.
+func (r *dashboardRun) groupRows(ctx context.Context, sel, from, groupBy, order string, limit int) ([]GroupRow, error) {
+	where, openish := r.where, r.openish
+	rows, err := r.tx.Query(ctx, `select `+sel+`,
 			`+CountVulns("")+`, `+CountVulns(`f.due_at < $1::timestamptz`)+`,
 			`+CountVulns(`f.due_at >= $1::timestamptz and f.due_at < $1::timestamptz + $2::int * interval '1 day'`)+`,
 			`+CountVulns(`f.severity in ('critical','high')`)+`,
 			coalesce(max(extract(epoch from ($1::timestamptz - f.due_at)) / 86400) filter (where f.due_at < $1::timestamptz), 0)::int
-			`+from+` where `+where+` and `+openish+` group by `+groupBy+` order by `+order+` limit `+strconv.Itoa(limit), common...)
-		if err != nil {
+			`+from+` where `+where+` and `+openish+` group by `+groupBy+` order by `+order+` limit `+strconv.Itoa(limit), r.common...)
+	if err != nil {
+		return nil, err
+	}
+	// Mai nil: senza vulnerabilità l'interfaccia riceve [] (con null andava in errore).
+	out := []GroupRow{}
+	for rows.Next() {
+		var row GroupRow
+		var id, key *string
+		if err := rows.Scan(&id, &key, &row.Name, &row.Team, &row.Criticality, &row.DORA, &row.Open, &row.Overdue, &row.Soon, &row.Critical, &row.OldestDays); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		// Mai nil: senza vulnerabilità l'interfaccia riceve [] (con null andava in errore).
-		out := []GroupRow{}
-		for rows.Next() {
-			var r GroupRow
-			var id, key *string
-			if err := rows.Scan(&id, &key, &r.Name, &r.Team, &r.Criticality, &r.DORA, &r.Open, &r.Overdue, &r.Soon, &r.Critical, &r.OldestDays); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			if id != nil {
-				r.ID = *id
-			}
-			if key != nil {
-				r.Key = *key
-			}
-			out = append(out, r)
+		if id != nil {
+			row.ID = *id
 		}
-		rows.Close()
-		return out, rows.Err()
+		if key != nil {
+			row.Key = *key
+		}
+		out = append(out, row)
 	}
-	if d.Teams, err = group(`f.team_id::text, null::text, coalesce(t.name, 'Senza team'), null::text, null::text, false`, VulnFrom,
+	rows.Close()
+	return out, rows.Err()
+}
+
+// groups riempie gli elenchi per team, per applicazione e quello senza padrone.
+func (r *dashboardRun) groups(ctx context.Context) error {
+	var err error
+	if r.d.Teams, err = r.groupRows(ctx, `f.team_id::text, null::text, coalesce(t.name, 'Senza team'), null::text, null::text, false`, VulnFrom,
 		"f.team_id, t.name", "8 desc, 7 desc, 3", 25); err != nil {
-		return nil, err
+		return err
 	}
 	// Ordine: scadute, poi aperte.
-	if d.Apps, err = group(`f.application_element_id::text, ae.ref, coalesce(ae.title, 'Senza applicazione'), t.name, a.criticality, coalesce(a.supports_critical_function, false)`, VulnFrom,
+	if r.d.Apps, err = r.groupRows(ctx, `f.application_element_id::text, ae.ref, coalesce(ae.title, 'Senza applicazione'), t.name, a.criticality, coalesce(a.supports_critical_function, false)`, VulnFrom,
 		"f.application_element_id, ae.ref, ae.title, t.name, a.criticality, a.supports_critical_function", "8 desc, 7 desc, 3", 30); err != nil {
-		return nil, err
+		return err
 	}
 	// Le colonne dell'elenco per team contano da sole le eccezioni: una query a parte.
 	exc := map[string]int{}
-	erows, err := vulnsql.New(tx).ApprovedExceptionsPerApplication(ctx, s.Today())
+	erows, err := vulnsql.New(r.tx).ApprovedExceptionsPerApplication(ctx, r.s.Today())
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, e := range erows {
 		exc[e.ApplicationID] = int(e.Total)
 	}
-	for i := range d.Apps {
-		d.Apps[i].Exceptions = exc[d.Apps[i].ID]
+	for i := range r.d.Apps {
+		r.d.Apps[i].Exceptions = exc[r.d.Apps[i].ID]
 	}
 	// La coda senza padrone: applicazioni senza team owner con vulnerabilità da correggere.
-	if d.Ownerless, err = group(`f.application_element_id::text, ae.ref, ae.title, null::text, a.criticality, coalesce(a.supports_critical_function, false)`,
+	if r.d.Ownerless, err = r.groupRows(ctx, `f.application_element_id::text, ae.ref, ae.title, null::text, a.criticality, coalesce(a.supports_critical_function, false)`,
 		VulnFrom, "f.application_element_id, ae.ref, ae.title, a.criticality, a.supports_critical_function having bool_and(a.owner_team_id is null) and f.application_element_id is not null",
 		"8 desc, 7 desc, 3", 50); err != nil {
-		return nil, err
+		return err
 	}
-	if err := s.groupOrigins(ctx, tx, d.Apps, d.Ownerless); err != nil {
-		return nil, err
+	if err := r.s.groupOrigins(ctx, r.tx, r.d.Apps, r.d.Ownerless); err != nil {
+		return err
 	}
-	d.PhaseDays = PhaseDays
-	if d.Phases, d.PhaseTeams, err = s.PhaseStats(ctx, tx, actor, fl); err != nil {
-		return nil, err
-	}
-	if d.Fixes, err = s.FixStats(ctx, tx); err != nil {
-		return nil, err
-	}
+	return nil
+}
 
-	// Andamento delle ultime dodici settimane.
-	trows, err := tx.Query(ctx, `select w.t,
+// trend legge l'andamento delle ultime dodici settimane.
+func (r *dashboardRun) trend(ctx context.Context) error {
+	where := r.where
+	trows, err := r.tx.Query(ctx, `select w.t,
 		`+CountVulns(`f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t)`)+`,
 		`+CountVulns(`f.first_seen <= w.t and (f.closed_at is null or f.closed_at > w.t) and f.due_at < w.t`)+`,
 		`+CountVulns(`f.first_seen > w.t - interval '7 days' and f.first_seen <= w.t`)+`,
 		`+CountVulns(`f.closed_at > w.t - interval '7 days' and f.closed_at <= w.t`)+`
 		from generate_series($1::timestamptz - interval '77 days', $1::timestamptz, interval '7 days') w(t)
 		left join lateral (select f.* `+VulnFrom+` where `+where+` and $2::int is not null) f on true
-		group by w.t order by w.t`, common...)
+		group by w.t order by w.t`, r.common...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for trows.Next() {
 		var p TrendPoint
 		if err := trows.Scan(&p.At, &p.Open, &p.Overdue, &p.Opened, &p.Closed); err != nil {
 			trows.Close()
-			return nil, err
+			return err
 		}
-		d.Trend = append(d.Trend, p)
+		r.d.Trend = append(r.d.Trend, p)
 	}
 	trows.Close()
 	if err := trows.Err(); err != nil {
-		return nil, err
+		return err
 	}
 
-	// Voci dei filtri.
-	teams, err := vulnsql.New(tx).ActiveTeams(ctx)
+	return nil
+}
+
+// filters riempie le voci dei filtri e restituisce il cruscotto, anche quando la lettura delle
+// applicazioni finisce con un errore.
+func (r *dashboardRun) filters(ctx context.Context) (*VulnDashboard, error) {
+	teams, err := vulnsql.New(r.tx).ActiveTeams(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, t := range teams {
-		d.Filter.Teams = append(d.Filter.Teams, IDName{ID: t.ID, Name: t.Name})
+		r.d.Filter.Teams = append(r.d.Filter.Teams, IDName{ID: t.ID, Name: t.Name})
 	}
-	arows, err := tx.Query(ctx, `select distinct ae.id::text, ae.ref, ae.title
+	arows, err := r.tx.Query(ctx, `select distinct ae.id::text, ae.ref, ae.title
 		from findings f join elements ae on ae.tenant_id = f.tenant_id and ae.id = f.application_element_id
 		join spaces asp on asp.tenant_id = ae.tenant_id and asp.id = ae.space_id
 		where f.stage in `+OpenStages+FindingNotArchived+` order by 3 limit 300`)
@@ -340,16 +404,16 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 			arows.Close()
 			return nil, err
 		}
-		d.Filter.Apps = append(d.Filter.Apps, t)
+		r.d.Filter.Apps = append(r.d.Filter.Apps, t)
 	}
 	arows.Close()
-	if d.Filter.Teams == nil {
-		d.Filter.Teams = []IDName{}
+	if r.d.Filter.Teams == nil {
+		r.d.Filter.Teams = []IDName{}
 	}
-	if d.Filter.Apps == nil {
-		d.Filter.Apps = []IDName{}
+	if r.d.Filter.Apps == nil {
+		r.d.Filter.Apps = []IDName{}
 	}
-	return d, arows.Err()
+	return r.d, arows.Err()
 }
 
 // groupOrigins segna l'origine sulle righe per applicazione (le sole di terze parti ne portano una
