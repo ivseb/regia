@@ -191,7 +191,7 @@ from services sv join lateral (
   order by a.kind, (a.engine = sv.provider) desc nulls last, a.created_at) a on true
 left join integrations i on i.tenant_id = a.tenant_id and i.id = a.integration_id
 left join ops_file_states fs on fs.action_id = a.id and fs.service_id = sv.id
-where sv.archived_at is null and coalesce(sv.repository, '') <> '' and (a.trigger_secret_enc is not null or coalesce(coalesce(i.config->>'actions_installation_id', '') <> '', false))
+where sv.archived_at is null and coalesce(sv.repository, '') <> '' and not exists (select 1 from elements ap where ap.tenant_id = sv.tenant_id and ap.id = sv.application_element_id and ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id)) and (a.trigger_secret_enc is not null or coalesce(coalesce(i.config->>'actions_installation_id', '') <> '', false))
   and exists (select 1 from ops_action_shas s where s.action_id = a.id and (coalesce(fs.sha, '') = '' or s.sha = fs.sha)) and coalesce(fs.error, '') <> $2::text
 order by sv.id, a.kind
 `

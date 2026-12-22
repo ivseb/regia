@@ -20,7 +20,8 @@ left join ops_actions oa on oa.tenant_id = r.tenant_id and oa.id = r.action_id
 left join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.application_element_id
 left join fix_attempts fa on fa.tenant_id = r.tenant_id and fa.id = r.fix_attempt_id
 left join members m on m.tenant_id = r.tenant_id and m.id = r.requested_by
-where (not sqlc.arg(scoped)::bool or r.application_element_id = any(sqlc.arg(apps)::uuid[]))
+where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+  and (not sqlc.arg(scoped)::bool or r.application_element_id = any(sqlc.arg(apps)::uuid[]))
   and (sqlc.arg(kind)::text = '' or r.kind = sqlc.arg(kind)::text)
   and (sqlc.arg(service)::text = '' or r.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text))
   and (sqlc.arg(application)::text = '' or r.application_element_id::text = sqlc.arg(application)::text or r.application_element_id = element_ref_id(sqlc.arg(application)::text))
@@ -36,7 +37,8 @@ left join ops_actions oa on oa.tenant_id = r.tenant_id and oa.id = r.action_id
 left join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.application_element_id
 left join fix_attempts fa on fa.tenant_id = r.tenant_id and fa.id = r.fix_attempt_id
 left join members m on m.tenant_id = r.tenant_id and m.id = r.requested_by
-where (not sqlc.arg(scoped)::bool or r.application_element_id = any(sqlc.arg(apps)::uuid[]))
+where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+  and (not sqlc.arg(scoped)::bool or r.application_element_id = any(sqlc.arg(apps)::uuid[]))
   and (sqlc.arg(kind)::text = '' or r.kind = sqlc.arg(kind)::text)
   and (sqlc.arg(service)::text = '' or r.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text))
   and (sqlc.arg(application)::text = '' or r.application_element_id::text = sqlc.arg(application)::text or r.application_element_id = element_ref_id(sqlc.arg(application)::text))
@@ -60,7 +62,8 @@ left join ops_actions oa on oa.tenant_id = r.tenant_id and oa.id = r.action_id
 left join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.application_element_id
 left join fix_attempts fa on fa.tenant_id = r.tenant_id and fa.id = r.fix_attempt_id
 left join members m on m.tenant_id = r.tenant_id and m.id = r.requested_by
-where (not sqlc.arg(scoped)::bool or r.application_element_id = any(sqlc.arg(apps)::uuid[]))
+where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+  and (not sqlc.arg(scoped)::bool or r.application_element_id = any(sqlc.arg(apps)::uuid[]))
   and (sqlc.arg(kind)::text = '' or r.kind = sqlc.arg(kind)::text)
   and (sqlc.arg(service)::text = '' or r.service_id::text = sqlc.arg(service)::text or lower(sv.name) = lower(sqlc.arg(service)::text))
   and (sqlc.arg(application)::text = '' or r.application_element_id::text = sqlc.arg(application)::text or r.application_element_id = element_ref_id(sqlc.arg(application)::text))

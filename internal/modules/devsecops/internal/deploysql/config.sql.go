@@ -124,8 +124,10 @@ func (q *Queries) ConfigRequestFields(ctx context.Context) ([]ConfigRequestField
 }
 
 const configServiceCounts = `-- name: ConfigServiceCounts :one
-select (count(*) filter (where archived_at is null and application_element_id is null))::bigint as unmapped,
- (count(*) filter (where archived_at is not null))::bigint as archived from services
+select (count(*) filter (where s.archived_at is null and s.application_element_id is null))::bigint as unmapped,
+ (count(*) filter (where s.archived_at is not null))::bigint as archived
+from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
+where (e.id is null or e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
 `
 
 type ConfigServiceCountsRow struct {
@@ -146,7 +148,8 @@ select s.id::text as id, s.name, s.repository, s.provider, s.declared_applicatio
   s.archived_at, s.archived_note
 from services s left join elements e on e.tenant_id=s.tenant_id and e.id=s.application_element_id
  left join ext_application a on a.tenant_id=e.tenant_id and a.element_id=e.id
-where ($1::text <> 'services' or s.archived_at is null)
+where (e.id is null or e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+  and ($1::text <> 'services' or s.archived_at is null)
   and ($1::text <> 'archived' or s.archived_at is not null)
   and ($2::text is null or strpos(lower(concat_ws(' ',s.name,s.repository,s.declared_application,e.ref,a.code,e.title)),lower($2::text))>0)
 order by (s.archived_at is not null),(s.application_element_id is not null),s.name,s.id
@@ -218,7 +221,8 @@ func (q *Queries) ConfigServices(ctx context.Context, arg ConfigServicesParams) 
 const configServicesCount = `-- name: ConfigServicesCount :one
 select count(*) from services s left join elements e on e.tenant_id=s.tenant_id and e.id=s.application_element_id
  left join ext_application a on a.tenant_id=e.tenant_id and a.element_id=e.id
-where ($1::text <> 'services' or s.archived_at is null)
+where (e.id is null or e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+  and ($1::text <> 'services' or s.archived_at is null)
   and ($1::text <> 'archived' or s.archived_at is not null)
   and ($2::text is null or strpos(lower(concat_ws(' ',s.name,s.repository,s.declared_application,e.ref,a.code,e.title)),lower($2::text))>0)
 `
@@ -280,6 +284,40 @@ func (q *Queries) EnvironmentServiceIDs(ctx context.Context, environmentID strin
 			return nil, err
 		}
 		items = append(items, service_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hiddenChanges = `-- name: HiddenChanges :many
+with links as (
+  select r.change_id, s.application_element_id as app from releases r join services s on s.tenant_id = r.tenant_id and s.id = r.service_id
+  where r.change_id = any($1::uuid[]) and s.application_element_id is not null
+  union
+  select d.change_id, d.application_element_id from deployments d where d.change_id = any($1::uuid[]) and d.application_element_id is not null
+), seen as (
+  select l.change_id, (ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id)) as hidden
+  from links l join elements ap on ap.id = l.app
+)
+select change_id::text from seen group by change_id having bool_or(hidden) and not bool_or(not hidden)
+`
+
+// Un change non si mostra a chi non vede nessuna delle applicazioni dei suoi rilasci o installazioni, se almeno una è riservata.
+func (q *Queries) HiddenChanges(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, hiddenChanges, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var change_id string
+		if err := rows.Scan(&change_id); err != nil {
+			return nil, err
+		}
+		items = append(items, change_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

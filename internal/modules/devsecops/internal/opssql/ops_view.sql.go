@@ -101,7 +101,8 @@ left join ops_actions oa on oa.tenant_id = r.tenant_id and oa.id = r.action_id
 left join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.application_element_id
 left join fix_attempts fa on fa.tenant_id = r.tenant_id and fa.id = r.fix_attempt_id
 left join members m on m.tenant_id = r.tenant_id and m.id = r.requested_by
-where (not $1::bool or r.application_element_id = any($2::uuid[]))
+where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+  and (not $1::bool or r.application_element_id = any($2::uuid[]))
   and ($3::text = '' or r.kind = $3::text)
   and ($4::text = '' or r.service_id::text = $4::text or lower(sv.name) = lower($4::text))
   and ($5::text = '' or r.application_element_id::text = $5::text or r.application_element_id = element_ref_id($5::text))
@@ -162,7 +163,8 @@ left join ops_actions oa on oa.tenant_id = r.tenant_id and oa.id = r.action_id
 left join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.application_element_id
 left join fix_attempts fa on fa.tenant_id = r.tenant_id and fa.id = r.fix_attempt_id
 left join members m on m.tenant_id = r.tenant_id and m.id = r.requested_by
-where (not $1::bool or r.application_element_id = any($2::uuid[]))
+where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+  and (not $1::bool or r.application_element_id = any($2::uuid[]))
   and ($3::text = '' or r.kind = $3::text)
   and ($4::text = '' or r.service_id::text = $4::text or lower(sv.name) = lower($4::text))
   and ($5::text = '' or r.application_element_id::text = $5::text or r.application_element_id = element_ref_id($5::text))
@@ -294,7 +296,8 @@ left join ops_actions oa on oa.tenant_id = r.tenant_id and oa.id = r.action_id
 left join elements ae on ae.tenant_id = r.tenant_id and ae.id = r.application_element_id
 left join fix_attempts fa on fa.tenant_id = r.tenant_id and fa.id = r.fix_attempt_id
 left join members m on m.tenant_id = r.tenant_id and m.id = r.requested_by
-where (not $1::bool or r.application_element_id = any($2::uuid[]))
+where (ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id))
+  and (not $1::bool or r.application_element_id = any($2::uuid[]))
   and ($3::text = '' or r.kind = $3::text)
   and ($4::text = '' or r.service_id::text = $4::text or lower(sv.name) = lower($4::text))
   and ($5::text = '' or r.application_element_id::text = $5::text or r.application_element_id = element_ref_id($5::text))

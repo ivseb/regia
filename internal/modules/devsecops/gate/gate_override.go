@@ -172,6 +172,9 @@ func (s *Service) RequestOverride(ctx context.Context, tx pgx.Tx, actor engine.A
 		return nil, err
 	}
 	appID, env, version, reqID := dec.ApplicationElementID, dec.Environment, dec.Version, dec.RequestElementID
+	if err := core.AppReadable(ctx, tx, appID); err != nil {
+		return nil, err
+	}
 	if err := s.checkOverrideDecision(ctx, tx, actor, dec); err != nil {
 		return nil, err
 	}
@@ -330,6 +333,9 @@ func (s *Service) RevokeOverride(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return err
 	}
 	appID, status, rq := ov.ApplicationElementID, ov.Status, ov.ApprovalRequestID
+	if err := core.AppReadable(ctx, tx, appID); err != nil {
+		return err
+	}
 	if status != "pending" && status != "approved" {
 		return engine.InvalidCode("validation.devsecops.override_closed", "override", "l'override è già chiuso")
 	}

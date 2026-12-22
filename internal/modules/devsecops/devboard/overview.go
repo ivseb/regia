@@ -53,6 +53,10 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if err != nil {
 		return nil, err
 	}
+	// I servizi delle applicazioni riservate che chi legge non vede non entrano nei numeri.
+	if rows, err = visibleServiceRows(ctx, tx, rows); err != nil {
+		return nil, err
+	}
 	o := &vulns.Overview{CanPlan: plan.CanManageReleases(actor), Assets: []vulns.AssetSummary{}, Unassigned: vulns.AssetSummary{Name: "Senza asset"}}
 	ours, ids, tpCritical, err := overviewOurs(ctx, tx, rows)
 	if err != nil {
@@ -79,7 +83,33 @@ func (s *Service) Overview(ctx context.Context, tx pgx.Tx, actor engine.Actor) (
 	if o.Releases, err = vulns.LoadReleases(ctx, tx, "true order by r.released_at desc limit 25"); err != nil {
 		return nil, err
 	}
+	hidden, err := core.HiddenServices(ctx, tx, releaseServiceIDs(o.Releases))
+	if err != nil {
+		return nil, err
+	}
+	o.Releases = slices.DeleteFunc(o.Releases, func(r vulns.ReleaseView) bool { return hidden[r.ServiceID] })
 	return o, nil
+}
+
+// visibleServiceRows toglie i servizi delle applicazioni riservate che chi legge non vede.
+func visibleServiceRows(ctx context.Context, tx pgx.Tx, rows []vulns.ServiceRow) ([]vulns.ServiceRow, error) {
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	hidden, err := core.HiddenServices(ctx, tx, ids)
+	if err != nil || len(hidden) == 0 {
+		return rows, err
+	}
+	return slices.DeleteFunc(rows, func(r vulns.ServiceRow) bool { return hidden[r.ID] }), nil
+}
+
+func releaseServiceIDs(list []vulns.ReleaseView) []string {
+	ids := make([]string, len(list))
+	for i, r := range list {
+		ids[i] = r.ServiceID
+	}
+	return ids
 }
 
 // overviewOurs separa i servizi del codice che scriviamo noi da quelli del software di terze parti e

@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -120,6 +121,15 @@ type ApplicationPipelines struct {
 	Services []ServicePipelines `json:"services"`
 }
 
+// visibleApps toglie le applicazioni riservate che chi legge non vede: un asset ne riunisce più d'una.
+func visibleApps(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error) {
+	hidden, err := core.HiddenApps(ctx, tx, ids)
+	if err != nil || len(hidden) == 0 {
+		return ids, err
+	}
+	return slices.DeleteFunc(ids, func(id string) bool { return hidden[id] }), nil
+}
+
 // ApplicationPipelines elenca per ogni servizio dell'applicazione (o delle applicazioni di un
 // asset logico) i workflow e i controlli osservati.
 func (s *Service) ApplicationPipelines(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (*ApplicationPipelines, error) {
@@ -142,6 +152,9 @@ func (s *Service) ApplicationPipelines(ctx context.Context, tx pgx.Tx, actor eng
 		return nil, engine.InvalidCode("validation.devsecops.pipeline_ref_scope", "ref", "il pannello è di un asset logico o di un'applicazione")
 	}
 	out := &ApplicationPipelines{Services: []ServicePipelines{}}
+	if appIDs, err = visibleApps(ctx, tx, appIDs); err != nil {
+		return nil, err
+	}
 	if len(appIDs) == 0 {
 		return out, nil
 	}

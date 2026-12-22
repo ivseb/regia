@@ -1,6 +1,8 @@
 -- name: ConfigServiceCounts :one
-select (count(*) filter (where archived_at is null and application_element_id is null))::bigint as unmapped,
- (count(*) filter (where archived_at is not null))::bigint as archived from services;
+select (count(*) filter (where s.archived_at is null and s.application_element_id is null))::bigint as unmapped,
+ (count(*) filter (where s.archived_at is not null))::bigint as archived
+from services s left join elements e on e.tenant_id = s.tenant_id and e.id = s.application_element_id
+where (e.id is null or e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id));
 
 -- name: ConfigApplications :many
 select e.id::text as id, e.ref::text as key, e.title as name, a.code from elements e
@@ -17,7 +19,8 @@ where not f.archived and f.data_type in ('text', 'string') group by f.key, f.nam
 -- name: ConfigServicesCount :one
 select count(*) from services s left join elements e on e.tenant_id=s.tenant_id and e.id=s.application_element_id
  left join ext_application a on a.tenant_id=e.tenant_id and a.element_id=e.id
-where (sqlc.arg(section)::text <> 'services' or s.archived_at is null)
+where (e.id is null or e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+  and (sqlc.arg(section)::text <> 'services' or s.archived_at is null)
   and (sqlc.arg(section)::text <> 'archived' or s.archived_at is not null)
   and (sqlc.narg(search)::text is null or strpos(lower(concat_ws(' ',s.name,s.repository,s.declared_application,e.ref,a.code,e.title)),lower(sqlc.narg(search)::text))>0);
 
@@ -27,7 +30,8 @@ select s.id::text as id, s.name, s.repository, s.provider, s.declared_applicatio
   s.archived_at, s.archived_note
 from services s left join elements e on e.tenant_id=s.tenant_id and e.id=s.application_element_id
  left join ext_application a on a.tenant_id=e.tenant_id and a.element_id=e.id
-where (sqlc.arg(section)::text <> 'services' or s.archived_at is null)
+where (e.id is null or e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
+  and (sqlc.arg(section)::text <> 'services' or s.archived_at is null)
   and (sqlc.arg(section)::text <> 'archived' or s.archived_at is not null)
   and (sqlc.narg(search)::text is null or strpos(lower(concat_ws(' ',s.name,s.repository,s.declared_application,e.ref,a.code,e.title)),lower(sqlc.narg(search)::text))>0)
 order by (s.archived_at is not null),(s.application_element_id is not null),s.name,s.id
@@ -81,3 +85,16 @@ update changes set title = $2, updated_at = now() where id::text = $1;
 
 -- name: LinkChangeRequest :exec
 update changes set request_element_id = sqlc.narg(request_id), request_source = sqlc.narg(source), updated_at = now() where id::text = sqlc.arg(id)::text;
+
+-- Un change non si mostra a chi non vede nessuna delle applicazioni dei suoi rilasci o installazioni, se almeno una è riservata.
+-- name: HiddenChanges :many
+with links as (
+  select r.change_id, s.application_element_id as app from releases r join services s on s.tenant_id = r.tenant_id and s.id = r.service_id
+  where r.change_id = any(sqlc.arg(ids)::uuid[]) and s.application_element_id is not null
+  union
+  select d.change_id, d.application_element_id from deployments d where d.change_id = any(sqlc.arg(ids)::uuid[]) and d.application_element_id is not null
+), seen as (
+  select l.change_id, (ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id)) as hidden
+  from links l join elements ap on ap.id = l.app
+)
+select change_id::text from seen group by change_id having bool_or(hidden) and not bool_or(not hidden);

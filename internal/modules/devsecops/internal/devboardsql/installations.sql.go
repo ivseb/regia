@@ -127,6 +127,7 @@ func (q *Queries) InstallationRetire(ctx context.Context, arg InstallationRetire
 
 const installationServiceName = `-- name: InstallationServiceName :one
 select name from services where (id::text = $1::text or lower(name) = lower($1::text)) and archived_at is null
+  and not exists (select 1 from elements ap where ap.tenant_id = services.tenant_id and ap.id = services.application_element_id and ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id))
 `
 
 func (q *Queries) InstallationServiceName(ctx context.Context, service string) (string, error) {

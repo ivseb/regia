@@ -111,7 +111,7 @@ func (s *Service) Config(ctx context.Context, tx pgx.Tx, actor engine.Actor, sum
 	if summary {
 		return c, nil
 	}
-	if c.Changes, err = s.Changes(ctx, tx, "true order by c.updated_at desc limit 50"); err != nil {
+	if c.Changes, err = s.visibleChanges(ctx, tx, "true order by c.updated_at desc limit 50"); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -136,7 +136,7 @@ func (s *Service) ConfigHistory(ctx context.Context, tx pgx.Tx, actor engine.Act
 		if err := page.Count(ctx, tx, configChangeFrom+where, args...); err != nil {
 			return nil, err
 		}
-		return s.Changes(ctx, tx, where+" order by c.updated_at desc,c.id desc"+page.Window(""), args...)
+		return s.visibleChanges(ctx, tx, where+" order by c.updated_at desc,c.id desc"+page.Window(""), args...)
 	default:
 		return nil, engine.ErrNotFound
 	}
@@ -172,6 +172,24 @@ const configChangeFrom = ` from changes c
 		left join elements re on re.tenant_id = c.tenant_id and re.id = c.request_element_id and re.deleted_at is null and (re.confidential_root_id is null or conf_viewer_ok(re.confidential_root_id))
 		left join spaces rs on rs.tenant_id = re.tenant_id and rs.id = re.space_id
 		left join options ro on ro.tenant_id = re.tenant_id and ro.id = re.state_id where `
+
+// visibleChanges è Changes senza i change che portano solo rilasci o installazioni di applicazioni
+// riservate che chi legge non vede: il loro numero direbbe che l'applicazione esiste.
+func (s *Service) visibleChanges(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]vulns.ChangeRef, error) {
+	list, err := s.Changes(ctx, tx, where, args...)
+	if err != nil || len(list) == 0 {
+		return list, err
+	}
+	ids := make([]string, len(list))
+	for i, c := range list {
+		ids[i] = c.ID
+	}
+	hidden, err := deploysql.New(tx).HiddenChanges(ctx, ids)
+	if err != nil || len(hidden) == 0 {
+		return list, err
+	}
+	return slices.DeleteFunc(list, func(c vulns.ChangeRef) bool { return slices.Contains(hidden, c.ID) }), nil
+}
 
 // Changes resta testuale: il filtro lo compone chi chiama (elenco paginato, ricerca, id multipli del piano).
 func (s *Service) Changes(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]vulns.ChangeRef, error) {
@@ -324,6 +342,16 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if !core.CanConfigure(actor) {
 		return nil, engine.ErrForbidden
 	}
+	// Prima di qualunque modifica: per chi non vede l'applicazione il servizio non esiste, e non
+	// può nemmeno essere associato a un'applicazione che non vede.
+	if err := core.ServiceReadable(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	if in.Application != nil {
+		if err := s.targetApplicationReadable(ctx, tx, *in.Application); err != nil {
+			return nil, err
+		}
+	}
 	locked, err := deploysql.New(tx).LockServiceForConfig(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
@@ -351,6 +379,18 @@ func (s *Service) UpdateService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		}
 	}
 	return s.ServiceView(ctx, tx, id)
+}
+
+// targetApplicationReadable risponde «inesistente» se l'applicazione indicata è riservata e chi scrive non la vede.
+func (s *Service) targetApplicationReadable(ctx context.Context, tx pgx.Tx, ref string) error {
+	app, err := AppByRef(ctx, tx, ref)
+	if err != nil || app == "" {
+		return err
+	}
+	if err := core.AppReadable(ctx, tx, app); err != nil {
+		return engine.NotFound("application", "application", "applicazione inesistente: %s", strings.TrimSpace(ref))
+	}
+	return nil
 }
 
 // setServiceIntakeOwner assegna (o toglie, se vuoto) il referente interno di un servizio in attesa.

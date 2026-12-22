@@ -230,6 +230,10 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 	if err != nil {
 		return nil, err
 	}
+	// Prima di scrivere: l'installazione di un servizio riservato non visibile non esiste.
+	if err := core.ServiceReadable(ctx, tx, serviceID); err != nil {
+		return nil, err
+	}
 	if in.URL != nil || in.Exposure != nil || in.Note != nil {
 		if err := q.InstallationDetailsUpdate(ctx, devboardsql.InstallationDetailsUpdateParams{ID: id, Url: in.URL, Exposure: in.Exposure, Note: in.Note}); err != nil {
 			return nil, err

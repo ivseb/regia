@@ -30,4 +30,5 @@ select distinct en.name, s.application_element_id::text as application_id
 from installations i
 join environments en on en.tenant_id = i.tenant_id and en.id = i.environment_id
 join services s on s.tenant_id = i.tenant_id and s.id = i.service_id
-where i.retired_at is null and s.application_element_id is not null and s.archived_at is null;
+join elements ap on ap.tenant_id = s.tenant_id and ap.id = s.application_element_id
+where i.retired_at is null and s.archived_at is null and (ap.confidential_root_id is null or conf_viewer_ok(ap.confidential_root_id));

@@ -211,6 +211,10 @@ func panelSeeds(ctx context.Context, tx pgx.Tx, el *engine.Element, p *GatePanel
 		if seeds, p.Partial, err = changeSeeds(ctx, tx, sc.changeID, sc.changeNumber, envNames, 12); err != nil {
 			return nil, err
 		}
+		// Il change resta visibile, ma non i rilasci delle applicazioni riservate che chi legge non vede.
+		if seeds, err = visibleSeeds(ctx, tx, seeds); err != nil {
+			return nil, err
+		}
 	case "business_request":
 		for _, appID := range sc.appIDs {
 			for _, e := range show {
@@ -233,6 +237,19 @@ func panelSeeds(ctx context.Context, tx pgx.Tx, el *engine.Element, p *GatePanel
 		}
 	}
 	return seeds, nil
+}
+
+// visibleSeeds toglie le celle delle applicazioni riservate che chi legge non vede.
+func visibleSeeds(ctx context.Context, tx pgx.Tx, seeds []cellSeed) ([]cellSeed, error) {
+	ids := make([]string, len(seeds))
+	for i, sd := range seeds {
+		ids[i] = sd.appID
+	}
+	hidden, err := core.HiddenApps(ctx, tx, ids)
+	if err != nil || len(hidden) == 0 {
+		return seeds, err
+	}
+	return slices.DeleteFunc(seeds, func(sd cellSeed) bool { return hidden[sd.appID] }), nil
 }
 
 // panelCell costruisce la cella di un ambiente; nil se la valutazione non è possibile (e il pannello diventa parziale).

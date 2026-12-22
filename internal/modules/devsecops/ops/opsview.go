@@ -191,6 +191,11 @@ func (o *Ops) Get(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsS
 	if err != nil {
 		return nil, err
 	}
+	if x.AppID != nil {
+		if err := core.AppReadable(ctx, tx, *x.AppID); err != nil {
+			return nil, err
+		}
+	}
 	if scope.Supplier && (x.AppID == nil || !slices.Contains(scope.Apps, *x.AppID)) {
 		return nil, engine.ErrNotFound
 	}

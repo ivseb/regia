@@ -180,8 +180,10 @@ func resolveService(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope Op
 		return err
 	}
 	t.svc = opsService{ID: svc.ID, Name: svc.Name, Repository: svc.Repository, Provider: svc.Provider, AppID: svc.ApplicationElementID}
-	archived := svc.Archived
-	if archived {
+	if err := core.ServiceReadable(ctx, tx, svc.ID); err != nil {
+		return err
+	}
+	if svc.Archived {
 		return engine.InvalidCode("validation.devsecops.service_archived", "service", "il servizio %s è archiviato: ripristinalo in configurazione per avviare azioni", t.svc.Name)
 	}
 	via, ok, err := mayRun(ctx, tx, actor, scope, t.svc.AppID)

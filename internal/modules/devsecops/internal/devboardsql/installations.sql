@@ -26,4 +26,5 @@ update installations set retired_at = sqlc.arg(retired_at), retired_by = sqlc.na
 update installations set retired_at = null, retired_by = null, retired_note = '', updated_at = now() where id::text = sqlc.arg(id)::text;
 
 -- name: InstallationServiceName :one
-select name from services where (id::text = sqlc.arg(service)::text or lower(name) = lower(sqlc.arg(service)::text)) and archived_at is null;
+select name from services where (id::text = sqlc.arg(service)::text or lower(name) = lower(sqlc.arg(service)::text)) and archived_at is null
+  and not exists (select 1 from elements ap where ap.tenant_id = services.tenant_id and ap.id = services.application_element_id and ap.confidential_root_id is not null and not conf_viewer_ok(ap.confidential_root_id));
