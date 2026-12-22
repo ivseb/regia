@@ -10,6 +10,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/platform/db"
 )
 
@@ -32,8 +33,9 @@ func (s *Service) IngestWorkflows(ctx context.Context, tx pgx.Tx, actor engine.A
 	if name == "" {
 		name = clip(set.Service.Repository, 200)
 	}
-	var serviceID string
-	if err := tx.QueryRow(ctx, "select id::text from services where lower(name) = lower($1)", name).Scan(&serviceID); err != nil {
+	q := pipelinesql.New(tx)
+	serviceID, err := q.ServiceIDByName(ctx, name)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // servizio non (ancora) registrato
 		}
@@ -44,12 +46,9 @@ func (s *Service) IngestWorkflows(ctx context.Context, tx pgx.Tx, actor engine.A
 		at = time.Now()
 	}
 	if set.Unreadable != "" {
-		_, err := tx.Exec(ctx, `insert into service_workflow_reads (tenant_id, service_id, status, reason, read_at) values (app_tenant(), $1, 'unreadable', $2, $3)
-			on conflict (tenant_id, service_id) do update set status = 'unreadable', reason = excluded.reason, read_at = excluded.read_at`,
-			serviceID, clip(set.Unreadable, 40), at.UTC())
-		return err
+		return q.WorkflowReadUnreadable(ctx, pipelinesql.WorkflowReadUnreadableParams{ServiceID: serviceID, Reason: clip(set.Unreadable, 40), ReadAt: at.UTC()})
 	}
-	if _, err := tx.Exec(ctx, `delete from service_workflows where service_id = $1`, serviceID); err != nil {
+	if err := q.WorkflowsClear(ctx, serviceID); err != nil {
 		return err
 	}
 	items := set.Items
@@ -60,20 +59,18 @@ func (s *Service) IngestWorkflows(ctx context.Context, tx pgx.Tx, actor engine.A
 		if w.ExternalID == "" || w.Name == "" {
 			continue
 		}
-		var upd any
+		var upd *time.Time
 		if !w.UpdatedAt.IsZero() {
-			upd = w.UpdatedAt.UTC()
+			t := w.UpdatedAt.UTC()
+			upd = &t
 		}
-		if _, err := tx.Exec(ctx, `insert into service_workflows (tenant_id, id, service_id, external_id, name, path, state, url, triggers, jobs, updated_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (tenant_id, service_id, external_id) do nothing`,
-			db.NewID(), serviceID, clip(w.ExternalID, 60), clip(w.Name, 200), clip(w.Path, 300), clip(w.State, 40), clip(cleanURL(w.URL), 500),
-			capStrings(w.Triggers, maxWorkflowTriggers, 60), capStrings(w.Jobs, maxWorkflowJobs, 120), upd); err != nil {
+		if err := q.WorkflowAdd(ctx, pipelinesql.WorkflowAddParams{ID: db.NewID(), ServiceID: serviceID, ExternalID: clip(w.ExternalID, 60), Name: clip(w.Name, 200),
+			Path: clip(w.Path, 300), State: clip(w.State, 40), Url: clip(cleanURL(w.URL), 500), Triggers: capStrings(w.Triggers, maxWorkflowTriggers, 60),
+			Jobs: capStrings(w.Jobs, maxWorkflowJobs, 120), UpdatedAt: upd}); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `insert into service_workflow_reads (tenant_id, service_id, status, reason, read_at) values (app_tenant(), $1, 'ok', '', $2)
-		on conflict (tenant_id, service_id) do update set status = 'ok', reason = '', read_at = excluded.read_at`, serviceID, at.UTC())
-	return err
+	return q.WorkflowReadOk(ctx, pipelinesql.WorkflowReadOkParams{ServiceID: serviceID, ReadAt: at.UTC()})
 }
 
 // capStrings tiene al massimo n stringhe, ciascuna lunga al più max caratteri; mai nil.
@@ -156,21 +153,16 @@ func (s *Service) ApplicationPipelines(ctx context.Context, tx pgx.Tx, actor eng
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select s.id::text, s.name, s.repository from services s
-		where s.archived_at is null and s.application_element_id = any($1::uuid[]) order by s.name`, appIDs)
+	q := pipelinesql.New(tx)
+	services, err := q.PipelineServices(ctx, appIDs)
 	if err != nil {
 		return nil, err
 	}
 	at := map[string]int{}
-	var sv ServicePipelines
-	if _, err := pgx.ForEachRow(rows, []any{&sv.ID, &sv.Name, &sv.Repository}, func() error {
-		x := sv
-		x.WorkflowsStatus, x.Workflows, x.Checks = "unknown", []WorkflowView{}, []ObservedCheck{}
+	for _, r := range services {
+		x := ServicePipelines{ID: r.ID, Name: r.Name, Repository: r.Repository, WorkflowsStatus: "unknown", Workflows: []WorkflowView{}, Checks: []ObservedCheck{}}
 		at[x.ID] = len(out.Services)
 		out.Services = append(out.Services, x)
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	for _, o := range obs.Services {
 		if i, ok := at[o.ID]; ok {
@@ -185,37 +177,27 @@ func (s *Service) ApplicationPipelines(ctx context.Context, tx pgx.Tx, actor eng
 	for _, s := range out.Services {
 		ids = append(ids, s.ID)
 	}
-	rr, err := tx.Query(ctx, `select service_id::text, status, reason, read_at from service_workflow_reads where service_id = any($1::uuid[])`, ids)
+	reads, err := q.WorkflowReads(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var sid, status, reason string
-	var readAt time.Time
-	if _, err := pgx.ForEachRow(rr, []any{&sid, &status, &reason, &readAt}, func() error {
-		sp := &out.Services[at[sid]]
-		t := readAt.UTC()
-		sp.WorkflowsStatus, sp.WorkflowsReason, sp.WorkflowsReadAt = status, reason, &t
-		return nil
-	}); err != nil {
-		return nil, err
+	for _, r := range reads {
+		sp := &out.Services[at[r.ServiceID]]
+		t := r.ReadAt.UTC()
+		sp.WorkflowsStatus, sp.WorkflowsReason, sp.WorkflowsReadAt = r.Status, r.Reason, &t
 	}
-	wr, err := tx.Query(ctx, `select service_id::text, name, path, state, url, triggers, jobs, updated_at from service_workflows
-		where service_id = any($1::uuid[]) order by lower(name), path`, ids)
+	flows, err := q.WorkflowsOfServices(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	var w WorkflowView
-	if _, err := pgx.ForEachRow(wr, []any{&sid, &w.Name, &w.Path, &w.State, &w.URL, &w.Triggers, &w.Jobs, &w.UpdatedAt}, func() error {
-		x := w
+	for _, f := range flows {
+		x := WorkflowView{Name: f.Name, Path: f.Path, State: f.State, URL: f.Url, Triggers: f.Triggers, Jobs: f.Jobs, UpdatedAt: f.UpdatedAt}
 		if x.UpdatedAt != nil {
 			t := x.UpdatedAt.UTC()
 			x.UpdatedAt = &t
 		}
-		sp := &out.Services[at[sid]]
+		sp := &out.Services[at[f.ServiceID]]
 		sp.Workflows = append(sp.Workflows, x)
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	return out, nil
 }

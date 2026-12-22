@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 )
 
 // Push*: i metodi di Ingestor con il riepilogo dell'invio, per l'API di push.
@@ -65,8 +66,8 @@ func (s *Service) PushCommits(ctx context.Context, tx pgx.Tx, actor engine.Actor
 			}
 		}
 	}
-	var serviceID string
-	if err := tx.QueryRow(ctx, "select id::text from services where lower(name) = lower($1)", clip(name, 200)).Scan(&serviceID); err != nil {
+	serviceID, err := pipelinesql.New(tx).ServiceIDByName(ctx, clip(name, 200))
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidValue("service", "servizio %q sconosciuto: registralo prima (POST /api/v1/devsecops/services)", name)
 		}

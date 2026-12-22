@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/devboardsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -238,6 +239,7 @@ func (s *Service) loadServiceBoard(ctx context.Context, tx pgx.Tx, member string
 		args = append(args, services)
 		scope = "(" + scope + ") and sv.id=any($" + itoa(len(args)) + "::uuid[])"
 	}
+	// Testuale: il filtro dei servizi (envServiceScope, envServiceFrom) si compone a runtime.
 	rows, err := tx.Query(ctx, `select sv.id::text, sv.name, coalesce(sv.provider, ''), coalesce(sv.repository, ''), ae.id::text, ae.ref, ae.title, coalesce(a.origin, 'internal'),
 			t.id::text, t.name, (select sp.name from app_suppliers(ae.id) sp order by sp.valid_from desc limit 1), sv.stages`+envServiceFrom+`
 		where `+scope+` order by lower(ae.title) nulls last, lower(sv.name),sv.id`, args...)
@@ -290,106 +292,50 @@ func (s *Service) hydrateBoard(ctx context.Context, tx pgx.Tx, out []*boardServi
 }
 
 func boardRunning(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
-	rows, err := tx.Query(ctx, `select run.service_id::text, run.environment_id::text, run.name, run.is_production, run.ordinal, run.version, run.started_at,
-			coalesce(r.commit,''), coalesce(r.id::text,''), coalesce(nullif(run.digest,''),r.digest,'')
- from (select distinct on (d.service_id,d.environment_id) d.service_id,d.environment_id,e.name,e.ordinal,e.is_production,
-         d.version,d.started_at,d.release_id,d.digest
-       from deployments_live d join environments e on e.tenant_id=d.tenant_id and e.id=d.environment_id
-       where d.service_id=any($1::uuid[]) and d.status='succeeded' and not e.ignored and not e.temporary
-       order by d.service_id,d.environment_id,d.started_at desc,d.id desc) run
- left join lateral (select r.id,r.commit,r.digest from releases r where r.service_id=run.service_id and r.version=run.version
-    and (run.release_id=r.id or (run.release_id is null and r.withdrawn_at is null and (r.environment_id=run.environment_id or r.environment_id is null)
-      and (coalesce(run.digest,'')='' or r.digest=run.digest) and r.released_at<=run.started_at))
-    order by r.released_at desc,r.id desc limit 1) r on true
- order by run.ordinal, run.name`, ids)
+	rows, err := devboardsql.New(tx).BoardRunning(ctx, ids)
 	if err != nil {
 		return err
 	}
-	var sid string
-	var r boardRun
-	_, err = pgx.ForEachRow(rows, []any{&sid, &r.EnvID, &r.Env, &r.Production, &r.Ordinal, &r.Version, &r.Since, &r.Commit, &r.ReleaseID, &r.Digest}, func() error {
-		by[sid].Running = append(by[sid].Running, r)
-		return nil
-	})
-	return err
+	for _, r := range rows {
+		sid := sqlval.Deref(r.ServiceID)
+		by[sid].Running = append(by[sid].Running, boardRunOf(r))
+	}
+	return nil
 }
 
 func boardWaitingRows(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
-	rows, err := tx.Query(ctx, `select w.service_id::text, e.id::text, e.name, e.is_production, w.version, w.at, w.approved_at, w.note, coalesce(w.change_id::text, ''), w.external_ref
-		from deployments_waiting w join environments e on e.tenant_id = w.tenant_id and e.id = w.environment_id
-		where w.service_id = any($1::uuid[]) and not e.ignored and not e.temporary order by e.ordinal, e.name`, ids)
+	rows, err := devboardsql.New(tx).BoardWaiting(ctx, ids)
 	if err != nil {
 		return err
 	}
-	var sid string
-	var w boardWaiting
-	_, err = pgx.ForEachRow(rows, []any{&sid, &w.EnvID, &w.Env, &w.Production, &w.Version, &w.At, &w.ApprovedAt, &w.Note, &w.ChangeID, &w.ExternalRef}, func() error {
-		by[sid].Waiting = append(by[sid].Waiting, w)
-		return nil
-	})
-	return err
+	for _, r := range rows {
+		by[r.ServiceID].Waiting = append(by[r.ServiceID].Waiting, boardWaitingOf(r))
+	}
+	return nil
 }
 
 func boardCandidates(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
-	rows, err := tx.Query(ctx, `select rc.service_id::text, rc.version, rc.state, rc.commit, coalesce(rc.change_id::text, ''), coalesce(rc.approved_by, ''), rc.approved_at,
-			coalesce(rc.pull_request, ''), coalesce(rc.url, ''), case when rc.checks = '[]'::jsonb then coalesce(cr.checks, '[]'::jsonb) else rc.checks end, rc.planned_for, rc.at
-		from release_candidates rc
-		left join lateral (select c.checks from check_runs c where c.service_id = rc.service_id and rc.commit <> '' and c.commit = rc.commit order by c.at desc limit 1) cr on true
-		where rc.service_id = any($1::uuid[]) and rc.state <> 'withdrawn' order by rc.at desc`, ids)
+	rows, err := devboardsql.New(tx).BoardCandidates(ctx, ids)
 	if err != nil {
 		return err
 	}
-	var sid string
-	var v boardVersion
-	var checks []byte
-	_, err = pgx.ForEachRow(rows, []any{&sid, &v.Version, &v.State, &v.Commit, &v.ChangeID, &v.ApprovedBy, &v.ApprovedAt, &v.PullReq, &v.URL, &checks, &v.PlannedFor, &v.At}, func() error {
-		x := v
-		x.Checks = nil
-		_ = json.Unmarshal(checks, &x.Checks)
-		by[sid].Candidates = append(by[sid].Candidates, x)
-		return nil
-	})
-	return err
+	for _, r := range rows {
+		by[r.ServiceID].Candidates = append(by[r.ServiceID].Candidates, boardCandidateOf(r))
+	}
+	return nil
 }
 
 // boardReleases legge le ultime versioni pubblicate: una riga per versione anche se il rilascio è stato
 // dichiarato in più ambienti, con l'arrivo in produzione e ciò che c'era prima.
 func boardReleases(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
-	rows, err := tx.Query(ctx, `with v as (
-			select distinct on (r.service_id, lower(r.version)) r.* from releases r
-			where r.service_id = any($1::uuid[]) and r.withdrawn_at is null order by r.service_id, lower(r.version), r.released_at, r.id
-		), ranked as (select v.*, row_number() over (partition by v.service_id order by v.released_at desc, v.id desc) as n from v)
-		select v.service_id::text, v.id::text, v.version, coalesce(v.commit, ''),
-			coalesce(v.change_id, (select rc.change_id from release_changes rc where rc.release_id = v.id order by rc.change_id limit 1))::text,
-			coalesce(v.approved_by, ap.approved_by, ''), coalesce(v.approved_at, ap.approved_at), coalesce(v.pull_request, ''), coalesce(v.release_url, ''), v.checks, v.planned_for, v.released_at,
-			arr.at, coalesce(arr.envs, '{}'), coalesce(prev.version, ''), coalesce(arr.recorded, '{}'), coalesce(v.digest,'')
-		from ranked v
-		left join lateral (select x.approved_by, x.approved_at from release_approvals x where x.release_id = v.id order by x.approved_at limit 1) ap on true
-		left join lateral (select min(d.started_at) as at, array_agg(distinct e.name) as envs,
-            array_agg(distinct e.name) filter (where d.status='succeeded' and d.version=v.version and (coalesce(d.digest,'')='' or coalesce(v.digest,'')='' or d.digest=v.digest) and (d.change_id is null or v.change_id is null or d.change_id=v.change_id)) as recorded from deployments d
-			join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production and not e.ignored
-			where d.service_id = v.service_id and lower(d.version) = lower(v.version) and d.status in ('succeeded', 'running')) arr on true
-		left join lateral (select d.version from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production and not e.ignored
-			where d.service_id = v.service_id and d.status in ('succeeded', 'running') and lower(d.version) <> lower(v.version) and d.started_at < arr.at
-			order by d.started_at desc limit 1) prev on true
-		where v.n <= $2 order by v.service_id, v.released_at desc, v.id desc`, ids, maxBoardReleases)
+	rows, err := devboardsql.New(tx).BoardReleases(ctx, devboardsql.BoardReleasesParams{Services: ids, MaxReleases: maxBoardReleases})
 	if err != nil {
 		return err
 	}
-	var sid string
-	var change *string
-	var v boardVersion
-	var checks []byte
-	_, err = pgx.ForEachRow(rows, []any{&sid, &v.ID, &v.Version, &v.Commit, &change, &v.ApprovedBy, &v.ApprovedAt, &v.PullReq, &v.URL, &checks, &v.PlannedFor, &v.At,
-		&v.Arrived, &v.ArrivedEnvs, &v.Previous, &v.RecordedEnvs, &v.Digest}, func() error {
-		x := v
-		x.RecordedEnvs = slices.Clone(v.RecordedEnvs)
-		x.State, x.ChangeID, x.Checks, x.ArrivedEnvs = "published", sqlval.Deref(change), nil, slices.Clone(v.ArrivedEnvs)
-		_ = json.Unmarshal(checks, &x.Checks)
-		by[sid].Releases = append(by[sid].Releases, x)
-		return nil
-	})
-	return err
+	for _, r := range rows {
+		by[r.ServiceID].Releases = append(by[r.ServiceID].Releases, boardReleaseOf(r))
+	}
+	return nil
 }
 
 func boardBranches(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
@@ -398,26 +344,15 @@ func boardBranches(ctx context.Context, tx pgx.Tx, by map[string]*boardService, 
 		return err
 	}
 	// Il ramo principale lo dice l'evento o il connettore; i rami chiusi servono solo a contarli.
-	rows, err := tx.Query(ctx, `select b.service_id::text, b.id::text, b.ref, b.kind, coalesce(b.number, 0), b.title, b.target, b.state, b.origin, b.commit, b.ahead, b.behind,
-			b.is_default or exists (select 1 from connector_repositories cr where cr.tenant_id = b.tenant_id and cr.mapping_status = 'confirmed' and cr.default_branch = b.ref
-				and (lower(cr.service_name) = lower(sv.name) or lower(cr.full_name) = lower(coalesce(sv.repository, '')))),
-			b.environment, b.url, b.opened_at, b.last_at, b.source
-		from branches b join services sv on sv.tenant_id = b.tenant_id and sv.id = b.service_id
-		where b.service_id = any($1::uuid[]) and b.last_at > now() - interval '400 days' order by b.last_at desc`, ids)
+	rows, err := devboardsql.New(tx).BoardBranches(ctx, ids)
 	if err != nil {
 		return err
 	}
-	var sid string
-	var b boardBranch
-	_, err = pgx.ForEachRow(rows, []any{&sid, &b.ID, &b.Ref, &b.Kind, &b.Number, &b.Title, &b.Target, &b.State, &b.Origin, &b.Commit, &b.Ahead, &b.Behind, &b.Default,
-		&b.Environment, &b.URL, &b.OpenedAt, &b.LastAt, &b.Source}, func() error {
+	for _, r := range rows {
+		b := boardBranchOf(r)
 		b.Durable = branchIsDurable(durable, b.Ref)
 		b.Pipeline = Pipeline{State: PipelineNone, Stages: []PipelineStage{}}
-		by[sid].Branches = append(by[sid].Branches, b)
-		return nil
-	})
-	if err != nil {
-		return err
+		by[r.ServiceID].Branches = append(by[r.ServiceID].Branches, b)
 	}
 	for _, s := range by {
 		if d := s.defaultBranch(); d != nil {
@@ -504,52 +439,32 @@ func pipelineOf(state string, checks []contract.CheckResult, at time.Time, url s
 
 // boardPipelines assegna a ogni ramo l'ultima esecuzione: le esecuzioni diverse sullo stesso commit si sommano.
 func (s *Service) boardPipelines(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
-	rows, err := tx.Query(ctx, `with last as (
-			select distinct on (c.service_id, regexp_replace(coalesce(c.ref, ''), '^refs/heads/', '')) c.service_id, regexp_replace(coalesce(c.ref, ''), '^refs/heads/', '') as ref, c.commit, c.at
-			from check_runs c where c.service_id = any($1::uuid[]) and coalesce(c.ref, '') <> '' and c.at > now() - interval '400 days'
-			order by c.service_id, regexp_replace(coalesce(c.ref, ''), '^refs/heads/', ''), c.at desc
-		)
-		select l.service_id::text, l.ref, l.at, bool_or(c.verdict = 'failed'), jsonb_agg(c.checks order by c.at), (array_agg(coalesce(c.url, '') order by (c.verdict = 'failed') desc, c.at desc))[1]
-		from last l join check_runs c on c.service_id = l.service_id and c.commit = l.commit and regexp_replace(coalesce(c.ref, ''), '^refs/heads/', '') = l.ref
-		group by 1, 2, 3`, ids)
+	q := devboardsql.New(tx)
+	last, err := q.BoardLastRuns(ctx, ids)
 	if err != nil {
 		return err
 	}
-	var sid, ref, url string
-	var at time.Time
-	var failed bool
-	var raw []byte
 	runs := map[string]Pipeline{}
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &ref, &at, &failed, &raw, &url}, func() error {
+	for _, r := range last {
 		var groups [][]contract.CheckResult
-		_ = json.Unmarshal(raw, &groups)
-		by[sid].anyRun = true
+		_ = json.Unmarshal(r.Checks, &groups)
+		by[r.ServiceID].anyRun = true
 		state := PipelinePassed
-		if failed {
+		if r.Failed {
 			state = PipelineFailed
 		}
-		runs[sid+"|"+ref] = pipelineOf(state, slices.Concat(groups...), at.UTC(), url)
-		return nil
-	}); err != nil {
-		return err
+		runs[r.ServiceID+"|"+r.Ref] = pipelineOf(state, slices.Concat(groups...), r.At.UTC(), r.Url)
 	}
-	rows, err = tx.Query(ctx, `select distinct on (service_id, ref) service_id::text, ref, at, status, checks, coalesce(url, '') from check_runs_active
-		where service_id = any($1::uuid[]) and ref <> '' and at > $2 order by service_id, ref, at desc`, ids, s.now().Add(-activeRunHours*time.Hour))
+	active, err := q.BoardActiveRuns(ctx, devboardsql.BoardActiveRunsParams{Services: ids, Since: s.now().Add(-activeRunHours * time.Hour)})
 	if err != nil {
 		return err
 	}
-	var status string
-	if _, err := pgx.ForEachRow(rows, []any{&sid, &ref, &at, &status, &raw, &url}, func() error {
-		by[sid].anyRun = true
-		if old, ok := runs[sid+"|"+ref]; ok && old.At.After(at) {
-			return nil
+	for _, r := range active {
+		by[r.ServiceID].anyRun = true
+		if old, ok := runs[r.ServiceID+"|"+r.Ref]; ok && old.At.After(r.At) {
+			continue
 		}
-		var checks []contract.CheckResult
-		_ = json.Unmarshal(raw, &checks)
-		runs[sid+"|"+ref] = pipelineOf(status, checks, at.UTC(), url)
-		return nil
-	}); err != nil {
-		return err
+		runs[r.ServiceID+"|"+r.Ref] = pipelineOf(r.Status, boardChecks(r.Checks), r.At.UTC(), r.Url)
 	}
 	for _, b := range by {
 		for i := range b.Branches {
@@ -564,26 +479,15 @@ func (s *Service) boardPipelines(ctx context.Context, tx pgx.Tx, by map[string]*
 // boardCommits conta i commit del ramo principale dopo l'ultima versione pubblicata, e dopo l'ultima uscita: chi
 // installa a ogni commit spesso non pubblica rilasci, e i suoi commit sono usciti lo stesso.
 func boardCommits(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids []string) error {
-	rows, err := tx.Query(ctx, `select c.service_id::text, max(c.committed_at), count(*) filter (where c.committed_at > l.at)::int, count(*) filter (where c.committed_at > greatest(l.at, i.at))::int
-		from service_commits c
-		left join (select service_id, max(released_at) as at from releases where service_id = any($1::uuid[]) and withdrawn_at is null group by 1) l on l.service_id = c.service_id
-		left join (select d.service_id, max(d.started_at) as at from deployments d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and not e.temporary
-			where d.service_id = any($1::uuid[]) and d.status = 'succeeded'
-			  and not exists (select 1 from releases r where r.tenant_id = d.tenant_id and r.service_id = d.service_id and lower(r.version) = lower(d.version))
-			group by 1) i on i.service_id = c.service_id
-		where c.service_id = any($1::uuid[]) group by 1`, ids)
+	rows, err := devboardsql.New(tx).BoardCommitCounts(ctx, ids)
 	if err != nil {
 		return err
 	}
-	var sid string
-	var last *time.Time
-	var n, pending int
-	_, err = pgx.ForEachRow(rows, []any{&sid, &last, &n, &pending}, func() error {
-		at := *last
-		by[sid].Unreleased, by[sid].Pending, by[sid].LastCommit = n, pending, &at
-		return nil
-	})
-	return err
+	for _, r := range rows {
+		at := *r.LastCommit
+		by[r.ServiceID].Unreleased, by[r.ServiceID].Pending, by[r.ServiceID].LastCommit = int(r.Unreleased), int(r.Pending), &at
+	}
+	return nil
 }
 
 var scanAgg = `max(rep.scanned_at), ` + countSev("critical", "") + `, ` + countSev("high", "") + `, ` + countVulns("f.kev") + `,
@@ -597,17 +501,12 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids
 	var svcs, vers, bsvcs, refs []string
 	// Molte pipeline analizzano la versione e non dicono il ramo: serve per il ramo principale.
 	lastCommit := map[string]string{}
-	rows, err := tx.Query(ctx, `select distinct on (service_id) service_id::text, version, commit from vuln_reports
-		where service_id = any($1::uuid[]) and branch = '' order by service_id, scanned_at desc`, ids)
+	scanned, err := devboardsql.New(tx).BoardLastScanned(ctx, ids)
 	if err != nil {
 		return err
 	}
-	var id, version, commit string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &version, &commit}, func() error {
-		by[id].lastScanned, lastCommit[id] = version, commit
-		return nil
-	}); err != nil {
-		return err
+	for _, r := range scanned {
+		by[r.ServiceID].lastScanned, lastCommit[r.ServiceID] = r.Version, r.Commit
 	}
 	for id, b := range by {
 		seen := map[string]bool{}
@@ -637,6 +536,7 @@ func boardScans(ctx context.Context, tx pgx.Tx, by map[string]*boardService, ids
 			}
 		}
 	}
+	// Testuale: le colonne di conteggio (scanAgg, scanJoin) usano countSev, countVulns e envOpenCond, composti a runtime.
 	read := func(q string, a, b []string, put func(sid, key string, sc *boardScan)) error {
 		rows, err := tx.Query(ctx, q, a, b)
 		if err != nil {
@@ -699,4 +599,47 @@ func (b *boardService) commitOf(version, reported string) string {
 		}
 	}
 	return ""
+}
+
+// boardChecks legge i controlli salvati con una versione; un JSON illeggibile vale «nessun controllo».
+func boardChecks(raw []byte) []contract.CheckResult {
+	var out []contract.CheckResult
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+func boardRunOf(r devboardsql.BoardRunningRow) boardRun {
+	return boardRun{EnvID: r.EnvironmentID, Env: r.Name, Production: r.IsProduction, Ordinal: r.Ordinal, Version: r.Version, Since: r.StartedAt,
+		Commit: r.Commit, ReleaseID: r.ReleaseID, Digest: r.Digest}
+}
+
+func boardWaitingOf(r devboardsql.BoardWaitingRow) boardWaiting {
+	return boardWaiting{EnvID: r.EnvironmentID, Env: r.Name, Production: r.IsProduction, Version: r.Version, At: r.At, ApprovedAt: r.ApprovedAt,
+		Note: r.Note, ChangeID: r.ChangeID, ExternalRef: r.ExternalRef}
+}
+
+func boardCandidateOf(r devboardsql.BoardCandidatesRow) boardVersion {
+	return boardVersion{Version: r.Version, State: r.State, Commit: r.Commit, ChangeID: r.ChangeID, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt,
+		PullReq: r.PullRequest, URL: r.Url, Checks: boardChecks(r.Checks), PlannedFor: r.PlannedFor, At: r.At}
+}
+
+func boardReleaseOf(r devboardsql.BoardReleasesRow) boardVersion {
+	return boardVersion{ID: r.ID, Version: r.Version, State: "published", Commit: r.Commit, ChangeID: sqlval.Deref(r.ChangeID), ApprovedBy: r.ApprovedBy,
+		ApprovedAt: r.ApprovedAt, PullReq: r.PullRequest, URL: r.ReleaseUrl, Checks: boardChecks(r.Checks), PlannedFor: r.PlannedFor, At: r.ReleasedAt,
+		Arrived: r.ArrivedAt, ArrivedEnvs: r.ArrivedEnvs, Previous: r.Previous, RecordedEnvs: r.RecordedEnvs, Digest: r.Digest}
+}
+
+// boardCount porta in un intero i contatori nulli di un ramo (avanti e indietro rispetto al principale).
+func boardCount(n *int32) *int {
+	if n == nil {
+		return nil
+	}
+	v := int(*n)
+	return &v
+}
+
+func boardBranchOf(r devboardsql.BoardBranchesRow) boardBranch {
+	return boardBranch{ID: r.ID, Ref: r.Ref, Kind: r.Kind, Title: r.Title, Target: r.Target, State: r.State, Origin: r.Origin, Commit: r.Commit,
+		Environment: r.Environment, Number: int(r.Number), Ahead: boardCount(r.Ahead), Behind: boardCount(r.Behind), Default: r.IsDefault, URL: r.Url,
+		OpenedAt: r.OpenedAt, LastAt: r.LastAt, Source: r.Source}
 }

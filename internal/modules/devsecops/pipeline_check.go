@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 )
 
 // La ricevuta di prova non censisce un servizio e non cambia le osservazioni di sicurezza.
@@ -39,10 +40,9 @@ func CheckPipeline(ctx context.Context, tx pgx.Tx, in contract.Service, environm
 	if in.Application != "" && app == "" {
 		return out, engine.InvalidValue("application", "applicazione sconosciuta")
 	}
-	var conflict bool
-	if err := tx.QueryRow(ctx, `select exists(select 1 from services where lower(name)=lower($1)
-   and (archived_at is not null or (coalesce(repository,'')<>'' and lower(repository)<>lower($2))
-   or ($3<>'' and application_element_id is not null and application_element_id::text<>$3)))`, in.Name, in.Repository, app).Scan(&conflict); err != nil {
+	q := pipelinesql.New(tx)
+	conflict, err := q.PipelineNameConflict(ctx, pipelinesql.PipelineNameConflictParams{Name: in.Name, Repository: in.Repository, Application: app})
+	if err != nil {
 		return out, err
 	}
 	if conflict {
@@ -54,16 +54,19 @@ func CheckPipeline(ctx context.Context, tx pgx.Tx, in contract.Service, environm
 	}
 	out.Name = strings.ToLower(in.Name)
 	out.Repository = in.Repository
-	err = tx.QueryRow(ctx, `insert into pipeline_checks (tenant_id,service,repository,application,environment,version)
-  values(app_tenant(),$1,$2,$3,$4,$5) on conflict (tenant_id,service) do update
-  set checked_at=now(), repository=excluded.repository,application=excluded.application,environment=excluded.environment,version=excluded.version returning checked_at`, out.Name, out.Repository, in.Application, environment, version).Scan(&out.At)
+	out.At, err = q.PipelineCheckRecord(ctx, pipelinesql.PipelineCheckRecordParams{Service: out.Name, Repository: out.Repository, Application: in.Application,
+		Environment: environment, Version: version})
 	return out, err
 }
 
 func RecentPipelineChecks(ctx context.Context, tx pgx.Tx) ([]PipelineCheck, error) {
-	rows, err := tx.Query(ctx, `select application,environment,version,service,repository,checked_at from pipeline_checks order by checked_at desc,service limit 100`)
+	rows, err := pipelinesql.New(tx).PipelineChecksRecent(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[PipelineCheck])
+	out := make([]PipelineCheck, len(rows))
+	for i, r := range rows {
+		out[i] = PipelineCheck{Application: r.Application, Environment: r.Environment, Version: r.Version, Name: r.Service, Repository: r.Repository, At: r.CheckedAt}
+	}
+	return out, nil
 }

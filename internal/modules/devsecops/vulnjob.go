@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
+	"regia/internal/modules/devsecops/internal/pipelinesql"
 	"regia/internal/platform/db"
 	"regia/internal/platform/telemetry"
 )
@@ -83,21 +85,13 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 // produzione: la versione seguita può essere cambiata con un aggiornamento di Regia (le versioni
 // pubblicate non sono più «in produzione»), senza che sia arrivato nessun dato nuovo.
 func (s *Service) RealignUndeployed(ctx context.Context, d *db.DB) error {
-	rows, err := d.Owner.Query(ctx, `select s.tenant_id::text, s.id::text from services s
-		where s.archived_at is null and exists (select 1 from findings f where f.tenant_id = s.tenant_id and f.service_id = s.id)
-		  and not exists (select 1 from deployments_live d join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id and e.is_production
-		    where d.tenant_id = s.tenant_id and d.service_id = s.id and d.status in ('succeeded', 'running'))
-		order by 1, 2`)
+	pairs, err := pipelinesql.New(d.Owner).RealignCandidates(ctx)
 	if err != nil {
 		return err
 	}
 	byTenant := map[string][]string{}
-	var tenant, service string
-	if _, err := pgx.ForEachRow(rows, []any{&tenant, &service}, func() error {
-		byTenant[tenant] = append(byTenant[tenant], service)
-		return nil
-	}); err != nil {
-		return err
+	for _, p := range pairs {
+		byTenant[p.TenantID] = append(byTenant[p.TenantID], p.ServiceID)
 	}
 	var errs []error
 	for t, ids := range byTenant {
@@ -116,13 +110,7 @@ func (s *Service) RealignUndeployed(ctx context.Context, d *db.DB) error {
 // CheckVulnerabilities controlla tutti i tenant (l'elenco passa dal ruolo di piattaforma, il
 // resto gira sotto RLS).
 func (s *Service) CheckVulnerabilities(ctx context.Context, d *db.DB) (VulnReport, error) {
-	rows, err := d.Owner.Query(ctx, `select tenant_id::text from findings where stage in ('open','taken','in_progress','exception')
-		union select tenant_id::text from vuln_exceptions where status in ('pending','approved')
-		union select tenant_id::text from vuln_statements where revoked_at is null`)
-	if err != nil {
-		return VulnReport{}, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := pipelinesql.New(d.Owner).VulnerabilityTenants(ctx)
 	if err != nil {
 		return VulnReport{}, err
 	}
@@ -190,23 +178,14 @@ func (s *Service) escalate(ctx context.Context, tx pgx.Tx, pol VulnPolicy, rep *
 	now := s.now()
 	for idx := len(pol.Escalation) - 1; idx >= 0; idx-- {
 		st := pol.Escalation[idx]
-		rows, err := tx.Query(ctx, `select id::text, application_element_id::text, coalesce(team_id::text, ''), coalesce(assignee_id::text, ''), severity, due_at
-			from findings
-			where stage in `+openStages+` and due_at is not null and exception_id is null and application_element_id is not null
-			  and notice_level < $1 and due_at + $2::int * interval '1 day' <= $3
-			order by due_at for update skip locked`, idx+1, st.Days, now)
+		found, err := pipelinesql.New(tx).EscalationFindings(ctx, pipelinesql.EscalationFindingsParams{Level: int32(idx + 1), Days: int32(st.Days), Now: &now})
 		if err != nil {
 			return err
 		}
 		groups := map[[2]string]*escGroup{}
 		var order [][2]string
-		for rows.Next() {
-			var id, app, team, assignee, sev string
-			var due time.Time
-			if err := rows.Scan(&id, &app, &team, &assignee, &sev, &due); err != nil {
-				rows.Close()
-				return err
-			}
+		for _, f := range found {
+			id, app, team, assignee, sev, due := f.ID, f.ApplicationID, f.TeamID, f.AssigneeID, f.Severity, *f.DueAt
 			k := [2]string{app, team}
 			g := groups[k]
 			if g == nil {
@@ -231,17 +210,13 @@ func (s *Service) escalate(ctx context.Context, tx pgx.Tx, pol VulnPolicy, rep *
 				g.oldest = due
 			}
 		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
 		for _, k := range order {
 			g := groups[k]
-			if _, err := tx.Exec(ctx, "update findings set notice_level = $2 where id = any($1::uuid[])", g.ids, idx+1); err != nil {
+			q := pipelinesql.New(tx)
+			if err := q.FindingsNoticeLevelSet(ctx, pipelinesql.FindingsNoticeLevelSetParams{Ids: g.ids, Level: int32(idx + 1)}); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `insert into vuln_events (tenant_id, finding_id, at, kind, note)
-				select app_tenant(), unnest($1::uuid[]), $2, 'escalation', $3`, g.ids, now, st.Name); err != nil {
+			if err := q.EscalationEventsAdd(ctx, pipelinesql.EscalationEventsAddParams{Ids: g.ids, At: pgtype.Timestamptz{Time: now, Valid: true}, Note: st.Name}); err != nil {
 				return err
 			}
 			members, groupIDs, err := s.escalationRecipients(ctx, tx, st, g)
@@ -282,34 +257,23 @@ func (s *Service) escalationRecipients(ctx context.Context, tx pgx.Tx, st EscSte
 			}
 		}
 	}
-	q := func(sql string, args ...any) error {
-		rows, err := tx.Query(ctx, sql, args...)
-		if err != nil {
-			return err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
+	q := pipelinesql.New(tx)
+	addFrom := func(ids []string, err error) error {
 		add(ids)
-		return nil
+		return err
 	}
 	for _, to := range st.To {
 		switch {
 		case to == "assignee":
 			add(g.assignees)
 		case to == "team" && g.team != "":
-			err = q(`select member_id::text from unit_members where unit_id = $1 and (valid_to is null or valid_to >= current_date)`, g.team)
+			err = addFrom(q.EscalationTeamMembers(ctx, g.team))
 		case to == "team_lead" && g.team != "":
-			err = q(`select manager_id::text from org_units where id = $1 and manager_id is not null`, g.team)
+			err = addFrom(q.EscalationTeamLead(ctx, g.team))
 		case to == "unit_manager" && g.team != "":
-			err = q(`select ou.manager_id::text from org_units t join org_units ou on ou.tenant_id = t.tenant_id and ou.id = t.parent_id
-				where t.id = $1 and ou.manager_id is not null`, g.team)
+			err = addFrom(q.EscalationUnitManager(ctx, g.team))
 		case to == "parent_manager" && g.team != "":
-			err = q(`select pu.manager_id::text from org_units t
-				join org_units ou on ou.tenant_id = t.tenant_id and ou.id = t.parent_id
-				join org_units pu on pu.tenant_id = ou.tenant_id and pu.id = ou.parent_id
-				where t.id = $1 and pu.manager_id is not null`, g.team)
+			err = addFrom(q.EscalationParentManager(ctx, g.team))
 		case strings.HasPrefix(to, "group:"):
 			gid := strings.TrimPrefix(to, "group:")
 			if !slices.Contains(groups, gid) {

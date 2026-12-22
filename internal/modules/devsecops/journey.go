@@ -237,6 +237,7 @@ func (s *Service) SignalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	var args []any
 	scope := envServiceScope(fl.Team, fl.Application, fl.Origin, fl.Mine, actor.MemberID, fl.Q, &args)
+	// Testuale: il perimetro (envServiceScope, envServiceFrom) si compone a runtime.
 	rows, err := tx.Query(ctx, `select (select m.display_name from members m where m.id=sv.intake_owner_id and m.status='active'
       and (m.access_until is null or m.access_until>now())),sv.intake_owner_id::text,sv.first_seen_at,sv.last_seen_at, sv.id::text, sv.name, coalesce(sv.provider, ''), coalesce(sv.repository, ''), ae.ref, ae.title, coalesce(a.origin, 'internal'),
 			(select max(b.received_at) from branches b where b.service_id = sv.id and b.source <> 'seen'),

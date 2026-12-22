@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/devboardsql"
 	"regia/internal/platform/sqlval"
 )
 
@@ -82,6 +83,7 @@ const installationsSQL = `select i.id::text, sv.id::text, sv.name, ae.ref, ae.ti
 const maxInstallations = 500
 
 func loadInstallations(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]Installation, error) {
+	// Testuale: la clausola where si compone a runtime (filtri facoltativi di envServiceScope e dell'elenco).
 	rows, err := tx.Query(ctx, installationsSQL+where+` order by (i.retired_at is not null), lower(ae.title) nulls last, e.ordinal desc, e.name, lower(sv.name)
 		limit `+strconv.Itoa(maxInstallations+1), args...)
 	if err != nil {
@@ -141,12 +143,8 @@ func (s *Service) AllInstallations(ctx context.Context, tx pgx.Tx, actor engine.
 		return nil, engine.ErrForbidden
 	}
 	out := &InstallationPage{CanManage: CanManageReleases(actor)}
-	rows, err := tx.Query(ctx, `select e.name from environments e where exists (select 1 from installations i
-		where i.tenant_id = e.tenant_id and i.environment_id = e.id) order by e.ordinal desc, e.name`)
-	if err != nil {
-		return nil, err
-	}
-	if out.Envs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+	var err error
+	if out.Envs, err = devboardsql.New(tx).InstallationEnvironments(ctx); err != nil {
 		return nil, err
 	}
 	var args []any
@@ -183,14 +181,7 @@ func (s *Service) AllInstallations(ctx context.Context, tx pgx.Tx, actor engine.
 // markInstalled registra che il servizio gira nell'ambiente dall'istante at. Un'installazione dismessa
 // torna attiva solo se il deploy è successivo alla dismissione: rileggere un deploy vecchio non la riapre.
 func markInstalled(ctx context.Context, tx pgx.Tx, serviceID, envID string, at time.Time) error {
-	_, err := tx.Exec(ctx, `insert into installations (tenant_id, service_id, environment_id, signal_at) values (app_tenant(), $1, $2, $3)
-		on conflict (tenant_id, service_id, environment_id) do update
-		set signal_at = greatest(installations.signal_at, $3),
-			retired_at = case when installations.retired_at < $3 then null else installations.retired_at end,
-			retired_by = case when installations.retired_at < $3 then null else installations.retired_by end,
-			retired_note = case when installations.retired_at < $3 then '' else installations.retired_note end,
-			updated_at = case when installations.retired_at < $3 then now() else installations.updated_at end`, serviceID, envID, at)
-	return err
+	return devboardsql.New(tx).InstallationMark(ctx, devboardsql.InstallationMarkParams{ServiceID: serviceID, EnvironmentID: envID, At: &at})
 }
 
 // InstallationInput sono i dettagli di un'installazione; i campi assenti non cambiano.
@@ -233,9 +224,9 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 	if err := in.check(); err != nil {
 		return nil, err
 	}
-	var serviceID string
-	var retired bool
-	err := tx.QueryRow(ctx, "select service_id::text, retired_at is not null from installations where id::text = $1 for update", id).Scan(&serviceID, &retired)
+	q := devboardsql.New(tx)
+	lock, err := q.InstallationLock(ctx, id)
+	serviceID, retired := lock.ServiceID, lock.Retired
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.ErrNotFound
 	}
@@ -243,12 +234,7 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 		return nil, err
 	}
 	if in.URL != nil || in.Exposure != nil || in.Note != nil {
-		var url any
-		if in.URL != nil {
-			url = *in.URL
-		}
-		if _, err := tx.Exec(ctx, `update installations set url = case when $2::text is null then url else nullif($2, '') end,
-			exposure = coalesce($3, exposure), note = coalesce($4, note), updated_at = now() where id::text = $1`, id, url, in.Exposure, in.Note); err != nil {
+		if err := q.InstallationDetailsUpdate(ctx, devboardsql.InstallationDetailsUpdateParams{ID: id, Url: in.URL, Exposure: in.Exposure, Note: in.Note}); err != nil {
 			return nil, err
 		}
 		if err := auditEvent(ctx, tx, actor, "devsecops.installation.update", "installation", id, map[string]any{"url": in.URL, "exposure": in.Exposure, "note": in.Note}); err != nil {
@@ -263,10 +249,10 @@ func (s *Service) UpdateInstallation(ctx context.Context, tx pgx.Tx, actor engin
 				return nil, engine.Required("reason", "scrivi perché qui non gira più")
 			}
 			action = "devsecops.installation.retire"
-			_, err = tx.Exec(ctx, "update installations set retired_at = $2, retired_by = $3, retired_note = $4, updated_at = now() where id::text = $1",
-				id, s.now(), sqlval.NullableTrim(actor.MemberID), reason)
+			now := s.now()
+			err = q.InstallationRetire(ctx, devboardsql.InstallationRetireParams{ID: id, RetiredAt: &now, RetiredBy: sqlval.OptionalString(actor.MemberID), RetiredNote: reason})
 		} else {
-			_, err = tx.Exec(ctx, "update installations set retired_at = null, retired_by = null, retired_note = '', updated_at = now() where id::text = $1", id)
+			err = q.InstallationRestore(ctx, id)
 		}
 		if err != nil {
 			return nil, err
@@ -322,8 +308,7 @@ func (s *Service) DeclareInstallation(ctx context.Context, tx pgx.Tx, actor engi
 		}
 		at = in.At.UTC()
 	}
-	var name string
-	err := tx.QueryRow(ctx, "select name from services where (id::text = $1 or lower(name) = lower($1)) and archived_at is null", strings.TrimSpace(in.Service)).Scan(&name)
+	name, err := devboardsql.New(tx).InstallationServiceName(ctx, strings.TrimSpace(in.Service))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.NotFound("service", "service", "servizio inesistente: %s", in.Service)
 	}
