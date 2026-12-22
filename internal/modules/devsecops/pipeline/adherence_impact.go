@@ -86,9 +86,43 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, err
 	}
-	// La classe dipende dal campo dell'esposizione: se cambia, la politica salvata si valuta
-	// con i propri dati. Il caso comune (stesso campo) usa la stessa lettura.
+	apps0, err := loadFleetBefore(ctx, tx, cur, &draft, apps)
+	if err != nil {
+		return nil, err
+	}
+	before := map[string]AppAdherence{}
+	for _, a := range apps0 {
+		before[a.ID] = evalApp(cur, a)
+	}
+	b := &impactBuilder{im: im, trans: map[[2]string]*Transition{}}
+	var review []string
+	for _, a := range apps {
+		af := evalApp(&draft, a)
+		if af.Status != StAdherent {
+			review = append(review, a.ID)
+		}
+		b.visitApp(a, af, before)
+	}
+	if len(review) > 0 {
+		if err := loadImpactReview(ctx, tx, im, review); err != nil {
+			return nil, err
+		}
+	}
+	for _, t := range b.trans {
+		im.Transitions = append(im.Transitions, *t)
+	}
+	slices.SortFunc(im.Transitions, func(a, b Transition) int {
+		return strings.Compare(a.From+">"+a.To, b.From+">"+b.To)
+	})
+	return im, nil
+}
+
+// loadFleetBefore legge le applicazioni con cui valutare la politica salvata.
+// La classe dipende dal campo dell'esposizione: se cambia, la politica salvata si valuta
+// con i propri dati. Il caso comune (stesso campo) usa la stessa lettura.
+func loadFleetBefore(ctx context.Context, tx pgx.Tx, cur, draft *PolicyDef, apps []*fleetApp) ([]*fleetApp, error) {
 	var apps0 []*fleetApp
+	var err error
 	if cur != nil {
 		if cur.ExposureField == draft.ExposureField {
 			apps0 = apps
@@ -96,87 +130,78 @@ func (s *Service) PolicyImpact(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return nil, err
 		}
 	}
-	before := map[string]AppAdherence{}
-	for _, a := range apps0 {
-		before[a.ID] = evalApp(cur, a)
+	return apps0, nil
+}
+
+// impactBuilder accumula conteggi, elementi e transizioni dell'impatto di una bozza.
+type impactBuilder struct {
+	im    *Impact
+	trans map[[2]string]*Transition
+}
+
+func (b *impactBuilder) bump(from, to string, app bool) {
+	t := b.trans[[2]string{from, to}]
+	if t == nil {
+		t = &Transition{From: from, To: to}
+		b.trans[[2]string{from, to}] = t
 	}
-	trans := map[[2]string]*Transition{}
-	bump := func(from, to string, app bool) {
-		t := trans[[2]string{from, to}]
-		if t == nil {
-			t = &Transition{From: from, To: to}
-			trans[[2]string{from, to}] = t
+	if app {
+		t.Apps++
+	} else {
+		t.Services++
+	}
+}
+
+func (b *impactBuilder) visitApp(a *fleetApp, af AppAdherence, before map[string]AppAdherence) {
+	im := b.im
+	im.After.Apps.add(af.Status)
+	bf, had := before[a.ID]
+	if had {
+		im.Before.Apps.add(bf.Status)
+	}
+	from := ""
+	if had {
+		from = bf.Status
+	}
+	if had && bf.Status != af.Status {
+		im.ChangedApps++
+		b.bump(from, af.Status, true)
+		im.Items = append(im.Items, ImpactItem{Kind: "application", ID: a.ID, Key: a.Key, Name: a.Name, From: from, To: af.Status})
+	}
+	bsv := map[string]ServiceAdherence{}
+	for _, sv := range bf.Services {
+		bsv[sv.ID] = sv
+	}
+	for _, sv := range af.Services {
+		im.After.Services.add(sv.Status)
+		bs, ok := bsv[sv.ID]
+		if ok {
+			im.Before.Services.add(bs.Status)
 		}
-		if app {
-			t.Apps++
+		if ok && bs.Status != sv.Status {
+			im.ChangedServices++
+			b.bump(bs.Status, sv.Status, false)
+			im.Items = append(im.Items, ImpactItem{Kind: "service", ID: sv.ID, Name: sv.Name, From: bs.Status, To: sv.Status, Of: a.Key})
+		}
+	}
+}
+
+func loadImpactReview(ctx context.Context, tx pgx.Tx, im *Impact, review []string) error {
+	rows, err := pipelinesql.New(tx).ImpactReviewApplications(ctx, review)
+	if err != nil {
+		return err
+	}
+	teams := map[string]bool{}
+	for _, r := range rows {
+		entry := ImpactReview{Key: r.Ref, Name: r.Title, Team: r.Team, Plans: int(r.Plans)}
+		im.Review = append(im.Review, entry)
+		im.Plans += entry.Plans
+		if r.TeamID == "" {
+			im.Unowned++
 		} else {
-			t.Services++
+			teams[r.TeamID] = true
 		}
 	}
-	var review []string
-	for _, a := range apps {
-		af := evalApp(&draft, a)
-		if af.Status != StAdherent {
-			review = append(review, a.ID)
-		}
-		im.After.Apps.add(af.Status)
-		bf, had := before[a.ID]
-		if had {
-			im.Before.Apps.add(bf.Status)
-		}
-		from := ""
-		if had {
-			from = bf.Status
-		}
-		if had && bf.Status != af.Status {
-			im.ChangedApps++
-			bump(from, af.Status, true)
-			{
-				im.Items = append(im.Items, ImpactItem{Kind: "application", ID: a.ID, Key: a.Key, Name: a.Name, From: from, To: af.Status})
-			}
-		}
-		bsv := map[string]ServiceAdherence{}
-		for _, sv := range bf.Services {
-			bsv[sv.ID] = sv
-		}
-		for _, sv := range af.Services {
-			im.After.Services.add(sv.Status)
-			b, ok := bsv[sv.ID]
-			if ok {
-				im.Before.Services.add(b.Status)
-			}
-			if ok && b.Status != sv.Status {
-				im.ChangedServices++
-				bump(b.Status, sv.Status, false)
-				{
-					im.Items = append(im.Items, ImpactItem{Kind: "service", ID: sv.ID, Name: sv.Name, From: b.Status, To: sv.Status, Of: a.Key})
-				}
-			}
-		}
-	}
-	if len(review) > 0 {
-		rows, err := pipelinesql.New(tx).ImpactReviewApplications(ctx, review)
-		if err != nil {
-			return nil, err
-		}
-		teams := map[string]bool{}
-		for _, r := range rows {
-			entry := ImpactReview{Key: r.Ref, Name: r.Title, Team: r.Team, Plans: int(r.Plans)}
-			im.Review = append(im.Review, entry)
-			im.Plans += entry.Plans
-			if r.TeamID == "" {
-				im.Unowned++
-			} else {
-				teams[r.TeamID] = true
-			}
-		}
-		im.Teams = len(teams)
-	}
-	for _, t := range trans {
-		im.Transitions = append(im.Transitions, *t)
-	}
-	slices.SortFunc(im.Transitions, func(a, b Transition) int {
-		return strings.Compare(a.From+">"+a.To, b.From+">"+b.To)
-	})
-	return im, nil
+	im.Teams = len(teams)
+	return nil
 }
