@@ -84,11 +84,7 @@ func scimWrite(w http.ResponseWriter, status int, v any) {
 }
 
 func scimFail(w http.ResponseWriter, status int, scimType, detail string) {
-	body := map[string]any{"schemas": []string{scimErrorSchema}, "status": strconv.Itoa(status), "detail": detail}
-	if scimType != "" {
-		body["scimType"] = scimType
-	}
-	scimWrite(w, status, body)
+	scimWrite(w, status, scimErrorBody{Schemas: []string{scimErrorSchema}, Status: strconv.Itoa(status), Detail: detail, ScimType: scimType})
 }
 
 func (s *Server) scimError(w http.ResponseWriter, r *http.Request, err error) {
@@ -105,6 +101,9 @@ func (s *Server) scimError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
+// scimBody legge il corpo in ingresso come mappa: PUT e PATCH dei provider (Entra ID, Okta) hanno attributi
+// di forma variabile (value scalare, oggetto o lista, estensioni, nomi con maiuscole diverse), che le
+// funzioni apply* leggono con confronti senza distinzione di maiuscole. Le mappe qui sotto restano per lo stesso motivo.
 func scimBody(w http.ResponseWriter, r *http.Request) (map[string]any, bool) {
 	b, err := io.ReadAll(io.LimitReader(r.Body, scimMaxBody+1))
 	if err != nil || len(b) > scimMaxBody {
@@ -148,63 +147,58 @@ func scimPage(r *http.Request) (start, count int) {
 	return start, count
 }
 
-func scimList(w http.ResponseWriter, total, start int, items []any) {
-	scimWrite(w, http.StatusOK, map[string]any{"schemas": []string{scimListSchema}, "totalResults": total,
-		"startIndex": start, "itemsPerPage": len(items), "Resources": items})
+func scimList[T any](w http.ResponseWriter, total, start int, items []T) {
+	scimWrite(w, http.StatusOK, scimListResponse[T]{Schemas: []string{scimListSchema}, TotalResults: total,
+		StartIndex: start, ItemsPerPage: len(items), Resources: items})
 }
 
 func (s *Server) scimConfig(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	scimWrite(w, http.StatusOK, map[string]any{
-		"schemas":          []string{"urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"},
-		"documentationUri": "https://github.com/ivseb/regia/blob/main/docs/corporate-identity.md",
-		"patch":            map[string]any{"supported": true},
-		"bulk":             map[string]any{"supported": false, "maxOperations": 0, "maxPayloadSize": 0},
-		"filter":           map[string]any{"supported": true, "maxResults": scimMaxCount},
-		"changePassword":   map[string]any{"supported": false},
-		"sort":             map[string]any{"supported": false},
-		"etag":             map[string]any{"supported": false},
-		"authenticationSchemes": []any{map[string]any{"type": "oauthbearertoken", "name": "Token SCIM",
-			"description": "Authorization: Bearer scim_… creato in Configurazione → Persone e accessi → Identità aziendale", "primary": true}},
-		"meta": map[string]any{"resourceType": "ServiceProviderConfig", "location": s.Administration.BaseURL + ScimPrefix + "/ServiceProviderConfig"},
+	scimWrite(w, http.StatusOK, scimServiceProviderConfig{
+		Schemas:          []string{"urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"},
+		DocumentationURI: "https://github.com/ivseb/regia/blob/main/docs/corporate-identity.md",
+		Patch:            scimSupported{Supported: true},
+		Bulk:             scimBulkConfig{},
+		Filter:           scimFilterConfig{Supported: true, MaxResults: scimMaxCount},
+		AuthenticationSchemes: []scimAuthScheme{{Type: "oauthbearertoken", Name: "Token SCIM",
+			Description: "Authorization: Bearer scim_… creato in Configurazione → Persone e accessi → Identità aziendale", Primary: true}},
+		Meta: scimMeta{ResourceType: "ServiceProviderConfig", Location: s.Administration.BaseURL + ScimPrefix + "/ServiceProviderConfig"},
 	})
 }
 
 func (s *Server) scimResourceTypes(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	rt := func(name, endpoint, schema string) any {
-		return map[string]any{"schemas": []string{"urn:ietf:params:scim:schemas:core:2.0:ResourceType"}, "id": name, "name": name,
-			"endpoint": endpoint, "schema": schema, "meta": map[string]any{"resourceType": "ResourceType", "location": s.Administration.BaseURL + ScimPrefix + "/ResourceTypes/" + name}}
+	rt := func(name, endpoint, schema string) scimResourceType {
+		return scimResourceType{Schemas: []string{"urn:ietf:params:scim:schemas:core:2.0:ResourceType"}, ID: name, Name: name,
+			Endpoint: endpoint, Schema: schema, Meta: scimMeta{ResourceType: "ResourceType", Location: s.Administration.BaseURL + ScimPrefix + "/ResourceTypes/" + name}}
 	}
-	scimList(w, 2, 1, []any{rt("User", "/Users", scimUserSchema), rt("Group", "/Groups", scimGroupSchema)})
+	scimList(w, 2, 1, []scimResourceType{rt("User", "/Users", scimUserSchema), rt("Group", "/Groups", scimGroupSchema)})
 }
 
 func (s *Server) scimSchemas(w http.ResponseWriter, r *http.Request, a admin.SCIMActor) {
-	attr := func(name, typ string, multi, required bool) map[string]any {
-		return map[string]any{"name": name, "type": typ, "multiValued": multi, "required": required, "mutability": "readWrite",
-			"returned": "default", "uniqueness": "none", "caseExact": false}
+	attr := func(name, typ string, multi, required bool) scimSchemaAttribute {
+		return scimSchemaAttribute{Name: name, Type: typ, MultiValued: multi, Required: required, Mutability: "readWrite",
+			Returned: "default", Uniqueness: "none"}
 	}
-	user := map[string]any{"id": scimUserSchema, "name": "User", "attributes": []any{
+	user := scimSchemaDoc{ID: scimUserSchema, Name: "User", Attributes: []scimSchemaAttribute{
 		attr("userName", "string", false, true), attr("displayName", "string", false, false), attr("externalId", "string", false, false),
 		attr("active", "boolean", false, false), attr("emails", "complex", true, false), attr("name", "complex", false, false)}}
-	group := map[string]any{"id": scimGroupSchema, "name": "Group", "attributes": []any{
+	group := scimSchemaDoc{ID: scimGroupSchema, Name: "Group", Attributes: []scimSchemaAttribute{
 		attr("displayName", "string", false, true), attr("externalId", "string", false, false), attr("members", "complex", true, false)}}
-	scimList(w, 2, 1, []any{user, group})
+	scimList(w, 2, 1, []scimSchemaDoc{user, group})
 }
 
-func (s *Server) scimUserJSON(u *admin.SCIMUser) map[string]any {
-	out := map[string]any{
-		"schemas": []string{scimUserSchema}, "id": u.ID, "userName": u.UserName, "displayName": u.DisplayName,
-		"name":   map[string]any{"formatted": u.DisplayName},
-		"emails": []any{map[string]any{"value": u.Email, "type": "work", "primary": true}},
-		"active": u.Active,
-		"meta": map[string]any{"resourceType": "User", "created": u.Created.UTC().Format(time.RFC3339),
-			"lastModified": u.Modified.UTC().Format(time.RFC3339), "location": s.scimLocation("Users", u.ID)},
-	}
-	if u.ExternalID != "" {
-		out["externalId"] = u.ExternalID
+func (s *Server) scimUserJSON(u *admin.SCIMUser) scimUserDoc {
+	out := scimUserDoc{
+		Schemas: []string{scimUserSchema}, ID: u.ID, UserName: u.UserName, DisplayName: u.DisplayName,
+		Name:   scimUserName{Formatted: u.DisplayName},
+		Emails: []scimUserEmail{{Value: u.Email, Type: "work", Primary: true}},
+		Active: u.Active,
+		Meta: scimUserMeta{ResourceType: "User", Created: u.Created.UTC().Format(time.RFC3339),
+			LastModified: u.Modified.UTC().Format(time.RFC3339), Location: s.scimLocation("Users", u.ID)},
+		ExternalID: u.ExternalID,
 	}
 	if u.Department != "" {
-		out["schemas"] = []string{scimUserSchema, "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"}
-		out["urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"] = map[string]any{"department": u.Department}
+		out.Schemas = []string{scimUserSchema, "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"}
+		out.Enterprise = &scimEnterpriseUser{Department: u.Department}
 	}
 	return out
 }
@@ -359,7 +353,7 @@ func (s *Server) scimListUsers(w http.ResponseWriter, r *http.Request, a admin.S
 		s.scimError(w, r, err)
 		return
 	}
-	items := make([]any, len(users))
+	items := make([]scimUserDoc, len(users))
 	for i := range users {
 		items[i] = s.scimUserJSON(&users[i])
 	}
@@ -494,18 +488,18 @@ func (s *Server) scimDeleteUser(w http.ResponseWriter, r *http.Request, a admin.
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) scimGroupJSON(g *admin.SCIMGroup, members bool) map[string]any {
-	out := map[string]any{
-		"schemas": []string{scimGroupSchema}, "id": g.ID, "displayName": g.DisplayName, "externalId": g.ExternalID,
-		"meta": map[string]any{"resourceType": "Group", "created": g.Created.UTC().Format(time.RFC3339),
-			"lastModified": g.Modified.UTC().Format(time.RFC3339), "location": s.scimLocation("Groups", g.ID)},
+func (s *Server) scimGroupJSON(g *admin.SCIMGroup, members bool) scimGroupDoc {
+	out := scimGroupDoc{
+		Schemas: []string{scimGroupSchema}, ID: g.ID, DisplayName: g.DisplayName, ExternalID: g.ExternalID,
+		Meta: scimUserMeta{ResourceType: "Group", Created: g.Created.UTC().Format(time.RFC3339),
+			LastModified: g.Modified.UTC().Format(time.RFC3339), Location: s.scimLocation("Groups", g.ID)},
 	}
 	if members {
-		ms := make([]any, len(g.Members))
+		ms := make([]scimGroupMember, len(g.Members))
 		for i, m := range g.Members {
-			ms[i] = map[string]any{"value": m.Value, "display": m.Display, "$ref": s.scimLocation("Users", m.Value)}
+			ms[i] = scimGroupMember{Value: m.Value, Display: m.Display, Ref: s.scimLocation("Users", m.Value)}
 		}
-		out["members"] = ms
+		out.Members = &ms
 	}
 	return out
 }
@@ -585,7 +579,7 @@ func (s *Server) scimListGroups(w http.ResponseWriter, r *http.Request, a admin.
 		s.scimError(w, r, err)
 		return
 	}
-	items := make([]any, len(groups))
+	items := make([]scimGroupDoc, len(groups))
 	for i := range groups {
 		items[i] = s.scimGroupJSON(&groups[i], members)
 	}

@@ -24,13 +24,11 @@ const (
 )
 
 func (s *Server) oidcConfig(w http.ResponseWriter, r *http.Request) {
-	out := map[string]any{"enabled": s.OIDC != nil, "name": "", "password_login": !s.Auth.PasswordLoginDisabled()}
+	out := oidcConfigBody{Enabled: s.OIDC != nil, PasswordLogin: !s.Auth.PasswordLoginDisabled()}
 	if s.OIDC != nil {
-		out["name"] = s.OIDC.Name()
+		out.Name = s.OIDC.Name()
 	}
-	if s.Setup != nil && s.Setup.Available(r.Context(), s.DB) {
-		out["setup"] = true
-	}
+	out.Setup = s.Setup != nil && s.Setup.Available(r.Context(), s.DB)
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -192,18 +190,18 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		s.Internal(w, r, err)
 		return
 	}
-	out := map[string]any{
-		"account_id": p.AccountID, "email": p.Email, "display_name": p.DisplayName,
-		"is_platform_admin": p.IsPlatformAdmin, "method": p.AuthMethod,
-		"has_password": info.HasPassword, "identities": info.Identities, "last_login_at": info.LastLoginAt,
-		"oidc_name": "", "password_login": !s.Auth.PasswordLoginDisabled(),
+	out := accountBody{
+		AccountID: p.AccountID, Email: p.Email, DisplayName: p.DisplayName,
+		IsPlatformAdmin: p.IsPlatformAdmin, Method: p.AuthMethod,
+		HasPassword: info.HasPassword, Identities: info.Identities, LastLoginAt: info.LastLoginAt,
+		PasswordLogin: !s.Auth.PasswordLoginDisabled(),
 	}
 	if s.OIDC != nil {
-		out["oidc_name"] = s.OIDC.Name()
+		out.OIDCName = s.OIDC.Name()
 	}
-	for _, m := range p.Tenants {
-		if m.TenantID == p.TenantID {
-			out["tenant"] = m
+	for i := range p.Tenants {
+		if p.Tenants[i].TenantID == p.TenantID {
+			out.Tenant = &p.Tenants[i]
 		}
 	}
 	shared.WriteJSON(w, http.StatusOK, out)
@@ -215,8 +213,8 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "scopes": auth.TokenScopes(p),
-		"default_days": auth.DefaultTokenTTL, "max_days": auth.MaxTokenTTL})
+	shared.WriteJSON(w, http.StatusOK, tokenListBody{Items: items, Scopes: auth.TokenScopes(p),
+		DefaultDays: auth.DefaultTokenTTL, MaxDays: auth.MaxTokenTTL})
 }
 
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -239,7 +237,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusCreated, map[string]any{"token": secret, "item": t})
+	shared.WriteJSON(w, http.StatusCreated, tokenCreatedBody{Token: secret, Item: t})
 }
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

@@ -127,7 +127,7 @@ func loadMemberResponsibilities(ctx context.Context, tx pgx.Tx, p *auth.Principa
 func (s *Server) getModules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := shared.ReadModules(r.Context(), tx)
-		return map[string]any{"items": items}, err
+		return modulesBody{Items: items}, err
 	})
 }
 
@@ -170,13 +170,13 @@ func (s *Server) setModules(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			}
 		}
 		if len(keys) > 0 {
-			if err := audit.Append(ctx, tx, audit.Event{Action: "tenant.modules.update", EntityType: "tenant", EntityID: p.TenantID,
-				Payload: map[string]any{"modules": in.Modules}, ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r)}); err != nil {
+			if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "tenant.modules.update", EntityType: "tenant", EntityID: p.TenantID,
+				ActorAccountID: p.AccountID, ActorMemberID: p.MemberID, IP: shared.ClientIP(r)}, in); err != nil {
 				return nil, err
 			}
 		}
 		items, err := shared.ReadModules(ctx, tx)
-		return map[string]any{"items": items}, err
+		return modulesBody{Items: items}, err
 	})
 }
 

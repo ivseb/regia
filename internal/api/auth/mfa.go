@@ -41,7 +41,7 @@ func (s *Server) mfaChallengeResponse(w http.ResponseWriter, r *http.Request, er
 	http.SetCookie(w, &http.Cookie{Name: mfaCookie, Value: mr.Challenge, Path: mfaCookiePath, HttpOnly: true, Secure: !s.Dev,
 		SameSite: http.SameSiteStrictMode, MaxAge: 300})
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"mfa_required": true, "mfa_setup": mr.Setup})
+	shared.WriteJSON(w, http.StatusOK, mfaRequiredBody{MFARequired: true, MFASetup: mr.Setup})
 	return true
 }
 
@@ -143,7 +143,7 @@ func (s *Server) mfaChallengeConfirm(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	out := meView(p)
 	s.decorateLanguage(r, p, &out)
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"me": out, "recovery_codes": codes})
+	shared.WriteJSON(w, http.StatusOK, mfaConfirmedBody{Me: out, RecoveryCodes: codes})
 }
 
 func (s *Server) mfaStatus(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -176,7 +176,7 @@ func (s *Server) mfaEnable(w http.ResponseWriter, r *http.Request, p *auth.Princ
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
+	shared.WriteJSON(w, http.StatusOK, recoveryCodesBody{RecoveryCodes: codes})
 }
 
 func (s *Server) mfaDisable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -202,7 +202,7 @@ func (s *Server) mfaRecoveryCodes(w http.ResponseWriter, r *http.Request, p *aut
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
+	shared.WriteJSON(w, http.StatusOK, recoveryCodesBody{RecoveryCodes: codes})
 }
 
 func (s *Server) invitationInfo(w http.ResponseWriter, r *http.Request) {
@@ -237,7 +237,7 @@ func (s *Server) resetInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"email": email, "expires_at": expires})
+	shared.WriteJSON(w, http.StatusOK, resetInfoBody{Email: email, ExpiresAt: expires})
 }
 
 func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {

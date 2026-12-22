@@ -126,12 +126,12 @@ func (s *Server) oauthResourceMeta(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == shared.OauthWellKnownResource {
 		resource = base
 	}
-	oauthJSON(w, http.StatusOK, map[string]any{
-		"resource":                 resource,
-		"authorization_servers":    []string{base},
-		"scopes_supported":         auth.OAuthScopes,
-		"bearer_methods_supported": []string{"header"},
-		"resource_name":            "Regia",
+	oauthJSON(w, http.StatusOK, oauthResourceMetadata{
+		Resource:               resource,
+		AuthorizationServers:   []string{base},
+		ScopesSupported:        auth.OAuthScopes,
+		BearerMethodsSupported: []string{"header"},
+		ResourceName:           "Regia",
 	})
 }
 
@@ -143,21 +143,21 @@ func (s *Server) oauthServerMeta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := s.PublicBase(r)
-	out := map[string]any{
-		"issuer":                                         base,
-		"authorization_endpoint":                         base + shared.OauthAuthorizePath,
-		"token_endpoint":                                 base + shared.OauthTokenPath,
-		"revocation_endpoint":                            base + shared.OauthRevokePath,
-		"response_types_supported":                       []string{"code"},
-		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":               []string{"S256"},
-		"token_endpoint_auth_methods_supported":          []string{"none"},
-		"revocation_endpoint_auth_methods_supported":     []string{"none"},
-		"scopes_supported":                               auth.OAuthScopes,
-		"authorization_response_iss_parameter_supported": true,
+	out := oauthServerMetadata{
+		Issuer:                                     base,
+		AuthorizationEndpoint:                      base + shared.OauthAuthorizePath,
+		TokenEndpoint:                              base + shared.OauthTokenPath,
+		RevocationEndpoint:                         base + shared.OauthRevokePath,
+		ResponseTypesSupported:                     []string{"code"},
+		GrantTypesSupported:                        []string{"authorization_code", "refresh_token"},
+		CodeChallengeMethodsSupported:              []string{"S256"},
+		TokenEndpointAuthMethodsSupported:          []string{"none"},
+		RevocationEndpointAuthMethodsSupported:     []string{"none"},
+		ScopesSupported:                            auth.OAuthScopes,
+		AuthorizationResponseIssParameterSupported: true,
 	}
 	if st.RegistrationEnabled {
-		out["registration_endpoint"] = base + shared.OauthRegisterPath
+		out.RegistrationEndpoint = base + shared.OauthRegisterPath
 	}
 	oauthJSON(w, http.StatusOK, out)
 }
@@ -196,18 +196,16 @@ func (s *Server) oauthRegister(w http.ResponseWriter, r *http.Request) {
 		s.oauthError(w, r, err)
 		return
 	}
-	out := map[string]any{
-		"client_id":                  c.ID,
-		"client_id_issued_at":        c.CreatedAt.Unix(),
-		"client_name":                c.Name,
-		"redirect_uris":              c.RedirectURIs,
-		"grant_types":                []string{"authorization_code", "refresh_token"},
-		"response_types":             []string{"code"},
-		"token_endpoint_auth_method": "none",
-		"scope":                      strings.Join(auth.OAuthScopes, " "),
-	}
-	if c.ClientURI != "" {
-		out["client_uri"] = c.ClientURI
+	out := oauthRegistered{
+		ClientID:                c.ID,
+		ClientIDIssuedAt:        c.CreatedAt.Unix(),
+		ClientName:              c.Name,
+		ClientURI:               c.ClientURI,
+		RedirectURIs:            c.RedirectURIs,
+		GrantTypes:              []string{"authorization_code", "refresh_token"},
+		ResponseTypes:           []string{"code"},
+		TokenEndpointAuthMethod: "none",
+		Scope:                   strings.Join(auth.OAuthScopes, " "),
 	}
 	oauthJSON(w, http.StatusCreated, out)
 }
@@ -355,19 +353,19 @@ func (s *Server) oauthRequestView(w http.ResponseWriter, r *http.Request, p *aut
 	ru, _ := url.Parse(req.RedirectURI)
 	host := ru.Hostname()
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{
-		"client": map[string]any{"id": req.Client.ID, "name": req.Client.Name, "client_uri": req.Client.ClientURI,
-			"software_id": req.Client.SoftwareID, "registered_at": req.Client.CreatedAt},
-		"redirect_uri":        req.RedirectURI,
-		"redirect_host":       ru.Host,
-		"redirect_loopback":   host == "localhost" || shared.IsLoopbackIP(host),
-		"write_requested":     req.WriteRequested,
-		"read_only_requested": req.ReadOnlyRequested,
-		"organizations":       orgs,
-		"active_tenant_id":    p.TenantID,
-		"account_email":       p.Email,
-		"expires_at":          req.ExpiresAt,
-		"csrf":                s.consentCSRF(req.ID, p.SessionID),
+	shared.WriteJSON(w, http.StatusOK, oauthConsentView{
+		Client: oauthConsentClient{ID: req.Client.ID, Name: req.Client.Name, ClientURI: req.Client.ClientURI,
+			SoftwareID: req.Client.SoftwareID, RegisteredAt: req.Client.CreatedAt},
+		RedirectURI:       req.RedirectURI,
+		RedirectHost:      ru.Host,
+		RedirectLoopback:  host == "localhost" || shared.IsLoopbackIP(host),
+		WriteRequested:    req.WriteRequested,
+		ReadOnlyRequested: req.ReadOnlyRequested,
+		Organizations:     orgs,
+		ActiveTenantID:    p.TenantID,
+		AccountEmail:      p.Email,
+		ExpiresAt:         req.ExpiresAt,
+		CSRF:              s.consentCSRF(req.ID, p.SessionID),
 	})
 }
 
@@ -403,7 +401,7 @@ func (s *Server) oauthDecide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		params["code"] = res.Code
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"redirect": oauthRedirectURL(res.RedirectURI, params)})
+	shared.WriteJSON(w, http.StatusOK, oauthRedirectBody{Redirect: oauthRedirectURL(res.RedirectURI, params)})
 }
 
 // oauthForm legge il corpo application/x-www-form-urlencoded e il client_id (anche da Basic).
@@ -480,8 +478,8 @@ func (s *Server) oauthToken(w http.ResponseWriter, r *http.Request) {
 		s.oauthError(w, r, err)
 		return
 	}
-	oauthJSON(w, http.StatusOK, map[string]any{"access_token": toks.AccessToken, "token_type": "Bearer", "expires_in": toks.ExpiresIn,
-		"refresh_token": toks.RefreshToken, "scope": toks.Scope})
+	oauthJSON(w, http.StatusOK, oauthTokenResponse{AccessToken: toks.AccessToken, TokenType: "Bearer", ExpiresIn: toks.ExpiresIn,
+		RefreshToken: toks.RefreshToken, Scope: toks.Scope})
 }
 
 func (s *Server) oauthRevoke(w http.ResponseWriter, r *http.Request) {
@@ -523,7 +521,7 @@ func (s *Server) oauthMyGrants(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "available": mcpOn && oauthOn && st.Enabled, "mcp_url": s.McpResource(r)})
+	shared.WriteJSON(w, http.StatusOK, oauthMyGrants{Items: items, Available: mcpOn && oauthOn && st.Enabled, McpURL: s.McpResource(r)})
 }
 
 func (s *Server) oauthRevokeGrant(w http.ResponseWriter, r *http.Request, p *auth.Principal, admin bool) {
@@ -563,8 +561,8 @@ func (s *Server) oauthTenantView(w http.ResponseWriter, r *http.Request, p *auth
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"enabled": oauthOn, "mcp_enabled": mcpOn,
-		"instance": map[string]any{"enabled": st.Enabled, "registration_enabled": st.RegistrationEnabled}, "grants": grants})
+	shared.WriteJSON(w, http.StatusOK, oauthTenantBody{Enabled: oauthOn, McpEnabled: mcpOn,
+		Instance: oauthInstanceState{Enabled: st.Enabled, RegistrationEnabled: st.RegistrationEnabled}, Grants: grants})
 }
 
 func (s *Server) oauthTenantSet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -592,8 +590,8 @@ func (s *Server) oauthPlatformView(w http.ResponseWriter, r *http.Request, p *au
 		s.Internal(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"settings": st, "clients": clients, "max_clients": auth.MaxOAuthClients,
-		"issuer": s.PublicBase(r), "base_url_set": s.Administration.BaseURL != ""})
+	shared.WriteJSON(w, http.StatusOK, oauthPlatformBody{Settings: st, Clients: clients, MaxClients: auth.MaxOAuthClients,
+		Issuer: s.PublicBase(r), BaseURLSet: s.Administration.BaseURL != ""})
 }
 
 func (s *Server) oauthPlatformSet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
