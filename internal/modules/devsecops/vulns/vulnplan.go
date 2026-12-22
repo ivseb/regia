@@ -233,159 +233,31 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err != nil {
 		return nil, err
 	}
-	appID, status, kind, compensating, until, count, classID, riskID := old.ApplicationID, old.Status, old.Kind, old.Compensating, old.Until, int(old.RenewalCount), old.WaiverClassID, old.RiskElementID
-	if status != "approved" && status != "expired" {
+	if old.Status != "approved" && old.Status != "expired" {
 		return nil, engine.InvalidCode("validation.waivers.renew_stage", "status", "si rinnova un'eccezione in vigore o scaduta da poco")
 	}
-	pol, err := LoadVulnPolicy(ctx, tx)
+	r := &renewal{s: s, tx: tx, q: q, actor: actor, id: id, in: in, old: old, count: int(old.RenewalCount), score: 1, worst: "low"}
+	maxDays, err := r.checkEligible(ctx)
 	if err != nil {
 		return nil, err
 	}
-	class, err := deadlines.ClassByID(ctx, tx, sqlval.Deref(classID))
+	if err := r.parseInput(maxDays); err != nil {
+		return nil, err
+	}
+	if err := r.collectFindings(ctx); err != nil {
+		return nil, err
+	}
+	if err := r.collectSteps(ctx); err != nil {
+		return nil, err
+	}
+	excID, number, err := r.insertRenewal(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if class == nil {
-		// Un'eccezione di prima delle classi, o nessuna classe la riguardava: se adesso ce n'è una, vale dal rinnovo.
-		worst, err := q.ExceptionWorstSeverity(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if class, err = s.classFor(ctx, tx, appID, kind, worst, count+1); err != nil {
-			return nil, err
-		}
-	}
-	notice, maxDays := pol.ExceptionNoticeDays, pol.MaxExceptionDays
-	var maxR *int
-	if class != nil {
-		notice, maxDays, maxR = class.NoticeDays, class.MaxDays, &class.MaxRenewals
-	}
-	if maxR != nil && count >= *maxR {
-		return nil, engine.InvalidParams("validation.waivers.max_renewals", "renewal", map[string]any{"max": *maxR, "used": count},
-			"questa classe ammette %d rinnovi: %d già usati", *maxR, count)
-	}
-	today := s.Today()
-	if !deadlines.CanRenew(int(until.Sub(today).Hours()/24), notice, count, maxR) {
-		return nil, engine.InvalidParams("validation.waivers.renew_window", "status", map[string]any{"notice": notice, "grace": deadlines.RenewGrace},
-			"si rinnova negli ultimi %d giorni di validità o fino a %d giorni dopo la scadenza", notice, deadlines.RenewGrace)
-	}
-	pending, err := q.RenewalPending(ctx, id)
-	if err != nil {
+	if err := r.openApproval(ctx, excID); err != nil {
 		return nil, err
 	}
-	if pending {
-		return nil, engine.InvalidCode("validation.waivers.renew_pending", "status", "c'è già un rinnovo in corso")
-	}
-	reason := core.Clip(in.Reason, 4000)
-	if reason == "" {
-		return nil, engine.Required("reason", "spiega perché si rinnova")
-	}
-	newUntil, err := time.Parse(time.DateOnly, strings.TrimSpace(in.Until))
-	if err != nil {
-		return nil, engine.Required("until", "indica fino a quando vale il rinnovo (AAAA-MM-GG)")
-	}
-	if !newUntil.After(today) {
-		return nil, engine.InvalidCode("validation.devsecops.exception_until_past", "until", "la scadenza dell'eccezione deve essere futura")
-	}
-	if newUntil.After(today.AddDate(0, 0, maxDays)) {
-		return nil, engine.InvalidParams("validation.devsecops.exception_too_long", "until", map[string]any{"max": daysText(maxDays)}, "un'eccezione dura al massimo %s", daysText(maxDays))
-	}
-	// Le vulnerabilità ancora da gestire: quelle già chiuse non servono più.
-	rows, err := q.RenewableFindings(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	var fids []string
-	score, worst := 1, "low"
-	for _, r := range rows {
-		fids = append(fids, r.ID)
-		if sevScore(r.Severity) >= score {
-			worst = r.Severity
-		}
-		score = max(score, sevScore(r.Severity))
-	}
-	if len(fids) == 0 {
-		return nil, engine.InvalidCode("validation.waivers.renew_no_findings", "status", "tutte le vulnerabilità sono già state chiuse: non c'è nulla da rinnovare")
-	}
-	var steps []stepRow
-	if kind == KindPlan {
-		if len(in.Steps) > 0 {
-			if steps, err = s.checkSteps(ctx, tx, kind, in.Steps, newUntil, today); err != nil {
-				return nil, err
-			}
-		} else {
-			// Passano le tappe non ancora fatte, con la data portata dentro la nuova data obiettivo.
-			srows, err := q.UnfinishedRemediationSteps(ctx, id)
-			if err != nil {
-				return nil, err
-			}
-			for _, sr := range srows {
-				r := stepRow{action: sr.Action, due: sr.Due, owner: sr.Owner}
-				if r.due.Before(today) {
-					r.due = today
-				}
-				if r.due.After(newUntil) {
-					r.due = newUntil
-				}
-				steps = append(steps, r)
-			}
-			if len(steps) == 0 {
-				return nil, engine.InvalidCode("validation.waivers.plan_steps", "steps", "un piano di rimedio ha da 1 a 20 tappe")
-			}
-		}
-	}
-	if err := core.Lock(ctx, tx, "dso/vulnexc"); err != nil {
-		return nil, err
-	}
-	number, err := q.NextExceptionNumber(ctx)
-	if err != nil {
-		return nil, err
-	}
-	comp := compensating
-	if in.Compensating != nil {
-		comp = core.Clip(*in.Compensating, 4000)
-	}
-	excID := db.NewID()
-	var newClass *string
-	if class != nil {
-		newClass = &class.ID
-	}
-	if err := q.InsertRenewalException(ctx, vulnsql.InsertRenewalExceptionParams{ID: excID, Number: number, ApplicationID: appID, Reason: reason,
-		Compensating: comp, Until: newUntil, RiskScore: int32(score), RiskElementID: riskID, RequestedBy: sqlval.OptionalString(actor.MemberID),
-		RequestedAt: s.NowUTC(), Kind: kind, WaiverClassID: newClass, RenewalOf: id, RenewalCount: old.RenewalCount + 1}); err != nil {
-		return nil, err
-	}
-	if err := q.InsertExceptionFindings(ctx, vulnsql.InsertExceptionFindingsParams{ExceptionID: excID, FindingIds: fids}); err != nil {
-		return nil, err
-	}
-	if err := insertSteps(ctx, tx, excID, steps); err != nil {
-		return nil, err
-	}
-	el, err := s.Eng.Get(ctx, tx, asReader(actor.MemberID), appID)
-	if err != nil {
-		return nil, err
-	}
-	label := "Eccezione per vulnerabilità (rinnovo)"
-	if kind == KindPlan {
-		label = "Piano di rimedio (rinnovo)"
-	}
-	cs := s.caseOf(ctx, tx, appID, kind, worst, count+1)
-	reqID, err := s.Ap.OpenSubjectWith(ctx, tx, actor, el, SubjectVulnException, PolicyVulnException, label, approval.Facts{Risk: &score, Extra: cs.Extra(class)})
-	if err != nil {
-		return nil, err
-	}
-	if reqID == "" {
-		return nil, engine.InvalidCode("validation.devsecops.exception_no_policy", "approval", "nessuna politica di approvazione delle eccezioni: configurala in Configurazione → Regole delle vulnerabilità")
-	}
-	if err := q.SetExceptionApproval(ctx, vulnsql.SetExceptionApprovalParams{ID: excID, ApprovalRequestID: reqID}); err != nil {
-		return nil, err
-	}
-	if err := q.InsertExceptionRequestedEvents(ctx, vulnsql.InsertExceptionRequestedEventsParams{FindingIds: fids, At: s.NowUTC(),
-		ActorID: sqlval.OptionalString(actor.MemberID), Note: "EV-" + fmt.Sprint(number) + ": rinnovo, " + core.Clip(reason, 300)}); err != nil {
-		return nil, err
-	}
-	if err := vulnAudit(ctx, tx, actor, "devsecops.vuln_exception_renewed", "vuln_exception", excID, vulnExceptionRenewedAudit{
-		Number: number, RenewalOf: id, RenewalCount: old.RenewalCount + 1, Findings: len(fids), Until: newUntil.Format(time.DateOnly), Class: classKeyOf(class)}); err != nil {
+	if err := r.record(ctx, excID, number); err != nil {
 		return nil, err
 	}
 	v, err := s.exceptionsByID(ctx, tx, []string{excID})
@@ -393,6 +265,205 @@ func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		return nil, err
 	}
 	return &v[0], nil
+}
+
+// renewal tiene i valori che i passi di un rinnovo si passano: l'eccezione di partenza, la classe, le date e le
+// vulnerabilità ancora aperte.
+type renewal struct {
+	s        *Service
+	tx       pgx.Tx
+	q        *vulnsql.Queries
+	actor    engine.Actor
+	id       string
+	in       RenewInput
+	old      vulnsql.ExceptionToRenewRow
+	count    int
+	class    *deadlines.Class
+	today    time.Time
+	reason   string
+	newUntil time.Time
+	fids     []string
+	score    int
+	worst    string
+	steps    []stepRow
+}
+
+// checkEligible verifica classe, numero di rinnovi, finestra di rinnovo e rinnovi già in corso; restituisce la
+// durata massima ammessa.
+func (r *renewal) checkEligible(ctx context.Context) (int, error) {
+	pol, err := LoadVulnPolicy(ctx, r.tx)
+	if err != nil {
+		return 0, err
+	}
+	class, err := deadlines.ClassByID(ctx, r.tx, sqlval.Deref(r.old.WaiverClassID))
+	if err != nil {
+		return 0, err
+	}
+	if class == nil {
+		// Un'eccezione di prima delle classi, o nessuna classe la riguardava: se adesso ce n'è una, vale dal rinnovo.
+		worst, err := r.q.ExceptionWorstSeverity(ctx, r.id)
+		if err != nil {
+			return 0, err
+		}
+		if class, err = r.s.classFor(ctx, r.tx, r.old.ApplicationID, r.old.Kind, worst, r.count+1); err != nil {
+			return 0, err
+		}
+	}
+	r.class = class
+	notice, maxDays := pol.ExceptionNoticeDays, pol.MaxExceptionDays
+	var maxR *int
+	if class != nil {
+		notice, maxDays, maxR = class.NoticeDays, class.MaxDays, &class.MaxRenewals
+	}
+	if maxR != nil && r.count >= *maxR {
+		return 0, engine.InvalidParams("validation.waivers.max_renewals", "renewal", map[string]any{"max": *maxR, "used": r.count},
+			"questa classe ammette %d rinnovi: %d già usati", *maxR, r.count)
+	}
+	r.today = r.s.Today()
+	if !deadlines.CanRenew(int(r.old.Until.Sub(r.today).Hours()/24), notice, r.count, maxR) {
+		return 0, engine.InvalidParams("validation.waivers.renew_window", "status", map[string]any{"notice": notice, "grace": deadlines.RenewGrace},
+			"si rinnova negli ultimi %d giorni di validità o fino a %d giorni dopo la scadenza", notice, deadlines.RenewGrace)
+	}
+	pending, err := r.q.RenewalPending(ctx, r.id)
+	if err != nil {
+		return 0, err
+	}
+	if pending {
+		return 0, engine.InvalidCode("validation.waivers.renew_pending", "status", "c'è già un rinnovo in corso")
+	}
+	return maxDays, nil
+}
+
+func (r *renewal) parseInput(maxDays int) error {
+	r.reason = core.Clip(r.in.Reason, 4000)
+	if r.reason == "" {
+		return engine.Required("reason", "spiega perché si rinnova")
+	}
+	newUntil, err := time.Parse(time.DateOnly, strings.TrimSpace(r.in.Until))
+	if err != nil {
+		return engine.Required("until", "indica fino a quando vale il rinnovo (AAAA-MM-GG)")
+	}
+	if !newUntil.After(r.today) {
+		return engine.InvalidCode("validation.devsecops.exception_until_past", "until", "la scadenza dell'eccezione deve essere futura")
+	}
+	if newUntil.After(r.today.AddDate(0, 0, maxDays)) {
+		return engine.InvalidParams("validation.devsecops.exception_too_long", "until", map[string]any{"max": daysText(maxDays)}, "un'eccezione dura al massimo %s", daysText(maxDays))
+	}
+	r.newUntil = newUntil
+	return nil
+}
+
+func (r *renewal) collectFindings(ctx context.Context) error {
+	// Le vulnerabilità ancora da gestire: quelle già chiuse non servono più.
+	rows, err := r.q.RenewableFindings(ctx, r.id)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		r.fids = append(r.fids, row.ID)
+		if sevScore(row.Severity) >= r.score {
+			r.worst = row.Severity
+		}
+		r.score = max(r.score, sevScore(row.Severity))
+	}
+	if len(r.fids) == 0 {
+		return engine.InvalidCode("validation.waivers.renew_no_findings", "status", "tutte le vulnerabilità sono già state chiuse: non c'è nulla da rinnovare")
+	}
+	return nil
+}
+
+func (r *renewal) collectSteps(ctx context.Context) error {
+	if r.old.Kind != KindPlan {
+		return nil
+	}
+	if len(r.in.Steps) > 0 {
+		steps, err := r.s.checkSteps(ctx, r.tx, r.old.Kind, r.in.Steps, r.newUntil, r.today)
+		if err != nil {
+			return err
+		}
+		r.steps = steps
+		return nil
+	}
+	// Passano le tappe non ancora fatte, con la data portata dentro la nuova data obiettivo.
+	srows, err := r.q.UnfinishedRemediationSteps(ctx, r.id)
+	if err != nil {
+		return err
+	}
+	for _, sr := range srows {
+		st := stepRow{action: sr.Action, due: sr.Due, owner: sr.Owner}
+		if st.due.Before(r.today) {
+			st.due = r.today
+		}
+		if st.due.After(r.newUntil) {
+			st.due = r.newUntil
+		}
+		r.steps = append(r.steps, st)
+	}
+	if len(r.steps) == 0 {
+		return engine.InvalidCode("validation.waivers.plan_steps", "steps", "un piano di rimedio ha da 1 a 20 tappe")
+	}
+	return nil
+}
+
+// insertRenewal scrive la nuova eccezione con le sue vulnerabilità e tappe; restituisce identificativo e numero.
+func (r *renewal) insertRenewal(ctx context.Context) (string, int32, error) {
+	if err := core.Lock(ctx, r.tx, "dso/vulnexc"); err != nil {
+		return "", 0, err
+	}
+	number, err := r.q.NextExceptionNumber(ctx)
+	if err != nil {
+		return "", 0, err
+	}
+	comp := r.old.Compensating
+	if r.in.Compensating != nil {
+		comp = core.Clip(*r.in.Compensating, 4000)
+	}
+	excID := db.NewID()
+	var newClass *string
+	if r.class != nil {
+		newClass = &r.class.ID
+	}
+	if err := r.q.InsertRenewalException(ctx, vulnsql.InsertRenewalExceptionParams{ID: excID, Number: number, ApplicationID: r.old.ApplicationID, Reason: r.reason,
+		Compensating: comp, Until: r.newUntil, RiskScore: int32(r.score), RiskElementID: r.old.RiskElementID, RequestedBy: sqlval.OptionalString(r.actor.MemberID),
+		RequestedAt: r.s.NowUTC(), Kind: r.old.Kind, WaiverClassID: newClass, RenewalOf: r.id, RenewalCount: r.old.RenewalCount + 1}); err != nil {
+		return "", 0, err
+	}
+	if err := r.q.InsertExceptionFindings(ctx, vulnsql.InsertExceptionFindingsParams{ExceptionID: excID, FindingIds: r.fids}); err != nil {
+		return "", 0, err
+	}
+	if err := insertSteps(ctx, r.tx, excID, r.steps); err != nil {
+		return "", 0, err
+	}
+	return excID, number, nil
+}
+
+func (r *renewal) openApproval(ctx context.Context, excID string) error {
+	el, err := r.s.Eng.Get(ctx, r.tx, asReader(r.actor.MemberID), r.old.ApplicationID)
+	if err != nil {
+		return err
+	}
+	label := "Eccezione per vulnerabilità (rinnovo)"
+	if r.old.Kind == KindPlan {
+		label = "Piano di rimedio (rinnovo)"
+	}
+	cs := r.s.caseOf(ctx, r.tx, r.old.ApplicationID, r.old.Kind, r.worst, r.count+1)
+	reqID, err := r.s.Ap.OpenSubjectWith(ctx, r.tx, r.actor, el, SubjectVulnException, PolicyVulnException, label, approval.Facts{Risk: &r.score, Extra: cs.Extra(r.class)})
+	if err != nil {
+		return err
+	}
+	if reqID == "" {
+		return engine.InvalidCode("validation.devsecops.exception_no_policy", "approval", "nessuna politica di approvazione delle eccezioni: configurala in Configurazione → Regole delle vulnerabilità")
+	}
+	return r.q.SetExceptionApproval(ctx, vulnsql.SetExceptionApprovalParams{ID: excID, ApprovalRequestID: reqID})
+}
+
+func (r *renewal) record(ctx context.Context, excID string, number int32) error {
+	if err := r.q.InsertExceptionRequestedEvents(ctx, vulnsql.InsertExceptionRequestedEventsParams{FindingIds: r.fids, At: r.s.NowUTC(),
+		ActorID: sqlval.OptionalString(r.actor.MemberID), Note: "EV-" + fmt.Sprint(number) + ": rinnovo, " + core.Clip(r.reason, 300)}); err != nil {
+		return err
+	}
+	return vulnAudit(ctx, r.tx, r.actor, "devsecops.vuln_exception_renewed", "vuln_exception", excID, vulnExceptionRenewedAudit{
+		Number: number, RenewalOf: r.id, RenewalCount: r.old.RenewalCount + 1, Findings: len(r.fids), Until: r.newUntil.Format(time.DateOnly), Class: classKeyOf(r.class)})
 }
 
 func classKeyOf(c *deadlines.Class) string {
