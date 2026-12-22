@@ -51,6 +51,12 @@ func (s *Service) AppFacts(ctx context.Context, tx pgx.Tx, el *engine.Element, f
 	if len(ids) == 0 {
 		return nil
 	}
+	return s.productionFacts(ctx, tx, ids, f)
+}
+
+// productionFacts calcola i fatti sulla produzione dei servizi dell'applicazione: CVE aperte,
+// giorni dall'ultimo rilascio e runtime fuori supporto.
+func (s *Service) productionFacts(ctx context.Context, tx pgx.Tx, ids []string, f engine.Facts) error {
 	now := s.NowUTC()
 	states, err := vulns.StatesAt(ctx, tx, ids, now.Add(time.Minute), true)
 	if err != nil {
