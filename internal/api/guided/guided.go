@@ -81,6 +81,8 @@ func guidedAudit(ctx context.Context, tx pgx.Tx, a engine.Actor, id, op string, 
 		guidedAuditPayload{Action: op, Revision: rev})
 }
 
+// guidedConfigure accende o spegne le bozze guidate di richiesta per l'organizzazione; riservato a chi amministra.
+// Il campo tenant deve essere l'organizzazione di chi chiama.
 func (s *Server) guidedConfigure(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in guidedSetting
 	if !shared.DecodeJSON(w, r, &in) {
@@ -114,6 +116,8 @@ func guidedEnabled(ctx context.Context, tx pgx.Tx, p *auth.Principal) (bool, err
 	return guided.IsEnabled(ctx, tx)
 }
 
+// guidedIndex dice se le bozze guidate sono accese e, se lo sono, elenca quelle della persona che chiama.
+// Serve poter scrivere elementi o inviare richieste dal portale.
 func (s *Server) guidedIndex(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	a := shared.ActorOf(r, p)
@@ -404,6 +408,8 @@ func setGuideAnswer(d *guidedDraft, field, text string) error {
 	return nil
 }
 
+// guidedWrite avvia (POST), legge (GET), modifica (PATCH) o elimina (DELETE) una bozza guidata di richiesta.
+// Con PATCH il campo field indica che cosa cambia: una risposta, l'invito o la revoca di un collaboratore, oppure la pubblicazione della bozza come richiesta; revision è la revisione letta, per rilevare modifiche concorrenti. Se le bozze guidate non sono accese risponde «non trovato».
 func (s *Server) guidedWrite(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	read := r.Method == "GET"
@@ -505,6 +511,8 @@ func (s *Server) guidedWriteTx(ctx context.Context, tx pgx.Tx, r *http.Request, 
 	return created, out, s.guidedContext(ctx, tx, a, out, !off["architecture"])
 }
 
+// guidedSuggest chiede all'assistente un suggerimento per il prossimo passo di una bozza guidata.
+// Serve il consenso esplicito (consent) e la revisione indicata deve essere quella attuale; una bozza già pubblicata non si può più guidare.
 func (s *Server) guidedSuggest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in guidedInput
 	if !shared.DecodeJSON(w, r, &in) {
