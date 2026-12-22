@@ -131,12 +131,13 @@ func versionScan(ctx context.Context, tx pgx.Tx, serviceID, version string, unti
 	return v, err
 }
 
-// versionArrived: gli ambienti dove la versione ha avuto un deploy riuscito, con la versione
-// che ci gira adesso.
 // Un tag riutilizzato non dimostra l'identità di due artefatti.
 func changedArtifact(digest1, digest2, commit1, commit2 string) bool {
 	return digest1 != "" && digest2 != "" && digest1 != digest2 || commit1 != "" && commit2 != "" && commit1 != commit2
 }
+
+// versionArrived: gli ambienti dove la versione ha avuto un deploy riuscito, con la versione
+// che ci gira adesso.
 func versionArrived(ctx context.Context, tx pgx.Tx, serviceID, version, digest, commit string) ([]ArrivedEnv, error) {
 	rows, err := releasesql.New(tx).VersionArrivals(ctx, releasesql.VersionArrivalsParams{ServiceID: serviceID, Version: version, Digest: digest})
 	if err != nil {

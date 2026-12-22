@@ -30,6 +30,7 @@ const (
 // kind degli organi che valgono come CAB nel calendario.
 var cabKinds = []string{"cab", "cab_emergency"}
 
+// CalendarBlackout è un blocco dei rilasci: condiviso (ha ID) o scritto in una regola del cancello (Source "rule").
 type CalendarBlackout struct {
 	ID           string   `json:"id,omitempty"` // vuoto per i blocchi che stanno dentro una regola del gate
 	From         string   `json:"from"`
@@ -39,6 +40,7 @@ type CalendarBlackout struct {
 	Source       string   `json:"source"` // shared | rule
 }
 
+// CalendarMeeting è una seduta di un organo CAB nell'intervallo; Emergency indica il CAB ristretto.
 type CalendarMeeting struct {
 	ID          string    `json:"id"`
 	BodyID      string    `json:"body_id"`
@@ -50,12 +52,14 @@ type CalendarMeeting struct {
 	Items       int       `json:"items"`
 }
 
+// CalendarApp è un'applicazione toccata da un change del calendario.
 type CalendarApp struct {
 	ID   string `json:"id"`
 	Code string `json:"code"`
 	Name string `json:"name"`
 }
 
+// CalendarChange è un change che occupa una finestra nell'intervallo, con l'autorizzazione e le applicazioni.
 type CalendarChange struct {
 	ID           string        `json:"id"` // elemento
 	Key          string        `json:"key"`
@@ -70,6 +74,7 @@ type CalendarChange struct {
 	Applications []CalendarApp `json:"applications"`
 }
 
+// CalendarConflict segnala un problema tra change o con un blocco; Kind è uno dei Conflict* sopra.
 type CalendarConflict struct {
 	Kind     string   `json:"kind"`
 	Changes  []string `json:"changes"` // chiavi degli elementi coinvolti
@@ -77,6 +82,7 @@ type CalendarConflict struct {
 	Message  string   `json:"message"`
 }
 
+// Calendar è la risposta del calendario dei change per un intervallo di date.
 type Calendar struct {
 	From      string             `json:"from"`
 	To        string             `json:"to"`
@@ -84,7 +90,7 @@ type Calendar struct {
 	Meetings  []CalendarMeeting  `json:"meetings"`
 	Changes   []CalendarChange   `json:"changes"`
 	Conflicts []CalendarConflict `json:"conflicts"`
-	// Releases: i rilasci pianificati con il giorno o la finestra nell'intervallo (release_window.go).
+	// Releases: i rilasci pianificati con il giorno o la finestra nell'intervallo (plan/release_window.go).
 	Releases []plan.CalendarRelease `json:"releases"`
 	// CanPlan: chi guarda può pianificare un rilascio (release manager, chi configura il DevSecOps).
 	CanPlan bool `json:"can_plan"`

@@ -59,6 +59,7 @@ func withInclusion(ctx context.Context, tx pgx.Tx, id string, items []plan.Relea
 	return items, nil
 }
 
+// ScopeRemoval è un elemento tolto dal perimetro di un piano, con la motivazione.
 type ScopeRemoval struct {
 	Key      string    `json:"key"`
 	Reason   string    `json:"reason"`
@@ -158,6 +159,7 @@ func (s *Service) scopeTestCounts(ctx context.Context, tx pgx.Tx, a engine.Actor
 	return nil
 }
 
+// ScopeCard è un piano aperto nella bacheca del perimetro, con le chiavi degli elementi.
 type ScopeCard struct {
 	Change      string                `json:"change,omitempty"`
 	Window      *plan.ScheduledWindow `json:"window,omitempty"`
@@ -178,6 +180,7 @@ type ScopeBoardOut struct {
 	Manage bool        `json:"manage"`
 }
 
+// ScopeBoard elenca i piani aperti escludendo gli spazi nascosti a chi legge; restituisce ScopeBoardOut.
 func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (any, error) {
 	if !a.Has(core.PermRead) {
 		return nil, engine.ErrForbidden
@@ -260,6 +263,8 @@ func (s *Service) ScopeBoard(ctx context.Context, tx pgx.Tx, a engine.Actor) (an
 	return ScopeBoardOut{Plans: cards, Manage: plan.CanManageReleases(a)}, nil
 }
 
+// ScopeInput è l'azione sul perimetro o sulle nomine di un piano (Action: move, remove, confirm, duty,
+// freeze, name). Su un piano consolidato la variazione è del responsabile e richiede Reason.
 type ScopeInput struct {
 	Duty   string   `json:"duty"`
 	Member string   `json:"member"`
@@ -524,6 +529,7 @@ func (m scopeMove) checkEditable(el *engine.Element) error {
 	return m.s.Eng.CheckEditable(m.ctx, m.tx, el)
 }
 
+// ReleaseDuty è un ruolo operativo del piano di rilascio con il suo supplente.
 type ReleaseDuty struct {
 	Duty       string `json:"duty"`
 	Member     string `json:"member"`

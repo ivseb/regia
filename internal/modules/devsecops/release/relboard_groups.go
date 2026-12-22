@@ -338,7 +338,7 @@ func (st *groupTally) addMissing(g *RelGroup, needsApproval bool, total int, pen
 	}
 }
 
-// relData legge i change e le prove che servono ai rilasci della fotografia.
+// RelGroups legge i change e le prove che servono ai rilasci della fotografia.
 func (s *Service) RelGroups(ctx context.Context, tx pgx.Tx, board []*devboard.BoardService) ([]RelGroup, error) {
 	ids := []string{}
 	for _, b := range board {

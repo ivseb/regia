@@ -28,6 +28,8 @@ type ArtifactKey struct {
 	Digest  string `json:"digest"`
 	Commit  string `json:"commit"`
 }
+
+// ArtifactProofSummary conta le prove di un artefatto per esito; il CAB lo mostra accanto a ogni rilascio.
 type ArtifactProofSummary struct {
 	Valid    int        `json:"valid"`
 	Review   int        `json:"review"`
@@ -36,6 +38,9 @@ type ArtifactProofSummary struct {
 	LatestID string     `json:"latest_id"`
 	LatestAt *time.Time `json:"latest_at"`
 }
+
+// ArtifactProof è una prova registrata su un artefatto (test, qualità, sicurezza, SBOM, installazione).
+// State (valid, review, blocked, waived, superseded, different) è calcolato dal server, non dichiarato.
 type ArtifactProof struct {
 	ID          string              `json:"id"`
 	Kind        string              `json:"kind"`
@@ -54,6 +59,9 @@ type ArtifactProof struct {
 	State       string              `json:"state"`
 	Exceptions  []ArtifactException `json:"exceptions,omitempty"`
 }
+
+// ArtifactException è la deroga con titolare e scadenza concessa a una prova API bloccante;
+// Active vale solo finché ValidUntil non è passata.
 type ArtifactException struct {
 	ID         string    `json:"id"`
 	Reason     string    `json:"reason"`
@@ -63,6 +71,9 @@ type ArtifactException struct {
 	ValidUntil time.Time `json:"valid_until"`
 	Active     bool      `json:"active"`
 }
+
+// ArtifactView è la scheda delle prove di un artefatto con i tipi mancanti; i flag Can* dicono
+// a chi legge se può valutare, aggiungere prove o dare deroghe.
 type ArtifactView struct {
 	Key         ArtifactKey          `json:"key"`
 	Items       []ArtifactProof      `json:"items"`
@@ -73,6 +84,9 @@ type ArtifactView struct {
 	CanWaive    bool                 `json:"can_waive"`
 	Truncated   bool                 `json:"truncated"`
 }
+
+// ArtifactInput è una prova da registrare. Per le prove manuali la fonte deve citare esattamente
+// versione, digest e commit dell'artefatto; per kind "api" Specification è valutata dal server.
 type ArtifactInput struct {
 	ArtifactKey
 	Kind          string          `json:"kind"`
@@ -87,6 +101,8 @@ type ArtifactInput struct {
 	RuleVersion   string          `json:"rule_version"`
 	Specification json.RawMessage `json:"specification"`
 }
+
+// ArtifactWaiver è la richiesta di deroga su una prova API bloccante: titolare, scadenza futura e motivazione.
 type ArtifactWaiver struct {
 	Proof  string    `json:"proof"`
 	Owner  string    `json:"owner"`
@@ -130,12 +146,16 @@ func bindArtifact(ctx context.Context, tx pgx.Tx, key ArtifactKey) (ArtifactKey,
 	return x, nil
 }
 
+// ArtifactSummary dà il riepilogo delle prove per l'identità esatta presa dalla riga del rilascio.
+// Non controlla permessi: chi chiama ha già tolto i rilasci delle applicazioni che chi legge non vede.
 func (s *Service) ArtifactSummary(ctx context.Context, tx pgx.Tx, serviceID, version, digest, commit string) (ArtifactProofSummary, error) {
 	// CAB: l'identità proviene dalla riga del rilascio, mai da una versione vicina.
 	view, err := s.proofsFor(ctx, tx, ArtifactKey{serviceID, version, digest, commit})
 	return view.Summary, err
 }
 
+// ArtifactEvidence restituisce le prove di un artefatto a chi può leggere. Se versione, digest e commit
+// non individuano un solo rilascio, risponde con errore invece di scegliere.
 func (s *Service) ArtifactEvidence(ctx context.Context, tx pgx.Tx, a engine.Actor, key ArtifactKey) (ArtifactView, error) {
 	if !a.Has(core.PermRead) {
 		return ArtifactView{}, engine.ErrForbidden
@@ -376,6 +396,8 @@ func (c *specChecker) checkOperation(operation any, ids map[string]bool) {
 	}
 }
 
+// AddArtifactProof registra una prova e la scrive nel registro di audit. Le prove API le inserisce solo
+// chi cura la sicurezza o l'architettura; le altre anche chi scrive in DevSecOps.
 func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Actor, in ArtifactInput) (string, error) {
 	api := in.Kind == "api"
 	if api && !vulns.CanSecure(a) && !a.Has(rbac.ArchWrite) || !api && !a.Has(rbac.DevsecopsWrite) && !vulns.CanSecure(a) {
@@ -446,6 +468,8 @@ func (s *Service) checkManualProof(in *ArtifactInput, key ArtifactKey) error {
 	return nil
 }
 
+// WaiveArtifact concede una deroga a una prova API bloccante e la scrive nel registro di audit. La può
+// dare solo chi cura la sicurezza; se l'artefatto nel frattempo è cambiato, va ripetuta la verifica.
 func (s *Service) WaiveArtifact(ctx context.Context, tx pgx.Tx, a engine.Actor, in ArtifactWaiver) (string, error) {
 	if !vulns.CanSecure(a) {
 		return "", engine.ErrForbidden
@@ -502,6 +526,8 @@ type ServiceExposure struct {
 	Total       int      `json:"total"`
 }
 
+// ServiceExposures elenca per ambiente l'ultima installazione riuscita dell'applicazione con le CVE
+// dei rapporti recenti. Serve il permesso di lettura delle vulnerabilità.
 func (s *Service) ServiceExposures(ctx context.Context, tx pgx.Tx, a engine.Actor, service string) ([]ServiceExposure, error) {
 	if !a.Has(core.PermRead) || !a.Has(rbac.VulnRead) {
 		return nil, engine.ErrForbidden

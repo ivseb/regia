@@ -31,6 +31,8 @@ type CABRelease struct {
 	serviceID, appID string
 }
 
+// CABReleases elenca i rilasci collegati a un change con il riepilogo delle prove. Salta quelli di
+// applicazioni che chi legge non può vedere.
 func (s *Service) CABReleases(ctx context.Context, tx pgx.Tx, a engine.Actor, changeID string) ([]CABRelease, error) {
 	rows, err := releasesql.New(tx).CabReleases(ctx, changeID)
 	if err != nil {
