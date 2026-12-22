@@ -81,7 +81,7 @@ export function Finding({ d, item, show }: { d: Desk; item: Suggestion; show?: (
       {item.why && <p>{item.why}</p>}
       {item.quote && (
         <blockquote className="dn-quote">
-          «{item.quote}»{" "}
+          {t("quoted", { text: item.quote })}{" "}
           {show && (
             <button type="button" className="ds-link" onClick={() => show(item.quote)}>
               {item.moment ? t("finding.moment", { moment: item.moment.replace(/^00:0?/, "") }) : t("finding.inText")}

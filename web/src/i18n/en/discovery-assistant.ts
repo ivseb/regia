@@ -32,6 +32,11 @@ export default {
     one: "This is what Regia understood. Is it right? One thing left to check.",
     other: "This is what Regia understood. Is it right? {count} things left to check.",
   },
+  "discovery.assistant.read.unchecked": {
+    one: "This is what Regia understood. One thing has not been checked yet.",
+    other: "This is what Regia understood. {count} things have not been checked yet.",
+  },
+  "discovery.assistant.quoted": "“{text}”",
   "discovery.assistant.read.checked": "You have checked everything.",
   "discovery.assistant.reading": "Reading. You can carry on with something else.",
   "discovery.assistant.pending": { one: "One thing to check", other: "{count} things to check" },

@@ -38,7 +38,13 @@ export function Findings({ d, source, show }: { d: Desk; source: Source; show?: 
       {reading?.state === "failed" && <p role="alert">{failure(reading.error)}</p>}
       {old && <p role="status">{t("read.old")}</p>}
       {reading?.state === "done" && !old && list.isSuccess && !items.length && <p>{t("read.nothing")}</p>}
-      {!!items.length && <p>{reading?.pending ? t("read.check", { count: reading.pending }) : t("read.checked")}</p>}
+      {!!items.length && (reading?.pending || d.edit) && (
+        <p>
+          {reading?.pending
+            ? t(d.edit ? "read.check" : "read.unchecked", { count: reading.pending })
+            : t("read.checked")}
+        </p>
+      )}
       {canRead && (!reading || old || reading.state === "failed") && (
         <AskAi d={d} label={t(reading ? "read.again" : "read")} disabled={save.busy} run={read} />
       )}

@@ -125,6 +125,10 @@ test("a note is titled by its first line, not repeated in the list", () => {
   assert.equal(noteTitle("a".repeat(120)).length, 90);
   assert.equal(noteRest("Idee sulle urgenze\nForse  basta un tetto.", "Idee sulle urgenze"), "Forse basta un tetto.");
   assert.equal(noteRest("Testo del documento", "Contratto"), "Testo del documento");
+  assert.equal(noteRest("Dubbi sui permessi\nChi modifica?", "Dubbi"), "Dubbi sui permessi Chi modifica?");
+  const long = noteTitle("parola ".repeat(20));
+  assert.equal(noteRest("parola ".repeat(20) + "\nIl resto.", long), "Il resto.");
+  assert.equal(noteRest("parola ".repeat(40), "Titolo"), "parola ".repeat(22).trim() + "…");
 });
 
 const need = (id: string, topic_id: string): Need => ({

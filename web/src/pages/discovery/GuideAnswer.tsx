@@ -17,6 +17,7 @@ function Cite({ d, cite, close }: { d: Desk; cite: ChatCite; close: () => void }
       : cite.kind === "topic"
         ? () => d.go("home", cite.ref)
         : undefined;
+  const t = useA();
   const label = `[${cite.number}] ${cite.label}`;
   return (
     <li>
@@ -34,7 +35,7 @@ function Cite({ d, cite, close }: { d: Desk; cite: ChatCite; close: () => void }
       ) : (
         <span>{label}</span>
       )}
-      {cite.quote && <blockquote className="dn-quote">«{cite.quote}»</blockquote>}
+      {cite.quote && <blockquote className="dn-quote">{t("quoted", { text: cite.quote })}</blockquote>}
     </li>
   );
 }

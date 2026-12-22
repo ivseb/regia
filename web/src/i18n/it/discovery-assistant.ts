@@ -31,6 +31,11 @@ export default {
     one: "Regia ha capito questo. È giusto? Resta una cosa da controllare.",
     other: "Regia ha capito questo. È giusto? Restano {count} cose da controllare.",
   },
+  "discovery.assistant.read.unchecked": {
+    one: "Regia ha capito questo. Una cosa è ancora da controllare.",
+    other: "Regia ha capito questo. {count} cose sono ancora da controllare.",
+  },
+  "discovery.assistant.quoted": "«{text}»",
   "discovery.assistant.read.checked": "Hai controllato tutto.",
   "discovery.assistant.reading": "Sto leggendo. Puoi andare avanti con altro.",
   "discovery.assistant.pending": { one: "Una cosa da controllare", other: "{count} cose da controllare" },

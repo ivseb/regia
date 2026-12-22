@@ -16,6 +16,9 @@
 .ds * {
   min-width: 0;
 }
+.ds > .ds-link {
+  justify-self: start;
+}
 .ds h1,
 .ds h2,
 .ds h3,

@@ -113,7 +113,10 @@ export function noteTitle(text: string): string {
 }
 /** L'inizio del testo dopo il titolo, per non ripetere la prima riga negli elenchi. */
 export function noteRest(excerpt: string, title: string): string {
-  const flat = excerpt.trim();
-  const rest = flat.startsWith(title) ? flat.slice(title.length) : title.endsWith("…") ? "" : flat;
-  return rest.trim().replace(/\s+/g, " ").slice(0, 160);
+  const [first, ...others] = excerpt.trim().split("\n");
+  const titled = first.trim() === title || (title.endsWith("…") && first.trim().startsWith(title.slice(0, -1)));
+  const rest = (titled ? others.join(" ") : excerpt).trim().replace(/\s+/g, " ");
+  if (rest.length <= 160) return rest;
+  const cut = rest.slice(0, 160);
+  return cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : 159) + "…";
 }
