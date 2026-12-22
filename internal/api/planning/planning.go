@@ -14,12 +14,15 @@ import (
 	"regia/internal/platform/auth"
 )
 
+// getPlan restituisce il piano di una richiesta.
 func (s *Server) getPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*planning.Plan, error) {
 		return s.Planning.GetPlan(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
 	})
 }
 
+// autoPlan dà le date agli impatti di una richiesta che ne sono privi, o a tutti con replan, rispettando le dipendenze, e restituisce le modifiche fatte.
+// La durata è la stima divisa per la capacità giornaliera del team.
 func (s *Server) autoPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Replan bool   `json:"replan"`
@@ -34,6 +37,8 @@ func (s *Server) autoPlan(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// schedule sposta o ridimensiona un impatto e restituisce tutte le modifiche.
+// Con cascade (attivo se non indicato) gli impatti che ne dipendono slittano in avanti quanto serve, mantenendo la loro durata in giorni lavorativi.
 func (s *Server) schedule(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Start   string `json:"start"`
@@ -50,6 +55,7 @@ func (s *Server) schedule(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// shiftRequest sposta l'intera richiesta, finestra e impatti, e restituisce le modifiche fatte; senza impatti pianificati imposta la finestra indicata.
 func (s *Server) shiftRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Start string `json:"start"`
@@ -64,6 +70,8 @@ func (s *Server) shiftRequest(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// roadmap elenca le richieste aperte, o tutte con closed=true, con finestra, fasi e scadenze.
+// Chi legge solo alcune unità vede le richieste del proprio perimetro.
 func (s *Server) roadmap(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	actor, closed := shared.ActorOf(r, p), r.URL.Query().Get("closed") == "true"
 	// La roadmap ordina tutte le richieste aperte del tenant: cache breve (swr.go).
@@ -74,6 +82,7 @@ func (s *Server) roadmap(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	})
 }
 
+// teamLoad restituisce il carico dei team per settimana nel periodo indicato (from, to): la stima di ogni impatto pianificato distribuita sui giorni lavorativi, accanto alla capacità della settimana, festività escluse.
 func (s *Server) teamLoad(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
