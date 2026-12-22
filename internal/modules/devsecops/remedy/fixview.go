@@ -418,6 +418,9 @@ func (s *Service) WithdrawFix(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	return s.FixDetail(ctx, tx, actor, d.ID)
 }
 
+// FixStats conta le correzioni degli ultimi vulns.PhaseDays giorni per verdetto e quelle ritirate
+// nel periodo; quelle in attesa di decisione e gli override aperti si contano tutti, senza periodo.
+// Non controlla i permessi: lo fa chi chiama.
 func (s *Service) FixStats(ctx context.Context, tx pgx.Tx) (vulns.FixStats, error) {
 	r, err := remedysql.New(tx).FixStats(ctx, remedysql.FixStatsParams{Now: s.NowUTC(), Days: vulns.PhaseDays})
 	return vulns.FixStats{Total: int(r.Total), Green: int(r.Green), Yellow: int(r.Yellow), Red: int(r.Red), Withdrawn: int(r.Withdrawn), Pending: int(r.Pending),
@@ -488,6 +491,8 @@ func loadFixDetailRows(ctx context.Context, tx pgx.Tx, d *FixDetail) error {
 	return nil
 }
 
+// FixDecisionAudit è il dettaglio scritto nel registro quando si decide su una correzione: numero,
+// decisione, livello del verdetto, nota e se ha deciso l'amministratore d'ufficio.
 type FixDecisionAudit struct {
 	Number   int    `json:"number"`
 	Decision string `json:"decision"`
@@ -496,6 +501,8 @@ type FixDecisionAudit struct {
 	ByAdmin  bool   `json:"by_admin"`
 }
 
+// FixWithdrawAudit è il dettaglio scritto nel registro quando una correzione viene ritirata, con
+// la nota e lo stato in cui si trovava.
 type FixWithdrawAudit struct {
 	Number int    `json:"number"`
 	Note   string `json:"note"`

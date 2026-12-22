@@ -26,6 +26,8 @@ type FixLocksRenovate struct {
 	PackageRules []FixLockRule `json:"packageRules"`
 }
 
+// FixLockRule è la regola di Renovate che tiene fermi i pacchetti di una correzione in corso, nella
+// forma delle sue packageRules: va copiata così com'è nella configurazione del repository.
 type FixLockRule struct {
 	Description       string   `json:"description"`
 	Enabled           bool     `json:"enabled"`
