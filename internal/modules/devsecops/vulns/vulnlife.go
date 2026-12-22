@@ -129,7 +129,6 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if int(total) != len(ids) {
 		return nil, engine.ErrNotFound
 	}
-	openish := []string{"open", "taken", "in_progress"}
 	reserved, err := reservedFor(ctx, tx, actor, ids, in.Action)
 	if err != nil {
 		return nil, err
@@ -139,34 +138,7 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(reserved, id) })
 		res.Reserved = len(reserved)
 	}
-	var n int
-	switch in.Action {
-	case "take":
-		n, err = s.transition(ctx, tx, actor, ids, []string{"open"}, "take", "taken", note,
-			"taken_at = $4, assignee_id = coalesce(f.assignee_id, $5::uuid)", true)
-	case "start":
-		n, err = s.transition(ctx, tx, actor, ids, []string{"open", "taken"}, "start", "in_progress", note,
-			"taken_at = coalesce(f.taken_at, $4), assignee_id = coalesce(f.assignee_id, $5::uuid)", true)
-	case "resolve":
-		n, err = s.transition(ctx, tx, actor, ids, openish, "resolve", "resolved", note,
-			"closed_at = $4, closed_reason = 'manual'", true)
-	case "false_positive":
-		if note == "" {
-			return nil, engine.Required("note", "spiega perché è un falso positivo")
-		}
-		n, err = s.transition(ctx, tx, actor, ids, append(slices.Clone(openish), "resolved"), "false_positive", "false_positive", note,
-			"status = 'false_positive', closed_at = $4, closed_reason = 'false_positive'", true)
-	case "reopen":
-		if note == "" {
-			return nil, engine.Required("note", "spiega perché la riapri")
-		}
-		n, err = s.transition(ctx, tx, actor, ids, []string{"resolved", "false_positive"}, "reopen", "open", note,
-			"status = case when f.status = 'false_positive' then 'open' else f.status end, closed_at = null, closed_reason = null, notice_level = 0", true)
-	case "assign":
-		n, err = s.assign(ctx, tx, actor, ids, in, note)
-	default:
-		return nil, engine.InvalidValue("action", "azione non valida")
-	}
+	n, err := s.runBulk(ctx, tx, actor, ids, in, note)
 	if err != nil {
 		return nil, err
 	}
@@ -191,6 +163,41 @@ func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	// Le azioni composte («devsecops.vuln_take», «_false_positive»…) hanno l'etichetta del registro e
 	// sono elencate in azioniDinamiche (internal/platform/audit/labels_test.go).
 	return res, vulnAudit(ctx, tx, actor, "devsecops.vuln_"+in.Action, "finding", "", payload)
+}
+
+// runBulk esegue l'azione sulle vulnerabilità non riservate e dice quante sono cambiate.
+func (s *Service) runBulk(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string, in BulkInput, note string) (int, error) {
+	openish := []string{"open", "taken", "in_progress"}
+	var n int
+	var err error
+	switch in.Action {
+	case "take":
+		n, err = s.transition(ctx, tx, actor, ids, []string{"open"}, "take", "taken", note,
+			"taken_at = $4, assignee_id = coalesce(f.assignee_id, $5::uuid)", true)
+	case "start":
+		n, err = s.transition(ctx, tx, actor, ids, []string{"open", "taken"}, "start", "in_progress", note,
+			"taken_at = coalesce(f.taken_at, $4), assignee_id = coalesce(f.assignee_id, $5::uuid)", true)
+	case "resolve":
+		n, err = s.transition(ctx, tx, actor, ids, openish, "resolve", "resolved", note,
+			"closed_at = $4, closed_reason = 'manual'", true)
+	case "false_positive":
+		if note == "" {
+			return 0, engine.Required("note", "spiega perché è un falso positivo")
+		}
+		n, err = s.transition(ctx, tx, actor, ids, append(slices.Clone(openish), "resolved"), "false_positive", "false_positive", note,
+			"status = 'false_positive', closed_at = $4, closed_reason = 'false_positive'", true)
+	case "reopen":
+		if note == "" {
+			return 0, engine.Required("note", "spiega perché la riapri")
+		}
+		n, err = s.transition(ctx, tx, actor, ids, []string{"resolved", "false_positive"}, "reopen", "open", note,
+			"status = case when f.status = 'false_positive' then 'open' else f.status end, closed_at = null, closed_reason = null, notice_level = 0", true)
+	case "assign":
+		n, err = s.assign(ctx, tx, actor, ids, in, note)
+	default:
+		return 0, engine.InvalidValue("action", "azione non valida")
+	}
+	return n, err
 }
 
 var bulkName = map[string]string{"take": "prendi in carico", "start": "in correzione", "resolve": "risolta", "false_positive": "falso positivo",
