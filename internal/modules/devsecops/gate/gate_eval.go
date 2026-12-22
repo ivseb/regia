@@ -149,103 +149,28 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	if in.At != nil {
 		g.now = in.At.UTC()
 	}
-	g.in.Environment = core.NormEnv(in.Environment)
-	g.in.Digest = strings.ToLower(strings.TrimSpace(in.Digest))
-	if g.in.Digest != "" {
-		b, e := hex.DecodeString(strings.TrimPrefix(g.in.Digest, "sha256:"))
-		if e != nil || len(b) != 32 || !strings.HasPrefix(g.in.Digest, "sha256:") {
-			return nil, engine.InvalidValue("digest", "indica sha256 seguito da due punti e 64 cifre esadecimali")
-		}
+	if err := g.normalizeInput(in); err != nil {
+		return nil, err
 	}
-	g.env = g.in.Environment
-	if g.env == "" {
-		return nil, engine.Required("environment", "indica l'ambiente di destinazione")
+	svcApp, err := s.resolveService(ctx, tx, g)
+	if err != nil {
+		return nil, err
 	}
-	g.in.Service, g.in.Version, g.in.Commit = core.Clip(in.Service, 200), core.Clip(in.Version, 200), core.Clip(in.Commit, 80)
-	g.in.Application, g.in.Change, g.in.Request = core.Clip(in.Application, 200), core.Clip(in.Change, 120), core.Clip(in.Request, 120)
-	var svcApp string
-	if g.in.Service != "" {
-		svc, err := gatesql.New(tx).ServiceByName(ctx, g.in.Service)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, engine.InvalidValue("service", "servizio sconosciuto: %s", g.in.Service)
-		}
-		if err != nil {
-			return nil, err
-		}
-		g.svcIDs, g.svcName[svc.ID] = []string{svc.ID}, g.in.Service
-		svcApp = sqlval.Deref(svc.ApplicationElementID)
-	}
-	if g.in.Application != "" {
-		id, err := deploy.AppByRef(ctx, tx, g.in.Application)
-		if err != nil {
-			return nil, err
-		}
-		if id == "" {
-			return nil, engine.InvalidValue("application", "applicazione sconosciuta: %s", g.in.Application)
-		}
-		g.AppID = id
-		if svcApp != "" && svcApp != id {
-			return nil, engine.InvalidParams("validation.devsecops.service_other_app", "service", map[string]any{"service": g.in.Service}, "il servizio %s è associato a un'altra applicazione", g.in.Service)
-		}
-	} else if svcApp != "" {
-		g.AppID = svcApp
-	}
-	if g.AppID == "" {
-		return nil, engine.Required("application", "indica l'applicazione (codice del catalogo o chiave), oppure un servizio già associato")
+	if err := s.resolveApplication(ctx, tx, g, svcApp); err != nil {
+		return nil, err
 	}
 	sys := engine.Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}
-	var err error
 	if g.appEl, err = s.Eng.Get(ctx, tx, sys, g.AppID); err != nil {
 		return nil, err
 	}
 	if g.app, err = s.elementRefByID(ctx, tx, g.AppID); err != nil {
 		return nil, err
 	}
-	// Servizi dell'applicazione sulla pipeline, se non indicato.
-	if len(g.svcIDs) == 0 {
-		services, err := gatesql.New(tx).PipelineServices(ctx, g.AppID)
-		if err != nil {
-			return nil, err
-		}
-		for _, sv := range services {
-			g.svcIDs = append(g.svcIDs, sv.ID)
-			g.svcName[sv.ID] = sv.Name
-		}
+	if err := s.resolvePipelineServices(ctx, tx, g); err != nil {
+		return nil, err
 	}
-	// Richiesta: dalla chiave, dal numero di change o dal campo configurato.
-	switch {
-	case g.in.Request != "":
-		id, err := plan.RequestByRef(ctx, tx, g.in.Request)
-		if err != nil {
-			return nil, err
-		}
-		if id == "" {
-			return nil, engine.InvalidValue("request", "richiesta sconosciuta: %s", g.in.Request)
-		}
-		g.reqID = id
-	case g.in.Change != "":
-		id, err := s.requestOfChange(ctx, tx, g.in.Change)
-		if err != nil {
-			return nil, err
-		}
-		g.reqID = id
-	default:
-		// La pipeline non dice il change: vale quello del rilascio pianificato (plans.go).
-		n, err := plan.PlannedChange(ctx, tx, g.AppID, g.svcIDs, g.in.Version, g.env)
-		if err != nil {
-			return nil, err
-		}
-		if n == "" && in.Prova {
-			if n, err = deployedChange(ctx, tx, g.AppID, g.svcIDs, g.in.Version, g.env); err != nil {
-				return nil, err
-			}
-		}
-		if n != "" {
-			g.in.Change = n
-			if g.reqID, err = s.requestOfChange(ctx, tx, n); err != nil {
-				return nil, err
-			}
-		}
+	if err := s.resolveRequest(ctx, tx, g); err != nil {
+		return nil, err
 	}
 	if g.reqID != "" {
 		ref, err := s.elementRefByID(ctx, tx, g.reqID)
@@ -259,6 +184,119 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	}
 	g.policy = policyFor(policies, g.env)
 	return g, nil
+}
+
+// normalizeInput normalizza e valida ambiente, impronta e testi liberi della domanda.
+func (g *GateCtx) normalizeInput(in GateInput) error {
+	g.in.Environment = core.NormEnv(in.Environment)
+	g.in.Digest = strings.ToLower(strings.TrimSpace(in.Digest))
+	if g.in.Digest != "" {
+		b, e := hex.DecodeString(strings.TrimPrefix(g.in.Digest, "sha256:"))
+		if e != nil || len(b) != 32 || !strings.HasPrefix(g.in.Digest, "sha256:") {
+			return engine.InvalidValue("digest", "indica sha256 seguito da due punti e 64 cifre esadecimali")
+		}
+	}
+	g.env = g.in.Environment
+	if g.env == "" {
+		return engine.Required("environment", "indica l'ambiente di destinazione")
+	}
+	g.in.Service, g.in.Version, g.in.Commit = core.Clip(in.Service, 200), core.Clip(in.Version, 200), core.Clip(in.Commit, 80)
+	g.in.Application, g.in.Change, g.in.Request = core.Clip(in.Application, 200), core.Clip(in.Change, 120), core.Clip(in.Request, 120)
+	return nil
+}
+
+// resolveService risolve il servizio indicato e restituisce l'applicazione a cui è associato.
+func (s *Service) resolveService(ctx context.Context, tx pgx.Tx, g *GateCtx) (string, error) {
+	if g.in.Service == "" {
+		return "", nil
+	}
+	svc, err := gatesql.New(tx).ServiceByName(ctx, g.in.Service)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", engine.InvalidValue("service", "servizio sconosciuto: %s", g.in.Service)
+	}
+	if err != nil {
+		return "", err
+	}
+	g.svcIDs, g.svcName[svc.ID] = []string{svc.ID}, g.in.Service
+	return sqlval.Deref(svc.ApplicationElementID), nil
+}
+
+// resolveApplication determina l'applicazione dalla domanda o, in sua assenza, dal servizio.
+func (s *Service) resolveApplication(ctx context.Context, tx pgx.Tx, g *GateCtx, svcApp string) error {
+	if g.in.Application != "" {
+		id, err := deploy.AppByRef(ctx, tx, g.in.Application)
+		if err != nil {
+			return err
+		}
+		if id == "" {
+			return engine.InvalidValue("application", "applicazione sconosciuta: %s", g.in.Application)
+		}
+		g.AppID = id
+		if svcApp != "" && svcApp != id {
+			return engine.InvalidParams("validation.devsecops.service_other_app", "service", map[string]any{"service": g.in.Service}, "il servizio %s è associato a un'altra applicazione", g.in.Service)
+		}
+	} else if svcApp != "" {
+		g.AppID = svcApp
+	}
+	if g.AppID == "" {
+		return engine.Required("application", "indica l'applicazione (codice del catalogo o chiave), oppure un servizio già associato")
+	}
+	return nil
+}
+
+// resolvePipelineServices usa i servizi dell'applicazione sulla pipeline, se non indicato.
+func (s *Service) resolvePipelineServices(ctx context.Context, tx pgx.Tx, g *GateCtx) error {
+	if len(g.svcIDs) != 0 {
+		return nil
+	}
+	services, err := gatesql.New(tx).PipelineServices(ctx, g.AppID)
+	if err != nil {
+		return err
+	}
+	for _, sv := range services {
+		g.svcIDs = append(g.svcIDs, sv.ID)
+		g.svcName[sv.ID] = sv.Name
+	}
+	return nil
+}
+
+// resolveRequest trova la richiesta: dalla chiave, dal numero di change o dal campo configurato.
+func (s *Service) resolveRequest(ctx context.Context, tx pgx.Tx, g *GateCtx) error {
+	switch {
+	case g.in.Request != "":
+		id, err := plan.RequestByRef(ctx, tx, g.in.Request)
+		if err != nil {
+			return err
+		}
+		if id == "" {
+			return engine.InvalidValue("request", "richiesta sconosciuta: %s", g.in.Request)
+		}
+		g.reqID = id
+	case g.in.Change != "":
+		id, err := s.requestOfChange(ctx, tx, g.in.Change)
+		if err != nil {
+			return err
+		}
+		g.reqID = id
+	default:
+		// La pipeline non dice il change: vale quello del rilascio pianificato (plans.go).
+		n, err := plan.PlannedChange(ctx, tx, g.AppID, g.svcIDs, g.in.Version, g.env)
+		if err != nil {
+			return err
+		}
+		if n == "" && g.in.Prova {
+			if n, err = deployedChange(ctx, tx, g.AppID, g.svcIDs, g.in.Version, g.env); err != nil {
+				return err
+			}
+		}
+		if n != "" {
+			g.in.Change = n
+			if g.reqID, err = s.requestOfChange(ctx, tx, n); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // requestOfChange trova la richiesta di un numero di change: un change già noto, la chiave di
@@ -372,30 +410,7 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, g
 		if !r.Enabled {
 			continue
 		}
-		var rs []GateReason
-		var err error
-		switch r.Kind {
-		case RuleRequirements:
-			rs, err = s.ruleRequirements(ctx, tx, sys, g, r)
-		case RuleVulnerabilities:
-			rs, err = s.ruleVulnerabilities(ctx, tx, g, r)
-		case RuleChangeApproved:
-			rs, err = s.ruleChange(ctx, tx, g, r)
-		case RuleWindow:
-			rs, err = s.ruleWindow(ctx, tx, g, r)
-		case RuleChecks:
-			rs, err = s.ruleChecks(ctx, tx, g, r)
-		case RuleTests:
-			rs, err = s.RuleTests(ctx, tx, g, r)
-		case RuleCodeQuality:
-			rs, err = s.ruleQuality(ctx, tx, g, r)
-		case RuleAcceptance:
-			rs, err = s.ruleAcceptance(ctx, tx, g, r)
-		case RuleSectest:
-			rs, err = s.ruleSectest(ctx, tx, g, r)
-		case RuleCondition:
-			rs, err = s.ruleCondition(ctx, tx, g, r)
-		}
+		rs, err := s.runRule(ctx, tx, sys, g, r)
 		if err != nil {
 			return nil, err
 		}
@@ -411,24 +426,59 @@ func (s *Service) evaluate(ctx context.Context, tx pgx.Tx, actor engine.Actor, g
 		out.Result = "warn"
 	}
 	if out.Result == "fail" {
-		if err := g.seal(ctx, tx, out); err != nil {
+		if err := s.applyOverride(ctx, tx, g, out); err != nil {
 			return nil, err
-		}
-		ov, err := s.activeOverride(ctx, tx, g)
-		if err != nil {
-			return nil, err
-		}
-		if ov != nil {
-			out.Result, out.Overridden, out.Override = "pass", true, ov
-			for i := range out.Reasons {
-				if out.Reasons[i].Status == "fail" {
-					out.Reasons[i].Overridden = true
-				}
-			}
 		}
 	}
 	out.Summary = summarize(out, g.policy.Mode)
 	return out, nil
+}
+
+// runRule valuta una regola abilitata secondo il suo tipo.
+func (s *Service) runRule(ctx context.Context, tx pgx.Tx, sys engine.Actor, g *GateCtx, r GateRule) ([]GateReason, error) {
+	switch r.Kind {
+	case RuleRequirements:
+		return s.ruleRequirements(ctx, tx, sys, g, r)
+	case RuleVulnerabilities:
+		return s.ruleVulnerabilities(ctx, tx, g, r)
+	case RuleChangeApproved:
+		return s.ruleChange(ctx, tx, g, r)
+	case RuleWindow:
+		return s.ruleWindow(ctx, tx, g, r)
+	case RuleChecks:
+		return s.ruleChecks(ctx, tx, g, r)
+	case RuleTests:
+		return s.RuleTests(ctx, tx, g, r)
+	case RuleCodeQuality:
+		return s.ruleQuality(ctx, tx, g, r)
+	case RuleAcceptance:
+		return s.ruleAcceptance(ctx, tx, g, r)
+	case RuleSectest:
+		return s.ruleSectest(ctx, tx, g, r)
+	case RuleCondition:
+		return s.ruleCondition(ctx, tx, g, r)
+	}
+	return nil, nil
+}
+
+// applyOverride sigilla l'esito e, se c'è un override attivo, lo fa passare marcando i motivi superati.
+func (s *Service) applyOverride(ctx context.Context, tx pgx.Tx, g *GateCtx, out *GateOutcome) error {
+	if err := g.seal(ctx, tx, out); err != nil {
+		return err
+	}
+	ov, err := s.activeOverride(ctx, tx, g)
+	if err != nil {
+		return err
+	}
+	if ov != nil {
+		out.Result, out.Overridden, out.Override = "pass", true, ov
+		for i := range out.Reasons {
+			if out.Reasons[i].Status == "fail" {
+				out.Reasons[i].Overridden = true
+			}
+		}
+	}
+	return nil
 }
 
 func summarize(o *GateOutcome, mode string) string {
