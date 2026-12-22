@@ -11,6 +11,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
+// listPrograms elenca i programmi con i numeri aggregati; closed=true include anche i chiusi.
 func (s *Server) listPrograms(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.Programs(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("closed") == "true")
@@ -18,6 +19,7 @@ func (s *Server) listPrograms(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// createProgram crea un programma; chi lo crea ne è il program manager.
 func (s *Server) createProgram(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.ProgramInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -28,6 +30,7 @@ func (s *Server) createProgram(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// programView restituisce la pagina del programma: numeri aggregati, progetti e roadmap.
 func (s *Server) programView(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.ProgramView, error) {
 		return s.Projects.Program(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -46,6 +49,7 @@ func (s *Server) setProjectProgram(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// setProjectTolerance salva le tolleranze del progetto (giorni e budget) e ricontrolla il piano; con tolleranze più strette la change request può nascere subito.
 func (s *Server) setProjectTolerance(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.ToleranceInput
 	if !shared.DecodeJSON(w, r, &in) {

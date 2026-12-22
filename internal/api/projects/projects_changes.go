@@ -10,6 +10,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
+// projectBaselines elenca le baseline del progetto, dalla più recente, senza le voci.
 func (s *Server) projectBaselines(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.Baselines(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -28,12 +29,14 @@ func (s *Server) createBaseline(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// planBaseline restituisce una baseline del piano con le sue voci.
 func (s *Server) planBaseline(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.Baseline, error) {
 		return s.Projects.GetBaseline(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// projectChangeRequests elenca le change request del progetto, dalla più recente.
 func (s *Server) projectChangeRequests(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.ChangeRequests(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -41,6 +44,7 @@ func (s *Server) projectChangeRequests(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// createChangeRequest apre a mano una change request sul piano attuale; serve una baseline.
 func (s *Server) createChangeRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.ChangeRequestInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -51,12 +55,14 @@ func (s *Server) createChangeRequest(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// changeRequest restituisce una change request del progetto.
 func (s *Server) changeRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.ChangeRequest, error) {
 		return s.Projects.ChangeRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// submitChangeRequest invia all'approvazione la change request da inviare, con un motivo nuovo se indicato.
 func (s *Server) submitChangeRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in submitInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -67,6 +73,7 @@ func (s *Server) submitChangeRequest(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// withdrawChangeRequest ritira la change request da inviare o in approvazione; in approvazione annulla anche la richiesta nel motore delle approvazioni. La baseline resta quella in vigore.
 func (s *Server) withdrawChangeRequest(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*projects.ChangeRequest, error) {
 		return s.Projects.WithdrawChangeRequest(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))

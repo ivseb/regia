@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
+// projectDocumentationSheet crea nello spazio di documentazione indicato la scheda del progetto, collegata al progetto. Lo spazio è obbligatorio; l'elemento deve essere un progetto.
 func (s *Server) projectDocumentationSheet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in spaceInput
 	if !shared.DecodeJSON(w, r, &in) {

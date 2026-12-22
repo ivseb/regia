@@ -10,12 +10,14 @@ import (
 	"regia/internal/platform/auth"
 )
 
+// planItemSupplier restituisce contratto, SAL e deliverable del fornitore di un work package.
 func (s *Server) planItemSupplier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.SupplierView, error) {
 		return s.Projects.Supplier(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// updatePlanItemSupplier aggiorna i dati del fornitore di un work package (contratto, importo, valuta, contatto, se il fornitore dichiara i SAL). Serve poter pianificare il progetto.
 func (s *Server) updatePlanItemSupplier(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.SupplierInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -42,6 +44,7 @@ type decisionInput struct {
 	Note    string `json:"note"`
 }
 
+// decideClaim accetta o respinge (outcome accepted o rejected) il SAL dichiarato dal fornitore, con una nota. Lo decide il PM o il PMO del progetto.
 func (s *Server) decideClaim(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in decisionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -52,6 +55,7 @@ func (s *Server) decideClaim(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// createDeliverable aggiunge un deliverable a un work package del fornitore; il titolo è obbligatorio. Lo può fare chi pianifica il progetto o chi segue quella parte.
 func (s *Server) createDeliverable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.DeliverableInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -62,6 +66,7 @@ func (s *Server) createDeliverable(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// deliverDeliverable segna il deliverable come consegnato, con una nota. Lo può fare il contatto del fornitore, se il work package lo prevede, o il PM.
 func (s *Server) deliverDeliverable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in noteInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -72,6 +77,7 @@ func (s *Server) deliverDeliverable(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// decideDeliverable accetta o respinge (outcome accepted o rejected) il deliverable consegnato, con una nota. Respinto, torna da consegnare.
 func (s *Server) decideDeliverable(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in decisionInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -82,6 +88,7 @@ func (s *Server) decideDeliverable(w http.ResponseWriter, r *http.Request, p *au
 	})
 }
 
+// planItemContracts elenca i contratti collegabili al work package: quelli del suo fornitore o, senza fornitore, tutti quelli dei fornitori che chi chiama legge. Solo per chi pianifica.
 func (s *Server) planItemContracts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.ContractOptions(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))

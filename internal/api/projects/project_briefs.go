@@ -236,6 +236,7 @@ func (s *Server) importBriefTx(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	return s.processBrief(ctx, tx, actor, *in)
 }
 
+// importProjectBrief importa il documento di una proposta di progetto (brief): crea il progetto o ne aggiorna il brief. Con mode check non scrive niente, con simulate esegue gli stessi controlli e annulla ogni scrittura; serve poter leggere e scrivere elementi o pianificare i progetti.
 func (s *Server) importProjectBrief(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in briefImport
 	if !shared.DecodeJSON(w, r, &in) {
@@ -514,6 +515,7 @@ func (s *Server) ApplyBriefRows(ctx context.Context, tx pgx.Tx, a engine.Actor, 
 	return nil
 }
 
+// projectBriefHistory elenca le revisioni del brief di un progetto, con chi le ha scritte e quando. Se il riferimento non è un progetto risponde come per un elemento inesistente; edit dice se chi chiama può ancora modificarlo.
 func (s *Server) projectBriefHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	ctx := r.Context()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {

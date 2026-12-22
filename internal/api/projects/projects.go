@@ -247,6 +247,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/demand/requests/{ref}/project", shared.InTenant(s.projectFromRequest))
 }
 
+// listProjects elenca i progetti leggibili da chi chiama, i più recenti prima, a pagine (al massimo 200 per pagina). Per default solo gli aperti; si filtra con closed, q e program.
 func (s *Server) listProjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		limit, offset := shared.PageParams(r)
@@ -262,6 +263,7 @@ func (s *Server) listProjects(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// createProject crea un progetto da zero (obblighi, manutenzioni, progetti imposti dall'alto, home lab).
 func (s *Server) createProject(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.ProjectInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -272,12 +274,14 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// projectSettings restituisce le impostazioni dei progetti dell'organizzazione, con i ruoli disponibili e se chi chiama può modificarle.
 func (s *Server) projectSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.Settings, error) {
 		return s.Projects.SettingsFor(r.Context(), tx, shared.ActorOf(r, p))
 	})
 }
 
+// saveProjectSettings salva le impostazioni dei progetti dell'organizzazione. Solo per chi amministra; i valori sono validati prima della scrittura.
 func (s *Server) saveProjectSettings(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.SettingsInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -288,6 +292,7 @@ func (s *Server) saveProjectSettings(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// requestGate chiede l'approvazione del cancello di una fase del progetto nel motore delle approvazioni.
 func (s *Server) requestGate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*projects.Phase, error) {
 		return s.Projects.RequestGate(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -336,6 +341,7 @@ func (s *Server) projectFromRequest(w http.ResponseWriter, r *http.Request, p *a
 	})
 }
 
+// incomingWork restituisce il lavoro dei progetti pianificato sul team (o sullo spazio) indicato nelle prossime settimane.
 func (s *Server) incomingWork(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	weeks, _ := strconv.Atoi(q.Get("weeks"))
@@ -344,6 +350,7 @@ func (s *Server) incomingWork(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// projectPortfolio restituisce il portafoglio dei progetti leggibili con i semafori per ambito; closed=true include anche i chiusi.
 func (s *Server) projectPortfolio(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	closed := r.URL.Query().Get("closed") == "true"
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.Portfolio, error) {
@@ -351,6 +358,7 @@ func (s *Server) projectPortfolio(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// applicationProjects elenca i work package dei progetti che toccano un'applicazione (query app) e i conflitti tra di essi.
 func (s *Server) applicationProjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	app := r.URL.Query().Get("app")
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.AppProjects, error) {
@@ -358,6 +366,7 @@ func (s *Server) applicationProjects(w http.ResponseWriter, r *http.Request, p *
 	})
 }
 
+// dependencyCandidates elenca le milestone aperte degli altri progetti che chi chiama legge e da cui il progetto può dipendere, prima quelle dello stesso programma.
 func (s *Server) dependencyCandidates(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.DepCandidates(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -365,6 +374,7 @@ func (s *Server) dependencyCandidates(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// createCrossDep fa dipendere il progetto, o una sua voce, da una milestone di un altro progetto e restituisce il piano aggiornato. Serve poter pianificare il progetto e leggere la milestone.
 func (s *Server) createCrossDep(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.CrossDepInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -375,12 +385,14 @@ func (s *Server) createCrossDep(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// deleteCrossDep toglie una dipendenza dalla milestone di un altro progetto e restituisce il piano aggiornato. Serve poter pianificare il progetto che dipende.
 func (s *Server) deleteCrossDep(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*projects.Plan, error) {
 		return s.Projects.DeleteCrossDep(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), r.PathValue("id"))
 	})
 }
 
+// projectTrace legge (GET) o sostituisce (PUT) i collegamenti di impatto del progetto con altri elementi. Risponde 404 se il modulo demand è disattivato per l'organizzazione.
 func (s *Server) projectTrace(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	off, err := s.ModulesOff(r.Context(), p.TenantID)
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	"regia/internal/platform/auth"
 )
 
+// projectPlan restituisce il piano del progetto: fasi, voci e dipendenze.
 func (s *Server) projectPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.Plan, error) {
 		return s.Projects.GetPlan(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"))
@@ -34,6 +35,7 @@ func (s *Server) projectOverview(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// projectAutoPlan dà le date alle voci senza date, o a tutte con replan, rispettando le dipendenze, e restituisce le modifiche fatte.
 func (s *Server) projectAutoPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in autoPlanInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -45,6 +47,7 @@ func (s *Server) projectAutoPlan(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// createPlanItem aggiunge una voce (work package, attività o milestone) al piano del progetto.
 func (s *Server) createPlanItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.ItemInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -55,12 +58,14 @@ func (s *Server) createPlanItem(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// planItem restituisce una voce del piano; risponde come per un elemento inesistente se l'elemento non è una voce di piano.
 func (s *Server) planItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projects.ItemView, error) {
 		return s.Projects.ItemView(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// updatePlanItem modifica una voce del piano con i soli campi presenti; i campi non indicati restano come sono. Serve poter pianificare.
 func (s *Server) updatePlanItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.ItemPatch
 	if !shared.DecodeJSON(w, r, &in) {
@@ -71,12 +76,14 @@ func (s *Server) updatePlanItem(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// deletePlanItem toglie la voce dal piano, con le sue attività (cancellazione logica).
 func (s *Server) deletePlanItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Projects.DeleteItem(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// schedulePlanItem sposta o ridimensiona una voce del piano; per default (cascade) chi ne dipende slitta in avanti. Restituisce le modifiche alle date.
 func (s *Server) schedulePlanItem(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in scheduleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -92,6 +99,7 @@ func (s *Server) schedulePlanItem(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// planItemDeps sostituisce le dipendenze di una voce del piano con l'elenco indicato.
 func (s *Server) planItemDeps(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in dependenciesInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -102,6 +110,7 @@ func (s *Server) planItemDeps(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// planItemProgress elenca l'avanzamento dichiarato di una voce del piano, dal più recente.
 func (s *Server) planItemProgress(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Projects.ProgressHistory(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -109,6 +118,7 @@ func (s *Server) planItemProgress(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// recordPlanProgress registra l'avanzamento dichiarato di una voce del piano; sull'attività aggiorna anche la percentuale corrente. Un work package agile con epic prende l'avanzamento dagli epic.
 func (s *Server) recordPlanProgress(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.ProgressInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -126,6 +136,7 @@ func (s *Server) planItemEpic(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	})
 }
 
+// createPhase aggiunge una fase in fondo al piano del progetto, o nella posizione indicata.
 func (s *Server) createPhase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.PhaseInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -136,6 +147,7 @@ func (s *Server) createPhase(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// updatePhase rinomina o sposta una fase, o ne accende e spegne il cancello. Spegnendo un cancello in approvazione, l'approvazione aperta si annulla.
 func (s *Server) updatePhase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.PhaseInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -146,12 +158,14 @@ func (s *Server) updatePhase(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// deletePhase toglie una fase: le sue voci restano nel piano, senza fase. Un'approvazione del cancello ancora aperta si annulla.
 func (s *Server) deletePhase(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, s.Projects.DeletePhase(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// phaseWaiver chiede l'approvazione del cancello di una fase come deroga, cioè anche se non ha i requisiti. Serve un motivo con l'impatto, al massimo 500 caratteri.
 func (s *Server) phaseWaiver(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in projects.PhaseInput
 	if !shared.DecodeJSON(w, r, &in) {

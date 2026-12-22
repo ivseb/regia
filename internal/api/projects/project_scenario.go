@@ -44,6 +44,7 @@ func (s *Server) projectScenario(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// suggestProjectPlan chiede al modello suggerimenti di work package e milestone per il piano del progetto, o per gestire un ritardo simulato. Serve poter pianificare scenari e il consenso esplicito all'invio al modello; l'obiettivo è al massimo di 2000 caratteri.
 func (s *Server) suggestProjectPlan(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in suggestionInput
 	if !shared.DecodeJSON(w, r, &in) {
