@@ -14,7 +14,6 @@ import (
 	"regia/internal/engine"
 	"regia/internal/engine/approval"
 	"regia/internal/modules/portfolio"
-	"regia/internal/platform/audit"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/rbac"
 )
@@ -86,7 +85,7 @@ func (s *Server) outcome(w http.ResponseWriter, r *http.Request, p *auth.Princip
 				return nil, err
 			}
 		}
-		return map[string]any{"plan": obj, "production": production, "created": el.CreatedAt, "can_plan": admin || sponsor, "formal": rules.Benefits, "office": engine.ActsAsAdmin(a), "can_decide": sponsor || engine.ActsAsAdmin(a), "admin": admin}, nil
+		return outcomeView{Plan: obj, Production: production, Created: el.CreatedAt, CanPlan: admin || sponsor, Formal: rules.Benefits, Office: engine.ActsAsAdmin(a), CanDecide: sponsor || engine.ActsAsAdmin(a), Admin: admin}, nil
 	})
 }
 
@@ -193,7 +192,7 @@ func (s *Server) saveOutcome(ctx context.Context, tx pgx.Tx, a engine.Actor, el 
 	default:
 		return engine.Invalid("action", "azione non prevista")
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "portfolio.value." + in.Action, EntityType: "element", EntityID: id, ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Payload: map[string]any{"checkpoint": in.Checkpoint, "revision": in.Revision, "metric": in.Metric, "start": in.Start, "baseline": in.Baseline, "target": in.Target, "owner": in.Owner}})
+	return appendOutcomeAudit(ctx, tx, a, id, in)
 }
 
 func (s *Server) myCheckpoints(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -218,6 +217,6 @@ func (s *Server) myCheckpoints(w http.ResponseWriter, r *http.Request, p *auth.P
 				out = append(out, it)
 			}
 		}
-		return map[string]any{"items": out}, nil
+		return checkpointList{Items: out}, nil
 	})
 }

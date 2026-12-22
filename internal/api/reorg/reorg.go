@@ -21,9 +21,9 @@ func (s *Server) reorgRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) listReorgs(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (reorgList, error) {
 		items, err := reorg.List(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return reorgList{Items: items}, err
 	})
 }
 
@@ -40,9 +40,9 @@ func (s *Server) saveReorg(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, false, status, func(tx pgx.Tx) (map[string]string, error) {
+	shared.TenantJSON(s.State, w, r, p, false, status, func(tx pgx.Tx) (savedReorg, error) {
 		id, err := reorg.Save(r.Context(), tx, shared.ActorOf(r, p), id, in)
-		return map[string]string{"id": id}, err
+		return savedReorg{ID: id}, err
 	})
 }
 
@@ -54,9 +54,9 @@ func (s *Server) previewReorg(w http.ResponseWriter, r *http.Request, p *auth.Pr
 }
 
 func (s *Server) scheduleReorg(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (map[string]string, error) {
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (scheduledReorg, error) {
 		st, err := reorg.Schedule(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
-		return map[string]string{"status": st}, err
+		return scheduledReorg{Status: st}, err
 	})
 }
 

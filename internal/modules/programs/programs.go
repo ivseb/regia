@@ -7,6 +7,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
+	"regia/internal/modules/programs/internal/programsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
@@ -99,21 +100,22 @@ func record(ctx context.Context, tx pgx.Tx, a engine.Actor, action, kind, id, re
 	if engine.ActsAsAdmin(a) && strings.TrimSpace(reason) == "" {
 		return engine.ErrByAdminReason("")
 	}
-	return audit.Append(ctx, tx, audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Action: action, EntityType: kind, EntityID: id, Payload: map[string]any{"reason": strings.TrimSpace(reason)}})
+	ev := audit.Event{ActorAccountID: a.AccountID, ActorMemberID: a.MemberID, IP: a.IP, Action: action, EntityType: kind, EntityID: id}
+	return audit.AppendPayload(ctx, tx, ev, reasonPayload{Reason: strings.TrimSpace(reason)})
 }
 
 func store(ctx context.Context, tx pgx.Tx, a Program) (string, error) {
-	var id string
 	if !a.valid() {
 		return "", invalid(ctx)
 	}
-	err := tx.QueryRow(ctx, `insert into org_units(tenant_id,id,name,kind,manager_id,parent_id,visibility,expires_on,archived,triage_id)
- select app_tenant(),coalesce($1::uuid,gen_random_uuid()),$2,'program',m.id,$5,$3,$6::text::date,$7,$9 from members m
- where m.id=$4 and m.status='active' and (($1 is null and $8=0) or exists(select from org_units where id=$1 and kind='program' and revision=$8))
- on conflict(tenant_id,id) do update set name=$2,visibility=$3,manager_id=$4,parent_id=$5,
- expires_on=$6::text::date,archived=$7,triage_id=$9,revision=org_units.revision+1
- where org_units.kind='program' and org_units.revision=$8
- returning id::text`, sqlval.Nullable(a.ID), strings.TrimSpace(a.Name), a.Mode, a.Owner, sqlval.Nullable(a.Unit), sqlval.Nullable(a.Until), a.Archived, a.Revision, sqlval.Nullable(a.Triage)).Scan(&id)
+	q := programsql.New(tx)
+	rev, err := sqlval.Int32(a.Revision)
+	if err != nil {
+		return "", invalid(ctx)
+	}
+	id, err := q.UpsertProgramUnit(ctx, programsql.UpsertProgramUnitParams{ID: sqlval.OptionalString(a.ID), Name: strings.TrimSpace(a.Name), Mode: a.Mode,
+		Owner: a.Owner, Parent: sqlval.OptionalString(a.Unit), Until: sqlval.OptionalString(a.Until), Archived: a.Archived,
+		Revision: rev, Triage: sqlval.OptionalString(a.Triage)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", engine.ErrConflict
 	}
@@ -123,17 +125,13 @@ func store(ctx context.Context, tx pgx.Tx, a Program) (string, error) {
 	if err := saveAssignments(ctx, tx, id, a); err != nil {
 		return "", err
 	}
-	if _, err = tx.Exec(ctx, "delete from program_applications where program_id=$1", id); err != nil {
+	if err = q.ClearProgramApplications(ctx, id); err != nil {
 		return "", err
 	}
 	for _, v := range a.Applications {
-		tag, err := tx.Exec(ctx, `insert into program_applications(tenant_id,program_id,application_id,team_id,planner_id)
- select app_tenant(),$1,x.element_id,t.id,$5 from ext_application x join elements e on e.id=x.element_id
- join org_units t on t.id=coalesce($3::uuid,$4::uuid) and t.kind='team' and not t.archived
- join spaces sp on sp.id=t.space_id and not sp.archived and coalesce(sp.settings->>'access','')<>'restricted'
- where x.element_id=$2 and e.deleted_at is null and e.confidential_root_id is null
- and ($5::uuid is null or exists(select from members m where m.id=$5 and m.status='active' and m.member_type<>'supplier'))`, id, v.ID, sqlval.Nullable(v.Team), sqlval.Nullable(a.Triage), sqlval.Nullable(v.Planner))
-		if err != nil || tag.RowsAffected() != 1 {
+		n, err := q.InsertProgramApplication(ctx, programsql.InsertProgramApplicationParams{Program: id, Application: v.ID,
+			Team: sqlval.OptionalString(v.Team), Triage: sqlval.OptionalString(a.Triage), Planner: sqlval.OptionalString(v.Planner)})
+		if err != nil || n != 1 {
 			return "", invalid(ctx)
 		}
 	}
@@ -148,21 +146,19 @@ func store(ctx context.Context, tx pgx.Tx, a Program) (string, error) {
 // saveAssignments riscrive gli incarichi del programma: la lettura di sistema per l'unità
 // collegata (con le sotto-unità, se scelto) e un incarico per ogni compito assegnato.
 func saveAssignments(ctx context.Context, tx pgx.Tx, id string, a Program) error {
-	if _, err := tx.Exec(ctx, `delete from role_assignments where unit_id=$1
- and role_id in (select id from roles where key like 'unit\_%')`, id); err != nil {
+	q := programsql.New(tx)
+	if err := q.ClearProgramAssignments(ctx, id); err != nil {
 		return err
 	}
 	if a.Unit != "" {
-		if _, err := tx.Exec(ctx, `insert into role_assignments(tenant_id,role_id,unit_id,holder_unit_id,holder_include_sub,origin)
- select app_tenant(),r.id,$1,$2,$3,'system' from roles r where r.key='unit_read'`, id, a.Unit, a.Descendants); err != nil {
+		if err := q.InsertProgramRead(ctx, programsql.InsertProgramReadParams{Program: id, Unit: a.Unit, Descendants: a.Descendants}); err != nil {
 			return invalid(ctx)
 		}
 	}
 	for _, v := range a.Assignments {
-		tag, err := tx.Exec(ctx, `insert into role_assignments(tenant_id,role_id,unit_id,member_id,group_id,holder_unit_id,expires_at,origin)
- select app_tenant(),r.id,$1,$2,$3,$4,($6::text::date+1)::timestamptz,'manual' from roles r where r.key='unit_'||$5`,
-			id, sqlval.Nullable(v.Member), sqlval.Nullable(v.Group), sqlval.Nullable(v.Team), v.Duty, sqlval.Nullable(v.Until))
-		if err != nil || tag.RowsAffected() != 1 {
+		n, err := q.InsertProgramAssignment(ctx, programsql.InsertProgramAssignmentParams{Program: id, MemberID: sqlval.OptionalString(v.Member),
+			GroupID: sqlval.OptionalString(v.Group), Team: sqlval.OptionalString(v.Team), Duty: v.Duty, Until: sqlval.OptionalString(v.Until)})
+		if err != nil || n != 1 {
 			return invalid(ctx)
 		}
 	}
@@ -175,16 +171,15 @@ func saveSpaces(ctx context.Context, tx pgx.Tx, id string, spaces []string) erro
 			return invalid(ctx)
 		}
 	}
-	if _, err := tx.Exec(ctx, "delete from program_spaces where program_id=$1", id); err != nil {
+	q := programsql.New(tx)
+	if err := q.ClearProgramSpaces(ctx, id); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `insert into program_spaces(tenant_id,program_id,space_id)
- select app_tenant(),$1,s.id from spaces s where s.id=any($2::uuid[]) and not s.archived
- and (s.kind='knowledge' or exists(select from org_units t where t.kind='team' and t.space_id=s.id and not t.archived))`, id, spaces)
+	n, err := q.InsertProgramSpaces(ctx, programsql.InsertProgramSpacesParams{Program: id, Spaces: spaces})
 	if err != nil {
 		return err
 	}
-	if int(tag.RowsAffected()) != len(spaces) {
+	if int(n) != len(spaces) {
 		return invalid(ctx)
 	}
 	return nil
@@ -224,16 +219,9 @@ func Save(ctx context.Context, tx pgx.Tx, actor engine.Actor, a Program, preview
 			return nil, err
 		}
 	}
-	return json.Marshal(map[string]any{"id": id, "before": before, "after": after})
+	return json.Marshal(saveResult{After: after, Before: before, ID: id})
 }
 func audience(ctx context.Context, tx pgx.Tx, id string) (json.RawMessage, error) {
-	var data json.RawMessage
-	err := tx.QueryRow(ctx, `select coalesce(json_agg(x),'[]') from (
- select m.id,m.display_name as name,array_agg(d.duty order by d.duty) duties,
- array(select e.title from program_applications x join elements e on e.id=x.application_id
- where x.program_id::text=$1 and x.planner_id=m.id and e.deleted_at is null and e.confidential_root_id is null
- and exists(select from program_duties(m.id) a where a.program_id=x.program_id and a.duty in ('business','test','coordinate'))
- order by e.title) planning from members m
- cross join lateral program_duties(m.id) d where d.program_id::text=$1 group by m.id,m.display_name order by m.display_name,m.id) x`, id).Scan(&data)
+	data, err := programsql.New(tx).ProgramAudience(ctx, id)
 	return data, err
 }

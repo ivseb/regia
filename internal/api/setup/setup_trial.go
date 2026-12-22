@@ -80,7 +80,7 @@ func (s *Server) launchTest(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			}
 		}
 		// Le prove sono già annullate. Resta solo l'esito aggregato.
-		if err = setupAudit(ctx, tx, r, p, "setup.step.trial", map[string]any{"revision": d.Revision, "blocked": blocked, "warnings": warnings, "ready": out.Ready}); err != nil {
+		if err = setupAudit(ctx, tx, r, p, "setup.step.trial", trialPayload{Revision: d.Revision, Blocked: blocked, Warnings: warnings, Ready: out.Ready}); err != nil {
 			return nil, err
 		}
 		return out, nil

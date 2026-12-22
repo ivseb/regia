@@ -2,10 +2,12 @@ package setup
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/setup/internal/setupsql"
 )
 
 // PilotCheck è un controllo della prova di avvio: un'espressione booleana su un modulo.
@@ -36,7 +38,8 @@ func PilotChecks(scim bool) []PilotCheck {
 	return checks
 }
 
-// Run esegue il controllo.
+// Run esegue il controllo. L'espressione è un frammento di SQL scelto dall'elenco di PilotChecks: resta
+// testuale perché ogni controllo ha una condizione diversa e sqlc non compone query a runtime.
 func (c PilotCheck) Run(ctx context.Context, tx pgx.Tx) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, "select "+c.SQL).Scan(&ok)
@@ -45,30 +48,28 @@ func (c PilotCheck) Run(ctx context.Context, tx pgx.Tx) (bool, error) {
 
 // ActiveStaffIDs elenca i membri attivi di tipo standard o richiedente che possono accedere.
 func ActiveStaffIDs(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, `select id::text from members where status='active' and member_type in ('standard','requester')
- and account_id is not null and (access_until is null or access_until>now())`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return setupsql.New(tx).ActiveStaffIDs(ctx)
 }
 
 // FirstOrgUnit cerca la prima unità organizzativa non archiviata (quella indicata, se unit non è vuoto);
 // se non c'è torna pgx.ErrNoRows.
 func FirstOrgUnit(ctx context.Context, tx pgx.Tx, unit string) (id, name string, err error) {
-	err = tx.QueryRow(ctx, "select id::text,name from org_units where not archived and ($1='' or id::text=$1) order by name,id limit 1", unit).Scan(&id, &name)
-	return id, name, err
+	r, err := setupsql.New(tx).FirstOrgUnit(ctx, unit)
+	return r.ID, r.Name, err
 }
 
 // ActiveMemberLogin legge account, tipo e tenant di un membro attivo con accesso valido.
 func ActiveMemberLogin(ctx context.Context, tx pgx.Tx, memberID string) (accountID, memberType, tenantID string, err error) {
-	err = tx.QueryRow(ctx, "select account_id::text, member_type, tenant_id::text from members where id=$1 and status='active' and (access_until is null or access_until>now())", memberID).Scan(&accountID, &memberType, &tenantID)
-	return accountID, memberType, tenantID, err
+	r, err := setupsql.New(tx).ActiveMemberLogin(ctx, memberID)
+	return r.AccountID, r.MemberType, r.TenantID, err
 }
 
 // ProcessVersionDefinition legge la definizione del flusso di una versione di processo.
 func ProcessVersionDefinition(ctx context.Context, tx pgx.Tx, versionID string) (engine.Workflow, error) {
 	var flow engine.Workflow
-	err := tx.QueryRow(ctx, "select definition from process_versions where id=$1", versionID).Scan(&flow)
-	return flow, err
+	raw, err := setupsql.New(tx).ProcessVersionDefinition(ctx, versionID)
+	if err != nil {
+		return flow, err
+	}
+	return flow, json.Unmarshal(raw, &flow)
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/portfolio/internal/portfoliosql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -188,39 +189,16 @@ type Version struct {
 	Definition  *Definition `json:"definition,omitempty"`
 }
 
-const selectVersion = `
-	select s.id, s.key, s.version, s.status, t.key, s.notes, s.created_at, s.published_at, pm.display_name,
-	       (select count(*) from scorecard_results r where r.tenant_id = s.tenant_id and r.scorecard_id = s.id),
-	       s.name, s.description, s.method, s.scorer_roles, s.criteria
-	from scorecards s
-	left join element_types t on t.tenant_id = s.tenant_id and t.id = s.type_id
-	left join members pm on pm.tenant_id = s.tenant_id and pm.id = s.published_by`
-
-func scanVersion(row pgx.Row) (*Version, error) {
-	v := &Version{Definition: &Definition{}}
-	var criteria []byte
-	err := row.Scan(&v.ID, &v.Key, &v.Version, &v.Status, &v.Type, &v.Notes, &v.CreatedAt, &v.PublishedAt, &v.PublishedBy, &v.Results,
-		&v.Definition.Name, &v.Definition.Description, &v.Definition.Method, &v.Definition.ScorerRoles, &criteria)
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(criteria, &v.Definition.Criteria); err != nil {
+// versionOf costruisce la versione dalla riga letta: le tre query che la leggono (per chiave, per id, la
+// pubblicata di un tipo) restituiscono le stesse colonne, quindi le righe si convertono tra loro.
+func versionOf(r portfoliosql.ScorecardVersionByIDRow) (*Version, error) {
+	v := &Version{ID: r.ID, Key: r.Key, Version: int(r.Version), Status: r.Status, Type: r.TypeKey, Notes: r.Notes, CreatedAt: r.CreatedAt,
+		PublishedAt: r.PublishedAt, PublishedBy: r.PublishedBy, Results: int(r.Results),
+		Definition: &Definition{Name: r.Name, Description: r.Description, Method: r.Method, ScorerRoles: r.ScorerRoles}}
+	if err := json.Unmarshal(r.Criteria, &v.Definition.Criteria); err != nil {
 		return nil, err
 	}
 	return v, nil
-}
-
-func collectVersions(rows pgx.Rows) ([]*Version, error) {
-	defer rows.Close()
-	var out []*Version
-	for rows.Next() {
-		v, err := scanVersion(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, rows.Err()
 }
 
 // Scorecard è una scorecard con le sue versioni.
@@ -239,11 +217,7 @@ func (s *Service) Scorecards(ctx context.Context, tx pgx.Tx, actor engine.Actor)
 	if !actor.Has(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, "select distinct key from scorecards order by key")
-	if err != nil {
-		return nil, err
-	}
-	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	keys, err := portfoliosql.New(tx).ScorecardKeys(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -263,13 +237,17 @@ func (s *Service) Scorecard(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if !actor.Has(rbac.ElementRead) {
 		return nil, engine.ErrForbidden
 	}
-	rows, err := tx.Query(ctx, selectVersion+` where s.key = $1 order by s.version desc`, key)
+	rows, err := portfoliosql.New(tx).ScorecardVersionsByKey(ctx, key)
 	if err != nil {
 		return nil, err
 	}
-	vs, err := collectVersions(rows)
-	if err != nil {
-		return nil, err
+	vs := make([]*Version, 0, len(rows))
+	for _, r := range rows {
+		v, err := versionOf(portfoliosql.ScorecardVersionByIDRow(r))
+		if err != nil {
+			return nil, err
+		}
+		vs = append(vs, v)
 	}
 	if len(vs) == 0 {
 		return nil, engine.ErrNotFound
@@ -304,9 +282,9 @@ func requireAdmin(actor engine.Actor) error {
 // validateRoles verifica che i ruoli che votano esistano nel tenant.
 func validateRoles(ctx context.Context, tx pgx.Tx, roles []string) []Problem {
 	var ps []Problem
+	q := portfoliosql.New(tx)
 	for i, r := range roles {
-		var ok bool
-		if err := tx.QueryRow(ctx, "select exists (select 1 from roles where key = $1 and 'object' = any(scopes))", r).Scan(&ok); err != nil || !ok {
+		if ok, err := q.ObjectRoleExists(ctx, r); err != nil || !ok {
 			ps = append(ps, Problem{Path: fmt.Sprintf("scorer_roles[%d]", i), Message: fmt.Sprintf("ruolo %q inesistente", r)})
 		}
 	}
@@ -328,36 +306,36 @@ func (s *Service) SaveDraft(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, &InvalidDefinition{Problems: ps}
 	}
 	criteria, _ := json.Marshal(def.Criteria)
-	var typeID *string
-	var maxVersion int
-	err := tx.QueryRow(ctx, `select (array_agg(type_id order by version desc))[1], coalesce(max(version), 0) from scorecards where key = $1`, key).Scan(&typeID, &maxVersion)
+	q := portfoliosql.New(tx)
+	head, err := q.ScorecardTypeAndMaxVersion(ctx, key)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	typeID, maxVersion := head.TypeID, int(head.MaxVersion)
 	if maxVersion == 0 {
 		if typeKey == "" {
 			typeKey = "business_request"
 		}
-		var id string
-		if err := tx.QueryRow(ctx, "select id from element_types where key = $1", typeKey).Scan(&id); err != nil {
+		id, err := q.ElementTypeID(ctx, typeKey)
+		if err != nil {
 			return nil, engine.NotFound("type", "type", "tipo di elemento %q inesistente", typeKey)
 		}
 		typeID = &id
 	}
-	tag, err := tx.Exec(ctx, `update scorecards set name = $2, description = $3, method = $4, scorer_roles = $5, criteria = $6, notes = $7
-		where key = $1 and status = 'draft'`, key, def.Name, def.Description, def.Method, def.ScorerRoles, criteria, notes)
+	n, err := q.UpdateScorecardDraft(ctx, portfoliosql.UpdateScorecardDraftParams{Key: key, Name: def.Name, Description: def.Description,
+		Method: def.Method, ScorerRoles: def.ScorerRoles, Criteria: criteria, Notes: notes})
 	if err != nil {
 		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
-		if _, err := tx.Exec(ctx, `insert into scorecards (tenant_id, id, key, version, status, type_id, name, description, method, scorer_roles, criteria, notes, created_by)
-			values (app_tenant(), $1, $2, $3, 'draft', $4, $5, $6, $7, $8, $9, $10, $11)`,
-			db.NewID(), key, maxVersion+1, typeID, def.Name, def.Description, def.Method, def.ScorerRoles, criteria, notes, sqlval.Nullable(actor.MemberID)); err != nil {
+	if n == 0 {
+		if err := q.InsertScorecardDraft(ctx, portfoliosql.InsertScorecardDraftParams{ID: db.NewID(), Key: key, Version: head.MaxVersion + 1, TypeID: typeID,
+			Name: def.Name, Description: def.Description, Method: def.Method, ScorerRoles: def.ScorerRoles, Criteria: criteria, Notes: notes,
+			CreatedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 			return nil, err
 		}
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "scorecard.draft", EntityType: "scorecard", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"key": key, "criteria": len(def.Criteria)}}); err != nil {
+	ev := audit.Event{Action: "scorecard.draft", EntityType: "scorecard", ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}
+	if err := audit.AppendPayload(ctx, tx, ev, scorecardDraftPayload{Key: key, Criteria: len(def.Criteria)}); err != nil {
 		return nil, err
 	}
 	return s.Scorecard(ctx, tx, actor, key)
@@ -368,15 +346,15 @@ func (s *Service) DiscardDraft(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err := requireAdmin(actor); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, "delete from scorecards where key = $1 and status = 'draft'", key)
+	n, err := portfoliosql.New(tx).DeleteScorecardDraft(ctx, key)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "scorecard.discard", EntityType: "scorecard", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"key": key}})
+	ev := audit.Event{Action: "scorecard.discard", EntityType: "scorecard", ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}
+	return audit.AppendPayload(ctx, tx, ev, scorecardKeyPayload{Key: key})
 }
 
 // Publish pubblica la bozza: diventa la versione corrente, la precedente passa a
@@ -385,35 +363,38 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, ke
 	if err := requireAdmin(actor); err != nil {
 		return nil, err
 	}
-	var id string
-	var version int
-	err := tx.QueryRow(ctx, "select id, version from scorecards where key = $1 and status = 'draft' for update", key).Scan(&id, &version)
+	q := portfoliosql.New(tx)
+	draft, err := q.LockScorecardDraft(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, engine.InvalidCode("validation.no_draft", "draft", "non c'è una bozza da pubblicare")
 	}
 	if err != nil {
 		return nil, err
 	}
-	v, err := scanVersion(tx.QueryRow(ctx, selectVersion+" where s.id = $1", id))
+	row, err := q.ScorecardVersionByID(ctx, draft.ID)
+	if err != nil {
+		return nil, err
+	}
+	v, err := versionOf(row)
 	if err != nil {
 		return nil, err
 	}
 	if ps := append(v.Definition.validate(), validateRoles(ctx, tx, v.Definition.ScorerRoles)...); len(ps) > 0 {
 		return nil, &InvalidDefinition{Problems: ps}
 	}
-	if _, err := tx.Exec(ctx, "update scorecards set status = 'superseded' where key = $1 and status = 'published'", key); err != nil {
+	if err := q.SupersedePublishedScorecard(ctx, key); err != nil {
 		return nil, err
 	}
 	if notes != "" {
-		if _, err := tx.Exec(ctx, "update scorecards set notes = $2 where id = $1", id, notes); err != nil {
+		if err := q.SetScorecardNotes(ctx, portfoliosql.SetScorecardNotesParams{ID: draft.ID, Notes: notes}); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(ctx, "update scorecards set status = 'published', published_by = $2, published_at = now() where id = $1", id, sqlval.Nullable(actor.MemberID)); err != nil {
+	if err := q.PublishScorecardDraft(ctx, portfoliosql.PublishScorecardDraftParams{ID: draft.ID, PublishedBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "scorecard.publish", EntityType: "scorecard", EntityID: id, ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"key": key, "version": version}}); err != nil {
+	ev := audit.Event{Action: "scorecard.publish", EntityType: "scorecard", EntityID: draft.ID, ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}
+	if err := audit.AppendPayload(ctx, tx, ev, scorecardPublishPayload{Key: key, Version: int(draft.Version)}); err != nil {
 		return nil, err
 	}
 	return s.Scorecard(ctx, tx, actor, key)
@@ -421,12 +402,14 @@ func (s *Service) Publish(ctx context.Context, tx pgx.Tx, actor engine.Actor, ke
 
 // current è la versione pubblicata della scorecard che valuta il tipo dell'elemento.
 func current(ctx context.Context, tx pgx.Tx, typeID string) (*Version, error) {
-	v, err := scanVersion(tx.QueryRow(ctx, selectVersion+` where s.status = 'published' and (s.type_id = $1 or s.type_id is null)
-		order by s.type_id nulls last, s.key limit 1`, typeID))
+	row, err := portfoliosql.New(tx).PublishedScorecardForType(ctx, typeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return v, err
+	if err != nil {
+		return nil, err
+	}
+	return versionOf(portfoliosql.ScorecardVersionByIDRow(row))
 }
 
 // Vote è il voto di un criterio.
@@ -476,8 +459,8 @@ func (s *Service) loadRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, "select exists (select 1 from ext_demand where element_id = $1)", el.ID).Scan(&ok); err != nil {
+	ok, err := portfoliosql.New(tx).DemandExists(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	if !ok {
@@ -509,38 +492,31 @@ func (s *Service) Evaluation(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if out.CanScore, err = mayScore(ctx, tx, actor, el, v); err != nil {
 		return nil, err
 	}
-	if err := tx.QueryRow(ctx, "select score from ext_demand where element_id = $1", el.ID).Scan(&out.Score); err != nil {
+	q := portfoliosql.New(tx)
+	if out.Score, err = q.DemandScore(ctx, el.ID); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select r.id, s.version, s.id, r.values, r.total, r.comment, m.display_name, r.scored_at
-		from scorecard_results r
-		join scorecards s on s.tenant_id = r.tenant_id and s.id = r.scorecard_id
-		left join members m on m.tenant_id = r.tenant_id and m.id = r.scored_by
-		where r.element_id = $1 order by r.scored_at desc, r.id limit 50`, el.ID)
+	results, err := q.ScoreResults(ctx, el.ID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var r Result
-		var raw []byte
-		if err := rows.Scan(&r.ID, &r.Version, &r.VersionID, &raw, &r.Total, &r.Comment, &r.ScoredBy, &r.ScoredAt); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(raw, &r.Values); err != nil {
+	for _, row := range results {
+		r := Result{ID: row.ID, Version: int(row.Version), VersionID: row.VersionID, Total: row.Total, Comment: row.Comment, ScoredBy: row.ScoredBy, ScoredAt: row.ScoredAt}
+		if err := json.Unmarshal(row.VoteValues, &r.Values); err != nil {
 			return nil, err
 		}
 		out.History = append(out.History, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	if len(out.History) > 0 {
 		cur := out.History[0]
 		out.Current = &cur
 		if v == nil || cur.VersionID != v.ID {
 			out.Stale = true
-			old, err := scanVersion(tx.QueryRow(ctx, selectVersion+" where s.id = $1", cur.VersionID))
+			oldRow, err := q.ScorecardVersionByID(ctx, cur.VersionID)
+			if err != nil {
+				return nil, err
+			}
+			old, err := versionOf(oldRow)
 			if err != nil {
 				return nil, err
 			}
@@ -623,6 +599,7 @@ func Total(def *Definition, values map[string]Vote) (float64, error) {
 		}
 		if _, in := c.level(v.Value); !in {
 			lo, hi := c.bounds()
+			// I parametri del messaggio sono la mappa che chiede engine.InvalidParams: le chiavi servono ai cataloghi i18n.
 			return 0, engine.InvalidParams("validation.portfolio.vote_not_level", c.Key, map[string]any{"name": c.Name, "min": lo, "max": hi}, "il voto per «%s» non è un livello della scala (%g-%g)", c.Name, lo, hi)
 		}
 		sum += c.Weight * c.normalized(v.Value)
@@ -687,36 +664,48 @@ func (s *Service) Score(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref 
 		return nil, err
 	}
 	in.Comment = strings.TrimSpace(in.Comment)
-	if _, err := tx.Exec(ctx, "select 1 from ext_demand where element_id = $1 for update", el.ID); err != nil {
+	r, err := s.storeScore(ctx, tx, actor, el, v, in, total)
+	if err != nil {
 		return nil, err
 	}
-	var prev *float64
-	if err := tx.QueryRow(ctx, "select score from ext_demand where element_id = $1", el.ID).Scan(&prev); err != nil {
+	ev := audit.Event{Action: "scorecard.score", EntityType: "business_request", EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}
+	return r, audit.AppendPayload(ctx, tx, ev, scorePayload{ResultID: r.ID, ScorecardID: v.ID, Total: total, Version: v.Version})
+}
+
+// storeScore scrive il risultato nella storia, aggiorna il punteggio corrente della richiesta (che resta
+// bloccata fino alla fine della transazione) e aggiunge la voce alla storia della richiesta.
+func (s *Service) storeScore(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, v *Version, in ScoreInput, total float64) (*Result, error) {
+	q := portfoliosql.New(tx)
+	if err := q.LockDemand(ctx, el.ID); err != nil {
+		return nil, err
+	}
+	prev, err := q.DemandScore(ctx, el.ID)
+	if err != nil {
 		return nil, err
 	}
 	raw, _ := json.Marshal(in.Values)
 	r := &Result{ID: db.NewID(), Version: v.Version, VersionID: v.ID, Values: in.Values, Total: total, Comment: in.Comment}
-	if err := tx.QueryRow(ctx, `insert into scorecard_results (tenant_id, id, element_id, scorecard_id, values, total, comment, scored_by)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7) returning scored_at`,
-		r.ID, el.ID, v.ID, raw, total, in.Comment, sqlval.Nullable(actor.MemberID)).Scan(&r.ScoredAt); err != nil {
+	if r.ScoredAt, err = q.InsertScoreResult(ctx, portfoliosql.InsertScoreResultParams{ID: r.ID, ElementID: el.ID, ScorecardID: v.ID, VoteValues: raw,
+		Total: total, Comment: in.Comment, ScoredBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update ext_demand set score = $2, score_scorecard_id = $3, scored_at = $4 where element_id = $1`,
-		el.ID, total, v.ID, r.ScoredAt); err != nil {
+	if err := q.SetDemandScore(ctx, portfoliosql.SetDemandScoreParams{ElementID: el.ID, Score: &total, ScorecardID: v.ID, ScoredAt: r.ScoredAt}); err != nil {
 		return nil, err
 	}
-	if err := tx.QueryRow(ctx, "select display_name from members where id = $1", actor.MemberID).Scan(&r.ScoredBy); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	name, err := q.MemberDisplayName(ctx, actor.MemberID)
+	if err == nil {
+		r.ScoredBy = &name
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
+	// removed resta nil (nessun valore, non un oggetto vuoto) quando la richiesta non aveva un punteggio.
 	var removed any
 	if prev != nil {
-		removed = map[string]any{"total": *prev}
+		removed = scoreRemoved{Total: *prev}
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "score", v.Key,
-		map[string]any{"total": total, "version": v.Version, "comment": in.Comment}, removed); err != nil {
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "score", v.Key, scoreAdded{Comment: in.Comment, Total: total, Version: v.Version}, removed); err != nil {
 		return nil, err
 	}
-	return r, audit.Append(ctx, tx, audit.Event{Action: "scorecard.score", EntityType: "business_request", EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"result_id": r.ID, "scorecard_id": v.ID, "version": v.Version, "total": total}})
+	return r, nil
 }

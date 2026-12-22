@@ -35,7 +35,11 @@ if [ "$#" -eq 0 ]; then
         emergencysql \
         changemodelsql \
         changemgmtsql \
-        discoverysql
+        discoverysql \
+        reorgsql \
+        programsql \
+        setupsql \
+        portfoliosql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -72,6 +76,10 @@ for name do
         changemodelsql) dir="internal/modules/changemodel/internal/$name" ;;
         changemgmtsql) dir="internal/modules/change/internal/$name" ;;
         discoverysql) dir="internal/modules/discovery/internal/$name" ;;
+        reorgsql) dir="internal/modules/reorg/internal/$name" ;;
+        programsql) dir="internal/modules/programs/internal/$name" ;;
+        setupsql) dir="internal/modules/setup/internal/$name" ;;
+        portfoliosql) dir="internal/modules/portfolio/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac

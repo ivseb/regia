@@ -39,11 +39,11 @@ func (s *Server) launchTasks(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			if n != 1 {
 				return nil, staleGuide()
 			}
-			if err = setupAudit(ctx, tx, r, p, "setup.step.assignment", map[string]any{"owner": in.Owner, "state": in.State, "revision": in.Revision}); err != nil {
+			if err = setupAudit(ctx, tx, r, p, "setup.step.assignment", assignmentPayload{Owner: in.Owner, State: in.State, Revision: in.Revision}); err != nil {
 				return nil, err
 			}
 		}
 		items, err := setup.Assignments(ctx, tx, p.MemberID, admin)
-		return map[string]any{"items": items}, err
+		return assignmentList{Items: items}, err
 	})
 }

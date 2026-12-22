@@ -31,7 +31,7 @@ func (s *Server) portfolioError(w http.ResponseWriter, r *http.Request, err erro
 func (s *Server) listScorecards(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.Portfolio.Scorecards(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return scorecardList{Items: items}, err
 	})
 }
 

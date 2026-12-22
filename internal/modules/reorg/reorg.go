@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/reorg/internal/reorgsql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
@@ -62,20 +63,14 @@ func List(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Reorg, error) {
 	if err := requireAdmin(a); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `select r.id::text, r.title, coalesce(r.note, ''), to_char(r.effective_on, 'YYYY-MM-DD'), r.status,
-		coalesce(m.display_name, ''), r.created_at, r.applied_at
-		from org_reorgs r left join members m on m.tenant_id = r.tenant_id and m.id = r.created_by
-		order by r.created_at desc limit 100`)
+	rows, err := reorgsql.New(tx).ListReorgs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Reorg, error) {
-		var r Reorg
-		err := row.Scan(&r.ID, &r.Title, &r.Note, &r.EffectiveOn, &r.Status, &r.CreatedBy, &r.CreatedAt, &r.AppliedAt)
-		return r, err
-	})
-	if err != nil {
-		return nil, err
+	out := make([]Reorg, len(rows))
+	for i, r := range rows {
+		out[i] = Reorg{ID: r.ID, Title: r.Title, Note: r.Note, EffectiveOn: r.EffectiveOn, Status: r.Status,
+			CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, AppliedAt: r.AppliedAt}
 	}
 	for i := range out {
 		if out[i].Moves, err = moves(ctx, tx, out[i].ID); err != nil {
@@ -100,18 +95,15 @@ func Get(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (*Reorg, err
 }
 
 func moves(ctx context.Context, tx pgx.Tx, id string) ([]Move, error) {
-	rows, err := tx.Query(ctx, `select m.unit_id::text, u.name, m.new_parent_id::text, coalesce(p.name, ''), m.close
-		from org_reorg_moves m join org_units u on u.tenant_id = m.tenant_id and u.id = m.unit_id
-		left join org_units p on p.tenant_id = m.tenant_id and p.id = m.new_parent_id
-		where m.reorg_id = $1 order by lower(u.name)`, id)
+	rows, err := reorgsql.New(tx).ReorgMoves(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Move, error) {
-		var m Move
-		err := row.Scan(&m.UnitID, &m.UnitName, &m.NewParentID, &m.NewParentName, &m.Close)
-		return m, err
-	})
+	out := make([]Move, len(rows))
+	for i, m := range rows {
+		out[i] = Move(m)
+	}
+	return out, nil
 }
 
 func (in *Input) clean() error {
@@ -149,33 +141,34 @@ func Save(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in Input) (
 	if err := checkUnits(ctx, tx, in.Moves); err != nil {
 		return "", err
 	}
+	q := reorgsql.New(tx)
 	action := "org.reorg.update"
 	if id == "" {
 		action = "org.reorg.create"
-		if err := tx.QueryRow(ctx, `insert into org_reorgs (title, note, effective_on, created_by) values ($1, nullif($2, ''), $3::date, $4)
-			returning id::text`, in.Title, in.Note, in.EffectiveOn, sqlval.Nullable(a.MemberID)).Scan(&id); err != nil {
-			return "", err
-		}
-	} else {
-		tag, err := tx.Exec(ctx, `update org_reorgs set title = $2, note = nullif($3, ''), effective_on = $4::date
-			where id::text = $1 and status = 'draft'`, id, in.Title, in.Note, in.EffectiveOn)
+		created, err := q.InsertReorg(ctx, reorgsql.InsertReorgParams{Title: in.Title, Note: in.Note, EffectiveOn: in.EffectiveOn,
+			CreatedBy: sqlval.OptionalString(a.MemberID)})
 		if err != nil {
 			return "", err
 		}
-		if tag.RowsAffected() == 0 {
+		id = created
+	} else {
+		n, err := q.UpdateDraftReorg(ctx, reorgsql.UpdateDraftReorgParams{ID: id, Title: in.Title, Note: in.Note, EffectiveOn: in.EffectiveOn})
+		if err != nil {
+			return "", err
+		}
+		if n == 0 {
 			return "", engine.InvalidCode("validation.reorg.status", "status", "si modifica solo una bozza")
 		}
-		if _, err := tx.Exec(ctx, `delete from org_reorg_moves where reorg_id = $1`, id); err != nil {
+		if err := q.DeleteReorgMoves(ctx, id); err != nil {
 			return "", err
 		}
 	}
 	for _, m := range in.Moves {
-		if _, err := tx.Exec(ctx, `insert into org_reorg_moves (reorg_id, unit_id, new_parent_id, close) values ($1, $2, $3, $4)`,
-			id, m.UnitID, m.NewParentID, m.Close); err != nil {
+		if err := q.InsertReorgMove(ctx, reorgsql.InsertReorgMoveParams{ReorgID: id, UnitID: m.UnitID, NewParentID: m.NewParentID, Close: m.Close}); err != nil {
 			return "", err
 		}
 	}
-	return id, record(ctx, tx, &a, action, id, map[string]any{"title": in.Title, "effective_on": in.EffectiveOn, "moves": len(in.Moves)})
+	return id, record(ctx, tx, &a, action, id, savedPayload{Title: in.Title, EffectiveOn: in.EffectiveOn, Moves: len(in.Moves)})
 }
 
 func checkUnits(ctx context.Context, tx pgx.Tx, ms []Move) error {
@@ -186,9 +179,8 @@ func checkUnits(ctx context.Context, tx pgx.Tx, ms []Move) error {
 			ids = append(ids, *m.NewParentID)
 		}
 	}
-	var missing int
-	if err := tx.QueryRow(ctx, `select count(*) from unnest($1::uuid[]) x(id)
-		where not exists (select from org_units u where u.id = x.id and not u.archived)`, ids).Scan(&missing); err != nil {
+	missing, err := reorgsql.New(tx).MissingUnits(ctx, ids)
+	if err != nil {
 		return err
 	}
 	if missing > 0 {
@@ -210,10 +202,10 @@ func Schedule(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) (string
 	if _, err := Preview(ctx, tx, a, id); err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `update org_reorgs set status = 'scheduled', scheduled_by = $2 where id = $1`, id, sqlval.Nullable(a.MemberID)); err != nil {
+	if err := reorgsql.New(tx).ScheduleReorg(ctx, reorgsql.ScheduleReorgParams{ID: id, ScheduledBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return "", err
 	}
-	if err := record(ctx, tx, &a, "org.reorg.schedule", id, map[string]any{"effective_on": r.EffectiveOn}); err != nil {
+	if err := record(ctx, tx, &a, "org.reorg.schedule", id, scheduledPayload{EffectiveOn: r.EffectiveOn}); err != nil {
 		return "", err
 	}
 	if r.EffectiveOn > time.Now().Format(time.DateOnly) {
@@ -227,14 +219,14 @@ func Cancel(ctx context.Context, tx pgx.Tx, a engine.Actor, id string) error {
 	if err := requireAdmin(a); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `update org_reorgs set status = 'cancelled' where id::text = $1 and status in ('draft', 'scheduled')`, id)
+	n, err := reorgsql.New(tx).CancelReorg(ctx, id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.InvalidCode("validation.reorg.status", "status", "è già applicata o annullata")
 	}
-	return record(ctx, tx, &a, "org.reorg.cancel", id, map[string]any{})
+	return record(ctx, tx, &a, "org.reorg.cancel", id, struct{}{})
 }
 
 // apply sposta e chiude le unità della riorganizzazione. Prima tutti gli spostamenti, poi le chiusure:
@@ -243,37 +235,38 @@ func apply(ctx context.Context, tx pgx.Tx, a *engine.Actor, r *Reorg) error {
 	if err := applyMoves(ctx, tx, r.Moves); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `update org_reorgs set status = 'applied', applied_at = now() where id = $1`, r.ID); err != nil {
+	if err := reorgsql.New(tx).MarkReorgApplied(ctx, r.ID); err != nil {
 		return err
 	}
 	for _, m := range r.Moves {
-		action, payload := "org.unit.move", map[string]any{"parent_id": m.NewParentID, "reorg_id": r.ID}
+		action, payload := "org.unit.move", any(movedPayload{ParentID: m.NewParentID, ReorgID: r.ID})
 		if m.Close {
-			action, payload = "org.unit.archive", map[string]any{"reorg_id": r.ID}
+			action, payload = "org.unit.archive", reorgRefPayload{ReorgID: r.ID}
 		}
 		if err := record(ctx, tx, a, action, m.UnitID, payload); err != nil {
 			return err
 		}
 	}
-	return record(ctx, tx, a, "org.reorg.apply", r.ID, map[string]any{"moves": len(r.Moves)})
+	return record(ctx, tx, a, "org.reorg.apply", r.ID, appliedPayload{Moves: len(r.Moves)})
 }
 
 // applyMoves cambia l'albero senza registro: lo usa anche l'anteprima, dentro un punto di ripristino.
 func applyMoves(ctx context.Context, tx pgx.Tx, ms []Move) error {
+	q := reorgsql.New(tx)
 	for _, m := range ms {
 		if m.Close {
 			continue
 		}
 		if m.NewParentID != nil {
-			var cycle bool
-			if err := tx.QueryRow(ctx, `select $2::uuid in (select org_subtree($1::uuid))`, m.UnitID, *m.NewParentID).Scan(&cycle); err != nil {
+			cycle, err := q.MoveWouldCycle(ctx, reorgsql.MoveWouldCycleParams{UnitID: m.UnitID, NewParentID: *m.NewParentID})
+			if err != nil {
 				return err
 			}
 			if cycle {
 				return engine.InvalidCode("validation.reorg.cycle", "moves", "uno spostamento metterebbe un'unità sotto sé stessa")
 			}
 		}
-		if _, err := tx.Exec(ctx, `update org_units set parent_id = $2 where id = $1 and not archived`, m.UnitID, m.NewParentID); err != nil {
+		if err := q.SetUnitParent(ctx, reorgsql.SetUnitParentParams{ID: m.UnitID, ParentID: m.NewParentID}); err != nil {
 			return err
 		}
 	}
@@ -281,27 +274,27 @@ func applyMoves(ctx context.Context, tx pgx.Tx, ms []Move) error {
 		if !m.Close {
 			continue
 		}
-		var children bool
-		if err := tx.QueryRow(ctx, `select exists (select from org_units where parent_id = $1 and not archived)`, m.UnitID).Scan(&children); err != nil {
+		children, err := q.UnitHasActiveChildren(ctx, m.UnitID)
+		if err != nil {
 			return err
 		}
 		if children {
 			return engine.InvalidCode("validation.reorg.close_children", "moves", "sposta prima le unità che stanno sotto quella da chiudere")
 		}
-		if _, err := tx.Exec(ctx, `update org_units set archived = true where id = $1`, m.UnitID); err != nil {
+		if err := q.ArchiveUnit(ctx, m.UnitID); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func record(ctx context.Context, tx pgx.Tx, a *engine.Actor, action, id string, payload map[string]any) error {
-	ev := audit.Event{Action: action, EntityType: "org_reorg", EntityID: id, Payload: payload}
+func record(ctx context.Context, tx pgx.Tx, a *engine.Actor, action, id string, payload any) error {
+	ev := audit.Event{Action: action, EntityType: "org_reorg", EntityID: id}
 	if strings.HasPrefix(action, "org.unit.") {
 		ev.EntityType = "org_unit"
 	}
 	if a != nil {
 		ev.ActorAccountID, ev.ActorMemberID, ev.IP = a.AccountID, a.MemberID, a.IP
 	}
-	return audit.Append(ctx, tx, ev)
+	return audit.AppendPayload(ctx, tx, ev, payload)
 }

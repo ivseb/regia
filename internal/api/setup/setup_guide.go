@@ -95,7 +95,7 @@ func (s *Server) launchGuide(w http.ResponseWriter, r *http.Request, p *auth.Pri
 			if n != 1 {
 				return nil, staleGuide()
 			}
-			if err := setupAudit(ctx, tx, r, p, "setup.step.guide", map[string]any{"step": d.Plan.Step, "modules": d.Plan.Modules, "revision": d.Revision + 1}); err != nil {
+			if err := setupAudit(ctx, tx, r, p, "setup.step.guide", guidePayload{Step: d.Plan.Step, Modules: d.Plan.Modules, Revision: d.Revision + 1}); err != nil {
 				return nil, err
 			}
 		}

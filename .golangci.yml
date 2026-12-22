@@ -71,10 +71,13 @@ linters:
             - "!${base-path}/internal/modules/grc/*.go"
             - "!${base-path}/internal/modules/importer/*.go"
             - "!${base-path}/internal/modules/knowledge/*.go"
+            - "!${base-path}/internal/modules/portfolio/*.go"
             - "!${base-path}/internal/modules/privacy/*.go"
             - "!${base-path}/internal/modules/problems/*.go"
+            - "!${base-path}/internal/modules/programs/*.go"
             - "!${base-path}/internal/modules/projects/*.go"
             - "!${base-path}/internal/modules/regulated/*.go"
+            - "!${base-path}/internal/modules/reorg/*.go"
             - "!${base-path}/internal/modules/report/*.go"
             - "!${base-path}/internal/modules/requirements/*.go"
             - "!${base-path}/internal/modules/reviews/*.go"
@@ -82,6 +85,7 @@ linters:
             - "!${base-path}/internal/modules/sandbox/*.go"
             - "!${base-path}/internal/modules/sectest/*.go"
             - "!${base-path}/internal/modules/sendback/*.go"
+            - "!${base-path}/internal/modules/setup/*.go"
             - "!${base-path}/internal/modules/testmgmt/*.go"
             - "!${base-path}/internal/modules/todo/*.go"
             - "!${base-path}/internal/modules/work/*.go"
@@ -375,6 +379,30 @@ linters:
           deny: *moduleImports
           allow:
             - regia/internal/modules/emergency/internal/emergencysql$ # Accessi d’emergenza, riesami e ruoli marcati.
+        portfolio:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/portfolio/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/portfolio/internal/portfoliosql$ # Cabina di regia, beneficio atteso, scenari e scorecard di partenza.
+        programs:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/programs/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/programs/internal/programsql$ # Programmi, bug condivisi, pubblicazioni e incarichi.
+        reorg:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/reorg/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/reorg/internal/reorgsql$ # Riorganizzazioni, anteprima del perimetro e storia degli accessi.
+        setup:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/setup/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/setup/internal/setupsql$ # Modelli di avvio, guida, incarichi e controlli della prova.
     staticcheck:
       # Le correzioni suggerite (QF) e le regole di stile sui messaggi d'errore in inglese non si applicano:
       # i messaggi sono in italiano e spesso finiscono con un punto.

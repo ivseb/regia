@@ -2,6 +2,7 @@ package portfolio
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/portfolio/internal/portfoliosql"
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
@@ -52,17 +54,21 @@ const maxScenarios = 20
 
 // Scenarios elenca gli scenari salvati, i più recenti per ultimi.
 func (s *Service) Scenarios(ctx context.Context, tx pgx.Tx) ([]Scenario, error) {
-	rows, err := tx.Query(ctx, `select p.simulation,p.id::text, p.name, p.cut, p.budget_cents, p.item_keys, m.display_name, p.created_at
-		from portfolio_scenarios p left join members m on m.tenant_id = p.tenant_id and m.id = p.created_by
-		order by p.created_at, p.id`)
+	rows, err := portfoliosql.New(tx).ListScenarios(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Scenario])
-	if out == nil {
-		out = []Scenario{}
+	out := make([]Scenario, len(rows))
+	for i, r := range rows {
+		out[i] = Scenario{ID: r.ID, Name: r.Name, Cut: int(r.Cut), BudgetCents: r.BudgetCents, ItemKeys: r.ItemKeys, CreatedBy: r.DisplayName, CreatedAt: r.CreatedAt}
+		if r.Simulation != nil {
+			out[i].Simulation = new(Simulation)
+			if err := json.Unmarshal(r.Simulation, out[i].Simulation); err != nil {
+				return nil, err
+			}
+		}
 	}
-	return out, err
+	return out, nil
 }
 
 // SaveScenario salva uno scenario (permesso portfolio.admin). Un nome già usato lo sostituisce.
@@ -96,26 +102,30 @@ func (s *Service) SaveScenario(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if in.ItemKeys == nil {
 		in.ItemKeys = []string{}
 	}
-	var n int
-	var exists bool
-	if err := tx.QueryRow(ctx, `select count(*), coalesce(bool_or(lower(name) = lower($1)), false) from portfolio_scenarios`, in.Name).Scan(&n, &exists); err != nil {
-		return nil, err
-	}
-	if !exists && n >= maxScenarios {
-		return nil, engine.InvalidParams("validation.portfolio.scenario_limit", "name", map[string]any{"max": maxScenarios}, "al massimo %d scenari: eliminane uno", maxScenarios)
-	}
-	var kept string
-	err := tx.QueryRow(ctx, `insert into portfolio_scenarios (tenant_id, id, name, cut, budget_cents, item_keys, created_by,simulation)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6,$7)
-		on conflict (tenant_id, lower(name)) do update set name = excluded.name, cut = excluded.cut, budget_cents = excluded.budget_cents,
-			simulation=excluded.simulation,item_keys = excluded.item_keys, created_by = excluded.created_by, created_at = now()
-		returning id::text`, db.NewID(), in.Name, in.Cut, in.BudgetCents, in.ItemKeys, sqlval.Nullable(actor.MemberID), in.Simulation).Scan(&kept)
+	q := portfoliosql.New(tx)
+	count, err := q.ScenarioCount(ctx, in.Name)
 	if err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "portfolio.scenario.save", EntityType: "portfolio_scenario", EntityID: kept,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP,
-		Payload: map[string]any{"name": in.Name, "cut": in.Cut, "budget_cents": in.BudgetCents}}); err != nil {
+	if !count.Named && count.Total >= maxScenarios {
+		// I parametri del messaggio sono la mappa che chiede engine.InvalidParams: le chiavi servono ai cataloghi i18n.
+		return nil, engine.InvalidParams("validation.portfolio.scenario_limit", "name", map[string]any{"max": maxScenarios}, "al massimo %d scenari: eliminane uno", maxScenarios)
+	}
+	var simulation []byte
+	if in.Simulation != nil {
+		if simulation, err = json.Marshal(in.Simulation); err != nil {
+			return nil, err
+		}
+	}
+	// in.Cut è già stato limitato a 0..rankLimit: la conversione a 32 bit non può girare.
+	kept, err := q.SaveScenario(ctx, portfoliosql.SaveScenarioParams{ID: db.NewID(), Name: in.Name, Cut: int32(in.Cut), BudgetCents: in.BudgetCents,
+		ItemKeys: in.ItemKeys, CreatedBy: sqlval.OptionalString(actor.MemberID), Simulation: simulation})
+	if err != nil {
+		return nil, err
+	}
+	ev := audit.Event{Action: "portfolio.scenario.save", EntityType: "portfolio_scenario", EntityID: kept,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}
+	if err := audit.AppendPayload(ctx, tx, ev, scenarioSavedPayload{Name: in.Name, Cut: in.Cut, BudgetCents: in.BudgetCents}); err != nil {
 		return nil, err
 	}
 	list, err := s.Scenarios(ctx, tx)
@@ -135,11 +145,11 @@ func (s *Service) DeleteScenario(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	if err := requireAdmin(actor); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `delete from portfolio_scenarios where id::text = $1`, id)
+	n, err := portfoliosql.New(tx).DeleteScenario(ctx, id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	if n == 0 {
 		return engine.ErrNotFound
 	}
 	return audit.Append(ctx, tx, audit.Event{Action: "portfolio.scenario.delete", EntityType: "portfolio_scenario", EntityID: id,

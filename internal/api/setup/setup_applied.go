@@ -268,7 +268,7 @@ func (s *Server) setupRestore(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		if err := tenant.Localize(ctx, tx, lang); err != nil {
 			return nil, err
 		}
-		if err := setupAudit(ctx, tx, r, p, "setup.process.restore", map[string]any{"process": key, "from_version": in.FromVersion}); err != nil {
+		if err := setupAudit(ctx, tx, r, p, "setup.process.restore", processRestorePayload{Process: key, FromVersion: in.FromVersion}); err != nil {
 			return nil, err
 		}
 		return s.readApplied(ctx, tx, actor)
@@ -290,7 +290,7 @@ func (s *Server) setupVerify(w http.ResponseWriter, r *http.Request, p *auth.Pri
 		if err := setup.RecordCatalogVerified(ctx, tx, key, p.MemberID); err != nil {
 			return nil, err
 		}
-		if err := setupAudit(ctx, tx, r, p, "setup.catalog.verify", map[string]any{"catalog": key}); err != nil {
+		if err := setupAudit(ctx, tx, r, p, "setup.catalog.verify", catalogVerifyPayload{Catalog: key}); err != nil {
 			return nil, err
 		}
 		return s.readApplied(ctx, tx, shared.ActorOf(r, p))

@@ -35,6 +35,7 @@ import (
 	"regia/internal/platform/calendar"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/sqlval"
 	"regia/internal/platform/tenant"
 )
 
@@ -262,7 +263,7 @@ func ApplyModelFull(ctx context.Context, tx pgx.Tx, adminMemberID, key string, b
 	if err := recordModelApplication(ctx, tx, m, adminMemberID, items); err != nil {
 		return nil, err
 	}
-	if err := audit.Append(ctx, tx, audit.Event{Action: "setup.model.apply", EntityType: "tenant", Payload: map[string]any{"model": key, "cli": true, "lean": res.Lean}}); err != nil {
+	if err := audit.AppendPayload(ctx, tx, audit.Event{Action: "setup.model.apply", EntityType: "tenant"}, modelApplyCLIPayload{Model: key, CLI: true, Lean: res.Lean}); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -550,21 +551,16 @@ func leanItems(ctx context.Context, tx pgx.Tx, lean *reviews.LeanResult) []setup
 }
 
 func (s *Server) setupModels(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
-	type row struct {
-		Key       string `json:"key"`
-		Available bool   `json:"available"`
-		Applied   bool   `json:"applied"`
-	}
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (map[string]any, error) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (modelList, error) {
 		applied, err := setup.AppliedModelKeys(r.Context(), tx)
 		if err != nil {
-			return nil, err
+			return modelList{}, err
 		}
-		out := make([]row, 0, len(SetupCatalogItem))
+		out := make([]modelRow, 0, len(SetupCatalogItem))
 		for _, m := range SetupCatalogItem {
-			out = append(out, row{Key: m.Key, Available: m.Available, Applied: slices.Contains(applied, m.Key)})
+			out = append(out, modelRow{Key: m.Key, Available: m.Available, Applied: slices.Contains(applied, m.Key)})
 		}
-		return map[string]any{"items": out}, nil
+		return modelList{Items: out}, nil
 	})
 }
 
@@ -640,7 +636,7 @@ func (s *Server) setupApply(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return nil, err
 		}
 		n, present := countItems(items)
-		if err := setupAudit(ctx, tx, r, p, "setup.model.apply", map[string]any{"model": m.Key, "new": n, "present": present}); err != nil {
+		if err := setupAudit(ctx, tx, r, p, "setup.model.apply", modelApplyPayload{Model: m.Key, New: n, Present: present}); err != nil {
 			return nil, err
 		}
 		return &setupPreview{Key: m.Key, Available: true, Items: items, New: n, Present: present, Applied: true}, nil
@@ -651,10 +647,7 @@ func (s *Server) setupApply(w http.ResponseWriter, r *http.Request, p *auth.Prin
 // (processi, cataloghi, organi nuovi): serve a ogni canale (interfaccia, riga di comando), così la pagina
 // non dice «nessun modello» a un'organizzazione nata da un modello.
 func recordModelApplication(ctx context.Context, tx pgx.Tx, m setupModel, memberID string, items []setupItem) error {
-	var by any
-	if memberID != "" {
-		by = memberID
-	}
+	by := sqlval.OptionalString(memberID)
 	rec := func(kind, key string, unverified bool) error {
 		return setup.RecordApplied(ctx, tx, m.Key, kind, key, by, unverified)
 	}

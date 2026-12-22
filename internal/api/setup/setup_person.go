@@ -108,8 +108,8 @@ func personaState(was bool) string {
 }
 
 func personaAudit(ctx context.Context, tx pgx.Tx, actor engine.Actor, typeKey string) error {
-	return audit.Append(ctx, tx, audit.Event{Action: "type.update", EntityType: "element_type", ActorAccountID: actor.AccountID,
-		ActorMemberID: actor.MemberID, IP: actor.IP, Payload: map[string]any{"type": typeKey, "changed": []string{"archived"}, "model": personaKey}})
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "type.update", EntityType: "element_type", ActorAccountID: actor.AccountID,
+		ActorMemberID: actor.MemberID, IP: actor.IP}, typeArchivePayload{Type: typeKey, Changed: []string{"archived"}, Model: personaKey})
 }
 
 // runPersona esegue il modello e restituisce l'elenco di ciò che nasce e di ciò che c'era già.
