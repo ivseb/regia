@@ -37,5 +37,5 @@ Il modulo tiene due cose in comune a deroghe ai requisiti, eccezioni sulle vulne
 - **Ratifica negata:** `RatificaNegata` dice se un organo ha rifiutato di ratificare una decisione presa fuori seduta, ed è il fatto `ratification_denied` per i processi.
 
 ## Prove
-- Integrazione: `internal/itest/waivers_uniform_test.go`; la coda è toccata anche da `todo_sections_test.go`, `grc_compliance_test.go`, `grc_risks_test.go`, `test_security_test.go`, `requirements_test.go`.
+- Integrazione: `internal/itest/governance_waivers_uniform_test.go`; la coda è toccata anche da `todo_sections_test.go`, `grc_compliance_test.go`, `grc_risks_test.go`, `testmgmt_security_test.go`, `requirements_test.go`.
 - Browser: `web/e2e/governance/waivers.spec.ts`, `move-exits.spec.ts`.

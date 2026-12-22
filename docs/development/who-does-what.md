@@ -69,5 +69,5 @@ gli accessi e chi li controlla). I conti delle applicazioni restano a chi gestis
 ## Prove
 
 - `go test ./internal/platform/rbac/` (registro);
-- `internal/itest/who_does_what_test.go` (copertura, ripiego in «Da fare», «chi può», conformità e campagne);
+- `internal/itest/access_who_does_what_test.go` (copertura, ripiego in «Da fare», «chi può», conformità e campagne);
 - `node --test web/test/i18n.test.ts`.

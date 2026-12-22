@@ -53,4 +53,4 @@ La sospensione non cancella niente: i dati restano, ma nessuno entra finché non
 
 ## Test
 
-`internal/itest/organizations_test.go` (403 per chi non è superamministratore, validazioni, creazione con membership attiva, invito, isolamento RLS; rinomina, sospensione con audit, sessione che perde l'accesso, cambio rifiutato, login con la sola organizzazione sospesa, riattivazione, 409 sulla propria; ingresso d'ufficio del superamministratore con `other_tenants`, audit una volta sola, promozione da editor, sospesa chiusa) e `web/e2e/setup/organizations.spec.ts` (anche a 375 px).
+`internal/itest/platform_organizations_test.go` (403 per chi non è superamministratore, validazioni, creazione con membership attiva, invito, isolamento RLS; rinomina, sospensione con audit, sessione che perde l'accesso, cambio rifiutato, login con la sola organizzazione sospesa, riattivazione, 409 sulla propria; ingresso d'ufficio del superamministratore con `other_tenants`, audit una volta sola, promozione da editor, sospesa chiusa) e `web/e2e/setup/organizations.spec.ts` (anche a 375 px).

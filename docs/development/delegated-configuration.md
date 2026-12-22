@@ -12,13 +12,13 @@ Le configurazioni devono poter passare ai responsabili d'area (sicurezza, archit
 
 **Interfaccia**: `web/src/pages/demand/FixRequestStage.tsx` nel pannello Percorso, accanto a «Riprendi» (`RequestPathVersions.tsx`); testi in `path-fix-stage.ts`, etichetta dell'audit in `settings-fix-stage-audit.ts`, riga della storia `work.elementsections.h.stateCorrected`.
 
-**Test**: `internal/itest/stage_correction_test.go`, `web/e2e/projects/stage-correction.spec.ts`.
+**Test**: `internal/itest/engine_stage_correction_test.go`, `web/e2e/projects/stage-correction.spec.ts`.
 
 ## Pubblicazione che sposta le richieste toccate (R2)
 
 `DefaultTransitionRule(prev, next)` (`internal/engine/process/versions.go`) mette in «auto», oltre alle fasi iniziali, le fasi presenti in entrambe le versioni di cui la bozza cambia i passaggi in uscita (`ChangedExits`). Conta ciò che decide chi esce, a quali condizioni e dove arriva (destinazione, ruoli, passaggio di sistema, `when`, controlli con condizione e controllo del codice, requisiti, approvazione, commento obbligatorio); non contano etichette e nomi. Il confronto non dipende dall'ordine. L'anteprima di pubblicazione restituisce `exits_changed`; il controllo dal vivo della bozza (`POST /api/v1/processes/{ref}/check`) restituisce `moving` (`MovesOnPublish`), che l'editor mostra sotto «+ Nuovo passaggio da questa fase». Senza regola esplicita la pubblicazione continua a non spostare nulla: la regola la manda l'interfaccia, presa dall'anteprima.
 
-**Test**: `TestVersioniUnit`, `internal/itest/publish_exits_test.go`, `web/e2e/governance/move-exits.spec.ts`.
+**Test**: `TestVersioniUnit`, `internal/itest/engine_publish_exits_test.go`, `web/e2e/governance/move-exits.spec.ts`.
 
 ## «Coinvolgi un team» (R6)
 
@@ -45,7 +45,7 @@ Nei testi di configurazione il gate di processo è «controllo» (il gate di ril
 ## Terza ondata: responsabili, permessi separati, riservatezza
 
 - [Responsabili della configurazione](config-owners.md): `role_assignments` con i ruoli «Gestore …» (migrazione 0568) per area o per oggetto, con titolare gruppo o persona; `engine.CanConfigure(ctx, tx, actor, area, kind, key)` è l'unico punto che decide (amministratore, permesso globale dell'area, incarico d'area, incarico sull'oggetto, responsabile del team valutatore). Gli incarichi sull'area intera dei requisiti e di DevSecOps valgono il permesso dell'area (`internal/platform/auth/config_owners.go`).
-- Permessi separati: `requirements.admin` (`rbac/requirements.go`) e `devsecops.admin` (`rbac/devsecops.go`), con la sola implicazione `process.admin ⇒ requirements.admin` in `rbac.Implied`. Chi gestisce il catalogo con `architecture.write` riceve la configurazione DevSecOps solo su delega esplicita. Le implicazioni sono applicate da `rbac.Expand` nel calcolo dei permessi del membro (`loadTenant`, `memberPermissions`) e dei token. `approval.AdminPerm` passa `@exception` a `requirements.admin` e `@vuln_exception`/`@gate_override` a `devsecops.admin`. L'import di un pacchetto dei requisiti salta le modifiche ai processi se manca `process.admin`. Test: `internal/itest/separate_permissions_test.go`, `TestImplicazioni` e `TestDescrizioniComincianoConVerbo` in `rbac`.
+- Permessi separati: `requirements.admin` (`rbac/requirements.go`) e `devsecops.admin` (`rbac/devsecops.go`), con la sola implicazione `process.admin ⇒ requirements.admin` in `rbac.Implied`. Chi gestisce il catalogo con `architecture.write` riceve la configurazione DevSecOps solo su delega esplicita. Le implicazioni sono applicate da `rbac.Expand` nel calcolo dei permessi del membro (`loadTenant`, `memberPermissions`) e dei token. `approval.AdminPerm` passa `@exception` a `requirements.admin` e `@vuln_exception`/`@gate_override` a `devsecops.admin`. L'import di un pacchetto dei requisiti salta le modifiche ai processi se manca `process.admin`. Test: `internal/itest/access_separate_permissions_test.go`, `TestImplicazioni` e `TestDescrizioniComincianoConVerbo` in `rbac`.
 - [Riservatezza della richiesta](confidentiality.md): `elements.confidential_root_id` e `element_visibility` (migrazione 0167), `app.viewer` impostato da `db.InTenant`, filtro in `CanRead`, nel piano delle query e nelle query dei moduli (`engine.ConfOK`). Le radici annidate (un figlio marcato a sé) tengono il loro elenco: la propagazione si ferma lì.
 
 ## Quarta ondata: quattro occhi, azioni pronte, ritorno alle versioni, registro, calendario, avvisi

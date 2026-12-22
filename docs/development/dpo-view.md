@@ -16,4 +16,4 @@ Pagina `/privacy` (voce di menu «Privacy (DPO)») per chi ha `privacy.read` o `
 
 **Interfaccia**: `web/src/pages/privacy/Privacy.tsx` (pagina, home, violazioni, flussi), `PrivacyRegister.tsx` (registro, scheda, DPIA), `privacy-ui.tsx`; testi in `i18n/{it,en}/governance-privacy.ts`, `shell-privacy.ts`, `errors-privacy.ts`. Telefono prima: una colonna, bersagli da 44 px.
 
-**Test**: `internal/itest/dpo_view_test.go` (trattamento, DPIA, violazioni, flussi, CSV, RLS tra tenant) e `web/e2e/governance/dpo-view.spec.ts`.
+**Test**: `internal/itest/privacy_dpo_view_test.go` (trattamento, DPIA, violazioni, flussi, CSV, RLS tra tenant) e `web/e2e/governance/dpo-view.spec.ts`.

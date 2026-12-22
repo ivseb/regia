@@ -47,7 +47,7 @@ func TestDemandDataAfterCreation(t *testing.T) {
 	if s := state(t, e.dm, key); s != "Pianificazione" {
 		t.Fatalf("richiesta dopo l'approvazione: %q", s)
 	}
-	// Con i blocchi per fase del processo di partenza la stima approvata non si cambia più (stage_blocks_test.go).
+	// Con i blocchi per fase del processo di partenza la stima approvata non si cambia più (engine_stage_blocks_test.go).
 	if got := patch(e.dm, map[string]any{"estimate_high_cents": 9_000_000, "reason": "x"}, http.StatusUnprocessableEntity); got["code"] != "validation.field_locked" {
 		t.Fatalf("stima dopo l'approvazione con i blocchi: %v", got)
 	}

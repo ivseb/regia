@@ -69,4 +69,4 @@ Gli avvisi su bug, prove assegnate e riserve vengono ricontrollati anche per il 
 - `internal/modules/programs` gestisce configurazione, anteprima in una transazione annullata, visibilità delle sintesi e dialogo sul bug. Il server restituisce le azioni ammesse.
 - `internal/modules/testmgmt` riusa casi, esecuzioni e approvazioni. Le verifiche sulla decisione usano il perimetro di lettura di chi ha presentato i risultati, in un punto di ripristino separato.
 - `acceptance_gaps` e `acceptance_uncovered` sono condivise dai fatti di progetto e dal controllo di rilascio. I cicli privi di piano conservano il percorso di firma semplice.
-- Le prove mirate sono in `internal/itest/programs_test.go` e `web/e2e/programs/programs.spec.ts`. Le prove browser usano un’organizzazione temporanea.
+- Le prove mirate sono in `internal/itest/projects_programs_test.go` e `web/e2e/programs/programs.spec.ts`. Le prove browser usano un’organizzazione temporanea.

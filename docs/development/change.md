@@ -55,5 +55,5 @@ Il change è l'autorizzazione a portare un intervento in produzione. È un eleme
 - **Anagrafica verso elementi:** un change nato da un rilascio, un deploy o un piano (eventi `devsecops.EventChange`, `EventChangePlanned`) riceve il suo elemento; la prima volta lo ricevono anche quelli esistenti (un change già in produzione nasce «Chiuso»). Chi pianifica diventa change manager se non ce n'è uno. Un guasto in queste reazioni non ferma il rilascio: si registra e si riprova.
 
 ## Prove
-- Integrazione (`internal/itest`): `change_test.go`, `change_authorized_test.go`, `change_scope_test.go`, `change_window_test.go`, `change_manageable_test.go`, `change_release_manager_test.go`, `change_calendar_test.go`, `change_templates_test.go`, `change_templates_real_test.go`, `cab_independent_test.go`, `devsecops_link_change_test.go`.
+- Integrazione (`internal/itest`): `change_test.go`, `change_authorized_test.go`, `change_scope_test.go`, `change_window_test.go`, `change_manageable_test.go`, `change_release_manager_test.go`, `change_calendar_test.go`, `change_templates_test.go`, `change_templates_real_test.go`, `change_cab_independent_test.go`, `devsecops_link_change_test.go`.
 - Browser (`web/e2e/delivery`): `change.spec.ts`, `change-calendar.spec.ts`, `cab.spec.ts`, `cab-independent.spec.ts`, `planned-releases.spec.ts`.

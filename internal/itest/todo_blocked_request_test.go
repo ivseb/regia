@@ -117,7 +117,7 @@ func TestSetupTodoWithConfirmation(t *testing.T) {
 	if it := e.find("pm", "requests", id); it == nil || it["kind"] != "project_follow" {
 		t.Fatalf("la richiesta col progetto rimanda al progetto: %v", it)
 	}
-	// L'avviso del budget sul passo di avvio (con la conferma) si prova in budget_conditions_test.go:
+	// L'avviso del budget sul passo di avvio (con la conferma) si prova in finance_budget_conditions_test.go:
 	// qui la richiesta non offre più un secondo «Avvia» accanto a quello del progetto.
 	e.move("pm", id, "In esecuzione", "")
 }

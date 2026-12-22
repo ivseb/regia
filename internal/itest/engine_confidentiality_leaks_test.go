@@ -32,7 +32,7 @@ import (
 
 // Le strade da cui chi non vede un elemento riservato (o una pagina di uno spazio riservato) ne leggeva lo stesso
 // il nome: Finanza, vista di crisi ed evidenze, aggiornamenti in tempo reale, ore sull'elemento, ratifica fuori
-// seduta. E chi può togliere la riservatezza. Le altre strade stanno in confidentiality_test.go.
+// seduta. E chi può togliere la riservatezza. Le altre strade stanno in engine_confidentiality_test.go.
 
 // centsOf raccoglie tutti gli importi (campi *_cents) di una risposta, in ordine: servono a dire che nascondere il
 // nome di una voce non cambia i conti.

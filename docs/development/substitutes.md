@@ -6,7 +6,7 @@ Parte della configurazione delegata (seconda ondata). Chi si assenta nomina un s
 - **Notifica:** `internal/engine/notify/substitutes.go` (tipo `delegation`, senza elemento).
 - **HTTP:** `internal/api/approvals/delegations.go`.
 - **Interfaccia:** `web/src/pages/approvals/Substitutes.tsx` (sezione «Quando sei assente»), `web/src/api/substitutesApi.ts`; aree i18n `sostituti`, `errors-sostituti`, `configurazione-sostituti` (etichette dell'audit).
-- **Test:** `internal/itest/substitutes_test.go`, `web/e2e/access/substitutes.spec.ts`.
+- **Test:** `internal/itest/approvals_substitutes_test.go`, `web/e2e/access/substitutes.spec.ts`.
 
 ## Dati
 

@@ -55,5 +55,5 @@ Il modulo `governance` gestisce gli organi collegiali (comitato investimenti, st
 - **Estensioni:** altri moduli si agganciano con `gov.Compose` e `gov.OnDecision(scopo, …)`; il progetto registra la milestone «Esito <organo>» con una funzione iniettata dal livello API.
 
 ## Prove
-- Integrazione: `internal/itest/governance_meetings_test.go`, `bodies_meetings_test.go`, `committees_test.go`, `governance_agenda_test.go`, `governance_substitute_test.go`, `ratification_outside_meeting_test.go`, `committee_proposal_test.go`, `meeting_participants_notice_test.go`, `incident_resolution_catalog_code_test.go`, `projects_governance_test.go`, `organization_notices_test.go`.
+- Integrazione: `internal/itest/governance_meetings_test.go`, `governance_bodies_meetings_test.go`, `governance_committees_test.go`, `governance_agenda_test.go`, `governance_substitute_test.go`, `governance_ratification_outside_meeting_test.go`, `governance_committee_proposal_test.go`, `governance_meeting_participants_notice_test.go`, `grc_incident_resolution_catalog_code_test.go`, `projects_governance_test.go`, `collab_organization_notices_test.go`.
 - Browser: `web/e2e/governance/bodies-meetings.spec.ts`, `committees.spec.ts`, `committee-meetings.spec.ts`, `web/e2e/delivery/cab.spec.ts`, `cab-independent.spec.ts`, `web/e2e/work/agenda.spec.ts`.

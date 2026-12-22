@@ -1,7 +1,7 @@
 // Migrazione da ALM con lo storico (docs/development/test-management.md) contro il finto ALM di
 // sviluppo (regia dev fake-alm, dati inventati, con il Test Plan): anteprima con le persone da
 // abbinare, migrazione in background fino a «Completata», casi con i passi nello spazio scelto,
-// annullamento. Le regole le prova internal/itest/test_management_test.go.
+// annullamento. Le regole le prova internal/itest/testmgmt_management_test.go.
 import { test, expect } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createConnection } from "node:net";

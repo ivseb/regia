@@ -138,7 +138,7 @@ Esempio: `POST /api/v1/demand/requests`, la creazione di una richiesta Demand.
 
 11. **Metriche e tracce.** Quando la richiesta finisce, `Base` chiama `finish(status, durata)` e la serie `regia_http_requests_total` cresce, con le etichette `method`, `route` (il modello, non il percorso) e `status_class`; la durata va in `regia_http_request_duration_seconds`. Il codice è in `internal/platform/telemetry/http.go` e `metrics.go`. Le metriche si leggono su `REGIA_METRICS_ADDR` (solo `127.0.0.1`), le tracce partono con `OTEL_EXPORTER_OTLP_ENDPOINT`; ogni transazione del pool è uno span figlio (`PoolTracer`). Il log `richiesta` contiene `request_id`, `route`, `status`, `duration_ms`, `tenant_id`, `member_id`. Tutto in [observability.md](observability.md).
 
-12. **Provalo.** `TestDemandVerticalSlice` in `internal/itest/demand_test.go` percorre questa strada con un server vero; `TestDemandDataAfterCreation` (`internal/itest/request_data_test.go`) mostra come si controllano codici e stati.
+12. **Provalo.** `TestDemandVerticalSlice` in `internal/itest/demand_test.go` percorre questa strada con un server vero; `TestDemandDataAfterCreation` (`internal/itest/demand_request_data_test.go`) mostra come si controllano codici e stati.
 
 ## Percorso 2: come si aggiunge un campo a un elemento
 
@@ -190,7 +190,7 @@ Per la colonna, i passi sono questi. L'esempio è `ext_demand.desired_date`, che
 
 8. **Prove.**
    - *Unitaria*, accanto al codice (`*_test.go`) o in `web/test/*.test.ts`.
-   - *D'integrazione* in `internal/itest`, con tag `devtools`: per un campo della richiesta si estende `TestDemandDataAfterCreation` (`request_data_test.go`) con un `PATCH` e una lettura. Ogni correzione di un difetto porta una prova che senza la correzione fallisce.
+   - *D'integrazione* in `internal/itest`, con tag `devtools`: per un campo della richiesta si estende `TestDemandDataAfterCreation` (`demand_request_data_test.go`) con un `PATCH` e una lettura. Ogni correzione di un difetto porta una prova che senza la correzione fallisce.
    - *Dal browser* in `web/e2e/<area>/` (per esempio `web/e2e/demand/`, `web/e2e/settings/fields.spec.ts` per i campi personalizzati). Si lancia con `make e2e`, di solito solo su GitHub.
 
 9. **Documentazione.** Una funzione nuova ha il suo file sotto `docs/development/`; chi unisce aggiorna l'indice in [development.md](development.md).
@@ -264,7 +264,7 @@ Tutto si registra nella funzione `Register` del modulo, che riceve `*engine.Serv
 ### Come si prova
 
 - Il nucleo ha prove unitarie in `internal/engine/*_test.go` (per esempio `condition_test.go`, `rule_validate_test.go`).
-- Il comportamento di un processo si prova in `internal/itest`: `TestConfigurableProcess` (`process_test.go`) crea un processo, lo pubblica e fa passare un elemento; `process_editor_test.go` copre l'editor; `stages_gates_test.go` e `gate_versions_test.go` i cancelli.
+- Il comportamento di un processo si prova in `internal/itest`: `TestConfigurableProcess` (`engine_process_test.go`) crea un processo, lo pubblica e fa passare un elemento; `engine_process_editor_test.go` copre l'editor; `projects_stages_gates_test.go` e `devsecops_gate_versions_test.go` i cancelli.
 - Per una modifica all'editor web, la prova unitaria sta in `web/test/` e quella dal browser in `web/e2e/settings/` o `web/e2e/demand/`.
 
 Se il passo cambia l'esito di un processo già in uso, ricorda che le richieste aperte restano sulla loro versione: la pubblicazione lo dice e propone la migrazione con anteprima.

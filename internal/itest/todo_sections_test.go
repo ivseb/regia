@@ -73,7 +73,7 @@ func TestTodoRequestsToAdvance(t *testing.T) {
 
 	// dm1 la prende in carico (ne diventa responsabile): sparisce per tutti. In Prioritizzazione senza
 	// budget approvato l'approvazione non si può chiedere: il responsabile la vede ferma, con il motivo
-	// (blocked_request_todo_test.go), gli altri no.
+	// (todo_blocked_request_test.go), gli altri no.
 	e.move("dm1", r1, "Triage", "")
 	none(r1, "dm1", "dm2")
 	e.move("dm1", r1, "Valutazione", "")

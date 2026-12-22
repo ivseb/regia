@@ -25,4 +25,4 @@ Configurare un processo senza sapere come, e niente più JSON o sintassi nelle s
 
 ## Test
 
-`web/test/guided-processes.test.ts` (modello), `internal/itest/process_editor_test.go` (priorità obbligatoria), `web/e2e/settings/process-steps.spec.ts` (percorsi e 375 px).
+`web/test/guided-processes.test.ts` (modello), `internal/itest/engine_process_editor_test.go` (priorità obbligatoria), `web/e2e/settings/process-steps.spec.ts` (percorsi e 375 px).

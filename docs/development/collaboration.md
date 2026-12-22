@@ -40,5 +40,5 @@ Commenti con menzioni, allegati e osservatori di un elemento, con le notifiche c
 - **Senza cartella utilizzabile** gli allegati sono disattivati (`Files` nullo) e l'avvio lo registra.
 
 ## Prove
-- Integrazione: `internal/itest/collaboration_test.go` (`TestCollaboration`), `grc_entities_notifications_test.go` per le notifiche.
+- Integrazione: `internal/itest/collab_collaboration_test.go` (`TestCollaboration`), `grc_entities_notifications_test.go` per le notifiche.
 - Browser: gli allegati sono esercitati da `web/e2e/knowledge/documents-diagrams.spec.ts` e `documents-figures.spec.ts`; non c'è una prova dedicata ai commenti.

@@ -130,7 +130,7 @@ Configurazione → Valutazioni → Modelli (`web/src/pages/questionnaireEditor/`
 - **Assegnazione:** `filled_by: "team"` su una sezione la riserva al team valutatore (e a chi ha la sezione assegnata a mano); vuoto = chi avvia il questionario e il team.
 - **Versioni:** bozza salvata da sola, pubblicazione con «cosa cambia» in italiano (`describeDiff`), differenze tra due versioni qualsiasi, «Riprendi nella bozza», duplica come nuovo modello, esporta e importa JSON (`regia.questionnaire/1`, anche la sola definizione). Le valutazioni aperte restano sulla loro versione.
 - **Validazione dal vivo:** i controlli del server (`POST …/templates/validate`) più quelli locali (`analyze`): domande o sezioni che non si vedono mai, condizioni su domande successive o sconosciute, sezioni vuote, soglie senza punteggio.
-- **Test:** `internal/modules/reviews/scoring_test.go`, `internal/itest/questionnaires_test.go`, `web/test/questionnaire.test.ts`.
+- **Test:** `internal/modules/reviews/scoring_test.go`, `internal/itest/reviews_questionnaires_test.go`, `web/test/questionnaire.test.ts`.
 
 ## Campi personalizzati e pagina di dettaglio (sdlc.md §10)
 

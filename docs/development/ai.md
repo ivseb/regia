@@ -1,6 +1,6 @@
 # AI: fondamenta (ondata 1), server MCP e domande sul grafo (ondata 2), assistente nella scheda (ondata 3), wiki personale (ondata 4), GRC assistito (ondata 5), adattatori nativi (ondata 6), questionari precompilati, resa delle proposte, casi di test dalla story, regressione per rischio, impatti dalla richiesta, story dall'epic, proposte dal client MCP, OAuth del server MCP
 
-Guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql`, `0089_ai_fornitori_nativi.sql` e `0160_wiki_condivisione_scelta.sql`; test in `internal/itest/ai_test.go`, `ai_mcp_test.go`, `ai_tab_assistant_test.go`, `ai_wiki_test.go`, `ai_wiki_sharing_test.go`, `ai_grc_test.go`, `ai_providers_test.go` e `query_relations_test.go`, nei package `internal/ai/...` e in `web/e2e/ai/ai.spec.ts`, `ai-graph-questions.spec.ts`, `ai-tab-assistant.spec.ts`, `ai-wiki.spec.ts`, `ai-wiki-sharing.spec.ts`, `ai-grc.spec.ts` e `ai-providers.spec.ts`.
+Guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai-mcp.md](../ai-mcp.md). Migrazioni `0083_ai_fondamenta.sql`, `0084_ai_mcp_domande.sql`, `0086_ai_scheda.sql`, `0087_ai_wiki.sql`, `0088_ai_grc.sql`, `0089_ai_fornitori_nativi.sql` e `0160_wiki_condivisione_scelta.sql`; test in `internal/itest/ai_test.go`, `ai_mcp_test.go`, `ai_tab_assistant_test.go`, `ai_wiki_test.go`, `ai_wiki_sharing_test.go`, `ai_grc_test.go`, `ai_providers_test.go` e `engine_query_relations_test.go`, nei package `internal/ai/...` e in `web/e2e/ai/ai.spec.ts`, `ai-graph-questions.spec.ts`, `ai-tab-assistant.spec.ts`, `ai-wiki.spec.ts`, `ai-wiki-sharing.spec.ts`, `ai-grc.spec.ts` e `ai-providers.spec.ts`.
 
 ## Pezzi
 
@@ -290,7 +290,7 @@ Funzione `regression` (rapido, senza strumenti, facoltativa). I candidati e il p
 - **Stato:** `regression` in `Status.features`; la pagina usa `ai_ready` della risposta per il testo d'aiuto.
 - **Fornitore finto** (`internal/devtools/fakeai/regression.go`): prima i candidati con «fallito» nei motivi, poi per punteggio; motivo «Da rieseguire: » più il primo motivo; in più una chiave inventata (`NONCE-999`) che Regia deve scartare.
 
-Test: `internal/itest/test_regression_test.go`, `web/e2e/delivery/test-regression.spec.ts`.
+Test: `internal/itest/testmgmt_regression_test.go`, `web/e2e/delivery/test-regression.spec.ts`.
 
 ## Impatti dalla richiesta (`internal/ai/impacts.go`, `internal/api/demand/demand_ai_impacts.go`, ondata C)
 
@@ -386,7 +386,7 @@ Il modello del client della persona (Claude Code, Claude Desktop, un IDE) scrive
 
 ## OAuth del server MCP (`internal/platform/auth/oauth.go`, `oauth_tokens.go`, `internal/api/oauth/oauth.go`)
 
-Regia fa da **authorization server** del proprio server MCP, che è la **risorsa protetta**, secondo la specifica MCP «Authorization» (revisioni 2025-06-18 e 2025-11-25): OAuth 2.1 con codice di autorizzazione e PKCE, metadati della risorsa (RFC 9728) e del server (RFC 8414), registrazione dinamica (RFC 7591), indicatore di risorsa (RFC 8707), revoca (RFC 7009), `iss` nella risposta di autorizzazione (RFC 9207). Migrazione `0161_oauth_server_mcp.sql`; test `internal/itest/oauth_mcp_test.go` (`TestOAuthMCP` con i casi negativi, `TestOAuthMCPWithSDKClient` con il client OAuth dell'SDK MCP, come un client vero) e `web/e2e/access/oauth-mcp.spec.ts`. Guida in [ai-mcp.md](../ai-mcp.md#2-ogni-persona-collegare-lapp).
+Regia fa da **authorization server** del proprio server MCP, che è la **risorsa protetta**, secondo la specifica MCP «Authorization» (revisioni 2025-06-18 e 2025-11-25): OAuth 2.1 con codice di autorizzazione e PKCE, metadati della risorsa (RFC 9728) e del server (RFC 8414), registrazione dinamica (RFC 7591), indicatore di risorsa (RFC 8707), revoca (RFC 7009), `iss` nella risposta di autorizzazione (RFC 9207). Migrazione `0161_oauth_server_mcp.sql`; test `internal/itest/ai_oauth_mcp_test.go` (`TestOAuthMCP` con i casi negativi, `TestOAuthMCPWithSDKClient` con il client OAuth dell'SDK MCP, come un client vero) e `web/e2e/access/oauth-mcp.spec.ts`. Guida in [ai-mcp.md](../ai-mcp.md#2-ogni-persona-collegare-lapp).
 
 - **Indirizzi.** Issuer = `REGIA_BASE_URL` (`Server.publicBase`); senza, quello della richiesta (https, tranne `--dev` o loopback senza TLS: in produzione va impostato). Risorsa canonica = issuer + `/api/v1/mcp` (`mcpResource`); come `resource` si accettano anche l'issuer e la barra finale, salvati sempre in forma canonica (`canonicalResource`). Le rotte stanno in `oauthRoutes`, chiamata una volta da `Handler`:
   - `GET /.well-known/oauth-protected-resource/api/v1/mcp` (risorsa = server MCP) e `GET /.well-known/oauth-protected-resource` (risorsa = issuer, RFC 9728 §3.3): `authorization_servers`, `scopes_supported` (`mcp:read`, `mcp:write`), `bearer_methods_supported`;

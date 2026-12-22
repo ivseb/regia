@@ -93,7 +93,7 @@ Letture con `tenant.admin`; modifiche con una sessione.
 
 ## Test
 - **Go:**
-  - `internal/itest/corporate_identity_test.go`: scalata, OIDC con l'IdP finto e i gruppi, SCIM con un client di prova e l'isolamento fra organizzazioni;
+  - `internal/itest/auth_corporate_identity_test.go`: scalata, OIDC con l'IdP finto e i gruppi, SCIM con un client di prova e l'isolamento fra organizzazioni;
   - `TestIdPRulePrimaryUnit`, `TestIdPMoveConfirms`, `TestIdPUnplacedQueue`, `TestIdPDepartmentClaim`: reparto, regole, spostamenti e coda;
   - `internal/platform/auth/oidc_groups_test.go`;
   - `internal/platform/admin/escalation_test.go`.

@@ -52,7 +52,7 @@ Il motore salva le esclusioni all’invio e ricontrolla i contributi alla firma,
 | `benefits` | Invio delle nuove misure allo sponsor tramite `value_review` |
 | `config_reason` | Motivazione delle pubblicazioni amministrative dirette sensibili |
 
-Il riesame di un intervento da parte di un altro amministratore (`action=review`) è successivo. Admin mantiene piena operatività. Verifica sia regole disattivate sia regole attive con `internal/itest/planning_mandate_test.go` e `internal/itest/approval_all_or_any_test.go`. Per l’operatore vedi [Chi fa cosa](../who-does-what.md).
+Il riesame di un intervento da parte di un altro amministratore (`action=review`) è successivo. Admin mantiene piena operatività. Verifica sia regole disattivate sia regole attive con `internal/itest/projects_planning_mandate_test.go` e `internal/itest/approvals_all_or_any_test.go`. Per l’operatore vedi [Chi fa cosa](../who-does-what.md).
 
 ## Motore
 
@@ -91,6 +91,6 @@ Dove si usa: scheda «Chi approva» di `Processes.tsx` (`?vista=chi-approva&poli
 
 ## Test
 
-- `internal/itest/who_approves_test.go` (`go test -tags devtools -run ChiApprova ./internal/itest/`): elenco con il «dove», errori di validazione, anteprima con le approvazioni aperte, salvataggio con versione, storico e audit, 409, una richiesta aperta prima della modifica che chiude con gli esiti di prima, permessi d'area, creazione dell'accettazione dei rischi.
+- `internal/itest/approvals_who_approves_test.go` (`go test -tags devtools -run ChiApprova ./internal/itest/`): elenco con il «dove», errori di validazione, anteprima con le approvazioni aperte, salvataggio con versione, storico e audit, 409, una richiesta aperta prima della modifica che chiude con gli esiti di prima, permessi d'area, creazione dell'accettazione dei rischi.
 - `web/test/who-approves.test.ts`: etichette delle soglie, «Aggiungi una soglia», frasi dell'anteprima.
 - `web/e2e/demand/who-approves.spec.ts`: budget modificato da chi gestisce la finanza (anteprima, storico, ritorno com'era), scheda del processo, sola lettura, documenti e gate, telefono.

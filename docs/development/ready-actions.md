@@ -61,7 +61,7 @@ Dettagli:
 
 ## Test
 
-- `internal/itest/ready_actions_test.go`: per ogni azione l'anteprima che non scrive (versioni, bozza, proposte, audit), la conferma, il 403 per chi gestisce un altro oggetto, l'audit; per `campo` il delegato che crea una proposta, il proponente che non approva, il secondo responsabile che approva e il controllo che poi blocca davvero; per `indietro` la richiesta ferma che passa alla versione nuova; per `norma` la proposta con il link e il valore che cambia solo dopo l'approvazione.
+- `internal/itest/configuration_ready_actions_test.go`: per ogni azione l'anteprima che non scrive (versioni, bozza, proposte, audit), la conferma, il 403 per chi gestisce un altro oggetto, l'audit; per `campo` il delegato che crea una proposta, il proponente che non approva, il secondo responsabile che approva e il controllo che poi blocca davvero; per `indietro` la richiesta ferma che passa alla versione nuova; per `norma` la proposta con il link e il valore che cambia solo dopo l'approvazione.
 - `web/test/ready-actions.test.ts` (chi vede quali azioni), `web/e2e/devsecops/ready-actions.spec.ts` (dalle Impostazioni e dalla pagina del processo, anche a 375 px).
 
 ## Limiti noti

@@ -20,4 +20,4 @@ Nessuna area aziendale è cablata: ogni azienda dice quale team coinvolgere, qua
 
 **Testi**: `settings-involve-team.ts` e `errors-coinvolgi.ts` (it/en); testi del server (questionario, nome della regola) in `internal/api/demand/involve_team.go`, nella lingua di chi conferma.
 
-**Test**: `internal/itest/involve_team_test.go` (anteprima che non scrive, conferma, regola che scatta su una richiesta nuova con parere e impatto, richiesta già avviata intatta, bozza che blocca, chi amministra i processi con un team esistente ma non con uno nuovo, editor rifiutato) e `web/e2e/demand/involve-team.spec.ts`.
+**Test**: `internal/itest/engine_involve_team_test.go` (anteprima che non scrive, conferma, regola che scatta su una richiesta nuova con parere e impatto, richiesta già avviata intatta, bozza che blocca, chi amministra i processi con un team esistente ma non con uno nuovo, editor rifiutato) e `web/e2e/demand/involve-team.spec.ts`.

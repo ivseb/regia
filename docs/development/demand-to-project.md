@@ -49,5 +49,5 @@ I passi 8 e 9 sono impostazioni: se l'organizzazione non le ha mai scelte si acc
 - **Risposta:** `Result.Items` elenca ciò che è nuovo e ciò che c'era già; è l'anteprima mostrata a chi amministra.
 
 ## Prove
-- Integrazione: `internal/itest/model_demand_project_test.go`, `budget_tranche_test.go`, `request_stalled_test.go`, `setup_test.go`, `projects_amendments_test.go`.
+- Integrazione: `internal/itest/demand_model_project_test.go`, `finance_budget_tranche_test.go`, `demand_request_stalled_test.go`, `setup_test.go`, `projects_amendments_test.go`.
 - Browser: `web/e2e/projects/canceled-project.spec.ts`, `web/e2e/governance/budget-tranche.spec.ts`, `web/e2e/setup/first-setup.spec.ts`.

@@ -23,6 +23,6 @@ Codice in `internal/modules/architecture` (`ea.go`, `capability.go`, `dependency
   I riferimenti `{rif}` accettano id, chiave (`ARC-12`), codice o nome esatto.
 - **Interfaccia:** Governo → Architettura, schede Mappa (`/architecture/map?nodo=ARC-12`), Capability, Dipendenze, Razionalizzazione, Diagrammi; sezione "Architettura" nel dettaglio di applicazioni, asset e capability.
 - **Fatti:** `capability`, `dependents`, `direct_dependents`, `depends_on`, `time`, `end_of_support_days` sull'applicazione; `dependents`, `capability`, `time`, `end_of_support_days` sull'impatto; `max_dependents` sulla richiesta.
-- **Test:** `internal/itest/enterprise_architecture_test.go`; modello del grafo e layout in `web/test/eaGraph.test.ts` (`cd web && pnpm test`).
+- **Test:** `internal/itest/architecture_enterprise_test.go`; modello del grafo e layout in `web/test/eaGraph.test.ts` (`cd web && pnpm test`).
 - **Dati di esempio:** `scripts/dev-demo-ea.sh [url]` (lo richiama `dev-demo-data.sh`): capability di una banca, dipendenze tra le 8 applicazioni demo, tecnologie, valutazioni TIME e il diagramma "Canali digitali e pagamenti".
 - **Dopo l'aggiornamento:** `regia tenant provision --slug <tenant>` aggiunge tipo capability, tipi di relazione e impostazioni ai tenant esistenti.

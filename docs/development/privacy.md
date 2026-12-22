@@ -37,5 +37,5 @@ Il modulo serve a chi fa il DPO e a chi tiene la protezione dei dati personali: 
 - **Registro:** le modifiche scrivono nel registro (`privacy.*`); l'esportazione CSV usa il punto e virgola.
 
 ## Prove
-- Integrazione: `internal/itest/dpo_view_test.go` (trattamento, DPIA, violazioni, flussi, CSV, isolamento tra organizzazioni), `privacy_assessment_test.go` (le violazioni solo se classificate).
+- Integrazione: `internal/itest/privacy_dpo_view_test.go` (trattamento, DPIA, violazioni, flussi, CSV, isolamento tra organizzazioni), `privacy_assessment_test.go` (le violazioni solo se classificate).
 - Browser: `web/e2e/governance/dpo-view.spec.ts`.

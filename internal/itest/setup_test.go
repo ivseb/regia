@@ -93,7 +93,7 @@ func TestSetupModelAndRestore(t *testing.T) {
 
 	// Modelli: il primo è disponibile, gli altri sono in arrivo.
 	ms := list(adm.do("GET", "/api/v1/setup/models", nil, http.StatusOK)["items"])
-	// Il terzo è «Demand snello, valutazioni nel progetto» (project_assessments_test.go), il quarto «SDLC regolato» (sdlc_regulated_test.go), il quinto «Dal demand al progetto» (model_demand_project_test.go).
+	// Il terzo è «Demand snello, valutazioni nel progetto» (reviews_project_assessments_test.go), il quarto «SDLC regolato» (engine_sdlc_regulated_test.go), il quinto «Dal demand al progetto» (demand_model_project_test.go).
 	if len(ms) != 9 || obj(ms[0])["key"] != "bank_insurance" || obj(ms[0])["available"] != true || obj(ms[1])["key"] != "solo_person" ||
 		obj(ms[2])["key"] != "lean_demand" || obj(ms[2])["available"] != true || obj(ms[3])["key"] != "regulated_sdlc" || obj(ms[3])["available"] != true ||
 		obj(ms[4])["key"] != "demand_project" || obj(ms[4])["available"] != true || obj(ms[5])["available"] != false {
