@@ -52,25 +52,42 @@ Earlier texts stay under **Previous versions** on the topic page. **Download as 
 
 Notes, meetings, source names and the list of participants stay in the discovery. Requests created from here are listed at the end of the document with their status.
 
-## Review company context
+## Getting help from AI
 
-The **Guide me** chat starts from the goal, the group’s sources and what is marked as clear. Regia searches enabled modules using your permissions. Expand the preview to check matches before sending them to the model. The lookup itself does not call the model.
+AI is optional: everything can be done by hand. It appears when your organisation has turned it on, with the **AI** symbol next to each command. It reads, suggests and answers; you decide what to keep. The first time, it tells you what is sent to the AI service and asks whether that is fine.
 
-- Architecture and Knowledge supply matching applications, capabilities, dependencies and document excerpts.
-- Related work can include requests, projects, requirements, tasks, incidents, risks, tests and changes. Matching applications may include their latest release, versions in production and open CVEs.
-- Other active discoveries you participate in can contribute their goal and what is marked as clear. Notes and meetings in those workspaces remain excluded even for administrators.
-- Reading code requires an administrator and DevSecOps. In **Discovery settings** enter one repository per line. Use `owner/repository` for an existing GitHub connection. For public projects paste the full address, for example `https://github.com/owner/repository`. This read-only option uses GitHub’s anonymous quota without credentials and leaves pipeline collection unchanged.
-- Automatic selection prioritises confirmed application links, then relevant repository names. A single allowed repository is considered directly. You can pick one repository, look up a file or exclude code. Mention a file or function in your question to narrow the results. For public repositories follow a citation to the line at the exact revision used.
+### What comes out of a text
 
-Automatic lookup selects up to three repositories. For each, it reads up to eight files from the default branch, follows up to two reference hops and suggests up to three excerpts with commit and line numbers. Missing matches do not rule out an impact. Review refreshed evidence if sources, code or access change.
+Open a note, meeting, document or transcript and choose **Read it and tell me what comes out**. Within a minute you get facts, opinions, ideas, people to talk to and open questions, each with the sentence it comes from. Follow the link to open the text at that point.
 
-### Guide me
+- **That’s right** adds the finding to what is known about the topic, or to the leads. You can correct it or pick another topic first.
+- Discard what is not useful. Both choices can be undone.
+- **For you today** reminds you of what is still to check.
 
-Open **Guide me** inside a discovery and authorise model use for this chat. Ask, for example, “Which questions should we ask the claims manager?”. Check the citations. The chat uses up to 20 recent shared sources. Private notes stay out.
+Whoever manages the discovery can turn on **Read new material automatically** at the bottom of the meetings and material page. Personal notes are never read.
 
-Use your message to prefill a private note. Closing the chat clears its messages.
+### Tidy up a topic and prepare a meeting
 
-AI is optional. If unavailable, check Discovery settings, organisation AI settings, the **Drafts** feature and the remaining budget. Use Discovery settings to suspend only its suggestions. Disabling **Drafts** also suspends brief generation and other drafts throughout the organisation. If Regia reports a billing issue, check your provider account. Manual work remains available.
+- **Tidy up**, on a topic page, proposes a clearer text next to the current one. Edit it, use it or leave things as they are. When two areas disagree, it shows both sides and you can turn them into a choice to make.
+- **Suggest questions**, in a meeting, proposes questions for those people, based on what is still missing.
+
+### Does the product already do this?
+
+On a topic page, choose **Search the code** and write your question in plain words. For example, “Can a request be marked as urgent today?”. In a couple of minutes you get a simple answer (it is there, partly there or missing) with the points in the code where it was seen and what is uncertain. You can keep working meanwhile. The whole group sees the answer and it can be added to what is known.
+
+At least one application must have its code linked and authorised: see [Application code in Discovery](../../application-sources.md). With several repositories you can pick one. When releases are linked you can look at the version in production. An answer helps you understand; it does not replace a check by the developers.
+
+### Ask your material
+
+**Ask**, at the top, opens a conversation. It answers using only your material and shows the sentences it relied on. If the answer is not there, it says so.
+
+- When you start, you can include your personal notes, or what Regia knows about applications, documentation and projects, within what you are allowed to see.
+- Any answer can become a note, a hypothesis or part of what is known.
+- Conversations are saved, only you can see them and you can delete them.
+
+### Spending
+
+**AI in this Discovery**, at the bottom of the meetings and material page, shows this month’s spending. The initial limit is 50 dollars a month and whoever manages the discovery can change it. When it is reached AI stops and work continues by hand. The organisation’s limit applies too. In the AI settings an administrator can turn off reading, questions and code search separately.
 
 ## Two initiatives, independent decisions
 

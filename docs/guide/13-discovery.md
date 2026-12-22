@@ -14,8 +14,8 @@ In **Partecipanti**, in alto a destra, cerca la persona e scegli cosa potrà far
 
 | Ruolo | Azioni consentite |
 | --- | --- |
-| Lettore | Legge il materiale condiviso e può interrogare l’assistente per uso personale se disponibile. |
-| Collaboratore | Aggiunge note, incontri, file e piste, scrive il documento, segna le scelte e prepara le bozze di richiesta. |
+| Lettore | Legge il materiale condiviso e può fare domande all’AI, se è attiva. |
+| Collaboratore | Aggiunge note, incontri, file e piste, conferma le proposte dell’AI, cerca nel codice, scrive il documento, segna le scelte e prepara le bozze di richiesta. |
 | Collaboratore con facoltà di pubblicare | Manda anche le bozze in Demand e nei progetti, nei limiti del ruolo nella destinazione. |
 | Titolare | Gestisce anche partecipanti e archiviazione. |
 | Amministratore | Può creare spazi e configurare il modulo. Con identificativo e motivazione può ottenere accesso straordinario per 15 minuti, registrato, anche alle fonti personali. |
@@ -60,25 +60,42 @@ I testi precedenti restano in **Versioni precedenti**, nella scheda dell’argom
 
 Le note, gli incontri, i nomi delle fonti e l’elenco dei partecipanti restano nella Discovery. Le richieste nate da qui compaiono in fondo al documento con il loro stato.
 
-## Cosa trova il contesto aziendale
+## Farsi aiutare dall’AI
 
-La chat **Guidami** parte dall’obiettivo, dalle fonti del gruppo e da ciò che è segnato come chiaro. Regia cerca nei moduli attivi con i tuoi permessi. Apri **Mostra le fonti e gli estratti** per controllare i risultati prima dell’invio al modello. La ricerca iniziale non richiede una chiamata al modello.
+L’AI è facoltativa: tutto si può fare a mano. Compare se l’organizzazione l’ha attivata, con il simbolo **AI** accanto ai comandi. Legge, propone e risponde; che cosa tenere lo decidete voi. La prima volta ti dice che cosa manda al servizio AI e chiede se va bene.
 
-- In Architettura e Documenti cerca applicazioni, capability, dipendenze ed estratti della documentazione.
-- Nello storico cerca elementi pertinenti come Demand, progetti, requisiti, attività, incidenti, rischi, test e change. Per le applicazioni trovate può aggiungere ultimo rilascio, versioni in produzione e CVE aperte.
-- Delle altre Discovery attive a cui partecipi considera l’obiettivo e ciò che è segnato come chiaro. Note e incontri di quegli spazi restano esclusi, anche quando chi esegue l’analisi è amministratore.
-- Per il codice servono un amministratore e DevSecOps attivo. In **Configurazione Discovery** inserisci un repository per riga. Usa `organizzazione/repository` per un collegamento GitHub esistente. Per un progetto pubblico incolla l’indirizzo completo, per esempio `https://github.com/organizzazione/repository`. Questa seconda modalità legge il codice senza credenziali, è soggetta alla quota pubblica di GitHub e non configura la raccolta delle pipeline.
-- La selezione automatica privilegia i collegamenti confermati alle applicazioni, poi i nomi pertinenti. Un solo repository autorizzato viene considerato direttamente. Puoi scegliere un repository, cercare un percorso preciso o escludere il codice. Nella domanda puoi indicare un file o una funzione. Per i repository pubblici fai clic sulla citazione per vedere la riga nella revisione esaminata.
+### Che cosa esce da un testo
 
-La ricerca automatica interroga al massimo tre repository. Per ciascuno legge fino a otto file sul ramo principale, segue fino a due passaggi tra riferimenti e propone fino a tre estratti con revisione e numero di riga. Sono indizi per l’analisi. Un risultato vuoto non esclude un impatto. Se cambiano le fonti, il codice o i permessi, aggiorna i riscontri e rileggili.
+Apri una nota, un incontro, un documento o una trascrizione e scegli **Leggi e dimmi che cosa ne esce**. Dopo qualche decina di secondi trovi fatti, opinioni, idee, persone da sentire e domande aperte, ognuna con la frase da cui viene. **Leggi al minuto** apre il testo in quel punto.
 
-### Guidami
+- **Giusto** aggiunge la frase a quello che si sa sull’argomento, o la pista fra le piste. Prima puoi cambiarla con **Correggi** o scegliere un altro argomento.
+- **Non serve** la mette da parte. **Annulla la conferma** e **Riprendi** tornano indietro.
+- **Per te oggi** ricorda che cosa resta da controllare.
 
-Apri **Guidami** in una Discovery e autorizza l’invio per la chat. Chiedi, ad esempio, «Quali domande fare al responsabile dei sinistri?». Verifica le fonti citate. La chat usa fino a 20 fonti comuni recenti. Le note private restano escluse.
+Chi gestisce la Discovery può accendere **Leggi in automatico il materiale nuovo**, in fondo a **Incontri e materiale**. Le note personali non vengono mai lette.
 
-Con **Usa il mio messaggio come nota privata** trovi il testo già scritto nella nota, visibile solo a te finché non la condividi. Chiudendo la chat perdi i messaggi della sessione.
+### Rimettere in ordine e preparare un incontro
 
-L’assistente è facoltativo. Se è indisponibile, controlla il consenso in **Configurazione Discovery**, l’attivazione dell’AI per l’organizzazione, la funzione **Bozze** e il budget. Per sospendere solo i suggerimenti di Discovery usa le impostazioni del modulo. Disattivare **Bozze** sospende anche la generazione dei BR e delle altre bozze aziendali. Se Regia segnala un problema di fatturazione, verifica il credito presso il fornitore. Puoi continuare a lavorare manualmente.
+- **Rimetti in ordine**, nella scheda di un argomento, propone un testo più chiaro accanto a quello di adesso. Correggilo e scegli **Usa questo testo**, oppure **Lascia com’è**. Se due aree dicono cose diverse le mostra fianco a fianco e puoi farne una scelta da prendere.
+- **Proponi domande**, in un incontro, suggerisce che cosa chiedere a quelle persone partendo da ciò che ancora manca.
+
+### Il prodotto lo fa già?
+
+Nella scheda di un argomento scegli **Cerca nel codice** e scrivi la domanda in parole tue. Ad esempio, «Oggi si può segnare una richiesta come urgente?». In un paio di minuti arriva una risposta semplice, **C’è già**, **C’è in parte** o **Non c’è**, con i punti del codice dove l’ha visto e che cosa non è sicuro. Intanto puoi continuare a lavorare. La risposta la vede tutto il gruppo e si può aggiungere a quello che si sa.
+
+Serve almeno un’applicazione con il codice collegato e autorizzato: vedi [Codice applicativo in Discovery](../application-sources.md). Se i repository sono molti puoi indicare quale guardare. Se i rilasci sono collegati puoi scegliere la versione in produzione. Una risposta aiuta a capire, ma non sostituisce la verifica di chi sviluppa.
+
+### Chiedere al materiale
+
+**Chiedi**, in alto, apre una conversazione. Risponde usando solo il vostro materiale e mostra le frasi in cui ha letto. Se nel materiale la risposta non c’è, lo dice.
+
+- Puoi aggiungere le tue note personali, oppure ciò che Regia sa di applicazioni, documentazione e progetti, nei limiti di quello che puoi vedere. Lo scegli all’inizio della conversazione.
+- Con **Usa questa risposta** ne fai una nota, un’ipotesi o una frase di quello che si sa.
+- Le conversazioni restano salvate, le vedi solo tu e puoi eliminarle.
+
+### Quanto si spende
+
+In fondo a **Incontri e materiale**, **L’AI in questa Discovery** mostra la spesa del mese. Il limite iniziale è 50 dollari al mese e lo cambia chi gestisce la Discovery. Raggiunto il limite l’AI si ferma e si continua a mano. Vale anche il limite dell’organizzazione. In **Configurazione → Intelligenza artificiale → Funzioni** l’amministratore può spegnere una per una la lettura del materiale, le domande e la ricerca nel codice.
 
 ## Due proposte, due esiti
 
