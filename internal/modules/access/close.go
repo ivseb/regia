@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/access/internal/accesssql"
 	"regia/internal/modules/grc"
 	"regia/internal/platform/i18n"
 	"regia/internal/platform/sqlval"
@@ -30,18 +32,15 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 	if c.Status != "open" {
 		return nil, invalid("access.not_open", "status", "si chiudono solo le campagne aperte")
 	}
-	rows, err := tx.Query(ctx, `select id::text from access_review_items where campaign_id = $1 and decision = 'pending'`, c.ID)
-	if err != nil {
-		return nil, err
-	}
-	pending, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	q := accesssql.New(tx)
+	pending, err := q.PendingItemIDs(ctx, c.ID)
 	if err != nil {
 		return nil, err
 	}
 	auto := map[string]int{}
 	if len(pending) > 0 {
-		if _, err := tx.Exec(ctx, `update access_review_items set decision = $2, auto_decided = true, decided_by = $3, decided_at = now()
-			where id = any($1::uuid[])`, pending, c.Undecided, sqlval.Nullable(a.MemberID)); err != nil {
+		if err := q.SetAutoDecision(ctx, accesssql.SetAutoDecisionParams{Ids: pending, Decision: c.Undecided,
+			DecidedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 			return nil, err
 		}
 		if c.Undecided == "revoke" {
@@ -61,13 +60,13 @@ func (s *Service) Close(ctx context.Context, tx pgx.Tx, a engine.Actor, ref stri
 			}
 		}
 	}
-	if _, err := tx.Exec(ctx, `update access_campaigns set status = 'closed', closed_by = $2, closed_at = now() where id = $1`, c.ID, sqlval.Nullable(a.MemberID)); err != nil {
+	if err := q.CloseCampaign(ctx, accesssql.CloseCampaignParams{ID: c.ID, ClosedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
 		return nil, err
 	}
 	if err := s.recordEvidence(ctx, tx, a, c); err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, a, "access.campaign.close", c.ID, map[string]any{"auto_decided": len(pending), "undecided": c.Undecided, "outcomes": auto}); err != nil {
+	if err := audited(ctx, tx, a, "access.campaign.close", c.ID, campaignClosedPayload{AutoDecided: len(pending), Undecided: c.Undecided, Outcomes: auto}); err != nil {
 		return nil, err
 	}
 	return s.load(ctx, tx, a, c.ID, false)
@@ -79,16 +78,10 @@ type summary struct {
 }
 
 func countItems(ctx context.Context, tx pgx.Tx, campaignID string, appID *string) (summary, error) {
-	var m summary
-	err := tx.QueryRow(ctx, `select count(*), count(*) filter (where decision = 'keep' and not auto_decided), count(*) filter (where decision = 'revoke' and not auto_decided),
-		count(*) filter (where auto_decided), count(*) filter (where auto_decided and decision = 'keep'), count(*) filter (where auto_decided and decision = 'revoke'),
-		count(*) filter (where outcome in ('applied', 'gone', 'idp_done', 'app_verified', 'manual_done')),
-		count(*) filter (where outcome = 'idp_todo'), count(*) filter (where outcome = 'app_requested'),
-		count(*) filter (where outcome = 'to_apply'), count(*) filter (where outcome = 'failed'),
-		count(distinct coalesce(decided_by, reviewer_id))
-		from access_review_items where campaign_id = $1 and ($2::uuid is null or application_id = $2::uuid)`, campaignID, appID).
-		Scan(&m.Total, &m.Keep, &m.Revoke, &m.Auto, &m.AutoKeep, &m.AutoRevoke, &m.Applied, &m.IdP, &m.App, &m.ToApply, &m.Failed, &m.Reviewers)
-	return m, err
+	r, err := accesssql.New(tx).CountItems(ctx, accesssql.CountItemsParams{CampaignID: campaignID, AppID: appID})
+	return summary{Total: int(r.Total), Keep: int(r.Keep), Revoke: int(r.Revoke), Auto: int(r.Auto), AutoKeep: int(r.AutoKeep),
+		AutoRevoke: int(r.AutoRevoke), Applied: int(r.Applied), IdP: int(r.Idp), App: int(r.App), ToApply: int(r.ToApply),
+		Failed: int(r.Failed), Reviewers: int(r.Reviewers)}, err
 }
 
 // recordEvidence registra l'evidenza della campagna (una per applicazione nelle campagne sulle
@@ -171,8 +164,11 @@ func setEvidence(ctx context.Context, tx pgx.Tx, id string, refs []EvidenceRef, 
 	if refs == nil {
 		refs = []EvidenceRef{}
 	}
-	_, err := tx.Exec(ctx, `update access_campaigns set evidence = $2, evidence_note = $3 where id = $1`, id, refs, note)
-	return err
+	evidence, err := json.Marshal(refs)
+	if err != nil {
+		return err
+	}
+	return accesssql.New(tx).SetCampaignEvidence(ctx, accesssql.SetCampaignEvidenceParams{ID: id, Evidence: evidence, EvidenceNote: note})
 }
 
 // ExportCSV è lo storico della campagna per l'auditor: una riga per voce, con decisione ed esito.

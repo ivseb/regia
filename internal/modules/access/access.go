@@ -19,6 +19,7 @@ package access
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"regexp"
 	"strconv"
@@ -28,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/access/internal/accesssql"
 	"regia/internal/modules/grc"
 	"regia/internal/platform/db"
 	"regia/internal/platform/rbac"
@@ -183,48 +185,21 @@ func person(id, name *string) *Person {
 	return &Person{ID: *id, Name: n}
 }
 
-const campaignSelect = `
-	select c.id, c.number, c.kind, c.title, c.description, c.status, c.scope, c.default_reviewer_id, dr.display_name,
-	       c.reviewers, to_char(c.due_on, 'YYYY-MM-DD'), c.reminder_days, c.undecided, c.evidence_valid_days, c.evidence, c.evidence_note,
-	       c.created_by, cb.display_name, c.created_at, c.launched_by, lb.display_name, c.launched_at, c.closed_by, xb.display_name, c.closed_at,
-	       c.status = 'open' and c.due_on is not null and c.due_on < current_date,
-	       (select jsonb_build_object(
-	          'total', count(*),
-	          'pending', count(*) filter (where i.decision = 'pending'),
-	          'keep', count(*) filter (where i.decision = 'keep'),
-	          'revoke', count(*) filter (where i.decision = 'revoke'),
-	          'auto_keep', count(*) filter (where i.decision = 'keep' and i.auto_decided),
-	          'auto_revoke', count(*) filter (where i.decision = 'revoke' and i.auto_decided),
-	          'applied', count(*) filter (where i.outcome in ('applied', 'idp_done', 'app_verified', 'manual_done', 'gone')),
-	          'to_apply', count(*) filter (where i.outcome = 'to_apply'),
-	          'idp_todo', count(*) filter (where i.outcome = 'idp_todo'),
-	          'app_requested', count(*) filter (where i.outcome = 'app_requested'),
-	          'failed', count(*) filter (where i.outcome = 'failed'),
-	          'reviewers', count(distinct i.reviewer_id),
-	          'unassigned', count(*) filter (where i.reviewer_id is null and i.decision = 'pending'))
-	        from access_review_items i where i.campaign_id = c.id),
-	       (select count(*) from access_review_items i where i.campaign_id = c.id and i.reviewer_id = $1::uuid and i.decision = 'pending'),
-	       coalesce((select jsonb_object_agg(r.key, m.display_name) from jsonb_each_text(c.reviewers) r
-	                 join members m on m.id = r.value::uuid), '{}')
-	from access_campaigns c
-	left join members dr on dr.tenant_id = c.tenant_id and dr.id = c.default_reviewer_id
-	left join members cb on cb.tenant_id = c.tenant_id and cb.id = c.created_by
-	left join members lb on lb.tenant_id = c.tenant_id and lb.id = c.launched_by
-	left join members xb on xb.tenant_id = c.tenant_id and xb.id = c.closed_by`
-
-func scanCampaign(row pgx.Row) (*Campaign, error) {
-	var c Campaign
-	var drID, drName, cbID, cbName, lbID, lbName, xbID, xbName *string
-	var counts []byte
-	if err := row.Scan(&c.ID, &c.Number, &c.Kind, &c.Title, &c.Description, &c.Status, &c.Scope, &drID, &drName,
-		&c.Reviewers, &c.DueOn, &c.ReminderDays, &c.Undecided, &c.EvidenceValidDays, &c.Evidence, &c.EvidenceNote,
-		&cbID, &cbName, &c.CreatedAt, &lbID, &lbName, &c.LaunchedAt, &xbID, &xbName, &c.ClosedAt, &c.Overdue,
-		&counts, &c.Mine, &c.ReviewerNames); err != nil {
-		return nil, err
-	}
-	c.DefaultReviewer, c.CreatedBy, c.LaunchedBy, c.ClosedBy = person(drID, drName), person(cbID, cbName), person(lbID, lbName), person(xbID, xbName)
-	if err := jsonUnmarshal(counts, &c.Counts); err != nil {
-		return nil, err
+// campaignOf costruisce la campagna da una riga di lettura (elenco, per riferimento o con blocco: stesse colonne).
+func campaignOf(r accesssql.ListCampaignsRow) (*Campaign, error) {
+	c := &Campaign{ID: r.ID, Number: int(r.Number), Kind: r.Kind, Title: r.Title, Description: r.Description, Status: r.Status,
+		DefaultReviewer: person(r.DefaultReviewerID, r.DefaultReviewerName), DueOn: r.DueOn, ReminderDays: int(r.ReminderDays),
+		Undecided: r.Undecided, EvidenceValidDays: int(r.EvidenceValidDays), EvidenceNote: r.EvidenceNote,
+		CreatedBy: person(r.CreatedBy, r.CreatedByName), CreatedAt: r.CreatedAt, LaunchedBy: person(r.LaunchedBy, r.LaunchedByName),
+		LaunchedAt: r.LaunchedAt, ClosedBy: person(r.ClosedBy, r.ClosedByName), ClosedAt: r.ClosedAt,
+		Overdue: r.Overdue != nil && *r.Overdue, Mine: int(r.Mine)}
+	for _, f := range []struct {
+		raw []byte
+		to  any
+	}{{r.Scope, &c.Scope}, {r.Reviewers, &c.Reviewers}, {r.Evidence, &c.Evidence}, {r.ReviewerNames, &c.ReviewerNames}, {r.Counts, &c.Counts}} {
+		if err := jsonUnmarshal(f.raw, f.to); err != nil {
+			return nil, err
+		}
 	}
 	normScope(&c.Scope)
 	if c.Reviewers == nil {
@@ -233,7 +208,7 @@ func scanCampaign(row pgx.Row) (*Campaign, error) {
 	if c.Evidence == nil {
 		c.Evidence = []EvidenceRef{}
 	}
-	return &c, nil
+	return c, nil
 }
 
 func normScope(s *Scope) {
@@ -246,50 +221,62 @@ func normScope(s *Scope) {
 
 // List elenca le campagne: tutte a chi le gestisce o le audita, a un revisore quelle in cui ha voci.
 func (s *Service) List(ctx context.Context, tx pgx.Tx, a engine.Actor) ([]Campaign, error) {
-	where := ` where c.status <> 'draft' and exists (select 1 from access_review_items i where i.campaign_id = c.id and i.reviewer_id = $1::uuid)`
-	if CanSeeCampaigns(a) {
-		where = ` where true`
-		if !canManage(a) {
-			where += ` and c.status <> 'draft'`
-		}
-	}
-	rows, err := tx.Query(ctx, campaignSelect+where+` order by (c.status = 'closed'), c.number desc limit 500`, sqlval.Nullable(a.MemberID))
+	rows, err := accesssql.New(tx).ListCampaigns(ctx, accesssql.ListCampaignsParams{Viewer: sqlval.OptionalString(a.MemberID),
+		OnlyMine: !CanSeeCampaigns(a), WithDrafts: canManage(a)})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Campaign{}
-	for rows.Next() {
-		c, err := scanCampaign(rows)
+	for _, r := range rows {
+		c, err := campaignOf(r)
 		if err != nil {
 			return nil, err
 		}
 		c.CanManage = canManage(a)
 		out = append(out, *c)
 	}
-	return out, rows.Err()
+	return out, nil
+}
+
+// readCampaign legge una campagna per numero o identificativo; con lock blocca la riga fino alla fine della transazione.
+func readCampaign(ctx context.Context, tx pgx.Tx, viewer, ref string, lock bool) (*Campaign, error) {
+	p := accesssql.CampaignByRefParams{Viewer: sqlval.OptionalString(viewer)}
+	if n, err := strconv.Atoi(ref); err == nil && n > 0 {
+		// Il numero arriva dall'URL: fuori dall'intervallo di un intero a 32 bit la lettura fallisce, non cerca un altro numero.
+		v, err := sqlval.Int32(n)
+		if err != nil {
+			return nil, err
+		}
+		p.Number = &v
+	} else if validID(ref) {
+		p.ID = &ref
+	} else {
+		return nil, engine.ErrNotFound
+	}
+	q := accesssql.New(tx)
+	var row accesssql.ListCampaignsRow
+	var err error
+	if lock {
+		var r accesssql.CampaignByRefForUpdateRow
+		r, err = q.CampaignByRefForUpdate(ctx, accesssql.CampaignByRefForUpdateParams(p))
+		row = accesssql.ListCampaignsRow(r)
+	} else {
+		var r accesssql.CampaignByRefRow
+		r, err = q.CampaignByRef(ctx, p)
+		row = accesssql.ListCampaignsRow(r)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, engine.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return campaignOf(row)
 }
 
 // load legge una campagna per numero o identificativo, con il controllo di lettura.
 func (s *Service) load(ctx context.Context, tx pgx.Tx, a engine.Actor, ref string, lock bool) (*Campaign, error) {
-	ref = strings.TrimSpace(ref)
-	var where string
-	var arg any
-	if n, err := strconv.Atoi(ref); err == nil && n > 0 {
-		where, arg = ` where c.number = $2`, n
-	} else if validID(ref) {
-		where, arg = ` where c.id = $2::uuid`, ref
-	} else {
-		return nil, engine.ErrNotFound
-	}
-	q := campaignSelect + where
-	if lock {
-		q += ` for update of c`
-	}
-	c, err := scanCampaign(tx.QueryRow(ctx, q, sqlval.Nullable(a.MemberID), arg))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, engine.ErrNotFound
-	}
+	c, err := readCampaign(ctx, tx, a.MemberID, strings.TrimSpace(ref), lock)
 	if err != nil {
 		return nil, err
 	}
@@ -298,9 +285,8 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, a engine.Actor, ref strin
 		return c, nil
 	}
 	if c.Status != "draft" {
-		var mine bool
-		if err := tx.QueryRow(ctx, `select exists (select 1 from access_review_items where campaign_id = $1 and reviewer_id = $2::uuid)`,
-			c.ID, sqlval.Nullable(a.MemberID)).Scan(&mine); err != nil {
+		mine, err := accesssql.New(tx).ReviewerHasItems(ctx, accesssql.ReviewerHasItemsParams{CampaignID: c.ID, Viewer: sqlval.OptionalString(a.MemberID)})
+		if err != nil {
 			return nil, err
 		}
 		if mine {
@@ -457,8 +443,8 @@ func activeMember(ctx context.Context, tx pgx.Tx, id, field string) error {
 	if !validID(id) {
 		return invalid("validation.access.reviewer", field, "revisore inesistente o non attivo")
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from members where id = $1 and status = 'active' and account_id is not null)`, id).Scan(&ok); err != nil {
+	ok, err := accesssql.New(tx).ActiveReviewerExists(ctx, id)
+	if err != nil {
 		return err
 	}
 	if !ok {
@@ -486,28 +472,40 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, a engine.Actor, in Camp
 	if err := s.applyInput(ctx, tx, c, in, true); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(hashtext('access_campaigns:' || app_tenant()::text))"); err != nil {
+	q := accesssql.New(tx)
+	if err := q.LockCampaignNumbers(ctx); err != nil {
 		return nil, err
 	}
 	id := db.NewID()
-	if _, err := tx.Exec(ctx, `insert into access_campaigns (tenant_id, id, number, kind, title, description, scope, default_reviewer_id, reviewers,
-		due_on, reminder_days, undecided, evidence_valid_days, created_by)
-		values (app_tenant(), $1, (select coalesce(max(number), 0) + 1 from access_campaigns), $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12)`,
-		id, c.Kind, c.Title, c.Description, c.Scope, personID(c.DefaultReviewer), c.Reviewers, c.DueOn, c.ReminderDays, c.Undecided,
-		c.EvidenceValidDays, sqlval.Nullable(a.MemberID)); err != nil {
+	scope, reviewers, err := campaignJSON(c)
+	if err != nil {
 		return nil, err
 	}
-	if err := audited(ctx, tx, a, "access.campaign.create", id, map[string]any{"kind": c.Kind}); err != nil {
+	if err := q.InsertCampaign(ctx, accesssql.InsertCampaignParams{ID: id, Kind: c.Kind, Title: c.Title, Description: c.Description,
+		Scope: scope, DefaultReviewerID: defaultReviewerID(c), Reviewers: reviewers, DueOn: c.DueOn, ReminderDays: int32(c.ReminderDays),
+		Undecided: c.Undecided, EvidenceValidDays: int32(c.EvidenceValidDays), CreatedBy: sqlval.OptionalString(a.MemberID)}); err != nil {
+		return nil, err
+	}
+	if err := audited(ctx, tx, a, "access.campaign.create", id, campaignCreatedPayload{Kind: c.Kind}); err != nil {
 		return nil, err
 	}
 	return s.load(ctx, tx, a, id, false)
 }
 
-func personID(p *Person) any {
-	if p == nil {
+func defaultReviewerID(c *Campaign) *string {
+	if c.DefaultReviewer == nil {
 		return nil
 	}
-	return p.ID
+	return &c.DefaultReviewer.ID
+}
+
+// campaignJSON serializza perimetro e revisori, le due colonne JSON che la campagna riscrive.
+func campaignJSON(c *Campaign) (scope, reviewers []byte, err error) {
+	if scope, err = json.Marshal(c.Scope); err != nil {
+		return nil, nil, err
+	}
+	reviewers, err = json.Marshal(c.Reviewers)
+	return scope, reviewers, err
 }
 
 // Update modifica una campagna: tutto in bozza; titolo, descrizione, scadenza, promemoria e
@@ -526,10 +524,13 @@ func (s *Service) Update(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if err := s.applyInput(ctx, tx, c, in, c.Status == "draft"); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `update access_campaigns set title = $2, description = $3, scope = $4, default_reviewer_id = $5, reviewers = $6,
-		due_on = $7::date, reminder_days = $8, undecided = $9, evidence_valid_days = $10,
-		overdue_noticed_on = case when $7::date is distinct from due_on then null else overdue_noticed_on end where id = $1`,
-		c.ID, c.Title, c.Description, c.Scope, personID(c.DefaultReviewer), c.Reviewers, c.DueOn, c.ReminderDays, c.Undecided, c.EvidenceValidDays); err != nil {
+	scope, reviewers, err := campaignJSON(c)
+	if err != nil {
+		return nil, err
+	}
+	if err := accesssql.New(tx).UpdateCampaign(ctx, accesssql.UpdateCampaignParams{ID: c.ID, Title: c.Title, Description: c.Description,
+		Scope: scope, DefaultReviewerID: defaultReviewerID(c), Reviewers: reviewers, DueOn: c.DueOn, ReminderDays: int32(c.ReminderDays),
+		Undecided: c.Undecided, EvidenceValidDays: int32(c.EvidenceValidDays)}); err != nil {
 		return nil, err
 	}
 	if err := audited(ctx, tx, a, "access.campaign.update", c.ID, nil); err != nil {
@@ -550,12 +551,12 @@ func (s *Service) Delete(ctx context.Context, tx pgx.Tx, a engine.Actor, ref str
 	if c.Status != "draft" {
 		return invalid("access.not_draft", "status", "si cancellano solo le bozze: una campagna lanciata resta nello storico")
 	}
-	if _, err := tx.Exec(ctx, "delete from access_campaigns where id = $1", c.ID); err != nil {
+	if err := accesssql.New(tx).DeleteCampaign(ctx, c.ID); err != nil {
 		return err
 	}
-	return audited(ctx, tx, a, "access.campaign.delete", c.ID, map[string]any{"number": c.Number})
+	return audited(ctx, tx, a, "access.campaign.delete", c.ID, campaignDeletedPayload{Number: c.Number})
 }
 
-func audited(ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload map[string]any) error {
+func audited(ctx context.Context, tx pgx.Tx, a engine.Actor, action, id string, payload any) error {
 	return auditAppend(ctx, tx, a, action, "access_campaign", id, payload)
 }

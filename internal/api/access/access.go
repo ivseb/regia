@@ -20,6 +20,26 @@ import (
 	"regia/internal/platform/strictjson"
 )
 
+// itemsBody è la risposta degli elenchi semplici.
+type itemsBody[E any] struct {
+	Items []E `json:"items"`
+}
+
+func itemsOf[E any](items []E) itemsBody[E] { return itemsBody[E]{Items: items} }
+
+// campaignsBody è l'elenco delle campagne con ciò che la pagina può fare: can_see_all dice se chi legge le vede tutte
+// o solo quelle in cui ha voci.
+type campaignsBody struct {
+	Items     []access.Campaign `json:"items"`
+	CanManage bool              `json:"can_manage"`
+	CanSeeAll bool              `json:"can_see_all"`
+}
+
+type applicationsBody struct {
+	Items     []access.AppSummary `json:"items"`
+	CanImport bool                `json:"can_import"`
+}
+
 // maxAccountsBody: un import di 50.000 conti sta comodo in 20 MB.
 const maxAccountsBody = 20 << 20
 
@@ -122,7 +142,7 @@ func (s *Server) adminExpiring(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.AdminError(w, r, err)
 		return
 	}
-	shared.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	shared.WriteJSON(w, http.StatusOK, itemsOf(items))
 }
 
 func (s *Server) accList(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
@@ -130,7 +150,7 @@ func (s *Server) accList(w http.ResponseWriter, r *http.Request, p *auth.Princip
 		items, err := s.AccessService.List(r.Context(), tx, shared.ActorOf(r, p))
 		a := shared.ActorOf(r, p)
 		// can_see_all: chi non le vede tutte legge solo le campagne con voci sue, e la pagina lo dice.
-		return map[string]any{"items": items, "can_manage": a.Has(rbac.AccessReview), "can_see_all": access.CanSeeCampaigns(a)}, err
+		return campaignsBody{Items: items, CanManage: a.Has(rbac.AccessReview), CanSeeAll: access.CanSeeCampaigns(a)}, err
 	})
 }
 
@@ -181,7 +201,7 @@ func (s *Server) accClose(w http.ResponseWriter, r *http.Request, p *auth.Princi
 func (s *Server) accMine(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.AccessService.Mine(r.Context(), tx, shared.ActorOf(r, p))
-		return map[string]any{"items": items}, err
+		return itemsOf(items), err
 	})
 }
 
@@ -190,7 +210,7 @@ func (s *Server) accItems(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	f := access.ItemFilter{Reviewer: q.Get("reviewer"), Decision: q.Get("decision"), Outcome: q.Get("outcome"), Kind: q.Get("kind"), Q: q.Get("q")}
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.AccessService.Items(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), f)
-		return map[string]any{"items": items}, err
+		return itemsOf(items), err
 	})
 }
 
@@ -248,7 +268,7 @@ func (s *Server) accApps(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		a := shared.ActorOf(r, p)
 		items, err := s.AccessService.Applications(r.Context(), tx, a)
-		return map[string]any{"items": items, "can_import": a.Has(rbac.AccessReview) || a.Has(rbac.AccessImport)}, err
+		return applicationsBody{Items: items, CanImport: a.Has(rbac.AccessReview) || a.Has(rbac.AccessImport)}, err
 	})
 }
 
@@ -261,7 +281,7 @@ func (s *Server) accAccounts(w http.ResponseWriter, r *http.Request, p *auth.Pri
 func (s *Server) accHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		items, err := s.AccessService.History(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("app"))
-		return map[string]any{"items": items}, err
+		return itemsOf(items), err
 	})
 }
 

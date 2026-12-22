@@ -97,6 +97,7 @@ linters:
           allow:
             - regia/internal/modules/grc$ # Le revisioni degli accessi producono evidenze automatiche per i controlli.
             - regia/internal/modules/identityrules$ # Il giro periodico revoca gli incarichi non confermati entro la scadenza.
+            - regia/internal/modules/access/internal/accesssql$ # Query di campagne, voci, conti delle applicazioni e giro periodico.
         change:
           list-mode: lax
           files: ["${base-path}/internal/modules/change/*.go"]

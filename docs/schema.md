@@ -98,6 +98,7 @@ rappresentare anche un valore SQL nullo, usa `sqlc.narg`.
 | Cataloghi dei requisiti, matrice, celle, verifiche e deroghe | [reqsql](../internal/modules/requirements/internal/reqsql) |
 | Applicazioni, capacità, relazioni, impatti, diagrammi e tecnologie | [archsql](../internal/modules/architecture/internal/archsql) |
 | Valutazioni, modelli e tipi di verifica | [reviewsql](../internal/modules/reviews/internal/reviewsql) |
+| Campagne di revisione degli accessi, voci, conti delle applicazioni e giro periodico | [accesssql](../internal/modules/access/internal/accesssql) |
 | Cabina di regia, beneficio atteso, classifica, scenari e scorecard | [portfoliosql](../internal/modules/portfolio/internal/portfoliosql) |
 | Programmi, bug condivisi, pubblicazioni e incarichi | [programsql](../internal/modules/programs/internal/programsql) |
 | Riorganizzazioni, anteprima del perimetro e storia degli accessi | [reorgsql](../internal/modules/reorg/internal/reorgsql) |

@@ -44,7 +44,8 @@ if [ "$#" -eq 0 ]; then
         vendorsql \
         sectestsql \
         continuitysql \
-        docplansql
+        docplansql \
+        accesssql
 fi
 # Verificare anche i file rimasti dopo la rimozione di una query. In modalità
 # di controllo si confronta il codice senza riscrivere il worktree.
@@ -90,6 +91,7 @@ for name do
         sectestsql) dir="internal/modules/sectest/internal/$name" ;;
         continuitysql) dir="internal/modules/continuity/internal/$name" ;;
         docplansql) dir="internal/modules/docplan/internal/$name" ;;
+        accesssql) dir="internal/modules/access/internal/$name" ;;
         approvalsql|policysql) dir="internal/engine/approval/internal/$name" ;;
         *) echo "$name" >&2; exit 1 ;;
     esac
