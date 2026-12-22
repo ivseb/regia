@@ -69,15 +69,9 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err := core.Lock(ctx, tx, "dso/inventario/"+strings.ToLower(source)); err != nil {
 		return nil, err
 	}
-	origin := ""
-	if in.CreateApplications {
-		origin = "third_party"
-		if o := strings.TrimSpace(in.Origin); o != "" {
-			var ok bool
-			if origin, ok = architecture.NormOrigin(o); !ok {
-				return nil, engine.InvalidValue("origin", "origine non ammessa (internal, third_party)")
-			}
-		}
+	origin, err := inventoryOrigin(in)
+	if err != nil {
+		return nil, err
 	}
 	out := &InventoryResult{Source: source, Created: []string{}, Restored: []string{}, Archived: []string{},
 		ApplicationsCreated: []string{}, ApplicationsRetired: []string{}, ApplicationsRestored: []string{}}
@@ -91,57 +85,14 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 			continue
 		}
 		declared[strings.ToLower(name)] = true
-		existed, err := deploysql.New(tx).ServiceNameExists(ctx, name)
-		if err != nil {
+		if err := s.syncDeclaredService(ctx, tx, actor, in, sv, name, source, origin, out); err != nil {
 			return nil, err
-		}
-		decl := sv.Service
-		if in.CreateApplications {
-			code, created, err := s.inventoryApplication(ctx, tx, actor, sv, name, source, origin)
-			if err != nil {
-				return nil, err
-			}
-			decl.Application = code
-			if created != "" {
-				out.ApplicationsCreated = append(out.ApplicationsCreated, created)
-			}
-		}
-		ref, err := s.EnsureService(ctx, tx, actor, decl, "pipeline", false)
-		if err != nil {
-			return nil, err
-		}
-		if !existed {
-			out.Created = append(out.Created, ref.Name)
-		}
-		restored, err := deploysql.New(tx).RestoreInventoryService(ctx, deploysql.RestoreInventoryServiceParams{ID: ref.ID, Source: &source})
-		if err != nil {
-			return nil, err
-		}
-		if restored {
-			out.Restored = append(out.Restored, ref.Name)
-			if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.service.restore", "service", ref.ID, inventorySourceAudit{By: "inventory", Source: source}); err != nil {
-				return nil, err
-			}
 		}
 	}
 	out.Declared = len(declared)
 
-	spariti, err := deploysql.New(tx).InventoryServicesActive(ctx, &source)
-	if err != nil {
+	if err := s.archiveUndeclared(ctx, tx, actor, source, declared, out); err != nil {
 		return nil, err
-	}
-	note := "Non è più dichiarato nell'inventario «" + source + "»"
-	for _, r := range spariti {
-		if declared[strings.ToLower(r.Name)] {
-			continue
-		}
-		if err := deploysql.New(tx).ArchiveInventoryService(ctx, deploysql.ArchiveInventoryServiceParams{ID: r.ID, ArchivedNote: &note}); err != nil {
-			return nil, err
-		}
-		if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.service.archive", "service", r.ID, inventoryArchiveAudit{By: "inventory", Source: source, Note: note}); err != nil {
-			return nil, err
-		}
-		out.Archived = append(out.Archived, r.Name)
 	}
 	if in.CreateApplications {
 		if err := s.inventoryLifecycle(ctx, tx, actor, source, out); err != nil {
@@ -154,6 +105,79 @@ func (s *Service) SyncInventory(ctx context.Context, tx pgx.Tx, actor engine.Act
 	sort.Strings(out.ApplicationsRetired)
 	sort.Strings(out.ApplicationsRestored)
 	return out, nil
+}
+
+// inventoryOrigin è l'origine delle applicazioni create dall'inventario (vuota se non ne crea).
+func inventoryOrigin(in ServiceInventory) (string, error) {
+	origin := ""
+	if in.CreateApplications {
+		origin = "third_party"
+		if o := strings.TrimSpace(in.Origin); o != "" {
+			var ok bool
+			if origin, ok = architecture.NormOrigin(o); !ok {
+				return "", engine.InvalidValue("origin", "origine non ammessa (internal, third_party)")
+			}
+		}
+	}
+	return origin, nil
+}
+
+// syncDeclaredService censisce un servizio dichiarato dall'inventario, con la sua applicazione se
+// richiesta, e lo ripristina se l'inventario l'aveva archiviato.
+func (s *Service) syncDeclaredService(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ServiceInventory, sv InventoryService, name, source, origin string, out *InventoryResult) error {
+	existed, err := deploysql.New(tx).ServiceNameExists(ctx, name)
+	if err != nil {
+		return err
+	}
+	decl := sv.Service
+	if in.CreateApplications {
+		code, created, err := s.inventoryApplication(ctx, tx, actor, sv, name, source, origin)
+		if err != nil {
+			return err
+		}
+		decl.Application = code
+		if created != "" {
+			out.ApplicationsCreated = append(out.ApplicationsCreated, created)
+		}
+	}
+	ref, err := s.EnsureService(ctx, tx, actor, decl, "pipeline", false)
+	if err != nil {
+		return err
+	}
+	if !existed {
+		out.Created = append(out.Created, ref.Name)
+	}
+	restored, err := deploysql.New(tx).RestoreInventoryService(ctx, deploysql.RestoreInventoryServiceParams{ID: ref.ID, Source: &source})
+	if err != nil {
+		return err
+	}
+	if restored {
+		out.Restored = append(out.Restored, ref.Name)
+		return core.AuditDeployPayload(ctx, tx, actor, "devsecops.service.restore", "service", ref.ID, inventorySourceAudit{By: "inventory", Source: source})
+	}
+	return nil
+}
+
+// archiveUndeclared archivia i servizi attivi della fonte che l'inventario non dichiara più.
+func (s *Service) archiveUndeclared(ctx context.Context, tx pgx.Tx, actor engine.Actor, source string, declared map[string]bool, out *InventoryResult) error {
+	spariti, err := deploysql.New(tx).InventoryServicesActive(ctx, &source)
+	if err != nil {
+		return err
+	}
+	note := "Non è più dichiarato nell'inventario «" + source + "»"
+	for _, r := range spariti {
+		if declared[strings.ToLower(r.Name)] {
+			continue
+		}
+		if err := deploysql.New(tx).ArchiveInventoryService(ctx, deploysql.ArchiveInventoryServiceParams{ID: r.ID, ArchivedNote: &note}); err != nil {
+			return err
+		}
+		if err := core.AuditDeployPayload(ctx, tx, actor, "devsecops.service.archive", "service", r.ID, inventoryArchiveAudit{By: "inventory", Source: source, Note: note}); err != nil {
+			return err
+		}
+		out.Archived = append(out.Archived, r.Name)
+	}
+	return nil
 }
 
 // inventoryApplication dà il codice dell'applicazione del servizio, creandola nel catalogo se non c'è
