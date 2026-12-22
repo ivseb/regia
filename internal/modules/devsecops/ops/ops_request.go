@@ -264,18 +264,9 @@ func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *OpsTarget, branch
 		t.version, err = q.RunningVersionForRebuild(ctx, t.svc.ID)
 		return err
 	case OpsRerun, OpsCloseUpdate, OpsMergeUpdate:
-		if update != "" {
-			u, err := q.OpenDependencyUpdate(ctx, opssql.OpenDependencyUpdateParams{UpdateID: update, ServiceID: t.svc.ID})
-			t.updateID, branch = u.ID, u.Ref
-			if errors.Is(err, pgx.ErrNoRows) {
-				return engine.InvalidCode("validation.devsecops.ops_update_closed", "update", "l'aggiornamento è chiuso")
-			}
-			if err != nil {
-				return err
-			}
-		}
-		if branch == "" {
-			return engine.Required("branch", "indica il ramo")
+		var err error
+		if branch, err = updateBranch(ctx, q, t, branch, update); err != nil {
+			return err
 		}
 	default:
 		return nil
@@ -296,6 +287,29 @@ func (o *Ops) resolveBranch(ctx context.Context, tx pgx.Tx, t *OpsTarget, branch
 	if state != "open" && state != "draft" {
 		return engine.InvalidCode("validation.devsecops.ops_update_closed", "branch", "il ramo è già unito o chiuso")
 	}
+	return checkMergeable(ctx, q, t, state, kind)
+}
+
+// updateBranch ricava il ramo dall'aggiornamento di dipendenze indicato; senza aggiornamento serve il ramo.
+func updateBranch(ctx context.Context, q *opssql.Queries, t *OpsTarget, branch, update string) (string, error) {
+	if update != "" {
+		u, err := q.OpenDependencyUpdate(ctx, opssql.OpenDependencyUpdateParams{UpdateID: update, ServiceID: t.svc.ID})
+		t.updateID, branch = u.ID, u.Ref
+		if errors.Is(err, pgx.ErrNoRows) {
+			return branch, engine.InvalidCode("validation.devsecops.ops_update_closed", "update", "l'aggiornamento è chiuso")
+		}
+		if err != nil {
+			return branch, err
+		}
+	}
+	if branch == "" {
+		return branch, engine.Required("branch", "indica il ramo")
+	}
+	return branch, nil
+}
+
+// checkMergeable controlla che chiudere o unire la proposta sia possibile.
+func checkMergeable(ctx context.Context, q *opssql.Queries, t *OpsTarget, state, kind string) error {
 	if t.Kind != OpsCloseUpdate && t.Kind != OpsMergeUpdate {
 		return nil
 	}
