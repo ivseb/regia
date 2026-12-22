@@ -11,6 +11,7 @@ import (
 	"regia/internal/platform/db"
 )
 
+// conditionFacts elenca i fatti che un tipo di elemento (`type`) offre alle condizioni, con un elemento d'esempio se esiste.
 func (s *Server) conditionFacts(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	typ := r.URL.Query().Get("type")
 	var facts []engine.FactInfo
@@ -30,6 +31,8 @@ func (s *Server) conditionFacts(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, conditionFactsResponse{facts, sample})
 }
 
+// countCondition dice su quanti elementi, tra quelli che chi chiama può leggere, una condizione è vera (di un tipo, o di tutti se vuoto).
+// Una condizione vuota è vera per tutti; con una condizione non valida risponde con l'errore e non conta.
 func (s *Server) countCondition(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Condition string `json:"condition"`

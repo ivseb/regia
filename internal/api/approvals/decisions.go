@@ -11,6 +11,8 @@ import (
 	"regia/internal/platform/db"
 )
 
+// inbox elenca i passi di approvazione che chi chiama può decidere, direttamente o per delega.
+// Con `type=change` solo quelli dei cambiamenti.
 func (s *Server) inbox(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var items []approval.InboxItem
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
@@ -29,6 +31,8 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request, p *auth.Principal
 	shared.WriteJSON(w, http.StatusOK, inboxResponse{Items: items})
 }
 
+// decide registra la decisione di chi chiama su un passo di approvazione, con un commento e le eventuali condizioni.
+// Se il passo chiude la richiesta, lo stato avanza.
 func (s *Server) decide(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in decideRequest
 	if !shared.DecodeJSON(w, r, &in) {

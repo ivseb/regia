@@ -53,6 +53,8 @@ func policyJSON[T any](s *Server, w http.ResponseWriter, r *http.Request, p *aut
 	}
 }
 
+// listApprovalPolicies elenca le politiche di approvazione attive, con il «dove» si applicano, chi le amministra e se chi chiama può modificarle.
+// Si filtra con `process`, `stage` o `area`.
 func (s *Server) listApprovalPolicies(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := approval.PolicyFilter{Process: q.Get("process"), Stage: q.Get("stage"), Area: q.Get("area")}
@@ -62,6 +64,7 @@ func (s *Server) listApprovalPolicies(w http.ResponseWriter, r *http.Request, p 
 	})
 }
 
+// approvalPolicyApprovers elenca i ruoli, gli organi e i gruppi che si possono scegliere come approvatori in una politica.
 func (s *Server) approvalPolicyApprovers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (policyApproversResponse, error) {
 		roles, bodies, groups, err := approval.Approvers(r.Context(), tx, shared.ActorOf(r, p))
@@ -69,12 +72,14 @@ func (s *Server) approvalPolicyApprovers(w http.ResponseWriter, r *http.Request,
 	})
 }
 
+// getApprovalPolicy restituisce una politica di approvazione con le regole, i nomi leggibili e le fasi.
 func (s *Server) getApprovalPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (*approval.PolicyDetail, error) {
 		return s.Approvals.PolicyByID(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// approvalPolicyHistory restituisce le versioni di una politica di approvazione, dalla più recente: quella in vigore e quelle sostituite.
 func (s *Server) approvalPolicyHistory(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	policyJSON(s, w, r, p, true, func(tx pgx.Tx) (policyHistoryResponse, error) {
 		items, err := s.Approvals.PolicyHistory(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
@@ -82,6 +87,7 @@ func (s *Server) approvalPolicyHistory(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// previewApprovalPolicy dice cosa cambierebbe salvando le regole indicate, comprese le approvazioni già aperte, che restano con le regole di prima. Non salva niente.
 func (s *Server) previewApprovalPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Rules approval.Policy `json:"rules"`
@@ -94,6 +100,8 @@ func (s *Server) previewApprovalPolicy(w http.ResponseWriter, r *http.Request, p
 	})
 }
 
+// saveApprovalPolicy salva le regole di una politica di approvazione come nuova versione.
+// Serve il permesso d'area della politica o `tenant.admin`; se la versione indicata non è più quella in vigore risponde 409 `approval.policy_changed`. Con `restored_from_version` il salvataggio è un «torna a questa versione». Una modifica sensibile di chi non amministra l'organizzazione diventa una proposta da approvare (risposta 202).
 func (s *Server) saveApprovalPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Version int             `json:"version"`
@@ -113,6 +121,8 @@ func (s *Server) saveApprovalPolicy(w http.ResponseWriter, r *http.Request, p *a
 	(&configurationhttp.Server{State: s.State}).SubmitJSON(w, r, p, configurationhttp.VApprovalPolicy, r.PathValue("id"), in, http.StatusOK)
 }
 
+// createApprovalPolicy crea la politica di approvazione di una fase che non ne ha ancora una.
+// Serve il permesso d'area della politica o `tenant.admin`. Una modifica sensibile fatta da chi non amministra l'organizzazione diventa una proposta da approvare (risposta 202).
 func (s *Server) createApprovalPolicy(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Stage string          `json:"stage"`

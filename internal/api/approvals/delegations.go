@@ -32,6 +32,7 @@ func (s *Server) delegationRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/members/{id}/delegations/check", shared.InTenant(s.checkDelegation))
 }
 
+// checkDelegation dice, prima di salvare una sostituzione, se il sostituto scelto (`to`) decide già passi delle stesse approvazioni di chi si assenta.
 func (s *Server) checkDelegation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	member, ok := delegationMember(w, r, p, false)
 	if !ok {
@@ -57,6 +58,7 @@ func delegationMember(w http.ResponseWriter, r *http.Request, p *auth.Principal,
 	return id, true
 }
 
+// listDelegations elenca le assenze di una persona e chi sostituisce. Senza `{id}` è chi chiama.
 func (s *Server) listDelegations(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	member, ok := delegationMember(w, r, p, false)
 	if !ok {
@@ -67,6 +69,8 @@ func (s *Server) listDelegations(w http.ResponseWriter, r *http.Request, p *auth
 	})
 }
 
+// createDelegation nomina il sostituto di una persona per un periodo di assenza, per le sole approvazioni o per tutti gli incarichi.
+// Ognuno nomina il proprio sostituto; chi amministra le persone (`tenant.admin`) anche quello degli altri, e per gli altri serve una sessione, non un token API.
 func (s *Server) createDelegation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	member, ok := delegationMember(w, r, p, true)
 	if !ok {
@@ -81,6 +85,7 @@ func (s *Server) createDelegation(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// revokeDelegation revoca una sostituzione: se è in corso la chiude adesso, se è futura la cancella. Per un'altra persona servono gli stessi permessi della nomina.
 func (s *Server) revokeDelegation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	member, ok := delegationMember(w, r, p, true)
 	if !ok {

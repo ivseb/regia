@@ -27,6 +27,8 @@ func (s *Server) approvalReassignRoutes(mux *http.ServeMux) {
 	(&financehttp.Server{State: s.State}).ApprovalBudgetRoutes(mux) // righe del budget per chi decide (budget_approvals.go)
 }
 
+// openApprovals elenca le richieste di approvazione aperte degli iter che chi chiama amministra: prima quelle che nessuno può decidere, poi le scadute, poi le altre dalla più vecchia.
+// Chi non amministra nessun iter riceve un elenco vuoto.
 func (s *Server) openApprovals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var items []approval.OpenItem
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) (err error) {
@@ -40,6 +42,8 @@ func (s *Server) openApprovals(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, openApprovalsResponse{items})
 }
 
+// withdrawApproval ritira una richiesta di approvazione in attesa, con una motivazione.
+// Possono farlo chi l'ha chiesta, il demand manager e il PMO della richiesta, chi amministra l'organizzazione e, per budget e trasferimenti, chi gestisce la finanza.
 func (s *Server) withdrawApproval(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Reason string `json:"reason"`
@@ -74,6 +78,7 @@ func (s *Server) remindApproval(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, remindResponse{to})
 }
 
+// reassignStep sposta un passo di approvazione aperto su una persona precisa, con una motivazione.
 func (s *Server) reassignStep(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		MemberID string `json:"member_id"`
