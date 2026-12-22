@@ -76,18 +76,35 @@ func DiffPolicy(from, to *PolicyDef) []Change {
 	if from == nil {
 		from = &PolicyDef{Format: PolicyFormat}
 	}
-	ctrlName := func(k string) string {
-		for _, c := range to.Controls {
-			if c.Key == k {
-				return c.Name
-			}
-		}
-		return k
-	}
 	fromCtl := map[string]Control{}
 	for _, c := range from.Controls {
 		fromCtl[c.Key] = c
 	}
+	out = diffControls(out, from, to, fromCtl)
+	fromCls := map[string]Class{}
+	for _, c := range policyClasses(from) {
+		fromCls[c.Key] = c
+	}
+	toCls := map[string]bool{}
+	for _, c := range policyClasses(to) {
+		toCls[c.Key] = true
+		p, ok := fromCls[c.Key]
+		if !ok {
+			if hasFrom {
+				out = append(out, Change{Kind: "class", Text: "Nuova classe «" + c.Name + "» (" + condText(c) + ")"})
+			}
+			continue
+		}
+		out = diffClass(out, p, c, to, fromCtl, hasFrom)
+	}
+	if hasFrom {
+		out = diffClassesRemoved(out, from, to, toCls)
+	}
+	return out
+}
+
+// diffControls aggiunge i controlli nuovi, modificati e tolti.
+func diffControls(out []Change, from, to *PolicyDef, fromCtl map[string]Control) []Change {
 	toCtl := map[string]bool{}
 	for _, c := range to.Controls {
 		toCtl[c.Key] = true
@@ -102,69 +119,73 @@ func DiffPolicy(from, to *PolicyDef) []Change {
 			out = append(out, Change{Kind: "control", Text: "Controllo tolto: " + c.Name})
 		}
 	}
-	classes := func(d *PolicyDef) []Class {
-		if len(d.Controls) == 0 && len(d.Classes) == 0 {
-			return nil
+	return out
+}
+
+// policyClasses sono le classi di una definizione con quella di ripiego in fondo.
+func policyClasses(d *PolicyDef) []Class {
+	if len(d.Controls) == 0 && len(d.Classes) == 0 {
+		return nil
+	}
+	return append(slices.Clone(d.Classes), d.Fallback)
+}
+
+// diffClass aggiunge le differenze di una classe presente in entrambe le definizioni:
+// nome, condizioni e modalità dei controlli.
+func diffClass(out []Change, p, c Class, to *PolicyDef, fromCtl map[string]Control, hasFrom bool) []Change {
+	ctrlName := func(k string) string {
+		for _, c := range to.Controls {
+			if c.Key == k {
+				return c.Name
+			}
 		}
-		return append(slices.Clone(d.Classes), d.Fallback)
+		return k
 	}
-	fromCls := map[string]Class{}
-	for _, c := range classes(from) {
-		fromCls[c.Key] = c
+	if p.Name != c.Name {
+		out = append(out, Change{Kind: "class", Text: "Classe «" + p.Name + "» rinominata «" + c.Name + "»"})
 	}
-	toCls := map[string]bool{}
-	for _, c := range classes(to) {
-		toCls[c.Key] = true
-		p, ok := fromCls[c.Key]
-		if !ok {
-			if hasFrom {
-				out = append(out, Change{Kind: "class", Text: "Nuova classe «" + c.Name + "» (" + condText(c) + ")"})
+	if condText(p) != condText(c) {
+		out = append(out, Change{Kind: "condition", Text: "Classe «" + c.Name + "»: da " + condText(p) + " a " + condText(c)})
+	}
+	for _, k := range to.Controls {
+		before, after := orOff(p.Modes[k.Key]), orOff(c.Modes[k.Key])
+		if _, existed := fromCtl[k.Key]; !existed || before == after {
+			if !existed && after != "off" && hasFrom {
+				st := true
+				out = append(out, Change{Kind: "mode", Stricter: &st, Text: fmt.Sprintf("Classe «%s», %s: %s", c.Name, ctrlName(k.Key), modeIt[after])})
 			}
 			continue
 		}
-		if p.Name != c.Name {
-			out = append(out, Change{Kind: "class", Text: "Classe «" + p.Name + "» rinominata «" + c.Name + "»"})
-		}
-		if condText(p) != condText(c) {
-			out = append(out, Change{Kind: "condition", Text: "Classe «" + c.Name + "»: da " + condText(p) + " a " + condText(c)})
-		}
-		for _, k := range to.Controls {
-			before, after := orOff(p.Modes[k.Key]), orOff(c.Modes[k.Key])
-			if _, existed := fromCtl[k.Key]; !existed || before == after {
-				if !existed && after != "off" && hasFrom {
-					st := true
-					out = append(out, Change{Kind: "mode", Stricter: &st, Text: fmt.Sprintf("Classe «%s», %s: %s", c.Name, ctrlName(k.Key), modeIt[after])})
-				}
-				continue
-			}
-			st := modeRank[after] > modeRank[before]
-			out = append(out, Change{Kind: "mode", Stricter: &st,
-				Text: fmt.Sprintf("Classe «%s», %s: da %s a %s", c.Name, ctrlName(k.Key), modeIt[before], modeIt[after])})
+		st := modeRank[after] > modeRank[before]
+		out = append(out, Change{Kind: "mode", Stricter: &st,
+			Text: fmt.Sprintf("Classe «%s», %s: da %s a %s", c.Name, ctrlName(k.Key), modeIt[before], modeIt[after])})
+	}
+	return out
+}
+
+// diffClassesRemoved aggiunge le classi tolte, il cambio d'ordine e quello del campo dell'esposizione.
+func diffClassesRemoved(out []Change, from, to *PolicyDef, toCls map[string]bool) []Change {
+	for _, c := range policyClasses(from) {
+		if !toCls[c.Key] {
+			out = append(out, Change{Kind: "class", Text: "Classe tolta: «" + c.Name + "»"})
 		}
 	}
-	if hasFrom {
-		for _, c := range classes(from) {
-			if !toCls[c.Key] {
-				out = append(out, Change{Kind: "class", Text: "Classe tolta: «" + c.Name + "»"})
-			}
+	var order1, order2 []string
+	for _, c := range from.Classes {
+		if slices.ContainsFunc(to.Classes, func(x Class) bool { return x.Key == c.Key }) {
+			order1 = append(order1, c.Key)
 		}
-		var order1, order2 []string
-		for _, c := range from.Classes {
-			if slices.ContainsFunc(to.Classes, func(x Class) bool { return x.Key == c.Key }) {
-				order1 = append(order1, c.Key)
-			}
+	}
+	for _, c := range to.Classes {
+		if slices.ContainsFunc(from.Classes, func(x Class) bool { return x.Key == c.Key }) {
+			order2 = append(order2, c.Key)
 		}
-		for _, c := range to.Classes {
-			if slices.ContainsFunc(from.Classes, func(x Class) bool { return x.Key == c.Key }) {
-				order2 = append(order2, c.Key)
-			}
-		}
-		if !slices.Equal(order1, order2) {
-			out = append(out, Change{Kind: "class", Text: "L'ordine delle classi è cambiato (decide la prima che corrisponde)"})
-		}
-		if from.ExposureField != to.ExposureField {
-			out = append(out, Change{Kind: "condition", Text: "Campo dell'esposizione: «" + from.ExposureField + "» → «" + to.ExposureField + "»"})
-		}
+	}
+	if !slices.Equal(order1, order2) {
+		out = append(out, Change{Kind: "class", Text: "L'ordine delle classi è cambiato (decide la prima che corrisponde)"})
+	}
+	if from.ExposureField != to.ExposureField {
+		out = append(out, Change{Kind: "condition", Text: "Campo dell'esposizione: «" + from.ExposureField + "» → «" + to.ExposureField + "»"})
 	}
 	return out
 }
