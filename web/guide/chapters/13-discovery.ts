@@ -7,18 +7,22 @@ import { decideDiscovery } from "../../e2e/discoveryProcess";
 const F: Film = {
   id: "13-discovery",
   chapter: 13,
-  title: { it: "Discovery e Vision", en: "Discovery and Vision" },
+  title: { it: "Discovery", en: "Discovery" },
   intro: {
-    it: "Una raccolta di interviste, due iniziative con decisioni indipendenti.",
-    en: "One set of interviews, two independent decisions.",
+    it: "Una raccolta di incontri, un documento, due richieste con decisioni indipendenti.",
+    en: "One set of meetings, one document, two independent decisions.",
   },
   points: {
-    it: ["Proteggi le fonti personali", "Condividi una Vision verificata", "Segui ogni Demand fino al progetto"],
-    en: ["Keep personal notes private", "Share a reviewed Vision", "Follow each request through to delivery"],
+    it: ["Proteggi le fonti personali", "Scrivi il documento con le fonti", "Segui ogni Demand fino al progetto"],
+    en: [
+      "Keep personal notes private",
+      "Write the document with its sources",
+      "Follow each request through to delivery",
+    ],
   },
   next: {
-    it: "Il secondo BR resta disponibile per le integrazioni.",
-    en: "The second brief remains available for revision.",
+    it: "La seconda bozza resta disponibile per le integrazioni.",
+    en: "The second draft remains available for revision.",
   },
 };
 film(F, async (s) => {
@@ -68,36 +72,32 @@ film(F, async (s) => {
     consent: true,
   });
   rev++;
-  const note = async (kind: string, title: string, body: string, tasks?: object[]) => {
-    const entry = await post("note", {
-      kind,
-      content: { title, body, tasks, evidence: [source.id + ":1"], confirmed: true },
+  // Le voci del documento hanno la propria versione e non toccano quella della Discovery.
+  const draft = async (title: string, known: string, need: string) => {
+    const topic = await post("topic", {
+      notebook: { topic: { title, known, state: "clear", cites: [source.id + ":1"] } },
     });
+    const { id: needed } = await post("need", { notebook: { need: { topic_id: topic.id, text: need } } });
+    const tasks = [
+      { title: t("Validate with users", "Verifica con gli utenti"), start: "2027-01-11", end: "2027-01-15" },
+    ];
+    const content = { title: need, body: known, requirements: [need], needs: [needed], tasks, confirmed: true };
+    const entry = await post("note", { kind: "candidate", content });
     rev++;
     return entry.id;
   };
-  await note(
-    "vision",
-    t("Two priorities", "Due priorità"),
-    t(
-      "Check the risk for each environment and guide business teams in writing their briefs.",
-      "Verificare il rischio per ambiente e guidare il business nella scrittura del BR.",
-    ),
-  );
-  const tasks = [
-    { title: t("Validate with users", "Verifica con gli utenti"), start: "2027-01-11", end: "2027-01-15" },
-  ];
-  const a = await note(
-    "candidate",
+  const a = await draft(
     t("Vulnerabilities", "Vulnerabilità"),
-    t("Match findings to deployed versions.", "Confrontare le segnalazioni con le versioni distribuite."),
-    tasks,
+    t(
+      "Findings arrive twice and versions are unclear.",
+      "Le segnalazioni arrivano due volte e le versioni non sono chiare.",
+    ),
+    t("Match findings to deployed versions", "Confrontare le segnalazioni con le versioni distribuite"),
   );
-  const b = await note(
-    "candidate",
-    t("Guided briefs", "BR guidati"),
-    t("Clarify business requirements.", "Chiarire i requisiti del business."),
-    tasks,
+  const b = await draft(
+    t("Requests", "Richieste"),
+    t("Business teams get stuck on the form.", "Il business si blocca sul modulo."),
+    t("Guided questions instead of the form", "Una guida a domande al posto del modulo"),
   );
   await post("publish", { selected: [a, b], private: true, consent: true });
   const { links } = await call(api, "GET", path + "/" + id);
@@ -128,49 +128,54 @@ film(F, async (s) => {
   );
   await s.step(
     {
-      it: "In Vision trovi la sintesi confermata e il riferimento alla versione del verbale.",
-      en: "Vision links the reviewed summary to the version of the minutes used.",
+      it: "Il documento raccoglie quello che avete capito e dice da quale fonte viene.",
+      en: "The document gathers what you know and says which source it comes from.",
     },
-    () => open(t("Vision and initiatives", "Vision e iniziative")),
+    () => open(t("Document", "Documento")),
   );
-  await s.step({
-    it: "Per una proposta AI devi autorizzare l’invio delle fonti. Puoi lavorare anche a mano, come qui.",
-    en: "AI suggestions require consent to send selected sources. You can also work manually, as shown here.",
-  });
   await s.step(
     {
-      it: "Iniziative mostra due Demand distinti, uno per ciascun BR.",
-      en: "Initiatives shows two separate requests, one for each brief.",
+      it: "Sotto ogni parte trovi che cosa serve. Da qui si preparano le richieste.",
+      en: "Each part lists what is needed. Requests are prepared from here.",
     },
-    () => s.click(desk.getByRole("button", { name: t("Initiatives", "Iniziative"), exact: true })),
+    () => s.spot(desk.getByTestId("discovery-need").first()),
+  );
+  const requests = desk.getByTestId("discovery-requests");
+  await s.step(
+    {
+      it: "In fondo ci sono le due richieste nate da qui, ciascuna con il suo stato.",
+      en: "At the end you find the two requests created from here, each with its own status.",
+    },
+    () => s.spot(requests),
+  );
+  await s.photo();
+  const back = () => s.click(desk.getByRole("button", { name: t("Back to the document", "Torna al documento") }));
+  await s.step(
+    {
+      it: "La richiesta sospesa conserva il testo. Puoi integrarlo e aggiornare la stessa richiesta.",
+      en: "The deferred request keeps its text. Revise it and update the same request.",
+    },
+    () => s.click(requests.getByRole("button", { name: new RegExp(t("Guided questions", "Una guida a domande")) })),
   );
   await expect(desk).toContainText(t("Deferred", "Sospeso"));
-  await s.photo();
   await s.step(
     {
-      it: "La proposta sospesa conserva il BR. Puoi integrarlo e ripresentare lo stesso Demand.",
-      en: "The deferred initiative retains its brief. Revise it and resubmit the same request.",
+      it: "Per la richiesta approvata apri il confronto con il piano del progetto.",
+      en: "For the approved request, compare your draft with the project plan.",
     },
-    () =>
-      s.spot(
-        desk
-          .locator(".ds-branch")
-          .filter({ hasText: t("Deferred", "Sospeso") })
-          .locator(".ds-status"),
-      ),
-  );
-  await s.step(
-    {
-      it: "Per la proposta approvata apri il confronto con il piano del progetto.",
-      en: "For the approved request, compare your proposal with the project plan.",
+    async () => {
+      await back();
+      await s.click(
+        requests.getByRole("button", { name: new RegExp(t("Match findings", "Confrontare le segnalazioni")) }),
+      );
+      await s.click(desk.getByRole("button", { name: t("Consolidate in project", "Consolida nel progetto") }));
     },
-    () => s.click(desk.getByRole("button", { name: t("Consolidate in project", "Consolida nel progetto") })),
   );
   await s.step(
     {
       it: "Controlla i work package. Puoi collegarli, crearli o lasciarli fuori dal piano. L’ultima conferma spetta a te.",
       en: "Match, create or skip work packages. Review your selection before confirming.",
     },
-    () => s.spot(desk.locator(".ds-branch").getByRole("combobox")),
+    () => s.spot(desk.getByRole("combobox").first()),
   );
 });

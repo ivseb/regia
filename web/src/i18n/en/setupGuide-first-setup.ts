@@ -45,7 +45,7 @@ export default {
   "setupGuide.devsecops": "Manage code, releases and vulnerabilities",
   "setupGuide.devsecopsHint": "Connect a development system, then decide which checks block a release.",
   "setupGuide.docs": "Spaces",
-  "setupGuide.discovery": "Prepare a Vision and initiatives with Discovery",
+  "setupGuide.discovery": "Work out what to ask for with Discovery",
   "setupGuide.discoveryHint": "Select interview leads. Review invitations and decide whether to allow AI suggestions.",
   "setupGuide.discoverySetup": "Open Discovery",
   "setupGuide.discoveryCreators": "Active analysts authorised to create Discoveries in addition to administrators",

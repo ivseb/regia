@@ -1,7 +1,7 @@
 import type it from "../../i18n/it/discovery";
 import { useT } from "../../i18n/react";
 import { call } from "../../api";
-import type { Lead, Material, Topic } from "../../api/discoveryNotebookApi";
+import type { Decision, Lead, Material, Need, Topic } from "../../api/discoveryNotebookApi";
 
 type Key = keyof typeof it;
 type Suffix<T> = T extends `discovery.${infer K}` ? K : never;
@@ -62,9 +62,11 @@ export type Proposal = {
   impacts?: string;
   estimate?: string;
   tasks?: Task[];
+  /** Le cose che servono da cui la bozza è nata. */
+  needs?: string[];
 };
-export type Kind = "question" | "decision" | "analysis" | "vision" | "candidate";
-export type Entry = { id: string; kind: Kind; version: number; content: Proposal; name: string; at: string };
+/** Una versione di una bozza di richiesta. */
+export type Entry = { id: string; kind: "candidate"; version: number; content: Proposal; name: string; at: string };
 type Approval = "pending" | "deferred" | "approved" | "approved_with_conditions" | "rejected" | "cancelled";
 export type Connection = {
   id: string;
@@ -88,6 +90,8 @@ export type View = {
   topics: Topic[];
   leads: Lead[];
   materials: Material[];
+  decisions: Decision[];
+  needs: Need[];
   links: Connection[];
   ai: boolean;
   ai_reason: "organisation" | "budget" | "billing" | "drafts" | "model" | "service";
@@ -157,9 +161,10 @@ export const proposalText = (c: Proposal) =>
     .filter(Boolean)
     .join("\n\n");
 export const isPublish = (r: Access) => r === "publish" || r === "owner" || r === "admin";
-export const disclosure = (c: Proposal) => c.title + "\n\n" + proposalText(c);
-export type Page = "home" | "vision" | "sources" | "questions" | "analysis" | "candidates" | "people";
-export const pages: Page[] = ["home", "vision", "sources", "questions", "analysis", "candidates", "people"];
-/** Le pagine raccolte sotto «Vision e iniziative». */
-export const workPages: Page[] = ["vision", "questions", "analysis", "candidates"];
+export type Page = "home" | "sources" | "document" | "requests" | "people";
+const pages: Page[] = ["home", "sources", "document", "requests", "people"];
+/** I nomi delle pagine di prima del documento: restano nei segnalibri e nelle risposte dell'assistente. */
+const formerPages = ["vision", "questions", "analysis", "candidates"];
+export const pageOf = (name?: string): Page | undefined =>
+  pages.find((p) => p === name) ?? (name && formerPages.includes(name) ? "document" : undefined);
 export type Session = { tenant: string; member: string };

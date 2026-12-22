@@ -15,12 +15,13 @@ import (
 	"regia/internal/platform/sqlval"
 )
 
-// Topic è una cosa da capire: ciò che se ne sa finora e se è chiara, aperta o da decidere.
+// Topic è una cosa da capire: ciò che se ne sa finora, con le fonti da cui viene, e se è chiara, aperta o da decidere.
 type Topic struct {
 	ID       string    `json:"id"`
 	Title    string    `json:"title"`
 	Known    string    `json:"known"`
 	State    string    `json:"state"`
+	Cites    []string  `json:"cites"`
 	Position int       `json:"position"`
 	Rev      int       `json:"rev"`
 	Name     string    `json:"name"`
@@ -50,13 +51,14 @@ type Question struct {
 	Done bool   `json:"done"`
 }
 
-// Material sono i dati che accompagnano una fonte: argomento, quando, con chi, domande e file originale.
+// Material sono i dati che accompagnano una fonte: argomento, quando, con chi, di quale area, domande e file originale.
 type Material struct {
 	SourceID  string     `json:"source_id"`
 	TopicID   string     `json:"topic_id"`
 	MeetingID string     `json:"meeting_id"`
 	HeldAt    *time.Time `json:"held_at"`
 	People    string     `json:"people"`
+	Area      string     `json:"area"`
 	Questions []Question `json:"questions"`
 	FileName  string     `json:"file_name"`
 	FileSize  int64      `json:"file_size"`
@@ -82,13 +84,15 @@ type Notebook struct {
 	Topics    []Topic
 	Leads     []Lead
 	Materials []Material
+	Decisions []Decision
+	Needs     []Need
 }
 
 func within(s string, max int) bool { return s == "" || Valid(s, max) }
 
 // Valid controlla titolo, testo e stato di una cosa da capire.
 func (t Topic) Valid() bool {
-	return Valid(t.Title, 160) && within(t.Known, 8000) && slices.Contains([]string{"open", "undecided", "clear"}, t.State)
+	return Valid(t.Title, 160) && within(t.Known, 32000) && validCites(t.Cites) && slices.Contains([]string{"open", "undecided", "clear"}, t.State)
 }
 
 // Valid controlla tipo, stato e limiti di una pista. Solo un'ipotesi può essere da confermare.
@@ -102,7 +106,7 @@ func (l Lead) Valid() bool {
 
 // Valid controlla i dati di una fonte: al più 40 domande di 400 caratteri.
 func (m Material) Valid() bool {
-	if !within(m.People, 400) || len(m.Questions) > 40 {
+	if !within(m.People, 400) || !within(m.Area, 160) || len(m.Questions) > 40 {
 		return false
 	}
 	return !slices.ContainsFunc(m.Questions, func(q Question) bool { return !Valid(q.Text, 400) || utf8.RuneCountInString(q.Text) > 400 })
@@ -124,7 +128,7 @@ func LoadNotebook(ctx context.Context, tx pgx.Tx, id string) (Notebook, error) {
 		return out, err
 	}
 	for _, r := range topics {
-		out.Topics = append(out.Topics, Topic{ID: r.ID, Title: r.Title, Known: r.Known, State: r.State, Position: int(r.Position), Rev: int(r.Rev), Name: r.Name, At: r.At.Time})
+		out.Topics = append(out.Topics, Topic{ID: r.ID, Title: r.Title, Known: r.Known, State: r.State, Cites: r.Cites, Position: int(r.Position), Rev: int(r.Rev), Name: r.Name, At: r.At.Time})
 	}
 	leads, err := q.Leads(ctx, id)
 	if err != nil {
@@ -139,26 +143,33 @@ func LoadNotebook(ctx context.Context, tx pgx.Tx, id string) (Notebook, error) {
 		return out, err
 	}
 	for _, r := range materials {
-		m := Material{SourceID: r.SourceID, TopicID: r.TopicID, MeetingID: r.MeetingID, HeldAt: instant(r.HeldAt), People: r.People, FileName: r.FileName, FileSize: r.FileSize, Rev: int(r.Rev)}
+		m := Material{SourceID: r.SourceID, TopicID: r.TopicID, MeetingID: r.MeetingID, HeldAt: instant(r.HeldAt), People: r.People, Area: r.Area, FileName: r.FileName, FileSize: r.FileSize, Rev: int(r.Rev)}
 		if err := json.Unmarshal(r.Questions, &m.Questions); err != nil {
 			return out, err
 		}
 		out.Materials = append(out.Materials, m)
 	}
-	return out, nil
+	if out.Decisions, err = loadDecisions(ctx, q, id); err != nil {
+		return out, err
+	}
+	out.Needs, err = loadNeeds(ctx, q, id)
+	return out, err
 }
 
-// SaveTopic crea (rev 0) o modifica una cosa da capire; false se nel frattempo è cambiata o non c'è più.
+// SaveTopic crea (rev 0) o modifica una cosa da capire, tenendo il testo precedente fra le versioni; false se nel frattempo è cambiata o non c'è più.
 func SaveTopic(ctx context.Context, tx pgx.Tx, id string, t Topic) (bool, error) {
 	q := discoverysql.New(tx)
 	if t.Rev == 0 {
-		return true, q.InsertTopic(ctx, discoverysql.InsertTopicParams{DiscoveryID: id, ID: t.ID, Title: t.Title, Known: t.Known, State: t.State})
+		return true, q.InsertTopic(ctx, discoverysql.InsertTopicParams{DiscoveryID: id, ID: t.ID, Title: t.Title, Known: t.Known, State: t.State, Cites: t.Cites})
 	}
 	rev, err := sqlval.Int32(t.Rev)
 	if err != nil {
 		return false, err
 	}
-	n, err := q.UpdateTopic(ctx, discoverysql.UpdateTopicParams{DiscoveryID: id, ID: t.ID, Title: t.Title, Known: t.Known, State: t.State, Rev: rev})
+	if err := q.KeepTopicVersion(ctx, discoverysql.KeepTopicVersionParams{DiscoveryID: id, ID: t.ID, Rev: rev, Title: t.Title, Known: t.Known}); err != nil {
+		return false, err
+	}
+	n, err := q.UpdateTopic(ctx, discoverysql.UpdateTopicParams{DiscoveryID: id, ID: t.ID, Title: t.Title, Known: t.Known, State: t.State, Cites: t.Cites, Rev: rev})
 	return n == 1, err
 }
 
@@ -242,7 +253,7 @@ func SaveMaterial(ctx context.Context, tx pgx.Tx, id string, m Material) (bool, 
 		held = pgtype.Timestamptz{Time: *m.HeldAt, Valid: true}
 	}
 	n, err := discoverysql.New(tx).SaveMaterial(ctx, discoverysql.SaveMaterialParams{DiscoveryID: id, SourceID: m.SourceID, TopicID: m.TopicID,
-		HeldAt: held, People: m.People, Questions: questions, Rev: rev})
+		HeldAt: held, People: m.People, Area: m.Area, Questions: questions, Rev: rev})
 	return n == 1, err
 }
 

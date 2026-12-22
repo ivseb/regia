@@ -143,7 +143,7 @@ func addSelectedSources(tx pgx.Tx, e *discoveryEnv, id string, in discoveryReque
 	return nil
 }
 
-// addConfirmedNotes aggiunge al contesto gli appunti già confermati, accorciando analisi e candidati.
+// addConfirmedNotes aggiunge al contesto ciò che è chiaro e le bozze confermate, accorciando i candidati.
 func addConfirmedNotes(tx pgx.Tx, e *discoveryEnv, id string, c *discoveryContext) error {
 	notes, err := dsc.ConfirmedNotes(e.ctx, tx, id)
 	if err != nil {
@@ -152,7 +152,7 @@ func addConfirmedNotes(tx pgx.Tx, e *discoveryEnv, id string, c *discoveryContex
 	for _, n := range notes {
 		kind, p := n.Kind, n.Content
 		body := p.Body + " " + p.Answer
-		if kind == "analysis" || kind == "candidate" {
+		if kind == "candidate" {
 			body = shortEvidence(body+" "+strings.Join(p.Requirements, " ")+" "+p.Impacts, 1800)
 		}
 		c.add(kind+" · "+p.Title, body)

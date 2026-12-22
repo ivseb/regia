@@ -1,6 +1,6 @@
-# Discovery and Vision
+# Discovery
 
-*Chapter 13 · For analysts, business owners and project managers*
+*Chapter 13 · For anyone who needs to work out what to ask for, alone or in a group*
 
 [![Watch the Discovery walkthrough](../video/13-discovery.en.jpg)](../video/13-discovery.en.mp4)
 
@@ -10,7 +10,7 @@
 
 Open **Personal → Discovery**, select **New Discovery**, give it a name and describe the problem. A tenant administrator can enable the module under **Configuration → Modules** and grant creation rights in Discovery settings. Existing organisations start with Discovery disabled.
 
-The owner controls invitations and archiving. Readers see shared material. Editors add notes, meetings, files and leads and work on drafts. Publishers can also confirm content and prepare handover within their permissions in the destination module. An administrator can use a logged override for 15 minutes by providing the Discovery identifier and a reason. This includes access to personal sources.
+The owner controls invitations and archiving. Readers see shared material. Editors add notes, meetings, files and leads, write the document, record choices and prepare request drafts. Publishers can also send drafts to Demand and projects within their permissions in the destination module. An administrator can use a logged override for 15 minutes by providing the Discovery identifier and a reason. This includes access to personal sources.
 
 ## Now: what you want to understand
 
@@ -27,25 +27,38 @@ If a colleague changes the same text while you are writing, yours is kept: read 
 
 Use **Add** to prepare a meeting, upload a file or paste text.
 
-- **A meeting** holds the people, the date and the questions to ask, which you tick off as you talk. Write notes on the same page. If the call was transcribed, upload its `.vtt` file there: times and speakers are kept in the text.
+- **A meeting** holds the people, the area, the date and the questions to ask, which you tick off as you talk. Write notes on the same page. If the call was transcribed, upload its `.vtt` file there: times and speakers are kept in the text.
 - **A file** can be Word, PDF, text or a transcript, up to 16 MB. The original stays available next to the extracted text. Pictures and scanned PDFs are not turned into text.
 - **Search** finds a word in all the material you can read and opens the exact place. You can filter by type and by person.
 
 A note marked as visible only to you stays yours. Everything else belongs to the group, including people invited later. At the bottom of what you wrote you can share it, make it visible only to you or delete it. Write a separate note if only part of a private conversation should be shared.
 
-## Vision and initiatives
+## The document
 
-1. Use **Vision** to define outcomes and boundaries. Use **Open points** for questions and decisions. Record requirements, assumptions, dependencies and acceptance criteria in **Analysis**.
-2. To get help from the AI assistant, select the purpose and the sources. Check the goal and confirmed contributions before authorising a model call. Inspect the citations and edit the draft before sharing it. Personal analysis may include private notes or individually authorised context. Its output cannot be turned directly into shared content.
-3. Save versions as you go. You can export the reviewed material to PDF or DOCX.
+**Document** is the outcome of the discovery: a single page you can read from day one. Each thing you want to understand is a part, in the order chosen under **Now**.
+
+1. The text is the same as **What we know**: write it in the document or on the topic page. Use **Where it comes from** to choose the sources. The document names them by area and date, for example “Claims, 18 November”, never by person. Set the area on the meeting or source.
+2. A lead that is still an open hypothesis appears as **Hypothesis, to be confirmed**.
+3. **Add a choice to make** compares two or more ideas and who asks for them. When you decide, select **Choose this one**: the date, who decided and the other ideas are kept. **Reopen** puts the choice back on the table. Anyone who can edit the discovery can decide.
+4. List what you will ask for under **What is needed**. Requests start here.
+
+Earlier texts stay under **Previous versions** on the topic page. **Download as Word** gives you the document as you see it.
+
+## From the document to requests
+
+1. Select **Create a request from here**, tick the items and select **Create the draft**. The text comes from what you know about those topics. Prepare one draft for each independent decision.
+2. Use **Edit** to correct the draft. **More** holds acceptance criteria, applications, an estimate and tasks with dates.
+3. **Send to Demand** asks for the unit, the sponsor and confidentiality, and for confirmation that you read the text again. It needs permission to publish. The request arrives in Demand as a draft: complete the mandatory fields and follow the usual submission, budget and approval process.
+
+Notes, meetings, source names and the list of participants stay in the discovery. Requests created from here are listed at the end of the document with their status.
 
 ## Review company context
 
-**Personal analysis with automatic context** starts from the goal, selected sources and confirmed records. Regia searches enabled modules using your permissions. Expand the preview to check matches before sending them to the model. The lookup itself does not call the model.
+The **Guide me** chat starts from the goal, the group’s sources and what is marked as clear. Regia searches enabled modules using your permissions. Expand the preview to check matches before sending them to the model. The lookup itself does not call the model.
 
 - Architecture and Knowledge supply matching applications, capabilities, dependencies and document excerpts.
 - Related work can include requests, projects, requirements, tasks, incidents, risks, tests and changes. Matching applications may include their latest release, versions in production and open CVEs.
-- Other active discoveries you participate in can contribute their goal and confirmed Vision. Interviews in those workspaces remain excluded even for administrators.
+- Other active discoveries you participate in can contribute their goal and what is marked as clear. Notes and meetings in those workspaces remain excluded even for administrators.
 - Reading code requires an administrator and DevSecOps. In **Discovery settings** enter one repository per line. Use `owner/repository` for an existing GitHub connection. For public projects paste the full address, for example `https://github.com/owner/repository`. This read-only option uses GitHub’s anonymous quota without credentials and leaves pipeline collection unchanged.
 - Automatic selection prioritises confirmed application links, then relevant repository names. A single allowed repository is considered directly. You can pick one repository, look up a file or exclude code. Mention a file or function in your question to narrow the results. For public repositories follow a citation to the line at the exact revision used.
 
@@ -53,9 +66,9 @@ Automatic lookup selects up to three repositories. For each, it reads up to eigh
 
 ### Guide me
 
-Open **Guide me** inside a discovery. The panel suggests a next step based on progress. Type “Open Vision” to navigate without a model call. Authorise model use for this chat and ask “Which questions should we ask the claims manager?”. Check the citations. The chat uses up to 20 recent shared sources. Private notes can be selected in personal analysis on the page.
+Open **Guide me** inside a discovery and authorise model use for this chat. Ask, for example, “Which questions should we ask the claims manager?”. Check the citations. The chat uses up to 20 recent shared sources. Private notes stay out.
 
-Use your message to prefill a private note. **Prepare team draft** runs a separate analysis with the goal, confirmed records and common sources only. Chat history, code and personal matches stay out of the team draft. Review, edit and save it. Confirmation and release to Demand still require human decisions. Closing the local chat clears its messages.
+Use your message to prefill a private note. Closing the chat clears its messages.
 
 AI is optional. If unavailable, check Discovery settings, organisation AI settings, the **Drafts** feature and the remaining budget. Use Discovery settings to suspend only its suggestions. Disabling **Drafts** also suspends brief generation and other drafts throughout the organisation. If Regia reports a billing issue, check your provider account. Manual work remains available.
 
@@ -63,14 +76,12 @@ AI is optional. If unavailable, check Discovery settings, organisation AI settin
 
 ![One deferred request alongside an approved initiative](../img/13-discovery.en.jpg)
 
-Under **Initiatives**, create a candidate for each decision. Give each one a brief, acceptance criteria, a preliminary estimate and proposed work packages. Dated work packages appear on the preliminary Gantt chart.
-
-Confirm the contents, select the candidates and review exactly what will leave Discovery. Check the requesting unit, sponsor and confidentiality setting. Saving creates drafts in Demand. Complete any mandatory fields and follow the usual submission, budget and approval process. Destination permissions apply to the released content. Source transcripts and Discovery membership remain separate.
+The same material can lead to requests with different outcomes. Open a request from the end of the document to see the decision and the project that follows.
 
 For a restricted request, grant participants access to the request separately. Discovery invitations apply only to the workspace. New projects created from restricted requests inherit their visibility, including the plan and work packages. Regia blocks transfers to existing projects with a different access scope. Review older projects with the administrator.
 
 - **Approved**. Open the project created by the workflow or create or link one if required. Resolve outstanding conditions. Review the approved version, match existing work packages, create missing items or skip them. Confirm the transfer once.
-- **Deferred**. Revise this brief, confirm a new version and update the same request when editable. Resume its approval process independently.
+- **Deferred**. Revise the text with **Edit** and select **Update the request** while it can still be edited. Resume its approval process independently.
 - **Changed in Demand**. Compare the request and original version. Regia blocks automatic overwrites and handover of mismatched material.
 
 Archiving preserves history. Disabling Discovery leaves previously created requests and projects in place under their own permissions.

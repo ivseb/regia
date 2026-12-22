@@ -1,4 +1,4 @@
-import type { Lead, LeadState, Material, Topic, TopicState } from "../../api/discoveryNotebookApi";
+import type { Lead, LeadState, Material, Need, Topic, TopicState } from "../../api/discoveryNotebookApi";
 
 const DAY = 86400000;
 /** Dopo quanti giorni una risposta che non arriva va ricordata. */
@@ -71,6 +71,32 @@ export function childLeads(leads: Lead[], parent: string): Lead[] {
   return leads
     .filter((l) => (known.has(l.parent_id) ? l.parent_id : "") === parent)
     .sort((a, b) => leadRank[a.state] - leadRank[b.state]);
+}
+export type Row = { topic: Topic; needs: Need[]; first: number };
+/** Le parti del documento, nell'ordine dato alle cose da capire, con la numerazione continua di ciò che serve. */
+export function documentRows(topics: Topic[], needs: Need[]): Row[] {
+  let next = 1;
+  return [...topics]
+    .sort((a, b) => a.position - b.position)
+    .map((topic) => {
+      const mine = needs.filter((n) => n.topic_id === topic.id);
+      const first = next;
+      next += mine.length;
+      return { topic, needs: mine, first };
+    });
+}
+/** La bozza di una richiesta dalle cose scelte: il testo è quello che si è capito sugli argomenti toccati. */
+export function draftFrom(topics: Topic[], chosen: Need[], fallback: string) {
+  const about = topics.filter((x) => chosen.some((n) => n.topic_id === x.id));
+  const title = chosen.length === 1 ? chosen[0].text : about[0].title;
+  const known = about.map((x) => x.known).filter(Boolean);
+  return {
+    title: title.length > 160 ? title.slice(0, 159).trimEnd() + "…" : title,
+    body: (known.join("\n\n") || fallback).slice(0, 8000),
+    requirements: chosen.map((n) => n.text),
+    needs: chosen.map((n) => n.id),
+    evidence: [...new Set(about.flatMap((x) => x.cites))].slice(0, 80),
+  };
 }
 export const isOpenLead = (l: Lead) => l.state !== "done" && l.state !== "dead";
 

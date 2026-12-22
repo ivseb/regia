@@ -18,7 +18,7 @@ The thirteen chapters follow a request from idea to production. Start with the t
 10. [Documents and knowledge](10-documents.md) · Draft privately, share, search, export to PDF or DOCX and track reading confirmations.
 11. [Administration: people, roles and processes](11-administration.md) · Check roles, signatures and rules. View the portal as a user and return to Admin.
 12. [A year of work: the Voltaria example](12-voltaria-example.md) · Follow fifteen requests worth €9.5 million through acceptance testing and release.
-13. [Discovery and Vision](13-discovery.md) · Follow two requests from the same interviews, one approved and one deferred.
+13. [Discovery](13-discovery.md) · Follow two requests from the same interviews, one approved and one deferred.
 
 ## Follow along on your own machine
 

@@ -567,22 +567,3 @@ var DiscoveryConfig = struct {
 	Creators:     Column{"creators", "uuid[]", false},
 	Repositories: Column{"repositories", "text[]", false},
 }
-
-// DiscoveryGates descrive public.discovery_gates.
-var DiscoveryGates = struct {
-	TableName      string
-	TenantID       Column
-	ApprovalID     Column
-	RequestID      Column
-	Version        Column
-	RequestVersion Column
-	Unchanged      Column
-}{
-	TableName:      "discovery_gates",
-	TenantID:       Column{"tenant_id", "uuid", false},
-	ApprovalID:     Column{"approval_id", "uuid", false},
-	RequestID:      Column{"request_id", "uuid", false},
-	Version:        Column{"version", "integer", false},
-	RequestVersion: Column{"request_version", "integer", false},
-	Unchanged:      Column{"unchanged", "boolean", false},
-}

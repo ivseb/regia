@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Select } from "../../components/select";
 import { fromLocalInput } from "../../components/riskUi";
+import { useDoc } from "./documentText";
 import type { Adding, Desk } from "./model";
 import { FileUpload } from "./FileUpload";
 import { useN, useSaveEntry } from "./notebook";
@@ -21,15 +22,16 @@ function OnlyMe({ value, change }: { value: boolean; change: (v: boolean) => voi
 
 function MeetingForm({ d, seed, close }: FormProps) {
   const t = useN();
+  const tr = useDoc();
   const save = useSaveEntry(d);
-  const [v, set] = useState({ people: seed.people ?? "", when: "", topic: seed.topic ?? "", private: false });
+  const [v, set] = useState({ people: seed.people ?? "", area: "", when: "", topic: seed.topic ?? "", private: false });
   return (
     <form
       className="ds-stack"
       onSubmit={(ev) => {
         ev.preventDefault();
         const people = v.people.trim();
-        const material = { people, topic_id: v.topic, held_at: fromLocalInput(v.when) ?? null };
+        const material = { people, area: v.area.trim(), topic_id: v.topic, held_at: fromLocalInput(v.when) ?? null };
         save.mutate(
           {
             action: "source",
@@ -68,6 +70,16 @@ function MeetingForm({ d, seed, close }: FormProps) {
             type="datetime-local"
             value={v.when}
             onChange={(ev) => set({ ...v, when: ev.target.value })}
+          />
+        </label>
+        <label>
+          {tr("area")}
+          <input
+            className="field"
+            maxLength={160}
+            placeholder={tr("area.placeholder")}
+            value={v.area}
+            onChange={(ev) => set({ ...v, area: ev.target.value })}
           />
         </label>
       </div>
@@ -116,9 +128,11 @@ function FileForm({ d, close }: FormProps) {
 
 function TextForm({ d, seed, close }: FormProps) {
   const t = useN();
+  const tr = useDoc();
   const save = useSaveEntry(d);
   const [v, set] = useState({
     title: "",
+    area: "",
     body: "",
     kind: "document" as "document" | "minutes",
     topic: seed.topic ?? "",
@@ -137,7 +151,7 @@ function TextForm({ d, seed, close }: FormProps) {
             text: v.body.trim(),
             private: v.private,
             consent: !v.private,
-            notebook: { material: { topic_id: v.topic } },
+            notebook: { material: { topic_id: v.topic, area: v.area.trim() } },
           },
           {
             onSuccess: (r) => {
@@ -168,7 +182,19 @@ function TextForm({ d, seed, close }: FormProps) {
           onChange={(ev) => set({ ...v, body: ev.target.value })}
         />
       </label>
-      <KindPick value={v.kind} change={(kind) => set({ ...v, kind })} />
+      <div className="ds-pair">
+        <KindPick value={v.kind} change={(kind) => set({ ...v, kind })} />
+        <label>
+          {tr("area")}
+          <input
+            className="field"
+            maxLength={160}
+            placeholder={tr("area.placeholder")}
+            value={v.area}
+            onChange={(ev) => set({ ...v, area: ev.target.value })}
+          />
+        </label>
+      </div>
       <TopicSelect d={d} value={v.topic} change={(topic) => set({ ...v, topic })} />
       <OnlyMe value={v.private} change={(x) => set({ ...v, private: x })} />
       <SaveError error={save.error} />

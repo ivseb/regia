@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Lead, Material, Topic } from "../src/api/discoveryNotebookApi.ts";
-import { byState, childLeads, noteRest, noteTitle, todayItems } from "../src/pages/discovery/today.ts";
+import type { Lead, Material, Need, Topic } from "../src/api/discoveryNotebookApi.ts";
+import {
+  byState,
+  childLeads,
+  documentRows,
+  draftFrom,
+  noteRest,
+  noteTitle,
+  todayItems,
+} from "../src/pages/discovery/today.ts";
 
 const now = new Date(2027, 0, 12, 10, 0).getTime();
 const at = (day: number, hour: number) => new Date(2027, 0, day, hour).toISOString();
@@ -11,6 +19,7 @@ const material = (source_id: string, held_at: string | null, more: Partial<Mater
   meeting_id: "",
   held_at,
   people: "Sara Villa",
+  area: "",
   questions: [],
   file_name: "",
   file_size: 0,
@@ -37,6 +46,7 @@ const topic = (id: string, state: Topic["state"], position: number): Topic => ({
   title: id,
   known: "",
   state,
+  cites: [],
   position,
   rev: 1,
   name: "",
@@ -114,4 +124,45 @@ test("a note is titled by its first line, not repeated in the list", () => {
   assert.equal(noteTitle("a".repeat(120)).length, 90);
   assert.equal(noteRest("Idee sulle urgenze\nForse  basta un tetto.", "Idee sulle urgenze"), "Forse basta un tetto.");
   assert.equal(noteRest("Testo del documento", "Contratto"), "Testo del documento");
+});
+
+const need = (id: string, topic_id: string): Need => ({
+  id,
+  topic_id,
+  text: "Serve " + id,
+  note: "",
+  rev: 1,
+  name: "",
+  at: "",
+});
+
+test("document needs are numbered across topics in their chosen order", () => {
+  const rows = documentRows(
+    [topic("b", "open", 2), topic("a", "clear", 1)],
+    [need("1", "b"), need("2", "a"), need("3", "a")],
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.topic.id, r.first, r.needs.map((n) => n.id)]),
+    [
+      ["a", 1, ["2", "3"]],
+      ["b", 3, ["1"]],
+    ],
+  );
+});
+
+test("a request draft takes the text and sources of the chosen topics only", () => {
+  const topics = [
+    { ...topic("a", "clear", 1), known: "Testo A", cites: ["s:1", "t:2"] },
+    { ...topic("b", "open", 2), known: "Testo B", cites: ["s:1"] },
+    { ...topic("c", "open", 3), known: "Testo C", cites: ["u:1"] },
+  ];
+  assert.deepEqual(draftFrom(topics, [need("1", "a"), need("2", "b")], "Obiettivo"), {
+    title: "a",
+    body: "Testo A\n\nTesto B",
+    requirements: ["Serve 1", "Serve 2"],
+    needs: ["1", "2"],
+    evidence: ["s:1", "t:2"],
+  });
+  assert.equal(draftFrom([topic("a", "open", 1)], [need("1", "a")], "Obiettivo").body, "Obiettivo");
+  assert.equal(draftFrom(topics, [{ ...need("1", "a"), text: "x".repeat(400) }], "").title.length, 160);
 });

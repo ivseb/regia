@@ -1,6 +1,66 @@
 {
   "components": {
     "schemas": {
+      "Decision": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "chosen": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "decided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_by": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array"
+          },
+          "question": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "chosen",
+          "decided_at",
+          "decided_by",
+          "id",
+          "name",
+          "options",
+          "question",
+          "rev",
+          "topic_id"
+        ],
+        "type": "object"
+      },
       "DiscoveryOutput": {
         "properties": {
           "citations": {
@@ -270,6 +330,9 @@
       },
       "Material": {
         "properties": {
+          "area": {
+            "type": "string"
+          },
           "file_name": {
             "type": "string"
           },
@@ -308,6 +371,7 @@
           }
         },
         "required": [
+          "area",
           "file_name",
           "file_size",
           "held_at",
@@ -317,6 +381,65 @@
           "rev",
           "source_id",
           "topic_id"
+        ],
+        "type": "object"
+      },
+      "Need": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "rev": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "id",
+          "name",
+          "note",
+          "rev",
+          "text",
+          "topic_id"
+        ],
+        "type": "object"
+      },
+      "Option": {
+        "properties": {
+          "cites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cites",
+          "text",
+          "who"
         ],
         "type": "object"
       },
@@ -476,6 +599,12 @@
           },
           "impacts": {
             "type": "string"
+          },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "requirements": {
             "items": {
@@ -643,6 +772,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "cites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "id": {
             "type": "string"
           },
@@ -669,6 +804,7 @@
         },
         "required": [
           "at",
+          "cites",
           "id",
           "known",
           "name",
@@ -899,11 +1035,17 @@
       },
       "notebookRequest": {
         "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
           "lead": {
             "$ref": "#/components/schemas/Lead"
           },
           "material": {
             "$ref": "#/components/schemas/Material"
+          },
+          "need": {
+            "$ref": "#/components/schemas/Need"
           },
           "order": {
             "items": {
@@ -916,8 +1058,10 @@
           }
         },
         "required": [
+          "decision",
           "lead",
           "material",
+          "need",
           "order",
           "topic"
         ],

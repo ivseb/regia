@@ -30,7 +30,7 @@ type Module struct {
 
 // Le chiavi devono coincidere con web/src/modules.ts.
 var ModuleDefs = []Module{
-	{Key: "discovery", Name: "Discovery", Description: "Interviste, Vision e iniziative prima del Demand.", Effect: "Le Discovery restano salvate. Demand e progetti pubblicati proseguono il loro iter.", prefixes: []string{"discovery"}, defaultOff: true},
+	{Key: "discovery", Name: "Discovery", Description: "Domande, incontri e documento condiviso prima del Demand.", Effect: "Le Discovery restano salvate. Demand e progetti pubblicati proseguono il loro iter.", prefixes: []string{"discovery"}, defaultOff: true},
 	{
 		Key: "demand", Name: "Demand e portafoglio",
 		Description: "Richieste, valutazioni, graduatoria, roadmap, cruscotto, governance, finanza e portale dei richiedenti.",

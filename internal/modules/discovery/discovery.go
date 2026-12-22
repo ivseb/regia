@@ -3,7 +3,6 @@ package discovery
 import (
 	"crypto/sha256"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -19,8 +18,7 @@ type Task struct {
 	Days  float64 `json:"days,omitempty"`
 }
 
-// Proposal è il contenuto strutturato di una voce di Discovery (vision, domanda,
-// decisione, analisi o candidato), con le evidenze citate e, per i candidati,
+// Proposal è la bozza di una richiesta nata in Discovery, con le evidenze citate,
 // requisiti, criteri, impatti, stima e attività. Valid ne fissa i limiti.
 type Proposal struct {
 	Title        string   `json:"title"`
@@ -33,9 +31,11 @@ type Proposal struct {
 	Impacts      string   `json:"impacts,omitempty"`
 	Estimate     string   `json:"estimate,omitempty"`
 	Tasks        []Task   `json:"tasks,omitempty"`
+	// Needs sono le cose che servono da cui la bozza è nata: non escono con la pubblicazione.
+	Needs []string `json:"needs,omitempty"`
 }
 
-// Record è una versione di una voce di Discovery: tipo, numero di versione, autore e
+// Record è una versione di una bozza di richiesta: tipo, numero di versione, autore e
 // contenuto.
 type Record struct {
 	ID      string    `json:"id"`
@@ -71,8 +71,8 @@ func Valid(s string, max int) bool {
 	return strings.TrimSpace(s) != "" && utf8.ValidString(s) && !strings.ContainsRune(s, 0) && utf8.RuneCountInString(s) <= max
 }
 
-// Valid controlla che la proposta sia di un tipo ammesso (vision, question, decision,
-// analysis, candidate) e rispetti i limiti: lunghezze dei testi, al più 15 requisiti,
+// Valid controlla che la proposta sia del tipo ammesso (candidate) e rispetti i limiti:
+// lunghezze dei testi, al più 15 requisiti,
 // 25 attività con titoli diversi, giorni tra 0 e 5000 e date coerenti.
 func (p Proposal) Valid(kind string) bool {
 	return p.withinLimits(kind) && p.validRequirements() && p.validTasks()
@@ -80,7 +80,7 @@ func (p Proposal) Valid(kind string) bool {
 
 // withinLimits controlla il tipo e i limiti di lunghezza dei campi di testo e degli elenchi.
 func (p Proposal) withinLimits(kind string) bool {
-	if !slices.Contains([]string{"vision", "question", "decision", "analysis", "candidate"}, kind) || !Valid(p.Title, 160) || !Valid(p.Body, 8000) || len(p.Evidence) > 80 || len(p.Answer) > 4000 || len(p.Requirements) > 15 || len(p.Impacts) > 1800 || len(p.Estimate) > 800 || len(p.Criteria) > 1800 || len(p.Tasks) > 25 {
+	if kind != "candidate" || !Valid(p.Title, 160) || !Valid(p.Body, 8000) || len(p.Evidence) > 80 || len(p.Answer) > 4000 || len(p.Requirements) > 15 || len(p.Impacts) > 1800 || len(p.Estimate) > 800 || len(p.Criteria) > 1800 || len(p.Tasks) > 25 || len(p.Needs) > 15 {
 		return false
 	}
 	return true

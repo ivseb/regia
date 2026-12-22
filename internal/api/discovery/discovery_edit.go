@@ -158,7 +158,7 @@ func editSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryReques
 	return nil, !in.Private, err
 }
 
-// editNote salva una nuova versione di un appunto dopo aver verificato identità, versione, applicazioni ed evidenze citate.
+// editNote salva una nuova versione di una bozza di richiesta dopo aver verificato identità, versione, applicazioni ed evidenze citate.
 func (s *Server) editNote(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) error {
 	ctx, id := e.ctx, h.ID
 	if !in.Content.Valid(in.Kind) {
@@ -178,21 +178,12 @@ func (s *Server) editNote(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *disco
 	return err
 }
 
-// checkNoteIdentity assegna l'identificativo di un appunto nuovo o controlla versione e conferma di uno esistente.
+// checkNoteIdentity assegna l'identificativo di una bozza nuova o controlla versione e conferma di una esistente.
 func checkNoteIdentity(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) error {
 	ctx, id := e.ctx, h.ID
 	if in.ID == "" {
 		if in.Version != 0 {
 			return engine.ErrConflict
-		}
-		if in.Kind == "vision" {
-			exists, err := dsc.HasVision(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			if exists {
-				return engine.ErrConflict
-			}
 		}
 		in.ID = db.NewID()
 		return nil
@@ -213,7 +204,7 @@ func checkNoteIdentity(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discover
 	return nil
 }
 
-// checkNoteReferences verifica che le applicazioni e le fonti citate dall'appunto esistano e siano visibili a chi scrive.
+// checkNoteReferences verifica che le applicazioni e le fonti citate dalla bozza esistano e siano visibili a chi scrive.
 func (s *Server) checkNoteReferences(tx pgx.Tx, e *discoveryEnv, id string, in *discoveryRequest) error {
 	ctx := e.ctx
 	for _, task := range in.Content.Tasks {

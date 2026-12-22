@@ -8,13 +8,14 @@ import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading } from "../../components/ui";
 import { People } from "./Access";
 import { AddPanel } from "./AddPanel";
+import { DocumentPage } from "./DocumentPage";
+import { useDoc } from "./documentText";
 import { Guide } from "./Guide";
 import { MaterialPage } from "./MaterialPage";
 import {
   isPublish,
   key as keyOf,
   useD,
-  workPages,
   type Adding,
   type Change,
   type Desk,
@@ -26,10 +27,9 @@ import {
 import { useN } from "./notebook";
 import { seedNote } from "./NoteForm";
 import { NowPage } from "./NowPage";
-import type { Draft } from "./Records";
+import { RequestPage } from "./RequestPage";
 import { SourcePage } from "./SourcePage";
 import { TopicPage } from "./TopicPage";
-import { WorkPage } from "./WorkPage";
 
 /** Segna la Discovery come letta quando resta aperta sullo schermo. */
 function useSeen(id: string, tenant: string, rev: number) {
@@ -65,8 +65,14 @@ function useGuidePanel(scope: string) {
 
 function NotebookPage({ d, page, item, noteKey }: { d: Desk; page: Page; item?: string; noteKey: number }) {
   const t = useN();
+  const tr = useDoc();
   if (page === "people") return <People d={d} />;
-  if (page === "sources") {
+  if (page === "document") return <DocumentPage d={d} item={item} />;
+  if (page === "requests") {
+    const entry = d.view.records.find((r) => r.id === item);
+    if (entry) return <RequestPage key={entry.id} d={d} entry={entry} />;
+    if (!item) return <DocumentPage d={d} />;
+  } else if (page === "sources") {
     const source = d.view.sources.find((s) => s.id === item);
     if (source) return <SourcePage key={source.id} d={d} source={source} />;
     if (!item) return <MaterialPage d={d} />;
@@ -78,8 +84,8 @@ function NotebookPage({ d, page, item, noteKey }: { d: Desk; page: Page; item?: 
   return (
     <div className="ds-stack">
       <p role="status">{t("missing")}</p>
-      <button type="button" className="btn ds-fit" onClick={() => d.go(page)}>
-        {t(page === "sources" ? "back.sources" : "back.home")}
+      <button type="button" className="btn ds-fit" onClick={() => d.go(page === "requests" ? "document" : page)}>
+        {page === "requests" ? tr("back") : t(page === "sources" ? "back.sources" : "back.home")}
       </button>
     </div>
   );
@@ -87,16 +93,12 @@ function NotebookPage({ d, page, item, noteKey }: { d: Desk; page: Page; item?: 
 
 function Tabs({ page, d, label }: { page: Page; d: Desk; label: string }) {
   const t = useN();
-  const current = page === "people" ? "" : workPages.includes(page) ? "work" : page;
-  const tabs = [
-    ["home", "home"],
-    ["sources", "sources"],
-    ["work", "vision"],
-  ] as const;
+  const current = page === "requests" ? "document" : page;
+  const tabs = ["home", "sources", "document"] as const;
   return (
     <nav className="ds-tabs" aria-label={label}>
-      {tabs.map(([k, to]) => (
-        <button type="button" key={k} aria-pressed={current === k} onClick={() => d.go(to)}>
+      {tabs.map((k) => (
+        <button type="button" key={k} aria-pressed={current === k} onClick={() => d.go(k)}>
           {t(`tab.${k}`)}
         </button>
       ))}
@@ -109,7 +111,6 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
   const n = useN();
   const go = useNavigate();
   const cache = useQueryClient();
-  const [draft, write] = useState<{ value: Draft; base: number }>();
   const [adding, add] = useState<Adding>();
   const [msg, notice] = useState("");
   const [noteKey, renewNote] = useState(0);
@@ -123,8 +124,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
     refetchOnWindowFocus: "always",
   });
   const mutation = useMutation({
-    mutationFn: (ch: Change) =>
-      call<Result>("POST", "/discovery/" + id, { ...ch, tenant, rev: draft?.base ?? view.data?.space.rev }),
+    mutationFn: (ch: Change) => call<Result>("POST", "/discovery/" + id, { ...ch, tenant, rev: view.data?.space.rev }),
     onSuccess: async (r, ch) => {
       if (ch.action === "end_override") {
         cache.removeQueries({ queryKey: root });
@@ -137,7 +137,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
     },
   });
   const v = view.data;
-  const scope = v?.ai && !v.space.archived && !view.error && !adding && !draft ? [tenant, member, id].join(":") : "";
+  const scope = v?.ai && !v.space.archived && !view.error && !adding ? [tenant, member, id].join(":") : "";
   const panel = useGuidePanel(scope);
   useSeen(id, tenant, v?.space.unread && !view.error ? v.space.rev : 0);
   const back = (
@@ -153,17 +153,11 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
       </div>
     );
   function open(to: Page, target?: string) {
-    write(undefined);
     add(undefined);
     notice("");
     mutation.reset();
     void go({ to: "/discovery", search: { id, view: to === "home" && !target ? undefined : to, item: target } });
     window.scrollTo(0, 0);
-  }
-  function edit(value: Draft) {
-    const kind = value.kind;
-    open(kind === "candidate" ? "candidates" : kind === "decision" || kind === "question" ? "questions" : kind);
-    write({ value, base: v!.space.rev });
   }
   function writeNote(text = "") {
     if (text) {
@@ -219,7 +213,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
               <AiMark /> {t("guide")}
             </button>
           )}
-          {d.edit && !draft && (
+          {d.edit && (
             <>
               <button
                 type="button"
@@ -230,7 +224,11 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
                 {n("add")}
               </button>
               {(page !== "home" || item) && (
-                <button type="button" className="btn btn-primary" onClick={() => writeNote()}>
+                <button
+                  type="button"
+                  className={page === "document" || page === "requests" ? "btn" : "btn btn-primary"}
+                  onClick={() => writeNote()}
+                >
                   {n("note.write")}
                 </button>
               )}
@@ -243,8 +241,6 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
           <Guide
             key={[scope, h.rev, h.access, v.sources.map(keyOf).join(","), v.repositories?.join(",")].join(":")}
             d={d}
-            go={open}
-            edit={edit}
             note={writeNote}
             close={panel.close}
           />,
@@ -260,11 +256,7 @@ export function Workspace({ tenant, member, id, page, item }: Session & { id: st
       {adding && d.edit && (
         <AddPanel key={adding.kind + (adding.people ?? "")} d={d} seed={adding} close={() => add(undefined)} />
       )}
-      {workPages.includes(page) ? (
-        <WorkPage d={d} page={page} draft={draft} edit={edit} close={() => write(undefined)} />
-      ) : (
-        <NotebookPage d={d} page={page} item={item} noteKey={noteKey} />
-      )}
+      <NotebookPage d={d} page={page} item={item} noteKey={noteKey} />
     </div>
   );
 }

@@ -34,4 +34,4 @@ I controlli su posta, HTTPS e collegamenti leggono la configurazione. Il control
 
 ## Partire dalle interviste
 
-Si può scegliere [Discovery e Vision](guide/13-discovery.md) come primo modulo indipendente. Nella guida apri Discovery, abilita gli analisti e verifica insieme a loro gli inviti e la riservatezza delle fonti. Il collaudo segnala se mancano creatori abilitati. I suggerimenti AI sono facoltativi e richiedono un’autorizzazione separata. Attiva Demand e Progetti quando vuoi rendere operative le proposte.
+Si può scegliere [Discovery](guide/13-discovery.md) come primo modulo indipendente. Nella guida apri Discovery, abilita gli analisti e verifica insieme a loro gli inviti e la riservatezza delle fonti. Il collaudo segnala se mancano creatori abilitati. I suggerimenti AI sono facoltativi e richiedono un’autorizzazione separata. Attiva Demand e Progetti quando vuoi rendere operative le proposte.

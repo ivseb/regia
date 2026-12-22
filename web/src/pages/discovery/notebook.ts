@@ -6,7 +6,14 @@ import type { Params } from "../../i18n/types";
 import { ApiError } from "../../http";
 import { useExitWarning, useSingleSubmission } from "../../components/ui";
 import { firma, readDraft, writeDraft } from "../../lib/formDraft";
-import { discoveryNotebookApi, type Lead, type Material, type Topic } from "../../api/discoveryNotebookApi";
+import {
+  discoveryNotebookApi,
+  type Decision,
+  type Lead,
+  type Material,
+  type Need,
+  type Topic,
+} from "../../api/discoveryNotebookApi";
 import { send, type Change, type Desk, type Result, type Source } from "./model";
 
 type Suffix<T> = T extends `discovery.notebook.${infer K}` ? K : never;
@@ -44,6 +51,8 @@ export function useUpload(d: Desk) {
 export const topicChange = (topic: Partial<Topic>): Change => ({ action: "topic", notebook: { topic } });
 export const leadChange = (lead: Partial<Lead>): Change => ({ action: "lead", notebook: { lead } });
 export const materialChange = (material: Partial<Material>): Change => ({ action: "material", notebook: { material } });
+export const decisionChange = (decision: Partial<Decision>): Change => ({ action: "decision", notebook: { decision } });
+export const needChange = (need: Partial<Need>): Change => ({ action: "need", notebook: { need } });
 export const isConflict = (e: unknown) => e instanceof ApiError && e.status === 409;
 
 /** Le versioni di una fonte con il testo: si rileggono quando nell'elenco compare una versione nuova. */
@@ -57,6 +66,18 @@ export function useSourceText(d: Desk, source: Source) {
   });
 }
 
+/** Le versioni precedenti di un testo del documento o di una bozza, lette quando si aprono. */
+export function useVersions(d: Desk, id: string, open: boolean) {
+  return useQuery({
+    queryKey: [...rootKey(d), "versions", id, d.view.space.rev],
+    enabled: open,
+    queryFn: ({ signal }) => discoveryNotebookApi.versions(d.view.space.id, id, signal),
+    placeholderData: (old) => old,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
 export const materialOf = (d: Desk, source: string): Material =>
   d.view.materials.find((m) => m.source_id === source) ?? {
     source_id: source,
@@ -64,6 +85,7 @@ export const materialOf = (d: Desk, source: string): Material =>
     meeting_id: "",
     held_at: null,
     people: "",
+    area: "",
     questions: [],
     file_name: "",
     file_size: 0,

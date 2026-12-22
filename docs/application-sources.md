@@ -33,7 +33,7 @@ Per codice applicativo e pipeline autorizzati tramite il catalogo, Discovery pu√
 
 | Situazione | Riferimento |
 |---|---|
-| Discovery e Vision | Ramo di analisi, oppure quello predefinito dal repository |
+| Discovery | Ramo di analisi, oppure quello predefinito dal repository |
 | Progetto | Chiave del progetto nel nome di un ramo aperto rilevato dal connettore |
 | Incidente | Rilascio collegato al deploy corrente in produzione |
 | CVE | Rilascio installato e ultima analisi della stessa versione che riporta la CVE |

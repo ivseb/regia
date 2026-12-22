@@ -77,17 +77,6 @@ func (q *Queries) DuplicateSource(ctx context.Context, arg DuplicateSourceParams
 	return id, err
 }
 
-const hasVision = `-- name: HasVision :one
-select exists(select from discovery_notes where discovery_id=$1::uuid and kind='vision')
-`
-
-func (q *Queries) HasVision(ctx context.Context, discoveryID string) (bool, error) {
-	row := q.db.QueryRow(ctx, hasVision, discoveryID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const insertNote = `-- name: InsertNote :exec
 insert into discovery_notes(discovery_id,id,version,author_id,kind,content)values($1::uuid,$2::uuid,$3::int,app_member(),$4,$5::jsonb)
 `

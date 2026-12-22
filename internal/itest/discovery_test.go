@@ -68,11 +68,14 @@ func TestDiscoveryIsolationAndPublication(t *testing.T) {
 	if reader.do("GET", url, nil, 200)["space"].(map[string]any)["unread"] != false || strings.Contains(reader.raw(url, 200), "7171") || strings.Contains(stranger.raw(path, 200), "Visione") {
 		t.Fatal("fonte o titolo riservato")
 	}
-	post(owner, url, 2, "note", map[string]any{"kind": "vision", "content": map[string]any{"title": "Vision", "body": "Una sintesi", "evidence": []string{source + ":1"}}}, 403)
+	draft := func(body map[string]any) map[string]any { return map[string]any{"kind": "candidate", "content": body} }
+	post(owner, url, 2, "note", draft(map[string]any{"title": "Bozza", "body": "Una sintesi", "evidence": []string{source + ":1"}}), 403)
+	// Le voci della forma precedente non si scrivono più.
+	post(owner, url, 2, "note", map[string]any{"kind": "vision", "content": map[string]any{"title": "Vision", "body": "Una sintesi"}}, 422)
 	share := map[string]any{"kind": "minutes", "title": "Verbale", "text": "Prova condivisa", "consent": true}
 	pub := post(owner, url, 2, "source", share, 200)["id"].(string)
 	reader.do("GET", url+"/history/"+pub, nil, 200)
-	post(owner, url, 3, "note", map[string]any{"kind": "vision", "content": map[string]any{"title": "Vision", "body": "Una sintesi", "confirmed": true, "evidence": []string{pub + ":1"}}}, 200)
+	post(owner, url, 3, "note", draft(map[string]any{"title": "Bozza", "body": "Una sintesi", "confirmed": true, "evidence": []string{pub + ":1"}}), 200)
 	ids := []string{}
 	for i, key := range []string{"Correlazione CVE", "BR guidati"} {
 		item := post(owner, url, 4+i, "note", map[string]any{"kind": "candidate", "content": map[string]any{"title": key, "body": "Pilota · " + key, "confirmed": true}}, 200)
@@ -103,7 +106,19 @@ func TestDiscoveryIsolationAndPublication(t *testing.T) {
 	set(false)
 	owner.do("GET", url, nil, 404)
 	set(true)
-	owner.do("GET", url, nil, 200)
+	rev := int(owner.do("GET", url, nil, 200)["space"].(map[string]any)["rev"].(float64))
+	// Chi manda una bozza conferma proprio la versione che ha riletto: una diversa o non dichiarata non esce.
+	item := post(owner, url, rev, "note", draft(map[string]any{"title": "Riletta", "body": "Prima stesura"}), 200)["id"].(string)
+	one := func(version int) map[string]any {
+		return map[string]any{"selected": []string{item}, "version": version, "consent": true, "private": true}
+	}
+	post(owner, url, rev+1, "publish", one(0), 409)
+	post(owner, url, rev+1, "publish", one(2), 409)
+	post(owner, url, rev+1, "publish", one(1), 200)
+	records := owner.do("GET", url+"/history/"+item, nil, 200)["records"].([]any)
+	if v := records[0].(map[string]any); len(records) != 2 || v["version"] != 2.0 || v["content"].(map[string]any)["confirmed"] != true {
+		t.Fatalf("versione confermata all'invio: %v", records)
+	}
 }
 
 func TestDiscoveryBranches(t *testing.T) {
@@ -257,7 +272,7 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 	}
 	grant(two)
 	post(admin, two, 2, "source", map[string]any{"kind": "note", "private": true, "title": "Hidden", "text": "fatturazione SEGRETO"}, 200)
-	post(admin, two, 2, "note", map[string]any{"kind": "vision", "content": map[string]any{"title": "Vision", "body": "CONFERMATO", "confirmed": true}}, 200)
+	post(admin, two, 2, "topic", map[string]any{"notebook": map[string]any{"topic": map[string]any{"title": "Accordi", "known": "CONFERMATO", "state": "clear"}}}, 200)
 	snapshot := preview()
 	if out := fmt.Sprint(snapshot); !strings.Contains(out, "CONFERMATO") || strings.Contains(out, "SEGRETO") {
 		t.Fatal(out)
@@ -286,7 +301,7 @@ func TestDiscoveryContextRevocation(t *testing.T) {
 		t.Fatal("restricted demand disclosed")
 	}
 
-	// La Vision di un altro Discovery entra solo se tutte le persone di questo la possono già leggere.
+	// Ciò che è chiaro in un'altra Discovery entra solo se tutte le persone di questo la possono già leggere.
 	rev := func(url string) int {
 		return int(admin.do("GET", url, nil, 200)["space"].(map[string]any)["rev"].(float64))
 	}

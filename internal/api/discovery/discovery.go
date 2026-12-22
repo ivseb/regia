@@ -285,10 +285,17 @@ func (e *discoveryEnv) history(tx pgx.Tx, id, entry string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(records)+len(sources) == 0 {
-		return nil, engine.ErrNotFound
+	topics, err := dsc.TopicVersions(e.ctx, tx, id, entry)
+	if err != nil {
+		return nil, err
 	}
-	return historyResponse{Records: records, Sources: sources}, nil
+	if len(records)+len(sources)+len(topics) == 0 {
+		// Una cosa da capire mai riscritta non ha versioni precedenti, ma c'è.
+		if err := checkTopic(tx, e, id, entry); err != nil {
+			return nil, err
+		}
+	}
+	return historyResponse{Records: records, Sources: sources, Topics: topics}, nil
 }
 
 func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any, error) {
@@ -328,7 +335,7 @@ func (s *Server) discoveryView(tx pgx.Tx, e *discoveryEnv, h discoveryHead) (any
 		return nil, err
 	}
 	return viewResponse{ProductionScope: live, ReleaseScope: releases, Space: h, People: people, Sources: sources, Records: notes, Links: links,
-		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials,
+		Topics: notebook.Topics, Leads: notebook.Leads, Materials: notebook.Materials, Decisions: notebook.Decisions, Needs: notebook.Needs,
 		AI: reason == "", AIReason: reason, Configure: e.admin, Repositories: repos, SourceTargets: targets,
 		Demand: !e.off["demand"] && e.actor.Has("element.write"), Projects: !e.off["projects"] && e.actor.Has("projects.plan"),
 		Knowledge: !e.off["knowledge"], Architecture: !e.off["architecture"] && e.actor.Has("element.read"),

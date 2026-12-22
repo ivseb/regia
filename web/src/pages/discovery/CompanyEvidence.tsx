@@ -2,7 +2,7 @@ import { EffectiveSettings, type RuntimeSettings, SourceVersions } from "./Effec
 import { SourceRevision, useRevision } from "./SourceRevision";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { send, useD, type Desk, type View } from "./model";
+import { send, useD, type Desk } from "./model";
 import { ErrorNote } from "../../components/ui";
 import { Select } from "../../components/select";
 
@@ -38,30 +38,6 @@ export type Preview = {
     partial_work?: boolean;
   };
 };
-export function AIUnavailable({ view }: { view: View }) {
-  const t = useD();
-  const messages = {
-    budget: "reasonBudget",
-    billing: "reasonBilling",
-    organisation: "reasonOrg",
-    drafts: "reasonDrafts",
-    model: "reasonModel",
-    service: "noAI",
-  } as const;
-  return (
-    <div className="ds-stack" role="status">
-      <strong>{t(messages[view.ai_reason] ?? "noAI")}</strong>
-      {view.configure ? (
-        <a href="/settings/ai" className="ds-link">
-          {t("configureAI")}
-        </a>
-      ) : (
-        <small>{t("askAdmin")}</small>
-      )}
-    </div>
-  );
-}
-
 // Links are built from the server's pinned citation, never a URL from a model.
 export function SourceLabel({ label }: { label: string }) {
   const m = /^https:\/\/github\.com\/([a-zA-Z0-9-]+\/[a-zA-Z0-9._-]+)\/(.+)@([a-f0-9]{40})(?:#L([1-9][0-9]*))?$/.exec(

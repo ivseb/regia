@@ -1,15 +1,15 @@
 -- name: Topics :many
-select t.id::text as id, t.title, t.known, t.state, t.position, t.rev, m.display_name as name, t.changed as at
+select t.id::text as id, t.title, t.known, t.state, t.cites, t.position, t.rev, m.display_name as name, t.changed as at
 from discovery_topics t join members m on m.tenant_id=t.tenant_id and m.id=t.editor_id
 where t.discovery_id=sqlc.arg(discovery_id)::uuid order by t.position, t.added, t.id;
 
 -- name: InsertTopic :exec
-insert into discovery_topics(discovery_id,id,title,known,state,position,editor_id)
-values(sqlc.arg(discovery_id)::uuid,sqlc.arg(id)::uuid,sqlc.arg(title),sqlc.arg(known),sqlc.arg(state),
+insert into discovery_topics(discovery_id,id,title,known,state,cites,position,editor_id)
+values(sqlc.arg(discovery_id)::uuid,sqlc.arg(id)::uuid,sqlc.arg(title),sqlc.arg(known),sqlc.arg(state),sqlc.arg(cites)::text[],
  (select coalesce(max(position),0)+1 from discovery_topics where discovery_id=sqlc.arg(discovery_id)::uuid),app_member());
 
 -- name: UpdateTopic :execrows
-update discovery_topics set title=sqlc.arg(title),known=sqlc.arg(known),state=sqlc.arg(state),editor_id=app_member(),rev=rev+1,changed=now()
+update discovery_topics set title=sqlc.arg(title),known=sqlc.arg(known),state=sqlc.arg(state),cites=sqlc.arg(cites)::text[],editor_id=app_member(),rev=rev+1,changed=now()
 where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and rev=sqlc.arg(rev)::int;
 
 -- name: DeleteTopic :execrows
@@ -17,9 +17,6 @@ delete from discovery_topics where discovery_id=sqlc.arg(discovery_id)::uuid and
 
 -- name: OrderTopic :execrows
 update discovery_topics set position=sqlc.arg(position)::int where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid;
-
--- name: TopicExists :one
-select exists(select from discovery_topics where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid);
 
 -- name: Leads :many
 select l.id::text as id, l.topic_id::text as topic_id, coalesce(l.parent_id::text,'')::text as parent_id, l.kind, l.title, l.note, l.suggested_by, l.state,
@@ -45,15 +42,15 @@ where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and re
 delete from discovery_leads where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and rev=sqlc.arg(rev)::int;
 
 -- name: Materials :many
-select source_id::text as source_id, coalesce(topic_id::text,'')::text as topic_id, coalesce(meeting_id::text,'')::text as meeting_id, held_at, people, questions, coalesce(file_name,'')::text as file_name,
+select source_id::text as source_id, coalesce(topic_id::text,'')::text as topic_id, coalesce(meeting_id::text,'')::text as meeting_id, held_at, people, area, questions, coalesce(file_name,'')::text as file_name,
  coalesce(file_size,0)::bigint as file_size, rev
 from discovery_materials where discovery_id=sqlc.arg(discovery_id)::uuid;
 
 -- name: SaveMaterial :execrows
-insert into discovery_materials(discovery_id,source_id,topic_id,held_at,people,questions)
-values(sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,nullif(sqlc.arg(topic_id)::text,'')::uuid,sqlc.narg(held_at)::timestamptz,sqlc.arg(people),sqlc.arg(questions)::jsonb)
+insert into discovery_materials(discovery_id,source_id,topic_id,held_at,people,area,questions)
+values(sqlc.arg(discovery_id)::uuid,sqlc.arg(source_id)::uuid,nullif(sqlc.arg(topic_id)::text,'')::uuid,sqlc.narg(held_at)::timestamptz,sqlc.arg(people),sqlc.arg(area),sqlc.arg(questions)::jsonb)
 on conflict(tenant_id,discovery_id,source_id) do update set topic_id=excluded.topic_id,held_at=excluded.held_at,people=excluded.people,
- questions=excluded.questions,rev=discovery_materials.rev+1 where discovery_materials.rev=sqlc.arg(rev)::int;
+ area=excluded.area,questions=excluded.questions,rev=discovery_materials.rev+1 where discovery_materials.rev=sqlc.arg(rev)::int;
 
 -- name: SaveMaterialFile :exec
 insert into discovery_materials(discovery_id,source_id,meeting_id,file_name,file_mime,file_size,file_sha256)
@@ -88,5 +85,5 @@ select s.id::text as id, (case when position(lower(sqlc.arg(query)::text) in low
  then substr(s.body,greatest(1,position(lower(sqlc.arg(query)::text) in lower(s.body))-90),240) else '' end)::text as passage
 from (select distinct on(id) id,title,body,added from discovery_sources where discovery_id=sqlc.arg(discovery_id)::uuid order by id,version desc) s
 left join discovery_materials m on m.discovery_id=sqlc.arg(discovery_id)::uuid and m.source_id=s.id
-where position(lower(sqlc.arg(query)::text) in lower(s.title||' '||coalesce(m.people,'')||' '||s.body))>0
+where position(lower(sqlc.arg(query)::text) in lower(s.title||' '||coalesce(m.people,'')||' '||coalesce(m.area,'')||' '||s.body))>0
 order by coalesce(m.held_at,s.added) desc,s.id limit 200;

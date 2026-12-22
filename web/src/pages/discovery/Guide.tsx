@@ -2,22 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote } from "../../components/ui";
 import { CompanyEvidence, useEvidence } from "./CompanyEvidence";
-import { GuideHistory, type Turn, type DraftKind } from "./GuideHistory";
-import { runAnalysis, destination, task } from "./analysis";
-import { key, pages, useD, type Desk, type Page } from "./model";
-import { useN } from "./notebook";
-import type { Draft } from "./Records";
+import { GuideHistory, type Turn } from "./GuideHistory";
+import { runAnalysis } from "./analysis";
+import { key, useD, type Desk } from "./model";
 
 type Props = {
   d: Desk;
-  go: (page: Page) => void;
-  edit: (draft: Draft) => void;
   note: (body: string) => void;
   close: () => void;
 };
-export function Guide({ d, go, edit, note, close }: Props) {
+export function Guide({ d, note, close }: Props) {
   const t = useD();
-  const n = useN();
   const v = d.view;
   const selected = v.sources
     .filter((f) => !f.private)
@@ -26,10 +21,8 @@ export function Guide({ d, go, edit, note, close }: Props) {
   const [text, set] = useState("");
   const [turns, show] = useState<Turn[]>([]);
   const [error, fail] = useState<unknown>();
-  const target = destination(text);
-  const direct = target && /^(apri|vai |mostrami|portami|open |go to |show me)/i.test(text.trim());
   const last = turns.at(-1);
-  const focus = direct ? "" : text.trim() || last?.text || "";
+  const focus = text.trim() || last?.text || "";
   const evidence = useEvidence(d, selected, true, focus);
   const [approved, allow] = useState<string>();
   const consent = !!approved && approved === evidence.snapshot && focus === evidence.mapping.focus;
@@ -64,31 +57,13 @@ export function Guide({ d, go, edit, note, close }: Props) {
       reset();
     if (snapshot) previous.current = { focus: currentFocus, snapshot, revision: v.space.rev };
   }, [currentFocus, evidence.snapshot, evidence.query.isError, v.space.rev]);
-  const confirmed = v.records.some((r) => r.kind === "vision" && r.content.confirmed);
-  const pending = v.records.filter((r) => r.kind === "question" && !r.content.answer).length;
-  const suggest = !selected.length
-    ? "startGuide"
-    : !confirmed
-      ? "visionGuide"
-      : pending
-        ? "interviewGuide"
-        : "initiativeGuide";
-  function navigate(page: Page) {
-    close();
-    go(page);
-  }
   function fill(value: string) {
     set(value);
     box.current?.focus();
   }
   // Nella cronologia della domanda entrano solo i testi scritti dalla persona.
-  async function ask(group?: DraftKind) {
-    if (busy) return;
-    if (!group && direct && target) {
-      navigate(target);
-      return;
-    }
-    if (!consent || !evidence.ready || (!text.trim() && !group) || (group && !d.edit)) return;
+  async function ask() {
+    if (busy || !consent || !evidence.ready || !text.trim()) return;
     const controller = new AbortController();
     ac.current = controller;
     fail(undefined);
@@ -100,45 +75,21 @@ export function Guide({ d, go, edit, note, close }: Props) {
       .map((row) => row.text.slice(0, 490))
       .join("\n");
     try {
-      // La bozza condivisa rielabora soltanto fonti comuni. Per l'analisi
-      // personale vale l'impronta mostrata prima del consenso.
-      const input = group
-        ? { action: group === "question" ? "interview" : group, private: false, consent: true, selected }
-        : {
-            action: task(target),
-            private: true,
-            consent: true,
-            selected,
-            text: history ? history + "\n→ " + question : question,
-            ...evidence.extra,
-          };
-      const answer = await runAnalysis(d, input, controller.signal, tick);
+      const answer = await runAnalysis(
+        d,
+        {
+          action: "ask",
+          private: true,
+          consent: true,
+          selected,
+          text: history ? history + "\n→ " + question : question,
+          ...evidence.extra,
+        },
+        controller.signal,
+        tick,
+      );
       if (controller.signal.aborted) return;
-      const r = answer.result;
-      if (group && !answer.personal) {
-        const q = r.questions?.[0] ?? r.summary;
-        const plan = group === "candidate" || group === "analysis";
-        close();
-        edit({
-          kind: group,
-          entry: group === "vision" ? v.records.find((x) => x.kind === "vision") : undefined,
-          content: {
-            title: (group === "question" ? q : r.title || t(group)).slice(0, 120),
-            body: group === "question" ? q : r.summary,
-            evidence: r.citations.map((n) => selected[n - 1]).filter(Boolean),
-            ...(plan
-              ? { requirements: r.requirements, criteria: r.criteria, impacts: r.impacts, estimate: r.estimate }
-              : {}),
-            ...(group === "candidate" ? { tasks: r.tasks?.map((title) => ({ title })) } : {}),
-          },
-        });
-        return;
-      }
-      const next = pages.find((p) => p === r.next && p !== "people");
-      show((current) => [
-        ...current.slice(-5),
-        { text: question, answer, destination: target ?? next ?? (pending ? "questions" : "vision") },
-      ]);
+      show((current) => [...current.slice(-5), { text: question, answer }]);
       set("");
     } catch (err) {
       if (!controller.signal.aborted) fail(err);
@@ -152,30 +103,6 @@ export function Guide({ d, go, edit, note, close }: Props) {
         <h3>{v.space.title}</h3>
         <small>{t("chatPrivacy")}</small>
       </div>
-      {!last && (
-        <div className="ds-stack ds-inset">
-          <strong>{t("suggestedStep")}</strong>
-          <p>{t(suggest)}</p>
-          <div className="ds-flex">
-            {d.edit && !selected.length && (
-              <button
-                className="btn"
-                onClick={() => {
-                  close();
-                  note("");
-                }}
-              >
-                {n("note.write")}
-              </button>
-            )}
-            {(["visionGuide", "interviewGuide", "initiativeGuide"] as const).map((label, i) => (
-              <button key={label} type="button" className="ds-link" onClick={() => fill(t(label))}>
-                {t((["vision", "questions", "candidates"] as const)[i])}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <details>
         <summary>
           {t("context")} · {t("sources")} {selected.length}
@@ -194,10 +121,7 @@ export function Guide({ d, go, edit, note, close }: Props) {
         <GuideHistory
           turns={turns}
           canEdit={d.edit}
-          canPrepare={consent && !busy && evidence.ready}
           fill={fill}
-          navigate={navigate}
-          ask={ask}
           save={(message) => {
             close();
             note(message);
@@ -255,12 +179,8 @@ export function Guide({ d, go, edit, note, close }: Props) {
               </button>
             </>
           ) : (
-            <button
-              className="btn btn-primary"
-              type="submit"
-              disabled={!text.trim() || (!direct && (!consent || !evidence.ready))}
-            >
-              {direct && target ? t("goTo") + " " + t(target) : t("sendChat")}
+            <button className="btn btn-primary" type="submit" disabled={!text.trim() || !consent || !evidence.ready}>
+              {t("sendChat")}
             </button>
           )}
           {d.edit && !!text.trim() && !busy && (

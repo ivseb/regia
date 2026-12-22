@@ -26,7 +26,12 @@ func (q *Queries) CachedSummary(ctx context.Context, arg CachedSummaryParams) (s
 }
 
 const confirmedNotes = `-- name: ConfirmedNotes :many
-select kind,content from (select distinct on(id) id,kind,content,version from discovery_notes where discovery_id=$1::uuid and kind in('vision','decision','question','analysis','candidate') order by id,version desc) t where content->>'confirmed'='true' order by case kind when 'vision' then 0 when 'decision' then 1 when 'question' then 2 else 3 end,id limit 18
+select x.kind::text as kind, x.content::jsonb as content from (
+ select 'topic' as kind, jsonb_build_object('title',title,'body',known) as content, position as rank, id from discovery_topics
+ where discovery_id=$1::uuid and state='clear' and known<>''
+ union all
+ select 'candidate', content, 1000, id from (select distinct on(id) id,content from discovery_notes where discovery_id=$1::uuid and kind='candidate' order by id,version desc) c
+ where c.content->>'confirmed'='true') x order by x.rank,x.id limit 18
 `
 
 type ConfirmedNotesRow struct {
@@ -93,12 +98,12 @@ func (q *Queries) InsertSummary(ctx context.Context, arg InsertSummaryParams) er
 }
 
 const relatedVisions = `-- name: RelatedVisions :many
-select d.id::text as id, d.title, d.goal, coalesce(v.content->>'body','')::text as vision
+select d.id::text as id, d.title, d.goal, coalesce(v.known,'')::text as vision
  from discoveries d
- left join lateral (select content from discovery_notes where discovery_id=d.id and kind='vision'
- order by version desc limit 1) v on v.content->>'confirmed'='true'
+ left join lateral (select left(string_agg(t.title||': '||t.known,E'\n' order by t.position,t.id),8000) as known
+ from discovery_topics t where t.discovery_id=d.id and t.state='clear' and t.known<>'') v on true
  cross join lateral (select count(*) score from unnest($1::text[]) term
- where strpos(lower(d.title||' '||d.goal||' '||coalesce(v.content->>'body','')),term)>0) hit
+ where strpos(lower(d.title||' '||d.goal||' '||coalesce(v.known,'')),term)>0) hit
  where d.id<>$2::uuid and not d.archived and hit.score>0 and discovery_visible(d.id)
  and (d.owner_id=app_member() or discovery_access_of(d.id, app_member())<>'')
  and not exists(select from (select owner_id m from discoveries where id=$2::uuid

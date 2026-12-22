@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Material, Question, SourceText } from "../../api/discoveryNotebookApi";
 import { fromLocalInput, toLocalInput } from "../../components/riskUi";
+import { useDoc } from "./documentText";
 import type { Desk, Source } from "./model";
 import { FileUpload } from "./FileUpload";
 import { canWrite, materialChange, materialOf, useN, useSaveEntry } from "./notebook";
@@ -12,6 +13,7 @@ import { TopicSelect } from "./TopicSelect";
 /** Persone, data e argomento di un incontro, da cambiare insieme. */
 export function MeetingDetails({ d, material }: { d: Desk; material: Material }) {
   const t = useN();
+  const tr = useDoc();
   const save = useSaveEntry(d);
   const [editing, edit] = useState(false);
   const [v, set] = useState(material);
@@ -33,7 +35,7 @@ export function MeetingDetails({ d, material }: { d: Desk; material: Material })
       className="ds-stack ds-inset"
       onSubmit={(ev) => {
         ev.preventDefault();
-        const change = { people: v.people.trim(), held_at: v.held_at, topic_id: v.topic_id };
+        const change = { people: v.people.trim(), area: v.area.trim(), held_at: v.held_at, topic_id: v.topic_id };
         save.mutate(materialChange({ ...material, ...change }), { onSuccess: () => edit(false) });
       }}
     >
@@ -54,6 +56,16 @@ export function MeetingDetails({ d, material }: { d: Desk; material: Material })
             type="datetime-local"
             value={toLocalInput(v.held_at)}
             onChange={(ev) => set({ ...v, held_at: fromLocalInput(ev.target.value) ?? null })}
+          />
+        </label>
+        <label>
+          {tr("area")}
+          <input
+            className="field"
+            maxLength={160}
+            placeholder={tr("area.placeholder")}
+            value={v.area}
+            onChange={(ev) => set({ ...v, area: ev.target.value })}
           />
         </label>
       </div>

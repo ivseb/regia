@@ -44,7 +44,7 @@ export default {
   "setupGuide.devsecops": "Gestire codice, rilasci e vulnerabilità",
   "setupGuide.devsecopsHint": "Collega un sistema di sviluppo, poi decidi quali controlli bloccano un rilascio.",
   "setupGuide.docs": "Spazi",
-  "setupGuide.discovery": "Preparare Vision e iniziative con Discovery",
+  "setupGuide.discovery": "Capisci che cosa chiedere con Discovery",
   "setupGuide.discoveryHint":
     "Scegli chi può avviare le interviste. Verifica gli inviti e decidi se consentire le proposte AI.",
   "setupGuide.discoverySetup": "Apri Discovery",

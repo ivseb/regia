@@ -1,4 +1,5 @@
 import { call, q } from "../http";
+import type { Entry } from "../pages/discovery/model";
 
 export type TopicState = "open" | "undecided" | "clear";
 export type Topic = {
@@ -6,6 +7,8 @@ export type Topic = {
   title: string;
   known: string;
   state: TopicState;
+  /** Fonti comuni da cui viene il testo, come «id:versione». */
+  cites: string[];
   position: number;
   rev: number;
   name: string;
@@ -35,11 +38,28 @@ export type Material = {
   meeting_id: string;
   held_at: string | null;
   people: string;
+  /** Da che parte dell'azienda viene: il documento cita l'area, non le persone. */
+  area: string;
   questions: Question[];
   file_name: string;
   file_size: number;
   rev: number;
 };
+export type Option = { text: string; who: string; cites: string[] };
+export type Decision = {
+  id: string;
+  topic_id: string;
+  question: string;
+  options: Option[];
+  chosen: number | null;
+  decided_by: string;
+  decided_at: string | null;
+  rev: number;
+  name: string;
+  at: string;
+};
+export type Need = { id: string; topic_id: string; text: string; note: string; rev: number; name: string; at: string };
+export type TopicVersion = { version: number; title: string; known: string; name: string; at: string };
 export type SourceHit = { id: string; passage: string };
 export type SourceKind = "interview" | "minutes" | "note" | "document";
 export type SourceText = {
@@ -55,9 +75,9 @@ export type SourceText = {
 };
 
 export const discoveryNotebookApi = {
-  /** Le versioni di una fonte, dalla più recente, con il testo intero. */
+  /** Le versioni di una voce, dalla più recente. Di una fonte arriva il testo intero. */
   versions: (id: string, source: string, signal?: AbortSignal) =>
-    call<{ sources: SourceText[] }>(
+    call<{ sources: SourceText[]; topics: TopicVersion[]; records: Entry[] }>(
       "GET",
       "/discovery/" + q(id) + "/history/" + q(source),
       undefined,

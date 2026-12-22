@@ -22,7 +22,7 @@ function Today({ d }: { d: Desk }) {
         () => d.go("home", x.lead.topic_id),
       ];
     if (x.kind === "undecided")
-      return [t("today.undecided", { title: x.topic.title }), t("today.undecidedHint"), () => d.go("home", x.id)];
+      return [t("today.undecided", { title: x.topic.title }), t("today.undecidedHint"), () => d.go("document", x.id)];
     const people = x.meeting.people || x.meeting.title;
     const open = () => d.go("sources", x.id);
     if (x.kind === "notes") return [t("today.notes", { people }), t("today.notesHint"), open];

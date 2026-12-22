@@ -18,7 +18,7 @@ I tredici capitoli seguono una richiesta dall’idea alla produzione. Puoi comin
 10. [Documenti e conoscenza](10-documents.md) · Scrivi in privato, condividi, cerca, esporta in PDF o DOCX e verifica le letture.
 11. [Amministrazione: persone, ruoli e processi](11-administration.md) · Verifica ruoli, firme e regole. Simula il portale e torna al profilo Admin.
 12. [Un anno di lavoro: l'esempio Voltaria](12-voltaria-example.md) · Segui quindici richieste per 9,5 milioni di euro fino al rilascio e al collaudo.
-13. [Discovery e Vision](13-discovery.md) · Dalle interviste a due Demand, uno approvato e uno sospeso.
+13. [Discovery](13-discovery.md) · Dalle interviste a due Demand, uno approvato e uno sospeso.
 
 ## Per seguire i passi sul proprio computer
 

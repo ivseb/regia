@@ -3,7 +3,7 @@ import type it from "../it/discovery-notebook";
 export default {
   "discovery.notebook.tab.home": "Now",
   "discovery.notebook.tab.sources": "Meetings and material",
-  "discovery.notebook.tab.work": "Vision and initiatives",
+  "discovery.notebook.tab.document": "Document",
   "discovery.notebook.add": "Add",
   "discovery.notebook.close": "Close",
   "discovery.notebook.save": "Save",
@@ -60,6 +60,7 @@ export default {
   "discovery.notebook.state": "Where we are",
   "discovery.notebook.known": "What we know",
   "discovery.notebook.known.empty": "Nothing yet.",
+  "discovery.notebook.known.write": "Write what you know",
   "discovery.notebook.known.placeholder": "Write here what you have understood so far",
   "discovery.notebook.topic.title": "What you want to understand",
   "discovery.notebook.topic.delete": "Delete this item? Its leads are deleted too. Notes and meetings stay.",

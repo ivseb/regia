@@ -141,8 +141,8 @@ func (s *Server) publishCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 	if err != nil {
 		return "", err
 	}
-	if !item.Content.Confirmed {
-		return "", engine.ErrConflict
+	if item.Version, err = confirmCandidate(tx, e, h, in, item); err != nil {
+		return "", err
 	}
 	title, text := strings.TrimSpace(item.Content.Title), item.Content.Publication()
 	if !dsc.Valid(text, 18000) {
@@ -172,6 +172,22 @@ func (s *Server) publishCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, i
 		return "", err
 	}
 	return req.Key, nil
+}
+
+// confirmCandidate segna come riletta la versione che si sta mandando e ne restituisce il numero. Vale solo per la
+// versione che la persona aveva davanti: se nel frattempo il testo è cambiato, va riletto.
+func confirmCandidate(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in discoveryRequest, item dsc.Record) (int, error) {
+	if in.Version != 0 && in.Version != item.Version {
+		return 0, engine.ErrConflict
+	}
+	if item.Content.Confirmed {
+		return item.Version, nil
+	}
+	if in.Version == 0 || len(in.Selected) != 1 {
+		return 0, engine.ErrConflict
+	}
+	item.Content.Confirmed = true
+	return item.Version + 1, dsc.InsertNote(e.ctx, tx, h.ID, item.ID, item.Version+1, "candidate", item.Content)
 }
 
 // createPublishedRequest crea la richiesta di una proposta mai pubblicata, riservata se la ricerca è personale.

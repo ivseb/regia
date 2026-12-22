@@ -28,9 +28,6 @@ select id::text from discovery_sources where discovery_id=sqlc.arg(discovery_id)
 -- name: InsertSource :exec
 insert into discovery_sources(discovery_id,id,version,author_id,title,kind,body,digest,private) values(sqlc.arg(discovery_id)::uuid,sqlc.arg(id)::uuid,sqlc.arg(version)::int,coalesce((select author_id from discovery_sources where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid limit 1),app_member()),sqlc.arg(title),sqlc.arg(kind),sqlc.arg(body),sqlc.arg(digest),sqlc.arg(private)::boolean);
 
--- name: HasVision :one
-select exists(select from discovery_notes where discovery_id=sqlc.arg(discovery_id)::uuid and kind='vision');
-
 -- name: LatestNoteState :one
 select version,coalesce((content->>'confirmed')::boolean,false)::boolean as confirmed from discovery_notes where discovery_id=sqlc.arg(discovery_id)::uuid and id=sqlc.arg(id)::uuid and kind=sqlc.arg(kind) order by version desc limit 1;
 

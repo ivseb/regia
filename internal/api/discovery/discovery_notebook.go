@@ -13,7 +13,6 @@ import (
 	"regia/internal/engine"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/auth"
-	"regia/internal/platform/db"
 )
 
 // notebookRequest porta la voce del quaderno da salvare: ogni azione ne usa una sola.
@@ -21,6 +20,8 @@ type notebookRequest struct {
 	Topic    dsc.Topic    `json:"topic"`
 	Lead     dsc.Lead     `json:"lead"`
 	Material dsc.Material `json:"material"`
+	Decision dsc.Decision `json:"decision"`
+	Need     dsc.Need     `json:"need"`
 	Order    []string     `json:"order"`
 }
 
@@ -28,7 +29,8 @@ const maxTopics = 100
 
 // entryActions sono le azioni che confrontano la revisione della singola voce: due persone possono
 // scrivere insieme cose diverse, quindi la revisione dell'intera Discovery non le ferma.
-var entryActions = []string{"source", "note", "topic", "topic_delete", "topic_order", "lead", "lead_delete", "material", "source_delete", "source_visibility"}
+var entryActions = []string{"source", "note", "topic", "topic_delete", "topic_order", "lead", "lead_delete", "material", "source_delete", "source_visibility",
+	"decision", "decision_delete", "need", "need_delete"}
 
 // editNotebook salva o elimina una voce del quaderno; handled dice se l'azione era una di queste.
 func editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest, result *editResult) (handled bool, err error) {
@@ -66,7 +68,9 @@ func editNotebook(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequ
 		result.ID = in.ID
 		saved, err = changeSource(tx, e, h, in)
 	default:
-		return false, nil
+		if handled, saved, err = editDocument(tx, e, h, in, result); !handled {
+			return false, nil
+		}
 	}
 	if err == nil && !saved {
 		err = engine.ErrConflict
@@ -82,10 +86,12 @@ func saveTopic(tx pgx.Tx, e *discoveryEnv, id string, t *dsc.Topic) (bool, error
 	if !t.Valid() {
 		return false, engine.InvalidValue("topic", "Indica che cosa volete capire.")
 	}
-	if t.ID == "" && t.Rev == 0 {
-		t.ID = db.NewID()
-	} else if !engine.IsUUID(t.ID) || t.Rev < 1 {
-		return false, engine.ErrNotFound
+	if err := entryIdentity(&t.ID, t.Rev); err != nil {
+		return false, err
+	}
+	var err error
+	if t.Cites, err = dsc.SharedCites(e.ctx, tx, id, t.Cites); err != nil {
+		return false, err
 	}
 	return dsc.SaveTopic(e.ctx, tx, id, *t)
 }
@@ -101,10 +107,8 @@ func saveLead(tx pgx.Tx, e *discoveryEnv, id string, l *dsc.Lead) (bool, error) 
 	if !l.Valid() {
 		return false, engine.InvalidValue("lead", "Indica da chi o da dove partire.")
 	}
-	if l.ID == "" && l.Rev == 0 {
-		l.ID = db.NewID()
-	} else if !engine.IsUUID(l.ID) || l.Rev < 1 {
-		return false, engine.ErrNotFound
+	if err := entryIdentity(&l.ID, l.Rev); err != nil {
+		return false, err
 	}
 	if err := checkTopic(tx, e, id, l.TopicID); err != nil {
 		return false, err
@@ -173,7 +177,7 @@ func changeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequ
 // describeSource salva insieme alla fonte nuova i suoi dati (argomento, quando, con chi, domande), se ci sono.
 func describeSource(tx pgx.Tx, e *discoveryEnv, h discoveryHead, in *discoveryRequest) error {
 	m := in.Notebook.Material
-	if m.TopicID == "" && m.HeldAt == nil && m.People == "" && len(m.Questions) == 0 {
+	if m.TopicID == "" && m.HeldAt == nil && m.People == "" && m.Area == "" && len(m.Questions) == 0 {
 		return nil
 	}
 	m.SourceID, m.Rev = in.ID, 0

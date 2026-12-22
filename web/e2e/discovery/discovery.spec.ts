@@ -1,141 +1,8 @@
-import { decideDiscovery } from "../discoveryProcess";
 import { test, expect } from "@playwright/test";
 import { call, createTenant, login } from "../fixtures";
-import { misuraLeggibilita } from "../readability";
 import { randomUUID } from "node:crypto";
 
 const evidence = process.env.DISCOVERY_EVIDENCE;
-test.use({ video: evidence ? "on" : "off" });
-test("Discovery · consenso, Vision e due Demand distinti @readability", async ({ page }) => {
-  const api = page.request,
-    slug = "discovery-" + randomUUID().slice(0, 8);
-  const desk = page.getByTestId("discovery");
-  const button = (name: string | RegExp) => desk.getByRole("button", { name, exact: typeof name === "string" });
-  const shot = async (name: string, width = 1440) => {
-    await page.setViewportSize({ width, height: 960 });
-    await page.evaluate(() => document.fonts.ready);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    if (evidence) await page.waitForTimeout(900);
-    await page.screenshot({
-      path: evidence ? evidence + "/" + name + ".png" : test.info().outputPath(name + ".png"),
-      animations: "disabled",
-      fullPage: true,
-    });
-    if (name !== "01-prima") {
-      expect(await desk.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThan(2);
-      expect(await page.evaluate(misuraLeggibilita)).toEqual([]);
-    }
-  };
-  await login(page, "admin");
-  await createTenant(api, "Assicurazioni · Laboratorio", slug);
-  const me = (await login(page, "admin", slug)).active_tenant!;
-  const tenant = me.tenant_id;
-  page.setDefaultTimeout(7500);
-  await page.goto("/settings/modules");
-  await expect(page.getByText("Discovery", { exact: true }).first()).toBeVisible();
-  await shot("01-prima");
-  await call(api, "PUT", "/api/v1/tenant/modules", { modules: { discovery: true } });
-  const provider = await call(api, "POST", "/api/v1/ai/providers", { kind: "fake", name: "Redazione di prova" });
-  await call(api, "PUT", "/api/v1/ai/settings", {
-    enabled: true,
-    fast: { provider_id: provider.id, model: "fake-fast" },
-    deep: { provider_id: provider.id, model: "fake-deep" },
-  });
-  await call(api, "POST", "/api/v1/discovery", { action: "settings", tenant, repositories: [] });
-  await page.goto("/discovery");
-  await button(/Nuova Discovery/).click();
-  await desk.getByLabel("Titolo", { exact: true }).fill("Regia · Pilota aziendale");
-  await desk
-    .getByLabel("Quale problema")
-    .fill("Ridurre i tempi di verifica delle vulnerabilità e migliorare la qualità delle richieste.");
-  await button("Crea spazio privato").click();
-  await button("Aggiungi").first().click();
-  await button(/^Incolla un testo/).click();
-  await desk.getByLabel("Titolo", { exact: true }).fill("Trascrizione · Regia");
-  await desk
-    .getByLabel("Testo", { exact: true })
-    .fill("Le vulnerabilità arrivano due volte e nessuno sa quali applicazioni sono in produzione.");
-  await button("Salva").click();
-  await expect(desk.getByRole("heading", { name: "Trascrizione · Regia" })).toBeVisible();
-  await button("Vision e iniziative").click();
-  const aside = desk.locator(".ds-assistant");
-  await aside.getByLabel(/Analisi personale con contesto automatico/).uncheck();
-  await aside.getByLabel(/Trascrizione · Regia/).check();
-  await expect(button("Analizza")).toBeDisabled();
-  await aside.getByLabel(/invio al modello/).check();
-  await button("Analizza").click();
-  await expect(desk).toContainText("Governare le vulnerabilità");
-  await shot("02-vision-ai");
-  await button("Rivedi come bozza").click();
-  const save = async () => {
-    await desk.getByLabel(/Ho verificato il contenuto/).check();
-    await button("Salva · Confermato").click();
-    await expect(button("Salva · Confermato")).toHaveCount(0);
-  };
-  await save();
-  for (const name of ["PDF", "DOCX"]) {
-    const download = page.waitForEvent("download", { timeout: 8000 });
-    await button(name).click();
-    const file = await download;
-    expect(await file.failure()).toBeNull();
-    expect(file.suggestedFilename().toLowerCase()).toMatch(new RegExp("[.]" + name.toLowerCase() + "$"));
-  }
-  await button("Iniziative").click();
-  for (const [title, body] of [
-    ["Vulnerabilità per ambiente", "Riconciliare le segnalazioni e le versioni distribuite."],
-    ["BR guidati", "Guidare il business nella raccolta dei requisiti."],
-  ]) {
-    await button(/Nuova iniziativa/).click();
-    await desk.getByLabel("Titolo", { exact: true }).fill(title);
-    await desk.getByLabel("BR", { exact: true }).fill(body);
-    await button(/Aggiungi work package/).click();
-    await desk.getByLabel("Work package 1", { exact: true }).fill("Verifica con gli utenti");
-    await desk.getByLabel("Inizio", { exact: true }).fill("2027-01-11");
-    await desk.getByLabel("Fine", { exact: true }).fill("2027-01-15");
-    await save();
-  }
-  for (const input of await desk.getByLabel(/Seleziona per il Demand/).all()) await input.check();
-  await button(/Prepara i Demand/).click();
-  await expect(button("Salva in Demand")).toBeDisabled();
-  await desk.getByLabel(/Autorizzo la pubblicazione/).check();
-  await button("Salva in Demand").click();
-  await expect(desk.locator('.ds-status a[href^="/requests/"]')).toHaveCount(2);
-  await shot("03-iniziative");
-  const requestKey = async (title: string) =>
-    (await desk.locator(".ds-branch").filter({ hasText: title }).locator(".ds-status a").first().innerText()).split(
-      " ",
-    )[0];
-  await decideDiscovery(
-    api,
-    me.member_id,
-    await requestKey("Vulnerabilità per ambiente"),
-    await requestKey("BR guidati"),
-  );
-  await page.reload();
-  await expect(desk).toContainText("Sospeso");
-  await expect(button("Consolida nel progetto")).toHaveCount(1);
-  await shot("07-esiti");
-  await shot("04-tablet", 768);
-  await shot("05-mobile", 360);
-  await page.setViewportSize({ width: 1440, height: 960 });
-  await button("Consolida nel progetto").click();
-  const match = desk.locator(".ds-branch").filter({ hasText: "Vulnerabilità per ambiente" });
-  await match.getByRole("combobox").click();
-  await page.getByRole("option", { name: "Crea nuova voce" }).click();
-  await match.getByLabel(/Confermo i materiali/).check();
-  await button("Consolida nel progetto").click();
-  await expect(desk).toContainText("Materiali trasferiti");
-  await shot("08-progetto");
-  await button("Adesso").click();
-  await shot("06-panoramica");
-  // L'AI di Discovery segue l'impostazione dell'organizzazione.
-  await call(api, "PUT", "/api/v1/ai/settings", { enabled: false });
-  await page.reload();
-  await button("Vision e iniziative").click();
-  await expect(desk).toContainText("L’AI è disattivata per l’organizzazione");
-  await expect(button("Analizza")).toHaveCount(0);
-});
-
 test("Discovery · consenso, memoria personale e analisi incrementale @readability", async ({ page }) => {
   const api = page.request,
     slug = "ds-input-" + randomUUID().slice(0, 8);
@@ -205,7 +72,7 @@ test("Discovery · consenso, memoria personale e analisi incrementale @readabili
   await reject(data);
 });
 
-test("Discovery · dalla fonte alla Vision, confronto personale e controllo delle versioni @readability", async ({
+test("Discovery · chat con i riscontri aziendali, note personali e controllo delle versioni @readability", async ({
   page,
 }) => {
   const api = page.request,
@@ -250,16 +117,10 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
     title: "Riservato",
     text: "Nota segreta sui fornitori 8901.",
   });
+  // I segnalibri della forma precedente portano al documento.
   await page.goto("/discovery?view=vision&id=" + id);
   const desk = page.getByTestId("discovery");
-  const preview = desk.getByTestId("company-evidence");
-  await expect(preview).toContainText("Portale acquisti · storico");
-  await expect(preview).not.toContainText("8901");
-  if (evidence) {
-    await preview.getByText(/Mostra le fonti e gli estratti/).click();
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: evidence + "/dopo.png", fullPage: true });
-  }
+  await expect(desk.getByRole("button", { name: "Documento", exact: true })).toHaveAttribute("aria-pressed", "true");
   await post(target, {
     action: "source",
     tenant,
@@ -270,33 +131,23 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
     text: "Gli acquisti da FORN richiedono approvazione. Sugli acquisti urgenti il responsabile chiede un’eccezione.",
   });
   await page.reload();
-  const panel = desk.getByTestId("company-evidence");
-  await panel.getByText(/Mostra le fonti e gli estratti/).click();
-  await expect(panel).toContainText("FORN");
-  await expect(panel).toContainText("Limiti di acquisto");
-  await expect(desk.getByLabel(/Analisi personale con contesto automatico/)).toBeChecked();
-  await desk.getByLabel(/Domanda, interlocutore/).fill("Quali controlli dobbiamo aggiungere sulle eccezioni?");
-  await desk.getByLabel(/Autorizzo l’invio al modello/).check();
-  await desk.getByRole("button", { name: "Analizza", exact: true }).click();
-  await expect(desk.getByRole("button", { name: /Prepara con le sole fonti condivise/ })).toBeVisible();
-  await expect(desk.getByRole("button", { name: "Rivedi come bozza" })).toHaveCount(0);
   const guide = desk.getByTestId("discovery-guide");
   await guide.click();
   const chat = page.getByTestId("discovery-chat");
-  await chat.getByRole("textbox").fill("Apri la Vision");
-  await chat.getByRole("button", { name: "Apri Vision", exact: true }).click();
-  await expect(chat).toHaveCount(0);
-  await expect(desk.getByRole("button", { name: "Vision", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await guide.click();
-  await chat.getByRole("textbox").fill("Quali scadenze si applicano alle vulnerabilità?");
   await chat.locator("summary").filter({ hasText: "Contesto aziendale" }).click();
+  const panel = chat.getByTestId("company-evidence");
+  await expect(panel).toContainText("Portale acquisti · storico");
+  await expect(panel).not.toContainText("8901");
+  await panel.getByText(/Mostra le fonti e gli estratti/).click();
+  await expect(panel).toContainText("FORN");
+  await expect(panel).toContainText("Limiti di acquisto");
+  await chat.getByRole("textbox").fill("Quali scadenze si applicano alle vulnerabilità?");
   const settings = chat.getByTestId("effective-settings");
   await expect(settings).toContainText("Valori predefiniti di Regia");
   await settings.getByText("Scadenze CVE in uso").click();
   await expect(settings).toContainText("DORA 50%");
   await chat.getByRole("textbox").fill("Puoi preparare la Vision per le eccezioni?");
   await expect(settings).toHaveCount(0);
-  await chat.locator("summary").filter({ hasText: "Contesto aziendale" }).click();
   await expect(chat.getByRole("button", { name: "Invia", exact: true })).toBeDisabled();
   await chat.getByLabel(/Autorizzo per questa chat/).check();
   await page.route("**/api/v1/" + target + "/assist", async (route) => {
@@ -317,17 +168,14 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   await expect(reply.locator("a,img")).toHaveCount(0);
   if (evidence) await page.screenshot({ path: evidence + "/chat.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(chat.getByRole("button", { name: /Prepara bozza del gruppo/ })).toBeVisible();
   expect(await chat.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThan(2);
   if (evidence) await page.screenshot({ path: evidence + "/mobile.png" });
-  await chat.getByRole("button", { name: /Prepara bozza del gruppo/ }).click();
-  await expect(desk.getByLabel("Titolo", { exact: true })).toHaveValue("Governare le vulnerabilità in produzione");
-  await desk.getByRole("button", { name: "Annulla", exact: true }).first().click();
   await page.setViewportSize({ width: 1400, height: 900 });
-  await guide.click();
-  await expect(chat.getByRole("log")).not.toContainText("Identificare le applicazioni");
   await chat.getByRole("textbox").fill("Verificare il limite con il magazzino");
-  await chat.getByRole("button", { name: /Usa il mio messaggio/ }).click();
+  await chat
+    .getByRole("button", { name: /Usa il mio messaggio/ })
+    .last()
+    .click();
   const note = desk.getByLabel("Testo della nota");
   await expect(note).toHaveValue("Verificare il limite con il magazzino");
   await expect(desk.getByLabel("La vedo solo io")).toBeChecked();
@@ -347,9 +195,8 @@ test("Discovery · dalla fonte alla Vision, confronto personale e controllo dell
   const deep = { provider_id: provider.id, model: "fake-deep" };
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep, routes: { drafts: { disabled: true } } });
   await page.reload();
-  await desk.getByRole("button", { name: "Vision e iniziative" }).click();
-  await expect(desk).toContainText("La funzione AI Bozze è disattivata");
-  await expect(desk.getByRole("button", { name: "Analizza", exact: true })).toHaveCount(0);
+  await expect(desk.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(guide).toHaveCount(0);
   expect(await status(run)).toBe(409);
   await call(api, "PUT", "/api/v1/ai/settings", { enabled: true, deep });
   expect((await call(api, "GET", "/api/v1/" + target)).ai).toBe(true);

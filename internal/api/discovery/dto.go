@@ -21,10 +21,11 @@ type adminIndexResponse struct {
 	Creators     []dsc.Creator `json:"creators"`
 }
 
-// historyResponse raccoglie le versioni di una fonte o di una nota.
+// historyResponse raccoglie le versioni di una fonte, di una bozza o del testo di una cosa da capire.
 type historyResponse struct {
-	Records []dsc.Record `json:"records"`
-	Sources []dsc.Source `json:"sources"`
+	Records []dsc.Record       `json:"records"`
+	Sources []dsc.Source       `json:"sources"`
+	Topics  []dsc.TopicVersion `json:"topics"`
 }
 
 // viewResponse è la scheda di un'area di lavoro con ciò che la persona può fare da lì.
@@ -39,6 +40,8 @@ type viewResponse struct {
 	Topics             []dsc.Topic     `json:"topics"`
 	Leads              []dsc.Lead      `json:"leads"`
 	Materials          []dsc.Material  `json:"materials"`
+	Decisions          []dsc.Decision  `json:"decisions"`
+	Needs              []dsc.Need      `json:"needs"`
 	AI                 bool            `json:"ai"`
 	AIReason           string          `json:"ai_reason"`
 	Configure          bool            `json:"configure"`

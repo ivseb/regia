@@ -53,7 +53,7 @@ test("Discovery · dal primo giorno alle piste, senza AI @readability", async ({
   await expect(leads.last()).toContainText("In attesa");
   await expect(leads.last()).toContainText("Se registra chi segna un’urgenza");
 
-  await button(page, "Modifica").first().click();
+  await button(page, "Scrivi quello che sapete: Che cosa è urgente").click();
   await desk(page).getByLabel("Quello che sappiamo").fill("Non esiste un criterio scritto.");
   await button(page, "Salva").click();
   await expect(desk(page).getByText("Non esiste un criterio scritto.")).toBeVisible();
@@ -128,9 +128,9 @@ test("Discovery · due persone insieme, note personali e sola lettura @readabili
   const view = path + "&view=home&item=" + topic.id;
   await page.goto(view);
   const other = await openAs(browser, "lead", slug, view);
-  await button(page, "Modifica").first().click();
+  await button(page, "Modifica: Che cosa è urgente").click();
   await desk(page).getByLabel("Quello che sappiamo").fill("Il testo di Anna");
-  await button(other, "Modifica").first().click();
+  await button(other, "Modifica: Che cosa è urgente").click();
   await desk(other).getByLabel("Quello che sappiamo").fill("Il testo di Bruno");
   await button(other, "Salva").click();
   await expect(desk(other).getByText("Il testo di Bruno")).toBeVisible();
@@ -142,6 +142,13 @@ test("Discovery · due persone insieme, note personali e sola lettura @readabili
   await button(page, "Tieni il mio testo").click();
   await button(page, "Salva").click();
   await expect(desk(page).getByText("Il testo di Anna")).toBeVisible();
+  // Il testo messo da parte si ritrova fra le versioni precedenti.
+  await desk(page).getByText("Versioni precedenti").click();
+  await desk(page)
+    .getByText(/ · Bruno Galli$/)
+    .first()
+    .click();
+  await expect(desk(page).getByText("Il testo di Bruno")).toBeVisible();
 
   // Una nota personale non la vede nessun altro, finché chi l'ha scritta non la condivide.
   await desk(page).getByLabel("Scrivi una nota su questo").fill("Dubbio riservato");
@@ -165,7 +172,7 @@ test("Discovery · due persone insieme, note personali e sola lettura @readabili
 
   const reader = await openAs(browser, "pmo", slug, view);
   await expect(desk(reader).getByText("Il testo di Anna")).toBeVisible();
-  for (const name of ["Modifica", "Aggiungi", "Scrivi una nota", "Elimina", "Salva la nota"])
+  for (const name of [/^Modifica/, "Aggiungi", "Scrivi una nota", "Elimina", "Salva la nota"])
     await expect(button(reader, name)).toHaveCount(0);
   await shot(reader, "07-lettore");
   await reader.context().close();

@@ -2,7 +2,7 @@ import type { Source } from "../types";
 export default {
   "discovery.notebook.tab.home": "Adesso",
   "discovery.notebook.tab.sources": "Incontri e materiale",
-  "discovery.notebook.tab.work": "Vision e iniziative",
+  "discovery.notebook.tab.document": "Documento",
   "discovery.notebook.add": "Aggiungi",
   "discovery.notebook.close": "Chiudi",
   "discovery.notebook.save": "Salva",
@@ -63,6 +63,7 @@ export default {
   "discovery.notebook.state": "A che punto siamo",
   "discovery.notebook.known": "Quello che sappiamo",
   "discovery.notebook.known.empty": "Ancora niente.",
+  "discovery.notebook.known.write": "Scrivi quello che sapete",
   "discovery.notebook.known.placeholder": "Scrivi qui quello che avete capito finora",
   "discovery.notebook.topic.title": "Che cosa volete capire",
   "discovery.notebook.topic.delete":

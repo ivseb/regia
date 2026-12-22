@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ErrorNote, Loading } from "../../components/ui";
 import { discoveryNotebookApi, type SourceText } from "../../api/discoveryNotebookApi";
 import { fmtDateTime } from "../../i18n/format";
+import { AreaField } from "./AreaField";
 import type { Desk, Source } from "./model";
 import { MeetingDetails, MeetingPage } from "./MeetingPage";
 import { canWrite, materialChange, materialOf, ownsSource, useN, useSaveEntry, useSourceText } from "./notebook";
@@ -23,11 +24,14 @@ function TextPage({ d, source, text }: { d: Desk; source: Source; text: SourceTe
   return (
     <>
       {edit && (
-        <TopicSelect
-          d={d}
-          value={material.topic_id}
-          change={(topic_id) => save.mutate(materialChange({ ...material, topic_id }))}
-        />
+        <div className="ds-pair">
+          <TopicSelect
+            d={d}
+            value={material.topic_id}
+            change={(topic_id) => save.mutate(materialChange({ ...material, topic_id }))}
+          />
+          <AreaField key={material.area} d={d} material={material} />
+        </div>
       )}
       <SaveError error={save.error} />
       {edit && (note || correcting) ? (
@@ -80,6 +84,7 @@ export function SourcePage({ d, source }: { d: Desk; source: Source }) {
                   ? fmtDateTime(material.held_at)
                   : t("meeting.noDate")
                 : t(`kind.${source.kind}`) + " · " + source.name + " · " + fmtDateTime(source.at),
+              material.area,
               source.private && t("private"),
             ]
               .filter(Boolean)

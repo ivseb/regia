@@ -48,11 +48,6 @@ func InsertSource(ctx context.Context, tx pgx.Tx, id, source string, version int
 	return discoverysql.New(tx).InsertSource(ctx, discoverysql.InsertSourceParams{DiscoveryID: id, ID: source, Version: v, Title: title, Kind: kind, Body: body, Digest: digest, Private: private})
 }
 
-// HasVision dice se l'area ha già una Vision.
-func HasVision(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
-	return discoverysql.New(tx).HasVision(ctx, id)
-}
-
 // LatestNoteState legge versione e conferma dell'ultima versione di una nota.
 func LatestNoteState(ctx context.Context, tx pgx.Tx, id, note, kind string) (version int, confirmed bool, err error) {
 	r, err := discoverysql.New(tx).LatestNoteState(ctx, discoverysql.LatestNoteStateParams{DiscoveryID: id, ID: note, Kind: kind})

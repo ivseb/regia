@@ -134,8 +134,8 @@ func (q *Queries) InsertLead(ctx context.Context, arg InsertLeadParams) error {
 }
 
 const insertTopic = `-- name: InsertTopic :exec
-insert into discovery_topics(discovery_id,id,title,known,state,position,editor_id)
-values($1::uuid,$2::uuid,$3,$4,$5,
+insert into discovery_topics(discovery_id,id,title,known,state,cites,position,editor_id)
+values($1::uuid,$2::uuid,$3,$4,$5,$6::text[],
  (select coalesce(max(position),0)+1 from discovery_topics where discovery_id=$1::uuid),app_member())
 `
 
@@ -145,6 +145,7 @@ type InsertTopicParams struct {
 	Title       string
 	Known       string
 	State       string
+	Cites       []string
 }
 
 func (q *Queries) InsertTopic(ctx context.Context, arg InsertTopicParams) error {
@@ -154,6 +155,7 @@ func (q *Queries) InsertTopic(ctx context.Context, arg InsertTopicParams) error 
 		arg.Title,
 		arg.Known,
 		arg.State,
+		arg.Cites,
 	)
 	return err
 }
@@ -253,7 +255,7 @@ func (q *Queries) MaterialFile(ctx context.Context, arg MaterialFileParams) (Mat
 }
 
 const materials = `-- name: Materials :many
-select source_id::text as source_id, coalesce(topic_id::text,'')::text as topic_id, coalesce(meeting_id::text,'')::text as meeting_id, held_at, people, questions, coalesce(file_name,'')::text as file_name,
+select source_id::text as source_id, coalesce(topic_id::text,'')::text as topic_id, coalesce(meeting_id::text,'')::text as meeting_id, held_at, people, area, questions, coalesce(file_name,'')::text as file_name,
  coalesce(file_size,0)::bigint as file_size, rev
 from discovery_materials where discovery_id=$1::uuid
 `
@@ -264,6 +266,7 @@ type MaterialsRow struct {
 	MeetingID string
 	HeldAt    pgtype.Timestamptz
 	People    string
+	Area      string
 	Questions []byte
 	FileName  string
 	FileSize  int64
@@ -285,6 +288,7 @@ func (q *Queries) Materials(ctx context.Context, discoveryID string) ([]Material
 			&i.MeetingID,
 			&i.HeldAt,
 			&i.People,
+			&i.Area,
 			&i.Questions,
 			&i.FileName,
 			&i.FileSize,
@@ -319,10 +323,10 @@ func (q *Queries) OrderTopic(ctx context.Context, arg OrderTopicParams) (int64, 
 }
 
 const saveMaterial = `-- name: SaveMaterial :execrows
-insert into discovery_materials(discovery_id,source_id,topic_id,held_at,people,questions)
-values($1::uuid,$2::uuid,nullif($3::text,'')::uuid,$4::timestamptz,$5,$6::jsonb)
+insert into discovery_materials(discovery_id,source_id,topic_id,held_at,people,area,questions)
+values($1::uuid,$2::uuid,nullif($3::text,'')::uuid,$4::timestamptz,$5,$6,$7::jsonb)
 on conflict(tenant_id,discovery_id,source_id) do update set topic_id=excluded.topic_id,held_at=excluded.held_at,people=excluded.people,
- questions=excluded.questions,rev=discovery_materials.rev+1 where discovery_materials.rev=$7::int
+ area=excluded.area,questions=excluded.questions,rev=discovery_materials.rev+1 where discovery_materials.rev=$8::int
 `
 
 type SaveMaterialParams struct {
@@ -331,6 +335,7 @@ type SaveMaterialParams struct {
 	TopicID     string
 	HeldAt      pgtype.Timestamptz
 	People      string
+	Area        string
 	Questions   []byte
 	Rev         int32
 }
@@ -342,6 +347,7 @@ func (q *Queries) SaveMaterial(ctx context.Context, arg SaveMaterialParams) (int
 		arg.TopicID,
 		arg.HeldAt,
 		arg.People,
+		arg.Area,
 		arg.Questions,
 		arg.Rev,
 	)
@@ -386,7 +392,7 @@ select s.id::text as id, (case when position(lower($1::text) in lower(s.body))>0
  then substr(s.body,greatest(1,position(lower($1::text) in lower(s.body))-90),240) else '' end)::text as passage
 from (select distinct on(id) id,title,body,added from discovery_sources where discovery_id=$2::uuid order by id,version desc) s
 left join discovery_materials m on m.discovery_id=$2::uuid and m.source_id=s.id
-where position(lower($1::text) in lower(s.title||' '||coalesce(m.people,'')||' '||s.body))>0
+where position(lower($1::text) in lower(s.title||' '||coalesce(m.people,'')||' '||coalesce(m.area,'')||' '||s.body))>0
 order by coalesce(m.held_at,s.added) desc,s.id limit 200
 `
 
@@ -464,24 +470,8 @@ func (q *Queries) SourceWritable(ctx context.Context, arg SourceWritableParams) 
 	return writable, err
 }
 
-const topicExists = `-- name: TopicExists :one
-select exists(select from discovery_topics where discovery_id=$1::uuid and id=$2::uuid)
-`
-
-type TopicExistsParams struct {
-	DiscoveryID string
-	ID          string
-}
-
-func (q *Queries) TopicExists(ctx context.Context, arg TopicExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, topicExists, arg.DiscoveryID, arg.ID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const topics = `-- name: Topics :many
-select t.id::text as id, t.title, t.known, t.state, t.position, t.rev, m.display_name as name, t.changed as at
+select t.id::text as id, t.title, t.known, t.state, t.cites, t.position, t.rev, m.display_name as name, t.changed as at
 from discovery_topics t join members m on m.tenant_id=t.tenant_id and m.id=t.editor_id
 where t.discovery_id=$1::uuid order by t.position, t.added, t.id
 `
@@ -491,6 +481,7 @@ type TopicsRow struct {
 	Title    string
 	Known    string
 	State    string
+	Cites    []string
 	Position int32
 	Rev      int32
 	Name     string
@@ -511,6 +502,7 @@ func (q *Queries) Topics(ctx context.Context, discoveryID string) ([]TopicsRow, 
 			&i.Title,
 			&i.Known,
 			&i.State,
+			&i.Cites,
 			&i.Position,
 			&i.Rev,
 			&i.Name,
@@ -564,14 +556,15 @@ func (q *Queries) UpdateLead(ctx context.Context, arg UpdateLeadParams) (int64, 
 }
 
 const updateTopic = `-- name: UpdateTopic :execrows
-update discovery_topics set title=$1,known=$2,state=$3,editor_id=app_member(),rev=rev+1,changed=now()
-where discovery_id=$4::uuid and id=$5::uuid and rev=$6::int
+update discovery_topics set title=$1,known=$2,state=$3,cites=$4::text[],editor_id=app_member(),rev=rev+1,changed=now()
+where discovery_id=$5::uuid and id=$6::uuid and rev=$7::int
 `
 
 type UpdateTopicParams struct {
 	Title       string
 	Known       string
 	State       string
+	Cites       []string
 	DiscoveryID string
 	ID          string
 	Rev         int32
@@ -582,6 +575,7 @@ func (q *Queries) UpdateTopic(ctx context.Context, arg UpdateTopicParams) (int64
 		arg.Title,
 		arg.Known,
 		arg.State,
+		arg.Cites,
 		arg.DiscoveryID,
 		arg.ID,
 		arg.Rev,
