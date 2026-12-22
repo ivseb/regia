@@ -20,6 +20,7 @@ func (s *Server) idpRuleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/assignments/{id}/confirm", shared.InTenant(s.confirmAssignment))
 }
 
+// idpRules elenca le regole che assegnano ruoli in base ai dati dell'identity provider, con i ruoli assegnabili.
 func (s *Server) idpRules(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (idpRulesResponse, error) {
 		items, err := identityrules.List(r.Context(), tx)
@@ -31,6 +32,7 @@ func (s *Server) idpRules(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// idpRulePreview conta chi riceverebbe il ruolo dalla regola indicata, senza salvare nulla.
 func (s *Server) idpRulePreview(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in identityrules.RuleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -42,6 +44,8 @@ func (s *Server) idpRulePreview(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// idpRuleCreate crea una regola di assegnazione dei ruoli e ricalcola le persone del gruppo dell'identity provider.
+// Serve essere amministratore dell'organizzazione.
 func (s *Server) idpRuleCreate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in identityrules.RuleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -53,12 +57,15 @@ func (s *Server) idpRuleCreate(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// idpRuleDelete elimina una regola di assegnazione: gli incarichi che dava cadono, e solo quelli.
+// Serve essere amministratore dell'organizzazione.
 func (s *Server) idpRuleDelete(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, identityrules.Delete(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// idpUnplaced elenca i reparti dell'identity provider non ancora collocati in un'unità, raggruppati per valore.
 func (s *Server) idpUnplaced(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (unplacedResponse, error) {
 		items, err := identityrules.UnplacedQueue(r.Context(), tx)
@@ -66,6 +73,8 @@ func (s *Server) idpUnplaced(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	})
 }
 
+// idpLocate collega un reparto a un'unità e ricolloca le persone che lo portano; restituisce quante sono.
+// Serve essere amministratore dell'organizzazione.
 func (s *Server) idpLocate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Value  string `json:"value"`
@@ -80,6 +89,8 @@ func (s *Server) idpLocate(w http.ResponseWriter, r *http.Request, p *auth.Princ
 	})
 }
 
+// confirmAssignment conferma un incarico in scadenza di conferma: la scadenza viene tolta e l'incarico resta.
+// Può farlo chi amministra o il responsabile dell'unità dell'incarico.
 func (s *Server) confirmAssignment(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (any, error) {
 		return nil, identityrules.Confirm(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))

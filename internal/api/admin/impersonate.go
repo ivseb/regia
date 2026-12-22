@@ -120,6 +120,8 @@ func (s *Server) simulatePeople(w http.ResponseWriter, r *http.Request, p *auth.
 	shared.WriteJSON(w, http.StatusOK, simulablePeopleResponse{Items: items})
 }
 
+// simulateStart avvia la simulazione di una persona, in sola lettura o no, per verificare cosa vede.
+// Serve essere amministratore dell'organizzazione; risponde 422 se la persona non è attiva o non ha ancora un accesso, o se è la stessa che chiama.
 func (s *Server) simulateStart(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		ReadOnly bool   `json:"read_only"`

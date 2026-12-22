@@ -22,6 +22,7 @@ func (s *Server) idpRoutes(mux *http.ServeMux) {
 	s.idpRuleRoutes(mux)
 }
 
+// adminIdP restituisce la configurazione dell'identity provider: impostazioni, gruppi esterni, token SCIM, indirizzo SCIM e stato dell'accesso OIDC.
 func (s *Server) adminIdP(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	out, err := s.Administration.Admin.IdP(r.Context(), p.TenantID)
 	if err != nil {
@@ -47,6 +48,7 @@ func (s *Server) adminIdP(w http.ResponseWriter, r *http.Request, p *auth.Princi
 	})
 }
 
+// adminSetIdP salva le impostazioni dell'identity provider.
 func (s *Server) adminSetIdP(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in admin.IdPSettings
 	if !shared.DecodeJSON(w, r, &in) {
@@ -59,6 +61,7 @@ func (s *Server) adminSetIdP(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminCreateIdPGroup registra un gruppo dell'identity provider, con identificativo esterno e nome.
 func (s *Server) adminCreateIdPGroup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		ExternalID  string `json:"external_id"`
@@ -75,6 +78,7 @@ func (s *Server) adminCreateIdPGroup(w http.ResponseWriter, r *http.Request, p *
 	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
+// adminDeleteIdPGroup elimina un gruppo dell'identity provider registrato.
 func (s *Server) adminDeleteIdPGroup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.DeleteIdPGroup(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -83,6 +87,7 @@ func (s *Server) adminDeleteIdPGroup(w http.ResponseWriter, r *http.Request, p *
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminCreateMapping collega un gruppo dell'identity provider a un gruppo dell'organizzazione.
 func (s *Server) adminCreateMapping(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		IdPGroupID string `json:"idp_group_id"`
@@ -99,6 +104,7 @@ func (s *Server) adminCreateMapping(w http.ResponseWriter, r *http.Request, p *a
 	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
+// adminDeleteMapping elimina il collegamento tra un gruppo dell'identity provider e un gruppo dell'organizzazione.
 func (s *Server) adminDeleteMapping(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.DeleteMapping(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -107,6 +113,8 @@ func (s *Server) adminDeleteMapping(w http.ResponseWriter, r *http.Request, p *a
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminCreateSCIMToken crea un token SCIM e lo restituisce in chiaro, una sola volta.
+// Il token non viene più mostrato dopo la creazione.
 func (s *Server) adminCreateSCIMToken(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Name string `json:"name"`
@@ -123,6 +131,7 @@ func (s *Server) adminCreateSCIMToken(w http.ResponseWriter, r *http.Request, p 
 	shared.WriteJSON(w, http.StatusCreated, scimTokenResponse{Token: secret, Item: t})
 }
 
+// adminRevokeSCIMToken revoca un token SCIM.
 func (s *Server) adminRevokeSCIMToken(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.RevokeSCIMToken(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -131,6 +140,7 @@ func (s *Server) adminRevokeSCIMToken(w http.ResponseWriter, r *http.Request, p 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminPreviewGroups mostra a quali gruppi finirebbe una persona con gli attributi indicati, senza salvare nulla.
 func (s *Server) adminPreviewGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in admin.GroupPreviewInput
 	if !shared.DecodeJSON(w, r, &in) {

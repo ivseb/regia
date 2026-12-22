@@ -15,6 +15,7 @@ func (s *Server) separationRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/admin/roles/{id}/incompatible", shared.AdminSession(s.adminSetIncompatible))
 }
 
+// adminSeparation restituisce la configurazione della separazione dei ruoli (modalità e ruoli incompatibili).
 func (s *Server) adminSeparation(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	v, err := s.Administration.Admin.Separation(r.Context(), p.TenantID)
 	if err != nil {
@@ -24,6 +25,7 @@ func (s *Server) adminSeparation(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusOK, v)
 }
 
+// adminSetSeparationMode imposta la modalità di separazione dei ruoli.
 func (s *Server) adminSetSeparationMode(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Mode string `json:"mode"`
@@ -38,6 +40,7 @@ func (s *Server) adminSetSeparationMode(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminSetIncompatible imposta l'elenco dei ruoli incompatibili con un ruolo, sostituendo il precedente.
 func (s *Server) adminSetIncompatible(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		RoleIDs []string `json:"role_ids"`

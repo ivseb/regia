@@ -150,6 +150,8 @@ func tenantName(p *auth.Principal) string {
 	return "Regia"
 }
 
+// adminMembers elenca le persone dell'organizzazione, con ricerca testuale.
+// La risposta indica anche la persona che chiama, se l'accesso con password è disattivato (solo SSO) e se l'invio degli inviti per posta è disponibile.
 func (s *Server) adminMembers(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Administration.Admin.ListMembers(r.Context(), p.TenantID, r.URL.Query().Get("q"))
 	if err != nil {
@@ -160,6 +162,7 @@ func (s *Server) adminMembers(w http.ResponseWriter, r *http.Request, p *auth.Pr
 		EmailAvailable: s.Administration.InviteMail != nil && s.Administration.BaseURL != ""})
 }
 
+// adminMember restituisce la scheda amministrativa di una persona.
 func (s *Server) adminMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	m, err := s.Administration.Admin.GetMember(r.Context(), p.TenantID, r.PathValue("id"))
 	if err != nil {
@@ -179,6 +182,8 @@ func (s *Server) adminMemberAccess(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusOK, out)
 }
 
+// adminAddMember aggiunge una persona all'organizzazione e restituisce il link di invito.
+// Il link non viene memorizzato dai browser (`no-store`); `emailed` dice se è stato spedito per posta.
 func (s *Server) adminAddMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in admin.NewMember
 	if !shared.DecodeJSON(w, r, &in) {
@@ -194,6 +199,7 @@ func (s *Server) adminAddMember(w http.ResponseWriter, r *http.Request, p *auth.
 		Link: s.LinkView(out.Link), Emailed: s.MailLink(r.Context(), p, out.MemberID, strings.ToLower(strings.TrimSpace(in.Email)), out.Link)})
 }
 
+// adminUpdateMember modifica nome visualizzato e tipo di una persona; i campi non indicati restano come sono.
 func (s *Server) adminUpdateMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		DisplayName *string `json:"display_name"`
@@ -209,6 +215,7 @@ func (s *Server) adminUpdateMember(w http.ResponseWriter, r *http.Request, p *au
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminSuspend sospende una persona.
 func (s *Server) adminSuspend(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.Suspend(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -217,6 +224,7 @@ func (s *Server) adminSuspend(w http.ResponseWriter, r *http.Request, p *auth.Pr
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminReactivate riattiva una persona sospesa.
 func (s *Server) adminReactivate(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.Reactivate(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -233,6 +241,7 @@ func (s *Server) memberEmail(r *http.Request, p *auth.Principal, id string) stri
 	return m.Email
 }
 
+// adminResendInvite genera un nuovo link di invito per una persona e prova a spedirlo per posta.
 func (s *Server) adminResendInvite(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	l, err := s.Administration.Admin.ResendInvitation(r.Context(), shared.AdminActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -243,6 +252,7 @@ func (s *Server) adminResendInvite(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusOK, linkResponse{Link: s.LinkView(l), Emailed: s.MailLink(r.Context(), p, r.PathValue("id"), s.memberEmail(r, p, r.PathValue("id")), l)})
 }
 
+// adminPasswordLink genera un link per reimpostare la password di una persona e prova a spedirlo per posta.
 func (s *Server) adminPasswordLink(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	l, err := s.Administration.Admin.PasswordLink(r.Context(), shared.AdminActor(r, p), r.PathValue("id"))
 	if err != nil {
@@ -253,6 +263,7 @@ func (s *Server) adminPasswordLink(w http.ResponseWriter, r *http.Request, p *au
 	shared.WriteJSON(w, http.StatusOK, linkResponse{Link: s.LinkView(l), Emailed: s.MailLink(r.Context(), p, r.PathValue("id"), s.memberEmail(r, p, r.PathValue("id")), l)})
 }
 
+// adminResetMFA azzera l'autenticazione a più fattori di una persona, che dovrà configurarla di nuovo.
 func (s *Server) adminResetMFA(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.ResetMFA(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -261,6 +272,7 @@ func (s *Server) adminResetMFA(w http.ResponseWriter, r *http.Request, p *auth.P
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminRoles elenca i ruoli dell'organizzazione insieme al catalogo dei permessi assegnabili.
 func (s *Server) adminRoles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Administration.Admin.ListRoles(r.Context(), p.TenantID)
 	if err != nil {
@@ -270,6 +282,7 @@ func (s *Server) adminRoles(w http.ResponseWriter, r *http.Request, p *auth.Prin
 	shared.WriteJSON(w, http.StatusOK, rolesResponse{Items: items, Permissions: rbac.Catalog()})
 }
 
+// adminCreateRole crea un ruolo e restituisce il suo id.
 func (s *Server) adminCreateRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in admin.RoleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -283,6 +296,7 @@ func (s *Server) adminCreateRole(w http.ResponseWriter, r *http.Request, p *auth
 	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
+// adminUpdateRole modifica un ruolo.
 func (s *Server) adminUpdateRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in admin.RoleInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -295,6 +309,7 @@ func (s *Server) adminUpdateRole(w http.ResponseWriter, r *http.Request, p *auth
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminDeleteRole elimina un ruolo.
 func (s *Server) adminDeleteRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.DeleteRole(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -312,6 +327,8 @@ func (s *Server) adminRoleNoticeSeen(w http.ResponseWriter, r *http.Request, p *
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminAssign assegna un ruolo a una persona o a un gruppo, con scadenza facoltativa (`expires_at`).
+// Restituisce l'id dell'assegnazione ed eventuali avvisi; una data di scadenza non valida dà 422.
 func (s *Server) adminAssign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		MemberID  string  `json:"member_id"`
@@ -334,6 +351,7 @@ func (s *Server) adminAssign(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusCreated, assignedResponse{ID: id, Warnings: warnings})
 }
 
+// adminUnassign toglie un'assegnazione di ruolo.
 func (s *Server) adminUnassign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.Unassign(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -342,6 +360,7 @@ func (s *Server) adminUnassign(w http.ResponseWriter, r *http.Request, p *auth.P
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminGroups elenca i gruppi dell'organizzazione.
 func (s *Server) adminGroups(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Administration.Admin.ListGroups(r.Context(), p.TenantID)
 	if err != nil {
@@ -351,6 +370,7 @@ func (s *Server) adminGroups(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	shared.WriteJSON(w, http.StatusOK, groupsResponse{Items: items})
 }
 
+// adminCreateGroup crea un gruppo e restituisce il suo id.
 func (s *Server) adminCreateGroup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in admin.GroupInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -364,6 +384,7 @@ func (s *Server) adminCreateGroup(w http.ResponseWriter, r *http.Request, p *aut
 	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
+// adminUpdateGroup modifica un gruppo.
 func (s *Server) adminUpdateGroup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in admin.GroupInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -376,6 +397,7 @@ func (s *Server) adminUpdateGroup(w http.ResponseWriter, r *http.Request, p *aut
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminDeleteGroup elimina un gruppo.
 func (s *Server) adminDeleteGroup(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.DeleteGroup(r.Context(), shared.AdminActor(r, p), r.PathValue("id")); err != nil {
 		s.AdminError(w, r, err)
@@ -384,6 +406,7 @@ func (s *Server) adminDeleteGroup(w http.ResponseWriter, r *http.Request, p *aut
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminAddGroupMember aggiunge una persona a un gruppo.
 func (s *Server) adminAddGroupMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		MemberID string `json:"member_id"`
@@ -398,6 +421,7 @@ func (s *Server) adminAddGroupMember(w http.ResponseWriter, r *http.Request, p *
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminRemoveGroupMember toglie una persona da un gruppo.
 func (s *Server) adminRemoveGroupMember(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	if err := s.Administration.Admin.RemoveGroupMember(r.Context(), shared.AdminActor(r, p), r.PathValue("id"), r.PathValue("member")); err != nil {
 		s.AdminError(w, r, err)
@@ -406,6 +430,7 @@ func (s *Server) adminRemoveGroupMember(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminStakeholderRoles elenca i ruoli di coinvolgimento (stakeholder) delle persone sugli elementi, con i tipi di organo disponibili (`body_kinds`).
 func (s *Server) adminStakeholderRoles(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	items, err := s.Administration.Admin.ListStakeholderRoles(r.Context(), p.TenantID)
 	if err != nil {
@@ -433,6 +458,7 @@ func (s *Server) adminStakeholderRoleCapabilities(w http.ResponseWriter, r *http
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminCreateStakeholderRole crea un ruolo di coinvolgimento, con chiave e nome.
 func (s *Server) adminCreateStakeholderRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Key  string `json:"key"`
@@ -449,6 +475,7 @@ func (s *Server) adminCreateStakeholderRole(w http.ResponseWriter, r *http.Reque
 	shared.WriteJSON(w, http.StatusCreated, createdID{ID: id})
 }
 
+// adminRenameStakeholderRole rinomina un ruolo di coinvolgimento.
 func (s *Server) adminRenameStakeholderRole(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Name string `json:"name"`
@@ -463,6 +490,7 @@ func (s *Server) adminRenameStakeholderRole(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminSecurity restituisce le impostazioni di sicurezza dell'organizzazione, tra cui la politica dell'autenticazione a più fattori.
 func (s *Server) adminSecurity(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	sec, err := s.Administration.Admin.GetSecurity(r.Context(), p.TenantID)
 	if err != nil {
@@ -472,6 +500,8 @@ func (s *Server) adminSecurity(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.WriteJSON(w, http.StatusOK, sec)
 }
 
+// adminSetSecurity imposta la politica dell'autenticazione a più fattori dell'organizzazione.
+// Restituisce le impostazioni aggiornate e quante sessioni sono state chiuse per applicarla.
 func (s *Server) adminSetSecurity(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		MFAPolicy string `json:"mfa_policy"`
