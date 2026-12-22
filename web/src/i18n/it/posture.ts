@@ -6,6 +6,11 @@ export default {
   "posture.help":
     "Ogni riga è una cosa da sapere o da decidere sulle applicazioni che usate. Una riga senza niente da dire non compare. Aprendola si vedono le applicazioni e chi ne risponde.",
   "posture.report": "Crea report",
+  "posture.l.find": "Cerca un'applicazione",
+  "posture.l.shown": "Ne vedi {shown} su {total}.",
+  "posture.l.none": "Nessuna applicazione con questo nome.",
+  "posture.l.more": "Mostra altre",
+  "posture.i.others": { one: "e un altro", other: "e altri {count}" },
   "posture.where": "Dove usiamo…",
   "posture.f.area": "Area",
   "posture.f.areaAll": "Tutte",

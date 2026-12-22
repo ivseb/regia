@@ -12,6 +12,7 @@ import { ClosureDialog } from "./ClosureDialog";
 import { ClosureRow, CoverageRow, ExploitedRow, InstallRow, SilentRow, WaiverRow } from "./items";
 import { ExpiryDialog } from "./ExpiryDialog";
 import { LibraryDialog } from "./Library";
+import { LongList } from "./LongList";
 import { Report } from "./Report";
 import { sentences, type Sentence } from "./sentences";
 import { Trend } from "./Trend";
@@ -176,17 +177,37 @@ function Line({
 function Content({ line, o, d, onWaiver, onClosure }: Open & { line: LineKey; o: Posture; d: Decisions }) {
   const common = { d, secures: o.secures };
   if (line === "trend") return <Trend months={o.trend} />;
+  if (line === "exploited")
+    return (
+      <LongList
+        items={o.exploited}
+        name={(x) => x.application.title}
+        render={(x) => (
+          <ExploitedRow key={x.application.id} x={x} waivers={o.waivers} onWaiver={onWaiver} {...common} />
+        )}
+      />
+    );
+  if (line === "coverage")
+    return (
+      <LongList
+        items={uncovered(o)}
+        name={(x) => x.application.title}
+        render={(x) => <CoverageRow key={x.application.id} x={x} {...common} />}
+      />
+    );
+  if (line === "unapproved")
+    return (
+      <LongList
+        items={unseen(o)}
+        name={(x) => x.application.title}
+        render={(x) => <InstallRow key={x.id} x={x} {...common} />}
+      />
+    );
   return (
     <ul className="m-0 list-none border-t border-hair p-0">
-      {line === "exploited" &&
-        o.exploited.map((x) => (
-          <ExploitedRow key={x.application.id} x={x} waivers={o.waivers} onWaiver={onWaiver} {...common} />
-        ))}
-      {line === "unapproved" && unseen(o).map((x) => <InstallRow key={x.id} x={x} {...common} />)}
       {line === "requests" && requests(o).map((w) => <WaiverRow key={w.id} w={w} d={d} onWaiver={onWaiver} />)}
       {line === "closures" && o.closures.map((c) => <ClosureRow key={c.id} c={c} d={d} onOpen={onClosure} />)}
       {line === "expiring" && expiring(o).map((w) => <WaiverRow key={w.id} w={w} d={d} onWaiver={onWaiver} />)}
-      {line === "coverage" && uncovered(o).map((x) => <CoverageRow key={x.application.id} x={x} {...common} />)}
       {line === "silent" && o.silent.map((x) => <SilentRow key={x.id} x={x} />)}
     </ul>
   );

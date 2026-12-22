@@ -65,6 +65,13 @@ export const requests = (o: Posture): Waiver[] => {
   return o.waivers.filter((w) => w.pending && !beside.has(w.id));
 };
 export const expiring = (o: Posture): Waiver[] => o.waivers.filter((w) => !w.pending);
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Vero se ogni parola cercata sta nel nome, senza badare ad accenti e maiuscole. */
+export const matches = (name: string, text: string): boolean =>
+  plain(text)
+    .split(/\s+/)
+    .every((word) => plain(name).includes(word));
+
 export const uncovered = (o: Posture): Coverage[] => o.coverage.filter((c) => !c.complete);
 export const unseen = (o: Posture) => o.unapproved.filter((i) => !i.seen);
 /** Le richieste che chi guarda può decidere adesso. */

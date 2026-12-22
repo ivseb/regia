@@ -12,10 +12,12 @@ test("sicurezza in sintesi: righe, dove si usa un componente, report e livelli",
   const tag = Date.now().toString(36).toUpperCase().slice(-5) + Math.floor(Math.random() * 100);
   const code = `PS${tag}`;
   const name = uniq("Preventivi web");
+  // Più applicazioni di quante l'elenco ne mostri all'inizio: la nostra si trova cercandola.
+  const others = Array.from({ length: 11 }, (_, i) => `${code}X${i};Archivio ${tag} ${i};alta`);
   const library = `lib-${tag.toLowerCase()}`;
   const { req } = await apiAs(playwright, baseURL!, "admin");
   await call(req, "POST", "/api/v1/architecture/applications/import", {
-    csv: `codice;nome;criticita\n${code};${name};alta\n`,
+    csv: ["codice;nome;criticita", `${code};${name};alta`, ...others].join("\n") + "\n",
   });
   const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
     name: `CI ${code}`,
@@ -49,6 +51,11 @@ test("sicurezza in sintesi: righe, dove si usa un componente, report e livelli",
     const row = page.getByTestId("posture-coverage");
     await row.getByRole("button", { name: "Vedi quali" }).click();
     await expect(page).toHaveURL(/open=coverage/);
+    await expect(row.getByRole("listitem")).toHaveCount(10);
+    await row.getByRole("button", { name: "Mostra altre" }).click();
+    await expect(row.getByRole("listitem").nth(10)).toBeVisible();
+    await row.getByRole("searchbox", { name: "Cerca un'applicazione" }).fill(name);
+    await expect(row.getByRole("listitem")).toHaveCount(1);
     const item = row.getByRole("listitem").filter({ hasText: name });
     await expect(item).toContainText("Nessuno ha mai cercato password nel codice.");
     await expect(item).toContainText("nessuno ne risponde");

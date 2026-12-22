@@ -9,6 +9,7 @@ import {
   expiring,
   filterQuery,
   fromQuery,
+  matches,
   onTime,
   requests,
   validatePosture,
@@ -66,6 +67,12 @@ test("una vista salvata riporta gli stessi filtri e niente altro", () => {
 
 test("il foglio di calcolo protegge separatori e formule", () => {
   assert.equal(csv([["Area; nord", 'detta "A"', "=1+1", 3]]), '\ufeff"Area; nord";"detta ""A""";\'=1+1;3\r\n');
+});
+
+test("un'applicazione si trova senza badare ad accenti, maiuscole e ordine delle parole", () => {
+  assert.ok(matches("Portale Attività clienti", "clienti attivita"));
+  assert.ok(matches("Portale", "  "));
+  assert.ok(!matches("Portale fornitori", "portale clienti"));
 });
 
 test("le date si spostano senza fuso orario", () => {

@@ -6,6 +6,7 @@ import { Dialog } from "../../components/work-ui";
 import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { AppMeta, Row } from "./items";
+import { LongList } from "./LongList";
 import { postureApi, type LibraryAnswer } from "./model";
 
 function Answer({ r }: { r: LibraryAnswer }) {
@@ -15,8 +16,10 @@ function Answer({ r }: { r: LibraryAnswer }) {
     <div className="flex flex-col gap-3" role="status" data-testid="library-answer">
       <strong>{apps.length ? t("posture.lib.found", { count: apps.length }) : t("posture.lib.none")}</strong>
       {apps.length > 0 && (
-        <ul className="m-0 list-none p-0">
-          {apps.map((a) => (
+        <LongList
+          items={apps}
+          name={(a) => a.title}
+          render={(a) => (
             <Row key={a.id} a={a}>
               {r.uses
                 .filter((u) => u.application.id === a.id)
@@ -26,15 +29,18 @@ function Answer({ r }: { r: LibraryAnswer }) {
                   </span>
                 ))}
             </Row>
-          ))}
-        </ul>
+          )}
+        />
       )}
       {r.more && <span className="text-flag">{t("posture.lib.more")}</span>}
       {r.unknown.length > 0 && (
         <details>
           <summary className="cursor-pointer">{t("posture.lib.unknown", { count: r.unknown.length })}</summary>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0 pt-2">
-            {r.unknown.map(({ application: a, services }) => (
+          <LongList
+            className="flex flex-col gap-2 pt-2"
+            items={r.unknown}
+            name={(x) => x.application.title}
+            render={({ application: a, services }) => (
               <li key={a.id} className="flex flex-col">
                 <span className="font-semibold">{a.title}</span>
                 {services.length > 0 && (
@@ -44,8 +50,8 @@ function Answer({ r }: { r: LibraryAnswer }) {
                 )}
                 <AppMeta a={a} />
               </li>
-            ))}
-          </ul>
+            )}
+          />
         </details>
       )}
     </div>
@@ -87,7 +93,7 @@ export function LibraryDialog({ onClose }: { onClose: () => void }) {
         </button>
       </form>
       <ErrorNote error={find.error} />
-      {find.data && <Answer r={find.data} />}
+      {find.data && <Answer key={find.submittedAt} r={find.data} />}
     </Dialog>
   );
 }

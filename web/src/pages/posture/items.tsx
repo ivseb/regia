@@ -283,7 +283,8 @@ export function controlText(c: Control): string {
   const k = c.status === "never" || !c.at ? "never" : "stale";
   const text = tr(`posture.c.${c.kind}.${k}` as Key, { date: giorno(c.at) });
   if (c.kind === "test") return c.booked ? `${text} ${tr("posture.c.test.booked")}` : text;
-  const names = c.services.slice(0, 3).join(", ") + (c.services.length > 3 ? "…" : "");
+  const rest = c.services.length - 3;
+  const names = c.services.slice(0, 3).join(", ") + (rest > 0 ? ` ${tr("posture.i.others", { count: rest })}` : "");
   return c.services.length ? `${text} ${tr("posture.c.some", { count: c.services.length, names })}` : text;
 }
 

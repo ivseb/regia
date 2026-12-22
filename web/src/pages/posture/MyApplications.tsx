@@ -10,6 +10,7 @@ import { useT } from "../../i18n/react";
 import { giorno } from "../devsecops/parts";
 import { ExpiryDialog } from "./ExpiryDialog";
 import { controlText, expiryNote, InstallRow } from "./items";
+import { LongList } from "./LongList";
 import { DecisionToast, useDecisions, type Decisions } from "./useDecisions";
 import { WaiverDialog } from "./WaiverDialog";
 import {
@@ -100,14 +101,21 @@ export function MyApplicationsPage() {
         {o && o.mine.length > 0 && (
           <section className="flex flex-col" aria-label={t("posture.m.apps")}>
             <h2 className="m-0 border-b border-hair pb-2 text-[17px] font-bold">{t("posture.m.apps")}</h2>
-            {busy.map((a) => (
-              <AppBlock key={a.id} a={a} o={o} d={d} onWaiver={setWaiver} />
-            ))}
-            {calm.map((a) => (
-              <p key={a.id} className="m-0 border-b border-hair py-3">
-                <AppLink a={a} /> <span className="text-muted">{t("posture.m.ok")}</span>
-              </p>
-            ))}
+            <LongList
+              items={[...busy, ...calm]}
+              name={(a) => a.title}
+              render={(a) => (
+                <li key={a.id} className="border-b border-hair">
+                  {hasWork(o, a) ? (
+                    <AppBlock a={a} o={o} d={d} onWaiver={setWaiver} />
+                  ) : (
+                    <p className="m-0 py-3">
+                      <AppLink a={a} /> <span className="text-muted">{t("posture.m.ok")}</span>
+                    </p>
+                  )}
+                </li>
+              )}
+            />
           </section>
         )}
       </div>
@@ -135,7 +143,7 @@ function AppBlock({ a, o, d, onWaiver }: { a: App; o: Posture; d: Decisions; onW
   const used = ofApp(o.exploited, a).reduce((n, x) => n + x.problems.length, 0);
   const due = ofApp(o.deadlines, a)[0];
   return (
-    <article className="flex flex-col gap-2 border-b border-hair py-4" aria-label={a.title}>
+    <article className="flex flex-col gap-2 py-4" aria-label={a.title}>
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="m-0 text-[16px]">
           <AppLink a={a} />

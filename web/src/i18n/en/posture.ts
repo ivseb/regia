@@ -6,6 +6,11 @@ export default {
   "posture.help":
     "Each line is something to know or decide about the applications you use. A line with nothing to say does not appear. Open it to see the applications and who is responsible for them.",
   "posture.report": "Create report",
+  "posture.l.find": "Find an application",
+  "posture.l.shown": "Showing {shown} of {total}.",
+  "posture.l.none": "No application with this name.",
+  "posture.l.more": "Show more",
+  "posture.i.others": { one: "and one more", other: "and {count} more" },
   "posture.where": "Where do we use…",
   "posture.f.area": "Area",
   "posture.f.areaAll": "All",

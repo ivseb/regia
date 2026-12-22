@@ -13,6 +13,8 @@ La pagina per chi risponde della sicurezza delle applicazioni e non vuole legger
 | Collegamenti che non mandano più dati | i numeri della pagina potrebbero essere vecchi | aprire i collegamenti |
 | Problemi corretti in tempo | la quota di ciò che scadeva nel periodo, con dodici mesi di andamento | guardare i numeri |
 
+Se le applicazioni sono più di dieci si vedono le prime: le altre si aprono con **Mostra altre** o si trovano scrivendo il nome.
+
 I filtri (area, applicazioni importanti o tutte, chi le sviluppa, periodo) restano nell'indirizzo e si possono salvare con un nome. Sono **importanti** le applicazioni con criticità critica o alta e quelle che sostengono una funzione critica. Se alcune applicazioni non hanno una criticità, la pagina lo dice.
 
 Una decisione si vede subito e parte dopo sei secondi: fino ad allora si annulla. Chi chiude la pagina prima ha comunque deciso.
