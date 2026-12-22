@@ -182,6 +182,33 @@ func CompareRenovate(generated []byte, current *string, p RenovatePolicy, locks 
 		out.Status = "invalid"
 		return out
 	}
+	out.Differences = append(out.Differences, renovateDifferences(want, have)...)
+	disabledPkg, disabledDep := disabledByRules(have)
+	if p.LockFixes {
+		for _, l := range lockedNames(locks) {
+			if !disabledPkg[strings.ToLower(l)] {
+				out.MissingLocks = append(out.MissingLocks, l)
+			}
+		}
+	}
+	if p.BlockOverrides {
+		for _, d := range overrideDepTypes {
+			if !disabledDep[d] {
+				out.OverridesAllowed = true
+			}
+		}
+	}
+	out.Status = "aligned"
+	if len(out.Differences) > 0 || len(out.MissingLocks) > 0 || out.OverridesAllowed {
+		out.Status = "different"
+	}
+	return out
+}
+
+// renovateDifferences elenca, in ordine di chiave, le chiavi diverse tra il file atteso e quello
+// del repository.
+func renovateDifferences(want, have map[string]any) []RenovateDiff {
+	var diffs []RenovateDiff
 	keys := []string{}
 	for k := range want {
 		keys = append(keys, k)
@@ -208,10 +235,14 @@ func CompareRenovate(generated []byte, current *string, p RenovatePolicy, locks 
 		if hok {
 			d.Current = canonical(h)
 		}
-		out.Differences = append(out.Differences, d)
+		diffs = append(diffs, d)
 	}
-	// Le regole del file: quali pacchetti e tipi di dipendenza sono spenti.
-	disabledPkg, disabledDep := map[string]bool{}, map[string]bool{}
+	return diffs
+}
+
+// disabledByRules legge le regole del file: quali pacchetti (in minuscolo) e tipi di dipendenza sono spenti.
+func disabledByRules(have map[string]any) (disabledPkg, disabledDep map[string]bool) {
+	disabledPkg, disabledDep = map[string]bool{}, map[string]bool{}
 	rules, _ := have["packageRules"].([]any)
 	for _, r := range rules {
 		m, _ := r.(map[string]any)
@@ -233,23 +264,5 @@ func CompareRenovate(generated []byte, current *string, p RenovatePolicy, locks 
 			}
 		}
 	}
-	if p.LockFixes {
-		for _, l := range lockedNames(locks) {
-			if !disabledPkg[strings.ToLower(l)] {
-				out.MissingLocks = append(out.MissingLocks, l)
-			}
-		}
-	}
-	if p.BlockOverrides {
-		for _, d := range overrideDepTypes {
-			if !disabledDep[d] {
-				out.OverridesAllowed = true
-			}
-		}
-	}
-	out.Status = "aligned"
-	if len(out.Differences) > 0 || len(out.MissingLocks) > 0 || out.OverridesAllowed {
-		out.Status = "different"
-	}
-	return out
+	return disabledPkg, disabledDep
 }
