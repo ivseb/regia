@@ -83,6 +83,8 @@ func configAuditAllowed(ctx context.Context, tx pgx.Tx, actor engine.Actor, area
 	return perm != "" && actor.Has(perm), nil
 }
 
+// configAudit elenca le ultime modifiche di configurazione di un'area (`area`, obbligatoria), o di un suo oggetto (`kind` e `key`), con l'autore e se ciascuna si può ripristinare.
+// Per limitare si usano `actions` (azioni dell'area, separate da virgole) e `limit` (da 1 a 50, di default 5). Serve poter vedere la configurazione di quell'area o `tenant.admin`.
 func (s *Server) configAudit(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	aq, msg := parseConfigAuditQuery(r.URL.Query())
 	if msg != "" {

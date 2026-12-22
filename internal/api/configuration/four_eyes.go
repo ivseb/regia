@@ -80,6 +80,8 @@ func (e *ProblemsErr) Error() string { return e.Err.Error() }
 // Unwrap consente di riconoscere la causa anche in presenza di più problemi di validazione.
 func (e *ProblemsErr) Unwrap() error { return e.Err }
 
+// listProposals elenca le proposte di modifica di configurazione che chi chiama può vedere (le sue e quelle del suo perimetro).
+// Si filtra con `status`, `kind`, `key`, `mine=1` (solo le sue) e `todo=1` (solo quelle che può approvare).
 func (s *Server) listProposals(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	f := engine.ProposalFilter{Status: q.Get("status"), Kind: q.Get("kind"), Key: q.Get("key"), Mine: q.Get("mine") == "1", ToDo: q.Get("todo") == "1"}
@@ -89,12 +91,15 @@ func (s *Server) listProposals(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// getProposal restituisce una proposta di modifica di configurazione.
 func (s *Server) getProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.Proposal, error) {
 		return s.FourEyes.ProposalByID(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// approveProposal approva una proposta di modifica di configurazione e la mette in vigore con l'input conservato.
+// Non può approvare chi l'ha preparata (salvo l'amministratore); se nel frattempo la voce è cambiata la proposta risulta superata (409 `four_eyes.stale`) e va rifatta.
 func (s *Server) approveProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var d *engine.Decision
 	err := s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
@@ -115,6 +120,7 @@ func (s *Server) approveProposal(w http.ResponseWriter, r *http.Request, p *auth
 	}
 }
 
+// rejectProposal respinge una proposta di modifica di configurazione; la motivazione (`note`) è obbligatoria.
 func (s *Server) rejectProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Note string `json:"note"`
@@ -127,18 +133,21 @@ func (s *Server) rejectProposal(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// withdrawProposal ritira una proposta di modifica di configurazione: lo fa chi l'ha preparata o, d'ufficio, chi amministra l'organizzazione.
 func (s *Server) withdrawProposal(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*engine.Proposal, error) {
 		return s.FourEyes.Withdraw(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// getSensitive elenca le voci di configurazione sensibili, cioè quelle che per chi non amministra richiedono la seconda approvazione dei quattro occhi. Solo per utenti interni.
 func (s *Server) getSensitive(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.SensitiveSettings, error) {
 		return s.FourEyes.Settings(r.Context(), tx)
 	})
 }
 
+// putSensitive sostituisce l'elenco delle voci di configurazione sensibili (`kinds`). Solo per `tenant.admin`.
 func (s *Server) putSensitive(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in struct {
 		Kinds []string `json:"kinds"`

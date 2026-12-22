@@ -25,6 +25,7 @@ func (s *Server) configOwnerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/me/config", shared.InTenant(s.myConfig))
 }
 
+// listConfigOwners elenca i responsabili di configurazione di un'area o di un oggetto (`area`, `kind`, `key`), compresi i responsabili impliciti dei team valutatori per modelli e tipi di valutazione. Solo per utenti interni.
 func (s *Server) listConfigOwners(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
@@ -33,6 +34,7 @@ func (s *Server) listConfigOwners(w http.ResponseWriter, r *http.Request, p *aut
 	})
 }
 
+// configObjects elenca gli oggetti di un'area a cui si può assegnare un responsabile. Solo per `tenant.admin`.
 func (s *Server) configObjects(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		if !p.Can("tenant.admin") {
@@ -43,6 +45,7 @@ func (s *Server) configObjects(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+// addConfigOwner dà a una persona, a un gruppo o a un'unità l'incarico di gestore di un'area o di un oggetto di configurazione. Solo per `tenant.admin`.
 func (s *Server) addConfigOwner(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in engine.ConfigOwnerInput
 	if !shared.DecodeJSON(w, r, &in) {
@@ -53,12 +56,14 @@ func (s *Server) addConfigOwner(w http.ResponseWriter, r *http.Request, p *auth.
 	})
 }
 
+// removeConfigOwner toglie un incarico di gestore di configurazione; resta nella storia, revocato. Solo per `tenant.admin`.
 func (s *Server) removeConfigOwner(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusNoContent, func(tx pgx.Tx) (struct{}, error) {
 		return struct{}{}, engine.RemoveConfigOwner(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"))
 	})
 }
 
+// myConfig dice quali aree e quali oggetti di configurazione gestisce chi chiama.
 func (s *Server) myConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*engine.ConfigMine, error) {
 		return engine.ConfigOf(r.Context(), tx, shared.ActorOf(r, p))

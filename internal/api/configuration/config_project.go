@@ -68,6 +68,7 @@ type projectView struct {
 	Models          []string                 `json:"models"` // modelli d'avvio applicati
 }
 
+// projectConfig restituisce la configurazione dei progetti: modelli di piano, ruoli, cancelli di fase e change request, documenti, valutazioni, organi, rapporto e modelli d'avvio applicati. Serve `element.read`.
 func (s *Server) projectConfig(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*projectView, error) {
 		ctx, a := r.Context(), shared.ActorOf(r, p)
@@ -302,6 +303,7 @@ type contenuto struct {
 	Owners  []string `json:"owners"`
 }
 
+// configContents elenca i contenuti configurabili dell'organizzazione (politiche di approvazione, fasi, documenti, campi, organi, valutazioni, cancelli di rilascio), con i loro responsabili e se chi chiama può modificarli. Serve `element.read`.
 func (s *Server) configContents(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		ctx, a := r.Context(), shared.ActorOf(r, p)

@@ -13,6 +13,8 @@ import (
 	"regia/internal/platform/db"
 )
 
+// auditPage restituisce una pagina del registro di audit dell'organizzazione, dalla più recente, con i nomi di chi ha agito e degli oggetti citati.
+// Si filtra per azione, entità, membro e intervallo di date; `limit` va da 1 a 500 (di default 50) e `before` riparte dall'ultimo `next_before`. Serve `audit.read`.
 func (s *Server) auditPage(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var before *int64
 	if v := r.URL.Query().Get("before"); v != "" {

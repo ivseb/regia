@@ -374,6 +374,8 @@ func scalarText(v any) string {
 	return fmt.Sprint(v)
 }
 
+// configRestore ripristina i valori di una modifica di configurazione del registro (`seq`) o, con `dry=1`, ne mostra solo l'anteprima senza cambiare niente.
+// Risponde con le differenze e le modifiche successive; se non c'è niente da ripristinare o la modifica non è ripristinabile risponde con un errore di validazione. Un'impostazione sensibile passa dai quattro occhi e può diventare una proposta (`proposed`).
 func (s *Server) configRestore(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	seq, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
 	if err != nil || seq < 1 {
