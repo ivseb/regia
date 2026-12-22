@@ -334,7 +334,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		return nil, err
 	}
 	d := &CVEDetail{CVERow: row, Aliases: []string{}, Items: []VulnItem{}, Fixes: []FixItem{}, Operations: []OpItem{}, DeclarableApps: []IDName{}, Justifications: VEXJustifications,
-		MaxDays: MaxStatementDays, CanDeclareAll: canSecure(actor)}
+		MaxDays: MaxStatementDays, CanDeclareAll: CanSecure(actor)}
 	d.Page = page
 	// Il filtro della tabella non restringe il perimetro di dichiarazioni,
 	// assegnazioni o campagne. La ricerca è letterale, anche per % e _.
@@ -370,7 +370,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	d.CanAssign = canAct(actor)
+	d.CanAssign = CanAct(actor)
 	if d.Handoffs, err = handoffs(ctx, tx, d.Items); err != nil {
 		return nil, err
 	}
@@ -394,7 +394,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	// L'anteprima della campagna ha lo stesso perimetro dell'apertura, anche
 	// quando la tabella mostra solo una pagina o un'applicazione.
-	if canSecure(actor) {
+	if CanSecure(actor) {
 		finds, err := loadCampaignFindings(ctx, tx, cve, "", now)
 		if err != nil {
 			return nil, err
@@ -423,7 +423,7 @@ func (s *Service) CVEDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if d.Statements, err = s.ListStatements(ctx, tx, actor, cve, "", d.StatementPage, true); err != nil {
 		return nil, err
 	}
-	if canAct(actor) {
+	if CanAct(actor) {
 		led, err := ledApps(ctx, tx, actor)
 		if err != nil {
 			return nil, err

@@ -201,7 +201,7 @@ func loadOpsSettings(ctx context.Context, tx pgx.Tx) (OpsSettings, error) {
 
 // SaveSettings salva i limiti (solo la sicurezza).
 func (o *Ops) SaveSettings(ctx context.Context, tx pgx.Tx, actor engine.Actor, in OpsSettings) (OpsSettings, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return OpsSettings{}, engine.ErrForbidden
 	}
 	if in.PerServiceHour < 1 || in.PerServiceHour > 1000 {
@@ -294,7 +294,7 @@ func (o *Ops) cleanAction(ctx context.Context, tx pgx.Tx, in *OpsActionInput) er
 
 // SaveAction crea (id vuoto) o modifica un'azione del catalogo. Solo la sicurezza.
 func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in OpsActionInput) (*OpsActionView, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if id != "" {
@@ -397,7 +397,7 @@ func (o *Ops) SaveAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, id 
 
 // ApproveSHA approva un contenuto del file (solo la sicurezza).
 func (o *Ops) ApproveSHA(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, sha, note string) (*OpsActionView, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	sha = strings.ToLower(strings.TrimSpace(sha))
@@ -424,7 +424,7 @@ func (o *Ops) ApproveSHA(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 
 // RevokeSHA toglie un contenuto approvato: le richieste su quel contenuto si bloccano.
 func (o *Ops) RevokeSHA(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, sha string) (*OpsActionView, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	sha = strings.ToLower(strings.TrimSpace(sha))
@@ -519,7 +519,7 @@ type opsService struct {
 // CheckAction legge lo SHA attuale del file per i servizi su cui vale l'azione (al massimo 100)
 // e lo ricorda: la sicurezza vede quali contenuti approvare. Solo la sicurezza.
 func (o *Ops) CheckAction(ctx context.Context, run TxRunner, tenantID string, actor engine.Actor, id string) (*OpsActionView, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	var a *opsAction
@@ -630,10 +630,10 @@ func mayRun(ctx context.Context, tx pgx.Tx, actor engine.Actor, scope OpsScope, 
 	if scope.Supplier {
 		return "supplier", appID != nil && slices.Contains(scope.Apps, *appID), nil
 	}
-	if canSecure(actor) {
+	if CanSecure(actor) {
 		return "security", true, nil
 	}
-	if !canAct(actor) || appID == nil || actor.MemberID == "" {
+	if !CanAct(actor) || appID == nil || actor.MemberID == "" {
 		return "", false, nil
 	}
 	ok, err := opssql.New(tx).ApplicationTeamMember(ctx, opssql.ApplicationTeamMemberParams{AppID: *appID, MemberID: actor.MemberID})
@@ -855,7 +855,7 @@ func (o *Ops) Ready(ctx context.Context, tx pgx.Tx, actor engine.Actor) (map[str
 	}
 	out := map[string][]string{}
 	for _, r := range rows {
-		ok := canSecure(actor) || canAct(actor) && (r.Lead || r.Member)
+		ok := CanSecure(actor) || CanAct(actor) && (r.Lead || r.Member)
 		if slices.Contains(opsGuarded, r.Kind) {
 			ok = r.Lead || actor.Has(rbac.TenantAdmin) || actor.Has(rbac.ReleaseManage)
 		}

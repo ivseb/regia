@@ -18,7 +18,7 @@ type UnownedVulns struct {
 // Unowned restituisce il conto per chi decide da sicurezza o configura DevSecOps; nil per gli
 // altri, a cui l'arretrato di tutti non va messo davanti.
 func (s *Service) Unowned(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*UnownedVulns, error) {
-	if !actor.Has(PermRead) || !(canSecure(actor) || CanConfigure(actor)) {
+	if !actor.Has(PermRead) || !(CanSecure(actor) || CanConfigure(actor)) {
 		return nil, nil
 	}
 	// Si conta come nella pagina Vulnerabilità (InterventionList.countUnowned): stessa regola, stesso numero.

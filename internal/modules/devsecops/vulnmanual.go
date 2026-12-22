@@ -160,7 +160,7 @@ func (s *Service) CreateManualFindings(ctx context.Context, tx pgx.Tx, actor eng
 
 // insertManual scrive il rilievo, il suo evento e la voce di audit; restituisce l'id.
 func (s *Service) insertManual(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ManualFindingInput) (string, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return "", engine.ErrForbidden
 	}
 	now := s.now()
@@ -264,7 +264,7 @@ type ManualFindingUpdate struct {
 // riscriverebbe) né per quelli già chiusi. L'applicazione di un rilievo di test resta fra quelle del test.
 // Cambiando gravità o applicazione la scadenza si ricalcola dalla politica.
 func (s *Service) UpdateManualFinding(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in ManualFindingUpdate) (*VulnDetail, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if !engine.IsUUID(id) {

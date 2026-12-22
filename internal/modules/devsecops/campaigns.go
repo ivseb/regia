@@ -48,9 +48,6 @@ var CampaignStates = []string{TargetLate, TargetTodo, TargetUpstream, TargetInPr
 
 func strategyRank(s string) int { return slices.Index(fixStrategies, s) }
 
-// CanSecure: chi decide da sicurezza (apre e chiude le campagne, salva ricette e politica di Renovate).
-func CanSecure(a engine.Actor) bool { return canSecure(a) }
-
 // RecipeStrategies sono le strade di una ricetta, dalla più leggera alla più invasiva.
 func RecipeStrategies() []string { return slices.Clone(fixStrategies) }
 
@@ -120,7 +117,7 @@ func (in *RecipeInput) clean() error {
 
 // SaveRecipe crea (id vuoto) o modifica una ricetta. Solo chi fa sicurezza.
 func (s *Service) SaveRecipe(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in RecipeInput) (*Recipe, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if err := in.clean(); err != nil {
@@ -380,7 +377,7 @@ func (s *Service) computeTargets(ctx context.Context, tx pgx.Tx, actor engine.Ac
 		sv := svcs[id]
 		t := CampaignTarget{ServiceID: id, Service: sv.name, AppID: sv.appID, AppKey: sv.appKey, App: sv.app, AppOrigin: sv.origin, Team: sv.team, Findings: len(fs),
 			Upstream: isUp, UsesUpstream: uses[id]}
-		t.CanAct = canSecure(actor) || (canAct(actor) && sv.appID != nil && slices.Contains(led, *sv.appID))
+		t.CanAct = CanSecure(actor) || (CanAct(actor) && sv.appID != nil && slices.Contains(led, *sv.appID))
 		var active, closed, notAffected, exception int
 		for _, f := range fs {
 			switch f.stage {
@@ -571,7 +568,7 @@ func (s *Service) CampaignDetail(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	}
 	c.Summary = summarizeTargets(targets)
 	c.Overdue = c.Status == "open" && s.now().After(c.DueAt) && !c.Summary.Complete
-	return &CampaignDetail{CampaignItem: c, Targets: targets, UpstreamInfo: up, CanManage: canSecure(actor)}, nil
+	return &CampaignDetail{CampaignItem: c, Targets: targets, UpstreamInfo: up, CanManage: CanSecure(actor)}, nil
 }
 
 // Il termine di riferimento è indipendente dalla scadenza che sceglie chi apre.
@@ -606,7 +603,7 @@ func campaignReference(finds []campaignFinding, now time.Time) CampaignReference
 
 // OpenCampaign apre una campagna (chi fa sicurezza).
 func (s *Service) OpenCampaign(ctx context.Context, tx pgx.Tx, actor engine.Actor, in CampaignInput) (*CampaignDetail, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	cve := strings.ToUpper(strings.TrimSpace(in.CVE))
@@ -715,7 +712,7 @@ func findingIDs(fs []campaignFinding) []string {
 
 // CloseCampaign chiude una campagna. Se non tutti i bersagli sono chiusi o esclusi serve una nota.
 func (s *Service) CloseCampaign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, note string) (*CampaignDetail, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	d, err := s.CampaignDetail(ctx, tx, actor, ref)

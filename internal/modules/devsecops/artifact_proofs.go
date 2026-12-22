@@ -142,9 +142,9 @@ func (s *Service) ArtifactEvidence(ctx context.Context, tx pgx.Tx, a engine.Acto
 		return ArtifactView{}, err
 	}
 	v, err := s.proofsFor(ctx, tx, key)
-	v.CanEvaluate = canSecure(a) || a.Has(rbac.ArchWrite)
-	v.CanWaive = canSecure(a)
-	v.CanAdd = canSecure(a) || a.Has(rbac.DevsecopsWrite)
+	v.CanEvaluate = CanSecure(a) || a.Has(rbac.ArchWrite)
+	v.CanWaive = CanSecure(a)
+	v.CanAdd = CanSecure(a) || a.Has(rbac.DevsecopsWrite)
 	return v, err
 }
 
@@ -330,7 +330,7 @@ func evaluateSpec(raw json.RawMessage, version, phase, rule string) (string, str
 
 func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Actor, in ArtifactInput) (string, error) {
 	api := in.Kind == "api"
-	if api && !canSecure(a) && !a.Has(rbac.ArchWrite) || !api && !a.Has(rbac.DevsecopsWrite) && !canSecure(a) {
+	if api && !CanSecure(a) && !a.Has(rbac.ArchWrite) || !api && !a.Has(rbac.DevsecopsWrite) && !CanSecure(a) {
 		return "", engine.ErrForbidden
 	}
 	key, err := bindArtifact(ctx, tx, in.ArtifactKey)
@@ -379,7 +379,7 @@ func (s *Service) AddArtifactProof(ctx context.Context, tx pgx.Tx, a engine.Acto
 }
 
 func (s *Service) WaiveArtifact(ctx context.Context, tx pgx.Tx, a engine.Actor, in ArtifactWaiver) (string, error) {
-	if !canSecure(a) {
+	if !CanSecure(a) {
 		return "", engine.ErrForbidden
 	}
 	in.Reason = strings.TrimSpace(in.Reason)

@@ -188,13 +188,13 @@ func (s *Service) GetRenovatePolicy(ctx context.Context, tx pgx.Tx, actor engine
 	if err != nil {
 		return nil, err
 	}
-	return &RenovatePolicyView{Policy: p, Default: def, CanConfigure: canSecure(actor), Criticalities: FixCriticalities, Schedules: RenovateSchedules,
+	return &RenovatePolicyView{Policy: p, Default: def, CanConfigure: CanSecure(actor), Criticalities: FixCriticalities, Schedules: RenovateSchedules,
 		Automerge: RenovateAutomerge, MaxDays: MaxReleaseAgeDays, Example: string(RenderRenovate(p, "medium", nil))}, nil
 }
 
 // SaveRenovatePolicy salva la politica (chi fa sicurezza).
 func (s *Service) SaveRenovatePolicy(ctx context.Context, tx pgx.Tx, actor engine.Actor, in RenovatePolicy) (*RenovatePolicyView, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if err := in.validate(); err != nil {
@@ -742,10 +742,10 @@ func (s *Service) RenovateForService(ctx context.Context, tx pgx.Tx, actor engin
 
 // mayActOnApp: chi fa sicurezza ovunque; il referente del team owner sulle sue applicazioni.
 func mayActOnApp(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID *string) (bool, error) {
-	if canSecure(actor) {
+	if CanSecure(actor) {
 		return true, nil
 	}
-	if !canAct(actor) || appID == nil {
+	if !CanAct(actor) || appID == nil {
 		return false, nil
 	}
 	led, err := ledApps(ctx, tx, actor)

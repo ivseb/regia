@@ -218,7 +218,7 @@ type RenewInput struct {
 // passa a «rinnovata». Si rinnova negli ultimi giorni di preavviso o fino a 30 giorni dopo la scadenza, fino al
 // numero di rinnovi che la classe ammette.
 func (s *Service) RenewException(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, in RenewInput) (*ExceptionView, error) {
-	if !canAct(actor) {
+	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if s.ap == nil {

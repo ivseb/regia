@@ -35,24 +35,22 @@ var StageNames = map[string]string{
 	"resolved": "risolta", "closed": "chiusa automaticamente", "false_positive": "falso positivo", "not_affected": "non ci riguarda",
 }
 
-// canAct: chi lavora sulle vulnerabilità (prendere in carico, assegnare, chiedere un'eccezione,
+// CanAct: chi lavora sulle vulnerabilità (prendere in carico, assegnare, chiedere un'eccezione,
 // chiudere, riaprire). Chi modifica gli elementi e chi fa sicurezza (devsecops.vuln).
-func canAct(a engine.Actor) bool { return a.Has("element.write") || canSecure(a) }
+func CanAct(a engine.Actor) bool { return a.Has("element.write") || CanSecure(a) }
 
-// CanAct: l'attore lavora le vulnerabilità (le prende in carico, chiede un'eccezione).
-func CanAct(a engine.Actor) bool { return canAct(a) }
-
-// canSecure: chi decide da sicurezza. Chiude anche le critiche e segna i
-// falsi positivi su qualsiasi applicazione; gli altri lo fanno solo sulle applicazioni del team
-// che guidano (reservedFor). Configurare DevSecOps non basta: gli architetti lo fanno per
-// delega di configurazione e non devono chiudere le critiche.
-func canSecure(a engine.Actor) bool { return a.Has(rbac.DevsecopsVuln) || a.Has(rbac.TenantAdmin) }
+// CanSecure: chi decide da sicurezza (apre e chiude le campagne, salva ricette e politica di
+// Renovate). Chiude anche le critiche e segna i falsi positivi su qualsiasi applicazione; gli
+// altri lo fanno solo sulle applicazioni del team che guidano (reservedFor). Configurare
+// DevSecOps non basta: gli architetti lo fanno per delega di configurazione e non devono
+// chiudere le critiche.
+func CanSecure(a engine.Actor) bool { return a.Has(rbac.DevsecopsVuln) || a.Has(rbac.TenantAdmin) }
 
 // reservedFor sono, tra le vulnerabilità indicate, quelle che l'attore non può chiudere con
 // l'azione: senza il permesso di sicurezza «risolta» non vale sulle critiche e «falso positivo»
 // su nessuna, tranne per il referente del team owner dell'applicazione.
 func reservedFor(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string, action string) ([]string, error) {
-	if canSecure(actor) || (action != "resolve" && action != "false_positive") {
+	if CanSecure(actor) || (action != "resolve" && action != "false_positive") {
 		return nil, nil
 	}
 	return vulnsql.New(tx).FindingsReservedFor(ctx, vulnsql.FindingsReservedForParams{Ids: ids, Action: action, ManagerID: sqlval.OptionalString(actor.MemberID)})
@@ -111,7 +109,7 @@ const maxBulk = 1000
 // BulkAction applica l'azione alle vulnerabilità indicate; quelle in uno stadio che non la
 // ammette si saltano e si contano a parte.
 func (s *Service) BulkAction(ctx context.Context, tx pgx.Tx, actor engine.Actor, in BulkInput) (*BulkResult, error) {
-	if !canAct(actor) {
+	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
 	ids := dedupe(in.IDs)

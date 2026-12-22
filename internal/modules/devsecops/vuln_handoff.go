@@ -64,7 +64,7 @@ func validExternalRef(ref string) bool {
 }
 
 func (s *Service) SetHandoff(ctx context.Context, tx pgx.Tx, a engine.Actor, id string, in HandoffInput) error {
-	if !canAct(a) {
+	if !CanAct(a) {
 		return engine.ErrForbidden
 	}
 	in.Ticket, in.Change, in.Next = strings.TrimSpace(in.Ticket), strings.TrimSpace(in.Change), strings.TrimSpace(in.Next)

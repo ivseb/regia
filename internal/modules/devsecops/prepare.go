@@ -202,7 +202,7 @@ func (s *Service) PrepareVulns(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	}
 	now := s.now()
 	v := &PrepareView{Items: []PrepareApp{}, Teams: []IDName{}, Integrations: []PrepareIntegration{}, RecentDays: PrepareRecentDays,
-		CanConnect: actor.Has(rbac.TenantAdmin), CanPolicy: CanConfigure(actor), CanActions: canSecure(actor), CanToken: actor.Has(PermWrite)}
+		CanConnect: actor.Has(rbac.TenantAdmin), CanPolicy: CanConfigure(actor), CanActions: CanSecure(actor), CanToken: actor.Has(PermWrite)}
 	v.Summary.Missing = map[string]int{}
 
 	// Integrazioni attive con il profilo e cosa legge.

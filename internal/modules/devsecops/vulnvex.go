@@ -180,7 +180,7 @@ func (s *Service) statements(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		return nil, err
 	}
 	for i := range out {
-		out[i].CanRevoke = out[i].State == "active" && (canSecure(actor) || (apps[i] != "" && slices.Contains(led, apps[i])))
+		out[i].CanRevoke = out[i].State == "active" && (CanSecure(actor) || (apps[i] != "" && slices.Contains(led, apps[i])))
 	}
 	return out, nil
 }
@@ -188,7 +188,7 @@ func (s *Service) statements(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 // ledApps sono le applicazioni il cui team owner è guidato dall'attore: lì il referente
 // dichiara da sé. Per chi fa sicurezza non serve (vale ovunque).
 func ledApps(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, error) {
-	if actor.MemberID == "" || canSecure(actor) {
+	if actor.MemberID == "" || CanSecure(actor) {
 		return nil, nil
 	}
 	return vulnsql.New(tx).LedApplications(ctx, actor.MemberID)
@@ -196,7 +196,7 @@ func ledApps(ctx context.Context, tx pgx.Tx, actor engine.Actor) ([]string, erro
 
 // CreateStatement scrive una dichiarazione e la applica subito ai finding.
 func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.Actor, in StatementInput) (*StatementResult, error) {
-	if !canAct(actor) {
+	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
 	cve := strings.ToUpper(strings.TrimSpace(in.CVE))
@@ -282,7 +282,7 @@ func (s *Service) CreateStatement(ctx context.Context, tx pgx.Tx, actor engine.A
 
 // RevokeStatement ritira una dichiarazione in vigore: i finding che seguiva tornano da correggere.
 func (s *Service) RevokeStatement(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, note string) (*StatementResult, error) {
-	if !canAct(actor) {
+	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
 	note = clip(note, 2000)
@@ -335,7 +335,7 @@ func (s *Service) statementResult(ctx context.Context, tx pgx.Tx, actor engine.A
 // mayDeclare: chi fa sicurezza ovunque; il referente del team owner per un'applicazione del
 // suo team.
 func (s *Service) mayDeclare(ctx context.Context, tx pgx.Tx, actor engine.Actor, appID string) error {
-	if canSecure(actor) {
+	if CanSecure(actor) {
 		return nil
 	}
 	if appID == "" {

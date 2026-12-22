@@ -715,7 +715,7 @@ func (s *Service) vulnDashboard(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	now := s.now()
 	where, args := fl.where(3, actor.MemberID, true, now, pol.SoonDays)
-	d := &VulnDashboard{Aging: []AgingRow{}, Teams: []GroupRow{}, Apps: []GroupRow{}, Trend: []TrendPoint{}, Ownerless: []GroupRow{}, PhaseTeams: []PhaseStats{}, CanAct: canAct(actor), CanConfigure: CanConfigure(actor), CanSecure: canSecure(actor)}
+	d := &VulnDashboard{Aging: []AgingRow{}, Teams: []GroupRow{}, Apps: []GroupRow{}, Trend: []TrendPoint{}, Ownerless: []GroupRow{}, PhaseTeams: []PhaseStats{}, CanAct: CanAct(actor), CanConfigure: CanConfigure(actor), CanSecure: CanSecure(actor)}
 	d.KPIs.SoonDays = pol.SoonDays
 	prodIDs, err := s.prodCriticalIDs(ctx, tx)
 	if err != nil {

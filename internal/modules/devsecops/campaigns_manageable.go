@@ -29,7 +29,7 @@ type CampaignPatch struct {
 
 // UpdateCampaign modifica titolo, scadenza o responsabile di una campagna aperta.
 func (s *Service) UpdateCampaign(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in CampaignPatch) (*CampaignDetail, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return nil, engine.ErrForbidden
 	}
 	d, err := s.CampaignDetail(ctx, tx, actor, ref)
@@ -94,7 +94,7 @@ func (s *Service) UpdateCampaign(ctx context.Context, tx pgx.Tx, actor engine.Ac
 // DeleteRecipe toglie una ricetta. Le campagne che la usavano restano, senza ricetta (la
 // chiave esterna le libera); se ne dà il numero nel risultato.
 func (s *Service) DeleteRecipe(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string) (int, error) {
-	if !canSecure(actor) {
+	if !CanSecure(actor) {
 		return 0, engine.ErrForbidden
 	}
 	row, err := remedysql.New(tx).RecipeByRef(ctx, strings.TrimSpace(ref))

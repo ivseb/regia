@@ -398,7 +398,7 @@ func (o *Ops) Catalog(ctx context.Context, tx pgx.Tx, actor engine.Actor) (*OpsC
 	if !actor.Has(PermRead) {
 		return nil, engine.ErrForbidden
 	}
-	out := &OpsCatalog{Items: []OpsActionView{}, CanManage: canSecure(actor), Engines: o.Engines(), Kinds: OpsKinds, Integrations: []OpsIntegration{}}
+	out := &OpsCatalog{Items: []OpsActionView{}, CanManage: CanSecure(actor), Engines: o.Engines(), Kinds: OpsKinds, Integrations: []OpsIntegration{}}
 	var err error
 	if out.Settings, err = loadOpsSettings(ctx, tx); err != nil {
 		return nil, err

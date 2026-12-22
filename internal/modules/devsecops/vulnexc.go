@@ -258,7 +258,7 @@ func asReader(memberID string) engine.Actor {
 
 // RequestException apre una eccezione per ogni applicazione delle vulnerabilità indicate.
 func (s *Service) RequestException(ctx context.Context, tx pgx.Tx, actor engine.Actor, in ExceptionInput) ([]ExceptionView, error) {
-	if !canAct(actor) {
+	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if s.ap == nil {
@@ -449,7 +449,7 @@ func linkRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, riskID, appID 
 
 // SetExceptionRisk collega (o scollega, con ref vuoto) l'eccezione a un rischio del registro.
 func (s *Service) SetExceptionRisk(ctx context.Context, tx pgx.Tx, actor engine.Actor, id, ref string) (*ExceptionView, error) {
-	if !canAct(actor) {
+	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
 	q := vulnsql.New(tx)
@@ -494,7 +494,7 @@ func (s *Service) RevokeException(ctx context.Context, tx pgx.Tx, actor engine.A
 	} else if err != nil {
 		return nil, err
 	}
-	if !CanConfigure(actor) && !(exc.RequestedBy != nil && *exc.RequestedBy == actor.MemberID && canAct(actor)) {
+	if !CanConfigure(actor) && !(exc.RequestedBy != nil && *exc.RequestedBy == actor.MemberID && CanAct(actor)) {
 		return nil, engine.ErrForbidden
 	}
 	if exc.Status != "pending" && exc.Status != "approved" {

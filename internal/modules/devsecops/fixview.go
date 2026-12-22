@@ -264,7 +264,7 @@ func (s *Service) FixDetail(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	if d.CanDecide, d.ByAdmin, err = s.mayDecideFixAdmin(ctx, tx, actor, f, pol); err != nil {
 		return nil, err
 	}
-	d.CanWithdraw = canAct(actor) && f.Status != "withdrawn" && f.Status != "abandoned" && f.Status != "failed"
+	d.CanWithdraw = CanAct(actor) && f.Status != "withdrawn" && f.Status != "abandoned" && f.Status != "failed"
 	return d, nil
 }
 
@@ -324,7 +324,7 @@ func (s *Service) mayDecideFix(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if already {
 		return false, nil
 	}
-	if canSecure(actor) {
+	if CanSecure(actor) {
 		return true, nil
 	}
 	if f.Verdict != "yellow" || pol.Approvers != "security_or_lead" || f.AppID == nil {
@@ -348,7 +348,7 @@ func (s *Service) mayDecideFixAdmin(ctx context.Context, tx pgx.Tx, actor engine
 
 // DecideFix firma o respinge una correzione gialla o rossa.
 func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, decision, note string) (*FixDetail, error) {
-	if !canAct(actor) {
+	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
 	if decision != "approved" && decision != "rejected" {
@@ -426,7 +426,7 @@ func (s *Service) DecideFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 // tra le «correzioni ritirate»; l'orologio delle vulnerabilità non si ferma: se la produzione
 // torna indietro, i report le riaprono da soli.
 func (s *Service) WithdrawFix(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref, note string) (*FixDetail, error) {
-	if !canAct(actor) {
+	if !CanAct(actor) {
 		return nil, engine.ErrForbidden
 	}
 	note = clip(note, 2000)
