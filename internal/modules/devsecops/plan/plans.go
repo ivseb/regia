@@ -110,7 +110,28 @@ func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 	if err != nil {
 		return nil, err
 	}
-	plans, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (PlanView, error) {
+	plans, err := scanPlans(rows)
+	if err != nil {
+		return nil, err
+	}
+	if plans == nil {
+		plans = []PlanView{}
+	}
+	st, err := core.LoadSettings(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.attachPlanChanges(ctx, tx, plans, st); err != nil {
+		return nil, err
+	}
+	if err := attachPlanWindows(ctx, tx, plans); err != nil {
+		return nil, err
+	}
+	return plans, nil
+}
+
+func scanPlans(rows pgx.Rows) ([]PlanView, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (PlanView, error) {
 		var p PlanView
 		var asset *string
 		var a PlanAsset
@@ -124,16 +145,10 @@ func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 		p.CreatedAt = p.CreatedAt.UTC()
 		return p, err
 	})
-	if err != nil {
-		return nil, err
-	}
-	if plans == nil {
-		plans = []PlanView{}
-	}
-	st, err := core.LoadSettings(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
+}
+
+// attachPlanChanges aggancia a ogni piano la modifica collegata e completa i campi che dipendono dalle impostazioni.
+func (s *Service) attachPlanChanges(ctx context.Context, tx pgx.Tx, plans []PlanView, st core.Settings) error {
 	ids := []string{}
 	for _, p := range plans {
 		if p.ChangeID != nil {
@@ -144,7 +159,7 @@ func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 	if len(ids) > 0 {
 		cs, err := s.Changes(ctx, tx, "c.id = any($1::uuid[])", ids)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, c := range cs {
 			if c.Aliases == nil {
@@ -166,6 +181,10 @@ func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 			p.Change = &c
 		}
 	}
+	return nil
+}
+
+func attachPlanWindows(ctx context.Context, tx pgx.Tx, plans []PlanView) error {
 	numbers, planIDs := []string{}, []string{}
 	for _, p := range plans {
 		if p.Change != nil {
@@ -175,7 +194,7 @@ func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 	}
 	byChange, byPlan, err := Windows(ctx, tx, numbers, planIDs)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for i := range plans {
 		p := &plans[i]
@@ -186,7 +205,7 @@ func (s *Service) LoadPlans(ctx context.Context, tx pgx.Tx, where string, args .
 			p.ScheduledWindow = byPlan[p.ID]
 		}
 	}
-	return plans, nil
+	return nil
 }
 
 // SpaceRef è uno spazio di lavoro.
