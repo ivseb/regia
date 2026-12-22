@@ -186,6 +186,7 @@ func (s *Service) policy(c Config) ghapi.Policy {
 	return ghapi.Public
 }
 
+// clean normalizza e convalida l'input; gli errori escono nello stesso ordine dei controlli.
 func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 	in.Name = strings.Join(strings.Fields(in.Name), " ")
 	if in.Name == "" || utf8.RuneCountInString(in.Name) > 80 {
@@ -193,25 +194,56 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 	}
 	c := Config{Organization: strings.TrimSpace(in.Organization), Branch: strings.TrimSpace(in.Branch), IntervalMinutes: in.IntervalMinutes,
 		PrivateNetwork: in.PrivateNetwork, UseProxy: in.UseProxy, CACertificate: strings.TrimSpace(in.CACertificate)}
+	if err := s.cleanBase(in, &c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanOrganization(&c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanProjectKeys(in, &c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanSchedule(&c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanCACertificate(&c); err != nil {
+		return c, prev, err
+	}
+	sec, err := cleanToken(in, prev)
+	return c, sec, err
+}
+
+// cleanBase controlla rete interna, proxy e indirizzo base rispetto ai permessi dell'operatore.
+func (s *Service) cleanBase(in *Input, c *Config) error {
 	if c.PrivateNetwork && !s.AllowPrivate() {
-		return c, prev, invalid("private_network", "l'operatore non ha consentito le reti interne ai connettori (REGIA_CONNECTOR_ALLOW_PRIVATE)")
+		return invalid("private_network", "l'operatore non ha consentito le reti interne ai connettori (REGIA_CONNECTOR_ALLOW_PRIVATE)")
 	}
 	if c.UseProxy && s.o.Proxy == nil {
-		return c, prev, invalid("use_proxy", "l'operatore non ha configurato il proxy in uscita (REGIA_CONNECTOR_PROXY)")
+		return invalid("use_proxy", "l'operatore non ha configurato il proxy in uscita (REGIA_CONNECTOR_PROXY)")
 	}
-	base, err := sonarapi.NormalizeBaseURL(in.BaseURL, s.policy(c))
+	base, err := sonarapi.NormalizeBaseURL(in.BaseURL, s.policy(*c))
 	if err != nil {
-		return c, prev, invalid("base_url", err.Error())
+		return invalid("base_url", err.Error())
 	}
 	c.BaseURL = base
 	c.Cloud = sonarapi.IsCloud(base)
+	return nil
+}
+
+// cleanOrganization richiede l'organizzazione su SonarQube Cloud e ne controlla la forma altrove.
+func cleanOrganization(c *Config) error {
 	if c.Cloud {
 		if !orgRe.MatchString(c.Organization) {
-			return c, prev, invalid("organization", "su SonarQube Cloud serve la chiave dell'organizzazione (si vede in My Account → Organizations)")
+			return invalid("organization", "su SonarQube Cloud serve la chiave dell'organizzazione (si vede in My Account → Organizations)")
 		}
 	} else if c.Organization != "" && !orgRe.MatchString(c.Organization) {
-		return c, prev, invalid("organization", "chiave dell'organizzazione non valida")
+		return invalid("organization", "chiave dell'organizzazione non valida")
 	}
+	return nil
+}
+
+// cleanProjectKeys toglie chiavi vuote e doppie, ne controlla la forma e limita ramo e numero.
+func cleanProjectKeys(in *Input, c *Config) error {
 	c.ProjectKeys = []string{}
 	seen := map[string]bool{}
 	for _, k := range in.ProjectKeys {
@@ -219,42 +251,58 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 			continue
 		}
 		if !keyRe.MatchString(k) {
-			return c, prev, invalid("project_keys", fmt.Sprintf("chiave di progetto non valida: «%s» (lettere, cifre e - _ . :)", clip.Runes(k, 60)))
+			return invalid("project_keys", fmt.Sprintf("chiave di progetto non valida: «%s» (lettere, cifre e - _ . :)", clip.Runes(k, 60)))
 		}
 		seen[k] = true
 		c.ProjectKeys = append(c.ProjectKeys, k)
 	}
 	if len(c.ProjectKeys) > 500 {
-		return c, prev, invalid("project_keys", "al massimo 500 progetti indicati per chiave: per di più lascia vuoto e Regia legge tutti quelli visibili al token")
+		return invalid("project_keys", "al massimo 500 progetti indicati per chiave: per di più lascia vuoto e Regia legge tutti quelli visibili al token")
 	}
 	if c.Branch != "" && !branchRe.MatchString(c.Branch) {
-		return c, prev, invalid("branch", "nome del ramo non valido")
+		return invalid("branch", "nome del ramo non valido")
 	}
+	return nil
+}
+
+// cleanSchedule applica il valore di serie e i limiti all'intervallo.
+func cleanSchedule(c *Config) error {
 	if c.IntervalMinutes == 0 {
 		c.IntervalMinutes = 60
 	}
 	if c.IntervalMinutes < 10 || c.IntervalMinutes > 1440 {
-		return c, prev, invalid("interval_minutes", "intervallo tra 10 minuti e 24 ore")
+		return invalid("interval_minutes", "intervallo tra 10 minuti e 24 ore")
 	}
-	if c.CACertificate != "" {
-		if len(c.CACertificate) > 20000 {
-			return c, prev, invalid("ca_certificate", "certificato troppo lungo")
-		}
-		if _, err := ghapi.NewHTTPClient(ghapi.Public, c.CACertificate, time.Second); err != nil {
-			return c, prev, invalid("ca_certificate", err.Error())
-		}
+	return nil
+}
+
+// cleanCACertificate controlla che il certificato dell'autorità interna sia leggibile.
+func cleanCACertificate(c *Config) error {
+	if c.CACertificate == "" {
+		return nil
 	}
+	if len(c.CACertificate) > 20000 {
+		return invalid("ca_certificate", "certificato troppo lungo")
+	}
+	if _, err := ghapi.NewHTTPClient(ghapi.Public, c.CACertificate, time.Second); err != nil {
+		return invalid("ca_certificate", err.Error())
+	}
+	return nil
+}
+
+// cleanToken tiene il token già salvato se non ne arriva uno nuovo.
+func cleanToken(in *Input, prev secrets) (secrets, error) {
 	sec := prev
 	if t := strings.TrimSpace(in.Token); t != "" {
 		if len(t) > 500 || strings.ContainsAny(t, " \n\r\t") {
-			return c, prev, invalid("token", "token non valido")
+			return prev, invalid("token", "token non valido")
 		}
 		sec.Token = t
 	}
 	if sec.Token == "" {
-		return c, prev, invalid("token", "serve il token di un utente con il permesso «Browse» sui progetti (My Account → Security)")
+		return prev, invalid("token", "serve il token di un utente con il permesso «Browse» sui progetti (My Account → Security)")
 	}
-	return c, sec, nil
+	return sec, nil
 }
 
 // Integration è un'integrazione come appare nella configurazione (mai il token).
@@ -537,13 +585,37 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 		return s.recordTest(ctx, a, id, res)
 	}
 	res.Visible = total
+	sample := testSample(it.Config, list)
+	if total == 0 {
+		res.Warnings = append(res.Warnings, "Il token non vede nessun progetto: dai all'utente il permesso «Browse» sui progetti da leggere.")
+	}
+	allOK, fatal := probeProjects(ctx, cl, it.Config, sample, res)
+	if fatal {
+		return s.recordTest(ctx, a, id, res)
+	}
+	addTestDetails(res, it.Config)
+	where := it.Config.BaseURL
+	if it.Config.Organization != "" {
+		where += " (organizzazione " + it.Config.Organization + ")"
+	}
+	if !allOK {
+		res.Message = fmt.Sprintf("Accesso riuscito a %s%s, ma alcuni progetti non si leggono.", where, via)
+		return s.recordTest(ctx, a, id, res)
+	}
+	res.OK = true
+	res.Message = fmt.Sprintf("Connessione riuscita con %s%s. Progetti visibili al token: %d.", where, via, total)
+	return s.recordTest(ctx, a, id, res)
+}
+
+// testSample sceglie i progetti da provare: quelli configurati o i primi visibili al token.
+func testSample(cfg Config, list []sonarapi.Project) []sonarapi.Project {
 	names := map[string]string{}
 	for _, p := range list {
 		names[p.Key] = p.Name
 	}
 	var sample []sonarapi.Project
-	if len(it.Config.ProjectKeys) > 0 {
-		for _, k := range it.Config.ProjectKeys {
+	if len(cfg.ProjectKeys) > 0 {
+		for _, k := range cfg.ProjectKeys {
 			if len(sample) >= MaxTestProjects {
 				break
 			}
@@ -556,20 +628,23 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 	} else {
 		sample = list[:min(len(list), MaxTestProjects)]
 	}
-	if total == 0 {
-		res.Warnings = append(res.Warnings, "Il token non vede nessun progetto: dai all'utente il permesso «Browse» sui progetti da leggere.")
-	}
-	allOK := true
+	return sample
+}
+
+// probeProjects legge il quality gate di ogni progetto di prova e ne aggiunge l'esito a res;
+// fatal è vero se la connessione è caduta e la prova va chiusa subito.
+func probeProjects(ctx context.Context, cl *sonarapi.Client, cfg Config, sample []sonarapi.Project, res *TestResult) (allOK, fatal bool) {
+	allOK = true
 	for _, p := range sample {
 		pt := ProjectTest{Key: p.Key, Name: p.Name}
-		g, err := cl.QualityGate(ctx, p.Key, it.Config.Branch)
+		g, err := cl.QualityGate(ctx, p.Key, cfg.Branch)
 		if err != nil {
 			pt.Error = err.Error()
 			allOK = false
 			res.Projects = append(res.Projects, pt)
 			if sonarapi.StatusOf(err) == 0 {
 				res.Message = "Connessione non riuscita: " + err.Error()
-				return s.recordTest(ctx, a, id, res)
+				return allOK, true
 			}
 			continue
 		}
@@ -579,23 +654,17 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 		}
 		res.Projects = append(res.Projects, pt)
 	}
+	return allOK, false
+}
+
+// addTestDetails aggiunge le note finali sulla sola lettura e sul ramo letto.
+func addTestDetails(res *TestResult, cfg Config) {
 	res.Details = append(res.Details,
 		"Regia legge soltanto (solo richieste GET) e non può verificare che il token non abbia altri permessi: usa un utente tecnico con il solo «Browse» sui progetti.",
 		"Si leggono soltanto i progetti associati a un'applicazione: quality gate con le condizioni, metriche principali e data dell'ultima analisi.")
-	if it.Config.Branch != "" {
-		res.Details = append(res.Details, "Si legge il ramo «"+it.Config.Branch+"» di ogni progetto, invece del principale.")
+	if cfg.Branch != "" {
+		res.Details = append(res.Details, "Si legge il ramo «"+cfg.Branch+"» di ogni progetto, invece del principale.")
 	}
-	where := it.Config.BaseURL
-	if it.Config.Organization != "" {
-		where += " (organizzazione " + it.Config.Organization + ")"
-	}
-	if !allOK {
-		res.Message = fmt.Sprintf("Accesso riuscito a %s%s, ma alcuni progetti non si leggono.", where, via)
-		return s.recordTest(ctx, a, id, res)
-	}
-	res.OK = true
-	res.Message = fmt.Sprintf("Connessione riuscita con %s%s. Progetti visibili al token: %d.", where, via, total)
-	return s.recordTest(ctx, a, id, res)
 }
 
 func (s *Service) recordTest(ctx context.Context, a Actor, id string, r *TestResult) (*TestResult, error) {

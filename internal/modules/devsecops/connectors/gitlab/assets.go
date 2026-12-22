@@ -62,6 +62,33 @@ func (s *Service) resolveAssets(ctx context.Context, cl *glapi.Client, project i
 		return out, nil
 	}
 	max := def.MaxAssetBytes()
+	if err := downloadLinkAssets(ctx, cl, rel, wanted, max, &out); err != nil {
+		return out, err
+	}
+	if len(missingAssets(wanted, &out)) == 0 {
+		return out, nil
+	}
+
+	// Artefatti dei job della pipeline del tag.
+	pls, err := cl.PipelinesForRef(ctx, project, rel.TagName, 5)
+	if err != nil {
+		return out, fmt.Errorf("pipeline del tag %s: %w", rel.TagName, err)
+	}
+	pl := finishedPipeline(pls, rel, &out)
+	if pl == nil {
+		return out, nil
+	}
+	jobs, err := cl.Jobs(ctx, project, pl.ID)
+	if err != nil {
+		return out, fmt.Errorf("job della pipeline %d: %w", pl.ID, err)
+	}
+	// L'esito va letto prima di restituire out: la chiamata lo completa attraverso il puntatore.
+	err = readJobAssets(ctx, cl, project, jobs, jobGlobs, wanted, max, &out)
+	return out, err
+}
+
+// downloadLinkAssets scarica i link della release che corrispondono ai nomi cercati.
+func downloadLinkAssets(ctx context.Context, cl *glapi.Client, rel glapi.Release, wanted []string, max int64, out *resolved) error {
 	for _, l := range rel.Assets.Links {
 		out.Present = append(out.Present, l.Name)
 		for _, w := range wanted {
@@ -71,7 +98,7 @@ func (s *Service) resolveAssets(ctx context.Context, cl *glapi.Client, project i
 			b, err := cl.Download(ctx, l.Download(), max)
 			if err != nil {
 				if _, ok := glapi.IsRateLimited(err); ok || ctx.Err() != nil {
-					return out, err
+					return err
 				}
 				out.Warnings = append(out.Warnings, fmt.Sprintf("link %s di %s non scaricato: %v", l.Name, rel.TagName, err))
 				out.Incomplete = true
@@ -81,48 +108,43 @@ func (s *Service) resolveAssets(ctx context.Context, cl *glapi.Client, project i
 			out.FromLinks = append(out.FromLinks, l.Name)
 		}
 	}
-	missing := func() []string {
-		var m []string
-		for _, w := range wanted {
-			if _, ok := out.Assets[w]; !ok {
-				m = append(m, w)
-			}
-		}
-		return m
-	}
-	if len(missing()) == 0 {
-		return out, nil
-	}
+	return nil
+}
 
-	// Artefatti dei job della pipeline del tag.
-	pls, err := cl.PipelinesForRef(ctx, project, rel.TagName, 5)
-	if err != nil {
-		return out, fmt.Errorf("pipeline del tag %s: %w", rel.TagName, err)
+// missingAssets elenca i nomi cercati che non sono ancora stati trovati.
+func missingAssets(wanted []string, out *resolved) []string {
+	var m []string
+	for _, w := range wanted {
+		if _, ok := out.Assets[w]; !ok {
+			m = append(m, w)
+		}
 	}
-	var pl *glapi.Pipeline
+	return m
+}
+
+// finishedPipeline sceglie la pipeline del tag conclusa; se non c'è, segna la lettura come
+// incompleta quando gli artefatti possono ancora arrivare.
+func finishedPipeline(pls []glapi.Pipeline, rel glapi.Release, out *resolved) *glapi.Pipeline {
 	for i := range pls {
 		if pls[i].Finished() && pls[i].Status != "skipped" {
-			pl = &pls[i]
-			break
+			return &pls[i]
 		}
 	}
-	if pl == nil {
-		for i := range pls {
-			if !pls[i].Finished() {
-				out.Incomplete = true // la pipeline del tag è ancora in corso: gli artefatti arriveranno
-			}
+	for i := range pls {
+		if !pls[i].Finished() {
+			out.Incomplete = true // la pipeline del tag è ancora in corso: gli artefatti arriveranno
 		}
-		if len(pls) == 0 && time.Since(rel.At()) < 24*time.Hour {
-			out.Incomplete = true // la pipeline del tag può non essere ancora partita
-		}
-		return out, nil
 	}
-	jobs, err := cl.Jobs(ctx, project, pl.ID)
-	if err != nil {
-		return out, fmt.Errorf("job della pipeline %d: %w", pl.ID, err)
+	if len(pls) == 0 && time.Since(rel.At()) < 24*time.Hour {
+		out.Incomplete = true // la pipeline del tag può non essere ancora partita
 	}
+	return nil
+}
+
+// readJobAssets cerca i file mancanti negli artefatti dei job, con un tetto agli archivi letti.
+func readJobAssets(ctx context.Context, cl *glapi.Client, project int64, jobs []glapi.Job, jobGlobs, wanted []string, max int64, out *resolved) error {
 	for _, j := range jobs {
-		if len(missing()) == 0 || out.Archives >= maxArchives {
+		if len(missingAssets(wanted, out)) == 0 || out.Archives >= maxArchives {
 			break
 		}
 		if !j.HasArtifacts() || j.Status != "success" && !j.AllowFailure || !matchesAny(jobGlobs, j.Name) {
@@ -136,7 +158,7 @@ func (s *Service) resolveAssets(ctx context.Context, cl *glapi.Client, project i
 		out.Archives++
 		if err != nil {
 			if _, ok := glapi.IsRateLimited(err); ok || ctx.Err() != nil {
-				return out, err
+				return err
 			}
 			if glapi.IsNotFound(err) { // artefatti scaduti
 				continue
@@ -145,7 +167,7 @@ func (s *Service) resolveAssets(ctx context.Context, cl *glapi.Client, project i
 			out.Incomplete = true
 			continue
 		}
-		files, err := readZip(zb, missing(), max)
+		files, err := readZip(zb, missingAssets(wanted, out), max)
 		if err != nil {
 			out.Warnings = append(out.Warnings, fmt.Sprintf("artefatti del job %s non leggibili: %v", j.Name, err))
 			continue
@@ -158,7 +180,7 @@ func (s *Service) resolveAssets(ctx context.Context, cl *glapi.Client, project i
 		}
 		out.Present = append(out.Present, zipNames(zb)...)
 	}
-	return out, nil
+	return nil
 }
 
 // readZip estrae dall'archivio i file che corrispondono ai modelli indicati (per nome del

@@ -295,107 +295,134 @@ func (s *Service) loadInput(ctx context.Context, tenantID, integrationID string,
 	return in, nil
 }
 
+// execState raccoglie l'esito di una sincronizzazione mentre i passi la portano avanti.
+type execState struct {
+	st        Stats
+	status    string
+	errMsg    string
+	rate      *ghapi.RateLimit
+	rateReset time.Time
+}
+
+// stop registra l'errore e dice se è tale da fermare il ciclo sui progetti.
+func (ex *execState) stop(err error) bool {
+	if reset, ok := glapi.IsRateLimited(err); ok {
+		ex.status, ex.errMsg, ex.rateReset = "rate_limited", err.Error(), reset
+		return true
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		ex.status, ex.errMsg = "error", "sincronizzazione interrotta: "+err.Error()
+		return true
+	}
+	return false
+}
+
 func (s *Service) execute(ctx context.Context, c *claim) {
 	start := s.o.Now()
-	st := Stats{}
-	status := "ok"
-	var errMsg string
-	var rate *ghapi.RateLimit
-	var rateReset time.Time
+	ex := &execState{status: "ok"}
 	sc := c.scope.normalized()
 
-	func() {
-		in, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.ProjectIDs)
-		if err != nil {
-			status, errMsg = "error", err.Error()
-			return
-		}
-		st.ProfileVersion = in.version
-		cl, err := s.client(in.it.Config, in.sec)
-		if err != nil {
-			status, errMsg = "error", "configurazione: "+err.Error()
-			return
-		}
-		defer func() {
-			r := cl.Rate()
-			if r.Limit > 0 {
-				rate = &r
-			}
-			st.Requests = cl.Requests()
-		}()
-		stop := func(err error) bool {
-			if reset, ok := glapi.IsRateLimited(err); ok {
-				status, errMsg, rateReset = "rate_limited", err.Error(), reset
-				return true
-			}
-			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-				status, errMsg = "error", "sincronizzazione interrotta: "+err.Error()
-				return true
-			}
-			return false
-		}
-		if sc.Discover {
-			res, err := s.discover(ctx, c.tenantID, in.it, cl)
-			if err != nil {
-				if stop(err) {
-					return
-				}
-				st.fail("scoperta dei progetti: " + err.Error())
-			} else {
-				st.Discovered, st.NewProjects = res.Found, res.New
-				if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.ProjectIDs); err == nil {
-					in.projects = in2.projects // i progetti scomparsi non si sincronizzano più
-				}
-			}
-		}
-		for _, r := range in.projects {
-			if ctx.Err() != nil {
-				stop(ctx.Err())
-				return
-			}
-			st.Projects++
-			objs, cur, err := s.syncProject(ctx, cl, in, r, sc)
-			for _, w := range objs.warnings {
-				st.warn(r.FullName + ": " + w)
-			}
-			if err != nil {
-				s.projectError(ctx, c.tenantID, r.ID, err)
-				if stop(err) {
-					return
-				}
-				st.fail(r.FullName + ": " + err.Error())
-				continue
-			}
-			if err := s.ingestProject(ctx, c, r, objs, cur); err != nil {
-				s.projectError(ctx, c.tenantID, r.ID, err)
-				st.fail(r.FullName + ": archiviazione: " + err.Error())
-				continue
-			}
-			st.Releases += len(objs.releases)
-			for _, ro := range objs.releases {
-				if ro.SBOM != nil {
-					st.SBOMs++
-				}
-				if ro.Vulns != nil {
-					st.VulnReports++
-				}
-			}
-			st.Deployments += len(objs.deployments)
-			st.Environments += objs.environments
-			st.Pipelines += objs.pipelines
-			st.Artifacts += objs.archives
-			if objs.checkRun != nil {
-				st.CheckRuns++
-			}
-		}
-	}()
+	s.syncClaimed(ctx, c, sc, ex)
 
-	if status == "ok" && len(st.Errors) > 0 {
-		status = "partial"
-		errMsg = st.Errors[0]
+	if ex.status == "ok" && len(ex.st.Errors) > 0 {
+		ex.status = "partial"
+		ex.errMsg = ex.st.Errors[0]
 	}
-	st.DurationMS = s.o.Now().Sub(start).Milliseconds()
-	s.finish(context.WithoutCancel(ctx), c, st, status, errMsg, rate, rateReset)
+	ex.st.DurationMS = s.o.Now().Sub(start).Milliseconds()
+	s.finish(context.WithoutCancel(ctx), c, ex.st, ex.status, ex.errMsg, ex.rate, ex.rateReset)
+}
+
+// syncClaimed esegue la lettura vera e propria; il defer che salva limiti e richieste del
+// client scatta qui, prima che execute chiuda il resoconto.
+func (s *Service) syncClaimed(ctx context.Context, c *claim, sc Scope, ex *execState) {
+	in, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.ProjectIDs)
+	if err != nil {
+		ex.status, ex.errMsg = "error", err.Error()
+		return
+	}
+	ex.st.ProfileVersion = in.version
+	cl, err := s.client(in.it.Config, in.sec)
+	if err != nil {
+		ex.status, ex.errMsg = "error", "configurazione: "+err.Error()
+		return
+	}
+	defer func() {
+		r := cl.Rate()
+		if r.Limit > 0 {
+			ex.rate = &r
+		}
+		ex.st.Requests = cl.Requests()
+	}()
+	if sc.Discover && s.discoverStep(ctx, c, sc, ex, in, cl) {
+		return
+	}
+	for _, r := range in.projects {
+		if ctx.Err() != nil {
+			ex.stop(ctx.Err())
+			return
+		}
+		ex.st.Projects++
+		if s.syncOneProject(ctx, c, sc, ex, in, cl, r) {
+			return
+		}
+	}
+}
+
+// discoverStep cerca i progetti nuovi; restituisce true se la sincronizzazione va chiusa.
+func (s *Service) discoverStep(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *glapi.Client) bool {
+	res, err := s.discover(ctx, c.tenantID, in.it, cl)
+	if err != nil {
+		if ex.stop(err) {
+			return true
+		}
+		ex.st.fail("scoperta dei progetti: " + err.Error())
+		return false
+	}
+	ex.st.Discovered, ex.st.NewProjects = res.Found, res.New
+	if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.ProjectIDs); err == nil {
+		in.projects = in2.projects // i progetti scomparsi non si sincronizzano più
+	}
+	return false
+}
+
+// syncOneProject legge e archivia un progetto e somma i suoi numeri; restituisce true se la
+// sincronizzazione va chiusa (un errore che non la ferma passa al progetto successivo).
+func (s *Service) syncOneProject(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *glapi.Client, r projectRow) bool {
+	st := &ex.st
+	objs, cur, err := s.syncProject(ctx, cl, in, r, sc)
+	for _, w := range objs.warnings {
+		st.warn(r.FullName + ": " + w)
+	}
+	if err != nil {
+		s.projectError(ctx, c.tenantID, r.ID, err)
+		if ex.stop(err) {
+			return true
+		}
+		st.fail(r.FullName + ": " + err.Error())
+		return false
+	}
+	if err := s.ingestProject(ctx, c, r, objs, cur); err != nil {
+		s.projectError(ctx, c.tenantID, r.ID, err)
+		st.fail(r.FullName + ": archiviazione: " + err.Error())
+		return false
+	}
+	st.Releases += len(objs.releases)
+	for _, ro := range objs.releases {
+		if ro.SBOM != nil {
+			st.SBOMs++
+		}
+		if ro.Vulns != nil {
+			st.VulnReports++
+		}
+	}
+	st.Deployments += len(objs.deployments)
+	st.Environments += objs.environments
+	st.Pipelines += objs.pipelines
+	st.Artifacts += objs.archives
+	if objs.checkRun != nil {
+		st.CheckRuns++
+	}
+	return false
 }
 
 func (s *Service) projectError(ctx context.Context, tenantID, id string, err error) {
@@ -584,9 +611,23 @@ func jobInputs(jobs []glapi.Job) []profile.CheckRunInput {
 	return out
 }
 
+// projectRead è lo stato di lettura di un progetto: ciò che serve ai passi e ciò che accumulano.
+type projectRead struct {
+	s    *Service
+	cl   *glapi.Client
+	in   *syncInput
+	r    projectRow
+	sc   Scope
+	svc  contract.Service
+	def  *profile.Definition
+	pid  int64          // identificativo del progetto nelle chiamate a GitLab
+	cur  projectCursors // cursori salvati, restituiti accanto a un errore
+	next projectCursors // cursori da salvare se la lettura riesce
+	objs projectObjects
+}
+
 // syncProject legge da GitLab ciò che è cambiato in un progetto (nessuna scrittura).
 func (s *Service) syncProject(ctx context.Context, cl *glapi.Client, in *syncInput, r projectRow, sc Scope) (projectObjects, projectCursors, error) {
-	var objs projectObjects
 	var cur projectCursors
 	_ = json.Unmarshal(r.cursors, &cur)
 	next := projectCursors{Releases: map[string]string{}, Deployments: map[string]string{}, ChecksMark: cur.ChecksMark}
@@ -596,141 +637,169 @@ func (s *Service) syncProject(ctx context.Context, cl *glapi.Client, in *syncInp
 	for k, v := range cur.Deployments {
 		next.Deployments[k] = v
 	}
-	svc := serviceOf(r.Project)
-	def := in.def
-	pid := r.pid()
+	pr := &projectRead{s: s, cl: cl, in: in, r: r, sc: sc, svc: serviceOf(r.Project), def: in.def, pid: r.pid(), cur: cur, next: next}
 
 	if sc.Releases {
-		var todo []glapi.Release
-		seenRun := 0
-		err := cl.Releases(ctx, pid, 5, func(rel glapi.Release) (bool, error) {
-			if rel.UpcomingRelease || !def.AcceptsTag(rel.TagName, false) {
-				return false, nil
-			}
-			if !sc.Full && cur.Releases[rel.TagName] == releaseFingerprint(rel) {
-				seenRun++
-				return seenRun >= 10, nil // dieci già lette di fila: il resto è storia nota
-			}
-			seenRun = 0
-			todo = append(todo, rel)
-			return len(todo) >= maxReleasesPerSync, nil
-		})
-		if err != nil {
-			return objs, cur, fmt.Errorf("Release: %w", err)
-		}
-		for i := len(todo) - 1; i >= 0; i-- { // dalla più vecchia: l'ordine dei rilasci conta
-			rel := todo[i]
-			out, res, complete, err := s.readRelease(ctx, cl, def, svc, pid, rel, in.env, in.jobs)
-			if err != nil {
-				return objs, cur, err
-			}
-			objs.warnings = append(objs.warnings, out.Warnings...)
-			objs.archives += res.Archives
-			objs.releases = append(objs.releases, out)
-			if complete {
-				next.Releases[rel.TagName] = releaseFingerprint(rel)
-			}
-		}
-		if len(next.Releases) > 300 { // i cursori non crescono senza limite
-			for k := range next.Releases {
-				if len(next.Releases) <= 200 {
-					break
-				}
-				delete(next.Releases, k)
-			}
+		if err := pr.readReleases(ctx); err != nil {
+			return pr.objs, cur, err
 		}
 	}
-
-	if sc.Deployments && def.DeploymentsEnabled() {
-		deps, err := cl.Deployments(ctx, pid, "", def.DeploymentsMax())
-		if err != nil {
-			return objs, cur, fmt.Errorf("Deployments: %w", err)
-		}
-		// Gli ambienti senza deployment tra i recenti: l'ultimo di ciascuno.
-		envs, err := cl.Environments(ctx, pid)
-		if err != nil {
-			objs.warnings = append(objs.warnings, "Environments non letti: "+err.Error())
-		}
-		objs.environments = len(envs)
-		have := map[string]bool{}
-		for _, d := range deps {
-			have[d.Environment.Name] = true
-		}
-		for _, e := range envs {
-			if have[e.Name] {
-				continue
-			}
-			last, err := cl.Deployments(ctx, pid, e.Name, 1)
-			if err != nil {
-				return objs, cur, fmt.Errorf("ultimo deployment di %s: %w", e.Name, err)
-			}
-			deps = append(deps, last...)
-		}
-		listed := map[string]bool{}
-		slices.SortStableFunc(deps, func(a, b glapi.Deployment) int { return a.UpdatedAt.Compare(b.UpdatedAt) }) // dal più vecchio
-		for _, d := range deps {
-			id := strconv.FormatInt(d.ID, 10)
-			listed[id] = true
-			mark := deployMark(d)
-			prev := cur.Deployments[id]
-			if !sc.Full && prev == mark && terminalDeploy(d.Status) {
-				continue
-			}
-			version, digest := def.DeploymentVersion(d.Raw)
-			short := d.SHA
-			if len(short) > 12 {
-				short = short[:12]
-			}
-			if d.Deployable.Tag != nil && !*d.Deployable.Tag && (version == d.Ref || "v"+version == d.Ref) {
-				version = short // un branch non è una versione
-			}
-			if version == "" {
-				version = short
-			}
-			at := d.UpdatedAt
-			if at.IsZero() {
-				at = d.CreatedAt
-			}
-			objs.deployments = append(objs.deployments, contract.Deployment{
-				Service: svc, Environment: def.DeploymentEnv(d.Environment.Name), Version: version, Digest: digest,
-				Status: profile.DeploymentStatus(glDeployState(d.Status)), At: at.UTC(), Source: "pipeline", ExternalRef: "gitlab:deployment:" + id,
-			})
-			next.Deployments[id] = mark
-		}
-		for k := range next.Deployments {
-			if !listed[k] {
-				delete(next.Deployments, k)
-			}
+	if sc.Deployments && pr.def.DeploymentsEnabled() {
+		if err := pr.readDeployments(ctx); err != nil {
+			return pr.objs, cur, err
 		}
 	}
-
 	if sc.Checks {
-		pls, err := cl.PipelinesForRef(ctx, pid, r.DefaultBranch, 1)
-		if err != nil {
-			return objs, cur, fmt.Errorf("pipeline di %s: %w", r.DefaultBranch, err)
-		}
-		if len(pls) > 0 {
-			pl := pls[0]
-			mark := fmt.Sprintf("%d:%s", pl.ID, pl.Status)
-			if pl.Finished() && (sc.Full || mark != cur.ChecksMark) {
-				jobs, err := cl.Jobs(ctx, pid, pl.ID)
-				if err != nil {
-					return objs, cur, fmt.Errorf("job della pipeline %d: %w", pl.ID, err)
-				}
-				objs.pipelines++
-				cr, ready := def.BuildCheckRun(svc, pl.SHA, r.DefaultBranch, jobInputs(jobs), in.verdict)
-				if ready {
-					cr.RunID, cr.URL = strconv.FormatInt(pl.ID, 10), pl.WebURL
-					if cr.At.IsZero() {
-						cr.At = pl.UpdatedAt.UTC()
-					}
-					objs.checkRun = &cr
-					next.ChecksMark = mark
-				}
-			}
+		if err := pr.readChecks(ctx); err != nil {
+			return pr.objs, cur, err
 		}
 	}
-	return objs, next, nil
+	return pr.objs, pr.next, nil
+}
+
+// readReleases legge le release nuove o cambiate, dalla più vecchia, e tiene corti i cursori.
+func (pr *projectRead) readReleases(ctx context.Context) error {
+	var todo []glapi.Release
+	seenRun := 0
+	err := pr.cl.Releases(ctx, pr.pid, 5, func(rel glapi.Release) (bool, error) {
+		if rel.UpcomingRelease || !pr.def.AcceptsTag(rel.TagName, false) {
+			return false, nil
+		}
+		if !pr.sc.Full && pr.cur.Releases[rel.TagName] == releaseFingerprint(rel) {
+			seenRun++
+			return seenRun >= 10, nil // dieci già lette di fila: il resto è storia nota
+		}
+		seenRun = 0
+		todo = append(todo, rel)
+		return len(todo) >= maxReleasesPerSync, nil
+	})
+	if err != nil {
+		return fmt.Errorf("Release: %w", err)
+	}
+	for i := len(todo) - 1; i >= 0; i-- { // dalla più vecchia: l'ordine dei rilasci conta
+		rel := todo[i]
+		out, res, complete, err := pr.s.readRelease(ctx, pr.cl, pr.def, pr.svc, pr.pid, rel, pr.in.env, pr.in.jobs)
+		if err != nil {
+			return err
+		}
+		pr.objs.warnings = append(pr.objs.warnings, out.Warnings...)
+		pr.objs.archives += res.Archives
+		pr.objs.releases = append(pr.objs.releases, out)
+		if complete {
+			pr.next.Releases[rel.TagName] = releaseFingerprint(rel)
+		}
+	}
+	if len(pr.next.Releases) > 300 { // i cursori non crescono senza limite
+		for k := range pr.next.Releases {
+			if len(pr.next.Releases) <= 200 {
+				break
+			}
+			delete(pr.next.Releases, k)
+		}
+	}
+	return nil
+}
+
+// readDeployments legge i deployment recenti e l'ultimo di ogni ambiente che non ne ha tra i recenti.
+func (pr *projectRead) readDeployments(ctx context.Context) error {
+	deps, err := pr.cl.Deployments(ctx, pr.pid, "", pr.def.DeploymentsMax())
+	if err != nil {
+		return fmt.Errorf("Deployments: %w", err)
+	}
+	// Gli ambienti senza deployment tra i recenti: l'ultimo di ciascuno.
+	envs, err := pr.cl.Environments(ctx, pr.pid)
+	if err != nil {
+		pr.objs.warnings = append(pr.objs.warnings, "Environments non letti: "+err.Error())
+	}
+	pr.objs.environments = len(envs)
+	have := map[string]bool{}
+	for _, d := range deps {
+		have[d.Environment.Name] = true
+	}
+	for _, e := range envs {
+		if have[e.Name] {
+			continue
+		}
+		last, err := pr.cl.Deployments(ctx, pr.pid, e.Name, 1)
+		if err != nil {
+			return fmt.Errorf("ultimo deployment di %s: %w", e.Name, err)
+		}
+		deps = append(deps, last...)
+	}
+	pr.collectDeployments(deps)
+	return nil
+}
+
+// collectDeployments traduce i deployment cambiati dall'ultima volta e toglie dai cursori quelli non più elencati.
+func (pr *projectRead) collectDeployments(deps []glapi.Deployment) {
+	def := pr.def
+	listed := map[string]bool{}
+	slices.SortStableFunc(deps, func(a, b glapi.Deployment) int { return a.UpdatedAt.Compare(b.UpdatedAt) }) // dal più vecchio
+	for _, d := range deps {
+		id := strconv.FormatInt(d.ID, 10)
+		listed[id] = true
+		mark := deployMark(d)
+		prev := pr.cur.Deployments[id]
+		if !pr.sc.Full && prev == mark && terminalDeploy(d.Status) {
+			continue
+		}
+		version, digest := def.DeploymentVersion(d.Raw)
+		short := d.SHA
+		if len(short) > 12 {
+			short = short[:12]
+		}
+		if d.Deployable.Tag != nil && !*d.Deployable.Tag && (version == d.Ref || "v"+version == d.Ref) {
+			version = short // un branch non è una versione
+		}
+		if version == "" {
+			version = short
+		}
+		at := d.UpdatedAt
+		if at.IsZero() {
+			at = d.CreatedAt
+		}
+		pr.objs.deployments = append(pr.objs.deployments, contract.Deployment{
+			Service: pr.svc, Environment: def.DeploymentEnv(d.Environment.Name), Version: version, Digest: digest,
+			Status: profile.DeploymentStatus(glDeployState(d.Status)), At: at.UTC(), Source: "pipeline", ExternalRef: "gitlab:deployment:" + id,
+		})
+		pr.next.Deployments[id] = mark
+	}
+	for k := range pr.next.Deployments {
+		if !listed[k] {
+			delete(pr.next.Deployments, k)
+		}
+	}
+}
+
+// readChecks legge l'ultima pipeline del ramo principale e ne ricava il check run, se è cambiata.
+func (pr *projectRead) readChecks(ctx context.Context) error {
+	r := pr.r
+	pls, err := pr.cl.PipelinesForRef(ctx, pr.pid, r.DefaultBranch, 1)
+	if err != nil {
+		return fmt.Errorf("pipeline di %s: %w", r.DefaultBranch, err)
+	}
+	if len(pls) == 0 {
+		return nil
+	}
+	pl := pls[0]
+	mark := fmt.Sprintf("%d:%s", pl.ID, pl.Status)
+	if pl.Finished() && (pr.sc.Full || mark != pr.cur.ChecksMark) {
+		jobs, err := pr.cl.Jobs(ctx, pr.pid, pl.ID)
+		if err != nil {
+			return fmt.Errorf("job della pipeline %d: %w", pl.ID, err)
+		}
+		pr.objs.pipelines++
+		cr, ready := pr.def.BuildCheckRun(pr.svc, pl.SHA, r.DefaultBranch, jobInputs(jobs), pr.in.verdict)
+		if ready {
+			cr.RunID, cr.URL = strconv.FormatInt(pl.ID, 10), pl.WebURL
+			if cr.At.IsZero() {
+				cr.At = pl.UpdatedAt.UTC()
+			}
+			pr.objs.checkRun = &cr
+			pr.next.ChecksMark = mark
+		}
+	}
+	return nil
 }
 
 // ingestProject consegna gli oggetti di un progetto e ne salva i cursori, insieme.

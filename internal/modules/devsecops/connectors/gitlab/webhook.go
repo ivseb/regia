@@ -72,46 +72,9 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 	var res WebhookResult
 	var scope *Scope
 	err = s.o.DB.InTenant(ctx, *tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		_, sec, err := s.load(ctx, tx, integrationID)
-		if err != nil {
-			return err
-		}
-		if sec.WebhookSecret == "" {
-			res = notFound
-			return nil
-		}
-		if !VerifyToken(sec.WebhookSecret, h.Get("X-Gitlab-Token")) {
-			res = WebhookResult{Status: http.StatusUnauthorized, Message: "token mancante o non valido (X-Gitlab-Token)"}
-			return nil
-		}
-		if len(delivery) > 100 {
-			res = WebhookResult{Status: http.StatusBadRequest, Message: "identificativo della consegna troppo lungo"}
-			return nil
-		}
-		q := gitlabsql.New(tx)
-		fresh, err := q.InsertDelivery(ctx, gitlabsql.InsertDeliveryParams{IntegrationID: integrationID, DeliveryID: delivery})
-		if err != nil {
-			return err
-		}
-		if fresh == 0 {
-			res = WebhookResult{Status: http.StatusOK, Message: "consegna già ricevuta"}
-			return nil
-		}
-		if err := q.PruneDeliveries(ctx, integrationID); err != nil {
-			return err
-		}
-		sc, msg, err := s.webhookScope(ctx, tx, integrationID, event, body)
-		if err != nil {
-			return err
-		}
-		res = WebhookResult{Status: http.StatusAccepted, Message: msg}
-		if sc != nil {
-			scope = sc
-			res.Scope = sc.label()
-		} else {
-			res.Status = http.StatusOK
-		}
-		return nil
+		var err error
+		res, scope, err = s.acceptDelivery(ctx, tx, integrationID, event, delivery, h, body)
+		return err
 	})
 	if errors.Is(err, ErrNotFound) {
 		return notFound
@@ -129,6 +92,47 @@ func (s *Service) HandleWebhook(ctx context.Context, integrationID string, h htt
 		}
 	}
 	return res
+}
+
+// acceptDelivery verifica token e consegna dentro la transazione e decide quale sincronizzazione
+// mirata avviare (nil: nessuna); restituisce la risposta da dare a GitLab.
+func (s *Service) acceptDelivery(ctx context.Context, tx pgx.Tx, integrationID, event, delivery string, h http.Header, body []byte) (WebhookResult, *Scope, error) {
+	notFound := WebhookResult{Status: http.StatusNotFound, Message: "integrazione inesistente o senza webhook"}
+	_, sec, err := s.load(ctx, tx, integrationID)
+	if err != nil {
+		return WebhookResult{}, nil, err
+	}
+	if sec.WebhookSecret == "" {
+		return notFound, nil, nil
+	}
+	if !VerifyToken(sec.WebhookSecret, h.Get("X-Gitlab-Token")) {
+		return WebhookResult{Status: http.StatusUnauthorized, Message: "token mancante o non valido (X-Gitlab-Token)"}, nil, nil
+	}
+	if len(delivery) > 100 {
+		return WebhookResult{Status: http.StatusBadRequest, Message: "identificativo della consegna troppo lungo"}, nil, nil
+	}
+	q := gitlabsql.New(tx)
+	fresh, err := q.InsertDelivery(ctx, gitlabsql.InsertDeliveryParams{IntegrationID: integrationID, DeliveryID: delivery})
+	if err != nil {
+		return WebhookResult{}, nil, err
+	}
+	if fresh == 0 {
+		return WebhookResult{Status: http.StatusOK, Message: "consegna già ricevuta"}, nil, nil
+	}
+	if err := q.PruneDeliveries(ctx, integrationID); err != nil {
+		return WebhookResult{}, nil, err
+	}
+	sc, msg, err := s.webhookScope(ctx, tx, integrationID, event, body)
+	if err != nil {
+		return WebhookResult{}, nil, err
+	}
+	res := WebhookResult{Status: http.StatusAccepted, Message: msg}
+	if sc == nil {
+		res.Status = http.StatusOK
+		return res, nil, nil
+	}
+	res.Scope = sc.label()
+	return res, sc, nil
 }
 
 func (s *Service) isActive(ctx context.Context, tenantID, id string) bool {

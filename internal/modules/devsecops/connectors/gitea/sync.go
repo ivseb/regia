@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/engine"
 	"regia/internal/modules/devsecops/connectors/commitsync"
 	"regia/internal/modules/devsecops/connectors/gitea/giteaapi"
 	"regia/internal/modules/devsecops/connectors/gitea/internal/giteasql"
@@ -305,115 +306,142 @@ func (s *Service) loadInput(ctx context.Context, tenantID, integrationID string,
 	return in, nil
 }
 
+// execState raccoglie l'esito di una sincronizzazione mentre i passi la portano avanti.
+type execState struct {
+	st        Stats
+	status    string
+	errMsg    string
+	rate      *ghapi.RateLimit
+	rateReset time.Time
+}
+
+// stop registra l'errore e dice se è tale da fermare il ciclo sui repository.
+func (ex *execState) stop(err error) bool {
+	if reset, ok := giteaapi.IsRateLimited(err); ok {
+		ex.status, ex.errMsg, ex.rateReset = "rate_limited", err.Error(), reset
+		return true
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		ex.status, ex.errMsg = "error", "sincronizzazione interrotta: "+err.Error()
+		return true
+	}
+	return false
+}
+
 func (s *Service) execute(ctx context.Context, c *claim) {
 	start := s.o.Now()
-	st := Stats{}
-	status := "ok"
-	var errMsg string
-	var rate *ghapi.RateLimit
-	var rateReset time.Time
+	ex := &execState{status: "ok"}
 	sc := c.scope.normalized()
 
-	func() {
-		in, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.RepoIDs)
-		if err != nil {
-			status, errMsg = "error", err.Error()
-			return
-		}
-		st.ProfileVersion = in.version
-		cl, err := s.client(in.it.Config, in.sec)
-		if err != nil {
-			status, errMsg = "error", "configurazione: "+err.Error()
-			return
-		}
-		defer func() {
-			r := cl.Rate()
-			if r.Limit > 0 {
-				rate = &r
-			}
-			st.Requests = cl.Requests()
-		}()
-		stop := func(err error) bool {
-			if reset, ok := giteaapi.IsRateLimited(err); ok {
-				status, errMsg, rateReset = "rate_limited", err.Error(), reset
-				return true
-			}
-			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-				status, errMsg = "error", "sincronizzazione interrotta: "+err.Error()
-				return true
-			}
-			return false
-		}
-		if sc.Discover {
-			res, err := s.discover(ctx, c.tenantID, in.it, cl)
-			if err != nil {
-				if stop(err) {
-					return
-				}
-				st.fail("scoperta dei repository: " + err.Error())
-			} else {
-				st.Discovered, st.NewRepos = res.Found, res.New
-				if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.RepoIDs); err == nil {
-					in.repos = in2.repos // i repository scomparsi non si sincronizzano più
-				}
-			}
-		}
-		for _, r := range in.repos {
-			if ctx.Err() != nil {
-				stop(ctx.Err())
-				return
-			}
-			st.Repos++
-			objs, cur, err := s.syncRepo(ctx, cl, in, r, sc)
-			for _, w := range objs.warnings {
-				st.warn(r.FullName + ": " + w)
-			}
-			if err != nil {
-				s.repoError(ctx, c.tenantID, r.ID, err)
-				if stop(err) {
-					return
-				}
-				st.fail(r.FullName + ": " + err.Error())
-				continue
-			}
-			linked, err := s.ingestRepo(ctx, c, r, objs, cur)
-			if err != nil {
-				s.repoError(ctx, c.tenantID, r.ID, err)
-				st.fail(r.FullName + ": archiviazione: " + err.Error())
-				continue
-			}
-			st.Releases += len(objs.releases)
-			for _, ro := range objs.releases {
-				if ro.SBOM != nil {
-					st.SBOMs++
-				}
-				if ro.Vulns != nil {
-					st.VulnReports++
-				}
-			}
-			st.Attachments += objs.attachments
-			if objs.checkRun != nil {
-				st.CheckRuns++
-			}
-			st.Commits += linked
-			for _, u := range objs.updates {
-				st.DependencyUpdates += len(u.Updates)
-			}
-		}
-	}()
+	s.syncClaimed(ctx, c, sc, ex)
 
 	// Prima sincronizzazione riuscita: le metriche DORA si calcolano subito (poi ogni ora).
-	if status == "ok" || status == "partial" {
+	if ex.status == "ok" || ex.status == "partial" {
 		if err := commitsync.RecomputeFirst(context.WithoutCancel(ctx), s.o.DB, c.tenantID, s.o.Ingestor); err != nil {
-			st.warn("metriche DORA non ricalcolate: " + err.Error())
+			ex.st.warn("metriche DORA non ricalcolate: " + err.Error())
 		}
 	}
-	if status == "ok" && len(st.Errors) > 0 {
-		status = "partial"
-		errMsg = st.Errors[0]
+	if ex.status == "ok" && len(ex.st.Errors) > 0 {
+		ex.status = "partial"
+		ex.errMsg = ex.st.Errors[0]
 	}
-	st.DurationMS = s.o.Now().Sub(start).Milliseconds()
-	s.finish(context.WithoutCancel(ctx), c, st, status, errMsg, rate, rateReset)
+	ex.st.DurationMS = s.o.Now().Sub(start).Milliseconds()
+	s.finish(context.WithoutCancel(ctx), c, ex.st, ex.status, ex.errMsg, ex.rate, ex.rateReset)
+}
+
+// syncClaimed esegue la lettura vera e propria; il defer che salva limiti e richieste del
+// client scatta qui, prima che execute chiuda il resoconto.
+func (s *Service) syncClaimed(ctx context.Context, c *claim, sc Scope, ex *execState) {
+	in, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.RepoIDs)
+	if err != nil {
+		ex.status, ex.errMsg = "error", err.Error()
+		return
+	}
+	ex.st.ProfileVersion = in.version
+	cl, err := s.client(in.it.Config, in.sec)
+	if err != nil {
+		ex.status, ex.errMsg = "error", "configurazione: "+err.Error()
+		return
+	}
+	defer func() {
+		r := cl.Rate()
+		if r.Limit > 0 {
+			ex.rate = &r
+		}
+		ex.st.Requests = cl.Requests()
+	}()
+	if sc.Discover && s.discoverStep(ctx, c, sc, ex, in, cl) {
+		return
+	}
+	for _, r := range in.repos {
+		if ctx.Err() != nil {
+			ex.stop(ctx.Err())
+			return
+		}
+		ex.st.Repos++
+		if s.syncOneRepo(ctx, c, sc, ex, in, cl, r) {
+			return
+		}
+	}
+}
+
+// discoverStep cerca i repository nuovi; restituisce true se la sincronizzazione va chiusa.
+func (s *Service) discoverStep(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *giteaapi.Client) bool {
+	res, err := s.discover(ctx, c.tenantID, in.it, cl)
+	if err != nil {
+		if ex.stop(err) {
+			return true
+		}
+		ex.st.fail("scoperta dei repository: " + err.Error())
+		return false
+	}
+	ex.st.Discovered, ex.st.NewRepos = res.Found, res.New
+	if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID, sc.RepoIDs); err == nil {
+		in.repos = in2.repos // i repository scomparsi non si sincronizzano più
+	}
+	return false
+}
+
+// syncOneRepo legge e archivia un repository e somma i suoi numeri; restituisce true se la
+// sincronizzazione va chiusa (un errore che non la ferma passa al repository successivo).
+func (s *Service) syncOneRepo(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *giteaapi.Client, r repoRow) bool {
+	st := &ex.st
+	objs, cur, err := s.syncRepo(ctx, cl, in, r, sc)
+	for _, w := range objs.warnings {
+		st.warn(r.FullName + ": " + w)
+	}
+	if err != nil {
+		s.repoError(ctx, c.tenantID, r.ID, err)
+		if ex.stop(err) {
+			return true
+		}
+		st.fail(r.FullName + ": " + err.Error())
+		return false
+	}
+	linked, err := s.ingestRepo(ctx, c, r, objs, cur)
+	if err != nil {
+		s.repoError(ctx, c.tenantID, r.ID, err)
+		st.fail(r.FullName + ": archiviazione: " + err.Error())
+		return false
+	}
+	st.Releases += len(objs.releases)
+	for _, ro := range objs.releases {
+		if ro.SBOM != nil {
+			st.SBOMs++
+		}
+		if ro.Vulns != nil {
+			st.VulnReports++
+		}
+	}
+	st.Attachments += objs.attachments
+	if objs.checkRun != nil {
+		st.CheckRuns++
+	}
+	st.Commits += linked
+	for _, u := range objs.updates {
+		st.DependencyUpdates += len(u.Updates)
+	}
+	return false
 }
 
 func (s *Service) repoError(ctx context.Context, tenantID, id string, err error) {
@@ -587,9 +615,29 @@ func statusInputs(sts []giteaapi.Status) []profile.CheckRunInput {
 	return out
 }
 
+// repoRead è lo stato di lettura di un repository: ciò che serve ai passi e ciò che accumulano.
+type repoRead struct {
+	s    *Service
+	cl   *giteaapi.Client
+	in   *syncInput
+	r    repoRow
+	sc   Scope
+	svc  contract.Service
+	def  *profile.Definition
+	cur  repoCursors // cursori salvati, restituiti accanto a un errore
+	next repoCursors // cursori da salvare se la lettura riesce
+	objs repoObjects
+	head string // commit di testa del ramo principale, se già letto
+}
+
+// stopsSync dice se l'errore (limite di richieste, contesto chiuso) ferma tutta la lettura.
+func stopsSync(ctx context.Context, err error) bool {
+	_, ok := giteaapi.IsRateLimited(err)
+	return ok || ctx.Err() != nil
+}
+
 // syncRepo legge da Gitea ciò che è cambiato in un repository (nessuna scrittura).
 func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInput, r repoRow, sc Scope) (repoObjects, repoCursors, error) {
-	var objs repoObjects
 	var cur repoCursors
 	_ = json.Unmarshal(r.cursors, &cur)
 	next := repoCursors{Releases: map[string]string{}, ChecksMark: cur.ChecksMark, Commits: cur.Commits, Updates: cur.Updates,
@@ -597,185 +645,243 @@ func (s *Service) syncRepo(ctx context.Context, cl *giteaapi.Client, in *syncInp
 	for k, v := range cur.Releases {
 		next.Releases[k] = v
 	}
-	svc := serviceOf(r.Repo)
-	def := in.def
+	rd := &repoRead{s: s, cl: cl, in: in, r: r, sc: sc, svc: serviceOf(r.Repo), def: in.def, cur: cur, next: next}
 
 	if sc.Releases {
-		var todo []giteaapi.Release
-		seenRun := 0
-		err := cl.Releases(ctx, r.FullName, 5, func(rel giteaapi.Release) (bool, error) {
-			if rel.Draft || !def.AcceptsRepoTag(r.FullName, rel.TagName, rel.Prerelease) {
-				return false, nil
-			}
-			if !sc.Full && cur.Releases[rel.TagName] == releaseFingerprint(rel) {
-				seenRun++
-				return seenRun >= 10, nil // dieci già lette di fila: il resto è storia nota
-			}
-			seenRun = 0
-			todo = append(todo, rel)
-			return len(todo) >= maxReleasesPerSync, nil
-		})
-		if err != nil {
-			return objs, cur, fmt.Errorf("release: %w", err)
-		}
-		for i := len(todo) - 1; i >= 0; i-- { // dalla più vecchia: l'ordine dei rilasci conta
-			rel := todo[i]
-			out, res, complete, err := s.readRelease(ctx, cl, def, svc, r.FullName, rel, in.env)
-			if err != nil {
-				return objs, cur, err
-			}
-			objs.warnings = append(objs.warnings, out.Warnings...)
-			objs.attachments += res.Downloaded
-			objs.releases = append(objs.releases, out)
-			if complete {
-				next.Releases[rel.TagName] = releaseFingerprint(rel)
-			}
-		}
-		if len(next.Releases) > 300 { // i cursori non crescono senza limite
-			for k := range next.Releases {
-				if len(next.Releases) <= 200 {
-					break
-				}
-				delete(next.Releases, k)
-			}
+		if err := rd.readReleases(ctx); err != nil {
+			return rd.objs, cur, err
 		}
 	}
-
-	head := ""
 	if sc.Checks && r.DefaultBranch != "" {
-		cs, err := cl.CombinedStatus(ctx, r.FullName, r.DefaultBranch)
-		if err != nil {
-			return objs, cur, fmt.Errorf("stati del branch %s: %w", r.DefaultBranch, err)
-		}
-		head = cs.SHA
-		if cs.SHA != "" && len(cs.Statuses) > 0 {
-			runs := statusInputs(cs.Statuses)
-			cr, ready := def.BuildCheckRun(svc, cs.SHA, r.DefaultBranch, runs, in.verdict)
-			mark := cs.SHA + ":" + cs.State
-			if ready && (sc.Full || mark != cur.ChecksMark) {
-				if cr.RunID == "" {
-					cr.RunID = cs.SHA[:min(len(cs.SHA), 12)]
-				}
-				if cr.At.IsZero() {
-					cr.At = s.o.Now().UTC()
-				}
-				objs.checkRun = &cr
-				next.ChecksMark = mark
-			}
+		if err := rd.readChecks(ctx); err != nil {
+			return rd.objs, cur, err
 		}
 	}
-
 	if sc.Commits && r.DefaultBranch != "" {
-		res, err := commitsync.Read(ctx, commitSource{cl: cl, repo: r.FullName, branch: r.DefaultBranch}, svc, cur.Commits, sc.Full, s.o.Now())
-		if err != nil {
-			// I commit sono un di più: un errore (repository vuoto, Gitea vecchio senza `since`) non ferma
-			// release e controlli; il cursore dei commit non avanza e la volta dopo si riprova.
-			if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-				return objs, cur, err
-			}
-			objs.warnings = append(objs.warnings, err.Error())
-		} else {
-			objs.commits = res.Commits
-			objs.commitLog = res.Log
-			next.Commits = res.Next
-			objs.warnings = append(objs.warnings, res.Warnings...)
+		if err := rd.readCommits(ctx); err != nil {
+			return rd.objs, cur, err
 		}
 	}
 	if sc.Commits {
-		// Le pull request aperte dei robot delle dipendenze (renovate[bot], dependabot[bot] e gli
-		// autori in più, di solito l'utente del Renovate self-hosted). Un errore è un avviso e
-		// l'impronta non avanza.
-		pulls, truncated, err := cl.OpenPulls(ctx, r.FullName, 0)
-		switch {
-		case err != nil:
-			if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-				return objs, cur, err
-			}
-			objs.warnings = append(objs.warnings, "pull request aperte: "+err.Error())
-		// Con l'elenco troncato non si consegna: l'elenco di un motore è completo e chiuderebbe
-		// per errore gli aggiornamenti oltre la soglia.
-		case truncated:
-			objs.warnings = append(objs.warnings, fmt.Sprintf("più di %d pull request aperte: gli aggiornamenti delle dipendenze non si leggono, perché l'elenco non sarebbe completo", ghapi.MaxOpenPulls))
-		default:
-			batches, fp := ghconn.BuildDependencyUpdates(svc, pulls, in.it.Config.UpdateAuthors)
-			for _, b := range batches {
-				if sc.Full || fp[b.Engine] != cur.Updates[b.Engine] {
-					objs.updates = append(objs.updates, b)
-				}
-			}
-			next.Updates = fp
-		}
-		rn := &contract.RenovateConfigRead{Service: svc, At: s.o.Now().UTC()}
-		if err == nil && !truncated {
-			rn.OpenPulls = make([]int, 0, len(pulls))
-			for _, p := range pulls {
-				rn.OpenPulls = append(rn.OpenPulls, p.Number)
-			}
-		}
-		// Il file di Renovate si rilegge quando cambia il ramo principale (una pull request unita,
-		// la proposta di Regia compresa); un errore è un avviso e la volta dopo si riprova.
-		if head == "" && r.DefaultBranch != "" {
-			cs, err := cl.CombinedStatus(ctx, r.FullName, r.DefaultBranch)
-			switch {
-			case err != nil:
-				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-					return objs, cur, err
-				}
-				objs.warnings = append(objs.warnings, "file di Renovate non riletto: "+err.Error())
-			default:
-				head = cs.SHA
-			}
-		}
-		if head != "" && (sc.Full || head != cur.RenovateSHA) {
-			f, err := readRenovateFile(ctx, cl, r.FullName, r.DefaultBranch)
-			switch {
-			case err != nil:
-				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-					return objs, cur, err
-				}
-				objs.warnings = append(objs.warnings, "file di Renovate non riletto: "+err.Error())
-			default:
-				rn.File = f
-				next.RenovateSHA = head
-			}
-		}
-		if rn.File != nil || rn.OpenPulls != nil {
-			objs.renovate = rn
-		}
-		if rn.OpenPulls != nil {
-			if head != "" && head != cur.HeadSHA {
-				if next.HeadAt, err = cl.CommitTime(ctx, r.FullName, head); err != nil || next.HeadAt.IsZero() {
-					if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-						return objs, cur, err
-					}
-					next.HeadAt = s.o.Now().UTC()
-				}
-				next.HeadSHA = head
-			}
-			set, fp := ghconn.BuildBranches(svc, r.DefaultBranch, next.HeadSHA, next.HeadAt, pulls, in.it.Config.UpdateAuthors)
-			if sc.Full || fp != cur.Branches {
-				objs.branches, next.Branches = &set, fp
-			}
-			done := cur.PullChecks
-			if sc.Full {
-				done = nil
-			}
-			objs.pullChecks, next.PullChecks, err = ghconn.PullChecks(ctx, svc, def, in.verdict, pulls, done, s.o.Now().UTC(), func(ctx context.Context, sha string) ([]profile.CheckRunInput, error) {
-				cs, err := cl.CombinedStatus(ctx, r.FullName, sha)
-				if err != nil {
-					return nil, err
-				}
-				return statusInputs(cs.Statuses), nil
-			})
-			if err != nil {
-				if _, ok := giteaapi.IsRateLimited(err); ok || ctx.Err() != nil {
-					return objs, cur, err
-				}
-				objs.warnings = append(objs.warnings, "controlli delle pull request: "+err.Error())
-			}
+		if err := rd.readPullsAndRenovate(ctx); err != nil {
+			return rd.objs, cur, err
 		}
 	}
-	return objs, next, nil
+	return rd.objs, rd.next, nil
+}
+
+// readReleases legge le release nuove o cambiate, dalla più vecchia, e tiene corti i cursori.
+func (rd *repoRead) readReleases(ctx context.Context) error {
+	r, sc, cur, def := rd.r, rd.sc, rd.cur, rd.def
+	var todo []giteaapi.Release
+	seenRun := 0
+	err := rd.cl.Releases(ctx, r.FullName, 5, func(rel giteaapi.Release) (bool, error) {
+		if rel.Draft || !def.AcceptsRepoTag(r.FullName, rel.TagName, rel.Prerelease) {
+			return false, nil
+		}
+		if !sc.Full && cur.Releases[rel.TagName] == releaseFingerprint(rel) {
+			seenRun++
+			return seenRun >= 10, nil // dieci già lette di fila: il resto è storia nota
+		}
+		seenRun = 0
+		todo = append(todo, rel)
+		return len(todo) >= maxReleasesPerSync, nil
+	})
+	if err != nil {
+		return fmt.Errorf("release: %w", err)
+	}
+	for i := len(todo) - 1; i >= 0; i-- { // dalla più vecchia: l'ordine dei rilasci conta
+		rel := todo[i]
+		out, res, complete, err := rd.s.readRelease(ctx, rd.cl, def, rd.svc, r.FullName, rel, rd.in.env)
+		if err != nil {
+			return err
+		}
+		rd.objs.warnings = append(rd.objs.warnings, out.Warnings...)
+		rd.objs.attachments += res.Downloaded
+		rd.objs.releases = append(rd.objs.releases, out)
+		if complete {
+			rd.next.Releases[rel.TagName] = releaseFingerprint(rel)
+		}
+	}
+	if len(rd.next.Releases) > 300 { // i cursori non crescono senza limite
+		for k := range rd.next.Releases {
+			if len(rd.next.Releases) <= 200 {
+				break
+			}
+			delete(rd.next.Releases, k)
+		}
+	}
+	return nil
+}
+
+// readChecks legge gli stati del ramo principale e ne ricava il check run, se è cambiato.
+func (rd *repoRead) readChecks(ctx context.Context) error {
+	r := rd.r
+	cs, err := rd.cl.CombinedStatus(ctx, r.FullName, r.DefaultBranch)
+	if err != nil {
+		return fmt.Errorf("stati del branch %s: %w", r.DefaultBranch, err)
+	}
+	rd.head = cs.SHA
+	if cs.SHA != "" && len(cs.Statuses) > 0 {
+		runs := statusInputs(cs.Statuses)
+		cr, ready := rd.def.BuildCheckRun(rd.svc, cs.SHA, r.DefaultBranch, runs, rd.in.verdict)
+		mark := cs.SHA + ":" + cs.State
+		if ready && (rd.sc.Full || mark != rd.cur.ChecksMark) {
+			if cr.RunID == "" {
+				cr.RunID = cs.SHA[:min(len(cs.SHA), 12)]
+			}
+			if cr.At.IsZero() {
+				cr.At = rd.s.o.Now().UTC()
+			}
+			rd.objs.checkRun = &cr
+			rd.next.ChecksMark = mark
+		}
+	}
+	return nil
+}
+
+// readCommits legge i commit del ramo principale; un errore che non è un limite è un avviso.
+func (rd *repoRead) readCommits(ctx context.Context) error {
+	r := rd.r
+	res, err := commitsync.Read(ctx, commitSource{cl: rd.cl, repo: r.FullName, branch: r.DefaultBranch}, rd.svc, rd.cur.Commits, rd.sc.Full, rd.s.o.Now())
+	if err != nil {
+		// I commit sono un di più: un errore (repository vuoto, Gitea vecchio senza `since`) non ferma
+		// release e controlli; il cursore dei commit non avanza e la volta dopo si riprova.
+		if stopsSync(ctx, err) {
+			return err
+		}
+		rd.objs.warnings = append(rd.objs.warnings, err.Error())
+		return nil
+	}
+	rd.objs.commits = res.Commits
+	rd.objs.commitLog = res.Log
+	rd.next.Commits = res.Next
+	rd.objs.warnings = append(rd.objs.warnings, res.Warnings...)
+	return nil
+}
+
+// readPullsAndRenovate legge le pull request aperte dei robot delle dipendenze, il file di
+// Renovate e, se serve, rami e controlli delle pull request.
+func (rd *repoRead) readPullsAndRenovate(ctx context.Context) error {
+	r := rd.r
+	// Le pull request aperte dei robot delle dipendenze (renovate[bot], dependabot[bot] e gli
+	// autori in più, di solito l'utente del Renovate self-hosted). Un errore è un avviso e
+	// l'impronta non avanza.
+	pulls, truncated, err := rd.cl.OpenPulls(ctx, r.FullName, 0)
+	if err := rd.dependencyUpdates(ctx, pulls, truncated, err); err != nil {
+		return err
+	}
+	rn := &contract.RenovateConfigRead{Service: rd.svc, At: rd.s.o.Now().UTC()}
+	if err == nil && !truncated {
+		rn.OpenPulls = make([]int, 0, len(pulls))
+		for _, p := range pulls {
+			rn.OpenPulls = append(rn.OpenPulls, p.Number)
+		}
+	}
+	if err := rd.readRenovateFile(ctx, rn); err != nil {
+		return err
+	}
+	if rn.File != nil || rn.OpenPulls != nil {
+		rd.objs.renovate = rn
+	}
+	if rn.OpenPulls != nil {
+		return rd.readBranchesAndPullChecks(ctx, pulls)
+	}
+	return nil
+}
+
+// dependencyUpdates ricava gli aggiornamenti delle dipendenze dalle pull request aperte; openErr è
+// l'esito della lettura delle pull request.
+func (rd *repoRead) dependencyUpdates(ctx context.Context, pulls []ghapi.OpenPull, truncated bool, openErr error) error {
+	switch {
+	case openErr != nil:
+		if stopsSync(ctx, openErr) {
+			return openErr
+		}
+		rd.objs.warnings = append(rd.objs.warnings, "pull request aperte: "+openErr.Error())
+	// Con l'elenco troncato non si consegna: l'elenco di un motore è completo e chiuderebbe
+	// per errore gli aggiornamenti oltre la soglia.
+	case truncated:
+		rd.objs.warnings = append(rd.objs.warnings, fmt.Sprintf("più di %d pull request aperte: gli aggiornamenti delle dipendenze non si leggono, perché l'elenco non sarebbe completo", ghapi.MaxOpenPulls))
+	default:
+		batches, fp := ghconn.BuildDependencyUpdates(rd.svc, pulls, rd.in.it.Config.UpdateAuthors)
+		for _, b := range batches {
+			if rd.sc.Full || fp[b.Engine] != rd.cur.Updates[b.Engine] {
+				rd.objs.updates = append(rd.objs.updates, b)
+			}
+		}
+		rd.next.Updates = fp
+	}
+	return nil
+}
+
+// readRenovateFile rilegge il file di Renovate quando cambia il ramo principale (una pull request
+// unita, la proposta di Regia compresa); un errore è un avviso e la volta dopo si riprova.
+func (rd *repoRead) readRenovateFile(ctx context.Context, rn *contract.RenovateConfigRead) error {
+	r := rd.r
+	if rd.head == "" && r.DefaultBranch != "" {
+		cs, err := rd.cl.CombinedStatus(ctx, r.FullName, r.DefaultBranch)
+		switch {
+		case err != nil:
+			if stopsSync(ctx, err) {
+				return err
+			}
+			rd.objs.warnings = append(rd.objs.warnings, "file di Renovate non riletto: "+err.Error())
+		default:
+			rd.head = cs.SHA
+		}
+	}
+	if rd.head != "" && (rd.sc.Full || rd.head != rd.cur.RenovateSHA) {
+		f, err := readRenovateFile(ctx, rd.cl, r.FullName, r.DefaultBranch)
+		switch {
+		case err != nil:
+			if stopsSync(ctx, err) {
+				return err
+			}
+			rd.objs.warnings = append(rd.objs.warnings, "file di Renovate non riletto: "+err.Error())
+		default:
+			rn.File = f
+			rd.next.RenovateSHA = rd.head
+		}
+	}
+	return nil
+}
+
+// readBranchesAndPullChecks ricava il ramo principale con le sue pull request e i controlli di queste.
+func (rd *repoRead) readBranchesAndPullChecks(ctx context.Context, pulls []ghapi.OpenPull) error {
+	r, head := rd.r, rd.head
+	var err error
+	if head != "" && head != rd.cur.HeadSHA {
+		if rd.next.HeadAt, err = rd.cl.CommitTime(ctx, r.FullName, head); err != nil || rd.next.HeadAt.IsZero() {
+			if stopsSync(ctx, err) {
+				return err
+			}
+			rd.next.HeadAt = rd.s.o.Now().UTC()
+		}
+		rd.next.HeadSHA = head
+	}
+	set, fp := ghconn.BuildBranches(rd.svc, r.DefaultBranch, rd.next.HeadSHA, rd.next.HeadAt, pulls, rd.in.it.Config.UpdateAuthors)
+	if rd.sc.Full || fp != rd.cur.Branches {
+		rd.objs.branches, rd.next.Branches = &set, fp
+	}
+	done := rd.cur.PullChecks
+	if rd.sc.Full {
+		done = nil
+	}
+	rd.objs.pullChecks, rd.next.PullChecks, err = ghconn.PullChecks(ctx, rd.svc, rd.def, rd.in.verdict, pulls, done, rd.s.o.Now().UTC(), func(ctx context.Context, sha string) ([]profile.CheckRunInput, error) {
+		cs, err := rd.cl.CombinedStatus(ctx, r.FullName, sha)
+		if err != nil {
+			return nil, err
+		}
+		return statusInputs(cs.Statuses), nil
+	})
+	if err != nil {
+		if stopsSync(ctx, err) {
+			return err
+		}
+		rd.objs.warnings = append(rd.objs.warnings, "controlli delle pull request: "+err.Error())
+	}
+	return nil
 }
 
 // ingestRepo consegna gli oggetti di un repository e ne salva i cursori, insieme.
@@ -787,62 +893,16 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 	act := systemActor(c.actor)
 	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
 		linked = 0
-		if si, ok := ing.(contract.ServiceIngestor); ok {
-			if err := si.IngestService(ctx, tx, act, serviceOf(r.Repo)); err != nil {
-				return err
-			}
-		}
-		for _, ro := range objs.releases {
-			if err := ing.IngestRelease(ctx, tx, act, ro.Release); err != nil {
-				return err
-			}
-			if ro.SBOM != nil {
-				if err := ing.IngestSBOM(ctx, tx, act, *ro.SBOM); err != nil {
-					return err
-				}
-			}
-			if ro.Vulns != nil {
-				if err := ing.IngestVulnReport(ctx, tx, act, *ro.Vulns); err != nil {
-					return err
-				}
-			}
-		}
-		if objs.checkRun != nil {
-			if err := ing.IngestCheckRun(ctx, tx, act, *objs.checkRun); err != nil {
-				return err
-			}
-		}
-		if ci, ok := ing.(contract.CommitIngestor); ok && len(objs.commits) > 0 {
-			n, err := ci.IngestCommits(ctx, tx, act, serviceOf(r.Repo), objs.commits)
-			if err != nil {
-				return err
-			}
-			linked = n
-		}
-		if err := ingestCommitLog(ctx, tx, ing, act, serviceOf(r.Repo), objs.commitLog); err != nil {
+		if err := deliverReleases(ctx, tx, ing, act, r, objs); err != nil {
 			return err
 		}
-		if bi, ok := ing.(contract.BranchIngestor); ok && objs.branches != nil {
-			if err := bi.IngestBranches(ctx, tx, act, *objs.branches); err != nil {
-				return err
-			}
+		n, err := deliverCommits(ctx, tx, ing, act, r, objs)
+		linked = n
+		if err != nil {
+			return err
 		}
-		for _, c := range objs.pullChecks {
-			if err := ing.IngestCheckRun(ctx, tx, act, c); err != nil {
-				return err
-			}
-		}
-		if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
-			for _, u := range objs.updates {
-				if err := di.IngestDependencyUpdates(ctx, tx, act, u); err != nil {
-					return err
-				}
-			}
-		}
-		if ri, ok := ing.(contract.RenovateConfigIngestor); ok && objs.renovate != nil {
-			if err := ri.IngestRenovateConfig(ctx, tx, act, *objs.renovate); err != nil {
-				return err
-			}
+		if err := deliverBranchesAndUpdates(ctx, tx, ing, act, objs); err != nil {
+			return err
 		}
 		q := giteasql.New(tx)
 		if err := q.SaveRepoCursors(ctx, giteasql.SaveRepoCursorsParams{ID: r.ID, Cursors: curJSON}); err != nil {
@@ -851,4 +911,74 @@ func (s *Service) ingestRepo(ctx context.Context, c *claim, r repoRow, objs repo
 		return q.ExtendLease(ctx, giteasql.ExtendLeaseParams{IntegrationID: c.integrationID, LeaseMinutes: leaseMinutes})
 	})
 	return linked, err
+}
+
+// deliverReleases consegna il servizio, le release con distinta e vulnerabilità e il check run.
+func deliverReleases(ctx context.Context, tx pgx.Tx, ing contract.Ingestor, act engine.Actor, r repoRow, objs repoObjects) error {
+	if si, ok := ing.(contract.ServiceIngestor); ok {
+		if err := si.IngestService(ctx, tx, act, serviceOf(r.Repo)); err != nil {
+			return err
+		}
+	}
+	for _, ro := range objs.releases {
+		if err := ing.IngestRelease(ctx, tx, act, ro.Release); err != nil {
+			return err
+		}
+		if ro.SBOM != nil {
+			if err := ing.IngestSBOM(ctx, tx, act, *ro.SBOM); err != nil {
+				return err
+			}
+		}
+		if ro.Vulns != nil {
+			if err := ing.IngestVulnReport(ctx, tx, act, *ro.Vulns); err != nil {
+				return err
+			}
+		}
+	}
+	if objs.checkRun != nil {
+		if err := ing.IngestCheckRun(ctx, tx, act, *objs.checkRun); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deliverCommits consegna i commit e il loro registro; restituisce i collegamenti nuovi.
+func deliverCommits(ctx context.Context, tx pgx.Tx, ing contract.Ingestor, act engine.Actor, r repoRow, objs repoObjects) (int, error) {
+	linked := 0
+	if ci, ok := ing.(contract.CommitIngestor); ok && len(objs.commits) > 0 {
+		n, err := ci.IngestCommits(ctx, tx, act, serviceOf(r.Repo), objs.commits)
+		if err != nil {
+			return 0, err
+		}
+		linked = n
+	}
+	return linked, ingestCommitLog(ctx, tx, ing, act, serviceOf(r.Repo), objs.commitLog)
+}
+
+// deliverBranchesAndUpdates consegna rami, controlli delle pull request, aggiornamenti delle dipendenze e file di Renovate.
+func deliverBranchesAndUpdates(ctx context.Context, tx pgx.Tx, ing contract.Ingestor, act engine.Actor, objs repoObjects) error {
+	if bi, ok := ing.(contract.BranchIngestor); ok && objs.branches != nil {
+		if err := bi.IngestBranches(ctx, tx, act, *objs.branches); err != nil {
+			return err
+		}
+	}
+	for _, c := range objs.pullChecks {
+		if err := ing.IngestCheckRun(ctx, tx, act, c); err != nil {
+			return err
+		}
+	}
+	if di, ok := ing.(contract.DependencyUpdateIngestor); ok {
+		for _, u := range objs.updates {
+			if err := di.IngestDependencyUpdates(ctx, tx, act, u); err != nil {
+				return err
+			}
+		}
+	}
+	if ri, ok := ing.(contract.RenovateConfigIngestor); ok && objs.renovate != nil {
+		if err := ri.IngestRenovateConfig(ctx, tx, act, *objs.renovate); err != nil {
+			return err
+		}
+	}
+	return nil
 }

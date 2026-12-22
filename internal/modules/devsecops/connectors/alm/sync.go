@@ -202,97 +202,123 @@ func (s *Service) RunDue(ctx context.Context) (int, error) {
 	return n, errors.Join(errs...)
 }
 
+// execState raccoglie l'esito di una sincronizzazione mentre i passi la portano avanti.
+type execState struct {
+	st        Stats
+	status    string
+	errMsg    string
+	rateReset time.Time
+}
+
+// stop registra l'errore e dice se è tale da fermare il ciclo sui progetti.
+func (ex *execState) stop(err error) bool {
+	if reset, ok := almapi.IsRateLimited(err); ok {
+		ex.status, ex.errMsg, ex.rateReset = "rate_limited", err.Error(), reset
+		return true
+	}
+	if code := almapi.StatusOf(err); code == 401 || code == 0 {
+		ex.status, ex.errMsg = "error", err.Error() // credenziali, licenze o rete: inutile continuare
+		return true
+	}
+	return false
+}
+
 func (s *Service) execute(ctx context.Context, c *claim) {
 	start := s.o.Now()
-	st := Stats{}
-	status := "ok"
-	var errMsg string
-	var rateReset time.Time
+	ex := &execState{status: "ok"}
 
-	func() {
-		var it *Integration
-		var sec secrets
-		var cursors map[string]map[string]string
-		err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			var err error
-			if it, sec, err = s.load(ctx, tx, c.integrationID); err != nil {
-				return err
-			}
-			raw, err := almsql.New(tx).SyncCursors(ctx, c.integrationID)
-			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return err
-			}
-			_ = json.Unmarshal(raw, &cursors)
-			return nil
-		})
-		if err != nil {
-			status, errMsg = "error", err.Error()
-			return
-		}
-		if cursors == nil {
-			cursors = map[string]map[string]string{}
-		}
-		cl, err := s.client(it.Config, sec)
-		if err != nil {
-			status, errMsg = "error", "configurazione: "+err.Error()
-			return
-		}
-		defer func() { st.Requests = cl.Requests() }()
-		defer cl.Logout(ctx)
-		stop := func(err error) bool {
-			if reset, ok := almapi.IsRateLimited(err); ok {
-				status, errMsg, rateReset = "rate_limited", err.Error(), reset
-				return true
-			}
-			if code := almapi.StatusOf(err); code == 401 || code == 0 {
-				status, errMsg = "error", err.Error() // credenziali, licenze o rete: inutile continuare
-				return true
-			}
-			return false
-		}
-		pattern, err := regexp.Compile(it.Config.ChangePattern)
-		if err != nil {
-			status, errMsg = "error", "espressione del numero di change non valida: "+err.Error()
-			return
-		}
-		for _, p := range it.Config.Projects {
-			if ctx.Err() != nil {
-				status, errMsg = "error", "sincronizzazione interrotta: "+ctx.Err().Error()
-				return
-			}
-			st.Projects++
-			pc := &projCtx{s: s, it: it, cl: cl, p: p, pattern: pattern, st: &st, full: c.full, tenantID: c.tenantID,
-				prefix: it.ID + "/" + p.key() + "/", cur: cursors[p.key()]}
-			if pc.cur == nil {
-				pc.cur = map[string]string{}
-			}
-			if err := pc.run(ctx); err != nil {
-				if stop(err) {
-					return
-				}
-				st.fail(p.key() + ": " + err.Error())
-			}
-		}
-		if err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-			return linkDefects(ctx, tx, it)
-		}); err != nil {
-			st.fail("collegamento dei difetti ai change: " + err.Error())
-		}
-		if st.TestSets > 0 && st.Linked == 0 {
-			where := "nel campo " + it.Config.ChangeField
-			if it.Config.ChangeSource == ChangeTestSetName {
-				where = "nel nome"
-			}
-			st.warn(fmt.Sprintf("nessun test set letto ha un numero di change riconoscibile %s: controlla la configurazione «Numero di change»", where))
-		}
-	}()
+	s.syncClaimed(ctx, c, ex)
 
-	if status == "ok" && len(st.Errors) > 0 {
-		status = "partial"
-		errMsg = st.Errors[0]
+	if ex.status == "ok" && len(ex.st.Errors) > 0 {
+		ex.status = "partial"
+		ex.errMsg = ex.st.Errors[0]
 	}
-	st.DurationMS = s.o.Now().Sub(start).Milliseconds()
-	s.finish(context.WithoutCancel(ctx), c, st, status, errMsg, rateReset)
+	ex.st.DurationMS = s.o.Now().Sub(start).Milliseconds()
+	s.finish(context.WithoutCancel(ctx), c, ex.st, ex.status, ex.errMsg, ex.rateReset)
+}
+
+// loadForSync legge in sola lettura l'integrazione, i suoi segreti e i cursori salvati.
+func (s *Service) loadForSync(ctx context.Context, c *claim) (*Integration, secrets, map[string]map[string]string, error) {
+	var it *Integration
+	var sec secrets
+	var cursors map[string]map[string]string
+	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		if it, sec, err = s.load(ctx, tx, c.integrationID); err != nil {
+			return err
+		}
+		raw, err := almsql.New(tx).SyncCursors(ctx, c.integrationID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		_ = json.Unmarshal(raw, &cursors)
+		return nil
+	})
+	return it, sec, cursors, err
+}
+
+// syncClaimed esegue la lettura vera e propria; i defer della sessione ALM e del contatore
+// delle richieste scattano qui, prima che execute chiuda il resoconto.
+func (s *Service) syncClaimed(ctx context.Context, c *claim, ex *execState) {
+	it, sec, cursors, err := s.loadForSync(ctx, c)
+	if err != nil {
+		ex.status, ex.errMsg = "error", err.Error()
+		return
+	}
+	if cursors == nil {
+		cursors = map[string]map[string]string{}
+	}
+	cl, err := s.client(it.Config, sec)
+	if err != nil {
+		ex.status, ex.errMsg = "error", "configurazione: "+err.Error()
+		return
+	}
+	defer func() { ex.st.Requests = cl.Requests() }()
+	defer cl.Logout(ctx)
+	pattern, err := regexp.Compile(it.Config.ChangePattern)
+	if err != nil {
+		ex.status, ex.errMsg = "error", "espressione del numero di change non valida: "+err.Error()
+		return
+	}
+	if s.syncProjects(ctx, c, ex, it, cl, pattern, cursors) {
+		return
+	}
+	if err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		return linkDefects(ctx, tx, it)
+	}); err != nil {
+		ex.st.fail("collegamento dei difetti ai change: " + err.Error())
+	}
+	if ex.st.TestSets > 0 && ex.st.Linked == 0 {
+		where := "nel campo " + it.Config.ChangeField
+		if it.Config.ChangeSource == ChangeTestSetName {
+			where = "nel nome"
+		}
+		ex.st.warn(fmt.Sprintf("nessun test set letto ha un numero di change riconoscibile %s: controlla la configurazione «Numero di change»", where))
+	}
+}
+
+// syncProjects legge i progetti uno dopo l'altro; restituisce true se la sincronizzazione va
+// chiusa subito (interruzione, limite di richieste, credenziali o rete).
+func (s *Service) syncProjects(ctx context.Context, c *claim, ex *execState, it *Integration, cl *almapi.Client, pattern *regexp.Regexp, cursors map[string]map[string]string) bool {
+	for _, p := range it.Config.Projects {
+		if ctx.Err() != nil {
+			ex.status, ex.errMsg = "error", "sincronizzazione interrotta: "+ctx.Err().Error()
+			return true
+		}
+		ex.st.Projects++
+		pc := &projCtx{s: s, it: it, cl: cl, p: p, pattern: pattern, st: &ex.st, full: c.full, tenantID: c.tenantID,
+			prefix: it.ID + "/" + p.key() + "/", cur: cursors[p.key()]}
+		if pc.cur == nil {
+			pc.cur = map[string]string{}
+		}
+		if err := pc.run(ctx); err != nil {
+			if ex.stop(err) {
+				return true
+			}
+			ex.st.fail(p.key() + ": " + err.Error())
+		}
+	}
+	return false
 }
 
 // MaxPerRun è il numero massimo di entità per collezione e progetto in una sincronizzazione:
@@ -444,7 +470,53 @@ var (
 	linkFields     = []string{"id", "first-endpoint-id", "second-endpoint-id", "second-endpoint-type"}
 )
 
+// readBatch è ciò che una lettura di progetto ha raccolto, pronto da scrivere in una transazione.
+type readBatch struct {
+	sets, insts, runs, defects []almapi.Entity
+	testNames                  map[string]string
+	links                      map[string][]almapi.Entity
+	cursors                    map[string]string // cursore letto per collezione
+}
+
 func (pc *projCtx) run(ctx context.Context) error {
+	if err := pc.readCatalogs(ctx); err != nil {
+		return err
+	}
+	b := &readBatch{}
+	var err error
+	var setCur, instCur, runCur, defCur string
+	if b.sets, setCur, err = pc.read(ctx, "test-sets", pc.setFields()); err != nil {
+		return err
+	}
+	if b.insts, instCur, err = pc.read(ctx, "test-instances", instanceFields); err != nil {
+		return err
+	}
+	runFields := runFieldsBase
+	if pc.it.Config.KeepTester {
+		runFields = append(slices.Clone(runFields), "owner")
+	}
+	if b.runs, runCur, err = pc.read(ctx, "runs", runFields); err != nil {
+		return err
+	}
+	if b.defects, defCur, err = pc.read(ctx, "defects", defectFields); err != nil {
+		return err
+	}
+	b.cursors = map[string]string{"test-sets": setCur, "test-instances": instCur, "runs": runCur, "defects": defCur}
+	if err := pc.addCitedSets(ctx, b); err != nil {
+		return err
+	}
+	// Nomi dei test delle istanze (solo quelli che Regia non conosce già).
+	if b.testNames, err = pc.testNames(ctx, b.insts); err != nil {
+		return err
+	}
+	if b.links, err = pc.readDefectLinks(ctx, b.defects); err != nil {
+		return err
+	}
+	return pc.saveBatch(ctx, b)
+}
+
+// readCatalogs legge release, cicli e cartelle, che servono a unità, percorsi e numeri di change.
+func (pc *projCtx) readCatalogs(ctx context.Context) error {
 	var err error
 	if pc.releases, err = pc.all(ctx, "releases", []string{"id", "name", "parent-id"}); err != nil {
 		return err
@@ -456,33 +528,17 @@ func (pc *projCtx) run(ctx context.Context) error {
 	if pc.folders, err = pc.all(ctx, "test-set-folders", []string{"id", "name", "parent-id"}); err != nil {
 		return err
 	}
-	sets, setCur, err := pc.read(ctx, "test-sets", pc.setFields())
-	if err != nil {
-		return err
-	}
-	insts, instCur, err := pc.read(ctx, "test-instances", instanceFields)
-	if err != nil {
-		return err
-	}
-	runFields := runFieldsBase
-	if pc.it.Config.KeepTester {
-		runFields = append(slices.Clone(runFields), "owner")
-	}
-	runs, runCur, err := pc.read(ctx, "runs", runFields)
-	if err != nil {
-		return err
-	}
-	defects, defCur, err := pc.read(ctx, "defects", defectFields)
-	if err != nil {
-		return err
-	}
-	// Test set citati da istanze ed esecuzioni ma non letti ora: se Regia non li ha, si leggono per id.
+	return nil
+}
+
+// addCitedSets aggiunge ai test set letti quelli citati da istanze ed esecuzioni che Regia non ha.
+func (pc *projCtx) addCitedSets(ctx context.Context, b *readBatch) error {
 	have := map[string]bool{}
-	for _, e := range sets {
+	for _, e := range b.sets {
 		have[e["id"]] = true
 	}
 	var cited []string
-	for _, list := range [][]almapi.Entity{insts, runs} {
+	for _, list := range [][]almapi.Entity{b.insts, b.runs} {
 		for _, e := range list {
 			if id := e["cycle-id"]; id != "" && !have[id] {
 				have[id] = true
@@ -490,79 +546,85 @@ func (pc *projCtx) run(ctx context.Context) error {
 			}
 		}
 	}
-	if len(cited) > 0 {
-		known := map[string]bool{}
-		keys := make([]string, len(cited))
-		for i, id := range cited {
-			keys[i] = pc.key("set", id)
-		}
-		if err := pc.s.o.DB.InTenant(ctx, pc.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			list, err := almsql.New(tx).KnownSetKeys(ctx, keys)
-			for _, k := range list {
-				known[k] = true
-			}
-			return err
-		}); err != nil {
-			return err
-		}
-		var missing []string
-		for _, id := range cited {
-			if !known[pc.key("set", id)] {
-				missing = append(missing, id)
-			}
-		}
-		if len(missing) > 0 {
-			more, err := pc.byIDs(ctx, "test-sets", missing, pc.setFields())
-			if err != nil {
-				return err
-			}
-			sets = append(sets, more...)
-		}
+	if len(cited) == 0 {
+		return nil
 	}
-	// Nomi dei test delle istanze (solo quelli che Regia non conosce già).
-	testNames, err := pc.testNames(ctx, insts)
-	if err != nil {
+	known := map[string]bool{}
+	keys := make([]string, len(cited))
+	for i, id := range cited {
+		keys[i] = pc.key("set", id)
+	}
+	if err := pc.s.o.DB.InTenant(ctx, pc.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		list, err := almsql.New(tx).KnownSetKeys(ctx, keys)
+		for _, k := range list {
+			known[k] = true
+		}
+		return err
+	}); err != nil {
 		return err
 	}
-	// Link dei difetti letti.
-	links := map[string][]almapi.Entity{}
-	if len(defects) > 0 {
-		ids := make([]string, len(defects))
-		for i, d := range defects {
-			ids[i] = d["id"]
-		}
-		for chunk := range slices.Chunk(ids, 100) {
-			err := pc.cl.Entities(ctx, almapi.Query{Domain: pc.p.Domain, Project: pc.p.Project, Collection: "defect-links",
-				Filter: almapi.IDs("first-endpoint-id", chunk), Fields: linkFields, Limit: 5000}, func(e almapi.Entity) (bool, error) {
-				links[e["first-endpoint-id"]] = append(links[e["first-endpoint-id"]], e)
-				return false, nil
-			})
-			if err != nil {
-				if s := almapi.StatusOf(err); s == 400 || s == 403 || s == 404 {
-					pc.st.warn(pc.p.key() + ": i link dei difetti non si leggono (" + err.Error() + "): i difetti contano solo dal ciclo o dalla release di rilevazione")
-					break
-				}
-				return err
-			}
+	var missing []string
+	for _, id := range cited {
+		if !known[pc.key("set", id)] {
+			missing = append(missing, id)
 		}
 	}
-	return pc.s.o.DB.InTenant(ctx, pc.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		if err := pc.saveSets(ctx, tx, sets); err != nil {
+	if len(missing) > 0 {
+		more, err := pc.byIDs(ctx, "test-sets", missing, pc.setFields())
+		if err != nil {
 			return err
 		}
-		if err := pc.saveItems(ctx, tx, insts, testNames); err != nil {
+		b.sets = append(b.sets, more...)
+	}
+	return nil
+}
+
+// readDefectLinks legge i link dei difetti; se ALM non li concede segnala un avviso e va avanti.
+func (pc *projCtx) readDefectLinks(ctx context.Context, defects []almapi.Entity) (map[string][]almapi.Entity, error) {
+	links := map[string][]almapi.Entity{}
+	if len(defects) == 0 {
+		return links, nil
+	}
+	ids := make([]string, len(defects))
+	for i, d := range defects {
+		ids[i] = d["id"]
+	}
+	for chunk := range slices.Chunk(ids, 100) {
+		err := pc.cl.Entities(ctx, almapi.Query{Domain: pc.p.Domain, Project: pc.p.Project, Collection: "defect-links",
+			Filter: almapi.IDs("first-endpoint-id", chunk), Fields: linkFields, Limit: 5000}, func(e almapi.Entity) (bool, error) {
+			links[e["first-endpoint-id"]] = append(links[e["first-endpoint-id"]], e)
+			return false, nil
+		})
+		if err != nil {
+			if s := almapi.StatusOf(err); s == 400 || s == 403 || s == 404 {
+				pc.st.warn(pc.p.key() + ": i link dei difetti non si leggono (" + err.Error() + "): i difetti contano solo dal ciclo o dalla release di rilevazione")
+				break
+			}
+			return links, err
+		}
+	}
+	return links, nil
+}
+
+// saveBatch scrive in una sola transazione ciò che è stato letto e avanza i cursori.
+func (pc *projCtx) saveBatch(ctx context.Context, b *readBatch) error {
+	return pc.s.o.DB.InTenant(ctx, pc.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		if err := pc.saveSets(ctx, tx, b.sets); err != nil {
+			return err
+		}
+		if err := pc.saveItems(ctx, tx, b.insts, b.testNames); err != nil {
 			return err
 		}
 		if err := pc.deriveSets(ctx, tx); err != nil {
 			return err
 		}
-		if err := pc.saveRuns(ctx, tx, runs); err != nil {
+		if err := pc.saveRuns(ctx, tx, b.runs); err != nil {
 			return err
 		}
-		if err := pc.saveDefects(ctx, tx, defects, links); err != nil {
+		if err := pc.saveDefects(ctx, tx, b.defects, b.links); err != nil {
 			return err
 		}
-		cur, _ := json.Marshal(map[string]string{"test-sets": setCur, "test-instances": instCur, "runs": runCur, "defects": defCur})
+		cur, _ := json.Marshal(b.cursors)
 		q := almsql.New(tx)
 		if err := q.SaveCursors(ctx, almsql.SaveCursorsParams{IntegrationID: pc.it.ID, Project: pc.p.key(), Cursor: cur}); err != nil {
 			return err

@@ -230,6 +230,7 @@ func (s *Service) policy(c Config) ghapi.Policy {
 	return ghapi.Public
 }
 
+// clean normalizza e convalida l'input; gli errori escono nello stesso ordine dei controlli.
 func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 	in.Name = strings.Join(strings.Fields(in.Name), " ")
 	if in.Name == "" || utf8.RuneCountInString(in.Name) > 80 {
@@ -240,17 +241,48 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 		AppSource: strings.TrimSpace(in.AppSource), AppField: strings.TrimSpace(in.AppField), KeepTester: in.KeepTester,
 		Timezone: strings.TrimSpace(in.Timezone), LookbackDays: in.LookbackDays, IntervalMinutes: in.IntervalMinutes,
 		PrivateNetwork: in.PrivateNetwork, UseProxy: in.UseProxy, CACertificate: strings.TrimSpace(in.CACertificate)}
+	if err := s.cleanNetwork(in, &c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanProjects(in, &c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanChange(&c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanAppSource(&c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanDefectClosed(in, &c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanSchedule(&c); err != nil {
+		return c, prev, err
+	}
+	if err := cleanCACertificate(&c); err != nil {
+		return c, prev, err
+	}
+	return cleanAuth(in, c, prev)
+}
+
+// cleanNetwork controlla rete interna, proxy e indirizzo base rispetto ai permessi dell'operatore.
+func (s *Service) cleanNetwork(in *Input, c *Config) error {
 	if c.PrivateNetwork && !s.AllowPrivate() {
-		return c, prev, invalid("private_network", "l'operatore non ha consentito le reti interne ai connettori (REGIA_CONNECTOR_ALLOW_PRIVATE)")
+		return invalid("private_network", "l'operatore non ha consentito le reti interne ai connettori (REGIA_CONNECTOR_ALLOW_PRIVATE)")
 	}
 	if c.UseProxy && s.o.Proxy == nil {
-		return c, prev, invalid("use_proxy", "l'operatore non ha configurato il proxy in uscita (REGIA_CONNECTOR_PROXY)")
+		return invalid("use_proxy", "l'operatore non ha configurato il proxy in uscita (REGIA_CONNECTOR_PROXY)")
 	}
-	base, err := almapi.NormalizeBaseURL(in.BaseURL, s.policy(c))
+	base, err := almapi.NormalizeBaseURL(in.BaseURL, s.policy(*c))
 	if err != nil {
-		return c, prev, invalid("base_url", err.Error())
+		return invalid("base_url", err.Error())
 	}
 	c.BaseURL = base
+	return nil
+}
+
+// cleanProjects elimina i progetti vuoti e doppi e ne limita il numero.
+func cleanProjects(in *Input, c *Config) error {
 	c.Projects = []Project{}
 	seen := map[string]bool{}
 	for _, p := range in.Projects {
@@ -259,7 +291,7 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 			continue
 		}
 		if !nameRe.MatchString(p.Domain) || !nameRe.MatchString(p.Project) {
-			return c, prev, invalid("projects", "dominio e progetto vanno scritti come in ALM (lettere, cifre, _ - . e spazi)")
+			return invalid("projects", "dominio e progetto vanno scritti come in ALM (lettere, cifre, _ - . e spazi)")
 		}
 		if k := strings.ToLower(p.key()); !seen[k] {
 			seen[k] = true
@@ -267,17 +299,22 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 		}
 	}
 	if len(c.Projects) == 0 {
-		return c, prev, invalid("projects", "indica almeno un progetto ALM (dominio e progetto)")
+		return invalid("projects", "indica almeno un progetto ALM (dominio e progetto)")
 	}
 	if len(c.Projects) > 50 {
-		return c, prev, invalid("projects", "al massimo 50 progetti per integrazione")
+		return invalid("projects", "al massimo 50 progetti per integrazione")
 	}
+	return nil
+}
+
+// cleanChange convalida dove sta il numero di change, il suo campo e l'espressione che lo estrae.
+func cleanChange(c *Config) error {
 	switch c.ChangeSource {
 	case "":
 		c.ChangeSource = ChangeTestSetField
 	case ChangeTestSetField, ChangeTestSetName, ChangeCycleField, ChangeReleaseField:
 	default:
-		return c, prev, invalid("change_source", "il numero di change sta in un campo del test set, nel nome del test set, in un campo del ciclo o della release")
+		return invalid("change_source", "il numero di change sta in un campo del test set, nel nome del test set, in un campo del ciclo o della release")
 	}
 	if c.ChangeSource == ChangeTestSetName {
 		c.ChangeField = ""
@@ -286,32 +323,42 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 			c.ChangeField = DefaultChangeField
 		}
 		if !fieldRe.MatchString(c.ChangeField) {
-			return c, prev, invalid("change_field", "serve il nome del campo di ALM, per esempio user-01 (si vede in Customization → Project Entities)")
+			return invalid("change_field", "serve il nome del campo di ALM, per esempio user-01 (si vede in Customization → Project Entities)")
 		}
 	}
 	if c.ChangePattern == "" {
 		c.ChangePattern = DefaultChangePattern
 	}
 	if len(c.ChangePattern) > 200 {
-		return c, prev, invalid("change_pattern", "espressione troppo lunga")
+		return invalid("change_pattern", "espressione troppo lunga")
 	}
 	if _, err := regexp.Compile(c.ChangePattern); err != nil {
-		return c, prev, invalid("change_pattern", "espressione regolare non valida: "+err.Error())
+		return invalid("change_pattern", "espressione regolare non valida: "+err.Error())
 	}
+	return nil
+}
+
+// cleanAppSource convalida da dove si riconosce l'applicazione.
+func cleanAppSource(c *Config) error {
 	switch c.AppSource {
 	case "":
 		c.AppSource = AppProject
 	case AppProject, AppFolder, AppTestSetField:
 	default:
-		return c, prev, invalid("app_source", "l'applicazione si riconosce dal progetto, dalla cartella del Test Lab o da un campo del test set")
+		return invalid("app_source", "l'applicazione si riconosce dal progetto, dalla cartella del Test Lab o da un campo del test set")
 	}
 	if c.AppSource == AppTestSetField {
 		if !fieldRe.MatchString(c.AppField) {
-			return c, prev, invalid("app_field", "serve il nome del campo del test set con l'applicazione, per esempio user-02")
+			return invalid("app_field", "serve il nome del campo del test set con l'applicazione, per esempio user-02")
 		}
 	} else {
 		c.AppField = ""
 	}
+	return nil
+}
+
+// cleanDefectClosed ripulisce l'elenco degli stati chiusi dei difetti, con i valori di serie se manca.
+func cleanDefectClosed(in *Input, c *Config) error {
 	c.DefectClosed = []string{}
 	for _, st := range in.DefectClosed {
 		if st = strings.TrimSpace(st); st != "" && utf8.RuneCountInString(st) <= 60 && !slices.ContainsFunc(c.DefectClosed, func(x string) bool { return strings.EqualFold(x, st) }) {
@@ -322,34 +369,50 @@ func (s *Service) clean(in *Input, prev secrets) (Config, secrets, error) {
 		c.DefectClosed = []string{"Closed", "Rejected"}
 	}
 	if len(c.DefectClosed) > 20 {
-		return c, prev, invalid("defect_closed", "al massimo 20 stati chiusi")
+		return invalid("defect_closed", "al massimo 20 stati chiusi")
 	}
+	return nil
+}
+
+// cleanSchedule applica i valori di serie e i limiti a fuso orario, finestra iniziale e intervallo.
+func cleanSchedule(c *Config) error {
 	if c.Timezone == "" {
 		c.Timezone = "Europe/Rome"
 	}
 	if _, err := time.LoadLocation(c.Timezone); err != nil {
-		return c, prev, invalid("timezone", "fuso orario sconosciuto: "+c.Timezone)
+		return invalid("timezone", "fuso orario sconosciuto: "+c.Timezone)
 	}
 	if c.LookbackDays == 0 {
 		c.LookbackDays = 90
 	}
 	if c.LookbackDays < 1 || c.LookbackDays > 1095 {
-		return c, prev, invalid("lookback_days", "la prima lettura va da 1 a 1095 giorni indietro")
+		return invalid("lookback_days", "la prima lettura va da 1 a 1095 giorni indietro")
 	}
 	if c.IntervalMinutes == 0 {
 		c.IntervalMinutes = 60
 	}
 	if c.IntervalMinutes < 10 || c.IntervalMinutes > 1440 {
-		return c, prev, invalid("interval_minutes", "intervallo tra 10 minuti e 24 ore (ogni lettura occupa una licenza di ALM per qualche secondo)")
+		return invalid("interval_minutes", "intervallo tra 10 minuti e 24 ore (ogni lettura occupa una licenza di ALM per qualche secondo)")
 	}
-	if c.CACertificate != "" {
-		if len(c.CACertificate) > 20000 {
-			return c, prev, invalid("ca_certificate", "certificato troppo lungo")
-		}
-		if _, err := ghapi.NewHTTPClient(ghapi.Public, c.CACertificate, time.Second); err != nil {
-			return c, prev, invalid("ca_certificate", err.Error())
-		}
+	return nil
+}
+
+// cleanCACertificate controlla che il certificato dell'autorità interna sia leggibile.
+func cleanCACertificate(c *Config) error {
+	if c.CACertificate == "" {
+		return nil
 	}
+	if len(c.CACertificate) > 20000 {
+		return invalid("ca_certificate", "certificato troppo lungo")
+	}
+	if _, err := ghapi.NewHTTPClient(ghapi.Public, c.CACertificate, time.Second); err != nil {
+		return invalid("ca_certificate", err.Error())
+	}
+	return nil
+}
+
+// cleanAuth convalida le credenziali e tiene i segreti già salvati se non ne arrivano di nuovi.
+func cleanAuth(in *Input, c Config, prev secrets) (Config, secrets, error) {
 	sec := prev
 	switch c.Auth {
 	case "", string(almapi.AuthAPIKey):
@@ -734,19 +797,54 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 		return s.recordTest(ctx, a, id, res)
 	}
 	res.Method = cl.Method()
-	who := fmt.Sprintf("con l'utente di servizio «%s»", it.Config.Username)
-	if it.Config.Auth == string(almapi.AuthAPIKey) {
-		who = fmt.Sprintf("con l'API key «%s»", it.Config.ClientID)
+	who := s.describeIdentity(it.Config)
+	addLoginMethodDetail(res)
+	visible := visibleProjects(ctx, cl)
+	changeLabel := ""
+	allOK := true
+	for _, p := range it.Config.Projects {
+		readable, fatal := probeProject(ctx, cl, it.Config, p, visible, res, &changeLabel)
+		if fatal {
+			return s.recordTest(ctx, a, id, res)
+		}
+		if !readable {
+			allOK = false
+		}
 	}
-	if it.Config.UseProxy {
+	addTestDetails(res, it.Config, changeLabel)
+	if !allOK {
+		res.Message = fmt.Sprintf("Accesso riuscito a %s %s, ma alcuni progetti non si leggono.", it.Config.BaseURL, who)
+		return s.recordTest(ctx, a, id, res)
+	}
+	res.OK = true
+	res.Message = fmt.Sprintf("Connessione riuscita con %s %s. Progetti leggibili: %d.", it.Config.BaseURL, who, len(res.Projects))
+	return s.recordTest(ctx, a, id, res)
+}
+
+// describeIdentity dice con quale utente o API key, e con quale proxy, si è entrati.
+func (s *Service) describeIdentity(c Config) string {
+	who := fmt.Sprintf("con l'utente di servizio «%s»", c.Username)
+	if c.Auth == string(almapi.AuthAPIKey) {
+		who = fmt.Sprintf("con l'API key «%s»", c.ClientID)
+	}
+	if c.UseProxy {
 		who += " tramite il proxy " + s.Proxy()
 	}
+	return who
+}
+
+// addLoginMethodDetail spiega quale metodo di accesso ha funzionato.
+func addLoginMethodDetail(res *TestResult) {
 	switch res.Method {
 	case almapi.MethodOAuth2Login:
 		res.Details = append(res.Details, "Accesso con rest/oauth2/login: è il metodo delle versioni da 12.60 a 14.x. Funziona, ma OpenText lo indica come superato dalle versioni 15.00 in poi.")
 	case almapi.MethodALMAuthenticate:
 		res.Details = append(res.Details, "Accesso con authentication-point/alm-authenticate, il metodo consigliato da OpenText.")
 	}
+}
+
+// visibleProjects elenca i progetti che l'utente vede; vuoto se l'elenco non si legge.
+func visibleProjects(ctx context.Context, cl *almapi.Client) map[string]bool {
 	visible := map[string]bool{}
 	if doms, err := cl.Projects(ctx); err == nil {
 		for _, d := range doms {
@@ -755,105 +853,110 @@ func (s *Service) Test(ctx context.Context, a Actor, id string) (*TestResult, er
 			}
 		}
 	}
-	changeLabel := ""
-	allOK := true
-	for _, p := range it.Config.Projects {
-		pt := ProjectTest{Project: p.key(), Collections: []CollectionTest{}}
-		if len(visible) > 0 && !visible[strings.ToLower(p.key())] {
-			pt.Error = "il progetto non è tra quelli visibili all'utente: controlla dominio e progetto, o assegna l'utente al progetto"
-			res.Projects = append(res.Projects, pt)
-			allOK = false
-			continue
-		}
-		setFields := []string{"id", "name"}
-		if it.Config.ChangeSource == ChangeTestSetField {
-			setFields = append(setFields, it.Config.ChangeField)
-		}
-		if it.Config.AppSource == AppTestSetField {
-			setFields = append(setFields, it.Config.AppField)
-		}
-		colls := []struct {
-			coll, label string
-			fields      []string
-		}{
-			{"test-sets", "Test set", setFields},
-			{"test-instances", "Istanze di test", []string{"id", "status"}},
-			{"runs", "Esecuzioni", []string{"id", "status"}},
-			{"defects", "Difetti", []string{"id", "status", "severity"}},
-		}
-		switch it.Config.ChangeSource {
-		case ChangeCycleField:
-			colls = append(colls, struct {
-				coll, label string
-				fields      []string
-			}{"release-cycles", "Cicli", []string{"id", "name", it.Config.ChangeField}})
-		case ChangeReleaseField:
-			colls = append(colls, struct {
-				coll, label string
-				fields      []string
-			}{"releases", "Release", []string{"id", "name", it.Config.ChangeField}})
-		}
-		pt.Readable = true
-		for _, c := range colls {
-			ct := CollectionTest{Collection: c.coll, Label: c.label}
-			withChange := 0
-			err := cl.Entities(ctx, almapi.Query{Domain: p.Domain, Project: p.Project, Collection: c.coll, Fields: c.fields,
-				OrderBy: "last-modified[DESC]", Limit: 5}, func(e almapi.Entity) (bool, error) {
-				ct.Sample++
-				if it.Config.ChangeField != "" && e[it.Config.ChangeField] != "" {
-					withChange++
-				}
-				return false, nil
-			})
-			if err != nil {
-				ct.Error = err.Error()
-				pt.Readable = false
-				pt.Collections = append(pt.Collections, ct)
-				if almapi.StatusOf(err) == 0 {
-					res.Message = "Connessione non riuscita: " + err.Error()
-					res.Projects = append(res.Projects, pt)
-					return s.recordTest(ctx, a, id, res)
-				}
-				continue
-			}
-			ct.Readable = true
-			if ct.Sample == 0 && c.coll != "defects" {
-				res.Warnings = append(res.Warnings, fmt.Sprintf("%s: «%s» risponde ma è vuota.", p.key(), c.coll))
-			}
-			isChangeColl := (c.coll == "test-sets" && it.Config.ChangeSource == ChangeTestSetField) ||
-				(c.coll == "release-cycles" && it.Config.ChangeSource == ChangeCycleField) || (c.coll == "releases" && it.Config.ChangeSource == ChangeReleaseField)
-			if isChangeColl && ct.Sample > 0 {
-				changeLabel = c.label
-				if withChange == 0 {
-					res.Warnings = append(res.Warnings, fmt.Sprintf("%s: il campo %s esiste ma è vuoto negli ultimi %d %s modificati. Controlla che sia il campo giusto.",
-						p.key(), it.Config.ChangeField, ct.Sample, strings.ToLower(c.label)))
-				}
-			}
-			pt.Collections = append(pt.Collections, ct)
-		}
-		if !pt.Readable {
-			allOK = false
-		}
-		res.Projects = append(res.Projects, pt)
+	return visible
+}
+
+// probeColl è una collezione di ALM da leggere nella prova, con i campi richiesti.
+type probeColl struct {
+	coll, label string
+	fields      []string
+}
+
+// probeCollections elenca le collezioni da provare in un progetto secondo la configurazione.
+func probeCollections(cfg Config) []probeColl {
+	setFields := []string{"id", "name"}
+	if cfg.ChangeSource == ChangeTestSetField {
+		setFields = append(setFields, cfg.ChangeField)
 	}
+	if cfg.AppSource == AppTestSetField {
+		setFields = append(setFields, cfg.AppField)
+	}
+	colls := []probeColl{
+		{"test-sets", "Test set", setFields},
+		{"test-instances", "Istanze di test", []string{"id", "status"}},
+		{"runs", "Esecuzioni", []string{"id", "status"}},
+		{"defects", "Difetti", []string{"id", "status", "severity"}},
+	}
+	switch cfg.ChangeSource {
+	case ChangeCycleField:
+		colls = append(colls, probeColl{"release-cycles", "Cicli", []string{"id", "name", cfg.ChangeField}})
+	case ChangeReleaseField:
+		colls = append(colls, probeColl{"releases", "Release", []string{"id", "name", cfg.ChangeField}})
+	}
+	return colls
+}
+
+// probeProject prova un progetto e ne aggiunge l'esito a res.Projects; fatal è vero se la
+// connessione è caduta e la prova va chiusa subito.
+func probeProject(ctx context.Context, cl *almapi.Client, cfg Config, p Project, visible map[string]bool, res *TestResult, changeLabel *string) (readable, fatal bool) {
+	pt := ProjectTest{Project: p.key(), Collections: []CollectionTest{}}
+	if len(visible) > 0 && !visible[strings.ToLower(p.key())] {
+		pt.Error = "il progetto non è tra quelli visibili all'utente: controlla dominio e progetto, o assegna l'utente al progetto"
+		res.Projects = append(res.Projects, pt)
+		return false, false
+	}
+	pt.Readable = true
+	for _, c := range probeCollections(cfg) {
+		ct, err := probeCollection(ctx, cl, cfg, p, c, res, changeLabel)
+		pt.Collections = append(pt.Collections, ct)
+		if err != nil {
+			pt.Readable = false
+			if almapi.StatusOf(err) == 0 {
+				res.Message = "Connessione non riuscita: " + err.Error()
+				res.Projects = append(res.Projects, pt)
+				return false, true
+			}
+		}
+	}
+	res.Projects = append(res.Projects, pt)
+	return pt.Readable, false
+}
+
+// probeCollection legge al massimo cinque entità di una collezione e aggiunge a res gli avvisi.
+func probeCollection(ctx context.Context, cl *almapi.Client, cfg Config, p Project, c probeColl, res *TestResult, changeLabel *string) (CollectionTest, error) {
+	ct := CollectionTest{Collection: c.coll, Label: c.label}
+	withChange := 0
+	err := cl.Entities(ctx, almapi.Query{Domain: p.Domain, Project: p.Project, Collection: c.coll, Fields: c.fields,
+		OrderBy: "last-modified[DESC]", Limit: 5}, func(e almapi.Entity) (bool, error) {
+		ct.Sample++
+		if cfg.ChangeField != "" && e[cfg.ChangeField] != "" {
+			withChange++
+		}
+		return false, nil
+	})
+	if err != nil {
+		ct.Error = err.Error()
+		return ct, err
+	}
+	ct.Readable = true
+	if ct.Sample == 0 && c.coll != "defects" {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: «%s» risponde ma è vuota.", p.key(), c.coll))
+	}
+	isChangeColl := (c.coll == "test-sets" && cfg.ChangeSource == ChangeTestSetField) ||
+		(c.coll == "release-cycles" && cfg.ChangeSource == ChangeCycleField) || (c.coll == "releases" && cfg.ChangeSource == ChangeReleaseField)
+	if isChangeColl && ct.Sample > 0 {
+		*changeLabel = c.label
+		if withChange == 0 {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s: il campo %s esiste ma è vuoto negli ultimi %d %s modificati. Controlla che sia il campo giusto.",
+				p.key(), cfg.ChangeField, ct.Sample, strings.ToLower(c.label)))
+		}
+	}
+	return ct, nil
+}
+
+// addTestDetails aggiunge le note finali: sola lettura, licenza e dove si legge il change.
+func addTestDetails(res *TestResult, cfg Config, changeLabel string) {
 	res.Details = append(res.Details,
 		"Regia legge soltanto e non può verificare che l'utente non abbia permessi di scrittura: dagli in ALM un gruppo di sola lettura (Viewer) sui progetti.",
 		"Ogni lettura apre una sessione REST, che occupa una licenza di ALM per qualche secondo, e la chiude alla fine.")
-	switch it.Config.ChangeSource {
+	switch cfg.ChangeSource {
 	case ChangeTestSetName:
-		res.Details = append(res.Details, "Il numero di change si cerca nel nome del test set con l'espressione «"+it.Config.ChangePattern+"».")
+		res.Details = append(res.Details, "Il numero di change si cerca nel nome del test set con l'espressione «"+cfg.ChangePattern+"».")
 	default:
 		if changeLabel != "" {
-			res.Details = append(res.Details, fmt.Sprintf("Il numero di change si legge dal campo %s (%s).", it.Config.ChangeField, strings.ToLower(changeLabel)))
+			res.Details = append(res.Details, fmt.Sprintf("Il numero di change si legge dal campo %s (%s).", cfg.ChangeField, strings.ToLower(changeLabel)))
 		}
 	}
-	if !allOK {
-		res.Message = fmt.Sprintf("Accesso riuscito a %s %s, ma alcuni progetti non si leggono.", it.Config.BaseURL, who)
-		return s.recordTest(ctx, a, id, res)
-	}
-	res.OK = true
-	res.Message = fmt.Sprintf("Connessione riuscita con %s %s. Progetti leggibili: %d.", it.Config.BaseURL, who, len(res.Projects))
-	return s.recordTest(ctx, a, id, res)
 }
 
 func (s *Service) recordTest(ctx context.Context, a Actor, id string, r *TestResult) (*TestResult, error) {

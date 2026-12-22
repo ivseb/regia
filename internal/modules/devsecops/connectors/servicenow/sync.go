@@ -275,114 +275,145 @@ func (s *Service) loadInput(ctx context.Context, tenantID, integrationID string)
 	return in, nil
 }
 
+// execState raccoglie l'esito di una sincronizzazione mentre i passi la portano avanti.
+type execState struct {
+	st        Stats
+	status    string
+	errMsg    string
+	rateReset time.Time
+}
+
+// stop registra l'errore e dice se è tale da fermare il ciclo sui servizi.
+func (ex *execState) stop(err error) bool {
+	if reset, ok := snapi.IsRateLimited(err); ok {
+		ex.status, ex.errMsg, ex.rateReset = "rate_limited", err.Error(), reset
+		return true
+	}
+	if code := snapi.StatusOf(err); code == 401 {
+		ex.status, ex.errMsg = "error", err.Error() // credenziali: inutile continuare
+		return true
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		ex.status, ex.errMsg = "error", "sincronizzazione interrotta: "+err.Error()
+		return true
+	}
+	return false
+}
+
 func (s *Service) execute(ctx context.Context, c *claim) {
 	start := s.o.Now()
-	st := Stats{}
-	status := "ok"
-	var errMsg string
-	var rateReset time.Time
+	ex := &execState{status: "ok"}
 	sc := c.scope.normalized()
 
-	func() {
-		in, err := s.loadInput(ctx, c.tenantID, c.integrationID)
-		if err != nil {
-			status, errMsg = "error", err.Error()
+	s.syncClaimed(ctx, c, sc, ex)
+
+	if (ex.status == "ok" || ex.status == "partial") && s.o.Dora != nil {
+		if err := commitsync.RecomputeFirst(context.WithoutCancel(ctx), s.o.DB, c.tenantID, s.o.Dora); err != nil {
+			ex.st.warn("metriche DORA non ricalcolate: " + err.Error())
+		}
+	}
+	if ex.status == "ok" && len(ex.st.Errors) > 0 {
+		ex.status = "partial"
+		ex.errMsg = ex.st.Errors[0]
+	}
+	ex.st.DurationMS = s.o.Now().Sub(start).Milliseconds()
+	s.finish(context.WithoutCancel(ctx), c, ex.st, ex.status, ex.errMsg, ex.rateReset)
+}
+
+// syncClaimed esegue la lettura vera e propria; il defer che salva il numero di richieste
+// scatta qui, prima che execute chiuda il resoconto.
+func (s *Service) syncClaimed(ctx context.Context, c *claim, sc Scope, ex *execState) {
+	in, err := s.loadInput(ctx, c.tenantID, c.integrationID)
+	if err != nil {
+		ex.status, ex.errMsg = "error", err.Error()
+		return
+	}
+	cl, err := s.client(in.it.Config, in.sec)
+	if err != nil {
+		ex.status, ex.errMsg = "error", "configurazione: "+err.Error()
+		return
+	}
+	defer func() { ex.st.Requests = cl.Requests() }()
+	if sc.Discover {
+		var stopped bool
+		if in, stopped = s.discoverStep(ctx, c, ex, in, cl); stopped {
 			return
 		}
-		cl, err := s.client(in.it.Config, in.sec)
-		if err != nil {
-			status, errMsg = "error", "configurazione: "+err.Error()
+	}
+	for i := range in.services {
+		if ctx.Err() != nil {
+			ex.stop(ctx.Err())
 			return
 		}
-		defer func() { st.Requests = cl.Requests() }()
-		stop := func(err error) bool {
-			if reset, ok := snapi.IsRateLimited(err); ok {
-				status, errMsg, rateReset = "rate_limited", err.Error(), reset
-				return true
-			}
-			if st := snapi.StatusOf(err); st == 401 {
-				status, errMsg = "error", err.Error() // credenziali: inutile continuare
-				return true
-			}
-			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-				status, errMsg = "error", "sincronizzazione interrotta: "+err.Error()
-				return true
-			}
-			return false
+		svc := &in.services[i]
+		ex.st.Services++
+		if s.syncOneService(ctx, c, sc, ex, in, cl, svc) {
+			return
 		}
-		if sc.Discover {
-			res, err := s.discover(ctx, c.tenantID, in.it, cl)
-			if err != nil {
-				if stop(err) {
-					return
-				}
-				st.fail("scoperta dei servizi: " + err.Error())
-			} else {
-				st.Discovered, st.NewServices = res.Found, res.New
-				if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID); err == nil {
-					in = in2 // i servizi scomparsi non si sincronizzano più
-				}
-			}
-		}
-		for i := range in.services {
-			if ctx.Err() != nil {
-				stop(ctx.Err())
+	}
+	if sc.Changes {
+		n, err := s.syncKnownChanges(ctx, c.tenantID, cl, in)
+		ex.st.KnownChanges = n
+		if err != nil {
+			if ex.stop(err) {
 				return
 			}
-			svc := &in.services[i]
-			st.Services++
-			if sc.Incidents {
-				n, created, err := s.syncIncidents(ctx, c.tenantID, cl, in, svc, sc.Full)
-				st.Incidents += n
-				st.NewIncidents += created
-				if err != nil {
-					s.serviceError(ctx, c.tenantID, svc.ID, err)
-					if stop(err) {
-						return
-					}
-					st.fail(svc.Name + ": incidenti: " + err.Error())
-					continue
-				}
-			}
-			if sc.Changes {
-				n, created, err := s.syncChanges(ctx, c.tenantID, cl, in, svc, sc.Full)
-				st.Changes += n
-				st.NewChanges += created
-				if err != nil {
-					s.serviceError(ctx, c.tenantID, svc.ID, err)
-					if stop(err) {
-						return
-					}
-					st.fail(svc.Name + ": change: " + err.Error())
-				}
-			}
+			ex.st.fail("change già note a Regia: " + err.Error())
 		}
-		if sc.Changes {
-			n, err := s.syncKnownChanges(ctx, c.tenantID, cl, in)
-			st.KnownChanges = n
-			if err != nil {
-				if stop(err) {
-					return
-				}
-				st.fail("change già note a Regia: " + err.Error())
-			}
-		}
-		if len(in.services) == 0 {
-			st.warn("nessun servizio associato: conferma le associazioni nella scheda Servizi, poi sincronizza")
-		}
-	}()
+	}
+	if len(in.services) == 0 {
+		ex.st.warn("nessun servizio associato: conferma le associazioni nella scheda Servizi, poi sincronizza")
+	}
+}
 
-	if (status == "ok" || status == "partial") && s.o.Dora != nil {
-		if err := commitsync.RecomputeFirst(context.WithoutCancel(ctx), s.o.DB, c.tenantID, s.o.Dora); err != nil {
-			st.warn("metriche DORA non ricalcolate: " + err.Error())
+// discoverStep cerca i servizi nuovi e restituisce l'input da usare dopo (ricaricato se la
+// scoperta è riuscita); stopped è vero se la sincronizzazione va chiusa.
+func (s *Service) discoverStep(ctx context.Context, c *claim, ex *execState, in *syncInput, cl *snapi.Client) (next *syncInput, stopped bool) {
+	res, err := s.discover(ctx, c.tenantID, in.it, cl)
+	if err != nil {
+		if ex.stop(err) {
+			return in, true
+		}
+		ex.st.fail("scoperta dei servizi: " + err.Error())
+		return in, false
+	}
+	ex.st.Discovered, ex.st.NewServices = res.Found, res.New
+	if in2, err := s.loadInput(ctx, c.tenantID, c.integrationID); err == nil {
+		in = in2 // i servizi scomparsi non si sincronizzano più
+	}
+	return in, false
+}
+
+// syncOneService legge incidenti e change di un servizio; restituisce true se la
+// sincronizzazione va chiusa (un errore che non la ferma passa al servizio successivo).
+func (s *Service) syncOneService(ctx context.Context, c *claim, sc Scope, ex *execState, in *syncInput, cl *snapi.Client, svc *svcRow) bool {
+	st := &ex.st
+	if sc.Incidents {
+		n, created, err := s.syncIncidents(ctx, c.tenantID, cl, in, svc, sc.Full)
+		st.Incidents += n
+		st.NewIncidents += created
+		if err != nil {
+			s.serviceError(ctx, c.tenantID, svc.ID, err)
+			if ex.stop(err) {
+				return true
+			}
+			st.fail(svc.Name + ": incidenti: " + err.Error())
+			return false
 		}
 	}
-	if status == "ok" && len(st.Errors) > 0 {
-		status = "partial"
-		errMsg = st.Errors[0]
+	if sc.Changes {
+		n, created, err := s.syncChanges(ctx, c.tenantID, cl, in, svc, sc.Full)
+		st.Changes += n
+		st.NewChanges += created
+		if err != nil {
+			s.serviceError(ctx, c.tenantID, svc.ID, err)
+			if ex.stop(err) {
+				return true
+			}
+			st.fail(svc.Name + ": change: " + err.Error())
+		}
 	}
-	st.DurationMS = s.o.Now().Sub(start).Milliseconds()
-	s.finish(context.WithoutCancel(ctx), c, st, status, errMsg, rateReset)
+	return false
 }
 
 func (s *Service) serviceError(ctx context.Context, tenantID, serviceID string, err error) {

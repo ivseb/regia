@@ -193,108 +193,136 @@ type target struct {
 	id, key string
 }
 
+// execState raccoglie l'esito di una sincronizzazione mentre i passi la portano avanti.
+type execState struct {
+	st        Stats
+	status    string
+	errMsg    string
+	rateReset time.Time
+}
+
+// stop registra l'errore e dice se è tale da fermare il ciclo sui progetti.
+func (ex *execState) stop(err error) bool {
+	if reset, ok := sonarapi.IsRateLimited(err); ok {
+		ex.status, ex.errMsg, ex.rateReset = "rate_limited", err.Error(), reset
+		return true
+	}
+	if code := sonarapi.StatusOf(err); code == 401 || code == 0 {
+		ex.status, ex.errMsg = "error", err.Error() // token, rete o organizzazione: inutile continuare
+		return true
+	}
+	return false
+}
+
 func (s *Service) execute(ctx context.Context, c *claim) {
 	start := s.o.Now()
-	st := Stats{}
-	status := "ok"
-	var errMsg string
-	var rateReset time.Time
+	ex := &execState{status: "ok"}
 
-	func() {
-		var it *Integration
-		var sec secrets
-		err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			var err error
-			it, sec, err = s.load(ctx, tx, c.integrationID)
-			return err
-		})
-		if err != nil {
-			status, errMsg = "error", err.Error()
-			return
-		}
-		cl, err := s.client(it.Config, sec)
-		if err != nil {
-			status, errMsg = "error", "configurazione: "+err.Error()
-			return
-		}
-		defer func() { st.Requests = cl.Requests() }()
-		stop := func(err error) bool {
-			if reset, ok := sonarapi.IsRateLimited(err); ok {
-				status, errMsg, rateReset = "rate_limited", err.Error(), reset
-				return true
-			}
-			if code := sonarapi.StatusOf(err); code == 401 || code == 0 {
-				status, errMsg = "error", err.Error() // token, rete o organizzazione: inutile continuare
-				return true
-			}
-			return false
-		}
-		res, err := s.discover(ctx, c.tenantID, it, cl)
-		if err != nil {
-			if stop(err) {
-				return
-			}
-			status, errMsg = "error", "elenco dei progetti: "+err.Error()
-			return
-		}
-		st.Visible, st.NewUnits = res.Found, res.New
-		var targets []target
-		if err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-			rows, err := sonarsql.New(tx).ConfirmedTargets(ctx, c.integrationID)
-			if err != nil {
-				return err
-			}
-			for _, r := range rows {
-				targets = append(targets, target{id: r.ID, key: r.ExternalID})
-			}
-			return nil
-		}); err != nil {
-			status, errMsg = "error", err.Error()
-			return
-		}
-		st.Confirmed = len(targets)
-		if len(targets) == 0 && res.Found > 0 {
-			st.warn("nessun progetto associato a un'applicazione: conferma le proposte nella scheda «Progetti» per leggere i quality gate")
-		}
-		for _, t := range targets {
-			if ctx.Err() != nil {
-				status, errMsg = "error", "sincronizzazione interrotta: "+ctx.Err().Error()
-				return
-			}
-			q, err := s.readProject(ctx, cl, it.Config, t.key)
-			if err != nil {
-				_ = s.o.DB.InTenant(context.WithoutCancel(ctx), c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-					msg := clip.Runes(err.Error(), 1000)
-					return sonarsql.New(tx).RecordProjectError(ctx, sonarsql.RecordProjectErrorParams{ID: t.id, LastError: &msg})
-				})
-				if stop(err) {
-					return
-				}
-				st.fail(t.key + ": " + err.Error())
-				continue
-			}
-			if err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-				return saveQuality(ctx, tx, it.ID, t.id, q)
-			}); err != nil {
-				st.fail(t.key + ": " + err.Error())
-				continue
-			}
-			st.Read++
-			switch q.gate {
-			case "error":
-				st.Failing++
-			case "none":
-				st.NoAnalysis++
-			}
-		}
-	}()
+	s.syncClaimed(ctx, c, ex)
 
-	if status == "ok" && len(st.Errors) > 0 {
-		status = "partial"
-		errMsg = st.Errors[0]
+	if ex.status == "ok" && len(ex.st.Errors) > 0 {
+		ex.status = "partial"
+		ex.errMsg = ex.st.Errors[0]
 	}
-	st.DurationMS = s.o.Now().Sub(start).Milliseconds()
-	s.finish(context.WithoutCancel(ctx), c, st, status, errMsg, rateReset)
+	ex.st.DurationMS = s.o.Now().Sub(start).Milliseconds()
+	s.finish(context.WithoutCancel(ctx), c, ex.st, ex.status, ex.errMsg, ex.rateReset)
+}
+
+// syncClaimed esegue la lettura vera e propria; il defer che salva il numero di richieste
+// scatta qui, prima che execute chiuda il resoconto.
+func (s *Service) syncClaimed(ctx context.Context, c *claim, ex *execState) {
+	var it *Integration
+	var sec secrets
+	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		var err error
+		it, sec, err = s.load(ctx, tx, c.integrationID)
+		return err
+	})
+	if err != nil {
+		ex.status, ex.errMsg = "error", err.Error()
+		return
+	}
+	cl, err := s.client(it.Config, sec)
+	if err != nil {
+		ex.status, ex.errMsg = "error", "configurazione: "+err.Error()
+		return
+	}
+	defer func() { ex.st.Requests = cl.Requests() }()
+	res, err := s.discover(ctx, c.tenantID, it, cl)
+	if err != nil {
+		if ex.stop(err) {
+			return
+		}
+		ex.status, ex.errMsg = "error", "elenco dei progetti: "+err.Error()
+		return
+	}
+	ex.st.Visible, ex.st.NewUnits = res.Found, res.New
+	targets, err := s.confirmedTargets(ctx, c)
+	if err != nil {
+		ex.status, ex.errMsg = "error", err.Error()
+		return
+	}
+	ex.st.Confirmed = len(targets)
+	if len(targets) == 0 && res.Found > 0 {
+		ex.st.warn("nessun progetto associato a un'applicazione: conferma le proposte nella scheda «Progetti» per leggere i quality gate")
+	}
+	for _, t := range targets {
+		if ctx.Err() != nil {
+			ex.status, ex.errMsg = "error", "sincronizzazione interrotta: "+ctx.Err().Error()
+			return
+		}
+		if s.readOneTarget(ctx, c, ex, it, cl, t) {
+			return
+		}
+	}
+}
+
+// confirmedTargets elenca i progetti confermati, cioè associati a un'applicazione.
+func (s *Service) confirmedTargets(ctx context.Context, c *claim) ([]target, error) {
+	var targets []target
+	err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
+		rows, err := sonarsql.New(tx).ConfirmedTargets(ctx, c.integrationID)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			targets = append(targets, target{id: r.ID, key: r.ExternalID})
+		}
+		return nil
+	})
+	return targets, err
+}
+
+// readOneTarget legge e salva il quality gate di un progetto; restituisce true se la
+// sincronizzazione va chiusa (un errore che non la ferma passa al progetto successivo).
+func (s *Service) readOneTarget(ctx context.Context, c *claim, ex *execState, it *Integration, cl *sonarapi.Client, t target) bool {
+	st := &ex.st
+	q, err := s.readProject(ctx, cl, it.Config, t.key)
+	if err != nil {
+		_ = s.o.DB.InTenant(context.WithoutCancel(ctx), c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+			msg := clip.Runes(err.Error(), 1000)
+			return sonarsql.New(tx).RecordProjectError(ctx, sonarsql.RecordProjectErrorParams{ID: t.id, LastError: &msg})
+		})
+		if ex.stop(err) {
+			return true
+		}
+		st.fail(t.key + ": " + err.Error())
+		return false
+	}
+	if err := s.o.DB.InTenant(ctx, c.tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		return saveQuality(ctx, tx, it.ID, t.id, q)
+	}); err != nil {
+		st.fail(t.key + ": " + err.Error())
+		return false
+	}
+	st.Read++
+	switch q.gate {
+	case "error":
+		st.Failing++
+	case "none":
+		st.NoAnalysis++
+	}
+	return false
 }
 
 // reading è la lettura di un progetto.
