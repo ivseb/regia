@@ -8,11 +8,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
-	"regia/internal/platform/sqlval"
 )
 
 // Schema dei tag dei rilasci (pilota home lab, difetto 5). Alla scoperta, per i repository che
@@ -41,20 +41,13 @@ type TagCandidate struct {
 // TagCandidates elenca i repository dell'integrazione da sondare: non ignorati, non spariti,
 // senza una scelta già fatta nel profilo.
 func TagCandidates(ctx context.Context, tx pgx.Tx, integrationID string, def *profile.Definition) ([]TagCandidate, error) {
-	rows, err := tx.Query(ctx, `select id, full_name from connector_repositories
-		where integration_id = $1 and missing_since is null and mapping_status <> 'ignored' and not archived
- and repository_role in ('application','library','infrastructure')
-		order by mapping_status = 'confirmed' desc, lower(full_name)`, integrationID)
+	rows, err := githubsql.New(tx).TagCandidateRepositories(ctx, integrationID)
 	if err != nil {
 		return nil, err
 	}
-	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TagCandidate, error) {
-		var c TagCandidate
-		err := r.Scan(&c.ID, &c.FullName)
-		return c, err
-	})
-	if err != nil {
-		return nil, err
+	list := make([]TagCandidate, len(rows))
+	for i, r := range rows {
+		list[i] = TagCandidate{ID: r.ID, FullName: r.FullName}
 	}
 	out := list[:0]
 	for _, c := range list {
@@ -170,8 +163,8 @@ func SaveTagFilter(ctx context.Context, tx pgx.Tx, a Actor, ing any, t TagFilter
 		}
 		res.Pruned = n
 	}
-	return res, audited(ctx, tx, a, "devsecops."+t.Kind+".tag_filter", "integration", t.IntegrationID, map[string]any{
-		"repository": t.FullName, "pattern": pattern, "profile": res.ProfileID, "version": res.ProfileVersion, "pruned": res.Pruned})
+	return res, audited(ctx, tx, a, "devsecops."+t.Kind+".tag_filter", "integration", t.IntegrationID, tagFilterAudit{
+		Repository: t.FullName, Pattern: pattern, Profile: res.ProfileID, Version: res.ProfileVersion, Pruned: res.Pruned})
 }
 
 // saveRepoProfile scrive nel profilo dell'integrazione una scelta fatta per un repository: una
@@ -179,11 +172,11 @@ func SaveTagFilter(ctx context.Context, tx pgx.Tx, a Actor, ing any, t TagFilter
 func saveRepoProfile(ctx context.Context, tx pgx.Tx, a Actor, t TagFilterTarget, def, next *profile.Definition, note string) (*TagFilterResult, error) {
 	res := &TagFilterResult{}
 	if def != nil {
-		var cur Profile
-		if err := tx.QueryRow(ctx, "select id, name, current_version from pipeline_profiles where id = $1", t.ProfileID).
-			Scan(&cur.ID, &cur.Name, &cur.Version); err != nil {
+		head, err := githubsql.New(tx).ProfileHead(ctx, t.ProfileID)
+		if err != nil {
 			return nil, err
 		}
+		cur := Profile{ID: head.ID, Name: head.Name, Version: int(head.CurrentVersion)}
 		v, err := saveVersionTx(ctx, tx, a, &cur, next, note)
 		if err != nil {
 			return nil, err
@@ -196,16 +189,11 @@ func saveRepoProfile(ctx context.Context, tx pgx.Tx, a Actor, t TagFilterTarget,
 			return nil, err
 		}
 		id := db.NewID()
-		if _, err := tx.Exec(ctx, `insert into pipeline_profiles (tenant_id, id, key, name, description, current_version, created_by)
-			values (app_tenant(), $1, $2, $3, $4, 1, $5)`, id, key, name, "Creato dalle scelte fatte sui repository: quali tag valgono come rilascio.", sqlval.Nullable(a.MemberID)); err != nil {
+		if err := insertProfileFirst(ctx, tx, a, profileFirst{id: id, key: key, name: name, definition: next.Canonical(), note: note,
+			description: "Creato dalle scelte fatte sui repository: quali tag valgono come rilascio."}); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `insert into pipeline_profile_versions (tenant_id, profile_id, version, definition, note, created_by)
-			values (app_tenant(), $1, 1, $2, $3, $4)`, id, next.Canonical(), note, sqlval.Nullable(a.MemberID)); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `update integrations set config = jsonb_set(config, '{profile_id}', to_jsonb($2::text)), updated_at = now() where id = $1`,
-			t.IntegrationID, id); err != nil {
+		if err := githubsql.New(tx).LinkIntegrationProfile(ctx, githubsql.LinkIntegrationProfileParams{ID: t.IntegrationID, ProfileID: id}); err != nil {
 			return nil, err
 		}
 		res.ProfileID, res.ProfileName, res.ProfileVersion, res.ProfileCreated = id, name, 1, true
@@ -231,11 +219,7 @@ func (s *Service) SetTagFilter(ctx context.Context, a Actor, integrationID, repo
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2 for update of r", integrationID, repoID)
-		if err != nil {
-			return err
-		}
-		list, err := scanRepos(rows)
+		list, err := lockedRepos(ctx, tx, integrationID, repoID)
 		if err != nil {
 			return err
 		}
@@ -277,11 +261,7 @@ func (s *Service) SetBareTags(ctx context.Context, a Actor, integrationID, repoI
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.id = $2 for update of r", integrationID, repoID)
-		if err != nil {
-			return err
-		}
-		list, err := scanRepos(rows)
+		list, err := lockedRepos(ctx, tx, integrationID, repoID)
 		if err != nil {
 			return err
 		}
@@ -312,8 +292,8 @@ func (s *Service) SetBareTags(ctx context.Context, a Actor, integrationID, repoI
 		if err != nil {
 			return err
 		}
-		return audited(ctx, tx, a, "devsecops.github.bare_tags", "integration", it.ID, map[string]any{
-			"repository": r.FullName, "enabled": in.Enabled, "profile": out.ProfileID, "version": out.ProfileVersion})
+		return audited(ctx, tx, a, "devsecops.github.bare_tags", "integration", it.ID, bareTagsAudit{
+			Repository: r.FullName, Enabled: in.Enabled, Profile: out.ProfileID, Version: out.ProfileVersion})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrRepoNotFound

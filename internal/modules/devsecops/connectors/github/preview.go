@@ -106,11 +106,7 @@ func (s *Service) Preview(ctx context.Context, a Actor, integrationID string, in
 				out.Profile = "nessun profilo: solo i dati base delle Release (tag, data, autore)"
 			}
 		}
-		rows, err := tx.Query(ctx, selectRepo+" and r.integration_id = $1 and r.missing_since is null", integrationID)
-		if err != nil {
-			return err
-		}
-		list, err := scanRepos(rows)
+		list, err := liveRepos(ctx, tx, integrationID)
 		if err != nil {
 			return err
 		}

@@ -15,6 +15,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/connectors/github/ghapi"
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/modules/devsecops/connectors/profile"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -128,9 +129,8 @@ func nz(s []string) []string {
 // sources elenca i profili con l'adozione: uno per integrazione attiva che li usa, e uno per
 // i profili non usati da nessuna integrazione (solo download).
 func (s *Service) sources(ctx context.Context, tx pgx.Tx) ([]AdoptionSource, error) {
-	rows, err := tx.Query(ctx, `select p.id::text, p.name, v.definition from pipeline_profiles p
-		join pipeline_profile_versions v on v.tenant_id = p.tenant_id and v.profile_id = p.id and v.version = p.current_version
-		where v.definition ? 'adoption' order by lower(p.name)`)
+	q := githubsql.New(tx)
+	rows, err := q.AdoptionProfiles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -139,43 +139,21 @@ func (s *Service) sources(ctx context.Context, tx pgx.Tx) ([]AdoptionSource, err
 		spec     *profile.AdoptionSpec
 	}
 	var profs []prof
-	for rows.Next() {
-		var p prof
-		var raw []byte
-		if err := rows.Scan(&p.id, &p.name, &raw); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		def, err := profile.Parse(raw)
+	for _, r := range rows {
+		def, err := profile.Parse(r.Definition)
 		if err != nil || def.Adoption == nil || len(def.Adoption.Templates) == 0 {
 			continue
 		}
-		p.spec = def.Adoption
-		profs = append(profs, p)
+		profs = append(profs, prof{id: r.ID, name: r.Name, spec: def.Adoption})
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	irows, err := tx.Query(ctx, `select id::text, name, config ->> 'profile_id' from integrations where kind = 'github' and active order by lower(name)`)
+	irows, err := q.ActiveIntegrationProfiles(ctx)
 	if err != nil {
 		return nil, err
 	}
 	type ig struct{ id, name, profile string }
 	var igs []ig
-	for irows.Next() {
-		var i ig
-		var pid *string
-		if err := irows.Scan(&i.id, &i.name, &pid); err != nil {
-			irows.Close()
-			return nil, err
-		}
-		if pid != nil {
-			i.profile = *pid
-		}
-		igs = append(igs, i)
-	}
-	if err := irows.Err(); err != nil {
-		return nil, err
+	for _, r := range irows {
+		igs = append(igs, ig{id: r.ID, name: r.Name, profile: sqlval.Deref(r.ProfileID)})
 	}
 	out := []AdoptionSource{}
 	used := map[string]bool{}
@@ -213,19 +191,14 @@ func (s *Service) AdoptionOptions(ctx context.Context, tenantID, appID string) (
 		if o.Sources, err = s.sources(ctx, tx); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `select r.id::text, r.integration_id::text, r.full_name, r.default_branch,
-			r.application_element_id = $1 and r.mapping_status = 'confirmed', r.suggested_element_id = $1 and r.mapping_status = 'suggested', r.archived
-			from connector_repositories r join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active
-			where r.missing_since is null and r.mapping_status <> 'ignored'
-			  and ((r.application_element_id = $1 and r.mapping_status = 'confirmed') or (r.suggested_element_id = $1 and r.mapping_status = 'suggested'))
-			order by 5 desc, 6 desc, lower(r.full_name) limit 50`, appID)
+		rows, err := githubsql.New(tx).ApplicationAdoptionRepositories(ctx, appID)
 		if err != nil {
 			return err
 		}
-		if o.Repositories, err = pgx.CollectRows(rows, pgx.RowToStructByPos[AdoptionRepo]); err != nil {
-			return err
+		for _, r := range rows {
+			o.Repositories = append(o.Repositories, AdoptionRepo(r))
 		}
-		o.Adoptions, err = adoptionsOf(ctx, tx, "application_element_id = $1", appID)
+		o.Adoptions, err = adoptionsByApplication(ctx, tx, appID)
 		return err
 	})
 	if err != nil {
@@ -247,15 +220,14 @@ func (s *Service) RepositorySearch(ctx context.Context, tenantID, q string) ([]A
 	out := []AdoptionRepo{}
 	q = strings.TrimSpace(q)
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `select r.id::text, r.integration_id::text, r.full_name, r.default_branch, false, false, r.archived
-			from connector_repositories r join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active
-			where r.missing_since is null and r.mapping_status <> 'ignored' and r.full_name ilike '%' || $1 || '%'
-			order by lower(r.full_name) limit 20`, strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q))
+		rows, err := githubsql.New(tx).SearchAdoptionRepositories(ctx, strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q))
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[AdoptionRepo])
-		return err
+		for _, r := range rows {
+			out = append(out, AdoptionRepo(r))
+		}
+		return nil
 	})
 	return out, err
 }
@@ -396,16 +368,12 @@ func (s *Service) prepare(ctx context.Context, tenantID string, in AdoptionInput
 			if !validID(in.RepositoryID) {
 				return invalid("repository_id", "repository non valido")
 			}
-			var r AdoptionRepo
-			if err := tx.QueryRow(ctx, `select r.id::text, r.integration_id::text, r.full_name, r.default_branch, false, false, r.archived, r.service_name
-				from connector_repositories r join integrations i on i.tenant_id = r.tenant_id and i.id = r.integration_id and i.active
-				where r.id = $1 and r.missing_since is null`, in.RepositoryID).Scan(&r.ID, &r.IntegrationID, &r.FullName, &r.DefaultBranch, &r.Mapped, &r.Suggested, &r.Archived, &service); err != nil {
-				if errors.Is(err, pgx.ErrNoRows) {
-					return ErrRepoNotFound
-				}
+			r, svc, err := adoptionRepoByID(ctx, tx, in.RepositoryID)
+			if err != nil {
 				return err
 			}
-			repo = &r
+			service = svc
+			repo = r
 			integrationID = r.IntegrationID
 		}
 		profileID := in.ProfileID
@@ -434,7 +402,8 @@ func (s *Service) prepare(ctx context.Context, tenantID string, in AdoptionInput
 			return ErrNoAdoption
 		}
 		spec = def.Adoption
-		return tx.QueryRow(ctx, "select name from pipeline_profiles where id = $1", profileID).Scan(&profName)
+		profName, err = githubsql.New(tx).PipelineProfileName(ctx, profileID)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -599,8 +568,9 @@ func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput)
 	// Una sola pull request aperta per repository.
 	var open int
 	if err := s.o.DB.InTenant(ctx, a.TenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `select count(*) from pipeline_adoptions where integration_id = $1 and lower(repository) = lower($2) and state = 'open'`,
-			p.it.ID, p.pv.Repository).Scan(&open)
+		n, err := githubsql.New(tx).CountOpenAdoptions(ctx, githubsql.CountOpenAdoptionsParams{IntegrationID: &p.it.ID, Repository: p.pv.Repository})
+		open = int(n)
+		return err
 	}); err != nil {
 		return nil, err
 	}
@@ -659,47 +629,11 @@ func (s *Service) OpenAdoptionPR(ctx context.Context, a Actor, in AdoptionInput)
 	rawFiles, _ := json.Marshal(files)
 	var out *AdoptionPR
 	err = s.o.DB.InTenant(context.WithoutCancel(ctx), a.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
-		var id string
-		if err := tx.QueryRow(ctx, `insert into pipeline_adoptions (tenant_id, application_element_id, integration_id, repository, base_branch, branch,
-			pr_number, pr_url, title, state, policy_version, class_key, files, created_by, synced_at)
-			values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11, $12, now()) returning id::text`,
-			p.appUUID, p.it.ID, p.pv.Repository, p.pv.DefaultBranch, branch, pr.Number, pr.HTMLURL, title, p.pol.Version, p.pol.ClassKey, rawFiles,
-			sqlval.Nullable(a.MemberID)).Scan(&id); err != nil {
-			return err
-		}
-		if err := audited(ctx, tx, a, "devsecops.adoption.pr", "pipeline_adoption", id, map[string]any{"repository": p.pv.Repository, "pull_request": pr.Number,
-			"application": p.pol.AppKey, "policy_version": p.pol.Version, "files": len(changed)}); err != nil {
-			return err
-		}
-		list, err := adoptionsOf(ctx, tx, "id = $1", id)
-		if err != nil {
-			return err
-		}
-		if len(list) > 0 {
-			out = &list[0]
-		}
-		return nil
+		var err error
+		out, err = recordAdoption(ctx, tx, a, p, pr, adoptionRecord{branch: branch, title: title, files: rawFiles, changed: len(changed)})
+		return err
 	})
 	return out, err
-}
-
-const selectAdoption = `select id::text, application_element_id::text, integration_id::text, repository, base_branch, branch, pr_number, pr_url, title, state,
-	policy_version, class_key, files, last_error, created_at, synced_at, closed_at from pipeline_adoptions`
-
-func adoptionsOf(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]AdoptionPR, error) {
-	rows, err := tx.Query(ctx, selectAdoption+" where "+where+" order by created_at desc limit 30", args...)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (AdoptionPR, error) {
-		var p AdoptionPR
-		var raw []byte
-		err := r.Scan(&p.ID, &p.ApplicationID, &p.IntegrationID, &p.Repository, &p.BaseBranch, &p.Branch, &p.Number, &p.URL, &p.Title, &p.State,
-			&p.PolicyVersion, &p.Class, &raw, &p.LastError, &p.CreatedAt, &p.SyncedAt, &p.ClosedAt)
-		p.Files = []AdoptedFile{}
-		_ = json.Unmarshal(raw, &p.Files)
-		return p, err
-	})
 }
 
 // ---------------------------------------------------------------------
@@ -718,29 +652,14 @@ func stateOf(p *ghapi.Pull) string {
 // SyncAdoptions rilegge da GitHub lo stato delle pull request aperte di un'applicazione (o
 // di tutte, con appID vuoto). Con force ignora l'intervallo minimo tra due letture.
 func (s *Service) SyncAdoptions(ctx context.Context, tenantID, appID string, force bool) (int, error) {
-	type row struct {
-		id, integration, repo string
-		number                int
-	}
-	var rows []row
-	where := "state = 'open'"
-	var args []any
+	var rows []githubsql.OpenAdoptionsToSyncRow
+	arg := githubsql.OpenAdoptionsToSyncParams{Force: force}
 	if appID != "" {
-		where += " and application_element_id = $1"
-		args = append(args, appID)
-	}
-	if !force {
-		where += " and (synced_at is null or synced_at < now() - interval '1 minute')"
+		arg.ApplicationID = &appID
 	}
 	if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
-		rs, err := tx.Query(ctx, "select id::text, integration_id::text, repository, pr_number from pipeline_adoptions where "+where+" order by synced_at nulls first limit 100", args...)
-		if err != nil {
-			return err
-		}
-		rows, err = pgx.CollectRows(rs, func(r pgx.CollectableRow) (row, error) {
-			var x row
-			return x, r.Scan(&x.id, &x.integration, &x.repo, &x.number)
-		})
+		var err error
+		rows, err = githubsql.New(tx).OpenAdoptionsToSync(ctx, arg)
 		return err
 	}); err != nil || len(rows) == 0 {
 		return 0, err
@@ -753,57 +672,59 @@ func (s *Service) SyncAdoptions(ctx context.Context, tenantID, appID string, for
 	}
 	var results []result
 	for _, r := range rows {
-		cl, ok := clients[r.integration]
+		cl, ok := clients[r.IntegrationID]
 		if !ok {
 			var it *Integration
 			var sec secrets
 			if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true}, func(tx pgx.Tx) error {
 				var err error
-				it, sec, err = s.load(ctx, tx, r.integration)
+				it, sec, err = s.load(ctx, tx, r.IntegrationID)
 				return err
 			}); err == nil {
 				cl, _ = s.client(it.ID, it.Config, sec)
 			}
-			clients[r.integration] = cl
+			clients[r.IntegrationID] = cl
 		}
 		if cl == nil {
-			results = append(results, result{id: r.id, fail: "integrazione non disponibile"})
+			results = append(results, result{id: r.ID, fail: "integrazione non disponibile"})
 			continue
 		}
 		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-		pr, err := cl.GetPull(cctx, r.repo, r.number)
+		pr, err := cl.GetPull(cctx, r.Repository, int(r.PrNumber))
 		cancel()
 		switch {
 		case ghapi.IsNotFound(err):
-			results = append(results, result{id: r.id, pr: &ghapi.Pull{State: "closed"}, fail: "la pull request non esiste più su GitHub"})
+			results = append(results, result{id: r.ID, pr: &ghapi.Pull{State: "closed"}, fail: "la pull request non esiste più su GitHub"})
 		case err != nil:
-			results = append(results, result{id: r.id, fail: err.Error()})
+			results = append(results, result{id: r.ID, fail: err.Error()})
 		default:
-			results = append(results, result{id: r.id, pr: pr})
+			results = append(results, result{id: r.ID, pr: pr})
 		}
 	}
 	err := s.o.DB.InTenant(context.WithoutCancel(ctx), tenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+		q := githubsql.New(tx)
 		for _, r := range results {
 			if r.pr == nil {
-				if _, err := tx.Exec(ctx, "update pipeline_adoptions set last_error = $2, synced_at = now() where id = $1", r.id, clip.Bytes(r.fail, 300)); err != nil {
+				fail := clip.Bytes(r.fail, 300)
+				if err := q.SetAdoptionError(ctx, githubsql.SetAdoptionErrorParams{ID: r.id, LastError: &fail}); err != nil {
 					return err
 				}
 				continue
 			}
 			st := stateOf(r.pr)
-			var closed any
+			var closed *time.Time
 			if st != "open" {
 				switch {
 				case r.pr.MergedAt != nil:
-					closed = *r.pr.MergedAt
+					closed = r.pr.MergedAt
 				case r.pr.ClosedAt != nil:
-					closed = *r.pr.ClosedAt
+					closed = r.pr.ClosedAt
 				default:
-					closed = s.o.Now().UTC()
+					now := s.o.Now().UTC()
+					closed = &now
 				}
 			}
-			if _, err := tx.Exec(ctx, `update pipeline_adoptions set state = $2, closed_at = $3, last_error = $4, synced_at = now(), updated_at = now() where id = $1`,
-				r.id, st, closed, sqlval.Nullable(r.fail)); err != nil {
+			if err := q.SetAdoptionState(ctx, githubsql.SetAdoptionStateParams{ID: r.id, State: st, ClosedAt: closed, LastError: sqlval.OptionalString(r.fail)}); err != nil {
 				return err
 			}
 		}
@@ -815,12 +736,7 @@ func (s *Service) SyncAdoptions(ctx context.Context, tenantID, appID string, for
 // SyncAdoptionsDue aggiorna le pull request aperte di tutti i tenant non lette da più di
 // dieci minuti. Lo chiama il job periodico del connettore.
 func (s *Service) SyncAdoptionsDue(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Owner.Query(ctx, `select distinct tenant_id::text from pipeline_adoptions
-		where state = 'open' and (synced_at is null or synced_at < now() - interval '10 minutes') limit 50`)
-	if err != nil {
-		return 0, err
-	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	tenants, err := githubsql.New(s.o.DB.Owner).AdoptionTenantsDue(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -858,21 +774,26 @@ func (s *Service) adoptionEvent(ctx context.Context, tx pgx.Tx, it *Integration,
 	}
 	pr := &ghapi.Pull{State: p.PullRequest.State, Merged: p.PullRequest.Merged, MergedAt: p.PullRequest.MergedAt, ClosedAt: p.PullRequest.ClosedAt}
 	st := stateOf(pr)
-	var closed any
+	var closed *time.Time
 	if st != "open" {
-		closed = s.o.Now().UTC()
+		now := s.o.Now().UTC()
+		closed = &now
 		if pr.MergedAt != nil {
-			closed = *pr.MergedAt
+			closed = pr.MergedAt
 		} else if pr.ClosedAt != nil {
-			closed = *pr.ClosedAt
+			closed = pr.ClosedAt
 		}
 	}
-	tag, err := tx.Exec(ctx, `update pipeline_adoptions set state = $4, closed_at = $5, synced_at = now(), updated_at = now(), last_error = null
-		where integration_id = $1 and lower(repository) = lower($2) and pr_number = $3`, it.ID, p.Repository.FullName, p.Number, st, closed)
+	number, err := sqlval.Int32(p.Number)
 	if err != nil {
 		return "", err
 	}
-	if tag.RowsAffected() == 0 {
+	n, err := githubsql.New(tx).ApplyAdoptionEvent(ctx, githubsql.ApplyAdoptionEventParams{IntegrationID: &it.ID, State: st, ClosedAt: closed,
+		Repository: p.Repository.FullName, PrNumber: number})
+	if err != nil {
+		return "", err
+	}
+	if n == 0 {
 		return "pull request non aperta da Regia: ignorata", nil
 	}
 	return "stato della pull request aggiornato (" + st + ")", nil

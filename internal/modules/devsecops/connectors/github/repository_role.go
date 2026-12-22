@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/connectors/github/internal/githubsql"
 	"regia/internal/modules/devsecops/contract"
 	"regia/internal/platform/i18n"
 	"strings"
@@ -25,9 +26,7 @@ func initialRole(ctx context.Context, tx pgx.Tx, cur repoRow, in MapInput) error
 
 func saveRole(ctx context.Context, tx pgx.Tx, id string, role contract.RepositoryRole, checks bool) error {
 	// Le impronte di una versione senza ambiente non valgono per un rilascio applicativo.
-	_, err := tx.Exec(ctx, `update connector_repositories set repository_role=$2, documentation_checks=$3,
-  cursors='{}'::jsonb, updated_at=now() where id=$1 and (repository_role,documentation_checks) is distinct from ($2::text,$3::boolean)`, id, role, checks)
-	return err
+	return githubsql.New(tx).SetRepositoryRole(ctx, githubsql.SetRepositoryRoleParams{ID: id, Role: string(role), Checks: checks})
 }
 
 func changeRole(ctx context.Context, tx pgx.Tx, admin bool, in SourceChange) error {
@@ -67,10 +66,9 @@ func (r Repository) lockBinding(ctx context.Context, tx pgx.Tx) error {
 	if r.Application == nil {
 		return engine.ErrConflict
 	}
-	var current bool
-	if err := tx.QueryRow(ctx, `select mapping_status='confirmed' and repository_role=$2 and documentation_checks=$3
- and service_name=$4 and full_name=$5 and application_element_id is not distinct from $6::uuid
- from connector_repositories where id=$1 for update`, r.ID, r.Role, r.DocumentationChecks, r.ServiceName, r.FullName, r.Application.ID).Scan(&current); err != nil {
+	current, err := githubsql.New(tx).RepositoryBindingCurrent(ctx, githubsql.RepositoryBindingCurrentParams{ID: r.ID, Role: string(r.Role),
+		Checks: r.DocumentationChecks, ServiceName: r.ServiceName, FullName: r.FullName, ApplicationID: r.Application.ID})
+	if err != nil {
 		return err
 	}
 	if !current {

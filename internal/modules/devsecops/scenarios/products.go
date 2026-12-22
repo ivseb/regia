@@ -5,6 +5,7 @@ import (
 
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/scenarios/internal/scenariosql"
 )
 
 // Spedizioni online: tre componenti che escono insieme, con develop, integrazione, preproduzione e produzione
@@ -175,8 +176,8 @@ func (l *loader) magazzino() {
 		contract.Stage{Name: "Finestra di rilascio", Kind: "release"}, contract.Stage{Name: "Produzione", Kind: "environment", Ref: "produzione"})
 	l.commits(g, 6, 10)
 	if l.err == nil {
-		var ref string
-		l.fail(l.tx.QueryRow(l.ctx, `select e.ref from elements e join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id where a.tenant_id = app_tenant() and a.code = 'MAG'`).Scan(&ref))
+		ref, err := l.q().ApplicationRefByCode(l.ctx, "MAG")
+		l.fail(err)
 		for _, v := range zip {
 			_, err := l.s.CreateStatement(l.ctx, l.tx, l.actor, devsecops.StatementInput{CVE: v.id, Package: v.pkg, Application: ref, Status: "not_affected",
 				Justification: "vulnerable_code_not_in_execute_path", Note: "La funzione colpita non si usa: gli archivi arrivano già aperti.", Until: l.in(75).Format("2006-01-02")})
@@ -258,9 +259,8 @@ func (l *loader) together() {
 }
 
 func (l *loader) asset(name string) string {
-	var id string
-	l.fail(l.tx.QueryRow(l.ctx, `select e.id::text from elements e join ext_logical_asset x on x.tenant_id = e.tenant_id and x.element_id = e.id
-		where e.tenant_id = app_tenant() and e.title = $1 and e.deleted_at is null limit 1`, name).Scan(&id))
+	id, err := l.q().AssetIDByTitle(l.ctx, name)
+	l.fail(err)
 	return id
 }
 
@@ -273,15 +273,14 @@ func (l *loader) certify() {
 		if l.err != nil {
 			return
 		}
-		var id string
-		l.fail(l.tx.QueryRow(l.ctx, `select r.id::text from releases r join services s on s.tenant_id = r.tenant_id and s.id = r.service_id
-			where r.tenant_id = app_tenant() and s.name = $1 and r.version = $2 order by r.released_at limit 1`, c.service, c.version).Scan(&id))
+		id, err := l.q().ReleaseIDByVersion(l.ctx, scenariosql.ReleaseIDByVersionParams{Service: c.service, Version: c.version})
+		l.fail(err)
 		if l.err != nil {
 			return
 		}
 		at := l.ago(c.days)
 		l.s.Now = func() time.Time { return at }
-		_, err := l.s.CertifyRelease(l.ctx, l.tx, l.actor, id)
+		_, err = l.s.CertifyRelease(l.ctx, l.tx, l.actor, id)
 		l.sent("certificazione", err)
 	}
 }
