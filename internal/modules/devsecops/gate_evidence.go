@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/gatesql"
 	"regia/internal/modules/grc"
 	"regia/internal/platform/sqlval"
 )
@@ -57,26 +58,18 @@ func (s *Service) mapped(ctx context.Context, tx pgx.Tx, sources []string, produ
 	if len(sources) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select m.source, e.ref, m.valid_days
-		from gate_evidence_map m join elements e on e.tenant_id = m.tenant_id and e.id = m.control_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-		where m.source = any($1) and ($2 or not m.production_only) order by m.source, e.number`, sources, production)
+	rows, err := gatesql.New(tx).MappedControls(ctx, gatesql.MappedControlsParams{Sources: sources, Production: production})
 	if err != nil {
 		return nil, err
 	}
-	var src, key string
-	var days *int
-	_, err = pgx.ForEachRow(rows, []any{&src, &key, &days}, func() error {
-		out[src] = append(out[src], controlMap{key, days})
-		return nil
-	})
-	return out, err
+	for _, r := range rows {
+		out[r.Source] = append(out[r.Source], controlMap{r.Ref, r.ValidDays})
+	}
+	return out, nil
 }
 
 func (s *Service) appKey(ctx context.Context, tx pgx.Tx, id string) (string, error) {
-	var k string
-	err := tx.QueryRow(ctx, `select e.ref from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = $1`, id).Scan(&k)
-	return k, err
+	return gatesql.New(tx).ApplicationRef(ctx, id)
 }
 
 // record registra le evidenze di una sorgente raggruppando i controlli per durata di validità.
@@ -222,48 +215,23 @@ type ControlOption struct {
 
 func (s *Service) evidenceConfig(ctx context.Context, tx pgx.Tx) (*EvidenceConfig, error) {
 	cfg := &EvidenceConfig{Items: []EvidenceMapItem{}, Controls: []ControlOption{}, CheckNames: []string{}, Enabled: s.grc != nil}
-	rows, err := tx.Query(ctx, `select m.source, e.ref, e.title, m.valid_days, m.production_only
-		from gate_evidence_map m join elements e on e.tenant_id = m.tenant_id and e.id = m.control_element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id))
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id order by m.source, e.number`)
+	q := gatesql.New(tx)
+	items, err := q.EvidenceMapItems(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var it EvidenceMapItem
-		if err := rows.Scan(&it.Source, &it.Control, &it.ControlTitle, &it.ValidDays, &it.ProductionOnly); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		cfg.Items = append(cfg.Items, it)
+	for _, it := range items {
+		cfg.Items = append(cfg.Items, EvidenceMapItem{Source: it.Source, Control: it.Ref, ControlTitle: it.Title, ValidDays: it.ValidDays, ProductionOnly: it.ProductionOnly})
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	crows, err := tx.Query(ctx, `select e.ref, e.title from elements e
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'control'
-		join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) order by e.number,e.id`)
+	controls, err := q.ControlOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for crows.Next() {
-		var c ControlOption
-		if err := crows.Scan(&c.Key, &c.Title); err != nil {
-			crows.Close()
-			return nil, err
-		}
-		cfg.Controls = append(cfg.Controls, c)
+	for _, c := range controls {
+		cfg.Controls = append(cfg.Controls, ControlOption{Key: c.Ref, Title: c.Title})
 	}
-	if err := crows.Err(); err != nil {
-		return nil, err
-	}
-	nrows, err := tx.Query(ctx, `select distinct lower(c->>'name') from (
-			select checks from releases order by released_at desc limit 300) r, jsonb_array_elements(r.checks) c
-		union select distinct lower(c->>'name') from (select checks from check_runs order by at desc limit 300) k, jsonb_array_elements(k.checks) c
-		order by 1 limit 100`)
-	if err != nil {
-		return nil, err
-	}
-	cfg.CheckNames, err = pgx.CollectRows(nrows, pgx.RowTo[string])
+	// Per i nomi dei controlli si guardano i rilasci e le esecuzioni più recenti, non tutta la storia.
+	cfg.CheckNames, err = q.PipelineCheckNames(ctx)
 	return cfg, err
 }
 
@@ -296,10 +264,7 @@ func (s *Service) SaveEvidenceMap(ctx context.Context, tx pgx.Tx, actor engine.A
 		if it.ValidDays != nil && (*it.ValidDays < 1 || *it.ValidDays > 3650) {
 			return nil, engine.InvalidParams("validation.devsecops.evidence_validity", "items", map[string]any{"row": i + 1}, "riga %d: la validità va da 1 a 3650 giorni", i+1)
 		}
-		var id string
-		err := tx.QueryRow(ctx, `select e.id::text from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
-			join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'control'
-			where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and e.id = element_ref_id($1)`, strings.TrimSpace(it.Control)).Scan(&id)
+		id, err := gatesql.New(tx).ControlByRef(ctx, strings.TrimSpace(it.Control))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.NotFound("items", "", "riga %d: controllo %q inesistente", i+1, it.Control)
 		}
@@ -312,16 +277,17 @@ func (s *Service) SaveEvidenceMap(ctx context.Context, tx pgx.Tx, actor engine.A
 		seen[src+"|"+id] = true
 		rows = append(rows, row{src, id, it.ValidDays, it.ProductionOnly})
 	}
-	if _, err := tx.Exec(ctx, "delete from gate_evidence_map"); err != nil {
+	q := gatesql.New(tx)
+	if err := q.DeleteEvidenceMap(ctx); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
-		if _, err := tx.Exec(ctx, `insert into gate_evidence_map (tenant_id, source, control_element_id, valid_days, production_only, created_by)
-			values (app_tenant(), $1, $2, $3, $4, $5)`, r.source, r.control, r.days, r.prod, sqlval.NullableTrim(actor.MemberID)); err != nil {
+		if err := q.InsertEvidenceMap(ctx, gatesql.InsertEvidenceMapParams{Source: r.source, ControlElementID: r.control, ValidDays: r.days,
+			ProductionOnly: r.prod, CreatedBy: sqlval.OptionalString(strings.TrimSpace(actor.MemberID))}); err != nil {
 			return nil, err
 		}
 	}
-	if err := auditEvent(ctx, tx, actor, "devsecops.gate_evidence_map", "gate_evidence_map", "", map[string]any{"items": len(rows)}); err != nil {
+	if err := gateAuditPayload(ctx, tx, actor, "devsecops.gate_evidence_map", "gate_evidence_map", "", gateEvidenceMapAudit{Items: len(rows)}); err != nil {
 		return nil, err
 	}
 	return s.evidenceConfig(ctx, tx)

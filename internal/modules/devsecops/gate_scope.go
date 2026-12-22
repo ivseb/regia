@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/gatesql"
 )
 
 // Un via libera eccezionale copre soltanto i motivi che sono stati esaminati.
@@ -52,17 +54,14 @@ func (g *gateCtx) seal(ctx context.Context, tx pgx.Tx, out *GateOutcome) error {
 func (g *gateCtx) reportIssues(ctx context.Context, tx pgx.Tx, p vulnParams, versions []string) (map[string][]string, error) {
 	problems := map[string][]string{}
 	seen := map[string][]string{}
-	rows, err := tx.Query(ctx, `select distinct on(r.service_id,r.scanner) r.service_id::text,r.scanner,r.scanned_at,r.digest,r.id::text
- from unnest($1::uuid[],$2::text[]) v(sid,ver) join vuln_reports r on r.service_id=v.sid and lower(r.version)=lower(v.ver)
- order by r.service_id,r.scanner,r.scanned_at desc,r.received_at desc,r.id desc`, g.svcIDs, versions)
+	rows, err := gatesql.New(tx).LatestReportsByService(ctx, gatesql.LatestReportsByServiceParams{ServiceIds: g.svcIDs, Versions: versions})
 	if err != nil {
 		return nil, err
 	}
-	var id, source, digest, ref string
-	var at time.Time
-	_, err = pgx.ForEachRow(rows, []any{&id, &source, &at, &digest, &ref}, func() error {
+	for _, r := range rows {
+		id, source, at, digest := r.ServiceID, r.Scanner, r.ScannedAt, r.Digest
 		seen[id] = append(seen[id], strings.ToLower(source))
-		g.evidence = append(g.evidence, ref)
+		g.evidence = append(g.evidence, r.ID)
 		if at.After(g.now.Add(time.Minute)) {
 			problems[id] = append(problems[id], source+" · data futura")
 		} else if p.MaxAgeDays > 0 && at.Before(g.now.Add(-time.Duration(p.MaxAgeDays)*24*time.Hour)) {
@@ -71,10 +70,6 @@ func (g *gateCtx) reportIssues(ctx context.Context, tx pgx.Tx, p vulnParams, ver
 		if (p.RequireDigest || g.in.Digest != "" && digest != "") && !strings.EqualFold(digest, g.in.Digest) {
 			problems[id] = append(problems[id], source+" · impronta mancante o diversa")
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 	for _, id := range g.svcIDs {
 		for _, src := range p.Sources {

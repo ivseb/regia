@@ -15,6 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/contract"
+	"regia/internal/modules/devsecops/internal/gatesql"
 	"regia/internal/modules/requirements"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
@@ -126,19 +127,13 @@ type gateCtx struct {
 }
 
 func (s *Service) elementRefByID(ctx context.Context, tx pgx.Tx, id string) (GateRef, error) {
+	row, err := gatesql.New(tx).ElementRefByID(ctx, id)
 	var g GateRef
-	var code *string
-	var typeKey string
-	err := tx.QueryRow(ctx, `select e.id::text, e.ref, a.code, e.title, t.key
-		from elements e join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
-		left join ext_application a on a.tenant_id = e.tenant_id and a.element_id = e.id where e.id = $1`, id).Scan(&g.ID, &g.Key, &code, &g.Title, &typeKey)
 	if err != nil {
 		return g, err
 	}
-	if code != nil {
-		g.Code = *code
-	}
+	g = GateRef{ID: row.ID, Key: row.Ref, Title: row.Title, Code: sqlval.Deref(row.Code)}
+	typeKey := row.Key
 	// Applicazione e richiesta si aprono sul gate; un change sulla sua scheda (la finestra e l'autorizzazione stanno lì).
 	tab := "gate"
 	if typeKey == "change" {
@@ -170,19 +165,15 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	g.in.Application, g.in.Change, g.in.Request = clip(in.Application, 200), clip(in.Change, 120), clip(in.Request, 120)
 	var svcApp string
 	if g.in.Service != "" {
-		var sid string
-		var app *string
-		err := tx.QueryRow(ctx, "select id::text, application_element_id::text from application_release_services where lower(name) = lower($1)", g.in.Service).Scan(&sid, &app)
+		svc, err := gatesql.New(tx).ServiceByName(ctx, g.in.Service)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, engine.InvalidValue("service", "servizio sconosciuto: %s", g.in.Service)
 		}
 		if err != nil {
 			return nil, err
 		}
-		g.svcIDs, g.svcName[sid] = []string{sid}, g.in.Service
-		if app != nil {
-			svcApp = *app
-		}
+		g.svcIDs, g.svcName[svc.ID] = []string{svc.ID}, g.in.Service
+		svcApp = sqlval.Deref(svc.ApplicationElementID)
 	}
 	if g.in.Application != "" {
 		id, err := appByRef(ctx, tx, g.in.Application)
@@ -212,17 +203,13 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	}
 	// Servizi dell'applicazione sulla pipeline, se non indicato.
 	if len(g.svcIDs) == 0 {
-		rows, err := tx.Query(ctx, "select id::text, name from application_release_services where archived_at is null and application_element_id = $1 and first_seen_at is not null order by name", g.appID)
+		services, err := gatesql.New(tx).PipelineServices(ctx, g.appID)
 		if err != nil {
 			return nil, err
 		}
-		var id, name string
-		if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error {
-			g.svcIDs = append(g.svcIDs, id)
-			g.svcName[id] = name
-			return nil
-		}); err != nil {
-			return nil, err
+		for _, sv := range services {
+			g.svcIDs = append(g.svcIDs, sv.ID)
+			g.svcName[sv.ID] = sv.Name
 		}
 	}
 	// Richiesta: dalla chiave, dal numero di change o dal campo configurato.
@@ -275,11 +262,7 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 }
 
 func requestByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
-	var id string
-	err := tx.QueryRow(ctx, `select e.id::text from elements e
-		join spaces s on s.tenant_id = e.tenant_id and s.id = e.space_id
-		join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'business_request'
-		where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and (e.id::text = $1 or e.id = element_ref_id($1)) limit 1`, ref).Scan(&id)
+	id, err := gatesql.New(tx).RequestByRef(ctx, ref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -290,8 +273,7 @@ func requestByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 // una richiesta o il campo configurato nelle impostazioni.
 func (s *Service) requestOfChange(ctx context.Context, tx pgx.Tx, number string) (string, error) {
 	n := normChange(number)
-	var id *string
-	err := tx.QueryRow(ctx, "select request_element_id::text from changes where number = $1 or $1 = any(aliases) limit 1", n).Scan(&id)
+	id, err := gatesql.New(tx).RequestOfChange(ctx, n)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
@@ -650,15 +632,13 @@ func (s *Service) ruleVulnerabilities(ctx context.Context, tx pgx.Tx, g *gateCtx
 	if g.in.Version != "" && len(g.svcIDs) == 1 {
 		versions[0] = g.in.Version
 	} else {
-		rows, err := tx.Query(ctx, `select distinct on (service_id) service_id::text, version from vuln_reports
-			where service_id = any($1) order by service_id, scanned_at desc`, g.svcIDs)
+		rows, err := gatesql.New(tx).LatestReportVersions(ctx, g.svcIDs)
 		if err != nil {
 			return nil, err
 		}
 		latest := map[string]string{}
-		var sid, ver string
-		if _, err := pgx.ForEachRow(rows, []any{&sid, &ver}, func() error { latest[sid] = ver; return nil }); err != nil {
-			return nil, err
+		for _, r := range rows {
+			latest[r.ServiceID] = r.Version
 		}
 		for i, id := range g.svcIDs {
 			versions[i] = latest[id]
@@ -764,23 +744,13 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 		return []GateReason{g.reason(r, "fail", "Perimetro del change modificato. Serve una nuova autorizzazione.", "")}, nil
 	}
 	if ca.Authorized() && ca.Revision > 0 {
-		var allowed bool
 		var svc string
 		if len(g.svcIDs) == 1 {
 			svc = g.svcIDs[0]
 		}
-		err := tx.QueryRow(ctx, `select
-    (snapshot->'apps') ? $3
-    and not exists (select from change_artifacts a where a.change_id=$1 and a.revision=$2 and a.svc::text=$4 and a.version=$5 and a.digest<>$7 and ($7<>'' or not $8))
-    and not exists (select from jsonb_array_elements(snapshot->'targets') t where t->>'app'=$3 and t->>'svc'=$4 and t->>'version'=$5 and coalesce(t->>'digest','')<>'' and t->>'digest'<>$7 and ($7<>'' or not $8))
-    and not exists(select from change_scope_bindings b where b.change_id=$1 and b.revision=$2 and b.app::text=$3
-     and ($4='' or b.svc::text=$4) and (b.version<>$5 or $4=''))
-    and (not exists(select from jsonb_array_elements(snapshot->'targets') t where t->>'app'=$3)
-     or exists(select from jsonb_array_elements(snapshot->'targets') t where t->>'app'=$3
-      and (t->>'svc' is null or t->>'svc'=$4) and t->>'version'=$5
-      and (t->>'origin'<>'plan' or t->>'env'='' or lower(t->>'env')=$6)))
-    from change_scope_revisions where change_id=$1 and revision=$2 and superseded_at is null and granted_at is not null`,
-			ca.ID, ca.Revision, g.appID, svc, g.in.Version, g.env, g.in.Digest, g.in.Prova).Scan(&allowed)
+		// La revisione viene dal database, non dalla richiesta.
+		allowed, err := gatesql.New(tx).ChangeScopeAllowed(ctx, gatesql.ChangeScopeAllowedParams{ChangeID: ca.ID, Revision: int32(ca.Revision), AppID: g.appID,
+			ServiceID: svc, Version: g.in.Version, Env: g.env, Digest: g.in.Digest, Probe: g.in.Prova})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
@@ -825,8 +795,8 @@ func (s *Service) ruleChange(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 			msg = fmt.Sprintf("Il change %s è autorizzato (%s: %s, il %s).", ca.Number, changeViaLabel(ca.Via), ca.Ref, day)
 		case ca.AuthorizedBy != nil:
 			// Il riferimento di una decisione è un identificativo interno: si dice chi ha approvato.
-			var who string
-			if err := tx.QueryRow(ctx, `select coalesce(display_name, '') from members where id = $1::uuid`, *ca.AuthorizedBy).Scan(&who); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			who, err := gatesql.New(tx).MemberNameOrEmpty(ctx, *ca.AuthorizedBy)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return nil, err
 			}
 			if who != "" {
@@ -939,25 +909,19 @@ func changeNumbers(ctx context.Context, tx pgx.Tx, g *gateCtx) ([]string, error)
 	if n := normChange(g.in.Change); n != "" {
 		numbers = append(numbers, n)
 	}
-	rows, err := tx.Query(ctx, `select c.number, c.aliases from changes c
-		where ($1 <> '' and (c.number = $1 or $1 = any(c.aliases))) or ($2 <> '' and c.request_element_id::text = $2)`, normChange(g.in.Change), g.reqID)
+	rows, err := gatesql.New(tx).ChangeNumbers(ctx, gatesql.ChangeNumbersParams{Number: normChange(g.in.Change), RequestID: g.reqID})
 	if err != nil {
 		return nil, err
 	}
-	var num string
-	var als []string
-	if _, err := pgx.ForEachRow(rows, []any{&num, &als}, func() error {
-		if !slices.Contains(numbers, num) {
-			numbers = append(numbers, num)
+	for _, r := range rows {
+		if !slices.Contains(numbers, r.Number) {
+			numbers = append(numbers, r.Number)
 		}
-		for _, a := range als {
+		for _, a := range r.Aliases {
 			if !slices.Contains(numbers, a) {
 				numbers = append(numbers, a)
 			}
 		}
-		return nil
-	}); err != nil {
-		return nil, err
 	}
 	return numbers, nil
 }
@@ -969,17 +933,14 @@ func serviceNowChange(ctx context.Context, tx pgx.Tx, g *gateCtx) (*snChange, er
 	if err != nil || len(numbers) == 0 {
 		return nil, err
 	}
-	var sn snChange
-	err = tx.QueryRow(ctx, `select x.number, x.state, x.approval, x.url from servicenow_changes x
-		join integrations i on i.tenant_id = x.tenant_id and i.id = x.integration_id and i.active
-		where upper(x.number) = any($1) order by x.sys_updated_on desc limit 1`, numbers).Scan(&sn.number, &sn.state, &sn.approval, &sn.url)
+	row, err := gatesql.New(tx).ServiceNowChange(ctx, numbers)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &sn, nil
+	return &snChange{number: row.Number, state: row.State, approval: row.Approval, url: row.Url}, nil
 }
 
 // ellipsis aggiunge i puntini se clip ha tagliato il testo.
@@ -1192,19 +1153,10 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	}
 	out := []GateReason{}
 	for _, id := range g.svcIDs {
-		var raw []byte
 		if p.RequireCommit && (len(g.svcIDs) != 1 || g.in.Commit == "") {
 			return []GateReason{g.reason(r, "fail", "Indica il servizio e il commit da verificare.", link)}, nil
 		}
-		var commit, run string
-		var at time.Time
-		q := "select checks, commit,id::text,at from check_runs where service_id = $1 order by (pull_request is null) desc, at desc limit 1"
-		args := []any{id}
-		if g.in.Commit != "" {
-			q = "select checks, commit,id::text,at from check_runs where service_id = $1 and commit = $2 order by at desc limit 1"
-			args = append(args, g.in.Commit)
-		}
-		err := tx.QueryRow(ctx, q, args...).Scan(&raw, &commit, &run, &at)
+		run, err := latestCheckRun(ctx, tx, id, g.in.Commit)
 		if errors.Is(err, pgx.ErrNoRows) {
 			out = append(out, g.reason(r, "fail", "Nessun esito dei controlli per "+g.svcName[id]+commitText(g.in.Commit)+".", link))
 			continue
@@ -1212,8 +1164,9 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 		if err != nil {
 			return nil, err
 		}
+		raw, commit, at := run.Checks, run.Commit, run.At
 		hash := sha256.Sum256(raw)
-		g.evidence = append(g.evidence, run+"|"+at.UTC().Format(time.RFC3339Nano)+"|"+hex.EncodeToString(hash[:]))
+		g.evidence = append(g.evidence, run.ID+"|"+at.UTC().Format(time.RFC3339Nano)+"|"+hex.EncodeToString(hash[:]))
 		if at.After(g.now.Add(time.Minute)) || p.MaxAgeDays > 0 && at.Before(g.now.Add(-time.Duration(p.MaxAgeDays)*24*time.Hour)) {
 			out = append(out, g.reason(r, "fail", "La data dei controlli è futura o supera il limite consentito.", link))
 			continue
@@ -1241,6 +1194,17 @@ func (s *Service) ruleChecks(ctx context.Context, tx pgx.Tx, g *gateCtx, r GateR
 	return collapse(g, r, out), nil
 }
 
+// latestCheckRun legge l'ultima esecuzione dei controlli del servizio; con un commit indicato, l'ultima di quel commit.
+// Senza commit si preferisce l'esecuzione che non viene da una pull request.
+func latestCheckRun(ctx context.Context, tx pgx.Tx, serviceID, commit string) (gatesql.LatestCheckRunRow, error) {
+	q := gatesql.New(tx)
+	if commit == "" {
+		return q.LatestCheckRun(ctx, serviceID)
+	}
+	row, err := q.CheckRunByCommit(ctx, gatesql.CheckRunByCommitParams{ServiceID: serviceID, Commit: commit})
+	return gatesql.LatestCheckRunRow(row), err
+}
+
 func commitText(c string) string {
 	if c == "" {
 		return ""
@@ -1250,6 +1214,17 @@ func commitText(c string) string {
 
 // ---------------------------------------------------------------------------
 // Registrazione della decisione
+
+// gateDecisionActivity è il dato della storia dell'applicazione e della richiesta per una decisione del gate.
+type gateDecisionActivity struct {
+	Environment string `json:"environment"`
+	Result      string `json:"result"`
+	RawResult   string `json:"raw_result"`
+	Version     string `json:"version"`
+	Decision    string `json:"decision"`
+	Mode        string `json:"mode"`
+	Override    string `json:"override,omitempty"`
+}
 
 // Decide valuta il gate e registra la decisione: esito, motivi, audit e storia dell'applicazione
 // e della richiesta. Le chiamate identiche entro cinque minuti valgono una sola decisione.
@@ -1276,9 +1251,8 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 	}
 	h := sha256.Sum256([]byte(strings.Join([]string{g.appID, strings.Join(g.svcIDs, ","), g.in.Digest, g.overrideScope, g.env, g.in.Version, g.in.Commit, normChange(g.in.Change), reqID, out.Result, out.RawResult, string(reasons)}, "\x00")))
 	digest := hex.EncodeToString(h[:])
-	var existing string
-	err = tx.QueryRow(ctx, `select id::text from gate_decisions where application_element_id = $1 and digest = $2 and created_at > now() - interval '5 minutes'
-		order by created_at desc limit 1`, g.appID, digest).Scan(&existing)
+	gq := gatesql.New(tx)
+	existing, err := gq.RecentDecision(ctx, gatesql.RecentDecisionParams{ApplicationElementID: g.appID, Digest: digest})
 	if err == nil {
 		out.DecisionID = existing
 		return out, nil
@@ -1287,25 +1261,24 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 		return nil, err
 	}
 	id := db.NewID()
-	var svc any
-	if len(g.svcIDs) == 1 {
-		svc = g.svcIDs[0]
-	}
-	var overrideID any
+	var overrideID *string
 	if out.Override != nil {
-		overrideID = out.Override.ID
+		overrideID = &out.Override.ID
 	}
-	if _, err := tx.Exec(ctx, `insert into gate_decisions (tenant_id, id, application_element_id, request_element_id, service_id, environment, version, commit,
-		change_number, outcome, raw_outcome, mode, overridden, override_id, reasons, digest, actor_member_id,artifact_digest,override_scope)
-		values (app_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,$17,$18)`,
-		id, g.appID, sqlval.NullableTrim(reqID), svc, g.env, sqlval.NullableTrim(g.in.Version), sqlval.NullableTrim(g.in.Commit), sqlval.NullableTrim(normChange(g.in.Change)),
-		out.Result, out.RawResult, out.Mode, out.Overridden, overrideID, reasons, digest, sqlval.NullableTrim(actor.MemberID), sqlval.NullableTrim(g.in.Digest), sqlval.NullableTrim(g.overrideScope)); err != nil {
+	var svc *string
+	if len(g.svcIDs) == 1 {
+		svc = &g.svcIDs[0]
+	}
+	if err := gq.InsertDecision(ctx, gatesql.InsertDecisionParams{ID: id, ApplicationID: g.appID, RequestID: sqlval.OptionalString(reqID), ServiceID: svc,
+		Environment: g.env, Version: sqlval.OptionalString(g.in.Version), Commit: sqlval.OptionalString(g.in.Commit), ChangeNumber: sqlval.OptionalString(normChange(g.in.Change)),
+		Outcome: out.Result, RawOutcome: out.RawResult, Mode: out.Mode, Overridden: out.Overridden, OverrideID: overrideID, Reasons: reasons, Digest: digest,
+		ActorMemberID: sqlval.OptionalString(strings.TrimSpace(actor.MemberID)), ArtifactDigest: sqlval.OptionalString(g.in.Digest), OverrideScope: sqlval.OptionalString(g.overrideScope)}); err != nil {
 		return nil, err
 	}
 	out.DecisionID = id
-	payload := map[string]any{"environment": g.env, "result": out.Result, "raw_result": out.RawResult, "version": g.in.Version, "decision": id, "mode": out.Mode}
+	payload := gateDecisionActivity{Environment: g.env, Result: out.Result, RawResult: out.RawResult, Version: g.in.Version, Decision: id, Mode: out.Mode}
 	if out.Overridden {
-		payload["override"] = out.Override.ID
+		payload.Override = out.Override.ID
 	}
 	for _, el := range []string{g.appID, reqID} {
 		if el == "" {
@@ -1315,9 +1288,9 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actor engine.Actor, in 
 			return nil, err
 		}
 	}
-	auditPayload := map[string]any{"application": g.appID, "request": reqID, "environment": g.env, "version": g.in.Version, "commit": g.in.Commit,
-		"change": g.in.Change, "result": out.Result, "raw_result": out.RawResult, "mode": out.Mode, "overridden": out.Overridden, "reasons": len(out.Reasons)}
-	if err := auditEvent(ctx, tx, actor, "devsecops.gate", "gate_decision", id, auditPayload); err != nil {
+	auditPayload := gateDecisionAudit{Application: g.appID, Request: reqID, Environment: g.env, Version: g.in.Version, Commit: g.in.Commit,
+		Change: g.in.Change, Result: out.Result, RawResult: out.RawResult, Mode: out.Mode, Overridden: out.Overridden, Reasons: len(out.Reasons)}
+	if err := gateAuditPayload(ctx, tx, actor, "devsecops.gate", "gate_decision", id, auditPayload); err != nil {
 		return nil, err
 	}
 	// Una decisione superata davvero (non per override) è un'evidenza dei controlli mappati.

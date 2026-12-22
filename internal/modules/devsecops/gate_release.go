@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/internal/gatesql"
 	"regia/internal/platform/i18n"
 )
 
@@ -106,15 +107,7 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	if err != nil {
 		return nil, false, err
 	}
-	rows, err := tx.Query(ctx, "select name, is_production from environments where not ignored order by ordinal, name")
-	if err != nil {
-		return nil, false, err
-	}
-	type envInfo struct {
-		Name       string
-		Production bool
-	}
-	environments, err := pgx.CollectRows(rows, pgx.RowToStructByPos[envInfo])
+	environments, err := gatesql.New(tx).ActiveEnvironments(ctx)
 	if err != nil {
 		return nil, false, err
 	}
@@ -123,7 +116,7 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 	production := func(name string) bool {
 		for _, e := range environments {
 			if strings.EqualFold(name, e.Name) {
-				return e.Production
+				return e.IsProduction
 			}
 		}
 		return strings.HasPrefix(strings.ToLower(name), "prod")
@@ -136,7 +129,7 @@ func (s *Service) ReleaseGates(ctx context.Context, tx pgx.Tx, actor engine.Acto
 			return want
 		}
 		for _, e := range environments {
-			if e.Production && active(policyFor(policies, e.Name)) {
+			if e.IsProduction && active(policyFor(policies, e.Name)) {
 				return e.Name
 			}
 		}
@@ -252,37 +245,18 @@ func acceptedBy(o *GateOutcome, installed bool, recorded *GateRecorded) *GateAcc
 // un rilascio senza change da uno con change. Valgono gli alias dello stesso
 // change e le decisioni sull'intera applicazione (service_id nullo).
 func (s *Service) recordedReleaseDecision(ctx context.Context, tx pgx.Tx, appID, env string, it ReleaseGateItem) (*GateRecorded, error) {
-	var r GateRecorded
 	var scope *string
 	if it.CheckID != "" || it.Change != "" {
 		change := normChange(it.Change)
 		scope = &change
 	}
-	err := tx.QueryRow(ctx, `with matching_changes as (
-        select id, number, aliases from changes where number = $4 or $4 = any(aliases)
-    ), component as (
-        select id from application_release_services where lower(name) = lower($5)
-    ), deployment as (
-        select max(d.started_at) as installed_at from application_deployments_live d
-        join environments e on e.tenant_id = d.tenant_id and e.id = d.environment_id
-        where d.application_element_id::text = $1 and lower(e.name) = lower($2)
-          and d.version = $3 and d.status = 'succeeded'
-          and ($5 = '' or d.service_id in (select id from component))
-          and ($4::text is null or d.change_id is null or d.change_id in (select id from matching_changes))
-    )
-    select g.outcome, g.overridden, coalesce(g.change_number,''), coalesce(d.installed_at,g.created_at)
-    from gate_decisions g cross join deployment d
-    where g.application_element_id::text = $1 and lower(g.environment) = lower($2) and g.version = $3
-      and ($4::text is null or coalesce(g.change_number,'') = $4
-        or exists (select 1 from matching_changes c where c.number = g.change_number or g.change_number = any(c.aliases)))
-      and ($5 = '' or g.service_id is null or g.service_id in (select id from component))
-      and g.created_at <= coalesce(d.installed_at + interval '10 minutes', 'infinity'::timestamptz)
-    order by g.created_at desc limit 1`, appID, env, it.Version, scope, strings.TrimSpace(it.Service)).Scan(&r.Outcome, &r.Overridden, &r.Change, &r.At)
+	row, err := gatesql.New(tx).RecordedReleaseDecision(ctx, gatesql.RecordedReleaseDecisionParams{
+		AppID: appID, Env: env, Version: it.Version, Change: scope, Service: strings.TrimSpace(it.Service)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &r, nil
+	return &GateRecorded{Outcome: row.Outcome, Overridden: row.Overridden, Change: row.ChangeNumber, At: row.DecidedAt}, nil
 }
