@@ -178,74 +178,94 @@ type escGroup struct {
 func (s *Service) escalate(ctx context.Context, tx pgx.Tx, pol vulns.VulnPolicy, rep *VulnReport) error {
 	now := s.NowUTC()
 	for idx := len(pol.Escalation) - 1; idx >= 0; idx-- {
-		st := pol.Escalation[idx]
-		found, err := pipelinesql.New(tx).EscalationFindings(ctx, pipelinesql.EscalationFindingsParams{Level: int32(idx + 1), Days: int32(st.Days), Now: &now})
-		if err != nil {
+		if err := s.escalateStep(ctx, tx, pol.Escalation[idx], idx, now, rep); err != nil {
 			return err
 		}
-		groups := map[[2]string]*escGroup{}
-		var order [][2]string
-		for _, f := range found {
-			id, app, team, assignee, sev, due := f.ID, f.ApplicationID, f.TeamID, f.AssigneeID, f.Severity, *f.DueAt
-			k := [2]string{app, team}
-			g := groups[k]
-			if g == nil {
-				g = &escGroup{app: app, team: team, first: due}
-				groups[k] = g
-				order = append(order, k)
-			}
-			g.ids = append(g.ids, id)
-			if assignee != "" && !slices.Contains(g.assignees, assignee) {
-				g.assignees = append(g.assignees, assignee)
-			}
-			switch sev {
-			case "critical":
-				g.critical++
-			case "high":
-				g.high++
-			}
-			if due.Before(g.first) {
-				g.first = due
-			}
-			if due.Before(now) && (g.oldest.IsZero() || due.Before(g.oldest)) {
-				g.oldest = due
-			}
-		}
-		for _, k := range order {
-			g := groups[k]
-			q := pipelinesql.New(tx)
-			if err := q.FindingsNoticeLevelSet(ctx, pipelinesql.FindingsNoticeLevelSetParams{Ids: g.ids, Level: int32(idx + 1)}); err != nil {
-				return err
-			}
-			if err := q.EscalationEventsAdd(ctx, pipelinesql.EscalationEventsAddParams{Ids: g.ids, At: pgtype.Timestamptz{Time: now, Valid: true}, Note: st.Name}); err != nil {
-				return err
-			}
-			members, groupIDs, err := s.escalationRecipients(ctx, tx, st, g)
-			if err != nil {
-				return err
-			}
-			rep.Findings += len(g.ids)
-			if len(members) == 0 && len(groupIDs) == 0 {
-				rep.NoRecipients++
-				continue
-			}
-			payload := map[string]any{"count": len(g.ids), "critical": g.critical, "high": g.high, "step": st.Name, "level": idx + 1}
-			if st.Days < 0 {
-				payload["event"] = "vuln_due_soon"
-				payload["due"] = g.first.Format("02/01/2006")
-			} else {
-				payload["event"] = "vuln_overdue"
-				payload["days"] = 0
-				if !g.oldest.IsZero() {
-					payload["days"] = int(now.Sub(g.oldest).Hours() / 24)
-				}
-			}
-			if err := s.NotifyVuln(ctx, tx, g.app, "", members, groupIDs, payload); err != nil {
-				return err
-			}
-			rep.Notifications++
+	}
+	return nil
+}
+
+// escalateStep notifica, per ogni gruppo di vulnerabilità che ha raggiunto il passo, i destinatari del passo.
+func (s *Service) escalateStep(ctx context.Context, tx pgx.Tx, st vulns.EscStep, idx int, now time.Time, rep *VulnReport) error {
+	found, err := pipelinesql.New(tx).EscalationFindings(ctx, pipelinesql.EscalationFindingsParams{Level: int32(idx + 1), Days: int32(st.Days), Now: &now})
+	if err != nil {
+		return err
+	}
+	groups, order := groupEscalation(found, now)
+	for _, k := range order {
+		if err := s.escalateGroup(ctx, tx, st, idx, now, groups[k], rep); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+// groupEscalation raggruppa le vulnerabilità per applicazione e team, nell'ordine in cui compaiono.
+func groupEscalation(found []pipelinesql.EscalationFindingsRow, now time.Time) (map[[2]string]*escGroup, [][2]string) {
+	groups := map[[2]string]*escGroup{}
+	var order [][2]string
+	for _, f := range found {
+		id, app, team, assignee, sev, due := f.ID, f.ApplicationID, f.TeamID, f.AssigneeID, f.Severity, *f.DueAt
+		k := [2]string{app, team}
+		g := groups[k]
+		if g == nil {
+			g = &escGroup{app: app, team: team, first: due}
+			groups[k] = g
+			order = append(order, k)
+		}
+		g.ids = append(g.ids, id)
+		if assignee != "" && !slices.Contains(g.assignees, assignee) {
+			g.assignees = append(g.assignees, assignee)
+		}
+		switch sev {
+		case "critical":
+			g.critical++
+		case "high":
+			g.high++
+		}
+		if due.Before(g.first) {
+			g.first = due
+		}
+		if due.Before(now) && (g.oldest.IsZero() || due.Before(g.oldest)) {
+			g.oldest = due
+		}
+	}
+	return groups, order
+}
+
+// escalateGroup registra il passaggio al livello e avvisa i destinatari di un gruppo.
+func (s *Service) escalateGroup(ctx context.Context, tx pgx.Tx, st vulns.EscStep, idx int, now time.Time, g *escGroup, rep *VulnReport) error {
+	q := pipelinesql.New(tx)
+	if err := q.FindingsNoticeLevelSet(ctx, pipelinesql.FindingsNoticeLevelSetParams{Ids: g.ids, Level: int32(idx + 1)}); err != nil {
+		return err
+	}
+	if err := q.EscalationEventsAdd(ctx, pipelinesql.EscalationEventsAddParams{Ids: g.ids, At: pgtype.Timestamptz{Time: now, Valid: true}, Note: st.Name}); err != nil {
+		return err
+	}
+	members, groupIDs, err := s.escalationRecipients(ctx, tx, st, g)
+	if err != nil {
+		return err
+	}
+	rep.Findings += len(g.ids)
+	if len(members) == 0 && len(groupIDs) == 0 {
+		rep.NoRecipients++
+		return nil
+	}
+	payload := map[string]any{"count": len(g.ids), "critical": g.critical, "high": g.high, "step": st.Name, "level": idx + 1}
+	if st.Days < 0 {
+		payload["event"] = "vuln_due_soon"
+		payload["due"] = g.first.Format("02/01/2006")
+	} else {
+		payload["event"] = "vuln_overdue"
+		payload["days"] = 0
+		if !g.oldest.IsZero() {
+			payload["days"] = int(now.Sub(g.oldest).Hours() / 24)
+		}
+	}
+	if err := s.NotifyVuln(ctx, tx, g.app, "", members, groupIDs, payload); err != nil {
+		return err
+	}
+	rep.Notifications++
 	return nil
 }
 
