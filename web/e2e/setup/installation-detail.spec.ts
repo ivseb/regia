@@ -61,7 +61,9 @@ test("scheda dell'applicazione: installazioni con change ed esposizione, dismiss
   // --- Versioni: la 2.0.0 è solo pubblicata.
   const versioni = page.getByTestId("versioni");
   await expect(versioni.getByRole("listitem").filter({ hasText: "2.0.0" })).toContainText("non gira da nessuna parte");
-  await expect(versioni.getByRole("listitem").filter({ hasText: "1.0.0" })).toContainText("gira in staging, Produzione");
+  await expect(versioni.getByRole("listitem").filter({ hasText: "1.0.0" })).toContainText(
+    "gira in staging, Produzione",
+  );
 
   // --- Esposizione.
   await prod.getByRole("button", { name: "Modifica" }).click();
