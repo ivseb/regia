@@ -8,6 +8,7 @@ import { Tag } from "../../components/adminUi";
 import { environmentName } from "../../components/environments";
 import { giorno } from "../devsecops/parts";
 import {
+  expiryAction,
   askState,
   missing,
   postureApi,
@@ -231,7 +232,7 @@ export function WaiverRow({ w, d, onWaiver }: { w: Waiver; d: Decisions; onWaive
             className={`btn ${w.pending && w.can_decide ? "btn-primary" : ""}`}
             onClick={() => onWaiver(w)}
           >
-            {t(!w.pending ? "posture.a.renew" : w.can_decide ? "posture.a.decide" : "posture.a.view")}
+            {t(!w.pending ? expiryAction(w) : w.can_decide ? "posture.a.decide" : "posture.a.view")}
           </button>
         )
       }

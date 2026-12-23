@@ -56,6 +56,12 @@ export function filterQuery(s: PostureSearch): string {
 }
 export const fromQuery = (q: string): PostureSearch => validatePosture(Object.fromEntries(new URLSearchParams(q)));
 
+/** Il pulsante di un rischio in scadenza dice solo ciò che chi guarda può fare. */
+export function expiryAction(w: Pick<Waiver, "can_renew" | "can_revoke">) {
+  if (!w.can_revoke) return "posture.a.renewOnly";
+  return w.can_renew ? "posture.a.renew" : "posture.a.closeOnly";
+}
+
 /** Le richieste già mostrate accanto a un problema usato in attacchi: non si contano una seconda volta. */
 function besideProblem(o: Posture): Set<string> {
   return new Set(o.exploited.flatMap((x) => x.problems.map((p) => p.waiver ?? "")).filter(Boolean));

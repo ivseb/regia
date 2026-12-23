@@ -153,6 +153,8 @@ export default {
   "posture.a.seen": "Noted",
   "posture.a.control": "Ask for the check",
   "posture.a.renew": "Renew or close",
+  "posture.a.renewOnly": "Renew",
+  "posture.a.closeOnly": "Close the risk",
   "posture.a.path": "Open the application",
   "posture.a.vulns": "Open vulnerabilities",
   "posture.a.more": "More actions for {name}",

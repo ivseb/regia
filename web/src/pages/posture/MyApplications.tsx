@@ -14,6 +14,7 @@ import { LongList } from "./LongList";
 import { DecisionToast, useDecisions, type Decisions } from "./useDecisions";
 import { WaiverDialog } from "./WaiverDialog";
 import {
+  expiryAction,
   hasWork,
   missing,
   ofApp,
@@ -175,7 +176,7 @@ function AppBlock({ a, o, d, onWaiver }: { a: App; o: Posture; d: Decisions; onW
           ) : (
             (w.pending || w.can_renew || w.can_revoke) && (
               <button type="button" className="btn" onClick={() => onWaiver(w)}>
-                {t(!w.pending ? "posture.a.renew" : w.can_decide ? "posture.a.decide" : "posture.a.view")}
+                {t(!w.pending ? expiryAction(w) : w.can_decide ? "posture.a.decide" : "posture.a.view")}
               </button>
             )
           )}

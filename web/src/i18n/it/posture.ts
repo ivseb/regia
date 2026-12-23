@@ -153,6 +153,8 @@ export default {
   "posture.a.seen": "Ho visto",
   "posture.a.control": "Chiedi il controllo",
   "posture.a.renew": "Rinnova o chiudi",
+  "posture.a.renewOnly": "Rinnova",
+  "posture.a.closeOnly": "Chiudi il rischio",
   "posture.a.path": "Apri l'applicazione",
   "posture.a.vulns": "Apri le vulnerabilità",
   "posture.a.more": "Altre azioni per {name}",

@@ -7,6 +7,7 @@ import {
   csv,
   daysUntil,
   expiring,
+  expiryAction,
   filterQuery,
   fromQuery,
   matches,
@@ -79,4 +80,10 @@ test("le date si spostano senza fuso orario", () => {
   assert.equal(addDays("2026-12-30", 3), "2027-01-02");
   assert.equal(daysUntil("2026-12-25", new Date(2026, 11, 22, 23, 30)), 3);
   assert.equal(daysUntil(""), 0);
+});
+
+test("il pulsante di un rischio in scadenza non promette ciò che non si può fare", () => {
+  assert.equal(expiryAction({ can_renew: true, can_revoke: true }), "posture.a.renew");
+  assert.equal(expiryAction({ can_renew: true, can_revoke: false }), "posture.a.renewOnly");
+  assert.equal(expiryAction({ can_renew: false, can_revoke: true }), "posture.a.closeOnly");
 });
