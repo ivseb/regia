@@ -131,6 +131,10 @@ func TestProjectStep5(t *testing.T) {
 	if b == nil || i64(b["approved_cents"]) != 1_000_000 || len(b["budgets"].([]any)) != 1 || b["budgets"].([]any)[0].(map[string]any)["element_key"] != pk {
 		t.Fatalf("budget del progetto: %v", ov["budget"])
 	}
+	const spent = "source=projects&measure=spent&by=project"
+	if d := chartOf(pm, spent); d["whole"] != 1_000_000.0 || chartLocks(d, "spent") {
+		t.Fatalf("grafico del budget: %v", d)
+	}
 	// Il team non vede il budget; il PMO e lo sponsor sì.
 	role(pid, "pmo", guest.member)
 	if g := guest.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"].(map[string]any); g["budget"] == nil {

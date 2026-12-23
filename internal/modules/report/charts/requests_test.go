@@ -89,7 +89,7 @@ func TestSpecValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range []Spec{
-		{Source: "projects", Measure: MeasureCount, By: ByPhase},
+		{Source: SourceProjects, Measure: MeasureCount, By: ByPhase},
 		{Source: SourceVulnerabilities, Measure: MeasureBudget, By: BySeverity},
 		{Source: SourceRequests, Measure: MeasureCount, By: BySeverity},
 		{Source: SourceRequests, Measure: MeasureCount, By: ByPhase, Filter: "x"},

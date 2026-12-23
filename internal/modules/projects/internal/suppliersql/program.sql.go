@@ -63,7 +63,7 @@ func (q *Queries) Programs(ctx context.Context, includeClosed bool) ([]string, e
 }
 
 const projectManager = `-- name: ProjectManager :one
-select m.display_name, exists (select 1 from role_assignments o where o.tenant_id = sh.tenant_id and o.element_id = sh.element_id
+select m.id::text as id, m.display_name, exists (select 1 from role_assignments o where o.tenant_id = sh.tenant_id and o.element_id = sh.element_id
   and o.role_id = sh.role_id and o.member_id = $1::uuid)::boolean as mine
 from role_assignments sh
 join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
@@ -77,6 +77,7 @@ type ProjectManagerParams struct {
 }
 
 type ProjectManagerRow struct {
+	ID          string
 	DisplayName string
 	Mine        bool
 }
@@ -85,7 +86,7 @@ type ProjectManagerRow struct {
 func (q *Queries) ProjectManager(ctx context.Context, arg ProjectManagerParams) (ProjectManagerRow, error) {
 	row := q.db.QueryRow(ctx, projectManager, arg.MemberID, arg.ElementID)
 	var i ProjectManagerRow
-	err := row.Scan(&i.DisplayName, &i.Mine)
+	err := row.Scan(&i.ID, &i.DisplayName, &i.Mine)
 	return i, err
 }
 

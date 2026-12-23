@@ -92,11 +92,15 @@ const (
 
 // Tipi del pacchetto charts che il resto di Regia usa attraverso il modulo.
 type (
-	ChartData   = charts.Data
-	ChartGroup  = charts.Group
-	ChartItem   = charts.Item
-	ChartOption = charts.Option
-	ChartSpec   = charts.Spec
+	ChartData       = charts.Data
+	ChartGroup      = charts.Group
+	ChartHours      = charts.Hours
+	ChartHoursScope = charts.HoursScope
+	ChartItem       = charts.Item
+	ChartOption     = charts.Option
+	ChartProject    = charts.Project
+	ChartRelease    = charts.Release
+	ChartSpec       = charts.Spec
 )
 
 // Costanti del pacchetto charts che il resto di Regia usa attraverso il modulo.
@@ -108,14 +112,24 @@ const (
 	ChartEarlierMonths         = charts.EarlierMonths
 	ChartMaxItems              = charts.MaxItems
 	ChartMeasureAge            = charts.MeasureAge
+	ChartMeasureCost           = charts.MeasureCost
+	ChartMeasureEstimate       = charts.MeasureEstimate
+	ChartOutcomeGood           = charts.OutcomeGood
+	ChartSourceHours           = charts.SourceHours
+	ChartSourceProjects        = charts.SourceProjects
+	ChartSourceReleases        = charts.SourceReleases
+	ChartSourceRequests        = charts.SourceRequests
 	ChartSourceVulnerabilities = charts.SourceVulnerabilities
 )
 
 // Funzioni del pacchetto charts che il resto di Regia usa attraverso il modulo.
 var (
-	ChartFillMonths = charts.FillMonths
-	ChartMonthRange = charts.MonthRange
-	ChartMonthStart = charts.MonthStart
+	ChartFillMonths   = charts.FillMonths
+	ChartFromHours    = charts.HoursChart
+	ChartFromProjects = charts.Projects
+	ChartFromReleases = charts.Releases
+	ChartMonthRange   = charts.MonthRange
+	ChartMonthStart   = charts.MonthStart
 )
 
 // Tipi del pacchetto portal che il resto di Regia usa attraverso il modulo.

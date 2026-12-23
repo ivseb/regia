@@ -147,6 +147,9 @@ func TestProjectBaselines(t *testing.T) {
 		t.Fatalf("change request dentro la tolleranza: %d", n)
 	}
 	ov := admin.do("GET", "/api/v1/projects/"+pk+"/overview", nil, http.StatusOK)["numbers"].(map[string]any)
+	if d := chartOf(admin, "source=projects&measure=late&by=project"); d["count"] != 1.0 || d["total"] != 3.0 {
+		t.Fatalf("grafico del ritardo: %v", d)
+	}
 	if ov["baseline"] != 1.0 || ov["variance_days"] != 3.0 || ov["baseline_end"] != "2027-01-29" || len(ov["over_tolerance"].([]any)) != 0 {
 		t.Fatalf("numeri dentro la tolleranza: %v", ov)
 	}

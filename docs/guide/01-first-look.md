@@ -116,10 +116,12 @@ Il video è precedente a questa pagina. Chi segue richieste, progetti, rilasci o
 
 **Crea grafico** è in alto nella pagina iniziale; quelli già fatti sono in **I miei grafici**.
 
-1. Scegli da dove partire: le richieste aperte o le vulnerabilità aperte. Puoi limitarti a un'unità o a un'applicazione.
-2. Scegli che cosa contare (quante sono, il budget richiesto, da quanto aspettano), come dividerlo (per fase, team, unità, mese…) e come mostrarlo (barre, linea, numero o tabella). Il grafico cambia mentre scegli.
-3. Premi un valore per vedere le voci da cui nasce. **Esporta i dati** scarica i numeri per il foglio di calcolo.
+1. Scegli da dove partire: richieste, progetti e vulnerabilità aperti, rilasci in produzione, ore registrate. Puoi limitarti a un'unità, un programma, un'applicazione o un team; per rilasci e ore scegli anche il periodo.
+2. Scegli che cosa contare (quante sono, il budget richiesto, di quanto slittano i progetti, quanti rilasci sono andati male, le ore rispetto alla stima…), come dividerlo (per fase, team, persona, mese…) e come mostrarlo (barre, linea, numero o tabella). Il grafico cambia mentre scegli.
+3. Premi un valore per vedere le voci da cui nasce. Sotto il grafico una riga dice che cosa è contato e che cosa no. **Esporta i dati** scarica i numeri per il foglio di calcolo.
 4. **Salva**: dai un nome, scegli chi lo vede e in quale vista metterlo. Se lo condividi, ognuno conta solo ciò che può aprire: due persone possono quindi leggere numeri diversi.
+
+Le ore seguono le regole del report ore: ognuno vede le proprie, chi guida un team anche quelle del team, chi segue la finanza o amministra quelle di tutti. Il costo delle ore lo vede solo chi ha accesso alle tariffe; il budget speso, chi può leggere il budget del progetto.
 
 ## Si può configurare
 

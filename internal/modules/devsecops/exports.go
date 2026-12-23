@@ -206,8 +206,9 @@ type (
 
 // Tipi del pacchetto metrics che il resto di Regia usa attraverso il modulo.
 type (
-	DoraSettings = metrics.DoraSettings
-	FixPolicy    = metrics.FixPolicy
+	DoraSettings     = metrics.DoraSettings
+	FixPolicy        = metrics.FixPolicy
+	ProductionDeploy = metrics.ProductionDeploy
 )
 
 // Costanti del pacchetto metrics che il resto di Regia usa attraverso il modulo.

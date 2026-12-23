@@ -114,6 +114,44 @@ func (q *Queries) ElementGone(ctx context.Context, id string) (bool, error) {
 	return not_exists, err
 }
 
+const elementMinutes = `-- name: ElementMinutes :many
+select element_id::text as element_id, sum(minutes)::bigint as minutes from work_logs
+where element_id = any($1::text[]::uuid[])
+  and ($2::text[] is null or member_id = any($2::text[]::uuid[]))
+group by element_id
+`
+
+type ElementMinutesParams struct {
+	Ids    []string
+	People []string
+}
+
+type ElementMinutesRow struct {
+	ElementID string
+	Minutes   int64
+}
+
+// Tutte le ore registrate su queste attività; people limita alle persone che chi guarda può leggere (null: tutte).
+func (q *Queries) ElementMinutes(ctx context.Context, arg ElementMinutesParams) ([]ElementMinutesRow, error) {
+	rows, err := q.db.Query(ctx, elementMinutes, arg.Ids, arg.People)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ElementMinutesRow{}
+	for rows.Next() {
+		var i ElementMinutesRow
+		if err := rows.Scan(&i.ElementID, &i.Minutes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const elementTimeEntries = `-- name: ElementTimeEntries :many
 select w.id::text as id, coalesce(e.ref, '') as element_key, w.member_id::text as member_id, m.display_name as member, to_char(w.work_date, 'YYYY-MM-DD') as date, w.minutes, w.text
 from work_logs w

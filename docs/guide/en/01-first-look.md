@@ -116,10 +116,12 @@ The video predates this page. People who follow requests, projects, releases or 
 
 **Create chart** is at the top of the home page; the ones you made are in **My charts**.
 
-1. Choose where to start: open requests or open vulnerabilities. You can narrow them to one unit or one application.
-2. Choose what to count (how many, the budget requested, how long they have waited), how to split it (by phase, team, unit, month…) and how to show it (bars, line, number or table). The chart changes as you choose.
-3. Press a value to see the items behind it. **Export the data** downloads the numbers for a spreadsheet.
+1. Choose where to start: open requests, projects and vulnerabilities, production releases, logged hours. You can narrow them to one unit, program, application or team; for releases and hours you also choose the period.
+2. Choose what to count (how many, the budget requested, how late projects are, how many releases went wrong, hours against the estimate…), how to split it (by phase, team, person, month…) and how to show it (bars, line, number or table). The chart changes as you choose.
+3. Press a value to see the items behind it. A line below the chart says what is counted and what is not. **Export the data** downloads the numbers for a spreadsheet.
 4. **Save**: give it a name, choose who sees it and which view to put it in. If you share it, each person counts only what they can open, so two people may read different numbers.
+
+Hours follow the rules of the hours report: everyone sees their own, team leads also see their team's, people in finance or administration see everyone's. Only people with access to rates see the cost of hours; the budget spent is visible to those who can read the project's budget.
 
 ## You can configure this
 

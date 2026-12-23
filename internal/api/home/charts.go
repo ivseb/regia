@@ -5,6 +5,7 @@ import (
 	"context"
 	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,31 +17,66 @@ import (
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/report"
 	"regia/internal/platform/auth"
+	"regia/internal/platform/db"
+	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
 
-// chartData calcola un grafico: `source` (requests, vulnerabilities), `measure` (count, budget, age) e `by` (phase,
-// team, unit, month, application, severity) dicono che cosa contare, `filter` limita a un'unità o a un'applicazione,
-// `pick` restringe le voci elencate a un gruppo. Conta solo ciò che chi chiede può aprire.
+// chartModules: il modulo che deve essere acceso per leggere ogni fonte.
+var chartModules = map[string]string{
+	report.ChartSourceRequests:        "demand",
+	report.ChartSourceVulnerabilities: "devsecops",
+	report.ChartSourceReleases:        "devsecops",
+	report.ChartSourceProjects:        "projects",
+	report.ChartSourceHours:           "work",
+}
+
+// chartData calcola un grafico: `source` (requests, vulnerabilities, projects, releases, hours), `measure` e `by`
+// dicono che cosa contare e come dividerlo, `months` (1, 3, 6, 12) il periodo di rilasci e ore, `filter` limita a
+// un'unità, un'applicazione, un programma o un team, `pick` restringe le voci elencate a un gruppo. Conta solo ciò che
+// chi chiede può aprire; il costo delle ore, senza finance.read, resta fra le misure chiuse (`locked`).
 func (s *Server) chartData(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	q := r.URL.Query()
-	spec := report.ChartSpec{Source: q.Get("source"), Measure: q.Get("measure"), By: q.Get("by"), Filter: q.Get("filter"), Pick: q.Get("pick"), Picked: q.Has("pick")}
+	months, _ := strconv.Atoi(q.Get("months"))
+	spec := report.ChartSpec{Source: q.Get("source"), Measure: q.Get("measure"), By: q.Get("by"), Filter: q.Get("filter"), Months: months,
+		Pick: q.Get("pick"), Picked: q.Has("pick")}
 	off, err := s.ModulesOff(r.Context(), p.TenantID)
 	if err != nil {
 		s.EngineError(w, r, err)
 		return
 	}
-	vulns := spec.Source == report.ChartSourceVulnerabilities
-	if (vulns && off["devsecops"]) || (!vulns && off["demand"]) {
+	if off[chartModules[spec.Source]] {
 		shared.WriteProblem(w, r, http.StatusNotFound, "module.disabled", "la fonte del grafico è in un modulo spento per questa organizzazione")
 		return
 	}
-	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (*report.ChartData, error) {
-		if vulns {
-			return s.vulnChart(r.Context(), tx, shared.ActorOf(r, p), spec, !devsecopshttp.SeesVulns(p))
-		}
-		return s.Report.Chart(r.Context(), tx, shared.ActorOf(r, p), spec)
+	actor := shared.ActorOf(r, p)
+	// Le voci di costo si leggono solo in una transazione riservata, e solo con il permesso.
+	cost := spec.Source == report.ChartSourceHours && spec.Measure == report.ChartMeasureCost && actor.Has(rbac.FinanceRead)
+	var out *report.ChartData
+	err = s.DB.InTenant(r.Context(), p.TenantID, db.TenantOpts{ReadOnly: true, Finance: cost}, func(tx pgx.Tx) error {
+		var err error
+		out, err = s.chart(r.Context(), tx, p, actor, spec)
+		return err
 	})
+	if err != nil {
+		s.EngineError(w, r, err)
+		return
+	}
+	shared.WriteJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) chart(ctx context.Context, tx pgx.Tx, p *auth.Principal, actor engine.Actor, spec report.ChartSpec) (*report.ChartData, error) {
+	switch spec.Source {
+	case report.ChartSourceVulnerabilities:
+		return s.vulnChart(ctx, tx, actor, spec, !devsecopshttp.SeesVulns(p))
+	case report.ChartSourceProjects:
+		return s.projectChart(ctx, tx, actor, spec)
+	case report.ChartSourceReleases:
+		return s.releaseChart(ctx, tx, actor, spec)
+	case report.ChartSourceHours:
+		return s.hoursChart(ctx, tx, actor, spec)
+	}
+	return s.Report.Chart(ctx, tx, actor, spec)
 }
 
 // vulnChart calcola un grafico sulle vulnerabilità da correggere. Chi non le legge tutte (followed) conta solo

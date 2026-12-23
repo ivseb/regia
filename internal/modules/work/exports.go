@@ -75,6 +75,8 @@ type (
 
 // Tipi del pacchetto timesheet che il resto di Regia usa attraverso il modulo.
 type (
+	ActivityHours     = timesheet.ActivityHours
+	ActivityQuery     = timesheet.ActivityQuery
 	CellInput         = timesheet.CellInput
 	CellsResult       = timesheet.CellsResult
 	DecideInput       = timesheet.DecideInput

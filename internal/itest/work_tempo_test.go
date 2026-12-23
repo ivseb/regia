@@ -265,6 +265,7 @@ func TestTempoETeam(t *testing.T) {
 		t.Fatalf("raggruppamento per team: %v", r)
 	}
 	dev.do("GET", "/api/v1/work/time/report"+q+"&group=persona", nil, http.StatusUnprocessableEntity)
+	hoursInCharts(t, admin, lead, dev, dev2)
 	// Ogni numero porta alle registrazioni: stesso filtro.
 	recs := admin.do("GET", "/api/v1/work/time/records"+q+"&person="+dev.member+"&element="+s1["id"].(string), nil, http.StatusOK)
 	if recs["count"].(float64) != 5 || recs["total_minutes"].(float64) != 660 {

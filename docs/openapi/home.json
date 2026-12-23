@@ -29,10 +29,31 @@
             },
             "type": "array"
           },
+          "locked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "overlap": {
             "type": "boolean"
           },
+          "part": {
+            "type": "number"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string"
+          },
           "total": {
+            "type": "number"
+          },
+          "unpriced": {
+            "type": "number"
+          },
+          "whole": {
             "type": "number"
           }
         },
@@ -59,7 +80,13 @@
           "label": {
             "type": "string"
           },
+          "part": {
+            "type": "number"
+          },
           "value": {
+            "type": "number"
+          },
+          "whole": {
             "type": "number"
           }
         },
@@ -155,10 +182,16 @@
       },
       "Item": {
         "properties": {
+          "day": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
           "note": {
+            "type": "string"
+          },
+          "page": {
             "type": "string"
           },
           "ref": {
@@ -260,7 +293,7 @@
   "paths": {
     "/api/v1/charts/data": {
       "get": {
-        "description": "Conta solo ciò che chi chiede può aprire.",
+        "description": "Conta solo ciò che chi chiede può aprire; il costo delle ore, senza finance.read, resta fra le misure chiuse (`locked`).",
         "operationId": "home_chartData",
         "parameters": [
           {
@@ -282,6 +315,14 @@
           {
             "in": "query",
             "name": "measure",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "months",
             "required": false,
             "schema": {
               "type": "string"
@@ -366,7 +407,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Calcola un grafico: `source` (requests, vulnerabilities), `measure` (count, budget, age) e `by` (phase, team, unit, month, application, severity) dicono che cosa contare, `filter` limita a un'unità o a un'applicazione, `pick` restringe le voci elencate a un gruppo",
+        "summary": "Calcola un grafico: `source` (requests, vulnerabilities, projects, releases, hours), `measure` e `by` dicono che cosa contare e come dividerlo, `months` (1, 3, 6, 12) il periodo di rilasci e ore, `filter` limita a un'unità, un'applicazione, un programma o un team, `pick` restringe le voci elencate a un gruppo",
         "tags": [
           "home"
         ]

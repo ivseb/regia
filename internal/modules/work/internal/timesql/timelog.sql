@@ -56,3 +56,10 @@ select exists (select 1 from work_logs where member_id = sqlc.arg(member_id) and
 -- name: ElementGone :one
 select not exists (select 1 from elements e left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 	where e.id::text = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') <> 'cancelled');
+
+-- name: ElementMinutes :many
+-- Tutte le ore registrate su queste attività; people limita alle persone che chi guarda può leggere (null: tutte).
+select element_id::text as element_id, sum(minutes)::bigint as minutes from work_logs
+where element_id = any(sqlc.arg(ids)::text[]::uuid[])
+  and (sqlc.narg(people)::text[] is null or member_id = any(sqlc.narg(people)::text[]::uuid[]))
+group by element_id;

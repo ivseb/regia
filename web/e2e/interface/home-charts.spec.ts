@@ -158,3 +158,56 @@ test("la fonte cambia le scelte: le vulnerabilità non hanno un budget", async (
   await expect(page.getByRole("heading", { level: 2, name: "Vulnerabilità aperte per applicazione" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Linea" })).toBeDisabled();
 });
+
+test("progetti e rilasci: si sceglie il periodo e da un valore si arriva alle voci", async ({ page }) => {
+  await login(page, "pmo");
+  await page.goto("/charts/new");
+  const chart = page.getByTestId("chart-preview");
+  await scegli(page.getByLabel("Parti da"), "Progetti aperti");
+  await expect(chart.getByRole("heading", { level: 2, name: "Progetti aperti per andamento" })).toBeVisible();
+  await expect(page.getByLabel("Periodo")).toHaveCount(0);
+  await chart.getByRole("list").first().getByRole("button").first().click();
+  await expect(page.getByTestId("chart-items").getByRole("link").first()).toHaveAttribute("href", /\/e\//);
+
+  await scegli(page.getByLabel("Parti da"), "Rilasci in produzione");
+  await expect(
+    chart.getByRole("heading", { level: 2, name: "Rilasci in produzione per mese, ultimi 12 mesi" }),
+  ).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Linea" })).toBeChecked();
+  await scegli(page.getByLabel("Periodo"), "Ultimi 3 mesi");
+  await page.getByText("Quanti sono andati male", { exact: true }).click();
+  await expect(
+    chart.getByRole("heading", { level: 2, name: "Rilasci andati male per mese, ultimi 3 mesi" }),
+  ).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Com'è andato" })).toBeDisabled();
+  // Il periodo resta nel collegamento: ricaricando si ritrova lo stesso grafico.
+  await page.reload();
+  await expect(
+    chart.getByRole("heading", { level: 2, name: "Rilasci andati male per mese, ultimi 3 mesi" }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expectNoHorizontalScroll(page);
+});
+
+test("ore: ognuno vede le proprie, il costo solo chi ha accesso alle tariffe", async ({ page }) => {
+  await login(page, "dev");
+  await page.goto("/charts/new?source=hours");
+  await expect(page.getByRole("heading", { level: 2, name: "Le mie ore per richiesta, ultimi 3 mesi" })).toBeVisible();
+  await expect(page.getByText("Vedi solo le tue ore.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Quanto costano" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Persona" })).toHaveCount(0);
+  await expect(page.getByLabel("Team", { exact: true })).toHaveCount(0);
+  // Un collegamento ricevuto da chi vede i costi non li apre.
+  await page.goto("/charts/new?source=hours&measure=cost&by=team");
+  await expect(page.getByText("Il costo delle ore lo vede solo chi ha accesso alle tariffe.")).toBeVisible();
+
+  await page.context().clearCookies();
+  await login(page, "finanza");
+  await page.goto("/charts/new?source=hours");
+  await expect(page.getByText("Vedi le ore di tutti.")).toBeVisible();
+  await page.getByText("Quanto costano", { exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Costo delle ore per richiesta, ultimi 3 mesi" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("chart-preview").getByText("€").first()).toBeVisible();
+});

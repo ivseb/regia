@@ -6,7 +6,7 @@ import { useT } from "../../../i18n/react";
 import { fmtNumber } from "../../../i18n/format";
 import type { ChartBy, ChartMeasure, ChartSpec } from "../../../lib/charts";
 import { useStateName } from "../../../lib/stateLabels";
-import { groupName, valueText } from "../../charts/labels";
+import { days, groupName, valueText } from "../../charts/labels";
 import { Figure, Figures, MiniTable, Quiet, TileData } from "./parts";
 
 export const requestChart = (measure: ChartMeasure, by: ChartBy): ChartSpec => ({
@@ -84,7 +84,7 @@ export function RequestsOldest() {
                   {it.title}
                 </Link>,
                 it.note ? state(it.note) : "–",
-                t("charts.days", { count: it.value }),
+                days(it.value),
               ],
             }))}
           />

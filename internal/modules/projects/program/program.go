@@ -38,6 +38,8 @@ type ProgramProject struct {
 	State         string  `json:"state"`
 	StateCategory string  `json:"state_category"`
 	PM            *string `json:"project_manager"`
+	// PMID distingue due project manager con lo stesso nome; non esce nella risposta.
+	PMID string `json:"-"`
 	// Mine: chi legge è project manager di questo progetto.
 	Mine          bool               `json:"mine"`
 	Progress      float64            `json:"progress"`
@@ -188,7 +190,7 @@ func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	pm, err := suppliersql.New(tx).ProjectManager(ctx, suppliersql.ProjectManagerParams{ElementID: el.ID, MemberID: sqlval.OptionalString(actor.MemberID)})
 	if err == nil {
-		pp.PM, pp.Mine = &pm.DisplayName, pm.Mine
+		pp.PM, pp.PMID, pp.Mine = &pm.DisplayName, pm.ID, pm.Mine
 	}
 	return pp, p, n, nil
 }
