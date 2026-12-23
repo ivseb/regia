@@ -159,6 +159,7 @@ func textsRisks() map[string]i18n.Msg {
 		"notify.vuln.vuln_exception_rejected": {It: "Eccezione {exception} su {key} non approvata", En: "Exception {exception} on {key} not approved"},
 		"notify.vuln.vuln_exception_expiring": {It: "L'eccezione {exception} su {key} scade il {until}", En: "Exception {exception} on {key} expires on {until}"},
 		"notify.vuln.vuln_exception_expired":  {It: "Eccezione {exception} su {key} scaduta: le vulnerabilità tornano da correggere", En: "Exception {exception} on {key} expired: the vulnerabilities are to be fixed again"},
+		"notify.vuln.vuln_exception_revoked":  {It: "Eccezione {exception} su {key} chiusa in anticipo: le vulnerabilità tornano da correggere", En: "Exception {exception} on {key} closed early: the vulnerabilities are to be fixed again"},
 		"notify.vuln.security_ask":            {It: "La sicurezza ti ha chiesto qualcosa su {key}: rispondi da «Le mie applicazioni»", En: "Security has asked you something about {key}: answer from “My applications”"},
 		"notify.vuln.closure_waiting":         {It: "{actor} dice che un problema di {key} non conta: serve la tua conferma", En: "{actor} says a problem in {key} does not count: your confirmation is needed"},
 		"notify.vuln.closure_decided":         {It: "{actor} ha risposto sul problema di {key} che avevi dichiarato non contare", En: "{actor} answered about the problem in {key} you had said does not count"},

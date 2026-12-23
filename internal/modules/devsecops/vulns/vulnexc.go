@@ -278,11 +278,36 @@ func (s *Service) RevokeException(ctx context.Context, tx pgx.Tx, actor engine.A
 	if err := s.endException(ctx, tx, actor, id, "revoked", core.Clip(comment, 1000)); err != nil {
 		return nil, err
 	}
+	if err := s.notifyRevoked(ctx, tx, actor, id, exc.Status == "approved"); err != nil {
+		return nil, err
+	}
 	v, err := s.exceptionsByID(ctx, tx, []string{id})
 	if err != nil || len(v) == 0 {
 		return nil, err
 	}
 	return &v[0], nil
+}
+
+// notifyRevoked avvisa chi aveva chiesto l'eccezione; se era già in vigore anche chi guida il team dell'applicazione,
+// perché le vulnerabilità tornano da correggere.
+func (s *Service) notifyRevoked(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, inForce bool) error {
+	exc, err := vulnsql.New(tx).LapsedExceptionDetail(ctx, id)
+	if err != nil {
+		return err
+	}
+	members := []string{}
+	if exc.RequestedBy != nil {
+		members = append(members, *exc.RequestedBy)
+	}
+	if inForce {
+		lead, err := teamLeads(ctx, tx, exc.ApplicationID)
+		if err != nil {
+			return err
+		}
+		members = append(members, lead...)
+	}
+	return s.NotifyVuln(ctx, tx, exc.ApplicationID, actor.MemberID, members, nil,
+		vulnExceptionNotice{Event: "vuln_exception_revoked", Exception: fmt.Sprintf("EV-%d", exc.Number)})
 }
 
 // endException chiude un'eccezione (scaduta o revocata): annulla l'approvazione ancora in

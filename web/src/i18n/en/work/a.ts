@@ -241,6 +241,8 @@ export default {
     "<f>Expiring:</f> exception {exception} on {key} expires on {until}",
   "work.notifications.vuln.vuln_exception_expired":
     "<d>Exception expired:</d> {exception} on {key}, the vulnerabilities need to be fixed again",
+  "work.notifications.vuln.vuln_exception_revoked":
+    "<d>Exception closed early:</d> {exception} on {key}, the vulnerabilities need to be fixed again",
   "work.notifications.vuln.plain": "Vulnerability on {key}",
   "work.notifications.unreadSr": "Unread: ",
   "work.notifications.today": "Today",

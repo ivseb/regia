@@ -238,6 +238,8 @@ export default {
     "<f>In scadenza:</f> l'eccezione {exception} su {key} scade il {until}",
   "work.notifications.vuln.vuln_exception_expired":
     "<d>Eccezione scaduta:</d> {exception} su {key}, le vulnerabilità tornano da correggere",
+  "work.notifications.vuln.vuln_exception_revoked":
+    "<d>Eccezione chiusa in anticipo:</d> {exception} su {key}, le vulnerabilità tornano da correggere",
   "work.notifications.vuln.plain": "Vulnerabilità su {key}",
   "work.notifications.unreadSr": "Non letta: ",
   "work.notifications.today": "Oggi",

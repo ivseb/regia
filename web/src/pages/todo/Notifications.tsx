@@ -572,6 +572,7 @@ export function Describe({ n }: { n: Notification }) {
           );
         case "vuln_exception_rejected":
         case "vuln_exception_expired":
+        case "vuln_exception_revoked":
           return R(`vuln.${ev}`, { exception: str(p.exception) });
       }
       return R("vuln.plain");

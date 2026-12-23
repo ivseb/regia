@@ -75,6 +75,7 @@ func TestSecurityPosture(t *testing.T) {
 	t.Run("dove si usa una libreria", func(t *testing.T) { p.e.retarget(t); p.library(t) })
 	t.Run("report del mese", func(t *testing.T) { p.e.retarget(t); p.monthly(t) })
 	t.Run("altra organizzazione", func(t *testing.T) { p.e.retarget(t); p.isolated(t) })
+	t.Run("deroga chiusa in anticipo", func(t *testing.T) { p.e.retarget(t); p.closedEarly(t) })
 	p.hide(t)
 	t.Run("applicazione riservata", func(t *testing.T) { p.e.retarget(t); p.confidential(t) })
 }
@@ -188,6 +189,18 @@ func (p *postureEnv) waiver(t *testing.T) {
 	}
 	if d := postureList(o, "decided"); len(d) != 1 || d[0]["accepted"] != true || d[0]["by"] == "" {
 		t.Errorf("la decisione non compare fra quelle prese: %v", d)
+	}
+}
+
+// closedEarly: chi l'aveva chiesta e chi guida il team sanno che il problema torna da correggere.
+func (p *postureEnv) closedEarly(t *testing.T) {
+	a := p.e.a
+	p.exec(t, "update ext_application set owner_team_id = (select id from org_units where tenant_id = $1 and name = 'Squadra zeta') where tenant_id = $1 and element_id = '"+p.appID+"'")
+	a.admin.do("POST", "/api/v1/devsecops/vuln/exceptions/"+p.excID+"/revoke", map[string]any{"comment": "La correzione è pronta"}, http.StatusOK)
+	for who, member := range map[string]string{"chi l'aveva chiesta": a.dso.member, "chi guida il team": a.outsider.member} {
+		if n := p.one("select count(*)::text from notifications where tenant_id = $1 and payload->>'event' = 'vuln_exception_revoked' and member_id = '" + member + "'"); n != "1" {
+			t.Errorf("%s non è avvisato: %s", who, n)
+		}
 	}
 }
 
