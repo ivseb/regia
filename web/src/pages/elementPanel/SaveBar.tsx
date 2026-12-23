@@ -114,7 +114,7 @@ export function SaveBar({
   const errors = check.problems.filter((x) => x.level === "error");
   const notes = check.problems.filter((x) => x.level === "warning" && !known.has(x.message));
   const moved = check.moving.reduce((n, m) => n + m.count, 0);
-  const shared = !!(changes.fields || changes.locks || changes.links);
+  const shared = !!(changes.fields || changes.locks || changes.corrections || changes.links);
   return (
     <Bar title={lines.length === 1 ? lines[0] : t("elementPanel.pending", { count: lines.length })}>
       {lines.length > 1 && (

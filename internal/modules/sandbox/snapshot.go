@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -141,6 +142,10 @@ func snapTypes(ctx context.Context, tx pgx.Tx, out Snap) error {
 	if err != nil {
 		return err
 	}
+	corrections, err := snapLockCorrections(ctx, q)
+	if err != nil {
+		return err
+	}
 	types, err := q.ListSnapTypes(ctx)
 	if err != nil {
 		return err
@@ -164,9 +169,35 @@ func snapTypes(ctx context.Context, tx pgx.Tx, out Snap) error {
 			}
 			d["data_locks"] = l
 		}
+		if c := corrections[t.ID]; len(c) > 0 {
+			d["lock_corrections"] = c
+		}
 		out.add(&Obj{Kind: kindType, Key: t.Key, Name: t.Name, Data: d})
 	}
 	return nil
+}
+
+// snapLockCorrections: per tipo, i ruoli che correggono sul posto ogni dato bloccato.
+func snapLockCorrections(ctx context.Context, q *sandboxsql.Queries) (byType, error) {
+	rows, err := q.ListTypeLockCorrections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := byType{}
+	for _, r := range rows {
+		out.put(r.TypeID, r.DataKey, strings.Join(r.Roles, ","))
+	}
+	return out, nil
+}
+
+// byType tiene, per tipo, un valore per ogni dato: è la forma che il confronto legge riga per riga.
+type byType map[string]map[string]any
+
+func (m byType) put(typeID, key string, v any) {
+	if m[typeID] == nil {
+		m[typeID] = map[string]any{}
+	}
+	m[typeID][key] = v
 }
 
 // defaultLocks: i blocchi consigliati dal modulo per il tipo (quelli che valgono senza configurazione).
@@ -185,17 +216,14 @@ func defaultLocks(typeKey string) map[string]any {
 
 // snapTypeLocks legge i blocchi per fase dei dati dei moduli (type_data_locks: dato → fase fino a cui si
 // modifica) e il modo dei predefiniti (type_lock_settings), per id del tipo.
-func snapTypeLocks(ctx context.Context, q *sandboxsql.Queries) (map[string]map[string]any, map[string]string, error) {
-	locks := map[string]map[string]any{}
+func snapTypeLocks(ctx context.Context, q *sandboxsql.Queries) (byType, map[string]string, error) {
+	locks := byType{}
 	rows, err := q.ListTypeDataLocks(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, r := range rows {
-		if locks[r.TypeID] == nil {
-			locks[r.TypeID] = map[string]any{}
-		}
-		locks[r.TypeID][r.DataKey] = r.EditableUntil
+		locks.put(r.TypeID, r.DataKey, r.EditableUntil)
 	}
 	modes := map[string]string{}
 	settings, err := q.ListTypeLockModes(ctx)

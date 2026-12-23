@@ -1,6 +1,7 @@
 // Configurazione → Ambiente di prova: un tenant di prova
 // collegato, con una copia della configurazione, in cui si lavora con le pagine normali; «Promuovi»
 // porta nel principale gli oggetti scelti, con «Cosa cambia» per ognuno. Vedi internal/api/sandbox.go.
+import { roleName } from "../elements/ElementSections";
 import { useState } from "react";
 import { useEnterTenant } from "./useEnterTenant";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -356,6 +357,7 @@ const ATTRS = new Set([
   // Blocchi per fase (migrazione 0181): dei campi e dei dati del modulo, con il modo dei predefiniti.
   "editable_until",
   "data_locks",
+  "lock_corrections",
   "lock_mode",
 ]);
 
@@ -363,12 +365,23 @@ function ChangeLine({ c }: { c: TestChange }) {
   const t = useT();
   const lab = (a: string) => (ATTRS.has(a) ? t(`settings.prova.attr.${a}` as Key) : a);
   let label = lab(c.attr);
-  if (c.attr === "data_locks" && c.sub) {
-    // Blocco per fase di un dato del modulo: «fino a Valutazione» → «fino a Triage» (vuoto = mai bloccato).
-    const until = (v: unknown) => (v ? t("sandbox.block.upTo", { phase: String(v) }) : t("sandbox.block.neverBlocked"));
+  if ((c.attr === "data_locks" || c.attr === "lock_corrections") && c.sub) {
+    // Blocco per fase di un dato del modulo: «fino a Valutazione» → «fino a Triage» (vuoto = mai bloccato);
+    // e come si corregge quando è bloccato (vuoto = si torna indietro di fase).
+    const fix = c.attr === "lock_corrections";
+    const until = (v: unknown) =>
+      fix
+        ? v
+          ? t("sandbox.block.fixHere", { who: String(v).split(",").map(roleName).join(", ") })
+          : t("sandbox.block.fixBack")
+        : v
+          ? t("sandbox.block.upTo", { phase: String(v) })
+          : t("sandbox.block.neverBlocked");
     return (
       <li className="flex flex-col gap-0.5 border-b border-hair pb-2 text-[13px]">
-        <span className="font-semibold">{t("sandbox.block.blocco", { name: c.sub_name || c.sub })}</span>
+        <span className="font-semibold">
+          {t(fix ? "sandbox.block.fix" : "sandbox.block.blocco", { name: c.sub_name || c.sub })}
+        </span>
         <span className="break-words text-muted">
           {t("settings.prova.inMain")}: {until(c.before)}
         </span>

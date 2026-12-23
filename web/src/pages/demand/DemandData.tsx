@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { call, type ElementDetail } from "../../api";
 import { useMe } from "../../shell";
-import { EditLink, readOnlyReason } from "../../components/fields";
+import { EditLink, canCorrectNow, readOnlyReason } from "../../components/fields";
 import { SectionTitle, date, euro, euroRange, firma, useModuleDraft } from "../../components/ui";
 import { EntitySelect, Select } from "../../components/select";
 import { useT } from "../../i18n/react";
@@ -14,6 +14,7 @@ import { driverName } from "../elements/ElementSections";
 import { REMEDY_EVENT, takeRemedy, type RemedyEvent } from "../../components/Remedy";
 import type { ClearNeed, FieldLock } from "../../api/blocksApi";
 import { BlockError, LockNote, Lucchetto, NeedNote, ProposalBlocksElement } from "../../components/Blocks";
+import { DataRows, type DataRow } from "./DataRows";
 import { periodLabel, quarterLabel, quarterOptions } from "./quarters";
 
 const DRIVERS = ["strategic", "regulatory", "operational", "efficiency", "risk"] as const;
@@ -68,7 +69,8 @@ type Form = {
   days: string;
   reason: string;
 };
-type Bozza = Form & { editing: boolean };
+/** only: il dato che si sta correggendo da solo, perché la fase lo blocca ("" = tutti quelli liberi). */
+type Bozza = Form & { editing: boolean; only: string };
 const EMPTY: Form = {
   unit: "",
   driver: "",
@@ -106,19 +108,19 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
   const ref = useRef<HTMLElement>(null);
   // Il modulo aperto e ciò che si sta scrivendo restano cambiando scheda; uscendo dalla pagina
   // con modifiche si chiede conferma (useBozzaModulo).
-  const saved: Bozza = { editing: false, ...(d ? fromDemand(d) : EMPTY) };
+  const saved: Bozza = { editing: false, only: "", ...(d ? fromDemand(d) : EMPTY) };
   const bozza = useModuleDraft<Bozza>(saved, `dati-domanda.${detail.element.id}`, {
-    modified: (b, s) => b.editing && firma({ ...b, editing: false }) !== firma(s),
+    modified: (b, s) => b.editing && firma({ ...b, editing: false, only: "" }) !== firma(s),
   });
-  const { editing, ...f } = bozza.draft;
-  const setF = (next: Form) => bozza.setDraft({ ...next, editing: true });
+  const { editing, only, ...f } = bozza.draft;
+  const setF = (next: Form) => bozza.setDraft({ ...next, editing: true, only });
   const setEditing = (on: boolean) => (on ? bozza.setDraft((b) => ({ ...b, editing: true })) : bozza.discard());
   // «Salvato»: conferma dopo il salvataggio; sparisce alla prossima modifica.
   const [saved2, setSaved2] = useState(false);
-  const open = () => {
+  const open = (one = "") => {
     if (!d || editing) return;
     setSaved2(false);
-    bozza.setDraft({ ...fromDemand(d), editing: true });
+    bozza.setDraft({ ...fromDemand(d), editing: true, only: one });
   };
   // «Aggiorna la stima» dal rimedio di un controllo bloccante (Remedy.tsx): annunciato con la pagina già
   // aperta (evento) o prima che la scheda dei dettagli fosse disegnata (takeRemedy).
@@ -174,18 +176,23 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     },
   });
   if (!d) return null;
+  // Un dato bloccato si corregge anche senza poter modificare il resto: bastano i ruoli scelti per quel dato.
+  const show = editing && (canEdit || !!only);
   // Dati bloccati nella fase della richiesta (blocchi per fase): in sola lettura, con il motivo e il rimedio.
-  // Chi amministra li modifica lo stesso, d'ufficio (engine/by_admin.go): non sono bloccati per lui, una nota lo dice.
-  const allLocks: Record<string, FieldLock> = (d as typeof d & { locks?: Record<string, FieldLock> }).locks ?? {};
-  const locks = Object.fromEntries(Object.entries(allLocks).filter(([, l]) => !l.by_admin)) as Record<
-    string,
-    FieldLock
-  >;
-  const adminLocks = Object.values(allLocks).filter((l) => l.by_admin);
-  const lk = (...keys: string[]) => keys.map((k) => locks[k]).find(Boolean);
+  // Chi li può correggere li apre uno alla volta con «Correggi», e al salvataggio scrive il motivo.
+  const locks: Record<string, FieldLock> = (d as typeof d & { locks?: Record<string, FieldLock> }).locks ?? {};
+  const can = (l: FieldLock) => canCorrectNow(detail, l);
+  const lk = (...keys: string[]) => keys.map((k) => locks[k]).filter(Boolean);
   // Le stime che il processo chiede per una fase già raggiunta: si cambiano, non si svuotano (engine/clear.go).
   const needed: Record<string, ClearNeed> = (d as typeof d & { needed?: Record<string, ClearNeed> }).needed ?? {};
-  const notes = [...new Map(Object.values(locks).map((l) => [l.until, l])).values()];
+  // Una nota per ogni modo di rimediare, con i dati di cui parla.
+  const notes: { lock: FieldLock; names: string[] }[] = [];
+  for (const l of Object.values(locks)) {
+    if (can(l)) continue;
+    const same = notes.find((n) => n.lock.until === l.until && n.lock.correct_by?.join() === l.correct_by?.join());
+    if (same) same.names.push(l.name);
+    else notes.push({ lock: l, names: [l.name] });
+  }
   const refKey = detail.element.key || detail.element.id;
   const approved = approvedAmount(detail);
   const newHigh = kToCents(f.high);
@@ -193,30 +200,47 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     (kToCents(f.low) ?? null) !== (d.estimate_low_cents ?? null) ||
     (newHigh ?? null) !== (d.estimate_high_cents ?? null);
   const over = approved != null && newHigh != null && newHigh > approved ? newHigh - approved : 0;
+  // Mentre si corregge un dato bloccato il motivo lo chiede il dialogo, con l'effetto della correzione.
   const needReason = f.mandatory !== d.is_mandatory || (approved != null && estimateChanged);
-  const rows: [string, string, FieldLock | undefined][] = [
-    [t("work.elementsections.requestingUnit"), d.requesting_unit ?? "—", lk("unit")],
-    [t("work.elementsections.driver"), d.driver ? driverName(d.driver) : "—", lk("driver")],
-    [t("requestData.mandatory"), d.is_mandatory ? t("requestData.yes") : t("requestData.no"), lk("mandatory")],
-    [t("requestData.deadline"), date(d.regulatory_deadline), lk("regulatory_deadline")],
-    [t("work.elementsections.desiredDate"), date(d.desired_date), lk("desired_date")],
-    [t("requestData.period"), periodLabel(d.period_from, d.period_to, t) || "—", lk("period")],
-    [
+  const row = (id: string, name: string, value: string, ...keys: string[]): DataRow => ({
+    id,
+    name,
+    value,
+    locks: lk(...keys),
+  });
+  const days = d.estimate_effort_days;
+  const rows: DataRow[] = [
+    row("unit", t("work.elementsections.requestingUnit"), d.requesting_unit ?? "—", "unit"),
+    row("driver", t("work.elementsections.driver"), d.driver ? driverName(d.driver) : "—", "driver"),
+    row(
+      "mandatory",
+      t("requestData.mandatory"),
+      d.is_mandatory ? t("requestData.yes") : t("requestData.no"),
+      "mandatory",
+    ),
+    row("deadline", t("requestData.deadline"), date(d.regulatory_deadline), "regulatory_deadline"),
+    row("desired", t("work.elementsections.desiredDate"), date(d.desired_date), "desired_date"),
+    row("period", t("requestData.period"), periodLabel(d.period_from, d.period_to, t) || "—", "period"),
+    row(
+      "estimate",
       t("work.elementsections.estimate"),
       euroRange(d.estimate_low_cents, d.estimate_high_cents),
-      lk("estimate_min", "estimate_max"),
-    ],
-    [
+      "estimate_min",
+      "estimate_max",
+    ),
+    row(
+      "days",
       t("work.elementsections.effort"),
-      d.estimate_effort_days != null ? t("work.elementsections.personDays", { count: d.estimate_effort_days }) : "—",
-      lk("person_days"),
-    ],
+      days != null ? t("work.elementsections.personDays", { count: days }) : "—",
+      "person_days",
+    ),
   ];
-  if (approved != null) rows.push([t("requestData.approved"), euro(approved), undefined]);
+  if (approved != null) rows.push(row("approved", t("requestData.approved"), euro(approved)));
   const quarters = quarterOptions(new Date(), [d.period_from, d.period_to]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   // I campi del modulo: quelli modificabili in cima, quelli bloccati dalla fase raccolti sotto, ognuno con il
   // lucchetto e fino a quando si modifica (dopo l'approvazione sono quasi tutti bloccati).
+  const shut = (l: FieldLock | undefined) => !!l && !(only && can(l));
   type Item = {
     id: string;
     lock?: FieldLock;
@@ -226,7 +250,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     control: ReactNode;
     inline?: boolean;
   };
-  const items: Item[] = [
+  const all: Item[] = [
     {
       // L'unità richiedente si cambia qui, insieme agli altri dati: bloccata come loro dalla fase.
       id: "unit",
@@ -237,7 +261,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           kind="unit"
           className="field"
           aria-label={t("work.elementsections.requestingUnit")}
-          disabled={!!locks.unit}
+          disabled={shut(locks.unit)}
           value={f.unit}
           onChange={(v) => setF({ ...f, unit: v })}
           noneLabel="—"
@@ -250,7 +274,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       lock: locks.driver,
       label: t("work.elementsections.driver"),
       control: (
-        <Select className="field" value={f.driver} disabled={!!locks.driver} onChange={set("driver")}>
+        <Select className="field" value={f.driver} disabled={shut(locks.driver)} onChange={set("driver")}>
           <option value="">—</option>
           {DRIVERS.map((k) => (
             <option key={k} value={k}>
@@ -269,7 +293,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           className="field"
           type="date"
           value={f.deadline}
-          disabled={!!locks.regulatory_deadline}
+          disabled={shut(locks.regulatory_deadline)}
           onChange={set("deadline")}
         />
       ),
@@ -283,7 +307,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           className="field"
           type="date"
           value={f.desired}
-          disabled={!!locks.desired_date}
+          disabled={shut(locks.desired_date)}
           onChange={set("desired")}
         />
       ),
@@ -291,13 +315,13 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     // Stima di massima nel tempo: da quale a quale trimestre. Scelto l'inizio, la fine non resta prima.
     {
       id: "from",
-      lock: locks.periodo,
+      lock: locks.period,
       label: t("requestData.periodFrom"),
       control: (
         <Select
           className="field"
           value={f.from}
-          disabled={!!locks.periodo || !!d.period_from_plan}
+          disabled={shut(locks.period) || !!d.period_from_plan}
           onChange={(e) =>
             setF({
               ...f,
@@ -317,13 +341,13 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
     },
     {
       id: "to",
-      lock: locks.periodo,
+      lock: locks.period,
       label: t("requestData.periodTo"),
       control: (
         <Select
           className="field"
           value={f.to}
-          disabled={!!locks.periodo || !!d.period_from_plan}
+          disabled={shut(locks.period) || !!d.period_from_plan}
           onChange={(e) =>
             setF({
               ...f,
@@ -351,7 +375,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
         <input
           type="checkbox"
           checked={f.mandatory}
-          disabled={!!locks.mandatory}
+          disabled={shut(locks.mandatory)}
           onChange={(e) => setF({ ...f, mandatory: e.target.checked })}
         />
       ),
@@ -366,7 +390,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           className="field tabular"
           inputMode="decimal"
           value={f.low}
-          disabled={!!locks.estimate_min}
+          disabled={shut(locks.estimate_min)}
           onChange={set("low")}
         />
       ),
@@ -381,7 +405,7 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           className="field tabular"
           inputMode="decimal"
           value={f.high}
-          disabled={!!locks.estimate_max}
+          disabled={shut(locks.estimate_max)}
           onChange={set("high")}
         />
       ),
@@ -396,14 +420,17 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           className="field tabular"
           inputMode="decimal"
           value={f.days}
-          disabled={!!locks.person_days}
+          disabled={shut(locks.person_days)}
           onChange={set("days")}
         />
       ),
     },
   ];
-  const free = items.filter((x) => !x.lock);
-  const locked = items.filter((x) => x.lock);
+  // Correggendo un dato solo si vede quello (la stima ha più valori); altrimenti i liberi e, sotto, i bloccati.
+  const PARTS: Record<string, string[]> = { period: ["from", "to"], estimate: ["low", "high"] };
+  const items = only ? all.filter((x) => (PARTS[only] ?? [only]).includes(x.id)) : all;
+  const free = items.filter((x) => !x.lock || (only && can(x.lock)));
+  const locked = items.filter((x) => !free.includes(x));
   // Minimo, massimo e giorni sono la stima dei costi: nel modulo stanno insieme, sotto il loro titolo.
   const STIMA = ["low", "high", "days"];
   // Dal trimestre e al trimestre sono la stima nel tempo: insieme anche loro, col loro titolo.
@@ -440,9 +467,9 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
         <label className="flex items-center gap-2">
           {x.control}
           <span>{x.label}</span>
-          {x.lock && <Lucchetto className="text-muted" />}
+          {shut(x.lock) && <Lucchetto className="text-muted" />}
         </label>
-        {x.lock && (
+        {x.lock && shut(x.lock) && (
           <span className="text-[12px] text-muted">{t("requestData.lockedUntil", { until: x.lock.until })}</span>
         )}
       </div>
@@ -450,27 +477,22 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
       <div key={x.id} className={`flex flex-col gap-1 ${x.wide ? "sm:col-span-3" : ""}`}>
         <label className="flex flex-col gap-1">
           <span className="label inline-flex items-center gap-1">
-            {x.lock && <Lucchetto />}
+            {shut(x.lock) && <Lucchetto />}
             {x.label}
           </span>
           {x.control}
         </label>
-        {x.lock && (
+        {x.lock && shut(x.lock) && (
           <span className="text-[12px] text-muted">{t("requestData.lockedUntil", { until: x.lock.until })}</span>
         )}
-        {!x.lock && x.need && <NeedNote need={x.need} elementKey={refKey} compact />}
+        {!shut(x.lock) && x.need && <NeedNote need={x.need} elementKey={refKey} compact />}
       </div>
     );
   return (
     <section ref={ref} className="flex flex-col gap-2" data-rimedio="estimate">
-      <SectionTitle aside={<EditLink on={canEdit && !editing} onClick={open} />}>
+      <SectionTitle aside={<EditLink on={canEdit && !editing} onClick={() => open()} />}>
         {t("work.elementsections.demandData")}
       </SectionTitle>
-      {adminLocks.length > 0 && canEdit && (
-        <p className="m-0 border-l-[3px] border-flag pl-3 text-[12.5px]" data-testid="dati-ufficio">
-          {t("byAdmin.campo.notes", { names: adminLocks.map((l) => l.name).join(", ") })}
-        </p>
-      )}
       {detail.element.type === "business_request" && (
         <ProposalBlocksElement elementKey={refKey} typeKey={detail.element.type} typeName={detail.element.type_name} />
       )}
@@ -480,31 +502,19 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
         </p>
       )}
       {/* Mentre si modifica, l'elenco in sola lettura sparisce: i valori sono già nel modulo. */}
-      {!(editing && canEdit) && (
-        <dl className="m-0 grid grid-cols-[140px_minmax(0,1fr)]">
-          {rows.map(([k, v, lock]) => (
-            <div key={k} className="contents">
-              <dt className="border-b border-hair py-1.5 text-muted">{k}</dt>
-              <dd className="m-0 flex items-baseline gap-1.5 border-b border-hair py-1.5 font-medium tabular">
-                <span>{v}</span>
-                {lock && (
-                  <span
-                    className="text-muted"
-                    title={t("blocks.motivo", { key: refKey, phase: lock.phase, until: lock.until })}
-                  >
-                    <Lucchetto />
-                    <span className="sr-only">
-                      {t("blocks.motivo", { key: refKey, phase: lock.phase, until: lock.until })}
-                    </span>
-                  </span>
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
+      {!show && (
+        <DataRows
+          rows={rows}
+          elementKey={refKey}
+          can={can}
+          onCorrect={(one) => {
+            save.reset();
+            open(one);
+          }}
+        />
       )}
-      {canEdit && !editing && notes.map((l) => <LockNote key={l.until} lock={l} elementKey={refKey} compact />)}
-      {editing && canEdit && (
+      {canEdit && !show && notes.map((n) => <LockNote key={n.lock.key} {...n} elementKey={refKey} compact />)}
+      {show && (
         <form
           className="grid grid-cols-1 gap-3 sm:grid-cols-3"
           aria-label={t("requestData.edit")}
@@ -514,7 +524,10 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
           }}
         >
           {fields(free)}
-          {free.length > 0 && (
+          {only && (
+            <p className="m-0 border-l-[3px] border-flag pl-3 text-[12.5px] sm:col-span-3">{t("correction.hint")}</p>
+          )}
+          {!only && free.length > 0 && (
             <p className="m-0 text-[12.5px] text-muted sm:col-span-3">{t("requestData.clearHint")}</p>
           )}
           {over > 0 && (
@@ -526,10 +539,12 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
               {t("requestData.over", { amount: euro(over), approved: euro(approved ?? 0) })}
             </p>
           )}
-          <label className="flex flex-col gap-1 sm:col-span-3">
-            <span className="label">{needReason ? t("requestData.reasonRequired") : t("requestData.reason")}</span>
-            <textarea className="field min-h-16" required={needReason} value={f.reason} onChange={set("reason")} />
-          </label>
+          {!only && (
+            <label className="flex flex-col gap-1 sm:col-span-3">
+              <span className="label">{needReason ? t("requestData.reasonRequired") : t("requestData.reason")}</span>
+              <textarea className="field min-h-16" required={needReason} value={f.reason} onChange={set("reason")} />
+            </label>
+          )}
           <div className="flex gap-2 sm:col-span-3">
             <button className="btn btn-primary" disabled={save.isPending}>
               {t("work.elementsections.save")}
@@ -553,8 +568,8 @@ export function DemandData({ detail, onDone }: { detail: ElementDetail; onDone: 
               {fields(locked)}
               {canEdit && (
                 <div className="flex flex-col gap-1 sm:col-span-3">
-                  {notes.map((l) => (
-                    <LockNote key={l.until} lock={l} elementKey={refKey} compact />
+                  {notes.map((n) => (
+                    <LockNote key={n.lock.key} {...n} elementKey={refKey} compact />
                   ))}
                 </div>
               )}

@@ -643,6 +643,12 @@
       },
       "FieldAssoc": {
         "properties": {
+          "correct_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "editable_until": {
             "type": "string"
           },
@@ -988,6 +994,15 @@
       "FieldLock": {
         "properties": {
           "by_admin": {
+            "type": "boolean"
+          },
+          "correct_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "correctable": {
             "type": "boolean"
           },
           "field": {
@@ -2525,6 +2540,12 @@
       },
       "TypeLockItem": {
         "properties": {
+          "correct_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "default": {
             "type": "string"
           },
@@ -2581,6 +2602,12 @@
             },
             "type": "array"
           },
+          "responsible": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "type": {
             "$ref": "#/components/schemas/NamedKey"
           }
@@ -2591,6 +2618,7 @@
           "mode",
           "phases",
           "proposal",
+          "responsible",
           "type"
         ],
         "type": "object"
@@ -3088,6 +3116,20 @@
         "required": [
           "dry_run",
           "report"
+        ],
+        "type": "object"
+      },
+      "lockCorrectionRequest": {
+        "properties": {
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
         ],
         "type": "object"
       },
@@ -4399,7 +4441,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Restituisce i campi bloccati di un elemento e l'eventuale proposta di blocco; chi amministra l'organizzazione li vede come modificabili d'ufficio",
+        "summary": "Restituisce i campi bloccati di un elemento, con ciò che chi guarda può farne, e l'eventuale proposta di blocco",
         "tags": [
           "elements"
         ]
@@ -6645,6 +6687,115 @@
           }
         },
         "summary": "Blocca un campo di un tipo di elemento fino alla data indicata e restituisce i blocchi aggiornati",
+        "tags": [
+          "elements"
+        ]
+      }
+    },
+    "/api/v1/types/{key}/locks/{field}/correction": {
+      "put": {
+        "operationId": "elements_setLockCorrection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/lockCorrectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TypeLocks"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Sceglie i ruoli che correggono sul posto un dato bloccato (nessuno: si torna indietro di fase) e restituisce i blocchi aggiornati",
         "tags": [
           "elements"
         ]

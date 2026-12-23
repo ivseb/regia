@@ -68,7 +68,7 @@ func diffData(kind string, before, after map[string]any) []Change {
 		am, aok := a.(map[string]any)
 		byEntry := (bok || b == nil) && (aok || a == nil)
 		switch {
-		case attr == "data_locks" && byEntry:
+		case (attr == "data_locks" || attr == "lock_corrections") && byEntry:
 			out = append(out, diffLocks(attr, bm, am)...)
 		case (attr == "fields" || attr == "options") && byEntry:
 			out = append(out, diffEntries(attr, bm, am)...)
@@ -120,7 +120,7 @@ func nameLocks(typeKey string, changes []Change) {
 		names[d.Key] = d.Name
 	}
 	for i := range changes {
-		if changes[i].Attr == "data_locks" {
+		if changes[i].Attr == "data_locks" || changes[i].Attr == "lock_corrections" {
 			changes[i].SubName = names[changes[i].Sub]
 		}
 	}

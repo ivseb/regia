@@ -194,3 +194,78 @@ test("chi configura solo i processi legge i dati senza cambiarli, chi non config
   await expect(page.getByText("operazione non consentita")).toHaveCount(0);
   await req.dispose();
 });
+
+test("un dato bloccato si corregge con motivazione: si sceglie dal pannello e si fa dalla scheda", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { slug, req } = await ownOrg(playwright, baseURL!);
+  const lead = await addPerson(req, "lead@demo.test", "Rita Manager", ["contributor"]);
+  await addPerson(req, "dev@demo.test", "Dario Lettore", ["editor"]);
+  await call(req, "POST", "/api/v1/org-units", { name: "Vendite", kind: "department" });
+  await call(req, "POST", "/api/v1/org-units", { name: "Sinistri", kind: "department" });
+  const units = await call(req, "GET", "/api/v1/org-units");
+  const vendite = units.items.find((u: { name: string }) => u.name === "Vendite");
+  const made = await call(req, "POST", "/api/v1/demand/requests", {
+    title: "Portale agenti",
+    description: "Serve agli agenti.",
+    driver: "efficiency",
+    requesting_unit_id: vendite.id,
+  });
+
+  await call(req, "PUT", `/api/v1/elements/${made.key}/stakeholders/demand_manager`, {
+    reason: "prova",
+    member_id: lead,
+  });
+
+  // Dal pannello: l'unità si blocca subito e, se è sbagliata, si corregge con motivazione.
+  await login(page, "admin", slug);
+  await page.goto("/settings/elements/business_request?tab=data&open=unit:lock");
+  const row = page.getByTestId("dato").filter({ hasText: "Unità richiedente" });
+  await expect(row).toBeVisible();
+  if (!(await row.getByRole("group", { name: /da quale fase non si cambia/ }).count()))
+    await row
+      .getByRole("button", { name: /Bloccato da|Mai/ })
+      .last()
+      .click();
+  await row.getByRole("radio", { name: "«Triage»", exact: true }).check();
+  await row.getByRole("button", { name: "Se c'è un errore si torna indietro" }).click();
+  const choice = row.getByTestId("se-sbagliato");
+  await choice.getByRole("radio", { name: /^Si corregge con motivazione/ }).check();
+  await expect(choice.getByRole("checkbox", { name: "Demand manager" })).toBeChecked();
+  await expect(choice.getByRole("checkbox", { name: "PMO" })).toBeChecked();
+  expect(await seriousIssues(page)).toEqual([]);
+  await bar(page).getByRole("button", { name: "Metti in vigore" }).click();
+  await expect(bar(page)).toContainText("in vigore.");
+  await call(req, "POST", `/api/v1/elements/${made.id}/transitions`, { to: "Inviata" });
+  await call(req, "POST", `/api/v1/elements/${made.id}/transitions`, { to: "Triage" });
+
+  // Chi non ha il ruolo legge chi può farlo.
+  await login(page, "dev", slug);
+  await page.goto(`/e/${made.key}?tab=details`);
+  await expect(page.getByTestId("dato-unit")).toContainText("Vendite");
+  await expect(page.getByRole("button", { name: "Correggi «Unità richiedente»" })).toHaveCount(0);
+
+  await login(page, "lead", slug);
+  await page.goto(`/e/${made.key}?tab=details`);
+  await page.getByRole("button", { name: "Correggi «Unità richiedente»" }).click();
+  await page.getByLabel("Unità richiedente").click();
+  await page.getByRole("option", { name: /Sinistri/ }).click();
+  await page.getByRole("button", { name: "Salva", exact: true }).click();
+  const dialog = page.getByTestId("correzione-dialogo");
+  await expect(dialog).toContainText("Vendite");
+  await expect(dialog).toContainText("i budget nuovi di questa richiesta attingono da «Sinistri»");
+  await expect(dialog.getByRole("button", { name: "Conferma la correzione" })).toBeDisabled();
+  await dialog.getByLabel("Perché lo correggi").fill("Unità scelta per errore");
+  await dialog.getByRole("button", { name: "Conferma la correzione" }).click();
+  await expect(page.getByTestId("dato-unit")).toContainText("Sinistri");
+  await page.goto(`/e/${made.key}?tab=activity`);
+  await page.getByRole("radio", { name: "Storia" }).check();
+  await expect(
+    page.getByText("ha corretto «Unità richiedente», già bloccato: da «Vendite» a «Sinistri»").first(),
+  ).toBeAttached();
+  const now = await call(req, "GET", `/api/v1/elements/${made.id}`);
+  expect(now.element.state).toBe("Triage");
+  await req.dispose();
+});

@@ -69,8 +69,8 @@ func EnsureFreeze(ctx context.Context, tx pgx.Tx, memberID string) (bool, error)
 
 type budgetOnlyKey struct{}
 
-// BudgetOnly segna nel contesto che la modifica tocca solo i dati di budget della richiesta: quelli restano
-// modificabili anche in portafoglio.
+// BudgetOnly segna nel contesto che la modifica tocca solo ciò che resta aperto anche in portafoglio: i dati di
+// budget, oppure la correzione motivata di un dato bloccato.
 func BudgetOnly(ctx context.Context) context.Context {
 	return context.WithValue(ctx, budgetOnlyKey{}, true)
 }

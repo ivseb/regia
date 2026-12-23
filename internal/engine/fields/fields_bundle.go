@@ -262,9 +262,35 @@ func (s *Service) importAssociations(ctx context.Context, tx pgx.Tx, actor core.
 			EditableUntil: &until, VisibleWhen: a.VisibleWhen, Section: a.Section, Ordinal: &ord}); err != nil {
 			return prefixed(err, path)
 		}
+		if err := s.importCorrection(ctx, tx, actor, bf.Key, a, rep, path); err != nil {
+			return prefixed(err, path)
+		}
 		rep.Associations++
 	}
 	return nil
+}
+
+// importCorrection porta la scelta su come si corregge il campo bloccato. I ruoli che qui non esistono si
+// saltano con un avviso; se non ne resta nessuno, il campo si cambia tornando indietro di fase.
+func (s *Service) importCorrection(ctx context.Context, tx pgx.Tx, actor core.Actor, key string, a FieldAssoc, rep *ImportReport, path func(string) string) error {
+	if len(a.CorrectBy) == 0 {
+		return nil
+	}
+	known, err := fieldsql.New(tx).ElementRoleNames(ctx, a.CorrectBy)
+	if err != nil {
+		return err
+	}
+	roles := make([]string, len(known))
+	for i, r := range known {
+		roles[i] = r.Key
+	}
+	if len(roles) < len(a.CorrectBy) {
+		rep.Warnings = append(rep.Warnings, path("alcuni ruoli che possono correggerlo in «"+a.Type+"» non esistono qui: saltati"))
+	}
+	if len(roles) == 0 {
+		return nil
+	}
+	return s.SetCorrection(ctx, tx, actor, a.Type, key, roles)
 }
 
 // mergeOptions aggiunge le opzioni mancanti (per nome) e aggiorna colore, ordine e

@@ -60,8 +60,11 @@ func (q *Queries) InsertTypeField(ctx context.Context, arg InsertTypeFieldParams
 }
 
 const listFieldAssociations = `-- name: ListFieldAssociations :many
-select tf.field_id, t.id as type_id, t.key, t.name, tf.required, tf.required_from, tf.editable_until, tf.visible_when, tf.section, tf.ordinal
+select tf.field_id, t.id as type_id, t.key, t.name, tf.required, tf.required_from, tf.editable_until, tf.visible_when, tf.section, tf.ordinal,
+    coalesce(c.roles, '{}')::text[] as correct_by
 from type_fields tf join element_types t on t.tenant_id = tf.tenant_id and t.id = tf.type_id
+join field_defs f on f.tenant_id = tf.tenant_id and f.id = tf.field_id
+left join type_lock_corrections c on c.tenant_id = tf.tenant_id and c.type_id = tf.type_id and c.data_key = f.key
 where tf.space_id is null and ($1::text = '' or tf.field_id::text = $1::text)
 order by t.name, tf.ordinal
 `
@@ -77,6 +80,7 @@ type ListFieldAssociationsRow struct {
 	VisibleWhen   string
 	Section       string
 	Ordinal       int32
+	CorrectBy     []string
 }
 
 func (q *Queries) ListFieldAssociations(ctx context.Context, onlyID string) ([]ListFieldAssociationsRow, error) {
@@ -99,6 +103,7 @@ func (q *Queries) ListFieldAssociations(ctx context.Context, onlyID string) ([]L
 			&i.VisibleWhen,
 			&i.Section,
 			&i.Ordinal,
+			&i.CorrectBy,
 		); err != nil {
 			return nil, err
 		}

@@ -14,6 +14,7 @@ import (
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/rbac"
 )
 
 // ProjectLed: il processo che la richiesta segue fa nascere il progetto da solo (una regola con l'azione
@@ -71,7 +72,13 @@ func (s *Server) updateRequest(w http.ResponseWriter, r *http.Request, p *auth.P
 		// In portafoglio il contenuto è fermo, ma il budget si cambia ancora (demand/frozen.go).
 		ctx = demand.BudgetOnly(ctx)
 	}
-	err := s.DB.InTenant(ctx, p.TenantID, db.TenantOpts{}, func(tx pgx.Tx) error {
+	// La finanza serve a dire da quale unità attinge già il budget, quando si corregge l'unità richiedente.
+	err := s.DB.InTenant(ctx, p.TenantID, db.TenantOpts{Finance: p.Can(rbac.FinanceRead)}, func(tx pgx.Tx) error {
+		if fix, err := s.Demand.OnlyCorrections(ctx, tx, shared.ActorOf(r, p), r.PathValue("id"), in); err != nil {
+			return err
+		} else if fix {
+			ctx = demand.BudgetOnly(ctx)
+		}
 		// Chiusa, in approvazione o ferma in portafoglio la richiesta non si modifica (ritirare l'approvazione, riaprire).
 		if err := s.Engine.CheckEditableByID(ctx, tx, shared.ActorOf(r, p), r.PathValue("id")); err != nil {
 			return err

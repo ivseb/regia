@@ -20,7 +20,8 @@ import (
 // Quando l'elemento è oltre quella fase il campo è bloccato: il server rifiuta la modifica con un errore
 // che dice perché e che cosa fare (validation.field_locked, con il rimedio «correct_phase»: riportare
 // l'elemento in quella fase con «Correggi la fase», fix.go; poi ripassa dalle fasi successive, per
-// esempio dall'approvazione). Non c'è scavalcamento: anche l'amministratore torna indietro.
+// esempio dall'approvazione). Chi configura può invece lasciare che un dato si corregga sul posto, con il
+// motivo e una traccia completa (fields_corrections.go).
 //
 // Due famiglie di campi:
 //   - i campi personalizzati: type_fields.editable_until;
@@ -44,6 +45,8 @@ type LockableData struct {
 	// DefaultMeaning: se c'è, il blocco consigliato è la fase con questo significato (meaning.go) e
 	// Default resta il ripiego quando il processo non ne ha una.
 	DefaultMeaning string `json:"default_meaning,omitempty"`
+	// Told: i permessi di chi va avvisato quando il dato si corregge dopo il blocco, oltre a chi ha approvato.
+	Told []string `json:"-"`
 	// Requester: il blocco riguarda solo chi ha aperto l'elemento e lo modifica senza element.write
 	// («dopo l'invio il richiedente non modifica più, tranne quando la richiesta gli viene rimandata»).
 	Requester bool `json:"requester,omitempty"`
@@ -159,8 +162,12 @@ type FieldLock struct {
 	Requester bool `json:"requester,omitempty"`
 	// Field: è un campo personalizzato (altrimenti un dato del modulo).
 	Field bool `json:"field,omitempty"`
-	// ByAdmin: chi guarda amministra l'organizzazione e lo modifica lo stesso, d'ufficio (LockedByAdmin).
+	// ByAdmin: chi guarda amministra l'organizzazione e lo modifica lo stesso, d'ufficio.
 	ByAdmin bool `json:"by_admin,omitempty"`
+	// Correctable: chi guarda può correggerlo sul posto, scrivendo il motivo. CorrectBy: chi può, in parole
+	// (vuoto = si torna indietro di fase).
+	Correctable bool     `json:"correctable,omitempty"`
+	CorrectBy   []string `json:"correct_by,omitempty"`
 }
 
 // LockPos è dove si trova l'elemento rispetto al percorso principale.
@@ -254,48 +261,52 @@ func (s *Service) ElementLocks(ctx context.Context, tx pgx.Tx, el *core.Element)
 // LockError è l'errore di un campo bloccato: dice perché e che cosa fare. I parametri sono mappe perché
 // servono solo a comporre il testo tradotto del messaggio.
 func LockError(el *core.Element, l FieldLock) error {
+	params := map[string]any{"field": l.Name, "phase": l.Phase, "until": l.Until, "key": el.Key}
 	if l.Requester {
-		return core.InvalidParams("validation.field_locked_requester", l.Key, map[string]any{"phase": l.Phase, "until": l.Until, "key": el.Key},
+		return core.InvalidParams("validation.field_locked_requester", l.Key, params,
 			"%s è già in «%s»: chi l'ha aperta la modifica solo quando gli viene rimandata in «%s»", el.Key, l.Phase, l.Until)
 	}
+	if len(l.CorrectBy) > 0 {
+		who := config.NamesShort(l.CorrectBy)
+		params["who"] = who
+		return core.InvalidParams("validation.field_locked_roles", l.Key,
+			params,
+			"«%s» è bloccato: %s è in «%s». Lo corregge, scrivendo il motivo, chi ha un ruolo tra: %s", l.Name, el.Key, l.Phase, who)
+	}
+	params["remedy"] = "correct_phase"
 	return core.InvalidParams("validation.field_locked", l.Key,
-		map[string]any{"field": l.Name, "phase": l.Phase, "until": l.Until, "key": el.Key, "remedy": "correct_phase"},
+		params,
 		"«%s» è bloccato: %s è in «%s» e il dato si modifica fino a «%s». Per cambiarlo riporta %s in «%s» con «Correggi la fase»: poi ripassa dalle fasi successive",
 		l.Name, el.Key, l.Phase, l.Until, el.Key, l.Until)
 }
 
-// CheckDataLocks rifiuta la modifica dei dati del modulo indicati (chiavi registrate con Lockable) se
-// uno è bloccato nella fase dell'elemento. Chi amministra passa d'ufficio (LockedByAdmin, nei chiamanti). Chi chiama passa
-// solo i dati che cambiano davvero.
-func (s *Service) CheckDataLocks(ctx context.Context, tx pgx.Tx, el *core.Element, keys ...string) error {
+// LockedData dice quali dei dati del modulo indicati (chiavi registrate con Lockable) sono bloccati nella
+// fase dell'elemento. Chi chiama passa solo i dati che cambiano davvero, e poi decide con PassLocks.
+func (s *Service) LockedData(ctx context.Context, tx pgx.Tx, el *core.Element, keys ...string) ([]FieldLock, error) {
 	if len(keys) == 0 {
-		return nil
+		return nil, nil
 	}
 	locks, err := dataLocks(ctx, tx, el.TypeID, el.TypeKey)
 	if err != nil || len(locks) == 0 {
-		return err
+		return nil, err
 	}
-	var p *LockPos
+	p, err := s.LockPosition(ctx, tx, el)
+	if err != nil {
+		return nil, err
+	}
+	var out []FieldLock
 	for _, k := range keys {
 		until, ok := locks[k]
-		if !ok || k == RequesterLockKey {
+		if !ok || k == RequesterLockKey || !p.LockedAfter(until) {
 			continue
 		}
-		if p == nil {
-			if p, err = s.LockPosition(ctx, tx, el); err != nil {
-				return err
-			}
+		name := k
+		if ld, _ := lockableData(el.TypeKey, k); ld.Name != "" {
+			name = ld.Name
 		}
-		if p.LockedAfter(until) {
-			ld, _ := lockableData(el.TypeKey, k)
-			name := ld.Name
-			if name == "" {
-				name = k
-			}
-			return LockError(el, FieldLock{Key: k, Name: name, Phase: p.Phase, Until: p.CanonicalPhase(until)})
-		}
+		out = append(out, FieldLock{Key: k, Name: name, Phase: p.Phase, Until: p.CanonicalPhase(until)})
 	}
-	return nil
+	return out, nil
 }
 
 // CheckRequesterLock rifiuta la modifica di chi ha aperto l'elemento e lo modifica senza element.write,
@@ -326,9 +337,10 @@ func (s *Service) CheckRequesterLock(ctx context.Context, tx pgx.Tx, actor core.
 	return LockError(el, FieldLock{Key: RequesterLockKey, Name: ld.Name, Phase: p.Phase, Until: p.CanonicalPhase(until), Requester: true})
 }
 
-// CheckFieldLocks: i campi personalizzati che cambiano davvero e sono bloccati nella fase dell'elemento.
-func (s *Service) CheckFieldLocks(ctx context.Context, tx pgx.Tx, el *core.Element, defs []FieldDef, changed []string) error {
+// LockedFields: i campi personalizzati che cambiano davvero e sono bloccati nella fase dell'elemento.
+func (s *Service) LockedFields(ctx context.Context, tx pgx.Tx, el *core.Element, defs []FieldDef, changed []string) ([]FieldLock, error) {
 	var p *LockPos
+	var out []FieldLock
 	for _, k := range changed {
 		i := slices.IndexFunc(defs, func(d FieldDef) bool { return d.Key == k })
 		if i < 0 || defs[i].EditableUntil == "" {
@@ -337,14 +349,14 @@ func (s *Service) CheckFieldLocks(ctx context.Context, tx pgx.Tx, el *core.Eleme
 		if p == nil {
 			var err error
 			if p, err = s.LockPosition(ctx, tx, el); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		if p.LockedAfter(defs[i].EditableUntil) {
-			return LockError(el, FieldLock{Key: k, Name: defs[i].Name, Phase: p.Phase, Until: p.CanonicalPhase(defs[i].EditableUntil), Field: true})
+			out = append(out, FieldLock{Key: k, Name: defs[i].Name, Phase: p.Phase, Until: p.CanonicalPhase(defs[i].EditableUntil), Field: true})
 		}
 	}
-	return nil
+	return out, nil
 }
 
 // validLockPhase controlla la fase di un «modificabile fino a» sul percorso del tipo e la restituisce con
@@ -368,19 +380,4 @@ func validLockPhase(t *core.TypeInfo, field, phase string) (string, error) {
 	}
 	st, _ := core.FindState(t.States, phase)
 	return st.Name, nil
-}
-
-// LockedByAdmin lascia passare chi amministra l'organizzazione oltre un campo bloccato per fase (err è
-// l'errore di LockError): la modifica è d'ufficio e la storia lo segna una volta per campo (ufficio.go).
-// Per gli altri restituisce err così com'è. readOnly: la transazione non scrive (un controllo preventivo).
-func LockedByAdmin(ctx context.Context, tx pgx.Tx, actor core.Actor, el *core.Element, err error, readOnly bool) error {
-	var ve *core.ValidationError
-	if err == nil || !config.ActsAsAdmin(actor) || !errors.As(err, &ve) || ve.Code != "validation.field_locked" {
-		return err
-	}
-	if readOnly {
-		return nil
-	}
-	return config.RecordByAdmin(ctx, tx, actor, config.ByAdmin{Action: "field.locked." + ve.Field, ElementID: el.ID, Once: true,
-		Extra: map[string]any{"field": ve.Field, "phase": ve.Params["phase"], "until": ve.Params["until"]}})
 }

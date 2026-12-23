@@ -24,8 +24,10 @@ type VersionChanges struct {
 	PhaseMap map[string]string `json:"phase_map,omitempty"`
 	Fields   []FieldChange     `json:"fields,omitempty"`
 	// Locks: fino a quale fase si modificano i dati di base del tipo ("" = sempre).
-	Locks map[string]string  `json:"locks,omitempty"`
-	Links []core.LinkSetting `json:"links,omitempty"`
+	Locks map[string]string `json:"locks,omitempty"`
+	// Corrections: con quali ruoli si corregge sul posto un dato bloccato (nessuno = si torna indietro di fase).
+	Corrections map[string][]string `json:"corrections,omitempty"`
+	Links       []core.LinkSetting  `json:"links,omitempty"`
 }
 
 // FieldChange cambia un campo personalizzato del tipo: ne crea uno (New), ne cambia le regole o lo toglie dal tipo.
@@ -38,7 +40,7 @@ type FieldChange struct {
 }
 
 func (c VersionChanges) empty() bool {
-	return len(c.PhaseMap) == 0 && len(c.Fields) == 0 && len(c.Locks) == 0 && len(c.Links) == 0
+	return len(c.PhaseMap) == 0 && len(c.Fields) == 0 && len(c.Locks) == 0 && len(c.Corrections) == 0 && len(c.Links) == 0
 }
 
 // phases è la mappa con le chiavi in minuscolo e senza le voci che non cambiano nulla.
@@ -75,7 +77,7 @@ func (s *Service) requireChanges(ctx context.Context, tx pgx.Tx, actor core.Acto
 			return err
 		}
 	}
-	if len(c.Locks) > 0 {
+	if len(c.Locks) > 0 || len(c.Corrections) > 0 {
 		if err := fields.RequireLocks(ctx, tx, actor, typeKey); err != nil {
 			return err
 		}
@@ -133,6 +135,11 @@ func (s *Service) applyChanges(ctx context.Context, tx pgx.Tx, actor core.Actor,
 	}
 	for _, key := range slices.Sorted(maps.Keys(c.Locks)) {
 		if _, err := fs.SetTypeLock(ctx, tx, allowed, t.Key, key, c.Locks[key]); err != nil {
+			return err
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.Corrections)) {
+		if err := fs.SetCorrection(ctx, tx, allowed, t.Key, key, c.Corrections[key]); err != nil {
 			return err
 		}
 	}

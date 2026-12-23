@@ -6,4 +6,5 @@ export default {
   "settings.prova.attr.editable_until": "Editable until",
   "settings.prova.attr.data_locks": "Phase locks on data",
   "settings.prova.attr.lock_mode": "Recommended locks",
+  "settings.prova.attr.lock_corrections": "Correcting locked data",
 } satisfies Translation<typeof it>;

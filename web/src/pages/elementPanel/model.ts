@@ -38,6 +38,8 @@ export type PanelState = {
   fields: CustomField[];
   /** Fino a quale fase si cambiano i dati di base ("" = sempre). */
   locks: Record<string, string>;
+  /** Chi corregge sul posto un dato bloccato, aggiunto o di base (nessuno = si torna indietro di fase). */
+  corrections: Record<string, string[]>;
   links: LinkState[];
 };
 
@@ -72,6 +74,7 @@ export function published(
         rules: { visible_when: f.visible_when ?? "", section: f.section, ordinal: f.ordinal },
       })),
     locks: Object.fromEntries(locks.filter((l) => l.kind === "data").map((l) => [l.key, l.until])),
+    corrections: Object.fromEntries(locks.filter((l) => l.correct_by?.length).map((l) => [l.key, l.correct_by!])),
     links,
   };
 }
@@ -105,6 +108,7 @@ export function withDraft(base: PanelState, draft: Definition | undefined, chang
     }
   }
   Object.assign(s.locks, changes.locks);
+  Object.assign(s.corrections, changes.corrections);
   for (const c of changes.links ?? []) Object.assign(s.links.find((l) => l.key === c.key) ?? {}, c);
   return s;
 }
@@ -141,6 +145,11 @@ export function changesOf(base: PanelState, s: PanelState): VersionChanges {
   if (fields.length) out.fields = fields;
   const locks = Object.entries(s.locks).filter(([k, v]) => !same(nowNamed(s, base.locks[k] ?? ""), v));
   if (locks.length) out.locks = Object.fromEntries(locks);
+  const roles = (r?: string[]) => [...(r ?? [])].sort().join();
+  const corrections = [...Object.keys(s.locks), ...s.fields.map((f) => f.key)]
+    .filter((k) => roles(base.corrections[k]) !== roles(s.corrections[k]))
+    .map((k) => [k, s.corrections[k] ?? []]);
+  if (corrections.length) out.corrections = Object.fromEntries(corrections);
   const links = s.links.filter((l) => {
     const o = base.links.find((x) => x.key === l.key);
     // Una fase che ha solo cambiato nome non è una scelta nuova: la aggiorna il server.

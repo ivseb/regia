@@ -47,6 +47,7 @@ var copyTables = []copySpec{
 	// Blocchi per fase dei dati dei moduli e modo dei predefiniti (migrazione 0181).
 	{table: "type_data_locks", where: "true"},
 	{table: "type_lock_settings", where: "true"},
+	{table: "type_lock_corrections", where: "true"},
 	{table: "relation_types", where: "true"},
 	// I ruoli solo per oggetto dell'organizzazione; «Fornitore» nasce già con la prova.
 	{table: "roles", where: "scopes = '{object}' and key <> 'supplier'"},

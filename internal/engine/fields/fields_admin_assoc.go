@@ -21,9 +21,11 @@ type FieldAssoc struct {
 	RequiredFrom string `json:"required_from,omitempty"`
 	// EditableUntil: fase fino a cui il campo si modifica; dopo è bloccato (fields_blocks.go).
 	EditableUntil string `json:"editable_until,omitempty"`
-	VisibleWhen   string `json:"visible_when,omitempty"`
-	Section       string `json:"section,omitempty"`
-	Ordinal       int    `json:"ordinal"`
+	// CorrectBy: i ruoli che lo correggono sul posto quando è bloccato (fields_corrections.go).
+	CorrectBy   []string `json:"correct_by,omitempty"`
+	VisibleWhen string   `json:"visible_when,omitempty"`
+	Section     string   `json:"section,omitempty"`
+	Ordinal     int      `json:"ordinal"`
 	// Problem: avviso, es. la fase "obbligatorio da" non esiste più nel processo corrente.
 	Problem string `json:"problem,omitempty"`
 }
@@ -57,7 +59,7 @@ func attachFieldAssociations(ctx context.Context, tx pgx.Tx, list []FieldConfig,
 			continue
 		}
 		a := FieldAssoc{Type: x.Key, TypeName: x.Name, Required: x.Required, RequiredFrom: x.RequiredFrom,
-			EditableUntil: x.EditableUntil, VisibleWhen: x.VisibleWhen, Section: x.Section, Ordinal: int(x.Ordinal)}
+			EditableUntil: x.EditableUntil, CorrectBy: x.CorrectBy, VisibleWhen: x.VisibleWhen, Section: x.Section, Ordinal: int(x.Ordinal)}
 		if a.RequiredFrom != "" || a.EditableUntil != "" {
 			t, ok := types[x.TypeID]
 			if !ok {

@@ -2,7 +2,7 @@
 import type { VersionChanges } from "../../api/elementPanelApi";
 import { tr } from "../../i18n/core.ts";
 import { clean, describeDiff } from "../processEditor/model.ts";
-import { linkSentence, type Panel } from "./context.ts";
+import { linkSentence, listed, type Panel } from "./context.ts";
 import { lockedFrom, mainPath, same } from "./model.ts";
 
 const small = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -50,6 +50,14 @@ export function describeChanges(p: Panel, c: VersionChanges): string[] {
     const name = p.locks.find((l) => l.key === k)?.name ?? k;
     const phase = lockedFrom(p.s.def, until);
     out.push(phase ? tr("elementPanel.diff.locked", { name, phase }) : tr("elementPanel.diff.unlocked", { name }));
+  }
+  for (const [k, by] of Object.entries(c.corrections ?? {})) {
+    const name = p.s.fields.find((x) => x.key === k)?.name ?? p.locks.find((l) => l.key === k)?.name ?? k;
+    out.push(
+      by.length
+        ? tr("elementPanel.diff.fixInPlace", { name, who: listed(by.map(role)) })
+        : tr("elementPanel.diff.fixGoBack", { name }),
+    );
   }
   for (const l of c.links ?? []) {
     const link = p.s.links.find((x) => x.key === l.key);

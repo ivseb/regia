@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -191,6 +192,15 @@ func (pr *Promoter) typ(ctx context.Context, tx pgx.Tx, it Item, o *Obj) error {
 // diventa come la prova (senza blocchi né modo nella prova valgono i predefiniti del modulo).
 func (pr *Promoter) typeLocks(ctx context.Context, q *sandboxsql.Queries, typeID string, d typeData) error {
 	who := sqlval.OptionalString(pr.Env.Member[pr.Env.MainID])
+	if err := q.DeleteTypeLockCorrections(ctx, typeID); err != nil {
+		return err
+	}
+	for key, roles := range d.Corrections {
+		if err := q.InsertTypeLockCorrection(ctx, sandboxsql.InsertTypeLockCorrectionParams{TypeID: typeID, DataKey: key,
+			Roles: strings.Split(roles, ","), UpdatedBy: who}); err != nil {
+			return err
+		}
+	}
 	if err := q.DeleteTypeDataLocks(ctx, typeID); err != nil {
 		return err
 	}

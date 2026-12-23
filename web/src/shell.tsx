@@ -72,6 +72,9 @@ const CommandPalette = lazy(() => import("./palette").then((m) => ({ default: m.
 const KeyboardLayer = lazy(() => import("./keyboard").then((m) => ({ default: m.KeyboardLayer })));
 // Pannello «Assistente» (pages/ai/Assistant.tsx): si carica alla prima apertura.
 // Motivazione delle azioni d'ufficio dell'amministratore (byAdmin.ts): un dialogo solo per tutte le pagine.
+const CorrectionDialog = lazy(() =>
+  import("./components/CorrectionDialog").then((m) => ({ default: m.CorrectionDialog })),
+);
 const ByAdminDialog = lazy(() => import("./pages/admin/ByAdminDialog").then((m) => ({ default: m.ByAdminDialog })));
 const AssistantPanel = lazy(() => import("./pages/ai/Assistant").then((m) => ({ default: m.AssistantPanel })));
 // Visita guidata «La storia di una richiesta» (pages/guided/GuidedTour.tsx): si carica quando si avvia.
@@ -716,6 +719,9 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
           <ByAdminDialog />
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <CorrectionDialog />
+      </Suspense>
       {aiReady && assistantOpen && (
         <Suspense fallback={null}>
           <AssistantPanel

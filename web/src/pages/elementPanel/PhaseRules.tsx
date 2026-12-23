@@ -44,6 +44,8 @@ export function PhaseRules({ p, onNewField }: { p: Panel; onNewField: (from: str
   const base = baseFields(p.meta, p.locks, p.s.def);
   const required = requiredOptions(p, base, first);
   const locked = lockedOptions(p, base);
+  const lockedHere = locked.filter((o) => o.on && !p.locks.find((l) => l.key === o.id)?.requester);
+  const inPlace = lockedHere.filter((o) => p.s.corrections[o.id]?.length);
 
   // Controlli: quelli che chiedono solo un dato stanno già tra gli obbligatori.
   const gates = (d.gates ?? []).filter((g) => {
@@ -210,6 +212,17 @@ export function PhaseRules({ p, onNewField }: { p: Panel; onNewField: (from: str
           p.canLocks,
           t("elementPanel.add.lock"),
         )}
+      {at > 0 && lockedHere.length > 0 && (
+        <Line label={t("elementPanel.row.fix")}>
+          <Value onClick={() => p.goTab("data", `${(inPlace[0] ?? lockedHere[0]).id}:fix`)}>
+            {!inPlace.length
+              ? t("elementPanel.fix.goBack")
+              : inPlace.length === lockedHere.length
+                ? t("elementPanel.fix.inPlace")
+                : t("elementPanel.fix.mixed", { names: listed(inPlace.map((o) => o.name)) })}
+          </Value>
+        </Line>
+      )}
       {(rules.length > 0 || open === "auto") && (
         <Line label={t("elementPanel.row.auto")}>
           <RuleList

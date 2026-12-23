@@ -175,12 +175,14 @@ func (s *Server) getElement(w http.ResponseWriter, r *http.Request, p *auth.Prin
 			return err
 		}
 		out.ProjectLed = (&demandhttp.Server{State: s.State}).ProjectLed(ctx, tx, el)
-		if engine.ActsAsAdmin(actor) { // i campi bloccati per fase restano modificabili d'ufficio
-			for i := range out.CustomFields {
-				if l := out.CustomFields[i].Locked; l != nil {
-					l.ByAdmin = true
-				}
+		var locks []*engine.FieldLock
+		for i := range out.CustomFields {
+			if l := out.CustomFields[i].Locked; l != nil {
+				locks = append(locks, l)
 			}
+		}
+		if err := s.Engine.LocksFor(ctx, tx, actor, el, locks...); err != nil {
+			return err
 		}
 		if s.Architecture != nil {
 			if err := s.loadElementArchitecture(ctx, tx, actor, &out); err != nil {
@@ -250,11 +252,12 @@ func (s *Server) loadElementDemand(ctx context.Context, tx pgx.Tx, actor engine.
 			return err
 		}
 	}
-	if out.Demand != nil && engine.ActsAsAdmin(actor) {
-		for k, l := range out.Demand.Locks {
-			l.ByAdmin = true
-			out.Demand.Locks[k] = l
+	if out.Demand != nil {
+		if err := s.lockAccess(ctx, tx, actor, el, out.Demand.Locks); err != nil {
+			return err
 		}
+	}
+	if out.Demand != nil && engine.ActsAsAdmin(actor) {
 		for k, n := range out.Demand.Needed {
 			n.ByAdmin = true
 			out.Demand.Needed[k] = n

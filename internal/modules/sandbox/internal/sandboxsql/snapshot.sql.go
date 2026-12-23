@@ -396,6 +396,36 @@ func (q *Queries) ListTypeDataLocks(ctx context.Context) ([]ListTypeDataLocksRow
 	return items, nil
 }
 
+const listTypeLockCorrections = `-- name: ListTypeLockCorrections :many
+select type_id::text as type_id, data_key, roles from type_lock_corrections
+`
+
+type ListTypeLockCorrectionsRow struct {
+	TypeID  string
+	DataKey string
+	Roles   []string
+}
+
+func (q *Queries) ListTypeLockCorrections(ctx context.Context) ([]ListTypeLockCorrectionsRow, error) {
+	rows, err := q.db.Query(ctx, listTypeLockCorrections)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTypeLockCorrectionsRow{}
+	for rows.Next() {
+		var i ListTypeLockCorrectionsRow
+		if err := rows.Scan(&i.TypeID, &i.DataKey, &i.Roles); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTypeLockModes = `-- name: ListTypeLockModes :many
 select type_id::text as type_id, mode from type_lock_settings
 `

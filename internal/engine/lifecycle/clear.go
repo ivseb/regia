@@ -100,8 +100,8 @@ func (s *Service) CheckClear(ctx context.Context, tx pgx.Tx, actor core.Actor, e
 		return err
 	}
 	if config.ActsAsAdmin(actor) {
-		return config.RecordByAdmin(ctx, tx, actor, config.ByAdmin{Action: "field.locked." + key, ElementID: el.ID, Once: true,
-			Extra: map[string]any{"field": key, "phase": n.Phase, "until": n.Until, "cleared": true}})
+		return config.RecordByAdmin(ctx, tx, actor, config.ByAdmin{Action: "field.locked." + key, ElementID: el.ID, NeedReason: true,
+			Extra: map[string]any{"key": key, "name": name, "phase": n.Phase, "until": n.Until, "cleared": true}})
 	}
 	if n.Until == "" {
 		return core.InvalidParams("validation.needed_always", key, map[string]any{"field": name, "since": n.Since, "gate": n.Gate, "key": el.Key},

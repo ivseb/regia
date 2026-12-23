@@ -131,6 +131,35 @@ func (q *Queries) FreezeSetting(ctx context.Context) (*bool, error) {
 	return freeze_after_portfolio, err
 }
 
+const LinkedBudgetUnits = `-- name: LinkedBudgetUnits :many
+select distinct coalesce(u.name, '')::text as unit from budgets b
+left join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id
+left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
+where b.element_id = $1 and b.status <> 'superseded' and b.allocation_id is not null order by unit
+`
+
+// Le unità da cui attingono i budget della richiesta ancora validi. Chi non legge gli stanziamenti (app.finance)
+// riceve comunque una riga, senza il nome: che il budget sia collegato lo deve sapere.
+func (q *Queries) LinkedBudgetUnits(ctx context.Context, elementID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, LinkedBudgetUnits, elementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var unit string
+		if err := rows.Scan(&unit); err != nil {
+			return nil, err
+		}
+		items = append(items, unit)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ListColumns = `-- name: ListColumns :many
 select d.element_id, u.name as unit, sponsor.display_name as sponsor_member, sponsor.name as sponsor_group,
        d.estimate_low_cents, d.estimate_high_cents, d.regulatory_deadline, d.is_mandatory, d.score,
@@ -277,6 +306,17 @@ func (q *Queries) LockEstimates(ctx context.Context, elementID string) (LockEsti
 		&i.IsMandatory,
 	)
 	return i, err
+}
+
+const UnitName = `-- name: UnitName :one
+select name from org_units where id = $1
+`
+
+func (q *Queries) UnitName(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, UnitName, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const UpdateData = `-- name: UpdateData :exec

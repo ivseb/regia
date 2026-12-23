@@ -58,6 +58,17 @@ select requesting_unit_id, driver, is_mandatory, regulatory_deadline,
        desired_date, estimate_low_cents, estimate_high_cents, estimate_effort_days, currency
 from ext_demand where element_id = $1;
 
+-- name: UnitName :one
+select name from org_units where id = $1;
+
+-- name: LinkedBudgetUnits :many
+-- Le unità da cui attingono i budget della richiesta ancora validi. Chi non legge gli stanziamenti (app.finance)
+-- riceve comunque una riga, senza il nome: che il budget sia collegato lo deve sapere.
+select distinct coalesce(u.name, '')::text as unit from budgets b
+left join budget_allocations a on a.tenant_id = b.tenant_id and a.id = b.allocation_id
+left join org_units u on u.tenant_id = a.tenant_id and u.id = a.org_unit_id
+where b.element_id = $1 and b.status <> 'superseded' and b.allocation_id is not null order by unit;
+
 -- name: ApprovedAmount :one
 select amount_cents from approval_requests
 where element_id = $1 and subject = 'stage_gate' and status in ('approved', 'approved_with_conditions')

@@ -30,16 +30,18 @@ type typeFieldData struct {
 }
 
 type typeData struct {
-	Name        string                   `json:"name"`
-	PluralName  *string                  `json:"plural_name"`
-	Description string                   `json:"description"`
-	Icon        *string                  `json:"icon"`
-	Color       *string                  `json:"color"`
-	Portal      bool                     `json:"portal"`
-	Archived    bool                     `json:"archived"`
-	Labels      json.RawMessage          `json:"labels"`
-	LockMode    string                   `json:"lock_mode"`
-	DataLocks   map[string]string        `json:"data_locks"`
+	Name        string            `json:"name"`
+	PluralName  *string           `json:"plural_name"`
+	Description string            `json:"description"`
+	Icon        *string           `json:"icon"`
+	Color       *string           `json:"color"`
+	Portal      bool              `json:"portal"`
+	Archived    bool              `json:"archived"`
+	Labels      json.RawMessage   `json:"labels"`
+	LockMode    string            `json:"lock_mode"`
+	DataLocks   map[string]string `json:"data_locks"`
+	// Corrections: i ruoli che correggono sul posto ogni dato bloccato, separati da virgole.
+	Corrections map[string]string        `json:"lock_corrections"`
 	Fields      map[string]typeFieldData `json:"fields"`
 }
 

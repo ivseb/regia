@@ -8,6 +8,10 @@ export default {
 
   "errors.validation.field_locked":
     "“{field}” is locked: {key} is in “{phase}” and it can be changed up to “{until}”. To change it, take {key} back to “{until}” with “Correct the stage”.",
+  "errors.validation.field_locked_roles":
+    "“{field}” is locked: {key} is in “{phase}”. It can be corrected, giving a reason, by: {who}.",
+  "errors.validation.correction_reason":
+    "{key} is in “{phase}” and {field} is locked: correcting it takes a reason, which stays in the history.",
   "errors.validation.field_locked_requester":
     "{key} is already in “{phase}”: whoever opened it can edit it only when it is sent back to them in “{until}”.",
   "errors.validation.needed_by_phase":

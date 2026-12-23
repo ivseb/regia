@@ -10,6 +10,8 @@ import { useT } from "../../i18n/react";
 import { Avatar } from "../../components/moduleIcon";
 import { lookup, type Key, type Params } from "../../i18n/core";
 import { loc } from "../../i18n/format";
+import type { CorrectionValue } from "../../lib/correction";
+import { correctionValue } from "../../lib/correctionValue";
 import { ClimbedNote, ReassignStep, ReassignedNote } from "../approvals/ReassignStep";
 import { RecomputeSigners } from "../approvals/RecomputeSigners";
 import { RemindApproval, WithdrawApproval } from "../approvals/WithdrawApproval";
@@ -512,6 +514,9 @@ export function describe(
           excess: euro(Number(added?.excess_cents) || 0),
           reason: s(added?.reason ?? ""),
         });
+      if (field === "correction") return correctionLine(t, "correction.history", added, removed);
+      if (field === "demand" && Array.isArray(added?.changes) && added.changes.length > 0)
+        return demandLine(t, added.changes as DataChange[], s(added.reason ?? ""));
       if (field === "demand" && added?.reason) return t("requestData.history", { reason: s(added.reason) });
       return field === "demand"
         ? h("field.demand")
@@ -806,8 +811,42 @@ export function describe(
   }
 }
 
+/** Un dato bloccato corretto: da che valore a che valore, e perché. */
+function correctionLine(
+  t: T,
+  key: "correction.history" | "correction.historyAdmin",
+  added: Record<string, unknown> | null,
+  removed: unknown,
+): string {
+  const kind = String(added?.kind ?? "");
+  return t(key, {
+    name: String(added?.name ?? ""),
+    from: correctionValue(kind, removed as CorrectionValue),
+    to: correctionValue(kind, { value: added?.value, label: added?.label as string | undefined }),
+    reason: String(added?.reason ?? ""),
+  });
+}
+
+type DataChange = { key: string; kind: string; from: CorrectionValue; to: CorrectionValue };
+
+/** I dati della richiesta cambiati, uno per uno, con il motivo se c'è. */
+function demandLine(t: T, changes: DataChange[], reason: string): string {
+  const line = changes
+    .map((c) =>
+      t("correction.historyChange", {
+        name: t(`correction.data.${c.key}` as Key),
+        from: correctionValue(c.kind, c.from),
+        to: correctionValue(c.kind, c.to),
+      }),
+    )
+    .join("; ");
+  return reason ? `${line}. ${t("correction.historyReason", { reason })}` : line;
+}
+
 /** Un'azione d'ufficio di chi amministra (engine/by_admin.go): cosa ha fatto, al posto di chi, e perché. */
 function byAdminLine(t: ReturnType<typeof useT>, action: string | null, added: Record<string, unknown> | null): string {
+  if ((action ?? "").startsWith("field.locked.") && added?.before && added?.name)
+    return correctionLine(t, "correction.historyAdmin", added, added.before);
   const a = (action ?? "").startsWith("field.locked.") ? "field.locked" : (action ?? "");
   const what = lookup(`byAdmin.azione.${a}`) ?? t("byAdmin.azione.generic");
   const who = typeof added?.in_place_of === "string" ? added.in_place_of : "";

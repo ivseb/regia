@@ -111,6 +111,7 @@ function Loaded({ item, items, processKey, data }: Shown & { data: ElementData }
     names,
     refs,
     locks,
+    responsible: data.locks.responsible,
     the: (k) => withArticle(k, typeName(k)),
     typeName,
     edit: (fn) => {

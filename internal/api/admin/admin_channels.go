@@ -81,17 +81,29 @@ func (s *Server) channelScope(ctx context.Context, tx pgx.Tx, el *engine.Element
 }
 
 func (s *Server) channelDecisions(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, m *objectPerson, scope accessScope) error {
+	var locks []*engine.FieldLock
+	for i, field := range scope.fields {
+		if field.Locked != nil {
+			// Una copia: la stessa vista serve anche per le altre persone della diagnosi.
+			l := *field.Locked
+			scope.fields[i].Locked = &l
+			locks = append(locks, &l)
+		}
+	}
+	if err := s.Engine.LocksFor(ctx, tx, actor, el, locks...); err != nil {
+		return err
+	}
 	for _, field := range scope.fields {
 		decision := m.Write
 		if decision.Allowed {
 			switch {
 			case field.Archived:
 				decision = accessDecision{Reason: "archived"}
-			case field.Locked != nil && !engine.ActsAsAdmin(actor):
+			case field.Locked != nil && !field.Locked.ByAdmin && !field.Locked.Correctable:
 				decision = accessDecision{Reason: "locked", Detail: field.Locked.Until}
 			case field.DataType == "computed":
 				decision = accessDecision{Reason: "computed"}
-			case field.Locked != nil:
+			case field.Locked != nil && field.Locked.ByAdmin:
 				decision = accessDecision{Allowed: true, Reason: "admin"}
 			}
 		}

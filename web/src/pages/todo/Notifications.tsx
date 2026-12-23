@@ -59,6 +59,8 @@ export const KIND_LABELS: Record<NotificationKind, { label: Key; hint: Key }> = 
   org: { label: "settings.avvisi.notif.label", hint: "settings.avvisi.notif.hint" },
   // Azioni d'ufficio di chi amministra (engine/by_admin.go).
   by_admin: { label: "byAdmin.notif.label", hint: "byAdmin.notif.hint" },
+  // Correzioni di dati bloccati (engine/fields/fields_corrections.go).
+  correction: { label: "correction.notif.label", hint: "correction.notif.hint" },
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -423,6 +425,14 @@ export function Describe({ n }: { n: Notification }) {
       const k = known.includes(e) ? e : params.reason ? "withReason" : "plain";
       return <Rich k={`byAdmin.notif.${k}` as Key} params={params} slots={{ actor, key }} />;
     }
+    case "correction":
+      return (
+        <Rich
+          k="correction.notif.line"
+          params={{ fields: str(p.fields), reason: str(p.reason) }}
+          slots={{ actor, key }}
+        />
+      );
     case "config_change": {
       const params = { by: str(p.by), title: str(p.title), note: str(p.note) };
       const k = ["proposed", "approved", "rejected", "superseded", "withdrawn"].includes(ev) ? ev : "plain";

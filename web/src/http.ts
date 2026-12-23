@@ -1,6 +1,7 @@
 import { scopeHeader } from "./lib/scopeContext";
 import type { ChangeEffects, Problem } from "./api";
 import { askByAdminReason, BY_ADMIN_REASON, REASON_HEADER } from "./lib/byAdmin";
+import { CORRECTION_REASON, askCorrection } from "./lib/correction";
 import { errorText, tr } from "./i18n/core";
 import { withoutField } from "./lib/errorDetail";
 
@@ -75,6 +76,10 @@ export async function call<T>(
   // Azione d'ufficio senza motivazione (byAdmin.ts): il dialogo unico la chiede e la chiamata si ripete.
   if (res.status === 422 && data.code === BY_ADMIN_REASON && !reason) {
     const given = await askByAdminReason(String(data.params?.who ?? ""), data.params?.action);
+    if (given) return call<T>(method, path, body, given, signal);
+  }
+  if (res.status === 422 && data.code === CORRECTION_REASON && !reason) {
+    const given = await askCorrection(data.params, body);
     if (given) return call<T>(method, path, body, given, signal);
   }
   if (!res.ok)

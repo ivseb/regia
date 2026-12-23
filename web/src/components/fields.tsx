@@ -11,11 +11,12 @@ import { moneyExact } from "../lib/money";
 import { localName } from "../i18n/localName";
 import { useLang } from "../i18n/react";
 import { compiled, evalCondition, type Facts } from "../lib/condition";
+import { canCorrect, type FieldLock } from "../api/blocksApi";
 import { fieldsApi, type FieldView, type Money, type OptionView, type RefLabel } from "../api/fieldsApi";
 import { useMe } from "../shell";
 import { EntitySelect, Select, type EntityKind, type Opt } from "./select";
 import { Markdown } from "./markdown";
-import { BlockError, LockNote } from "./Blocks";
+import { BlockError, CorrectButton, LockNote } from "./Blocks";
 import { FieldsElsewhere, hasDataElsewhere } from "../pages/elements/FieldsElsewhere";
 
 /** Classe del quadratino di colore di un'opzione (token del tema). */
@@ -540,6 +541,13 @@ export function useCanEditData(detail: ElementDetail): boolean {
   return useWritePermission(detail) && readOnlyReason(detail) === null;
 }
 
+/** Chi guarda può correggere un dato bloccato: l'elemento non è chiuso né in approvazione. In portafoglio sì:
+ *  correggere un errore non cambia ciò che è stato deciso. */
+export function canCorrectNow(detail: ElementDetail, lock: FieldLock | null | undefined): boolean {
+  const ro = readOnlyReason(detail);
+  return canCorrect(lock) && ro !== "closed" && ro !== "approval";
+}
+
 /** Per chi potrebbe modificare: perché non può (chiuso o in approvazione). La scheda lo dice una volta sola, in testata. */
 export function useReadOnlyReason(detail: ElementDetail): ReadOnlyReason | null {
   const may = useWritePermission(detail);
@@ -605,8 +613,9 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
   const save = useSaveField(detail);
   const box = useRef<HTMLFormElement>(null);
   // Bloccato dopo la fase (blocchi per fase): in sola lettura, con il motivo e il rimedio.
-  // Chi amministra lo modifica lo stesso, d'ufficio (engine/by_admin.go): resta nella storia.
-  const editable = canEdit && !f.archived && (!f.locked || !!f.locked.by_admin);
+  // Chi lo può correggere (chi configura sceglie i ruoli; chi amministra sempre) lo cambia, e il server chiede il motivo.
+  const correct = canCorrectNow(detail, f.locked);
+  const editable = !f.archived && (f.locked ? correct : canEdit);
   const refKey = detail.element.key || detail.element.id;
   const open = () => {
     setDraft(f.value ?? (f.multi ? [] : null));
@@ -614,11 +623,9 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     setEffects(undefined);
     setEditing(true);
   };
-  // La modifica d'ufficio resta con la conferma: lì il clic in più è voluto.
+  // La correzione resta con la conferma: lì il clic in più è voluto.
   const instant =
-    !f.multi &&
-    !f.locked?.by_admin &&
-    (f.data_type === "enum" || f.data_type === "version" || f.data_type === "boolean");
+    !f.multi && !f.locked && (f.data_type === "enum" || f.data_type === "version" || f.data_type === "boolean");
   // ask: se la scelta cambia il processo o chiude qualcosa il server non la salva e dice che cosa succede; si conferma.
   const store = (v: unknown, confirmed = false) => {
     setDraft(v);
@@ -647,6 +654,15 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
   if (!editing) {
     // Un valore con link (indirizzo web, elemento) non sta dentro il pulsante: link e pulsante annidati non si
     // usano con la tastiera né col lettore di schermo (axe, nested-interactive). Il pulsante gli sta accanto.
+    if (editable && f.locked)
+      return (
+        <span className="flex min-h-7 items-center gap-2">
+          <span className="min-w-0 flex-1">
+            <FieldValue f={f} />
+          </span>
+          <CorrectButton lock={f.locked} elementKey={refKey} onClick={open} />
+        </span>
+      );
     if (editable && (f.data_type === "url" || f.data_type === "element") && !isEmpty(f.value)) {
       return (
         <span className="flex min-h-7 items-center gap-2">
@@ -695,11 +711,7 @@ export function InlineField({ f, detail, canEdit }: { f: FieldView; detail: Elem
     >
       <FieldEditor f={f} value={draft} onChange={pick} autoFocus />
       {f.help && <span className="text-[12px] text-muted">{f.help}</span>}
-      {f.locked?.by_admin && (
-        <span className="border-l-[3px] border-flag pl-2 text-[12px]" data-testid="campo-ufficio">
-          {tr("byAdmin.campo.note", { until: f.locked.until })}
-        </span>
-      )}
+      {f.locked && <span className="border-l-[3px] border-flag pl-2 text-[12px]">{tr("correction.hint")}</span>}
       <span className="flex gap-2">
         {!instant && (
           <button className="btn btn-primary py-1" disabled={save.isPending}>

@@ -32,6 +32,13 @@ where id = sqlc.arg(id)::uuid;
 -- name: DeleteTypeDataLocks :exec
 delete from type_data_locks where type_id = sqlc.arg(type_id)::uuid;
 
+-- name: DeleteTypeLockCorrections :exec
+delete from type_lock_corrections where type_id = sqlc.arg(type_id)::uuid;
+
+-- name: InsertTypeLockCorrection :exec
+insert into type_lock_corrections (tenant_id, type_id, data_key, roles, updated_by)
+values (app_tenant(), sqlc.arg(type_id)::uuid, sqlc.arg(data_key)::text, sqlc.arg(roles)::text[], sqlc.narg(updated_by)::uuid);
+
 -- name: DeleteTypeLockSettings :exec
 delete from type_lock_settings where type_id = sqlc.arg(type_id)::uuid;
 

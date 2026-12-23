@@ -22,6 +22,8 @@ export type VersionChanges = {
   phase_map?: Record<string, string>;
   fields?: FieldChange[];
   locks?: Record<string, string>;
+  /** Con quali ruoli si corregge sul posto un dato bloccato; elenco vuoto = si torna indietro di fase. */
+  corrections?: Record<string, string[]>;
   links?: LinkSetting[];
 };
 

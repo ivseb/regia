@@ -6,7 +6,7 @@ Il modulo `sandbox` gestisce l'ambiente di prova: la copia della configurazione 
 
 - Collegamento (`sandbox_links`): una riga in ciascuna organizzazione, con l'impronta di partenza (baseline) di ogni oggetto. Letto e scritto.
 - Storico delle promozioni (`sandbox_promotions`): scritto a ogni promozione, letto per l'elenco.
-- Oggetti confrontati e promossi: campi e opzioni (`field_defs`, `options`), tipi (`element_types`, `type_fields`, `type_lock_settings`, `type_data_locks`), processi (`process_definitions`, `process_versions`), cancelli (`gate_policies`), organi di governo (`governance_bodies`), cataloghi dei requisiti (`requirement_catalogs`). Letti da entrambi i lati e scritti nel principale.
+- Oggetti confrontati e promossi: campi e opzioni (`field_defs`, `options`), tipi (`element_types`, `type_fields`, `type_lock_settings`, `type_data_locks`, `type_lock_corrections`), processi (`process_definitions`, `process_versions`), cancelli (`gate_policies`), organi di governo (`governance_bodies`), cataloghi dei requisiti (`requirement_catalogs`). Letti da entrambi i lati e scritti nel principale.
 - Copia iniziale: gruppi, spazi, ruoli, scorecard (`scorecards`) e un campione di elementi (`elements`, `element_ref_counters`); letti dal principale, scritti nella prova.
 - Lingua e valuta (`tenant_language`, `tenants`): letti.
 

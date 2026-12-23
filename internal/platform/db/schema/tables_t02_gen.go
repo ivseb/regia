@@ -148,6 +148,25 @@ var TypeFields = struct {
 	EditableUntil: Column{"editable_until", "text", false},
 }
 
+// TypeLockCorrections descrive public.type_lock_corrections.
+var TypeLockCorrections = struct {
+	TableName string
+	TenantID  Column
+	TypeID    Column
+	DataKey   Column
+	Roles     Column
+	UpdatedAt Column
+	UpdatedBy Column
+}{
+	TableName: "type_lock_corrections",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	TypeID:    Column{"type_id", "uuid", false},
+	DataKey:   Column{"data_key", "text", false},
+	Roles:     Column{"roles", "text[]", false},
+	UpdatedAt: Column{"updated_at", "timestamp with time zone", false},
+	UpdatedBy: Column{"updated_by", "uuid", true},
+}
+
 // TypeLockSettings descrive public.type_lock_settings.
 var TypeLockSettings = struct {
 	TableName string

@@ -88,6 +88,11 @@ func TestDataBlocksSandbox(t *testing.T) {
 	// la stima massima fino a Valutazione, il driver fino a Prioritizzazione.
 	adm.do("PUT", "/api/v1/types/business_request/locks/estimate_max", map[string]any{"until": "Valutazione"}, http.StatusOK)
 	adm.do("PUT", "/api/v1/types/business_request/locks/driver", map[string]any{"until": "Prioritizzazione"}, http.StatusOK)
+	// Chi corregge un dato bloccato fa parte della configurazione come il blocco.
+	correct := func(k string, roles ...string) {
+		adm.do("PUT", "/api/v1/types/business_request/locks/"+k+"/correction", map[string]any{"roles": roles}, http.StatusOK)
+	}
+	correct("estimate_max", "pmo")
 	main0 := locks(cr.TenantID)
 	if mode(cr.TenantID) != "configured" || main0["estimate_max"] != "Valutazione" || main0["driver"] != "Prioritizzazione" {
 		t.Fatalf("blocchi del principale: %s %v", mode(cr.TenantID), main0)
@@ -108,6 +113,7 @@ func TestDataBlocksSandbox(t *testing.T) {
 	adm.do("PUT", "/api/v1/types/business_request/locks/estimate_max", map[string]any{"until": "Triage"}, http.StatusOK)
 	adm.do("PUT", "/api/v1/types/business_request/locks/driver", map[string]any{"until": ""}, http.StatusOK)
 	adm.do("PUT", "/api/v1/types/business_request/locks/mandatory", map[string]any{"until": "Valutazione"}, http.StatusOK)
+	correct("estimate_max", "pmo", "demand_manager")
 	adm.do("POST", "/api/v1/me/tenant", map[string]any{"tenant_id": cr.TenantID}, http.StatusOK)
 	if l := locks(cr.TenantID); len(l) != len(main0) || l["estimate_max"] != "Valutazione" || l["mandatory"] != main0["mandatory"] {
 		t.Fatalf("il principale non deve cambiare prima della promozione: %v", l)
@@ -120,14 +126,20 @@ func TestDataBlocksSandbox(t *testing.T) {
 		t.Fatalf("differenze: %v", items)
 	}
 	got := map[string][2]any{}
+	fix := map[string][2]any{}
 	for _, c := range list(obj(items[0])["changes"]) {
 		if o := obj(c); o["attr"] == "data_locks" {
 			got[o["sub"].(string)] = [2]any{o["before"], o["after"]}
+		} else if o["attr"] == "lock_corrections" {
+			fix[o["sub"].(string)] = [2]any{o["before"], o["after"]}
 		}
 	}
 	if len(got) != 3 || got["estimate_max"] != [2]any{"Valutazione", "Triage"} || got["driver"] != [2]any{"Prioritizzazione", nil} ||
 		got["mandatory"] != [2]any{main0["mandatory"], "Valutazione"} {
 		t.Fatalf("righe dei blocchi nel confronto: %v", got)
+	}
+	if len(fix) != 1 || fix["estimate_max"] != [2]any{"pmo", "demand_manager,pmo"} {
+		t.Fatalf("righe delle correzioni nel confronto: %v", fix)
 	}
 
 	// La promozione del tipo porta i blocchi nel principale.
@@ -140,6 +152,11 @@ func TestDataBlocksSandbox(t *testing.T) {
 	until := map[string]any{}
 	for _, it := range list(tl["items"]) {
 		until[obj(it)["key"].(string)] = obj(it)["until"]
+	}
+	for _, it := range list(tl["items"]) {
+		if m := obj(it); m["key"] == "estimate_max" && len(list(m["correct_by"])) != 2 {
+			t.Fatalf("correzione promossa: %v", m)
+		}
 	}
 	if until["estimate_max"] != "Triage" || until["driver"] != "" || until["mandatory"] != "Valutazione" {
 		t.Fatalf("blocchi in vigore nel principale: %v", until)

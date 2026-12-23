@@ -16,6 +16,17 @@ Il **+** tra due fasi ne aggiunge una. **Rinomina** e **Togli** stanno accanto a
 
 Alcune fasi, come «Autorizzato» del change, le cerca il programma: si possono cambiare le regole, non il nome.
 
+## Se un dato bloccato è sbagliato
+
+Accanto a ogni dato bloccato si sceglie che cosa succede se poi si scopre un errore:
+
+- **Si torna indietro e si riapprova**: l'elemento torna alla fase in cui il dato si cambia, con «Correggi la fase». È la scelta giusta per ciò che ha pesato sulla decisione, come le stime. Vale anche dove nessuno ha ancora scelto.
+- **Si corregge con motivazione**: la fase non cambia. Chi ha uno dei ruoli scelti (di partenza Demand manager e PMO) trova **Correggi** accanto al dato, vede il valore di prima e quello nuovo e scrive il motivo. È la scelta giusta per gli errori di scrittura, come l'unità richiedente sbagliata.
+
+Una correzione resta nella storia e nel registro con prima, dopo, chi, quando e perché. Chi aveva approvato riceve un avviso; per l'unità richiedente lo riceve anche la Finanza, perché i budget nuovi seguono l'unità nuova e quelli già collegati restano dove sono finché la Finanza non li sposta. Un dato obbligatorio si corregge, non si svuota. Su una scheda chiusa o in approvazione non si corregge niente.
+
+Chi amministra l'organizzazione corregge qualunque dato, sempre con il motivo.
+
 ## Moduli spenti
 
 La pagina segue i moduli accesi in **Configurazione → Moduli**. Con un modulo spento i suoi elementi non compaiono, i suoi legami non agiscono e nessun controllo aspetta dati che nessuno può scrivere. Le regole restano salvate e tornano a valere quando il modulo si riaccende.

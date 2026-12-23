@@ -4,11 +4,13 @@
 // («Stima massima è bloccata perché DEM-12 è in Approvazione: si modifica fino a Prioritizzazione»). Il
 // pulsante porta a «Correggi la fase» nella testata della scheda (ElementPage.tsx), già sulla fase giusta:
 // dopo la correzione l'elemento ripassa dalle fasi successive, approvazione compresa. Chi non può
-// correggere la fase legge a chi chiederlo. Nessuno scavalca il blocco, nemmeno l'amministratore.
+// correggere la fase legge a chi chiederlo. Dove chi configura l'ha scelto il dato si corregge sul posto
+// («Correggi»), con il motivo; chi amministra l'organizzazione lo può fare sempre.
 //
 // La configurazione per tipo (BlocchiTipo) sta nella pagina dei campi e nella scheda del processo; la
 // proposta dei blocchi consigliati (PropostaBlocchi) arriva a chi amministra il processo nelle
 // organizzazioni nate prima dei blocchi.
+import { getLang } from "../i18n/core";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,6 +49,33 @@ export function Lucchetto({ className = "" }: { className?: string }) {
   );
 }
 
+const anyOf = (list: string[]) => new Intl.ListFormat(getLang(), { type: "disjunction" }).format(list);
+
+/** «Correggi»: apre il dato bloccato a chi lo può correggere sul posto. */
+export function CorrectButton({
+  lock,
+  elementKey,
+  onClick,
+}: {
+  lock: FieldLock;
+  elementKey: string;
+  onClick: () => void;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="touch-44 inline-flex shrink-0 items-center gap-1 text-[12px] text-accent underline"
+      title={t("blocks.motivo", { key: elementKey, phase: lock.phase, until: lock.until })}
+      aria-label={t("correction.openField", { name: lock.name })}
+      onClick={onClick}
+    >
+      <Lucchetto />
+      {t("correction.open")}
+    </button>
+  );
+}
+
 /** «Correggi la fase» già sulla fase giusta: dalla scheda dell'elemento, o portandoci. */
 function useReport(elementKey: string) {
   const navigate = useNavigate();
@@ -64,19 +93,23 @@ export function LockNote({
   lock,
   elementKey,
   compact = false,
+  names,
 }: {
   lock: FieldLock;
   elementKey: string;
   compact?: boolean;
+  /** I dati di cui parla, quando la nota sta lontano da loro. */
+  names?: string[];
 }) {
   const t = useT();
+  const many = names?.length ? { names: names.join(", "), count: names.length, phase: lock.phase } : null;
   const reports = useReport(elementKey);
   // Chi può correggere la fase (amministratore del processo, demand manager, PMO, PM…) e verso dove.
   const correction = useQuery({
     queryKey: ["element", elementKey, "correzione"],
     queryFn: () => backApi.correction(elementKey),
     retry: false,
-    enabled: !lock.requester,
+    enabled: !lock.requester && !lock.correct_by?.length,
   });
   const canGoBack = !!correction.data?.targets.some((p) => p === lock.until);
   if (lock.requester) {
@@ -87,6 +120,17 @@ export function LockNote({
       </span>
     );
   }
+  if (lock.correct_by?.length)
+    return (
+      <span className="flex items-start gap-1.5 text-[12.5px] text-muted" data-testid={`blocco-${lock.key}`}>
+        <Lucchetto className="mt-[3px]" />
+        <span>
+          {many
+            ? t("correction.askRolesFor", { ...many, who: anyOf(lock.correct_by) })
+            : t("correction.askRoles", { key: elementKey, phase: lock.phase, who: anyOf(lock.correct_by) })}
+        </span>
+      </span>
+    );
   return (
     <span
       className={`flex ${compact ? "items-baseline" : "flex-col"} flex-wrap gap-x-2 gap-y-1 text-[12.5px]`}
@@ -94,7 +138,11 @@ export function LockNote({
     >
       <span className="flex items-start gap-1.5 text-muted">
         <Lucchetto className="mt-[3px]" />
-        <span>{t("blocks.motivo", { key: elementKey, phase: lock.phase, until: lock.until })}</span>
+        <span>
+          {many
+            ? t("correction.lockedFor", { ...many, until: lock.until })
+            : t("blocks.motivo", { key: elementKey, phase: lock.phase, until: lock.until })}
+        </span>
       </span>
       {canGoBack ? (
         <button
@@ -198,7 +246,7 @@ export function BlockError({ error, elementKey }: { error: unknown; elementKey: 
         {l.requester ? t("blocks.requesterError") : t("blocks.errore", { field: l.name || l.key })}
       </span>
       <LockNote lock={l} elementKey={l.elementKey ?? elementKey} />
-      {!l.requester && (
+      {!l.requester && !l.correct_by && (
         <span className="text-[12px] text-muted">{t("blocks.dopo", { key: l.elementKey ?? elementKey })}</span>
       )}
     </div>

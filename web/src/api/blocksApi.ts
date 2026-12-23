@@ -1,6 +1,6 @@
 // Blocchi per fase dei campi (internal/engine/fields/fields_blocks.go): ogni campo ha un «modificabile fino a»
-// (una fase); dopo è bloccato per tutti e si cambia solo riportando l'elemento indietro con «Correggi la
-// fase». I dati dei moduli (stima, obbligo normativo, driver… della richiesta) hanno i loro blocchi,
+// (una fase); dopo è bloccato. Chi configura sceglie che cosa si fa se è sbagliato: si riporta l'elemento
+// indietro con «Correggi la fase», oppure chi ha certi ruoli lo corregge sul posto scrivendo il motivo. I dati dei moduli (stima, obbligo normativo, driver… della richiesta) hanno i loro blocchi,
 // consigliati dal processo di partenza: alle organizzazioni nate prima arrivano come proposta.
 import { ApiError, call, q } from "./";
 
@@ -18,7 +18,14 @@ export type FieldLock = {
   field?: boolean;
   /** Chi guarda amministra l'organizzazione: lo modifica lo stesso, d'ufficio (engine/by_admin.go). */
   by_admin?: boolean;
+  /** Chi guarda lo può correggere sul posto, scrivendo il motivo. */
+  correctable?: boolean;
+  /** I ruoli che lo correggono sul posto (vuoto: si torna indietro di fase). */
+  correct_by?: string[];
 };
+
+/** Chi guarda può cambiare il dato, anche se bloccato: il server chiederà il motivo. */
+export const canCorrect = (l: FieldLock | null | undefined) => !!l && (!!l.correctable || !!l.by_admin);
 
 /**
  * Un dato che non si può svuotare (internal/engine/lifecycle/clear.go): l'elemento è in `phase` e un controllo del
@@ -63,6 +70,7 @@ export type TypeLockItem = {
   until: string;
   default?: string;
   requester?: boolean;
+  correct_by?: string[];
   problem?: string;
 };
 
@@ -71,6 +79,8 @@ export type TypeLocks = {
   phases: string[];
   mode: "" | "proposed" | "dismissed" | "configured";
   can_edit: boolean;
+  /** I ruoli di chi risponde dell'elemento, da proporre per le correzioni. */
+  responsible: string[];
   items: TypeLockItem[];
   proposal: TypeLockItem[];
 };
@@ -94,7 +104,9 @@ export const blocksKeys = {
 export function lockFromError(err: unknown): (FieldLock & { elementKey?: string; remedy?: string }) | null {
   if (
     !(err instanceof ApiError) ||
-    (err.code !== "validation.field_locked" && err.code !== "validation.field_locked_requester")
+    !["validation.field_locked", "validation.field_locked_requester", "validation.field_locked_roles"].includes(
+      err.code,
+    )
   )
     return null;
   const p = err.params ?? {};
@@ -104,6 +116,7 @@ export function lockFromError(err: unknown): (FieldLock & { elementKey?: string;
     phase: String(p.phase ?? ""),
     until: String(p.until ?? ""),
     requester: err.code === "validation.field_locked_requester",
+    correct_by: p.who != null ? [String(p.who)] : undefined,
     elementKey: p.key != null ? String(p.key) : undefined,
     remedy: p.remedy != null ? String(p.remedy) : undefined,
   };

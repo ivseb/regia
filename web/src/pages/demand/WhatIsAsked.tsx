@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api, type ElementDetail } from "../../api";
 import type { FieldView } from "../../api/fieldsApi";
-import { isEmpty, useCanEditData, useSaveField } from "../../components/fields";
+import { canCorrectNow, isEmpty, useCanEditData, useSaveField } from "../../components/fields";
 import { PageMarkdown } from "../../components/kbMarkdown";
 import { plandocApi } from "../../api/docplanApi";
 import { useT } from "../../i18n/react";
@@ -46,12 +46,12 @@ function useModel(detail: ElementDetail, editable: boolean, skipBody = "") {
     { id: "descrizione", title: t("whatIsAsked.description"), text: body.trim() ? body : "", can, missing: false },
     ...fieldsInBox(detail).map((f) => {
       const v = typeof f.value === "string" ? f.value : "";
-      // Bloccato dalla fase: si legge soltanto (chi amministra lo cambia dal pannello, d'ufficio).
+      // Bloccato dalla fase: si legge soltanto (chi può correggerlo sì, e il server gli chiede il motivo).
       return {
         id: `campo-${f.key}`,
         title: f.name,
         text: v.trim() ? v : "",
-        can: can && (!f.locked || !!f.locked.by_admin),
+        can: f.locked ? editable && canCorrectNow(detail, f.locked) : can,
         missing: f.required_now && isEmpty(f.value),
         field: f,
       };

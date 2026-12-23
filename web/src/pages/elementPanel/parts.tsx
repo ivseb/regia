@@ -34,17 +34,24 @@ export function Value({
   open,
   onClick,
   readOnly,
+  small,
 }: {
   children: ReactNode;
   open?: boolean;
   onClick: () => void;
   readOnly?: boolean;
+  /** Una precisazione del valore che sta sopra. */
+  small?: boolean;
 }) {
-  if (readOnly) return <span className="inline-flex min-h-11 items-center py-1.5 text-[15px]">{children}</span>;
+  const size = small ? "text-[13px]" : "text-[15px]";
+  if (readOnly)
+    return (
+      <span className={`inline-flex min-h-11 items-center py-1.5 ${size} ${small ? "-mt-3" : ""}`}>{children}</span>
+    );
   return (
     <button
       type="button"
-      className="min-h-11 min-w-0 [overflow-wrap:anywhere] py-1.5 text-left text-[15px] text-fg underline decoration-accent decoration-2 underline-offset-[5px]"
+      className={`min-h-11 min-w-0 [overflow-wrap:anywhere] py-1.5 text-left ${size} ${small ? "-mt-3" : ""} text-fg underline decoration-accent decoration-2 underline-offset-[5px]`}
       aria-expanded={open}
       onClick={onClick}
     >
@@ -68,18 +75,23 @@ export function Options({
   ask,
   options,
   many,
+  stacked,
   children,
 }: {
   ask: string;
   options: Option[];
   many?: boolean;
+  /** Una scelta per riga: quando ognuna ha una spiegazione da leggere. */
+  stacked?: boolean;
   children?: ReactNode;
 }) {
   const group = useId();
   return (
     <fieldset className="m-0 mt-1 mb-2 min-w-0 border-0 bg-side p-3">
       <legend className="float-left w-full p-0 font-semibold">{ask}</legend>
-      <div className="clear-both grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-x-5">
+      <div
+        className={`clear-both grid gap-x-5 ${stacked ? "grid-cols-1" : "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]"}`}
+      >
         {options.map((o) => (
           <label key={o.id} className="flex min-h-11 cursor-pointer items-center gap-2.5">
             <input

@@ -180,3 +180,18 @@ test("ritorni e nomi delle fasi nelle condizioni", () => {
     'state: "Sì al budget", "In corso" driver: Approvazione',
   );
 });
+
+test("chi corregge un dato bloccato: conta solo se cambia, in qualunque ordine", () => {
+  const b = base();
+  b.corrections.importo = ["pmo", "demand_manager"];
+  const s = structuredClone(b);
+  s.corrections.importo = ["demand_manager", "pmo"];
+  assert.ok(isEmpty(changesOf(b, s)), "l'ordine dei ruoli non è una modifica");
+  s.corrections.importo = [];
+  s.corrections.codice = ["pmo"];
+  const changes = changesOf(b, s);
+  assert.deepEqual(changes, { corrections: { importo: [], codice: ["pmo"] } });
+  assert.deepEqual(changesOf(b, withDraft(b, s.def, changes)), changes, "la bozza si riapre com'era");
+  s.fields = [];
+  assert.deepEqual(changesOf(b, s).corrections, { importo: [] }, "un dato tolto non ha più una scelta");
+});

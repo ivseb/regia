@@ -16,6 +16,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/db"
 	"regia/internal/platform/i18n"
+	"regia/internal/platform/rbac"
 	"regia/internal/platform/sqlval"
 )
 
@@ -88,7 +89,7 @@ func Register(eng *engine.Service, ap *approval.Service) *Service {
 		engine.LockableData{Key: "mandatory", Name: "Obbligo normativo", Default: LockUntil, DefaultMeaning: engine.MeaningPriority},
 		engine.LockableData{Key: "regulatory_deadline", Name: "Scadenza normativa", Default: LockUntil, DefaultMeaning: engine.MeaningPriority},
 		engine.LockableData{Key: "driver", Name: "Motivazione principale", Default: LockUntil, DefaultMeaning: engine.MeaningPriority},
-		engine.LockableData{Key: "unit", Name: "Unità richiedente", Default: LockUntil, DefaultMeaning: engine.MeaningPriority},
+		engine.LockableData{Key: "unit", Name: "Unità richiedente", Told: []string{rbac.FinanceWrite}, Default: LockUntil, DefaultMeaning: engine.MeaningPriority},
 		engine.LockableData{Key: "person_days", Name: "Giornate stimate"},
 		engine.LockableData{Key: "desired_date", Name: "Data desiderata di go-live"},
 		engine.LockableData{Key: lockPeriod, Name: "Periodo previsto"},
@@ -345,15 +346,28 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 			return err
 		}
 	}
+	if !allowed { // chi può correggere un dato bloccato non ha bisogno di altro
+		if allowed, err = s.OnlyCorrections(ctx, tx, actor, el.ID, d); err != nil {
+			return err
+		}
+	}
 	if !allowed {
 		return engine.ErrForbidden
 	}
 	if err := d.validate(ctx); err != nil {
 		return err
 	}
-	// Dati bloccati dopo la fase (data_edit.go): per tutti tranne chi amministra, d'ufficio.
-	if err := engine.LockedByAdmin(ctx, tx, actor, el, s.checkLocks(ctx, tx, el, d), false); err != nil {
+	// Dati bloccati dopo la fase (data_changes.go): li corregge chi può, con il motivo.
+	changes, err := changesOf(ctx, tx, el, d)
+	if err != nil {
 		return err
+	}
+	corrected, err := s.passLocks(ctx, tx, actor, el, changes)
+	if err != nil {
+		return err
+	}
+	if len(corrected) > 0 && (d.Reason == nil || strings.TrimSpace(*d.Reason) == "") {
+		d.Reason = new(engine.ByAdminReasonOf(ctx)) // un motivo solo vale anche per obbligo e stima
 	}
 	chk, err := s.checkChange(ctx, tx, el.ID, &d)
 	if err != nil {
@@ -361,7 +375,8 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	// Una stima che il processo chiede per una fase già raggiunta si cambia, non si toglie (engine/clear.go).
 	for _, name := range d.Clear {
-		if c := clearable[name]; chk.had[name] {
+		// Chi amministra ha già motivato la correzione dello stesso dato: non si scrive due volte.
+		if c := clearable[name]; chk.had[name] && !(corrected[c.lock] && engine.ActsAsAdmin(actor)) {
 			if err := s.eng.CheckClear(ctx, tx, actor, el, c.lock, c.name, c.facts...); err != nil {
 				return err
 			}
@@ -373,14 +388,28 @@ func (s *Service) UpdateData(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	if err := s.writePeriod(ctx, tx, actor, el, d); err != nil {
 		return err
 	}
-	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "demand", d, nil); err != nil {
+	if err := recordData(ctx, tx, actor, el, d, changes, corrected); err != nil {
 		return err
 	}
 	if err := s.recordOver(ctx, tx, actor, el, chk, d); err != nil {
 		return err
 	}
-	return audit.Append(ctx, tx, audit.Event{Action: "demand.update", EntityType: TypeKey, EntityID: el.ID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP})
+	return nil
+}
+
+// recordData scrive la modifica nella storia e nel registro, con i valori di prima. I dati corretti hanno già
+// la loro voce: se non è cambiato altro, non se ne aggiunge una seconda.
+func recordData(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, d Data, changes []dataChange, corrected map[string]bool) error {
+	rest := slices.DeleteFunc(changes, func(c dataChange) bool { return corrected[c.Key] })
+	if len(corrected) > 0 && len(rest) == 0 && d.BudgetPeriodID == nil {
+		return nil
+	}
+	h := dataHistory{Data: d, Changes: rest}
+	if err := engine.AddActivity(ctx, tx, el.ID, actor.MemberID, "field", "demand", h, nil); err != nil {
+		return err
+	}
+	return audit.AppendPayload(ctx, tx, audit.Event{Action: "demand.update", EntityType: TypeKey, EntityID: el.ID,
+		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}, h)
 }
 
 // clearList non è mai nil: un array SQL nullo renderebbe nullo anche «= any(...)».

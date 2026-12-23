@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 23 dicembre 2026 · Correggere un dato bloccato senza rifare l'approvazione
+
+Per ogni dato bloccato si sceglie che cosa fare se è sbagliato: tornare indietro e riapprovare, come prima, oppure correggerlo sul posto scrivendo il motivo. Chi può correggere si sceglie lì. La storia mostra il valore di prima e quello nuovo, e chi aveva approvato riceve un avviso. Finché nessuno sceglie, tutto resta com'era. Anche chi amministra ora scrive sempre il motivo. Leggi [Se un dato bloccato è sbagliato](elements.md#se-un-dato-bloccato-è-sbagliato).
+
 ## 23 dicembre 2026 · Come funziona ogni elemento, in una pagina sola
 
 Per richieste, progetti, work package, epic e tutti gli altri elementi c'è una pagina unica: le fasi disegnate, i dati da compilare e i legami con gli altri elementi. Si cambia tutto lì, si legge a parole che cosa cambia e si mette in vigore insieme. Una fase rinominata si aggiorna dappertutto. Con un modulo spento i suoi elementi e i suoi automatismi si fermano e non bloccano più gli altri. Leggi [Come funzionano gli elementi](elements.md).

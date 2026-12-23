@@ -16,6 +16,8 @@ export type Panel = {
   names: Names;
   refs: RuleRefs;
   locks: TypeLockItem[];
+  /** I ruoli di chi risponde dell'elemento: i primi da proporre per correggere un dato bloccato. */
+  responsible: string[];
   /** Nome di un tipo di elemento con l'articolo, se è quello di serie. */
   the: (typeKey: string) => string;
   typeName: (typeKey: string) => string;

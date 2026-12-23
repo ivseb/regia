@@ -34,6 +34,8 @@ export const ECCEZIONI: Record<string, string> = {
   "PUT /requirement-config/exception-policy": APPROVA,
   "PUT /risk-config/acceptance-policy": APPROVA,
   "POST /org-units": "le unità si creano dall'albero dell'organizzazione (POST /org/units)",
+  "PUT /types/*/locks/*/correction":
+    "il pannello dell'elemento la manda con la versione del processo (PUT /processes/{key}/draft, changes.corrections)",
   "POST /security-tests/*/transitions":
     "i passaggi di fase li fa la testata della scheda (POST /elements/{id}/transitions)",
   "POST /problems/links":

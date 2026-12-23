@@ -269,20 +269,23 @@ var (
 
 // Tipi del pacchetto fields che il resto di Regia usa attraverso il modulo.
 type (
-	AssocInput   = fields.AssocInput
-	BundleField  = fields.BundleField
-	FieldCatalog = fields.FieldCatalog
-	FieldConfig  = fields.FieldConfig
-	FieldDef     = fields.FieldDef
-	FieldInput   = fields.FieldInput
-	FieldLock    = fields.FieldLock
-	FieldsBundle = fields.FieldsBundle
-	ImportReport = fields.ImportReport
-	LockableData = fields.LockableData
-	OptionInput  = fields.OptionInput
-	OptionView   = fields.OptionView
-	TypeLockItem = fields.TypeLockItem
-	TypeLocks    = fields.TypeLocks
+	AssocInput       = fields.AssocInput
+	BundleField      = fields.BundleField
+	Correction       = fields.Correction
+	CorrectionEffect = fields.CorrectionEffect
+	LockedValue      = fields.CorrectionValue
+	FieldCatalog     = fields.FieldCatalog
+	FieldConfig      = fields.FieldConfig
+	FieldDef         = fields.FieldDef
+	FieldInput       = fields.FieldInput
+	FieldLock        = fields.FieldLock
+	FieldsBundle     = fields.FieldsBundle
+	ImportReport     = fields.ImportReport
+	LockableData     = fields.LockableData
+	OptionInput      = fields.OptionInput
+	OptionView       = fields.OptionView
+	TypeLockItem     = fields.TypeLockItem
+	TypeLocks        = fields.TypeLocks
 )
 
 // Costanti del pacchetto fields che il resto di Regia usa attraverso il modulo.
@@ -295,7 +298,6 @@ const (
 var (
 	IndexValues       = fields.IndexValues
 	LockableOf        = fields.LockableOf
-	LockedByAdmin     = fields.LockedByAdmin
 	ParseDuration     = fields.ParseDuration
 	ParseFieldsBundle = fields.ParseFieldsBundle
 	TypeFieldDefs     = fields.TypeFieldDefs

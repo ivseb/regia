@@ -102,20 +102,23 @@ func TestStageBlocksRequestData(t *testing.T) {
 		t.Fatalf("il messaggio non dice che cosa fare: %q", d)
 	}
 	// Chi non amministra resta fermo anche sugli altri dati; l'amministratore li cambia d'ufficio
-	// (engine/by_admin.go): la storia lo dice, una volta per dato.
+	// (engine/by_admin.go): ogni volta scrive il motivo, e la storia lo tiene.
 	if got := patch(e.dm, map[string]any{"driver": "risk"}, http.StatusUnprocessableEntity); got["code"] != "validation.field_locked" || got["field"] != "driver" {
 		t.Fatalf("driver cambiato dal demand manager: %v", got)
 	}
-	patch(e.admin, map[string]any{"driver": "risk"}, http.StatusNoContent)
-	patch(e.admin, map[string]any{"driver": "efficiency"}, http.StatusNoContent)
+	if got := patch(e.admin, map[string]any{"driver": "risk"}, http.StatusUnprocessableEntity); got["code"] != "validation.correction_reason" {
+		t.Fatalf("driver cambiato d'ufficio senza motivo: %v", got)
+	}
+	e.admin.withReason("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"driver": "risk"}, "era sbagliato", http.StatusNoContent)
+	e.admin.withReason("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"driver": "efficiency"}, "era quello di un'altra", http.StatusNoContent)
 	byAdmin := 0
 	for _, a := range e.dm.do("GET", "/api/v1/elements/"+id+"/activity", nil, http.StatusOK)["items"].([]any) {
 		if m := a.(map[string]any); m["kind"] == "by_admin" && m["field_key"] == "field.locked.driver" {
 			byAdmin++
 		}
 	}
-	if byAdmin != 1 {
-		t.Fatalf("driver cambiato d'ufficio: %d voci nella storia, attesa una", byAdmin)
+	if byAdmin != 2 {
+		t.Fatalf("driver cambiato d'ufficio: %d voci nella storia, attese due", byAdmin)
 	}
 	// Lo stesso valore non è una modifica; la data desiderata non è bloccata.
 	patch(e.dm, map[string]any{"estimate_high_cents": 4_000_000, "desired_date": "2027-05-01"}, http.StatusNoContent)

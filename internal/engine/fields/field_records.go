@@ -75,6 +75,13 @@ type LockAudit struct {
 	Until string `json:"until"`
 }
 
+// CorrectionAudit è il record di registro della scelta su come si corregge un dato bloccato (nessun ruolo = tornando indietro).
+type CorrectionAudit struct {
+	Type  string   `json:"type"`
+	Key   string   `json:"key"`
+	Roles []string `json:"roles"`
+}
+
 // LockProposalAudit è il record di registro della decisione su una proposta di blocchi.
 type LockProposalAudit struct {
 	Type     string `json:"type"`

@@ -1335,6 +1335,15 @@
           "by_admin": {
             "type": "boolean"
           },
+          "correct_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "correctable": {
+            "type": "boolean"
+          },
           "field": {
             "type": "boolean"
           },

@@ -16,6 +16,9 @@ from element_types order by key;
 -- name: ListTypeDataLocks :many
 select type_id::text as type_id, data_key, editable_until from type_data_locks;
 
+-- name: ListTypeLockCorrections :many
+select type_id::text as type_id, data_key, roles from type_lock_corrections;
+
 -- name: ListTypeLockModes :many
 select type_id::text as type_id, mode from type_lock_settings;
 

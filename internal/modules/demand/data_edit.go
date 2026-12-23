@@ -25,51 +25,9 @@ import (
 //
 // Blocchi per fase (engine/fields_blocks.go): dove il processo blocca un dato dopo una fase (nel processo
 // di partenza stima, obbligo, scadenza normativa, driver e unità dall'Approvazione in poi), la modifica è
-// rifiutata per tutti con il rimedio: riportare la richiesta indietro con «Correggi la fase», così ripassa
-// dall'approvazione. Le organizzazioni che non hanno accettato i blocchi mantengono la motivazione e la
+// rifiutata con il rimedio: riportare la richiesta indietro con «Correggi la fase», così ripassa
+// dall'approvazione. Dove chi configura l'ha scelto il dato si corregge sul posto, con il motivo (data_changes.go). Le organizzazioni che non hanno accettato i blocchi mantengono la motivazione e la
 // segnalazione dell'importo oltre l'approvato.
-
-// checkLocks rifiuta i dati che cambiano davvero e sono bloccati nella fase della richiesta. La chiave del
-// blocco è quella del fatto (estimate_max, driver, unita…).
-func (s *Service) checkLocks(ctx context.Context, tx pgx.Tx, el *engine.Element, d Data) error {
-	cur, err := requestsql.New(tx).DataForLocks(ctx, el.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	str := func(next, now *string) bool { // "" svuota
-		if next == nil {
-			return false
-		}
-		if now == nil {
-			return *next != ""
-		}
-		return *next != *now
-	}
-	var keys []string
-	add := func(changed bool, key string) {
-		if changed {
-			keys = append(keys, key)
-		}
-	}
-	add(d.EstimateLowCents != nil && (cur.EstimateLowCents == nil || *d.EstimateLowCents != *cur.EstimateLowCents), "estimate_min")
-	add(d.EstimateHighCents != nil && (cur.EstimateHighCents == nil || *d.EstimateHighCents != *cur.EstimateHighCents), "estimate_max")
-	// Svuotare una stima è cambiarla: vale lo stesso blocco.
-	add(d.clears("estimate_low_cents") && cur.EstimateLowCents != nil, "estimate_min")
-	add(d.clears("estimate_high_cents") && cur.EstimateHighCents != nil, "estimate_max")
-	add(d.clears("estimate_effort_days") && cur.EstimateEffortDays != nil, "person_days")
-	add(d.IsMandatory != nil && *d.IsMandatory != cur.IsMandatory, "mandatory")
-	add(str(d.RegulatoryDeadline, optionalDay(cur.RegulatoryDeadline)), "regulatory_deadline")
-	add(str(d.Driver, cur.Driver), "driver")
-	add(str(d.RequestingUnitID, cur.RequestingUnitID), "unit")
-	add(d.EstimateEffortDays != nil && (cur.EstimateEffortDays == nil || *d.EstimateEffortDays != *cur.EstimateEffortDays), "person_days")
-	add(str(d.DesiredDate, optionalDay(cur.DesiredDate)), "desired_date")
-	add(d.periodChanges(el), lockPeriod)
-	add(d.Currency != nil && *d.Currency != cur.Currency, "currency")
-	return s.eng.CheckDataLocks(ctx, tx, el, keys...)
-}
 
 // changeCheck è ciò che la modifica cambia rispetto a ora.
 type changeCheck struct {

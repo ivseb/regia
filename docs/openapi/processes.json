@@ -1761,6 +1761,15 @@
       },
       "VersionChanges": {
         "properties": {
+          "corrections": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/FieldChange"

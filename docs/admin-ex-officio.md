@@ -29,7 +29,7 @@ Chi non è amministratore e non può agire legge **chi può**, con i nomi, invec
 | Un passaggio di fase riservato a un ruolo che non ha, o con un cancello non superato | lo forza con la motivazione; i controlli non superati restano elencati nella storia |
 | Un cancello di fase del progetto chiuso | lo scavalca d'ufficio con la motivazione |
 | Una valutazione di un altro team | compila il questionario, assegna le sezioni, cambia le prescrizioni, decide l'esito (la motivazione è obbligatoria per l'esito) |
-| Una scheda chiusa o in approvazione, un dato bloccato dopo una fase | lo modifica d'ufficio |
+| Una scheda chiusa o in approvazione, un dato bloccato dopo una fase | lo modifica d'ufficio; per il dato bloccato la motivazione è obbligatoria ogni volta e restano scritti il valore di prima e quello nuovo |
 | Una nuova baseline senza change request | la crea d'ufficio |
 | Una correzione DevSecOps da firmare | firma o respinge al posto della sicurezza |
 | Sedute di governance | registra la decisione, approva o corregge il verbale |

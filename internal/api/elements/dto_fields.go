@@ -40,6 +40,11 @@ type setLockRequest struct {
 	Until string `json:"until"`
 }
 
+// lockCorrectionRequest sceglie chi corregge sul posto un dato bloccato.
+type lockCorrectionRequest struct {
+	Roles []string `json:"roles"`
+}
+
 type lockProposalRequest struct {
 	Accept bool `json:"accept"`
 }

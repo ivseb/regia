@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,7 @@ import (
 	"regia/internal/engine/config"
 	"regia/internal/engine/core"
 	"regia/internal/engine/element"
+	"regia/internal/engine/facts"
 	"regia/internal/engine/fields"
 	"regia/internal/engine/internal/elementsql"
 	"regia/internal/engine/visibility"
@@ -165,6 +167,14 @@ func (s *Service) lockForUpdate(ctx context.Context, tx pgx.Tx, actor core.Actor
 	if err != nil {
 		return nil, err
 	}
+	// Correggere un dato bloccato ha i suoi ruoli, che bastano: anche a chi non modifica il resto.
+	fix, err := s.onlyCorrections(ctx, tx, actor, el, in)
+	if err != nil {
+		return nil, err
+	}
+	if fix && el.Version == in.Version {
+		return el, s.checkOpen(ctx, tx, el)
+	}
 	if ok, err := s.WriteBySpace(ctx, tx, actor, el); err != nil {
 		return nil, err
 	} else if !ok {
@@ -218,19 +228,22 @@ func (s *Service) updateFields(ctx context.Context, tx pgx.Tx, actor core.Actor,
 	if err := s.checkRequiredKept(ctx, tx, el, defs, in.Fields, values); err != nil {
 		return nil, nil, nil, err
 	}
-	// Campi bloccati dopo la fase (fields_blocks.go): per tutti tranne chi amministra, che li modifica
-	// d'ufficio (LockedByAdmin); le regole del processo invece scrivono.
+	for k := range in.Fields {
+		changes["fields."+k] = true
+	}
+	// Campi bloccati dopo la fase: li cambia chi può correggerli, con il motivo (fields_corrections.go); le
+	// regole del processo invece scrivono.
 	if !byRule {
-		err := s.CheckFieldLocks(ctx, tx, el, defs, automation.ChangedFields(el.Fields, values, element.Keys(in.Fields)))
-		if err := fields.LockedByAdmin(ctx, tx, actor, el, err, false); err != nil {
+		corrected, err := s.correctFields(ctx, tx, actor, el, defs, in.Fields, values, false)
+		if err != nil {
 			return nil, nil, nil, err
+		}
+		for _, k := range corrected {
+			changes["fields."+k] = corrections{} // la storia ha già la correzione, con valori e motivo
 		}
 	}
 	if err := fields.SyncValues(ctx, tx, el.ID, defs, rows); err != nil {
 		return nil, nil, nil, err
-	}
-	for k := range in.Fields {
-		changes["fields."+k] = true
 	}
 	// I campi calcolati che cambiano da soli per il nuovo valore di un campo da cui dipendono.
 	for _, k := range fields.DerivedChanges(defs, el.Fields, values, in.Fields) {
@@ -240,9 +253,61 @@ func (s *Service) updateFields(ctx context.Context, tx pgx.Tx, actor core.Actor,
 	return values, derived, fields.OverrideChanges(el.Fields, values), nil
 }
 
+// onlyCorrections: la modifica tocca solo campi bloccati che chi agisce può correggere.
+func (s *Service) onlyCorrections(ctx context.Context, tx pgx.Tx, actor core.Actor, el *core.Element, in automation.UpdateInput) (bool, error) {
+	if in.Title != nil || in.BodyText != nil || len(in.Fields) == 0 {
+		return false, nil
+	}
+	defs, err := fields.LoadTypeFields(ctx, tx, el.TypeID)
+	if err != nil {
+		return false, err
+	}
+	keys := element.Keys(in.Fields)
+	locked, err := s.LockedFields(ctx, tx, el, defs, keys)
+	if err != nil {
+		return false, err
+	}
+	return s.OnlyCorrections(ctx, tx, actor, el, len(keys), locked)
+}
+
+// corrections segna un campo la cui modifica è già nella storia come correzione di un dato bloccato.
+type corrections struct{}
+
+// correctFields decide la modifica dei campi bloccati dalla fase e restituisce quelli corretti.
+func (s *Service) correctFields(ctx context.Context, tx pgx.Tx, actor core.Actor, el *core.Element, defs []fields.FieldDef, in, values map[string]any, readOnly bool) ([]string, error) {
+	locked, err := s.LockedFields(ctx, tx, el, defs, automation.ChangedFields(el.Fields, values, element.Keys(in)))
+	if err != nil || len(locked) == 0 {
+		return nil, err
+	}
+	keys, kinds := make([]string, len(locked)), map[string]string{}
+	for i, l := range locked {
+		keys[i] = l.Key
+	}
+	own := slices.DeleteFunc(slices.Clone(defs), func(d fields.FieldDef) bool { return !slices.Contains(keys, d.Key) })
+	for _, d := range own {
+		kinds[d.Key] = d.DataType
+	}
+	was, err := facts.ReadableValues(ctx, tx, own, el.Fields)
+	if err != nil {
+		return nil, err
+	}
+	now, err := facts.ReadableValues(ctx, tx, own, values)
+	if err != nil {
+		return nil, err
+	}
+	changes := make([]fields.Correction, len(locked))
+	for i, l := range locked {
+		changes[i] = fields.Correction{FieldLock: l, Kind: kinds[l.Key], Before: el.Fields[l.Key], After: values[l.Key], BeforeLabel: was[l.Key], AfterLabel: now[l.Key]}
+	}
+	return keys, s.PassLocks(ctx, tx, actor, el, changes, readOnly)
+}
+
 // recordUpdate scrive nella storia una voce per ogni modifica, poi la voce di registro della modifica.
 func recordUpdate(ctx context.Context, tx pgx.Tx, actor core.Actor, el *core.Element, title string, values map[string]any, changes map[string]any, overrides []fields.OverrideChange) error {
-	for k := range changes {
+	for k, how := range changes {
+		if _, done := how.(corrections); done {
+			continue
+		}
 		var added, removed any
 		if k == "title" {
 			removed, added = el.Title, title
@@ -293,8 +358,7 @@ func (s *Service) CheckUpdate(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 	if err != nil {
 		return err
 	}
-	err = s.CheckFieldLocks(ctx, tx, el, defs, automation.ChangedFields(el.Fields, values, element.Keys(in.Fields)))
-	if err := fields.LockedByAdmin(ctx, tx, actor, el, err, true); err != nil {
+	if _, err := s.correctFields(ctx, tx, actor, el, defs, in.Fields, values, true); err != nil {
 		return err
 	}
 	return s.checkRequiredKept(ctx, tx, el, defs, in.Fields, values)

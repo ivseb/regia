@@ -828,7 +828,9 @@ export type NotificationKind =
   // Avvisi dell'organizzazione: regole dei responsabili, obbligatori in app (orgNoticesApi.ts).
   | "org"
   // Azioni d'ufficio di chi amministra, a chi avrebbe dovuto agire (engine/by_admin.go).
-  | "by_admin";
+  | "by_admin"
+  // Un dato già bloccato corretto con motivazione: a chi aveva approvato e a chi ne subisce gli effetti.
+  | "correction";
 export type Notification = {
   id: string;
   kind: NotificationKind;

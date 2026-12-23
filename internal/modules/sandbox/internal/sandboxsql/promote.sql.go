@@ -68,6 +68,15 @@ func (q *Queries) DeleteTypeFieldsExcept(ctx context.Context, arg DeleteTypeFiel
 	return err
 }
 
+const deleteTypeLockCorrections = `-- name: DeleteTypeLockCorrections :exec
+delete from type_lock_corrections where type_id = $1::uuid
+`
+
+func (q *Queries) DeleteTypeLockCorrections(ctx context.Context, typeID string) error {
+	_, err := q.db.Exec(ctx, deleteTypeLockCorrections, typeID)
+	return err
+}
+
 const deleteTypeLockSettings = `-- name: DeleteTypeLockSettings :exec
 delete from type_lock_settings where type_id = $1::uuid
 `
@@ -267,6 +276,28 @@ func (q *Queries) InsertTypeField(ctx context.Context, arg InsertTypeFieldParams
 		arg.VisibleWhen,
 		arg.RequiredFrom,
 		arg.EditableUntil,
+	)
+	return err
+}
+
+const insertTypeLockCorrection = `-- name: InsertTypeLockCorrection :exec
+insert into type_lock_corrections (tenant_id, type_id, data_key, roles, updated_by)
+values (app_tenant(), $1::uuid, $2::text, $3::text[], $4::uuid)
+`
+
+type InsertTypeLockCorrectionParams struct {
+	TypeID    string
+	DataKey   string
+	Roles     []string
+	UpdatedBy *string
+}
+
+func (q *Queries) InsertTypeLockCorrection(ctx context.Context, arg InsertTypeLockCorrectionParams) error {
+	_, err := q.db.Exec(ctx, insertTypeLockCorrection,
+		arg.TypeID,
+		arg.DataKey,
+		arg.Roles,
+		arg.UpdatedBy,
 	)
 	return err
 }

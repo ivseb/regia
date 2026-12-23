@@ -8,6 +8,10 @@ export default {
   // Messaggi dei campi bloccati per fase (internal/engine/fields/fields_blocks.go).
   "errors.validation.field_locked":
     "«{field}» è bloccato: {key} è in «{phase}» e il dato si modifica fino a «{until}». Per cambiarlo riporta {key} in «{until}» con «Correggi la fase».",
+  "errors.validation.field_locked_roles":
+    "«{field}» è bloccato: {key} è in «{phase}». Lo corregge, scrivendo il motivo, chi ha uno di questi ruoli: {who}.",
+  "errors.validation.correction_reason":
+    "{key} è in «{phase}» e {field} è bloccato: per correggerlo serve il motivo, che resta nella storia.",
   "errors.validation.field_locked_requester":
     "{key} è già in «{phase}»: chi l'ha aperta la modifica solo quando gli viene rimandata in «{until}».",
   "errors.validation.needed_by_phase":

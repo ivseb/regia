@@ -31,6 +31,8 @@ type TypeLockItem struct {
 	// Default: il blocco consigliato dal processo di partenza (solo per i dati del modulo).
 	Default   string `json:"default,omitempty"`
 	Requester bool   `json:"requester,omitempty"`
+	// CorrectBy: i ruoli che lo correggono sul posto quando è bloccato (vuoto = si torna indietro di fase).
+	CorrectBy []string `json:"correct_by,omitempty"`
 	// Problem: la fase non è più nel percorso principale: il blocco non si applica.
 	Problem string `json:"problem,omitempty"`
 }
@@ -43,6 +45,8 @@ type TypeLocks struct {
 	Mode    string         `json:"mode"`
 	CanEdit bool           `json:"can_edit"`
 	Items   []TypeLockItem `json:"items"`
+	// Responsible: i ruoli di chi risponde dell'elemento, da proporre per le correzioni.
+	Responsible []string `json:"responsible"`
 	// Proposal: i blocchi consigliati non ancora in vigore, da accettare o scartare (vuoto = nessuna proposta).
 	Proposal []TypeLockItem `json:"proposal"`
 }
@@ -100,7 +104,8 @@ func (s *Service) TypeLocksOf(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 			return nil, err
 		}
 	}
-	out := &TypeLocks{Type: visibility.NamedKey{Key: t.Key, Name: t.Name}, Phases: []string{}, Items: []TypeLockItem{}, Proposal: []TypeLockItem{}, CanEdit: can}
+	out := &TypeLocks{Type: visibility.NamedKey{Key: t.Key, Name: t.Name}, Phases: []string{}, Items: []TypeLockItem{}, Proposal: []TypeLockItem{}, CanEdit: can,
+		Responsible: append([]string{}, visibility.CorrectionRoles[t.Key]...)}
 	for _, st := range t.States {
 		if !st.OffPath {
 			out.Phases = append(out.Phases, st.Name)
@@ -116,11 +121,16 @@ func (s *Service) TypeLocksOf(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 	if err != nil {
 		return nil, err
 	}
+	corr, err := lockCorrections(ctx, tx, t.ID)
+	if err != nil {
+		return nil, err
+	}
 	for _, d := range defs {
 		if d.Archived {
 			continue
 		}
-		out.Items = append(out.Items, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "field", Until: d.EditableUntil, Problem: problem(d.EditableUntil)})
+		out.Items = append(out.Items, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "field", Until: d.EditableUntil, CorrectBy: corr[d.Key],
+			Problem: problem(d.EditableUntil)})
 	}
 	if out.Mode, err = lockMode(ctx, tx, t.ID); err != nil {
 		return nil, err
@@ -133,7 +143,7 @@ func (s *Service) TypeLocksOf(ctx context.Context, tx pgx.Tx, actor core.Actor, 
 		until := locks[d.Key]
 		def := d.DefaultUntil(t.States)
 		out.Items = append(out.Items, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "data", Until: until, Default: def,
-			Requester: d.Requester, Problem: problem(until)})
+			Requester: d.Requester, CorrectBy: corr[d.Key], Problem: problem(until)})
 		if out.Mode == LockModeProposed && def != "" && MainPathIndex(t.States, def) >= 0 {
 			out.Proposal = append(out.Proposal, TypeLockItem{Key: d.Key, Name: d.Name, Kind: "data", Until: def, Default: def, Requester: d.Requester})
 		}
