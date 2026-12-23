@@ -13,7 +13,7 @@
 
 ## A first idea, written together
 
-If you see **Write it together** in the portal, you can say what you need in your own words, or start from an email. With AI turned on, Regia asks one question at a time and writes the request next to it; without AI you get fixed questions. You can answer together with your colleagues, over several days. You submit from the portal form.
+If you see **Write it together** in the portal, you can say what you need in your own words, or start from an email. With AI turned on, Regia asks one question at a time and writes the request next to it; without AI you get fixed questions. You can answer together with your colleagues, over several days. If there is already a similar request you can read, Regia shows it to you. You submit from the portal form.
 
 ## Before you start
 

@@ -825,7 +825,9 @@ function Editor({
         >
           {t("ideaGuide.preview")} ↓
         </button>
-        {talkable && portal && !review && d.answers.title && <SimilarBox text={d.answers.title} onLeave={close} />}
+        {talkable && !review && d.answers.title && (
+          <SimilarBox text={d.answers.title} onLeave={close} inside={!portal} />
+        )}
         <GuidedPeople d={d} owner={!!owner} busy={busy || unsaved} save={save.mutate} />
         <details className="gd-box">
           <summary>{t("ideaGuide.timeline")}</summary>

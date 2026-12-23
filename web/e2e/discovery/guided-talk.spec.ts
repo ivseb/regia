@@ -106,6 +106,10 @@ test("Racconto · dal portale una domanda alla volta, fino al modulo già compil
 
 test("Racconto · se l’AI non risponde il testo resta e si finisce a mano o riprovando", async ({ page }) => {
   await setup(page);
+  const open = await call(page.request, "POST", "/api/v1/demand/requests", {
+    title: "Avvisare i clienti quando arrivano i documenti del sinistro",
+    description: "Un'altra persona ha già chiesto la stessa cosa",
+  });
   let down = true;
   await page.route("**/api/v1/demand/guides/*/talk", (r) =>
     down ? r.fulfill({ status: 503, json: { code: "ai.provider_down", status: 503, detail: "spento" } }) : r.continue(),
@@ -125,6 +129,11 @@ test("Racconto · se l’AI non risponde il testo resta e si finisce a mano o ri
   down = false;
   await desk.getByTestId("talk-send").click();
   await expect(desk.getByTestId("talk-question")).toHaveText("Quante telefonate sono, più o meno?");
+  const alike = desk.getByRole("region", { name: "Richieste simili già aperte" });
+  await expect(alike.getByRole("link")).toHaveAttribute("href", "/e/" + open.key);
+  await shot(page, "simili");
+  await alike.getByRole("button", { name: /è diversa/ }).click();
+  await expect(alike).toHaveCount(0);
   await desk.getByTestId("talk-choices").getByRole("button", { name: "Decine al giorno", exact: true }).click();
   await expect(desk.getByTestId("guide-preview")).toContainText("Decine al giorno");
   await desk.getByText("Basta così, vai all’invio").click();

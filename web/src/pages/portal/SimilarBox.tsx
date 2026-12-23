@@ -7,8 +7,9 @@ import { ErrorNote } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { usePortalPhase } from "./PortalForm";
 
-/** «Richieste simili già aperte»: si cerca mentre si scrive il titolo (con una pausa); «È questa» aggiunge un voto e un commento. */
-export function SimilarBox({ text, onLeave }: { text: string; onLeave?: () => void }) {
+/** «Richieste simili già aperte»: si cerca mentre si scrive il titolo (con una pausa); «È questa» aggiunge un voto e un
+ *  commento. Fuori dal portale (`inside`) la richiesta si apre, perché chi lavora in Regia la può leggere tutta. */
+export function SimilarBox({ text, onLeave, inside }: { text: string; onLeave?: () => void; inside?: boolean }) {
   const t = useT();
   const phaseName = usePortalPhase();
   const navigate = useNavigate();
@@ -39,7 +40,9 @@ export function SimilarBox({ text, onLeave }: { text: string; onLeave?: () => vo
   return (
     <section aria-label={t("todo.portal.similarTitle")} className="flex flex-col gap-2 border border-hair p-3">
       <h3 className="m-0 text-[14px] font-bold">{t("todo.portal.similarTitle")}</h3>
-      <p className="m-0 text-[12.5px] text-muted">{t("work.catalogo.similarHint")}</p>
+      <p className="m-0 text-[12.5px] text-muted">
+        {t(inside ? "todo.portal.similarHint" : "work.catalogo.similarHint")}
+      </p>
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((r) => (
           <li key={r.key} className="flex flex-col gap-1 border-t border-hair py-2">
@@ -49,7 +52,11 @@ export function SimilarBox({ text, onLeave }: { text: string; onLeave?: () => vo
               <span className="text-[12px] text-muted">{phaseName(r.phase)}</span>
             </span>
             <span className="flex flex-wrap gap-2">
-              {r.mine ? (
+              {inside ? (
+                <Link to="/e/$key" params={{ key: r.key }} className="btn no-underline" onClick={onLeave}>
+                  {t("todo.portal.similarOpen", { key: r.key })}
+                </Link>
+              ) : r.mine ? (
                 <Link to="/portal/requests/$key" params={{ key: r.key }} className="btn no-underline" onClick={onLeave}>
                   {t("todo.portal.similarOpen", { key: r.key })}
                 </Link>

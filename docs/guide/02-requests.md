@@ -13,7 +13,7 @@
 
 ## Una prima idea da scrivere insieme
 
-Se vedi **Scriviamola insieme** nel portale puoi raccontare cosa ti serve con parole tue, o partire da una mail. Con l’AI accesa Regia ti fa una domanda alla volta e scrive la richiesta accanto; senza AI trovi domande fisse. Puoi rispondere insieme ai colleghi, anche in giorni diversi. [Come funziona](../guided-drafts.md). Per l’invio si torna al modulo del portale.
+Se vedi **Scriviamola insieme** nel portale puoi raccontare cosa ti serve con parole tue, o partire da una mail. Con l’AI accesa Regia ti fa una domanda alla volta e scrive la richiesta accanto; senza AI trovi domande fisse. Puoi rispondere insieme ai colleghi, anche in giorni diversi. [Come funziona](../guided-drafts.md). Se esiste già una richiesta simile che puoi leggere, Regia te la mostra. Per l’invio si torna al modulo del portale.
 
 ## Prima di cominciare
 
