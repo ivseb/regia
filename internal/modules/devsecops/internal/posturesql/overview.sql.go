@@ -27,7 +27,8 @@ left join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
 where coalesce(a.lifecycle, '') <> 'retired' and a.joined_into is null
   and ($1::text = '' or e.ref = $1::text or e.id::text = $1::text)
   and (not $2::boolean or t.manager_id = $3::uuid
-    or (not $4::boolean and exists (select 1 from unit_members um where um.unit_id = t.id and um.member_id = $3::uuid)))
+    or (not $4::boolean and exists (select 1 from unit_members um where um.unit_id = t.id and um.member_id = $3::uuid
+      and (um.valid_to is null or um.valid_to >= current_date))))
 order by lower(e.title), e.id
 `
 

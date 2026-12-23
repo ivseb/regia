@@ -68,3 +68,11 @@ update vuln_exceptions set notice_sent_at = sqlc.arg(notice_sent_at) where id = 
 -- name: ApplicationTeamManagers :many
 select t.manager_id::text from ext_application a join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
 where a.element_id = sqlc.arg(application_id) and t.manager_id is not null;
+
+-- name: ApplicationContacts :many
+-- Chi avvisare per l'applicazione: il referente del team; senza referente, i suoi componenti di oggi.
+select coalesce(t.manager_id, um.member_id)::text as id from ext_application a
+join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
+left join unit_members um on um.tenant_id = t.tenant_id and um.unit_id = t.id and t.manager_id is null
+  and (um.valid_to is null or um.valid_to >= current_date)
+where a.element_id = sqlc.arg(application_id)::uuid and coalesce(t.manager_id, um.member_id) is not null group by 1;

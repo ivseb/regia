@@ -55,12 +55,5 @@ from vuln_exceptions x where x.id = sqlc.arg(id)::uuid for update of x;
 -- name: ShortenWaiver :exec
 update vuln_exceptions set until = sqlc.arg(until)::date where id = sqlc.arg(id)::uuid and until > sqlc.arg(until)::date;
 
--- name: ApplicationContacts :many
--- Chi risponde dell'applicazione: il referente del team; senza referente, i suoi componenti.
-select coalesce(t.manager_id, um.member_id)::text as id from ext_application a
-join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-left join unit_members um on um.tenant_id = t.tenant_id and um.unit_id = t.id and t.manager_id is null
-where a.element_id = sqlc.arg(id)::uuid and coalesce(t.manager_id, um.member_id) is not null group by 1;
-
 -- name: LeadsTeams :one
 select exists (select 1 from org_units where manager_id = sqlc.narg(member_id)::uuid and not archived);

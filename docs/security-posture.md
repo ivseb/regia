@@ -31,6 +31,8 @@ Quando esce una notizia su un componente, **Dove usiamo…** dice in quali appli
 
 La pagina di chi risponde di un'applicazione, in **DevSecOps → Le mie applicazioni**: che cosa ha chiesto la sicurezza (con la risposta lì accanto), che cosa scade e che cosa manca, applicazione per applicazione. La vede chi guida un team proprietario, anche senza il permesso di leggere le vulnerabilità di tutti; serve comunque quello di leggere gli elementi.
 
+Gli avvisi e le domande della sicurezza arrivano al referente del team. Se il team non ne ha uno, arrivano a tutti i suoi componenti di oggi; se l'applicazione non ha un team, solo a chi aveva chiesto l'eccezione.
+
 ## Quanto essere severi
 
 In **Configurazione → Regole delle vulnerabilità**, scheda «Scadenze», tre livelli pronti riempiono le regole: **Prudente**, **Equilibrato**, **Essenziale**. Prima di salvare si vede quante vulnerabilità di oggi risulterebbero scadute. Poi si può cambiare ogni valore. Nelle organizzazioni che c'erano già non cambia niente finché qualcuno non salva.

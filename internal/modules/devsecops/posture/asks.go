@@ -11,6 +11,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/core"
 	"regia/internal/modules/devsecops/internal/posturesql"
+	"regia/internal/modules/devsecops/vulns"
 	"regia/internal/platform/db"
 	"regia/internal/platform/sqlval"
 )
@@ -173,7 +174,7 @@ func (s *Service) askSubject(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	}
 	if len(sub.to) == 0 {
 		var err error
-		if sub.to, err = q.ApplicationContacts(ctx, sub.app); err != nil {
+		if sub.to, err = vulns.ApplicationContacts(ctx, tx, sub.app); err != nil {
 			return nil, err
 		}
 	}
@@ -197,7 +198,7 @@ func (s *Service) Answer(ctx context.Context, tx pgx.Tx, actor engine.Actor, id,
 	if a.Answered || a.Closed {
 		return engine.InvalidCode("validation.devsecops.ask_closed", "answer", "a questa domanda è già stata data una risposta")
 	}
-	contacts, err := q.ApplicationContacts(ctx, a.ApplicationID)
+	contacts, err := vulns.ApplicationContacts(ctx, tx, a.ApplicationID)
 	if err != nil {
 		return err
 	}

@@ -33,34 +33,6 @@ func (q *Queries) AnswerAsk(ctx context.Context, arg AnswerAskParams) error {
 	return err
 }
 
-const applicationContacts = `-- name: ApplicationContacts :many
-select coalesce(t.manager_id, um.member_id)::text as id from ext_application a
-join org_units t on t.tenant_id = a.tenant_id and t.id = a.owner_team_id
-left join unit_members um on um.tenant_id = t.tenant_id and um.unit_id = t.id and t.manager_id is null
-where a.element_id = $1::uuid and coalesce(t.manager_id, um.member_id) is not null group by 1
-`
-
-// Chi risponde dell'applicazione: il referente del team; senza referente, i suoi componenti.
-func (q *Queries) ApplicationContacts(ctx context.Context, id string) ([]string, error) {
-	rows, err := q.db.Query(ctx, applicationContacts, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const askByID = `-- name: AskByID :one
 select a.kind, a.application_id::text as application_id, coalesce(a.asked_by::text, '')::text as asked_by, (a.answered_at is not null)::boolean as answered,
   (a.closed_at is not null)::boolean as closed, coalesce(x.requested_by::text, '')::text as requester

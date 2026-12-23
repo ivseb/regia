@@ -170,7 +170,7 @@ func (s *Service) CompleteStep(ctx context.Context, tx pgx.Tx, actor engine.Acto
 }
 
 // NoticeLateSteps avvisa il responsabile delle tappe scadute e non fatte dei piani in vigore, una volta per tappa
-// (chi non ha un responsabile avvisa chi ha chiesto il piano e chi guida il team). Restituisce quanti avvisi.
+// (chi non ha un responsabile avvisa chi ha chiesto il piano e chi risponde dell'applicazione). Restituisce quanti avvisi.
 func (s *Service) NoticeLateSteps(ctx context.Context, tx pgx.Tx) (int, error) {
 	q := vulnsql.New(tx)
 	list, err := q.LateRemediationSteps(ctx, s.Today())
@@ -189,11 +189,11 @@ func (s *Service) NoticeLateSteps(ctx context.Context, tx pgx.Tx) (int, error) {
 			if l.RequestedBy != nil {
 				members = append(members, *l.RequestedBy)
 			}
-			leads, err := teamLeads(ctx, tx, l.ApplicationID)
+			contacts, err := ApplicationContacts(ctx, tx, l.ApplicationID)
 			if err != nil {
 				return 0, err
 			}
-			members = append(members, leads...)
+			members = append(members, contacts...)
 		}
 		if err := s.NotifyVuln(ctx, tx, l.ApplicationID, "", members, nil, vulnPlanStepLateNotice{Event: "vuln_plan_step_late",
 			Exception: fmt.Sprintf("EV-%d", l.Number), Step: l.Ordinal, Due: l.Due.Format("02/01/2006")}); err != nil {

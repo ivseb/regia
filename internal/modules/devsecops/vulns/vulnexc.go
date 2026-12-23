@@ -288,7 +288,7 @@ func (s *Service) RevokeException(ctx context.Context, tx pgx.Tx, actor engine.A
 	return &v[0], nil
 }
 
-// notifyRevoked avvisa chi aveva chiesto l'eccezione; se era già in vigore anche chi guida il team dell'applicazione,
+// notifyRevoked avvisa chi aveva chiesto l'eccezione; se era già in vigore anche chi risponde dell'applicazione,
 // perché le vulnerabilità tornano da correggere.
 func (s *Service) notifyRevoked(ctx context.Context, tx pgx.Tx, actor engine.Actor, id string, inForce bool) error {
 	exc, err := vulnsql.New(tx).LapsedExceptionDetail(ctx, id)
@@ -300,11 +300,11 @@ func (s *Service) notifyRevoked(ctx context.Context, tx pgx.Tx, actor engine.Act
 		members = append(members, *exc.RequestedBy)
 	}
 	if inForce {
-		lead, err := teamLeads(ctx, tx, exc.ApplicationID)
+		contacts, err := ApplicationContacts(ctx, tx, exc.ApplicationID)
 		if err != nil {
 			return err
 		}
-		members = append(members, lead...)
+		members = append(members, contacts...)
 	}
 	return s.NotifyVuln(ctx, tx, exc.ApplicationID, actor.MemberID, members, nil,
 		vulnExceptionNotice{Event: "vuln_exception_revoked", Exception: fmt.Sprintf("EV-%d", exc.Number)})
@@ -435,11 +435,11 @@ func (s *Service) ExpireExceptions(ctx context.Context, tx pgx.Tx, pol VulnPolic
 		if exc.RequestedBy != nil {
 			members = append(members, *exc.RequestedBy)
 		}
-		lead, err := teamLeads(ctx, tx, appID)
+		contacts, err := ApplicationContacts(ctx, tx, appID)
 		if err != nil {
 			return expired, notices, err
 		}
-		if err := s.NotifyVuln(ctx, tx, appID, "", append(members, lead...), nil, vulnExceptionNotice{Event: "vuln_exception_expired", Exception: key}); err != nil {
+		if err := s.NotifyVuln(ctx, tx, appID, "", append(members, contacts...), nil, vulnExceptionNotice{Event: "vuln_exception_expired", Exception: key}); err != nil {
 			return expired, notices, err
 		}
 		expired++
@@ -458,11 +458,11 @@ func (s *Service) ExpireExceptions(ctx context.Context, tx pgx.Tx, pol VulnPolic
 			if d.RequestedBy != nil {
 				members = append(members, *d.RequestedBy)
 			}
-			lead, err := teamLeads(ctx, tx, d.ApplicationID)
+			contacts, err := ApplicationContacts(ctx, tx, d.ApplicationID)
 			if err != nil {
 				return expired, notices, err
 			}
-			if err := s.NotifyVuln(ctx, tx, d.ApplicationID, "", append(members, lead...), nil, vulnExceptionNotice{Event: "vuln_exception_expiring",
+			if err := s.NotifyVuln(ctx, tx, d.ApplicationID, "", append(members, contacts...), nil, vulnExceptionNotice{Event: "vuln_exception_expiring",
 				Exception: fmt.Sprintf("EV-%d", d.Number), Until: d.Until.Format("02/01/2006")}); err != nil {
 				return expired, notices, err
 			}
@@ -472,6 +472,13 @@ func (s *Service) ExpireExceptions(ctx context.Context, tx pgx.Tx, pol VulnPolic
 	return expired, notices, nil
 }
 
+// ApplicationContacts sono le persone da avvisare per un'applicazione: il referente del team o, se il team non ne ha
+// uno, i suoi componenti, così un avviso non resta senza destinatari.
+func ApplicationContacts(ctx context.Context, tx pgx.Tx, appID string) ([]string, error) {
+	return vulnsql.New(tx).ApplicationContacts(ctx, appID)
+}
+
+// teamLeads è il solo referente: serve a decidere chi può agire, non chi avvisare.
 func teamLeads(ctx context.Context, tx pgx.Tx, appID string) ([]string, error) {
 	return vulnsql.New(tx).ApplicationTeamManagers(ctx, appID)
 }

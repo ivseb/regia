@@ -15,7 +15,8 @@ left join members m on m.tenant_id = t.tenant_id and m.id = t.manager_id
 where coalesce(a.lifecycle, '') <> 'retired' and a.joined_into is null
   and (sqlc.arg(application)::text = '' or e.ref = sqlc.arg(application)::text or e.id::text = sqlc.arg(application)::text)
   and (not sqlc.arg(only_mine)::boolean or t.manager_id = sqlc.narg(member_id)::uuid
-    or (not sqlc.arg(led_only)::boolean and exists (select 1 from unit_members um where um.unit_id = t.id and um.member_id = sqlc.narg(member_id)::uuid)))
+    or (not sqlc.arg(led_only)::boolean and exists (select 1 from unit_members um where um.unit_id = t.id and um.member_id = sqlc.narg(member_id)::uuid
+      and (um.valid_to is null or um.valid_to >= current_date))))
 order by lower(e.title), e.id;
 
 -- name: Units :many

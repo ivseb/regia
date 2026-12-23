@@ -192,16 +192,35 @@ func (p *postureEnv) waiver(t *testing.T) {
 	}
 }
 
-// closedEarly: chi l'aveva chiesta e chi guida il team sanno che il problema torna da correggere.
+// closedEarly: chi l'aveva chiesta e chi risponde dell'applicazione sanno che il problema torna da correggere. Un team
+// senza referente avvisa i componenti di oggi, non chi ne è uscito.
 func (p *postureEnv) closedEarly(t *testing.T) {
 	a := p.e.a
-	p.exec(t, "update ext_application set owner_team_id = (select id from org_units where tenant_id = $1 and name = 'Squadra zeta') where tenant_id = $1 and element_id = '"+p.appID+"'")
-	a.admin.do("POST", "/api/v1/devsecops/vuln/exceptions/"+p.excID+"/revoke", map[string]any{"comment": "La correzione è pronta"}, http.StatusOK)
-	for who, member := range map[string]string{"chi l'aveva chiesta": a.dso.member, "chi guida il team": a.outsider.member} {
-		if n := p.one("select count(*)::text from notifications where tenant_id = $1 and payload->>'event' = 'vuln_exception_revoked' and member_id = '" + member + "'"); n != "1" {
-			t.Errorf("%s non è avvisato: %s", who, n)
+	const exceptions = "/api/v1/devsecops/vuln/exceptions"
+	notices := func(member string) string {
+		return p.one("select count(*)::text from notifications where tenant_id = $1 and payload->>'event' = 'vuln_exception_revoked' and member_id = '" + member + "'")
+	}
+	check := func(want map[string]string) {
+		t.Helper()
+		for member, n := range want {
+			if got := notices(member); got != n {
+				t.Errorf("avvisi a %s: %s, attesi %s", p.one("select display_name from members where tenant_id = $1 and id = '"+member+"'"), got, n)
+			}
 		}
 	}
+	const squad = "(select id from org_units where tenant_id = $1 and name = 'Squadra zeta')"
+	p.exec(t, "update ext_application set owner_team_id = "+squad+" where tenant_id = $1 and element_id = '"+p.appID+"'")
+	p.exec(t, "insert into unit_members (tenant_id, unit_id, member_id) values ($1, "+squad+", '"+a.ed.member+"')")
+	p.exec(t, "insert into unit_members (tenant_id, unit_id, member_id, valid_to) values ($1, "+squad+", '"+a.viewer.member+"', current_date - 1)")
+	a.admin.do("POST", exceptions+"/"+p.excID+"/revoke", map[string]any{"comment": "La correzione è pronta"}, http.StatusOK)
+	check(map[string]string{a.dso.member: "1", a.outsider.member: "1", a.ed.member: "0"})
+
+	p.exec(t, "update org_units set manager_id = null where tenant_id = $1 and name = 'Squadra zeta'")
+	again := a.dso.do("POST", exceptions, map[string]any{"ids": []string{p.findID}, "reason": "Di nuovo in attesa della patch", "until": "2027-02-01"}, http.StatusCreated)
+	id := again["items"].([]any)[0].(map[string]any)["id"].(string)
+	a.approver.do("POST", exceptions+"/"+id+"/decision", map[string]any{"accept": true, "reason": "Altre protezioni"}, http.StatusOK)
+	a.admin.do("POST", exceptions+"/"+id+"/revoke", map[string]any{"comment": "La correzione è pronta"}, http.StatusOK)
+	check(map[string]string{a.dso.member: "2", a.outsider.member: "1", a.ed.member: "1", a.viewer.member: "0"})
 }
 
 func (p *postureEnv) owner(t *testing.T) {
