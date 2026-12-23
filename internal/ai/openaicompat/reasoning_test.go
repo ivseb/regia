@@ -78,3 +78,16 @@ func TestServiceDown(t *testing.T) {
 		t.Fatalf("servizio spento: %v", err)
 	}
 }
+
+// La temperatura si manda solo a un modello della rete interna: alcuni servizi esterni la rifiutano.
+func TestTemperature(t *testing.T) {
+	for host, want := range map[string]bool{"http://10.0.0.5:8000": true, "http://localhost:1234": true, "https://api.example.com": false} {
+		p, err := New(ai.ProviderConfig{BaseURL: host})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := p.(*provider).temperature != nil; got != want {
+			t.Errorf("%s: temperatura %v, voluta %v", host, got, want)
+		}
+	}
+}

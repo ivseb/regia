@@ -38,7 +38,13 @@ type provider struct {
 	base string
 	key  string
 	hc   *http.Client
+	// temperature è nil quando decide il servizio.
+	temperature *float64
 }
+
+// steady è la temperatura chiesta ai modelli della rete interna: quelli compressi per stare su un computer solo, con
+// quella predefinita, ogni tanto infilano parole di altre lingue. I servizi esterni hanno la loro, e alcuni la rifiutano.
+var steady = 0.3
 
 // NormalizeBaseURL controlla l'indirizzo e aggiunge /v1 se manca il percorso.
 func NormalizeBaseURL(raw string) (string, error) {
@@ -70,7 +76,11 @@ func New(cfg ai.ProviderConfig) (ai.Provider, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: 5 * time.Minute}
 	}
-	return &provider{base: base, key: strings.TrimSpace(cfg.APIKey), hc: hc}, nil
+	p := &provider{base: base, key: strings.TrimSpace(cfg.APIKey), hc: hc}
+	if u, err := url.Parse(base); err == nil && ai.LocalHost(u.Hostname()) {
+		p.temperature = &steady
+	}
+	return p, nil
 }
 
 type wireToolCall struct {
@@ -105,6 +115,8 @@ type wireRequest struct {
 	MaxTokens int           `json:"max_tokens,omitempty"`
 	// ReasoningEffort: quanto ragionare. Non tutti i servizi lo conoscono (vedi complete).
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	// Temperature si manda solo ai modelli della rete interna (vedi steady).
+	Temperature *float64 `json:"temperature,omitempty"`
 	// Stream chiede la risposta a pezzi (SSE); StreamOptions l'uso dei token nell'ultimo pezzo.
 	Stream        bool           `json:"stream,omitempty"`
 	StreamOptions *streamOptions `json:"stream_options,omitempty"`
@@ -271,6 +283,7 @@ var noReasoning sync.Map
 // complete chiama /chat/completions. Se il servizio rifiuta la regolazione del ragionamento, ripete senza.
 func (p *provider) complete(ctx context.Context, body wireRequest, accept string) (*http.Response, error) {
 	key := p.base + " " + body.Model
+	body.Temperature = p.temperature
 	if _, no := noReasoning.Load(key); no {
 		body.ReasoningEffort = ""
 	}
