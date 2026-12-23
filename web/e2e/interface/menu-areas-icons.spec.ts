@@ -44,7 +44,10 @@ test("il menu a sole icone tiene tutte le aree, con il nome al passaggio e da ta
   await login(page, "admin");
   await page.goto("/todo");
   const nav = page.getByRole("navigation", { name: NAV });
-  const prima = await nav.locator("[id^=menu-sezione-], a.nav-testa").count();
+  // Un'area aperta con un collegamento suo (DevSecOps) ha sia la testata sia l'elenco: si contano le icone, una per area.
+  await expect(nav.getByRole("link", { name: "Configurazione", exact: true })).toBeVisible();
+  const prima = await nav.locator(".ichip").count();
+  expect(prima).toBeGreaterThan(5);
   await nav.getByTestId("menu-solo-icone").click();
   await expect(nav).toHaveAttribute("data-compatto", "true");
   expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(64);
