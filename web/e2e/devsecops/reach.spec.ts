@@ -54,13 +54,20 @@ test("da Internet: completare, il ramo, la protezione che ferma e quella che non
   await login(page, "admin");
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // --- La piattaforma si aggiunge mentre si completa.
+  // --- La prima piattaforma si aggiunge dalla sua scheda: senza nessuna, «Dove girano?» non si chiede.
+  const dialog = page.getByRole("dialog");
+  await page.goto("/devsecops/reach?view=platforms");
+  await page.getByRole("button", { name: "Aggiungi una piattaforma" }).click();
+  await dialog.getByLabel("Nome").fill(`Sala macchine ${tag}`);
+  await dialog.getByRole("button", { name: "Salva" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // --- Le altre si aggiungono mentre si completa.
   await page.goto("/devsecops/reach?view=missing");
   const group = page.getByTestId("reach-group").filter({ hasText: `${tag}.test` });
   await expect(group).toContainText(front);
   await scegli(group.getByRole("combobox", { name: "Chi le raggiunge?" }), { value: "internet" });
   await scegli(group.getByRole("combobox", { name: "Dove girano?" }), { value: "new" });
-  const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nome").fill(`AWS ${tag}`);
   await dialog.getByRole("button", { name: "Salva" }).click();
   await expect(dialog).toHaveCount(0);
