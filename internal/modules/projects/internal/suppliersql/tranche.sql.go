@@ -135,13 +135,32 @@ func (q *Queries) UnlockTranche(ctx context.Context, arg UnlockTrancheParams) (s
 	return id, err
 }
 
-const unlocked = `-- name: Unlocked :one
-select coalesce(sum(amount_cents), 0)::bigint from project_budget_tranches where project_id = $1
+const unlocked = `-- name: Unlocked :many
+select project_id::text as project_id, coalesce(sum(amount_cents), 0)::bigint as amount_cents from project_budget_tranches
+where project_id = any($1::uuid[]) group by project_id
 `
 
-func (q *Queries) Unlocked(ctx context.Context, projectID string) (int64, error) {
-	row := q.db.QueryRow(ctx, unlocked, projectID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
+type UnlockedRow struct {
+	ProjectID   string
+	AmountCents int64
+}
+
+func (q *Queries) Unlocked(ctx context.Context, projectIds []string) ([]UnlockedRow, error) {
+	rows, err := q.db.Query(ctx, unlocked, projectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UnlockedRow{}
+	for rows.Next() {
+		var i UnlockedRow
+		if err := rows.Scan(&i.ProjectID, &i.AmountCents); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

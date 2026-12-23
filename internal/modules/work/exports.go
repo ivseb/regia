@@ -52,8 +52,10 @@ type (
 
 // Funzioni del pacchetto epic che il resto di Regia usa attraverso il modulo.
 var (
-	EpicsOfWorkPackage = epic.EpicsOfWorkPackage
-	ProgressOf         = epic.ProgressOf
+	EpicsOfWorkPackage  = epic.EpicsOfWorkPackage
+	EpicsOfWorkPackages = epic.EpicsOfWorkPackages
+	ProgressOf          = epic.ProgressOf
+	ProgressOfEach      = epic.ProgressOfEach
 )
 
 // Tipi del pacchetto items che il resto di Regia usa attraverso il modulo.

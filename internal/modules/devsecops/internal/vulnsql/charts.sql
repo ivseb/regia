@@ -31,3 +31,15 @@ select coalesce(v.id, '')::text as id, coalesce(v.name, '')::text as name, (grou
   coalesce(round(avg(extract(epoch from (sqlc.arg(now)::timestamptz - v.first_seen)) / 86400)), 0)::int as age_days
 from v group by grouping sets ((v.id, v.name), ())
 order by is_total desc, open desc, name;
+
+-- name: OpenByApplication :many
+-- Le vulnerabilità ancora da correggere di ogni applicazione dell'elenco, per gravità. Le condizioni sono quelle del
+-- cruscotto senza filtri: stadi aperti, servizi non archiviati, applicazioni riservate solo a chi le vede.
+select f.application_element_id::text as application_id, f.severity, count(*)::int as open
+from findings f
+left join services sv on sv.tenant_id = f.tenant_id and sv.id = f.service_id
+where f.application_element_id = any(sqlc.arg(apps)::uuid[]) and f.severity = any(sqlc.arg(severities)::text[])
+  and f.category = 'vulnerability' and f.stage in ('open', 'taken', 'in_progress') and (sv.id is null or sv.archived_at is null)
+  and not exists (select 1 from elements hx where hx.tenant_id = f.tenant_id and hx.id in (f.application_element_id, sv.application_element_id)
+    and hx.confidential_root_id is not null and not conf_viewer_ok(hx.confidential_root_id))
+group by 1, 2;

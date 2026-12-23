@@ -204,7 +204,7 @@ func (s *Service) DepCandidates(ctx context.Context, tx pgx.Tx, actor engine.Act
 // progetto che dipende, una volta per data della milestone; quando rientra dimentica l'avviso.
 func (s *Service) NotifyDeps(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) error {
 	q := itemssql.New(tx)
-	rows, err := q.Dependencies(ctx, itemssql.DependenciesParams{ProjectID: projectID})
+	rows, err := q.Dependencies(ctx, itemssql.DependenciesParams{ProjectIds: []string{projectID}})
 	if err != nil {
 		return err
 	}

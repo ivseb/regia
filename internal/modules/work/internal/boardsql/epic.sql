@@ -1,5 +1,5 @@
 -- name: EpicProgressRows :many
-select coalesce(eo.category, '') as category,
+select ep.id::text as id, coalesce(eo.category, '') as category,
        count(c.id) filter (where co.category = 'done')::int as done,
        count(c.id) filter (where coalesce(co.category, '') <> 'cancelled')::int as total
 from elements ep
@@ -20,10 +20,11 @@ join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.k
 where x.request_id = sqlc.arg(request_id);
 
 -- name: WorkPackageEpics :many
-select ep.id from elements ep
+select w.id::text as work_package_id, ep.id::text as epic_id from unnest(sqlc.arg(work_package_ids)::uuid[]) as w(id)
+left join ext_work_package x on x.element_id = w.id
+join elements ep on ep.parent_id = any(array[w.id, x.impact_id])
 join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
-where ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id)) and (ep.parent_id = sqlc.arg(work_package_id)::uuid
-   or ep.parent_id = (select impact_id from ext_work_package where element_id = sqlc.arg(work_package_id)))
+where ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id))
 order by ep.created_at;
 
 -- name: EpicKeys :many

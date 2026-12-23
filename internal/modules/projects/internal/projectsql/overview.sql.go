@@ -78,15 +78,34 @@ func (q *Queries) ApplicationWork(ctx context.Context, applicationID *string) ([
 	return items, nil
 }
 
-const latestReport = `-- name: LatestReport :one
-select overall from status_reports where element_id = $1 and status = 'submitted' order by period_end desc limit 1
+const latestReports = `-- name: LatestReports :many
+select distinct on (element_id) element_id::text as project_id, overall from status_reports
+where element_id = any($1::uuid[]) and status = 'submitted' order by element_id, period_end desc
 `
 
-func (q *Queries) LatestReport(ctx context.Context, elementID string) (string, error) {
-	row := q.db.QueryRow(ctx, latestReport, elementID)
-	var overall string
-	err := row.Scan(&overall)
-	return overall, err
+type LatestReportsRow struct {
+	ProjectID string
+	Overall   string
+}
+
+func (q *Queries) LatestReports(ctx context.Context, projectIds []string) ([]LatestReportsRow, error) {
+	rows, err := q.db.Query(ctx, latestReports, projectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LatestReportsRow{}
+	for rows.Next() {
+		var i LatestReportsRow
+		if err := rows.Scan(&i.ProjectID, &i.Overall); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listIDs = `-- name: ListIDs :many
@@ -293,36 +312,56 @@ func (q *Queries) ProjectIDs(ctx context.Context, requestID string) ([]string, e
 	return items, nil
 }
 
-const projectLeads = `-- name: ProjectLeads :one
+const projectLeads = `-- name: ProjectLeads :many
 with leads as (
-select
+select sh.element_id,
     string_agg(coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key='project_manager') manager,
     coalesce(string_agg(r.name || ' · ' || coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key<>'project_manager'),'')::text coordinators
 from role_assignments sh
 join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
 left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
 left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
-where sh.element_id=$1 and (r.key='project_manager' or r.key=any($2::text[])))
-select coalesce(manager, '')::text manager, (manager is not null)::boolean has_manager, coordinators
+where sh.element_id=any($1::uuid[]) and (r.key='project_manager' or r.key=any($2::text[]))
+group by sh.element_id)
+select element_id::text as project_id, coalesce(manager, '')::text manager, (manager is not null)::boolean has_manager, coordinators
 from leads
 `
 
 type ProjectLeadsParams struct {
-	ElementID *string
-	Roles     []string
+	ProjectIds []string
+	Roles      []string
 }
 
 type ProjectLeadsRow struct {
+	ProjectID    string
 	Manager      string
 	HasManager   bool
 	Coordinators string
 }
 
-func (q *Queries) ProjectLeads(ctx context.Context, arg ProjectLeadsParams) (ProjectLeadsRow, error) {
-	row := q.db.QueryRow(ctx, projectLeads, arg.ElementID, arg.Roles)
-	var i ProjectLeadsRow
-	err := row.Scan(&i.Manager, &i.HasManager, &i.Coordinators)
-	return i, err
+func (q *Queries) ProjectLeads(ctx context.Context, arg ProjectLeadsParams) ([]ProjectLeadsRow, error) {
+	rows, err := q.db.Query(ctx, projectLeads, arg.ProjectIds, arg.Roles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectLeadsRow{}
+	for rows.Next() {
+		var i ProjectLeadsRow
+		if err := rows.Scan(
+			&i.ProjectID,
+			&i.Manager,
+			&i.HasManager,
+			&i.Coordinators,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const projectOfRequest = `-- name: ProjectOfRequest :one

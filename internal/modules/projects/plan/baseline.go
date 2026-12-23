@@ -3,6 +3,7 @@ package plan
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -76,7 +77,8 @@ func (s *Service) BudgetSnapshot(ctx context.Context, tx pgx.Tx, p *core.Plan) (
 	for i, r := range p.Project.Requests {
 		ids[i] = r.ID
 	}
-	b, err := s.Budget(ctx, tx, engine.Actor{Permissions: []string{"*"}}, p.Project.ID, ids)
+	budgets, err := s.Budget(ctx, tx, engine.Actor{Permissions: []string{"*"}}, map[string][]string{p.Project.ID: ids})
+	b := budgets[p.Project.ID]
 	if b != nil {
 		b.Budgets = nil // la baseline tiene solo gli importi
 	}
@@ -131,37 +133,34 @@ func WriteBaseline(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID
 }
 
 // loadBaseline legge la baseline in vigore del piano e le date delle voci in baseline.
-func loadBaseline(ctx context.Context, tx pgx.Tx, p *core.Plan) error {
+func loadBaseline(ctx context.Context, tx pgx.Tx, ps *plans) error {
 	q := changesql.New(tx)
-	row, err := q.CurrentBaseline(ctx, p.Project.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+	current, err := q.CurrentBaselines(ctx, ps.ids)
+	if err != nil || len(current) == 0 {
 		return err
 	}
-	b := &core.BaselineHead{ID: row.ID, Number: int(row.Number), Start: gates.DateStr(row.StartDate), End: gates.DateStr(row.EndDate),
-		CreatedAt: row.CreatedAt, CreatedBy: row.DisplayName}
-	if row.Currency != nil {
-		b.Budget = &core.Budget{Currency: *row.Currency, ApprovedCents: row.ApprovedCents, ForecastCents: row.ForecastCents}
-	}
-	p.Baseline = b
-	rows, err := q.BaselineDates(ctx, b.ID)
-	if err != nil {
-		return err
-	}
-	type bd struct{ s, e *string }
-	dates := map[string]bd{}
-	for _, item := range rows {
-		dates[item.ItemID] = bd{gates.DateStr(item.StartDate), gates.DateStr(item.EndDate)}
-		if item.Kind == core.TypeWorkPackage || item.Kind == core.TypeMilestone {
-			b.Scope = append(b.Scope, core.BaselineItem{ID: item.ItemID, Kind: item.Kind, Key: item.Key, Title: item.Title, End: gates.DateStr(item.EndDate)})
+	heads := make(map[string]*core.BaselineHead, len(current))
+	var ids []string
+	for _, row := range current {
+		b := &core.BaselineHead{ID: row.ID, Number: int(row.Number), Start: gates.DateStr(row.StartDate), End: gates.DateStr(row.EndDate),
+			CreatedAt: row.CreatedAt, CreatedBy: row.DisplayName}
+		if row.Currency != nil {
+			b.Budget = &core.Budget{Currency: *row.Currency, ApprovedCents: row.ApprovedCents, ForecastCents: row.ForecastCents}
 		}
+		ps.byID[row.ProjectID].Baseline, heads[b.ID] = b, b
+		ids = append(ids, b.ID)
 	}
-	for i := range p.Items {
-		it := &p.Items[i]
-		if d, ok := dates[it.ID]; ok {
-			it.InBaseline, it.BaselineStart, it.BaselineEnd = true, d.s, d.e
+	rows, err := q.BaselineDates(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		b := heads[r.BaselineID]
+		if r.Kind == core.TypeWorkPackage || r.Kind == core.TypeMilestone {
+			b.Scope = append(b.Scope, core.BaselineItem{ID: r.ItemID, Kind: r.Kind, Key: r.Key, Title: r.Title, End: gates.DateStr(r.EndDate)})
+		}
+		if it := ps.items[r.ItemID]; it != nil {
+			it.InBaseline, it.BaselineStart, it.BaselineEnd = true, gates.DateStr(r.StartDate), gates.DateStr(r.EndDate)
 		}
 	}
 	return nil
@@ -367,36 +366,80 @@ var budgetRoles = []string{"sponsor", "business_owner", "pmo", "program_manager"
 // se ha sul progetto (o sul suo programma) uno dei ruoli che lo vedono, oppure se legge una delle
 // richieste confluite (lo stesso criterio dei totali della richiesta, che sono aggregati).
 func (s *Service) BudgetVisible(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj *engine.Element) (bool, error) {
+	ids, err := s.BudgetVisibleAmong(ctx, tx, actor, []string{proj.ID})
+	return len(ids) > 0, err
+}
+
+// BudgetVisibleAmong restituisce i progetti dell'elenco di cui l'attore vede il budget, con le regole di BudgetVisible.
+func (s *Service) BudgetVisibleAmong(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string) ([]string, error) {
 	if s.Budget == nil {
-		return false, nil
+		return nil, nil
 	}
 	if actor.Has("finance.read") {
-		return true, nil
+		return ids, nil
 	}
-	if ok, err := core.CanPlan(ctx, tx, actor, proj.ID); err != nil || ok {
-		return ok, err
-	}
-	if ok, err := engine.HasRole(ctx, tx, proj.ID, actor.MemberID, budgetRoles); err != nil || ok {
-		return ok, err
-	}
-	q := changesql.New(tx)
-	programID, err := q.ProjectProgram(ctx, proj.ID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
-	}
-	if programID != nil {
-		if ok, err := engine.HasRole(ctx, tx, *programID, actor.MemberID, []string{"program_manager", "sponsor"}); err != nil || ok {
-			return ok, err
-		}
-	}
-	ids, err := q.ProjectRequests(ctx, proj.ID)
+	out, err := core.PlannedBy(ctx, tx, actor, ids)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	for _, id := range ids {
-		if ok, err := s.Eng.CanRead(ctx, tx, actor, id); err != nil || ok {
-			return ok, err
+	for _, more := range []func(context.Context, pgx.Tx, engine.Actor, []string) ([]string, error){budgetByRole, budgetByProgram, s.budgetByRequest} {
+		left := core.Without(ids, out)
+		if len(left) == 0 {
+			break
+		}
+		found, err := more(ctx, tx, actor, left)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	return out, nil
+}
+
+func budgetByRole(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string) ([]string, error) {
+	return engine.HasRoleAmong(ctx, tx, ids, actor.MemberID, budgetRoles)
+}
+
+func budgetByProgram(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string) ([]string, error) {
+	rows, err := changesql.New(tx).ProjectPrograms(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	programs := make([]string, len(rows))
+	for i, r := range rows {
+		programs[i] = r.ProgramID
+	}
+	held, err := engine.HasRoleAmong(ctx, tx, programs, actor.MemberID, []string{"program_manager", "sponsor"})
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range rows {
+		if slices.Contains(held, r.ProgramID) {
+			out = append(out, r.ProjectID)
 		}
 	}
-	return false, nil
+	return out, nil
+}
+
+func (s *Service) budgetByRequest(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string) ([]string, error) {
+	rows, err := changesql.New(tx).ProjectRequests(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	requests := make([]string, len(rows))
+	for i, r := range rows {
+		requests[i] = r.RequestID
+	}
+	readable, err := s.Eng.CanReadMany(ctx, tx, actor, requests)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range rows {
+		if readable[r.RequestID] && !slices.Contains(out, r.ProjectID) {
+			out = append(out, r.ProjectID)
+		}
+	}
+	return out, nil
 }

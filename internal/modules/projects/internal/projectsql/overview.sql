@@ -1,18 +1,20 @@
--- name: ProjectLeads :one
+-- name: ProjectLeads :many
 with leads as (
-select
+select sh.element_id,
     string_agg(coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key='project_manager') manager,
     coalesce(string_agg(r.name || ' · ' || coalesce(m.display_name,g.name),', ' order by sh.created_at) filter(where r.key<>'project_manager'),'')::text coordinators
 from role_assignments sh
 join roles r on r.tenant_id=sh.tenant_id and r.id=sh.role_id
 left join members m on m.tenant_id=sh.tenant_id and m.id=sh.member_id
 left join groups g on g.tenant_id=sh.tenant_id and g.id=sh.group_id
-where sh.element_id=$1 and (r.key='project_manager' or r.key=any(@roles::text[])))
-select coalesce(manager, '')::text manager, (manager is not null)::boolean has_manager, coordinators
+where sh.element_id=any(@project_ids::uuid[]) and (r.key='project_manager' or r.key=any(@roles::text[]))
+group by sh.element_id)
+select element_id::text as project_id, coalesce(manager, '')::text manager, (manager is not null)::boolean has_manager, coordinators
 from leads;
 
--- name: LatestReport :one
-select overall from status_reports where element_id = $1 and status = 'submitted' order by period_end desc limit 1;
+-- name: LatestReports :many
+select distinct on (element_id) element_id::text as project_id, overall from status_reports
+where element_id = any(@project_ids::uuid[]) and status = 'submitted' order by element_id, period_end desc;
 
 -- name: ProjectOfRequest :one
 select p.id::text, p.ref, p.title from project_requests pr

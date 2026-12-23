@@ -86,10 +86,11 @@ func (s *Service) noteOverrun(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		if err != nil {
 			return err
 		}
-		t, err := s.totalsOf(ctx, tx, actor, st, ids)
+		totals, err := s.totalsOf(ctx, tx, actor, st, map[string][]string{ids[0]: ids[1:]})
 		if err != nil {
 			return err
 		}
+		t := totals[ids[0]]
 		if t.OverrunCents == nil {
 			return nil
 		}

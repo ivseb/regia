@@ -1,37 +1,53 @@
 -- name: MissingRoles :many
-select r.key, r.name from project_roles pr
+select p.id::text as project_id, r.key, r.name from unnest(@project_ids::uuid[]) as p(id)
+cross join project_roles pr
 join roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id
-where pr.required and not exists (select 1 from role_assignments sh where sh.element_id = $1 and sh.role_id = pr.role_id)
+where pr.required and not exists (select 1 from role_assignments sh where sh.element_id = p.id and sh.role_id = pr.role_id)
 order by pr.ordinal;
 
--- name: OpenChanges :one
-select count(*) from elements e
-join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $2
+-- name: OpenChanges :many
+select e.parent_id::text as project_id, count(*) as open from elements e
+join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = @type_key::text
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-where e.parent_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled');
+where e.parent_id = any(@project_ids::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled')
+group by e.parent_id;
 
 -- name: Risks :many
-select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, '')::text state, v.ref via,
-  (v.id = (@scope::uuid[])[1] and coalesce(rel.created_by = sqlc.narg(member_id)::uuid, false))::boolean own_link
-from relations rel
-join elements k on k.tenant_id = rel.tenant_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
-  and k.id = case when rel.source_id = any(@scope::uuid[]) then rel.target_id else rel.source_id end
-join elements v on v.tenant_id = rel.tenant_id and v.id = case when rel.source_id = any(@scope::uuid[]) then rel.source_id else rel.target_id end
-join element_types t on t.tenant_id = k.tenant_id and t.id = k.type_id and t.key = 'risk'
-join spaces s on s.tenant_id = k.tenant_id and s.id = k.space_id
-left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
-where (rel.source_id = any(@scope::uuid[]) or rel.target_id = any(@scope::uuid[]))
-  and coalesce(o.category, '') not in ('done', 'cancelled')
-order by k.id, (v.id = (@scope::uuid[])[1]) desc limit 20;
+-- scope_ids e project_ids vanno in coppia: la voce (il progetto stesso, una sua richiesta o una sua parte) e il progetto
+-- a cui appartiene. Per ogni progetto i rischi collegati, una volta ciascuno, al massimo venti.
+with scope as (
+  select s.id, s.project_id from unnest(@scope_ids::uuid[], @project_ids::uuid[]) as s(id, project_id)
+), linked as (
+  select s.project_id, s.id as via_id, rel.target_id as risk_id, rel.created_by from scope s join relations rel on rel.source_id = s.id
+  union all
+  select s.project_id, s.id, rel.source_id, rel.created_by from scope s join relations rel on rel.target_id = s.id
+    and not exists (select 1 from scope o where o.project_id = s.project_id and o.id = rel.source_id)
+), found as (
+  select distinct on (l.project_id, k.id) l.project_id, k.id, k.ref, k.title, coalesce(o.name, '') as state, v.ref as via,
+    v.id = l.project_id and coalesce(l.created_by = sqlc.narg(member_id)::uuid, false) as own_link
+  from linked l
+  join elements k on k.id = l.risk_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
+  join elements v on v.tenant_id = k.tenant_id and v.id = l.via_id
+  join element_types t on t.tenant_id = k.tenant_id and t.id = k.type_id and t.key = 'risk'
+  join spaces s on s.tenant_id = k.tenant_id and s.id = k.space_id
+  left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
+  where coalesce(o.category, '') not in ('done', 'cancelled')
+  order by l.project_id, k.id, (v.id = l.project_id) desc
+), ranked as (
+  select f.*, row_number() over (partition by f.project_id order by f.id) as n from found f
+)
+select project_id::text as project_id, id::text as id, ref, title, state::text as state, via, own_link::boolean as own_link from ranked where n <= 20 order by project_id, id;
 
--- name: BlockingDefects :one
-select count(*)::int from elements e
+-- name: BlockingDefects :many
+-- Un difetto sta sotto un epic o sotto una storia dell'epic: escono i due livelli sopra, chi conta sceglie i suoi epic.
+select coalesce(e.parent_id::text, '')::text as parent_id, coalesce(p.parent_id::text, '')::text as grandparent_id from elements e
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'bug'
+left join elements p on p.tenant_id = e.tenant_id and p.id = e.parent_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 left join options po on po.tenant_id = e.tenant_id and po.id::text = e.fields->>'priorita'
 where e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
   and test_defect_severity(po.name) = 'critical'
-  and (e.parent_id::text = any(@epics::text[]) or e.parent_id in (select c.id from elements c where c.parent_id::text = any(@epics::text[])));
+  and e.parent_id in (select c.id from elements c where c.id = any(@epics::uuid[]) or c.parent_id = any(@epics::uuid[]));
 
 -- name: QualityThreshold :one
 select coalesce((select quality_blockers_max from project_settings), 0)::int;

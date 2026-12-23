@@ -382,7 +382,7 @@ coalesce((select jsonb_agg(jsonb_build_object('Percent', c.percent::float8, 'Amo
   where d.work_package_id = w.element_id and d.status <> 'cancelled') as deliverables,
 (select count(*) from ext_deliverable d join elements de on de.tenant_id = d.tenant_id and de.id = d.element_id and de.deleted_at is null and (de.confidential_root_id is null or conf_viewer_ok(de.confidential_root_id))
   where d.work_package_id = w.element_id and d.status = 'accepted') as accepted
-from ext_work_package w where w.project_id = $1 and w.delivery_mode = 'supplier'
+from ext_work_package w where w.project_id = any($1::uuid[]) and w.delivery_mode = 'supplier'
 `
 
 type SupplierStatsRow struct {
@@ -395,8 +395,8 @@ type SupplierStatsRow struct {
 	Accepted            int64
 }
 
-func (q *Queries) SupplierStats(ctx context.Context, projectID string) ([]SupplierStatsRow, error) {
-	rows, err := q.db.Query(ctx, supplierStats, projectID)
+func (q *Queries) SupplierStats(ctx context.Context, projectIds []string) ([]SupplierStatsRow, error) {
+	rows, err := q.db.Query(ctx, supplierStats, projectIds)
 	if err != nil {
 		return nil, err
 	}

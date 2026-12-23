@@ -3,14 +3,14 @@ select x.element_id::text from ext_project x
 join elements e on e.tenant_id = x.tenant_id and e.id = x.element_id and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and not e.is_draft
 where x.program_id = $1 order by e.start_at nulls last, e.number;
 
--- name: ProjectManager :one
+-- name: ProjectManagers :many
 -- mine: anche la persona indicata è project manager del progetto, da sola o con altri.
-select m.id::text as id, m.display_name, exists (select 1 from role_assignments o where o.tenant_id = sh.tenant_id and o.element_id = sh.element_id
+select distinct on (sh.element_id) sh.element_id::text as project_id, m.id::text as id, m.display_name, exists (select 1 from role_assignments o where o.tenant_id = sh.tenant_id and o.element_id = sh.element_id
   and o.role_id = sh.role_id and o.member_id = sqlc.narg(member_id)::uuid)::boolean as mine
 from role_assignments sh
 join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
 join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-where sh.element_id = sqlc.arg(element_id)::uuid order by sh.created_at limit 1;
+where sh.element_id = any(sqlc.arg(project_ids)::uuid[]) order by sh.element_id, sh.created_at;
 
 -- name: Programs :many
 select e.id::text from elements e

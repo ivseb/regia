@@ -70,24 +70,24 @@ var (
 
 // Funzioni del pacchetto vulns che il resto di Regia usa attraverso il modulo.
 var (
-	AnalysisRevision         = vulns.AnalysisRevision
-	CVEGapHistory            = vulns.CVEGapHistory
-	CVEGapSources            = vulns.CVEGapSources
-	CVEProfileFeatures       = vulns.CVEProfileFeatures
-	CanAct                   = vulns.CanAct
-	CanSecure                = vulns.CanSecure
-	ClearCVEProfile          = vulns.ClearCVEProfile
-	CloseCVEGap              = vulns.CloseCVEGap
-	DefaultVulnPolicy        = vulns.DefaultVulnPolicy
-	Follows                  = vulns.Follows
-	LoadCVEGap               = vulns.LoadCVEGap
-	LoadCVEProfileSummary    = vulns.LoadCVEProfileSummary
-	OpenCVEGaps              = vulns.OpenCVEGaps
-	OpenVulnerabilityStats   = vulns.OpenVulnerabilityStats
-	OpenVulnerabilityStatsOf = vulns.OpenVulnerabilityStatsOf
-	ParseScannerReport       = vulns.ParseScannerReport
-	RecordCVEReceipt         = vulns.RecordCVEReceipt
-	SetCVEProfile            = vulns.SetCVEProfile
+	AnalysisRevision       = vulns.AnalysisRevision
+	CVEGapHistory          = vulns.CVEGapHistory
+	CVEGapSources          = vulns.CVEGapSources
+	CVEProfileFeatures     = vulns.CVEProfileFeatures
+	CanAct                 = vulns.CanAct
+	CanSecure              = vulns.CanSecure
+	ClearCVEProfile        = vulns.ClearCVEProfile
+	CloseCVEGap            = vulns.CloseCVEGap
+	DefaultVulnPolicy      = vulns.DefaultVulnPolicy
+	Follows                = vulns.Follows
+	LoadCVEGap             = vulns.LoadCVEGap
+	LoadCVEProfileSummary  = vulns.LoadCVEProfileSummary
+	OpenCVEGaps            = vulns.OpenCVEGaps
+	OpenVulnerabilityStats = vulns.OpenVulnerabilityStats
+	OpenVulnerabilitiesOf  = vulns.OpenVulnerabilitiesOf
+	ParseScannerReport     = vulns.ParseScannerReport
+	RecordCVEReceipt       = vulns.RecordCVEReceipt
+	SetCVEProfile          = vulns.SetCVEProfile
 )
 
 // Tipi del pacchetto plan che il resto di Regia usa attraverso il modulo.

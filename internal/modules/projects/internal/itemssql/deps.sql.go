@@ -142,14 +142,14 @@ left join options mo on mo.tenant_id = m.tenant_id and mo.id = m.state_id
 join ext_milestone xm on xm.tenant_id = d.tenant_id and xm.element_id = d.milestone_id
 join elements q on q.tenant_id = xm.tenant_id and q.id = xm.project_id and q.deleted_at is null and (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id))
 join spaces qs on qs.tenant_id = q.tenant_id and qs.id = q.space_id
-where d.project_id = $1 or xm.project_id = $1
+where d.project_id = any($1::uuid[]) or xm.project_id = any($1::uuid[])
 order by case when $2::boolean then m.due_at end nulls last,
          case when $2::boolean then d.created_at end
 `
 
 type DependenciesParams struct {
-	ProjectID string
-	Ordered   bool
+	ProjectIds []string
+	Ordered    bool
 }
 
 type DependenciesRow struct {
@@ -176,7 +176,7 @@ type DependenciesRow struct {
 }
 
 func (q *Queries) Dependencies(ctx context.Context, arg DependenciesParams) ([]DependenciesRow, error) {
-	rows, err := q.db.Query(ctx, dependencies, arg.ProjectID, arg.Ordered)
+	rows, err := q.db.Query(ctx, dependencies, arg.ProjectIds, arg.Ordered)
 	if err != nil {
 		return nil, err
 	}

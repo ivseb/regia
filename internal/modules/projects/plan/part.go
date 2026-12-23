@@ -209,9 +209,11 @@ func (s *Service) Parts(ctx context.Context, tx pgx.Tx, actor engine.Actor, proj
 		if out.ApprovedCents, err = ApprovedOfProject(ctx, tx, proj.ID); err != nil {
 			return nil, err
 		}
-		if out.UnlockedCents, err = UnlockedFor(ctx, tx, proj.ID, out.ApprovedCents); err != nil {
+		unlocked, err := UnlockedForEach(ctx, tx, map[string]*int64{proj.ID: out.ApprovedCents})
+		if err != nil {
 			return nil, err
 		}
+		out.UnlockedCents = unlocked[proj.ID]
 	}
 	return out, nil
 }

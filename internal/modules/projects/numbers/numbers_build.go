@@ -348,95 +348,166 @@ func (s *Service) noteWaitingGate(ctx context.Context, tx pgx.Tx, p *core.Plan, 
 	return nil
 }
 
-// attachRisks legge i rischi del progetto, delle sue richieste e delle sue parti, li mostra in breve e segna quelli che chi guarda non può aprire.
-func (s *Service) attachRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor, queries *projectsql.Queries, p *core.Plan, n *Numbers, reqIDs []string) error {
-	var err error
-	// I rischi del progetto, delle sue richieste e delle sue parti (li collega chi segue la parte).
-	riskScope := append([]string{p.Project.ID}, reqIDs...)
-	for i := range p.Items {
-		if p.Items[i].Kind == core.TypeWorkPackage {
-			riskScope = append(riskScope, p.Items[i].ID)
+// attachRisks legge i rischi dei progetti, delle loro richieste e delle loro parti (li collega chi segue la parte), li
+// mostra in breve e segna quelli che chi guarda non può aprire.
+func (s *Service) attachRisks(ctx context.Context, tx pgx.Tx, actor engine.Actor, plans []*core.Plan, out map[string]*Numbers) error {
+	arg := projectsql.RisksParams{MemberID: sqlval.OptionalString(actor.MemberID)}
+	for _, p := range plans {
+		scope := append([]string{p.Project.ID}, requestIDs(p)...)
+		for i := range p.Items {
+			if p.Items[i].Kind == core.TypeWorkPackage {
+				scope = append(scope, p.Items[i].ID)
+			}
+		}
+		for _, id := range scope {
+			arg.ScopeIds, arg.ProjectIds = append(arg.ScopeIds, id), append(arg.ProjectIds, p.Project.ID)
 		}
 	}
-	risks, err := queries.Risks(ctx, projectsql.RisksParams{Scope: riskScope, MemberID: sqlval.OptionalString(actor.MemberID)})
+	risks, err := projectsql.New(tx).Risks(ctx, arg)
 	if err != nil {
 		return err
 	}
-	n.Risks = make([]core.ItemRef, 0, len(risks))
-	for _, r := range risks {
-		n.Risks = append(n.Risks, core.ItemRef{Kind: "risk", ID: r.KID, Key: sqlval.Deref(r.Ref), Title: r.Title, State: r.State, Via: sqlval.Deref(r.Via), OwnLink: r.OwnLink})
+	ids := make([]string, len(risks))
+	for i, r := range risks {
+		ids[i] = r.ID
+		n := out[r.ProjectID]
+		n.Risks = append(n.Risks, core.ItemRef{Kind: "risk", ID: r.ID, Key: sqlval.Deref(r.Ref), Title: r.Title, State: r.State, Via: sqlval.Deref(r.Via), OwnLink: r.OwnLink})
 	}
 	// I rischi del progetto si vedono in breve (chiave, titolo, stato) anche senza leggere il registro.
-	if n.Risks, err = core.LimitRefs(ctx, tx, s.Reader(actor.Brief()), n.Risks); err != nil {
-		return err
-	}
-	full := s.Reader(actor)
-	for i := range n.Risks {
-		ok, err := full.Can(ctx, tx, n.Risks[i].ID)
-		if err != nil {
+	brief, full := s.Reader(actor.Brief()), s.Reader(actor)
+	for _, r := range []*core.Reader{brief, full} {
+		if err := r.Load(ctx, tx, ids); err != nil {
 			return err
 		}
-		n.Risks[i].NoAccess = !ok
+	}
+	for _, n := range out {
+		if n.Risks, err = core.LimitRefs(ctx, tx, brief, n.Risks); err != nil {
+			return err
+		}
+		for i := range n.Risks {
+			ok, err := full.Can(ctx, tx, n.Risks[i].ID)
+			if err != nil {
+				return err
+			}
+			n.Risks[i].NoAccess = !ok
+		}
 	}
 	return nil
 }
 
-// attachBudgetNumbers aggiunge ai numeri il budget del progetto, se chi guarda può vederlo, con la quota sbloccata.
-func (s *Service) attachBudgetNumbers(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *core.Plan, n *Numbers, reqIDs []string) error {
-	var err error
-	proj := &engine.Element{ID: p.Project.ID}
-	if n.BudgetVisible, err = s.BudgetVisible(ctx, tx, actor, proj); err != nil {
+func requestIDs(p *core.Plan) []string {
+	ids := make([]string, len(p.Project.Requests))
+	for i, r := range p.Project.Requests {
+		ids[i] = r.ID
+	}
+	return ids
+}
+
+// attachBudgets aggiunge ai numeri il budget dei progetti di cui chi guarda può vederlo, con la quota sbloccata.
+func (s *Service) attachBudgets(ctx context.Context, tx pgx.Tx, actor engine.Actor, plans []*core.Plan, out map[string]*Numbers) error {
+	ids := make([]string, len(plans))
+	requests := make(map[string][]string, len(plans))
+	for i, p := range plans {
+		ids[i] = p.Project.ID
+		requests[p.Project.ID] = requestIDs(p)
+	}
+	visible, err := s.BudgetVisibleAmong(ctx, tx, actor, ids)
+	if err != nil || len(visible) == 0 {
 		return err
 	}
-	if n.BudgetVisible {
-		if n.Budget, err = s.Budget(ctx, tx, actor, p.Project.ID, reqIDs); err != nil {
-			return err
-		}
-		if n.Budget != nil {
-			if n.Budget.UnlockedCents, err = plan.UnlockedFor(ctx, tx, p.Project.ID, n.Budget.ApprovedCents); err != nil {
-				return err
-			}
-		}
+	asked := make(map[string][]string, len(visible))
+	for _, id := range visible {
+		out[id].BudgetVisible = true
+		asked[id] = requests[id]
+	}
+	budgets, err := s.Budget(ctx, tx, actor, asked)
+	if err != nil {
+		return err
+	}
+	approved := make(map[string]*int64, len(budgets))
+	for id, b := range budgets {
+		approved[id] = b.ApprovedCents
+	}
+	unlocked, err := plan.UnlockedForEach(ctx, tx, approved)
+	if err != nil {
+		return err
+	}
+	for id, b := range budgets {
+		b.UnlockedCents = unlocked[id]
+		out[id].Budget = b
+	}
+	return nil
+}
+
+// attachRoles aggiunge ai numeri i ruoli obbligatori scoperti e le change request aperte.
+func attachRoles(ctx context.Context, tx pgx.Tx, ids []string, out map[string]*Numbers) error {
+	queries := projectsql.New(tx)
+	roles, err := queries.MissingRoles(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range roles {
+		n := out[r.ProjectID]
+		n.MissingRoles = append(n.MissingRoles, core.RoleRef{Key: sqlval.Deref(r.Key), Name: r.Name})
+	}
+	changes, err := queries.OpenChanges(ctx, projectsql.OpenChangesParams{ProjectIds: ids, TypeKey: core.TypeChangeRequest})
+	if err != nil {
+		return err
+	}
+	for _, c := range changes {
+		out[c.ProjectID].OpenChangeRequests = int(c.Open)
 	}
 	return nil
 }
 
 // NumbersOf calcola i numeri del piano già caricato; con withBudget aggiunge il budget e gli scostamenti che dipendono dai permessi dell'attore.
 func (s *Service) NumbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *core.Plan, withBudget bool) (*Numbers, error) {
-	n := ComputeNumbers(p, plan.Today())
-	if err := s.noteWaitingGate(ctx, tx, p, &n); err != nil {
-		return nil, err
-	}
-	queries := projectsql.New(tx)
-	roles, err := queries.MissingRoles(ctx, &p.Project.ID)
+	list, err := s.NumbersOfEach(ctx, tx, actor, []*core.Plan{p}, withBudget)
 	if err != nil {
 		return nil, err
 	}
-	n.MissingRoles = make([]core.RoleRef, 0, len(roles))
-	for _, r := range roles {
-		n.MissingRoles = append(n.MissingRoles, core.RoleRef{Key: sqlval.Deref(r.Key), Name: r.Name})
+	return list[0], nil
+}
+
+// NumbersOfEach è NumbersOf per più piani, nello stesso ordine: ciò che sta nel database si legge una volta per tutti.
+func (s *Service) NumbersOfEach(ctx context.Context, tx pgx.Tx, actor engine.Actor, plans []*core.Plan, withBudget bool) ([]*Numbers, error) {
+	if len(plans) == 0 {
+		return nil, nil
 	}
+	ids, list, byID := make([]string, len(plans)), make([]*Numbers, len(plans)), make(map[string]*Numbers, len(plans))
+	for i, p := range plans {
+		n := ComputeNumbers(p, plan.Today())
+		if err := s.noteWaitingGate(ctx, tx, p, &n); err != nil {
+			return nil, err
+		}
+		ids[i], list[i], byID[p.Project.ID] = p.Project.ID, &n, &n
+	}
+	if err := attachRoles(ctx, tx, ids, byID); err != nil {
+		return nil, err
+	}
+	if err := s.attachRisks(ctx, tx, actor, plans, byID); err != nil {
+		return nil, err
+	}
+	if withBudget && s.Budget != nil {
+		if err := s.attachBudgets(ctx, tx, actor, plans, byID); err != nil {
+			return nil, err
+		}
+	}
+	if err := attachQuality(ctx, tx, plans, byID); err != nil {
+		return nil, err
+	}
+	for i, p := range plans {
+		list[i].finish(p)
+	}
+	return list, nil
+}
+
+// finish completa semaforo e motivi con ciò che non viene dal piano: ruoli scoperti, budget e scostamento dalla baseline.
+func (n *Numbers) finish(p *core.Plan) {
 	if len(n.MissingRoles) > 0 {
 		n.Reasons = append(n.Reasons, "missing_roles")
 		if n.Signal == "green" {
 			n.Signal = "amber"
-		}
-	}
-	count, err := queries.OpenChanges(ctx, projectsql.OpenChangesParams{ParentID: &p.Project.ID, Key: core.TypeChangeRequest})
-	if err != nil {
-		return nil, err
-	}
-	n.OpenChangeRequests = int(count)
-	reqIDs := make([]string, len(p.Project.Requests))
-	for i, r := range p.Project.Requests {
-		reqIDs[i] = r.ID
-	}
-	if err = s.attachRisks(ctx, tx, actor, queries, p, &n, reqIDs); err != nil {
-		return nil, err
-	}
-	if withBudget && s.Budget != nil {
-		if err = s.attachBudgetNumbers(ctx, tx, actor, p, &n, reqIDs); err != nil {
-			return nil, err
 		}
 	}
 	// Speso e impegnato oltre il previsto: rosso anche senza baseline e senza piano.
@@ -444,10 +515,7 @@ func (s *Service) NumbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 		n.Reasons = append(n.Reasons, "budget_overrun")
 		n.Signal = "red"
 	}
-	ApplySpendAhead(&n)
-	if n.Quality, n.QualityReasons, err = s.qualityOf(ctx, tx, p); err != nil {
-		return nil, err
-	}
+	ApplySpendAhead(n)
 	if p.Baseline != nil && n.Budget != nil {
 		if pct := BudgetVariance(p.Baseline.Budget, n.Budget); pct != nil {
 			n.BudgetVariancePct = pct
@@ -458,7 +526,6 @@ func (s *Service) NumbersOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 			}
 		}
 	}
-	return &n, nil
 }
 
 // ScopeChanges confronta il perimetro del piano con quello della baseline in vigore: work package

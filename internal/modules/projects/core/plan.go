@@ -141,8 +141,10 @@ type Item struct {
 	// Conflicts: altri progetti che toccano la stessa applicazione nello stesso periodo.
 	Conflicts []Conflict `json:"conflicts,omitempty"`
 	// Restricted: l'attore non può leggere la voce; restano date, avanzamento e dipendenze.
-	Restricted    bool           `json:"restricted,omitempty"`
-	Declared      *float64       `json:"-"` // ultima percentuale dichiarata (work package senza epic)
+	Restricted bool     `json:"restricted,omitempty"`
+	Declared   *float64 `json:"-"` // ultima percentuale dichiarata (work package senza epic)
+	// EpicIDs: gli epic del work package, anche quelli che chi guarda non legge (contano nei numeri).
+	EpicIDs       []string       `json:"-"`
 	EpicProgress  *work.Progress `json:"-"` // avanzamento degli epic (work package agile)
 	ClaimProgress *float64       `json:"-"` // avanzamento dai SAL accettati (work package del fornitore)
 }

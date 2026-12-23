@@ -54,21 +54,22 @@ func depLate(need, date *string, state string, now time.Time) int {
 	return calendar.Workdays(n.AddDate(0, 0, 1), eff)
 }
 
-// loadDeps mette sul piano le dipendenze verso altri progetti (External) e quelle che altri
+// loadDeps mette sui piani le dipendenze verso altri progetti (External) e quelle che altri
 // progetti hanno sulle sue milestone (Dependents).
-func loadDeps(ctx context.Context, tx pgx.Tx, p *core.Plan) error {
-	p.External, p.Dependents = []core.CrossDep{}, []core.CrossDep{}
-	rows, err := itemssql.New(tx).Dependencies(ctx, itemssql.DependenciesParams{ProjectID: p.Project.ID, Ordered: true})
+func loadDeps(ctx context.Context, tx pgx.Tx, ps *plans) error {
+	rows, err := itemssql.New(tx).Dependencies(ctx, itemssql.DependenciesParams{ProjectIds: ps.ids, Ordered: true})
 	if err != nil {
 		return err
 	}
 	now := Today()
 	for _, row := range rows {
-		d := CrossDependency(row, now)
-		if d.ProjectID == p.Project.ID {
-			p.External = append(p.External, d)
-		} else {
-			p.Dependents = append(p.Dependents, d)
+		// La stessa dipendenza sta nei due piani, se si caricano insieme: ognuno ha la sua copia, che i limiti di
+		// visibilità possono cambiare.
+		if p := ps.byID[row.ProjectID]; p != nil {
+			p.External = append(p.External, CrossDependency(row, now))
+		}
+		if p := ps.byID[row.ProviderID]; p != nil && row.ProviderID != row.ProjectID {
+			p.Dependents = append(p.Dependents, CrossDependency(row, now))
 		}
 	}
 	return nil

@@ -113,11 +113,11 @@ func modeChangeAllowed(ctx context.Context, tx pgx.Tx, wpID, next string) error 
 	}
 	switch cur {
 	case core.ModeAgile:
-		ids, err := work.EpicsOfWorkPackage(ctx, tx, wpID)
+		epics, err := work.EpicsOfWorkPackages(ctx, tx, []string{wpID})
 		if err != nil {
 			return err
 		}
-		if len(ids) > 0 {
+		if len(epics[wpID]) > 0 {
 			return engine.InvalidCode("validation.projects.mode_locked_epic", "delivery_mode", "il work package ha già un'epic sulla board: il modo di consegna non si cambia")
 		}
 	case core.ModeWaterfall:

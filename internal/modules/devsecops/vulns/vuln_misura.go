@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"regia/internal/modules/devsecops/internal/vulnsql"
 )
 
 // OpenVulnStats è ciò che serve agli indicatori sulle vulnerabilità aperte: quante sono, e da quanti giorni
@@ -22,13 +24,25 @@ func OpenVulnerabilityStats(ctx context.Context, tx pgx.Tx, severities []string,
 	return openVulnStats(ctx, tx, VulnFilter{Severity: strings.Join(severities, ",")}, now)
 }
 
-// OpenVulnerabilityStatsOf è come OpenVulnerabilityStats, limitato alle applicazioni date (id degli elementi):
-// lo usa il semaforo di qualità dei progetti, così progetto e indicatori contano allo stesso modo.
-func OpenVulnerabilityStatsOf(ctx context.Context, tx pgx.Tx, severities, apps []string, now time.Time) (OpenVulnStats, error) {
-	if apps == nil {
-		apps = []string{}
+// OpenVulnerabilitiesOf conta le vulnerabilità ancora da correggere di ogni applicazione dell'elenco (id degli
+// elementi), per gravità, con le regole di OpenVulnerabilityStats: lo usa il semaforo di qualità dei progetti, così
+// progetto e indicatori contano allo stesso modo.
+func OpenVulnerabilitiesOf(ctx context.Context, tx pgx.Tx, severities, apps []string) (map[string]map[string]int, error) {
+	out := map[string]map[string]int{}
+	if len(apps) == 0 {
+		return out, nil
 	}
-	return openVulnStats(ctx, tx, VulnFilter{Severity: strings.Join(severities, ","), Scoped: true, Apps: apps}, now)
+	rows, err := vulnsql.New(tx).OpenByApplication(ctx, vulnsql.OpenByApplicationParams{Apps: apps, Severities: severities})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if out[r.ApplicationID] == nil {
+			out[r.ApplicationID] = map[string]int{}
+		}
+		out[r.ApplicationID][r.Severity] = int(r.Open)
+	}
+	return out, nil
 }
 
 func openVulnStats(ctx context.Context, tx pgx.Tx, fl VulnFilter, now time.Time) (OpenVulnStats, error) {

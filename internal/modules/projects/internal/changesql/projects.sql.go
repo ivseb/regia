@@ -7,6 +7,7 @@ package changesql
 
 import (
 	"context"
+	"time"
 )
 
 const hasProject = `-- name: HasProject :one
@@ -20,21 +21,34 @@ func (q *Queries) HasProject(ctx context.Context, requestID string) (bool, error
 	return exists, err
 }
 
-const holdsRole = `-- name: HoldsRole :one
-select exists (select 1 from role_assignments sh where sh.element_id = $1
-    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2::uuid))
+const holdsRoleAmong = `-- name: HoldsRoleAmong :many
+select distinct sh.element_id::text as id from role_assignments sh where sh.element_id = any($1::uuid[])
+    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $2::uuid)
 `
 
-type HoldsRoleParams struct {
-	ElementID *string
-	MemberID  string
+type HoldsRoleAmongParams struct {
+	Ids      []string
+	MemberID string
 }
 
-func (q *Queries) HoldsRole(ctx context.Context, arg HoldsRoleParams) (bool, error) {
-	row := q.db.QueryRow(ctx, holdsRole, arg.ElementID, arg.MemberID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+func (q *Queries) HoldsRoleAmong(ctx context.Context, arg HoldsRoleAmongParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, holdsRoleAmong, arg.Ids, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const installed = `-- name: Installed :one
@@ -63,18 +77,87 @@ func (q *Queries) MarkMilestone(ctx context.Context, arg MarkMilestoneParams) er
 	return err
 }
 
-const processKey = `-- name: ProcessKey :one
-select p.key from elements e
+const processKeys = `-- name: ProcessKeys :many
+select e.id::text as id, p.key from elements e
     join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
     join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-    where e.id = $1
+    where e.id = any($1::uuid[])
 `
 
-func (q *Queries) ProcessKey(ctx context.Context, id string) (string, error) {
-	row := q.db.QueryRow(ctx, processKey, id)
-	var key string
-	err := row.Scan(&key)
-	return key, err
+type ProcessKeysRow struct {
+	ID  string
+	Key string
+}
+
+func (q *Queries) ProcessKeys(ctx context.Context, ids []string) ([]ProcessKeysRow, error) {
+	rows, err := q.db.Query(ctx, processKeys, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProcessKeysRow{}
+	for rows.Next() {
+		var i ProcessKeysRow
+		if err := rows.Scan(&i.ID, &i.Key); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const projectHeads = `-- name: ProjectHeads :many
+select e.id::text as id, coalesce(e.ref, '')::text as ref, e.title, coalesce(o.name, '')::text as state, coalesce(o.category, '')::text as state_category, e.start_at, e.due_at
+from elements e
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where e.id = any($1::uuid[]) and e.deleted_at is null and (not e.is_draft or e.draft_owner_id = $2::uuid)
+`
+
+type ProjectHeadsParams struct {
+	Ids      []string
+	MemberID *string
+}
+
+type ProjectHeadsRow struct {
+	ID            string
+	Ref           string
+	Title         string
+	State         string
+	StateCategory string
+	StartAt       *time.Time
+	DueAt         *time.Time
+}
+
+// Ciò che serve di un elemento per caricarne il piano; le bozze le vede solo chi le ha aperte.
+func (q *Queries) ProjectHeads(ctx context.Context, arg ProjectHeadsParams) ([]ProjectHeadsRow, error) {
+	rows, err := q.db.Query(ctx, projectHeads, arg.Ids, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectHeadsRow{}
+	for rows.Next() {
+		var i ProjectHeadsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ref,
+			&i.Title,
+			&i.State,
+			&i.StateCategory,
+			&i.StartAt,
+			&i.DueAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const projectTemplate = `-- name: ProjectTemplate :one

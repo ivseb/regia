@@ -31,17 +31,17 @@ func (q *Queries) ItemProject(ctx context.Context, itemID *string) (ItemProjectR
 
 const listItems = `-- name: ListItems :many
 with items as (
-    select x.element_id id, 'work_package' kind, x.phase_id, null::uuid parent_id, case when x.delivery_mode is not null then x.delivery_mode end as mode, x.team_id,
+    select x.project_id, x.element_id id, 'work_package' kind, x.phase_id, null::uuid parent_id, case when x.delivery_mode is not null then x.delivery_mode end as mode, x.team_id,
            x.application_id, x.supplier_id, x.estimate_effort_days eff, x.weight, coalesce(x.impact_id, x.restart_impact_id) impact_id, false contractual, null::numeric pct
-    from ext_work_package x where x.project_id = $1
+    from ext_work_package x where x.project_id = any($1::uuid[])
     union all
-    select a.element_id, 'plan_activity', w.phase_id, a.work_package_id, null, null, null, null, a.estimate_effort_days, null, null, false, a.percent
+    select a.project_id, a.element_id, 'plan_activity', w.phase_id, a.work_package_id, null, null, null, null, a.estimate_effort_days, null, null, false, a.percent
     from ext_plan_activity a left join ext_work_package w on w.tenant_id = a.tenant_id and w.element_id = a.work_package_id
-    where a.project_id = $1
+    where a.project_id = any($1::uuid[])
     union all
-    select m.element_id, 'milestone', m.phase_id, m.work_package_id, null, null, null, null, null, null, null, m.contractual, null
-    from ext_milestone m where m.project_id = $1)
-select i.id, e.ref::text as ref, e.title, i.kind, i.phase_id, i.parent_id,
+    select m.project_id, m.element_id, 'milestone', m.phase_id, m.work_package_id, null, null, null, null, null, null, null, m.contractual, null
+    from ext_milestone m where m.project_id = any($1::uuid[]))
+select i.project_id, i.id, e.ref::text as ref, e.title, i.kind, i.phase_id, i.parent_id,
        coalesce(o.name, '') as state, coalesce(o.category, '') as state_category, e.start_at, e.due_at, i.mode as delivery_mode, i.team_id, t.name as team,
        i.application_id, ap.title as application, i.supplier_id, su.title as supplier, e.assignee_id, mb.display_name as assignee,
        case when i.eff is not null then i.eff::float8 end as effort_days, case when i.weight is not null then i.weight::float8 end as weight, i.contractual, case when i.pct is not null then i.pct::float8 end as activity_percent,
@@ -66,6 +66,7 @@ order by e.start_at nulls last, e.number
 `
 
 type ListItemsRow struct {
+	ProjectID       string
 	ID              string
 	Ref             string
 	Title           string
@@ -97,8 +98,8 @@ type ListItemsRow struct {
 	Capacity        float64
 }
 
-func (q *Queries) ListItems(ctx context.Context, projectID string) ([]ListItemsRow, error) {
-	rows, err := q.db.Query(ctx, listItems, projectID)
+func (q *Queries) ListItems(ctx context.Context, projectIds []string) ([]ListItemsRow, error) {
+	rows, err := q.db.Query(ctx, listItems, projectIds)
 	if err != nil {
 		return nil, err
 	}
@@ -107,6 +108,7 @@ func (q *Queries) ListItems(ctx context.Context, projectID string) ([]ListItemsR
 	for rows.Next() {
 		var i ListItemsRow
 		if err := rows.Scan(
+			&i.ProjectID,
 			&i.ID,
 			&i.Ref,
 			&i.Title,
@@ -148,11 +150,12 @@ func (q *Queries) ListItems(ctx context.Context, projectID string) ([]ListItemsR
 }
 
 const listPhases = `-- name: ListPhases :many
-select id, name, ordinal, gate_enabled, gate_status, gate_request_id, gate_from_model,waiver,coalesce(gate_context, name) as gate_context
-from plan_phases where project_id = $1 order by ordinal, created_at
+select project_id, id, name, ordinal, gate_enabled, gate_status, gate_request_id, gate_from_model,waiver,coalesce(gate_context, name) as gate_context
+from plan_phases where project_id = any($1::uuid[]) order by ordinal, created_at
 `
 
 type ListPhasesRow struct {
+	ProjectID     string
 	ID            string
 	Name          string
 	Ordinal       int32
@@ -164,8 +167,8 @@ type ListPhasesRow struct {
 	GateContext   string
 }
 
-func (q *Queries) ListPhases(ctx context.Context, projectID string) ([]ListPhasesRow, error) {
-	rows, err := q.db.Query(ctx, listPhases, projectID)
+func (q *Queries) ListPhases(ctx context.Context, projectIds []string) ([]ListPhasesRow, error) {
+	rows, err := q.db.Query(ctx, listPhases, projectIds)
 	if err != nil {
 		return nil, err
 	}
@@ -174,6 +177,7 @@ func (q *Queries) ListPhases(ctx context.Context, projectID string) ([]ListPhase
 	for rows.Next() {
 		var i ListPhasesRow
 		if err := rows.Scan(
+			&i.ProjectID,
 			&i.ID,
 			&i.Name,
 			&i.Ordinal,
@@ -208,16 +212,17 @@ func (q *Queries) PlanByItem(ctx context.Context, itemID *string) (string, error
 	return column_1, err
 }
 
-const projectDetails = `-- name: ProjectDetails :one
-select x.template, x.program_id, pg.ref as program_ref, pg.title as program_title,
+const projectDetails = `-- name: ProjectDetails :many
+select x.element_id as project_id, x.template, x.program_id, pg.ref as program_ref, pg.title as program_title,
 x.tolerance_days, case when x.tolerance_budget_pct is not null then x.tolerance_budget_pct::float8 end as tolerance_budget_pct,
        case when x.deadline is not null then x.deadline::timestamp with time zone end as deadline from ext_project x
 left join elements pg on pg.tenant_id = x.tenant_id and pg.id = x.program_id and pg.deleted_at is null and (pg.confidential_root_id is null or conf_viewer_ok(pg.confidential_root_id))
 left join spaces ps on ps.tenant_id = pg.tenant_id and ps.id = pg.space_id
-where x.element_id = $1
+where x.element_id = any($1::uuid[])
 `
 
 type ProjectDetailsRow struct {
+	ProjectID          string
 	Template           string
 	ProgramID          *string
 	ProgramRef         *string
@@ -227,39 +232,54 @@ type ProjectDetailsRow struct {
 	Deadline           *time.Time
 }
 
-func (q *Queries) ProjectDetails(ctx context.Context, elementID string) (ProjectDetailsRow, error) {
-	row := q.db.QueryRow(ctx, projectDetails, elementID)
-	var i ProjectDetailsRow
-	err := row.Scan(
-		&i.Template,
-		&i.ProgramID,
-		&i.ProgramRef,
-		&i.ProgramTitle,
-		&i.ToleranceDays,
-		&i.ToleranceBudgetPct,
-		&i.Deadline,
-	)
-	return i, err
+func (q *Queries) ProjectDetails(ctx context.Context, projectIds []string) ([]ProjectDetailsRow, error) {
+	rows, err := q.db.Query(ctx, projectDetails, projectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectDetailsRow{}
+	for rows.Next() {
+		var i ProjectDetailsRow
+		if err := rows.Scan(
+			&i.ProjectID,
+			&i.Template,
+			&i.ProgramID,
+			&i.ProgramRef,
+			&i.ProgramTitle,
+			&i.ToleranceDays,
+			&i.ToleranceBudgetPct,
+			&i.Deadline,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const projectRequests = `-- name: ProjectRequests :many
-select r.id, r.ref::text as ref, r.title, coalesce(o.name, '') as state
+select pr.project_id, r.id, r.ref::text as ref, r.title, coalesce(o.name, '') as state
 from project_requests pr
 join elements r on r.tenant_id = pr.tenant_id and r.id = pr.request_id and r.deleted_at is null and (r.confidential_root_id is null or conf_viewer_ok(r.confidential_root_id))
 join spaces s on s.tenant_id = r.tenant_id and s.id = r.space_id
 left join options o on o.tenant_id = r.tenant_id and o.id = r.state_id
-where pr.project_id = $1 order by pr.created_at
+where pr.project_id = any($1::uuid[]) order by pr.created_at
 `
 
 type ProjectRequestsRow struct {
-	ID    string
-	Ref   string
-	Title string
-	State string
+	ProjectID string
+	ID        string
+	Ref       string
+	Title     string
+	State     string
 }
 
-func (q *Queries) ProjectRequests(ctx context.Context, projectID string) ([]ProjectRequestsRow, error) {
-	rows, err := q.db.Query(ctx, projectRequests, projectID)
+func (q *Queries) ProjectRequests(ctx context.Context, projectIds []string) ([]ProjectRequestsRow, error) {
+	rows, err := q.db.Query(ctx, projectRequests, projectIds)
 	if err != nil {
 		return nil, err
 	}
@@ -268,6 +288,7 @@ func (q *Queries) ProjectRequests(ctx context.Context, projectID string) ([]Proj
 	for rows.Next() {
 		var i ProjectRequestsRow
 		if err := rows.Scan(
+			&i.ProjectID,
 			&i.ID,
 			&i.Ref,
 			&i.Title,
@@ -283,22 +304,36 @@ func (q *Queries) ProjectRequests(ctx context.Context, projectID string) ([]Proj
 	return items, nil
 }
 
-const requestTargets = `-- name: RequestTargets :one
-select case when min(d.regulatory_deadline) is not null then min(d.regulatory_deadline)::timestamp with time zone end as regulatory,
+const requestTargets = `-- name: RequestTargets :many
+select pr.project_id, case when min(d.regulatory_deadline) is not null then min(d.regulatory_deadline)::timestamp with time zone end as regulatory,
        case when min(d.desired_date) is not null then min(d.desired_date)::timestamp with time zone end as desired from project_requests pr
-join ext_demand d on d.tenant_id = pr.tenant_id and d.element_id = pr.request_id where pr.project_id = $1
+join ext_demand d on d.tenant_id = pr.tenant_id and d.element_id = pr.request_id where pr.project_id = any($1::uuid[]) group by pr.project_id
 `
 
 type RequestTargetsRow struct {
+	ProjectID  string
 	Regulatory *time.Time
 	Desired    *time.Time
 }
 
-func (q *Queries) RequestTargets(ctx context.Context, projectID string) (RequestTargetsRow, error) {
-	row := q.db.QueryRow(ctx, requestTargets, projectID)
-	var i RequestTargetsRow
-	err := row.Scan(&i.Regulatory, &i.Desired)
-	return i, err
+func (q *Queries) RequestTargets(ctx context.Context, projectIds []string) ([]RequestTargetsRow, error) {
+	rows, err := q.db.Query(ctx, requestTargets, projectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RequestTargetsRow{}
+	for rows.Next() {
+		var i RequestTargetsRow
+		if err := rows.Scan(&i.ProjectID, &i.Regulatory, &i.Desired); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const visibleEpics = `-- name: VisibleEpics :many

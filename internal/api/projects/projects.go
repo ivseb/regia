@@ -13,6 +13,7 @@ import (
 	"regia/internal/api/shared"
 	"regia/internal/engine"
 	"regia/internal/modules/demand"
+	"regia/internal/modules/finance"
 	"regia/internal/modules/projects"
 	"regia/internal/modules/report"
 	"regia/internal/platform/auth"
@@ -26,7 +27,7 @@ func (s *Server) ProjectsInit() {
 	s.Projects = projects.Register(s.Engine, s.Approvals)
 	// Regole tra richiesta e progetto: eventi «linked:», create_project, register_in_portfolio, planned_cost.
 	s.Projects.RegisterLinkedRules(s.retroRequest())
-	s.Projects.Budget = s.projectBudget
+	s.Projects.Budget = s.projectBudgets
 	s.Projects.Epic = func(ctx context.Context, tx pgx.Tx, actor engine.Actor, wpRef string) (*engine.Element, error) {
 		return s.Work.CreateEpicFor(ctx, tx, actor, wpRef)
 	}
@@ -64,19 +65,26 @@ func (s *Server) retroRequest() projects.RetroRequestFunc {
 	}
 }
 
-// projectBudget è il budget del progetto: i totali della finanza sul progetto e sulle
-// richieste confluite. nil se non c'è nulla: nessun budget, nessun costo.
-func (s *Server) projectBudget(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, requestIDs []string) (*projects.Budget, error) {
+// projectBudgets dà ai progetti il loro budget (progetto e richieste confluite) dal modulo finance; chi non ha né
+// budget né costi manca.
+func (s *Server) projectBudgets(ctx context.Context, tx pgx.Tx, actor engine.Actor, requests map[string][]string) (map[string]*projects.Budget, error) {
 	if s.Finance == nil {
 		return nil, nil
 	}
-	t, err := s.Finance.ProjectTotals(ctx, tx, actor, projectID, requestIDs)
+	totals, err := s.Finance.ProjectTotals(ctx, tx, actor, requests)
 	if err != nil {
 		return nil, err
 	}
-	if len(t.Budgets) == 0 && t.ActualCents == 0 && t.CommittedCents == 0 {
-		return nil, nil
+	out := make(map[string]*projects.Budget, len(totals))
+	for id, t := range totals {
+		if len(t.Budgets) > 0 || t.ActualCents != 0 || t.CommittedCents != 0 {
+			out[id] = projectBudget(t)
+		}
 	}
+	return out, nil
+}
+
+func projectBudget(t *finance.Totals) *projects.Budget {
 	out := &projects.Budget{Currency: t.Currency, ApprovedCents: t.ApprovedCents, PendingCents: t.PendingCents, SpentCents: t.ActualCents,
 		CommittedCents: t.CommittedCents, ForecastCents: t.ForecastCents, ConsumptionPct: t.ConsumptionPct, ExposurePct: t.ExposurePct,
 		OverrunCents: t.OverrunCents, Budgets: []projects.BudgetRef{}}
@@ -92,7 +100,7 @@ func (s *Server) projectBudget(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		out.Budgets = append(out.Budgets, projects.BudgetRef{ID: b.ID, ElementKey: b.ElementKey, FiscalYear: b.FiscalYear, Kind: b.Kind,
 			Version: b.Version, Status: b.Status, TotalCents: b.TotalCents})
 	}
-	return out, nil
+	return out
 }
 
 // projectStatusSnapshot fotografa i numeri del progetto per lo status report: gli stessi

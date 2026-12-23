@@ -17,7 +17,7 @@ left join options mo on mo.tenant_id = m.tenant_id and mo.id = m.state_id
 join ext_milestone xm on xm.tenant_id = d.tenant_id and xm.element_id = d.milestone_id
 join elements q on q.tenant_id = xm.tenant_id and q.id = xm.project_id and q.deleted_at is null and (q.confidential_root_id is null or conf_viewer_ok(q.confidential_root_id))
 join spaces qs on qs.tenant_id = q.tenant_id and qs.id = q.space_id
-where d.project_id = sqlc.arg(project_id) or xm.project_id = sqlc.arg(project_id)
+where d.project_id = any(sqlc.arg(project_ids)::uuid[]) or xm.project_id = any(sqlc.arg(project_ids)::uuid[])
 order by case when sqlc.arg(ordered)::boolean then m.due_at end nulls last,
          case when sqlc.arg(ordered)::boolean then d.created_at end;
 

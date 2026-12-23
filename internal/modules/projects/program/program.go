@@ -117,24 +117,16 @@ func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	merged.Project.ID = programID
 	out := []ProgramProject{}
 	var budgets []*core.Budget
-	rd := s.Reader(actor)
-	for _, id := range ids {
-		el, err := s.Eng.Get(ctx, tx, actor, id)
-		if err != nil {
-			if errors.Is(err, engine.ErrNotFound) || errors.Is(err, engine.ErrForbidden) {
-				continue // progetto che l'attore non vede
-			}
-			return numbers.Numbers{}, nil, err
+	rows, err := s.projectRows(ctx, tx, actor, ids, withBudget)
+	if err != nil {
+		return numbers.Numbers{}, nil, err
+	}
+	for _, r := range rows {
+		merged.Items = append(merged.Items, r.plan.Items...)
+		if r.numbers.Budget != nil {
+			budgets = append(budgets, r.numbers.Budget)
 		}
-		pp, p, n, err := s.projectRow(ctx, tx, actor, el, rd, withBudget)
-		if err != nil {
-			return numbers.Numbers{}, nil, err
-		}
-		merged.Items = append(merged.Items, p.Items...)
-		if n.Budget != nil {
-			budgets = append(budgets, n.Budget)
-		}
-		out = append(out, pp)
+		out = append(out, r.ProgramProject)
 	}
 	agg := numbers.ComputeNumbers(merged, plan.Today())
 	agg.Budget = sumBudgets(budgets)
@@ -151,20 +143,61 @@ func (s *Service) programNumbers(ctx context.Context, tx pgx.Tx, actor engine.Ac
 	return agg, out, nil
 }
 
-// projectRow carica il piano del progetto con i limiti dell'attore e ne fa la riga della roadmap:
-// numeri, milestone e dipendenze da altri progetti.
-func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor, el *engine.Element, rd *core.Reader, withBudget bool) (ProgramProject, *core.Plan, *numbers.Numbers, error) {
-	p, err := s.LoadPlan(ctx, tx, el)
+// projectRow è la riga della roadmap di un progetto con i suoi numeri e, se la legge chi l'ha caricata, il suo piano.
+type projectRow struct {
+	ProgramProject
+	plan    *core.Plan
+	numbers *numbers.Numbers
+}
+
+// projectRows carica i piani dei progetti che l'attore legge, con i suoi limiti, e ne fa le righe della roadmap:
+// numeri, milestone e dipendenze da altri progetti. L'ordine è quello dell'elenco.
+func (s *Service) projectRows(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids []string, withBudget bool) ([]projectRow, error) {
+	els, err := s.ReadableProjects(ctx, tx, actor, ids)
+	if err != nil || len(els) == 0 {
+		return nil, err
+	}
+	plans, err := s.LoadPlans(ctx, tx, els)
 	if err != nil {
-		return ProgramProject{}, nil, nil, err
+		return nil, err
 	}
-	if err := s.LimitPlan(ctx, tx, actor, p, rd); err != nil {
-		return ProgramProject{}, nil, nil, err
+	rd := s.Reader(actor)
+	if err := rd.LoadPlans(ctx, tx, plans); err != nil {
+		return nil, err
 	}
-	n, err := s.NumbersOf(ctx, tx, actor, p, withBudget)
+	for _, p := range plans {
+		if err := s.LimitPlan(ctx, tx, actor, p, rd); err != nil {
+			return nil, err
+		}
+	}
+	list, err := s.NumbersOfEach(ctx, tx, actor, plans, withBudget)
 	if err != nil {
-		return ProgramProject{}, nil, nil, err
+		return nil, err
 	}
+	read := make([]string, len(els))
+	for i, el := range els {
+		read[i] = el.ID
+	}
+	managers, err := suppliersql.New(tx).ProjectManagers(ctx, suppliersql.ProjectManagersParams{ProjectIds: read, MemberID: sqlval.OptionalString(actor.MemberID)})
+	if err != nil {
+		return nil, err
+	}
+	byProject := make(map[string]suppliersql.ProjectManagersRow, len(managers))
+	for _, m := range managers {
+		byProject[m.ProjectID] = m
+	}
+	out := make([]projectRow, len(els))
+	for i, el := range els {
+		out[i] = projectRow{ProgramProject: rowOf(el, plans[i], list[i]), plan: plans[i], numbers: list[i]}
+		if pm, ok := byProject[el.ID]; ok {
+			out[i].PM, out[i].PMID, out[i].Mine = &pm.DisplayName, pm.ID, pm.Mine
+		}
+	}
+	return out, nil
+}
+
+// rowOf mette nella riga ciò che viene dal piano e dai numeri del progetto.
+func rowOf(el *engine.Element, p *core.Plan, n *numbers.Numbers) ProgramProject {
 	pp := ProgramProject{ID: el.ID, Key: el.Key, Title: el.Title, State: el.State, StateCategory: el.StateCategory,
 		Progress: n.Progress, Signal: n.Signal, Reasons: n.Reasons, Start: n.Start, End: n.End, BaselineStart: n.BaselineStart,
 		BaselineEnd: n.BaselineEnd, VarianceDays: n.VarianceDays, WorkPackages: n.WorkPackages, Late: len(n.Late),
@@ -188,11 +221,7 @@ func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		pp.Milestones = append(pp.Milestones, RoadmapMilestone{ID: it.ID, Key: it.Key, Title: it.Title, Date: it.End,
 			BaselineDate: it.BaselineEnd, StateCategory: it.StateCategory, Contractual: it.Contractual, DaysLate: late[it.ID], Restricted: it.Restricted})
 	}
-	pm, err := suppliersql.New(tx).ProjectManager(ctx, suppliersql.ProjectManagerParams{ElementID: el.ID, MemberID: sqlval.OptionalString(actor.MemberID)})
-	if err == nil {
-		pp.PM, pp.PMID, pp.Mine = &pm.DisplayName, pm.ID, pm.Mine
-	}
-	return pp, p, n, nil
+	return pp
 }
 
 // sumBudgets somma i budget dei progetti nella stessa valuta (nil se mancano o le valute differiscono).

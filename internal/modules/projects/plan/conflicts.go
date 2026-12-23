@@ -12,9 +12,9 @@ import (
 	"regia/internal/modules/projects/internal/suppliersql"
 )
 
-// conflictsOf restituisce i conflitti dei work package del progetto, senza limiti di visibilità.
-func conflictsOf(ctx context.Context, tx pgx.Tx, projectID string) ([]core.Conflict, error) {
-	rows, err := suppliersql.New(tx).Conflicts(ctx, projectID)
+// conflictsOf restituisce i conflitti dei work package dei progetti, senza limiti di visibilità.
+func conflictsOf(ctx context.Context, tx pgx.Tx, projectIDs ...string) ([]core.Conflict, error) {
+	rows, err := suppliersql.New(tx).Conflicts(ctx, projectIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -27,23 +27,16 @@ func conflictsOf(ctx context.Context, tx pgx.Tx, projectID string) ([]core.Confl
 	return out, nil
 }
 
-// loadConflicts mette i conflitti sui work package del piano.
-func loadConflicts(ctx context.Context, tx pgx.Tx, p *core.Plan) error {
-	cs, err := conflictsOf(ctx, tx, p.Project.ID)
+// loadConflicts mette i conflitti sui work package dei piani.
+func loadConflicts(ctx context.Context, tx pgx.Tx, ps *plans) error {
+	ps.workPackages(func(it *core.Item) { it.Conflicts = []core.Conflict{} })
+	cs, err := conflictsOf(ctx, tx, ps.ids...)
 	if err != nil {
 		return err
 	}
-	byItem := map[string][]core.Conflict{}
 	for _, c := range cs {
-		byItem[c.ItemID] = append(byItem[c.ItemID], c)
-	}
-	for i := range p.Items {
-		it := &p.Items[i]
-		if it.Kind == core.TypeWorkPackage {
-			it.Conflicts = byItem[it.ID]
-			if it.Conflicts == nil {
-				it.Conflicts = []core.Conflict{}
-			}
+		if it := ps.items[c.ItemID]; it != nil {
+			it.Conflicts = append(it.Conflicts, c)
 		}
 	}
 	return nil

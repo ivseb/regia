@@ -2,7 +2,8 @@ package numbers
 
 import (
 	"context"
-	"time"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -10,7 +11,6 @@ import (
 	"regia/internal/modules/devsecops"
 	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/internal/projectsql"
-	"regia/internal/modules/work"
 )
 
 // Semaforo di qualità dei progetti, accanto a tempi, budget e perimetro.
@@ -30,9 +30,8 @@ const (
 )
 
 // qualityScope raccoglie le applicazioni e gli epic dei work package non annullati del piano.
-func qualityScope(ctx context.Context, tx pgx.Tx, p *core.Plan) (map[string]bool, []string, error) {
-	apps := map[string]bool{}
-	var epics []string
+func qualityScope(p *core.Plan) (apps, epics map[string]bool) {
+	apps, epics = map[string]bool{}, map[string]bool{}
 	for i := range p.Items {
 		it := &p.Items[i]
 		if it.Kind != core.TypeWorkPackage || it.StateCategory == "cancelled" {
@@ -41,79 +40,79 @@ func qualityScope(ctx context.Context, tx pgx.Tx, p *core.Plan) (map[string]bool
 		if it.ApplicationID != nil {
 			apps[*it.ApplicationID] = true
 		}
-		ids, err := work.EpicsOfWorkPackage(ctx, tx, it.ID)
-		if err != nil {
-			return nil, nil, err
+		for _, id := range it.EpicIDs {
+			epics[id] = true
 		}
-		epics = append(epics, ids...)
 	}
-	return apps, epics, nil
+	return apps, epics
 }
 
-// openVulnerabilityCounts conta le vulnerabilità critiche e alte aperte delle applicazioni, con le stesse regole del cruscotto.
-func openVulnerabilityCounts(ctx context.Context, tx pgx.Tx, apps map[string]bool) (int, int, error) {
-	ids := make([]string, 0, len(apps))
-	for id := range apps {
-		ids = append(ids, id)
+// attachQuality calcola il semaforo di qualità di ogni piano: vulnerabilità e difetti si leggono una volta per tutti.
+func attachQuality(ctx context.Context, tx pgx.Tx, plans []*core.Plan, out map[string]*Numbers) error {
+	allApps, allEpics := map[string]bool{}, map[string]bool{}
+	for _, p := range plans {
+		apps, epics := qualityScope(p)
+		maps.Copy(allApps, apps)
+		maps.Copy(allEpics, epics)
 	}
 	// Stesse regole del cruscotto e degli indicatori: stadi aperti, senza eccezioni, falsi positivi e
 	// servizi archiviati.
-	now := time.Now()
-	c, err := devsecops.OpenVulnerabilityStatsOf(ctx, tx, []string{"critical"}, ids, now)
+	open, err := devsecops.OpenVulnerabilitiesOf(ctx, tx, []string{"critical", "high"}, slices.Collect(maps.Keys(allApps)))
 	if err != nil {
-		return 0, 0, err
+		return err
 	}
-	h, err := devsecops.OpenVulnerabilityStatsOf(ctx, tx, []string{"high"}, ids, now)
-	if err != nil {
-		return 0, 0, err
+	var defects []projectsql.BlockingDefectsRow
+	var most int
+	if len(allEpics) > 0 {
+		if defects, err = projectsql.New(tx).BlockingDefects(ctx, slices.Collect(maps.Keys(allEpics))); err != nil {
+			return err
+		}
+		if most, err = QualityThreshold(ctx, tx); err != nil {
+			return err
+		}
 	}
-	return c.Count, h.Count, nil
+	for _, p := range plans {
+		n := out[p.Project.ID]
+		n.Quality, n.QualityReasons = qualityOf(p, open, defects, most)
+	}
+	return nil
 }
 
-// qualityOf calcola il semaforo di qualità del progetto del piano.
-func (s *Service) qualityOf(ctx context.Context, tx pgx.Tx, p *core.Plan) (string, []string, error) {
-	apps, epics, err := qualityScope(ctx, tx, p)
-	if err != nil {
-		return "none", nil, err
-	}
+// qualityOf è il semaforo di qualità di un piano, con le vulnerabilità aperte per applicazione e i difetti bloccanti
+// già letti; oltre most difetti il progetto è rosso.
+func qualityOf(p *core.Plan, open map[string]map[string]int, defects []projectsql.BlockingDefectsRow, most int) (string, []string) {
+	apps, epics := qualityScope(p)
 	if len(apps) == 0 && len(epics) == 0 {
-		return "none", []string{}, nil
+		return "none", []string{}
+	}
+	var critical, high, blockers int
+	for id := range apps {
+		critical += open[id]["critical"]
+		high += open[id]["high"]
+	}
+	for _, d := range defects {
+		if epics[d.ParentID] || epics[d.GrandparentID] {
+			blockers++
+		}
 	}
 	reasons := []string{}
-	var crit, high int
-	if len(apps) > 0 {
-		if crit, high, err = openVulnerabilityCounts(ctx, tx, apps); err != nil {
-			return "none", nil, err
-		}
-	}
-	var blockers, max int
-	if len(epics) > 0 {
-		count, err := projectsql.New(tx).BlockingDefects(ctx, epics)
-		if err != nil {
-			return "none", nil, err
-		}
-		blockers = int(count)
-		if max, err = QualityThreshold(ctx, tx); err != nil {
-			return "none", nil, err
-		}
-	}
-	level := "green"
-	if crit > 0 {
+	if critical > 0 {
 		reasons = append(reasons, QualityCriticalVulns)
 	}
-	if blockers > max {
+	if blockers > most {
 		reasons = append(reasons, QualityBlockingDefects)
 	}
 	if high > 0 {
 		reasons = append(reasons, QualityHighVulns)
 	}
+	level := "green"
 	switch {
-	case crit > 0 || blockers > max:
+	case critical > 0 || blockers > most:
 		level = "red"
 	case high > 0:
 		level = "amber"
 	}
-	return level, reasons, nil
+	return level, reasons
 }
 
 // QualityThreshold è la soglia dei difetti bloccanti oltre la quale il progetto è rosso.

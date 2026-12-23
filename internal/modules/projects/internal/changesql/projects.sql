@@ -1,12 +1,12 @@
--- name: HoldsRole :one
-select exists (select 1 from role_assignments sh where sh.element_id = @element_id
-    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, @member_id::uuid));
+-- name: HoldsRoleAmong :many
+select distinct sh.element_id::text as id from role_assignments sh where sh.element_id = any(@ids::uuid[])
+    and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, @member_id::uuid);
 
--- name: ProcessKey :one
-select p.key from elements e
+-- name: ProcessKeys :many
+select e.id::text as id, p.key from elements e
     join process_versions v on v.tenant_id = e.tenant_id and v.id = e.process_version_id
     join process_definitions p on p.tenant_id = v.tenant_id and p.id = v.process_id
-    where e.id = $1;
+    where e.id = any(@ids::uuid[]);
 
 -- name: Installed :one
 select exists (select 1 from element_types where key = $1 and archived_at is null);
@@ -32,3 +32,10 @@ update ext_milestone set actual_date = case when @done::bool then coalesce(actua
 
 -- name: HasProject :one
 select exists (select 1 from project_requests where request_id = $1);
+
+-- name: ProjectHeads :many
+-- Ciò che serve di un elemento per caricarne il piano; le bozze le vede solo chi le ha aperte.
+select e.id::text as id, coalesce(e.ref, '')::text as ref, e.title, coalesce(o.name, '')::text as state, coalesce(o.category, '')::text as state_category, e.start_at, e.due_at
+from elements e
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where e.id = any(@ids::uuid[]) and e.deleted_at is null and (not e.is_draft or e.draft_owner_id = sqlc.narg(member_id)::uuid);

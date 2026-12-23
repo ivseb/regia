@@ -85,10 +85,11 @@ func (s *Service) RequestTotals(ctx context.Context, tx pgx.Tx, actor engine.Act
 	if err != nil {
 		return nil, err
 	}
-	t, err := s.totalsOf(ctx, tx, actor, st, []string{el.ID})
+	totals, err := s.totalsOf(ctx, tx, actor, st, map[string][]string{el.ID: nil})
 	if err != nil {
 		return nil, err
 	}
+	t := totals[el.ID]
 	est, err := allocsql.New(tx).DemandEstimate(ctx, el.ID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
@@ -102,21 +103,20 @@ func (s *Service) RequestTotals(ctx context.Context, tx pgx.Tx, actor engine.Act
 	return t, nil
 }
 
-// ProjectTotals sono i totali del progetto (docs/development/projects.md): i budget del progetto e quelli
+// ProjectTotals sono i totali di ogni progetto (docs/development/projects.md): i budget del progetto e quelli
 // delle richieste confluite, con consuntivo e impegnato di tutta la loro discendenza (work package,
-// attività, epic, impatti), contati una volta sola. Non controlla chi guarda: lo fa il modulo dei
-// progetti, che decide chi vede il budget del progetto.
-func (s *Service) ProjectTotals(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, requestIDs []string) (*Totals, error) {
+// attività, epic, impatti), contati una volta sola. requests dà, per ogni progetto, le sue richieste. Non controlla
+// chi guarda: lo fa il modulo dei progetti, che decide chi vede il budget del progetto.
+func (s *Service) ProjectTotals(ctx context.Context, tx pgx.Tx, actor engine.Actor, requests map[string][]string) (map[string]*Totals, error) {
 	st, err := GetSettings(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	t, err := s.totalsOf(ctx, tx, actor, st, append([]string{projectID}, requestIDs...))
-	if err != nil {
-		return nil, err
+	totals, err := s.totalsOf(ctx, tx, actor, st, requests)
+	for _, t := range totals {
+		t.EstimateCurrency = st.BaseCurrency
 	}
-	t.EstimateCurrency = st.BaseCurrency
-	return t, nil
+	return totals, err
 }
 
 // sumBudgetKinds somma i budget per genere: approvati, in approvazione e previsione pubblicata.
@@ -161,63 +161,83 @@ func (t *Totals) setConsumption() {
 	}
 }
 
-// totalsOf calcola i totali di un insieme di elementi: il primo dà l'earned value (la richiesta o il
-// progetto), i budget sono quelli di tutti, i costi quelli dell'unione delle loro famiglie.
-func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, st Settings, ids []string) (*Totals, error) {
-	t := &Totals{Currency: st.BaseCurrency, AlertThresholds: st.AlertThresholds, CanSeeDetails: CanRead(actor), CanEdit: actor.Has("finance.write")}
-	first := ids[0]
+// totalsOf calcola i totali di ogni elemento della mappa (la richiesta o il progetto, che dà l'earned value) insieme a
+// quelli che gli appartengono: i budget sono quelli di tutti, i costi quelli dell'unione delle loro famiglie.
+func (s *Service) totalsOf(ctx context.Context, tx pgx.Tx, actor engine.Actor, st Settings, owned map[string][]string) (map[string]*Totals, error) {
+	out := make(map[string]*Totals, len(owned))
+	var owners, pairOwners, pairElements []string
+	for owner, ids := range owned {
+		out[owner] = &Totals{Currency: st.BaseCurrency, AlertThresholds: st.AlertThresholds, CanSeeDetails: CanRead(actor), CanEdit: actor.Has("finance.write"),
+			ByCategory: []CatTotal{}, ByMonth: []MonthTotal{}, Budgets: []BudgetRef{}}
+		owners = append(owners, owner)
+		for _, id := range append([]string{owner}, ids...) {
+			pairOwners, pairElements = append(pairOwners, owner), append(pairElements, id)
+		}
+	}
+	if len(owners) == 0 {
+		return out, nil
+	}
 	q := allocsql.New(tx)
 	// Versioni non sostituite: approvate (correnti), in lavorazione, previsione.
-	budgets, err := q.TotalsBudgets(ctx, allocsql.TotalsBudgetsParams{Ids: ids, First: first})
+	budgets, err := q.TotalsBudgets(ctx, allocsql.TotalsBudgetsParams{OwnerIds: pairOwners, ElementIds: pairElements})
 	if err != nil {
 		return nil, err
 	}
 	for _, b := range budgets {
+		t := out[b.OwnerID]
 		t.Budgets = append(t.Budgets, BudgetRef{ID: b.ID, ElementKey: b.ElementKey, Restricted: b.Restricted, FiscalYear: b.FiscalYear,
 			Kind: b.Kind, Version: int(b.Version), Status: b.Status, TotalCents: b.TotalCents})
 	}
-	t.sumBudgetKinds()
-	// Consuntivo e impegnato dagli aggregati (elemento, impatti e figli).
-	cats, err := q.TotalsByCategory(ctx, ids)
+	if err := addCosts(ctx, q, out, pairOwners, pairElements); err != nil {
+		return nil, err
+	}
+	values, err := q.ProjectsEarnedValue(ctx, owners)
 	if err != nil {
 		return nil, err
 	}
+	earned := make(map[string]allocsql.ProjectsEarnedValueRow, len(values))
+	for _, ev := range values {
+		earned[ev.ProjectID] = ev
+	}
+	for owner, t := range out {
+		t.sumBudgetKinds()
+		t.setConsumption()
+		t.setEarnedValue(earned[owner])
+	}
+	return out, nil
+}
+
+// addCosts aggiunge consuntivo e impegnato dagli aggregati (elemento, impatti e figli), per categoria e per mese.
+func addCosts(ctx context.Context, q *allocsql.Queries, out map[string]*Totals, owners, elements []string) error {
+	cats, err := q.TotalsByCategory(ctx, allocsql.TotalsByCategoryParams{OwnerIds: owners, ElementIds: elements})
+	if err != nil {
+		return err
+	}
 	for _, c := range cats {
+		t := out[c.OwnerID]
 		t.ByCategory = append(t.ByCategory, CatTotal{CategoryID: c.CostCategoryID, Category: c.Category, Nature: c.Nature,
 			BudgetCents: c.BudgetCents, ActualCents: c.ActualCents, CommittedCents: c.CommittedCents})
 		t.ActualCents += c.ActualCents
 		t.CommittedCents += c.CommittedCents
 	}
-	if t.CapexCents, err = q.TotalsCapex(ctx, ids); err != nil {
-		return nil, err
-	}
-	months, err := q.TotalsByMonth(ctx, ids)
+	months, err := q.TotalsByMonth(ctx, allocsql.TotalsByMonthParams{OwnerIds: owners, ElementIds: elements})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, m := range months {
+		t := out[m.OwnerID]
 		t.ByMonth = append(t.ByMonth, MonthTotal{Month: m.Period.Format("2006-01"), ActualCents: m.ActualCents, CommittedCents: m.CommittedCents})
+		t.CapexCents += m.CapexCents
 	}
-	t.setConsumption()
-	// Earned value: se attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata).
-	ev, err := q.ProjectEarnedValue(ctx, first)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
+	return nil
+}
+
+// setEarnedValue: se l'earned value è attivo, l'EAC dell'ultima fotografia fa da previsione (se manca quella pubblicata).
+func (t *Totals) setEarnedValue(ev allocsql.ProjectsEarnedValueRow) {
 	t.EVEnabled = ev.EvEnabled
 	if ev.EvEnabled && t.ForecastCents == nil && ev.BacCents != nil && ev.EvCents != nil && ev.AcCents != nil && *ev.EvCents > 0 && *ev.AcCents > 0 {
 		eac := int64(float64(*ev.BacCents) * float64(*ev.AcCents) / float64(*ev.EvCents)) // BAC / CPI
 		src := "eac"
 		t.ForecastCents, t.ForecastSource = &eac, &src
 	}
-	if t.ByCategory == nil {
-		t.ByCategory = []CatTotal{}
-	}
-	if t.ByMonth == nil {
-		t.ByMonth = []MonthTotal{}
-	}
-	if t.Budgets == nil {
-		t.Budgets = []BudgetRef{}
-	}
-	return t, nil
 }

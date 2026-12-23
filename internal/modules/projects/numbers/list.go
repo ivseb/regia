@@ -77,20 +77,30 @@ func (s *Service) ListPage(ctx context.Context, tx pgx.Tx, actor engine.Actor, i
 
 func (s *Service) projectSummaries(ctx context.Context, tx pgx.Tx, actor engine.Actor, ids, roles []string) ([]Summary, error) {
 	out := make([]Summary, 0, len(ids))
+	els, err := s.ReadableProjects(ctx, tx, actor, ids)
+	if err != nil {
+		return nil, err
+	}
+	plans, err := s.LoadPlans(ctx, tx, els)
+	if err != nil {
+		return nil, err
+	}
+	numbers, err := s.NumbersOfEach(ctx, tx, actor, plans, false)
+	if err != nil {
+		return nil, err
+	}
 	rd := s.Reader(actor)
-	for _, id := range ids {
-		el, err := s.Eng.Get(ctx, tx, actor, id)
-		if err != nil {
-			continue // non visibile all'attore
+	var next []string
+	for _, n := range numbers {
+		if n.NextMilestone != nil {
+			next = append(next, n.NextMilestone.ID)
 		}
-		p, err := s.LoadPlan(ctx, tx, el)
-		if err != nil {
-			return nil, err
-		}
-		n, err := s.NumbersOf(ctx, tx, actor, p, false)
-		if err != nil {
-			return nil, err
-		}
+	}
+	if err := rd.Load(ctx, tx, next); err != nil {
+		return nil, err
+	}
+	for i, el := range els {
+		p, n := plans[i], numbers[i]
 		// Nell'elenco serve solo il titolo della prossima milestone: si controlla quella, non tutto il piano.
 		if nm := n.NextMilestone; nm != nil {
 			ok, err := rd.Can(ctx, tx, nm.ID)
@@ -119,20 +129,41 @@ func (s *Service) projectSummaries(ctx context.Context, tx pgx.Tx, actor engine.
 		if el.StateCategory == "done" || el.StateCategory == "cancelled" {
 			sm.Signal, sm.Late, sm.GatesWaiting, sm.GateWaitingDays = "none", 0, 0, 0
 		}
-		// Si distingue il ruolo formale di PM dagli altri ruoli abilitati a pianificare.
-		queries := projectsql.New(tx)
-		leads, err := queries.ProjectLeads(ctx, projectsql.ProjectLeadsParams{ElementID: &el.ID, Roles: roles})
-		if err != nil {
-			return nil, err
-		}
-		if leads.HasManager {
-			sm.PM = &leads.Manager
-		}
-		sm.Coordinators = leads.Coordinators
-		sm.Report, _ = queries.LatestReport(ctx, el.ID)
 		out = append(out, sm)
 	}
-	return out, nil
+	return out, addLeads(ctx, tx, out, roles)
+}
+
+// addLeads completa le righe con chi guida il progetto e con l'esito dell'ultimo report. Si distingue il ruolo formale
+// di PM dagli altri ruoli abilitati a pianificare.
+func addLeads(ctx context.Context, tx pgx.Tx, list []Summary, roles []string) error {
+	if len(list) == 0 {
+		return nil
+	}
+	ids, byID := make([]string, len(list)), make(map[string]*Summary, len(list))
+	for i := range list {
+		ids[i], byID[list[i].ID] = list[i].ID, &list[i]
+	}
+	queries := projectsql.New(tx)
+	leads, err := queries.ProjectLeads(ctx, projectsql.ProjectLeadsParams{ProjectIds: ids, Roles: roles})
+	if err != nil {
+		return err
+	}
+	for _, l := range leads {
+		sm := byID[l.ProjectID]
+		if l.HasManager {
+			sm.PM = &l.Manager
+		}
+		sm.Coordinators = l.Coordinators
+	}
+	reports, err := queries.LatestReports(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range reports {
+		byID[r.ProjectID].Report = r.Overall
+	}
+	return nil
 }
 
 // ProjectOfRequest restituisce il progetto in cui è confluita la richiesta (nil se non c'è).

@@ -49,21 +49,22 @@ func (q *Queries) AddBaselineItem(ctx context.Context, arg AddBaselineItemParams
 }
 
 const baselineDates = `-- name: BaselineDates :many
-select item_id, coalesce(start_date::timestamptz, null) as start_date, coalesce(end_date::timestamptz, null) as end_date, kind, key, title
-    from plan_baseline_items where baseline_id = $1 order by end_date nulls last, key
+select baseline_id, item_id, coalesce(start_date::timestamptz, null) as start_date, coalesce(end_date::timestamptz, null) as end_date, kind, key, title
+    from plan_baseline_items where baseline_id = any($1::uuid[]) order by end_date nulls last, key
 `
 
 type BaselineDatesRow struct {
-	ItemID    string
-	StartDate *time.Time
-	EndDate   *time.Time
-	Kind      string
-	Key       string
-	Title     string
+	BaselineID string
+	ItemID     string
+	StartDate  *time.Time
+	EndDate    *time.Time
+	Kind       string
+	Key        string
+	Title      string
 }
 
-func (q *Queries) BaselineDates(ctx context.Context, baselineID string) ([]BaselineDatesRow, error) {
-	rows, err := q.db.Query(ctx, baselineDates, baselineID)
+func (q *Queries) BaselineDates(ctx context.Context, baselineIds []string) ([]BaselineDatesRow, error) {
+	rows, err := q.db.Query(ctx, baselineDates, baselineIds)
 	if err != nil {
 		return nil, err
 	}
@@ -72,6 +73,7 @@ func (q *Queries) BaselineDates(ctx context.Context, baselineID string) ([]Basel
 	for rows.Next() {
 		var i BaselineDatesRow
 		if err := rows.Scan(
+			&i.BaselineID,
 			&i.ItemID,
 			&i.StartDate,
 			&i.EndDate,
@@ -211,15 +213,16 @@ func (q *Queries) CreateBaseline(ctx context.Context, arg CreateBaselineParams) 
 	return id, err
 }
 
-const currentBaseline = `-- name: CurrentBaseline :one
-select b.id, b.number,
+const currentBaselines = `-- name: CurrentBaselines :many
+select distinct on (b.project_id) b.project_id, b.id, b.number,
     coalesce(b.start_date::timestamptz, null) as start_date, coalesce(b.end_date::timestamptz, null) as end_date,
     to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at, m.display_name, b.currency, b.approved_cents, b.forecast_cents
     from plan_baselines b left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
-    where b.project_id = $1 order by b.number desc limit 1
+    where b.project_id = any($1::uuid[]) order by b.project_id, b.number desc
 `
 
-type CurrentBaselineRow struct {
+type CurrentBaselinesRow struct {
+	ProjectID     string
 	ID            string
 	Number        int32
 	StartDate     *time.Time
@@ -231,21 +234,35 @@ type CurrentBaselineRow struct {
 	ForecastCents *int64
 }
 
-func (q *Queries) CurrentBaseline(ctx context.Context, projectID string) (CurrentBaselineRow, error) {
-	row := q.db.QueryRow(ctx, currentBaseline, projectID)
-	var i CurrentBaselineRow
-	err := row.Scan(
-		&i.ID,
-		&i.Number,
-		&i.StartDate,
-		&i.EndDate,
-		&i.CreatedAt,
-		&i.DisplayName,
-		&i.Currency,
-		&i.ApprovedCents,
-		&i.ForecastCents,
-	)
-	return i, err
+func (q *Queries) CurrentBaselines(ctx context.Context, projectIds []string) ([]CurrentBaselinesRow, error) {
+	rows, err := q.db.Query(ctx, currentBaselines, projectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CurrentBaselinesRow{}
+	for rows.Next() {
+		var i CurrentBaselinesRow
+		if err := rows.Scan(
+			&i.ProjectID,
+			&i.ID,
+			&i.Number,
+			&i.StartDate,
+			&i.EndDate,
+			&i.CreatedAt,
+			&i.DisplayName,
+			&i.Currency,
+			&i.ApprovedCents,
+			&i.ForecastCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getBaseline = `-- name: GetBaseline :one
@@ -349,34 +366,57 @@ func (q *Queries) NextNumber(ctx context.Context, projectID string) (int32, erro
 	return number, err
 }
 
-const projectProgram = `-- name: ProjectProgram :one
-select program_id from ext_project where element_id = $1
+const projectPrograms = `-- name: ProjectPrograms :many
+select element_id::text as project_id, program_id::text as program_id from ext_project where element_id = any($1::uuid[]) and program_id is not null
 `
 
-func (q *Queries) ProjectProgram(ctx context.Context, elementID string) (*string, error) {
-	row := q.db.QueryRow(ctx, projectProgram, elementID)
-	var program_id *string
-	err := row.Scan(&program_id)
-	return program_id, err
+type ProjectProgramsRow struct {
+	ProjectID string
+	ProgramID string
 }
 
-const projectRequests = `-- name: ProjectRequests :many
-select request_id::text from project_requests where project_id = $1
-`
-
-func (q *Queries) ProjectRequests(ctx context.Context, projectID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, projectRequests, projectID)
+func (q *Queries) ProjectPrograms(ctx context.Context, projectIds []string) ([]ProjectProgramsRow, error) {
+	rows, err := q.db.Query(ctx, projectPrograms, projectIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []ProjectProgramsRow{}
 	for rows.Next() {
-		var request_id string
-		if err := rows.Scan(&request_id); err != nil {
+		var i ProjectProgramsRow
+		if err := rows.Scan(&i.ProjectID, &i.ProgramID); err != nil {
 			return nil, err
 		}
-		items = append(items, request_id)
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const projectRequests = `-- name: ProjectRequests :many
+select project_id::text as project_id, request_id::text as request_id from project_requests where project_id = any($1::uuid[])
+`
+
+type ProjectRequestsRow struct {
+	ProjectID string
+	RequestID string
+}
+
+func (q *Queries) ProjectRequests(ctx context.Context, projectIds []string) ([]ProjectRequestsRow, error) {
+	rows, err := q.db.Query(ctx, projectRequests, projectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectRequestsRow{}
+	for rows.Next() {
+		var i ProjectRequestsRow
+		if err := rows.Scan(&i.ProjectID, &i.RequestID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

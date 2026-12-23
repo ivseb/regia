@@ -5,8 +5,9 @@ select budget_tranches from project_settings;
 insert into project_settings (tenant_id, budget_tranches, updated_by) values (app_tenant(), $1, $2)
 on conflict (tenant_id) do update set budget_tranches = excluded.budget_tranches, updated_by = excluded.updated_by, updated_at = now();
 
--- name: Unlocked :one
-select coalesce(sum(amount_cents), 0)::bigint from project_budget_tranches where project_id = $1;
+-- name: Unlocked :many
+select project_id::text as project_id, coalesce(sum(amount_cents), 0)::bigint as amount_cents from project_budget_tranches
+where project_id = any(@project_ids::uuid[]) group by project_id;
 
 -- name: CurrentBudget :one
 select budget_cents from ext_work_package where element_id = $1;

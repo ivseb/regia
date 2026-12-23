@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -18,6 +19,68 @@ type Reader struct {
 // Reader crea un lettore di visibilità per l'attore, che ricorda gli esiti già calcolati.
 func (s *Service) Reader(actor engine.Actor) *Reader {
 	return &Reader{s: s, actor: actor, seen: map[string]bool{}}
+}
+
+// Load chiede in una volta sola quali elementi dell'elenco l'attore legge: Can poi risponde senza altre letture.
+func (r *Reader) Load(ctx context.Context, tx pgx.Tx, ids []string) error {
+	unknown := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if _, done := r.seen[id]; !done {
+			unknown = append(unknown, id)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	readable, err := r.s.Eng.CanReadMany(ctx, tx, r.actor, unknown)
+	if err != nil {
+		return err
+	}
+	for _, id := range unknown {
+		r.seen[id] = readable[id]
+	}
+	return nil
+}
+
+// LoadPlans prepara il lettore per tutto ciò che i piani nominano: voci, richieste, programma, conflitti, dipendenze e
+// perimetro della baseline.
+func (r *Reader) LoadPlans(ctx context.Context, tx pgx.Tx, plans []*Plan) error {
+	var ids []string
+	ref := func(e *Ref) {
+		if e != nil {
+			ids = append(ids, e.ID)
+		}
+	}
+	for _, p := range plans {
+		ref(p.Project.Program)
+		for i := range p.Items {
+			it := &p.Items[i]
+			ids = append(ids, it.ID)
+			ref(it.Impact)
+			for j := range it.Epics {
+				ref(&it.Epics[j])
+			}
+			for _, c := range it.Conflicts {
+				ref(c.Project)
+				ref(c.WorkPackage)
+			}
+		}
+		for _, rq := range p.Project.Requests {
+			ids = append(ids, rq.ID)
+		}
+		if p.Baseline != nil {
+			for _, b := range p.Baseline.Scope {
+				ids = append(ids, b.ID)
+			}
+		}
+		for _, d := range slices.Concat(p.External, p.Dependents) {
+			ref(d.Project)
+			ref(d.Item)
+			ref(d.MilestoneOf)
+			ref(d.Milestone)
+		}
+	}
+	return r.Load(ctx, tx, ids)
 }
 
 // Can dice se l'attore legge l'elemento, interrogando il motore una sola volta per elemento.
@@ -101,6 +164,9 @@ func limitBaselineScope(ctx context.Context, tx pgx.Tx, r *Reader, b *BaselineHe
 func (s *Service) LimitPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, p *Plan, r *Reader) error {
 	if r == nil {
 		r = s.Reader(actor)
+	}
+	if err := r.LoadPlans(ctx, tx, []*Plan{p}); err != nil {
+		return err
 	}
 	for i := range p.Items {
 		if err := limitItem(ctx, tx, r, &p.Items[i]); err != nil {

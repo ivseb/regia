@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -69,11 +68,11 @@ var Modes = []string{ModeAgile, ModeWaterfall, ModeSupplier}
 // Templates sono i modelli di progetto.
 var Templates = []string{"agile", "waterfall", "mixed", "contract"}
 
-// BudgetFunc restituisce il budget del progetto: i budget del progetto e delle richieste
-// confluite, con consuntivo e impegnato di tutta la discendenza. Non controlla chi guarda (lo fa
-// budgetVisible); restituisce nil se non c'è niente da mostrare. La imposta il server con il modulo
-// finance.
-type BudgetFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string, requestIDs []string) (*Budget, error)
+// BudgetFunc restituisce il budget di ogni progetto: i budget del progetto e delle richieste
+// confluite, con consuntivo e impegnato di tutta la discendenza. requests dà, per ogni progetto, le sue richieste. Non
+// controlla chi guarda (lo fa BudgetVisible); un progetto senza niente da mostrare manca. La imposta il server con il
+// modulo finance.
+type BudgetFunc func(ctx context.Context, tx pgx.Tx, actor engine.Actor, requests map[string][]string) (map[string]*Budget, error)
 
 // EpicFunc crea (se manca) l'epic di un work package agile: la imposta il server con il
 // modulo del lavoro (create_epic degli impatti).
@@ -122,22 +121,51 @@ const PermPlan = "projects.plan"
 //   - compatibilità: element.write insieme a un ruolo qualsiasi sul progetto. Chi pianificava un
 //     progetto in cui ha un ruolo non perde l'accesso; chi non c'entra non lo modifica più.
 func CanPlan(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
-	if actor.Has(PermPlan) {
-		return true, nil
+	ids, err := PlannedBy(ctx, tx, actor, []string{projectID})
+	return len(ids) > 0, err
+}
+
+// PlannedBy restituisce i progetti dell'elenco di cui l'attore modifica il piano, con le regole di CanPlan.
+func PlannedBy(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectIDs []string) ([]string, error) {
+	if actor.Has(PermPlan) || len(projectIDs) == 0 {
+		return projectIDs, nil
 	}
-	if ok, err := engine.HasRoleWith(ctx, tx, projectID, actor.MemberID, engine.CapPlans); err != nil || ok {
-		return ok, err
+	roles, err := engine.RolesWith(ctx, tx, engine.CapPlans)
+	if err != nil {
+		return nil, err
 	}
-	if ok, err := CanConfigureProcess(ctx, tx, actor, projectID); err != nil || ok {
-		return ok, err
+	out, err := engine.HasRoleAmong(ctx, tx, projectIDs, actor.MemberID, roles)
+	if err != nil {
+		return nil, err
+	}
+	configured, err := processConfiguredBy(ctx, tx, actor, Without(projectIDs, out))
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, configured...)
+	left := Without(projectIDs, out)
+	if len(left) == 0 {
+		return out, nil
 	}
 	if rules, err := rbac.Governance(ctx, tx); err != nil || rules.Mandates {
-		return false, err
+		return out, err
 	}
 	if !actor.Has("element.write") || !engine.IsUUID(actor.MemberID) {
-		return false, nil
+		return out, nil
 	}
-	return changesql.New(tx).HoldsRole(ctx, changesql.HoldsRoleParams{ElementID: &projectID, MemberID: actor.MemberID})
+	held, err := changesql.New(tx).HoldsRoleAmong(ctx, changesql.HoldsRoleAmongParams{Ids: left, MemberID: actor.MemberID})
+	return append(out, held...), err
+}
+
+// Without restituisce gli id dell'elenco che non stanno in drop.
+func Without(ids, drop []string) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !slices.Contains(drop, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // CanDecide dice chi accetta, respinge o annulla l'accettazione di SAL e deliverable: il PM e il PMO
@@ -152,17 +180,35 @@ func CanDecide(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID str
 
 // CanConfigureProcess: l'attore configura il processo del progetto (delega o permesso d'area).
 func CanConfigureProcess(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectID string) (bool, error) {
-	if actor.Has("process.admin") || actor.Has("tenant.admin") {
-		return true, nil
+	ids, err := processConfiguredBy(ctx, tx, actor, []string{projectID})
+	return len(ids) > 0, err
+}
+
+// processConfiguredBy: i progetti dell'elenco di cui l'attore configura il processo.
+func processConfiguredBy(ctx context.Context, tx pgx.Tx, actor engine.Actor, projectIDs []string) ([]string, error) {
+	if actor.Has("process.admin") || actor.Has("tenant.admin") || len(projectIDs) == 0 {
+		return projectIDs, nil
 	}
-	key, err := changesql.New(tx).ProcessKey(ctx, projectID)
+	rows, err := changesql.New(tx).ProcessKeys(ctx, projectIDs)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
-		}
-		return false, err
+		return nil, err
 	}
-	return engine.CanConfigure(ctx, tx, actor, engine.AreaProcesses, engine.KindProcess, key)
+	var out []string
+	// Molti progetti seguono lo stesso processo: la delega si chiede una volta per processo.
+	allowed := map[string]bool{}
+	for _, row := range rows {
+		ok, asked := allowed[row.Key]
+		if !asked {
+			if ok, err = engine.CanConfigure(ctx, tx, actor, engine.AreaProcesses, engine.KindProcess, row.Key); err != nil {
+				return nil, err
+			}
+			allowed[row.Key] = ok
+		}
+		if ok {
+			out = append(out, row.ID)
+		}
+	}
+	return out, nil
 }
 
 // CanUpdateItem: oltre a chi pianifica, il responsabile della voce (assegnatario, referente

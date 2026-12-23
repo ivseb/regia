@@ -35,36 +35,62 @@ type Progress struct {
 // Un epic senza figli conta come una unità, chiusa se l'epic è chiuso. Gli epic annullati
 // non contano.
 func EpicProgress(ctx context.Context, tx pgx.Tx, epicIDs []string) (Progress, error) {
-	var p Progress
-	if len(epicIDs) == 0 {
-		return p, nil
+	p, err := ProgressOfEach(ctx, tx, map[string][]string{"": epicIDs})
+	return p[""], err
+}
+
+// ProgressOfEach è l'avanzamento di più insiemi di epic, letti insieme: la chiave la sceglie chi chiama.
+func ProgressOfEach(ctx context.Context, tx pgx.Tx, sets map[string][]string) (map[string]Progress, error) {
+	var ids []string
+	for _, set := range sets {
+		ids = append(ids, set...)
 	}
-	rows, err := boardsql.New(tx).EpicProgressRows(ctx, epicIDs)
+	out := make(map[string]Progress, len(sets))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := boardsql.New(tx).EpicProgressRows(ctx, ids)
 	if err != nil {
-		return p, err
+		return nil, err
 	}
+	byID := make(map[string]boardsql.EpicProgressRowsRow, len(rows))
 	for _, r := range rows {
-		cat, done, total := r.Category, int(r.Done), int(r.Total)
-		if cat == "cancelled" {
-			continue
-		}
-		p.Epics++
-		if cat != "done" {
-			p.Open++
-		}
-		if total == 0 {
-			total = 1
-			if cat == "done" {
-				done = 1
+		byID[r.ID] = r
+	}
+	for key, set := range sets {
+		var p Progress
+		counted := map[string]bool{}
+		for _, id := range set {
+			if r, ok := byID[id]; ok && !counted[id] {
+				counted[id] = true
+				p.add(r.Category, int(r.Done), int(r.Total))
 			}
 		}
-		p.Done += done
-		p.Total += total
+		if p.Total > 0 {
+			p.Percent = math.Round(float64(p.Done)*1000/float64(p.Total)) / 10
+		}
+		out[key] = p
 	}
-	if p.Total > 0 {
-		p.Percent = math.Round(float64(p.Done)*1000/float64(p.Total)) / 10
+	return out, nil
+}
+
+// add conta un epic: annullato non conta, senza storie vale come una sola.
+func (p *Progress) add(category string, done, total int) {
+	if category == "cancelled" {
+		return
 	}
-	return p, nil
+	p.Epics++
+	if category != "done" {
+		p.Open++
+	}
+	if total == 0 {
+		total = 1
+		if category == "done" {
+			done = 1
+		}
+	}
+	p.Done += done
+	p.Total += total
 }
 
 // epicsOf restituisce gli epic figli di un impatto, o degli impatti di una richiesta.
@@ -84,7 +110,27 @@ func epicsOf(ctx context.Context, tx pgx.Tx, el *engine.Element) ([]string, erro
 // EpicsOfWorkPackage restituisce gli epic di un work package di un progetto: i figli del
 // work package e, se nasce da un impatto, quelli dell'impatto.
 func EpicsOfWorkPackage(ctx context.Context, tx pgx.Tx, wpID string) ([]string, error) {
-	return boardsql.New(tx).WorkPackageEpics(ctx, wpID)
+	epics, err := EpicsOfWorkPackages(ctx, tx, []string{wpID})
+	for _, ids := range epics {
+		return ids, err
+	}
+	return nil, err
+}
+
+// EpicsOfWorkPackages restituisce gli epic di ogni work package dell'elenco; chi non ne ha manca.
+func EpicsOfWorkPackages(ctx context.Context, tx pgx.Tx, wpIDs []string) (map[string][]string, error) {
+	out := map[string][]string{}
+	if len(wpIDs) == 0 {
+		return out, nil
+	}
+	rows, err := boardsql.New(tx).WorkPackageEpics(ctx, wpIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.WorkPackageID] = append(out[r.WorkPackageID], r.EpicID)
+	}
+	return out, nil
 }
 
 // ProgressOf è l'avanzamento degli epic indicati (story chiuse su story non annullate):

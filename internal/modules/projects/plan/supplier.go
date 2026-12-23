@@ -5,32 +5,25 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"regia/internal/modules/projects/core"
 	"regia/internal/modules/projects/internal/suppliersql"
 )
 
 // loadSupplier aggiunge ai work package del fornitore SAL accettati, SAL da accettare e
 // deliverable, per l'avanzamento (computeItemProgress) e le tabelle.
-func loadSupplier(ctx context.Context, tx pgx.Tx, p *core.Plan) error {
-	rows, err := suppliersql.New(tx).SupplierStats(ctx, p.Project.ID)
+func loadSupplier(ctx context.Context, tx pgx.Tx, ps *plans) error {
+	rows, err := suppliersql.New(tx).SupplierStats(ctx, ps.ids)
 	if err != nil {
 		return err
 	}
-	byID := make(map[string]suppliersql.SupplierStatsRow, len(rows))
 	for _, row := range rows {
-		byID[row.WElementID] = row
-	}
-	for i := range p.Items {
-		it := &p.Items[i]
-		row, ok := byID[it.ID]
-		if !ok {
+		it := ps.items[row.WElementID]
+		if it == nil {
 			continue
 		}
 		it.SupplierUpdates = row.SupplierUpdates
 		it.ClaimsPending = int(row.Pending)
 		it.Deliverables, it.DeliverablesAccepted = int(row.Deliverables), int(row.Accepted)
-		it.ClaimProgress, err = ProgressFromClaims(row.Claims, row.ContractAmountCents)
-		if err != nil {
+		if it.ClaimProgress, err = ProgressFromClaims(row.Claims, row.ContractAmountCents); err != nil {
 			return err
 		}
 	}

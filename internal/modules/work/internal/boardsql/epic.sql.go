@@ -94,7 +94,7 @@ func (q *Queries) EpicKeys(ctx context.Context, ids []string) ([]string, error) 
 }
 
 const epicProgressRows = `-- name: EpicProgressRows :many
-select coalesce(eo.category, '') as category,
+select ep.id::text as id, coalesce(eo.category, '') as category,
        count(c.id) filter (where co.category = 'done')::int as done,
        count(c.id) filter (where coalesce(co.category, '') <> 'cancelled')::int as total
 from elements ep
@@ -106,6 +106,7 @@ group by ep.id, eo.category
 `
 
 type EpicProgressRowsRow struct {
+	ID       string
 	Category string
 	Done     int32
 	Total    int32
@@ -120,7 +121,12 @@ func (q *Queries) EpicProgressRows(ctx context.Context, epicIds []string) ([]Epi
 	items := []EpicProgressRowsRow{}
 	for rows.Next() {
 		var i EpicProgressRowsRow
-		if err := rows.Scan(&i.Category, &i.Done, &i.Total); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Category,
+			&i.Done,
+			&i.Total,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -491,26 +497,32 @@ func (q *Queries) WorkPackageEpicSource(ctx context.Context, workPackageID strin
 }
 
 const workPackageEpics = `-- name: WorkPackageEpics :many
-select ep.id from elements ep
+select w.id::text as work_package_id, ep.id::text as epic_id from unnest($1::uuid[]) as w(id)
+left join ext_work_package x on x.element_id = w.id
+join elements ep on ep.parent_id = any(array[w.id, x.impact_id])
 join element_types t on t.tenant_id = ep.tenant_id and t.id = ep.type_id and t.key = 'epic'
-where ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id)) and (ep.parent_id = $1::uuid
-   or ep.parent_id = (select impact_id from ext_work_package where element_id = $1))
+where ep.deleted_at is null and (ep.confidential_root_id is null or conf_viewer_ok(ep.confidential_root_id))
 order by ep.created_at
 `
 
-func (q *Queries) WorkPackageEpics(ctx context.Context, workPackageID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, workPackageEpics, workPackageID)
+type WorkPackageEpicsRow struct {
+	WorkPackageID string
+	EpicID        string
+}
+
+func (q *Queries) WorkPackageEpics(ctx context.Context, workPackageIds []string) ([]WorkPackageEpicsRow, error) {
+	rows, err := q.db.Query(ctx, workPackageEpics, workPackageIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []WorkPackageEpicsRow{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var i WorkPackageEpicsRow
+		if err := rows.Scan(&i.WorkPackageID, &i.EpicID); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -20,16 +20,16 @@ insert into plan_baseline_items (tenant_id, baseline_id, item_id, kind, key, tit
 update ext_milestone m set baseline_date = bi.end_date from plan_baseline_items bi
     where bi.baseline_id = $1 and bi.item_id = m.element_id and m.project_id = $2;
 
--- name: CurrentBaseline :one
-select b.id, b.number,
+-- name: CurrentBaselines :many
+select distinct on (b.project_id) b.project_id, b.id, b.number,
     coalesce(b.start_date::timestamptz, null) as start_date, coalesce(b.end_date::timestamptz, null) as end_date,
     to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at, m.display_name, b.currency, b.approved_cents, b.forecast_cents
     from plan_baselines b left join members m on m.tenant_id = b.tenant_id and m.id = b.created_by
-    where b.project_id = $1 order by b.number desc limit 1;
+    where b.project_id = any(sqlc.arg(project_ids)::uuid[]) order by b.project_id, b.number desc;
 
 -- name: BaselineDates :many
-select item_id, coalesce(start_date::timestamptz, null) as start_date, coalesce(end_date::timestamptz, null) as end_date, kind, key, title
-    from plan_baseline_items where baseline_id = $1 order by end_date nulls last, key;
+select baseline_id, item_id, coalesce(start_date::timestamptz, null) as start_date, coalesce(end_date::timestamptz, null) as end_date, kind, key, title
+    from plan_baseline_items where baseline_id = any(sqlc.arg(baseline_ids)::uuid[]) order by end_date nulls last, key;
 
 -- name: LockProject :exec
 select 1 from elements where id = $1 for update;
@@ -62,8 +62,8 @@ select item_id, kind, key, title, phase_id, phase_name,
     coalesce(start_date::timestamptz, null) as start_date, coalesce(end_date::timestamptz, null) as end_date,
     estimate_effort_days from plan_baseline_items where baseline_id = $1 order by start_date nulls last, key;
 
--- name: ProjectProgram :one
-select program_id from ext_project where element_id = $1;
+-- name: ProjectPrograms :many
+select element_id::text as project_id, program_id::text as program_id from ext_project where element_id = any(@project_ids::uuid[]) and program_id is not null;
 
 -- name: ProjectRequests :many
-select request_id::text from project_requests where project_id = $1;
+select project_id::text as project_id, request_id::text as request_id from project_requests where project_id = any(@project_ids::uuid[]);

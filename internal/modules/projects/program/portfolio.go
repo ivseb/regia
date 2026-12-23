@@ -105,22 +105,18 @@ func (s *Service) Portfolio(ctx context.Context, tx pgx.Tx, actor engine.Actor, 
 	}
 	out := &Portfolio{Projects: []PortfolioProject{}, Programs: []core.Ref{}}
 	seen := map[string]bool{}
-	rd := s.Reader(actor)
-	for _, id := range ids {
-		el, err := s.Eng.Get(ctx, tx, actor, id)
-		if err != nil {
-			continue // non visibile all'attore
-		}
-		pp, p, n, err := s.projectRow(ctx, tx, actor, el, rd, true)
-		if err != nil {
-			return nil, err
-		}
-		row := PortfolioProject{ProgramProject: pp, Program: p.Project.Program, Template: p.Project.Template, Signals: signalsOf(n, p), QualityReasons: n.QualityReasons}
-		if pg := p.Project.Program; pg != nil && !seen[pg.ID] {
+	rows, err := s.projectRows(ctx, tx, actor, ids, true)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		pg := r.plan.Project.Program
+		if pg != nil && !seen[pg.ID] {
 			seen[pg.ID] = true
 			out.Programs = append(out.Programs, *pg)
 		}
-		out.Projects = append(out.Projects, row)
+		out.Projects = append(out.Projects, PortfolioProject{ProgramProject: r.ProgramProject, Program: pg, Template: r.plan.Project.Template,
+			Signals: signalsOf(r.numbers, r.plan), QualityReasons: r.numbers.QualityReasons})
 	}
 	sort.SliceStable(out.Programs, func(i, j int) bool {
 		return strings.ToLower(out.Programs[i].Title) < strings.ToLower(out.Programs[j].Title)

@@ -13,7 +13,7 @@ join spaces os on os.tenant_id = oe.tenant_id and os.id = oe.space_id
 join elements op on op.tenant_id = o.tenant_id and op.id = o.project_id and op.deleted_at is null and (op.confidential_root_id is null or conf_viewer_ok(op.confidential_root_id))
 left join options opo on opo.tenant_id = op.tenant_id and opo.id = op.state_id
 join spaces ops on ops.tenant_id = op.tenant_id and ops.id = op.space_id
-where w.project_id = $1
+where w.project_id = any(sqlc.arg(project_ids)::uuid[])
   and coalesce(wo.category, '') not in ('done', 'cancelled')
   and coalesce(oo.category, '') not in ('done', 'cancelled')
   and coalesce(opo.category, '') not in ('done', 'cancelled')

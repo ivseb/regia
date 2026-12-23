@@ -62,32 +62,51 @@ func (q *Queries) Programs(ctx context.Context, includeClosed bool) ([]string, e
 	return items, nil
 }
 
-const projectManager = `-- name: ProjectManager :one
-select m.id::text as id, m.display_name, exists (select 1 from role_assignments o where o.tenant_id = sh.tenant_id and o.element_id = sh.element_id
+const projectManagers = `-- name: ProjectManagers :many
+select distinct on (sh.element_id) sh.element_id::text as project_id, m.id::text as id, m.display_name, exists (select 1 from role_assignments o where o.tenant_id = sh.tenant_id and o.element_id = sh.element_id
   and o.role_id = sh.role_id and o.member_id = $1::uuid)::boolean as mine
 from role_assignments sh
 join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
 join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-where sh.element_id = $2::uuid order by sh.created_at limit 1
+where sh.element_id = any($2::uuid[]) order by sh.element_id, sh.created_at
 `
 
-type ProjectManagerParams struct {
-	MemberID  *string
-	ElementID string
+type ProjectManagersParams struct {
+	MemberID   *string
+	ProjectIds []string
 }
 
-type ProjectManagerRow struct {
+type ProjectManagersRow struct {
+	ProjectID   string
 	ID          string
 	DisplayName string
 	Mine        bool
 }
 
 // mine: anche la persona indicata è project manager del progetto, da sola o con altri.
-func (q *Queries) ProjectManager(ctx context.Context, arg ProjectManagerParams) (ProjectManagerRow, error) {
-	row := q.db.QueryRow(ctx, projectManager, arg.MemberID, arg.ElementID)
-	var i ProjectManagerRow
-	err := row.Scan(&i.ID, &i.DisplayName, &i.Mine)
-	return i, err
+func (q *Queries) ProjectManagers(ctx context.Context, arg ProjectManagersParams) ([]ProjectManagersRow, error) {
+	rows, err := q.db.Query(ctx, projectManagers, arg.MemberID, arg.ProjectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectManagersRow{}
+	for rows.Next() {
+		var i ProjectManagersRow
+		if err := rows.Scan(
+			&i.ProjectID,
+			&i.ID,
+			&i.DisplayName,
+			&i.Mine,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setProgram = `-- name: SetProgram :exec

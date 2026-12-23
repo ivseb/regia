@@ -40,19 +40,43 @@ func UnlockedOfProject(ctx context.Context, tx pgx.Tx, projectID string, approve
 	if on, _, err = core.TrancheSetting(ctx, tx); err != nil || !on || approved == nil {
 		return on, 0, err
 	}
-	if unlocked, err = suppliersql.New(tx).Unlocked(ctx, projectID); err != nil {
+	rows, err := suppliersql.New(tx).Unlocked(ctx, []string{projectID})
+	if err != nil {
 		return on, 0, err
+	}
+	for _, r := range rows {
+		unlocked += r.AmountCents
 	}
 	return on, min(unlocked, *approved), nil
 }
 
-// UnlockedFor è lo sbloccato da mostrare accanto al budget approvato: nil con la scelta spenta o senza budget.
-func UnlockedFor(ctx context.Context, tx pgx.Tx, projectID string, approved *int64) (*int64, error) {
-	on, unlocked, err := UnlockedOfProject(ctx, tx, projectID, approved)
-	if err != nil || !on || approved == nil {
+// UnlockedForEach è lo sbloccato da mostrare accanto al budget approvato di ogni progetto: mancano i progetti senza
+// budget approvato e, con la scelta spenta, tutti.
+func UnlockedForEach(ctx context.Context, tx pgx.Tx, approved map[string]*int64) (map[string]*int64, error) {
+	out := map[string]*int64{}
+	var ids []string
+	for id, cents := range approved {
+		if cents != nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	if on, _, err := core.TrancheSetting(ctx, tx); err != nil || !on {
+		return out, err
+	}
+	rows, err := suppliersql.New(tx).Unlocked(ctx, ids)
+	if err != nil {
 		return nil, err
 	}
-	return &unlocked, nil
+	for _, id := range ids {
+		out[id] = new(int64)
+	}
+	for _, r := range rows {
+		*out[r.ProjectID] = min(r.AmountCents, *approved[r.ProjectID])
+	}
+	return out, nil
 }
 
 // checkPartInUnlocked rifiuta la quota che porta il totale delle parti oltre il budget sbloccato. others è la somma

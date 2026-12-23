@@ -10,21 +10,41 @@ import (
 	"time"
 )
 
-const blockingDefects = `-- name: BlockingDefects :one
-select count(*)::int from elements e
+const blockingDefects = `-- name: BlockingDefects :many
+select coalesce(e.parent_id::text, '')::text as parent_id, coalesce(p.parent_id::text, '')::text as grandparent_id from elements e
 join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = 'bug'
+left join elements p on p.tenant_id = e.tenant_id and p.id = e.parent_id
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
 left join options po on po.tenant_id = e.tenant_id and po.id::text = e.fields->>'priorita'
 where e.deleted_at is null and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
   and test_defect_severity(po.name) = 'critical'
-  and (e.parent_id::text = any($1::text[]) or e.parent_id in (select c.id from elements c where c.parent_id::text = any($1::text[])))
+  and e.parent_id in (select c.id from elements c where c.id = any($1::uuid[]) or c.parent_id = any($1::uuid[]))
 `
 
-func (q *Queries) BlockingDefects(ctx context.Context, epics []string) (int32, error) {
-	row := q.db.QueryRow(ctx, blockingDefects, epics)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
+type BlockingDefectsRow struct {
+	ParentID      string
+	GrandparentID string
+}
+
+// Un difetto sta sotto un epic o sotto una storia dell'epic: escono i due livelli sopra, chi conta sceglie i suoi epic.
+func (q *Queries) BlockingDefects(ctx context.Context, epics []string) ([]BlockingDefectsRow, error) {
+	rows, err := q.db.Query(ctx, blockingDefects, epics)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BlockingDefectsRow{}
+	for rows.Next() {
+		var i BlockingDefectsRow
+		if err := rows.Scan(&i.ParentID, &i.GrandparentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const closedGate = `-- name: ClosedGate :one
@@ -84,19 +104,21 @@ func (q *Queries) InitTolerance(ctx context.Context, arg InitToleranceParams) er
 }
 
 const missingRoles = `-- name: MissingRoles :many
-select r.key, r.name from project_roles pr
+select p.id::text as project_id, r.key, r.name from unnest($1::uuid[]) as p(id)
+cross join project_roles pr
 join roles r on r.tenant_id = pr.tenant_id and r.id = pr.role_id
-where pr.required and not exists (select 1 from role_assignments sh where sh.element_id = $1 and sh.role_id = pr.role_id)
+where pr.required and not exists (select 1 from role_assignments sh where sh.element_id = p.id and sh.role_id = pr.role_id)
 order by pr.ordinal
 `
 
 type MissingRolesRow struct {
-	Key  *string
-	Name string
+	ProjectID string
+	Key       *string
+	Name      string
 }
 
-func (q *Queries) MissingRoles(ctx context.Context, elementID *string) ([]MissingRolesRow, error) {
-	rows, err := q.db.Query(ctx, missingRoles, elementID)
+func (q *Queries) MissingRoles(ctx context.Context, projectIds []string) ([]MissingRolesRow, error) {
+	rows, err := q.db.Query(ctx, missingRoles, projectIds)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +126,7 @@ func (q *Queries) MissingRoles(ctx context.Context, elementID *string) ([]Missin
 	items := []MissingRolesRow{}
 	for rows.Next() {
 		var i MissingRolesRow
-		if err := rows.Scan(&i.Key, &i.Name); err != nil {
+		if err := rows.Scan(&i.ProjectID, &i.Key, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -115,23 +137,42 @@ func (q *Queries) MissingRoles(ctx context.Context, elementID *string) ([]Missin
 	return items, nil
 }
 
-const openChanges = `-- name: OpenChanges :one
-select count(*) from elements e
-join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $2
+const openChanges = `-- name: OpenChanges :many
+select e.parent_id::text as project_id, count(*) as open from elements e
+join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.key = $1::text
 left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
-where e.parent_id = $1 and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled')
+where e.parent_id = any($2::uuid[]) and e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok(e.confidential_root_id)) and coalesce(o.category, '') not in ('done', 'cancelled')
+group by e.parent_id
 `
 
 type OpenChangesParams struct {
-	ParentID *string
-	Key      string
+	TypeKey    string
+	ProjectIds []string
 }
 
-func (q *Queries) OpenChanges(ctx context.Context, arg OpenChangesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, openChanges, arg.ParentID, arg.Key)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+type OpenChangesRow struct {
+	ProjectID string
+	Open      int64
+}
+
+func (q *Queries) OpenChanges(ctx context.Context, arg OpenChangesParams) ([]OpenChangesRow, error) {
+	rows, err := q.db.Query(ctx, openChanges, arg.TypeKey, arg.ProjectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenChangesRow{}
+	for rows.Next() {
+		var i OpenChangesRow
+		if err := rows.Scan(&i.ProjectID, &i.Open); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const openConditions = `-- name: OpenConditions :many
@@ -200,36 +241,50 @@ func (q *Queries) QualityThreshold(ctx context.Context) (int32, error) {
 }
 
 const risks = `-- name: Risks :many
-select distinct on (k.id) k.id::text, k.ref, k.title, coalesce(o.name, '')::text state, v.ref via,
-  (v.id = ($1::uuid[])[1] and coalesce(rel.created_by = $2::uuid, false))::boolean own_link
-from relations rel
-join elements k on k.tenant_id = rel.tenant_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
-  and k.id = case when rel.source_id = any($1::uuid[]) then rel.target_id else rel.source_id end
-join elements v on v.tenant_id = rel.tenant_id and v.id = case when rel.source_id = any($1::uuid[]) then rel.source_id else rel.target_id end
-join element_types t on t.tenant_id = k.tenant_id and t.id = k.type_id and t.key = 'risk'
-join spaces s on s.tenant_id = k.tenant_id and s.id = k.space_id
-left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
-where (rel.source_id = any($1::uuid[]) or rel.target_id = any($1::uuid[]))
-  and coalesce(o.category, '') not in ('done', 'cancelled')
-order by k.id, (v.id = ($1::uuid[])[1]) desc limit 20
+with scope as (
+  select s.id, s.project_id from unnest($1::uuid[], $2::uuid[]) as s(id, project_id)
+), linked as (
+  select s.project_id, s.id as via_id, rel.target_id as risk_id, rel.created_by from scope s join relations rel on rel.source_id = s.id
+  union all
+  select s.project_id, s.id, rel.source_id, rel.created_by from scope s join relations rel on rel.target_id = s.id
+    and not exists (select 1 from scope o where o.project_id = s.project_id and o.id = rel.source_id)
+), found as (
+  select distinct on (l.project_id, k.id) l.project_id, k.id, k.ref, k.title, coalesce(o.name, '') as state, v.ref as via,
+    v.id = l.project_id and coalesce(l.created_by = $3::uuid, false) as own_link
+  from linked l
+  join elements k on k.id = l.risk_id and k.deleted_at is null and (k.confidential_root_id is null or conf_viewer_ok(k.confidential_root_id))
+  join elements v on v.tenant_id = k.tenant_id and v.id = l.via_id
+  join element_types t on t.tenant_id = k.tenant_id and t.id = k.type_id and t.key = 'risk'
+  join spaces s on s.tenant_id = k.tenant_id and s.id = k.space_id
+  left join options o on o.tenant_id = k.tenant_id and o.id = k.state_id
+  where coalesce(o.category, '') not in ('done', 'cancelled')
+  order by l.project_id, k.id, (v.id = l.project_id) desc
+), ranked as (
+  select f.project_id, f.id, f.ref, f.title, f.state, f.via, f.own_link, row_number() over (partition by f.project_id order by f.id) as n from found f
+)
+select project_id::text as project_id, id::text as id, ref, title, state::text as state, via, own_link::boolean as own_link from ranked where n <= 20 order by project_id, id
 `
 
 type RisksParams struct {
-	Scope    []string
-	MemberID *string
+	ScopeIds   []string
+	ProjectIds []string
+	MemberID   *string
 }
 
 type RisksRow struct {
-	KID     string
-	Ref     *string
-	Title   string
-	State   string
-	Via     *string
-	OwnLink bool
+	ProjectID string
+	ID        string
+	Ref       *string
+	Title     string
+	State     string
+	Via       *string
+	OwnLink   bool
 }
 
+// scope_ids e project_ids vanno in coppia: la voce (il progetto stesso, una sua richiesta o una sua parte) e il progetto
+// a cui appartiene. Per ogni progetto i rischi collegati, una volta ciascuno, al massimo venti.
 func (q *Queries) Risks(ctx context.Context, arg RisksParams) ([]RisksRow, error) {
-	rows, err := q.db.Query(ctx, risks, arg.Scope, arg.MemberID)
+	rows, err := q.db.Query(ctx, risks, arg.ScopeIds, arg.ProjectIds, arg.MemberID)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +293,8 @@ func (q *Queries) Risks(ctx context.Context, arg RisksParams) ([]RisksRow, error
 	for rows.Next() {
 		var i RisksRow
 		if err := rows.Scan(
-			&i.KID,
+			&i.ProjectID,
+			&i.ID,
 			&i.Ref,
 			&i.Title,
 			&i.State,

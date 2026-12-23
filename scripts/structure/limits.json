@@ -235,7 +235,6 @@
     "internal/modules/projects/numbers -> internal/modules/devsecops": 2,
     "internal/modules/projects/numbers -> internal/modules/finance": 5,
     "internal/modules/projects/numbers -> internal/modules/planning": 3,
-    "internal/modules/projects/numbers -> internal/modules/work": 2,
     "internal/modules/projects/part -> internal/modules/finance": 3,
     "internal/modules/projects/part -> internal/modules/work": 2,
     "internal/modules/projects/plan -> internal/modules/finance": 4,
