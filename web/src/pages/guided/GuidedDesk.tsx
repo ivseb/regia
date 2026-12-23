@@ -1,87 +1,41 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";
-import { ApiError, call, type Member } from "../../api";
+import { ApiError, call } from "../../api";
 import { reportApi } from "../../api/reportApi";
 import { aiApi, aiPatience } from "../../api/aiApi";
 import { AiMark } from "../../components/AiMark";
 import { moduleOn } from "../../modules";
 import { ErrorNote } from "../../components/ui";
 import type { GuideIndex } from "./GuidedEntry";
+import {
+  fieldsOf,
+  formRows,
+  question,
+  report,
+  titleOf,
+  type Draft,
+  type Edit,
+  type Field,
+  type Note,
+  type Point,
+  type TalkFile,
+} from "./guidedModel";
+import { GuidedPeople } from "./GuidedPeople";
+import { Talk } from "./Talk";
+import { TalkStart } from "./TalkStart";
+import { SimilarBox } from "../portal/SimilarBox";
 import "./guided.css";
 
-const standard = ["idea", "people", "goal", "boundary", "scope", "example", "constraint"] as const;
-const detailed = [...standard, "exception", "acceptance", "handover"] as const;
-type Field = (typeof detailed)[number] | "title" | "summary";
-type Point = Field | "ready";
-type Note = { title: string; summary: string; question: string; why: string; check: string };
-type Draft = {
-  id: string;
-  owner: string;
-  revision: number;
-  stage: "demand" | "idea";
-  request?: string;
-  published?: string;
-  portal?: string;
-  entry?: string;
-  answers: Partial<Record<Field, string>>;
-  people: { id: string; name: string }[];
-  recent: {
-    revision: number;
-    author: string;
-    at: string;
-    field: Field | "invite" | "revoke" | "publish" | "portal";
-    text: string;
-  }[];
-  advice: {
-    scenario?: "channels" | "transfer" | "continuity";
-    focus: "tax" | "commission" | "payment" | "claims" | "digital" | "data" | "general";
-    clash: boolean;
-    multi?: boolean;
-    next: Point;
-    size?: "small" | "medium" | "large";
-    matches?: { app: string; code: string; key: string; capability: string; recorded: boolean; via?: string }[];
-  };
-};
-type Edit = {
-  field: Field | "invite" | "revoke" | "publish" | "delete";
-  text?: string;
-  title?: string;
-  entry?: string;
-};
-type T = ReturnType<typeof useT>;
-const fields = (d: Draft) => (d.stage === "idea" ? standard : detailed);
-function question(t: T, d: Draft, k: Point) {
-  if (k === "scope" && d.advice.scenario === "channels") return t("ideaGuide.channelScope");
-  if (k === "example" && d.advice.scenario === "transfer") return t("ideaGuide.correction");
-  if (k === "acceptance" && d.advice.scenario === "continuity") return t("ideaGuide.continuity");
-  if (k === "boundary" && d.advice.focus === "digital" && d.advice.clash) return t("ideaGuide.where");
-  if (k === "boundary") return t(`ideaGuide.boundary.${d.advice.focus}`);
-  return t(`ideaGuide.q.${k}`);
-}
-function report(t: T, d: Draft) {
-  const intro = d.answers.summary || d.answers.idea;
-  return [
-    d.request,
-    intro,
-    ...fields(d)
-      .filter((k) => k !== "idea" && d.answers[k])
-      .map((k) => t(`ideaGuide.label.${k}`) + "\n" + d.answers[k]),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-function titleOf(d: Draft) {
-  return (
-    d.answers.title ||
-    d.answers.idea
-      ?.split(/[\n.!?]/)[0]
-      ?.trim()
-      .slice(0, 120) ||
-    ""
-  );
+/** Il racconto si offre solo se la funzione è accesa e si può usare davvero. */
+function useAssistant(tenant?: string) {
+  const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 0, retry: false });
+  const online = !!status.data?.enabled && !!status.data.features?.drafts && !status.isError;
+  const blocked = status.data?.budget?.state === "blocked";
+  const paused = !!status.data?.billing_paused?.drafts;
+  return { status, online, blocked, paused, talks: online && !blocked && !paused, local: !!status.data?.local };
 }
 
 export default function GuidedDesk({
@@ -110,6 +64,7 @@ export default function GuidedDesk({
     dirty(false);
     setIdea("");
     setRequest("");
+    setFirst(undefined);
     start.reset();
     if (back) pick("");
     else close();
@@ -139,9 +94,17 @@ export default function GuidedDesk({
     refetchOnWindowFocus: true,
     refetchInterval: 30000,
   });
+  const assistant = useAssistant(tenant);
+  const [first, setFirst] = useState<{ file?: TalkFile }>();
+  const [alone, writeAlone] = useState(false);
   const start = useMutation({
-    mutationFn: (existing: boolean) =>
-      call<Draft>("POST", "/demand/guides", { tenant, ...(existing ? { request: request.trim() } : { text: idea }) }),
+    mutationFn: ({ existing, file }: { existing?: boolean; file?: TalkFile }) =>
+      call<Draft>("POST", "/demand/guides", {
+        tenant,
+        ...(existing
+          ? { request: request.trim() }
+          : { text: idea.trim() || t("ideaGuide.talk.fromFile", { name: file?.name ?? "" }) }),
+      }),
     onSuccess: (d) => {
       qc.setQueryData(key(d.id), d);
       pick(d.id);
@@ -155,6 +118,7 @@ export default function GuidedDesk({
   const choices = index.items.filter((row) => row.stage !== "demand" || projects);
   const [view, setView] = useState(!!source);
   const [opening, openSource] = useState(!!source);
+  const talking = !view && !alone && assistant.talks;
   return (
     <dialog
       ref={root}
@@ -197,8 +161,21 @@ export default function GuidedDesk({
         <div className="gd-grid gd-start">
           <section className="gd-write">
             <span className="gd-tag">{t(view ? "ideaGuide.demand" : "ideaGuide.begin")}</span>
-            <h2>{t(view ? "ideaGuide.startDemand" : "ideaGuide.greeting")}</h2>
-            {!view ? (
+            {!talking && <h2>{t(view ? "ideaGuide.startDemand" : "ideaGuide.greeting")}</h2>}
+            {talking ? (
+              <TalkStart
+                local={assistant.local}
+                idea={idea}
+                setIdea={setIdea}
+                busy={start.isPending}
+                error={start.error}
+                manual={() => writeAlone(true)}
+                start={(file) => {
+                  setFirst({ file });
+                  start.mutate({ file });
+                }}
+              />
+            ) : !view ? (
               <>
                 <p className="text-muted">{t("ideaGuide.lead")}</p>
                 <textarea
@@ -215,7 +192,7 @@ export default function GuidedDesk({
                     className="btn btn-primary"
                     type="button"
                     disabled={!idea.trim() || start.isPending}
-                    onClick={() => start.mutate(false)}
+                    onClick={() => start.mutate({})}
                   >
                     {t("ideaGuide.create")} →
                   </button>
@@ -241,7 +218,7 @@ export default function GuidedDesk({
                   className="btn btn-primary self-start"
                   type="button"
                   disabled={!request.trim() || start.isPending}
-                  onClick={() => start.mutate(true)}
+                  onClick={() => start.mutate({ existing: true })}
                 >
                   {t("ideaGuide.demandGo")} →
                 </button>
@@ -252,9 +229,9 @@ export default function GuidedDesk({
                 {t("ideaGuide.invalid")}
               </p>
             ) : (
-              <ErrorNote error={start.error} />
+              !talking && <ErrorNote error={start.error} />
             )}
-            <p className="text-[13px] text-muted">{t("ideaGuide.safe")}</p>
+            {!talking && <p className="text-[13px] text-muted">{t("ideaGuide.safe")}</p>}
             {projects && (
               <button
                 type="button"
@@ -283,6 +260,7 @@ export default function GuidedDesk({
                   onClick={() => {
                     if (idea.trim() && !window.confirm(t("ideaGuide.dirty"))) return;
                     setIdea("");
+                    setFirst(undefined);
                     pick(x.id);
                   }}
                 >
@@ -311,9 +289,8 @@ export default function GuidedDesk({
           d={selected}
           dirty={dirty}
           close={close}
-          refresh={async () => {
-            await draft.refetch();
-          }}
+          first={first}
+          refresh={async () => (await draft.refetch()).data}
           update={(data) => {
             qc.setQueryData(key(id), data);
             if (!data) pick("");
@@ -331,6 +308,7 @@ function Editor({
   d,
   dirty,
   close,
+  first,
   refresh,
   update,
 }: {
@@ -338,7 +316,8 @@ function Editor({
   d: Draft;
   dirty: (x: boolean) => void;
   close: () => void;
-  refresh: () => Promise<void>;
+  first?: { file?: TalkFile };
+  refresh: () => Promise<Draft | undefined>;
   update: (d?: Draft) => void;
 }) {
   const t = useT();
@@ -366,11 +345,14 @@ function Editor({
   const current = field !== "ready" ? (d.answers[field] ?? "") : "";
   const answer = edit?.text ?? current;
   const unsaved = !!review || answer !== current;
-  const seq = fields(d);
+  const seq = fieldsOf(d);
   const count = seq.filter((k) => !!d.answers[k]).length;
-  const status = useQuery({ queryKey: ["ai-status", tenant], queryFn: aiApi.status, staleTime: 0, retry: false });
-  const online = status.data?.enabled && status.data.features?.drafts && !status.isError;
-  const blocked = status.data?.budget?.state === "blocked";
+  const assistant = useAssistant(tenant);
+  const { status, online, blocked } = assistant;
+  const navigate = useNavigate();
+  const [alone, writeAlone] = useState(!first && !d.turns.length);
+  const [typing, setTyping] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const url = "/demand/guides/" + d.id;
   const save = useMutation({
     mutationFn: (e: Edit) =>
@@ -389,6 +371,11 @@ function Editor({
       setProposal(undefined);
       agree(false);
       update(result);
+      // Dal racconto si passa dritti al modulo: ciò che manca lo mostra il modulo stesso.
+      if (e.field === "publish" && d.turns.length && result?.portal && result.entry) {
+        close();
+        void navigate({ to: "/portal/new", search: { kind: result.entry, draft: result.portal } });
+      }
     },
   });
   const suggest = useMutation({
@@ -412,15 +399,14 @@ function Editor({
     },
   });
   const billing =
-    status.data?.billing_paused?.drafts ||
-    (suggest.error instanceof ApiError && suggest.error.code === "ai.provider_billing");
-  const busy = save.isPending || suggest.isPending;
+    assistant.paused || (suggest.error instanceof ApiError && suggest.error.code === "ai.provider_billing");
+  const busy = save.isPending || suggest.isPending || waiting;
   const stale = !!((edit && edit.revision !== d.revision) || (review && review.revision !== d.revision));
   const conflict = save.error instanceof ApiError && save.error.status === 409;
   const proposed = proposal?.revision === d.revision ? proposal.note : undefined;
   useEffect(() => {
-    dirty(unsaved);
-  }, [unsaved, dirty]);
+    dirty(unsaved || typing);
+  }, [unsaved, typing, dirty]);
   const select = (k: Point, value?: string) => {
     if (busy || (unsaved && !window.confirm(t("ideaGuide.dirty")))) return;
     setEdit({ field: k, text: value ?? (k === "ready" ? "" : (d.answers[k] ?? "")), revision: d.revision });
@@ -439,8 +425,22 @@ function Editor({
     await refresh();
     save.reset();
   };
-  const official = !!(d.published || d.portal);
   const original = d.answers.summary ? (["summary", ...seq.slice(1)] as Field[]) : [...seq];
+  const official = !!(d.published || d.portal);
+  const talkable = assistant.talks && d.stage === "idea" && !official;
+  const talking = talkable && !alone;
+  // Nel racconto accanto si legge solo ciò che c'è già, più il punto di cui si sta parlando.
+  const about = d.turns.at(-1)?.about;
+  const answers = d.answers as Record<string, string | undefined>;
+  const lines = talking ? original.filter((k) => answers[k] || k === about || k === edit?.field) : original;
+  const lit = talking ? (edit?.field ?? about) : field;
+  const chosen = choices.find((x) => x.key === (entry || d.entry));
+  const finish = () => {
+    setEdit(undefined);
+    // Con un solo modulo possibile non c'è nulla da scegliere: si va dove si controlla e si invia.
+    if (portal && entry) save.mutate({ field: "publish", entry, title, text: body });
+    else showReview({ title, text: body, revision: d.revision });
+  };
   const finalText = official
     ? d.recent.find((row) => row.field === "publish" || row.field === "portal")?.text
     : undefined;
@@ -481,13 +481,37 @@ function Editor({
             {t(d.stage === "demand" ? "ideaGuide.demand" : "ideaGuide.request")}
             {d.request && " · " + d.request}
           </span>
-          <span className="text-[13px] text-muted">{t("ideaGuide.number", { n: count, total: seq.length })}</span>
+          {!talking && (
+            <span className="text-[13px] text-muted">{t("ideaGuide.number", { n: count, total: seq.length })}</span>
+          )}
         </div>
-        <div className="gd-ticks" aria-hidden="true">
-          {seq.map((k) => (
-            <span key={k} className={d.answers[k] ? "gd-done" : field === k ? "gd-now" : ""} />
-          ))}
-        </div>
+        {!talking && (
+          <div className="gd-ticks" aria-hidden="true">
+            {seq.map((k) => (
+              <span key={k} className={d.answers[k] ? "gd-done" : field === k ? "gd-now" : ""} />
+            ))}
+          </div>
+        )}
+        {talking && (
+          <div hidden={!!edit || !!review}>
+            <Talk
+              d={d}
+              tenant={tenant}
+              me={me?.member_id}
+              entry={portal ? entry : ""}
+              local={assistant.local}
+              first={first}
+              ready={!portal || !entries.isPending}
+              busy={busy}
+              setBusy={setWaiting}
+              typing={setTyping}
+              refresh={refresh}
+              update={update}
+              manual={() => writeAlone(true)}
+              finish={owner ? finish : undefined}
+            />
+          </div>
+        )}
         {official ? (
           <>
             <h2>{t(d.portal ? "ideaGuide.label.portal" : "ideaGuide.sent")}</h2>
@@ -580,7 +604,7 @@ function Editor({
               </button>
             </div>
           </>
-        ) : (
+        ) : talking && !edit ? null : (
           <>
             {field === "boundary" && d.advice.clash && <div className="gd-conflict">{t("ideaGuide.clash")}</div>}
             <h2 data-testid="guide-question">{question(t, d, field)}</h2>
@@ -650,7 +674,23 @@ function Editor({
                   >
                     {t(save.isPending ? "ideaGuide.saving" : "ideaGuide.submit")} →
                   </button>
-                  {edit && field !== d.advice.next ? (
+                  {talking ? (
+                    <>
+                      {current && field !== "title" && field !== "idea" && (
+                        <button
+                          className="gd-link"
+                          type="button"
+                          disabled={busy || stale || conflict}
+                          onClick={() => save.mutate({ field, text: "" })}
+                        >
+                          {t("ideaGuide.talk.remove")}
+                        </button>
+                      )}
+                      <button className="gd-link" type="button" disabled={busy} onClick={() => setEdit(undefined)}>
+                        {t("ideaGuide.cancel")}
+                      </button>
+                    </>
+                  ) : edit && field !== d.advice.next ? (
                     <button className="gd-link" type="button" disabled={busy} onClick={() => select(d.advice.next)}>
                       {t("ideaGuide.later")}
                     </button>
@@ -662,7 +702,7 @@ function Editor({
                     )
                   )}
                 </div>
-                <p className="text-[13px] text-muted">{t("ideaGuide.hint")}</p>
+                {!talking && <p className="text-[13px] text-muted">{t("ideaGuide.hint")}</p>}
               </>
             )}
             {billing && (
@@ -670,7 +710,18 @@ function Editor({
                 <AiMark /> {t("ideaGuide.billing")}
               </div>
             )}
-            {online && !billing && (
+            {d.stage === "idea" && online && !billing && blocked && <p>{t("ideaGuide.requestBlocked")}</p>}
+            {talkable && alone && (
+              <div className="gd-box" data-testid="talk-help">
+                <p>
+                  <AiMark /> {t("ideaGuide.talk.helpText")}
+                </p>
+                <button type="button" className="btn mt-2" disabled={busy || unsaved} onClick={() => writeAlone(false)}>
+                  {t("ideaGuide.talk.help")}
+                </button>
+              </div>
+            )}
+            {d.stage === "demand" && online && !billing && (
               <details className="gd-box" data-testid="guide-ai">
                 <summary>
                   <AiMark busy={suggest.isPending} /> {t("ideaGuide.ai")}
@@ -774,7 +825,8 @@ function Editor({
         >
           {t("ideaGuide.preview")} ↓
         </button>
-        <People d={d} owner={!!owner} busy={busy || unsaved} save={save.mutate} />
+        {talkable && portal && !review && d.answers.title && <SimilarBox text={d.answers.title} onLeave={close} />}
+        <GuidedPeople d={d} owner={!!owner} busy={busy || unsaved} save={save.mutate} />
         <details className="gd-box">
           <summary>{t("ideaGuide.timeline")}</summary>
           {d.recent.map((h) => (
@@ -799,12 +851,14 @@ function Editor({
       </section>
       <aside id="guided-preview" className="gd-read" data-testid="guide-preview">
         <div className="gd-row">
-          <span className="gd-tag">{t("ideaGuide.preview")}</span>
+          <span className="gd-tag">{t(talking ? "ideaGuide.talk.sheet" : "ideaGuide.preview")}</span>
           <span className="text-[12px] text-muted">
             {d.people.length === 1 ? t("ideaGuide.mine") : t("ideaGuide.shared", { n: d.people.length })}
           </span>
         </div>
-        {!official && <p className="text-[13px] text-muted">{t("ideaGuide.titleHelp")}</p>}
+        {!official && (!talking || !!d.turns.length) && (
+          <p className="text-[13px] text-muted">{t("ideaGuide.titleHelp")}</p>
+        )}
         <article className="gd-document">
           <button type="button" className="gd-heading" disabled={busy || official} onClick={() => select("title")}>
             {typed("title") || title || t("ideaGuide.untitled")}
@@ -812,11 +866,11 @@ function Editor({
           {finalText ? (
             <p className="whitespace-pre-wrap">{finalText}</p>
           ) : (
-            original.map((k) => (
+            lines.map((k) => (
               <button
                 type="button"
                 className="gd-paragraph"
-                data-active={k === field}
+                data-active={k === lit}
                 data-empty={!typed(k)}
                 key={k}
                 disabled={busy || official}
@@ -825,13 +879,23 @@ function Editor({
               >
                 <b>{t(`ideaGuide.label.${k}`)}</b>
                 <span className={typed(k) ? "whitespace-pre-wrap" : "text-muted italic"}>
-                  {typed(k) || t("ideaGuide.note")}
+                  {typed(k) || t(talking ? "ideaGuide.talk.soon" : "ideaGuide.note")}
                 </span>
               </button>
             ))
           )}
+          {!finalText &&
+            formRows(d, chosen).map((row) => (
+              <div className="gd-paragraph" key={row.key}>
+                <b>{row.label}</b>
+                <span>{row.value}</span>
+              </div>
+            ))}
         </article>
-        {d.answers.summary && !official && (
+        {!finalText && formRows(d, chosen).length > 0 && (
+          <p className="text-[13px] text-muted">{t("ideaGuide.talk.form")}</p>
+        )}
+        {d.answers.summary && !official && !talking && (
           <p className="text-[13px] text-muted">
             {t("ideaGuide.limits")} {t("ideaGuide.watch")}
           </p>
@@ -911,79 +975,5 @@ function Editor({
         ) : null}
       </aside>
     </div>
-  );
-}
-
-function People({ d, owner, busy, save }: { d: Draft; owner: boolean; busy: boolean; save: (e: Edit) => void }) {
-  const t = useT();
-  const [typed, write] = useState("");
-  const [q, set] = useState("");
-  useEffect(() => {
-    const id = setTimeout(() => set(typed.trim()), 300);
-    return () => clearTimeout(id);
-  }, [typed]);
-  const people = useQuery({
-    queryKey: ["guided-people", d.id, q],
-    queryFn: () => call<{ items: Member[] }>("GET", "/members?q=" + encodeURIComponent(q)),
-    enabled: owner && q.length >= 2,
-    retry: false,
-    gcTime: 0,
-  });
-  const options = people.data?.items
-    .filter(
-      (m) => !m.service && !d.people.some((p) => p.id === m.id) && ["standard", "requester"].includes(m.member_type),
-    )
-    .slice(0, 8);
-  return (
-    <details className="gd-box" data-testid="guide-people">
-      <summary>
-        {t("ideaGuide.who")} · {d.people.length}
-      </summary>
-      <p>{t("ideaGuide.collaboration")}</p>
-      {d.people.map((p) => (
-        <div key={p.id} className="gd-row my-2">
-          <strong>{p.name}</strong>
-          {owner && p.id !== d.owner && (
-            <button
-              type="button"
-              className="gd-link"
-              disabled={busy}
-              onClick={() => save({ field: "revoke", text: p.id })}
-            >
-              {t("ideaGuide.remove", { name: p.name })}
-            </button>
-          )}
-        </div>
-      ))}
-      {owner && !d.published && !d.portal && (
-        <>
-          <p>{t("ideaGuide.peopleHelp")}</p>
-          <input
-            className="field mt-2 w-full"
-            aria-label={t("ideaGuide.person")}
-            placeholder={t("ideaGuide.person")}
-            value={typed}
-            onChange={(e) => write(e.target.value)}
-          />
-          {typed.trim() === q &&
-            options?.map((p) => (
-              <button
-                className="gd-link block"
-                type="button"
-                key={p.id}
-                disabled={busy}
-                onClick={() => {
-                  save({ field: "invite", text: p.id });
-                  write("");
-                }}
-              >
-                {t("ideaGuide.add", { name: p.display_name })}
-              </button>
-            ))}
-          {q && options?.length === 0 && <p>{t("ideaGuide.noPeople")}</p>}
-          <ErrorNote error={people.error} />
-        </>
-      )}
-    </details>
   );
 }

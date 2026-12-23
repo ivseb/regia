@@ -1,0 +1,45 @@
+// Il racconto di una richiesta con l'aiuto dell'AI: parla a chi ha un problema e dieci minuti, senza parole di progetto.
+import type { Source } from "../types";
+
+export default {
+  "ideaGuide.label.weight": "Quanto pesa oggi",
+  "ideaGuide.label.talk": "Racconto",
+  "ideaGuide.q.weight": "Quanto pesa oggi, più o meno? Quante volte, quanto tempo, quante persone.",
+  "ideaGuide.talk.greeting": "Racconta cosa ti serve",
+  "ideaGuide.talk.lead":
+    "Com’è la situazione oggi? Scrivila come la racconteresti a voce. Regia ti fa qualche domanda e intanto scrive la richiesta.",
+  "ideaGuide.talk.placeholder": "Per esempio: «I clienti ci chiamano di continuo per sapere se…»",
+  "ideaGuide.talk.start": "Continua",
+  "ideaGuide.talk.file": "Allega un file",
+  "ideaGuide.talk.reading": "Leggo il file…",
+  "ideaGuide.talk.dropFile": "Togli",
+  "ideaGuide.talk.fromFile": "Dal file {name}",
+  "ideaGuide.talk.consent":
+    "Va bene mandare quello che scrivo e i file che allego al servizio AI scelto dalla mia organizzazione.",
+  "ideaGuide.talk.consentLocal":
+    "Va bene far leggere quello che scrivo e i file che allego all’AI. Gira nella rete della mia organizzazione.",
+  "ideaGuide.talk.safe": "Si salva da sola. La vedi solo tu, finché non inviti qualcuno o la invii.",
+  "ideaGuide.talk.thinking": "Sto leggendo. Di solito basta meno di un minuto.",
+  "ideaGuide.talk.leave": "Puoi anche chiudere: la risposta resta qui.",
+  "ideaGuide.talk.answer": "Rispondi con parole tue…",
+  "ideaGuide.talk.go": "Rispondi",
+  "ideaGuide.talk.retry": "Riprova",
+  "ideaGuide.talk.unknown": "Non lo so",
+  "ideaGuide.talk.askWho": "Forse lo sa:",
+  "ideaGuide.talk.copyAsk": "Copia il messaggio",
+  "ideaGuide.talk.copyByHand": "Non riesco a copiarlo da qui: selezionalo e copialo a mano.",
+  "ideaGuide.talk.done": "Per me basta così",
+  "ideaGuide.talk.doneHelp": "Rileggi la richiesta. Per correggere un pezzo, toccalo.",
+  "ideaGuide.talk.more": "Vuoi aggiungere qualcosa?",
+  "ideaGuide.talk.send": "Vai all’invio",
+  "ideaGuide.talk.enough": "Basta così, vai all’invio",
+  "ideaGuide.talk.manual": "Preferisco scrivere da me",
+  "ideaGuide.talk.help": "Fatti aiutare dall’AI",
+  "ideaGuide.talk.helpText": "Ti fa qualche domanda e scrive la richiesta con te. Quello che hai già scritto resta.",
+  "ideaGuide.talk.remove": "Togli questa parte",
+  "ideaGuide.talk.sheet": "La tua richiesta",
+  "ideaGuide.talk.soon": "Ci arriviamo tra poco",
+  "ideaGuide.talk.form": "Dal modulo della tua organizzazione. Se serve, lo correggi prima dell’invio.",
+  "ideaGuide.talk.moved": "Nel frattempo è arrivata un’altra risposta. Rileggi e riprova.",
+  "ideaGuide.talk.cut": "Il collegamento si è interrotto. Quello che hai scritto è ancora qui: riprova.",
+} satisfies Source;

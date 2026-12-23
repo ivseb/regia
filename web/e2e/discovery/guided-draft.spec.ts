@@ -19,7 +19,7 @@ async function shot(page: Page, name: string, width = 1440) {
   await page.screenshot({ path: test.info().outputPath(name + ".png"), animations: "disabled" });
 }
 
-test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", async ({ page }) => {
+test("Bozza guidata · domande fisse, contesto, ripresa, richiesta unica", async ({ page }) => {
   const tenant = await setup(page);
   const api = page.request;
   await call(api, "POST", "/api/v1/architecture/applications", { code: "PREMI", name: "Pagamento imposte sui premi" });
@@ -31,13 +31,10 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
     enabled: true,
     deep: { provider_id: provider.id, model: "fake-deep" },
   });
-  let sends = 0;
-  page.on("request", (r) => {
-    if (r.url().includes("/guides/") && r.url().endsWith("/suggest")) sends++;
-  });
   await page.goto("/requests/new");
   await page.getByTestId("guide-open").click();
   const desk = page.getByTestId("guided-desk");
+  await desk.getByText("Preferisco scrivere da me").click();
   await desk.getByText("Prova un esempio assicurativo").click();
   await shot(page, "partenza");
   await desk.getByText("Prepara la bozza").click();
@@ -47,28 +44,15 @@ test("Bozza guidata · consenso, domande, contesto, ripresa, richiesta unica", a
   await shot(page, "mobile", 375);
   expect(await axeSevere(page)).toEqual([]);
   await page.setViewportSize({ width: 1440, height: 960 });
-  const ai = desk.getByTestId("guide-ai");
-  await ai.locator("summary").click();
-  const generate = ai.getByText("Genera il suggerimento");
-  await expect(generate).toBeDisabled();
-  expect(sends).toBe(0);
-  await ai.getByRole("checkbox").check();
-  await generate.click();
-  await expect(ai).toContainText("Proposta da verificare");
-  await expect(ai).toContainText("Verificare il premio al pagamento");
-  await ai.screenshot({ path: test.info().outputPath("suggerimento-simulato.png"), animations: "disabled" });
-  expect(sends).toBe(1);
-  await ai.getByText("Usa questa sintesi").click();
-  await desk.getByTestId("guide-save").click();
-  await expect(desk).toContainText("Salvata in Regia · v2");
+  await expect(desk.getByTestId("talk-help")).toBeVisible();
   await desk.getByText("Data di incasso", { exact: true }).click();
   await desk.getByTestId("guide-save").click();
-  await expect(desk).toContainText("Salvata in Regia · v3");
+  await expect(desk).toContainText("Salvata in Regia · v2");
   await page.reload();
   await page.getByTestId("guide-open").click();
   await desk.locator(".gd-resume").first().click();
   await expect(desk.getByTestId("guide-preview")).toContainText("Data di incasso");
-  let revision = 3;
+  let revision = 2;
   for (const answer of [
     "Agenti e amministrazione",
     "Eliminare i ricalcoli manuali",
@@ -201,7 +185,9 @@ test("Bozza guidata · il portale conserva il suo modulo e genera una sola richi
   expect(updated.published).toBe(/DEM-\d+/.exec(page.url())![0]);
 });
 
-test("Bozza guidata · se il fornitore sospende la generazione il business può continuare", async ({ page }) => {
+test("Bozza guidata · in delivery il suggerimento chiede il consenso e si ferma se il fornitore lo sospende", async ({
+  page,
+}) => {
   const tenant = await setup(page);
   await call(page.request, "PUT", "/api/v1/tenant/guided-drafts", { tenant, enabled: true });
   let calls = 0;
@@ -209,35 +195,45 @@ test("Bozza guidata · se il fornitore sospende la generazione il business può 
     r.fulfill({
       json: {
         enabled: true,
-        features: { drafts: !calls },
-        billing_paused: { drafts: !!calls },
+        features: { drafts: calls < 2 },
+        billing_paused: { drafts: calls > 1 },
         budget: { state: "ok" },
       },
     }),
   );
+  await call(page.request, "POST", "/api/v1/demand/guides", { tenant, text: "Ricalcolare la provvigione" });
+  // La bozza di una richiesta approvata: qui conta solo il riquadro del suggerimento.
+  await page.route(/\/api\/v1\/demand\/guides\/[0-9a-f-]+$/, async (r) => {
+    const answer = await r.fetch();
+    await r.fulfill({ response: answer, json: { ...(await answer.json()), stage: "demand" } });
+  });
   await page.route("**/api/v1/demand/guides/*/suggest", (r) => {
     calls++;
-    return r.fulfill({ status: 409, json: { code: "ai.provider_billing", status: 409 } });
+    return calls > 1
+      ? r.fulfill({ status: 409, json: { code: "ai.provider_billing", status: 409 } })
+      : r.fulfill({
+          json: { title: "Provvigioni", summary: "Sintesi", question: "Quando?", why: "Conta", check: "Date" },
+        });
   });
   await page.goto("/requests/new");
   await page.getByTestId("guide-open").click();
   const desk = page.getByTestId("guided-desk");
-  await desk.getByText("Prova un esempio assicurativo").click();
-  await desk.getByText("Prepara la bozza").click();
+  await desk.locator(".gd-resume").click();
   const ai = desk.getByTestId("guide-ai");
   await ai.locator("summary").click();
+  const generate = ai.getByText("Genera il suggerimento");
+  await expect(generate).toBeDisabled();
+  expect(calls).toBe(0);
   await ai.getByRole("checkbox").check();
-  await ai.getByText("Genera il suggerimento").click();
-  await expect(desk.getByTestId("guide-billing")).toContainText("La bozza è salva");
-  await expect(ai).toHaveCount(0);
-  await desk.getByText("Data di incasso", { exact: true }).click();
+  await generate.click();
+  await expect(ai).toContainText("Proposta da verificare");
+  await ai.getByText("Usa questa sintesi").click();
   await desk.getByTestId("guide-save").click();
   await expect(desk).toContainText("Salvata in Regia · v2");
-  await page.reload();
-  await page.getByTestId("guide-open").click();
-  await desk.locator(".gd-resume").click();
-  await expect(desk.getByTestId("guide-billing")).toBeVisible();
+  await ai.getByRole("checkbox").check();
+  await generate.click();
+  await expect(desk.getByTestId("guide-billing")).toContainText("La bozza è salva");
   await expect(ai).toHaveCount(0);
   await shot(page, "credito", 375);
-  expect(calls).toBe(1);
+  expect(calls).toBe(2);
 });

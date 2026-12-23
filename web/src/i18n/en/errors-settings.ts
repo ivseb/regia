@@ -623,6 +623,9 @@ export default {
   "errors.validation.report.period_ends_before_start": "The period ends before it starts.",
   "errors.validation.report.portal_data_unavailable": "The data «{field}» isn't available for type «{type}».",
   "errors.validation.report.portal_draft_too_big": "The draft is too large.",
+  "errors.validation.guided.file_empty":
+    "I can’t read any text from this file. Try Word, PDF or plain text, or paste what you need.",
+  "errors.validation.guided.file_long": "The file is too long. Paste only the part you need.",
   "errors.validation.report.portal_drafts_limit": "You already have 50 drafts: submit or delete some.",
   "errors.validation.report.portal_field_not_of_type": "The field «{field}» doesn't belong to type «{type}».",
   "errors.validation.report.portal_field_not_planned": "The field «{field}» isn't part of the portal.",

@@ -654,6 +654,9 @@ export default {
   "errors.validation.report.period_ends_before_start": "Il periodo finisce prima di cominciare.",
   "errors.validation.report.portal_data_unavailable": "Il dato «{field}» non è disponibile per il tipo «{type}».",
   "errors.validation.report.portal_draft_too_big": "Bozza troppo grande.",
+  "errors.validation.guided.file_empty":
+    "Da questo file non riesco a leggere il testo. Prova con Word, PDF o testo, oppure incolla quello che serve.",
+  "errors.validation.guided.file_long": "Il file è troppo lungo. Incolla solo la parte che serve.",
   "errors.validation.report.portal_drafts_limit": "Hai già 50 bozze: inviane o eliminane qualcuna.",
   "errors.validation.report.portal_field_not_of_type": "Il campo «{field}» non è del tipo «{type}».",
   "errors.validation.report.portal_field_not_planned": "Il campo «{field}» non è previsto nel portale.",

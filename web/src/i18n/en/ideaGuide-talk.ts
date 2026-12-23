@@ -1,0 +1,45 @@
+// Traduzione inglese di it/ideaGuide-talk.ts: le note sui testi stanno lì.
+import type { Source } from "../types";
+
+export default {
+  "ideaGuide.label.weight": "What it costs today",
+  "ideaGuide.label.talk": "Conversation",
+  "ideaGuide.q.weight": "Roughly, what does it cost today? How often, how long, how many people.",
+  "ideaGuide.talk.greeting": "Tell us what you need",
+  "ideaGuide.talk.lead":
+    "What happens today? Write it the way you’d say it. Regia asks a few questions and writes the request as you go.",
+  "ideaGuide.talk.placeholder": "For example: “Customers keep calling us to find out whether…”",
+  "ideaGuide.talk.start": "Continue",
+  "ideaGuide.talk.file": "Attach a file",
+  "ideaGuide.talk.reading": "Reading the file…",
+  "ideaGuide.talk.dropFile": "Remove",
+  "ideaGuide.talk.fromFile": "From the file {name}",
+  "ideaGuide.talk.consent":
+    "I agree to send what I write and the files I attach to the AI service my organisation chose.",
+  "ideaGuide.talk.consentLocal":
+    "I agree to let the AI read what I write and the files I attach. It runs inside my organisation’s network.",
+  "ideaGuide.talk.safe": "It saves itself. Only you can see it until you invite someone or submit it.",
+  "ideaGuide.talk.thinking": "Reading. This usually takes less than a minute.",
+  "ideaGuide.talk.leave": "You can close this: the answer will be here.",
+  "ideaGuide.talk.answer": "Answer in your own words…",
+  "ideaGuide.talk.go": "Answer",
+  "ideaGuide.talk.retry": "Try again",
+  "ideaGuide.talk.unknown": "I don’t know",
+  "ideaGuide.talk.askWho": "Who might know:",
+  "ideaGuide.talk.copyAsk": "Copy the message",
+  "ideaGuide.talk.copyByHand": "I can’t copy it from here: select it and copy it yourself.",
+  "ideaGuide.talk.done": "That’s all I need",
+  "ideaGuide.talk.doneHelp": "Read the request through. To correct a part, select it.",
+  "ideaGuide.talk.more": "Anything to add?",
+  "ideaGuide.talk.send": "Go to submit",
+  "ideaGuide.talk.enough": "That’s enough, go to submit",
+  "ideaGuide.talk.manual": "I’d rather write it myself",
+  "ideaGuide.talk.help": "Get help from AI",
+  "ideaGuide.talk.helpText": "It asks a few questions and writes the request with you. What you’ve written stays.",
+  "ideaGuide.talk.remove": "Remove this part",
+  "ideaGuide.talk.sheet": "Your request",
+  "ideaGuide.talk.soon": "We’ll get to this shortly",
+  "ideaGuide.talk.form": "From your organisation’s form. You can correct it before you submit.",
+  "ideaGuide.talk.moved": "Another answer arrived in the meantime. Read it and try again.",
+  "ideaGuide.talk.cut": "The connection dropped. What you wrote is still here: try again.",
+} satisfies Source;

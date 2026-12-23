@@ -8,7 +8,7 @@ import { useT } from "../../i18n/react";
 import { usePortalPhase } from "./PortalForm";
 
 /** «Richieste simili già aperte»: si cerca mentre si scrive il titolo (con una pausa); «È questa» aggiunge un voto e un commento. */
-export function SimilarBox({ text }: { text: string }) {
+export function SimilarBox({ text, onLeave }: { text: string; onLeave?: () => void }) {
   const t = useT();
   const phaseName = usePortalPhase();
   const navigate = useNavigate();
@@ -30,6 +30,7 @@ export function SimilarBox({ text }: { text: string }) {
     mutationFn: (key: string) => catalogApi.support(key, t("work.catalogo.supportText")),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["portal"] });
+      onLeave?.();
       navigate({ to: "/portal/requests/$key", params: { key: r.key } });
     },
   });
@@ -49,7 +50,7 @@ export function SimilarBox({ text }: { text: string }) {
             </span>
             <span className="flex flex-wrap gap-2">
               {r.mine ? (
-                <Link to="/portal/requests/$key" params={{ key: r.key }} className="btn no-underline">
+                <Link to="/portal/requests/$key" params={{ key: r.key }} className="btn no-underline" onClick={onLeave}>
                   {t("todo.portal.similarOpen", { key: r.key })}
                 </Link>
               ) : (
