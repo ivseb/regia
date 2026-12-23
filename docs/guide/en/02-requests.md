@@ -11,6 +11,10 @@
 - Ask for the impact on each application and collect the teams' opinions.
 - Ask for approval and decide from "To do".
 
+## A first idea, written together
+
+If you see **Write it together** in the portal, you can say what you need in your own words, or start from an email. With AI turned on, Regia asks one question at a time and writes the request next to it; without AI you get fixed questions. You can answer together with your colleagues, over several days. You submit from the portal form.
+
 ## Before you start
 
 - You need four people, or one person who changes role: a requester (the portal is enough), the demand manager, the teams that give opinions (here Security), and the sponsor.

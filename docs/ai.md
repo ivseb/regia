@@ -4,7 +4,7 @@ L'AI di Regia è **spenta finché non la accendi**. Quando è accesa propone e l
 
 Dove: **Configurazione → Intelligenza artificiale** e **Configurazione → Consumo dell'AI** (serve il permesso «Amministrare l'organizzazione»). Le modifiche si fanno solo da una sessione, non con un token API.
 
-Per preparare la prima richiesta dal portale è disponibile il pilota [Scriviamola insieme](guided-drafts.md). La guida usa il contesto dell’organizzazione e funziona anche senza chiamate al modello.
+Per preparare la prima richiesta dal portale è disponibile il pilota [Scriviamola insieme](guided-drafts.md). Con l’AI accesa la persona racconta il bisogno e Regia scrive la richiesta, una domanda alla volta. Senza AI restano le domande fisse.
 
 C'è il pannello **«Chiedi all'assistente»** nel menu, con due modi:
 

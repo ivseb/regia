@@ -1,6 +1,24 @@
 # Scriviamola insieme
 
-## Una prima prova in due minuti
+## Racconta cosa ti serve
+
+Se la tua organizzazione ha acceso l’AI, non serve sapere come si scrive una richiesta: la racconti e Regia la scrive accanto, un pezzo alla volta.
+
+1. Apri **Portale → Scriviamola insieme → Inizia o riprendi**, oppure **Richieste → Nuova richiesta**.
+2. Scrivi com’è la situazione oggi, con parole tue. Se hai già una mail o un documento, usa **Allega un file**: vanno bene Word, PDF, ODT, testo e trascrizioni VTT. Regia ne legge il testo e non conserva il file.
+3. Spunta il consenso e scegli **Continua**. Il consenso vale per quella richiesta, una volta per persona. Il riquadro dice se l’AI gira nella rete della tua organizzazione o se è un servizio esterno.
+4. Rispondi a una domanda alla volta. Se c’è una risposta pronta che va bene, toccala.
+5. Se non sai rispondere scegli **Non lo so**. Regia segna il punto come da chiarire, passa oltre e non te lo richiede. Quando può, ti dice chi potrebbe saperlo e prepara un messaggio da copiare: non lo manda da sola.
+6. A destra leggi la richiesta che prende forma. Tocca una parte per correggerla o per toglierla. Quello che correggi tu, l’AI non lo riscrive più.
+7. Quando basta, scegli **Vai all’invio**, oppure **Basta così, vai all’invio** se vuoi fermarti prima. Dal portale arrivi al modulo già compilato, sul passo «Controlla e invia»: se manca un dato obbligatorio, il modulo dice quale. Da Richieste rileggi il testo e crei la richiesta.
+
+Si salva a ogni risposta. Puoi chiudere e riprendere dopo giorni, anche mentre l’AI sta leggendo: la risposta ti aspetta nella bozza. Se nel portale c’è già una richiesta simile, Regia te la mostra: puoi aggiungerti a quella invece di farne un’altra.
+
+Se preferisci fare da te scegli **Preferisco scrivere da me**: trovi le domande fisse descritte qui sotto. Succede da solo anche quando l’AI è spenta, non risponde o ha finito la spesa del mese: quello che hai scritto resta.
+
+**Che cosa vede l’AI.** Ciò che scrivi, il testo dei file che alleghi e le domande del modulo. Non riceve nomi o codici del catalogo delle applicazioni né altre richieste. Può sbagliare: rileggi prima di inviare. Una conversazione arriva a quaranta risposte, poi si continua a mano; dopo dieci l’AI smette di fare domande.
+
+## Una prima prova in due minuti, senza AI
 
 Apri **Portale → Scriviamola insieme → Inizia o riprendi**. Puoi usare anche **Richieste → Nuova richiesta**. Se il riquadro manca, verifica l’attivazione per la tua organizzazione e i permessi di creazione.
 
@@ -8,7 +26,7 @@ Apri **Portale → Scriviamola insieme → Inizia o riprendi**. Puoi usare anche
 2. Scegli **Prepara la bozza**. La rete parla della data di emissione, la contabilità di quella di incasso. Regia chiede quale data conta. Puoi scegliere una risposta, proporre una regola diversa o rinviare la domanda. Nessuna opzione costituisce un parere fiscale.
 3. Premi **Salva e continua**. Il numero della versione conferma che la risposta è in Regia. Puoi chiudere e ripartire dallo stesso riquadro anche dopo giorni. La scrittura in corso resta locale fino al salvataggio.
 4. Tocca una sezione del foglio per correggerla. In **Partecipanti** cerca un collega e invitalo. Troverà il lavoro nel proprio elenco. Potrà leggere l’intera cronologia e modificare la bozza. In caso di modifiche simultanee confrontate le due risposte e salvate la versione concordata.
-5. Se l’organizzazione ha configurato l’AI puoi aprire **Chiedi un suggerimento**. Verifica prima il testo salvato. Solo con il tuo consenso la guida chiede una domanda, una motivazione, un titolo, una sintesi e un caso da provare. Rileggi le proposte e salva solo ciò che condividi. Quando cambiano le risposte ricontrolla la sintesi.
+5. Dopo l’approvazione, sulla bozza Demand, se l’organizzazione ha configurato l’AI puoi aprire **Chiedi un suggerimento**. Verifica prima il testo salvato. Solo con il tuo consenso la guida chiede una domanda, una motivazione, un titolo, una sintesi e un caso da provare. Rileggi le proposte e salva solo ciò che condividi. Quando cambiano le risposte ricontrolla la sintesi.
 6. Per far rileggere il testo usa **Copia il testo**, **DOCX** o **PDF**. Le copie scaricate non si aggiornano quando un collega modifica la bozza.
 
 ## Come proseguire
@@ -28,6 +46,8 @@ Le fasce del pilota hanno attendibilità bassa. Con risposte complete e in assen
 ## Attivazione e riservatezza
 
 In **Configurazione → AI → Bozze guidate per richieste e Demand** un amministratore attiva o sospende il pilota per la singola organizzazione. Le bozze restano salvate anche durante la sospensione. Occorre il modulo Demand. Per il percorso successivo serve Progetti. I suggerimenti facoltativi richiedono anche un fornitore AI configurato, la funzione Bozze e budget disponibile. Le domande locali funzionano anche senza fornitore.
+
+Con l’AI accesa la guida diventa una conversazione, senza altre impostazioni. Le domande obbligatorie del modulo del portale entrano nella conversazione se non hanno condizioni di visibilità; le altre restano nel modulo. La spesa rientra nel tetto mensile dell’organizzazione, sotto la voce delle bozze.
 
 Il testo salvato e le risposte sono dati condivisi con gli invitati, fino a dodici. L’amministratore conserva le proprie facoltà. Prima di incollare dati verifica che possano essere condivisi. Il suggerimento facoltativo invia al fornitore i testi con il mascheramento configurato e alcuni segnali generali, come l’argomento e la presenza di più sistemi. Nomi e codici del catalogo non vengono aggiunti al messaggio, ma possono essere presenti nel testo scritto dalle persone. L’utente verifica ogni proposta. La guida non legge il codice e non approva decisioni.
 

@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 23 dicembre 2026 · Racconta cosa ti serve
+
+Chi chiede qualcosa non deve più sapere come si scrive una richiesta. In **Scriviamola insieme**, con l'AI accesa, racconta la situazione con parole sue o allega una mail: Regia fa una domanda alla volta, scrive la richiesta accanto e porta al modulo già compilato. A un «Non lo so» passa oltre e prepara il messaggio per chi potrebbe saperlo. Ciò che la persona corregge non viene riscritto. Senza AI restano le domande fisse. → [Scriviamola insieme](guided-drafts.md)
+
 ## 18 dicembre 2026 · Indirizzi delle pagine in inglese
 
 Gli indirizzi delle pagine sono in inglese: per esempio «Da fare» è `/todo`, le richieste sono `/requests` e la configurazione è `/settings`. Il menu e la ricerca portano alle pagine nuove; i segnalibri salvati con gli indirizzi vecchi vanno rifatti. Gli indirizzi delle API sono tutti in inglese: chi le chiama da uno script usa i percorsi nuovi (per esempio `/api/v1/setup` al posto di `/api/v1/avvio` e `/api/v1/sandbox` al posto di `/api/v1/prova`). Le chiamate delle pipeline non cambiano.
