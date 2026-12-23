@@ -191,6 +191,67 @@
         ],
         "type": "object"
       },
+      "Turn": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "ask_text": {
+            "type": "string"
+          },
+          "ask_who": {
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "author_id": {
+            "type": "string"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "file": {
+            "type": "string"
+          },
+          "n": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
+          },
+          "said": {
+            "type": "string"
+          },
+          "unknown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "about",
+          "at",
+          "author",
+          "author_id",
+          "choices",
+          "n",
+          "question",
+          "reply",
+          "said",
+          "unknown"
+        ],
+        "type": "object"
+      },
       "guideAdvice": {
         "properties": {
           "clash": {
@@ -272,6 +333,12 @@
           },
           "stage": {
             "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -282,7 +349,8 @@
           "people",
           "recent",
           "revision",
-          "stage"
+          "stage",
+          "turns"
         ],
         "type": "object"
       },
@@ -356,6 +424,64 @@
         "required": [
           "enabled",
           "items"
+        ],
+        "type": "object"
+      },
+      "talkFile": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ],
+        "type": "object"
+      },
+      "talkInput": {
+        "properties": {
+          "consent": {
+            "type": "boolean"
+          },
+          "entry": {
+            "type": "string"
+          },
+          "file": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/talkFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tenant": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "turn": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unknown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "consent",
+          "entry",
+          "file",
+          "tenant",
+          "text",
+          "turn",
+          "unknown"
         ],
         "type": "object"
       }
@@ -498,6 +624,77 @@
           }
         },
         "summary": "Avvia (POST), legge (GET), modifica (PATCH) o elimina (DELETE) una bozza guidata di richiesta",
+        "tags": [
+          "guided"
+        ]
+      }
+    },
+    "/api/v1/demand/guides/file": {
+      "post": {
+        "operationId": "guided_guidedFile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/talkFile"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Legge il testo di un file caricato (campo file di multipart/form-data) e lo restituisce, senza salvarlo",
         "tags": [
           "guided"
         ]
@@ -911,6 +1108,108 @@
           }
         },
         "summary": "Chiede all'assistente un suggerimento per il prossimo passo di una bozza guidata",
+        "tags": [
+          "guided"
+        ]
+      }
+    },
+    "/api/v1/demand/guides/{id}/talk": {
+      "post": {
+        "description": "Serve il consenso (consent) la prima volta che una persona parla in quella bozza. Il lavoro finisce e si salva anche se la pagina si chiude nel frattempo.",
+        "operationId": "guided_guidedTalk",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/talkInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/guidedDraft"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Riceve ciò che la persona dice, aggiorna i campi della richiesta e restituisce la bozza con la domanda successiva",
         "tags": [
           "guided"
         ]

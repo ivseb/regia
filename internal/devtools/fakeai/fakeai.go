@@ -495,6 +495,9 @@ func rules(req ai.Request) Step {
 	if step, ok := discoveryRules(req); ok {
 		return step
 	}
+	if step, ok := interviewRules(req); ok {
+		return step
+	}
 	if strings.HasPrefix(req.System, "REGIA_GUIDED_DRAFT_1") {
 		return Step{Text: `{"title":"Verificare il premio al pagamento","summary":"L’agenzia vuole evitare di ricalcolare a mano il premio della polizza.","question":"Una polizza emessa a dicembre e incassata a gennaio segue la data di incasso?","why":"Evitiamo esiti diversi fra sportello e portale.","check":"Una collega verifica lo stesso esempio nei due canali."}`}
 	}

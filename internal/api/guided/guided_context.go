@@ -112,7 +112,7 @@ func guideFields(stage string) []string {
 
 func guideContent(d *guidedDraft) string {
 	var text []string
-	text = append(text, d.Answers["title"], d.Answers["summary"])
+	text = append(text, d.Answers["title"], d.Answers["summary"], d.Answers["weight"])
 	for _, k := range guideFields(d.Stage) {
 		if v := d.Answers[k]; v != "" {
 			text = append(text, v)

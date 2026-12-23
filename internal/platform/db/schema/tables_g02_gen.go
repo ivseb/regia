@@ -119,3 +119,42 @@ var GuidedSettings = struct {
 	TenantID:  Column{"tenant_id", "uuid", false},
 	Enabled:   Column{"enabled", "boolean", false},
 }
+
+// GuidedTurns descrive public.guided_turns.
+var GuidedTurns = struct {
+	TableName string
+	TenantID  Column
+	DraftID   Column
+	N         Column
+	AuthorID  Column
+	Said      Column
+	Unknown   Column
+	FileName  Column
+	FileText  Column
+	Reply     Column
+	Question  Column
+	About     Column
+	Choices   Column
+	AskWho    Column
+	AskText   Column
+	CostUsd   Column
+	At        Column
+}{
+	TableName: "guided_turns",
+	TenantID:  Column{"tenant_id", "uuid", false},
+	DraftID:   Column{"draft_id", "uuid", false},
+	N:         Column{"n", "integer", false},
+	AuthorID:  Column{"author_id", "uuid", false},
+	Said:      Column{"said", "text", false},
+	Unknown:   Column{"unknown", "boolean", false},
+	FileName:  Column{"file_name", "text", false},
+	FileText:  Column{"file_text", "text", false},
+	Reply:     Column{"reply", "text", false},
+	Question:  Column{"question", "text", false},
+	About:     Column{"about", "text", false},
+	Choices:   Column{"choices", "text[]", false},
+	AskWho:    Column{"ask_who", "text", false},
+	AskText:   Column{"ask_text", "text", false},
+	CostUsd:   Column{"cost_usd", "numeric(12,6)", false},
+	At:        Column{"at", "timestamp with time zone", false},
+}

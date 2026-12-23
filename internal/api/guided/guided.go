@@ -12,6 +12,7 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/ai"
+	"regia/internal/ai/interview"
 	demandhttp "regia/internal/api/demand"
 	"regia/internal/api/shared"
 	"regia/internal/engine"
@@ -41,6 +42,8 @@ type guidedDraft struct {
 	People    []guidedPerson    `json:"people"`
 	Recent    []guidedEdit      `json:"recent"`
 	Advice    guideAdvice       `json:"advice"`
+	// Turns è il racconto fatto con l'AI; vuoto se la bozza è scritta a mano.
+	Turns []guided.Turn `json:"turns"`
 }
 
 type guidedInput struct {
@@ -53,6 +56,9 @@ type guidedInput struct {
 	Request  string `json:"request"`
 	Consent  bool   `json:"consent"`
 }
+
+// lastPortalStep porta all'ultimo passo del modulo, «Controlla e invia»: il portale si ferma al numero di passi che ha.
+const lastPortalStep = 20
 
 type guidedSetting struct {
 	Tenant  string `json:"tenant"`
@@ -68,6 +74,8 @@ func (s *Server) guidedRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH "+b+"/{id}", shared.InTenant(s.guidedWrite))
 	mux.HandleFunc("DELETE "+b+"/{id}", shared.InTenant(s.guidedWrite))
 	mux.HandleFunc("POST "+b+"/{id}/suggest", shared.InTenant(s.guidedSuggest))
+	mux.HandleFunc("POST "+b+"/{id}/talk", shared.InTenant(s.guidedTalk))
+	mux.HandleFunc("POST "+b+"/file", shared.InTenant(s.guidedFile))
 }
 
 // guidedAuditPayload è il contenuto dell'evento di registro di una modifica della bozza guidata.
@@ -185,7 +193,8 @@ func (s *Server) guideRead(ctx context.Context, tx pgx.Tx, a engine.Actor, id st
 			}
 		}
 	}
-	return d, nil
+	d.Turns, err = guided.Turns(ctx, tx, id)
+	return d, err
 }
 
 func (s *Server) guideStart(ctx context.Context, tx pgx.Tx, a engine.Actor, in guidedInput, projects bool) (string, error) {
@@ -346,7 +355,8 @@ func changeGuideCollaborator(ctx context.Context, tx pgx.Tx, d *guidedDraft, fie
 
 // guidePublish pubblica la bozza come richiesta, oppure come bozza del portale se è indicato un canale; restituisce la richiesta creata e il campo da registrare.
 func (s *Server) guidePublish(ctx context.Context, tx pgx.Tx, a engine.Actor, d *guidedDraft, in guidedInput, text string) (created *engine.Element, field string, err error) {
-	if d.Stage != "idea" || guideAnalyze(d, nil, false).Next != "ready" {
+	// Nel racconto è la persona a dire quando basta: ciò che manca lo chiede il modulo o chi valuta.
+	if d.Stage != "idea" || (len(d.Turns) == 0 && guideAnalyze(d, nil, false).Next != "ready") {
 		return nil, "publish", engine.ErrConflict
 	}
 	title := strings.TrimSpace(in.Title)
@@ -360,9 +370,15 @@ func (s *Server) guidePublish(ctx context.Context, tx pgx.Tx, a engine.Actor, d 
 			return nil, "publish", engine.ErrForbidden
 		}
 		// Data è il contenuto libero del modulo del portale: le chiavi dipendono dal canale configurato.
-		draft, err := s.Report.SaveDraft(ctx, tx, a, "", report.DraftInput{
-			Entry: in.Entry, Type: demand.TypeKey, Title: title, Data: map[string]any{"description": text},
-		})
+		data := portalFields{"description": text}
+		if err := s.fillPortal(ctx, tx, a, d, in.Entry, data); err != nil {
+			return nil, "publish", err
+		}
+		step := 0
+		if len(d.Turns) > 0 {
+			step = lastPortalStep
+		}
+		draft, err := s.Report.SaveDraft(ctx, tx, a, "", report.DraftInput{Entry: in.Entry, Type: demand.TypeKey, Title: title, Data: data, Step: step})
 		if err != nil {
 			return nil, "publish", err
 		}
@@ -375,7 +391,11 @@ func (s *Server) guidePublish(ctx context.Context, tx pgx.Tx, a engine.Actor, d 
 	if !a.Has("element.write") {
 		return nil, "publish", engine.ErrForbidden
 	}
-	created, err = s.Demand.Create(ctx, tx, a, demand.NewRequest{Title: title, Description: text})
+	request := demand.NewRequest{Title: title, Description: text}
+	if by := d.Answers[neededBy]; by != "" {
+		request.DesiredDate = &by
+	}
+	created, err = s.Demand.Create(ctx, tx, a, request)
 	if err != nil {
 		return nil, "publish", err
 	}
@@ -389,20 +409,26 @@ func (s *Server) guidePublish(ctx context.Context, tx pgx.Tx, a engine.Actor, d 
 
 // setGuideAnswer controlla campo e lunghezza di una risposta e la scrive nelle risposte della bozza.
 func setGuideAnswer(d *guidedDraft, field, text string) error {
-	if !slices.Contains(guideFields(d.Stage), field) && field != "title" && field != "summary" {
+	_, fromForm := d.Answers[field]
+	told := len(d.Turns) > 0 && (field == "weight" || (fromForm && strings.HasPrefix(field, formPrefix)))
+	if !slices.Contains(guideFields(d.Stage), field) && field != "title" && field != "summary" && !told {
 		return engine.ErrNotFound
 	}
-	max := 1800
-	switch field {
-	case "title":
-		max = 180
-	case "idea":
-		max = 8000
-	case "summary":
-		max = 4000
+	max := interview.LimitOf(field)
+	if field == "idea" {
+		max = maxSaid
 	}
-	if utf8.RuneCountInString(text) > max || text == "" {
+	// Dal racconto può uscire una frase che non serve: la persona la toglie svuotandola.
+	clear := text == "" && len(d.Turns) > 0 && field != "title" && field != "idea"
+	if utf8.RuneCountInString(text) > max || (text == "" && !clear) {
 		return engine.InvalidValue("text", "Verifica la lunghezza della risposta.")
+	}
+	if field == "constraint" {
+		delete(d.Answers, neededBy) // la data ricavata dal racconto potrebbe non valere più
+	}
+	if clear {
+		delete(d.Answers, field)
+		return nil
 	}
 	d.Answers[field] = text
 	return nil
@@ -496,19 +522,8 @@ func (s *Server) guidedWriteTx(ctx context.Context, tx pgx.Tx, r *http.Request, 
 			return created, nil, err
 		}
 	}
-	out, err = s.guideRead(ctx, tx, a, id, false)
-	if err != nil {
-		return created, nil, err
-	}
-	out.People, err = guided.People(ctx, tx, id)
-	if err != nil {
-		return created, nil, err
-	}
-	out.Recent, err = guided.RecentEdits(ctx, tx, id)
-	if err != nil {
-		return created, nil, err
-	}
-	return created, out, s.guidedContext(ctx, tx, a, out, !off["architecture"])
+	out, err = s.guideFull(ctx, tx, a, id, off)
+	return created, out, err
 }
 
 // guidedSuggest chiede all'assistente un suggerimento per il prossimo passo di una bozza guidata.

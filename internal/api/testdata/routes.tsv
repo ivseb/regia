@@ -1016,6 +1016,8 @@ POST /api/v1/demand/campaigns/{id}/open	demand	inTenant	tenant-actor
 POST /api/v1/demand/campaigns/{id}/workshop	demand	inTenant	tenant-actor
 POST /api/v1/demand/guides	demand	inTenant	tenant-actor
 POST /api/v1/demand/guides/{id}/suggest	demand	inTenant	tenant-actor
+POST /api/v1/demand/guides/{id}/talk	demand	inTenant	tenant-actor
+POST /api/v1/demand/guides/file	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/ai-impacts	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/ai-impacts/decide	demand	inTenant	tenant-actor

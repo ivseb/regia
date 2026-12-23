@@ -23,6 +23,7 @@ import (
 	"regia/internal/modules/demand"
 	"regia/internal/modules/governance"
 	"regia/internal/modules/portfolio"
+	"regia/internal/modules/report"
 	"regia/internal/platform/auth"
 	"regia/internal/platform/db"
 	"regia/internal/platform/tenant"
@@ -247,7 +248,7 @@ func newSGEnv(t *testing.T, prefix string) *sgEnv {
 	dm := demand.Register(eng, ap)
 	arc := architecture.Register(eng)
 	apiSrv := api.New(api.Options{
-		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc,
+		DB: d, Auth: auth.NewService(d, time.Hour), Engine: eng, Approvals: ap, Demand: dm, Arch: arc, Report: report.Register(eng),
 		Log: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		Web: os.DirFS(t.TempDir()), Version: "test", Dev: true, SessionTTL: time.Hour, FilesDir: t.TempDir(),
 	})
