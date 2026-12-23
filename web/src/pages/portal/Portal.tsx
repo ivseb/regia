@@ -8,11 +8,12 @@ import { BriefEntry, appendBrief, appendBriefText } from "../brief/BriefEntry";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SimilarBox } from "./SimilarBox";
 import { CampagnaFascia } from "../campaigns/CampaignBanner";
 import { ApiError, api } from "../../api";
 import { defaultsOf, payloadOf } from "../../components/fields";
 import { Markdown } from "../../components/markdown";
-import { catalogApi, type EntryView } from "../../api/portalCatalogApi";
+import type { EntryView } from "../../api/portalCatalogApi";
 import {
   reportApi,
   type MyRequest,
@@ -463,75 +464,6 @@ function MyRequests({ items }: { items: MyRequest[] }) {
 
 // ---------------------------------------------------------------------
 // Nuova richiesta a passi, con la bozza salvata sul server
-
-/** «Richieste simili già aperte»: si cerca mentre si scrive il titolo (con una pausa); «È questa» aggiunge un voto e un commento. */
-function SimilarBox({ text }: { text: string }) {
-  const t = useT();
-  const phaseName = usePortalPhase();
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-  const [typed, setTyped] = useState(text);
-  const [no, setNo] = useState<string[]>([]);
-  useEffect(() => {
-    const id = window.setTimeout(() => setTyped(text), 400);
-    return () => window.clearTimeout(id);
-  }, [text]);
-  const q = typed.trim();
-  const found = useQuery({
-    queryKey: ["portal", "similar", q],
-    queryFn: () => reportApi.similar(q),
-    enabled: q.length >= 8,
-    staleTime: 30_000,
-  });
-  const support = useMutation({
-    mutationFn: (key: string) => catalogApi.support(key, t("work.catalogo.supportText")),
-    onSuccess: (r) => {
-      qc.invalidateQueries({ queryKey: ["portal"] });
-      navigate({ to: "/portal/requests/$key", params: { key: r.key } });
-    },
-  });
-  const items = (q.length >= 8 ? (found.data?.items ?? []) : []).filter((r) => !no.includes(r.key));
-  if (items.length === 0) return null;
-  return (
-    <section aria-label={t("todo.portal.similarTitle")} className="flex flex-col gap-2 border border-hair p-3">
-      <h3 className="m-0 text-[14px] font-bold">{t("todo.portal.similarTitle")}</h3>
-      <p className="m-0 text-[12.5px] text-muted">{t("work.catalogo.similarHint")}</p>
-      <ul className="m-0 flex list-none flex-col p-0">
-        {items.map((r) => (
-          <li key={r.key} className="flex flex-col gap-1 border-t border-hair py-2">
-            <span className="flex flex-wrap items-baseline gap-x-2.5">
-              <span className="font-mono text-[12px] text-accent">{r.key}</span>
-              <span className="min-w-0 flex-1 font-semibold">{r.title}</span>
-              <span className="text-[12px] text-muted">{phaseName(r.phase)}</span>
-            </span>
-            <span className="flex flex-wrap gap-2">
-              {r.mine ? (
-                <Link to="/portal/requests/$key" params={{ key: r.key }} className="btn no-underline">
-                  {t("todo.portal.similarOpen", { key: r.key })}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={support.isPending}
-                  onClick={() => support.mutate(r.key)}
-                >
-                  {t("work.catalogo.itIsThis")}
-                  <span className="sr-only"> {r.key}</span>
-                </button>
-              )}
-              <button type="button" className="btn" onClick={() => setNo([...no, r.key])}>
-                {t("work.catalogo.notThis")}
-                <span className="sr-only"> {r.key}</span>
-              </button>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <ErrorNote error={support.error} />
-    </section>
-  );
-}
 
 export function PortalNew({ type, draftId }: { type?: string; draftId?: string }) {
   const t = useT();
