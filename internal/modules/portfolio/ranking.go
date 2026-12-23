@@ -15,9 +15,7 @@ import (
 
 	"regia/internal/engine"
 	"regia/internal/modules/portfolio/internal/portfoliosql"
-	"regia/internal/platform/audit"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
 )
 
 // Item è una riga della graduatoria.
@@ -85,6 +83,9 @@ type RankFilter struct {
 	// se non è collegato alla graduatoria (plafond proposto dalla cabina).
 	ResidualFiscalYearID string
 }
+
+// restricted dice se il filtro lascia fuori una parte del portafoglio.
+func (f RankFilter) restricted() bool { return f.UnitID != "" || f.PeriodID != "" }
 
 // Scope descrive l'area e il periodo scelti e lo stanziamento da cui viene il budget (compilato dall'API).
 type Scope struct {
@@ -211,6 +212,36 @@ func orderGroups(st Settings, all []*Item) ([]*Item, int) {
 	return out.Items, out.Mandatory
 }
 
+// orderedItems legge le richieste del filtro nell'ordine della graduatoria completa e conta gli obblighi. Una posizione
+// forzata è un posto nella graduatoria completa: applicata alla sola lista ristretta darebbe un altro ordine.
+func orderedItems(ctx context.Context, tx pgx.Tx, st Settings, f RankFilter) ([]*Item, int, error) {
+	all, err := rankingItems(ctx, tx, st, f)
+	if err != nil {
+		return nil, 0, err
+	}
+	items, mandatory := orderGroups(st, all)
+	if !f.restricted() || !slices.ContainsFunc(items, func(it *Item) bool { return it.Pinned }) {
+		return items, mandatory, nil
+	}
+	if all, err = rankingItems(ctx, tx, st, RankFilter{}); err != nil {
+		return nil, 0, err
+	}
+	full, _ := orderGroups(st, all)
+	place := make(map[string]int, len(full))
+	for i, it := range full {
+		place[it.ID] = i
+	}
+	// Le richieste oltre rankLimit non hanno un posto nella graduatoria completa: restano in fondo.
+	at := func(it *Item) int {
+		if i, ok := place[it.ID]; ok {
+			return i
+		}
+		return len(full)
+	}
+	slices.SortStableFunc(items, func(a, b *Item) int { return at(a) - at(b) })
+	return items, mandatory, nil
+}
+
 // markPositionsAndCut assegna posizione, stima, valore per costo e cumulato a ogni richiesta e calcola la linea di taglio rispetto al budget.
 func markPositionsAndCut(out *Ranking, st Settings, approved map[string]bool) {
 	// Posizioni, stime cumulate e linea di taglio.
@@ -281,12 +312,9 @@ func (s *Service) RankingFor(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	all, err := rankingItems(ctx, tx, st, f)
-	if err != nil {
+	if out.Items, out.Mandatory, err = orderedItems(ctx, tx, st, f); err != nil {
 		return nil, err
 	}
-
-	out.Items, out.Mandatory = orderGroups(st, all)
 
 	// Con il budget «residuo» gli approvati sono già stati tolti dal budget: non si contano due volte nel cumulato e
 	// non possono mai stare sotto la linea di taglio.
@@ -400,122 +428,6 @@ func (s *Service) markMovable(ctx context.Context, tx pgx.Tx, actor engine.Actor
 		it.CanMove = slices.Contains(ok, it.ID)
 	}
 	return nil
-}
-
-// MoveInput forza la posizione di una richiesta (1 = prima); nil torna all'ordine automatico.
-type MoveInput struct {
-	Position *int   `json:"position"`
-	Reason   string `json:"reason"`
-}
-
-// Move forza a mano la posizione di una richiesta in graduatoria, con motivazione
-// obbligatoria, voce nella storia e audit. Se gli obblighi normativi stanno in testa,
-// la richiesta si sposta solo dentro il proprio gruppo.
-func (s *Service) Move(ctx context.Context, tx pgx.Tx, actor engine.Actor, ref string, in MoveInput) (*Ranking, error) {
-	el, err := s.loadRequest(ctx, tx, actor, ref)
-	if err != nil {
-		return nil, err
-	}
-	st, err := GetSettings(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	allowed := actor.Has(rbac.PortfolioAdmin)
-	if !allowed && len(st.RankRoles) > 0 {
-		if allowed, err = engine.HasRole(ctx, tx, el.ID, actor.MemberID, st.RankRoles); err != nil {
-			return nil, err
-		}
-	}
-	if !allowed {
-		return nil, engine.ErrForbidden
-	}
-	in.Reason = strings.TrimSpace(in.Reason)
-	if in.Reason == "" {
-		return nil, engine.Required("reason", "serve una motivazione per cambiare l'ordine della graduatoria")
-	}
-	if len(in.Reason) > 1000 {
-		return nil, engine.TooLong("reason", 1000, "motivazione troppo lunga (massimo 1000 caratteri)")
-	}
-	before, err := s.Ranking(ctx, tx, actor, nil)
-	if err != nil {
-		return nil, err
-	}
-	idx := slices.IndexFunc(before.Items, func(it *Item) bool { return it.ID == el.ID })
-	if idx < 0 {
-		// I parametri del messaggio sono la mappa che chiede engine.InvalidParams: le chiavi servono ai cataloghi i18n.
-		return nil, engine.InvalidParams("validation.portfolio.not_ranked", "position", map[string]any{"stage": el.State}, "la richiesta non è in graduatoria (fase %s)", el.State)
-	}
-	cur := before.Items[idx]
-	stored, err := storedRank(in.Position, st, before, cur)
-	if err != nil {
-		return nil, err
-	}
-	if stored == nil && !cur.Pinned {
-		return before, nil
-	}
-	// stored è già compreso tra 1 e il numero di richieste in graduatoria (al massimo rankLimit): la
-	// conversione a 32 bit non può girare.
-	var rank *int32
-	if stored != nil {
-		r := int32(*stored)
-		rank = &r
-	}
-	if err := portfoliosql.New(tx).SetRank(ctx, portfoliosql.SetRankParams{ElementID: el.ID, Rank: rank, Reason: in.Reason,
-		SetBy: sqlval.OptionalString(actor.MemberID)}); err != nil {
-		return nil, err
-	}
-	after, err := s.Ranking(ctx, tx, actor, nil)
-	if err != nil {
-		return nil, err
-	}
-	to := 0
-	for _, it := range after.Items {
-		if it.ID == el.ID {
-			to = it.Position
-		}
-	}
-	if err := recordRank(ctx, tx, actor, el.ID, cur.Position, to, stored != nil, in.Reason); err != nil {
-		return nil, err
-	}
-	return after, nil
-}
-
-// storedRank traduce la posizione chiesta in quella da salvare: nil riporta all'ordine automatico. Con gli obblighi
-// normativi in testa la posizione si conta dentro il gruppo della richiesta.
-func storedRank(position *int, st Settings, before *Ranking, cur *Item) (*int, error) {
-	if position == nil {
-		return nil, nil
-	}
-	p := *position
-	if p < 1 || p > len(before.Items) {
-		return nil, engine.OutOfRange("position", 1, len(before.Items), "posizione fuori dalla graduatoria (1-%d)", len(before.Items))
-	}
-	if st.MandatoryFirst {
-		m := before.Mandatory
-		switch {
-		case cur.IsMandatory && p > m:
-			return nil, engine.InvalidParams("validation.portfolio.position_mandatory_top", "position", map[string]any{"max": m}, "gli obblighi normativi restano in testa: posizione tra 1 e %d", m)
-		case !cur.IsMandatory && p <= m:
-			return nil, engine.InvalidParams("validation.portfolio.position_first_available", "position", map[string]any{"first": m + 1}, "gli obblighi normativi restano in testa: la prima posizione disponibile è %d", m+1)
-		case !cur.IsMandatory:
-			p -= m
-		}
-	}
-	return &p, nil
-}
-
-// recordRank scrive la voce nella storia della richiesta e quella nel registro.
-func recordRank(ctx context.Context, tx pgx.Tx, actor engine.Actor, elementID string, from, to int, manual bool, reason string) error {
-	field := "pinned"
-	if !manual {
-		field = "automatic"
-	}
-	if err := engine.AddActivity(ctx, tx, elementID, actor.MemberID, "rank", field, rankAdded{Position: to, Reason: reason}, rankRemoved{Position: from}); err != nil {
-		return err
-	}
-	ev := audit.Event{Action: "portfolio.rank", EntityType: "business_request", EntityID: elementID,
-		ActorAccountID: actor.AccountID, ActorMemberID: actor.MemberID, IP: actor.IP}
-	return audit.AppendPayload(ctx, tx, ev, rankPayload{From: from, To: to, Manual: manual, ReasonLength: len(reason)})
 }
 
 // WriteCSV esporta la graduatoria (separatore ";" per Excel in italiano, importi in euro).

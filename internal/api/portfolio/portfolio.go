@@ -243,12 +243,14 @@ func (s *Server) updatePortfolioSettings(w http.ResponseWriter, r *http.Request,
 
 // moveInRanking forza la posizione di una richiesta in graduatoria; la motivazione è obbligatoria e resta nella storia della richiesta.
 // Se gli obblighi normativi stanno in testa, la richiesta si sposta solo dentro il proprio gruppo.
+// Con unit e period la posizione è quella nella graduatoria ristretta con gli stessi parametri di getRanking; la risposta è la graduatoria completa.
 func (s *Server) moveInRanking(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	var in portfolio.MoveInput
 	if !shared.DecodeJSON(w, r, &in) {
 		return
 	}
+	f := portfolio.RankFilter{UnitID: r.URL.Query().Get("unit"), PeriodID: r.URL.Query().Get("period")}
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (*portfolio.Ranking, error) {
-		return s.Portfolio.Move(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), in)
+		return s.Portfolio.Move(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("ref"), f, in)
 	})
 }

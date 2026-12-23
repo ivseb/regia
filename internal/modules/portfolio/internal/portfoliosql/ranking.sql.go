@@ -313,6 +313,21 @@ func (q *Queries) SetRank(ctx context.Context, arg SetRankParams) error {
 	return err
 }
 
+const shiftRanks = `-- name: ShiftRanks :exec
+update ext_demand d set rank = ($1::int[])[o.ord]
+from unnest($2::text[]::uuid[]) with ordinality o(id, ord) where d.element_id = o.id
+`
+
+type ShiftRanksParams struct {
+	Ranks      []int32
+	ElementIds []string
+}
+
+func (q *Queries) ShiftRanks(ctx context.Context, arg ShiftRanksParams) error {
+	_, err := q.db.Exec(ctx, shiftRanks, arg.Ranks, arg.ElementIds)
+	return err
+}
+
 const suggestedFiscalYear = `-- name: SuggestedFiscalYear :one
 select id::text as id, name, envelope_cents::bigint as envelope_cents from fiscal_years
 where start_date <= current_date and end_date >= current_date and envelope_cents is not null and status <> 'closed'

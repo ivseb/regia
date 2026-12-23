@@ -191,3 +191,50 @@ test("portafoglio: si riordina trascinando la riga, con gli stessi vincoli delle
   after.splice(toPos - 1, 0, mover.key);
   await expect.poll(order).toEqual(after);
 });
+
+// Con un'area scelta si sposta nella lista che si vede: la richiesta va accanto alle vicine a schermo e le richieste
+// delle altre divisioni restano nel loro ordine.
+test("portafoglio: con un'area scelta la richiesta va dove si legge", async ({ page, playwright, baseURL }) => {
+  const { req, me } = await apiAs(playwright, baseURL!, "admin", "altro");
+  const unit = async (name: string) =>
+    (await call<{ id: string }>(req, "POST", "/api/v1/org/units", { name: uniq(name), kind: "division" })).id;
+  const area = await unit("Zona scelta");
+  const other = await unit("Zona vicina");
+  const mk = async (title: string, unitId: string) => {
+    const c = await call<{ id: string; key: string }>(req, "POST", "/api/v1/demand/requests", {
+      title: uniq(title),
+      description: "Richiesta creata dai test end-to-end.",
+      requesting_unit_id: unitId,
+      sponsor_id: me.active_tenant!.member_id,
+      fields: { urgenza: "Media" },
+    });
+    await call(req, "POST", `/api/v1/elements/${c.id}/transitions`, { to: "Inviata" });
+    return c.key;
+  };
+  await mk("Vicina uno", other);
+  const first = await mk("Scelta uno", area);
+  await mk("Vicina due", other);
+  const second = await mk("Scelta due", area);
+  const third = await mk("Scelta tre", area);
+  const keys = async (query = "") =>
+    (await call<{ items: { key: string }[] }>(req, "GET", `/api/v1/portfolio/ranking${query}`)).items.map((i) => i.key);
+  const before = await keys();
+  expect(await keys(`?unit=${area}`)).toEqual([first, second, third]);
+
+  await login(page, "admin", "altro");
+  await page.goto(`/control-room?unit=${area}`);
+  await page.getByRole("button", { name: new RegExp(`Sposta ${third} più in alto`) }).click();
+  await page.getByLabel(/Motivazione/).fill("Priorità della divisione");
+  await page.getByRole("button", { name: /Conferma/ }).click();
+  await expect(page.getByLabel(/Motivazione/)).toHaveCount(0);
+  const rows = page.locator("[data-cabina-ranking] tbody tr[data-pos]");
+  await expect(rows.nth(0)).toContainText(first);
+  await expect(rows.nth(1)).toContainText(third);
+  await expect(rows.nth(2)).toContainText(second);
+
+  // Nella graduatoria completa la richiesta sta subito prima di quella che ha scavalcato; il resto non cambia.
+  const want = before.filter((k) => k !== third);
+  want.splice(want.indexOf(second), 0, third);
+  expect(await keys()).toEqual(want);
+  await req.dispose();
+});

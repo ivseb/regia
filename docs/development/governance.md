@@ -12,7 +12,7 @@
 - **Graduatoria:**
   - `GET /api/v1/portfolio/ranking?budget_cents=` (il parametro simula un budget senza salvarlo);
   - `GET /api/v1/portfolio/ranking.csv?budget_cents=`: export con separatore `;` e BOM per Excel;
-  - `PUT /api/v1/portfolio/ranking/{chiave}` con `{"position": 2, "reason": "..."}`; `position: null` torna all'ordine automatico;
+  - `PUT /api/v1/portfolio/ranking/{chiave}` con `{"position": 2, "reason": "..."}`; `position: null` torna all'ordine automatico. Con `?unit=&period=` la posizione è quella nella graduatoria ristretta con gli stessi parametri: la richiesta va accanto alle vicine lette lì, le altre restano nel loro ordine, e la risposta è la graduatoria completa;
   - `PUT /api/v1/portfolio/settings`: `mandatory_first`, `budget_cents` (o `clear_budget`), `estimate_basis` (`low`, `mid`, `high`), `excluded_phases`, `rank_roles`.
 - **Governance:**
   - organi: `GET/POST /api/v1/governance/bodies`, `PATCH /api/v1/governance/bodies/{id}` (nome, tipo, presidente, segretario, quorum, membri con `voting`);

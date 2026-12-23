@@ -261,6 +261,7 @@ export default {
   "errors.validation.policy.step_approver_kind":
     "Rule {rule}, step {step}: each approver must be a role, a board, or a member.",
   "errors.validation.policy.step_no_approvers": "Rule {rule}, step {step}: no approvers.",
+  "errors.validation.portfolio.not_in_scope": "The request isn't in the chosen area and period.",
   "errors.validation.portfolio.not_ranked": "The request isn't in the ranking (stage {stage}).",
   "errors.validation.portfolio.position_first_available":
     "Regulatory obligations stay at the top. The first available position is {first}.",

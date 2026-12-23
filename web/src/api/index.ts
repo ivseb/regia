@@ -1387,8 +1387,9 @@ export const portfolioApi = {
     call<MinutesResult>("POST", `/portfolio/meetings/${q(id)}/minutes`, { space: space ?? "" }),
   rankingCsvUrl: (budgetCents?: number | null, unit?: string, period?: string) =>
     `/api/v1/portfolio/ranking.csv?${qs({ budget_cents: budgetCents != null ? String(budgetCents) : undefined, unit, period, scope_id: scopeHeader() })}`,
-  move: (ref: string, position: number | null, reason: string) =>
-    call<Ranking>("PUT", `/portfolio/ranking/${q(ref)}`, { position, reason }),
+  /** La posizione è quella letta nella graduatoria ristretta all'area e al periodo indicati (nessuno = tutta). */
+  move: (ref: string, position: number | null, reason: string, unit?: string, period?: string) =>
+    call<Ranking>("PUT", `/portfolio/ranking/${q(ref)}?${qs({ unit, period })}`, { position, reason }),
   updateSettings: (s: Partial<Omit<PortfolioSettings, "updated_at" | "updated_by">> & { clear_budget?: boolean }) =>
     call<PortfolioSettings>("PUT", "/portfolio/settings", s),
 

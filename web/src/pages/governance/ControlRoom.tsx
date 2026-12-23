@@ -194,7 +194,7 @@ function Body({ cab, unit, period, slot }: { cab: Cabina; unit?: string; period?
     qc.invalidateQueries({ queryKey: ["roadmap"] });
   };
   const move = useMutation({
-    mutationFn: (p: Pending) => portfolioApi.move(p.item.key, p.to, reason),
+    mutationFn: (p: Pending) => portfolioApi.move(p.item.key, p.to, reason, unit, period),
     onSuccess: () => {
       refresh();
       setPending(null);

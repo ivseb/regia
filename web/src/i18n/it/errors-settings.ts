@@ -282,6 +282,7 @@ export default {
   "errors.validation.policy.step_approver_kind":
     "Regola {rule}, passo {step}: ogni approvatore è un ruolo, un organo o un membro.",
   "errors.validation.policy.step_no_approvers": "Regola {rule}, passo {step}: mancano gli approvatori.",
+  "errors.validation.portfolio.not_in_scope": "La richiesta non è tra quelle dell'area e del periodo scelti.",
   "errors.validation.portfolio.not_ranked": "La richiesta non è in graduatoria (fase {stage}).",
   "errors.validation.portfolio.position_first_available":
     "Gli obblighi normativi restano in testa: la prima posizione disponibile è {first}.",

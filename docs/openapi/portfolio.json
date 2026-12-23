@@ -1734,13 +1734,29 @@
     },
     "/api/v1/portfolio/ranking/{ref}": {
       "put": {
-        "description": "Se gli obblighi normativi stanno in testa, la richiesta si sposta solo dentro il proprio gruppo.",
+        "description": "Se gli obblighi normativi stanno in testa, la richiesta si sposta solo dentro il proprio gruppo. Con unit e period la posizione è quella nella graduatoria ristretta con gli stessi parametri di getRanking; la risposta è la graduatoria completa.",
         "operationId": "portfolio_moveInRanking",
         "parameters": [
           {
             "in": "path",
             "name": "ref",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "required": false,
             "schema": {
               "type": "string"
             }

@@ -19,7 +19,7 @@ Le query sono in `internal/portfoliosql` (`scorecard.sql`, `ranking.sql`, `scena
 
 - **Pubblicare una scorecard:** `internal/api/portfolio/routes.go` → `internal/api/portfolio/portfolio.go` → `scorecard.go` (`SaveDraft`, `Publish`) → `internal/portfoliosql/scorecard.sql`.
 - **Valutare una richiesta:** `internal/api/portfolio/portfolio.go` (`getEvaluation`, `scoreRequest`) → `scorecard.go` (`Evaluation`, `Score`) → `internal/portfoliosql/scorecard.sql`.
-- **Graduatoria e spostamento manuale:** `internal/api/portfolio/portfolio.go` (`getRanking`, `moveInRanking`) → `ranking.go` (`RankingFor`, `Move`, `markMovable`) → `internal/portfoliosql/ranking.sql`.
+- **Graduatoria e spostamento manuale:** `internal/api/portfolio/portfolio.go` (`getRanking`, `moveInRanking`) → `ranking.go` (`RankingFor`, `markMovable`) e `manual_order.go` (`Move`) → `internal/portfoliosql/ranking.sql`.
 - **Scenari della cabina:** `internal/api/governance/control_room.go` → `scenario.go` (`SaveScenario`, `DeleteScenario`) → `internal/portfoliosql/scenario.sql`.
 - **Benefici:** `internal/api/portfolio/outcome.go` → `value_queries.go` → `internal/portfoliosql/value.sql`.
 
@@ -31,7 +31,7 @@ Rotte in `internal/api/portfolio/routes.go`:
 - `PUT|DELETE /api/v1/scorecards/{key}/draft`, `POST /api/v1/scorecards/{key}/publish`: salva o scarta la bozza, pubblica.
 - `GET|POST /api/v1/demand/requests/{ref}/evaluation`: legge e registra il punteggio di una richiesta.
 - `GET /api/v1/portfolio/ranking`, `GET /api/v1/portfolio/ranking.csv`: graduatoria e sua esportazione.
-- `PUT /api/v1/portfolio/ranking/{ref}`: sposta una richiesta (la motivazione è richiesta).
+- `PUT /api/v1/portfolio/ranking/{ref}`: sposta una richiesta (la motivazione è richiesta); con `unit` e `period` la posizione è quella nella graduatoria ristretta.
 - `PUT /api/v1/portfolio/settings`: impostazioni della graduatoria.
 - `GET|POST /api/v1/elements/{ref}/outcome`: piano dei benefici e decisione.
 - `GET /api/v1/portfolio/checkpoints`: i riscontri dei benefici da fare per la persona.
@@ -58,5 +58,5 @@ Nessuna variabile d'ambiente. Le impostazioni della graduatoria stanno in `portf
 ## Prove
 
 - Unitarie: `go test ./internal/modules/portfolio/... ./internal/api/portfolio/...`
-- Integrazione: `go test -tags devtools -run '^(TestScorecardAndRanking|TestBudgetRankingFromCeiling)$' ./internal/itest`
+- Integrazione: `go test -tags devtools -run '^(TestScorecardAndRanking|TestPortfolioMoveInScopedRanking|TestBudgetRankingFromCeiling)$' ./internal/itest`
 - Browser: `web/e2e/demand/ranking.spec.ts`.

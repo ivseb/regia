@@ -67,3 +67,7 @@ where sh.element_id = any(sqlc.arg(element_ids)::text[]::uuid[]) and r.key = any
 -- name: SetRank :exec
 update ext_demand set rank = sqlc.narg(rank)::int, rank_reason = sqlc.arg(reason)::text, rank_set_by = sqlc.narg(set_by)::uuid, rank_set_at = clock_timestamp()
 where element_id = sqlc.arg(element_id)::uuid;
+
+-- name: ShiftRanks :exec
+update ext_demand d set rank = (sqlc.arg(ranks)::int[])[o.ord]
+from unnest(sqlc.arg(element_ids)::text[]::uuid[]) with ordinality o(id, ord) where d.element_id = o.id;
