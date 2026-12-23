@@ -73,7 +73,7 @@ func TestGuidedTalkFromPortal(t *testing.T) {
 	e.talk(e.business, url, 0, map[string]any{"entry": entry}, 403)                   // manca il consenso
 	e.talk(e.colleague, url, 0, map[string]any{"consent": true, "text": "ciao"}, 404) // la bozza non è sua
 	d := e.talk(e.business, url, 0, map[string]any{"consent": true, "entry": entry}, 200)
-	if a, turn := answersOf(d), lastTurn(d); a["title"] == "" || a["summary"] == "" || turn["about"] != "weight" || len(turn["choices"].([]any)) != 2 || !strings.HasPrefix(turn["said"].(string), "I clienti") {
+	if a, turn := answersOf(d), lastTurn(d); a["title"] == "" || a["summary"] == "" || turn["about"] != "weight" || len(turn["choices"].([]any)) != 3 || !strings.HasPrefix(turn["said"].(string), "I clienti") {
 		t.Fatalf("primo scambio: %v", d)
 	}
 	e.talk(e.business, url, 0, map[string]any{"text": "di nuovo"}, 409) // due invii dello stesso scambio
