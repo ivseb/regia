@@ -147,6 +147,8 @@ export function ConnectGuide({
     enabled: !!app,
     refetchInterval: (q) => (q.state.data?.keys.length ? WAIT : false),
   });
+  // Un collegamento può portare il codice dell'applicazione: la scelta vuole l'identificativo.
+  const chosen = one.data?.application.id ?? app;
   return (
     <div className="flex min-w-0 flex-col gap-5" data-testid="guida-collegamento">
       <div>
@@ -158,7 +160,7 @@ export function ConnectGuide({
         <Step n={1} title={t("connections.s1.title")}>
           {health.isPending && <Loading rows={1} />}
           <ErrorNote error={health.error} />
-          {health.data && <PickApplication h={health.data} app={app} onApp={onApp} />}
+          {health.data && <PickApplication h={health.data} app={chosen} onApp={onApp} />}
         </Step>
         {app && one.isPending && <Loading rows={3} />}
         {app && !one.data && <ErrorNote error={one.error} />}

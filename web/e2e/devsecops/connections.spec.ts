@@ -86,5 +86,8 @@ test("la guida collega un'applicazione, aspetta i dati e la chiave si toglie", a
   await page.getByRole("button", { name: /mandano tutto|manda tutto/ }).click();
   await page.getByTestId("salute-collegamenti").getByRole("searchbox").fill(mine);
   await expect(page.getByTestId(`collegamento-${app.key}`)).toBeVisible();
+  // --- Un collegamento con il codice al posto dell'identificativo mostra comunque il nome.
+  await page.goto(`/settings/links?app=${app.key}`);
+  await expect(page.getByTestId("passo-1").getByRole("combobox")).toContainText(mine);
   await ci.dispose();
 });

@@ -39,7 +39,7 @@ export default {
     other: "Di solito arrivavano almeno ogni {count} giorni.",
   },
   "connections.w.never": "Non è mai arrivato niente.",
-  "connections.w.scans_never": "Manda i rilasci, ma non le vulnerabilità.",
+  "connections.w.scans_never": "Non manda le vulnerabilità.",
   "connections.w.scans_stopped": "Le vulnerabilità non arrivano dal {date}.",
   "connections.w.deploys_never": "Non dice quando si rilascia, quindi non sappiamo che versione gira.",
   "connections.w.more": { one: "e un altro", other: "e altri {count}" },

@@ -40,7 +40,7 @@ export default {
     other: "Data used to arrive at least every {count} days.",
   },
   "connections.w.never": "Nothing has ever arrived.",
-  "connections.w.scans_never": "It sends releases, but not vulnerabilities.",
+  "connections.w.scans_never": "It does not send vulnerabilities.",
   "connections.w.scans_stopped": "Vulnerabilities have not arrived since {date}.",
   "connections.w.deploys_never": "It does not say when it is released, so we do not know which version runs.",
   "connections.w.more": { one: "and one more", other: "and {count} more" },

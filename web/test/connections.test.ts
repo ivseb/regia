@@ -1,6 +1,8 @@
 // Collegamenti delle pipeline: quale gruppo si apre, che cosa è arrivato, e righe che restano sicure da incollare.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import it from "../src/i18n/it/connections.ts";
+import en from "../src/i18n/en/connections.ts";
 import { opened, progress, reasons, refused, serviceNameFrom, validateLinks } from "../src/lib/connections.ts";
 import {
   deployCommand,
@@ -90,4 +92,12 @@ test("lo stesso motivo si dice una volta sola, con i suoi servizi", () => {
       ["stopped", ["b"]],
     ],
   );
+});
+
+test("i motivi si possono leggere insieme senza contraddirsi", () => {
+  // Un servizio può non mandare né vulnerabilità né rilasci: il primo motivo non può dire che i rilasci arrivano.
+  for (const texts of [it, en]) {
+    assert.doesNotMatch(texts["connections.w.scans_never"], /rilasci|releases/i);
+    assert.match(texts["connections.w.deploys_never"], /rilascia|released/i);
+  }
 });

@@ -73,7 +73,7 @@ for (const path of [
   "/architecture/continuity/bia",
   "/architecture/capability",
   "/settings/people",
-  "/settings/links",
+  "/settings/links?state=never",
   "/settings/devsecops",
   "/devsecops/vulnerabilities/prepare",
   "/documents/spaces/DOC",
