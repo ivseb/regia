@@ -46,6 +46,8 @@ Accanto c'è sempre il perché, in parole. Se non si sa da dove si raggiunge un'
 
 **Da completare** riunisce le installazioni simili, per esempio tutte quelle con lo stesso dominio, e propone la risposta quando l'indirizzo o la piattaforma la suggeriscono. Una conferma vale per tutto il gruppo; niente cambia senza conferma. In fondo segnala ciò che non torna, per esempio un'applicazione segnata come isolata che altre usano.
 
+Con molte applicazioni si fa prima da un foglio di calcolo: **Compila da un foglio** scarica un CSV con ciò che si sa già, si riempie ciò che manca e si ricarica. Prima di scrivere, Regia mostra che cosa cambia, quali piattaforme nuove nascono e quali righe non si possono usare, con il motivo. Una cella vuota non cambia niente. Va bene anche un elenco nato altrove, se ha le colonne Applicazione e Ambiente, oppure Indirizzo: una riga senza servizio vale per tutta l'applicazione in quell'ambiente e riempie solo ciò che manca. Le installazioni che Regia non conosce non si aggiungono da qui. Il limite è di 5.000 righe per foglio.
+
 ### Dove girano
 
 Una **piattaforma** è il posto dove girano le applicazioni: OpenShift, macchine virtuali, un servizio cloud. Si descrive una volta sola, con chi la fornisce (AWS, Google Cloud, Proxmox, il proprio data center), la zona, chi la aggiorna e quando finisce il supporto; poi si sceglie dall'elenco. Regia non si collega ai fornitori: le informazioni le scrivono le persone o la pipeline.
@@ -56,10 +58,10 @@ Un firewall o un filtro delle richieste web può dare tempo. Conta solo se **blo
 
 - Da un problema grave si sceglie **Una protezione lo ferma** e si dice come lo si sa. La priorità scende da «Subito» a «Presto» e i giorni per correggere non si accorciano più per l'esposizione. Il problema resta da correggere.
 - Un problema già usato in attacchi non si considera mai fermato: chi attacca prova anche ad aggirare la protezione.
-- Quando la prova invecchia, la protezione smette di contare: tornano la priorità e la scadenza di prima. Se nel frattempo si era accettato un rischio per via di quella protezione, la sintesi chiede di decidere di nuovo.
-
 - Una protezione può stare davanti a intere piattaforme o a **singole installazioni**, scelte cercando l'applicazione o l'indirizzo.
 - Prima che la prova scada, con lo stesso preavviso delle eccezioni (14 giorni se non si cambia), arriva un avviso a chi l'ha fatta; se non fa più sicurezza, a tutti quelli che la fanno. Alla scadenza arriva a tutta la sicurezza. Gli avvisi riguardano solo le protezioni che fermano almeno un problema.
+- Quando la prova invecchia, la protezione smette di contare: tornano la priorità e la scadenza di prima. Se nel frattempo si era accettato un rischio per via di quella protezione, la sintesi chiede di decidere di nuovo.
+
 ## Le mie applicazioni
 
 La pagina di chi risponde di un'applicazione, in **DevSecOps → Le mie applicazioni**: che cosa ha chiesto la sicurezza (con la risposta lì accanto), che cosa scade e che cosa manca, applicazione per applicazione. La vede chi guida un team proprietario, anche senza il permesso di leggere le vulnerabilità di tutti; serve comunque quello di leggere gli elementi.

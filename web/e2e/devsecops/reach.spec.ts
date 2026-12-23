@@ -112,3 +112,80 @@ test("da Internet: completare, il ramo, la protezione che ferma e quella che non
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBeLessThanOrEqual(0);
 });
+
+test("da Internet: si completa da un foglio, e una protezione sta davanti a una sola installazione", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const tag = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, "")
+    .slice(0, 6)
+    .padEnd(6, "x");
+  const code = `RF${tag}`.toUpperCase();
+  const name = uniq("Preventivi");
+  const { req } = await apiAs(playwright, baseURL!, "admin");
+  await call(req, "POST", "/api/v1/architecture/applications", { name, code, criticality: "critical" });
+  const { token } = await call<{ token: string }>(req, "POST", "/api/v1/me/tokens", {
+    name: `CI ${tag}`,
+    scopes: ["devsecops.write"],
+  });
+  const ci = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+  await call(ci, "POST", "/api/v1/devsecops/deployments", {
+    format: "regia.devsecops/v1",
+    service: { name: `preventivi-${tag}`, repository: `shop/${tag}`, application: code },
+    version: "1.0.0",
+    environment: "prod",
+    at: new Date(Date.now() - 86_400_000).toISOString(),
+    status: "succeeded",
+    url: `https://www.${tag}.test`,
+  });
+  await ci.dispose();
+  await login(page, "admin");
+  await page.goto("/devsecops/reach?view=missing");
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Compila da un foglio" }).click();
+
+  // --- Il foglio scaricato porta l'installazione con ciò che si sa già.
+  const downloading = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Scarica il foglio" }).click();
+  const chunks: Buffer[] = [];
+  for await (const c of await (await downloading).createReadStream()) chunks.push(c as Buffer);
+  const lines = Buffer.concat(chunks).toString("utf8").split("\r\n");
+  const mine = lines.find((l) => l.includes(`preventivi-${tag}`));
+  expect(mine).toContain(`https://www.${tag}.test`);
+
+  // --- Compilato, con una riga che non torna: prima si vede che cosa cambia.
+  const cells = mine!.split(";");
+  cells[4] = "Solo dalla rete interna";
+  cells[5] = `Sala ${tag}`;
+  const upload = (rows: string[]) =>
+    dialog.getByLabel("File del foglio compilato").setInputFiles({
+      name: "compilato.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(rows.join("\r\n")),
+    });
+  await upload([lines[0], cells.join(";"), `Mai vista ${tag};;prod;;;;`]);
+  const preview = page.getByTestId("reach-sheet-preview");
+  await expect(preview).toContainText("Cambia 1 installazione.");
+  await expect(preview).toContainText(`Si aggiunge una piattaforma nuova: Sala ${tag}.`);
+  await expect(preview).toContainText(`Riga 3, Mai vista ${tag}: non la riconosciamo.`);
+  await preview.getByRole("button", { name: "Aggiorna 1 installazione" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Aggiornata 1 installazione.")).toBeVisible();
+
+  // --- Una protezione davanti a quella sola installazione, che si ritrova riaprendo la scheda.
+  await page.getByRole("tab", { name: "Protezioni" }).click();
+  await page.getByRole("button", { name: "Aggiungi una protezione" }).click();
+  await dialog.getByLabel("Nome").fill(`Accesso ${tag}`);
+  await dialog.getByText("Scegli singole installazioni").click();
+  await dialog.getByLabel("Cerca per applicazione o indirizzo").fill(tag);
+  await dialog.getByRole("button", { name: new RegExp(`^Aggiungi ${name}, preventivi-${tag}`) }).click();
+  await dialog.getByRole("button", { name: "Salva" }).click();
+  const shield = page.getByTestId("reach-protection").filter({ hasText: `Accesso ${tag}` });
+  await expect(shield).toContainText("Protegge 1 applicazione.");
+  await shield.getByRole("button", { name: `Modifica Accesso ${tag}` }).click();
+  await expect(dialog.getByRole("checkbox", { name: new RegExp(name) })).toBeChecked();
+});

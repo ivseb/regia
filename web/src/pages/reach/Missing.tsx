@@ -1,6 +1,6 @@
 // «Da completare»: le installazioni di cui non si sa da dove si raggiungono o dove girano, a gruppi, con la risposta
 // già proposta quando Regia la può dedurre. Si conferma un gruppo alla volta.
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { environmentName, type ExposureBlock } from "../../components/environments";
@@ -11,6 +11,7 @@ import { LongList } from "../posture/LongList";
 import { reachApi, type Group, type Platform, type Source, type Undescribed } from "../../api/reachApi";
 import { usePlatforms, useReload } from "./data";
 import { PlatformDialog } from "./PlatformDialog";
+import { SheetDialog } from "./SheetDialog";
 import { EXPOSURES, Intro, Labelled, reachText } from "./parts";
 
 const NEW = "new";
@@ -19,13 +20,24 @@ export function Missing() {
   const t = useT();
   const [all, setAll] = useState(false);
   const [saved, setSaved] = useState(0);
+  const [sheet, setSheet] = useState(false);
+  const closeSheet = useCallback(() => setSheet(false), []);
   const q = useQuery({ queryKey: ["reach", "missing", all], queryFn: () => reachApi.missing(all) });
   const platforms = usePlatforms();
   const m = q.data;
   const left = m ? m.groups.reduce((n, g) => n + g.items.length, 0) : 0;
   return (
     <div className="flex min-w-0 flex-col gap-5" data-testid="reach-missing">
-      <Intro text={t("reach.c.intro")} />
+      <Intro
+        text={t("reach.c.intro")}
+        action={
+          m?.can_manage && (
+            <button type="button" className="btn" onClick={() => setSheet(true)}>
+              {t("reach.f.open")}
+            </button>
+          )
+        }
+      />
       <ErrorNote error={q.error} />
       {q.isPending && <Loading rows={4} />}
       {m && (
@@ -61,6 +73,7 @@ export function Missing() {
         ))}
       </ul>
       {m && m.odd.length > 0 && <Odd items={m.odd} />}
+      {sheet && <SheetDialog onSaved={setSaved} onClose={closeSheet} />}
     </div>
   );
 }

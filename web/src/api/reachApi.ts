@@ -149,6 +149,44 @@ export type Protection = ProtectionInput & {
   valid_until: string;
   applications: number;
   blocks: { cve: string; note: string; by: string; at: string }[];
+  /** Le installazioni scelte una per una che chi guarda può vedere. */
+  chosen: Chosen[];
+};
+/** Una riga del foglio di calcolo: una cella vuota non cambia niente. */
+export type SheetRow = {
+  row: number;
+  id: string;
+  application: string;
+  service: string;
+  environment: string;
+  address: string;
+  exposure: string;
+  platform: string;
+};
+export type SheetChange = {
+  row: number;
+  application: string;
+  service: string;
+  environment: string;
+  address: string;
+  exposure_from: ExposureBlock;
+  exposure_to: ExposureBlock;
+  platform_from: string;
+  platform_to: string;
+  address_to: string;
+};
+export type SheetProblem = {
+  row: number;
+  code: "unknown" | "ambiguous" | "repeated" | "exposure" | "address" | "addresses";
+  name: string;
+  detail: string;
+};
+export type SheetPlan = {
+  changes: SheetChange[];
+  problems: SheetProblem[];
+  same: number;
+  new_platforms: string[];
+  saved: boolean;
 };
 type List<T> = { items: T[]; can_manage: boolean };
 
@@ -160,6 +198,8 @@ export const reachApi = {
   missing: (all: boolean) => call<Missing>("GET", `${B}/missing${queryString({ scope: all ? "all" : undefined })}`),
   describe: (installations: string[], exposure: ExposureBlock, platform_id: string) =>
     call<{ count: number }>("POST", `${B}/missing`, { installations, exposure, platform_id }),
+  sheet: () => call<{ items: SheetRow[] }>("GET", `${B}/sheet`),
+  fillSheet: (rows: SheetRow[], confirm: boolean) => call<SheetPlan>("POST", `${B}/sheet`, { rows, confirm }),
   platforms: () => call<List<Platform>>("GET", "/devsecops/platforms"),
   savePlatform: (id: string, p: PlatformInput) =>
     id ? call<Saved>("PUT", `/devsecops/platforms/${q(id)}`, p) : call<Saved>("POST", "/devsecops/platforms", p),

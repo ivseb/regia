@@ -33,7 +33,7 @@ func TestReachFromInternet(t *testing.T) {
 		name string
 		run  func(*testing.T)
 	}{
-		{"finché non si sa", p.reachUnknown}, {"piattaforme", p.platforms}, {"proposte da confermare", p.describe}, {"percorso", p.path},
+		{"finché non si sa", p.reachUnknown}, {"piattaforme", p.platforms}, {"proposte da confermare", p.describe}, {"foglio di calcolo", p.sheet}, {"percorso", p.path},
 		{"protezione che ferma", p.shield}, {"prova che scade", p.retest}, {"una sola installazione", p.oneInstallation}, {"rischio accettato senza più protezione", p.lostShield}, {"chi può", p.reachPermissions},
 		{"dichiarato dalla pipeline", p.declared}, {"consiglio dell'AI", p.advice},
 	} {
@@ -156,6 +156,56 @@ func (p *postureEnv) slaDays() string {
 	return p.one("select sla_days::text from findings where tenant_id = $1 and id = '" + p.webFindID + "'")
 }
 
+// sheet: si scarica ciò che si sa, si rilegge compilato. Prima dice che cosa cambia, e scrive solo con la conferma.
+func (p *postureEnv) sheet(t *testing.T) {
+	const path = reachPath + "/sheet"
+	dso, inst := p.e.a.dso, p.installation()
+	exposure := func() string {
+		return p.one("select exposure || ' ' || coalesce((select name from platforms pl where pl.id = platform_id), '') from installations where tenant_id = $1 and id = '" + inst + "'")
+	}
+	before := exposure()
+	saved := p.one("select addresses::text from installations where tenant_id = $1 and id = '" + inst + "'")
+	level := p.one("select exposure from installations where tenant_id = $1 and id = '" + inst + "'")
+	defer func() {
+		p.exec(t, "update installations set exposure = '"+level+"', addresses = '"+saved+"'::jsonb, platform_id = (select id from platforms where tenant_id = $1 and name = 'Siti pubblici') where tenant_id = $1 and id = '"+inst+"'")
+		p.exec(t, "delete from platforms where tenant_id = $1 and name = 'Fornitore esterno'")
+	}()
+	p.e.a.viewer.doRaw("GET", path, nil).expect(t, http.StatusForbidden)
+	var row map[string]any
+	for _, x := range postureList(dso.do("GET", path, nil, http.StatusOK), "items") {
+		if x["id"] == inst {
+			row = x
+		}
+	}
+	if row == nil || row["application"] == "" || row["platform"] != "Siti pubblici" {
+		t.Fatalf("il foglio non porta ciò che si sa già: %v", row)
+	}
+	row["exposure"], row["platform"] = "restricted", "Fornitore esterno"
+	body := map[string]any{"rows": []any{row, map[string]any{"row": 9, "application": "Mai vista", "environment": "prod"}}}
+	p.e.a.viewer.doRaw("POST", path, body).expect(t, http.StatusForbidden)
+	plan := dso.do("POST", path, body, http.StatusOK)
+	if len(postureList(plan, "changes")) != 1 || len(postureList(plan, "problems")) != 1 || len(plan["new_platforms"].([]any)) != 1 || plan["saved"] != false {
+		t.Errorf("anteprima: %v", plan)
+	}
+	if got := exposure(); got != before {
+		t.Errorf("l'anteprima ha già scritto: %q invece di %q", got, before)
+	}
+	// Un'altra organizzazione non riconosce la riga, nemmeno con il codice giusto.
+	if other := p.e.b.dso.do("POST", path, body, http.StatusOK); len(postureList(other, "changes")) != 0 {
+		t.Errorf("riga di un'altra organizzazione: %v", other)
+	}
+	body["confirm"] = true
+	if done := dso.do("POST", path, body, http.StatusOK); done["saved"] != true {
+		t.Errorf("conferma: %v", done)
+	}
+	if got := exposure(); got != "restricted Fornitore esterno" {
+		t.Errorf("dopo la conferma: %q", got)
+	}
+	if again := dso.do("POST", path, body, http.StatusOK); again["same"] != 1.0 || again["saved"] != false {
+		t.Errorf("lo stesso foglio una seconda volta non cambia niente: %v", again)
+	}
+}
+
 func (p *postureEnv) shield(t *testing.T) {
 	dso, today := p.e.a.dso, time.Now().Format(time.DateOnly)
 	p.policy(t, map[string]any{"exposed_percent": 50})
@@ -208,56 +258,6 @@ func (p *postureEnv) shield(t *testing.T) {
 	dso.do("POST", protectionsPath+"/"+id+"/verify", map[string]any{"note": "Riprovata"}, http.StatusOK)
 }
 
-func (p *postureEnv) lostShield(t *testing.T) {
-	dso := p.e.a.dso
-	exc := p.one("select id::text from vuln_exceptions where tenant_id = $1 and id = '" + p.excID + "'")
-	// Un rischio accettato fino a fra un anno sull'applicazione protetta.
-	p.exec(t, "update vuln_exceptions set status = 'approved', until = current_date + 365, application_id = '"+p.webApp+"' where tenant_id = $1 and id = '"+exc+"'")
-	p.exec(t, "update vuln_exception_findings set finding_id = '"+p.webFindID+"' where tenant_id = $1 and exception_id = '"+exc+"'")
-	lost := func() any {
-		for _, w := range postureList(dso.do("GET", posturePath+"?scope=all", nil, http.StatusOK), "waivers") {
-			if w["id"] == exc {
-				return w["lost_protection"]
-			}
-		}
-		return nil
-	}
-	if got := lost(); got != nil {
-		t.Fatalf("finché la protezione vale non c'è niente da ridecidere: %v", got)
-	}
-	dso.do("DELETE", protectionsPath+"/"+p.one("select id::text from protections where tenant_id = $1"), nil, http.StatusOK)
-	if got := lost(); got != "Filtro web" {
-		t.Errorf("tolta la protezione, il rischio accettato deve tornare da decidere: %v", got)
-	}
-}
-
-func (p *postureEnv) reachPermissions(t *testing.T) {
-	a := p.e.a
-	// Chi guida un team vede la sua, senza sapere da quale altra ci si arriva.
-	a.outsider.doRaw("GET", reachPath, nil).expect(t, http.StatusForbidden)
-	a.outsider.doRaw("GET", protectionsPath, nil).expect(t, http.StatusForbidden)
-	a.outsider.doRaw("GET", reachPath+"/missing", nil).expect(t, http.StatusForbidden)
-	p.exec(t, "update ext_application set owner_team_id = (select id from org_units where tenant_id = $1 and name = 'Squadra zeta') where tenant_id = $1 and element_id = '"+p.appID+"'")
-	p.exec(t, "update ext_application set owner_team_id = null where tenant_id = $1 and element_id = '"+p.webApp+"'")
-	r := a.outsider.doRaw("GET", reachPath+"?mine=1&scope=all", nil)
-	r.expect(t, http.StatusOK)
-	if !strings.Contains(r.body, p.appID) || !strings.Contains(r.body, `"reached"`) || strings.Contains(r.body, p.webApp) {
-		t.Errorf("deve vedere la sua e che ci si arriva, non quella degli altri: %s", r.body)
-	}
-	a.outsider.doRaw("POST", "/api/v1/ai/reach-advice", map[string]any{"application": p.webApp}).expect(t, http.StatusNotFound)
-	p.e.b.dso.doRaw("POST", "/api/v1/ai/reach-advice", map[string]any{"application": p.webApp}).expect(t, http.StatusNotFound)
-	p.exec(t, "update ext_application set owner_team_id = (select id from org_units where tenant_id = $1 and name = 'Squadra zeta') where tenant_id = $1 and element_id = '"+p.webApp+"'")
-}
-
-func (p *postureEnv) declared(t *testing.T) {
-	send := func(env, exposure string, want int) {
-		t.Helper()
-		p.e.a.writeCli.doRaw("POST", "/api/v1/devsecops/deployments", map[string]any{"format": "regia.devsecops/v1",
-			"service": map[string]any{"name": p.webSvc, "repository": "shop/web-zeta-api", "application": p.e.a.appCode}, "version": "3.0.0", "environment": env,
-			"status": "succeeded", "at": time.Now().UTC().Format(time.RFC3339), "external_ref": "r" + env + exposure, "exposure": exposure, "platform": "SITI PUBBLICI"}).expect(t, want)
-	}
-	send("collaudo-x", "aperta", http.StatusUnprocessableEntity)
-	send("collaudo-x", "restricted", http.StatusAccepted)
 // retest: prima un avviso solo a chi l'ha provata, poi uno a tutta la sicurezza. Mai due volte, e da capo dopo una prova.
 func (p *postureEnv) retest(t *testing.T) {
 	svc, notices := devsecops.Register(engine.New(), nil), func(event string) string {
@@ -314,6 +314,56 @@ func (p *postureEnv) oneInstallation(t *testing.T) {
 	p.exec(t, "delete from protections where tenant_id = $1 and id = '"+id+"'")
 }
 
+func (p *postureEnv) lostShield(t *testing.T) {
+	dso := p.e.a.dso
+	exc := p.one("select id::text from vuln_exceptions where tenant_id = $1 and id = '" + p.excID + "'")
+	// Un rischio accettato fino a fra un anno sull'applicazione protetta.
+	p.exec(t, "update vuln_exceptions set status = 'approved', until = current_date + 365, application_id = '"+p.webApp+"' where tenant_id = $1 and id = '"+exc+"'")
+	p.exec(t, "update vuln_exception_findings set finding_id = '"+p.webFindID+"' where tenant_id = $1 and exception_id = '"+exc+"'")
+	lost := func() any {
+		for _, w := range postureList(dso.do("GET", posturePath+"?scope=all", nil, http.StatusOK), "waivers") {
+			if w["id"] == exc {
+				return w["lost_protection"]
+			}
+		}
+		return nil
+	}
+	if got := lost(); got != nil {
+		t.Fatalf("finché la protezione vale non c'è niente da ridecidere: %v", got)
+	}
+	dso.do("DELETE", protectionsPath+"/"+p.one("select id::text from protections where tenant_id = $1"), nil, http.StatusOK)
+	if got := lost(); got != "Filtro web" {
+		t.Errorf("tolta la protezione, il rischio accettato deve tornare da decidere: %v", got)
+	}
+}
+
+func (p *postureEnv) reachPermissions(t *testing.T) {
+	a := p.e.a
+	// Chi guida un team vede la sua, senza sapere da quale altra ci si arriva.
+	a.outsider.doRaw("GET", reachPath, nil).expect(t, http.StatusForbidden)
+	a.outsider.doRaw("GET", protectionsPath, nil).expect(t, http.StatusForbidden)
+	a.outsider.doRaw("GET", reachPath+"/missing", nil).expect(t, http.StatusForbidden)
+	p.exec(t, "update ext_application set owner_team_id = (select id from org_units where tenant_id = $1 and name = 'Squadra zeta') where tenant_id = $1 and element_id = '"+p.appID+"'")
+	p.exec(t, "update ext_application set owner_team_id = null where tenant_id = $1 and element_id = '"+p.webApp+"'")
+	r := a.outsider.doRaw("GET", reachPath+"?mine=1&scope=all", nil)
+	r.expect(t, http.StatusOK)
+	if !strings.Contains(r.body, p.appID) || !strings.Contains(r.body, `"reached"`) || strings.Contains(r.body, p.webApp) {
+		t.Errorf("deve vedere la sua e che ci si arriva, non quella degli altri: %s", r.body)
+	}
+	a.outsider.doRaw("POST", "/api/v1/ai/reach-advice", map[string]any{"application": p.webApp}).expect(t, http.StatusNotFound)
+	p.e.b.dso.doRaw("POST", "/api/v1/ai/reach-advice", map[string]any{"application": p.webApp}).expect(t, http.StatusNotFound)
+	p.exec(t, "update ext_application set owner_team_id = (select id from org_units where tenant_id = $1 and name = 'Squadra zeta') where tenant_id = $1 and element_id = '"+p.webApp+"'")
+}
+
+func (p *postureEnv) declared(t *testing.T) {
+	send := func(env, exposure string, want int) {
+		t.Helper()
+		p.e.a.writeCli.doRaw("POST", "/api/v1/devsecops/deployments", map[string]any{"format": "regia.devsecops/v1",
+			"service": map[string]any{"name": p.webSvc, "repository": "shop/web-zeta-api", "application": p.e.a.appCode}, "version": "3.0.0", "environment": env,
+			"status": "succeeded", "at": time.Now().UTC().Format(time.RFC3339), "external_ref": "r" + env + exposure, "exposure": exposure, "platform": "SITI PUBBLICI"}).expect(t, want)
+	}
+	send("collaudo-x", "aperta", http.StatusUnprocessableEntity)
+	send("collaudo-x", "restricted", http.StatusAccepted)
 	got := func() string {
 		return p.one("select i.exposure || ' ' || coalesce(pf.name, '-') || ' ' || i.addresses::text from installations i join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id left join platforms pf on pf.id = i.platform_id where i.tenant_id = $1 and e.name = 'collaudo-x'")
 	}

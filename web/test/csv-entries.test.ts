@@ -1,7 +1,8 @@
 // Importazione CSV delle voci del catalogo: `pnpm test` (node:test).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { csvToItems, mergeItems, parseCsv } from "../src/pages/configEditors/csvEntries.ts";
+import { csvToItems, mergeItems } from "../src/pages/configEditors/csvEntries.ts";
+import { parseCsv } from "../src/lib/csv.ts";
 
 test("virgolette, separatore e righe vuote", () => {
   assert.deepEqual(parseCsv('a;b\n"x;y";"ha ""virgolette"""\n\n'), [

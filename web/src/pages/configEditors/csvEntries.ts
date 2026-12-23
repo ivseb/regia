@@ -1,44 +1,11 @@
 // Importazione delle voci di un catalogo da CSV (colonne key,title,text,category,method).
 // Funzioni pure, senza interfaccia: l'anteprima e l'applicazione alla bozza stanno in CatalogEditor.
 import type { CatalogItem } from "../../api/requirementsApi";
+import { parseCsv } from "../../lib/csv.ts";
 
 export type CsvRow = { line: number; item: CatalogItem; error?: "key" | "title" | "method" };
 export const CSV_COLUMNS = ["key", "title", "text", "category", "method"] as const;
 type Col = (typeof CSV_COLUMNS)[number];
-
-/** Legge un CSV con virgolette; il separatore (virgola, punto e virgola o tab) si riconosce dalla prima riga. */
-export function parseCsv(src: string): string[][] {
-  const text = src.replace(/^﻿/, "");
-  const first = text.split(/\r?\n/, 1)[0] ?? "";
-  const sep = [",", ";", "\t"].map((s) => [s, first.split(s).length] as const).sort((a, b) => b[1] - a[1])[0][0];
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === sep) {
-      row.push(cell);
-      cell = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
-      row.push(cell);
-      cell = "";
-      if (row.some((c) => c.trim() !== "")) rows.push(row);
-      row = [];
-    } else cell += ch;
-  }
-  row.push(cell);
-  if (row.some((c) => c.trim() !== "")) rows.push(row);
-  return rows;
-}
 
 /** Le voci del CSV. La prima riga può essere l'intestazione (se contiene «key» o «title»); senza, l'ordine è quello delle colonne. */
 export function csvToItems(src: string): CsvRow[] {

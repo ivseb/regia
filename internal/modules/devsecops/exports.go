@@ -334,4 +334,5 @@ type (
 	VerifyInput     = hosting.VerifyInput
 	BlockInput      = hosting.BlockInput
 	DescribeInput   = hosting.DescribeInput
+	SheetInput      = hosting.SheetInput
 )

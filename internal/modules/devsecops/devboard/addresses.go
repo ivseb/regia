@@ -36,7 +36,8 @@ func checkExposure(e string) error {
 	return nil
 }
 
-func cleanURL(u string) (string, error) {
+// CleanURL controlla un indirizzo scritto da una persona e lo rende pronto da salvare; vuoto resta vuoto.
+func CleanURL(u string) (string, error) {
 	if u = strings.TrimSpace(u); u != "" && vulns.CleanURL(u) == "" {
 		return "", engine.InvalidValue("url", "l'indirizzo deve cominciare con http:// o https://")
 	}
@@ -49,7 +50,7 @@ func (in *InstallationInput) describes() bool {
 
 func (in *InstallationInput) check() error {
 	if in.URL != nil {
-		u, err := cleanURL(*in.URL)
+		u, err := CleanURL(*in.URL)
 		if err != nil {
 			return err
 		}
@@ -72,7 +73,7 @@ func (in *InstallationInput) check() error {
 	}
 	list := make([]Address, 0, len(*in.Addresses))
 	for _, a := range *in.Addresses {
-		u, err := cleanURL(a.URL)
+		u, err := CleanURL(a.URL)
 		if err != nil {
 			return err
 		}

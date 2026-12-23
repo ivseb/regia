@@ -17,6 +17,8 @@ func (s *Server) reachRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/reach", shared.InTenant(s.reachMap))
 	mux.HandleFunc("GET /api/v1/devsecops/reach/missing", shared.InTenant(s.reachMissing))
 	mux.HandleFunc("POST /api/v1/devsecops/reach/missing", shared.InTenant(s.reachDescribe))
+	mux.HandleFunc("GET /api/v1/devsecops/reach/sheet", shared.InTenant(s.reachSheet))
+	mux.HandleFunc("POST /api/v1/devsecops/reach/sheet", shared.InTenant(s.reachFillSheet))
 	mux.HandleFunc("GET /api/v1/devsecops/platforms", shared.InTenant(s.platformList))
 	mux.HandleFunc("POST /api/v1/devsecops/platforms", shared.InTenant(s.platformSave))
 	mux.HandleFunc("PUT /api/v1/devsecops/platforms/{id}", shared.InTenant(s.platformSave))
@@ -66,6 +68,27 @@ func (s *Server) reachDescribe(w http.ResponseWriter, r *http.Request, p *auth.P
 	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
 		n, err := s.DevSecOps.Describe(r.Context(), tx, shared.ActorOf(r, p), in)
 		return countOut{Count: n}, err
+	})
+}
+
+// reachSheet dà le righe del foglio di calcolo da compilare: ogni installazione visibile con ciò che si sa già.
+func (s *Server) reachSheet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.DevSecOps.Sheet(r.Context(), tx, shared.ActorOf(r, p))
+	})
+}
+
+// Un foglio con il massimo delle righe ammesse sta largo in questo limite.
+const maxSheetBody = 8 << 20
+
+// reachFillSheet legge le righe del foglio compilato e dice che cosa cambierebbe, quali righe non si possono usare e quali piattaforme nascerebbero. Con `confirm` lo scrive. Una cella vuota non cambia niente.
+func (s *Server) reachFillSheet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.SheetInput
+	if !shared.DecodeJSONLimit(w, r, &in, maxSheetBody) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.DevSecOps.FillFromSheet(r.Context(), tx, shared.ActorOf(r, p), in)
 	})
 }
 
