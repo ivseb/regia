@@ -24,6 +24,11 @@ async function shot(page: Page, name: string, width = 1440) {
   await page.setViewportSize({ width, height: 960 });
   const desk = page.getByTestId("guided-desk");
   expect(await desk.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThan(2);
+  // Le risposte pronte le scrive il modello: anche una lunga resta dentro il suo pulsante.
+  const cut = await desk
+    .locator(".btn")
+    .evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth + 1).length);
+  expect(cut).toBe(0);
   await page.screenshot({ path: test.info().outputPath(name + ".png"), animations: "disabled" });
 }
 
@@ -120,7 +125,7 @@ test("Racconto · se l’AI non risponde il testo resta e si finisce a mano o ri
   down = false;
   await desk.getByTestId("talk-send").click();
   await expect(desk.getByTestId("talk-question")).toHaveText("Quante telefonate sono, più o meno?");
-  await desk.getByTestId("talk-choices").getByRole("button", { name: "Decine al giorno" }).click();
+  await desk.getByTestId("talk-choices").getByRole("button", { name: "Decine al giorno", exact: true }).click();
   await expect(desk.getByTestId("guide-preview")).toContainText("Decine al giorno");
   await desk.getByText("Basta così, vai all’invio").click();
   await desk.getByText("Conferma e crea").click();

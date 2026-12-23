@@ -69,7 +69,7 @@ func interviewRules(req ai.Request) (Step, bool) {
 	missing := slices.IndexFunc(in.Form, func(q interview.Question) bool { return q.Required && in.Filled[q.Key] == "" && form[q.Key] == "" })
 	switch {
 	case in.Filled["weight"] == "" && fields["weight"] == "":
-		question, about, choices = "Quante telefonate sono, più o meno?", "weight", []string{"Qualcuna al giorno", "Decine al giorno"}
+		question, about, choices = "Quante telefonate sono, più o meno?", "weight", []string{"Qualcuna al giorno", "Decine al giorno", "Decine al giorno, molte di più dopo le grandinate e nei primi giorni di ogni mese"}
 	case missing >= 0:
 		q := in.Form[missing]
 		question, about, choices = q.Label+"?", q.Key, q.Options

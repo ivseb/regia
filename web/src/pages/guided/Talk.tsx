@@ -127,7 +127,7 @@ export function Talk({
                 <button
                   key={c}
                   type="button"
-                  className="btn"
+                  className="btn max-w-full text-left whitespace-normal"
                   disabled={busy}
                   onClick={() => talk.mutate({ text: c, file })}
                 >
