@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"regia/internal/devtools/fakeai"
+	"regia/internal/engine"
+	"regia/internal/modules/devsecops"
 )
 
 const (
@@ -32,7 +34,7 @@ func TestReachFromInternet(t *testing.T) {
 		run  func(*testing.T)
 	}{
 		{"finché non si sa", p.reachUnknown}, {"piattaforme", p.platforms}, {"proposte da confermare", p.describe}, {"percorso", p.path},
-		{"protezione che ferma", p.shield}, {"rischio accettato senza più protezione", p.lostShield}, {"chi può", p.reachPermissions},
+		{"protezione che ferma", p.shield}, {"prova che scade", p.retest}, {"una sola installazione", p.oneInstallation}, {"rischio accettato senza più protezione", p.lostShield}, {"chi può", p.reachPermissions},
 		{"dichiarato dalla pipeline", p.declared}, {"consiglio dell'AI", p.advice},
 	} {
 		t.Run(s.name, func(t *testing.T) { p.e.retarget(t); s.run(t) })
@@ -256,6 +258,62 @@ func (p *postureEnv) declared(t *testing.T) {
 	}
 	send("collaudo-x", "aperta", http.StatusUnprocessableEntity)
 	send("collaudo-x", "restricted", http.StatusAccepted)
+// retest: prima un avviso solo a chi l'ha provata, poi uno a tutta la sicurezza. Mai due volte, e da capo dopo una prova.
+func (p *postureEnv) retest(t *testing.T) {
+	svc, notices := devsecops.Register(engine.New(), nil), func(event string) string {
+		return p.one("select count(*)::text from notifications where tenant_id = $1 and payload ->> 'event' = '" + event + "'")
+	}
+	run := func() {
+		t.Helper()
+		if _, err := svc.CheckVulnerabilities(t.Context(), p.e.d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run()
+	if got := notices("protection_soon"); got != "0" {
+		t.Fatalf("una prova appena fatta non si segnala: %s avvisi", got)
+	}
+	p.exec(t, "update protections set verified_at = current_date - 175 where tenant_id = $1")
+	run()
+	run()
+	if got := notices("protection_soon"); got != "1" {
+		t.Errorf("prova in scadenza: %s avvisi, atteso uno solo a chi l'ha provata", got)
+	}
+	if x := postureList(p.e.a.dso.do("GET", protectionsPath, nil, http.StatusOK), "items")[0]; x["soon"] != true || x["works"] != true {
+		t.Errorf("la pagina non dice che la prova sta per scadere: %v", x)
+	}
+	p.exec(t, "update protections set verified_at = current_date - 181 where tenant_id = $1")
+	run()
+	ended := notices("protection_ended")
+	run()
+	if ended == "0" || notices("protection_ended") != ended {
+		t.Errorf("prova scaduta: %s avvisi, poi %s", ended, notices("protection_ended"))
+	}
+	id := p.one("select id::text from protections where tenant_id = $1")
+	p.e.a.dso.do("POST", protectionsPath+"/"+id+"/verify", map[string]any{"note": "Riprovata"}, http.StatusOK)
+	if got := p.one("select retest_notice from protections where tenant_id = $1"); got != "" {
+		t.Errorf("dopo una prova nuova si ricomincia da capo: %q", got)
+	}
+}
+
+// oneInstallation: una protezione può stare davanti a una sola installazione, senza la piattaforma.
+func (p *postureEnv) oneInstallation(t *testing.T) {
+	dso, inst := p.e.a.dso, p.installation()
+	body := map[string]any{"name": "Accesso", "kind": "access", "mode": "block", "installations": []string{inst}}
+	id := dso.do("POST", protectionsPath, body, http.StatusOK)["id"].(string)
+	for _, x := range postureList(dso.do("GET", protectionsPath, nil, http.StatusOK), "items") {
+		if x["id"] != id {
+			continue
+		}
+		c := x["chosen"].([]any)
+		if len(c) != 1 || c[0].(map[string]any)["id"] != inst || c[0].(map[string]any)["application"] == "" || c[0].(map[string]any)["service"] != p.webSvc || x["applications"] != 1.0 {
+			t.Errorf("l'installazione scelta non si riconosce: %v", x)
+		}
+	}
+	dso.do("DELETE", protectionsPath+"/"+id, nil, http.StatusOK)
+	p.exec(t, "delete from protections where tenant_id = $1 and id = '"+id+"'")
+}
+
 	got := func() string {
 		return p.one("select i.exposure || ' ' || coalesce(pf.name, '-') || ' ' || i.addresses::text from installations i join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id left join platforms pf on pf.id = i.platform_id where i.tenant_id = $1 and e.name = 'collaudo-x'")
 	}

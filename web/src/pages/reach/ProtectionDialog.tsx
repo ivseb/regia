@@ -6,9 +6,10 @@ import { Select } from "../../components/select";
 import { ErrorNote } from "../../components/ui";
 import { Dialog } from "../../components/work-ui";
 import { useT } from "../../i18n/react";
-import { PROTECTION_KINDS, reachApi, type Protection, type ProtectionInput } from "../../api/reachApi";
+import { PROTECTION_KINDS, reachApi, type Chosen, type Protection, type ProtectionInput } from "../../api/reachApi";
 import { usePlatforms, useReload } from "./data";
 import { FormActions, Labelled } from "./parts";
+import { SingleInstallations } from "./SingleInstallations";
 
 const EVERY = [30, 90, 180, 365];
 const EMPTY: ProtectionInput = {
@@ -85,7 +86,7 @@ export function ProtectionDialog({ p, onClose }: { p?: Protection; onClose: () =
             </Select>
           </Labelled>
         </div>
-        <Behind v={v} set={set} />
+        <Behind v={v} set={set} chosen={p?.chosen ?? []} />
         <More v={v} set={set} />
         <ErrorNote error={save.error} />
         <FormActions busy={save.isPending} ready={!!v.name.trim()} onClose={onClose} />
@@ -96,7 +97,7 @@ export function ProtectionDialog({ p, onClose }: { p?: Protection; onClose: () =
 
 type Fields = { v: ProtectionInput; set: (x: Partial<ProtectionInput>) => void };
 
-function Behind({ v, set }: Fields) {
+function Behind({ v, set, chosen }: Fields & { chosen: Chosen[] }) {
   const t = useT();
   const q = usePlatforms();
   const items = q.data?.items ?? [];
@@ -117,9 +118,7 @@ function Behind({ v, set }: Fields) {
           </span>
         </label>
       ))}
-      {v.installations.length > 0 && (
-        <span className="text-[13px]">{t("reach.pr.kept", { count: v.installations.length })}</span>
-      )}
+      <SingleInstallations ids={v.installations} known={chosen} onChange={(installations) => set({ installations })} />
     </fieldset>
   );
 }

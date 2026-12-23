@@ -58,6 +58,8 @@ Un firewall o un filtro delle richieste web può dare tempo. Conta solo se **blo
 - Un problema già usato in attacchi non si considera mai fermato: chi attacca prova anche ad aggirare la protezione.
 - Quando la prova invecchia, la protezione smette di contare: tornano la priorità e la scadenza di prima. Se nel frattempo si era accettato un rischio per via di quella protezione, la sintesi chiede di decidere di nuovo.
 
+- Una protezione può stare davanti a intere piattaforme o a **singole installazioni**, scelte cercando l'applicazione o l'indirizzo.
+- Prima che la prova scada, con lo stesso preavviso delle eccezioni (14 giorni se non si cambia), arriva un avviso a chi l'ha fatta; se non fa più sicurezza, a tutti quelli che la fanno. Alla scadenza arriva a tutta la sicurezza. Gli avvisi riguardano solo le protezioni che fermano almeno un problema.
 ## Le mie applicazioni
 
 La pagina di chi risponde di un'applicazione, in **DevSecOps → Le mie applicazioni**: che cosa ha chiesto la sicurezza (con la risposta lì accanto), che cosa scade e che cosa manca, applicazione per applicazione. La vede chi guida un team proprietario, anche senza il permesso di leggere le vulnerabilità di tutti; serve comunque quello di leggere gli elementi.

@@ -59,9 +59,14 @@ type closureNotice struct {
 	Accepted bool   `json:"accepted"`
 }
 
+// SecurityPeople sono le persone che fanno sicurezza per tutta l'organizzazione.
+func SecurityPeople(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	return vulnsql.New(tx).SecurityPeople(ctx)
+}
+
 // tellSecurity avvisa chi fa sicurezza, tranne chi ha dichiarato, che c'è una conferma da dare.
 func (s *Service) tellSecurity(ctx context.Context, tx pgx.Tx, actor engine.Actor, app string) error {
-	people, err := vulnsql.New(tx).SecurityPeople(ctx)
+	people, err := SecurityPeople(ctx, tx)
 	if err != nil {
 		return err
 	}

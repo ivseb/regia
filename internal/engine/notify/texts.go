@@ -164,6 +164,8 @@ func textsRisks() map[string]i18n.Msg {
 		"notify.vuln.closure_waiting":         {It: "{actor} dice che un problema di {key} non conta: serve la tua conferma", En: "{actor} says a problem in {key} does not count: your confirmation is needed"},
 		"notify.vuln.closure_decided":         {It: "{actor} ha risposto sul problema di {key} che avevi dichiarato non contare", En: "{actor} answered about the problem in {key} you had said does not count"},
 		"notify.vuln.security_report":         {It: "Il report «Sicurezza in sintesi» di questo mese è pronto", En: "This month's “Security at a glance” report is ready"},
+		"notify.vuln.protection_soon":         {It: "La prova della protezione «{protection}» scade il {until}: riprovala, o smette di contare", En: "The test of protection “{protection}” expires on {until}: test it again, or it stops counting"},
+		"notify.vuln.protection_ended":        {It: "La prova della protezione «{protection}» è scaduta il {until}: i problemi che fermava sono tornati urgenti", En: "The test of protection “{protection}” expired on {until}: the problems it stopped are urgent again"},
 		"notify.vuln.security_answer":         {It: "È arrivata la risposta che avevi chiesto su {key}", En: "The answer you asked for on {key} has arrived"},
 		"notify.vuln":                         {It: "Vulnerabilità su {key}", En: "Vulnerabilities on {key}"},
 		"notify.other":                        {It: "{kind} su {key}", En: "{kind} on {key}"},

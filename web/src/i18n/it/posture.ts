@@ -337,6 +337,9 @@ export default {
     "<f>Ti hanno chiesto</f> qualcosa sulla sicurezza di {key}: rispondi da «Le mie applicazioni» · {actor}",
   "posture.notif.answer": "{actor} ha risposto alla tua domanda sulla sicurezza di {key}",
   "posture.notif.monthly": "Il report «Sicurezza in sintesi» di questo mese è pronto",
+  "posture.notif.retestSoon": "La prova della protezione «{name}» scade il {date}: riprovala, o smette di contare",
+  "posture.notif.retestEnded":
+    "La prova della protezione «{name}» è scaduta il {date}: i problemi che fermava sono tornati urgenti",
   "posture.l.closures": {
     one: "problema dichiarato senza effetti aspetta una seconda persona",
     other: "problemi dichiarati senza effetti aspettano una seconda persona",

@@ -32,6 +32,7 @@ type Service struct {
 // Ogni voce è una dipendenza all'indietro: toglierne una è un miglioramento.
 type Upstream interface {
 	RecomputeDora(ctx context.Context, tx pgx.Tx, full bool) (RecomputeReport, error)
+	NoticeProtections(ctx context.Context, tx pgx.Tx, days int) (int, error)
 }
 
 // New compone il servizio con quelli dei pacchetti su cui si appoggia.

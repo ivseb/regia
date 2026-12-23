@@ -19,6 +19,7 @@ var Protections = struct {
 	ArchivedAt   Column
 	CreatedAt    Column
 	UpdatedAt    Column
+	RetestNotice Column
 }{
 	TableName:    "protections",
 	TenantID:     Column{"tenant_id", "uuid", false},
@@ -35,4 +36,5 @@ var Protections = struct {
 	ArchivedAt:   Column{"archived_at", "timestamp with time zone", true},
 	CreatedAt:    Column{"created_at", "timestamp with time zone", false},
 	UpdatedAt:    Column{"updated_at", "timestamp with time zone", false},
+	RetestNotice: Column{"retest_notice", "text", false},
 }

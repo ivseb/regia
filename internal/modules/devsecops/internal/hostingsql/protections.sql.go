@@ -113,6 +113,54 @@ func (q *Queries) ProtectionBlocks(ctx context.Context) ([]ProtectionBlocksRow, 
 	return items, nil
 }
 
+const protectionChosen = `-- name: ProtectionChosen :many
+select t.protection_id::text as protection_id, i.id::text as id, coalesce(ae.title, s.name)::text as application, s.name as service, e.name as environment, coalesce(i.url, '')::text as url
+from protection_targets t
+join installations i on i.tenant_id = t.tenant_id and i.id = t.installation_id
+join services s on s.tenant_id = i.tenant_id and s.id = i.service_id
+join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id
+left join elements ae on ae.tenant_id = s.tenant_id and ae.id = s.application_element_id
+where ae.id is null or ae.confidential_root_id is null or conf_viewer_ok(ae.confidential_root_id)
+order by lower(coalesce(ae.title, s.name)), e.name
+`
+
+type ProtectionChosenRow struct {
+	ProtectionID string
+	ID           string
+	Application  string
+	Service      string
+	Environment  string
+	Url          string
+}
+
+// Le installazioni scelte una per una, con il nome per riconoscerle. Quelle di un'applicazione riservata non si nominano.
+func (q *Queries) ProtectionChosen(ctx context.Context) ([]ProtectionChosenRow, error) {
+	rows, err := q.db.Query(ctx, protectionChosen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProtectionChosenRow{}
+	for rows.Next() {
+		var i ProtectionChosenRow
+		if err := rows.Scan(
+			&i.ProtectionID,
+			&i.ID,
+			&i.Application,
+			&i.Service,
+			&i.Environment,
+			&i.Url,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const protectionInsert = `-- name: ProtectionInsert :one
 insert into protections (name, kind, mode, team_id, note, verify_days)
 values ($1, $2, $3, $4::uuid, $5, $6) returning id::text
@@ -197,7 +245,8 @@ func (q *Queries) ProtectionUnblock(ctx context.Context, arg ProtectionUnblockPa
 
 const protectionUpdate = `-- name: ProtectionUpdate :execrows
 update protections set name = $1, kind = $2, mode = $3, team_id = $4::uuid, note = $5,
-  verify_days = $6, updated_at = now()
+  verify_days = $6, updated_at = now(),
+  retest_notice = case when mode = $3 and verify_days = $6 then retest_notice else '' end
 where id::text = $7::text and archived_at is null
 `
 
@@ -228,7 +277,7 @@ func (q *Queries) ProtectionUpdate(ctx context.Context, arg ProtectionUpdatePara
 }
 
 const protectionVerify = `-- name: ProtectionVerify :execrows
-update protections set verified_at = $1::date, verified_by = $2::uuid, verified_note = $3, updated_at = now()
+update protections set verified_at = $1::date, verified_by = $2::uuid, verified_note = $3, retest_notice = '', updated_at = now()
 where id::text = $4::text and archived_at is null
 `
 
@@ -256,6 +305,8 @@ const protections = `-- name: Protections :many
 select p.id::text as id, p.name, p.kind, p.mode, coalesce(p.team_id::text, '')::text as team_id, coalesce(t.name, '')::text as team, p.note,
   p.verified_at, coalesce(m.display_name, '')::text as verified_by, p.verified_note, p.verify_days,
   protection_works(p.mode, p.archived_at, p.verified_at, p.verify_days) as works,
+  -- Il calendario è quello del database, come per works: le due risposte non si contraddicono.
+  coalesce(p.verified_at + p.verify_days < current_date + $1::int, false)::boolean as ending,
   coalesce((select array_agg(x.platform_id::text) from protection_targets x where x.tenant_id = p.tenant_id and x.protection_id = p.id and x.platform_id is not null), '{}')::text[] as platforms,
   coalesce((select array_agg(x.installation_id::text) from protection_targets x where x.tenant_id = p.tenant_id and x.protection_id = p.id and x.installation_id is not null), '{}')::text[] as installations,
   (select count(distinct ae.id) from protection_targets x join installations i on i.tenant_id = x.tenant_id and (i.id = x.installation_id or i.platform_id = x.platform_id) and i.retired_at is null
@@ -282,13 +333,14 @@ type ProtectionsRow struct {
 	VerifiedNote  string
 	VerifyDays    int32
 	Works         bool
+	Ending        bool
 	Platforms     []string
 	Installations []string
 	Applications  int32
 }
 
-func (q *Queries) Protections(ctx context.Context) ([]ProtectionsRow, error) {
-	rows, err := q.db.Query(ctx, protections)
+func (q *Queries) Protections(ctx context.Context, noticeDays int32) ([]ProtectionsRow, error) {
+	rows, err := q.db.Query(ctx, protections, noticeDays)
 	if err != nil {
 		return nil, err
 	}
@@ -309,9 +361,57 @@ func (q *Queries) Protections(ctx context.Context) ([]ProtectionsRow, error) {
 			&i.VerifiedNote,
 			&i.VerifyDays,
 			&i.Works,
+			&i.Ending,
 			&i.Platforms,
 			&i.Installations,
 			&i.Applications,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const takeRetestNotices = `-- name: TakeRetestNotices :many
+with due as (
+  select p.id, p.verified_at + p.verify_days < current_date as ended from protections p
+  where p.archived_at is null and p.mode = 'block' and p.verified_at is not null
+    and exists (select 1 from protection_blocks b where b.tenant_id = p.tenant_id and b.protection_id = p.id)
+    and case when p.verified_at + p.verify_days < current_date then p.retest_notice <> 'ended'
+      else p.retest_notice = '' and p.verified_at + p.verify_days < current_date + $1::int end
+  for update
+)
+update protections p set retest_notice = case when due.ended then 'ended' else 'soon' end from due where p.id = due.id
+returning p.name, due.ended::boolean as ended, (p.verified_at + p.verify_days)::date as until, coalesce(p.verified_by::text, '')::text as verified_by
+`
+
+type TakeRetestNoticesRow struct {
+	Name       string
+	Ended      bool
+	Until      time.Time
+	VerifiedBy string
+}
+
+// Le protezioni da riprovare di cui non si è ancora detto, segnate come dette. Conta solo una protezione che ferma
+// qualcosa: per le altre non cambia nessuna priorità.
+func (q *Queries) TakeRetestNotices(ctx context.Context, days int32) ([]TakeRetestNoticesRow, error) {
+	rows, err := q.db.Query(ctx, takeRetestNotices, days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TakeRetestNoticesRow{}
+	for rows.Next() {
+		var i TakeRetestNoticesRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Ended,
+			&i.Until,
+			&i.VerifiedBy,
 		); err != nil {
 			return nil, err
 		}

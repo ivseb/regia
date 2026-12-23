@@ -562,6 +562,16 @@ export function Describe({ n }: { n: Notification }) {
           );
         case "security_report":
           return <>{t("posture.notif.monthly")}</>;
+        case "protection_soon":
+        case "protection_ended":
+          return (
+            <>
+              {t(p.event === "protection_soon" ? "posture.notif.retestSoon" : "posture.notif.retestEnded", {
+                name: str(p.protection),
+                date: str(p.until),
+              })}
+            </>
+          );
         case "vuln_plan_step_late":
           return (
             <Rich
@@ -768,6 +778,10 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         </Link>
       ) : n.kind === "vulnerability" && str(n.payload.event) === "security_ask" ? (
         <Link to="/my-applications" className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
+      ) : n.kind === "vulnerability" && ["protection_soon", "protection_ended"].includes(str(n.payload.event)) ? (
+        <Link to="/devsecops/reach" search={{ view: "protections" }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
       ) : n.kind === "vulnerability" &&

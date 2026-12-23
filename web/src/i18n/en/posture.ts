@@ -338,6 +338,9 @@ export default {
     "<f>You have been asked</f> something about the security of {key}: answer from “My applications” · {actor}",
   "posture.notif.answer": "{actor} answered your question about the security of {key}",
   "posture.notif.monthly": "This month's “Security at a glance” report is ready",
+  "posture.notif.retestSoon": "The test of protection “{name}” expires on {date}: test it again, or it stops counting",
+  "posture.notif.retestEnded":
+    "The test of protection “{name}” expired on {date}: the problems it stopped are urgent again",
   "posture.l.closures": {
     one: "problem declared harmless is waiting for a second person",
     other: "problems declared harmless are waiting for a second person",

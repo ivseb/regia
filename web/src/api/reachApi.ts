@@ -135,10 +135,13 @@ export type ProtectionInput = {
   platforms: string[];
   installations: string[];
 };
+export type Chosen = { id: string; application: string; service: string; environment: string; url: string };
 export type Protection = ProtectionInput & {
   id: string;
   team: string;
   works: boolean;
+  /** Vale ancora, ma la prova sta per scadere. */
+  soon: boolean;
   state: "" | "watching" | "never" | "expired";
   verified_at: string;
   verified_by: string;

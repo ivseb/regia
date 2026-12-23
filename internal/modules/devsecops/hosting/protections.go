@@ -43,20 +43,33 @@ type Block struct {
 	At   time.Time `json:"at"`
 }
 
+// Chosen è un'installazione scelta da sola, con ciò che serve a riconoscerla.
+type Chosen struct {
+	ID          string `json:"id"`
+	Application string `json:"application"`
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	URL         string `json:"url"`
+}
+
 // Protection è una protezione con il suo stato di oggi.
 type Protection struct {
 	ID string `json:"id"`
 	ProtectionInput
 	Team string `json:"team"`
 	// Works: blocca, ed è stata provata di recente. State dice perché no: watching, never, expired.
-	Works        bool    `json:"works"`
-	State        string  `json:"state"`
+	Works bool   `json:"works"`
+	State string `json:"state"`
+	// Soon: vale ancora, ma la prova sta per scadere.
+	Soon         bool    `json:"soon"`
 	VerifiedAt   string  `json:"verified_at"`
 	VerifiedBy   string  `json:"verified_by"`
 	VerifiedNote string  `json:"verified_note"`
 	ValidUntil   string  `json:"valid_until"`
 	Applications int     `json:"applications"`
 	Blocks       []Block `json:"blocks"`
+	// Chosen: le installazioni scelte una per una che chi guarda può vedere.
+	Chosen []Chosen `json:"chosen"`
 }
 
 // ProtectionList è l'elenco delle protezioni.
@@ -70,8 +83,12 @@ func (s *Service) Protections(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if !readsProtections(actor) {
 		return nil, engine.ErrForbidden
 	}
+	pol, err := vulns.LoadVulnPolicy(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	q := hostingsql.New(tx)
-	rows, err := q.Protections(ctx)
+	rows, err := q.Protections(ctx, int32(pol.ExceptionNoticeDays))
 	if err != nil {
 		return nil, err
 	}
@@ -79,12 +96,16 @@ func (s *Service) Protections(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	if err != nil {
 		return nil, err
 	}
+	chosen, err := q.ProtectionChosen(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := &ProtectionList{Items: make([]Protection, len(rows)), CanManage: secures(actor)}
 	at := map[string]int{}
 	for i, r := range rows {
 		at[r.ID] = i
-		p := Protection{ID: r.ID, Team: r.Team, Works: r.Works, VerifiedAt: dayText(r.VerifiedAt), VerifiedBy: r.VerifiedBy, VerifiedNote: r.VerifiedNote,
-			Applications: int(r.Applications), Blocks: []Block{},
+		p := Protection{ID: r.ID, Team: r.Team, Works: r.Works, Soon: r.Works && r.Ending, VerifiedAt: dayText(r.VerifiedAt), VerifiedBy: r.VerifiedBy, VerifiedNote: r.VerifiedNote,
+			Applications: int(r.Applications), Blocks: []Block{}, Chosen: []Chosen{},
 			ProtectionInput: ProtectionInput{Name: r.Name, Kind: r.Kind, Mode: r.Mode, TeamID: r.TeamID, Note: r.Note, VerifyDays: int(r.VerifyDays),
 				Platforms: r.Platforms, Installations: r.Installations}}
 		if r.VerifiedAt != nil {
@@ -96,6 +117,11 @@ func (s *Service) Protections(ctx context.Context, tx pgx.Tx, actor engine.Actor
 	for _, b := range blocks {
 		if i, ok := at[b.ProtectionID]; ok {
 			out.Items[i].Blocks = append(out.Items[i].Blocks, Block{CVE: b.Cve, Note: b.Note, By: b.DeclaredBy, At: b.DeclaredAt.Time})
+		}
+	}
+	for _, c := range chosen {
+		if i, ok := at[c.ProtectionID]; ok {
+			out.Items[i].Chosen = append(out.Items[i].Chosen, Chosen{ID: c.ID, Application: c.Application, Service: c.Service, Environment: c.Environment, URL: c.Url})
 		}
 	}
 	return out, nil

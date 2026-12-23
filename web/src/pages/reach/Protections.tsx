@@ -46,14 +46,14 @@ function ProtectionRow({ p, canManage, onEdit }: { p: Protection; canManage: boo
   const [verifying, setVerifying] = useState(false);
   const [removing, setRemoving] = useState(false);
   const state = p.works
-    ? t("reach.pr.works", { date: giorno(p.valid_until) })
+    ? t(p.soon ? "reach.pr.soon" : "reach.pr.works", { date: giorno(p.valid_until) })
     : t(`reach.pr.state.${p.state || "never"}`, { date: giorno(p.valid_until) });
   return (
     <li className="flex flex-col gap-2 border-b border-hair py-3" data-testid="reach-protection">
       <div className="flex flex-col gap-2 md:flex-row md:items-start md:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="font-semibold">{p.name}</span>
-          <span className={p.works ? "text-ok" : "text-flag"}>{state}</span>
+          <span className={p.works && !p.soon ? "text-ok" : "text-flag"}>{state}</span>
           <span>{p.applications ? t("reach.pr.covers", { count: p.applications }) : t("reach.pr.coversNone")}</span>
           {p.verified_at && (
             <span className="text-[13px] [overflow-wrap:anywhere] text-muted">
@@ -69,7 +69,7 @@ function ProtectionRow({ p, canManage, onEdit }: { p: Protection; canManage: boo
             {p.mode === "block" && !verifying && (
               <button
                 type="button"
-                className={`btn ${p.works ? "" : "btn-primary"}`}
+                className={`btn ${p.works && !p.soon ? "" : "btn-primary"}`}
                 onClick={() => setVerifying(true)}
               >
                 {t("reach.pr.verify")}

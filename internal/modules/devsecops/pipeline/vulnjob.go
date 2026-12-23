@@ -33,6 +33,7 @@ type VulnReport struct {
 	NoRecipients      int `json:"no_recipients"`
 	StatementsEnded   int `json:"statements_ended"`
 	LateSteps         int `json:"late_steps"`
+	ProtectionNotices int `json:"protection_notices"`
 }
 
 func (r *VulnReport) add(o VulnReport) {
@@ -44,10 +45,11 @@ func (r *VulnReport) add(o VulnReport) {
 	r.NoRecipients += o.NoRecipients
 	r.StatementsEnded += o.StatementsEnded
 	r.LateSteps += o.LateSteps
+	r.ProtectionNotices += o.ProtectionNotices
 }
 
 func (r VulnReport) total() int {
-	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded + r.LateSteps
+	return r.Recomputed + r.ExpiredExceptions + r.ExceptionNotices + r.Notifications + r.StatementsEnded + r.LateSteps + r.ProtectionNotices
 }
 
 // RunVulnerabilities esegue il job a intervalli finché ctx non è chiuso.
@@ -63,7 +65,7 @@ func (s *Service) RunVulnerabilities(ctx context.Context, d *db.DB, interval tim
 			log.Warn("scadenze e escalation delle vulnerabilità", "error", err)
 		} else if rep.total() > 0 {
 			log.Info("scadenze e escalation delle vulnerabilità", "recomputed", rep.Recomputed, "expired_exceptions", rep.ExpiredExceptions,
-				"exception_notices", rep.ExceptionNotices, "notifications", rep.Notifications, "findings", rep.Findings, "no_recipients", rep.NoRecipients, "statements_ended", rep.StatementsEnded, "late_steps", rep.LateSteps)
+				"exception_notices", rep.ExceptionNotices, "notifications", rep.Notifications, "findings", rep.Findings, "no_recipients", rep.NoRecipients, "statements_ended", rep.StatementsEnded, "late_steps", rep.LateSteps, "protection_notices", rep.ProtectionNotices)
 		}
 	}
 	if err := s.RealignUndeployed(ctx, d); err != nil {
@@ -145,6 +147,10 @@ func (s *Service) CheckVulnerabilitiesTenant(ctx context.Context, tx pgx.Tx) (Vu
 	}
 	// Tappe dei piani di rimedio scadute e non fatte: un avviso al responsabile, una volta per tappa.
 	if rep.LateSteps, err = s.NoticeLateSteps(ctx, tx); err != nil {
+		return rep, err
+	}
+	// Protezioni la cui prova scade: chi fa sicurezza le riprova prima che le priorità risalgano.
+	if rep.ProtectionNotices, err = s.Upstream.NoticeProtections(ctx, tx, pol.ExceptionNoticeDays); err != nil {
 		return rep, err
 	}
 	// Dichiarazioni di triage scadute: i finding tornano da correggere (e ne ricalcola le scadenze).
