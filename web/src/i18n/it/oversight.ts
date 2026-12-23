@@ -114,14 +114,6 @@ export default {
   "oversight.plans": "Rilasci pianificati",
   "oversight.teams": "Team responsabili",
   "oversight.missingTeams": "Senza team",
-  "oversight.firstSend": "Primo invio",
-  "oversight.second": "Prima del rilascio",
-  "oversight.third": "Solo dopo la verifica",
-  "oversight.send": "Prova il collegamento, invia la scansione periodica e verifica la ricevuta per servizio.",
-  "oversight.verify":
-    "Invia controlli, distinta dei componenti e report della versione. Simula le regole prima di renderle bloccanti.",
-  "oversight.enable":
-    "Abilita le azioni autorizzate per il singolo servizio. Una ricevuta da sola non abilita correzioni automatiche.",
   "oversight.commit": "Richiedi servizio e commit esatti",
   "oversight.checkAge": "Età massima dei controlli in giorni · 0 senza limite",
   "oversight.firstPage": "Prima pagina",

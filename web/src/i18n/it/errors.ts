@@ -41,6 +41,7 @@ export default {
   "errors.impersonation.target": "Questa persona non è attiva o non ha ancora un accesso: non si può simulare.",
   "errors.impersonation.read_only": "Anteprima in sola lettura. Esci dall’anteprima per apportare modifiche.",
   "errors.impersonation.self": "Sei già tu: scegli un'altra persona.",
+  "errors.auth.pipeline_key_only": "Questa chiave serve solo agli invii della pipeline di un'applicazione.",
   "errors.auth.token_read_only": "Il token API è di sola lettura.",
   "errors.auth.rate_limited": "Troppi tentativi: riprova tra qualche minuto.",
   "errors.auth.oidc_disabled": "L'accesso unico non è configurato.",

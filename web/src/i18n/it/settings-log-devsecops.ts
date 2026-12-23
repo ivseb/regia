@@ -168,6 +168,8 @@ export default {
   "settings.audit.action.devsecops.ops_settings": "Limiti delle operazioni modificati",
   "settings.audit.action.devsecops.ops_request": "Operazione richiesta",
   "settings.audit.action.devsecops.ops_status": "Stato di un'operazione aggiornato dal CI",
+  "settings.audit.action.devsecops.pipeline_key.create": "Chiave della pipeline creata",
+  "settings.audit.action.devsecops.pipeline_key.revoke": "Chiave della pipeline tolta",
   "settings.audit.action.devsecops.platform.create": "Piattaforma aggiunta",
   "settings.audit.action.devsecops.platform.update": "Piattaforma modificata",
   "settings.audit.action.devsecops.platform.merge": "Piattaforme unite",

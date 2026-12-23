@@ -13,6 +13,7 @@ import { controlText, expiryNote, InstallRow } from "./items";
 import { LongList } from "./LongList";
 import { DecisionToast, useDecisions, type Decisions } from "./useDecisions";
 import { WaiverDialog } from "./WaiverDialog";
+import { MyConnections } from "../connections/MyConnections";
 import { DueText } from "../reach/ReachMap";
 import { ReachDetail } from "../reach/ReachDetail";
 import { PriorityTag, whyText } from "../reach/parts";
@@ -117,6 +118,7 @@ export function MyApplicationsPage() {
         {o && o.mine.length > 0 && asked.length + busy.length === 0 && (
           <p className="m-0 text-[16px]">{t("posture.m.clear")}</p>
         )}
+        <MyConnections />
         {o && o.mine.length > 0 && (
           <section className="flex flex-col" aria-label={t("posture.m.apps")}>
             <h2 className="m-0 border-b border-hair pb-2 text-[17px] font-bold">{t("posture.m.apps")}</h2>

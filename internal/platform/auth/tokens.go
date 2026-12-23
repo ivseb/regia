@@ -196,6 +196,9 @@ func (s *Service) RevokeToken(ctx context.Context, p *Principal, id string, ip n
 
 // AuthenticateToken risolve un token API in un Principal legato al tenant del token.
 func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*Principal, error) {
+	if strings.HasPrefix(raw, PipelineKeyPrefix) && len(raw) <= 128 {
+		return s.authenticatePipelineKey(ctx, raw)
+	}
 	if !strings.HasPrefix(raw, TokenPrefix) || len(raw) > 128 {
 		return nil, ErrTokenInvalid
 	}

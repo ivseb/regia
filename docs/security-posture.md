@@ -74,6 +74,23 @@ Un firewall o un filtro delle richieste web può dare tempo. Conta solo se **blo
 - Prima che la prova scada, con lo stesso preavviso delle eccezioni (14 giorni se non si cambia), arriva un avviso a chi l'ha fatta; se non fa più sicurezza, a tutti quelli che la fanno. Alla scadenza arriva a tutta la sicurezza. Gli avvisi riguardano solo le protezioni che fermano almeno un problema.
 - Quando la prova invecchia, la protezione smette di contare: tornano la priorità e la scadenza di prima. Se nel frattempo si era accettato un rischio per via di quella protezione, la sintesi chiede di decidere di nuovo.
 
+## Da chi arrivano i dati
+
+La sintesi vale quanto i dati che riceve. In **Configurazione → Collegamenti delle pipeline** ogni applicazione sta in un gruppo:
+
+| Gruppo | Che cosa vuol dire |
+|---|---|
+| Hanno smesso di mandare dati | Arrivavano, e tacciono da più del solito. |
+| Ne mandano una parte | Mancano le vulnerabilità o i rilasci, oppure le vulnerabilità si sono fermate mentre il resto continua. |
+| Mai collegate | Non è mai arrivato niente. |
+| Mandano tutto | Vulnerabilità e rilasci arrivano. |
+
+«Più del solito» si misura sul ritmo di ogni servizio: il doppio dell'intervallo che copre nove invii su dieci, mai meno di 14 giorni né più di un anno. Con meno di tre giorni di invii non c'è ancora un ritmo e si aspettano 180 giorni. I rilasci da soli non contano come fermi, perché sono irregolari: conta il silenzio di tutto, o delle vulnerabilità. Le applicazioni dei fornitori restano a parte, perché la loro pipeline non è nostra.
+
+Quando un'applicazione smette, l'avviso va una volta sola a chi ne risponde; chi si occupa di sicurezza riceve un riassunto, e la sintesi mostra una riga soltanto se c'è qualcosa di fermo. Chi risponde dell'applicazione è avvisato anche quando la chiave della pipeline sta per scadere o è scaduta, se non ce n'è già un'altra.
+
+La guida **Collega un'applicazione** porta in quattro passi dal nulla al primo invio, e serve anche a completare ciò che manca. La usano chi risponde dell'applicazione, solo per le sue, e chi configura DevSecOps.
+
 ## Le mie applicazioni
 
 La pagina di chi risponde di un'applicazione, in **DevSecOps → Le mie applicazioni**: che cosa ha chiesto la sicurezza (con la risposta lì accanto), che cosa scade e che cosa manca, applicazione per applicazione. La vede chi guida un team proprietario, anche senza il permesso di leggere le vulnerabilità di tutti; serve comunque quello di leggere gli elementi.

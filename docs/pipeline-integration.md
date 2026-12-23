@@ -20,6 +20,8 @@ La strada consigliata, per **tutti** i sistemi di CI, è il comando `regia-ci`: 
 
 ## 1. In Regia: il token
 
+La via più breve è la guida: **Configurazione → Collegamenti delle pipeline → Collega un'applicazione**. Crea una chiave che vale solo per quell'applicazione, prepara le righe per il tuo sistema e aspetta il primo invio, dicendo che cosa è arrivato e che cosa manca. Se invece la stessa pipeline serve più applicazioni, usa un token comune:
+
 1. Crea un membro tecnico con il ruolo **Pipeline** e, con quel membro, un token da **Profilo → Token API** con «Inviare i dati delle pipeline» (`devsecops.write`) e, se la pipeline chiede il gate, «Chiedere il gate di rilascio» (`devsecops.gate`). I dettagli: [Il token API](api.md#il-token-api).
 2. Il nome del **servizio** in Regia è di solito il nome del repository. Se il servizio non c'è ancora, nasce al primo invio; poi lo si associa all'applicazione in **Configurazione → DevSecOps** (o lo si dichiara nell'invio con `application`).
 

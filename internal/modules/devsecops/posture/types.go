@@ -246,6 +246,8 @@ type Overview struct {
 	Areas      []AreaRow  `json:"areas"`
 	Decided    []Decided  `json:"decided"`
 	Silent     []Silent   `json:"silent"`
+	// Stopped: le applicazioni che hanno smesso di mandare dati dalla loro pipeline.
+	Stopped int `json:"stopped"`
 	// Deadlines c'è solo per le proprie applicazioni: chi le segue deve sapere che cosa scade, non solo i casi gravi.
 	Deadlines []Deadline `json:"deadlines"`
 	// Closures: ciò che qualcuno ha dichiarato «non conta» e aspetta la conferma di una seconda persona.

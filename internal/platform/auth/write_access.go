@@ -23,6 +23,9 @@ func WithTokenWriteCheck(ctx context.Context, p *Principal, raw string) context.
 }
 
 func recheckToken(ctx context.Context, tx pgx.Tx, p *Principal, hash []byte) error {
+	if p.AuthMethod == methodPipelineKey {
+		return recheckPipelineKey(ctx, tx, p, hash)
+	}
 	current := &Principal{AuthMethod: p.AuthMethod}
 	m := Membership{TenantID: p.TenantID, Status: "active"}
 	var scopes []string

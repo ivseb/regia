@@ -10,7 +10,7 @@ import { useT } from "../../i18n/react";
 import { usePlatforms } from "../reach/data";
 import { Filters } from "./Filters";
 import { ClosureDialog } from "./ClosureDialog";
-import { ClosureRow, CoverageRow, ExploitedRow, InstallRow, SilentRow, WaiverRow } from "./items";
+import { ClosureRow, CoverageRow, ExploitedRow, InstallRow, SilentRow, StoppedRow, WaiverRow } from "./items";
 import { ExpiryDialog } from "./ExpiryDialog";
 import { LibraryDialog } from "./Library";
 import { LongList } from "./LongList";
@@ -237,6 +237,7 @@ function Content({ line, o, d, onWaiver, onClosure }: Open & { line: LineKey; o:
       {line === "requests" && requests(o).map((w) => <WaiverRow key={w.id} w={w} d={d} onWaiver={onWaiver} />)}
       {line === "closures" && o.closures.map((c) => <ClosureRow key={c.id} c={c} d={d} onOpen={onClosure} />)}
       {line === "expiring" && expiring(o).map((w) => <WaiverRow key={w.id} w={w} d={d} onWaiver={onWaiver} />)}
+      {line === "silent" && o.stopped > 0 && <StoppedRow count={o.stopped} />}
       {line === "silent" && o.silent.map((x) => <SilentRow key={x.id} x={x} />)}
     </ul>
   );

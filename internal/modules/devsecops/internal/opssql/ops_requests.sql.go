@@ -155,18 +155,19 @@ func (q *Queries) LinkOpsFixAttempt(ctx context.Context, arg LinkOpsFixAttemptPa
 }
 
 const lockOpsRequest = `-- name: LockOpsRequest :one
-select id, status from ops_requests where id::text = $1::text or ('OP-' || number) = upper($1::text) for update
+select id, status, coalesce(application_element_id::text, '')::text as application_id from ops_requests where id::text = $1::text or ('OP-' || number) = upper($1::text) for update
 `
 
 type LockOpsRequestRow struct {
-	ID     string
-	Status string
+	ID            string
+	Status        string
+	ApplicationID string
 }
 
 func (q *Queries) LockOpsRequest(ctx context.Context, ref string) (LockOpsRequestRow, error) {
 	row := q.db.QueryRow(ctx, lockOpsRequest, ref)
 	var i LockOpsRequestRow
-	err := row.Scan(&i.ID, &i.Status)
+	err := row.Scan(&i.ID, &i.Status, &i.ApplicationID)
 	return i, err
 }
 

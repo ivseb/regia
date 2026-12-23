@@ -39,6 +39,7 @@ export default {
   "errors.impersonation.target": "This person isn't active or has no access yet: you can't view as them.",
   "errors.impersonation.read_only": "Read-only preview. Exit the preview to make changes.",
   "errors.impersonation.self": "That's already you: pick someone else.",
+  "errors.auth.pipeline_key_only": "This key only works for an application's pipeline deliveries.",
   "errors.auth.token_read_only": "The API token is read-only.",
   "errors.auth.rate_limited": "Too many attempts. Try again in a few minutes.",
   "errors.auth.oidc_disabled": "Single sign-on isn't set up.",

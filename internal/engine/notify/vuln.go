@@ -31,6 +31,10 @@ func SecurityLink(payload map[string]any) string {
 		return "/devsecops/posture?all=1&open=closures"
 	case "protection_soon", "protection_ended":
 		return "/devsecops/reach?view=protections"
+	case "connection_stopped", "connections_stopped":
+		return "/settings/links?state=stopped"
+	case "pipeline_key_soon", "pipeline_key_ended":
+		return "/settings/links"
 	case "security_answer":
 		return "/devsecops/posture?all=1"
 	case "security_report":

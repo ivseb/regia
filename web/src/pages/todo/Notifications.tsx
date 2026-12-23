@@ -562,6 +562,19 @@ export function Describe({ n }: { n: Notification }) {
           );
         case "security_report":
           return <>{t("posture.notif.monthly")}</>;
+        case "connection_stopped":
+          return <Rich k="posture.notif.stopped" params={{ date: str(p.since) }} slots={{ key }} />;
+        case "connections_stopped":
+          return <>{t("posture.notif.stoppedMany", { count })}</>;
+        case "pipeline_key_soon":
+        case "pipeline_key_ended":
+          return (
+            <Rich
+              k={ev === "pipeline_key_soon" ? "posture.notif.keySoon" : "posture.notif.keyEnded"}
+              params={{ date: str(p.until) }}
+              slots={{ key }}
+            />
+          );
         case "protection_soon":
         case "protection_ended":
           return (
@@ -590,6 +603,9 @@ export function Describe({ n }: { n: Notification }) {
   }
   return <>{n.kind}</>;
 }
+
+/** Gli avvisi che si aprono nella pagina dei collegamenti. */
+const LINK_EVENTS = ["connection_stopped", "connections_stopped", "pipeline_key_soon", "pipeline_key_ended"];
 
 function dayLabel(iso: string): string {
   const d = new Date(iso);
@@ -778,6 +794,15 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         </Link>
       ) : n.kind === "vulnerability" && str(n.payload.event) === "security_ask" ? (
         <Link to="/my-applications" className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
+      ) : n.kind === "vulnerability" && LINK_EVENTS.includes(str(n.payload.event)) ? (
+        <Link
+          to="/settings/links"
+          search={str(n.payload.event).startsWith("pipeline_key") ? { mine: true } : { state: "stopped" }}
+          className={cls}
+          onClick={() => onOpen(n)}
+        >
           {body}
         </Link>
       ) : n.kind === "vulnerability" && ["protection_soon", "protection_ended"].includes(str(n.payload.event)) ? (

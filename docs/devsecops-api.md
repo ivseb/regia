@@ -10,7 +10,20 @@ Qui ci sono solo le rotte pensate per la pipeline e per gli strumenti del CI. L'
 2. Da **Profilo → Token API** crea un token con il permesso «Inviare i dati delle pipeline» (`devsecops.write`) e, se la pipeline chiede il gate di rilascio, anche «Chiedere il gate di rilascio» (`devsecops.gate`). Durata massima 365 giorni.
 3. Salvalo nei segreti della piattaforma di CI, per esempio `REGIA_TOKEN`, insieme all'indirizzo `REGIA_URL`.
 
-Il token vale solo nel tenant in cui è stato creato. Ogni invio finisce nel registro di audit con l'id del token.
+### La chiave di una sola applicazione
+
+Per collegare un'applicazione non serve un membro tecnico. In **Configurazione → Collegamenti delle pipeline → Collega un'applicazione** chi ne risponde (referente, sostituto o capo del team) o chi configura DevSecOps crea una chiave che comincia con `myk_`. Si usa come un token (`Authorization: Bearer`), ma:
+
+- scrive soltanto per la sua applicazione: `application` si può omettere, e se nomina un'altra applicazione la risposta è 422 `validation.devsecops.key_other_app`. Il nome di un servizio che esiste già e non è di quell'applicazione dà 422 `validation.devsecops.key_service_taken`;
+- apre soltanto gli invii: `branches`, `check-runs`, `commits`, `dependency-updates`, `deployments`, `findings`, `gate`, `releases`, `sboms`, `vuln-reports` e lo stato di un'azione avviata da Regia. Tutto il resto, letture comprese, dà 403 `auth.pipeline_key_only`;
+- vale 90, 180 o 365 giorni. Al massimo cinque chiavi valide per applicazione, si vedono una volta sola e si tolgono dalla stessa pagina;
+- resta valida se chi l'ha creata cambia ruolo o lascia l'azienda: è dell'applicazione, non della persona.
+
+Come ogni pipeline, può citare il numero di una change o i codici degli elementi nei commit.
+
+### Il token di una persona o di un membro tecnico
+
+Vale solo nel tenant in cui è stato creato. Ogni invio finisce nel registro di audit con l'id del token.
 
 ## 2. Regole comuni
 
@@ -33,7 +46,7 @@ Il token vale solo nel tenant in cui è stato creato. Ogni invio finisce nel reg
 
 ### Prova di collegamento
 
-`POST /api/v1/devsecops/pipeline-checks` richiede `devsecops.write`. Con una sessione amministrativa puoi convalidare gli stessi dati, ottenendo `validated=true` e `recorded=false`. Soltanto l’invio con il token del runner registra una ricevuta. In **Configurazione → Collegamenti delle pipeline** si generano uno script curl e un workflow GitHub a esecuzione manuale. Vedi la [guida al pilota CVE](cve-adoption.md).
+`POST /api/v1/devsecops/pipeline-checks` richiede `devsecops.write`. Con una sessione amministrativa puoi convalidare gli stessi dati, ottenendo `validated=true` e `recorded=false`. Soltanto l’invio con il token del runner registra una ricevuta. Vedi la [guida al pilota CVE](cve-adoption.md).
 
 ```json
 {"format":"regia.devsecops/v1","service":{"name":"ordini-api","repository":"shop/ordini"},"environment":"pre","version":"2.3.0"}

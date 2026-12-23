@@ -36,7 +36,7 @@ Variabili facoltative: `REGIA_SERVICE` (predefinito il nome del repository), `RE
 
 ## Come provare
 
-Per verificare solo identità e connettività, senza registrare servizi o lanciare scansioni, genera la prova in **Configurazione → Collegamenti delle pipeline**. Il [percorso per il gruppo pilota](../docs/cve-adoption.md) distingue la ricevuta di prova dalla prima consegna reale.
+La guida in **Configurazione → Collegamenti delle pipeline → Collega un'applicazione** crea la chiave da mettere in `REGIA_TOKEN`, prepara le righe per il tuo sistema e dice che cosa è arrivato. Per verificare solo identità e connettività, senza registrare servizi, c'è `POST /api/v1/devsecops/pipeline-checks`, con un token comune. Il [percorso per il gruppo pilota](../docs/cve-adoption.md) distingue la ricevuta di prova dalla prima consegna reale.
 
 - `regia-ci info` stampa che cosa ha riconosciuto (sistema, repository, commit, ramo, tag, versione, indirizzo dell'esecuzione). Non usa la rete: lancialo come primo passo della pipeline.
 - `--dry-run` davanti a qualunque comando (`regia-ci --dry-run scan --dir .`) mostra che cosa invierebbe, senza inviare.

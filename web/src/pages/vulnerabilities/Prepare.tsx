@@ -8,7 +8,7 @@ import { useFilteredPages } from "../../components/Pages";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { UnmappedServices } from "../devsecops/PipelineGuide";
+import { UnmappedServices } from "../devsecops/UnmappedServices";
 import { FlowHealth } from "./FlowHealth";
 import { cveOnly, featureOn } from "../../modules";
 import { PageHeader, useMe } from "../../shell";

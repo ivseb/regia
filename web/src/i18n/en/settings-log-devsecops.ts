@@ -161,6 +161,8 @@ export default {
   "settings.audit.action.devsecops.ops_settings": "Operation limits changed",
   "settings.audit.action.devsecops.ops_request": "Operation requested",
   "settings.audit.action.devsecops.ops_status": "Operation status updated by CI",
+  "settings.audit.action.devsecops.pipeline_key.create": "Pipeline key created",
+  "settings.audit.action.devsecops.pipeline_key.revoke": "Pipeline key removed",
   "settings.audit.action.devsecops.platform.create": "Platform added",
   "settings.audit.action.devsecops.platform.update": "Platform changed",
   "settings.audit.action.devsecops.platform.merge": "Platforms merged",

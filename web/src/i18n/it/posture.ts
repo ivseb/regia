@@ -337,6 +337,24 @@ export default {
     "<f>Ti hanno chiesto</f> qualcosa sulla sicurezza di {key}: rispondi da «Le mie applicazioni» · {actor}",
   "posture.notif.answer": "{actor} ha risposto alla tua domanda sulla sicurezza di {key}",
   "posture.notif.monthly": "Il report «Sicurezza in sintesi» di questo mese è pronto",
+  "posture.i.stopped": {
+    one: "Un'applicazione non manda più dati",
+    other: "{count} applicazioni non mandano più dati",
+  },
+  "posture.i.stoppedWhy": "La loro pipeline si è fermata: di quello che cambia da adesso non sapremmo niente.",
+  "posture.i.stoppedSee": "Vedi quali",
+  "posture.notif.stopped": "{key} non manda più dati a Regia dal {date}: controlla la sua pipeline",
+  "posture.notif.stoppedMany": {
+    one: "Un'applicazione ha appena smesso di mandare dati a Regia",
+    other: "{count} applicazioni hanno appena smesso di mandare dati a Regia",
+  },
+  "posture.notif.keySoon": "La chiave con cui {key} manda dati a Regia scade il {date}: creane una nuova",
+  "posture.notif.keyEnded": "La chiave con cui {key} mandava dati a Regia è scaduta il {date}: creane una nuova",
+  "posture.m.links": {
+    one: "Una delle tue applicazioni non manda a Regia tutto quello che serve.",
+    other: "{count} delle tue applicazioni non mandano a Regia tutto quello che serve.",
+  },
+  "posture.m.linksGo": "Vedi che cosa manca",
   "posture.notif.retestSoon": "La prova della protezione «{name}» scade il {date}: riprovala, o smette di contare",
   "posture.notif.retestEnded":
     "La prova della protezione «{name}» è scaduta il {date}: i problemi che fermava sono tornati urgenti",

@@ -26,7 +26,7 @@ update ops_requests set status = sqlc.arg(status), reason = sqlc.arg(reason), de
 where id = sqlc.arg(id);
 
 -- name: LockOpsRequest :one
-select id, status from ops_requests where id::text = sqlc.arg(ref)::text or ('OP-' || number) = upper(sqlc.arg(ref)::text) for update;
+select id, status, coalesce(application_element_id::text, '')::text as application_id from ops_requests where id::text = sqlc.arg(ref)::text or ('OP-' || number) = upper(sqlc.arg(ref)::text) for update;
 
 -- name: ReportOpsStatus :exec
 update ops_requests set status = sqlc.arg(status), reason = sqlc.arg(reason), detail = coalesce(nullif(sqlc.arg(detail)::text, ''), detail),

@@ -115,7 +115,7 @@ export function count(o: Posture, line: LineKey): number {
     case "coverage":
       return uncovered(o).length;
     case "silent":
-      return o.silent.length;
+      return o.silent.length + o.stopped;
     case "trend":
       return onTime(o.trend, 365).now.due;
   }

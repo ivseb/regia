@@ -10,6 +10,7 @@ import { SCHEDE_VULN, type VulnCard } from "./pages/vulnerabilities/vulnConfigTa
 import { lazy, Suspense } from "react";
 import { searchFlag, searchText, validateListSearch, type ListSearch, TAB_KEYS, type TabKey } from "./routeSearch";
 import { validatePosture } from "./lib/posture";
+import { validateLinks } from "./lib/connections";
 import { validateReach } from "./lib/reach";
 import { NotFound } from "./components/NotFound";
 import { PERIODI, SOLO, type DashboardSearch } from "./lib/dashboard";
@@ -401,7 +402,17 @@ const PercorsoApplicazionePage = lazyRouteComponent(
   () => import("./pages/devsecops/ApplicationPath"),
   "PercorsoApplicazionePage",
 );
-const CollegamentiPage = lazyRouteComponent(() => import("./pages/devsecops/Links"), "CollegamentiPage");
+const LinksPage = lazyRouteComponent(() => import("./pages/devsecops/Links"), "LinksPage");
+const linksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/links",
+  validateSearch: validateLinks,
+  component: function LinksRoute() {
+    const search = linksRoute.useSearch();
+    const navigate = linksRoute.useNavigate();
+    return <LinksPage search={search} onSearch={(next) => navigate({ search: next })} />;
+  },
+});
 const cruscottoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/dashboard",
@@ -718,7 +729,7 @@ const devsecopsRoutes = [
   developmentRoute,
   environmentsRoute,
   pathRoute,
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings/links", component: CollegamentiPage }),
+  linksRoute,
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/devsecops", component: DevsecopsConfigPage }),
   doraRoute,
 ];

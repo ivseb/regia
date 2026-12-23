@@ -156,7 +156,7 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 	if err != nil {
 		return nil, err
 	}
-	if err := s.resolveApplication(ctx, tx, g, svcApp); err != nil {
+	if err := s.resolveApplication(ctx, tx, actor, g, svcApp); err != nil {
 		return nil, err
 	}
 	sys := engine.Actor{MemberID: actor.MemberID, Permissions: []string{"element.read"}}
@@ -176,6 +176,9 @@ func (s *Service) resolve(ctx context.Context, tx pgx.Tx, actor engine.Actor, in
 		ref, err := s.elementRefByID(ctx, tx, g.reqID)
 		if err != nil {
 			return nil, err
+		}
+		if actor.OnlyApplication != "" { // la richiesta può essere di altri: alla pipeline basta la chiave
+			ref.Title = ""
 		}
 		g.req = &ref
 		if g.reqEl, err = s.Eng.Get(ctx, tx, sys, g.reqID); err != nil {
@@ -222,7 +225,18 @@ func (s *Service) resolveService(ctx context.Context, tx pgx.Tx, g *GateCtx) (st
 }
 
 // resolveApplication determina l'applicazione dalla domanda o, in sua assenza, dal servizio.
-func (s *Service) resolveApplication(ctx context.Context, tx pgx.Tx, g *GateCtx, svcApp string) error {
+func (s *Service) resolveApplication(ctx context.Context, tx pgx.Tx, actor engine.Actor, g *GateCtx, svcApp string) error {
+	if err := s.declaredApplication(ctx, tx, g, svcApp, actor.OnlyApplication); err != nil {
+		return err
+	}
+	if actor.OnlyApplication != "" && g.AppID != actor.OnlyApplication {
+		return engine.ErrForbidden
+	}
+	return nil
+}
+
+// declaredApplication: fallback è l'applicazione della chiave, se la domanda non ne nomina una.
+func (s *Service) declaredApplication(ctx context.Context, tx pgx.Tx, g *GateCtx, svcApp, fallback string) error {
 	if g.in.Application != "" {
 		id, err := deploy.AppByRef(ctx, tx, g.in.Application)
 		if err != nil {
@@ -237,6 +251,9 @@ func (s *Service) resolveApplication(ctx context.Context, tx pgx.Tx, g *GateCtx,
 		}
 	} else if svcApp != "" {
 		g.AppID = svcApp
+	}
+	if g.AppID == "" {
+		g.AppID = fallback
 	}
 	if g.AppID == "" {
 		return engine.Required("application", "indica l'applicazione (codice del catalogo o chiave), oppure un servizio già associato")

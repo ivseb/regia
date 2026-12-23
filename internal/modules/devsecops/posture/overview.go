@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/engine"
+	"regia/internal/modules/devsecops/connect"
 	"regia/internal/modules/devsecops/internal/posturesql"
 	"regia/internal/platform/sqlval"
 )
@@ -219,7 +220,8 @@ func (b *builder) silent(ctx context.Context) error {
 	for _, r := range rows {
 		b.out.Silent = append(b.out.Silent, Silent{ID: r.ID, Name: r.Name, Kind: r.Kind, At: moment(r.LastAt), Failed: r.Status == "error"})
 	}
-	return nil
+	b.out.Stopped, err = connect.StoppedApplications(ctx, b.tx, b.now)
+	return err
 }
 
 func (b *builder) area(a Application) *AreaRow {

@@ -41,6 +41,9 @@ func (o *Ops) ReportStatus(ctx context.Context, tx pgx.Tx, actor engine.Actor, r
 	if err != nil {
 		return nil, err
 	}
+	if actor.OnlyApplication != "" && locked.ApplicationID != actor.OnlyApplication {
+		return nil, engine.ErrNotFound
+	}
 	id, cur := locked.ID, locked.Status
 	if cur != "running" && cur != "checking" {
 		if cur == st {

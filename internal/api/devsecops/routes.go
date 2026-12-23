@@ -29,4 +29,5 @@ func Register(mux *http.ServeMux, state *shared.State) {
 	s.policyRoutes(mux)
 	s.postureRoutes(mux)
 	s.reachRoutes(mux)
+	s.connectionRoutes(mux)
 }

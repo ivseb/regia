@@ -318,6 +318,23 @@ export function CoverageRow({ x, d, secures }: Common & { x: Coverage }) {
   );
 }
 
+/** Le applicazioni la cui pipeline ha smesso: quali, si vede nei collegamenti. */
+export function StoppedRow({ count }: { count: number }) {
+  const t = useT();
+  return (
+    <Row
+      title={t("posture.i.stopped", { count })}
+      actions={
+        <Link to="/settings/links" search={{ state: "stopped" }} className="btn no-underline">
+          {t("posture.i.stoppedSee")}
+        </Link>
+      }
+    >
+      <span>{t("posture.i.stoppedWhy")}</span>
+    </Row>
+  );
+}
+
 export function SilentRow({ x }: { x: Silent }) {
   const t = useT();
   return (

@@ -139,6 +139,37 @@ var PipelineChecks = struct {
 	CheckedAt:   Column{"checked_at", "timestamp with time zone", false},
 }
 
+// PipelineKeys descrive public.pipeline_keys.
+var PipelineKeys = struct {
+	TableName     string
+	TenantID      Column
+	ID            Column
+	ApplicationID Column
+	TokenHash     Column
+	Hint          Column
+	CreatedBy     Column
+	CreatedAt     Column
+	ExpiresAt     Column
+	LastUsedAt    Column
+	RevokedAt     Column
+	RevokedBy     Column
+	ExpiryNotice  Column
+}{
+	TableName:     "pipeline_keys",
+	TenantID:      Column{"tenant_id", "uuid", false},
+	ID:            Column{"id", "uuid", false},
+	ApplicationID: Column{"application_id", "uuid", false},
+	TokenHash:     Column{"token_hash", "bytea", false},
+	Hint:          Column{"hint", "text", false},
+	CreatedBy:     Column{"created_by", "uuid", false},
+	CreatedAt:     Column{"created_at", "timestamp with time zone", false},
+	ExpiresAt:     Column{"expires_at", "timestamp with time zone", false},
+	LastUsedAt:    Column{"last_used_at", "timestamp with time zone", true},
+	RevokedAt:     Column{"revoked_at", "timestamp with time zone", true},
+	RevokedBy:     Column{"revoked_by", "uuid", true},
+	ExpiryNotice:  Column{"expiry_notice", "text", false},
+}
+
 // PipelinePolicy descrive public.pipeline_policy.
 var PipelinePolicy = struct {
 	TableName      string
@@ -565,29 +596,4 @@ var PortfolioBaselines = struct {
 	TotalCents:    Column{"total_cents", "bigint", false},
 	InsideCents:   Column{"inside_cents", "bigint", false},
 	Note:          Column{"note", "text", false},
-}
-
-// PortfolioScenarios descrive public.portfolio_scenarios.
-var PortfolioScenarios = struct {
-	TableName   string
-	TenantID    Column
-	ID          Column
-	Name        Column
-	Cut         Column
-	BudgetCents Column
-	ItemKeys    Column
-	CreatedBy   Column
-	CreatedAt   Column
-	Simulation  Column
-}{
-	TableName:   "portfolio_scenarios",
-	TenantID:    Column{"tenant_id", "uuid", false},
-	ID:          Column{"id", "uuid", false},
-	Name:        Column{"name", "text", false},
-	Cut:         Column{"cut", "integer", false},
-	BudgetCents: Column{"budget_cents", "bigint", true},
-	ItemKeys:    Column{"item_keys", "text[]", false},
-	CreatedBy:   Column{"created_by", "uuid", true},
-	CreatedAt:   Column{"created_at", "timestamp with time zone", false},
-	Simulation:  Column{"simulation", "jsonb", true},
 }

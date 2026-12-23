@@ -41,8 +41,6 @@ export default {
   "proof.checked": "Checked on {at} · {who}",
   "proof.receipt": "Receipt {id} · {attempts} deliveries",
   "proof.eventTime": "Event {event} · received {received}",
-  "proof.headers":
-    "To reconcile after suspension, set stable X-Regia-Source and X-Regia-Event-ID. If the payload lacks a date, set X-Regia-Event-At in RFC 3339 format. Keep the receipt and original payload for replay.",
   "proof.title": "Artifact evidence and API checks",
   "proof.description":
     "A receipt confirms a document was delivered. Check results at the source. API simulations leave release gates unchanged.",

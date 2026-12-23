@@ -37,6 +37,20 @@ func AppByRef(ctx context.Context, tx pgx.Tx, ref string) (string, error) {
 	return id, err
 }
 
+// declaredApp è l'applicazione a cui appartiene un invio. Con la chiave di una pipeline è quella della chiave, anche se
+// l'invio non la nomina; se ne nomina un'altra, si rifiuta.
+func declaredApp(ctx context.Context, tx pgx.Tx, actor engine.Actor, declared string) (string, error) {
+	id, err := AppByRef(ctx, tx, declared)
+	if err != nil || actor.OnlyApplication == "" {
+		return id, err
+	}
+	if declared != "" && id != actor.OnlyApplication {
+		return "", engine.InvalidParam("validation.devsecops.key_other_app", "service.application", "application", declared,
+			"la chiave è di un'altra applicazione, non di %s", declared)
+	}
+	return actor.OnlyApplication, nil
+}
+
 // EnsureService crea o aggiorna il servizio. source: "pipeline" (dati della pipeline o di un
 // connettore) o "manual" (interfaccia). touch: il servizio è sulla pipeline (ha mandato dati).
 // L'associazione fatta dall'interfaccia prevale su quella dichiarata dalla pipeline.
@@ -56,7 +70,7 @@ func (s *Service) EnsureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 		return vulns.SvcRef{}, err
 	}
 	declared := core.Clip(in.Application, 120)
-	appID, err := AppByRef(ctx, tx, declared)
+	appID, err := declaredApp(ctx, tx, actor, declared)
 	if err != nil {
 		return vulns.SvcRef{}, err
 	}
@@ -86,6 +100,12 @@ func (s *Service) EnsureService(ctx context.Context, tx pgx.Tx, actor engine.Act
 	}
 	ref.ID = cur.ID
 	curApp, curSource := cur.ApplicationElementID, cur.MappingSource
+	// Una chiave non prende un servizio di altri, nemmeno se non è ancora di nessuno: chi la usa leggerebbe le sue
+	// vulnerabilità solo conoscendone il nome.
+	if actor.OnlyApplication != "" && sqlval.Deref(curApp) != actor.OnlyApplication {
+		return vulns.SvcRef{}, engine.InvalidParam("validation.devsecops.key_service_taken", "service.name", "service", name,
+			"il servizio %s esiste già e non è di questa applicazione: associalo in Regia o usa un altro nome", name)
+	}
 	if curApp != nil {
 		ref.AppID = *curApp
 	}

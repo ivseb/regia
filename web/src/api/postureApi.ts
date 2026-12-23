@@ -167,6 +167,8 @@ export type Posture = {
   areas: AreaRow[];
   decided: Decided[];
   silent: Silent[];
+  /** Le applicazioni la cui pipeline ha smesso di mandare dati. */
+  stopped: number;
   deadlines: Deadline[];
   reach: ReachCounts;
   mine: App[];

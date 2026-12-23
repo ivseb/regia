@@ -2,6 +2,31 @@
 
 package schema
 
+// PortfolioScenarios descrive public.portfolio_scenarios.
+var PortfolioScenarios = struct {
+	TableName   string
+	TenantID    Column
+	ID          Column
+	Name        Column
+	Cut         Column
+	BudgetCents Column
+	ItemKeys    Column
+	CreatedBy   Column
+	CreatedAt   Column
+	Simulation  Column
+}{
+	TableName:   "portfolio_scenarios",
+	TenantID:    Column{"tenant_id", "uuid", false},
+	ID:          Column{"id", "uuid", false},
+	Name:        Column{"name", "text", false},
+	Cut:         Column{"cut", "integer", false},
+	BudgetCents: Column{"budget_cents", "bigint", true},
+	ItemKeys:    Column{"item_keys", "text[]", false},
+	CreatedBy:   Column{"created_by", "uuid", true},
+	CreatedAt:   Column{"created_at", "timestamp with time zone", false},
+	Simulation:  Column{"simulation", "jsonb", true},
+}
+
 // PortfolioSettings descrive public.portfolio_settings.
 var PortfolioSettings = struct {
 	TableName      string
@@ -558,40 +583,4 @@ var ProjectSettings = struct {
 	ToleranceBudgetPct: Column{"tolerance_budget_pct", "numeric(5,2)", false},
 	QualityBlockersMax: Column{"quality_blockers_max", "integer", false},
 	BudgetTranches:     Column{"budget_tranches", "boolean", true},
-}
-
-// ProtectionBlocks descrive public.protection_blocks.
-var ProtectionBlocks = struct {
-	TableName    string
-	TenantID     Column
-	ProtectionID Column
-	Cve          Column
-	Note         Column
-	DeclaredBy   Column
-	DeclaredAt   Column
-}{
-	TableName:    "protection_blocks",
-	TenantID:     Column{"tenant_id", "uuid", false},
-	ProtectionID: Column{"protection_id", "uuid", false},
-	Cve:          Column{"cve", "text", false},
-	Note:         Column{"note", "text", false},
-	DeclaredBy:   Column{"declared_by", "uuid", true},
-	DeclaredAt:   Column{"declared_at", "timestamp with time zone", false},
-}
-
-// ProtectionTargets descrive public.protection_targets.
-var ProtectionTargets = struct {
-	TableName      string
-	TenantID       Column
-	ID             Column
-	ProtectionID   Column
-	PlatformID     Column
-	InstallationID Column
-}{
-	TableName:      "protection_targets",
-	TenantID:       Column{"tenant_id", "uuid", false},
-	ID:             Column{"id", "uuid", false},
-	ProtectionID:   Column{"protection_id", "uuid", false},
-	PlatformID:     Column{"platform_id", "uuid", true},
-	InstallationID: Column{"installation_id", "uuid", true},
 }

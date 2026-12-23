@@ -14,3 +14,6 @@ delete from api_tokens where id = sqlc.arg(id) and member_id = sqlc.arg(member_i
 
 -- name: APITokenGrant :one
 select tenant_id::uuid as tenant_id, token_id::uuid as token_id, member_id::uuid as member_id, account_id::uuid as account_id, member_type::text as member_type, slug::text as slug, name::text as name, scopes from api_token_use(sqlc.arg(hash));
+
+-- name: PipelineKeyGrant :one
+select tenant_id::uuid as tenant_id, key_id::uuid as key_id, application_id::uuid as application_id, member_id::uuid as member_id, account_id::uuid as account_id, member_type::text as member_type, slug::text as slug, name::text as name from pipeline_key_use(sqlc.arg(hash));

@@ -40,8 +40,6 @@ export default {
   "proof.checked": "Verifica del {at} · {who}",
   "proof.receipt": "Ricevuta {id} · {attempts} invii",
   "proof.eventTime": "Evento {event} · ricevuto {received}",
-  "proof.headers":
-    "Per riconciliare gli invii dopo una sospensione, usa X-Regia-Source e X-Regia-Event-ID stabili. Se manca la data nel corpo, aggiungi X-Regia-Event-At in formato RFC 3339. Conserva la ricevuta e il corpo originale per il reinvio.",
   "proof.title": "Prove per artefatto e verifiche API",
   "proof.description":
     "Una ricevuta attesta l’arrivo di un documento. Verifica gli esiti alla fonte. Le simulazioni API non modificano i gate del rilascio.",

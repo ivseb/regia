@@ -538,6 +538,7 @@ var Services = struct {
 	ArchivedByInventory  Column
 	Stages               Column
 	IntakeOwnerID        Column
+	SilenceTold          Column
 }{
 	TableName:            "services",
 	TenantID:             Column{"tenant_id", "uuid", false},
@@ -559,6 +560,7 @@ var Services = struct {
 	ArchivedByInventory:  Column{"archived_by_inventory", "boolean", false},
 	Stages:               Column{"stages", "jsonb", false},
 	IntakeOwnerID:        Column{"intake_owner_id", "uuid", true},
+	SilenceTold:          Column{"silence_told", "timestamp with time zone", true},
 }
 
 // Sessions descrive public.sessions.

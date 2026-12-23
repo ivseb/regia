@@ -28,6 +28,7 @@ Un sistema esterno si presenta con un **token API** personale:
 Authorization: Bearer myt_…
 ```
 
+- Per la pipeline di una sola applicazione c'è una chiave apposta (`myk_…`), che non dipende da una persona: [La chiave di una sola applicazione](devsecops-api.md#la-chiave-di-una-sola-applicazione).
 - Il token nasce da **Profilo → Token API**, con una sessione: un token non crea altri token.
 - Si scelgono un **nome**, la **scadenza** (90 giorni se non la cambi, al massimo 1 anno) e i **permessi**: «Tutti i miei permessi in questa organizzazione» oppure «Solo alcuni».
 - Il token si mostra **una volta sola**, alla creazione. Nel database resta solo la sua impronta (sha256).

@@ -143,3 +143,34 @@ func (q *Queries) ListAPITokens(ctx context.Context, memberID string) ([]ListAPI
 	}
 	return items, nil
 }
+
+const pipelineKeyGrant = `-- name: PipelineKeyGrant :one
+select tenant_id::uuid as tenant_id, key_id::uuid as key_id, application_id::uuid as application_id, member_id::uuid as member_id, account_id::uuid as account_id, member_type::text as member_type, slug::text as slug, name::text as name from pipeline_key_use($1)
+`
+
+type PipelineKeyGrantRow struct {
+	TenantID      string
+	KeyID         string
+	ApplicationID string
+	MemberID      string
+	AccountID     string
+	MemberType    string
+	Slug          string
+	Name          string
+}
+
+func (q *Queries) PipelineKeyGrant(ctx context.Context, hash []byte) (PipelineKeyGrantRow, error) {
+	row := q.db.QueryRow(ctx, pipelineKeyGrant, hash)
+	var i PipelineKeyGrantRow
+	err := row.Scan(
+		&i.TenantID,
+		&i.KeyID,
+		&i.ApplicationID,
+		&i.MemberID,
+		&i.AccountID,
+		&i.MemberType,
+		&i.Slug,
+		&i.Name,
+	)
+	return i, err
+}

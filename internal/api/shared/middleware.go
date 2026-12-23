@@ -290,6 +290,10 @@ func (s *State) withToken(w http.ResponseWriter, r *http.Request, next http.Hand
 		return
 	}
 	SetRequestActor(r.Context(), p.TenantID, p.MemberID)
+	if !p.PipelineKeyAllows(r.Method, r.URL.Path) {
+		WriteProblem(w, r, http.StatusForbidden, "auth.pipeline_key_only", "questa chiave serve solo agli invii della pipeline di un'applicazione")
+		return
+	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 	default:

@@ -12,7 +12,7 @@ import (
 
 // ActorOf trasferisce al motore l’identità della persona e i suoi permessi, compresi quelli limitati alle unità organizzative.
 func ActorOf(r *http.Request, p *auth.Principal) engine.Actor {
-	return engine.Actor{AccountID: p.AccountID, MemberID: p.MemberID, Permissions: p.Permissions, Units: p.UnitPermissions, Reach: p.UnitReach, IP: ClientIP(r), Person: true}
+	return engine.Actor{AccountID: p.AccountID, MemberID: p.MemberID, Permissions: p.Permissions, Units: p.UnitPermissions, Reach: p.UnitReach, IP: ClientIP(r), Person: true, OnlyApplication: p.ApplicationID}
 }
 
 // InTenant richiede una sessione con un tenant attivo; i permessi fini li verifica il motore.

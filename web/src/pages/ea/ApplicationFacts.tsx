@@ -99,8 +99,8 @@ export function ApplicationFacts({ app }: { app: App }) {
           {t("work.elementsections.application")}
         </SectionTitle>
         {moduleOn(me, "devsecops") && has("element.read") && !editing && (
-          <Link className="self-start" to="/settings/links" search={{ app: app.id } as never}>
-            {t("adoption.titleGuide")}
+          <Link className="self-start" to="/settings/links" search={{ app: app.id }}>
+            {t("connections.connectThis")}
           </Link>
         )}
         {!editing && (

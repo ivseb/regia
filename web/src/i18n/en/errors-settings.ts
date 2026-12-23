@@ -539,6 +539,11 @@ export default {
   "errors.validation.devsecops.runtimes_too_many": "At most 500 rows.",
   "errors.validation.devsecops.sbom_invalid": "The SBOM document is not valid: {detail}",
   "errors.validation.devsecops.sbom_too_many_components": "Too many components: at most {max}.",
+  "errors.validation.devsecops.key_service_taken":
+    "The service {service} already exists and does not belong to this application. Use another name, or ask the DevSecOps manager to assign it.",
+  "errors.validation.devsecops.key_other_app": "The key belongs to another application, not to {application}.",
+  "errors.validation.devsecops.keys_limit":
+    "At most {max} valid keys per application: remove one that is no longer needed.",
   "errors.validation.devsecops.service_other_app": "The service {service} belongs to another application.",
   "errors.validation.devsecops.vuln_bulk_limit": "At most {max} vulnerabilities at a time.",
   "errors.validation.devsecops.vuln_days_range":

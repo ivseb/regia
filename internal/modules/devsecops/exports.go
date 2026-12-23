@@ -1,6 +1,7 @@
 package devsecops
 
 import (
+	"regia/internal/modules/devsecops/connect"
 	"regia/internal/modules/devsecops/core"
 	"regia/internal/modules/devsecops/deploy"
 	"regia/internal/modules/devsecops/devboard"
@@ -340,3 +341,6 @@ type (
 	MergeInput      = hosting.MergeInput
 	SheetInput      = hosting.SheetInput
 )
+
+// PipelineKeyInput è l'unico tipo del pacchetto connect che il resto di Regia usa attraverso il modulo.
+type PipelineKeyInput = connect.KeyInput

@@ -96,25 +96,21 @@ test("Pipeline · dal repository alla prova e alla prima ricezione con il solo D
   const api = page.request;
   try {
     await only("devsecops");
-    await page.goto("/settings/links");
-    const guide = page.getByTestId("pipeline-guide");
-    await guide.getByPlaceholder("org/shop").fill("demo/vendite");
-    await guide.getByPlaceholder("shop-api, shop-web").fill("vendite-api, vendite-web");
-    await guide.locator("summary").click();
-    await guide.getByPlaceholder("prod").fill("prod-a");
-    await guide.getByPlaceholder("1.0.0").fill("5.1.0");
-    const code = await guide.getByTestId("pipeline-code").innerText();
-    expect(code).toContain("secrets.REGIA_TOKEN");
-    const bodies = Array.from(code.matchAll(/-d '([^']+)'/g), (m) => JSON.parse(m[1]));
-    expect(bodies).toHaveLength(2);
+    // Senza applicazioni in anagrafica la guida dice da dove si comincia; il token personale resta la via comune.
+    await page.goto("/settings/links?connect=1");
+    await expect(page.getByTestId("passo-1")).toContainText("Prima serve almeno un'applicazione in anagrafica");
+    const bodies = ["vendite-api", "vendite-web"].map((name) => ({
+      format: "regia.devsecops/v1",
+      service: { name, repository: "demo/vendite" },
+      environment: "prod-a",
+      version: "5.1.0",
+    }));
     const { token } = await call(api, "POST", "/api/v1/me/tokens", { name: "Pilot", scopes: ["devsecops.write"] });
     async function send(path: string, data: unknown) {
       const r = await api.post("/api/v1/devsecops/" + path, { data, headers: { Authorization: "Bearer " + token } });
       expect(r.ok(), path + " " + r.status()).toBeTruthy();
     }
     for (const body of bodies) await send("pipeline-checks", body);
-    await guide.getByRole("button", { name: "Aggiorna ricevute" }).click();
-    await expect(guide.getByText(/Prova · in attesa/)).toHaveCount(0);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoHorizontalScroll(page);
     const real = {

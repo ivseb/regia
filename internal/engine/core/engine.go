@@ -23,6 +23,8 @@ type Actor struct {
 	Units map[string][]string
 	// Reach: le stesse unità con le loro antenate, per gli elementi condivisi con un'unità.
 	Reach map[string][]string
+	// OnlyApplication: la richiesta usa la chiave di una pipeline, che scrive solo per questa applicazione.
+	OnlyApplication string
 }
 
 // HasOn dice se l'attore ha il permesso sull'organizzazione o sull'unità indicata.

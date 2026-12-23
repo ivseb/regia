@@ -106,6 +106,9 @@ type Principal struct {
 	// TokenID è valorizzato se la richiesta usa un token API (niente sessione né cookie); con
 	// un access token OAuth è l'id del consenso.
 	TokenID string
+	// ApplicationID è valorizzato se la richiesta usa la chiave di una pipeline: vale solo per gli invii di quella
+	// applicazione (pipeline_keys.go).
+	ApplicationID string
 	// OAuthClientID e OAuthAudience: client e risorsa dell'access token OAuth (vuoti altrimenti).
 	OAuthClientID string
 	OAuthAudience string

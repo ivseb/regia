@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 23 dicembre 2026 · Collegare un'applicazione in quattro passi
+
+In **Configurazione → Collegamenti delle pipeline** una guida prepara la chiave e le righe da copiare per GitHub, GitLab, Jenkins e gli altri sistemi, poi aspetta il primo invio e dice che cosa è arrivato e che cosa manca. La stessa pagina mostra quali applicazioni mandano tutto, quali una parte, quali hanno smesso e quali non sono mai state collegate. La chiave vale per una sola applicazione e la crea chi ne risponde. Leggi [da chi arrivano i dati](security-posture.md#da-chi-arrivano-i-dati).
+
 ## 23 dicembre 2026 · Racconta cosa ti serve
 
 Chi chiede qualcosa non deve più sapere come si scrive una richiesta. In **Scriviamola insieme**, con l'AI accesa, racconta la situazione con parole sue o allega una mail: Regia fa una domanda alla volta, scrive la richiesta accanto e porta al modulo già compilato. A un «Non lo so» passa oltre e prepara il messaggio per chi potrebbe saperlo. Ciò che la persona corregge non viene riscritto. Senza AI restano le domande fisse. → [Scriviamola insieme](guided-drafts.md)
@@ -16,7 +20,7 @@ Il sostituto di chi è escluso da un passo non lo decide al suo posto. Sono escl
 
 ## 15 dicembre 2026 · Adozione per gruppo, vulnerabilità e accessi
 
-Puoi personalizzare la navigazione da **Persone e accessi → Gruppi**. Il pilota CVE e il recupero dei dati si gestiscono da **DevSecOps → Vulnerabilità → Prepara**. **Collegamenti delle pipeline** genera una prova per uno o più servizi. Puoi assegnare il censimento di un servizio anche prima di associarlo a un’applicazione. Leggi la [guida al pilota](cve-adoption.md).
+Puoi personalizzare la navigazione da **Persone e accessi → Gruppi**. Il pilota CVE e il recupero dei dati si gestiscono da **DevSecOps → Vulnerabilità → Prepara**. Puoi assegnare il censimento di un servizio anche prima di associarlo a un’applicazione. Leggi la [guida al pilota](cve-adoption.md).
 
 In [Vulnerabilità](vulnerabilities.md) puoi risalire dai conteggi alle installazioni e distinguere una correzione disponibile dalle verifiche sugli ambienti. In [Rilasci](releases.md) puoi verificare ciascuna destinazione e riprovare i controlli incompleti.
 

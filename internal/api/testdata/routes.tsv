@@ -41,6 +41,7 @@ DELETE /api/v1/devsecops/gitea/integrations/{id}	devsecops	adminSession	tenant-a
 DELETE /api/v1/devsecops/github/integrations/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/github/integrations/{id}/actions-app	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/gitlab/integrations/{id}	devsecops	adminSession	tenant-admin
+DELETE /api/v1/devsecops/pipeline-keys/{id}	devsecops	personalTenant	tenant-actor
 DELETE /api/v1/devsecops/pipeline-profiles/{id}	devsecops	adminSession	tenant-admin
 DELETE /api/v1/devsecops/platforms/{id}	devsecops	inTenant	tenant-actor
 DELETE /api/v1/devsecops/protections/{id}	devsecops	inTenant	tenant-actor
@@ -287,6 +288,8 @@ GET /api/v1/devsecops/cab/meetings/{id}	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/changes/{number}/certification	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/config	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/config/branches	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/connections	devsecops	inTenant	tenant-actor
+GET /api/v1/devsecops/connections/{app}	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/dashboard	devsecops	read	tenant-actor
 GET /api/v1/devsecops/decisions	devsecops	read	tenant-actor
 GET /api/v1/devsecops/delivery-summary	devsecops	read	tenant-actor
@@ -1058,6 +1061,7 @@ POST /api/v1/devsecops/cab/meetings/{id}/status	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/changes/{number}/certification	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/check-runs	devsecops	push	tenant-actor
 POST /api/v1/devsecops/commits	devsecops	push	tenant-actor
+POST /api/v1/devsecops/connections/{app}/keys	devsecops	personalTenant	tenant-actor
 POST /api/v1/devsecops/dependency-updates	devsecops	can(rbac.DevsecopsWrite)	tenant-actor
 POST /api/v1/devsecops/deployments	devsecops	push	tenant-actor
 POST /api/v1/devsecops/dora/preview	devsecops	inTenant	tenant-actor

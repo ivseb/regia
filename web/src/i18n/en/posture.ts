@@ -338,6 +338,24 @@ export default {
     "<f>You have been asked</f> something about the security of {key}: answer from “My applications” · {actor}",
   "posture.notif.answer": "{actor} answered your question about the security of {key}",
   "posture.notif.monthly": "This month's “Security at a glance” report is ready",
+  "posture.i.stopped": {
+    one: "One application no longer sends data",
+    other: "{count} applications no longer send data",
+  },
+  "posture.i.stoppedWhy": "Their pipeline has stopped: we would know nothing about what changes from now on.",
+  "posture.i.stoppedSee": "See which",
+  "posture.notif.stopped": "{key} has sent no data to Regia since {date}: check its pipeline",
+  "posture.notif.stoppedMany": {
+    one: "One application has just stopped sending data to Regia",
+    other: "{count} applications have just stopped sending data to Regia",
+  },
+  "posture.notif.keySoon": "The key {key} uses to send data to Regia expires on {date}: create a new one",
+  "posture.notif.keyEnded": "The key {key} used to send data to Regia expired on {date}: create a new one",
+  "posture.m.links": {
+    one: "One of your applications does not send Regia everything needed.",
+    other: "{count} of your applications do not send Regia everything needed.",
+  },
+  "posture.m.linksGo": "See what is missing",
   "posture.notif.retestSoon": "The test of protection “{name}” expires on {date}: test it again, or it stops counting",
   "posture.notif.retestEnded":
     "The test of protection “{name}” expired on {date}: the problems it stopped are urgent again",
