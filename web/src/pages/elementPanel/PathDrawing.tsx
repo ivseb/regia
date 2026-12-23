@@ -1,5 +1,6 @@
 // Il disegno del percorso: le fasi in fila con il «+» in mezzo, i ritorni sotto e ciò che accade
 // negli altri elementi. Le fasi fuori dal percorso stanno in una riga a parte.
+import { arcsOf } from "./arcs";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n/react";
 import { baseFields, linkSentence, type Panel } from "./context";
@@ -19,22 +20,6 @@ import {
 
 /** Oltre questo numero di ritorni il disegno parte senza: si accendono con la casella. */
 const MANY_RETURNS = 4;
-
-type Arc = { from: number; to: number; label: string; row: number };
-
-/** Dispone i ritorni su più righe, così due che si sovrappongono non si coprono. */
-function arcsOf(items: { from: number; to: number; label: string }[]): { arcs: Arc[]; rows: number } {
-  const rows: [number, number][][] = [];
-  const arcs = [...items]
-    .sort((a, b) => a.from - a.to - (b.from - b.to))
-    .map((a) => {
-      let row = rows.findIndex((r) => r.every(([x, y]) => a.from <= x || a.to >= y));
-      if (row < 0) row = rows.push([]) - 1;
-      rows[row].push([a.to, a.from]);
-      return { ...a, row };
-    });
-  return { arcs, rows: rows.length };
-}
 
 export function PathDrawing({ p, onAdded }: { p: Panel; onAdded: () => void }) {
   const t = useT();
