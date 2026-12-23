@@ -353,11 +353,11 @@ func (s *Server) portal(w http.ResponseWriter, r *http.Request, p *auth.Principa
 	})
 }
 
-// portalSimilar cerca tra le richieste aperte che la persona può leggere quelle con parole in comune con il titolo `q`, per evitare duplicati.
+// portalSimilar cerca tra le richieste aperte quelle con parole in comune con il titolo `q`, per evitare duplicati: mostra quelle che la
+// persona può leggere e, delle altre, dice soltanto se ce n'è una.
 func (s *Server) portalSimilar(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
-		items, err := s.Report.Similar(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("q"))
-		return similarResponse{Items: items}, err
+		return s.Report.Similar(r.Context(), tx, shared.ActorOf(r, p), r.URL.Query().Get("q"))
 	})
 }
 

@@ -234,3 +234,31 @@ func (q *Queries) SimilarRequests(ctx context.Context, arg SimilarRequestsParams
 	}
 	return items, nil
 }
+
+const unreadableSimilarExists = `-- name: UnreadableSimilarExists :one
+select exists (select 1
+from elements e
+join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
+join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where e.deleted_at is null and e.confidential_root_id is null and coalesce(sp.settings ->> 'access', '') <> 'restricted'
+  and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
+  and e.reporter_id is distinct from $1::uuid and not exists (select 1 from role_assignments sh
+	join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
+	where sh.element_id = e.id and sh.member_id = $1::uuid)
+  and (select count(*) from unnest($2::text[]) w where position(w in lower(e.title)) > 0) >= $3::int)::bool
+`
+
+type UnreadableSimilarExistsParams struct {
+	MemberID string
+	Words    []string
+	Need     int32
+}
+
+// Dice solo se c'è: le richieste riservate e gli spazi ad accesso ristretto restano fuori, perché anche la loro esistenza lo è.
+func (q *Queries) UnreadableSimilarExists(ctx context.Context, arg UnreadableSimilarExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, unreadableSimilarExists, arg.MemberID, arg.Words, arg.Need)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}

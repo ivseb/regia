@@ -55,7 +55,7 @@ Quattro persone, quattro momenti: Luca Neri chiede, Sara Villa (demand manager) 
 **Passo 3. Dice che cosa serve e perché.**
 - Dove: passo **Cosa ti serve**. Titolo: «Bonifici istantanei nell'app mobile». Bisogno: i clienti li chiedono ogni settimana, i concorrenti li hanno già, la banca perde i clienti più giovani.
 - Perché: il motivo è ciò che permette a chi decide di dare una priorità.
-- Mentre scrive il titolo, il portale mostra le richieste simili già aperte, con **Apri** e **No, è diversa**: se il bisogno esiste già, ci si aggiunge invece di duplicarlo.
+- Mentre scrive il titolo, il portale mostra le richieste simili già aperte, con **Apri** e **No, è diversa**: se il bisogno esiste già, ci si aggiunge invece di duplicarlo. Di una richiesta che non può leggere gli dice soltanto che esiste, senza titolo né codice; delle richieste riservate non dice niente.
 
 **Passo 4. Indica l'unità e invia.**
 - Dove: **Avanti**, passo **Tempi e contesto**, unità «Commerciale» (**Avanti** resta spento finché manca). Poi **Controlla e invia** e **Invia la richiesta**.

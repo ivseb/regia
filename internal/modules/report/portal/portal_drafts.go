@@ -342,13 +342,45 @@ type SimilarRequest struct {
 	Mine  bool   `json:"mine"`
 }
 
+// SimilarFound è ciò che si dice a chi sta per scrivere una richiesta: quelle che può leggere e, se ce n'è una che non
+// può leggere, soltanto che esiste.
+type SimilarFound struct {
+	Items  []SimilarRequest `json:"items"`
+	Others bool             `json:"others"`
+}
+
 // Similar cerca, tra le richieste aperte che la persona può leggere, quelle con parole in comune con il titolo
 // (almeno due, o l'unica se il titolo è di una parola): serve al riquadro «Richieste simili già aperte» mentre si
-// scrive, per aggiungere un commento invece di duplicare.
-func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, text string) ([]SimilarRequest, error) {
+// scrive, per aggiungere un commento invece di duplicare. A chi non legge le richieste degli altri dice anche se ne
+// esiste una, senza titolo né codice.
+func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, text string) (SimilarFound, error) {
+	found := SimilarFound{Items: []SimilarRequest{}}
 	if !canPortal(actor) {
-		return nil, engine.ErrForbidden
+		return found, engine.ErrForbidden
 	}
+	words := titleWords(text)
+	if len(words) == 0 {
+		return found, nil
+	}
+	q, canRead := portalsql.New(tx), actor.Has(rbac.ElementRead)
+	rows, err := q.SimilarRequests(ctx, portalsql.SimilarRequestsParams{MemberID: actor.MemberID, CanRead: canRead,
+		Words: words, Need: int32(min(2, len(words)))})
+	if err != nil {
+		return found, err
+	}
+	for _, r := range rows {
+		found.Items = append(found.Items, SimilarRequest(r))
+	}
+	if canRead || len(words) < 2 {
+		return found, nil
+	}
+	found.Others, err = q.UnreadableSimilarExists(ctx, portalsql.UnreadableSimilarExistsParams{MemberID: actor.MemberID,
+		Words: wordStems(words), Need: int32(max(2, (len(words)+2)/3))})
+	return found, err
+}
+
+// titleWords sono le parole del titolo che contano per il confronto: al più otto, di almeno quattro lettere.
+func titleWords(text string) []string {
 	seen := map[string]bool{}
 	var words []string
 	for _, w := range strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
@@ -357,23 +389,19 @@ func (s *Service) Similar(ctx context.Context, tx pgx.Tx, actor engine.Actor, te
 			words = append(words, w)
 		}
 	}
-	if len(words) == 0 {
-		return []SimilarRequest{}, nil
+	return words[:min(8, len(words))]
+}
+
+// wordStems toglie l'ultima lettera alle parole lunghe, così singolare e plurale si riconoscono («sinistro», «sinistri»).
+func wordStems(words []string) []string {
+	out := make([]string, len(words))
+	for i, w := range words {
+		if r := []rune(w); len(r) >= 6 {
+			w = string(r[:len(r)-1])
+		}
+		out[i] = w
 	}
-	if len(words) > 8 {
-		words = words[:8]
-	}
-	need := min(2, len(words))
-	rows, err := portalsql.New(tx).SimilarRequests(ctx, portalsql.SimilarRequestsParams{MemberID: actor.MemberID, CanRead: actor.Has(rbac.ElementRead),
-		Words: words, Need: int32(need)})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]SimilarRequest, len(rows))
-	for i, r := range rows {
-		out[i] = SimilarRequest(r)
-	}
-	return out, nil
+	return out
 }
 
 // unitsFor: le unità richiedenti e quella della persona. La radice dell'albero (l'azienda intera) non è un'unità

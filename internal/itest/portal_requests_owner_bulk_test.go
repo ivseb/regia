@@ -3,7 +3,9 @@
 package itest
 
 import (
+	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"regia/internal/platform/tenant"
@@ -131,5 +133,52 @@ func TestPortalUnitsDraftSimilar(t *testing.T) {
 	}
 	if sim := dmU.do("GET", "/api/v1/portal/similar?q=ab", nil, http.StatusOK)["items"].([]any); len(sim) != 0 {
 		t.Fatalf("un testo troppo corto non cerca: %v", sim)
+	}
+}
+
+// Chi usa solo il portale sa che una richiesta simile di altri esiste, ma non quale; di quelle riservate o in uno spazio
+// ad accesso ristretto non sa nemmeno questo.
+func TestPortalSimilarUnreadable(t *testing.T) {
+	e := newSGEnv(t, "simili")
+	admin := login(t, e.srv.URL, "admin@"+e.slug+".test", testPassword)
+	asker := e.member("elena", tenant.MemberInput{Roles: []string{"requester"}})
+	r := admin.do("POST", "/api/v1/demand/requests", map[string]any{"title": "Portale sinistri per i clienti auto"}, http.StatusCreated)
+	const near, far = "Un+portale+dove+i+clienti+seguono+il+loro+sinistro", "Nuove+sedie+per+la+sala+riunioni+clienti"
+	look := func(c *user, q string) (int, bool) {
+		t.Helper()
+		found := c.do("GET", "/api/v1/portal/similar?q="+q, nil, http.StatusOK)
+		if strings.Contains(fmtJSON(found), r["key"].(string)) != (c == admin) && q == near {
+			t.Fatalf("codice della richiesta: %v", found)
+		}
+		return len(found["items"].([]any)), found["others"].(bool)
+	}
+	if n, others := look(asker, near); n != 0 || !others {
+		t.Fatalf("esiste ma non si legge: %d %v", n, others)
+	}
+	for _, q := range []string{far, "sinistri", "ab"} {
+		if _, others := look(asker, q); others {
+			t.Fatalf("avviso inatteso per %q", q)
+		}
+	}
+	if n, others := look(admin, near); n != 1 || others {
+		t.Fatalf("chi legge vede la richiesta, non l'avviso: %d %v", n, others)
+	}
+	space := func(sql string) {
+		t.Helper()
+		if _, err := testDB.Owner.Exec(context.Background(), sql+` where tenant_id = $1 and id = (select space_id from elements where id = $2)`, e.tenantID, r["id"]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	space(`update spaces set settings = settings || '{"access":"restricted"}'`)
+	if _, others := look(asker, near); others {
+		t.Fatal("una richiesta in uno spazio ad accesso ristretto si annuncia")
+	}
+	space(`update spaces set settings = settings - 'access'`)
+	if _, others := look(asker, near); !others {
+		t.Fatal("tolta la restrizione l'avviso torna")
+	}
+	admin.do("PUT", "/api/v1/elements/"+r["id"].(string)+"/confidential", map[string]any{"on": true}, http.StatusOK)
+	if _, others := look(asker, near); others {
+		t.Fatal("una richiesta riservata si annuncia")
 	}
 }

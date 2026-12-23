@@ -69,3 +69,17 @@ where e.deleted_at is null and (e.confidential_root_id is null or conf_viewer_ok
   and (select count(*) from unnest(sqlc.arg(words)::text[]) w where position(w in lower(e.title)) > 0) >= sqlc.arg(need)::int
 order by (select count(*) from unnest(sqlc.arg(words)::text[]) w where position(w in lower(e.title)) > 0) desc, e.updated_at desc
 limit 5;
+
+-- name: UnreadableSimilarExists :one
+-- Dice solo se c'è: le richieste riservate e gli spazi ad accesso ristretto restano fuori, perché anche la loro esistenza lo è.
+select exists (select 1
+from elements e
+join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id and t.portal_enabled
+join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id
+left join options o on o.tenant_id = e.tenant_id and o.id = e.state_id
+where e.deleted_at is null and e.confidential_root_id is null and coalesce(sp.settings ->> 'access', '') <> 'restricted'
+  and not e.is_draft and coalesce(o.category, '') not in ('done', 'cancelled')
+  and e.reporter_id is distinct from sqlc.arg(member_id)::uuid and not exists (select 1 from role_assignments sh
+	join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'requester'
+	where sh.element_id = e.id and sh.member_id = sqlc.arg(member_id)::uuid)
+  and (select count(*) from unnest(sqlc.arg(words)::text[]) w where position(w in lower(e.title)) > 0) >= sqlc.arg(need)::int)::bool;

@@ -279,6 +279,8 @@ export default {
   "todo.portal.similarHint":
     "Someone may have already asked for the same thing. Open it and add a comment instead of duplicating it.",
   "todo.portal.similarOpen": "Open {key}",
+  "todo.portal.similarOthers":
+    "Someone else may have already asked for something similar. You can’t open their request, but you can still submit yours: mention that one already exists, so whoever takes it on can check.",
 
   "todo.backlog.quickPlaceholder": "Title, then Enter",
   "todo.backlog.quickAdd": "Add",

@@ -55,7 +55,7 @@ Four people, four moments: Luca Neri asks, Sara Villa (demand manager) puts thin
 **Step 3. He says what is needed and why.**
 - Where: step **What you need**. Title: "Instant payments in the mobile app". Need: customers ask for it every week, competitors already have it, the bank is losing its younger customers.
 - Why: the reason is what lets whoever decides give it a priority.
-- While he types the title, the portal lists similar open requests, with **Open** and **No, it is different**: if the need already exists, you join it instead of duplicating it.
+- While he types the title, the portal lists similar open requests, with **Open** and **No, it is different**: if the need already exists, you join it instead of duplicating it. For a request he cannot read, it only says that one exists, with no title or code; it says nothing about confidential requests.
 
 **Step 4. He names the unit and sends.**
 - Where: **Next**, step **Timing and context**, unit "Commerciale" (**Next** stays disabled until he does). Then **Review and send** and **Send request**.

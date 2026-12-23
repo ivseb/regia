@@ -517,7 +517,8 @@ export const reportApi = {
   saveLayout: (panels: PanelPref[]) => call<{ panels: PanelPref[] }>("PUT", "/dashboard/portfolio/layout", { panels }),
 
   portal: () => call<Portal>("GET", "/portal"),
-  similar: (text: string) => call<{ items: SimilarRequest[] }>("GET", `/portal/similar?q=${encodeURIComponent(text)}`),
+  similar: (text: string) =>
+    call<{ items: SimilarRequest[]; others: boolean }>("GET", `/portal/similar?q=${encodeURIComponent(text)}`),
   askClose: (ref: string, reason: string) => call<CloseAsk>("POST", `/portal/requests/${q(ref)}/close-ask`, { reason }),
   nudge: (ref: string, note: string) => call<{ to: string[] }>("POST", `/portal/requests/${q(ref)}/nudge`, { note }),
   clarifications: (ref: string) => call<ClarifyView>("GET", `/portal/requests/${q(ref)}/clarifications`),

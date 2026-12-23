@@ -15,11 +15,6 @@ type panelsResponse struct {
 	Panels []report.PanelPref `json:"panels"`
 }
 
-// similarResponse sono le richieste simili a un testo.
-type similarResponse struct {
-	Items []report.SimilarRequest `json:"items"`
-}
-
 // indicatorListResponse è l'elenco degli indicatori con ciò che serve a mostrare le azioni di configurazione.
 type indicatorListResponse struct {
 	Items          []*report.IndicatorView `json:"items"`

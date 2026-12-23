@@ -3,6 +3,8 @@ package report
 import (
 	"encoding/json"
 	"testing"
+
+	"regia/internal/modules/report"
 )
 
 // Le risposte degli indicatori devono restare quelle delle vecchie mappe: stesse chiavi, interi, zeri compresi.
@@ -28,7 +30,7 @@ func TestSimpleResponsesJSON(t *testing.T) {
 	}{
 		"ok":           {okResponse{OK: true}, `{"ok":true}`},
 		"pannelli":     {panelsResponse{}, `{"panels":null}`},
-		"simili":       {similarResponse{}, `{"items":null}`},
+		"simili":       {report.SimilarFound{}, `{"items":null,"others":false}`},
 		"pacchetto":    {starterResponse{Added: []string{}, Skipped: 2}, `{"added":[],"skipped":2}`},
 		"soglia":       {qualitySettingsResponse{QualityBlockersMax: 3, CanConfigure: true}, `{"quality_blockers_max":3,"can_configure":true}`},
 		"registro":     {qualityAudit{QualityBlockersMax: 3}, `{"quality_blockers_max":3}`},

@@ -102,6 +102,7 @@ type (
 	PortalSettings      = portal.PortalSettings
 	PortalSettingsInput = portal.PortalSettingsInput
 	SimilarRequest      = portal.SimilarRequest
+	SimilarFound        = portal.SimilarFound
 )
 
 // Funzioni del pacchetto portal che il resto di Regia usa attraverso il modulo.

@@ -140,3 +140,31 @@ test("Racconto · se l’AI non risponde il testo resta e si finisce a mano o ri
   await desk.getByText("Conferma e crea").click();
   await expect(desk.getByRole("link", { name: /Apri DEM-/ })).toBeVisible();
 });
+
+test("Richieste simili · chi usa solo il portale sa che ne esiste una, non quale", async ({ page }) => {
+  await setup(page);
+  const api = page.request;
+  const roles = await call(api, "GET", "/api/v1/admin/roles");
+  const { member_id } = await call(api, "POST", "/api/v1/admin/members", {
+    email: "business-" + randomUUID().slice(0, 8) + "@demo.test",
+    display_name: "Elisa Bianchi",
+    mode: "create",
+    member_type: "requester",
+    role_ids: [roles.items.find((r: { key: string }) => r.key === "requester").id],
+  });
+  const open = await call(api, "POST", "/api/v1/demand/requests", { title: "Portale sinistri per i clienti auto" });
+  await call(api, "POST", "/api/v1/admin/impersonation", { member_id, read_only: true });
+  await page.goto("/portal/new?kind=business_request");
+  const title = page.locator("main").getByRole("textbox").first();
+  const box = page.getByRole("region", { name: "Richieste simili già aperte" });
+  await title.fill("Un portale dove i clienti seguono il loro sinistro");
+  await expect(box).toContainText("Forse un’altra persona ha già chiesto una cosa simile");
+  await expect(page.locator("main")).not.toContainText(open.key);
+  await expect(page.locator("main")).not.toContainText("clienti auto");
+  await expect(box.getByRole("list")).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("esiste.png"), animations: "disabled" });
+  expect(await axeSevere(page)).toEqual([]);
+  await title.fill("Sedie nuove per la sala riunioni");
+  await expect(box).toHaveCount(0);
+  await call(api, "DELETE", "/api/v1/admin/impersonation");
+});

@@ -304,6 +304,8 @@ export default {
   "todo.portal.similarHint":
     "Forse qualcuno ha già chiesto la stessa cosa. Aprila e aggiungi un commento invece di duplicarla.",
   "todo.portal.similarOpen": "Apri {key}",
+  "todo.portal.similarOthers":
+    "Forse un’altra persona ha già chiesto una cosa simile. Non puoi aprire la sua richiesta, ma puoi inviare lo stesso la tua: scrivi che ne esiste già una, così chi la prende in carico controlla.",
 
   // Backlog: creazione rapida e sprint
   "todo.backlog.quickPlaceholder": "Titolo, poi Invio",

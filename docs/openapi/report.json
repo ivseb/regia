@@ -4036,6 +4036,24 @@
         ],
         "type": "object"
       },
+      "SimilarFound": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarRequest"
+            },
+            "type": "array"
+          },
+          "others": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "others"
+        ],
+        "type": "object"
+      },
       "SimilarRequest": {
         "properties": {
           "key": {
@@ -5103,20 +5121,6 @@
         "required": [
           "can_configure",
           "quality_blockers_max"
-        ],
-        "type": "object"
-      },
-      "similarResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SimilarRequest"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
         ],
         "type": "object"
       },
@@ -9402,7 +9406,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/similarResponse"
+                  "$ref": "#/components/schemas/SimilarFound"
                 }
               }
             },
@@ -9449,7 +9453,7 @@
             "description": "Errore"
           }
         },
-        "summary": "Cerca tra le richieste aperte che la persona può leggere quelle con parole in comune con il titolo `q`, per evitare duplicati",
+        "summary": "Cerca tra le richieste aperte quelle con parole in comune con il titolo `q`, per evitare duplicati: mostra quelle che la persona può leggere e, delle altre, dice soltanto se ce n'è una",
         "tags": [
           "report"
         ]
