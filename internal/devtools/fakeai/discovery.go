@@ -15,7 +15,7 @@ import (
 var (
 	numberedLine = regexp.MustCompile(`(?m)^(\d+): (.+)$`)
 	topicLine    = regexp.MustCompile(`(?m)^T(\d+): (.+)$`)
-	tidyLine     = regexp.MustCompile(`(?m)^([KP]\d+)(?: \[[a-z]+, ([^\]]*)\])?:? (.+)$`)
+	tidyLine     = regexp.MustCompile(`(?m)^([KP]\d+)(?: \[[a-z]+(?:, ([^\]]*))?\])?:? (.+)$`)
 	codeHit      = regexp.MustCompile(`(?m)^(\S+?):(\d+): `)
 	askDocLine   = regexp.MustCompile(`(?m)^\[(\d+)\] (.+)$`)
 )

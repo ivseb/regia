@@ -86,3 +86,11 @@ func TestCitesOnlyKnownTexts(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestPointLabelLeavesUnknownAreaOut(t *testing.T) {
+	for want, p := range map[string]Point{"fact": {Kind: "fact"}, "fact, Finanza": {Kind: "fact", Area: "Finanza"}} {
+		if got := p.label(); got != want {
+			t.Fatalf("%q, want %q", got, want)
+		}
+	}
+}
