@@ -38,6 +38,8 @@ const (
 	MinMajor = 16
 	// RecommendedMajor è la versione principale di PostgreSQL inclusa nel pacchetto; con una inferiore, ma sopra MinMajor, si avvia con un avviso.
 	RecommendedMajor = 18
+	// maxLogLine è quanti byte di una riga di log di Postgres si riportano: il resto si legge e si scarta.
+	maxLogLine = 64 * 1024
 )
 
 // Server è il PostgreSQL incluso: vive nella cartella dati dell'istanza e parla su un socket locale. Se un altro processo regia l'ha già avviato sulla stessa cartella lo si riusa e non lo si ferma alla chiusura.
@@ -297,18 +299,38 @@ func (s *Server) version() (int, error) {
 	return strconv.Atoi(m[1])
 }
 
+// forwardLogs riporta nel log dell'istanza lo stderr di Postgres, fino alla chiusura. Non deve mai
+// smettere prima: con la pipe piena i processi di Postgres si bloccano mentre scrivono nel log, e con
+// loro le richieste. Per questo una riga troppo lunga si taglia mentre la si legge, senza tenerla
+// tutta in memoria.
 func (s *Server) forwardLogs(r io.Reader) {
-	sc := bufio.NewScanner(r)
-	for sc.Scan() {
-		line := sc.Text()
-		switch {
-		case strings.Contains(line, "PANIC:"), strings.Contains(line, "FATAL:"), strings.Contains(line, "ERROR:"):
-			s.log.Error(line)
-		case strings.Contains(line, "WARNING:"):
-			s.log.Warn(line)
-		default:
-			s.log.Debug(line)
+	br := bufio.NewReaderSize(r, maxLogLine)
+	for {
+		chunk, more, err := br.ReadLine()
+		if err != nil {
+			return
 		}
+		line := string(chunk)
+		if more {
+			// Il taglio cade su un byte qualsiasi: si toglie l'eventuale lettera spezzata.
+			line = strings.ToValidUTF8(line, "") + "…"
+		}
+		for more && err == nil {
+			_, more, err = br.ReadLine()
+		}
+		s.logLine(line)
+	}
+}
+
+// logLine sceglie il livello dalla gravità che Postgres scrive in testa alla riga.
+func (s *Server) logLine(line string) {
+	switch {
+	case strings.Contains(line, "PANIC:"), strings.Contains(line, "FATAL:"), strings.Contains(line, "ERROR:"):
+		s.log.Error(line)
+	case strings.Contains(line, "WARNING:"):
+		s.log.Warn(line)
+	default:
+		s.log.Debug(line)
 	}
 }
 
