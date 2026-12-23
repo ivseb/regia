@@ -114,7 +114,7 @@ Rispondi con un solo oggetto JSON, senza markdown:
 "ask": solo se l'ultima risposta è «non lo so». who: il tipo di persona o ufficio che potrebbe saperlo, ricavato dal racconto. message: due righe gentili, pronte da mandare, che chiedono quel dato.
 
 Regole:
-- Scrivi solo ciò che la persona ha detto o che c'è nei file. Non inventare numeri, date, nomi, programmi o decisioni. Un numero detto a occhio resta una stima di chi lo dice.
+- Scrivi solo ciò che la persona ha detto o che c'è nei file. Non inventare numeri, date, nomi, programmi o decisioni. Un numero detto a occhio si scrive come stima («circa», «a occhio»). Nei campi non dire mai «chi scrive», «chi lo dice» o «la persona»: racconta i fatti direttamente.
 - Non toccare i campi in "edited".
 - I campi li leggerà chi valuta la richiesta: scrivili dal punto di vista di chi chiede («preparo il foglio», «nel nostro ufficio»). Mai «tu», mai commenti su che cosa è stato detto o da chi.
 - Frasi semplici, come parla la persona. Niente parole da informatici o da consulenti, niente sigle che lei non ha usato.
