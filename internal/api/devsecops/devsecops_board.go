@@ -23,6 +23,7 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 	read := func(f board) http.HandlerFunc { return shared.InTenant(serve(f)) }
 	mux.HandleFunc("GET /api/v1/devsecops/delivery-summary", read(s.deliveryDesk))
 	mux.HandleFunc("GET /api/v1/devsecops/pipelines", read(s.pipelineDesk))
+	mux.HandleFunc("GET /api/v1/devsecops/pipelines/applications", read(s.pipelinesByApplication))
 	mux.HandleFunc("GET /api/v1/devsecops/vuln/exposure", shared.Reads(rbac.VulnRead, serve(s.exposureDesk)))
 	mux.HandleFunc("GET /api/v1/devsecops/dashboard", read(s.serviceDashboard))
 	mux.HandleFunc("GET /api/v1/devsecops/decisions", read(s.decisionsDesk))
@@ -46,6 +47,11 @@ func (s *Server) pipelineDesk(tx pgx.Tx, r *http.Request, a engine.Actor, fl dev
 	q := r.URL.Query()
 	offset, _ := strconv.Atoi(q.Get("offset"))
 	return s.DevSecOps.PipelineDesk(r.Context(), tx, a, fl, q.Get("status"), q.Get("service"), offset)
+}
+
+// pipelinesByApplication restituisce le applicazioni con le loro pipeline, divise per chi deve muoversi: il ramo principale che non passa i controlli, le modifiche che aspettano chi le guarda, quelle da sistemare. `mine=1` restringe a quelle dei team di chi chiede.
+func (s *Server) pipelinesByApplication(tx pgx.Tx, r *http.Request, a engine.Actor, _ devsecops.MatrixFilter) (any, error) {
+	return s.DevSecOps.PipelinesByApplication(r.Context(), tx, a, r.URL.Query().Get("mine") == "1")
 }
 
 // exposureDesk restituisce l'esposizione alle vulnerabilità, filtrabile per stato, con paginazione per `offset`. Richiede il permesso di lettura delle vulnerabilità.

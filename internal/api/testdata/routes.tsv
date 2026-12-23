@@ -350,6 +350,7 @@ GET /api/v1/devsecops/pipeline-profiles/{id}	devsecops	adminOnly	tenant-admin
 GET /api/v1/devsecops/pipeline-profiles/{id}/export	devsecops	adminOnly	tenant-admin
 GET /api/v1/devsecops/pipeline-profiles/{id}/versions/{n}	devsecops	adminOnly	tenant-admin
 GET /api/v1/devsecops/pipelines	devsecops	read	tenant-actor
+GET /api/v1/devsecops/pipelines/applications	devsecops	read	tenant-actor
 GET /api/v1/devsecops/platforms	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/policy	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/policy/diff	devsecops	inTenant	tenant-actor

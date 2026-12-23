@@ -13,6 +13,7 @@ import { validatePosture } from "./lib/posture";
 import { validateLinks } from "./lib/connections";
 import { validateReach } from "./lib/reach";
 import { validateActions } from "./lib/actions";
+import { validatePipelines } from "./lib/pipelines";
 import { validateFleet } from "./lib/fleet";
 import { NotFound } from "./components/NotFound";
 import { PERIODI, SOLO, type DashboardSearch } from "./lib/dashboard";
@@ -488,6 +489,17 @@ const actionsRoute = createRoute({
     return <ActionsPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
   },
 });
+const PipelinesPage = lazyRouteComponent(() => import("./pages/pipelines/PipelinesPage"), "PipelinesPage");
+const pipelinesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/pipeline",
+  validateSearch: validatePipelines,
+  component: function PipelinesRoute() {
+    const search = pipelinesRoute.useSearch();
+    const navigate = pipelinesRoute.useNavigate();
+    return <PipelinesPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
 const developmentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/development",
@@ -759,11 +771,7 @@ const devsecopsRoutes = [
     path: "/my-applications",
     component: lazyRouteComponent(() => import("./pages/posture/MyApplications"), "MyApplicationsPage"),
   }),
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/devsecops/pipeline",
-    component: lazyRouteComponent(() => import("./pages/devsecops/Presidio"), "PipelinesPage"),
-  }),
+  pipelinesRoute,
   developmentRoute,
   environmentsRoute,
   pathRoute,

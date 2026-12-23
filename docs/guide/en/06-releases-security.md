@@ -69,7 +69,7 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 
 15. **Federica signs and the exception comes into force.** This happens off camera. Once both have signed, in "Decisions and exceptions" the exception shows as "in force" until the chosen date.
 
-16. **The fix is in a branch.** Anna makes the upgrade in a branch of the code and opens a pull request. On the application page, under "Branches", you read that the branch closes one vulnerability compared with the main one, that the pipeline passed and that the trial version, 1.4.1-rc.1, already runs in staging.
+16. **The fix is in a branch.** Anna makes the upgrade in a branch of the code and opens a pull request. On the application page, under "Branches and changes", you read that the branch closes one vulnerability compared with the main one, that the pipeline passed and that the trial version, 1.4.1-rc.1, already runs in staging.
 
 17. **1.4.1 goes to production.** The branch is merged and the pipeline reports the new version, with a new scan. In "What is running now" production is at 1.4.1 with nothing serious left: the critical one is fixed, the high one is covered by the exception.
 

@@ -151,6 +151,7 @@ export function PercorsoApplicazionePage({ application }: { application: string 
     ...(connected
       ? ([
           ["places", tr("fleet.d.places")],
+          ...(items.some((i) => i.branches.length > 0) ? [["branches", tr("pipelines.b.title")]] : []),
           ["releases", tr("fleet.d.releases")],
         ] as [string, string][])
       : []),

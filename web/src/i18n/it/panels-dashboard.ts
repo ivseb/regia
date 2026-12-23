@@ -137,8 +137,6 @@ export default {
   "panels.per.tappe": "Le tappe dal ramo alla produzione",
   "panels.cru.go_to_status": "Rami e installazioni in dettaglio",
   "panels.cru.go_to_dashboard": "Apri nel cruscotto, con i grafici",
-  "panels.cru.rami": "Rami",
-  "panels.cru.rami_di": "Rami di {name}",
   "panels.cru.ramo.aggiornato": "ultimo commit",
   "panels.cru.ramo.temporary": "ambiente temporaneo",
   "panels.cru.ramo.pubblicata": "Pubblicata la {version} il {day}, non risulta installata",

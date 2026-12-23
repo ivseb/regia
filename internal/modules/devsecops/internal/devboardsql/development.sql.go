@@ -7,6 +7,8 @@ package devboardsql
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const branchStaleDays = `-- name: BranchStaleDays :one
@@ -18,4 +20,51 @@ func (q *Queries) BranchStaleDays(ctx context.Context) (int32, error) {
 	var branch_days int32
 	err := row.Scan(&branch_days)
 	return branch_days, err
+}
+
+const mainRuns = `-- name: MainRuns :many
+select m.service_id::uuid as service_id, r.at::timestamptz as at, r.failed::boolean as failed
+from (select unnest($1::uuid[]) as service_id, unnest($2::text[]) as ref) m
+cross join lateral (
+  select max(c.at) as at, bool_or(c.verdict = 'failed') as failed
+  from (select k.commit, k.at, k.verdict from check_runs k
+    where k.service_id = m.service_id and regexp_replace(coalesce(k.ref, ''), '^refs/heads/', '') = m.ref
+    order by k.at desc limit 60) c
+  group by c.commit order by max(c.at) desc limit $3::int
+) r
+order by 1, 2 desc
+`
+
+type MainRunsParams struct {
+	Services []string
+	Refs     []string
+	Most     int32
+}
+
+type MainRunsRow struct {
+	ServiceID string
+	At        pgtype.Timestamptz
+	Failed    bool
+}
+
+// Gli ultimi controlli del ramo principale di ogni servizio, uno per commit: esecuzioni diverse sullo stesso commit
+// contano insieme, e ne basta una fallita.
+func (q *Queries) MainRuns(ctx context.Context, arg MainRunsParams) ([]MainRunsRow, error) {
+	rows, err := q.db.Query(ctx, mainRuns, arg.Services, arg.Refs, arg.Most)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MainRunsRow{}
+	for rows.Next() {
+		var i MainRunsRow
+		if err := rows.Scan(&i.ServiceID, &i.At, &i.Failed); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

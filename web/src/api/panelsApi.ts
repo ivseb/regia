@@ -117,6 +117,8 @@ export type Ramo = {
   released_at: string | null;
   unreleased: number;
   attention: Attention | null;
+  /** Chi deve muoversi; vuoto se è un ramo che resta e sta bene. */
+  turn: "" | "broken" | "review" | "fix" | "going";
 };
 export type ServiceInDevelopment = {
   id: string;

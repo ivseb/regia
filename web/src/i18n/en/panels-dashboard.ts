@@ -134,8 +134,6 @@ export default {
   "panels.per.tappe": "The steps from branch to production",
   "panels.cru.go_to_status": "Branches and installations in detail",
   "panels.cru.go_to_dashboard": "Open in the dashboard, with charts",
-  "panels.cru.rami": "Branches",
-  "panels.cru.rami_di": "Branches of {name}",
   "panels.cru.ramo.aggiornato": "latest commit",
   "panels.cru.ramo.temporary": "temporary environment",
   "panels.cru.ramo.pubblicata": "{version} published on {day}, not installed as far as we know",

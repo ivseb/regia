@@ -5,6 +5,7 @@ import (
 	"regia/internal/modules/devsecops/core"
 	"regia/internal/modules/devsecops/deploy"
 	"regia/internal/modules/devsecops/devboard"
+	"regia/internal/modules/devsecops/flow"
 	"regia/internal/modules/devsecops/gate"
 	"regia/internal/modules/devsecops/hosting"
 	"regia/internal/modules/devsecops/metrics"
@@ -32,6 +33,7 @@ type (
 	releaseService  = release.Service
 	remedyService   = remedy.Service
 	postureService  = posture.Service
+	flowService     = flow.Service
 	hostingService  = hosting.Service
 	connectService  = connect.Service
 )
@@ -51,6 +53,7 @@ type Service struct {
 	*releaseService
 	*remedyService
 	*postureService
+	*flowService
 	*hostingService
 	*connectService
 }
@@ -71,6 +74,7 @@ func newService() *Service {
 	s.remedyService = remedy.New(s.coreService, s.vulnsService, s.deployService, s.devboardService, s.releaseService)
 	s.postureService = posture.New(s.coreService, s.vulnsService)
 	s.hostingService = hosting.New(s.coreService, s.vulnsService, s.devboardService)
+	s.flowService = flow.New(s.devboardService, s.postureService)
 	s.connectService = connect.New(s.coreService, s.vulnsService)
 	s.vulnsService.Upstream = s
 	s.planService.Upstream = s

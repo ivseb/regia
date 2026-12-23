@@ -6,11 +6,13 @@ import { useMe } from "../../shell";
 import { reads } from "../../lib/reads";
 import { call } from "../../api";
 import { gateApi } from "../../api/gateApi";
+import { pipelinesApi } from "../../api/pipelinesApi";
 import { polApi } from "../../api/policyApi";
+import { waits } from "../../lib/pipelines";
 import { pathVisible } from "../../modules";
 import { Pages } from "../../components/Pages";
 import { Loading, ErrorNote } from "../../components/ui";
-import { Panel, Sezione } from "./parts";
+import { Sezione } from "./parts";
 import { useExposure } from "./ExposureBlock";
 
 type Check = {
@@ -63,8 +65,8 @@ type Fleet = {
   unknown: number;
 };
 
-function useFleet(status: string, mine: boolean, application = "", q = "", page = 0) {
-  const params = new URLSearchParams({ status, mine: mine ? "1" : "", application, q, offset: String(25 * page) });
+function useRuns(status: string, application: string, q: string, page: number) {
+  const params = new URLSearchParams({ status, application, q, offset: String(25 * page) });
   return useQuery({
     queryKey: ["pannelli", "pipelines", params.toString()],
     queryFn: ({ signal }) =>
@@ -158,14 +160,13 @@ function History({ service }: { service: string }) {
     </div>
   );
 }
-export function PipelineList({ application = "" }: { application?: string }) {
-  const [mine, setMine] = useState(false),
-    [status, filter] = useState(""),
+/** Gli ultimi controlli di ogni parte di un'applicazione, con la cronologia. */
+function PipelineList({ application }: { application: string }) {
+  const [status, filter] = useState(""),
     [page, set] = useState(0),
     [expanded, expand] = useState(""),
     [input, edit] = useState(""),
     [text, search] = useState("");
-  const me = useMe().data;
   useEffect(() => {
     const t = setTimeout(() => {
       search(input.trim());
@@ -173,7 +174,7 @@ export function PipelineList({ application = "" }: { application?: string }) {
     }, 280);
     return () => clearTimeout(t);
   }, [input]);
-  const q = useFleet(status, mine, application, text, page);
+  const q = useRuns(status, application, text, page);
   const d = q.data;
   const policy = useQuery({
     queryKey: ["pol-adherence"],
@@ -211,19 +212,6 @@ export function PipelineList({ application = "" }: { application?: string }) {
             {label} · {n ?? "—"}
           </button>
         ))}
-        {!application && (
-          <label className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={mine}
-              onChange={(e) => {
-                setMine(e.target.checked);
-                set(0);
-              }}
-            />
-            {tr("oversight.mine")}
-          </label>
-        )}
         <input
           type="search"
           className="field max-w-sm"
@@ -245,15 +233,7 @@ export function PipelineList({ application = "" }: { application?: string }) {
           <div className="grid min-w-0 gap-4 md:grid-cols-3">
             <div className="min-w-0">
               {state(s.status)}
-              <h3 className="m-0 mt-1 text-[17px]">
-                {!application && s.ref && pathVisible(me, "/devsecops/applications/" + s.ref) ? (
-                  <Link to="/devsecops/applications/$key" params={{ key: s.ref }}>
-                    {s.name}
-                  </Link>
-                ) : (
-                  s.name
-                )}
-              </h3>
+              <h3 className="m-0 mt-1 text-[17px]">{s.name}</h3>
               <div>{[s.title, s.team].filter(Boolean).join(" · ")}</div>
               <div className="text-[13px] text-muted">{s.at && new Date(s.at).toLocaleString()}</div>
               <code className="text-[13px]">{[s.branch, s.commit?.slice(0, 10)].filter(Boolean).join(" · ")}</code>{" "}
@@ -315,36 +295,16 @@ export function PipelineList({ application = "" }: { application?: string }) {
     </Sezione>
   );
 }
-export function PipelinesPage() {
-  const me = useMe().data;
-  return (
-    <Panel
-      title={tr("oversight.pipeline")}
-      testid="pannello-pipeline"
-      actions={
-        <Link className="btn" to="/devsecops/metrics">
-          {tr("oversight.metric")}
-        </Link>
-      }
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="text-muted">{tr("oversight.passedHelp")}</span>
-        {pathVisible(me, "/settings/links") && <Link to="/settings/links">{tr("oversight.guide")}</Link>}
-        {me?.active_tenant?.permissions.some((x) => x === "*" || x === "tenant.admin" || x === "devsecops.admin") && (
-          <Link to="/settings/devsecops/policy" search={{ tab: "adherence" }}>
-            {tr("oversight.policy")}
-          </Link>
-        )}
-      </div>
-      <PipelineList />
-    </Panel>
-  );
-}
 export function Priority({ mine }: { mine: boolean }) {
   const me = useMe().data;
   const canVuln = reads(me?.active_tenant?.permissions ?? [], "vuln.read"),
     gate = pathVisible(me, "/devsecops/gate");
-  const f = useFleet("", mine);
+  const f = useQuery({
+    queryKey: ["pannelli", "pipelines", "applications", mine],
+    queryFn: () => pipelinesApi.list(mine),
+    refetchInterval: 60000,
+  });
+  const lines = f.data?.items;
   const v = useExposure("", 0, "", "", mine, canVuln);
   const g = useQuery({
     queryKey: ["pannelli", "gate-summary"],
@@ -356,11 +316,11 @@ export function Priority({ mine }: { mine: boolean }) {
     "flex min-w-0 grow basis-52 flex-col border-l-2 border-rule py-1 pl-3 text-fg no-underline hover:bg-sel";
   return (
     <section aria-label={tr("oversight.work")} data-testid="presidio" className="flex flex-wrap gap-4">
-      <Link to="/devsecops/pipeline" className={style}>
+      <Link to="/devsecops/pipeline" search={{ wait: "broken", mine: mine || undefined }} className={style}>
         <strong>{tr("oversight.failedService")}</strong>
-        <b className="text-[24px] tabular">{f.data?.failed ?? "—"}</b>
+        <b className="text-[24px] tabular">{lines?.filter((l) => waits(l, "broken") > 0).length ?? "—"}</b>
         <span className="text-muted">
-          {tr("oversight.unknown")} · {f.data?.unknown ?? "—"}
+          {tr("oversight.toReview")} · {lines?.reduce((n, l) => n + waits(l, "review"), 0) ?? "—"}
         </span>
       </Link>
       {canVuln && (

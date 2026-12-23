@@ -115,6 +115,7 @@ test("con Architettura spenta mappa, elenco, azioni e scheda restano intere", as
     ["/devsecops/map", "fleet-map"],
     ["/devsecops/applications", "fleet-list"],
     ["/devsecops/actions", "actions"],
+    ["/devsecops/pipeline", "pannello-pipeline"],
     ["/devsecops/applications/ARC-1", "percorso-applicazione"],
   ]) {
     await page.goto(path);

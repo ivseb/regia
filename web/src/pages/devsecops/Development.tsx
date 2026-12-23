@@ -217,7 +217,9 @@ export function BranchName({ b }: { b: Ramo }) {
       ) : (
         <Mono>{b.ref}</Mono>
       )}
-      {b.target && <span className="text-[13px] text-muted"> {tr("panels.dev.verso", { target: b.target })}</span>}
+      {b.target && b.target !== b.ref && (
+        <span className="text-[13px] text-muted"> {tr("panels.dev.verso", { target: b.target })}</span>
+      )}
       {b.environment && (
         <span className="block text-[13px] text-muted">
           {tr("panels.dev.feeds", { env: environmentName(b.environment) })}

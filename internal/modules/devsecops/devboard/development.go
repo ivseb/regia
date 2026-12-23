@@ -52,6 +52,8 @@ type DevBranch struct {
 	Updates int `json:"updates"`
 	// Attention: perché la riga chiede qualcosa a qualcuno; nil se non c'è niente da fare.
 	Attention *Attention `json:"attention"`
+	// Turn: chi deve muoversi perché il ramo vada avanti. broken, review, fix, going; vuoto se è un ramo che resta e sta bene.
+	Turn string `json:"turn"`
 }
 
 // BranchRun è un ambiente in cui gira una versione del ramo. Exact: gira proprio l'ultimo commit del ramo.
@@ -209,6 +211,10 @@ func (b *BoardService) attention(x *boardBranch, d BranchDiff, now time.Time) *A
 	}
 	bot := x.Origin == "bot" || u != nil
 	if a := attentionPipeline(x, d, now, bot, upID); a != nil {
+		// Il ramo principale si conta da quando ha smesso di passare, non dall'ultimo tentativo.
+		if since, _ := b.FailingSince(); a.Code == "failed" && since != nil && x == b.defaultBranch() {
+			a.Days = DaysSince(now, *since)
+		}
 		return a
 	}
 	if a := b.attentionUnmerged(x); a != nil {
@@ -308,6 +314,7 @@ func (b *BoardService) DevBranches(now time.Time, days int) (rows []DevBranch, c
 		r := DevBranch{ID: x.ID, Service: b.ID, Ref: x.Ref, Kind: x.Kind, Number: x.Number, Title: x.Title, Target: x.Target, State: x.State, Origin: x.Origin,
 			Default: x.Default, Lasting: x.lasting(), Environment: x.Environment, Ahead: x.Ahead, Behind: x.Behind, URL: x.URL, OpenedAt: x.OpenedAt, LastAt: x.LastAt.UTC(),
 			Pipeline: x.Pipeline, Vulns: d, Attention: b.attention(x, d, now), Runs: b.branchRuns(x)}
+		r.Turn = turnOf(&r, b.anyRun)
 		if x.Default {
 			r.Updates, r.Unreleased = len(b.Updates), b.Pending
 			if l := b.LastRelease(); l != nil {

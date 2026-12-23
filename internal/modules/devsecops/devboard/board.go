@@ -39,6 +39,7 @@ type BoardService struct {
 	Releases   []BoardVersion // pubblicate, dalla più recente (al massimo maxBoardReleases)
 	Branches   []boardBranch
 	Updates    []DependencyUpdate
+	Results    []Result // gli ultimi esiti del ramo principale, dal più recente, uno per commit
 
 	scans       map[string]*BoardScan // per versione minuscola
 	branchScans map[string]*BoardScan // per ramo
@@ -285,7 +286,7 @@ func (s *Service) hydrateBoard(ctx context.Context, tx pgx.Tx, out []*BoardServi
 		by[b.ID], ids[i] = b, b.ID
 	}
 	for _, f := range []func(context.Context, pgx.Tx, map[string]*BoardService, []string) error{
-		boardRunning, boardWaitingRows, boardCandidates, boardReleases, boardBranches, s.boardPipelines, boardCommits, boardScans,
+		boardRunning, boardWaitingRows, boardCandidates, boardReleases, boardBranches, s.boardPipelines, boardMainResults, boardCommits, boardScans,
 	} {
 		if err := f(ctx, tx, by, ids); err != nil {
 			return err

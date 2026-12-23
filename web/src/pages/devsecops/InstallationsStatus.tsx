@@ -1,16 +1,16 @@
 // Ogni installazione con la versione che gira, le vulnerabilità di oggi, com'erano al rilascio e quando è stata
 // analizzata. È la tabella del cruscotto (una riga per servizio) e della scheda di un'applicazione (una riga per
-// ambiente); sotto, per l'applicazione, i rami con dove girano. Si aggiorna da sola ogni minuto.
+// ambiente); sotto, per l'applicazione, i suoi rami. Si aggiorna da sola ogni minuto.
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { blocked, perGravita, type InstallationToday } from "../../lib/dashboard";
 import { tr } from "../../i18n/core";
 import { fmtNumber } from "../../i18n/format";
-import { panelsApi, type Ramo } from "../../api/panelsApi";
+import { panelsApi } from "../../api/panelsApi";
 import { ErrorNote, Loading } from "../../components/ui";
 import { SeverityBar, Legenda, Lineetta } from "./charts";
 import { Azione, Severe, Mono, ServiceName, Sezione, giorno, gravi, quando } from "./parts";
-import { Difference, PipelineOutcome, DoOnBranch, BranchName } from "./Development";
+import { ApplicationBranches } from "./ApplicationBranches";
 import { environmentName, needsProductionLabel } from "../../components/environments";
 
 const coppia = (c: number, h: number) => `${fmtNumber(c)} / ${fmtNumber(h)}`;
@@ -253,114 +253,6 @@ export function InstallationsTable({
   );
 }
 
-/** Dove gira il ramo, o che cosa manca perché giri. */
-function Rilasciato({ b }: { b: Ramo }) {
-  return (
-    <>
-      {b.runs.map((r) => (
-        <span key={r.environment + r.version} className="block">
-          {environmentName(r.environment)}: <Mono>{r.version}</Mono>
-          {r.exact && <span className="text-[13px] text-ok"> {tr("panels.cru.ramo.aggiornato")}</span>}
-          {r.temporary && <span className="text-[13px] text-muted"> {tr("panels.cru.ramo.temporary")}</span>}
-        </span>
-      ))}
-      {b.runs.length === 0 && (
-        <span className="text-muted">
-          {b.released
-            ? tr("panels.cru.ramo.pubblicata", { version: b.released, day: giorno(b.released_at) })
-            : tr("panels.cru.ramo.does_not_run")}
-        </span>
-      )}
-      {b.unreleased > 0 && (
-        <span className="block text-[13px] font-semibold text-flag">
-          {tr("panels.cru.ramo.to_release", { count: b.unreleased })}
-        </span>
-      )}
-    </>
-  );
-}
-
-function TabellaRami({ rami }: { rami: Ramo[] }) {
-  const col = {
-    ramo: tr("panels.dev.col.ramo"),
-    dove: tr("panels.cru.col.released"),
-    sicurezza: tr("panels.cru.col.oggi"),
-    pipeline: tr("panels.dev.col.pipeline"),
-    analisi: tr("panels.cru.col.analisi"),
-  };
-  return (
-    <table className="tab-schede" data-testid="stato-rami">
-      <thead>
-        <tr>
-          <th scope="col" className="w-[25%]">
-            {col.ramo}
-          </th>
-          <th scope="col" className="w-[21%]">
-            {col.dove}
-          </th>
-          <th scope="col" className="w-[17%]">
-            {col.sicurezza}
-          </th>
-          <th scope="col">{col.pipeline}</th>
-          <th scope="col">{col.analisi}</th>
-          <th scope="col">
-            <span className="sr-only">{tr("panels.col.azione")}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rami.map((b) => (
-          <tr key={b.id} data-testid={`ramo-${b.ref}`}>
-            <td className="intera">
-              <BranchName b={b} />
-            </td>
-            <td data-l={col.dove}>
-              <span className="min-w-0">
-                <Rilasciato b={b} />
-              </span>
-            </td>
-            <td data-l={col.sicurezza}>
-              <span className="min-w-0">
-                <Severe analyzed={b.vulns.analyzed} critical={b.vulns.critical} high={b.vulns.high} />
-                {b.vulns.version ? (
-                  <span className="block text-[13px] text-muted">
-                    {tr("panels.dev.of_version", { version: b.vulns.version })}
-                  </span>
-                ) : (
-                  b.vulns.analyzed &&
-                  b.vulns.base && (
-                    <span className="block text-[13px]">
-                      <Difference v={b.vulns} />
-                    </span>
-                  )
-                )}
-              </span>
-            </td>
-            <td data-l={col.pipeline}>
-              <span className="min-w-0">
-                <PipelineOutcome p={b.pipeline} />
-                <span className="block text-[13px] text-muted">
-                  {tr("panels.per.last_job", { quando: quando(b.last_at) })}
-                </span>
-              </span>
-            </td>
-            <td data-l={col.analisi}>
-              {b.vulns.scanned_at ? (
-                <span className="whitespace-nowrap">{quando(b.vulns.scanned_at)}</span>
-              ) : (
-                <span className="text-muted">{tr("panels.cru.no_analysis")}</span>
-              )}
-            </td>
-            <td className="fai">
-              <DoOnBranch b={b} />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 /** Nella scheda di un'applicazione: che cosa gira in ogni ambiente e a che punto è ogni ramo, sempre aggiornato. */
 export function ApplicationStatus({ application }: { application: string }) {
   const d = useQuery({
@@ -380,7 +272,6 @@ export function ApplicationStatus({ application }: { application: string }) {
       (ordine.get(b.environment) ?? 0) - (ordine.get(a.environment) ?? 0) ||
       perGravita(a, b),
   );
-  const conRami = (p.data?.items ?? []).filter((s) => s.branches.length > 0);
   return (
     <>
       <Sezione
@@ -398,17 +289,7 @@ export function ApplicationStatus({ application }: { application: string }) {
           ))}
       </Sezione>
       {p.error && <ErrorNote error={p.error} />}
-      {conRami.map((s) => (
-        <Sezione
-          key={s.service_id}
-          title={
-            (p.data?.items.length ?? 0) > 1 ? tr("panels.cru.rami_di", { name: s.service }) : tr("panels.cru.rami")
-          }
-          testid={`rami-di-${s.service}`}
-        >
-          <TabellaRami rami={s.branches} />
-        </Sezione>
-      ))}
+      <ApplicationBranches services={p.data?.items ?? []} />
     </>
   );
 }

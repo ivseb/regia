@@ -39912,6 +39912,68 @@
         ]
       }
     },
+    "/api/v1/devsecops/pipelines/applications": {
+      "get": {
+        "description": "`mine=1` restringe a quelle dei team di chi chiede.",
+        "operationId": "devsecops_pipelinesByApplication",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shared_Problem"
+                }
+              }
+            },
+            "description": "Errore"
+          }
+        },
+        "summary": "Restituisce le applicazioni con le loro pipeline, divise per chi deve muoversi: il ramo principale che non passa i controlli, le modifiche che aspettano chi le guarda, quelle da sistemare",
+        "tags": [
+          "devsecops"
+        ]
+      }
+    },
     "/api/v1/devsecops/platforms": {
       "get": {
         "operationId": "devsecops_platformList",

@@ -208,8 +208,14 @@ test("presidio operativo, ricerca e cronologia del servizio", async ({ page }) =
   await page.goto("/devsecops");
   await page
     .getByTestId("presidio")
-    .getByRole("link", { name: /pipeline fallita/i })
+    .getByRole("link", { name: /ramo principale rotto/i })
     .click();
+  await expect(page).toHaveURL(/\/devsecops\/pipeline\?wait=broken/);
+  await expect(page.getByTestId("pannello-pipeline")).toBeVisible();
+  // La cronologia dei controlli sta nella scheda di ogni applicazione.
+  await page.goto("/devsecops/development");
+  await page.getByTestId("tabella-rami").getByRole("link", { name: "web-spedizioni" }).first().click();
+  await page.getByRole("button", { name: "Vedi le pipeline di questa applicazione" }).click();
   const panel = page.getByTestId("pipeline-list");
   await expect(panel.getByTestId("pipeline-service").first()).toBeVisible();
   await panel.getByRole("searchbox").fill("zzzero-servizi-corrispondenti");

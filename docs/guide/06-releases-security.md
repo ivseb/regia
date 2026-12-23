@@ -69,7 +69,7 @@ Giulia Sala, della sicurezza, deve fare tre cose: far correggere la critica entr
 
 15. **Federica firma e l'eccezione entra in vigore.** Lo fa fuori ripresa. Quando hanno firmato entrambe, in «Decisioni ed eccezioni» l'eccezione risulta «in vigore» fino alla data scelta.
 
-16. **La correzione è in un ramo.** Anna fa l'aggiornamento in un ramo del codice e apre una pull request. Nella pagina dell'applicazione, sotto «Rami», si legge che il ramo chiude una vulnerabilità rispetto a quello principale, che la pipeline è passata e che la versione di prova, la 1.4.1-rc.1, gira già in staging.
+16. **La correzione è in un ramo.** Anna fa l'aggiornamento in un ramo del codice e apre una pull request. Nella pagina dell'applicazione, sotto «Rami e modifiche», si legge che il ramo chiude una vulnerabilità rispetto a quello principale, che la pipeline è passata e che la versione di prova, la 1.4.1-rc.1, gira già in staging.
 
 17. **La 1.4.1 va in produzione.** Il ramo si unisce e la pipeline dichiara la versione nuova, con una nuova analisi. In «Che cosa gira adesso» la produzione è alla 1.4.1 e dice «Nessuna grave»: la critica è corretta, l'alta è coperta dall'eccezione.
 

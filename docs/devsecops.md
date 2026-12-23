@@ -13,7 +13,7 @@ Ogni voce risponde a una domanda e vale per ogni ambiente, non solo per la produ
 | **Sicurezza in sintesi** | come siamo messi e che cosa aspetta una decisione |
 | **Mappa** | che cosa abbiamo, da dove si raggiunge e che cosa è a rischio |
 | **Applicazioni** | che cosa va corretto, in quale ordine ed entro quando |
-| **Pipeline** | se le compilazioni e i controlli passano |
+| **Pipeline** | quali modifiche sono ferme e chi le deve sbloccare |
 | **Azioni** | che cosa è stato chiesto, a che punto è e se è stato corretto |
 | **Test di sicurezza** | quali prove sono state fatte e che cosa hanno trovato |
 | **Dettagli tecnici** | le pagine per servizio, ambiente e singola vulnerabilità |
@@ -32,6 +32,19 @@ Ogni riquadro è un'applicazione e si legge da solo: nome, area e asset logico, 
 Lo stesso insieme, in ordine di quando va fatto il lavoro: in ritardo, entro 7 giorni, entro un mese, più avanti. **Stessa correzione** mette insieme le applicazioni che si sistemano con lo stesso aggiornamento. La ricerca trova anche per libreria, asset o responsabile.
 
 Contano i problemi critici e quelli usati in attacchi. Se in produzione un problema è già chiuso ma in collaudo no, l'applicazione resta nell'elenco e dice «Solo in collaudo», senza la scadenza che valeva per la produzione.
+
+### Pipeline
+
+Una riga per applicazione, anche quando ha tanti repository e tanti rami. Le righe sono divise per chi deve muoversi:
+
+- **Ramo principale rotto**: da lì escono le versioni nuove, quindi si sistema per primo. La riga dice quale controllo non passa, da quanti giorni e dove guardarlo.
+- **Basta guardarle**: i controlli sono passati e manca la revisione di una persona.
+- **Da sistemare**: una pull request che non passa i controlli o è in conflitto. Tocca a chi l'ha scritta.
+- **Nessuno deve muoversi** e **Non arriva niente** restano chiuse. La seconda elenca le applicazioni di cui nessuna pipeline ha mai mandato niente, e porta a collegarle.
+
+Le barrette sono gli ultimi dieci controlli del ramo principale, dal più vecchio: alte e rosse quelle non passate. Un ramo di lavoro senza pull request non chiede niente a nessuno, anche se non passa: conta fra quelli **in corso**. **Fermi** sono i rami senza attività da più giorni di quelli scelti in **Configurazione → DevSecOps**.
+
+Aprendo un'applicazione, **Rami e modifiche** ha la stessa divisione, con tutti i rami di tutte le sue parti.
 
 ### Azioni
 

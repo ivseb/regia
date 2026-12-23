@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · Pipeline: chi deve muoversi, applicazione per applicazione
+
+**DevSecOps → Pipeline** ha una riga per applicazione, non più una per servizio, e le divide per chi deve fare qualcosa: ramo principale rotto, modifiche che aspettano solo una revisione, modifiche da sistemare. Ogni riga dice che cosa non passa e da quanti giorni. Aprendo un'applicazione i rami hanno la stessa divisione. La cronologia dei controlli resta nella scheda di ogni applicazione. Leggi [Pipeline](devsecops.md#pipeline).
+
 ## 24 dicembre 2026 · Dove vedo se è stato corretto
 
 **DevSecOps → Azioni** raccoglie tutto ciò che è stato chiesto e dice a chi tocca adesso. Chi risponde di un'applicazione prende in carico la richiesta, dice che è fatta o chiede più tempo. A chiuderla è il controllo successivo: se il problema non c'è più si chiude da sola, se c'è ancora torna indietro e dice in quale ambiente. Nella pagina di un'applicazione **Che cosa puoi fare** mette insieme le tre risposte possibili: chiedere di correggere, accettare il rischio, dire che non ci riguarda. Leggi [Azioni](devsecops.md#azioni).
