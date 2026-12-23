@@ -49,6 +49,11 @@ export default {
   "ai.plan.close": "Close",
   "ai.plan.unavailable": "AI budget exhausted this month.",
   "ai.live.running": "AI working",
+  "ai.live.queued": {
+    one: "Queued: one request is ahead of yours",
+    other: "Queued: {count} requests are ahead of yours",
+  },
+  "ai.live.next": "Queued: you’re next as soon as the model is free",
   "ai.live.background": "AI analysis running",
   "ai.live.hint": "AI feature",
   "ai.live.guide": "Where to use AI",

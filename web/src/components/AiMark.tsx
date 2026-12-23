@@ -1,4 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { aiApi } from "../api/aiApi";
 import { useT } from "../i18n/react";
 
 // Conta solo le elaborazioni attive. Smontaggio, errore e annullamento liberano
@@ -44,14 +46,24 @@ export function AiMark({ busy = false }: { busy?: boolean }) {
   );
 }
 
-export function AiActivity({ background }: { background: boolean }) {
+/** Con un modello della rete interna (local) dice anche se la richiesta sta aspettando il proprio turno. */
+export function AiActivity({ background, local }: { background: boolean; local: boolean }) {
   const t = useT();
   const running = useSyncExternalStore(
     subscribe,
     () => active > 0,
     () => false,
   );
+  const queue = useQuery({
+    queryKey: ["ai-queue"],
+    queryFn: aiApi.queue,
+    enabled: running && local,
+    refetchInterval: 3000,
+    gcTime: 0,
+    retry: false,
+  });
   if (!running && !background) return null;
+  const waiting = running && local && queue.data?.waiting ? queue.data : undefined;
   return (
     <div
       role="status"
@@ -62,7 +74,13 @@ export function AiActivity({ background }: { background: boolean }) {
         className="size-3 rounded-full border-2 border-accent border-t-transparent motion-safe:animate-spin"
         aria-hidden="true"
       />
-      {background ? t("ai.live.background") : t("ai.live.running")}
+      {waiting
+        ? waiting.ahead
+          ? t("ai.live.queued", { count: waiting.ahead })
+          : t("ai.live.next")
+        : background
+          ? t("ai.live.background")
+          : t("ai.live.running")}
     </div>
   );
 }

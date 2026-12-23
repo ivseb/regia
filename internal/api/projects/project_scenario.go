@@ -54,7 +54,7 @@ func (s *Server) suggestProjectPlan(w http.ResponseWriter, r *http.Request, p *a
 		s.EngineError(w, r, engine.InvalidValue("goal", "controlla l’obiettivo e conferma l’invio al modello"))
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 100*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), s.Assistant.TimeFor(r.Context(), p.TenantID, 100*time.Second))
 	defer cancel()
 	actor, ref := shared.ActorOf(r, p), r.PathValue("ref")
 	var source []byte

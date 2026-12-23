@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"regia/internal/ai"
@@ -102,6 +103,8 @@ type wireRequest struct {
 	Messages  []wireMessage `json:"messages"`
 	Tools     []wireTool    `json:"tools,omitempty"`
 	MaxTokens int           `json:"max_tokens,omitempty"`
+	// ReasoningEffort: quanto ragionare. Non tutti i servizi lo conoscono (vedi complete).
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 	// Stream chiede la risposta a pezzi (SSE); StreamOptions l'uso dei token nell'ultimo pezzo.
 	Stream        bool           `json:"stream,omitempty"`
 	StreamOptions *streamOptions `json:"stream_options,omitempty"`
@@ -127,6 +130,10 @@ func str(s string) *string { return &s }
 
 func toWire(req ai.Request) wireRequest {
 	w := wireRequest{Model: req.Model, MaxTokens: req.MaxTokens}
+	// In automatico si chiede solo di ragionare poco quando basta: per il resto decide il modello.
+	if effort := ai.EffortOf(req); req.EffortChosen || effort == ai.EffortLow {
+		w.ReasoningEffort = effort
+	}
 	if req.System != "" {
 		w.Messages = append(w.Messages, wireMessage{Role: "system", Content: str(req.System)})
 	}
@@ -187,7 +194,7 @@ func (p *provider) send(ctx context.Context, method, path string, body any, acce
 	}
 	resp, err := p.hc.Do(req)
 	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		if ctx.Err() != nil || !ai.Unreachable(err) && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) {
 			return nil, err
 		}
 		return nil, &ai.ProviderError{Code: "network", Msg: "servizio non raggiungibile (" + p.host() + ")"}
@@ -205,6 +212,11 @@ func (p *provider) do(ctx context.Context, method, path string, body any, out an
 	if err != nil {
 		return err
 	}
+	return decode(resp, out)
+}
+
+// decode legge la risposta JSON intera e la chiude.
+func decode(resp *http.Response, out any) error {
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
@@ -236,6 +248,8 @@ func statusError(status int, body []byte) error {
 		pe.Code, pe.Msg = "not_found", "indirizzo non trovato: controlla il percorso (es. /v1)"
 	case status == http.StatusTooManyRequests:
 		pe.Code, pe.Msg = "rate_limit", "troppe richieste: riprova tra poco"
+	case (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity) && strings.Contains(low, "reasoning"):
+		pe.Code, pe.Msg = reasoningUnsupported, "il servizio non sa regolare il ragionamento"
 	case status == http.StatusBadRequest && strings.Contains(low, "tool"):
 		pe.Code, pe.Msg = "tools_unsupported", "il modello non sa chiamare strumenti"
 	case status == http.StatusBadRequest:
@@ -248,10 +262,36 @@ func statusError(status int, body []byte) error {
 	return pe
 }
 
+const reasoningUnsupported = "reasoning_unsupported"
+
+// noReasoning ricorda i modelli («indirizzo modello») che rifiutano reasoning_effort: l'adattatore si ricrea a ogni
+// chiamata e senza memoria farebbe ogni volta una richiesta a vuoto.
+var noReasoning sync.Map
+
+// complete chiama /chat/completions. Se il servizio rifiuta la regolazione del ragionamento, ripete senza.
+func (p *provider) complete(ctx context.Context, body wireRequest, accept string) (*http.Response, error) {
+	key := p.base + " " + body.Model
+	if _, no := noReasoning.Load(key); no {
+		body.ReasoningEffort = ""
+	}
+	resp, err := p.send(ctx, http.MethodPost, "/chat/completions", body, accept)
+	var pe *ai.ProviderError
+	if body.ReasoningEffort != "" && errors.As(err, &pe) && pe.Code == reasoningUnsupported {
+		noReasoning.Store(key, true)
+		body.ReasoningEffort = ""
+		return p.send(ctx, http.MethodPost, "/chat/completions", body, accept)
+	}
+	return resp, err
+}
+
 // Chat chiama /chat/completions di un servizio compatibile OpenAI; se manca la scelta nella risposta restituisce bad_response.
 func (p *provider) Chat(ctx context.Context, req ai.Request) (*ai.Response, error) {
+	resp, err := p.complete(ctx, toWire(req), "application/json")
+	if err != nil {
+		return nil, err
+	}
 	var w wireResponse
-	if err := p.do(ctx, http.MethodPost, "/chat/completions", toWire(req), &w); err != nil {
+	if err := decode(resp, &w); err != nil {
 		return nil, err
 	}
 	return fromWire(req, w)
@@ -326,7 +366,7 @@ type streamChunk struct {
 func (p *provider) ChatStream(ctx context.Context, req ai.Request, onText func(string)) (*ai.Response, error) {
 	body := toWire(req)
 	body.Stream, body.StreamOptions = true, &streamOptions{IncludeUsage: true}
-	resp, err := p.send(ctx, http.MethodPost, "/chat/completions", body, "text/event-stream")
+	resp, err := p.complete(ctx, body, "text/event-stream")
 	if err != nil {
 		return nil, err
 	}

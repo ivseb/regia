@@ -80,7 +80,12 @@ export type AISettingsView = {
   dev: boolean;
 };
 
+/** Quanto il browser aspetta una risposta del modello. Il limite vero lo decide il server, che ne dà di più a un modello della rete interna. */
+export const aiPatience = 16 * 60_000;
+
 export type AIStatus = {
+  /** Si usa un modello della rete interna, che può avere una coda. */
+  local?: boolean;
   billing_paused?: Record<string, boolean>;
   intake_running?: boolean;
   ocr?: boolean;
@@ -317,6 +322,8 @@ export async function readAIStream<Result, Event>(res: Response, onEvent: (e: Ev
 
 export const aiApi = {
   status: () => call<AIStatus>("GET", "/ai/status"),
+  /** Se una richiesta della persona aspetta il proprio turno sul modello della rete interna. */
+  queue: () => call<{ waiting: boolean; ahead: number }>("GET", "/ai/queue"),
   settings: () => call<AISettingsView>("GET", "/ai/settings"),
   saveSettings: (s: Omit<AISettings, "saved" | "regulated">) => call<AISettingsView>("PUT", "/ai/settings", s),
   createProvider: (p: ProviderInput) => call<AIProvider>("POST", "/ai/providers", p),

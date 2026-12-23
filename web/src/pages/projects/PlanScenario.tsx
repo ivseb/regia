@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { aiApi } from "../../api/aiApi";
+import { aiApi, aiPatience } from "../../api/aiApi";
 import { call } from "../../http";
 import { fmt, today } from "../../lib/calendar";
 import { useT } from "../../i18n/react";
@@ -101,7 +101,7 @@ export function PlanScenario({ plan, refKey, invalidate }: Props) {
   const generate = async () => {
     const abort = new AbortController();
     controller.current = abort;
-    const timeout = window.setTimeout(() => abort.abort("timeout"), 105000);
+    const timeout = window.setTimeout(() => abort.abort("timeout"), aiPatience);
     setWorking("model");
     setError(undefined);
     try {

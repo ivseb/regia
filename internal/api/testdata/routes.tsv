@@ -160,6 +160,7 @@ GET /api/v1/ai/conversations/{id}	core	inTenant	tenant-actor
 GET /api/v1/ai/mcp-oauth	core	adminOnly	tenant-admin
 GET /api/v1/ai/ocr/{tenant}/{id}	core	inTenant	tenant-actor
 GET /api/v1/ai/providers/{id}/models	core	adminOnly	tenant-admin
+GET /api/v1/ai/queue	core	inTenant	tenant-actor
 GET /api/v1/ai/settings	core	adminOnly	tenant-admin
 GET /api/v1/ai/status	core	inTenant	tenant-actor
 GET /api/v1/ai/usage	core	adminOnly	tenant-admin

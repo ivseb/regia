@@ -42,9 +42,13 @@ const (
 func (s *Server) discoveryAssist(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	shared.Quiet(r)
 	w.Header().Set("Cache-Control", "private, no-store")
-	ctx, cancel := context.WithTimeout(r.Context(), assistTime)
+	limit := assistTime
+	if s.Assistant != nil {
+		limit = s.Assistant.TimeFor(r.Context(), p.TenantID, assistTime)
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), limit)
 	defer cancel()
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(assistTime + 5*time.Second))
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(limit + 5*time.Second))
 	e, err := s.discoverySession(r.WithContext(ctx), p)
 	if err != nil {
 		s.EngineError(w, r, err)

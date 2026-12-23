@@ -5,7 +5,7 @@ import { useMe } from "../../shell";
 import { useT } from "../../i18n/react";
 import { ApiError, call, type Member } from "../../api";
 import { reportApi } from "../../api/reportApi";
-import { aiApi } from "../../api/aiApi";
+import { aiApi, aiPatience } from "../../api/aiApi";
 import { AiMark } from "../../components/AiMark";
 import { moduleOn } from "../../modules";
 import { ErrorNote } from "../../components/ui";
@@ -399,7 +399,7 @@ function Editor({
         url + "/suggest",
         { tenant, revision: d.revision, consent: true },
         undefined,
-        AbortSignal.timeout(62000),
+        AbortSignal.timeout(aiPatience),
       ),
     }),
     onSuccess: (result) => {

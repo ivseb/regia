@@ -48,7 +48,7 @@ func (c *Client) Send(ctx context.Context, method, path string, body any, accept
 	}
 	resp, err := c.HC.Do(req)
 	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		if ctx.Err() != nil || !ai.Unreachable(err) && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) {
 			return nil, err
 		}
 		return nil, &ai.ProviderError{Code: "network", Msg: c.Who + " non raggiungibile (" + c.host() + ")"}

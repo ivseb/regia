@@ -124,5 +124,8 @@ export default {
   "errors.ai.proposal_decided": "La proposta è già stata decisa.",
   "errors.ai.provider_changed": "Le impostazioni del fornitore AI sono cambiate. Ricaricale e ripeti la prova.",
   "errors.ai.provider_billing": "Chiedi all’amministratore di verificare credito e fatturazione del fornitore AI.",
+  "errors.ai.provider_down":
+    "Il servizio AI in questo momento non risponde: forse il computer che lo ospita è spento. Non hai perso niente, riprova fra poco.",
+  "errors.ai.timeout": "Il modello ci ha messo troppo e si è fermato. Riprova, magari con meno testo.",
   "errors.ai.provider_error": "Il fornitore del modello ha risposto con un errore ({reason}).",
 } satisfies Source;

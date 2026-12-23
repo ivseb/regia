@@ -1,6 +1,7 @@
 package reviews
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -81,7 +82,8 @@ func (s *Server) reviewAIDecide(w http.ResponseWriter, r *http.Request, p *auth.
 // aiReviewsError: gli errori dell'AI (spenta, budget) come le altre funzioni, gli altri come le valutazioni.
 func (s *Server) aiReviewsError(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *ai.Error
-	if errors.As(err, &ae) {
+	var pe *ai.ProviderError
+	if errors.As(err, &ae) || errors.As(err, &pe) || errors.Is(err, context.DeadlineExceeded) {
 		s.AiError(w, r, err)
 		return
 	}

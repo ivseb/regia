@@ -137,6 +137,14 @@ Per un Ollama sulla tua rete serve `REGIA_CONNECTOR_ALLOW_PRIVATE=true` (vedi so
 
 Per Azure OpenAI, Mistral, vLLM, LM Studio e gli altri servizi con il protocollo di OpenAI. L'**indirizzo** è quello con il prefisso dell'API (`https://<servizio>/v1`); per LM Studio basta `http://localhost:1234`: `/v1` si aggiunge da solo. Scegli i modelli fra quelli che la prova di connessione elenca e segna a mano quelli senza strumenti.
 
+### Un modello su un computer della tua rete
+
+Con Ollama o un servizio compatibile OpenAI su un indirizzo della rete interna il testo non esce dall'azienda e i token non si pagano, ma il modello è più lento di un servizio esterno e gira su un computer solo. Regia ne tiene conto da sé:
+
+- **Più tempo.** Una chiamata può durare fino a dieci minuti invece di tre, e la pagina aspetta fino a un quarto d'ora. Anche lo spazio per il ragionamento è doppio.
+- **Una coda.** Al modello arrivano al massimo tre richieste insieme; le altre aspettano. Chi è davanti allo schermo passa prima dei lavori in sottofondo (letture delle Discovery, analisi all'invio, wiki), e la barra in alto dice quante richieste ci sono prima.
+- **Il computer spento.** Se il servizio non risponde, chi ha fatto la domanda lo legge subito in chiaro e può riprovare. Le letture e le ricerche nel codice delle Discovery restano in attesa e ripartono da sole quando il servizio torna, per tre giorni al massimo. Regia **non passa mai da sola a un altro fornitore**: manderebbe fuori testi che avevi scelto di tenere in casa.
+
 ## 2. Livelli e funzioni
 
 Le funzioni non scelgono un modello ma un **livello**:
@@ -185,7 +193,7 @@ I modelli che ragionano prima di rispondere (Claude, GPT, Gemini) si regolano co
 - **Per livello**, accanto al modello. In automatico il rapido ragiona poco e l'approfondito molto; l'assistente, che fa più giri con gli strumenti, se è spostato sull'approfondito ragiona a medio (ogni giro ad alto fa aspettare molti secondi in più).
 - **Per funzione**, sotto la scelta del livello o del modello: vince su quello del livello. Per esempio le bozze ad «alto» e l'assistente a «medio».
 - **Richieste brevi.** Domande sul grafo, riassunti della scheda, duplicati e classificazione, riassunti delle conversazioni hanno una risposta breve e strutturata: ragionano poco anche sul livello approfondito, salvo un valore scelto per la funzione.
-- Regia lo traduce nel parametro di ogni fornitore: l'*effort* di Claude, il *reasoning effort* di GPT, il *thinkingLevel* di Gemini (su Gemini 3 Pro il medio diventa alto, perché quel modello ha solo basso e alto). Con Ollama e i servizi compatibili il ragionamento lo decide il modello.
+- Regia lo traduce nel parametro di ogni fornitore: l'*effort* di Claude, il *reasoning effort* di GPT, il *thinkingLevel* di Gemini (su Gemini 3 Pro il medio diventa alto, perché quel modello ha solo basso e alto). Ai servizi compatibili OpenAI manda `reasoning_effort`: il valore che hai scelto oppure, in automatico, solo «basso» dove basta ragionare poco (per il resto decide il modello). Un servizio che non conosce il parametro riceve la stessa richiesta senza. Con Ollama il ragionamento lo decide il modello.
 - Il ragionamento conta nei token di uscita: Regia allarga da sé il limite di ogni risposta quando il modello ragiona, così una risposta non resta vuota perché il ragionamento ha consumato tutto.
 
 ### Conversazioni lunghe

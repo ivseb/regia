@@ -2236,6 +2236,9 @@
             },
             "type": "object"
           },
+          "local": {
+            "type": "boolean"
+          },
           "masked": {
             "type": "boolean"
           },
@@ -2263,6 +2266,7 @@
           "budget",
           "enabled",
           "features",
+          "local",
           "masked",
           "mcp",
           "ready",

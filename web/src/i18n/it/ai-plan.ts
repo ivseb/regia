@@ -50,6 +50,11 @@ export default {
   "ai.plan.close": "Chiudi",
   "ai.plan.unavailable": "Budget AI esaurito per questo mese.",
   "ai.live.running": "AI al lavoro",
+  "ai.live.queued": {
+    one: "In coda: c’è una richiesta prima della tua",
+    other: "In coda: ci sono {count} richieste prima della tua",
+  },
+  "ai.live.next": "In coda: tocca a te appena il modello si libera",
   "ai.live.background": "Analisi AI in corso",
   "ai.live.hint": "Funzione di intelligenza artificiale",
   "ai.live.guide": "Dove usare l’AI",

@@ -653,7 +653,9 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
             </button>
           </div>
         )}
-        {!cveOnly(me) && aiStatus.data?.enabled && <AiActivity background={!!aiStatus.data.intake_running} />}
+        {!cveOnly(me) && aiStatus.data?.enabled && (
+          <AiActivity background={!!aiStatus.data.intake_running} local={!!aiStatus.data.local} />
+        )}
         <main
           id="contenuto"
           tabIndex={-1}

@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -28,8 +29,14 @@ func (s *State) AiError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &ae):
 		problemFieldParams(w, r, ae.Status, ae.Code, ae.Msg, ae.Field, ae.Params)
+	case errors.Is(err, context.DeadlineExceeded) && r.Context().Err() == nil:
+		WriteProblem(w, r, http.StatusGatewayTimeout, "ai.timeout", "Il modello non ha risposto in tempo.")
 	case errors.As(err, &pe):
-		WriteProblemParams(w, r, http.StatusBadGateway, "ai.provider_error", pe.Error(), map[string]any{"reason": pe.Code})
+		status, code := http.StatusBadGateway, "ai.provider_error"
+		if ai.Down(err) {
+			status, code = http.StatusServiceUnavailable, "ai.provider_down"
+		}
+		WriteProblemParams(w, r, status, code, pe.Error(), map[string]any{"reason": pe.Code})
 	default:
 		s.EngineError(w, r, err)
 	}

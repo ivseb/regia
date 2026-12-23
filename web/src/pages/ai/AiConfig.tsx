@@ -468,7 +468,8 @@ function ProviderForm({
 
 /** Motivo dell'errore del fornitore (ai.ProviderError.Code) nelle parole di chi amministra. */
 function ProviderReason({ error }: { error: unknown }) {
-  if (!(error instanceof ApiError) || error.code !== "ai.provider_error") return null;
+  if (!(error instanceof ApiError) || !["ai.provider_error", "ai.provider_down"].includes(error.code ?? ""))
+    return null;
   const reason = lookup(`ai.reason.${String(error.params?.reason ?? "")}`);
   return reason ? <p className="m-0 text-[13px]">{reason}</p> : null;
 }

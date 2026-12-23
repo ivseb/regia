@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/queue"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/engine/notify"
@@ -19,6 +20,7 @@ import (
 	"regia/internal/platform/audit"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
+	"regia/internal/platform/httpwait"
 	"regia/internal/platform/secretbox"
 	"regia/internal/platform/sqlval"
 	"regia/internal/platform/telemetry"
@@ -50,6 +52,8 @@ type Service struct {
 	o     Options
 	kinds map[string]Kind
 	order []string
+	// lines sono le code dei fornitori della rete interna, per indirizzo.
+	lines queue.Lines
 }
 
 // New crea il servizio.
@@ -88,7 +92,7 @@ func (s *Service) httpClient(p *ProviderRow) (*http.Client, error) {
 	case p.Local && s.o.AllowPrivate:
 		policy = ghapi.Private
 	}
-	client, err := ghapi.NewHTTPClient(policy, "", s.o.Timeout)
+	client, err := ghapi.NewHTTPClient(policy, "", s.callTime(p))
 	if err == nil {
 		telemetry.Instrument(client, "ai")
 	}
@@ -205,7 +209,8 @@ func (s *Service) CallStream(ctx context.Context, t *Target, req Request, meta C
 	req.Deep = t.Tier != TierFast
 	f, _ := featureByKey(t.Feature)
 	req.Effort = effortFor(t.RouteEffort, t.TierEffort, f.DeepEffort, req.Deep, req.Brief)
-	req.MaxTokens = thinkingHeadroom(req.MaxTokens, req.Effort != EffortLow)
+	req.EffortChosen = t.RouteEffort != "" || t.TierEffort != ""
+	req.MaxTokens = thinkingHeadroom(req.MaxTokens, req.Effort != EffortLow, t.Provider.Local)
 	if !t.Tools {
 		req.Tools = nil
 	}
@@ -232,8 +237,6 @@ func (s *Service) CallStream(ctx context.Context, t *Target, req Request, meta C
 		s.record(ctx, meta.TenantID, rec)
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, s.o.Timeout)
-	defer cancel()
 	// Con un budget: i token dell'input si contano prima (API del fornitore o stima) e la
 	// chiamata non parte se da sola porterebbe oltre il limite.
 	// Prima la stima locale: il conteggio del fornitore è un giro in più a ogni chiamata (e a
@@ -242,7 +245,7 @@ func (s *Service) CallStream(ctx context.Context, t *Target, req Request, meta C
 	if bud.State != BudgetNone {
 		in := EstimateTokens(req)
 		if over(bud, Cost(t.Provider, t.Model, 2*in, 0), 2*in) {
-			in = s.countTokens(cctx, prov, req)
+			in = s.countTokens(ctx, prov, req)
 		}
 		if over(bud, Cost(t.Provider, t.Model, in, 0), in) {
 			rec.Outcome, rec.ErrorCode, rec.In = "refused", "budget", in
@@ -250,17 +253,8 @@ func (s *Service) CallStream(ctx context.Context, t *Target, req Request, meta C
 			return nil, ErrBudgetCall
 		}
 	}
-	start := s.o.Now()
-	var resp *Response
-	if st, ok := prov.(Streamer); ok && onText != nil {
-		resp, err = st.ChatStream(cctx, req, onText)
-	} else {
-		resp, err = prov.Chat(cctx, req)
-		if err == nil && onText != nil && resp.Message.Text != "" {
-			onText(resp.Message.Text)
-		}
-	}
-	rec.Duration = s.o.Now().Sub(start)
+	resp, took, err := s.answer(ctx, t, prov, req, meta, onText)
+	rec.Duration = took
 	if err != nil {
 		// Nel log il motivo dato dal fornitore (mai il prompt): il registro ha solo il codice.
 		s.o.Log.Warn("chiamata al modello non riuscita", "feature", t.Feature, "provider", t.Provider.Kind,
@@ -286,6 +280,33 @@ func (s *Service) CallStream(ctx context.Context, t *Target, req Request, meta C
 	s.record(ctx, meta.TenantID, rec)
 	s.warnBudget(ctx, meta)
 	return resp, nil
+}
+
+// answer aspetta il proprio turno, se il fornitore ha una coda, e chiama il modello. Restituisce la durata della
+// sola chiamata: anche il suo tempo massimo parte quando tocca a lei.
+func (s *Service) answer(ctx context.Context, t *Target, prov Provider, req Request, meta CallMeta, onText func(string)) (*Response, time.Duration, error) {
+	if t.Provider.Local {
+		httpwait.Extend(ctx, localPatience+answerMargin)
+		leave, err := s.lines.Enter(ctx, t.Provider.BaseURL, meta.TenantID, meta.Actor.MemberID)
+		if err != nil {
+			return nil, 0, err
+		}
+		defer leave()
+	}
+	limit := s.callTime(t.Provider)
+	httpwait.Extend(ctx, limit+answerMargin)
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	start := s.o.Now()
+	if st, ok := prov.(Streamer); ok && onText != nil {
+		resp, err := st.ChatStream(ctx, req, onText)
+		return resp, s.o.Now().Sub(start), err
+	}
+	resp, err := prov.Chat(ctx, req)
+	if err == nil && onText != nil && resp.Message.Text != "" {
+		onText(resp.Message.Text)
+	}
+	return resp, s.o.Now().Sub(start), err
 }
 
 // countTokens conta i token dell'input: con l'API del fornitore se l'adattatore la offre
@@ -423,6 +444,8 @@ type Status struct {
 	// Features: le funzioni della scheda pronte (AI accesa e modello del loro livello), per
 	// mostrare solo i pulsanti che funzionano. Senza AI è vuoto e la scheda non cambia.
 	Features map[string]bool `json:"features"`
+	// Local: si usa un modello della rete interna, che può avere una coda.
+	Local bool `json:"local"`
 	// MCP: il server MCP è acceso; la scheda mostra anche le proposte scritte da un client MCP
 	// (casi di test, story, impatti) quando le funzioni di Regia non sono pronte.
 	MCP bool `json:"mcp"`
@@ -448,6 +471,9 @@ func (s *Service) StatusFor(ctx context.Context, tx pgx.Tx) (Status, error) {
 		out.Billing[FeatureAssistant] = true
 	}
 	if st.Enabled {
+		if out.Local, err = s.usesLocal(ctx, tx, st); err != nil {
+			return out, err
+		}
 		for _, f := range append(CardFeatures[:len(CardFeatures):len(CardFeatures)], FeatureWiki, FeatureGRC, FeatureQuestionnaire, FeatureTestCases, FeatureRegression, FeatureImpacts, FeatureStories, FeaturePlan) {
 			if ft, _, ferr := s.Resolve(ctx, tx, f); ferr == nil && ft != nil && (f != FeatureWiki || ft.Tools) {
 				out.Features[f] = true

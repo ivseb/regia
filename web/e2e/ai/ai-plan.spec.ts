@@ -50,10 +50,25 @@ test("Piano · proposta, conferma atomica, ritardo e disattivazione per organizz
     },
     { times: 1 },
   );
+  // Con un modello della rete interna la barra dice anche quante richieste ci sono prima.
+  await page.route("**/api/v1/ai/status", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), local: true } });
+  });
+  let ahead = 2;
+  await page.route("**/api/v1/ai/queue", (route) => route.fulfill({ json: { waiting: ahead >= 0, ahead } }));
+  await page.reload();
+  await button("Proponi piano").click();
+  await panel.getByLabel("Prima data utile").fill("2027-02-01");
+  await panel.getByRole("checkbox").check();
   await generate.click();
   const busy = page.getByTestId("ai-activity");
   try {
-    await expect(busy).toBeVisible();
+    await expect(busy).toHaveText("In coda: ci sono 2 richieste prima della tua");
+    ahead = 0;
+    await expect(busy).toHaveText("In coda: tocca a te appena il modello si libera");
+    ahead = -1;
+    await expect(busy).toHaveText("AI al lavoro");
     await expect(panel.locator('[data-ai-mark="busy"]')).toBeVisible();
   } finally {
     unlock();

@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/masking"
+	"regia/internal/ai/queue"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
@@ -45,7 +46,7 @@ const (
 	// WikiMinGap: fra due aggiornamenti automatici della stessa persona passa almeno un'ora.
 	WikiMinGap = time.Hour
 	// wikiTTL: un aggiornamento in corso da più di così si considera interrotto.
-	wikiTTL       = 10 * time.Minute
+	wikiTTL       = 30 * time.Minute
 	wikiMaxSteps  = 10
 	wikiMaxWrites = 8
 	wikiSources   = 20
@@ -406,7 +407,7 @@ func (s *Service) RunWikiOnce(ctx context.Context) (int, error) {
 			forced = st.RequestedAt != nil
 			return err
 		})
-		r, err := s.UpdateWiki(ctx, d[0], d[1], forced)
+		r, err := s.UpdateWiki(queue.Background(ctx), d[0], d[1], forced)
 		if errors.Is(err, ErrWikiBusy) {
 			continue
 		}

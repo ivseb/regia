@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 )
 
@@ -78,6 +79,8 @@ type Request struct {
 	// imposta CallStream dalla configurazione o, in automatico, da Deep e Brief. Ogni
 	// adattatore lo traduce nel parametro del suo fornitore.
 	Effort string
+	// EffortChosen: Effort viene da una scelta nella configurazione, non dall'automatico.
+	EffortChosen bool
 }
 
 // Livelli di ragionamento configurabili (vuoto = automatico).
@@ -124,14 +127,18 @@ func effortFor(route, tier, featureDeep string, deep, brief bool) string {
 // thinkingHeadroom: i modelli che ragionano contano il ragionamento nei token di uscita, quindi
 // MaxTokens (pensato per la risposta) si allarga di un margine, fino a un tetto che resta
 // sotto il limite delle chiamate senza streaming. Il costo è quello dei token usati davvero.
-func thinkingHeadroom(maxTokens int, deep bool) int {
-	const ceiling = 16000
-	if maxTokens <= 0 || maxTokens >= ceiling {
-		return maxTokens
-	}
-	extra := 2000
+// Un modello della rete interna ragiona più a lungo per arrivare allo stesso risultato e i suoi
+// token non si pagano: margine e tetto raddoppiano.
+func thinkingHeadroom(maxTokens int, deep, local bool) int {
+	ceiling, extra := 16000, 2000
 	if deep {
 		extra = 8000
+	}
+	if local {
+		ceiling, extra = 2*ceiling, 2*extra
+	}
+	if maxTokens <= 0 || maxTokens >= ceiling {
+		return maxTokens
 	}
 	return min(maxTokens+extra, ceiling)
 }
@@ -279,6 +286,19 @@ func (e *ProviderError) Error() string {
 		return fmt.Sprintf("fornitore del modello: %s (HTTP %d)", e.Msg, e.Status)
 	}
 	return "fornitore del modello: " + e.Msg
+}
+
+// Unreachable dice se una richiesta non è mai arrivata al servizio: computer spento, programma chiuso, indirizzo
+// sbagliato. Il tempo scaduto mentre ci si collega somiglia a una risposta lenta, ma è questo caso.
+func Unreachable(err error) bool {
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "dial"
+}
+
+// Down dice se il servizio AI in questo momento non c'è: conviene riprovare più tardi, non cambiare la richiesta.
+func Down(err error) bool {
+	var pe *ProviderError
+	return errors.As(err, &pe) && (pe.Code == "network" || pe.Code == "provider_down")
 }
 
 // ErrorCode è il codice breve dell'errore per il registro delle chiamate.

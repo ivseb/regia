@@ -21,6 +21,7 @@ import (
 	"regia/internal/ai/ollama"
 	aiopenai "regia/internal/ai/openai"
 	"regia/internal/ai/openaicompat"
+	"regia/internal/ai/queue"
 	demandhttp "regia/internal/api/demand"
 	reviewshttp "regia/internal/api/reviews"
 	"regia/internal/api/shared"
@@ -61,6 +62,7 @@ func (s *Server) AiInit(o shared.Options) {
 func (s *Server) aiRoutes(mux *http.ServeMux) {
 	const b = "/api/v1/ai"
 	mux.HandleFunc("GET "+b+"/status", shared.InTenant(s.aiStatus))
+	mux.HandleFunc("GET "+b+"/queue", shared.InTenant(s.aiQueue))
 	mux.HandleFunc("GET "+b+"/settings", shared.AdminOnly(s.aiSettings))
 	mux.HandleFunc("PUT "+b+"/settings", shared.AdminSession(s.aiSaveSettings))
 	mux.HandleFunc("POST "+b+"/providers", shared.AdminSession(s.aiCreateProvider))
@@ -133,6 +135,16 @@ func (s *Server) aiStatus(w http.ResponseWriter, r *http.Request, p *auth.Princi
 			LocalBrief    bool `json:"local_brief,omitempty"`
 		}{st, running, s.OCR != nil && s.OCR.Allowed(p), p.TokenID == "" && slices.Contains(s.LocalBriefTenants, p.TenantID)}, err
 	})
+}
+
+// aiQueue dice se una richiesta di chi chiama sta aspettando il proprio turno sul modello della rete interna, e quante persone ha davanti.
+func (s *Server) aiQueue(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var out queue.Place
+	if s.Assistant != nil {
+		out = s.Assistant.QueueFor(p.TenantID, p.MemberID)
+	}
+	shared.Quiet(r)
+	shared.WriteJSON(w, http.StatusOK, out)
 }
 
 // aiConversationBody è una conversazione con i suoi messaggi.
@@ -479,14 +491,15 @@ func (s *Server) aiBrief(w http.ResponseWriter, r *http.Request, p *auth.Princip
 	}
 	shared.Quiet(r)
 	actor := shared.ActorOf(r, p)
+	limit := s.Assistant.TimeFor(r.Context(), p.TenantID, briefTimeout)
 	if strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
-		s.streamBrief(w, r, briefTimeout, briefPulse, func(ctx context.Context, progress func(string)) (any, error) {
+		s.streamBrief(w, r, limit, briefPulse, func(ctx context.Context, progress func(string)) (any, error) {
 			return s.Assistant.BriefProgress(ctx, p.TenantID, actor, in, progress)
 		})
 		return
 	}
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(briefTimeout + 10*time.Second))
-	ctx, cancel := context.WithTimeout(r.Context(), briefTimeout)
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(limit + 10*time.Second))
+	ctx, cancel := context.WithTimeout(r.Context(), limit)
 	defer cancel()
 	res, err := s.Assistant.Brief(ctx, p.TenantID, actor, in)
 	if ctx.Err() == context.DeadlineExceeded {

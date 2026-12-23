@@ -214,6 +214,9 @@ func aiErrorCode(err error) string {
 	if errors.As(err, &ae) && ae.Code != "" {
 		return ae.Code
 	}
+	if ai.Down(err) {
+		return "ai.provider_down"
+	}
 	return "ai.provider_error"
 }
 

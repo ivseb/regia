@@ -526,9 +526,10 @@ func (s *Server) guidedSuggest(w http.ResponseWriter, r *http.Request, p *auth.P
 		s.EngineError(w, r, engine.ErrForbidden)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 55*time.Second)
+	limit := s.Assistant.TimeFor(r.Context(), p.TenantID, 55*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), limit)
 	defer cancel()
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(60 * time.Second))
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(limit + 5*time.Second))
 	shared.Quiet(r)
 	a := shared.ActorOf(r, p)
 	off, err := s.ModulesOff(ctx, p.TenantID)

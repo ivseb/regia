@@ -111,5 +111,8 @@ export default {
   "errors.ai.proposal_decided": "This proposal has already been decided.",
   "errors.ai.provider_changed": "The AI provider settings changed. Reload them and run the test again.",
   "errors.ai.provider_billing": "Ask your administrator to check the AI provider’s credit and billing.",
+  "errors.ai.provider_down":
+    "The AI service isn’t responding right now: the computer that hosts it may be off. Nothing is lost, try again shortly.",
+  "errors.ai.timeout": "The model took too long and stopped. Try again, perhaps with less text.",
   "errors.ai.provider_error": "The model provider returned an error ({reason}).",
 } satisfies Translation<typeof it>;

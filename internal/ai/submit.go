@@ -12,6 +12,7 @@ import (
 
 	"regia/internal/ai/internal/aisql"
 	"regia/internal/ai/masking"
+	"regia/internal/ai/queue"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -142,7 +143,7 @@ func (s *Service) StartSubmitAnalysis(ctx context.Context, in SubmitInput) {
 		return
 	}
 	go func() {
-		bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Minute)
+		bctx, cancel := context.WithTimeout(queue.Background(context.WithoutCancel(ctx)), time.Hour)
 		defer cancel()
 		s.submitAnalysis(bctx, in)
 	}()

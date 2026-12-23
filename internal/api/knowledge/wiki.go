@@ -12,6 +12,7 @@ import (
 	pgx "github.com/jackc/pgx/v5"
 
 	"regia/internal/ai"
+	"regia/internal/ai/queue"
 	"regia/internal/ai/wiki"
 	"regia/internal/api/shared"
 	"regia/internal/engine"
@@ -396,7 +397,7 @@ func (s *Server) wikiRefresh(w http.ResponseWriter, r *http.Request, p *auth.Pri
 	}
 	tenantID, memberID := p.TenantID, p.MemberID
 	go func() {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Minute)
+		ctx, cancel := context.WithTimeout(queue.Background(context.WithoutCancel(r.Context())), 30*time.Minute)
 		defer cancel()
 		if _, err := s.Assistant.UpdateWiki(ctx, tenantID, memberID, true); err != nil && !errors.Is(err, ai.ErrWikiBusy) {
 			s.Log.Info("aggiornamento della wiki non riuscito", "error", err)
