@@ -124,7 +124,7 @@ Un problema grave che nessuno usa può aspettare; uno meno grave già usato per 
 
 Per farglielo controllare: **Configurazione → Regole delle vulnerabilità**, scheda «Scadenze». È spento finché qualcuno non lo accende. Regia legge ogni sei ore due elenchi pubblici: il catalogo dei problemi usati in attacchi della CISA (KEV) e le probabilità che un problema lo diventi (EPSS).
 
-- Un problema che è nell'elenco va in cima e prende la scadenza più corta, contata da quel momento. Nella sua storia resta scritto perché. Se l'elenco dice che lo usa anche chi blocca i dati per chiedere un riscatto, la sintesi lo dice.
+- Un problema che è nell'elenco va in cima. Se in «Problemi già usati in attacchi: correggere entro» c'è un numero di giorni, la sua scadenza si accorcia e si conta da quel momento; se è vuoto resta quella della tabella. Nella sua storia resta scritto perché. Se l'elenco dice che lo usa anche chi blocca i dati per chiedere un riscatto, la sintesi lo dice.
 - Chi risponde dell'applicazione e chi fa sicurezza ricevono un avviso, una volta per problema. Se riguarda più di tre applicazioni insieme, la sicurezza riceve un solo avviso con il numero.
 - Se il rischio era stato accettato, l'accettazione resta valida, ma l'avviso dice che la decisione va rivista e la sintesi lo mette fra i rischi da rivedere, anche se la scadenza è lontana.
 - La probabilità è un'informazione: non cambia le scadenze.

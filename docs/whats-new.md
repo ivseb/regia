@@ -12,7 +12,7 @@ Per richieste, progetti, work package, epic e tutti gli altri elementi c'è una 
 
 ## 23 dicembre 2026 · I problemi usati negli attacchi, in cima da soli
 
-Regia può controllare da sola, su elenchi pubblici, quali problemi delle vostre applicazioni sono usati in attacchi reali. Li mette in cima, accorcia la loro scadenza e avvisa chi risponde dell'applicazione. Si accende in **Configurazione → Regole delle vulnerabilità**; fuori non esce niente su di voi. Leggi [i problemi usati in attacchi](security-posture.md#i-problemi-usati-in-attacchi).
+Regia può controllare da sola, su elenchi pubblici, quali problemi delle vostre applicazioni sono usati in attacchi reali. Li mette in cima, accorcia la loro scadenza se avete scelto in quanti giorni correggerli, e avvisa chi risponde dell'applicazione. Si accende in **Configurazione → Regole delle vulnerabilità**; fuori non esce niente su di voi. Leggi [i problemi usati in attacchi](security-posture.md#i-problemi-usati-in-attacchi).
 
 ## 23 dicembre 2026 · Un avviso quando un rilascio apre una porta
 
