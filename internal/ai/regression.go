@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -75,7 +76,7 @@ func (s *Service) Regression(ctx context.Context, tenantID string, actor engine.
 	}
 	var (
 		target *Target
-		masker *Masker
+		masker *masking.Masker
 	)
 	if err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error

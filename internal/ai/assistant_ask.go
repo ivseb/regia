@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
@@ -32,7 +33,7 @@ type AskEvent struct {
 // textSink smaschera il testo in arrivo e lo passa avanti a pezzi. Un segnaposto spezzato
 // fra due pezzi («[perso» + «na-1]») resta in attesa finché non è completo.
 type textSink struct {
-	masker *Masker
+	masker *masking.Masker
 	acc    strings.Builder
 	sent   int
 	emit   func(AskEvent)
@@ -71,9 +72,9 @@ func (s *Service) AskStream(ctx context.Context, tenantID string, actor engine.A
 		return nil, err
 	}
 	target, conv := ac.target, ac.conv
-	var masker *Masker
+	var masker *masking.Masker
 	if target.Mask {
-		masker = NewMasker(ac.names)
+		masker = masking.New(ac.names)
 	}
 	system, specs := s.askSystemPrompt(target, masker, ac.catalog, lang)
 	msgs := s.askMessages(ctx, tenantID, actor, lang, ac, masker, in.Question)
@@ -164,7 +165,7 @@ func (s *Service) loadAskContext(ctx context.Context, tenantID string, actor eng
 			}
 		}
 		if ac.target.Mask {
-			ac.names, err = memberNames(ctx, tx)
+			ac.names, err = aisql.New(tx).MemberNames(ctx)
 		}
 		return err
 	})
@@ -176,7 +177,7 @@ func (s *Service) loadAskContext(ctx context.Context, tenantID string, actor eng
 
 // askSystemPrompt mette istruzioni, linguaggio di query e catalogo prima, identici fra le
 // domande dello stesso tenant: restano nella cache del prompt del fornitore.
-func (s *Service) askSystemPrompt(target *Target, masker *Masker, catalog, lang string) (string, []ToolSpec) {
+func (s *Service) askSystemPrompt(target *Target, masker *masking.Masker, catalog, lang string) (string, []ToolSpec) {
 	system := fmt.Sprintf(systemPrompt, langName(lang))
 	var specs []ToolSpec
 	if target.Tools && s.o.Tools != nil {
@@ -191,7 +192,7 @@ func (s *Service) askSystemPrompt(target *Target, masker *Masker, catalog, lang 
 }
 
 // askMessages costruisce i messaggi mascherati: storia (con il riassunto), poi la domanda con la wiki.
-func (s *Service) askMessages(ctx context.Context, tenantID string, actor engine.Actor, lang string, ac *askContext, masker *Masker, question string) []Message {
+func (s *Service) askMessages(ctx context.Context, tenantID string, actor engine.Actor, lang string, ac *askContext, masker *masking.Masker, question string) []Message {
 	history := ac.history
 	var summary string
 	if ac.conv != nil {
@@ -225,7 +226,7 @@ type askTurn struct {
 	target    *Target
 	system    string
 	specs     []ToolSpec
-	masker    *Masker
+	masker    *masking.Masker
 	convID    string
 	emit      func(AskEvent)
 	env       tools.Env

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -18,7 +19,7 @@ import (
 
 // storiesContext legge le fonti con i permessi della persona e scrive il messaggio per il modello.
 // Restituisce anche i titoli delle story esistenti (per i doppioni) e gli elementi citati.
-func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, epic *engine.Element, read *StoriesRead, masker *Masker) (string, []string, []string, error) {
+func (s *Service) storiesContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, epic *engine.Element, read *StoriesRead, masker *masking.Masker) (string, []string, []string, error) {
 	sr := &storiesReader{s: s, tx: tx, actor: actor, read: read, q: aisql.New(tx), ids: []string{epic.ID}, appIDs: []string{}}
 
 	// Da dove nasce l'epic: l'impatto (con la richiesta) o il work package (con il progetto).

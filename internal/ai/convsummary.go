@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -76,15 +77,15 @@ func (s *Service) summarize(ctx context.Context, tenantID string, actor engine.A
 			return err
 		}
 		if target.Mask {
-			names, err = memberNames(ctx, tx)
+			names, err = aisql.New(tx).MemberNames(ctx)
 		}
 		return err
 	}); err != nil {
 		return "", err
 	}
-	var masker *Masker
+	var masker *masking.Masker
 	if target.Mask {
-		masker = NewMasker(names)
+		masker = masking.New(names)
 	}
 	var b strings.Builder
 	for _, m := range older {

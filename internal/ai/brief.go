@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/ai/masking"
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 )
@@ -93,7 +94,7 @@ func (s *Service) BriefProgress(ctx context.Context, tenant string, actor engine
 		return nil, invalid("sources", "ai.brief_invalid", "Estratti o riferimenti non validi.")
 	}
 	var target *Target
-	var mask *Masker
+	var mask *masking.Masker
 	err := s.o.DB.InTenant(ctx, tenant, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error
 		feature := FeatureDrafts

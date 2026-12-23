@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/ai/masking"
 	"regia/internal/engine"
 	"regia/internal/modules/projects"
 	"regia/internal/platform/clip"
@@ -42,7 +43,7 @@ func (s *Service) SuggestPlan(ctx context.Context, tenantID string, actor engine
 		return nil, ErrForbidden
 	}
 	var target *Target
-	var mask *Masker
+	var mask *masking.Masker
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var e error
 		target, mask, e = s.cardTarget(ctx, tx, FeaturePlan)

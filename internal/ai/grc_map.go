@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/modules/grc"
@@ -176,7 +177,7 @@ func (s *Service) GRCMap(ctx context.Context, tenantID string, actor engine.Acto
 // grcMapState è ciò che la lettura iniziale della mappa GRC mette insieme prima di chiamare il modello.
 type grcMapState struct {
 	target  *Target
-	masker  *Masker
+	masker  *masking.Masker
 	out     *GRCMapResult
 	cands   []*mapCandidate
 	subject string

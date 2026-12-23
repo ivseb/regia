@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -220,7 +221,7 @@ func (s *Service) Impacts(ctx context.Context, tenantID string, actor engine.Act
 func (s *Service) proposeImpacts(ctx context.Context, tenantID string, actor engine.Actor, lang, ref string, backtest bool) (*impOutcome, error) {
 	var (
 		target *Target
-		masker *Masker
+		masker *masking.Masker
 		user   string
 		facts  *impFacts
 		ids    []string
@@ -267,7 +268,7 @@ func (s *Service) proposeImpacts(ctx context.Context, tenantID string, actor eng
 // aperta e non ripetute, verifica le fonti e limita la confidenza: «alta» solo con un asset citato
 // o una richiesta simile che la indicano. Un'applicazione con le sole dipendenze come fonte si
 // scarta; al massimo max. Restituisce anche le voci scartate con il motivo.
-func checkImpacts(raw []impRaw, f *impFacts, m *Masker, max int) ([]ImpactProposal, []Skipped) {
+func checkImpacts(raw []impRaw, f *impFacts, m *masking.Masker, max int) ([]ImpactProposal, []Skipped) {
 	cands, skipped := screenImpacts(raw, f, m)
 	// Le dipendenze valgono solo verso un'applicazione impattata o proposta con un'altra fonte.
 	anchor := map[string]bool{}
@@ -322,7 +323,7 @@ type impCand struct {
 }
 
 // screenImpacts scarta le voci inesistenti, già impattate o ripetute e raccoglie le fonti verificabili delle altre.
-func screenImpacts(raw []impRaw, f *impFacts, m *Masker) ([]*impCand, []Skipped) {
+func screenImpacts(raw []impRaw, f *impFacts, m *masking.Masker) ([]*impCand, []Skipped) {
 	var cands []*impCand
 	var skipped []Skipped
 	seen := map[string]bool{}

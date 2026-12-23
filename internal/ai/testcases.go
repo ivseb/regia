@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -125,7 +126,7 @@ func (s *Service) TestCases(ctx context.Context, tenantID string, actor engine.A
 	}
 	var (
 		target   *Target
-		masker   *Masker
+		masker   *masking.Masker
 		story    *engine.Element
 		existing []tcExistingCase
 		ids      []string
@@ -287,7 +288,7 @@ type tcRaw struct {
 // checkTestCases tiene i casi con un titolo e almeno un passo con l'azione, non doppioni (stesso
 // titolo di un caso esistente, di una proposta aperta o di un altro caso), al massimo max.
 // Restituisce anche le voci scartate con il motivo.
-func checkTestCases(raw []tcRaw, existing []string, m *Masker, max int) ([]TestCaseProposal, []Skipped) {
+func checkTestCases(raw []tcRaw, existing []string, m *masking.Masker, max int) ([]TestCaseProposal, []Skipped) {
 	out := []TestCaseProposal{}
 	var skipped []Skipped
 	seen := map[string]bool{}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/db"
@@ -57,7 +58,7 @@ func (s *Service) ReleaseNotes(ctx context.Context, tenantID string, actor engin
 	}
 	var (
 		target *Target
-		masker *Masker
+		masker *masking.Masker
 	)
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
 		var err error

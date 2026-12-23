@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/modules/architecture"
@@ -18,7 +19,7 @@ import (
 )
 
 // impactsContext legge le fonti con i permessi della persona e scrive il messaggio per il modello.
-func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, o *impOutcome, backtest bool, masker *Masker) (string, *impFacts, []string, error) {
+func (s *Service) impactsContext(ctx context.Context, tx pgx.Tx, actor engine.Actor, o *impOutcome, backtest bool, masker *masking.Masker) (string, *impFacts, []string, error) {
 	req := o.request
 	r := &impactsReader{s: s, tx: tx, actor: actor, o: o, backtest: backtest, q: aisql.New(tx), req: req,
 		f:   &impFacts{apps: map[string]*impApp{}, byRef: map[string]*impApp{}, impacted: map[string]bool{}, asset: map[string][]string{}, similar: map[string][]string{}},

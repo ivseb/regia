@@ -9,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
@@ -83,7 +85,7 @@ func (s *Service) loadWikiSources(ctx context.Context, tenantID, memberID string
 			return err
 		}
 		if ws.target.Mask {
-			ws.names, err = memberNames(ctx, tx)
+			ws.names, err = aisql.New(tx).MemberNames(ctx)
 		}
 		return err
 	})
@@ -99,7 +101,7 @@ type wikiLoop struct {
 	memberID string
 	actor    engine.Actor
 	target   *Target
-	masker   *Masker
+	masker   *masking.Masker
 	specs    []ToolSpec
 	system   string
 	env      tools.Env

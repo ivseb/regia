@@ -19,7 +19,7 @@ Guida per chi amministra in [ai.md](../ai.md) e, per collegare i client MCP, [ai
 | `internal/ai/settings.go` | impostazioni del tenant, fornitori, livelli, funzioni, risoluzione funzione → modello |
 | `internal/ai/service.go` | `Resolve` e `Call`: budget prima, registro dopo, sempre |
 | `internal/ai/budget.go` | listino, costo stimato, budget del mese, riepilogo del consumo |
-| `internal/ai/mask.go` | mascheramento reversibile dei dati personali |
+| `internal/ai/masking` | mascheramento reversibile dei dati personali |
 | `internal/ai/tools` | strumenti con i permessi della persona (gli stessi del server MCP) |
 | `internal/ai/assistant.go` | assistente: conversazioni, giro con gli strumenti, proposte, conservazione; `AskStream` con gli eventi |
 | `internal/ai/graph.go` | domande sul grafo: traduzione in query, prova con il motore, una correzione |

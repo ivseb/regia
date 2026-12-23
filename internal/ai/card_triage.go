@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -217,7 +218,7 @@ func (s *Service) Triage(ctx context.Context, tenantID string, actor engine.Acto
 // triageData è ciò che la lettura con i permessi della persona trova per la classificazione.
 type triageData struct {
 	target  *Target
-	masker  *Masker
+	masker  *masking.Masker
 	dups    []*engine.Element
 	links   []*engine.Element
 	fields  []triageField

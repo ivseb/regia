@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -195,7 +196,7 @@ func (s *Service) riskField(ctx context.Context, tx pgx.Tx) (*engine.FieldView, 
 func (s *Service) proposeRisk(ctx context.Context, in SubmitInput, reader engine.Actor, out *IntakeRisk) string {
 	var (
 		target *Target
-		masker *Masker
+		masker *masking.Masker
 		field  *engine.FieldView
 		user   string
 		req    *engine.Element

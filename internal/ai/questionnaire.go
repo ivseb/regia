@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/modules/reviews"
@@ -157,7 +158,7 @@ func (s *Service) Questionnaire(ctx context.Context, tenantID string, actor engi
 	}
 	var (
 		target *Target
-		masker *Masker
+		masker *masking.Masker
 		srcs   []*qSource
 	)
 	err := s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
@@ -290,7 +291,7 @@ func (s *Service) pageSources(ctx context.Context, tx pgx.Tx, actor engine.Actor
 }
 
 // questionnaireUserPrompt compone il questionario e le fonti, mascherati, nei limiti di lunghezza.
-func questionnaireUserPrompt(qc *reviews.AIContext, srcs []*qSource, masker *Masker) string {
+func questionnaireUserPrompt(qc *reviews.AIContext, srcs []*qSource, masker *masking.Masker) string {
 	var qb strings.Builder
 	fmt.Fprintf(&qb, "valutazione: %s · %s · modello «%s»\n", qc.ReviewKey, qc.TypeName, qc.TemplateName)
 	fmt.Fprintf(&qb, "richiesta: %s «%s»\n", qc.Request.Key, qc.Request.Title)
@@ -328,7 +329,7 @@ type questionnaireParsed struct {
 }
 
 // applyQuestionnaireAnswers tiene una proposta per domanda solo se ha un valore valido e fonti vere; le altre restano senza fonte.
-func applyQuestionnaireAnswers(qc *reviews.AIContext, parsed questionnaireParsed, srcs []*qSource, masker *Masker, out *QuestionnaireResult) {
+func applyQuestionnaireAnswers(qc *reviews.AIContext, parsed questionnaireParsed, srcs []*qSource, masker *masking.Masker, out *QuestionnaireResult) {
 	byAlias := map[string]*qSource{}
 	for _, x := range srcs {
 		byAlias[x.alias] = x
@@ -377,7 +378,7 @@ func applyQuestionnaireAnswers(qc *reviews.AIContext, parsed questionnaireParsed
 }
 
 // unmaskValue toglie i segnaposto dai testi del valore proposto.
-func unmaskValue(m *Masker, v any) any {
+func unmaskValue(m *masking.Masker, v any) any {
 	switch x := v.(type) {
 	case string:
 		return m.Unmask(x)

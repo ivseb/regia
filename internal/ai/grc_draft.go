@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/modules/grc"
@@ -216,7 +217,7 @@ func (s *Service) GRCDraft(ctx context.Context, tenantID string, actor engine.Ac
 	}
 	var (
 		target *Target
-		masker *Masker
+		masker *masking.Masker
 		src    *GRCSource
 		text   string
 		keys   []string
@@ -274,7 +275,7 @@ func (s *Service) GRCDraft(ctx context.Context, tenantID string, actor engine.Ac
 // grcDraftLoop è lo stato dei giri con il modello per la bozza GRC.
 type grcDraftLoop struct {
 	target *Target
-	masker *Masker
+	masker *masking.Masker
 	system string
 	specs  []ToolSpec
 	meta   CallMeta

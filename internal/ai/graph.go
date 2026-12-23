@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
@@ -203,9 +204,9 @@ func (s *Service) GraphQuestion(ctx context.Context, tenantID string, actor engi
 		return nil, err
 	}
 	target := gc.target
-	var masker *Masker
+	var masker *masking.Masker
 	if target.Mask {
-		masker = NewMasker(gc.names)
+		masker = masking.New(gc.names)
 	}
 	// Istruzioni e catalogo prima, identici fra le domande dello stesso tenant: con Anthropic
 	// stanno nella cache del prompt.
@@ -286,7 +287,7 @@ func (s *Service) loadGraphContext(ctx context.Context, tenantID string, actor e
 			return err
 		}
 		if gc.target.Mask {
-			gc.names, err = memberNames(ctx, tx)
+			gc.names, err = aisql.New(tx).MemberNames(ctx)
 		}
 		return err
 	})

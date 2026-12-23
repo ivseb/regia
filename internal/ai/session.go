@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/masking"
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 )
@@ -16,7 +17,7 @@ import (
 type Session struct {
 	service *Service
 	target  *Target
-	mask    *Masker
+	mask    *masking.Masker
 	meta    CallMeta
 }
 

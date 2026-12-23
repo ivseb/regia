@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/ai/wiki"
 	"regia/internal/engine"
@@ -280,9 +281,9 @@ func (s *Service) UpdateWiki(ctx context.Context, tenantID, memberID string, for
 		run.Note = "niente di nuovo dalle fonti"
 		return run, nil
 	}
-	var masker *Masker
+	var masker *masking.Masker
 	if ws.target.Mask {
-		masker = NewMasker(ws.names)
+		masker = masking.New(ws.names)
 	}
 	user := s.wikiPrompt(src, ws.pages)
 	specs := []ToolSpec{wikiWriteTool}

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
 	"regia/internal/platform/db"
@@ -152,7 +153,7 @@ func (s *Service) Stories(ctx context.Context, tenantID string, actor engine.Act
 	}
 	var (
 		target   *Target
-		masker   *Masker
+		masker   *masking.Masker
 		epic     *engine.Element
 		user     string
 		existing []string
@@ -220,7 +221,7 @@ func (s *Service) Stories(ctx context.Context, tenantID string, actor engine.Act
 // checkStories tiene le story con un titolo e almeno un criterio, non simili a una story esistente
 // (o a una proposta aperta, nei titoli di existing) o a un'altra proposta, al massimo max; i
 // criteri diventano un elenco Markdown. Restituisce anche le voci scartate con il motivo.
-func checkStories(raw []stRaw, existing []string, m *Masker, withPoints bool, max int) ([]StoryProposal, []Skipped) {
+func checkStories(raw []stRaw, existing []string, m *masking.Masker, withPoints bool, max int) ([]StoryProposal, []Skipped) {
 	out := []StoryProposal{}
 	var skipped []Skipped
 	seen := slices.Clone(existing)

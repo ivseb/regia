@@ -1,25 +1,19 @@
-package ai
+// Package masking maschera i dati personali verso i fornitori esterni: prima di
+// uscire, nomi delle persone del tenant, email, telefoni, IBAN e codici fiscali diventano
+// segnaposto come [persona-1] o [email-2]. Il modello lavora con i segnaposto; la risposta e
+// gli input degli strumenti tornano con i valori veri, così la persona vede i nomi e gli
+// strumenti cercano quelli giusti. La tabella dei segnaposto vive solo in memoria, per una domanda.
+package masking
 
 import (
-	"context"
 	"fmt"
 	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/jackc/pgx/v5"
-
-	"regia/internal/ai/internal/aisql"
 )
 
-// Mascheramento dei dati personali verso i fornitori esterni: prima di
-// uscire, nomi delle persone del tenant, email, telefoni, IBAN e codici fiscali diventano
-// segnaposto come [persona-1] o [email-2]. Il modello lavora con i segnaposto; la risposta e
-// gli input degli strumenti tornano con i valori veri, così la persona vede i nomi e gli
-// strumenti cercano quelli giusti. La tabella dei segnaposto vive solo in memoria, per una domanda.
-
-var maskPatterns = []struct {
+var patterns = []struct {
 	kind string
 	re   *regexp.Regexp
 }{
@@ -40,8 +34,8 @@ type Masker struct {
 	counts  map[string]int
 }
 
-// NewMasker prepara il mascheramento con i nomi delle persone del tenant.
-func NewMasker(names []string) *Masker {
+// New prepara il mascheramento con i nomi delle persone del tenant.
+func New(names []string) *Masker {
 	m := &Masker{toToken: map[string]string{}, toValue: map[string]string{}, counts: map[string]int{}}
 	seen := map[string]bool{}
 	for _, n := range names {
@@ -54,11 +48,6 @@ func NewMasker(names []string) *Masker {
 	}
 	sort.Slice(m.names, func(i, j int) bool { return len(m.names[i]) > len(m.names[j]) })
 	return m
-}
-
-// memberNames sono i nomi delle persone del tenant (anche quelle non più attive).
-func memberNames(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	return aisql.New(tx).MemberNames(ctx)
 }
 
 func (m *Masker) token(kind, value string) string {
@@ -76,7 +65,7 @@ func (m *Masker) Mask(s string) string {
 	if m == nil || s == "" {
 		return s
 	}
-	for _, p := range maskPatterns {
+	for _, p := range patterns {
 		s = p.re.ReplaceAllStringFunc(s, func(v string) string { return m.token(p.kind, v) })
 	}
 	for _, n := range m.names {

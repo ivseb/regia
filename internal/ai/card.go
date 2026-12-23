@@ -12,6 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/internal/aisql"
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/platform/clip"
@@ -149,18 +151,18 @@ func parseJSONObject(text string, v any) error {
 }
 
 // cardTarget risolve il modello della funzione e prepara il mascheramento.
-func (s *Service) cardTarget(ctx context.Context, tx pgx.Tx, feature string) (*Target, *Masker, error) {
+func (s *Service) cardTarget(ctx context.Context, tx pgx.Tx, feature string) (*Target, *masking.Masker, error) {
 	t, _, err := s.Resolve(ctx, tx, feature)
 	if err != nil {
 		return nil, nil, err
 	}
-	var m *Masker
+	var m *masking.Masker
 	if t.Mask {
-		names, err := memberNames(ctx, tx)
+		names, err := aisql.New(tx).MemberNames(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
-		m = NewMasker(names)
+		m = masking.New(names)
 	}
 	return t, m, nil
 }
@@ -177,7 +179,7 @@ func (s *Service) Card(ctx context.Context, tenantID string, actor engine.Actor,
 	}
 	var (
 		target *Target
-		masker *Masker
+		masker *masking.Masker
 		c      *cardCtx
 	)
 	err = s.o.DB.InTenant(ctx, tenantID, db.TenantOpts{ReadOnly: true, Member: actor.MemberID}, func(tx pgx.Tx) error {
@@ -264,7 +266,7 @@ func cardFeatureTask(in CardInput) (feature, task string, err error) {
 }
 
 // cardUserPrompt compone i dati mascherati da mandare al modello e restituisce le mancanze già trovate da Regia.
-func cardUserPrompt(c *cardCtx, in CardInput, masker *Masker) (string, []CardGap) {
+func cardUserPrompt(c *cardCtx, in CardInput, masker *masking.Masker) (string, []CardGap) {
 	var found []CardGap
 	user := tools.Data(c.refs[0].Key, masker.Mask(c.text))
 	if in.Action == CardGaps {

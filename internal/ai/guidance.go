@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"regia/internal/ai/masking"
 	"regia/internal/engine"
 	"regia/internal/platform/db"
 )
@@ -47,7 +48,7 @@ func (s *Service) Guidance(ctx context.Context, tenant string, a engine.Actor, i
 		return out, ErrForbidden
 	}
 	var target *Target
-	var mask *Masker
+	var mask *masking.Masker
 	err := s.o.DB.InTenant(ctx, tenant, db.TenantOpts{ReadOnly: true, Member: a.MemberID}, func(tx pgx.Tx) error {
 		var err error
 		target, mask, err = s.cardTarget(ctx, tx, FeatureDrafts)

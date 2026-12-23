@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"regia/internal/ai/masking"
 	"regia/internal/ai/tools"
 	"regia/internal/engine"
 	"regia/internal/modules/risk"
@@ -71,7 +72,7 @@ func (s *Service) GRCNotice(ctx context.Context, tenantID string, actor engine.A
 	}
 	var (
 		target *Target
-		masker *Masker
+		masker *masking.Masker
 		pre    *risk.DoraPrefill
 		wctx   string
 		out    = &GRCNoticeResult{Sources: risk.DoraSources}
