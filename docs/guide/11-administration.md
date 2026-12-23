@@ -96,6 +96,8 @@ Per una verifica indipendente separa consegna e verifica in due passi. Nel secon
 
 ### 3. Processi
 
+Per cambiare fasi, dati e legami di un elemento parti da **Configurazione** → **Come funzionano gli elementi**: sta tutto in una pagina ([Come funzionano gli elementi](../elements.md)). L'editor dei passi qui sotto serve per i casi particolari.
+
 **Passo 15. L'elenco dei processi.**
 - Dove: **Configurazione** → **Processi**. Ogni tipo di elemento ha il suo (richiesta, progetto, story, incidente…) con versione, elementi attivi e responsabile. Si apre «Ciclo di vita della domanda», quello delle richieste.
 

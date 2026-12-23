@@ -94,6 +94,8 @@ For an independent check, separate delivery and review into two steps. In the se
 
 ### 3. Processes
 
+To change the phases, data and links of an item, start from **Configuration** → **How items work**: it is all on one page ([Come funzionano gli elementi](../../elements.md)). The editor in the steps below is for special cases.
+
 **Step 15. The list of processes.**
 - Where: **Configuration** → **Processes**. Each kind of item has its own (request, project, story, incident…) with version, active items and owner. The video opens «Ciclo di vita della domanda», the one for requests.
 
