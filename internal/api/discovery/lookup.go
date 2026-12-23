@@ -13,6 +13,7 @@ import (
 
 	"regia/internal/ai"
 	dai "regia/internal/ai/discovery"
+	"regia/internal/ai/queue"
 	guidedhttp "regia/internal/api/guided"
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops"
@@ -25,7 +26,7 @@ import (
 )
 
 const (
-	lookupTime = 10 * time.Minute
+	lookupTime = 30 * time.Minute
 	// maxOpenLookups: domande in attesa insieme nella stessa Discovery.
 	maxOpenLookups = 5
 	maxLookupRepos = 3
@@ -115,15 +116,24 @@ func (s *Server) lookDue(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	done := 0
+	down := map[string]bool{}
 	for ctx.Err() == nil {
 		due, err := dsc.DueLookups(ctx, s.DB.Owner)
-		if err != nil || len(due) == 0 {
+		if err != nil {
 			return done, err
 		}
-		if err := s.lookOne(ctx, due[0]); err != nil {
-			return done, err
+		due = slices.DeleteFunc(due, func(d dsc.DueLookup) bool { return down[d.TenantID] })
+		if len(due) == 0 {
+			return done, nil
 		}
-		done++
+		switch err := s.lookOne(ctx, due[0]); {
+		case errors.Is(err, errAiDown):
+			down[due[0].TenantID] = true
+		case err != nil:
+			return done, err
+		default:
+			done++
+		}
 	}
 	return done, nil
 }
@@ -142,7 +152,7 @@ type lookupRun struct {
 
 // lookOne fa una ricerca. Un esito negativo si scrive sulla domanda: l'errore restituito è solo del servizio.
 func (s *Server) lookOne(ctx context.Context, d dsc.DueLookup) error {
-	ctx, cancel := context.WithTimeout(ctx, lookupTime)
+	ctx, cancel := context.WithTimeout(queue.Background(ctx), lookupTime)
 	defer cancel()
 	actor, lang, err := s.Assistant.MemberActor(ctx, d.TenantID, d.MemberID)
 	if err != nil && !errors.Is(err, ai.ErrForbidden) {
@@ -164,6 +174,12 @@ func (s *Server) lookOne(ctx context.Context, d dsc.DueLookup) error {
 		}); ignoreGone(err) != nil {
 			return err
 		}
+	}
+	if waitsForAI(err, r.run) {
+		if err := dsc.PauseLookup(ctx, s.DB.Owner, d, lookupFailure(err)); err != nil {
+			return err
+		}
+		return errAiDown
 	}
 	return dsc.FailLookup(ctx, s.DB.Owner, d, lookupFailure(err), r.run.Cost)
 }

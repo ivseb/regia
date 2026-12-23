@@ -42,6 +42,8 @@ export function useAiConsent(d: Desk) {
 export const readingOf = (d: Desk, source: string): Reading | undefined =>
   d.view.readings.find((r) => r.source_id === source);
 export const isWorking = (x: { state: string }) => x.state === "asked" || x.state === "running";
+/** In attesa che il servizio AI torni a rispondere: riparte da sola. */
+export const isPaused = (x: { state: string; error?: string }) => x.state === "asked" && !!x.error;
 /** Il materiale che la lettura automatica prenderà da sola tra poco. */
 export const willRead = (d: Desk, source: Source) =>
   d.view.assistant.can_read &&

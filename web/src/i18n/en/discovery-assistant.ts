@@ -38,6 +38,9 @@ export default {
   },
   "discovery.assistant.quoted": "“{text}”",
   "discovery.assistant.read.checked": "You have checked everything.",
+  "discovery.assistant.paused.short": "Waiting for the AI service",
+  "discovery.assistant.paused":
+    "The AI service isn’t responding. I’ll wait for it and start again on my own: there’s nothing you need to do.",
   "discovery.assistant.reading.short": "Reading…",
   "discovery.assistant.reading": "Reading. You can carry on with something else.",
   "discovery.assistant.pending": { one: "One thing to check", other: "{count} things to check" },

@@ -1,7 +1,7 @@
 import { fmtDate } from "../../i18n/format";
 import type { Desk, Source } from "./model";
 import { materialOf, useN } from "./notebook";
-import { isWorking, readingOf, useA } from "./assistant";
+import { isPaused, isWorking, readingOf, useA } from "./assistant";
 import { noteRest } from "./today";
 
 /** Il nome con cui si riconosce una fonte: un incontro si chiama con le persone incontrate. */
@@ -28,7 +28,7 @@ export function SourceLine({ d, source, passage }: { d: Desk; source: Source; pa
       <span>
         <strong>{title(source)}</strong>
         {text && <small className="dn-clip">{text}</small>}
-        {working && <small>{tr("reading.short")}</small>}
+        {working && <small>{tr(isPaused(reading) ? "paused.short" : "reading.short")}</small>}
         {!!pending && <small className="ds-warn">{tr("pending", { count: pending })}</small>}
       </span>
       <small>

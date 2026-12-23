@@ -12,7 +12,7 @@ import (
 )
 
 const claimLookup = `-- name: ClaimLookup :one
-update discovery_lookups set state='running',looking='',tries=tries+1,lease=now()+interval '90 sec'
+update discovery_lookups set state='running',looking='',error='',tries=tries+1,lease=now()+interval '90 sec'
 where discovery_id=$1::uuid and id=$2::uuid and (state='asked' or state='running' and lease<now())
 returning tries, question, coalesce(topic_id::text,'')::text as topic_id, repository, production
 `
@@ -78,7 +78,7 @@ const dueLookups = `-- name: DueLookups :many
 select l.tenant_id::text as tenant_id, l.discovery_id::text as discovery_id, l.id::text as id, l.member_id::text as member_id from discovery_lookups l
 join members m on m.tenant_id=l.tenant_id and m.id=l.member_id
 join ai_settings a on a.tenant_id=l.tenant_id and a.enabled
-where l.state='asked' or l.state='running' and l.lease<now() order by l.asked limit 50
+where l.state='asked' and (l.lease is null or l.lease<now()) or l.state='running' and l.lease<now() order by l.asked limit 50
 `
 
 type DueLookupsRow struct {
@@ -295,6 +295,32 @@ func (q *Queries) OpenLookups(ctx context.Context, discoveryID string) (int32, e
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const pauseLookup = `-- name: PauseLookup :exec
+update discovery_lookups set error=$1,looking='',tries=greatest(tries-1,0),
+ state=case when asked<now()-interval '3 days' then 'failed' else 'asked' end,
+ lease=case when asked<now()-interval '3 days' then null else now()+interval '2 min' end,
+ finished=case when asked<now()-interval '3 days' then now() end
+where tenant_id=$2::uuid and discovery_id=$3::uuid and id=$4::uuid and state='running'
+`
+
+type PauseLookupParams struct {
+	Error       string
+	TenantID    string
+	DiscoveryID string
+	ID          string
+}
+
+// Il servizio AI non risponde: il tentativo non conta e si riprova fra due minuti. Dopo tre giorni si chiude.
+func (q *Queries) PauseLookup(ctx context.Context, arg PauseLookupParams) error {
+	_, err := q.db.Exec(ctx, pauseLookup,
+		arg.Error,
+		arg.TenantID,
+		arg.DiscoveryID,
+		arg.ID,
+	)
+	return err
 }
 
 const retryLookup = `-- name: RetryLookup :execrows

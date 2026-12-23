@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AiMark } from "../../components/AiMark";
 import type { Lookup } from "../../api/discoveryAssistantApi";
-import { canLookInCode, isWorking, useA, useFailure } from "./assistant";
+import { canLookInCode, isPaused, isWorking, useA, useFailure } from "./assistant";
 import { LookupForm } from "./LookupForm";
 import type { Desk } from "./model";
 import { useN, useSaveEntry } from "./notebook";
@@ -36,7 +36,12 @@ export function LookupLine({ d, lookup }: { d: Desk; lookup: Lookup }) {
         <strong>{lookup.question}</strong>
         {isWorking(lookup) ? (
           <p role="status">
-            <AiMark busy /> {lookup.looking ? t("code.looking", { what: lookup.looking }) : t("code.waiting")}
+            <AiMark busy={!isPaused(lookup)} />{" "}
+            {isPaused(lookup)
+              ? t("paused")
+              : lookup.looking
+                ? t("code.looking", { what: lookup.looking })
+                : t("code.waiting")}
           </p>
         ) : (
           <p role="alert">{failure(lookup.error)}</p>

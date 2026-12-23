@@ -74,6 +74,8 @@ Apri una nota, un incontro, un documento o una trascrizione e scegli **Leggi e d
 
 Chi gestisce la Discovery può accendere **Leggi in automatico il materiale nuovo**, in fondo a **Incontri e materiale**. Le note personali non vengono mai lette.
 
+Se il servizio AI in quel momento non risponde, la lettura resta **In attesa del servizio AI** e riparte da sola quando torna: non devi fare niente.
+
 ### Rimettere in ordine e preparare un incontro
 
 - **Rimetti in ordine**, nella scheda di un argomento, propone un testo più chiaro accanto a quello di adesso. Correggilo e scegli **Usa questo testo**, oppure **Lascia com’è**. Se due aree dicono cose diverse le mostra fianco a fianco e puoi farne una scelta da prendere.

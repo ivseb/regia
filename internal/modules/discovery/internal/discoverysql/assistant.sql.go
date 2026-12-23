@@ -108,7 +108,7 @@ func (q *Queries) AssistantState(ctx context.Context, id string) (AssistantState
 const claimReading = `-- name: ClaimReading :execrows
 insert into discovery_readings(discovery_id,source_id,version,member_id,state,tries,lease)
 values($1::uuid,$2::uuid,$3::int,app_member(),'running',1,now()+interval '90 sec')
-on conflict(tenant_id,discovery_id,source_id,version) do update set state='running',tries=discovery_readings.tries+1,lease=now()+interval '90 sec'
+on conflict(tenant_id,discovery_id,source_id,version) do update set state='running',error='',tries=discovery_readings.tries+1,lease=now()+interval '90 sec'
 where discovery_readings.state='asked' or discovery_readings.state='running' and discovery_readings.lease<now()
 `
 
@@ -129,7 +129,7 @@ func (q *Queries) ClaimReading(ctx context.Context, arg ClaimReadingParams) (int
 const dueReadings = `-- name: DueReadings :many
 select x.tenant_id::text as tenant_id, x.discovery_id::text as discovery_id, x.source_id::text as source_id, x.version, x.member_id::text as member_id, x.tries from (
  select r.tenant_id, r.discovery_id, r.source_id, r.version, r.member_id, r.tries, r.asked as since from discovery_readings r
- where r.state='asked' or r.state='running' and r.lease<now()
+ where r.state='asked' and (r.lease is null or r.lease<now()) or r.state='running' and r.lease<now()
  union all
  select d.tenant_id, d.id, s.id, s.version, d.reader_id, 0, s.added from discoveries d
  join lateral (select distinct on(v.id) v.id, v.version, v.private, v.added, v.body, v.kind from discovery_sources v
@@ -230,6 +230,32 @@ type KeepReadingParams struct {
 func (q *Queries) KeepReading(ctx context.Context, arg KeepReadingParams) error {
 	_, err := q.db.Exec(ctx, keepReading,
 		arg.TenantID,
+		arg.DiscoveryID,
+		arg.SourceID,
+		arg.Version,
+	)
+	return err
+}
+
+const pauseReading = `-- name: PauseReading :exec
+update discovery_readings set error=$1,tries=greatest(tries-1,0),
+ state=case when asked<now()-interval '3 days' then 'failed' else 'asked' end,
+ lease=case when asked<now()-interval '3 days' then null else now()+interval '2 min' end,
+ finished=case when asked<now()-interval '3 days' then now() end
+where discovery_id=$2::uuid and source_id=$3::uuid and version=$4::int and state='running'
+`
+
+type PauseReadingParams struct {
+	Error       string
+	DiscoveryID string
+	SourceID    string
+	Version     int32
+}
+
+// Il servizio AI non risponde: il tentativo non conta e si riprova fra due minuti. Dopo tre giorni si chiude.
+func (q *Queries) PauseReading(ctx context.Context, arg PauseReadingParams) error {
+	_, err := q.db.Exec(ctx, pauseReading,
+		arg.Error,
 		arg.DiscoveryID,
 		arg.SourceID,
 		arg.Version,

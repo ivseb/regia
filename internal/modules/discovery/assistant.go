@@ -149,6 +149,15 @@ func FinishReading(ctx context.Context, tx pgx.Tx, d DueReading, state, reason s
 	return discoverysql.New(tx).FinishReading(ctx, discoverysql.FinishReadingParams{DiscoveryID: d.DiscoveryID, SourceID: d.SourceID, Version: v, State: state, Error: reason})
 }
 
+// PauseReading rimette in attesa una lettura che non ha trovato il servizio AI.
+func PauseReading(ctx context.Context, tx pgx.Tx, d DueReading, reason string) error {
+	v, err := sqlval.Int32(d.Version)
+	if err != nil {
+		return err
+	}
+	return discoverysql.New(tx).PauseReading(ctx, discoverysql.PauseReadingParams{DiscoveryID: d.DiscoveryID, SourceID: d.SourceID, Version: v, Error: reason})
+}
+
 // Readings dice per ogni fonte com'è andata l'ultima lettura.
 func Readings(ctx context.Context, tx pgx.Tx, id string) ([]Reading, error) {
 	rows, err := discoverysql.New(tx).Readings(ctx, id)

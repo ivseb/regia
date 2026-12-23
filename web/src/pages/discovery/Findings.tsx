@@ -1,7 +1,7 @@
 import { AiMark } from "../../components/AiMark";
 import { ErrorNote, Loading } from "../../components/ui";
 import { AskAi } from "./AskAi";
-import { isWorking, readingOf, useA, useFailure, useSuggestions, willRead } from "./assistant";
+import { isPaused, isWorking, readingOf, useA, useFailure, useSuggestions, willRead } from "./assistant";
 import { Finding } from "./Finding";
 import { pendingFirst } from "./quotes";
 import type { Desk, Source } from "./model";
@@ -27,7 +27,7 @@ export function Findings({ d, source, show }: { d: Desk; source: Source; show?: 
   if (reading && isWorking(reading))
     return (
       <p role="status">
-        <AiMark busy /> {t("reading")}
+        <AiMark busy={!isPaused(reading)} /> {t(isPaused(reading) ? "paused" : "reading")}
       </p>
     );
   const soon = !reading && willRead(d, source);

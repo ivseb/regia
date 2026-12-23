@@ -13,6 +13,7 @@ import (
 
 	pgx "github.com/jackc/pgx/v5"
 
+	"regia/internal/ai"
 	"regia/internal/devtools/fakeai"
 	dsc "regia/internal/modules/discovery"
 	"regia/internal/platform/db"
@@ -195,6 +196,65 @@ func TestDiscoveryInterruptedReading(t *testing.T) {
 	e.waitReading(e.owner, resumed.SourceID, "done")
 	e.waitReading(e.owner, next.SourceID, "done")
 	if got := e.waitReading(e.owner, broken.SourceID, "failed"); got["error"] != "timeout" {
+		t.Fatal(got)
+	}
+}
+
+// Se il servizio AI non risponde la lettura aspetta e riparte da sola, senza consumare tentativi; dopo tre giorni si chiude.
+func TestDiscoveryReadingWaitsForTheService(t *testing.T) {
+	e := newNotebookEnv(t, "ddown")
+	admin := discoveryModel(e.sgEnv)
+	settings := func(model string) {
+		p := admin.do("GET", "/api/v1/ai/settings", nil, 200)["providers"].([]any)[0].(map[string]any)["id"]
+		level := map[string]any{"provider_id": p, "model": model}
+		admin.do("PUT", "/api/v1/ai/settings", map[string]any{"enabled": true, "deep": level, "fast": level}, 200)
+	}
+	down := fakeai.Step{Err: &ai.ProviderError{Code: "network", Msg: "spento"}}
+	fakeai.Program("spento", down, down, down)
+	settings("scenario:spento")
+	source := e.send(e.owner, 3, "source", map[string]any{"kind": "document", "title": "Acquisti", "text": discoveryNote, "consent": true}, 200)["id"].(string)
+	row := func() (state, reason string, tries int, left float64) {
+		t.Helper()
+		if err := testDB.Owner.QueryRow(context.Background(), `select state,error,tries,coalesce(extract(epoch from lease-now()),0)::float8 from discovery_readings where source_id=$1`, source).Scan(&state, &reason, &tries, &left); err != nil {
+			t.Fatal(err)
+		}
+		return state, reason, tries, left
+	}
+	change := func(set string) {
+		t.Helper()
+		if _, err := testDB.Owner.Exec(context.Background(), `update discovery_readings set `+set+` where source_id=$1`, source); err != nil {
+			t.Fatal(err)
+		}
+	}
+	paused := func(calls int) {
+		t.Helper()
+		for range 100 {
+			if state, reason, tries, left := row(); len(fakeai.Requests("spento")) == calls && state == "asked" && reason == "ai.provider_down" && tries == 0 && left > 60 {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		state, reason, tries, left := row()
+		t.Fatalf("lettura non in attesa: %s %s, tentativi %d, fra %v secondi, chiamate %d", state, reason, tries, left, len(fakeai.Requests("spento")))
+	}
+	e.send(e.owner, 1, "read", map[string]any{"id": source, "consent": true}, 200)
+	paused(1)
+	if got := e.waitReading(e.reader, source, "asked"); got["error"] != "ai.provider_down" {
+		t.Fatal("la pagina non sa che cosa si aspetta", got)
+	}
+	wake := func() {
+		id := e.send(e.owner, 3, "source", map[string]any{"kind": "document", "title": "Altro", "text": "x " + db.NewID(), "consent": true}, 200)["id"]
+		e.send(e.owner, 1, "read", map[string]any{"id": id, "consent": true}, 200)
+	}
+	change("lease=now()-interval '1 sec',asked=now()-interval '4 days'")
+	wake()
+	if got := e.waitReading(e.owner, source, "failed"); got["error"] != "ai.provider_down" {
+		t.Fatal(got)
+	}
+	settings("fake-deep")
+	change("state='asked',lease=now()-interval '1 sec',asked=now()")
+	wake()
+	if got := e.waitReading(e.owner, source, "done"); got["pending"] != 5.0 || got["error"] != nil {
 		t.Fatal(got)
 	}
 }

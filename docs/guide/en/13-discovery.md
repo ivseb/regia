@@ -66,6 +66,8 @@ Open a note, meeting, document or transcript and choose **Read it and tell me wh
 
 Whoever manages the discovery can turn on **Read new material automatically** at the bottom of the meetings and material page. Personal notes are never read.
 
+If the AI service isn’t responding at that moment, the reading stays **Waiting for the AI service** and starts again on its own when the service is back: there’s nothing you need to do.
+
 ### Tidy up a topic and prepare a meeting
 
 - **Tidy up**, on a topic page, proposes a clearer text next to the current one. Edit it, use it or leave things as they are. When two areas disagree, it shows both sides and you can turn them into a choice to make.

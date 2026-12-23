@@ -10,6 +10,7 @@ import (
 
 	"regia/internal/ai"
 	dai "regia/internal/ai/discovery"
+	"regia/internal/ai/queue"
 	"regia/internal/api/shared"
 	"regia/internal/engine"
 	dsc "regia/internal/modules/discovery"
@@ -22,7 +23,8 @@ const (
 	// readersAtOnce: quante letture insieme, perché venti trascrizioni caricate di fila non occupino il servizio AI.
 	readersAtOnce = 3
 	readingTries  = 2
-	readingTime   = 14 * time.Minute
+	// readingTime comprende l'attesa in coda, quando il modello gira su un computer della rete interna.
+	readingTime = 30 * time.Minute
 	// maxInterruptions: oltre questi tentativi una lettura interrotta si chiude, altrimenti resterebbe in corso per sempre.
 	maxInterruptions = 3
 )
@@ -77,6 +79,7 @@ func (s *Server) readDue(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	done := 0
+	down := map[string]bool{}
 	for ctx.Err() == nil {
 		due, err := dsc.DueReadings(ctx, s.DB.Owner, 200)
 		if err != nil {
@@ -84,7 +87,14 @@ func (s *Server) readDue(ctx context.Context) (int, error) {
 		}
 		worked := false
 		for _, d := range due {
+			if down[d.TenantID] {
+				continue
+			}
 			ok, err := s.readOne(ctx, d)
+			if errors.Is(err, errAiDown) {
+				down[d.TenantID], worked = true, true
+				break
+			}
 			if err != nil {
 				return done, err
 			}
@@ -103,7 +113,7 @@ func (s *Server) readDue(ctx context.Context) (int, error) {
 
 // readOne legge una fonte a nome di chi l'ha chiesto; false se l'ha già presa un'altra replica o non si può più leggere.
 func (s *Server) readOne(ctx context.Context, d dsc.DueReading) (bool, error) {
-	ctx, cancel := context.WithTimeout(ctx, readingTime)
+	ctx, cancel := context.WithTimeout(queue.Background(ctx), readingTime)
 	defer cancel()
 	if d.Tries >= maxInterruptions {
 		return false, dsc.AbandonReading(ctx, s.DB.Owner, d, "timeout")
@@ -128,8 +138,22 @@ func (s *Server) readOne(ctx context.Context, d dsc.DueReading) (bool, error) {
 	found, failure := s.discoveryAI().Read(ctx, run, in)
 	// L'esito si scrive anche se il tempo è finito: altrimenti la lettura resterebbe in corso fino alla scadenza.
 	e.ctx = context.WithoutCancel(e.ctx)
-	return true, ignoreGone(s.finishReading(e, d, run, found, failure))
+	if err := ignoreGone(s.finishReading(e, d, run, found, failure)); err != nil {
+		return true, err
+	}
+	if waitsForAI(failure, run) {
+		return false, errAiDown
+	}
+	return true, nil
 }
+
+// errAiDown ferma il giro per un'organizzazione: se il suo servizio AI non risponde, provare tutto il resto della
+// coda sarebbe solo attesa.
+var errAiDown = errors.New("il servizio AI non risponde")
+
+// waitsForAI dice se conviene aspettare che il servizio AI torni. Se il lavoro è già costato qualcosa no: ripeterlo da
+// solo potrebbe costare di nuovo senza che nessuno lo sappia.
+func waitsForAI(err error, run *dai.Run) bool { return ai.Down(err) && run.Cost == 0 }
 
 // ignoreGone: una Discovery eliminata, spenta o non più visibile a chi ha chiesto la lettura non è un guasto.
 func ignoreGone(err error) error {
@@ -186,6 +210,9 @@ func (s *Server) finishReading(e *discoveryEnv, d dsc.DueReading, run *dai.Run, 
 				return err
 			}
 		}
+		if waitsForAI(failure, run) {
+			return dsc.PauseReading(e.ctx, tx, d, failureCode(failure))
+		}
 		if failure != nil {
 			state, reason := "failed", failureCode(failure)
 			if d.Tries+1 < readingTries && reason == "ai.discovery_answer" {
@@ -240,6 +267,9 @@ func failureCode(err error) string {
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "timeout"
+	}
+	if ai.Down(err) {
+		return "ai.provider_down"
 	}
 	return ai.ErrorCode(err)
 }

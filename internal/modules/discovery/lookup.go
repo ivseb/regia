@@ -164,3 +164,8 @@ func FinishLookup(ctx context.Context, tx pgx.Tx, d DueLookup, l Lookup) error {
 func FailLookup(ctx context.Context, conn discoverysql.DBTX, d DueLookup, reason string, cost float64) error {
 	return discoverysql.New(conn).FailLookup(ctx, discoverysql.FailLookupParams{TenantID: d.TenantID, DiscoveryID: d.DiscoveryID, ID: d.ID, Error: reason, Cost: cost})
 }
+
+// PauseLookup rimette in attesa una ricerca che non ha trovato il servizio AI. Va chiamata con la connessione di servizio.
+func PauseLookup(ctx context.Context, conn discoverysql.DBTX, d DueLookup, reason string) error {
+	return discoverysql.New(conn).PauseLookup(ctx, discoverysql.PauseLookupParams{TenantID: d.TenantID, DiscoveryID: d.DiscoveryID, ID: d.ID, Error: reason})
+}
