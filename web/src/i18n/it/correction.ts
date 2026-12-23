@@ -7,10 +7,10 @@ export default {
   "correction.stays": "Resta in «{phase}»: non si ripassa dall'approvazione.",
   "correction.becomes": "diventa",
   "correction.reason": "Perché lo correggi",
-  "correction.told": "Riceve un avviso: {names}.",
+  "correction.told": "Avviso a {names}.",
   "correction.toldMore": {
-    one: "Ricevono un avviso: {names} e un'altra persona.",
-    other: "Ricevono un avviso: {names} e altre {count} persone.",
+    one: "Avviso a {names} e a un'altra persona.",
+    other: "Avviso a {names} e ad altre {count} persone.",
   },
   "correction.go": "Conferma la correzione",
   "correction.cancel": "Annulla",
