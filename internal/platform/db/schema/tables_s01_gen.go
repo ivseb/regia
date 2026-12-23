@@ -264,6 +264,18 @@ var SecurityAsks = struct {
 	ClosedBy      Column
 	ClosedAt      Column
 	CloseNote     Column
+	Problems      Column
+	DueOn         Column
+	TakenBy       Column
+	TakenAt       Column
+	DoneBy        Column
+	DoneAt        Column
+	WantedOn      Column
+	Said          Column
+	Reply         Column
+	FoundAt       Column
+	FoundWhere    Column
+	Outcome       Column
 }{
 	TableName:     "security_asks",
 	TenantID:      Column{"tenant_id", "uuid", false},
@@ -282,6 +294,18 @@ var SecurityAsks = struct {
 	ClosedBy:      Column{"closed_by", "uuid", true},
 	ClosedAt:      Column{"closed_at", "timestamp with time zone", true},
 	CloseNote:     Column{"close_note", "text", false},
+	Problems:      Column{"problems", "jsonb", false},
+	DueOn:         Column{"due_on", "date", true},
+	TakenBy:       Column{"taken_by", "uuid", true},
+	TakenAt:       Column{"taken_at", "timestamp with time zone", true},
+	DoneBy:        Column{"done_by", "uuid", true},
+	DoneAt:        Column{"done_at", "timestamp with time zone", true},
+	WantedOn:      Column{"wanted_on", "date", true},
+	Said:          Column{"said", "text", false},
+	Reply:         Column{"reply", "text", false},
+	FoundAt:       Column{"found_at", "timestamp with time zone", true},
+	FoundWhere:    Column{"found_where", "text[]", false},
+	Outcome:       Column{"outcome", "text", false},
 }
 
 // SecurityReportSubscriptions descrive public.security_report_subscriptions.
@@ -561,35 +585,4 @@ var Services = struct {
 	Stages:               Column{"stages", "jsonb", false},
 	IntakeOwnerID:        Column{"intake_owner_id", "uuid", true},
 	SilenceTold:          Column{"silence_told", "timestamp with time zone", true},
-}
-
-// Sessions descrive public.sessions.
-var Sessions = struct {
-	TableName             string
-	ID                    Column
-	AccountID             Column
-	TokenHash             Column
-	ActiveTenantID        Column
-	IP                    Column
-	UserAgent             Column
-	ExpiresAt             Column
-	CreatedAt             Column
-	AuthMethod            Column
-	Mfa                   Column
-	ImpersonatedAccountID Column
-	ImpersonationReadOnly Column
-}{
-	TableName:             "sessions",
-	ID:                    Column{"id", "uuid", false},
-	AccountID:             Column{"account_id", "uuid", false},
-	TokenHash:             Column{"token_hash", "bytea", false},
-	ActiveTenantID:        Column{"active_tenant_id", "uuid", true},
-	IP:                    Column{"ip", "inet", true},
-	UserAgent:             Column{"user_agent", "text", true},
-	ExpiresAt:             Column{"expires_at", "timestamp with time zone", false},
-	CreatedAt:             Column{"created_at", "timestamp with time zone", false},
-	AuthMethod:            Column{"auth_method", "text", false},
-	Mfa:                   Column{"mfa", "boolean", false},
-	ImpersonatedAccountID: Column{"impersonated_account_id", "uuid", true},
-	ImpersonationReadOnly: Column{"impersonation_read_only", "boolean", false},
 }

@@ -2,6 +2,37 @@
 
 package schema
 
+// Sessions descrive public.sessions.
+var Sessions = struct {
+	TableName             string
+	ID                    Column
+	AccountID             Column
+	TokenHash             Column
+	ActiveTenantID        Column
+	IP                    Column
+	UserAgent             Column
+	ExpiresAt             Column
+	CreatedAt             Column
+	AuthMethod            Column
+	Mfa                   Column
+	ImpersonatedAccountID Column
+	ImpersonationReadOnly Column
+}{
+	TableName:             "sessions",
+	ID:                    Column{"id", "uuid", false},
+	AccountID:             Column{"account_id", "uuid", false},
+	TokenHash:             Column{"token_hash", "bytea", false},
+	ActiveTenantID:        Column{"active_tenant_id", "uuid", true},
+	IP:                    Column{"ip", "inet", true},
+	UserAgent:             Column{"user_agent", "text", true},
+	ExpiresAt:             Column{"expires_at", "timestamp with time zone", false},
+	CreatedAt:             Column{"created_at", "timestamp with time zone", false},
+	AuthMethod:            Column{"auth_method", "text", false},
+	Mfa:                   Column{"mfa", "boolean", false},
+	ImpersonatedAccountID: Column{"impersonated_account_id", "uuid", true},
+	ImpersonationReadOnly: Column{"impersonation_read_only", "boolean", false},
+}
+
 // SetupAppliedModels descrive public.setup_applied_models.
 var SetupAppliedModels = struct {
 	TableName  string
