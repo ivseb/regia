@@ -468,13 +468,19 @@ function MyRequests({ items }: { items: MyRequest[] }) {
 export function PortalNew({ type, draftId }: { type?: string; draftId?: string }) {
   const t = useT();
   const portal = useQuery({ queryKey: ["portal"], queryFn: reportApi.portal });
+  const [opened, setOpened] = useState<string>();
   if (portal.error)
     return (
       <div className="p-6">
         <ErrorNote error={portal.error} />
       </div>
     );
-  if (!portal.data) return <Loading className="px-4 py-6 text-muted md:px-7" />;
+  // Una bozza appena nata altrove può mancare dall'elenco in memoria: si aspetta quello nuovo, invece di aprire un
+  // modulo vuoto. Una volta aperto, il modulo non si smonta più per un aggiornamento dell'elenco.
+  const late =
+    !!draftId && opened !== draftId && portal.isFetching && !portal.data?.drafts.some((d) => d.id === draftId);
+  if (!portal.data || late) return <Loading className="px-4 py-6 text-muted md:px-7" />;
+  if (draftId && opened !== draftId) setOpened(draftId);
   const asked = portal.data.drafts.find((d) => d.id === draftId);
   const found = portal.data.entries.find((x) => x.key === (asked?.entry ?? type)) ?? portal.data.entries[0];
   if (!found) return <p className="px-4 py-6 text-muted md:px-7">{t("work.portal.noTypesAvailable")}</p>;

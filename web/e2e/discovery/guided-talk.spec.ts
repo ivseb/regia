@@ -84,6 +84,11 @@ test("Racconto · dal portale una domanda alla volta, fino al modulo già compil
   await desk.locator(".gd-resume").click();
   await expect(question).toHaveText("Per me basta così");
   await shot(page, "fine");
+  // L'elenco delle bozze arriva dopo il modulo: la persona non deve trovarlo vuoto.
+  await page.route("**/api/v1/portal", async (r) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await r.continue();
+  });
   await desk.getByRole("button", { name: /Vai all’invio/ }).click();
   await expect(page).toHaveURL(/\/portal\/new\?/);
   await expect(page.getByRole("heading", { name: "Controlla e invia", level: 2 })).toBeVisible();
