@@ -9,6 +9,7 @@ import {
   draftFrom,
   noteRest,
   noteTitle,
+  numbered,
   todayItems,
 } from "../src/pages/discovery/today.ts";
 
@@ -192,4 +193,21 @@ test("per te oggi: le proposte da controllare portano alla fonte", () => {
   assert.deepEqual(todayItems({ topics: [], leads: [], materials: [], sources, readings }, now), [
     { kind: "findings", id: "s1", title: "Call", pending: 2 },
   ]);
+});
+
+test("sources with the same name are told apart by arrival order", () => {
+  const source = (id: string, hour: number, name: string) => ({ id, at: at(5, hour), name });
+  const names = numbered(
+    [
+      source("b", 11, "un verbale, 5 gennaio"),
+      source("c", 9, "Finanza, 5 gennaio"),
+      source("a", 10, "un verbale, 5 gennaio"),
+    ],
+    (name, number) => `${name} (${number})`,
+  );
+  assert.deepEqual(Object.fromEntries(names), {
+    a: "un verbale, 5 gennaio (1)",
+    b: "un verbale, 5 gennaio (2)",
+    c: "Finanza, 5 gennaio",
+  });
 });

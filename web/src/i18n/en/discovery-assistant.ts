@@ -38,6 +38,7 @@ export default {
   },
   "discovery.assistant.quoted": "“{text}”",
   "discovery.assistant.read.checked": "You have checked everything.",
+  "discovery.assistant.reading.short": "Reading…",
   "discovery.assistant.reading": "Reading. You can carry on with something else.",
   "discovery.assistant.pending": { one: "One thing to check", other: "{count} things to check" },
   "discovery.assistant.today.findings": "Check what came out of “{title}”",

@@ -10,6 +10,7 @@ export default {
   "discovery.document.idea": "Ipotesi, da confermare",
   "discovery.document.from": "Da:",
   "discovery.document.source.name": "{name}, {date}",
+  "discovery.document.source.numbered": "{name} ({number})",
   "discovery.document.source.interview": "un incontro",
   "discovery.document.source.note": "una nota",
   "discovery.document.source.minutes": "un verbale",

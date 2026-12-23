@@ -11,6 +11,7 @@ export default {
   "discovery.document.idea": "Hypothesis, to be confirmed",
   "discovery.document.from": "From:",
   "discovery.document.source.name": "{name}, {date}",
+  "discovery.document.source.numbered": "{name} ({number})",
   "discovery.document.source.interview": "a meeting",
   "discovery.document.source.note": "a note",
   "discovery.document.source.minutes": "meeting minutes",

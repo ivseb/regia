@@ -1,7 +1,7 @@
 import { fmtDate } from "../../i18n/format";
 import type { Desk, Source } from "./model";
 import { materialOf, useN } from "./notebook";
-import { readingOf, useA } from "./assistant";
+import { isWorking, readingOf, useA } from "./assistant";
 import { noteRest } from "./today";
 
 /** Il nome con cui si riconosce una fonte: un incontro si chiama con le persone incontrate. */
@@ -17,7 +17,9 @@ export const sourceDate = (d: Desk, s: Source) => materialOf(d, s.id).held_at ??
 export function SourceLine({ d, source, passage }: { d: Desk; source: Source; passage?: string }) {
   const t = useN();
   const tr = useA();
-  const pending = d.edit ? (readingOf(d, source.id)?.pending ?? 0) : 0;
+  const reading = readingOf(d, source.id);
+  const working = !!reading && isWorking(reading);
+  const pending = d.edit && !working ? (reading?.pending ?? 0) : 0;
   const title = useSourceTitle(d);
   const undated = source.kind === "interview" && !materialOf(d, source.id).held_at;
   const text = passage || noteRest(source.excerpt ?? "", source.title);
@@ -26,6 +28,7 @@ export function SourceLine({ d, source, passage }: { d: Desk; source: Source; pa
       <span>
         <strong>{title(source)}</strong>
         {text && <small className="dn-clip">{text}</small>}
+        {working && <small>{tr("reading.short")}</small>}
         {!!pending && <small className="ds-warn">{tr("pending", { count: pending })}</small>}
       </span>
       <small>

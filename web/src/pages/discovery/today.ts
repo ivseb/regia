@@ -120,3 +120,18 @@ export function noteRest(excerpt: string, title: string): string {
   const cut = rest.slice(0, 160);
   return cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : 159) + "…";
 }
+
+/** I nomi delle fonti, con un numero in ordine di arrivo quando più fonti si chiamano allo stesso modo. */
+export function numbered(
+  sources: { id: string; at: string; name: string }[],
+  label: (name: string, number: number) => string,
+) {
+  const out = new Map<string, string>();
+  const seen = new Map<string, number>();
+  for (const s of [...sources].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))) {
+    const number = (seen.get(s.name) ?? 0) + 1;
+    seen.set(s.name, number);
+    out.set(s.id, sources.some((o) => o.id !== s.id && o.name === s.name) ? label(s.name, number) : s.name);
+  }
+  return out;
+}
