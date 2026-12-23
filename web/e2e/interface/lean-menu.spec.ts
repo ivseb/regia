@@ -13,7 +13,7 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toBeVisible();
   // Prima erano circa 59 voci; ora le pagine sorelle e le impostazioni sono dietro una voce sola.
   // «Organi e sedute» è una voce propria per chi siede in un organo (l'amministratore lo presiede).
-  expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(21); // con «Rilasci» in Delivery
+  expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(22); // con «Rilasci» in Delivery e «Sicurezza in sintesi»
   for (const name of ["Portafoglio", "Finanza", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
@@ -40,6 +40,9 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   const main = page.locator("main header");
   await expect(main.getByRole("link", { name: "Nuova richiesta" })).toBeVisible();
   await expect(main.getByRole("link", { name: "Portale richieste", exact: true })).toHaveAttribute("href", "/portal");
+  // La pagina di chi risponde della sicurezza è una voce sua, dentro l'area DevSecOps aperta.
+  await page.goto("/devsecops");
+  await expect(nav.getByRole("link", { name: "Sicurezza in sintesi", exact: true })).toBeVisible();
   await page.goto("/projects");
   await expect(main.getByRole("link", { name: "Nuovo progetto" })).toBeVisible();
 
