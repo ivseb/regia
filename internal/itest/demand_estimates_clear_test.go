@@ -86,12 +86,15 @@ func TestRequestEstimatesAreCleared(t *testing.T) {
 	if d := demandOf(); d["estimate_high_cents"] != float64(5_000_000) || d["estimate_low_cents"] != nil || d["estimate_effort_days"] != nil {
 		t.Fatalf("stima cambiata in Prioritizzazione: %v", d)
 	}
-	// L'amministratore la toglie lo stesso, d'ufficio: resta nella storia.
+	// L'amministratore la toglie lo stesso, d'ufficio e con il motivo: resta nella storia.
 	if a := e.admin.do("GET", "/api/v1/elements/"+key, nil, http.StatusOK)["demand"].(map[string]any)["needed"].(map[string]any)["estimate_max"].(map[string]any); a["by_admin"] != true {
 		t.Fatalf("stima necessaria vista dall'amministratore: %v", a)
 	}
 	before := auditCount(t, e, "admin.by_admin")
-	patch(e.admin, map[string]any{"clear": []string{"estimate_high_cents"}}, http.StatusNoContent)
+	if got := patch(e.admin, map[string]any{"clear": []string{"estimate_high_cents"}}, http.StatusUnprocessableEntity); got["code"] != "validation.by_admin_reason" {
+		t.Fatalf("stima tolta d'ufficio senza motivo: %v", got)
+	}
+	e.admin.withReason("PATCH", "/api/v1/demand/requests/"+id, map[string]any{"clear": []string{"estimate_high_cents"}}, "stima da rifare", http.StatusNoContent)
 	if d := demandOf(); d["estimate_high_cents"] != nil || auditCount(t, e, "admin.by_admin") != before+1 {
 		t.Fatalf("stima tolta d'ufficio: %v, registro %d → %d", d["estimate_high_cents"], before, auditCount(t, e, "admin.by_admin"))
 	}

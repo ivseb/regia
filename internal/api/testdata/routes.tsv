@@ -1709,6 +1709,7 @@ PUT /api/v1/testing/settings	testing	inTenant	tenant-actor
 PUT /api/v1/testing/settings/applications/{ref}	testing	inTenant	tenant-actor
 PUT /api/v1/types/{key}/fields/order	core	inTenant	tenant-actor
 PUT /api/v1/types/{key}/locks/{field}	core	inTenant	tenant-actor
+PUT /api/v1/types/{key}/locks/{field}/correction	core	inTenant	tenant-actor
 PUT /api/v1/views/default	core	inTenant	tenant-actor
 PUT /api/v1/views/{id}/favorite	core	inTenant	tenant-actor
 PUT /api/v1/wiki/pages/{id}	core	inTenant	tenant-actor
