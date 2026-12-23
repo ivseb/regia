@@ -202,7 +202,7 @@ export function pathOn(me: Me | undefined | null, path: string): boolean {
     const choices: [CVEFeature, string[]][] = [
       ["cab", ["/change/cab"]],
       ["changes", ["/change", "/settings/change"]],
-      ["inventory", ["/devsecops/environments", "/devsecops/applications"]],
+      ["inventory", ["/devsecops/environments", "/devsecops/applications", "/devsecops/map"]],
       ["releases", ["/releases", "/devsecops/gate", "/settings/gate"]],
       ["security_tests", ["/security/test", "/settings/security-tests"]],
     ];

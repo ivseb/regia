@@ -115,7 +115,7 @@ func loadGraph(ctx context.Context, q *posturesql.Queries, apps []Application) (
 	for _, a := range apps {
 		ids = append(ids, a.ID)
 		g.apps[a.ID] = &ReachApp{Application: a, Data: a.valuable, Environments: []string{}, Platforms: []string{}, Protections: []string{},
-			Idle: []string{}, Why: []string{}, Problems: []ReachProblem{}, Via: []string{}}
+			Idle: []string{}, Why: []string{}, Problems: []ReachProblem{}, Via: []string{}, Fixes: []Fix{}}
 	}
 	installs, err := q.ReachInstallations(ctx, ids)
 	if err != nil {
@@ -130,6 +130,9 @@ func loadGraph(ctx context.Context, q *posturesql.Queries, apps []Application) (
 	}
 	for _, r := range problems {
 		g.apps[sqlval.Deref(r.ApplicationID)].problem(r)
+	}
+	if err := g.everywhere(ctx, q, ids); err != nil {
+		return nil, err
 	}
 	edges, err := q.ReachEdges(ctx, ids)
 	if err != nil {
@@ -154,6 +157,7 @@ func (a *ReachApp) install(r posturesql.ReachInstallationsRow) {
 	a.Reach = widest(a.Reach, r.Exposure)
 	a.Unknown = a.Unknown || (r.Exposure == "" && r.IsProduction)
 	a.Platforms = addOnce(a.Platforms, r.Platform)
+	a.production = a.production || r.IsProduction
 	if r.Exposure == ReachInternet {
 		a.Environments = addOnce(a.Environments, r.Environment)
 	}
@@ -165,7 +169,7 @@ func (a *ReachApp) install(r posturesql.ReachInstallationsRow) {
 
 func (a *ReachApp) problem(r posturesql.ReachProblemsRow) {
 	p := ReachProblem{CVE: sqlval.Deref(r.Cve), Package: sqlval.Deref(r.Package), Summary: sqlval.Deref(r.Summary), FixedIn: sqlval.Deref(r.FixedIn),
-		Kev: yes(r.Kev), Open: yes(r.Open), Shielded: yes(r.Shielded), DueAt: r.DueAt}
+		Kev: yes(r.Kev), Open: yes(r.Open), Shielded: yes(r.Shielded), DueAt: r.DueAt, Where: []string{}}
 	a.Problems = append(a.Problems, p)
 	a.Grave++
 	if p.DueAt != nil && (a.DueAt == nil || p.DueAt.Before(*a.DueAt)) {
@@ -180,6 +184,7 @@ func (a *ReachApp) trim() {
 	slices.SortStableFunc(a.Problems, func(x, y ReachProblem) int {
 		return problemRank(x) - problemRank(y)
 	})
+	a.Fixes = fixesOf(a.Problems)
 	if len(a.Problems) > maxProblems {
 		a.Problems = a.Problems[:maxProblems]
 	}

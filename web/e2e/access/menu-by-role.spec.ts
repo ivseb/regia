@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { login } from "../fixtures";
 
 const NAV = "Navigazione principale";
-const LAVORO = ["Board dei team", "Backlog e sprint", "Il mio lavoro", "Timesheet", "Rilasci", "DevSecOps"];
+const LAVORO = ["Board dei team", "Backlog e sprint", "Il mio lavoro", "Timesheet", "Rilasci"];
 
 test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto il menu» lo riapre e si ricorda", async ({
   page,
@@ -17,6 +17,8 @@ test("lo sponsor, che solo approva, non vede il lavoro dei team; «Mostra tutto 
   await expect(nav.getByRole("link", { name: "Richieste", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Documenti", exact: true })).toBeVisible();
   for (const name of LAVORO) await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
+
+  await expect(nav.getByRole("button", { name: "DevSecOps", exact: true })).toHaveCount(0);
 
   const tutto = nav.getByTestId("menu-mostra-tutto");
   await expect(tutto).toHaveText("Mostra tutto il menu");
@@ -64,8 +66,9 @@ test("lo sviluppatore vede la consegna; vede «Budget», la finanza «Finanza»;
 
   await login(page, "admin");
   await page.goto("/requests");
-  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^Rilasci$/, /^DevSecOps$/, /^Finanza$/])
+  for (const name of [/^Board dei team$/, /^Backlog e sprint$/, /^Timesheet/, /^Rilasci$/, /^Finanza$/])
     await expect(nav.getByRole("link", { name }), String(name)).toBeVisible();
+  await expect(nav.getByRole("button", { name: "DevSecOps", exact: true })).toBeVisible();
   await expect(nav.getByTestId("menu-mostra-tutto")).toHaveCount(0);
 });
 

@@ -74,7 +74,8 @@ func (s *Service) fetch(ctx context.Context, tx pgx.Tx, p posturesql.Application
 		a := Application{ID: r.ID, Key: sqlval.Deref(r.Ref), Title: r.Title, Team: r.Team, Lead: r.Lead, Supplier: r.Supplier, Exposed: r.Exposed,
 			Important: r.Criticality == "critical" || r.Criticality == "high" || r.SupportsCriticalFunction,
 			Yours:     r.LeadID != "" && r.LeadID == actor.MemberID, leadID: r.LeadID, thirdParty: r.Origin == "third_party",
-			inUse: r.Lifecycle != "plan" && r.Lifecycle != "build", rated: r.Criticality != "", valuable: r.Valuable}
+			inUse: r.Lifecycle != "plan" && r.Lifecycle != "build", rated: r.Criticality != "", valuable: r.Valuable, criticality: r.Criticality,
+			planned: r.Lifecycle == "plan" || r.Lifecycle == "build", operating: r.Lifecycle == "run" || r.Lifecycle == "phase_out"}
 		a.AreaID, a.Area, a.ancestors = units.area(r.TeamID)
 		out = append(out, a)
 	}

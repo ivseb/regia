@@ -93,7 +93,6 @@ export default {
   "oversight.unstamped": "Stato di esposizione non dichiarato",
   "oversight.explain":
     "Prima i rilievi KEV. A parità contano rischio non accettato, esposizione Internet, funzione critica, scadenze, gravità critica e probabilità EPSS.",
-  "oversight.appRisk": "Produzione · esposizioni da gestire",
   "oversight.goal": "Scegli il tuo obiettivo",
   "oversight.observe": "Ricevere scansioni",
   "oversight.govern": "Governare le evidenze",

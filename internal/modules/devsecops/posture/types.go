@@ -57,6 +57,10 @@ type Application struct {
 	rated      bool
 	valuable   bool
 	ancestors  []string
+	// planned: il catalogo la dice in progetto o in costruzione; operating: in uso.
+	planned     bool
+	operating   bool
+	criticality string
 }
 
 // Problem è una vulnerabilità già usata in attacchi, una volta per applicazione.

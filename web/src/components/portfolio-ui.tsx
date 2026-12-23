@@ -163,9 +163,10 @@ export function FinanceTabs({ sub }: { sub?: ReactNode } = {}) {
 /** Schede di DevSecOps: Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità. */
 export function DevsecopsTabs() {
   const t = useT();
-  return (
-    <PageTabs paths={DEVSECOPS_TABS} label={t("shell.nav.devsecops")} labels={{ "/devsecops": t("panels.toDecide") }} />
-  );
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  // Mappa, Applicazioni, Pipeline e Test di sicurezza sono voci di menu: qui stanno solo i dettagli tecnici.
+  if (path !== "/devsecops" && !DEVSECOPS_TABS.some((x) => x !== "/devsecops" && under(path, x))) return null;
+  return <PageTabs paths={DEVSECOPS_TABS} label={t("fleet.nav.details")} />;
 }
 
 /** Schede dei rilasci: l'elenco con i pannelli e il calendario. */

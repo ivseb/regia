@@ -325,6 +325,8 @@ type (
 	PostureFilter      = posture.Filter
 	SecurityAskInput   = posture.AskInput
 	ReachApp           = posture.ReachApp
+	Fleet              = posture.Fleet
+	FleetApp           = posture.FleetApp
 	WaiverAnswerInput  = posture.DecideInput
 	WaiverAnswerResult = posture.DecideResult
 	// MonthlySubscription dice se il report della sicurezza arriva ogni mese, e con quali filtri.

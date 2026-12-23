@@ -130,14 +130,14 @@ In **Rilasci e certificazioni** è un rilascio solo. Dice che cosa è pronto, ch
 Una versione può esistere senza girare da nessuna parte: è il caso di una Release su GitHub, GitLab o Gitea che non dice l'ambiente. Regia la tiene come **pubblicata** e non inventa un deploy.
 - **Dove gira** lo dicono i deploy, oppure i rilasci che dichiarano l'ambiente. La stessa versione può girare in più ambienti.
 - **Nella pagina Rilasci** lo stato è «Pubblicato». Accanto vedi gli ambienti dove la versione gira adesso, oppure «non risulta installata».
-- **In DevSecOps → Ambienti** una versione che non gira da nessuna parte sta in fondo, tra quelle che non risultano installate.
+- **In DevSecOps → Dettagli tecnici → Ambienti** una versione che non gira da nessuna parte sta in fondo, tra quelle che non risultano installate.
 - **Le vulnerabilità** si seguono sulla versione in produzione. Se non c'è, su quella dell'ambiente più vicino alla produzione; se non gira da nessuna parte, sull'ultima pubblicata.
 - **Se le tue Release vanno sempre in un ambiente**, scrivilo nella configurazione del connettore, nel campo dell'ambiente dei rilasci.
 
 ## Le installazioni
 Un'**installazione** è un servizio in un ambiente: Regia in prod, Regia in demo. Stanno nella scheda **Servizi e rilasci** dell'applicazione, accanto alle **Versioni** (che cosa è stato pubblicato, e dove gira).
 
-Tutte insieme sono in **DevSecOps → Ambienti → Indirizzi e installazioni**: applicazione, ambiente, versione, indirizzo ed esposizione. Si cercano per nome, indirizzo o versione e si filtrano per ambiente, esposizione, piattaforma, team e origine. Indirizzo, esposizione e piattaforma si completano da lì; per aggiungerne una o dismetterla si apre l'applicazione.
+Tutte insieme sono in **DevSecOps → Dettagli tecnici → Ambienti → Indirizzi e installazioni**: applicazione, ambiente, versione, indirizzo ed esposizione. Si cercano per nome, indirizzo o versione e si filtrano per ambiente, esposizione, piattaforma, team e origine. Indirizzo, esposizione e piattaforma si completano da lì; per aggiungerne una o dismetterla si apre l'applicazione.
 
 - **Nascono dai deploy.** Se nessuna pipeline li dichiara, il release manager le scrive con **Aggiungi un'installazione**: servizio, ambiente e versione.
 - **Indirizzo, esposizione e nota** si cambiano con **Modifica**. Un servizio con un'installazione su Internet ha scadenze più corte per le sue vulnerabilità, come un'applicazione segnata esposta; fanno eccezione i problemi che una protezione ferma.

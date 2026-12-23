@@ -17,6 +17,7 @@ export type Why =
   | "shielded"
   | "restricted"
   | "unknown"
+  | "unreleased"
   | "internal"
   | "isolated";
 export type ReachProblem = {
@@ -28,6 +29,20 @@ export type ReachProblem = {
   open: boolean;
   shielded: boolean;
   due_at: string | null;
+  /** Gli ambienti in cui gira; vuoto se sta solo in ciò che si sta costruendo. */
+  where: string[];
+  /** Non viene dal controllo di una versione: una prova di sicurezza, il codice. */
+  loose: boolean;
+};
+/** Un aggiornamento da fare, o una correzione nel codice se il pacchetto manca. */
+export type Fix = {
+  package: string;
+  to: string;
+  text: string;
+  closes: number;
+  kev: boolean;
+  where: string[];
+  loose: boolean;
 };
 export type ReachApp = {
   application: App;
@@ -45,6 +60,9 @@ export type ReachApp = {
   due_at: string | null;
   via: string[];
   ask: Ask | null;
+  /** Non risulta pubblicata, ma ci si sta lavorando. */
+  development: boolean;
+  fixes: Fix[];
 };
 export type ReachNode = ReachApp & { reached: ReachNode[] };
 export type ReachBranch = ReachNode & { frees: number; total: number };

@@ -36,6 +36,7 @@ export default {
   "reach.w.shielded": "Una protezione ferma il problema: c'è un po' di tempo.",
   "reach.w.restricted": "Da Internet si raggiunge solo con una VPN o un accesso.",
   "reach.w.unknown": "Non sappiamo da dove si raggiunge.",
+  "reach.w.unreleased": "Non risulta ancora pubblicata: va corretta prima.",
   "reach.w.internal": "Si raggiunge solo dalla rete interna.",
   "reach.w.isolated": "Non la raggiunge nessuno da fuori.",
 

@@ -48,7 +48,6 @@ export default {
   "panels.env.missed.scaduto": "È scaduto: forse è stato dimenticato",
   "panels.env.not_installed": "Seguite, ma non risultano installate da nessuna parte:",
   "panels.per.titolo": "Percorso dell'applicazione",
-  "panels.per.scheda": "Scheda dell'applicazione",
   "panels.per.its": "Il suo percorso",
   "panels.per.vuoto": "Di questa applicazione non arriva ancora niente dalla pipeline.",
   "panels.per.responsabile": "Responsabile: {name}",

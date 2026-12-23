@@ -28,6 +28,7 @@ const (
 	WhyShielded   = "shielded"   // una protezione che vale ferma il problema
 	WhyRestricted = "restricted" // da Internet solo con VPN o accesso
 	WhyUnknown    = "unknown"    // nessuno ha detto da dove si raggiunge
+	WhyUnreleased = "unreleased" // non risulta ancora pubblicata
 	WhyInternal   = "internal"   // solo dalla rete interna
 	WhyIsolated   = "isolated"   // non la raggiunge nessuno
 )
@@ -43,6 +44,10 @@ type ReachProblem struct {
 	Open     bool       `json:"open"`
 	Shielded bool       `json:"shielded"`
 	DueAt    *time.Time `json:"due_at"`
+	// Where: gli ambienti in cui gira. Vuoto se sta solo in ciò che si sta costruendo, o in codice non legato a una versione.
+	Where []string `json:"where"`
+	// Loose: non viene dal controllo di una versione (una prova di sicurezza, il codice): chi guarda solo le versioni non lo trova.
+	Loose bool `json:"loose"`
 }
 
 // ReachApp è un'applicazione con ciò che serve a capire quanto è a rischio.
@@ -66,9 +71,34 @@ type ReachApp struct {
 	Via []string `json:"via"`
 	// Ask: la richiesta di correggerla a chi ne risponde.
 	Ask *Ask `json:"ask"`
+	// Development: non risulta pubblicata, ma ci si sta lavorando.
+	Development bool `json:"development"`
+	// Fixes: gli aggiornamenti che chiudono i problemi gravi, dal più urgente.
+	Fixes []Fix `json:"fixes"`
+
+	production bool       // ha un'installazione in produzione
+	checkedAt  *time.Time // l'ultimo controllo automatico, di qualunque versione
+	builtAt    *time.Time
+	services   int
+	seen       bool           // le pipeline ne hanno mandato qualcosa
+	running    map[string]int // per ambiente, quanti problemi gravi ci girano
 
 	breakable bool // da Internet si può forzare
 	passable  bool // chi ci arriva può andare oltre
+}
+
+// Fix è un aggiornamento da fare, o una correzione nel codice se Package è vuoto.
+type Fix struct {
+	Package string `json:"package"`
+	// To: la versione che chiude tutti i problemi del pacchetto; vuota se per qualcuno non c'è ancora.
+	To     string `json:"to"`
+	Text   string `json:"text"`
+	Closes int    `json:"closes"`
+	Kev    bool   `json:"kev"`
+	// Where: gli ambienti dove serve.
+	Where []string `json:"where"`
+	// Loose: nessuno dei problemi viene dal controllo di una versione.
+	Loose bool `json:"loose"`
 }
 
 // ReachBranch è un'applicazione aperta a Internet e, sotto, ciò a cui si arriva passando di lì.

@@ -12,6 +12,7 @@ import { searchFlag, searchText, validateListSearch, type ListSearch, TAB_KEYS, 
 import { validatePosture } from "./lib/posture";
 import { validateLinks } from "./lib/connections";
 import { validateReach } from "./lib/reach";
+import { validateFleet } from "./lib/fleet";
 import { NotFound } from "./components/NotFound";
 import { PERIODI, SOLO, type DashboardSearch } from "./lib/dashboard";
 import { isAction } from "./pages/guided/readyActionsModel";
@@ -453,6 +454,28 @@ const reachRoute = createRoute({
     return <ReachPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
   },
 });
+const MapPage = lazyRouteComponent(() => import("./pages/fleet/MapPage"), "MapPage");
+const mapRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/map",
+  validateSearch: validateFleet,
+  component: function MapRoute() {
+    const search = mapRoute.useSearch();
+    const navigate = mapRoute.useNavigate();
+    return <MapPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
+const ApplicationsPage = lazyRouteComponent(() => import("./pages/fleet/ApplicationsPage"), "ApplicationsPage");
+const applicationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/applications",
+  validateSearch: validateFleet,
+  component: function ApplicationsRoute() {
+    const search = applicationsRoute.useSearch();
+    const navigate = applicationsRoute.useNavigate();
+    return <ApplicationsPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
 const developmentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/development",
@@ -716,6 +739,8 @@ const devsecopsRoutes = [
   cruscottoRoute,
   postureRoute,
   reachRoute,
+  mapRoute,
+  applicationsRoute,
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/my-applications",
@@ -848,7 +873,6 @@ const deferral = (path: string, to: string, search?: Record<string, string>) =>
 const pipelineRoutes = [
   pipelinePolicyRoute,
   deferral("/devsecops/adherence", "/settings/devsecops/policy", { tab: "adherence" }),
-  deferral("/devsecops/applications", "/devsecops/environments"),
   deferral("/devsecops/installations", "/devsecops/environments", { view: "installations" }),
 ];
 

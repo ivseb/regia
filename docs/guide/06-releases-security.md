@@ -37,7 +37,7 @@ Giulia Sala, della sicurezza, deve fare tre cose: far correggere la critica entr
 
 ### Prima parte: dall'analisi alla correzione
 
-1. **Giulia apre DevSecOps.** La prima pagina è «Da decidere»: solo ciò che chiede una decisione a qualcuno, il più urgente per primo. C'è anche l'API dei pagamenti istantanei: aggiornare una libreria chiude una vulnerabilità, e c'è una data entro cui farlo. Nessuno ha scritto niente: i dati sono arrivati dalla pipeline.
+1. **Giulia apre DevSecOps → Dettagli tecnici.** La prima pagina è «Vista d'insieme»: solo ciò che chiede una decisione a qualcuno, il più urgente per primo. C'è anche l'API dei pagamenti istantanei: aggiornare una libreria chiude una vulnerabilità, e c'è una data entro cui farlo. Nessuno ha scritto niente: i dati sono arrivati dalla pipeline.
 
 2. **Guarda il Cruscotto.** Dice come sta tutto ciò che gira in produzione. In cima ci sono i numeri: vulnerabilità critiche e alte, servizi usciti con un controllo bloccante non passato, servizi fermi da tempo, installazioni da analizzare. Accanto c'è il confronto con una settimana fa; sotto, l'andamento giorno per giorno.
 
@@ -133,6 +133,7 @@ Per allegare al verbale i dati del change, segui [Inserisci nota di rilascio](10
 
 ## Buono a sapersi
 
+- Per vedere tutte le applicazioni insieme usa **DevSecOps → Mappa**: da dove si raggiungono, che cosa aggiornare, come stanno in ogni ambiente. **DevSecOps → Applicazioni** mette lo stesso elenco in ordine di scadenza.
 - Chi risponde della sicurezza può partire da **DevSecOps → Sicurezza in sintesi**: una riga per ogni cosa da sapere o da decidere, con il report da stampare. Chi risponde di un'applicazione trova il suo elenco in **Le mie applicazioni**.
 - Regia non esegue scansioni: se la pipeline non manda niente, non c'è niente da vedere. «Mai analizzata» non vuol dire «pulita».
 - I numeri valgono per l'ultima analisi ricevuta, e la pagina ne scrive la data. Per vedere subito le vulnerabilità nuove conviene che la pipeline analizzi ogni giorno le versioni installate.
@@ -158,7 +159,7 @@ Se trovi **Architettura della richiesta o del change**, apri la [vista collegata
 
 Dopo il video, ripeti il percorso sui tuoi dati.
 
-1. Apri DevSecOps → Cruscotto e premi il numero delle vulnerabilità critiche, poi il nome di un servizio: leggi che cosa gira e che cosa è uscito dopo il rilascio.
+1. Apri DevSecOps → Dettagli tecnici → Cruscotto e premi il numero delle vulnerabilità critiche, poi il nome di un servizio: leggi che cosa gira e che cosa è uscito dopo il rilascio.
 2. In Vulnerabilità → Elenco completo cerca quel servizio. Prendi in carico la vulnerabilità più vicina alla scadenza e assegnala al team che la deve correggere.
 3. Apri la scheda «Gate di rilascio» dell'applicazione e leggi i motivi dell'ambiente di produzione.
 4. Se una vulnerabilità non ha correzione, chiedi un'eccezione con motivazione e data di fine.

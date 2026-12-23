@@ -20,6 +20,10 @@ I filtri (area, applicazioni importanti o tutte, chi le sviluppa, periodo) resta
 
 Una decisione si vede subito e parte dopo sei secondi: fino ad allora si annulla. Chi chiude la pagina prima ha comunque deciso.
 
+## Dalla sintesi alle applicazioni
+
+La sintesi dice quante; la [Mappa e l'elenco delle Applicazioni](devsecops.md#mappa) dicono quali, una per una, in ogni ambiente.
+
 ## Il report
 
 **Crea report** ripete ciò che si stava guardando, con gli stessi filtri: si salva in PDF o si apre come foglio di calcolo. **Ricevilo ogni mese** manda un avviso il primo di ogni mese, con il collegamento al report già filtrato.

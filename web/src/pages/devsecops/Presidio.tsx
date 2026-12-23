@@ -384,10 +384,9 @@ export function Priority({ mine }: { mine: boolean }) {
   );
 }
 
-export function DependencyPath({ application, canVuln }: { application: string; canVuln: boolean }) {
+export function DependencyPath({ application }: { application: string }) {
   const me = useMe().data;
   const [expanded, set] = useState(false);
-  const risk = useExposure("", 0, application, "", false, canVuln);
   return (
     <div data-testid="journey-links" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -395,11 +394,6 @@ export function DependencyPath({ application, canVuln }: { application: string; 
           <button type="button" className="btn" onClick={() => set(!expanded)} aria-expanded={expanded}>
             {tr("oversight.historyBtn")}
           </button>
-        )}
-        {canVuln && (
-          <Link to="/devsecops/vulnerabilities" search={{ app: application }}>
-            {tr("oversight.appRisk")} · {risk.data?.installs ? risk.data.open : "—"}
-          </Link>
         )}
         {pathVisible(me, "/devsecops/gate") && (
           <Link to="/e/$key" params={{ key: application }} search={{ tab: "gate" }}>
@@ -412,7 +406,6 @@ export function DependencyPath({ application, canVuln }: { application: string; 
           </Link>
         )}
       </div>
-      <ErrorNote error={risk.error} />
       {expanded && <PipelineList application={application} />}
     </div>
   );

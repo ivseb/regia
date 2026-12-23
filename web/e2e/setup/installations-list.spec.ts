@@ -43,7 +43,7 @@ test("elenco delle installazioni: dal menu, ricerca, esposizione, dismesse, e la
   await login(page, "admin");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/devsecops");
-  await page.getByRole("navigation", { name: "DevSecOps" }).getByRole("link", { name: "Ambienti" }).click();
+  await page.getByRole("navigation", { name: "Dettagli tecnici" }).getByRole("link", { name: "Ambienti" }).click();
   await page.getByTestId("vai-installazioni").click();
   await expect(page).toHaveURL(/\/devsecops\/environments\?view=installations$/);
   const elenco = page.getByTestId("elenco-installazioni");

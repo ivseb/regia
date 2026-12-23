@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · Tutte le applicazioni su una mappa
+
+**DevSecOps → Mappa** mostra ogni applicazione in un riquadro: di che area è, da dove si raggiunge, che cosa aggiornare ed entro quando, come sta in ogni ambiente. **DevSecOps → Applicazioni** mette le stesse in ordine di scadenza, o insieme quando basta lo stesso aggiornamento. Si vedono anche quelle non ancora pubblicate, appena arrivano i primi controlli. La scheda di un'applicazione ora ha tutto in una pagina. Il menu DevSecOps ha una voce per ogni domanda; le pagine di prima sono in **Dettagli tecnici**. Leggi [DevSecOps](devsecops.md#mappa).
+
 ## 23 dicembre 2026 · Correggere un dato bloccato senza rifare l'approvazione
 
 Per ogni dato bloccato si sceglie che cosa fare se è sbagliato: tornare indietro e riapprovare, come prima, oppure correggerlo sul posto scrivendo il motivo. Chi può correggere si sceglie lì. La storia mostra il valore di prima e quello nuovo, e chi aveva approvato riceve un avviso. Finché nessuno sceglie, tutto resta com'era. Anche chi amministra ora scrive sempre il motivo. Leggi [Se un dato bloccato è sbagliato](elements.md#se-un-dato-bloccato-è-sbagliato).

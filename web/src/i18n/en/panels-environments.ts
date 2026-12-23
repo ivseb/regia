@@ -48,7 +48,6 @@ export default {
   "panels.env.missed.scaduto": "It has expired: it may have been forgotten",
   "panels.env.not_installed": "Followed, but not known to be installed anywhere:",
   "panels.per.titolo": "Application path",
-  "panels.per.scheda": "Application page",
   "panels.per.its": "Its path",
   "panels.per.vuoto": "Nothing comes in from this application's pipeline yet.",
   "panels.per.responsabile": "Owner: {name}",

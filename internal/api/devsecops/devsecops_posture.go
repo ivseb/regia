@@ -14,6 +14,7 @@ import (
 
 func (s *Server) postureRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/devsecops/posture", shared.InTenant(s.posture))
+	mux.HandleFunc("GET /api/v1/devsecops/fleet", shared.InTenant(s.fleet))
 	mux.HandleFunc("GET /api/v1/devsecops/posture/library", shared.InTenant(s.postureLibrary))
 	mux.HandleFunc("GET /api/v1/devsecops/posture/monthly", shared.InTenant(s.postureMonthly))
 	mux.HandleFunc("PUT /api/v1/devsecops/posture/monthly", shared.InTenant(s.postureSetMonthly))
@@ -39,6 +40,15 @@ func (s *Server) posture(w http.ResponseWriter, r *http.Request, p *auth.Princip
 			return nil, engine.InvalidValue("area", "area sconosciuta")
 		}
 		return s.DevSecOps.SecurityPosture(r.Context(), tx, shared.ActorOf(r, p), f)
+	})
+}
+
+// fleet restituisce le applicazioni con da dove si raggiungono, che cosa correggere ed entro quando, e come stanno in ogni ambiente, dalla più urgente. `application` ne chiede una sola, `mine=1` quelle dei team di chi chiede: chi non legge le vulnerabilità ha solo quelle di cui è referente.
+func (s *Server) fleet(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	q := r.URL.Query()
+	f := devsecops.PostureFilter{Everything: true, Application: q.Get("application"), Mine: q.Get("mine") == "1"}
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.DevSecOps.Applications(r.Context(), tx, shared.ActorOf(r, p), f)
 	})
 }
 

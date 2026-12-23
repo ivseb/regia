@@ -13,10 +13,12 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(nav.getByRole("link", { name: "Cruscotto", exact: true })).toBeVisible();
   // Prima erano circa 59 voci; ora le pagine sorelle e le impostazioni sono dietro una voce sola.
   // «Organi e sedute» è una voce propria per chi siede in un organo (l'amministratore lo presiede).
-  expect(await nav.locator(".nav-voce").count()).toBeLessThanOrEqual(24); // con «Rilasci» in Delivery, «Sicurezza in sintesi», «Inizio» e «I miei grafici»
-  for (const name of ["Portafoglio", "Finanza", "DevSecOps", "Rischi e conformità", "Elenchi", "Configurazione"]) {
+  expect(await nav.locator(".nav-voce:visible").count()).toBeLessThanOrEqual(24); // con «Rilasci» in Delivery, «Sicurezza in sintesi», «Inizio» e «I miei grafici»
+  for (const name of ["Portafoglio", "Finanza", "Rischi e conformità", "Elenchi", "Configurazione"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
+  // DevSecOps ha più voci: è un'area che si apre, chiusa finché non serve.
+  await expect(nav.getByRole("button", { name: "DevSecOps", exact: true })).toBeVisible();
   for (const name of [
     "Campagne",
     "Monitoraggio",
@@ -88,23 +90,26 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await expect(page).toHaveURL(/\/change\/calendar$/);
   await expect(nav.getByRole("link", { name: "Rilasci", exact: true })).toHaveAttribute("aria-current", "page");
 
-  // DevSecOps: i pannelli sono schede; la vista d'insieme non resta attiva sugli altri.
-  await nav.getByRole("link", { name: "DevSecOps", exact: true }).click();
+  // DevSecOps: una voce per ogni domanda; i pannelli per servizio sono le schede di «Dettagli tecnici».
+  await page.goto("/devsecops/map");
+  for (const name of ["Sicurezza in sintesi", "Applicazioni", "Pipeline", "Test di sicurezza", "Dettagli tecnici"])
+    await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Mappa", exact: true })).toHaveAttribute("aria-current", "page");
+  const dso = page.getByRole("navigation", { name: "Dettagli tecnici" });
+  await expect(dso).toHaveCount(0);
+  await nav.getByRole("link", { name: "Pipeline", exact: true }).click();
+  await expect(page.getByTestId("pannello-pipeline")).toBeVisible();
+  await expect(dso).toHaveCount(0);
+  await nav.getByRole("link", { name: "Dettagli tecnici", exact: true }).click();
   await expect(page).toHaveURL(/\/devsecops$/);
-  const dso = page.getByRole("navigation", { name: "DevSecOps" });
   await expect(dso.getByRole("link")).toHaveText([
     "Vista d'insieme",
     "Cruscotto",
-    "Pipeline",
     "Sviluppo",
     "Ambienti",
     "Vulnerabilità",
-    "Test di sicurezza",
   ]);
   await expect(dso.getByRole("link", { name: "Vista d'insieme" })).toHaveAttribute("aria-current", "page");
-  await dso.getByRole("link", { name: "Pipeline", exact: true }).click();
-  await expect(page.getByTestId("pannello-pipeline")).toBeVisible();
-  await expect(dso.getByRole("link", { name: "Pipeline", exact: true })).toHaveAttribute("aria-current", "page");
   await dso.getByRole("link", { name: "Sviluppo" }).click();
   await expect(dso.getByRole("link", { name: "Sviluppo" })).toHaveAttribute("aria-current", "page");
   await expect(dso.getByRole("link", { name: "Vista d'insieme" })).not.toHaveAttribute("aria-current", "page");
@@ -112,7 +117,10 @@ test("l'amministratore ha un menu corto: indici, schede e azioni fuori dal menu"
   await page.goto("/releases");
   await page.locator("main").getByRole("link", { name: "Metriche di consegna" }).click();
   await expect(page).toHaveURL(/\/devsecops\/metrics/);
-  await expect(nav.getByRole("link", { name: "DevSecOps", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Dettagli tecnici", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 
   // Rischi e conformità: le schede che i permessi lasciano (l'amministratore le vede tutte).
   await nav.getByRole("link", { name: "Rischi e conformità", exact: true }).click();
@@ -209,7 +217,7 @@ test.describe("telefono (375 px)", () => {
       const box = await nav.getByRole("button", { name, exact: true }).boundingBox();
       expect(box!.height, `altezza di «${name}»`).toBeGreaterThanOrEqual(43.5);
     }
-    for (const name of ["Configurazione", "DevSecOps", "Rischi e conformità"]) {
+    for (const name of ["Configurazione", "Rischi e conformità"]) {
       const box = await nav.getByRole("link", { name, exact: true }).boundingBox();
       expect(box!.height, `altezza di «${name}»`).toBeGreaterThanOrEqual(43.5);
     }

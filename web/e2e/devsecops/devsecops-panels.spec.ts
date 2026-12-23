@@ -156,6 +156,10 @@ test("un'azione chiesta da un pannello parte e si ritrova tra le azioni chieste"
 });
 
 const PAGINE = [
+  "/devsecops/map",
+  "/devsecops/map?group=asset&lens=importance",
+  "/devsecops/applications",
+  "/devsecops/applications?group=fix",
   "/devsecops",
   "/devsecops/pipeline",
   "/devsecops/dashboard",
@@ -189,7 +193,6 @@ for (const width of [1440, 375]) {
 test("gli indirizzi di prima portano alle pagine nuove", async ({ page }) => {
   await login(page, "admin", "esempio");
   for (const [prima, dopo] of [
-    ["/devsecops/applications", /\/devsecops\/environments$/],
     ["/devsecops/installations", /\/devsecops\/environments\?view=installations/],
     ["/devsecops/adherence", /\/settings\/devsecops\/policy\?tab=adherence/],
     ["/devsecops/vulnerabilities?view=environments", /\/devsecops\/environments$/],

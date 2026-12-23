@@ -81,7 +81,8 @@ test("il revisore ha il menu ridotto ai moduli di controllo", async ({ page }) =
   expect(me.active_tenant.menu_profile).toBe("auditor");
   await page.goto("/compliance");
   const nav = page.getByRole("navigation", { name: "Navigazione principale" });
-  for (const name of ["Rischi e conformità", "DevSecOps", "Architettura", "Documenti", "Registro di audit"]) {
+  await expect(nav.getByRole("button", { name: "DevSecOps", exact: true })).toBeVisible();
+  for (const name of ["Rischi e conformità", "Architettura", "Documenti", "Registro di audit"]) {
     await expect(nav.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
   // Conformità e Rischi sono schede della stessa voce.

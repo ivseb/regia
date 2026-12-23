@@ -1,6 +1,6 @@
 # Vulnerabilità: dal triage al rilascio
 
-Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Vulnerabilità**. Ogni vulnerabilità ha una riga per servizio e componente, qualunque scanner l'abbia trovata, e una scadenza che dipende dalla gravità e dalla criticità dell'applicazione, ed è più corta se il servizio ha un'installazione esposta su Internet (le regole sono in **Configurazione → Regole delle vulnerabilità**).
+Come si lavora sulle vulnerabilità in Regia, dopo che la pipeline le ha mandate. La pagina è **DevSecOps → Dettagli tecnici → Vulnerabilità**. Ogni vulnerabilità ha una riga per servizio e componente, qualunque scanner l'abbia trovata, e una scadenza che dipende dalla gravità e dalla criticità dell'applicazione, ed è più corta se il servizio ha un'installazione esposta su Internet (le regole sono in **Configurazione → Regole delle vulnerabilità**).
 
 Il percorso in cinque passi: **ci riguarda?** (triage) → **correggere** (correzioni giudicate) → **farlo fare al CI** (azioni consentite) → **tenere le dipendenze in ordine** (Renovate) → **la stessa CVE su tanti servizi** (campagne). Per mettere in condizione un parco di applicazioni c'è [Prepara le vulnerabilità](vulnerability-prep.md).
 
@@ -60,7 +60,7 @@ La simulazione usa **48 ore consecutive dalla prima rilevazione**, incluse le ul
 | **Decisioni ed eccezioni** | le eccezioni chieste e le dichiarazioni di triage |
 | **Azioni chieste** | le azioni che Regia ha avviato nel CI |
 
-Le viste dopo la prima si aprono dal fondo della pagina. Le pull request dei robot sono in **DevSecOps → Sviluppo → Aggiornamenti e immagini**.
+Le viste dopo la prima si aprono dal fondo della pagina. Le pull request dei robot sono in **DevSecOps → Dettagli tecnici → Sviluppo → Aggiornamenti e immagini**.
 
 Il cruscotto in cima si richiude. Mostra, tra l'altro, le correzioni da firmare e ritirate, gli override da togliere e l'**orologio per fase**: il tempo diviso in smistamento, correzione, approvazione e rilascio, con le mediane per team e le critiche chiuse entro 48 ore. Una coda mostra le applicazioni con vulnerabilità e nessun team owner.
 
@@ -118,7 +118,7 @@ La stessa richiesta ripetuta mentre è in corso, o poco dopo una riuscita, ritro
 
 Le regole di Renovate (giorni di stabilità, cosa si unisce da sé, orari, versioni principali con un sì, niente override, pacchetti sotto correzione fermi) stanno in **Configurazione → Regole delle vulnerabilità → Renovate**. Da lì Regia genera il `renovate.json` di ogni servizio e lo propone con una pull request. La guida completa: [Renovate](renovate-integration.md).
 
-In **DevSecOps → Sviluppo → Aggiornamenti e immagini** ci sono le proposte di Renovate, Dependabot e degli autori configurati nei connettori: chi le apre, quante sono importanti e quante piccole, quali pacchetti toccano. Una proposta ferma perché le prove non passano, o pronta da unire, compare anche in **Da decidere**.
+In **DevSecOps → Dettagli tecnici → Sviluppo → Aggiornamenti e immagini** ci sono le proposte di Renovate, Dependabot e degli autori configurati nei connettori: chi le apre, quante sono importanti e quante piccole, quali pacchetti toccano. Una proposta ferma perché le prove non passano, o pronta da unire, compare anche in **Da decidere**.
 
 ## 5. Campagne
 

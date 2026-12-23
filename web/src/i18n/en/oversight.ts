@@ -92,7 +92,6 @@ export default {
   "oversight.unstamped": "Exposure not reported",
   "oversight.explain":
     "KEV findings come first. Ties use unaccepted risk, Internet exposure, critical function, deadlines, critical severity and EPSS probability.",
-  "oversight.appRisk": "Production · exposures to address",
   "oversight.goal": "Choose your goal",
   "oversight.observe": "Receive scans",
   "oversight.govern": "Govern evidence",

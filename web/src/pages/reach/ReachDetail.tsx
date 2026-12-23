@@ -49,7 +49,7 @@ export function ReachDetail({ a, d, secures, onClose }: Props) {
   );
 }
 
-function AskFix({ a, d }: { a: ReachApp; d: Decisions }) {
+export function AskFix({ a, d }: { a: ReachApp; d: Decisions }) {
   const t = useT();
   const who = responsible(a.application);
   if (d.marks[a.application.id]) return <span className="font-semibold text-ok">{t("reach.d.asked")}</span>;
@@ -85,7 +85,7 @@ function Facts({ a }: { a: ReachApp }) {
   );
 }
 
-function ProblemRow({ a, p, secures }: { a: ReachApp; p: ReachProblem; secures: boolean }) {
+export function ProblemRow({ a, p, secures }: { a: ReachApp; p: ReachProblem; secures: boolean }) {
   const t = useT();
   const [stopping, setStopping] = useState(false);
   const [saved, setSaved] = useState(false);

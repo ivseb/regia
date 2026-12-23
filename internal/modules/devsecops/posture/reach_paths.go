@@ -134,6 +134,8 @@ func (a *ReachApp) exposed(reached, kev, stopped bool) (string, []string) {
 		return PrioritySoon, []string{WhyInside}
 	case a.Reach == ReachRestricted:
 		return PrioritySoon, []string{WhyRestricted}
+	case a.Development && a.Reach == "":
+		return PriorityPlanned, []string{WhyUnreleased}
 	case a.Unknown || a.Reach == "":
 		return PrioritySoon, []string{WhyUnknown}
 	case kev && a.Reach == ReachInternal:
@@ -150,9 +152,8 @@ func compareReach(x, y ReachApp) int {
 		strings.Compare(strings.ToLower(x.Application.Title), strings.ToLower(y.Application.Title)))
 }
 
-// solve calcola percorsi e priorità di tutte le applicazioni, e compone la mappa con quelle che keep lascia passare.
-func (g *graph) solve(keep func(*ReachApp) bool) ReachMap {
-	m := ReachMap{Branches: []ReachBranch{}, Others: []ReachApp{}, Crossed: []ReachApp{}, Healthy: []ReachApp{}}
+// settle calcola percorsi e priorità di tutte le applicazioni. Restituisce da quali ingressi si arriva a ognuna.
+func (g *graph) settle() map[string][]string {
 	reachedFrom := map[string][]string{}
 	entries := []string{}
 	for id, a := range g.apps {
@@ -175,6 +176,13 @@ func (g *graph) solve(keep func(*ReachApp) bool) ReachMap {
 		a.judge(len(a.Via) > 0)
 		a.trim()
 	}
+	return reachedFrom
+}
+
+// solve compone la mappa con le applicazioni che keep lascia passare.
+func (g *graph) solve(keep func(*ReachApp) bool) ReachMap {
+	m := ReachMap{Branches: []ReachBranch{}, Others: []ReachApp{}, Crossed: []ReachApp{}, Healthy: []ReachApp{}}
+	reachedFrom := g.settle()
 	// Ciò che sta già in un ramo mostrato non si ripete negli elenchi.
 	inBranch := func(id string) bool {
 		return slices.ContainsFunc(reachedFrom[id], func(e string) bool { return keep(g.apps[e]) })

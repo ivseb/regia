@@ -344,7 +344,7 @@ Provarla senza GitHub: `./bin/regia-dev dev fake-github --enterprise --write` (i
 
 Tre funzioni di Vulnerabilità usano GitHub oltre alla lettura dei rilasci. Gli aggiornamenti dei robot si leggono e basta; la proposta di Renovate e le azioni consentite scrivono, e sono facoltative.
 
-**Aggiornamenti dei robot.** A ogni giro completo Regia legge le pull request aperte di `renovate[bot]` e `dependabot[bot]` (e degli *Autori degli aggiornamenti* dell'integrazione) e le trasforma in aggiornamenti delle dipendenze: pacchetti, da quale versione a quale, tipo (patch, minor, major…). Non serve nessun job nel CI. Si vedono in **DevSecOps → Vulnerabilità → Aggiornamenti** e nella scheda dell'applicazione. Serve il permesso *Pull requests* in lettura.
+**Aggiornamenti dei robot.** A ogni giro completo Regia legge le pull request aperte di `renovate[bot]` e `dependabot[bot]` (e degli *Autori degli aggiornamenti* dell'integrazione) e le trasforma in aggiornamenti delle dipendenze: pacchetti, da quale versione a quale, tipo (patch, minor, major…). Non serve nessun job nel CI. Si vedono in **DevSecOps → Dettagli tecnici → Vulnerabilità → Aggiornamenti** e nella scheda dell'applicazione. Serve il permesso *Pull requests* in lettura.
 
 **Renovate: lettura e proposta.** Nella scheda **Servizi e rilasci** dell'applicazione, la sezione **Renovate** di un servizio confronta la configurazione del repository con quella che Regia genera dalla politica:
 

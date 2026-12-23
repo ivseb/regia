@@ -1,7 +1,8 @@
 import { DependencyPath as OperationalPath } from "./Presidio";
-// Il percorso di un'applicazione (/devsecops/applications/$key): in cima che cosa gira in ogni ambiente e a che punto è
-// ogni ramo, con la sicurezza di oggi (InstallationsStatus.tsx); poi ciò che c'è da fare sulle vulnerabilità e, chiuse, le
-// tappe dal ramo alla produzione di ogni componente, con i nomi della sua pipeline (internal/modules/devsecops/metrics/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
+// La scheda di un'applicazione (/devsecops/applications/$key), tutta in una pagina: com'è messa e che cosa fare
+// (pages/fleet), che cosa gira in ogni ambiente e a che punto è ogni ramo (InstallationsStatus.tsx), le versioni, i dati
+// del catalogo. Chiuse, le tappe dal ramo alla produzione con i nomi della sua pipeline
+// (internal/modules/devsecops/metrics/journey.go). Si apre dal nome dell'applicazione in tutti i pannelli.
 import { useMe } from "../../shell";
 import { reads } from "../../lib/reads";
 import { Link } from "@tanstack/react-router";
@@ -14,6 +15,11 @@ import { DoIntervention, interventionDetail, interventionTitle } from "./Interve
 import { Mono, Panel, Sezione, giorno, quando } from "./parts";
 import { ApplicationStatus } from "./InstallationsStatus";
 import { Difference, PipelineOutcome, nomeProvider } from "./Development";
+import { ApplicationVersions } from "./Installations";
+import { useFleet } from "../fleet/data";
+import { Belongs, Facts, Todo } from "../fleet/Overview";
+import { About } from "../fleet/About";
+import { DecisionToast, useDecisions } from "../posture/useDecisions";
 import { environmentName, needsProductionLabel } from "../../components/environments";
 
 const TIPO: Record<Tappa["kind"], () => string> = {
@@ -114,6 +120,19 @@ function Componente({ p, solo }: { p: DependencyPath; solo: boolean }) {
   );
 }
 
+/** Le sezioni della scheda che ci sono davvero, per saltarci. */
+function Index({ items }: { items: [string, string][] }) {
+  return (
+    <nav aria-label={tr("fleet.d.sections")} className="flex flex-wrap gap-x-5 gap-y-1 border-b border-hair pb-3">
+      {items.map(([id, label]) => (
+        <a key={id} href={`#${id}`} className="touch-44 inline-flex items-center font-semibold">
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 export function PercorsoApplicazionePage({ application }: { application: string }) {
   const q = useQuery({
     queryKey: ["pannelli", "percorso", application],
@@ -121,67 +140,113 @@ export function PercorsoApplicazionePage({ application }: { application: string 
   });
   // Gli interventi sono le vulnerabilità viste per rimedio: li chiede solo chi le legge (lettura per modulo).
   const canVuln = reads(useMe().data?.active_tenant?.permissions ?? [], "vuln.read");
-  const v = useQuery({
-    queryKey: ["pannelli", "interventi", "app", application],
-    queryFn: () => panelsApi.interventi({ application }),
-    enabled: canVuln,
-  });
+  const fleet = useFleet(application);
+  const d = useDecisions();
+  const a = fleet.data?.items[0];
   const items = q.data?.items ?? [];
-  const interventi = (v.data?.items ?? []).filter((i) => i.state !== "nofix");
-  const titolo = items.find((i) => i.application)?.application ?? application;
+  const titolo = a?.application.title ?? items.find((i) => i.application)?.application ?? application;
+  const connected = items.length > 0;
+  const sections: [string, string][] = [
+    ...(a ? [["todo", tr("fleet.d.todo")] as [string, string]] : []),
+    ...(connected
+      ? ([
+          ["places", tr("fleet.d.places")],
+          ["releases", tr("fleet.d.releases")],
+        ] as [string, string][])
+      : []),
+    ["about", tr("fleet.d.about")],
+  ];
   return (
     <Panel
       title={titolo}
       testid="percorso-applicazione"
       actions={
-        <Link to="/e/$key" params={{ key: application }} search={{ tab: "production" }} className="btn no-underline">
-          {tr("panels.per.scheda")}
+        <Link to="/devsecops/applications" className="btn btn-quiet no-underline">
+          {tr("fleet.list.title")}
         </Link>
       }
     >
-      <ErrorNote error={q.error} />
+      <ErrorNote error={q.error ?? fleet.error ?? d.error} />
+      {a && (
+        <div className="flex flex-col gap-4">
+          <Belongs a={a} />
+          <Facts a={a} />
+        </div>
+      )}
       {q.isPending && <Loading rows={6} />}
-      {q.data && items.length === 0 && (
+      {q.data && <Index items={sections} />}
+      {a && (
+        <div id="todo" className="scroll-mt-4">
+          <Todo a={a} d={d} secures={!!fleet.data?.secures} />
+          {canVuln && <AllFixes application={application} many={items.length > 1} />}
+        </div>
+      )}
+      {q.data && !connected && (
         <p className="m-0 max-w-[70ch] text-muted">
           {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>
         </p>
       )}
-      {q.data && items.length > 0 && <ApplicationStatus application={application} />}
-      {q.data && <OperationalPath application={application} canVuln={canVuln} />}
-      {interventi.length > 0 && (
-        <Sezione title={tr("panels.vulnerabilita")}>
-          <ul className="m-0 list-none p-0">
-            {interventi.map((i) => (
-              <li
-                key={i.id}
-                className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_190px]"
-              >
-                <span className="min-w-0">
-                  <b className="[overflow-wrap:anywhere]">{interventionTitle(i)}</b>
-                  {items.length > 1 && <span className="block text-[13px] text-muted">{i.service}</span>}
-                </span>
-                <span className="min-w-0">
-                  {tr(i.state === "decided" ? "panels.per.decided" : "panels.per.chiude", { count: i.count })}{" "}
-                  <span className="text-muted">{interventionDetail(i)}</span>
-                </span>
-                <span className="md:text-right">
-                  <DoIntervention i={i} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Sezione>
+      {connected && (
+        <div id="places" className="flex scroll-mt-4 flex-col gap-8">
+          <ApplicationStatus application={application} />
+          <OperationalPath application={application} />
+          <details data-testid="tappe">
+            <summary className="cursor-pointer font-semibold text-accent">{tr("panels.per.tappe")}</summary>
+            <div className="mt-6 flex flex-col gap-10">
+              {items.map((p) => (
+                <Componente key={p.service_id} p={p} solo={items.length === 1} />
+              ))}
+            </div>
+          </details>
+        </div>
       )}
-      {items.length > 0 && (
-        <details data-testid="tappe">
-          <summary className="cursor-pointer font-semibold text-accent">{tr("panels.per.tappe")}</summary>
-          <div className="mt-6 flex flex-col gap-10">
-            {items.map((p) => (
-              <Componente key={p.service_id} p={p} solo={items.length === 1} />
-            ))}
-          </div>
-        </details>
+      {connected && (
+        <div id="releases" className="scroll-mt-4">
+          <ApplicationVersions application={application} manyServices={items.length > 1} />
+        </div>
       )}
+      <div id="about" className="scroll-mt-4">
+        <About application={application} a={a} />
+      </div>
+      <DecisionToast d={d} />
     </Panel>
+  );
+}
+
+/** Ogni correzione, anche quelle meno gravi, parte per parte. Chiuse: la sezione sopra dice già da dove partire. */
+function AllFixes({ application, many }: { application: string; many: boolean }) {
+  const v = useQuery({
+    queryKey: ["pannelli", "interventi", "app", application],
+    queryFn: () => panelsApi.interventi({ application }),
+  });
+  const list = (v.data?.items ?? []).filter((i) => i.state !== "nofix");
+  if (list.length === 0) return <ErrorNote error={v.error} />;
+  return (
+    <details className="pt-3" data-testid="all-fixes">
+      <summary className="cursor-pointer font-semibold text-accent">
+        {tr("fleet.d.all", { count: list.length })}
+      </summary>
+      <p className="mt-2 mb-0 text-muted">{tr("fleet.d.allNote")}</p>
+      <ul className="m-0 list-none p-0">
+        {list.map((i) => (
+          <li
+            key={i.id}
+            className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 border-b border-hair py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_190px]"
+          >
+            <span className="min-w-0">
+              <b className="[overflow-wrap:anywhere]">{interventionTitle(i)}</b>
+              {many && <span className="block text-[13px] text-muted">{i.service}</span>}
+            </span>
+            <span className="min-w-0">
+              {tr(i.state === "decided" ? "panels.per.decided" : "panels.per.chiude", { count: i.count })}{" "}
+              <span className="text-muted">{interventionDetail(i)}</span>
+            </span>
+            <span className="md:text-right">
+              <DoIntervention i={i} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

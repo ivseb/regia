@@ -4,7 +4,37 @@ Per iniziare da un solo gruppo consulta [Adozione progressiva delle vulnerabilit
 
 Chi risponde della sicurezza e vuole prima il quadro e le decisioni parte da [Sicurezza in sintesi](security-posture.md).
 
-Il DevSecOps di Regia risponde a sei domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.
+## Le voci del menu
+
+Ogni voce risponde a una domanda e vale per ogni ambiente, non solo per la produzione.
+
+| Voce | A che cosa risponde |
+|---|---|
+| **Sicurezza in sintesi** | come siamo messi e che cosa aspetta una decisione |
+| **Mappa** | che cosa abbiamo, da dove si raggiunge e che cosa è a rischio |
+| **Applicazioni** | che cosa va corretto, in quale ordine ed entro quando |
+| **Pipeline** | se le compilazioni e i controlli passano |
+| **Test di sicurezza** | quali prove sono state fatte e che cosa hanno trovato |
+| **Dettagli tecnici** | le pagine per servizio, ambiente e singola vulnerabilità |
+
+### Mappa
+
+Ogni riquadro è un'applicazione e si legge da solo: nome, area e asset logico, che cosa aggiornare ed entro quando, come sta in ogni ambiente. In cima ci sono quelle aperte a Internet, poi quelle a cui si arriva passando da un'altra, quelle che chiedono un accesso, quelle interne. Quelle senza problemi gravi restano un numero che si apre.
+
+- **Raggruppa per** area o asset logico: un'applicazione in due asset si vede in tutti e due.
+- **Mostra** quanto è importante, invece di che cosa correggere.
+- **Ambiente** guarda solo ciò che gira lì. «Non ancora pubblicate» sono le applicazioni di cui arrivano i controlli ma che non girano da nessuna parte: vanno corrette prima di uscire.
+- **Mai controllate** non vuol dire a posto: nessuna pipeline ha mai mandato niente.
+
+### Applicazioni
+
+Lo stesso insieme, in ordine di quando va fatto il lavoro: in ritardo, entro 7 giorni, entro un mese, più avanti. **Stessa correzione** mette insieme le applicazioni che si sistemano con lo stesso aggiornamento. La ricerca trova anche per libreria, asset o responsabile.
+
+Contano i problemi critici e quelli usati in attacchi. Se in produzione un problema è già chiuso ma in collaudo no, l'applicazione resta nell'elenco e dice «Solo in collaudo», senza la scadenza che valeva per la produzione.
+
+## Dettagli tecnici
+
+Le pagine di dettaglio rispondono a sei domande, una per pagina. Vale per applicazioni molto diverse: un repository solo o tanti componenti, pipeline di qualunque sistema, installazioni GitOps, app negli store, software di terze parti.
 
 | Pagina | A che cosa risponde |
 |---|---|
@@ -15,11 +45,14 @@ Il DevSecOps di Regia risponde a sei domande, una per pagina. Vale per applicazi
 | **Ambienti** | quale versione gira dove, e quante vulnerabilità gravi ha |
 | **Vulnerabilità** | che cosa fare per chiuderle |
 
-Il nome di un'applicazione, in ogni pagina, apre la sua pagina:
+Il nome di un'applicazione, in ogni pagina, apre la sua scheda, dove c'è tutto:
 
+- **Che cosa fare**: gli aggiornamenti da fare, quanti problemi gravi chiude ognuno e in quali ambienti, perché contano, e il pulsante per chiederli a chi ne risponde. **Tutte le correzioni** apre anche quelle meno gravi.
 - **Che cosa gira adesso**: per ogni ambiente la versione, da quando, il change e chi ha approvato, le vulnerabilità di oggi e quelle del giorno del rilascio, quando è stata analizzata. Fuori dalla produzione dice che cosa cambierebbe: quante ne chiude e quante ne porta.
 - **Rami**: per ogni ramo dove gira, anche in un ambiente temporaneo, le sue vulnerabilità, la pipeline e quanti commit non sono ancora usciti.
 - **Le tappe dal ramo alla produzione**, con i nomi che usa la sua pipeline.
+- **Versioni**: che cosa è stato pubblicato e dove gira.
+- **L'applicazione**: importanza, dati che tiene, team, asset e dove gira. Vengono dal catalogo di Architettura, si leggono anche se quel modulo è spento e si cambiano dalla scheda del catalogo.
 
 La pagina si aggiorna da sola ogni minuto. I numeri valgono per l'ultima analisi ricevuta, di cui si legge la data; oltre 8 giorni l'analisi è segnata come vecchia. Le CVE escono anche quando il codice non cambia: per vederle subito conviene che la pipeline analizzi ogni giorno le versioni installate.
 

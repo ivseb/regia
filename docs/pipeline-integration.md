@@ -16,7 +16,7 @@ La strada consigliata, per **tutti** i sistemi di CI, è il comando `regia-ci`: 
 2. **I segreti.** Nel CI metti `REGIA_TOKEN` e `REGIA_URL` (sezione 2).
 3. **Incolla.** Dal file di esempio del tuo sistema in [`ci/`](../ci/README.md) copia i momenti che ti servono: analisi dopo la build, cancello prima del deploy in produzione, dichiarazione del deploy. Cambia solo i passi di build e di deploy.
 4. **Prova.** Come primo passo lancia `regia-ci info`: stampa che cosa ha riconosciuto (sistema, repository, commit, ramo, versione) senza usare la rete. Poi metti `--dry-run` davanti al comando (`regia-ci --dry-run scan --dir .`): mostra che cosa invierebbe senza inviare. Se tutto torna, toglilo.
-5. **Guarda in Regia.** Dopo la prima esecuzione, in **DevSecOps → Vulnerabilità → Prepara le vulnerabilità** i passi dell'applicazione diventano «fatto»; nella pagina **Vulnerabilità** compaiono le vulnerabilità del servizio con la versione analizzata; nella scheda dell'applicazione vedi i rilasci, i deploy e le decisioni del gate. Dettagli in «Come verificare che funziona».
+5. **Guarda in Regia.** Dopo la prima esecuzione, in **DevSecOps → Dettagli tecnici → Vulnerabilità → Prepara le vulnerabilità** i passi dell'applicazione diventano «fatto»; nella pagina **Vulnerabilità** compaiono le vulnerabilità del servizio con la versione analizzata; nella scheda dell'applicazione vedi i rilasci, i deploy e le decisioni del gate. Dettagli in «Come verificare che funziona».
 
 ## 1. In Regia: il token
 
@@ -330,7 +330,7 @@ Da quel momento compaiono i pulsanti **Rilancia l'analisi** e **Prepara la corre
 ## Come verificare che funziona
 
 1. Lancia il workflow a mano (su GitHub: **Actions → Vulnerabilità (Regia) → Run workflow**). Il job finisce verde.
-2. In Regia apri **DevSecOps → Vulnerabilità → Prepara le vulnerabilità**: per l'applicazione, i passi 2 (SBOM e scansione) e 3 (scansione settimanale) diventano «fatto» dopo il primo invio di un rilascio e di una scansione periodica. Vedi [Prepara le vulnerabilità](vulnerability-prep.md).
+2. In Regia apri **DevSecOps → Dettagli tecnici → Vulnerabilità → Prepara le vulnerabilità**: per l'applicazione, i passi 2 (SBOM e scansione) e 3 (scansione settimanale) diventano «fatto» dopo il primo invio di un rilascio e di una scansione periodica. Vedi [Prepara le vulnerabilità](vulnerability-prep.md).
 3. Nella pagina **Vulnerabilità** compaiono le vulnerabilità del servizio, con la versione analizzata.
 4. Per le azioni: premi **Rilancia l'analisi** su un servizio e guarda la vista **Operazioni**: la richiesta passa a «In corso» e poi «Riuscita», con il link all'esecuzione nel CI. Il passo 4 di «Prepara» diventa «fatto».
 

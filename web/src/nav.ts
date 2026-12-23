@@ -75,7 +75,7 @@ function worksIn(to: string, perms: string[], team: boolean, c: NavCounts): bool
   if (RILASCI_TABS.includes(to))
     return write || team || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
   if (to === "/devsecops/vulnerabilities" && any("vuln.read")) return true;
-  if (DEVSECOPS_TABS.includes(to) || to === "/devsecops/metrics")
+  if (DEVSECOPS_TABS.includes(to) || PIPELINE_PAGES.includes(to) || to === "/devsecops/metrics")
     return write || perms.some((p) => p.startsWith("devsecops.") || p.startsWith("release."));
   return true;
 }
@@ -218,20 +218,27 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
       : []),
   ];
   // DevSecOps segue applicazioni, pipeline e ambienti di tutta l'organizzazione, non il lavoro di un'unità.
+  // Una voce per ogni domanda: com'è messa la sicurezza, che cosa c'è e da dove si raggiunge, che cosa correggere,
+  // se le pipeline passano. Le pagine per servizio e per installazione restano sotto «Dettagli tecnici».
+  const vulnerable = reads(perms, "vuln.read");
+  // Il referente di un team vede le applicazioni del suo team anche senza leggerle tutte.
+  const mine = vulnerable || !!me.active_tenant?.leads_team;
   const devsecops: NavItem[] = readsAll
     ? [
-        { to: "/devsecops", label: tr("shell.nav.devsecops") },
-        { to: "/devsecops/dashboard", label: tr("panels.cruscotto") },
+        ...(vulnerable ? [{ to: "/devsecops/posture", label: tr("posture.title") }] : []),
+        ...(mine
+          ? [
+              { to: "/devsecops/map", label: tr("fleet.map.title") },
+              { to: "/devsecops/applications", label: tr("fleet.list.title") },
+            ]
+          : []),
         { to: "/devsecops/pipeline", label: tr("oversight.pipeline") },
+        { to: "/security/test", label: tr("security.nav.menu"), match: "/security/test" },
+        { to: "/devsecops", label: tr("panels.toDecide") },
+        { to: "/devsecops/dashboard", label: tr("panels.cruscotto") },
         { to: "/devsecops/development", label: tr("panels.sviluppo") },
         { to: "/devsecops/environments", label: tr("panels.ambienti") },
-        // Il referente di un team la tiene anche senza leggerle tutte: lì trova quelle del suo team.
-        ...(reads(perms, "vuln.read") || me.active_tenant?.leads_team
-          ? [{ to: "/devsecops/vulnerabilities", label: tr("panels.vulnerabilita") }]
-          : []),
-        { to: "/security/test", label: tr("security.nav.menu"), match: "/security/test" },
-        // La pagina di chi risponde della sicurezza: una voce sua, non una scheda fra i pannelli di lavoro.
-        ...(reads(perms, "vuln.read") ? [{ to: "/devsecops/posture", label: tr("posture.title") }] : []),
+        ...(mine ? [{ to: "/devsecops/vulnerabilities", label: tr("panels.vulnerabilita") }] : []),
         { to: "/devsecops/metrics", label: tr("shell.nav.metrics") },
       ]
     : [];
@@ -393,16 +400,15 @@ const MENU_OUT = new Set(["/requests/new", "/portal", "/projects/new", "/devseco
 const PORTFOLIO = ["/control-room", "/campaigns", "/governance"];
 const FINANCE = ["/finance", "/budget"];
 const CONFIG = ["/settings", "/processes"];
-/** Le pagine di DevSecOps e di Rischi e conformità: una voce sola con le schede (portfolio-ui.tsx). */
+/** I pannelli per servizio, ambiente e segnalazione: una voce sola, «Dettagli tecnici», con le schede (portfolio-ui.tsx). */
 export const DEVSECOPS_TABS = [
   "/devsecops",
   "/devsecops/dashboard",
-  "/devsecops/pipeline",
   "/devsecops/development",
   "/devsecops/environments",
   "/devsecops/vulnerabilities",
-  "/security/test",
 ];
+const PIPELINE_PAGES = ["/devsecops/pipeline", "/security/test"];
 /** Rilasci e il loro calendario: una voce di Delivery con due schede. */
 export const RILASCI_TABS = ["/releases", "/change/calendar"];
 export const GRC_TABS = ["/risks", "/compliance", "/privacy", "/audit-space", "/deadlines"];
@@ -452,12 +458,15 @@ const GROUPS: Group[] = [
   // Due nomi per due pagine: chi ha la finanza apre «Finanza», che ha il budget come scheda; chi vede solo l'albero
   // dei budget apre «Budget». Un nome solo portava a due pagine diverse secondo il ruolo.
   { of: (to) => FINANCE.includes(to), make: (m) => [{ to: m[0].to, label: m[0].label, also: FINANCE }] },
-  // DevSecOps: i pannelli sono schede (Vista d'insieme, Sviluppo, Ambienti, Vulnerabilità); i Rilasci stanno in Delivery; la voce ha il nome della sezione,
-  // quindi la testata stessa è il collegamento (shell.tsx).
+  // I pannelli per servizio sono schede di «Dettagli tecnici»; i Rilasci stanno in Delivery.
   {
     of: (to) => DEVSECOPS_TABS.includes(to),
     make: (m) =>
-      single(m, () => ({ to: firstOf(m, DEVSECOPS_TABS), label: tr("shell.nav.devsecops"), also: DEVSECOPS_TABS })),
+      single(m, () => ({
+        to: firstOf(m, DEVSECOPS_TABS),
+        label: tr("fleet.nav.details"),
+        also: [...DEVSECOPS_TABS, "/devsecops/metrics"],
+      })),
   },
   {
     of: (to) => RILASCI_TABS.includes(to),

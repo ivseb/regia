@@ -37,6 +37,7 @@ const WEIGHT: Why[] = [
   "restricted",
   "data",
   "unknown",
+  "unreleased",
   "isolated",
   "internal",
   "important",

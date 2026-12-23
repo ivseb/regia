@@ -104,6 +104,8 @@ test("vulnerabilità in inglese: che cosa fare, elenco e decisioni", async ({ pa
 test("DevSecOps in inglese: i pannelli, le metriche e l'aderenza della pipeline", async ({ page }) => {
   await login(page, "admin");
   for (const [path, title] of [
+    ["/devsecops/map", "Map"],
+    ["/devsecops/applications", "Applications"],
     ["/devsecops", "Overview"],
     ["/devsecops/dashboard", "Dashboard"],
     ["/devsecops/development", "Development"],

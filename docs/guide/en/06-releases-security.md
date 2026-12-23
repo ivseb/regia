@@ -37,7 +37,7 @@ Giulia Sala, from security, has three things to do: get the critical one fixed b
 
 ### Part one: from the scan to the fix
 
-1. **Giulia opens DevSecOps.** The first page is "To decide": only what needs a decision from someone, most urgent first. The instant payments API is there: updating one library closes a vulnerability, and there is a date to do it by. Nobody typed anything: the data came from the pipeline.
+1. **Giulia opens DevSecOps → Technical details.** The first page is "Overview": only what needs a decision from someone, most urgent first. The instant payments API is there: updating one library closes a vulnerability, and there is a date to do it by. Nobody typed anything: the data came from the pipeline.
 
 2. **She looks at the Dashboard.** It shows how everything running in production is doing. The numbers are at the top: critical and high vulnerabilities, services released with a blocking check not passed, services not released for a while, installations to scan. Next to them is the comparison with a week ago; below, the trend day by day.
 
@@ -133,6 +133,7 @@ To include change data in the minutes, see [Insert release note](10-documents.md
 
 ## Good to know
 
+- To see all applications together use **DevSecOps → Map**: where they can be reached from, what to update, how they are doing in every environment. **DevSecOps → Applications** lists the same ones by due date.
 - Whoever answers for security can start from **DevSecOps → Security at a glance**: one line for each thing to know or decide, with a report to print. Whoever answers for an application finds their list in **My applications**.
 - Regia runs no scans: if the pipeline sends nothing, there is nothing to see. "Never scanned" does not mean "clean".
 - The numbers refer to the last scan received, and the page shows its date. To see new vulnerabilities right away, have the pipeline scan the installed versions every day.
@@ -158,7 +159,7 @@ If you see **Architecture of the request or change**, open the [linked view](09-
 
 After the video, repeat the path on your own data.
 
-1. Open DevSecOps → Dashboard and press the number of critical vulnerabilities, then the name of a service: read what is running and what came out after the release.
+1. Open DevSecOps → Technical details → Dashboard and press the number of critical vulnerabilities, then the name of a service: read what is running and what came out after the release.
 2. In Vulnerabilities → Full list, search for that service. Take on the vulnerability closest to its deadline and assign it to the team that must fix it.
 3. Open the application's "Release gate" tab and read the reasons for the production environment.
 4. If a vulnerability has no fix, request an exception with a reason and an end date.
