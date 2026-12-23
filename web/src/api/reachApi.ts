@@ -37,6 +37,8 @@ export type ReachProblem = {
 /** Un aggiornamento da fare, o una correzione nel codice se il pacchetto manca. */
 export type Fix = {
   package: string;
+  /** Il primo problema che chiude; senza pacchetto è l'unico. */
+  problem: string;
   to: string;
   text: string;
   closes: number;

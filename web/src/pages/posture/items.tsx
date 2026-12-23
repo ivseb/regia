@@ -41,7 +41,18 @@ export function AppMeta({ a }: { a: App }) {
 /** Che cosa è stato chiesto e che cosa è stato risposto; niente se non si è chiesto niente. */
 export function AskNote({ ask }: { ask: Ask | null }) {
   const t = useT();
-  if (!ask || (!ask.answered_at && !ask.asked_at)) return null;
+  // Una richiesta finita non dice più niente di ciò che c'è da fare adesso.
+  if (!ask || (!ask.answered_at && !ask.asked_at) || (ask.closed_at && ask.outcome !== "seen")) return null;
+  if (!ask.answered_at && !ask.closed_at && (ask.taken_at || ask.done_at))
+    return (
+      <span className="text-muted">
+        {ask.done_at
+          ? t("posture.d.done", { date: giorno(ask.done_at) })
+          : ask.found_at
+            ? t("posture.d.back", { date: giorno(ask.found_at) })
+            : t("posture.d.taken", { name: ask.taken_by, date: giorno(ask.taken_at) })}
+      </span>
+    );
   const text = ask.answered_at
     ? t("posture.d.answer", { name: ask.answered_by, date: giorno(ask.answered_at), answer: ask.answer })
     : t(ask.reminded_at ? "posture.d.reminded" : "posture.d.asked", { date: giorno(ask.reminded_at ?? ask.asked_at) });

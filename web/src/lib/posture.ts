@@ -149,21 +149,6 @@ export function daysUntil(iso: string, now = new Date()): number {
 }
 
 /** Una domanda della sicurezza con ciò a cui si riferisce. */
-export type Question = { ask: Ask; app: App; about: string };
-
-/** Le domande ancora senza risposta, dalla più vecchia. */
-export function questions(o: Posture): Question[] {
-  const all: { ask: Ask | null; app: App; about: string }[] = [
-    ...o.exploited.map((x) => ({ ask: x.ask, app: x.application, about: "" })),
-    ...o.unapproved.map((x) => ({ ask: x.ask, app: x.application, about: x.version })),
-    ...o.waivers.map((x) => ({ ask: x.ask, app: x.application, about: x.key })),
-    ...o.coverage.map((x) => ({ ask: x.ask, app: x.application, about: "" })),
-  ];
-  return all
-    .filter((x): x is Question => !!x.ask && !!x.ask.asked_at && !x.ask.answered_at && !x.ask.closed_at)
-    .sort((a, b) => (a.ask.asked_at ?? "").localeCompare(b.ask.asked_at ?? ""));
-}
-
 /** Ciò che riguarda una sola applicazione. */
 export const ofApp = <T extends { application: App }>(list: T[], a: App) =>
   list.filter((x) => x.application.id === a.id);
@@ -183,7 +168,9 @@ export function attacked(o: Posture, a: App): boolean {
 /** Una domanda senza risposta si sollecita al massimo una volta al giorno, come nel server. */
 export function askState(ask: Ask | null, now = Date.now()): "new" | "again" | "wait" {
   const last = ask?.reminded_at ?? ask?.asked_at;
-  if (!last || ask?.answered_at) return "new";
+  if (!last || ask?.answered_at || ask?.closed_at) return "new";
+  // Data per fatta: adesso tocca al controllo, non a chi risponde.
+  if (ask?.done_at) return "wait";
   return now - new Date(last).getTime() < 86_400_000 ? "wait" : "again";
 }
 

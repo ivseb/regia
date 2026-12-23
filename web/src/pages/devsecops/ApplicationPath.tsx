@@ -17,7 +17,7 @@ import { ApplicationStatus } from "./InstallationsStatus";
 import { Difference, PipelineOutcome, nomeProvider } from "./Development";
 import { ApplicationVersions } from "./Installations";
 import { useFleet } from "../fleet/data";
-import { Belongs, Facts, Todo } from "../fleet/Overview";
+import { Asked, Belongs, Facts, Todo } from "../fleet/Overview";
 import { About } from "../fleet/About";
 import { DecisionToast, useDecisions } from "../posture/useDecisions";
 import { environmentName, needsProductionLabel } from "../../components/environments";
@@ -177,10 +177,11 @@ export function PercorsoApplicazionePage({ application }: { application: string 
       {q.data && <Index items={sections} />}
       {a && (
         <div id="todo" className="scroll-mt-4">
-          <Todo a={a} d={d} secures={!!fleet.data?.secures} />
+          <Todo a={a} d={d} secures={!!fleet.data?.secures} acts={!!fleet.data?.acts} />
           {canVuln && <AllFixes application={application} many={items.length > 1} />}
         </div>
       )}
+      {a && <Asked application={a.application.id} d={d} />}
       {q.data && !connected && (
         <p className="m-0 max-w-[70ch] text-muted">
           {tr("panels.per.vuoto")} <Link to="/settings/links">{tr("panels.how_to_connect")}</Link>

@@ -62,6 +62,7 @@ export default {
   "settings.audit.action.devsecops.closure_confirm":
     "Conferma di una seconda persona su un problema dichiarato non contare",
   "settings.audit.action.devsecops.security_ask": "Domanda della sicurezza a chi risponde dell'applicazione",
+  "settings.audit.action.devsecops.security_ask_step": "Passo di una richiesta della sicurezza",
   "settings.audit.action.devsecops.security_answer": "Risposta a una domanda della sicurezza",
   "settings.audit.action.devsecops.unapproved_release_seen": "Presa visione di una versione senza il via libera",
   "settings.audit.action.devsecops.vuln_exception_approved": "Eccezione a una vulnerabilità approvata",

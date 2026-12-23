@@ -102,7 +102,7 @@ test("dalla mappa all'elenco alla scheda: gli stessi problemi, in ogni ambiente"
   await req.dispose();
 });
 
-test("con Architettura spenta mappa, elenco e scheda restano intere", async ({ page, playwright, baseURL }) => {
+test("con Architettura spenta mappa, elenco, azioni e scheda restano intere", async ({ page, playwright, baseURL }) => {
   const { req } = await apiAs(playwright, baseURL!, "admin");
   await login(page, "admin");
   await page.route("**/api/v1/me", async (route) => {
@@ -114,6 +114,7 @@ test("con Architettura spenta mappa, elenco e scheda restano intere", async ({ p
   for (const [path, id] of [
     ["/devsecops/map", "fleet-map"],
     ["/devsecops/applications", "fleet-list"],
+    ["/devsecops/actions", "actions"],
     ["/devsecops/applications/ARC-1", "percorso-applicazione"],
   ]) {
     await page.goto(path);

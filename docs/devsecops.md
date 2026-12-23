@@ -14,6 +14,7 @@ Ogni voce risponde a una domanda e vale per ogni ambiente, non solo per la produ
 | **Mappa** | che cosa abbiamo, da dove si raggiunge e che cosa è a rischio |
 | **Applicazioni** | che cosa va corretto, in quale ordine ed entro quando |
 | **Pipeline** | se le compilazioni e i controlli passano |
+| **Azioni** | che cosa è stato chiesto, a che punto è e se è stato corretto |
 | **Test di sicurezza** | quali prove sono state fatte e che cosa hanno trovato |
 | **Dettagli tecnici** | le pagine per servizio, ambiente e singola vulnerabilità |
 
@@ -31,6 +32,26 @@ Ogni riquadro è un'applicazione e si legge da solo: nome, area e asset logico, 
 Lo stesso insieme, in ordine di quando va fatto il lavoro: in ritardo, entro 7 giorni, entro un mese, più avanti. **Stessa correzione** mette insieme le applicazioni che si sistemano con lo stesso aggiornamento. La ricerca trova anche per libreria, asset o responsabile.
 
 Contano i problemi critici e quelli usati in attacchi. Se in produzione un problema è già chiuso ma in collaudo no, l'applicazione resta nell'elenco e dice «Solo in collaudo», senza la scadenza che valeva per la produzione.
+
+### Azioni
+
+Davanti a un problema grave, nella pagina dell'applicazione, **Che cosa puoi fare** dà tre risposte:
+
+- **Chiedi di correggere**: chi risponde dell'applicazione riceve una richiesta sola, con tutte le correzioni e la data;
+- **Accetta il rischio per un po'**: serve un motivo e una data, e decide chi è indicato dalla politica delle eccezioni;
+- **Non ci riguarda**: la parte difettosa qui non si usa. Per i problemi più gravi può servire una seconda persona.
+
+Il dialogo dice che cosa succede dopo. Poi tutto si ritrova in **DevSecOps → Azioni**, diviso per ciò che serve adesso: ciò che aspetta te, ciò che è in ritardo, ciò che è fatto ma non ancora controllato, ciò che va avanti e ciò che è finito negli ultimi 30 giorni. Ci sono anche i rischi da accettare, i «non ci riguarda» da confermare e le analisi fatte partire da un pulsante. La stessa riga si vede nella pagina dell'applicazione, sotto **Che cosa è stato chiesto**.
+
+Una correzione passa da quattro momenti: mandata, presa in carico, fatta, controllata.
+
+- **La chiude un controllo, non una persona.** Appena un'analisi o un rilascio mostrano che il problema non gira più in nessun ambiente, la richiesta si chiude e chi l'ha fatta riceve un avviso. Se il rischio viene accettato, o il problema non conta, si chiude dicendolo.
+- **Se era data per fatta ma un controllo successivo trova ancora il problema**, torna a chi la deve correggere, con gli ambienti in cui l'ha trovato. Lo sanno tutti e due.
+- **Se per sette giorni nessun controllo la conferma**, torna fra ciò che aspetta la sicurezza: forse la pipeline non manda più i dati.
+- **Serve più tempo?** Chi risponde propone una data e dice perché. Finché la sicurezza non risponde vale quella di prima.
+- Un sollecito si può mandare una volta al giorno, e aggiunge i problemi comparsi nel frattempo.
+
+Le domande a parole (perché è uscita una versione, un chiarimento su un rischio) si chiudono quando chi le ha fatte legge la risposta.
 
 ## Dettagli tecnici
 

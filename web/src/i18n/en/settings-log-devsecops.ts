@@ -56,6 +56,7 @@ export default {
   "settings.audit.action.devsecops.vuln_exception_shortened": "Exception accepted with an earlier deadline",
   "settings.audit.action.devsecops.closure_confirm": "Second person’s answer about a problem declared not to count",
   "settings.audit.action.devsecops.security_ask": "Question from security to the application owner",
+  "settings.audit.action.devsecops.security_ask_step": "Step in a request from security",
   "settings.audit.action.devsecops.security_answer": "Answer to a question from security",
   "settings.audit.action.devsecops.unapproved_release_seen": "Version without approval acknowledged",
   "settings.audit.action.devsecops.vuln_exception_approved": "Vulnerability exception approved",

@@ -324,6 +324,8 @@ var (
 type (
 	PostureFilter      = posture.Filter
 	SecurityAskInput   = posture.AskInput
+	ActionStepInput    = posture.StepInput
+	SetAsideInput      = posture.SetAsideInput
 	ReachApp           = posture.ReachApp
 	Fleet              = posture.Fleet
 	FleetApp           = posture.FleetApp

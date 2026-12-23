@@ -27,7 +27,7 @@ export type FleetApp = ReachApp & {
   built_at: string | null;
   services: number;
 };
-export type Fleet = { at: string; items: FleetApp[]; secures: boolean; environments: string[] };
+export type Fleet = { at: string; items: FleetApp[]; secures: boolean; acts: boolean; environments: string[] };
 
 export const fleetApi = {
   list: (f: { application?: string; mine?: boolean } = {}) =>

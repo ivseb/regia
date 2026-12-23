@@ -90,6 +90,8 @@ type ReachApp struct {
 // Fix è un aggiornamento da fare, o una correzione nel codice se Package è vuoto.
 type Fix struct {
 	Package string `json:"package"`
+	// Problem: il primo problema che chiude; senza pacchetto è l'unico.
+	Problem string `json:"problem"`
 	// To: la versione che chiude tutti i problemi del pacchetto; vuota se per qualcuno non c'è ancora.
 	To     string `json:"to"`
 	Text   string `json:"text"`

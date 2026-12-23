@@ -12,6 +12,7 @@ import (
 	"regia/internal/engine"
 	"regia/internal/modules/devsecops/core"
 	"regia/internal/modules/devsecops/internal/posturesql"
+	"regia/internal/modules/devsecops/vulns"
 )
 
 // Applications elenca le applicazioni con da dove si raggiungono, che cosa correggere ed entro quando, e come stanno in
@@ -30,7 +31,7 @@ func (s *Service) Applications(ctx context.Context, tx pgx.Tx, actor engine.Acto
 		return nil, err
 	}
 	g.settle()
-	out := &Fleet{At: now, Items: make([]FleetApp, 0, len(shown)), Secures: secures(actor)}
+	out := &Fleet{At: now, Items: make([]FleetApp, 0, len(shown)), Secures: secures(actor), Acts: vulns.CanAct(actor)}
 	for _, a := range shown {
 		r := *g.apps[a.ID]
 		if !canReadAll(actor) {
@@ -196,7 +197,7 @@ func fixesOf(problems []ReachProblem) []Fix {
 		if !ok {
 			i = len(out)
 			at[key] = i
-			out = append(out, Fix{Package: p.Package, Text: cmp.Or(p.Summary, p.CVE), Where: []string{}, Loose: true})
+			out = append(out, Fix{Package: p.Package, Problem: p.CVE, Text: cmp.Or(p.Summary, p.CVE), Where: []string{}, Loose: true})
 		}
 		f := &out[i]
 		f.Closes++

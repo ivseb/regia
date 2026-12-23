@@ -88,7 +88,7 @@ func (b *builder) exploited(ctx context.Context) error {
 			i = len(b.out.Exploited)
 			at[r.ApplicationID] = i
 			b.out.Exploited = append(b.out.Exploited, Exploited{Application: *b.sc.byID[r.ApplicationID], Problems: []Problem{},
-				Ask: b.byKey[askKey{AskExploited, r.ApplicationID}]})
+				Ask: b.byKey[keyOf(AskExploited, r.ApplicationID)]})
 		}
 		e := &b.out.Exploited[i]
 		p := Problem{CVE: r.Cve, Package: r.Package, Summary: r.Summary, FixedIn: r.FixedIn, FirstSeen: moment(r.FirstSeen), DueAt: moment(r.DueAt),

@@ -12,6 +12,7 @@ import { searchFlag, searchText, validateListSearch, type ListSearch, TAB_KEYS, 
 import { validatePosture } from "./lib/posture";
 import { validateLinks } from "./lib/connections";
 import { validateReach } from "./lib/reach";
+import { validateActions } from "./lib/actions";
 import { validateFleet } from "./lib/fleet";
 import { NotFound } from "./components/NotFound";
 import { PERIODI, SOLO, type DashboardSearch } from "./lib/dashboard";
@@ -476,6 +477,17 @@ const applicationsRoute = createRoute({
     return <ApplicationsPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
   },
 });
+const ActionsPage = lazyRouteComponent(() => import("./pages/actions/ActionsPage"), "ActionsPage");
+const actionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/devsecops/actions",
+  validateSearch: validateActions,
+  component: function ActionsRoute() {
+    const search = actionsRoute.useSearch();
+    const navigate = actionsRoute.useNavigate();
+    return <ActionsPage search={search} onSearch={(next) => navigate({ search: next, replace: true })} />;
+  },
+});
 const developmentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devsecops/development",
@@ -741,6 +753,7 @@ const devsecopsRoutes = [
   reachRoute,
   mapRoute,
   applicationsRoute,
+  actionsRoute,
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/my-applications",

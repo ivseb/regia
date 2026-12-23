@@ -1,6 +1,6 @@
 // La testa della scheda di un'applicazione (/devsecops/applications/$key): com'è messa, da dove si raggiunge, che cosa
 // fare e perché conta. Le sezioni sotto (ambienti, rami, rilasci) sono quelle del percorso.
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useT } from "../../i18n/react";
 import { Tag } from "../../components/adminUi";
@@ -10,9 +10,12 @@ import type { Fix, ReachApp } from "../../api/reachApi";
 import type { FleetApp } from "../../api/fleetApi";
 import { levelOf } from "../../lib/fleet";
 import { responsible } from "../../lib/posture";
-import { AskNote } from "../posture/items";
+import { byTurn, entries } from "../../lib/actions";
+import { ActionList } from "../actions/ActionList";
+import { useActions } from "../actions/data";
+import { choicesFor, WhatToDo } from "../actions/WhatToDo";
 import type { Decisions } from "../posture/useDecisions";
-import { AskFix, ProblemRow } from "../reach/ReachDetail";
+import { ProblemRow } from "../reach/ReachDetail";
 import { names, whyText } from "../reach/parts";
 import { Sign } from "./parts";
 import { fixText, zoneText } from "./words";
@@ -102,8 +105,11 @@ function Due({ a }: { a: FleetApp }) {
 }
 
 /** Che cosa fare, a chi chiederlo e perché conta. Senza problemi gravi lo dice in una riga. */
-export function Todo({ a, d, secures }: { a: FleetApp; d: Decisions; secures: boolean }) {
+export function Todo({ a, d, secures, acts }: { a: FleetApp; d: Decisions; secures: boolean; acts: boolean }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const choices = choicesFor(a, secures, acts);
   if (a.grave === 0)
     return (
       <Sezione title={t("fleet.d.todo")} testid="fleet-todo">
@@ -127,10 +133,32 @@ export function Todo({ a, d, secures }: { a: FleetApp; d: Decisions; secures: bo
         ))}
       </ul>
       <div className="flex flex-wrap items-center gap-3 pt-3">
-        {secures && <AskFix a={a} d={d} />}
-        <AskNote ask={a.ask} />
+        {d.marks[a.application.id] ? (
+          <span className="font-semibold text-ok">{d.marks[a.application.id]}</span>
+        ) : (
+          choices.length > 0 && (
+            <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>
+              {t("actions.b.what")}
+            </button>
+          )
+        )}
+        {secures && !responsible(a.application) && <span className="text-muted">{t("reach.d.nobody")}</span>}
       </div>
+      {open && <WhatToDo a={a} choices={choices} d={d} onClose={close} />}
       <Codes a={a} secures={secures} />
+    </Sezione>
+  );
+}
+
+/** Le richieste su questa applicazione e com'è andata; niente se nessuno ha mai chiesto niente. */
+export function Asked({ application, d }: { application: string; d: Decisions }) {
+  const t = useT();
+  const q = useActions({ application });
+  const items = q.data ? byTurn(entries(q.data)).flatMap((g) => g.items) : [];
+  if (!q.data || items.length === 0) return null;
+  return (
+    <Sezione title={t("actions.app.title")} testid="fleet-asked">
+      <ActionList items={items} now={q.data.at} d={d} secures={q.data.secures} named={false} first={4} />
     </Sezione>
   );
 }

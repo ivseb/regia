@@ -22,6 +22,8 @@ export type Ask = {
   id: string;
   kind: AskKind;
   application_id: string;
+  deployment_id?: string;
+  exception_id?: string;
   message: string;
   asked_by: string;
   asked_at: string | null;
@@ -32,6 +34,19 @@ export type Ask = {
   closed_by: string;
   closed_at: string | null;
   close_note: string;
+  /** Entro quando, e la data che chi risponde vorrebbe al suo posto (AAAA-MM-GG o vuote). */
+  due: string;
+  wanted: string;
+  taken_by: string;
+  taken_at: string | null;
+  done_by: string;
+  done_at: string | null;
+  said: string;
+  reply: string;
+  /** Data per fatta, ma un controllo l'ha trovata ancora: quando e dove. */
+  found_at: string | null;
+  found_where: string[];
+  outcome: "" | "checked" | "accepted" | "seen" | "withdrawn";
 };
 export type Problem = {
   cve: string;

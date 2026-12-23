@@ -72,6 +72,8 @@ type Fleet struct {
 	At      time.Time  `json:"at"`
 	Items   []FleetApp `json:"items"`
 	Secures bool       `json:"secures"`
+	// Acts: chi guarda può chiedere di accettare un rischio.
+	Acts bool `json:"acts"`
 	// Environments: gli ambienti in cui gira qualcosa, prima la produzione.
 	Environments []string `json:"environments"`
 }

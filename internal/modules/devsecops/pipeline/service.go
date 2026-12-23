@@ -35,6 +35,7 @@ type Upstream interface {
 	NoticeProtections(ctx context.Context, tx pgx.Tx, days int) (int, error)
 	NoticeConnections(ctx context.Context, tx pgx.Tx) (int, error)
 	NoticeOpened(ctx context.Context, tx pgx.Tx) (int, error)
+	ConfirmActions(ctx context.Context, tx pgx.Tx, serviceID string) (int, error)
 	NoticeUnapproved(ctx context.Context, tx pgx.Tx) (int, error)
 }
 

@@ -225,14 +225,15 @@ function allSections(me: Me, c: NavCounts, names: NavNames, view?: MenuView): Na
   const mine = vulnerable || !!me.active_tenant?.leads_team;
   const devsecops: NavItem[] = readsAll
     ? [
-        ...(vulnerable ? [{ to: "/devsecops/posture", label: tr("posture.title") }] : []),
+        ...(vulnerable ? [{ to: "/devsecops/posture", label: tr("posture.title"), also: ["/devsecops/reach"] }] : []),
         ...(mine
           ? [
               { to: "/devsecops/map", label: tr("fleet.map.title") },
-              { to: "/devsecops/applications", label: tr("fleet.list.title") },
+              { to: "/devsecops/applications", label: tr("fleet.list.title"), match: "/devsecops/applications" },
             ]
           : []),
         { to: "/devsecops/pipeline", label: tr("oversight.pipeline") },
+        ...(mine ? [{ to: "/devsecops/actions", label: tr("actions.title") }] : []),
         { to: "/security/test", label: tr("security.nav.menu"), match: "/security/test" },
         { to: "/devsecops", label: tr("panels.toDecide") },
         { to: "/devsecops/dashboard", label: tr("panels.cruscotto") },
@@ -465,7 +466,8 @@ const GROUPS: Group[] = [
       single(m, () => ({
         to: firstOf(m, DEVSECOPS_TABS),
         label: tr("fleet.nav.details"),
-        also: [...DEVSECOPS_TABS, "/devsecops/metrics"],
+        // «/devsecops» da sola: è l'inizio dell'indirizzo anche delle altre voci.
+        also: [...DEVSECOPS_TABS.filter((x) => x !== "/devsecops"), "/devsecops/metrics", "/devsecops/gate"],
       })),
   },
   {

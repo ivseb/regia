@@ -269,6 +269,7 @@ GET /api/v1/demand/requests/{ref}/status-reports	demand	inTenant	tenant-actor
 GET /api/v1/demand/requests/{ref}/status-reports/prefill	demand	inTenant	tenant-actor
 GET /api/v1/demand/roadmap	demand	inTenant	tenant-actor
 GET /api/v1/demand/settings	demand	inTenant	tenant-actor
+GET /api/v1/devsecops/actions	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/adherence	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/adoption/repositories	devsecops	inTenant	tenant-actor
 GET /api/v1/devsecops/alm/integrations	devsecops	adminOnly	tenant-admin
@@ -1037,6 +1038,8 @@ POST /api/v1/demand/requests/{ref}/plan/auto	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/project	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/status-reports	demand	inTenant	tenant-actor
 POST /api/v1/demand/requests/{ref}/status-reports/ask-update	demand	inTenant	tenant-actor
+POST /api/v1/devsecops/actions/decisions	devsecops	inTenant	tenant-actor
+POST /api/v1/devsecops/actions/{id}/steps	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/adoption/download	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/adoption/preview	devsecops	inTenant	tenant-actor
 POST /api/v1/devsecops/adoption/pull-request	devsecops	inTenant	tenant-actor

@@ -108,7 +108,9 @@ Non arriva un avviso per ciò che si scopre in ritardo: se un'applicazione già 
 
 ## Le mie applicazioni
 
-La pagina di chi risponde di un'applicazione, in **DevSecOps → Le mie applicazioni**: che cosa ha chiesto la sicurezza (con la risposta lì accanto), che cosa scade e che cosa manca, applicazione per applicazione. La vede chi guida un team proprietario, anche senza il permesso di leggere le vulnerabilità di tutti; serve comunque quello di leggere gli elementi.
+La pagina di chi risponde di un'applicazione, in **DevSecOps → Le mie applicazioni**: che cosa ha chiesto la sicurezza, che cosa scade e che cosa manca, applicazione per applicazione. La vede chi guida un team proprietario, anche senza il permesso di leggere le vulnerabilità di tutti; serve comunque quello di leggere gli elementi.
+
+A una richiesta di correggere si risponde lì: **Ci penso io**, poi **È corretta ovunque** quando la versione corretta è in uso in tutti gli ambienti, oppure **Serve più tempo**. Che sia davvero corretta lo dice il controllo successivo. Ciò che è già fatto o aspetta qualcun altro sta in **Fatte, in attesa o chiuse**. Come si segue una richiesta dall'inizio alla fine è in [Azioni](devsecops.md#azioni).
 
 Gli avvisi e le domande della sicurezza arrivano al referente del team. Se il team non ne ha uno, arrivano a tutti i suoi componenti di oggi; se l'applicazione non ha un team, solo a chi aveva chiesto l'eccezione.
 
@@ -147,7 +149,7 @@ Per chi gestisce il server: gli indirizzi sono `www.cisa.gov` e `epss.empiricals
 | Sicurezza (`devsecops.vuln`) | le protezioni: aggiungerle, provarle, dire quali problemi fermano |
 | Chi governa i rilasci (`release.manage`) e la sicurezza | le piattaforme e ciò che manca in «Da completare» |
 | Chi è indicato per approvare le deroghe | la decisione, dalla sintesi se la vede o da «Da fare» |
-| Chi guida il team proprietario | «Le mie applicazioni» e le risposte |
+| Chi guida il team proprietario | «Le mie applicazioni», le risposte e i passi di ciò che gli è stato chiesto |
 | Amministratore dell'organizzazione | tutto, «d'ufficio» con la motivazione: vedi [L'amministratore agisce d'ufficio](admin-ex-officio.md) |
 
 Le applicazioni riservate compaiono solo a chi le può vedere, anche nei numeri.

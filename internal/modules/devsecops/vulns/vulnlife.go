@@ -84,7 +84,11 @@ func (s *Service) SyncVulnLifecycle(ctx context.Context, tx pgx.Tx, serviceID st
 	if _, _, err := s.ApplyStatements(ctx, tx); err != nil {
 		return err
 	}
-	_, err = s.RecomputeDue(ctx, tx, pol, serviceID)
+	if _, err = s.RecomputeDue(ctx, tx, pol, serviceID); err != nil {
+		return err
+	}
+	// Il controllo appena arrivato può confermare una correzione chiesta, o smentirla.
+	_, err = s.Upstream.ConfirmActions(ctx, tx, serviceID)
 	return err
 }
 

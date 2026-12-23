@@ -133,6 +133,7 @@ To include change data in the minutes, see [Insert release note](10-documents.md
 
 ## Good to know
 
+- Where do you see whether something you asked for was fixed? In **DevSecOps → Actions**, and on the application's page under “What was asked”. The next check closes it, not whoever fixed it.
 - To see all applications together use **DevSecOps → Map**: where they can be reached from, what to update, how they are doing in every environment. **DevSecOps → Applications** lists the same ones by due date.
 - Whoever answers for security can start from **DevSecOps → Security at a glance**: one line for each thing to know or decide, with a report to print. Whoever answers for an application finds their list in **My applications**.
 - Regia runs no scans: if the pipeline sends nothing, there is nothing to see. "Never scanned" does not mean "clean".

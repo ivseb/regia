@@ -104,7 +104,7 @@ func (q *Queries) PipelineSignals(ctx context.Context, ids []string) ([]Pipeline
 
 const problemsRunning = `-- name: ProblemsRunning :many
 with rep as materialized (
-  select distinct on (i.service_id, i.environment_id, r.scanner) r.id, s.application_element_id, e.name as environment, i.exposure
+  select distinct on (i.service_id, i.environment_id, r.scanner) r.id, r.scanned_at, s.application_element_id, e.name as environment, i.exposure
   from installations i
   join services s on s.tenant_id = i.tenant_id and s.id = i.service_id and s.archived_at is null and s.application_element_id = any($1::uuid[])
   join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id and not e.ignored and not e.temporary
@@ -114,9 +114,9 @@ with rep as materialized (
   where i.retired_at is null
   order by i.service_id, i.environment_id, r.scanner, r.scanned_at desc, r.received_at desc, r.id desc
 ), placed as (
-  select rep.application_element_id, rep.environment, rep.exposure, l.finding_id, false as loose from rep join vuln_report_findings l on l.report_id = rep.id
+  select rep.application_element_id, rep.environment, rep.exposure, l.finding_id, false as loose, rep.scanned_at from rep join vuln_report_findings l on l.report_id = rep.id
   union all
-  select f.application_element_id, e.name, i.exposure, f.id, true
+  select f.application_element_id, e.name, i.exposure, f.id, true, null::timestamptz
   from findings f
   join installations i on i.tenant_id = f.tenant_id and i.service_id = f.service_id and i.retired_at is null
   join environments e on e.tenant_id = i.tenant_id and e.id = i.environment_id and e.is_production and not e.ignored and not e.temporary
@@ -126,7 +126,8 @@ with rep as materialized (
 select p.application_element_id::text as application_id, coalesce(nullif(f.cve, ''), f.rule_ref, f.id::text)::text as cve,
   array_agg(distinct p.environment order by p.environment)::text[] as environments, bool_or(p.exposure = 'internet')::boolean as internet,
   bool_and(f.stage in ('closed', 'resolved'))::boolean as closed, bool_and(p.loose)::boolean as loose, bool_or(f.kev)::boolean as kev,
-  coalesce(max(f.package), '')::text as package, coalesce(max(f.summary), '')::text as summary, coalesce(max(f.fixed_in), '')::text as fixed_in
+  coalesce(max(f.package), '')::text as package, coalesce(max(f.summary), '')::text as summary, coalesce(max(f.fixed_in), '')::text as fixed_in,
+  max(p.scanned_at)::timestamptz as scanned_at
 from placed p
 join findings f on f.id = p.finding_id and (f.kev or f.severity = 'critical')
   and (f.stage in ('open', 'taken', 'in_progress', 'resolved') or (f.stage = 'closed' and f.closed_reason = 'auto'))
@@ -145,6 +146,7 @@ type ProblemsRunningRow struct {
 	Package       string
 	Summary       string
 	FixedIn       string
+	ScannedAt     pgtype.Timestamptz
 }
 
 // In quali ambienti gira ogni problema grave: conta l'ultimo controllo della versione che c'è adesso. Un problema chiuso
@@ -170,6 +172,7 @@ func (q *Queries) ProblemsRunning(ctx context.Context, ids []string) ([]Problems
 			&i.Package,
 			&i.Summary,
 			&i.FixedIn,
+			&i.ScannedAt,
 		); err != nil {
 			return nil, err
 		}

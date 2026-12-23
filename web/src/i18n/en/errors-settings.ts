@@ -509,6 +509,12 @@ export default {
     one: "{count} installation still runs here: first say where it went.",
     other: "{count} installations still run here: first say where they went.",
   },
+  "errors.validation.devsecops.action_nothing": "Nothing is left to fix in production: update the other environments.",
+  "errors.validation.devsecops.action_closed": "This request is already closed: reload the page.",
+  "errors.validation.devsecops.action_question": "This is a question: answer it in words.",
+  "errors.validation.devsecops.action_until": "Choose a future date, later than the current one.",
+  "errors.validation.devsecops.action_no_time": "Nobody asked for more time.",
+  "errors.validation.devsecops.action_no_answer": "There is no answer to read yet.",
   "errors.validation.devsecops.ask_nobody":
     "Nobody is responsible for this application: assign it a team with a lead, then ask.",
   "errors.validation.devsecops.ask_recent": "You already asked today: you can send one reminder a day.",

@@ -88,7 +88,12 @@ func SecurityLink(payload map[string]any) string {
 	case "pipeline_key_soon", "pipeline_key_ended":
 		return "/settings/links"
 	case "security_answer":
-		return "/devsecops/posture?all=1"
+		return "/devsecops/actions"
+	case "action_checked", "action_back", "action_time", "action_granted", "action_refused", "action_closed":
+		if security || str("event") == "action_time" {
+			return "/devsecops/actions"
+		}
+		return "/my-applications"
 	case "security_report":
 		if q := str("query"); q != "" {
 			return "/devsecops/posture?report=1&" + q

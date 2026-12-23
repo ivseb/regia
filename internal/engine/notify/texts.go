@@ -183,6 +183,12 @@ func textsRisks() map[string]i18n.Msg {
 		"notify.vuln.pipeline_key_soon":       {It: "La chiave con cui {key} manda dati a Regia scade il {until}: creane una nuova", En: "The key {key} uses to send data to Regia expires on {until}: create a new one"},
 		"notify.vuln.pipeline_key_ended":      {It: "La chiave con cui {key} mandava dati a Regia è scaduta il {until}: creane una nuova", En: "The key {key} used to send data to Regia expired on {until}: create a new one"},
 		"notify.vuln.security_answer":         {It: "È arrivata la risposta che avevi chiesto su {key}", En: "The answer you asked for on {key} has arrived"},
+		"notify.vuln.action_checked":          {It: "Corretto: l'ultimo controllo di {key} non trova più ciò che era stato chiesto", En: "Fixed: the latest check of {key} no longer finds what was asked for"},
+		"notify.vuln.action_back":             {It: "{key} era data per corretta, ma un controllo trova ancora il problema", En: "{key} was reported as fixed, but a check still finds the problem"},
+		"notify.vuln.action_time":             {It: "{actor} chiede tempo fino al {until} per {key}: serve la tua risposta", En: "{actor} asks for time until {until} for {key}: your answer is needed"},
+		"notify.vuln.action_granted":          {It: "Per {key} hai tempo fino al {until}", En: "You have until {until} for {key}"},
+		"notify.vuln.action_refused":          {It: "Per {key} la data resta quella di prima: leggi perché", En: "The date for {key} stays as it was: read why"},
+		"notify.vuln.action_closed":           {It: "{actor} ha chiuso la richiesta su {key}: non serve altro", En: "{actor} closed the request on {key}: nothing else is needed"},
 		"notify.vuln":                         {It: "Vulnerabilità su {key}", En: "Vulnerabilities on {key}"},
 		"notify.other":                        {It: "{kind} su {key}", En: "{kind} on {key}"},
 	}

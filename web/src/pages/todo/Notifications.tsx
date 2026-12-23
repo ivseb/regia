@@ -564,6 +564,22 @@ export function Describe({ n }: { n: Notification }) {
           return <Rich k="posture.notif.ask" slots={{ actor, key }} />;
         case "security_answer":
           return <Rich k="posture.notif.answer" slots={{ actor, key }} />;
+        case "action_checked":
+        case "action_back":
+          return <Rich k={ev === "action_back" ? "actions.notif.back" : "actions.notif.checked"} slots={{ key }} />;
+        case "action_time":
+          return <Rich k="actions.notif.time" params={{ until: str(p.until) }} slots={{ actor, key }} />;
+        case "action_granted":
+        case "action_refused":
+          return (
+            <Rich
+              k={ev === "action_granted" ? "actions.notif.granted" : "actions.notif.refused"}
+              params={{ until: str(p.until) }}
+              slots={{ key }}
+            />
+          );
+        case "action_closed":
+          return <Rich k="actions.notif.closed" slots={{ actor, key }} />;
         case "closure_waiting":
           return <Rich k="posture.notif.closure" slots={{ actor, key }} />;
         case "closure_decided":
@@ -675,6 +691,14 @@ const APP_TABS: Record<string, "production" | "gate"> = {
 };
 
 /** Gli avvisi che si aprono nella pagina dei collegamenti. */
+/** Una richiesta della sicurezza: chi l'ha fatta la segue in «Azioni», chi ne risponde fra le sue applicazioni. */
+function opensActions({ kind, payload: p }: Notification): "/devsecops/actions" | "/my-applications" | undefined {
+  const event = str(p.event);
+  if (kind !== "vulnerability" || !(event.startsWith("action_") || event === "security_answer")) return undefined;
+  return p.security || event === "action_time" || event === "security_answer"
+    ? "/devsecops/actions"
+    : "/my-applications";
+}
 const LINK_EVENTS = ["connection_stopped", "connections_stopped", "pipeline_key_soon", "pipeline_key_ended"];
 
 function dayLabel(iso: string): string {
@@ -867,6 +891,10 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link to="/my-applications" className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
+      ) : opensActions(n) ? (
+        <Link to={opensActions(n) ?? "/my-applications"} className={cls} onClick={() => onOpen(n)}>
+          {body}
+        </Link>
       ) : n.kind === "vulnerability" && LINK_EVENTS.includes(str(n.payload.event)) ? (
         <Link
           to="/settings/links"
@@ -898,8 +926,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: (n: Notification) => void
         <Link to="/devsecops/reach" search={{ view: "protections" }} className={cls} onClick={() => onOpen(n)}>
           {body}
         </Link>
-      ) : n.kind === "vulnerability" &&
-        ["security_answer", "security_report", "closure_waiting"].includes(str(n.payload.event)) ? (
+      ) : n.kind === "vulnerability" && ["security_report", "closure_waiting"].includes(str(n.payload.event)) ? (
         <Link
           to="/devsecops/posture"
           search={

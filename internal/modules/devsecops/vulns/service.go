@@ -28,6 +28,7 @@ type Service struct {
 // stanno sopra di lui: li fornisce il servizio del modulo, che si collega alla creazione.
 // Ogni voce è una dipendenza all'indietro: toglierne una è un miglioramento.
 type Upstream interface {
+	ConfirmActions(ctx context.Context, tx pgx.Tx, serviceID string) (int, error)
 	ClosedBy(ctx context.Context, tx pgx.Tx, items []VulnItem) error
 	DeclareFromReport(ctx context.Context, tx pgx.Tx, ref SvcRef, env, version, digest string, at time.Time) error
 	EnsureService(ctx context.Context, tx pgx.Tx, actor engine.Actor, in contract.Service, source string, touch bool) (SvcRef, error)

@@ -34,7 +34,7 @@ func (q *Queries) AnswerAsk(ctx context.Context, arg AnswerAskParams) error {
 }
 
 const askByID = `-- name: AskByID :one
-select a.kind, a.application_id::text as application_id, coalesce(a.asked_by::text, '')::text as asked_by, (a.answered_at is not null)::boolean as answered,
+select a.kind, a.application_id::text as application_id, a.due_on, a.wanted_on, (a.taken_at is not null)::boolean as taken, (a.done_at is not null)::boolean as done, coalesce(a.asked_by::text, '')::text as asked_by, (a.answered_at is not null)::boolean as answered,
   (a.closed_at is not null)::boolean as closed, coalesce(x.requested_by::text, '')::text as requester
 from security_asks a left join vuln_exceptions x on x.tenant_id = a.tenant_id and x.id = a.exception_id where a.id = $1::uuid for update of a
 `
@@ -42,6 +42,10 @@ from security_asks a left join vuln_exceptions x on x.tenant_id = a.tenant_id an
 type AskByIDRow struct {
 	Kind          string
 	ApplicationID string
+	DueOn         *time.Time
+	WantedOn      *time.Time
+	Taken         bool
+	Done          bool
 	AskedBy       string
 	Answered      bool
 	Closed        bool
@@ -54,6 +58,10 @@ func (q *Queries) AskByID(ctx context.Context, id string) (AskByIDRow, error) {
 	err := row.Scan(
 		&i.Kind,
 		&i.ApplicationID,
+		&i.DueOn,
+		&i.WantedOn,
+		&i.Taken,
+		&i.Done,
 		&i.AskedBy,
 		&i.Answered,
 		&i.Closed,
@@ -65,11 +73,18 @@ func (q *Queries) AskByID(ctx context.Context, id string) (AskByIDRow, error) {
 const asks = `-- name: Asks :many
 select a.id::text as id, a.kind, a.application_id::text as application_id, coalesce(a.deployment_id::text, '')::text as deployment_id,
   coalesce(a.exception_id::text, '')::text as exception_id, a.message, coalesce(q.display_name, '')::text as asked_by, a.asked_at, a.reminded_at,
-  a.answer, coalesce(r.display_name, '')::text as answered_by, a.answered_at, coalesce(c.display_name, '')::text as closed_by, a.closed_at, a.close_note
+  a.answer, coalesce(r.display_name, '')::text as answered_by, a.answered_at, coalesce(c.display_name, '')::text as closed_by, a.closed_at, a.close_note,
+  coalesce(a.asked_by::text, '')::text as asked_by_id, a.problems, a.due_on, coalesce(k.display_name, '')::text as taken_by, a.taken_at, coalesce(d.display_name, '')::text as done_by, a.done_at,
+  a.wanted_on, a.said, a.reply, a.found_at, a.found_where, a.outcome,
+  coalesce(v.version, '')::text as version, coalesce(x.number, 0)::int as waiver
 from security_asks a
 left join members q on q.tenant_id = a.tenant_id and q.id = a.asked_by
 left join members r on r.tenant_id = a.tenant_id and r.id = a.answered_by
 left join members c on c.tenant_id = a.tenant_id and c.id = a.closed_by
+left join members k on k.tenant_id = a.tenant_id and k.id = a.taken_by
+left join members d on d.tenant_id = a.tenant_id and d.id = a.done_by
+left join deployments v on v.tenant_id = a.tenant_id and v.id = a.deployment_id
+left join vuln_exceptions x on x.tenant_id = a.tenant_id and x.id = a.exception_id
 where a.application_id = any($1::uuid[]) and (a.closed_at is null or a.closed_at >= $2::timestamptz)
 order by coalesce(a.asked_at, a.closed_at) desc, a.id
 `
@@ -95,6 +110,21 @@ type AsksRow struct {
 	ClosedBy      string
 	ClosedAt      pgtype.Timestamptz
 	CloseNote     string
+	AskedByID     string
+	Problems      []byte
+	DueOn         *time.Time
+	TakenBy       string
+	TakenAt       pgtype.Timestamptz
+	DoneBy        string
+	DoneAt        pgtype.Timestamptz
+	WantedOn      *time.Time
+	Said          string
+	Reply         string
+	FoundAt       pgtype.Timestamptz
+	FoundWhere    []string
+	Outcome       string
+	Version       string
+	Waiver        int32
 }
 
 // Le domande delle applicazioni indicate; quelle chiuse solo da una data in poi.
@@ -123,6 +153,21 @@ func (q *Queries) Asks(ctx context.Context, arg AsksParams) ([]AsksRow, error) {
 			&i.ClosedBy,
 			&i.ClosedAt,
 			&i.CloseNote,
+			&i.AskedByID,
+			&i.Problems,
+			&i.DueOn,
+			&i.TakenBy,
+			&i.TakenAt,
+			&i.DoneBy,
+			&i.DoneAt,
+			&i.WantedOn,
+			&i.Said,
+			&i.Reply,
+			&i.FoundAt,
+			&i.FoundWhere,
+			&i.Outcome,
+			&i.Version,
+			&i.Waiver,
 		); err != nil {
 			return nil, err
 		}
@@ -135,7 +180,7 @@ func (q *Queries) Asks(ctx context.Context, arg AsksParams) ([]AsksRow, error) {
 }
 
 const closeReleaseAsks = `-- name: CloseReleaseAsks :execrows
-update security_asks set closed_by = $1::uuid, closed_at = $2::timestamptz, close_note = $3
+update security_asks set closed_by = $1::uuid, closed_at = $2::timestamptz, close_note = $3, outcome = 'seen'
 where deployment_id = $4::uuid and closed_at is null
 `
 
@@ -171,9 +216,9 @@ func (q *Queries) DeploymentApplication(ctx context.Context, id string) (string,
 }
 
 const insertAsk = `-- name: InsertAsk :exec
-insert into security_asks (tenant_id, id, kind, application_id, deployment_id, exception_id, message, asked_by, asked_at)
+insert into security_asks (tenant_id, id, kind, application_id, deployment_id, exception_id, message, asked_by, asked_at, problems, due_on)
 values (app_tenant(), $1::uuid, $2, $3::uuid, $4::uuid, $5::uuid,
-  $6, $7::uuid, $8::timestamptz)
+  $6, $7::uuid, $8::timestamptz, $9::jsonb, $10::date)
 `
 
 type InsertAskParams struct {
@@ -185,6 +230,8 @@ type InsertAskParams struct {
 	Message       string
 	AskedBy       *string
 	At            pgtype.Timestamptz
+	Problems      []byte
+	DueOn         *time.Time
 }
 
 func (q *Queries) InsertAsk(ctx context.Context, arg InsertAskParams) error {
@@ -197,14 +244,16 @@ func (q *Queries) InsertAsk(ctx context.Context, arg InsertAskParams) error {
 		arg.Message,
 		arg.AskedBy,
 		arg.At,
+		arg.Problems,
+		arg.DueOn,
 	)
 	return err
 }
 
 const insertSeenRelease = `-- name: InsertSeenRelease :exec
-insert into security_asks (tenant_id, id, kind, application_id, deployment_id, closed_by, closed_at, close_note)
+insert into security_asks (tenant_id, id, kind, application_id, deployment_id, closed_by, closed_at, close_note, outcome)
 values (app_tenant(), $1::uuid, 'release', $2::uuid, $3::uuid, $4::uuid,
-  $5::timestamptz, $6)
+  $5::timestamptz, $6, 'seen')
 `
 
 type InsertSeenReleaseParams struct {
@@ -240,49 +289,67 @@ func (q *Queries) LeadsTeams(ctx context.Context, memberID *string) (bool, error
 }
 
 const openAsk = `-- name: OpenAsk :one
-select id::text as id, coalesce(reminded_at, asked_at)::timestamptz as last_at from security_asks
-where kind = $1 and application_id = $2::uuid
+select id::text as id, coalesce(reminded_at, asked_at)::timestamptz as last_at, (answered_at is not null)::boolean as answered, problems from security_asks
+where kind = any($1::text[]) and application_id = $2::uuid
   and deployment_id is not distinct from $3::uuid and exception_id is not distinct from $4::uuid
-  and closed_at is null and answered_at is null for update
+  and closed_at is null order by asked_at desc nulls last, id limit 1 for update
 `
 
 type OpenAskParams struct {
-	Kind          string
+	Kinds         []string
 	ApplicationID string
 	DeploymentID  *string
 	ExceptionID   *string
 }
 
 type OpenAskRow struct {
-	ID     string
-	LastAt pgtype.Timestamptz
+	ID       string
+	LastAt   pgtype.Timestamptz
+	Answered bool
+	Problems []byte
 }
 
+// La richiesta non ancora chiusa della stessa cosa. Correggere un'applicazione è la stessa richiesta comunque la si sia fatta.
 func (q *Queries) OpenAsk(ctx context.Context, arg OpenAskParams) (OpenAskRow, error) {
 	row := q.db.QueryRow(ctx, openAsk,
-		arg.Kind,
+		arg.Kinds,
 		arg.ApplicationID,
 		arg.DeploymentID,
 		arg.ExceptionID,
 	)
 	var i OpenAskRow
-	err := row.Scan(&i.ID, &i.LastAt)
+	err := row.Scan(
+		&i.ID,
+		&i.LastAt,
+		&i.Answered,
+		&i.Problems,
+	)
 	return i, err
 }
 
 const remindAsk = `-- name: RemindAsk :exec
-update security_asks set reminded_at = $1::timestamptz, message = case when $2::text = '' then message else $2::text end
-where id = $3::uuid
+update security_asks set reminded_at = $1::timestamptz, message = case when $2::text = '' then message else $2::text end,
+  problems = $3::jsonb, due_on = coalesce(due_on, $4::date)
+where id = $5::uuid
 `
 
 type RemindAskParams struct {
-	At      pgtype.Timestamptz
-	Message string
-	ID      string
+	At       pgtype.Timestamptz
+	Message  string
+	Problems []byte
+	DueOn    *time.Time
+	ID       string
 }
 
+// Un sollecito aggiunge ciò che nel frattempo è comparso.
 func (q *Queries) RemindAsk(ctx context.Context, arg RemindAskParams) error {
-	_, err := q.db.Exec(ctx, remindAsk, arg.At, arg.Message, arg.ID)
+	_, err := q.db.Exec(ctx, remindAsk,
+		arg.At,
+		arg.Message,
+		arg.Problems,
+		arg.DueOn,
+		arg.ID,
+	)
 	return err
 }
 

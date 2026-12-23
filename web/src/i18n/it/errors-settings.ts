@@ -536,6 +536,13 @@ export default {
     one: "Ci gira ancora {count} installazione: prima indica dove è andata.",
     other: "Ci girano ancora {count} installazioni: prima indica dove sono andate.",
   },
+  "errors.validation.devsecops.action_nothing":
+    "Non c'è più niente da correggere in produzione: aggiorna gli altri ambienti.",
+  "errors.validation.devsecops.action_closed": "Questa richiesta è già chiusa: ricarica la pagina.",
+  "errors.validation.devsecops.action_question": "È una domanda: rispondi a parole.",
+  "errors.validation.devsecops.action_until": "Scegli una data futura, dopo quella che c'è già.",
+  "errors.validation.devsecops.action_no_time": "Nessuno ha chiesto più tempo.",
+  "errors.validation.devsecops.action_no_answer": "Non c'è ancora una risposta da leggere.",
   "errors.validation.devsecops.ask_nobody":
     "Nessuno risponde di questa applicazione: assegnale un team con un referente, poi chiedi.",
   "errors.validation.devsecops.ask_recent": "L'hai già chiesto oggi: si può sollecitare una volta al giorno.",

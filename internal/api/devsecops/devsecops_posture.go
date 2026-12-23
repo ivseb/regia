@@ -20,6 +20,9 @@ func (s *Server) postureRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v1/devsecops/posture/monthly", shared.InTenant(s.postureSetMonthly))
 	mux.HandleFunc("POST /api/v1/devsecops/posture/asks", shared.InTenant(s.postureAsk))
 	mux.HandleFunc("POST /api/v1/devsecops/posture/asks/{id}/answer", shared.InTenant(s.postureAnswer))
+	mux.HandleFunc("GET /api/v1/devsecops/actions", shared.InTenant(s.actions))
+	mux.HandleFunc("POST /api/v1/devsecops/actions/decisions", shared.InTenant(s.actionSetAside))
+	mux.HandleFunc("POST /api/v1/devsecops/actions/{id}/steps", shared.InTenant(s.actionStep))
 	mux.HandleFunc("POST /api/v1/devsecops/posture/installs/{id}/seen", shared.InTenant(s.postureSeen))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/closures/{kind}/{id}/decision", shared.InTenant(s.vulnConfirmClosure))
 	mux.HandleFunc("POST /api/v1/devsecops/vuln/exceptions/{id}/decision", shared.InTenant(s.vulnDecideException))
@@ -90,6 +93,40 @@ func (s *Server) postureAnswer(w http.ResponseWriter, r *http.Request, p *auth.P
 			return nil, engine.ErrNotFound
 		}
 		return okOut{OK: true}, s.DevSecOps.Answer(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in.Answer)
+	})
+}
+
+// actions restituisce ciò che è stato chiesto sulle applicazioni e com'è andata: le richieste della sicurezza, i rischi da accettare, i problemi dichiarati non contare e ciò che si è fatto partire negli ultimi 30 giorni. `application` ne guarda una sola, `mine=1` quelle dei team di chi chiede: chi non legge le vulnerabilità ha solo quelle di cui è referente.
+func (s *Server) actions(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	q := r.URL.Query()
+	f := devsecops.PostureFilter{Everything: true, Application: q.Get("application"), Mine: q.Get("mine") == "1"}
+	shared.TenantJSON(s.State, w, r, p, true, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		return s.DevSecOps.Actions(r.Context(), tx, shared.ActorOf(r, p), f)
+	})
+}
+
+// actionSetAside dice di non correggere adesso i problemi gravi di una libreria (o di un `problem`): `accept` chiede di accettare il rischio fino a `until`, `not_ours` dichiara che qui non contano (`justification`). `pending` dice se deve ancora rispondere qualcun altro.
+func (s *Server) actionSetAside(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.SetAsideInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusCreated, func(tx pgx.Tx) (any, error) {
+		return s.DevSecOps.SetAside(r.Context(), tx, shared.ActorOf(r, p), in)
+	})
+}
+
+// actionStep fa avanzare una richiesta della sicurezza. Chi risponde dell'applicazione: `take` la prende in carico, `done` è fatta, `time` chiede più tempo (`until`, `note`). La sicurezza: `grant` e `refuse` rispondono sul tempo, `seen` prende atto della risposta, `withdraw` la ritira. Che sia corretta lo dice il controllo successivo, che la chiude o la rimanda indietro.
+func (s *Server) actionStep(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
+	var in devsecops.ActionStepInput
+	if !shared.DecodeJSON(w, r, &in) {
+		return
+	}
+	shared.TenantJSON(s.State, w, r, p, false, http.StatusOK, func(tx pgx.Tx) (any, error) {
+		if !engine.IsUUID(r.PathValue("id")) {
+			return nil, engine.ErrNotFound
+		}
+		return okOut{OK: true}, s.DevSecOps.ActionStep(r.Context(), tx, shared.ActorOf(r, p), r.PathValue("id"), in)
 	})
 }
 

@@ -19,7 +19,7 @@ Il pacchetto radice è la facciata: `Register` (`devsecops.go`) crea il servizio
 | `gate` | cancelli di rilascio: politica, regole, evidenze, deroghe |
 | `release` | catalogo dei rilasci, lavagna, certificazione, fascicolo per il CAB, calendario dei cambi |
 | `remedy` | bonifica: campagne, interventi, aggiornamenti delle dipendenze, terze parti |
-| `posture` | sintesi della sicurezza per chi decide, che cosa si raggiunge da Internet, risposta alle deroghe, domande a chi risponde delle applicazioni |
+| `posture` | sintesi della sicurezza per chi decide, che cosa si raggiunge da Internet, risposta alle deroghe, domande a chi risponde delle applicazioni e azioni seguite fino al controllo che le chiude |
 | `hosting` | piattaforme, protezioni e problemi che fermano, proposte per le installazioni da completare, differenze con le pipeline da confermare |
 | `declared` | confronto fra ciò che dice una pipeline di dove gira un'applicazione e ciò che Regia sa: che cosa vale subito e che cosa conferma una persona |
 
@@ -57,7 +57,7 @@ Rotte in `internal/api/devsecops/` (quasi tutte sotto `/api/v1/devsecops`), per 
 - `devsecops_gate.go`: `gate`, `gate/preview`, `gate/release`, `gate/policies/{env}`, `gate/overrides`, `gate/decisions`.
 - `devsecops_vuln.go`, `devsecops_fix.go`, `devsecops_campaign.go`, `devsecops_proofs.go`, `devsecops_remedies.go`: `vuln/{dashboard,items,bulk,manual,exceptions,cves,statements,config…,fixes,campaigns,recipes,remedies}`, `dependency-updates`, `renovate/…`, `artifact-evidence`.
 - `devsecops_board.go`, `devsecops_dora.go`, `devsecops_env.go`, `devsecops_policy.go`: cruscotti (`dashboard`, `release-board`, `journeys`, `signals`), `dora`, `envs`, `env-matrix`, `promotion`, `policy`, `adherence`, `adoption/…`.
-- `devsecops_posture.go`: `posture`, `posture/library`, `posture/asks`, `posture/installs/{id}/seen`, `vuln/exceptions/{id}/decision`.
+- `devsecops_posture.go`: `posture`, `posture/library`, `posture/asks`, `posture/installs/{id}/seen`, `actions`, `actions/{id}/steps`, `actions/decisions`, `fleet`, `vuln/exceptions/{id}/decision`.
 - `devsecops_reach.go`: `reach`, `reach/missing`, `platforms[/{id}]`, `protections[/{id}[/blocks|/verify]]`; il consiglio è `POST /api/v1/ai/reach-advice`.
 - `devsecops_ops.go`: `ops/catalog`, `ops/requests`, `ops/settings` e le rotte del portale fornitori `/api/v1/supplier-portal/ops/…`.
 - `change_calendar.go`: `GET /api/v1/changes/calendar`, `/api/v1/change-blackouts`.

@@ -1,6 +1,6 @@
 // «Le mie applicazioni» (/my-applications): per chi è referente di un team. Prima le domande a cui rispondere, poi
 // ogni applicazione con ciò che scade o manca; quelle a posto in fondo, in una riga.
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PageHeader } from "../../shell";
@@ -18,6 +18,9 @@ import { DueText } from "../reach/ReachMap";
 import { ReachDetail } from "../reach/ReachDetail";
 import { PriorityTag, whyText } from "../reach/parts";
 import { everyApp, priorityRank } from "../../lib/reach";
+import { byTurn, entries, type Entry } from "../../lib/actions";
+import { ActionList } from "../actions/ActionList";
+import { useActions } from "../actions/data";
 import { reachApi, type ReachApp } from "../../api/reachApi";
 import {
   attacked,
@@ -26,50 +29,33 @@ import {
   missing,
   ofApp,
   postureApi,
-  questions,
   uncovered,
   unseen,
   type App,
   type Posture,
-  type Question,
   type Waiver,
 } from "./model";
 
-function QuestionRow({ x, d }: { x: Question; d: Decisions }) {
+/** Ciò che è stato chiesto a chi guarda: prima quello che gli tocca, poi, chiuso, ciò che ha già fatto. */
+function Asked({ list, now, d, secures }: { list: Entry[]; now: string; d: Decisions; secures: boolean }) {
   const t = useT();
-  const [text, setText] = useState("");
-  const done = d.marks[x.ask.id];
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (text.trim()) d.act(x.ask.id, t("posture.d.toastSaved"), () => postureApi.answer(x.ask.id, text.trim()));
-  };
+  const todo = list.filter((e) => e.turn === "you" || (e.kind === "ask" && e.ask.waits === "owner"));
+  const rest = list.filter((e) => !todo.includes(e));
   return (
-    <li className="flex flex-col gap-2 border-b border-hair py-3">
-      <span>
-        <strong>{x.app.title}</strong> {x.about && <span className="text-muted">({x.about})</span>}{" "}
-        {t(`posture.m.q.${x.ask.kind}`, { by: x.ask.asked_by })}
-      </span>
-      {x.ask.message && <span className="[overflow-wrap:anywhere]">«{x.ask.message}»</span>}
-      {done ? (
-        <span className="font-semibold text-ok">{done}</span>
-      ) : (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
-          <label className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
-            <span className="text-[12.5px] text-muted">{t("posture.m.answer")}</span>
-            <textarea
-              className="field"
-              rows={2}
-              maxLength={2000}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={!text.trim()}>
-            {t("posture.m.answerGo")}
-          </button>
-        </form>
+    <>
+      {todo.length > 0 && (
+        <section className="flex flex-col" aria-label={t("posture.m.asked")}>
+          <h2 className="m-0 border-b border-hair pb-2 text-[17px] font-bold">{t("posture.m.asked")}</h2>
+          <ActionList items={todo} now={now} d={d} secures={secures} first={20} />
+        </section>
       )}
-    </li>
+      {rest.length > 0 && (
+        <details data-testid="asked-rest">
+          <summary className="cursor-pointer font-semibold text-accent">{t("actions.mine.done")}</summary>
+          <ActionList items={rest} now={now} d={d} secures={secures} />
+        </details>
+      )}
+    </>
   );
 }
 
@@ -90,10 +76,13 @@ export function MyApplicationsPage() {
   const closeDetail = useCallback(() => setDetail(""), []);
   const o = q.data;
   const reach = new Map((r.data ? everyApp(r.data) : []).map((a) => [a.application.id, a]));
-  const reachAsks: Question[] = [...reach.values()].flatMap((a) =>
-    a.ask?.asked_at && !a.ask.answered_at && !a.ask.closed_at ? [{ ask: a.ask, app: a.application, about: "" }] : [],
-  );
-  const asked = o ? [...questions(o), ...reachAsks] : [];
+  const actions = useActions({ mine: true });
+  const asked = actions.data
+    ? byTurn(entries(actions.data).filter((e) => e.kind === "ask" && (e.ask.owns || e.ask.yours))).flatMap(
+        (g) => g.items,
+      )
+    : [];
+  const waiting = asked.some((e) => e.turn === "you");
   const urgency = (a: App) => (o && attacked(o, a) ? -1 : priorityRank(reach.get(a.id)?.priority ?? ""));
   const busy = o
     ? o.mine.filter((a) => hasWork(o, a) || !!reach.get(a.id)?.priority).sort((a, b) => urgency(a) - urgency(b))
@@ -103,20 +92,11 @@ export function MyApplicationsPage() {
     <>
       <PageHeader path={crumbs("devsecops")} title={t("posture.m.title")} aiuto={t("posture.m.help")} />
       <div className="flex max-w-5xl min-w-0 flex-col gap-7 px-4 pt-2 pb-24 md:px-7" data-testid="my-applications">
-        <ErrorNote error={q.error ?? r.error ?? d.error} />
+        <ErrorNote error={q.error ?? r.error ?? actions.error ?? d.error} />
         {q.isPending && <Loading rows={4} />}
         {o && o.mine.length === 0 && <p className="m-0 text-[16px]">{t("posture.m.none")}</p>}
-        {asked.length > 0 && (
-          <section className="flex flex-col" aria-label={t("posture.m.asked")}>
-            <h2 className="m-0 border-b border-hair pb-2 text-[17px] font-bold">{t("posture.m.asked")}</h2>
-            <ul className="m-0 list-none p-0">
-              {asked.map((x) => (
-                <QuestionRow key={x.ask.id} x={x} d={d} />
-              ))}
-            </ul>
-          </section>
-        )}
-        {o && o.mine.length > 0 && asked.length + busy.length === 0 && (
+        {actions.data && <Asked list={asked} now={actions.data.at} d={d} secures={actions.data.secures} />}
+        {o && o.mine.length > 0 && !waiting && busy.length === 0 && (
           <p className="m-0 text-[16px]">{t("posture.m.clear")}</p>
         )}
         <MyConnections />

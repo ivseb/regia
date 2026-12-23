@@ -2,6 +2,10 @@
 
 Che cosa è cambiato in Regia, dal più recente. Per ogni novità c'è la guida che spiega come usarla.
 
+## 24 dicembre 2026 · Dove vedo se è stato corretto
+
+**DevSecOps → Azioni** raccoglie tutto ciò che è stato chiesto e dice a chi tocca adesso. Chi risponde di un'applicazione prende in carico la richiesta, dice che è fatta o chiede più tempo. A chiuderla è il controllo successivo: se il problema non c'è più si chiude da sola, se c'è ancora torna indietro e dice in quale ambiente. Nella pagina di un'applicazione **Che cosa puoi fare** mette insieme le tre risposte possibili: chiedere di correggere, accettare il rischio, dire che non ci riguarda. Leggi [Azioni](devsecops.md#azioni).
+
 ## 24 dicembre 2026 · Tutte le applicazioni su una mappa
 
 **DevSecOps → Mappa** mostra ogni applicazione in un riquadro: di che area è, da dove si raggiunge, che cosa aggiornare ed entro quando, come sta in ogni ambiente. **DevSecOps → Applicazioni** mette le stesse in ordine di scadenza, o insieme quando basta lo stesso aggiornamento. Si vedono anche quelle non ancora pubblicate, appena arrivano i primi controlli. La scheda di un'applicazione ora ha tutto in una pagina. Il menu DevSecOps ha una voce per ogni domanda; le pagine di prima sono in **Dettagli tecnici**. Leggi [DevSecOps](devsecops.md#mappa).

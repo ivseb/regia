@@ -133,6 +133,7 @@ Per allegare al verbale i dati del change, segui [Inserisci nota di rilascio](10
 
 ## Buono a sapersi
 
+- Dove si vede se una cosa chiesta è stata corretta? In **DevSecOps → Azioni**, e nella pagina dell'applicazione sotto «Che cosa è stato chiesto». La chiude il controllo successivo, non chi l'ha corretta.
 - Per vedere tutte le applicazioni insieme usa **DevSecOps → Mappa**: da dove si raggiungono, che cosa aggiornare, come stanno in ogni ambiente. **DevSecOps → Applicazioni** mette lo stesso elenco in ordine di scadenza.
 - Chi risponde della sicurezza può partire da **DevSecOps → Sicurezza in sintesi**: una riga per ogni cosa da sapere o da decidere, con il report da stampare. Chi risponde di un'applicazione trova il suo elenco in **Le mie applicazioni**.
 - Regia non esegue scansioni: se la pipeline non manda niente, non c'è niente da vedere. «Mai analizzata» non vuol dire «pulita».
