@@ -14,6 +14,7 @@ import (
 	"regia/internal/modules/projects/numbers"
 	"regia/internal/modules/projects/plan"
 	"regia/internal/platform/audit"
+	"regia/internal/platform/sqlval"
 )
 
 // Milestone è una milestone nella roadmap del programma.
@@ -31,12 +32,14 @@ type RoadmapMilestone struct {
 
 // ProgramProject è un progetto del programma con i suoi numeri e le sue milestone.
 type ProgramProject struct {
-	ID            string             `json:"id"`
-	Key           string             `json:"key"`
-	Title         string             `json:"title"`
-	State         string             `json:"state"`
-	StateCategory string             `json:"state_category"`
-	PM            *string            `json:"project_manager"`
+	ID            string  `json:"id"`
+	Key           string  `json:"key"`
+	Title         string  `json:"title"`
+	State         string  `json:"state"`
+	StateCategory string  `json:"state_category"`
+	PM            *string `json:"project_manager"`
+	// Mine: chi legge è project manager di questo progetto.
+	Mine          bool               `json:"mine"`
 	Progress      float64            `json:"progress"`
 	Signal        string             `json:"signal"`
 	Reasons       []string           `json:"reasons"`
@@ -183,8 +186,9 @@ func (s *Service) projectRow(ctx context.Context, tx pgx.Tx, actor engine.Actor,
 		pp.Milestones = append(pp.Milestones, RoadmapMilestone{ID: it.ID, Key: it.Key, Title: it.Title, Date: it.End,
 			BaselineDate: it.BaselineEnd, StateCategory: it.StateCategory, Contractual: it.Contractual, DaysLate: late[it.ID], Restricted: it.Restricted})
 	}
-	if name, err := suppliersql.New(tx).ProjectManager(ctx, &el.ID); err == nil {
-		pp.PM = &name
+	pm, err := suppliersql.New(tx).ProjectManager(ctx, suppliersql.ProjectManagerParams{ElementID: el.ID, MemberID: sqlval.OptionalString(actor.MemberID)})
+	if err == nil {
+		pp.PM, pp.Mine = &pm.DisplayName, pm.Mine
 	}
 	return pp, p, n, nil
 }

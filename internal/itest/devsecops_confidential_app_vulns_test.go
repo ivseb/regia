@@ -121,7 +121,9 @@ func (c *confVulns) reads(t *testing.T) {
 		"/api/v1/devsecops/vuln/exceptions", "/api/v1/devsecops/vuln/statements", "/api/v1/devsecops/vuln/fixes", "/api/v1/devsecops/vuln/campaigns",
 		"/api/v1/devsecops/vuln/by-env", "/api/v1/devsecops/vuln/exposure", "/api/v1/devsecops/vuln/override-debts", "/api/v1/devsecops/vuln/prepare",
 		"/api/v1/devsecops/interventions", "/api/v1/devsecops/vuln/cves/" + c.sharedCVE, "/api/v1/devsecops/elements/" + c.assetKey + "/panel",
-		"/api/v1/devsecops/vuln/items/" + c.webFindID, "/api/v1/devsecops/fix-locks?service=mag-zeta-api"}
+		"/api/v1/devsecops/vuln/items/" + c.webFindID, "/api/v1/devsecops/fix-locks?service=mag-zeta-api",
+		"/api/v1/charts/data?source=vulnerabilities&measure=count&by=application", "/api/v1/charts/data?source=vulnerabilities&measure=age&by=month",
+		"/api/v1/charts/data?source=vulnerabilities&measure=count&by=severity&filter=" + c.webAppID() + "&pick=critical"}
 	for _, who := range []*user{a.dso, a.viewer} {
 		for _, r := range routes {
 			res := who.doRaw("GET", r, nil)
@@ -132,6 +134,7 @@ func (c *confVulns) reads(t *testing.T) {
 			}
 		}
 	}
+	c.charts(t)
 	for r, want := range map[string]string{"/vuln/cves": c.sharedCVE, "/vuln/cves/" + c.sharedCVE: c.webSvc} {
 		if res := a.dso.doRaw("GET", "/api/v1/devsecops"+r, nil); res.status != http.StatusOK || !strings.Contains(res.body, want) {
 			t.Errorf("%s: la CVE condivisa deve restare con «%s», stato %d", r, want, res.status)
@@ -143,6 +146,35 @@ func (c *confVulns) reads(t *testing.T) {
 	}
 	if res := a.dso.doRaw("GET", "/api/v1/devsecops/vuln/cves", nil); strings.Contains(res.body, c.onlyCVE) {
 		t.Errorf("elenco delle CVE: compare %s, presente solo nell'applicazione riservata", c.onlyCVE)
+	}
+}
+
+func (c *confVulns) webAppID() string {
+	return c.one("select application_element_id::text from findings where tenant_id = $1 and id::text = '" + c.webFindID + "'")
+}
+
+// charts: un grafico sulle vulnerabilità conta quelle che chi guarda può aprire, con ogni raggruppamento.
+func (c *confVulns) charts(t *testing.T) {
+	a := c.e.a
+	for _, by := range []string{"application", "severity", "team", "month"} {
+		url := "/api/v1/charts/data?source=vulnerabilities&measure=count&by=" + by
+		hidden, full := a.dso.do("GET", url, nil, http.StatusOK), a.rm.do("GET", url, nil, http.StatusOK)
+		sum := func(d map[string]any) (n float64) {
+			for _, g := range d["groups"].([]any) {
+				n += g.(map[string]any)["value"].(float64)
+			}
+			return n
+		}
+		// Il totale è quello dell'elenco delle vulnerabilità, per chi vede l'applicazione e per chi non la vede.
+		for who, d := range map[*user]map[string]any{a.dso: hidden, a.rm: full} {
+			want := who.do("GET", "/api/v1/devsecops/vuln/items", nil, http.StatusOK)["distinct"].(float64)
+			if d["total"].(float64) != want || sum(d) != want || len(d["items"].([]any)) != int(want) {
+				t.Errorf("per %s: totale %v, somma %v e %d voci, attese %v", by, d["total"], sum(d), len(d["items"].([]any)), want)
+			}
+		}
+		if hidden["total"].(float64) != 1 || full["total"].(float64) <= 1 {
+			t.Errorf("per %s: %v senza l'applicazione, %v con", by, hidden["total"], full["total"])
+		}
 	}
 }
 

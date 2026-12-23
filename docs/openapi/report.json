@@ -3013,6 +3013,9 @@
             },
             "type": "array"
           },
+          "mine": {
+            "type": "boolean"
+          },
           "program": {
             "oneOf": [
               {
@@ -3092,6 +3095,7 @@
           "key",
           "late",
           "milestones",
+          "mine",
           "program",
           "progress",
           "project_manager",
@@ -4701,6 +4705,9 @@
             },
             "type": "array"
           },
+          "mine": {
+            "type": "boolean"
+          },
           "out": {
             "items": {
               "type": "string"
@@ -4786,6 +4793,7 @@
           "key",
           "late",
           "milestones",
+          "mine",
           "out",
           "program",
           "progress",

@@ -1,6 +1,7 @@
 package report
 
 import (
+	"regia/internal/modules/report/charts"
 	"regia/internal/modules/report/core"
 	"regia/internal/modules/report/dashboard"
 	"regia/internal/modules/report/indicators"
@@ -70,12 +71,51 @@ var (
 // Tipi del pacchetto dashboard che il resto di Regia usa attraverso il modulo.
 type (
 	Filter    = dashboard.Filter
+	Home      = dashboard.Home
+	HomeInput = dashboard.HomeInput
 	PanelPref = dashboard.PanelPref
 )
 
 // Variabili del pacchetto dashboard che il resto di Regia usa attraverso il modulo.
 var (
-	Panels = dashboard.Panels
+	HomeViews = dashboard.HomeViews
+	Panels    = dashboard.Panels
+)
+
+// Costanti del pacchetto dashboard che il resto di Regia usa attraverso il modulo.
+const (
+	HomeRequests = dashboard.HomeRequests
+	HomeProjects = dashboard.HomeProjects
+	HomeReleases = dashboard.HomeReleases
+	HomeSecurity = dashboard.HomeSecurity
+)
+
+// Tipi del pacchetto charts che il resto di Regia usa attraverso il modulo.
+type (
+	ChartData   = charts.Data
+	ChartGroup  = charts.Group
+	ChartItem   = charts.Item
+	ChartOption = charts.Option
+	ChartSpec   = charts.Spec
+)
+
+// Costanti del pacchetto charts che il resto di Regia usa attraverso il modulo.
+const (
+	ChartByApplication         = charts.ByApplication
+	ChartByMonth               = charts.ByMonth
+	ChartBySeverity            = charts.BySeverity
+	ChartByTeam                = charts.ByTeam
+	ChartEarlierMonths         = charts.EarlierMonths
+	ChartMaxItems              = charts.MaxItems
+	ChartMeasureAge            = charts.MeasureAge
+	ChartSourceVulnerabilities = charts.SourceVulnerabilities
+)
+
+// Funzioni del pacchetto charts che il resto di Regia usa attraverso il modulo.
+var (
+	ChartFillMonths = charts.FillMonths
+	ChartMonthRange = charts.MonthRange
+	ChartMonthStart = charts.MonthStart
 )
 
 // Tipi del pacchetto portal che il resto di Regia usa attraverso il modulo.

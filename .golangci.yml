@@ -505,6 +505,12 @@ linters:
           allow:
             - regia/internal/modules/report/
             - regia/internal/modules/finance$ # Il cruscotto mostra il dettaglio economico solo a chi ha la lettura della finanza.
+        report-charts:
+          list-mode: lax
+          files: ["${base-path}/internal/modules/report/charts/*.go"]
+          deny: *moduleImports
+          allow:
+            - regia/internal/modules/report/
         report-portal:
           list-mode: lax
           files: ["${base-path}/internal/modules/report/portal/*.go"]

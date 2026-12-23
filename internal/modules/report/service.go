@@ -1,6 +1,7 @@
 package report
 
 import (
+	"regia/internal/modules/report/charts"
 	"regia/internal/modules/report/core"
 	"regia/internal/modules/report/dashboard"
 	"regia/internal/modules/report/indicators"
@@ -16,6 +17,7 @@ type (
 	indicatorsService = indicators.Service
 	dashboardService  = dashboard.Service
 	portalService     = portal.Service
+	chartsService     = charts.Service
 )
 
 // Service raccoglie le operazioni di questo pacchetto.
@@ -25,6 +27,7 @@ type Service struct {
 	*indicatorsService
 	*dashboardService
 	*portalService
+	*chartsService
 }
 
 // newService crea i servizi dei sottopacchetti dal basso verso l'alto e li riunisce.
@@ -35,5 +38,6 @@ func newService() *Service {
 	s.indicatorsService = indicators.New(s.coreService)
 	s.dashboardService = dashboard.New(s.coreService)
 	s.portalService = portal.New(s.coreService)
+	s.chartsService = charts.New(s.coreService)
 	return s
 }

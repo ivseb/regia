@@ -28,6 +28,7 @@ import (
 	governancehttp "regia/internal/api/governance"
 	grchttp "regia/internal/api/grc"
 	guidedhttp "regia/internal/api/guided"
+	homehttp "regia/internal/api/home"
 	importerhttp "regia/internal/api/importer"
 	knowledgehttp "regia/internal/api/knowledge"
 	oauthhttp "regia/internal/api/oauth"
@@ -284,6 +285,7 @@ func (s *Server) registerRemainingRoutes(mux *http.ServeMux) {
 	adminhttp.Register(mux, s.State)
 	platformhttp.Register(mux, s.State)
 	viewshttp.Register(mux, s.State)
+	homehttp.Register(mux, s.State)
 	devsecopshttp.Register(mux, s.State)
 	suppliershttp.Register(mux, s.State)
 	knowledgehttp.RegisterDetails(mux, s.State)

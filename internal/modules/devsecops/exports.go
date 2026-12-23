@@ -49,6 +49,8 @@ type (
 	StatementInput       = vulns.StatementInput
 	StepDoneInput        = vulns.StepDoneInput
 	VulnFilter           = vulns.VulnFilter
+	VulnGroup            = vulns.VulnGroup
+	VulnGrouping         = vulns.VulnGrouping
 	VulnItem             = vulns.VulnItem
 	VulnList             = vulns.VulnList
 	VulnPolicy           = vulns.VulnPolicy

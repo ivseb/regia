@@ -196,6 +196,15 @@ func TestProjectStep6(t *testing.T) {
 	if rowB == nil {
 		t.Fatalf("progetto B assente dalla mappa: %v", pf)
 	}
+	// Chi non guida il progetto B lo vede, ma non come suo; il suo project manager sì.
+	if rowB["mine"] != false {
+		t.Fatalf("il progetto B non è di chi amministra: %v", rowB["mine"])
+	}
+	for _, it := range pm2.do("GET", "/api/v1/projects/portfolio", nil, http.StatusOK)["projects"].([]any) {
+		if m := it.(map[string]any); m["key"] == bk && m["mine"] != true {
+			t.Fatalf("il progetto B è del suo project manager: %v", m["mine"])
+		}
+	}
 	sg := rowB["signals"].(map[string]any)
 	if sg["schedule"] != "amber" || sg["conflicts"] != "amber" || sg["scope"] != "none" || len(rowB["external"].([]any)) != 1 {
 		t.Fatalf("semafori del progetto B: %v", rowB)

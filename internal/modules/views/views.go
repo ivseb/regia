@@ -24,6 +24,9 @@ const (
 	// amministra.
 	ScopeTenant = "tenant"
 
+	// KindReport: la vista è un grafico; Settings ne tiene fonte, misura, raggruppamento e forma.
+	KindReport = "report"
+
 	maxSettings = 16 << 10
 	maxQuery    = 4000
 )
@@ -128,9 +131,9 @@ func validate(name, kind, query string, settings json.RawMessage) (json.RawMessa
 		return nil, engine.TooLong("name", 80, "il nome è obbligatorio (al massimo 80 caratteri)")
 	}
 	switch kind {
-	case "list", "table", "board":
+	case "list", "table", "board", KindReport:
 	default:
-		return nil, engine.InvalidValue("kind", "modalità non ammessa: lista, tabella o board")
+		return nil, engine.InvalidValue("kind", "modalità non ammessa: lista, tabella, board o grafico")
 	}
 	if len(query) > maxQuery || !utf8.ValidString(query) {
 		return nil, engine.InvalidValue("query", "query troppo lunga o non valida")

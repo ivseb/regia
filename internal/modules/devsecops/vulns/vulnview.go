@@ -49,6 +49,8 @@ type VulnFilter struct {
 	// Category: vuoto = le vulnerabilità delle librerie e delle immagini; code = segreti, errori nel codice e
 	// nella configurazione, licenze; una categoria precisa; all = tutto.
 	Category string
+	// SeenFrom e SeenTo: solo le vulnerabilità scoperte in questo intervallo [da, a); zero = nessun limite.
+	SeenFrom, SeenTo time.Time
 }
 
 // Where costruisce la clausola con i parametri numerati da first. forDashboard ignora stadio
@@ -116,7 +118,9 @@ func (b *whereBuilder) searchConds(member string) {
 	} else if fl.Team != "" {
 		cond = append(cond, "f.team_id::text = "+arg(fl.Team))
 	}
-	if engine.IsUUID(fl.Application) {
+	if fl.Application == "none" {
+		cond = append(cond, "f.application_element_id is null")
+	} else if engine.IsUUID(fl.Application) {
 		cond = append(cond, "f.application_element_id = "+arg(fl.Application)+"::uuid")
 	} else if fl.Application != "" {
 		cond = append(cond, "ae.id = (select element_ref_id("+arg(fl.Application)+"))")
@@ -134,6 +138,12 @@ func (b *whereBuilder) searchConds(member string) {
 	if c := strings.ToUpper(strings.TrimSpace(fl.CVE)); c != "" {
 		p := arg(c)
 		cond = append(cond, "(f.cve = "+p+" or "+p+" = any(f.aliases))")
+	}
+	if !fl.SeenFrom.IsZero() {
+		cond = append(cond, "f.first_seen >= "+arg(fl.SeenFrom)+"::timestamptz")
+	}
+	if !fl.SeenTo.IsZero() {
+		cond = append(cond, "f.first_seen < "+arg(fl.SeenTo)+"::timestamptz")
 	}
 	if fl.Mine && member != "" {
 		cond = append(cond, "f.assignee_id::text = "+arg(member))

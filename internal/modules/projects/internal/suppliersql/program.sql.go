@@ -63,17 +63,30 @@ func (q *Queries) Programs(ctx context.Context, includeClosed bool) ([]string, e
 }
 
 const projectManager = `-- name: ProjectManager :one
-select m.display_name from role_assignments sh
+select m.display_name, exists (select 1 from role_assignments o where o.tenant_id = sh.tenant_id and o.element_id = sh.element_id
+  and o.role_id = sh.role_id and o.member_id = $1::uuid)::boolean as mine
+from role_assignments sh
 join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id and r.key = 'project_manager'
 join members m on m.tenant_id = sh.tenant_id and m.id = sh.member_id
-where sh.element_id = $1 order by sh.created_at limit 1
+where sh.element_id = $2::uuid order by sh.created_at limit 1
 `
 
-func (q *Queries) ProjectManager(ctx context.Context, elementID *string) (string, error) {
-	row := q.db.QueryRow(ctx, projectManager, elementID)
-	var display_name string
-	err := row.Scan(&display_name)
-	return display_name, err
+type ProjectManagerParams struct {
+	MemberID  *string
+	ElementID string
+}
+
+type ProjectManagerRow struct {
+	DisplayName string
+	Mine        bool
+}
+
+// mine: anche la persona indicata è project manager del progetto, da sola o con altri.
+func (q *Queries) ProjectManager(ctx context.Context, arg ProjectManagerParams) (ProjectManagerRow, error) {
+	row := q.db.QueryRow(ctx, projectManager, arg.MemberID, arg.ElementID)
+	var i ProjectManagerRow
+	err := row.Scan(&i.DisplayName, &i.Mine)
+	return i, err
 }
 
 const setProgram = `-- name: SetProgram :exec

@@ -221,6 +221,7 @@ GET /api/v1/changes/settings	devsecops	inTenant	tenant-actor
 GET /api/v1/changes/{ref}	devsecops	inTenant	tenant-actor
 GET /api/v1/changes/{ref}/external-reports	devsecops	inTenant	tenant-actor
 GET /api/v1/changes/{ref}/verifications	devsecops	inTenant	tenant-actor
+GET /api/v1/charts/data	core	inTenant	tenant-actor
 GET /api/v1/conditions/common-facts	core	inTenant	tenant-actor
 GET /api/v1/conditions/facts	core	inTenant	tenant-actor
 GET /api/v1/config-audit	core	inTenant	tenant-actor
@@ -494,6 +495,7 @@ GET /api/v1/grc/rules	grc	inTenant	tenant-actor
 GET /api/v1/grc/scopes/{kind}/{target}	grc	inTenant	tenant-actor
 GET /api/v1/groups	core	inTenant	tenant-actor
 GET /api/v1/health	core	s.health	public
+GET /api/v1/home	core	inTenant	tenant-actor
 GET /api/v1/ict/applications/{ref}/providers	grc	inTenant	tenant-actor
 GET /api/v1/ict/contracts	grc	inTenant	tenant-actor
 GET /api/v1/ict/entities	grc	inTenant	tenant-actor
@@ -1626,6 +1628,7 @@ PUT /api/v1/grc/project-requirements/{ref}/links	grc	inTenant	tenant-actor
 PUT /api/v1/grc/requirements/{id}/applicability	grc	inTenant	tenant-actor
 PUT /api/v1/grc/rules	grc	inTenant	tenant-actor
 PUT /api/v1/grc/settings	grc	inTenant	tenant-actor
+PUT /api/v1/home	core	inTenant	tenant-actor
 PUT /api/v1/impacts/{id}/schedule	demand	inTenant	tenant-actor
 PUT /api/v1/import-profiles/{pid}	core	ad	tenant-admin
 PUT /api/v1/imports/{id}/mapping	core	ad	tenant-admin
