@@ -108,7 +108,8 @@ def run_people(ctx):
                 "email": email, "display_name": name, "member_type": kind, "mode": "create",
                 "role_ids": [role_id] if role_id else [], "group_ids": []})
             ctx.people[key] = made.get("member_id", "")
-            say(f"  creato {name} · {role or 'senza ruolo sull\'organizzazione'}")
+            label = role or "senza ruolo sull'organizzazione"
+            say(f"  creato {name} · {label}")
         for group in member_groups:
             if group in groups and ctx.people[key]:
                 api.call("POST", f"/admin/groups/{groups[group]}/members", {"member_id": ctx.people[key]}, soft=True)
