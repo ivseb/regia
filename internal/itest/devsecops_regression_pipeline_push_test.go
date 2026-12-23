@@ -74,6 +74,10 @@ func dsoPipelinePushCases() []dsoPipelinePushCase {
 			body: func(x *dsoPipelineRegressionTenant) map[string]any {
 				return map[string]any{"service": svc(x), "items": []any{map[string]any{"ref": "main", "kind": "branch", "state": "open", "default": true, "at": at}}}
 			}},
+		{route: "POST /api/v1/devsecops/external-services", metric: dsoPipelineCount("external_service_sightings"), allowed: http.StatusAccepted, foreign: http.StatusAccepted,
+			body: func(x *dsoPipelineRegressionTenant) map[string]any {
+				return map[string]any{"service": svc(x), "environment": "staging", "items": []any{map[string]any{"address": "login.example.com", "way": "call"}}}
+			}},
 		{route: "POST /api/v1/devsecops/findings", metric: dsoPipelineCount("code_scans"), allowed: http.StatusAccepted, foreign: http.StatusAccepted,
 			body: func(x *dsoPipelineRegressionTenant) map[string]any {
 				return map[string]any{"service": svc(x), "category": "secret", "branch": "main", "scanned_at": at,
