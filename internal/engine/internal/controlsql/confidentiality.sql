@@ -1,6 +1,8 @@
--- name: ConfVisible :one
-select coalesce((select conf_can_see(e.confidential_root_id, @member_id::uuid) or conf_shared_ok(e.shared_read, @member_id::uuid)
-    from elements e where e.id = @element_id::uuid), true)::bool;
+-- name: ConfHiddenAmong :many
+-- Le voci dell'elenco che la persona non vede perché riservate. La funzione si chiama solo per le riservate, che sono poche.
+select e.id::text from elements e
+where e.id = any(@ids::uuid[]) and e.confidential_root_id is not null
+  and not coalesce(conf_can_see(e.confidential_root_id, @member_id::uuid) or conf_shared_ok(e.shared_read, @member_id::uuid), true);
 
 -- name: ConfHiddenRoots :many
 select conf_hidden_roots(@member_id::uuid)::text;

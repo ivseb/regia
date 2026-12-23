@@ -3,9 +3,10 @@ select element_id::text as id from (
     select a.element_id, a.code from ext_application a union all select c.element_id, c.code from ext_capability c) x
     where lower(x.code) = lower(@code::text) limit 1;
 
--- name: IsElementParticipant :one
-select (exists (select 1 from elements where id = @element_id::uuid and (reporter_id = @member_id::uuid or assignee_id = @member_id::uuid))
-    or @element_id::uuid = any(signer_elements(@member_id::uuid)) or element_assigned(@element_id::uuid, @member_id::uuid))::boolean as ok;
+-- name: ParticipantAmong :many
+select e.id::text from elements e where e.id = any(@ids::uuid[])
+    and (e.reporter_id = @member_id::uuid or e.assignee_id = @member_id::uuid
+      or e.id = any(coalesce((select signer_elements(@member_id::uuid)), '{}')::uuid[]) or element_assigned(e.id, @member_id::uuid));
 
 -- name: IsElementTypeArchived :one
 select (archived_at is not null)::boolean as archived from element_types where id = @type_id::uuid;

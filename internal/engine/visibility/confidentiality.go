@@ -58,14 +58,6 @@ func confBypass(actor core.Actor) bool {
 	return actor.MemberID == "" || actor.Has("*") || actor.Has("tenant.admin") || actor.Has("audit.read")
 }
 
-// confVisible dice se l'attore può vedere l'elemento rispetto alla riservatezza.
-func (s *Service) confVisible(ctx context.Context, tx pgx.Tx, actor core.Actor, elementID string) (bool, error) {
-	if confBypass(actor) {
-		return true, nil
-	}
-	return controlsql.New(tx).ConfVisible(ctx, controlsql.ConfVisibleParams{ElementID: elementID, MemberID: actor.MemberID})
-}
-
 // ConfHidden restituisce le radici riservate che l'attore non vede (nil per chi vede tutto).
 // Si calcola una volta per ricerca: le richieste riservate sono poche.
 func ConfHidden(ctx context.Context, tx pgx.Tx, actor core.Actor) ([]string, error) {

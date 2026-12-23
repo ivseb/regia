@@ -102,31 +102,6 @@ func (s *Service) ScopeOf(ctx context.Context, tx pgx.Tx, actor core.Actor) (Spa
 	return sc, nil
 }
 
-// readBySpace applica la regola dello spazio alla lettura: ok = esito deciso dallo spazio
-// (concesso o negato), decided = false quando valgono le regole del tenant.
-func (s *Service) readBySpace(ctx context.Context, tx pgx.Tx, actor core.Actor, elementID string) (ok, decided bool, err error) {
-	if actor.Has("*") {
-		return true, true, nil
-	}
-	row, err := elementsql.New(tx).ElementSpaceAccess(ctx, elementsql.ElementSpaceAccessParams{
-		ElementID: elementID, MemberID: sqlval.OptionalString(actor.MemberID)})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, true, nil
-	}
-	if err != nil {
-		return false, true, err
-	}
-	restricted, perms := row.Restricted, row.Perms
-	r := rightsFrom(actor, restricted, perms)
-	switch {
-	case restricted:
-		return r.Read, true, nil
-	case r.Read && len(perms) > 0:
-		return true, true, nil
-	}
-	return false, false, nil
-}
-
 // WriteBySpace: scrittura secondo lo spazio. In uno spazio riservato serve un ruolo con
 // element.write sullo spazio (o "*"); in uno aperto basta la regola del tenant (canWrite) o
 // un ruolo di scrittura sullo spazio.

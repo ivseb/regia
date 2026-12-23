@@ -12,7 +12,6 @@ import (
 	"regia/internal/engine/core"
 	"regia/internal/engine/internal/fieldsql"
 	"regia/internal/platform/rbac"
-	"regia/internal/platform/sqlval"
 )
 
 // Lettura per tipo di elemento (rbac/reads.go, migrazione 0400).
@@ -133,12 +132,8 @@ func TypeReadSQL(a string, actor core.Actor, arg func(any) string) string {
 
 // TypeReadOK applica la lettura per tipo a un solo elemento.
 func (s *Service) TypeReadOK(ctx context.Context, tx pgx.Tx, actor core.Actor, elementID string) (bool, error) {
-	hidden := HiddenTypes(actor)
-	if len(hidden) == 0 {
-		return true, nil
-	}
-	return fieldsql.New(tx).ElementReadableForType(ctx, fieldsql.ElementReadableForTypeParams{
-		ElementID: elementID, Hidden: hidden, MemberID: sqlval.OptionalString(actor.MemberID)})
+	hidden, err := typeHiddenAmong(ctx, tx, actor, []string{elementID})
+	return len(hidden) == 0, err
 }
 
 // TypeRestricted dice se l'elemento esiste ma l'attore non lo legge solo per via del tipo: serve a

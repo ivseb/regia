@@ -116,32 +116,6 @@ func (s *Service) CatalogCodeID(ctx context.Context, tx pgx.Tx, code string) str
 	return id
 }
 
-// CanRead: con element.read si legge tutto il tenant (la visibilità per gruppi
-// arriverà con element_visibility); il richiedente del portale vede solo gli
-// elementi in cui è segnalatore o stakeholder.
-func (s *Service) CanRead(ctx context.Context, tx pgx.Tx, actor core.Actor, elementID string) (bool, error) {
-	// Riservatezza della singola richiesta (confidentiality.go): vale prima di ogni altro permesso.
-	if ok, err := s.confVisible(ctx, tx, actor, elementID); err != nil || !ok {
-		return false, err
-	}
-	// Lettura per tipo (type_reads.go): rischi, incidenti e fornitori hanno un permesso proprio.
-	if ok, err := s.TypeReadOK(ctx, tx, actor, elementID); err != nil || !ok {
-		return false, err
-	}
-	// Accesso per spazio (space_access.go): uno spazio riservato decide da solo, un ruolo
-	// sullo spazio concede la lettura anche senza element.read.
-	if ok, decided, err := s.readBySpace(ctx, tx, actor, elementID); err != nil || decided {
-		return ok, err
-	}
-	if actor.Has("element.read") {
-		return true, nil
-	}
-	if ok, err := s.readByUnit(ctx, tx, actor, elementID); err != nil || ok {
-		return ok, err
-	}
-	return elementsql.New(tx).IsElementParticipant(ctx, elementsql.IsElementParticipantParams{ElementID: elementID, MemberID: actor.MemberID})
-}
-
 // LockForWrite carica e blocca la riga dell'elemento, verificando lettura e scrittura.
 func (s *Service) LockForWrite(ctx context.Context, tx pgx.Tx, actor core.Actor, elementID string) (*core.Element, error) {
 	// Testuale come in Get: selectElement è il frammento condiviso, con il lock di riga.

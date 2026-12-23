@@ -247,6 +247,7 @@ var (
 	ElementRefVisible      = visibility.ElementRefVisible
 	GroupExists            = visibility.GroupExists
 	HasRole                = visibility.HasRole
+	HasRoleAmong           = visibility.HasRoleAmong
 	HasRoleWith            = visibility.HasRoleWith
 	IsBodyPerson           = visibility.IsBodyPerson
 	IsConfidential         = visibility.IsConfidential

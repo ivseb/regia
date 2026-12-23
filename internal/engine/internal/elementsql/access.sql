@@ -47,10 +47,10 @@ select (confidential_root_id is not null)::boolean as confidential from elements
 -- name: GroupExistsByID :one
 select exists (select 1 from groups where id::text = @id::text) as ok;
 
--- name: ReadByUnit :one
-select exists (select 1 from elements e where e.id = @element_id::uuid
+-- name: ReadableByUnit :many
+select e.id::text from elements e where e.id = any(@ids::uuid[])
     and (e.unit_id = any(@units::uuid[]) or e.shared_read && @reach::uuid[]
-      or (e.unit_id in (select id from org_units where visibility = 'open') and member_internal(@member_id::uuid)))) as ok;
+      or (e.unit_id in (select id from org_units where visibility = 'open') and member_internal(@member_id::uuid)));
 
 -- name: SpaceAccessRow :one
 select coalesce(settings->>'access' = 'restricted', false)::boolean as restricted, space_access(id, sqlc.narg(member_id)::uuid) as perms,
@@ -63,9 +63,15 @@ from spaces s
 where s.settings->>'access' = 'restricted'
    or exists (select 1 from role_assignments ra where ra.tenant_id = s.tenant_id and ra.space_id = s.id);
 
--- name: ElementSpaceAccess :one
-select coalesce(sp.settings->>'access' = 'restricted', false)::boolean as restricted, space_access(sp.id, sqlc.narg(member_id)::uuid) as perms
-from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = @element_id::uuid;
+-- name: ElementsSpaceAccess :many
+-- I permessi sullo spazio si calcolano una volta per spazio, non una volta per elemento.
+with wanted as (
+    select e.id, e.space_id from elements e where e.id = any(@ids::uuid[])
+), access as materialized (
+    select sp.id, coalesce(sp.settings->>'access' = 'restricted', false)::boolean as restricted, space_access(sp.id, sqlc.narg(member_id)::uuid) as perms
+    from spaces sp where sp.id in (select space_id from wanted)
+)
+select w.id::text as id, a.restricted, a.perms from wanted w join access a on a.id = w.space_id;
 
 -- name: ProgramAllowsEdit :one
 select program_allows_edit(@element_id::uuid, @member_id::uuid) as ok;

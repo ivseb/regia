@@ -9,24 +9,6 @@ import (
 	"context"
 )
 
-const elementReadableForType = `-- name: ElementReadableForType :one
-select coalesce((select t.key <> all($1::text[]) or element_involved(e.id, $2::uuid)
-    from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = $3::uuid), true)::boolean as readable
-`
-
-type ElementReadableForTypeParams struct {
-	Hidden    []string
-	MemberID  *string
-	ElementID string
-}
-
-func (q *Queries) ElementReadableForType(ctx context.Context, arg ElementReadableForTypeParams) (bool, error) {
-	row := q.db.QueryRow(ctx, elementReadableForType, arg.Hidden, arg.MemberID, arg.ElementID)
-	var readable bool
-	err := row.Scan(&readable)
-	return readable, err
-}
-
 const elementTagRows = `-- name: ElementTagRows :many
 select et.element_id, t.id as tag_id, t.name, coalesce(t.color, '') as color
 from element_tags et
@@ -214,6 +196,40 @@ func (q *Queries) StateOptionLabels(ctx context.Context) ([]StateOptionLabelsRow
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const typeHiddenAmong = `-- name: TypeHiddenAmong :many
+select e.id::text from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+where e.id = any($1::uuid[])
+  and case when t.key = any($2::text[]) then not coalesce(element_involved(e.id, $3::uuid), true) else false end
+`
+
+type TypeHiddenAmongParams struct {
+	Ids      []string
+	Hidden   []string
+	MemberID *string
+}
+
+// Le voci dell'elenco di un tipo nascosto in cui la persona non è coinvolta. Il «case» tiene l'ordine: senza, il
+// database cerca il coinvolgimento, che costa, anche per le voci di tutti gli altri tipi.
+func (q *Queries) TypeHiddenAmong(ctx context.Context, arg TypeHiddenAmongParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, typeHiddenAmong, arg.Ids, arg.Hidden, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var e_id string
+		if err := rows.Scan(&e_id); err != nil {
+			return nil, err
+		}
+		items = append(items, e_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

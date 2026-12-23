@@ -133,6 +133,38 @@ func (q *Queries) ConfGroupExists(ctx context.Context, id string) (bool, error) 
 	return exists, err
 }
 
+const confHiddenAmong = `-- name: ConfHiddenAmong :many
+select e.id::text from elements e
+where e.id = any($1::uuid[]) and e.confidential_root_id is not null
+  and not coalesce(conf_can_see(e.confidential_root_id, $2::uuid) or conf_shared_ok(e.shared_read, $2::uuid), true)
+`
+
+type ConfHiddenAmongParams struct {
+	Ids      []string
+	MemberID string
+}
+
+// Le voci dell'elenco che la persona non vede perché riservate. La funzione si chiama solo per le riservate, che sono poche.
+func (q *Queries) ConfHiddenAmong(ctx context.Context, arg ConfHiddenAmongParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, confHiddenAmong, arg.Ids, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var e_id string
+		if err := rows.Scan(&e_id); err != nil {
+			return nil, err
+		}
+		items = append(items, e_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const confHiddenRoots = `-- name: ConfHiddenRoots :many
 select conf_hidden_roots($1::uuid)::text
 `
@@ -300,21 +332,4 @@ from (select $1::uuid as id union all select id from d) x where e.id = x.id
 func (q *Queries) ConfUnmarkTree(ctx context.Context, elementID string) error {
 	_, err := q.db.Exec(ctx, confUnmarkTree, elementID)
 	return err
-}
-
-const confVisible = `-- name: ConfVisible :one
-select coalesce((select conf_can_see(e.confidential_root_id, $1::uuid) or conf_shared_ok(e.shared_read, $1::uuid)
-    from elements e where e.id = $2::uuid), true)::bool
-`
-
-type ConfVisibleParams struct {
-	MemberID  string
-	ElementID string
-}
-
-func (q *Queries) ConfVisible(ctx context.Context, arg ConfVisibleParams) (bool, error) {
-	row := q.db.QueryRow(ctx, confVisible, arg.MemberID, arg.ElementID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
 }

@@ -9,27 +9,39 @@ import (
 	"context"
 )
 
-const hasRole = `-- name: HasRole :one
-select exists (
-    select 1 from role_assignments sh
+const hasRoleAmong = `-- name: HasRoleAmong :many
+select distinct sh.element_id::text as id from role_assignments sh
     join roles r on r.tenant_id = sh.tenant_id and r.id = sh.role_id
-    where sh.element_id = $1::uuid and r.key = any($2::text[])
+    where sh.element_id = any($1::uuid[]) and r.key = any($2::text[])
       and assignment_active(sh.valid_from, sh.expires_at)
       and assignment_held(sh.member_id, sh.group_id, sh.holder_unit_id, $3::uuid)
-)
 `
 
-type HasRoleParams struct {
-	ElementID string
-	Roles     []string
-	MemberID  string
+type HasRoleAmongParams struct {
+	Ids      []string
+	Roles    []string
+	MemberID string
 }
 
-func (q *Queries) HasRole(ctx context.Context, arg HasRoleParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasRole, arg.ElementID, arg.Roles, arg.MemberID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+// Gli elementi dell'elenco su cui la persona ha, da sé o con un gruppo o un'unità, uno dei ruoli indicati.
+func (q *Queries) HasRoleAmong(ctx context.Context, arg HasRoleAmongParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, hasRoleAmong, arg.Ids, arg.Roles, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const roleCapabilities = `-- name: RoleCapabilities :many

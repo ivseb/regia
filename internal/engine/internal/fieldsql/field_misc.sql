@@ -22,9 +22,12 @@ select coalesce(string_agg(x.label, '; ' order by x.ord), '')::text as label fro
     left join roles r on r.key = k.key
 ) x;
 
--- name: ElementReadableForType :one
-select coalesce((select t.key <> all(@hidden::text[]) or element_involved(e.id, sqlc.narg(member_id)::uuid)
-    from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id where e.id = @element_id::uuid), true)::boolean as readable;
+-- name: TypeHiddenAmong :many
+-- Le voci dell'elenco di un tipo nascosto in cui la persona non è coinvolta. Il «case» tiene l'ordine: senza, il
+-- database cerca il coinvolgimento, che costa, anche per le voci di tutti gli altri tipi.
+select e.id::text from elements e join element_types t on t.tenant_id = e.tenant_id and t.id = e.type_id
+where e.id = any(@ids::uuid[])
+  and case when t.key = any(@hidden::text[]) then not coalesce(element_involved(e.id, sqlc.narg(member_id)::uuid), true) else false end;
 
 -- name: ElementTypeIDsByKeys :many
 select id from element_types where key = any(@keys::text[]);

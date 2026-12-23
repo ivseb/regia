@@ -87,23 +87,6 @@ func (q *Queries) InsertElement(ctx context.Context, arg InsertElementParams) er
 	return err
 }
 
-const isElementParticipant = `-- name: IsElementParticipant :one
-select (exists (select 1 from elements where id = $1::uuid and (reporter_id = $2::uuid or assignee_id = $2::uuid))
-    or $1::uuid = any(signer_elements($2::uuid)) or element_assigned($1::uuid, $2::uuid))::boolean as ok
-`
-
-type IsElementParticipantParams struct {
-	ElementID string
-	MemberID  string
-}
-
-func (q *Queries) IsElementParticipant(ctx context.Context, arg IsElementParticipantParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isElementParticipant, arg.ElementID, arg.MemberID)
-	var ok bool
-	err := row.Scan(&ok)
-	return ok, err
-}
-
 const isElementTypeArchived = `-- name: IsElementTypeArchived :one
 select (archived_at is not null)::boolean as archived from element_types where id = $1::uuid
 `
@@ -163,6 +146,37 @@ func (q *Queries) NextSpaceNumber(ctx context.Context, arg NextSpaceNumberParams
 	var i NextSpaceNumberRow
 	err := row.Scan(&i.ID, &i.AssignedNumber)
 	return i, err
+}
+
+const participantAmong = `-- name: ParticipantAmong :many
+select e.id::text from elements e where e.id = any($1::uuid[])
+    and (e.reporter_id = $2::uuid or e.assignee_id = $2::uuid
+      or e.id = any(coalesce((select signer_elements($2::uuid)), '{}')::uuid[]) or element_assigned(e.id, $2::uuid))
+`
+
+type ParticipantAmongParams struct {
+	Ids      []string
+	MemberID string
+}
+
+func (q *Queries) ParticipantAmong(ctx context.Context, arg ParticipantAmongParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, participantAmong, arg.Ids, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var e_id string
+		if err := rows.Scan(&e_id); err != nil {
+			return nil, err
+		}
+		items = append(items, e_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateElementContent = `-- name: UpdateElementContent :exec

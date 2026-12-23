@@ -53,26 +53,46 @@ func (q *Queries) ElementAssignedCan(ctx context.Context, arg ElementAssignedCan
 	return ok, err
 }
 
-const elementSpaceAccess = `-- name: ElementSpaceAccess :one
-select coalesce(sp.settings->>'access' = 'restricted', false)::boolean as restricted, space_access(sp.id, $1::uuid) as perms
-from elements e join spaces sp on sp.tenant_id = e.tenant_id and sp.id = e.space_id where e.id = $2::uuid
+const elementsSpaceAccess = `-- name: ElementsSpaceAccess :many
+with wanted as (
+    select e.id, e.space_id from elements e where e.id = any($1::uuid[])
+), access as materialized (
+    select sp.id, coalesce(sp.settings->>'access' = 'restricted', false)::boolean as restricted, space_access(sp.id, $2::uuid) as perms
+    from spaces sp where sp.id in (select space_id from wanted)
+)
+select w.id::text as id, a.restricted, a.perms from wanted w join access a on a.id = w.space_id
 `
 
-type ElementSpaceAccessParams struct {
-	MemberID  *string
-	ElementID string
+type ElementsSpaceAccessParams struct {
+	Ids      []string
+	MemberID *string
 }
 
-type ElementSpaceAccessRow struct {
+type ElementsSpaceAccessRow struct {
+	ID         string
 	Restricted bool
 	Perms      []string
 }
 
-func (q *Queries) ElementSpaceAccess(ctx context.Context, arg ElementSpaceAccessParams) (ElementSpaceAccessRow, error) {
-	row := q.db.QueryRow(ctx, elementSpaceAccess, arg.MemberID, arg.ElementID)
-	var i ElementSpaceAccessRow
-	err := row.Scan(&i.Restricted, &i.Perms)
-	return i, err
+// I permessi sullo spazio si calcolano una volta per spazio, non una volta per elemento.
+func (q *Queries) ElementsSpaceAccess(ctx context.Context, arg ElementsSpaceAccessParams) ([]ElementsSpaceAccessRow, error) {
+	rows, err := q.db.Query(ctx, elementsSpaceAccess, arg.Ids, arg.MemberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ElementsSpaceAccessRow{}
+	for rows.Next() {
+		var i ElementsSpaceAccessRow
+		if err := rows.Scan(&i.ID, &i.Restricted, &i.Perms); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const groupExistsByID = `-- name: GroupExistsByID :one
@@ -307,29 +327,42 @@ func (q *Queries) ProgramAllowsEdit(ctx context.Context, arg ProgramAllowsEditPa
 	return ok, err
 }
 
-const readByUnit = `-- name: ReadByUnit :one
-select exists (select 1 from elements e where e.id = $1::uuid
+const readableByUnit = `-- name: ReadableByUnit :many
+select e.id::text from elements e where e.id = any($1::uuid[])
     and (e.unit_id = any($2::uuid[]) or e.shared_read && $3::uuid[]
-      or (e.unit_id in (select id from org_units where visibility = 'open') and member_internal($4::uuid)))) as ok
+      or (e.unit_id in (select id from org_units where visibility = 'open') and member_internal($4::uuid)))
 `
 
-type ReadByUnitParams struct {
-	ElementID string
-	Units     []string
-	Reach     []string
-	MemberID  string
+type ReadableByUnitParams struct {
+	Ids      []string
+	Units    []string
+	Reach    []string
+	MemberID string
 }
 
-func (q *Queries) ReadByUnit(ctx context.Context, arg ReadByUnitParams) (bool, error) {
-	row := q.db.QueryRow(ctx, readByUnit,
-		arg.ElementID,
+func (q *Queries) ReadableByUnit(ctx context.Context, arg ReadableByUnitParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, readableByUnit,
+		arg.Ids,
 		arg.Units,
 		arg.Reach,
 		arg.MemberID,
 	)
-	var ok bool
-	err := row.Scan(&ok)
-	return ok, err
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var e_id string
+		if err := rows.Scan(&e_id); err != nil {
+			return nil, err
+		}
+		items = append(items, e_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const roleLosers = `-- name: RoleLosers :many
