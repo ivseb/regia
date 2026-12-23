@@ -44,4 +44,5 @@ export default {
   "projects.piano.barAria": "{title}: dal {from} al {to}, {what}",
   "projects.piano.barTitle": "{key} · {title} · {state}\ndal {from} al {to} · avanzamento {pct}%",
   "projects.piano.dragLabel": "{from} – {to} · {days} g",
+  "projects.piano.proposeNo": "Questo work package non ha un passaggio con cui proporlo.",
 } satisfies Source;

@@ -424,10 +424,27 @@ export function renamePhase(d: Definition, from: string, to: string) {
     t.from = t.from.map((f) => (eq(f, from) ? to : f));
     if (eq(t.to, from)) t.to = to;
   }
+  for (const g of d.gates ?? []) if (g.condition) g.condition = renameInCondition(g.condition, from, to);
+  for (const t of d.transitions) if (t.when) t.when = renameInCondition(t.when, from, to);
   for (const r of d.rules ?? []) {
     const [ev, ph] = splitOn(r.on);
     if (ph && eq(ph, from)) r.on = `${ev}:${to}`;
+    if (r.when) r.when = renameInCondition(r.when, from, to);
+    for (const a of r.actions) {
+      if (a.when) a.when = renameInCondition(a.when, from, to);
+      if (a.kind === "set_phase" && a.params?.phase && eq(a.params.phase, from)) a.params.phase = to;
+    }
   }
+}
+
+/** Una condizione che confronta la fase («state: Approvazione») con il nome nuovo; il resto resta com'è. */
+export function renameInCondition(src: string, from: string, to: string): string {
+  const clause = /(\b(?:state|stato|fase)\s*:\s*)((?:"[^"]*"|[^\s,"]+)(?:\s*,\s*(?:"[^"]*"|[^\s,"]+))*)/giu;
+  return src.replace(
+    clause,
+    (_, key: string, values: string) =>
+      key + values.replace(/"[^"]*"|[^\s,"]+/gu, (v) => (eq(v.replaceAll('"', ""), from) ? quoteValue(to) : v)),
+  );
 }
 
 /** Toglie una fase con i passaggi che arrivano lì e le partenze da lì. */

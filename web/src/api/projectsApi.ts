@@ -5,7 +5,7 @@
 // dipendenze bloccate, budget, scostamenti dalla baseline) li calcola il server con una sola
 // funzione: qui si mostrano. La baseline è immutabile: la prima la fissa il PM, le altre nascono
 // da una change request approvata.
-import { call, type Element, q } from "./";
+import { api, call, type Element, q } from "./";
 import { tr } from "../i18n/core";
 
 /** Chiave del modello di piano: i quattro di sistema o uno dell'organizzazione (Configurazione → Modelli di piano). */
@@ -105,6 +105,8 @@ export type PlanItem = {
   parent_id: string | null;
   state: string;
   state_category: string;
+  /** Work package non ancora accettato: da proporre a chi lo realizza, o già proposto. */
+  offer?: "to_propose" | "proposed";
   start: string | null;
   end: string | null;
   delivery_mode: DeliveryMode | null;
@@ -1103,3 +1105,11 @@ export type DecisionRoute = {
     gap: boolean;
   }[];
 };
+
+/** Propone un work package a chi lo realizza: il passaggio in avanti del suo processo, comunque si chiami. */
+export async function propose(id: string) {
+  const { transitions } = await api.element(id);
+  const next = transitions.find((x) => x.forward) ?? transitions[0];
+  if (!next) throw new Error(tr("projects.piano.proposeNo"));
+  return api.transition(id, next.to);
+}

@@ -11,6 +11,7 @@ import {
   type Problem,
   type VersionInfo,
 } from "../../api";
+import { typeOn } from "../../modules";
 import { PageHeader, useMe } from "../../shell";
 import { managesAll } from "../../api/ownersApi";
 import { OwnerLine } from "../../components/OwnersUi";
@@ -88,6 +89,8 @@ export function Processes() {
   const nav = useNavigate();
   const list = useQuery({ queryKey: ["processes"], queryFn: api.processes });
   const me = useMe();
+  // I processi dei moduli spenti restano salvati ma non servono a nessuno finché il modulo non si riaccende.
+  const shown = (list.data?.items ?? []).filter((p) => typeOn(me.data, p.type));
   // Creare e importare processi: chi gestisce tutti i processi. Chi ha una delega su alcuni li vede tutti
   // ma apre e modifica solo i suoi (can_edit).
   const canAll = managesAll(me.data, "processes");
@@ -171,7 +174,7 @@ export function Processes() {
           ))}
         </div>
       )}
-      {mappa && list.data && <ProcessMap items={list.data.items} />}
+      {mappa && list.data && <ProcessMap items={shown} />}
       <div className={`overflow-x-auto px-4 pb-8 md:px-7 ${mappa ? "hidden" : ""}`}>
         <table className="w-full min-w-[720px] border-collapse tabular">
           <thead>
@@ -197,7 +200,7 @@ export function Processes() {
             </tr>
           </thead>
           <tbody>
-            {list.data?.items.map((p) => {
+            {shown.map((p) => {
               const cur = p.versions.find((v) => v.status === "published");
               const draft = p.versions.find((v) => v.status === "draft");
               const total = p.versions.reduce((n, v) => n + v.elements, 0);
@@ -248,7 +251,11 @@ export function Processes() {
                       </Link>
                     )}
                   </td>
-                  <td className="px-3 py-2.5">{p.type_name}</td>
+                  <td className="px-3 py-2.5">
+                    <Link to="/settings/elements/$type" params={{ type: p.type }} className="text-accent">
+                      {p.type_name}
+                    </Link>
+                  </td>
                   <td className="px-3 py-2.5 text-right font-mono text-[12px]">{p.priority}</td>
                   <td className="px-3 py-2.5 text-[12.5px]" title={p.applies_when || undefined}>
                     <Frase p={p} />
@@ -269,7 +276,7 @@ export function Processes() {
                 </tr>
               );
             })}
-            {list.data && list.data.items.length === 0 && (
+            {list.data && shown.length === 0 && (
               <tr>
                 <td colSpan={6} className="py-8">
                   <EmptyState

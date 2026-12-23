@@ -453,7 +453,7 @@ export function ElementPage({
     noReviews,
   ).filter(({ key }) => {
     if (key === "documents") return moduleOn(me.data, "knowledge");
-    if (key === "status" || key === "assessments") return moduleOn(me.data, "demand");
+    if (key === "status" || key === "assessments") return moduleOn(me.data, "demand") || moduleOn(me.data, "projects");
     if (key === "production" || key === "gate") return moduleOn(me.data, "devsecops");
     return true;
   });

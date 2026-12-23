@@ -147,6 +147,16 @@ export function ConfigHome() {
                     <span className="text-[12.5px] text-muted">{t("settings.homeSetup.ingresso")}</span>
                   </Link>
                 )}
+                {all.some((e) => e.id === "elements") && (
+                  <Link
+                    to="/settings/elements"
+                    className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"
+                    data-testid="ingresso-elementi"
+                  >
+                    <span className="text-[16px] font-bold">{t("elementPanel.home.title")}</span>
+                    <span className="text-[12.5px] text-muted">{t("elementPanel.home.entry")}</span>
+                  </Link>
+                )}
                 <Link
                   to="/process-map"
                   className="flex min-h-11 flex-col gap-1 border border-hair p-3 text-fg no-underline hover:border-rule hover:text-accent"

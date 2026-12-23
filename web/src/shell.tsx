@@ -1462,7 +1462,7 @@ function PageEnter({ path, children }: { path: string; children: ReactNode }) {
 /** Pagine con azioni dedicate sul telefono. */
 const MOBILE_CREATE_EXCLUDED = ["/crisis", "/e", "/settings", "/delivery/board", "/portal"];
 
-const MODULE_NAMES: Record<ModuleKey, Key> = {
+export const MODULE_NAMES: Record<ModuleKey, Key> = {
   demand: "shell.module.demand",
   projects: "shell.module.projects",
   work: "shell.module.work",

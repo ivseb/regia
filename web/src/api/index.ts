@@ -4,6 +4,7 @@ import { oidcApi, readMe } from "./authApi";
 import { ApiError, call, q } from "../http";
 export { ApiError, call, q, queryString } from "../http";
 import type { QDefinition, QEvaluation } from "../lib/condition";
+import type { VersionChanges } from "./elementPanelApi";
 import type { FieldView } from "./fieldsApi";
 import type { Confidentiality } from "./confidentialityApi";
 
@@ -583,6 +584,10 @@ export type ProcessInfo = {
   can_edit?: boolean;
   current?: Definition;
   draft?: Definition;
+  /** Dati, blocchi e legami che entrano in vigore con la bozza. */
+  /** Le fasi del percorso in vigore, in ordine (solo nell'elenco). */
+  phases?: string[];
+  draft_changes?: VersionChanges;
   draft_problems?: Problem[];
   warnings?: string[];
 };
@@ -2278,6 +2283,10 @@ export type FactInfo = {
   source: "base" | "module" | "field" | "role" | "element" | "question";
   /** Fuori contesto (es. un ruolo che nessun elemento del tipo usa): si vede in modalità avanzata. */
   advanced?: boolean;
+  /** Lo scrive una persona: si può chiedere come obbligatorio. */
+  input?: boolean;
+  /** Lo alimenta un modulo spento. */
+  off?: boolean;
 };
 export type ActionField = { key: string; name: string; kind: string; required?: boolean; help?: string };
 export type ActionSchema = {
@@ -2286,6 +2295,8 @@ export type ActionSchema = {
   description?: string;
   fields: ActionField[];
   one_of?: string[];
+  /** È di un modulo spento: non ha effetto. */
+  off?: boolean;
 };
 export type NamedKey = { key: string; name: string };
 export type PolicyInfo = { id: string; name: string; stage: string; type?: string; outcomes: Record<string, string> };
@@ -2313,6 +2324,8 @@ export type ProcessMeta = {
   templates?: string[];
   /** Che cosa può essere una fase di questo tipo per il programma; names = nomi di fase da cui si ricava se nessuna lo dichiara. */
   meanings?: { key: string; names: string[] }[];
+  /** Fasi che il programma cerca per nome: non si rinominano e non si tolgono. */
+  fixed_phases?: string[];
 };
 export type MetaField = { key: string; name: string; kind: string; multi?: boolean };
 export type DateSourceInfo = { key: string; name: string; source: "base" | "field" | "module" };

@@ -100,10 +100,12 @@ test("«Cosa vuoi fare?» mostra solo ciò che la persona può fare", () => {
   assert.ok(!proc.includes("persona"));
   assert.ok(!proc.includes("comitato"));
 
-  // Un modulo spento toglie le sue domande (le valutazioni stanno nella domanda).
+  // Un modulo spento toglie le sue domande; ciò che serve a più moduli resta finché uno di loro è acceso.
   const withoutQuestion = ids(whatToDo(me(["*"], { demand: false })));
   assert.ok(!withoutQuestion.includes("azDomanda"));
-  assert.ok(!withoutQuestion.includes("comitato"));
+  assert.ok(withoutQuestion.includes("comitato"));
+  const noCommittees = me(["*"], { demand: false, projects: false, devsecops: false, grc: false });
+  assert.ok(!ids(whatToDo(noCommittees)).includes("comitato"));
   assert.ok(withoutQuestion.includes("persona"));
 
   // La domanda porta alla scheda giusta, con l'aiuto quando il link da solo non basta.

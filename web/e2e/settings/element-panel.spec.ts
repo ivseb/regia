@@ -1,0 +1,196 @@
+// Pannello di un elemento (Configurazione → Come funzionano gli elementi): percorso, dati e legami si
+// cambiano nello stesso punto e valgono insieme. Ogni prova lavora in un'organizzazione propria.
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { createRequire } from "node:module";
+import { apiAs, call, createTenant, expectNoHorizontalScroll, login } from "../fixtures";
+import { addPerson } from "../sdlc-regulated-helpers";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+test.use({ bypassCSP: true });
+
+type Play = Parameters<typeof apiAs>[0];
+
+async function ownOrg(playwright: Play, baseURL: string): Promise<{ slug: string; req: APIRequestContext }> {
+  const root = await apiAs(playwright, baseURL, "admin");
+  const slug = `pan-${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+  await createTenant(root.req, "Org pannello " + slug, slug);
+  await root.req.dispose();
+  const { req } = await apiAs(playwright, baseURL, "admin", slug);
+  return { slug, req };
+}
+
+async function seriousIssues(page: Page): Promise<string[]> {
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async () => {
+    // @ts-expect-error axe è globale dopo addScriptTag
+    const r = await window.axe.run(document.querySelector("main") ?? document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    });
+    return r.violations
+      .filter((v: { impact: string }) => v.impact === "serious" || v.impact === "critical")
+      .map((v: { id: string; nodes: { target: string[] }[] }) => `${v.id}: ${v.nodes[0].target}`);
+  });
+}
+
+const bar = (page: Page) => page.getByTestId("barra-modifiche");
+const phase = (page: Page, name: string) => page.getByTestId("fase").filter({ hasText: name });
+const tab = (page: Page, name: string) =>
+  page.getByRole("group", { name: "Viste" }).getByRole("button", { name: new RegExp("^" + name) });
+
+test("percorso e dati: una fase nuova, un dato obbligatorio lì e la rinomina valgono insieme", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { slug, req } = await ownOrg(playwright, baseURL!);
+  await call(req, "POST", "/api/v1/teams", { name: "Web" });
+  const made = await call(req, "POST", "/api/v1/work/spaces/WEB/items", { type: "epic", title: "Epic di prima" });
+  const old = (await call(req, "GET", `/api/v1/elements/${made.key}`)).element;
+  await login(page, "admin", slug);
+  await page.goto("/settings/elements");
+  await page.getByTestId("elemento-epic").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Come funziona l'epic");
+  // Guardare non è cambiare: senza modifiche la barra non c'è.
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.getByTestId("fase").first()).toBeVisible();
+  const names = await page.getByTestId("fase").allInnerTexts();
+  const first = names[0].split("\n")[0];
+
+  await page
+    .getByRole("button", { name: /^Aggiungi una fase tra/ })
+    .first()
+    .click();
+  await page.getByLabel("Nome della fase").fill("In attesa");
+  await page.getByRole("button", { name: "Fatto", exact: true }).click();
+  await expect(phase(page, "In attesa")).toHaveAttribute("aria-pressed", "true");
+  await expect(phase(page, first)).toBeVisible();
+
+  // Il dato si crea dalla fase che lo chiede ed è già obbligatorio da lì.
+  await page.getByRole("button", { name: "+ Chiedi un dato" }).click();
+  await page.getByRole("button", { name: "+ Crea un dato nuovo" }).click();
+  await page.getByLabel("Nome del dato").fill("Motivo dell'attesa");
+  await expect(
+    page.getByTestId("dato").filter({ hasText: "Motivo dell'attesa" }).or(page.getByText("In attesa»")),
+  ).not.toHaveCount(0);
+
+  await tab(page, "Percorso").click();
+  await phase(page, first).click();
+  await page.getByRole("button", { name: "Rinomina" }).click();
+  await page.getByLabel("Nome della fase").fill("Da iniziare");
+  await page.getByRole("button", { name: "Fatto", exact: true }).click();
+  await expect(bar(page)).toContainText("modifiche non ancora in vigore");
+
+  // Finché non si mette in vigore non cambia niente; la bozza resta anche ricaricando.
+  const before = await call(req, "GET", `/api/v1/elements/${old.id}`);
+  expect(before.element.state).toBe(first);
+  await page.reload();
+  await expect(phase(page, "Da iniziare")).toBeVisible();
+
+  await bar(page).getByRole("button", { name: "Metti in vigore" }).click();
+  await expect(bar(page)).toContainText("Le nuove regole sono in vigore.");
+  const after = await call(req, "GET", `/api/v1/elements/${old.id}`);
+  expect(after.element.state).toBe("Da iniziare");
+  const fields = await call(req, "GET", "/api/v1/types/epic/fields");
+  const added = fields.items.find((f: { name: string }) => f.name === "Motivo dell'attesa");
+  expect(added.required_from).toBe("In attesa");
+  await req.dispose();
+});
+
+test("una fase tolta sposta ciò che si trova lì e «Torna com'era» annulla tutto", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { slug, req } = await ownOrg(playwright, baseURL!);
+  await login(page, "admin", slug);
+  await page.goto("/settings/elements/business_request?phase=Triage");
+  await expect(page.getByTestId("fase").first()).toBeVisible();
+  const count = await page.getByTestId("fase").count();
+  await page.getByRole("button", { name: "Togli", exact: true }).first().click();
+  const ask = page.getByRole("group", { name: "Togli la fase" });
+  await expect(ask).toContainText("Dove spostiamo ciò che si trova qui");
+  await ask.getByRole("button", { name: "Togli la fase" }).click();
+  await expect(page.getByTestId("fase")).toHaveCount(count - 1);
+  await expect(bar(page)).toBeVisible();
+  await bar(page).getByRole("button", { name: "Torna com'era" }).click();
+  await expect(page.getByTestId("fase")).toHaveCount(count);
+  await expect(bar(page)).toHaveCount(0);
+  await req.dispose();
+});
+
+test("legami: si accendono da qui, e un modulo spento toglie i suoi elementi e i suoi legami", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { slug, req } = await ownOrg(playwright, baseURL!);
+  await login(page, "admin", slug);
+  await page.goto("/settings/elements/project?tab=links");
+  const wait = page.getByRole("checkbox", { name: /^Il progetto entra in .* solo quando il work package/ });
+  await expect(wait).not.toBeChecked();
+  await wait.check();
+  await bar(page).getByRole("button", { name: "Metti in vigore" }).click();
+  await expect(bar(page)).toContainText("in vigore.");
+  const links = await call(req, "GET", "/api/v1/element-links");
+  const saved = links.items.find((l: { kind: string; from: string }) => l.kind === "wait" && l.from === "project");
+  expect(saved.enabled).toBe(true);
+  expect(await seriousIssues(page)).toEqual([]);
+
+  await call(req, "PUT", "/api/v1/tenant/modules", { modules: { projects: false } });
+  await page.goto("/settings/elements");
+  await expect(page.getByTestId("elemento-business_request")).toBeVisible();
+  await expect(page.getByTestId("elemento-project")).toHaveCount(0);
+  await page.goto("/settings/elements/business_request?tab=links");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Come funziona la richiesta");
+  await expect(page.getByText("Con: Progetto")).toHaveCount(0);
+  await req.dispose();
+});
+
+test("al telefono il pannello sta nello schermo", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page, "admin");
+  for (const path of [
+    "/settings/elements",
+    "/settings/elements/business_request?phase=Approvazione",
+    "/settings/elements/business_request?tab=data",
+    "/settings/elements/business_request?tab=links",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    expect(await seriousIssues(page), path).toEqual([]);
+  }
+});
+
+test("chi configura solo i processi legge i dati senza cambiarli, chi non configura legge a chi serve la pagina", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { slug, req } = await ownOrg(playwright, baseURL!);
+  for (const [who, role] of [
+    ["dev", "process_admin"],
+    ["lead", "viewer"],
+  ])
+    await addPerson(req, `${who}@demo.test`, who, [role]);
+
+  await login(page, "dev", slug);
+  await page.goto("/settings/elements/epic");
+  await phase(page, "In corso").click();
+  await expect(page.getByRole("button", { name: "Rinomina" })).toBeVisible();
+  await tab(page, "Dati").click();
+  await expect(page.getByRole("heading", { name: "Di base" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "+ Aggiungi un dato" })).toHaveCount(0);
+
+  // Una fase che il programma cerca per nome si legge, ma non si rinomina.
+  await page.goto("/settings/elements/change");
+  await expect(phase(page, "Registrato")).toBeVisible();
+  await expect(page.getByText("Questa fase la usa il programma")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rinomina" })).toHaveCount(0);
+
+  await login(page, "lead", slug);
+  await page.goto("/settings/elements/epic");
+  await expect(page.getByText("Questa pagina serve a chi configura i processi.")).toBeVisible();
+  await expect(page.getByText("operazione non consentita")).toHaveCount(0);
+  await req.dispose();
+});

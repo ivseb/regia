@@ -9,7 +9,6 @@ import { takeRemedy, remedyTarget } from "../../components/Remedy";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../api";
 import * as cal from "../../lib/calendar";
 import {
   projectKeys,
@@ -18,6 +17,7 @@ import {
   type Phase,
   type PlanItem,
   type ProjectPlan,
+  propose,
 } from "../../api/projectsApi";
 import { PageHeader } from "../../shell";
 import { EntitySelect } from "../../components/select";
@@ -488,8 +488,7 @@ function Gantt({
   }
 
   function involve(it: PlanItem) {
-    if (it.team_id || it.assignee_id || it.supplier_id)
-      run(() => api.transition(it.id, "Proposto")); // i18n-ok: nome di stato del processo
+    if (it.team_id || it.assignee_id || it.supplier_id) run(() => propose(it.id));
     else setInvolving(it.id);
   }
 
@@ -733,7 +732,7 @@ function LabelCell(p: LabelProps) {
   const lockText = lock
     ? t(lock === "epic" ? "projects.planMode.lockedEpic" : "projects.planMode.lockedActivities")
     : "";
-  const planned = it.state === "Da pianificare"; // i18n-ok: nome di stato del processo
+  const planned = it.offer === "to_propose";
   return (
     <div className="relative flex flex-col justify-center gap-1 border-b border-hair/60 px-3" style={{ height: H.wp }}>
       {title}
@@ -916,7 +915,7 @@ function InvolveForm(p: LabelProps & { it: PlanItem }) {
           p.setInvolving(null);
           p.run(async () => {
             await projectsApi.updateItem(p.it.id, { team_id: team });
-            await api.transition(p.it.id, "Proposto"); // i18n-ok: nome di stato del processo
+            await propose(p.it.id);
           });
         }}
       >

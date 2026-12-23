@@ -47,4 +47,5 @@ export default {
   "projects.piano.barAria": "{title}: from {from} to {to}, {what}",
   "projects.piano.barTitle": "{key} · {title} · {state}\nfrom {from} to {to} · progress {pct}%",
   "projects.piano.dragLabel": "{from} – {to} · {days} d",
+  "projects.piano.proposeNo": "This work package has no step to propose it.",
 } satisfies Translation<typeof it>;

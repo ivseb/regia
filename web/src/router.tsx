@@ -956,7 +956,33 @@ const typesConfigRoute = createRoute({
   component: TypesConfig,
 });
 export { typesConfigRoute };
-const elementRoutes = [elementRoute, requestPageRoute, fieldsConfigRoute, typesConfigRoute];
+// Configurazione → Come funzionano gli elementi: percorso, dati e legami di ogni elemento in un punto solo.
+const ElementsHome = lazyRouteComponent(() => import("./pages/elementPanel/ElementsHome"), "ElementsHome");
+const elementsHomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/elements",
+  component: ElementsHome,
+});
+const ElementPanel = lazyRouteComponent(() => import("./pages/elementPanel/ElementPanel"), "ElementPanel");
+const elementPanelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/elements/$type",
+  validateSearch: (s: Record<string, unknown>): { tab?: "data" | "links"; phase?: string; process?: string } => ({
+    tab: s.tab === "data" || s.tab === "links" ? s.tab : undefined,
+    phase: typeof s.phase === "string" && s.phase ? s.phase : undefined,
+    process: typeof s.process === "string" && s.process ? s.process : undefined,
+  }),
+  component: ElementPanel,
+});
+export { elementPanelRoute };
+const elementRoutes = [
+  elementRoute,
+  requestPageRoute,
+  fieldsConfigRoute,
+  typesConfigRoute,
+  elementsHomeRoute,
+  elementPanelRoute,
+];
 
 // Work management: board dei team, backlog e sprint, il mio lavoro.
 // Le pagine si caricano alla prima visita; lo spazio scelto e i filtri stanno nella query.

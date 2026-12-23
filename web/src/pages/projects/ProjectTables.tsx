@@ -68,7 +68,7 @@ function NextStep({ i, activities }: { i: PlanItem; activities: number }) {
   if (i.epics.length > 0) return link(t("projects.tables.next.board", { key: i.epics[0].key }), i.epics[0].key);
   if (!i.team_id && !i.assignee_id) return link(t("projects.tables.next.chooseTeam"));
   if (i.state_category === "todo") {
-    return i.state === "Proposto" ? (
+    return i.offer === "proposed" ? (
       <span className="text-muted">{t("projects.tables.next.waiting", { who: i.team ?? i.assignee ?? "" })}</span>
     ) : (
       link(t("projects.tables.next.involve"))

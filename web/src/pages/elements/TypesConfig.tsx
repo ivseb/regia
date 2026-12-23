@@ -8,7 +8,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { typesConfigRoute } from "../../router";
-import { PageHeader } from "../../shell";
+import { typeOn } from "../../modules";
+import { PageHeader, useMe } from "../../shell";
 import {
   MODULE_LABELS,
   TYPE_COLORS,
@@ -45,6 +46,7 @@ export function TypesConfig() {
   const t = useT();
   const { kind: tipo } = typesConfigRoute.useSearch();
   const navigate = useNavigate({ from: typesConfigRoute.fullPath });
+  const me = useMe();
   const list = useQuery({ queryKey: ["types-admin"], queryFn: typesApi.list });
   const [archived, setArchived] = useState(false);
   const go = (t?: string) => navigate({ search: { kind: t } });
@@ -63,7 +65,7 @@ export function TypesConfig() {
     );
   }
   const items = list.data?.items ?? [];
-  const shown = items.filter((t) => archived || !t.archived || t.key === tipo);
+  const shown = items.filter((t) => t.key === tipo || (typeOn(me.data, t.key) && (archived || !t.archived)));
   const modules = [...new Set(shown.map((t) => t.module))].sort((a, b) => rank(a) - rank(b));
   const selected = tipo && tipo !== NEW ? items.find((t) => t.key === tipo) : undefined;
 

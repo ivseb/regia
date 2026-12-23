@@ -4,7 +4,7 @@
 // ordine), archiviazione, export e import in JSON. Serve fields.admin o tenant.admin.
 import { Select } from "../../components/select";
 import { ConditionBuilder } from "../processEditor/ConditionBuilder";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
@@ -26,7 +26,8 @@ import {
 } from "../../api/fieldsApi";
 import { COLOR_DOT, FieldEditor, FieldValue, OptionChip } from "../../components/fields";
 import { fieldsConfigRoute } from "../../router";
-import { PageHeader } from "../../shell";
+import { typeOn } from "../../modules";
+import { PageHeader, useMe } from "../../shell";
 import { ErrorNote, SectionTitle, ago, mainPath, useSingleSubmission } from "../../components/ui";
 import { useT } from "../../i18n/react";
 import { Trans } from "../../i18n/Trans";
@@ -42,7 +43,18 @@ export function FieldsConfig() {
   const { field: campo, kind: tipo } = fieldsConfigRoute.useSearch();
   const navigate = useNavigate({ from: fieldsConfigRoute.fullPath });
   const list = useQuery({ queryKey: ["fields-admin"], queryFn: fieldsApi.list });
-  const catalog = useQuery({ queryKey: ["fields-catalog"], queryFn: fieldsApi.catalog, staleTime: 60_000 });
+  const me = useMe();
+  // I tipi dei moduli spenti non si offrono e i campi che servono solo a loro non si elencano.
+  const onlyOn = useCallback(
+    (c: FieldCatalog): FieldCatalog => ({ ...c, types: c.types.filter((x) => typeOn(me.data, x.key)) }),
+    [me.data],
+  );
+  const catalog = useQuery({
+    queryKey: ["fields-catalog"],
+    queryFn: fieldsApi.catalog,
+    staleTime: 60_000,
+    select: onlyOn,
+  });
   const [text, setText] = useState("");
   const [archived, setArchived] = useState(false);
   const go = (s: { field?: string; kind?: string }) => navigate({ search: { field: s.field, kind: s.kind ?? tipo } });
@@ -64,6 +76,7 @@ export function FieldsConfig() {
   const t = text.trim().toLowerCase();
   const shown = items
     .filter((f) => archived || !f.archived)
+    .filter((f) => f.types.length === 0 || f.types.some((a) => typeOn(me.data, a.type)))
     .filter((f) => !tipo || f.types.some((a) => a.type === tipo))
     .filter((f) => !t || f.name.toLowerCase().includes(t) || f.key.includes(t) || f.aliases.some((a) => a.includes(t)));
   if (tipo) shown.sort((a, b) => ordOf(a, tipo) - ordOf(b, tipo));

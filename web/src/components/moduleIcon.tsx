@@ -95,6 +95,7 @@ export function ModuleChip({
 export function uiModuleOfPath(path: string): UiModule {
   const under = (b: string) => path === b || path.startsWith(b + "/");
   if (["/finance", "/budget", "/todo", "/notifications", "/home", "/charts"].some(under)) return "budget";
+  if (under("/approvals")) return "demand";
   const m = moduleOfPath(path);
   if (!m) return "platform";
   if (m === "discovery") return "knowledge";

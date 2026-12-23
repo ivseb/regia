@@ -9,6 +9,8 @@ import { Link } from "@tanstack/react-router";
 import { isProposed } from "../../lib/fourEyesModel";
 import { WaitingProposals } from "../../components/WaitingProposals";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { typeOn } from "../../modules";
+import { useMe } from "../../shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whoApprovesApi,
@@ -90,6 +92,7 @@ const money = (cents: number) => moneyExact(cents);
 
 export function WhoApproves({ process, stage, area, levels, onSaved, focus, canCreate }: Props) {
   const t = useT();
+  const me = useMe();
   const filter = { process, stage, area };
   const list = useQuery({ queryKey: ["chi-approva", "list", filter], queryFn: () => whoApprovesApi.list(filter) });
   useEffect(() => {
@@ -97,7 +100,8 @@ export function WhoApproves({ process, stage, area, levels, onSaved, focus, canC
   }, [focus, list.data]);
   if (list.isPending) return <Loading className="text-muted" />;
   if (list.error) return <ErrorNote error={list.error} />;
-  const items = list.data.items;
+  // Una regola su elementi di un modulo spento non decide niente finché il modulo non si riaccende.
+  const items = list.data.items.filter((p) => !p.type || typeOn(me.data, p.type));
   if (items.length === 0) {
     if (stage && CREATABLE.includes(stage))
       return <PolicyCard stage={stage} levels={levels} onSaved={onSaved} canCreate={!!canCreate} />;

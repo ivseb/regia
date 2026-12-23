@@ -40,7 +40,6 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
     "/control-room",
     "/campaigns",
     "/governance",
-    "/approvals",
     "/assessments",
     "/requirements",
     "/finance",
@@ -90,6 +89,22 @@ const MODULE_PATHS: Record<ModuleKey, string[]> = {
   testing: ["/test", "/settings/test"],
 };
 
+/**
+ * Pagine che servono a più moduli: restano finché almeno uno è acceso (come sharedPrefixes in
+ * internal/api/shared/modules.go). Le approvazioni invece sono di tutti e non hanno un modulo.
+ */
+const SHARED_PATHS: [string, ModuleKey[]][] = [
+  ["/assessments", ["demand", "projects"]],
+  ["/settings/assessments", ["demand", "projects"]],
+  ["/requirements", ["demand", "projects"]],
+  ["/settings/requirements", ["demand", "projects"]],
+  ["/finance", ["demand", "projects"]],
+  ["/budget", ["demand", "projects"]],
+  ["/settings/progress", ["demand", "projects"]],
+  ["/governance", ["demand", "projects", "devsecops", "grc"]],
+  ["/settings/suppliers", ["devsecops", "projects"]],
+];
+
 const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
 
 /** Modulo a cui appartiene la pagina (undefined = pagina della piattaforma); vince il percorso più lungo. */
@@ -110,16 +125,48 @@ export function moduleOfPath(path: string): ModuleKey | undefined {
 /** Tipi di elemento che appartengono a un modulo (la ricerca ⌘K non cerca nei moduli spenti). */
 export const MODULE_TYPES: Record<ModuleKey, string[]> = {
   demand: ["business_request", "impact"],
-  projects: ["program", "project", "work_package", "plan_activity", "milestone", "deliverable", "change_request"],
-  work: ["epic", "story", "task", "bug"],
+  projects: [
+    "program",
+    "project",
+    "work_package",
+    "plan_activity",
+    "milestone",
+    "deliverable",
+    "change_request",
+    "progress_claim",
+  ],
+  work: ["epic", "story", "task", "bug", "sprint"],
   knowledge: ["page"],
-  devsecops: ["change", "security_test"],
+  devsecops: ["change", "change_model", "security_test"],
   grc: ["risk", "incident", "ict_provider", "control", "evidence"],
   architecture: ["application", "logical_asset", "capability"],
   continuity: ["bia", "resilience_test"],
   discovery: [],
   testing: ["test_case"],
 };
+
+/** Tipi che servono a più moduli: restano finché almeno uno è acceso. */
+const SHARED_TYPES: Record<string, ModuleKey[]> = {
+  review: ["demand", "projects"],
+  requirement: ["demand", "projects"],
+  exception: ["demand", "projects"],
+};
+
+/** Il modulo di un tipo di elemento; per quelli che servono a più moduli è il primo, quello del menu. */
+export function moduleOfType(typeKey: string): ModuleKey | undefined {
+  return (
+    SHARED_TYPES[typeKey]?.[0] ??
+    (Object.keys(MODULE_TYPES) as ModuleKey[]).find((k) => MODULE_TYPES[k].includes(typeKey))
+  );
+}
+
+/** Il tipo di elemento si può usare: il suo modulo, se ne ha uno, è acceso. */
+export function typeOn(me: Me | undefined | null, typeKey: string): boolean {
+  const shared = SHARED_TYPES[typeKey];
+  if (shared) return shared.some((k) => moduleOn(me, k));
+  const own = moduleOfType(typeKey);
+  return !own || moduleOn(me, own);
+}
 
 /** Il profilo dedicato richiede sia la lettura CVE sia il modulo operativo. */
 export function cveOnly(me: Me | undefined | null): boolean {
@@ -172,7 +219,8 @@ export function pathOn(me: Me | undefined | null, path: string): boolean {
     ].some((prefix) => under(base, prefix));
   }
   const m = moduleOfPath(path);
-  return !m || moduleOn(me, m);
+  if (!m || moduleOn(me, m)) return true;
+  return SHARED_PATHS.some(([base, keys]) => under(path, base) && keys.some((k) => moduleOn(me, k)));
 }
 
 /**

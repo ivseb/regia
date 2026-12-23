@@ -20,6 +20,7 @@ export default {
   "settings.regole.azione.apply_baseline": "applica le baseline del catalogo «{name}»",
   "settings.regole.azione.apply_baselineImpacts":
     "applica le baseline del catalogo «{name}» (solo per gli impatti con {condition})",
+  "settings.regole.azione.assign_roleGroup": "assegna il ruolo «{role}» al gruppo «{name}»",
   "settings.regole.azione.assign_role": "assegna il ruolo «{role}» a {who}",
   "settings.regole.azione.altra": "{name}",
   "settings.regole.chi.gruppo": "il gruppo «{name}»",

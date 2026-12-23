@@ -311,12 +311,8 @@ export function actionPhrase(t: T, a: RuleAction, refs: RuleRefs, names: Names =
     }
     case "assign_role": {
       const role = names.roles?.find((r) => r.key === a.role)?.name ?? (a.role || none);
-      const who = a.group
-        ? t("settings.regole.chi.gruppo", { name: a.group })
-        : a.member
-          ? t("settings.regole.chi.membro")
-          : none;
-      return t("settings.regole.azione.assign_role", { role, who });
+      if (a.group) return t("settings.regole.azione.assign_roleGroup", { role, name: a.group });
+      return t("settings.regole.azione.assign_role", { role, who: a.member ? t("settings.regole.chi.membro") : none });
     }
     case "set_field": {
       const field = fieldName(t, p.field, names);

@@ -167,6 +167,17 @@ const DEFS: Def[] = [
     areas: ["documents"],
     keywords: "configHub.indice.e.docTemplates.k",
   },
+  // La porta principale: percorso, dati e legami di ogni elemento. Le altre pagine restano per i casi particolari.
+  {
+    id: "elements",
+    goal: "types",
+    to: "/settings/elements",
+    perms: ["process.admin", "tenant.admin"],
+    areas: ["processes"],
+    title: "elementPanel.home.title",
+    description: "elementPanel.home.entry",
+    keywords: "elementPanel.home.keywords",
+  },
   { id: "types", goal: "types", to: "/settings/types", perms: ["tenant.admin"] },
   {
     id: "fields",
