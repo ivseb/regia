@@ -56,6 +56,11 @@ export default {
     other: "{count} applicazioni aperte a Internet, senza problemi gravi",
   },
   "reach.m.none": "Con quello che sappiamo, da Internet non si può entrare in nessuna di queste applicazioni.",
+  "reach.m.noneUnknown": {
+    one: "Per ora non risulta nessun ingresso da Internet, ma di {count} applicazione non sappiamo da dove si raggiunge.",
+    other:
+      "Per ora non risulta nessun ingresso da Internet, ma di {count} applicazioni non sappiamo da dove si raggiungono.",
+  },
   "reach.m.nothing": "Nessuna applicazione con questi filtri ha un problema grave o è aperta a Internet.",
   "reach.m.due": "Da correggere entro il {date}.",
   "reach.m.late": "Andava corretta entro il {date}.",

@@ -67,3 +67,12 @@ export function everyApp(m: ReachMap): ReachApp[] {
 
 /** I problemi che una protezione può fermare. Uno già usato in attacchi no: chi attacca prova anche ad aggirarla. */
 export const stoppable = (a: ReachApp) => a.problems.filter((p) => p.open && !p.shielded && !p.kev);
+
+/** Che cosa dire quando nessun ingresso porta a un problema grave. Se di qualcuna non si sa, non si rassicura. */
+export function emptyMessage(m: ReachMap) {
+  if (m.branches.length > 0) return null;
+  if (m.counts.unknown > 0) return "reach.m.noneUnknown" as const;
+  return m.others.length + m.crossed.length + m.healthy.length === 0
+    ? ("reach.m.nothing" as const)
+    : ("reach.m.none" as const);
+}

@@ -2,7 +2,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReachApp, ReachBranch, ReachMap, ReachNode, ReachProblem } from "../src/api/reachApi.ts";
-import { everyApp, leadsTo, priorityRank, reasons, stoppable, toReachFilter, validateReach } from "../src/lib/reach.ts";
+import {
+  emptyMessage,
+  everyApp,
+  leadsTo,
+  priorityRank,
+  reasons,
+  stoppable,
+  toReachFilter,
+  validateReach,
+} from "../src/lib/reach.ts";
 
 const app = (id: string, x: Partial<ReachApp> = {}) =>
   ({ application: { id, title: id }, why: [], problems: [], ...x }) as unknown as ReachApp;
@@ -58,4 +67,14 @@ test("l'indirizzo della pagina: viste note, filtri, e l'ordine delle priorità",
   });
   assert.equal(toReachFilter({ all: true }).scope, "all");
   assert.ok(priorityRank("now") < priorityRank("soon") && priorityRank("planned") < priorityRank(""));
+});
+
+test("senza ingressi noti: se di qualcuna non si sa, la pagina non rassicura", () => {
+  const map = (unknown: number, x: Partial<ReachMap> = {}) =>
+    ({ branches: [], others: [], crossed: [], healthy: [], counts: { unknown }, ...x }) as unknown as ReachMap;
+  assert.equal(emptyMessage(map(6, { others: [app("a")] })), "reach.m.noneUnknown");
+  assert.equal(emptyMessage(map(2)), "reach.m.noneUnknown");
+  assert.equal(emptyMessage(map(0, { others: [app("a")] })), "reach.m.none");
+  assert.equal(emptyMessage(map(0)), "reach.m.nothing");
+  assert.equal(emptyMessage(map(3, { branches: [branch("a", [])] })), null);
 });

@@ -8,7 +8,7 @@ import { LongList } from "../posture/LongList";
 import { DecisionToast, useDecisions } from "../posture/useDecisions";
 import { giorno } from "../devsecops/parts";
 import { ErrorNote } from "../../components/ui";
-import { allNodes, everyApp } from "../../lib/reach";
+import { allNodes, emptyMessage, everyApp } from "../../lib/reach";
 import type { ReachApp, ReachBranch, ReachCounts, ReachMap as Map, ReachNode } from "../../api/reachApi";
 import { ReachDetail } from "./ReachDetail";
 import { PriorityTag, whyText } from "./parts";
@@ -25,13 +25,12 @@ export function ReachMap({ m, onComplete }: { m: Map; onComplete?: () => void })
   const [open, setOpen] = useState("");
   const close = useCallback(() => setOpen(""), []);
   const shown = open ? everyApp(m).find((a) => a.application.id === open) : undefined;
-  const nothing = m.branches.length + m.others.length + m.crossed.length + m.healthy.length === 0;
+  const empty = emptyMessage(m);
   return (
     <div className="flex min-w-0 flex-col gap-7">
       <ErrorNote error={d.error} />
       <Counts c={m.counts} onComplete={onComplete} />
-      {nothing && <p className="m-0 text-[16px]">{t("reach.m.nothing")}</p>}
-      {!nothing && m.branches.length === 0 && <p className="m-0 text-[16px]">{t("reach.m.none")}</p>}
+      {empty && <p className="m-0 text-[16px]">{t(empty, { count: m.counts.unknown })}</p>}
       {m.branches.length > 0 && (
         <Block title={t("reach.m.start")} note={t("reach.m.startNote")} testid="reach-branches">
           <span className="self-start border-2 border-rule px-2 py-0.5 font-semibold">{t("reach.m.internet")}</span>

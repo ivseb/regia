@@ -62,6 +62,11 @@ export default {
     other: "{count} applications open to the Internet, without serious problems",
   },
   "reach.m.none": "As far as we know, nobody can get into any of these applications from the Internet.",
+  "reach.m.noneUnknown": {
+    one: "No way in from the Internet is recorded so far, but for {count} application we do not know where it can be reached from.",
+    other:
+      "No way in from the Internet is recorded so far, but for {count} applications we do not know where they can be reached from.",
+  },
   "reach.m.nothing": "With these filters no application has a serious problem or is open to the Internet.",
   "reach.m.due": "To fix by {date}.",
   "reach.m.late": "It should have been fixed by {date}.",

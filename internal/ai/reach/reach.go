@@ -46,7 +46,7 @@ Due o tre frasi concrete, senza allarmismo e senza spiegare come si compie un at
 Al più tre passi in ordine, ognuno con chi lo fa di solito (chi sviluppa, chi gestisce i sistemi, il fornitore) e perché viene prima. Se c'è una versione corretta, l'aggiornamento è il primo passo. Una protezione dà tempo, non risolve: dillo solo se serve.
 ## Che cosa chiedere
 Al più tre domande da fare ai tecnici, scritte per essere copiate così come sono.
-Regole: usa solo i fatti dati; ciò che manca è una domanda, non un'ipotesi. Non cambiare la priorità calcolata da Regia. Spiega fra parentesi ogni termine tecnico che non puoi evitare. Al massimo 220 parole. Nient'altro prima o dopo.`
+Regole: usa solo i fatti dati; ciò che manca è una domanda, non un'ipotesi. «Non lo sappiamo» non vuol dire «no»: non scrivere che qualcosa è chiuso o al sicuro se i fatti dicono che non si sa. Non cambiare la priorità calcolata da Regia. Spiega fra parentesi ogni termine tecnico che non puoi evitare. Al massimo 220 parole. Nient'altro prima o dopo.`
 
 const maxTokens = 1200
 
@@ -62,7 +62,11 @@ func (f Facts) text() string {
 	}
 	list := func(label string, v []string) { line(label, strings.Join(v[:min(len(v), 10)], ", ")) }
 	line("applicazione", f.Application)
-	line("chi la raggiunge", reach[f.Reach])
+	who := reach[f.Reach]
+	if f.Unknown && f.Reach != "" {
+		who += "; di almeno un'installazione non lo sappiamo"
+	}
+	line("chi la raggiunge", who)
 	line("priorità calcolata da Regia", priority[f.Priority])
 	line("importante per l'azienda", yes[f.Important])
 	line("tiene dati di persone, denaro o credenziali", yes[f.Data])
@@ -79,9 +83,21 @@ func (f Facts) text() string {
 			fixed = "corretto nella versione " + p.FixedIn
 		}
 		fmt.Fprintf(&b, "- %s · componente %s · %s · già usato in attacchi: %s · in una parte aperta a Internet: %s · fermato da una protezione: %s · %s\n",
-			p.Name, p.Component, fixed, yes[p.Exploited], yes[p.Open], yes[p.Shielded], clip.Runes(p.Summary, 200))
+			p.Name, p.Component, fixed, yes[p.Exploited], f.open(p), yes[p.Shielded], clip.Runes(p.Summary, 200))
 	}
 	return b.String()
+}
+
+// open dice se il problema sta in una parte aperta a Internet. Dove manca il dato non si risponde «no»: chi legge
+// crederebbe al sicuro un'applicazione di cui nessuno sa da dove si raggiunge.
+func (f Facts) open(p Problem) string {
+	switch {
+	case p.Open:
+		return "sì"
+	case f.Unknown || f.Reach == "":
+		return "non lo sappiamo"
+	}
+	return "no"
 }
 
 // Explain spiega che cosa rischia un'applicazione e da dove partire.

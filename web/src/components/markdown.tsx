@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Mention } from "../api";
+import { headingText } from "../lib/markdownHeading";
 
 // Markdown leggero dei commenti, reso come elementi React: nessun HTML grezzo, quindi il
 // testo è sempre sottoposto all'escape di React. Si riconoscono grassetto, corsivo,
-// codice (in linea e a blocchi), link http/https/mailto, elenchi, citazioni, menzioni
+// codice (in linea e a blocchi), link http/https/mailto, titoli, elenchi, citazioni, menzioni
 // e chiavi degli elementi (DEM-12), che diventano link interni.
 
 const SAFE_URL = /^(https?:\/\/|mailto:)/i;
@@ -134,6 +135,17 @@ export function Markdown({
       );
       continue;
     }
+    const title = headingText(line);
+    if (title) {
+      i++;
+      // In grassetto e non come <h2>: il testo sta dentro pagine che hanno già i loro titoli.
+      blocks.push(
+        <p key={k} className="m-0 font-semibold">
+          {inline(title, mentions, k, links)}
+        </p>,
+      );
+      continue;
+    }
     const lm = LIST.exec(line);
     if (lm) {
       const ordered = /\d/.test(lm[1]);
@@ -178,6 +190,7 @@ export function Markdown({
       i < lines.length &&
       lines[i].trim() !== "" &&
       !/^```/.test(lines[i]) &&
+      !headingText(lines[i]) &&
       !LIST.test(lines[i]) &&
       !/^>\s?/.test(lines[i])
     ) {
