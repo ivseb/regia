@@ -36,7 +36,7 @@ GROUPS = [name for name, _ in STEPS]
 
 def parse():
     parser = argparse.ArgumentParser(description="Dati sintetici per «Assicurazioni Prova SPA». Senza --apply non scrive nulla.")
-    parser.add_argument("--url", help="Indirizzo dell'istanza, per esempio https://regia-test.sbhouse.it")
+    parser.add_argument("--url", help="Indirizzo dell'istanza, per esempio https://regia.esempio.test")
     parser.add_argument("--slug", default="assicurazioni-prova", help="Identificativo dell'organizzazione (deve contenere «demo» o «prova»)")
     parser.add_argument("--admin", help="Email dell'amministratore dell'organizzazione")
     parser.add_argument("--apply", action="store_true", help="Esegue le scritture. Senza, legge soltanto e stampa cosa creerebbe")

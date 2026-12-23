@@ -11,7 +11,7 @@ Strumenti per chi lavora su Regia. Non entrano nel binario di produzione.
 
 ## Dati sintetici di «Assicurazioni Prova SPA»
 
-`seed-insurance-company.py` ripopola un'organizzazione di prova (per esempio quella dell'istanza `regia-test`) dopo un azzeramento dei dati, con una storia coerente di una compagnia assicurativa. Parla solo con l'API pubblica `/api/v1`, come farebbe una persona con l'accesso da amministratore: non tocca il database e non ha bisogno di nulla sul server. Solo libreria standard di Python 3.
+`seed-insurance-company.py` ripopola un'organizzazione di prova dopo un azzeramento dei dati, con una storia coerente di una compagnia assicurativa. Parla solo con l'API pubblica `/api/v1`, come farebbe una persona con l'accesso da amministratore: non tocca il database e non ha bisogno di nulla sul server. Solo libreria standard di Python 3.
 
 ### Cosa serve
 
@@ -34,13 +34,13 @@ Poi, contro l'istanza, **in sola lettura** (legge e stampa le scritture che fare
 
 ```bash
 export REGIA_SEED_PASSWORD='…'
-python3 scripts/seed-insurance-company.py --url https://regia-test.sbhouse.it --admin admin@esempio.test --slug assicurazioni-prova
+python3 scripts/seed-insurance-company.py --url https://regia.esempio.test --admin admin@esempio.test --slug assicurazioni-prova
 ```
 
 Infine per scrivere davvero:
 
 ```bash
-python3 scripts/seed-insurance-company.py --url https://regia-test.sbhouse.it --admin admin@esempio.test --slug assicurazioni-prova --apply
+python3 scripts/seed-insurance-company.py --url https://regia.esempio.test --admin admin@esempio.test --slug assicurazioni-prova --apply
 ```
 
 Opzioni:
