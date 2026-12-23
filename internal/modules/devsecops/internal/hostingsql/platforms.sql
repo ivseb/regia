@@ -1,7 +1,7 @@
 -- name: Platforms :many
 -- Le piattaforme con ciò che ci gira. Le applicazioni riservate che chi legge non vede non si contano.
 select p.id::text as id, p.name, p.kind, p.provider, p.location, p.patched_by, coalesce(p.team_id::text, '')::text as team_id, coalesce(t.name, '')::text as team,
-  p.end_of_support, p.note, p.aliases, p.from_pipeline, count(distinct i.id)::int as installations, count(distinct ae.id)::int as applications,
+  p.end_of_support, p.note, p.aliases, p.from_pipeline, (count(distinct i.id) filter (where s.id is not null))::int as installations, count(distinct ae.id)::int as applications,
   (count(distinct ae.id) filter (where i.exposure = 'internet'))::int as open_applications
 from platforms p
 left join org_units t on t.tenant_id = p.tenant_id and t.id = p.team_id
@@ -47,7 +47,8 @@ insert into protection_targets (protection_id, platform_id) select distinct prot
 where not exists (select 1 from protection_targets t where t.protection_id = m.protection_id and t.platform_id = sqlc.arg(into_id)::uuid);
 
 -- name: PlatformInUse :one
-select count(*)::int from installations where platform_id::text = sqlc.arg(id)::text and retired_at is null;
+select count(*)::int from installations i join services s on s.tenant_id = i.tenant_id and s.id = i.service_id and s.archived_at is null
+where i.platform_id::text = sqlc.arg(id)::text and i.retired_at is null;
 
 -- name: TeamKnown :one
 select exists (select 1 from org_units where id::text = sqlc.arg(id)::text and not archived);

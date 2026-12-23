@@ -92,6 +92,14 @@ func (p *postureEnv) platforms(t *testing.T) {
 	if len(list) != 1 || list[0]["applications"] != 1.0 || list[0]["location"] != "Milano" {
 		t.Errorf("la piattaforma non conta ciò che ci gira: %v", list)
 	}
+	// Un servizio archiviato non si vede più: non conta e non impedisce di togliere la piattaforma.
+	p.exec(t, "update services set archived_at = now() where tenant_id = $1 and id = (select service_id from installations where id = '"+inst+"')")
+	if list = postureList(dso.do("GET", platformsPath, nil, http.StatusOK), "items"); list[0]["installations"] != 0.0 {
+		t.Errorf("la piattaforma conta un servizio archiviato: %v", list)
+	}
+	dso.do("DELETE", platformsPath+"/"+id, nil, http.StatusOK)
+	p.exec(t, "update services set archived_at = null where tenant_id = $1 and id = (select service_id from installations where id = '"+inst+"')")
+	p.exec(t, "update platforms set archived_at = null where tenant_id = $1 and id = '"+id+"'")
 }
 
 func (p *postureEnv) describe(t *testing.T) {
